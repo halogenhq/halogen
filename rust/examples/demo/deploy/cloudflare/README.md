@@ -19,12 +19,20 @@ A Worker (`src/index.ts`) stands in front of one Durable Object, `Forge`, named 
 
 ## The assistant
 
-With `GROQ_API_KEY`, the demo's assistant answers with Groq's `openai/gpt-oss-120b`. The container still starts with `enableInternet: false`:
+With `GROQ_API_KEY`, the demo's assistant answers with Groq's `openai/gpt-oss-120b`. The container starts with `enableInternet: false`, so its chats go through the Worker:
 
 - The Durable Object starts the container with `AI_PROVIDER=ollama`, `OLLAMA_URL=http://api.groq.com/openai/v1`, `OLLAMA_MODEL`, and a token that it draws at each start as `OLLAMA_API_KEY`.
-- It [intercepts](https://developers.cloudflare.com/containers/configuration/outbound-traffic/) the container's HTTP to `api.groq.com`, the one host that the container can resolve. The `Groq` entrypoint accepts only a `POST` to `/openai/v1/chat/completions` with that token, and answers `403` to anything else. It puts Groq's key in the token's place and sends the chat on over HTTPS. The key stays in the Worker.
+- It [intercepts](https://developers.cloudflare.com/containers/configuration/outbound-traffic/) the container's HTTP to `api.groq.com`. The `Groq` entrypoint accepts only a `POST` to `/openai/v1/chat/completions` with that token, and answers `403` to anything else. It puts Groq's key in the token's place and sends the chat on over HTTPS. The key stays in the Worker.
 - Visitors share the staff's accounts, so The Forge gives each member 50,000 tokens a day (`daily_token_budget`). Groq's limits for the key apply too.
 - Without the key, the Worker sets none of this and The Forge's script answers, as it does on your machine and in CI.
+
+## AI clients
+
+Claude, Claude Code and VS Code connect to the panel's MCP server at `https://demo.halogenhq.dev/admin/forge/mcp`. Each one's client ID is the HTTPS URL of a document that describes it, which the panel reads before it asks the user to let the client in.
+
+- The Worker intercepts the container's HTTPS to the hosts of `CLIENT_DOCUMENTS` in `src/index.ts`. The `ClientDocuments` entrypoint accepts only a `GET` of a document in that list, and answers `403` to anything else. To let another client connect, add its document there.
+- `container/start.sh` trusts [the certificate](https://developers.cloudflare.com/containers/configuration/outbound-traffic/#trust-the-ca-certificate) that Cloudflare draws at each start.
+- An intercepted host resolves to an IPv4 address and a private IPv6 one. The panel refuses a host with a private address, so the image sets `RES_OPTIONS=no-aaaa`, which leaves the IPv6 one out.
 
 ## Deploying
 
