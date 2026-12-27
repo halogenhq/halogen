@@ -1,0 +1,180 @@
+{
+    "$schema": "../case.schema.json",
+    "description": "A venue's place is two numbers or none, in degrees: a moderator who saves one of them alone, or one off the map, is told which input to correct, a place in the far south saves, and clearing both leaves the venue without one.",
+    "persona": "moderator",
+    "steps": [
+        {
+            "request": {
+                "method": "PATCH",
+                "path": "/admin/forge/venues/1",
+                "json": {
+                    "name": "The Forge Loft",
+                    "address": "12 Hang Bai, Hoan Kiem",
+                    "city": "Hanoi",
+                    "country_code": "VN",
+                    "capacity": 80,
+                    "latitude": 21.0245,
+                    "longitude": null
+                }
+            },
+            "response": {
+                "status": 422,
+                "json": {
+                    "message": "$any",
+                    "errors": {
+                        "longitude": "$any"
+                    }
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "PATCH",
+                "path": "/admin/forge/venues/1",
+                "json": {
+                    "name": "The Forge Loft",
+                    "address": "12 Hang Bai, Hoan Kiem",
+                    "city": "Hanoi",
+                    "country_code": "VN",
+                    "capacity": 80,
+                    "latitude": null,
+                    "longitude": 105.8532
+                }
+            },
+            "response": {
+                "status": 422,
+                "json": {
+                    "message": "$any",
+                    "errors": {
+                        "latitude": "$any"
+                    }
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "PATCH",
+                "path": "/admin/forge/venues/1",
+                "json": {
+                    "name": "The Forge Loft",
+                    "address": "12 Hang Bai, Hoan Kiem",
+                    "city": "Hanoi",
+                    "country_code": "VN",
+                    "capacity": 80,
+                    "latitude": 91,
+                    "longitude": 105.8532
+                }
+            },
+            "response": {
+                "status": 422,
+                "json": {
+                    "message": "$any",
+                    "errors": {
+                        "latitude": "$any"
+                    }
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "PATCH",
+                "path": "/admin/forge/venues/1",
+                "json": {
+                    "name": "The Forge Loft",
+                    "address": "12 Hang Bai, Hoan Kiem",
+                    "city": "Hanoi",
+                    "country_code": "VN",
+                    "capacity": 80,
+                    "latitude": 21.0245,
+                    "longitude": -180.5
+                }
+            },
+            "response": {
+                "status": 422,
+                "json": {
+                    "message": "$any",
+                    "errors": {
+                        "longitude": "$any"
+                    }
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "PATCH",
+                "path": "/admin/forge/venues/1",
+                "inertia": true,
+                "json": {
+                    "name": "The Forge Loft",
+                    "address": "12 Hang Bai, Hoan Kiem",
+                    "city": "Hanoi",
+                    "country_code": "VN",
+                    "capacity": 80,
+                    "latitude": -89.5,
+                    "longitude": 179.5
+                }
+            },
+            "response": {
+                "status": 303,
+                "redirect": "/admin/forge/venues/1/edit"
+            }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/venues/1"
+            },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/View",
+                "props": {
+                    "record": {
+                        "place": {
+                            "lat": -89.5,
+                            "lng": 179.5
+                        },
+                        "$etc": true
+                    },
+                    "$etc": true
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "PATCH",
+                "path": "/admin/forge/venues/1",
+                "inertia": true,
+                "json": {
+                    "name": "The Forge Loft",
+                    "address": "12 Hang Bai, Hoan Kiem",
+                    "city": "Hanoi",
+                    "country_code": "VN",
+                    "capacity": 80,
+                    "latitude": null,
+                    "longitude": null
+                }
+            },
+            "response": {
+                "status": 303,
+                "redirect": "/admin/forge/venues/1/edit"
+            }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/venues/1"
+            },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/View",
+                "props": {
+                    "record": {
+                        "place": null,
+                        "$etc": true
+                    },
+                    "$etc": true
+                }
+            }
+        }
+    ]
+}

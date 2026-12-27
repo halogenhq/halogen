@@ -17,6 +17,7 @@ use halogen::table::{
     QueryFilter, Responsive, Sort, SortDirection, Table, TextColumn, TextSize,
 };
 use halogen::{Badge, Color, HasDescription, HasLabel, Icon, Status, SubNavigation};
+use halogen_maps::Coordinates;
 use halogen_media_library::{MediaThumbnails, MediaUpload};
 use laravel::db::{Builder, Direction, expr};
 use laravel::lang;
@@ -26,14 +27,13 @@ use laravel::validation::Rule;
 use serde::{Deserialize, Serialize};
 
 use crate::admin::actions::{AddSpeakers, AddSpeakersToSelected, TestStream, UploadSlides};
-use crate::admin::components::{MapPicker, MapPickerProps};
 use crate::admin::navigation::Desk;
 use crate::admin::photos::{meetup_photos, thumbnails};
 use crate::admin::relation_managers::MeetupIssuesRelationManager;
 use crate::admin::resources::AgendaItemResource;
 use crate::admin::resources::venues::booking_form;
 use crate::admin::topics::topics;
-use crate::models::{AgendaItem, Audience, Level, Location, Meetup, MeetupKind, MeetupPolicy, Speaker, User, Venue};
+use crate::models::{AgendaItem, Audience, Level, Meetup, MeetupKind, MeetupPolicy, Speaker, User, Venue};
 
 /// Meetups run on Hanoi time, whatever the organiser's own zone.
 const TIMEZONE: &str = "Asia/Ho_Chi_Minh";
@@ -51,7 +51,8 @@ const LANGUAGES: [(&str, &str); 6] = [
 /// The "Near a place" filter's form: a pin on the map, and how far around it the organizer looks.
 #[derive(halogen::Input, Serialize, Deserialize)]
 pub struct Near {
-    pub place: Location,
+    pub latitude: f64,
+    pub longitude: f64,
     pub km: i32,
 }
 
@@ -77,18 +78,16 @@ pub async fn week_badge() -> laravel::Result<Option<Badge>> {
 }
 
 /// The meetups whose venue is in the square that reaches `km` to each side of the place.
-fn near(query: Builder<Meetup>, _user: &User, Near { place, km }: &Near) -> Builder<Meetup> {
+fn near(query: Builder<Meetup>, _user: &User, near: &Near) -> Builder<Meetup> {
     // A degree of latitude is 111.32 km, and one of longitude narrows toward the poles.
-    let north = f64::from(*km) / 111.32;
-    let east = north / place.lat.to_radians().cos();
-    let lat = || Venue::location.path("lat");
-    let lng = || Venue::location.path("lng");
+    let north = f64::from(near.km) / 111.32;
+    let east = north / near.latitude.to_radians().cos();
     query.has_where(
         Meetup::venue,
-        lat().ge(place.lat - north)
-            & lat().le(place.lat + north)
-            & lng().ge(place.lng - east)
-            & lng().le(place.lng + east),
+        Venue::latitude.ge(near.latitude - north)
+            & Venue::latitude.le(near.latitude + north)
+            & Venue::longitude.ge(near.longitude - east)
+            & Venue::longitude.le(near.longitude + east),
     )
 }
 
@@ -554,7 +553,11 @@ impl halogen::ResourceHooks for MeetupResource {
                     .label("Near a place")
                     .schema(|form: Form<Near>| {
                         form.components((
-                            MapPicker::new(Near::place, MapPickerProps::at([21.0285, 105.8542], 10)).required(),
+                            Coordinates::new(Near::latitude, Near::longitude)
+                                .center(21.0285, 105.8542)
+                                .zoom(10)
+                                .required()
+                                .picker(),
                             TextInput::new(Near::km)
                                 .label("Within")
                                 .required()
@@ -567,13 +570,12 @@ impl halogen::ResourceHooks for MeetupResource {
                     })
                     .query_with(near)
                     .indicators_with(|near: &Near| {
-                        let Location { lat, lng } = near.place;
                         vec![
                             Indicator::new(lang::get!(
                                 "Within :km km of :lat, :lng",
                                 km = near.km,
-                                lat = lat,
-                                lng = lng
+                                lat = near.latitude,
+                                lng = near.longitude
                             ))
                             .removable(),
                         ]

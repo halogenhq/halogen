@@ -20,7 +20,19 @@ import (
 // The Rust Forge keeps the file beside its sources, and this one loads it from its build.
 func componentSchema(t *testing.T, name string) []byte {
 	t.Helper()
-	schema, err := os.ReadFile("../../../../../examples/forge/schemas/" + name + ".schema.json")
+
+	return read(t, "../../../../../examples/forge/schemas/"+name+".schema.json")
+}
+
+func mapSchema(t *testing.T, name string) []byte {
+	t.Helper()
+
+	return read(t, "../../../../../plugins/maps/ui/resources/js/halogen/"+name+".schema.json")
+}
+
+func read(t *testing.T, path string) []byte {
+	t.Helper()
+	schema, err := os.ReadFile(path)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -32,53 +44,24 @@ func TestAnOrganiserPinsAVenueOnTheMapThatItsViewPageShows(t *testing.T) {
 	client := tests.New(t)
 	organiser := tests.As(t, client, models.RoleModerator)
 	create := organiser.Get("/admin/forge/venues/create").AssertOK()
-	picker := halogentest.ReadFormPage(t, create).Field("location")
-	if picker["component"] != "MapPicker" || picker["custom"] != "field" || picker["label"] != "Vị trí" {
-		t.Errorf("the location's field is %v", picker)
-	}
-	halogentest.AssertCustomProps(t, "MapPicker", componentSchema(t, "map-picker"), create.Prop[any]("resource"))
+	halogentest.AssertCustomProps(t, "MapsPicker", mapSchema(t, "maps-picker"), create.Prop[any]("resource"))
 
 	organiser.WithoutRedirects().PostJSON("/admin/forge/venues", venue("Hue Hall", "Huế", map[string]any{
-		"location": map[string]float64{"lat": 16.4637, "lng": 107.5909},
+		"latitude": 16.4637, "longitude": 107.5909,
 	})).AssertFound()
 	hall := venueNamed(t, client, "Hue Hall")
-	if hall.Location == nil || hall.Location.V != (models.Location{Lat: 16.4637, Lng: 107.5909}) {
-		t.Fatalf("the venue's pin is %v", hall.Location)
+	if hall.Latitude == nil || *hall.Latitude != 16.4637 || hall.Longitude == nil || *hall.Longitude != 107.5909 {
+		t.Fatalf("the venue's pin is %v, %v", hall.Latitude, hall.Longitude)
 	}
-
-	list := organiser.Get("/admin/forge/venues").AssertOK()
-	halogentest.AssertCustomProps(t, "LocationColumn", componentSchema(t, "location"), list.Prop[any]("resource"))
 
 	view := organiser.Get("/admin/forge/venues/"+itoa(hall.ID)).AssertOK().
-		AssertProp("record.location", map[string]any{"lat": 16.4637, "lng": 107.5909})
-	halogentest.AssertCustomProps(t, "LocationEntry", componentSchema(t, "location"), view.Prop[any]("resource"))
+		AssertProp("record.place", map[string]any{"lat": 16.4637, "lng": 107.5909})
+	halogentest.AssertCustomProps(t, "MapsEntry", mapSchema(t, "maps-entry"), view.Prop[any]("resource"))
 
 	organiser.WithHeader("Accept", "application/json").
-		PatchJSON("/admin/forge/venues/"+itoa(hall.ID), venue("Hue Hall", "Huế", map[string]any{"location": "Huế"})).
+		PatchJSON("/admin/forge/venues/"+itoa(hall.ID), venue("Hue Hall", "Huế", map[string]any{"latitude": 16.4637, "longitude": nil})).
 		AssertUnprocessable().
-		AssertInvalid("location")
-}
-
-func TestAVenuesPinNeedsBothCoordinates(t *testing.T) {
-	client := tests.New(t)
-	organiser := tests.As(t, client, models.RoleModerator).WithHeader("Accept", "application/json")
-	loft := venueNamed(t, client, "The Forge Loft")
-	points := map[string]any{
-		"no longitude":     map[string]any{"lat": 21.0245},
-		"a null latitude":  map[string]any{"lat": nil, "lng": 105.8532},
-		"a word":           map[string]any{"lat": "north", "lng": 105.8532},
-		"a list of values": []float64{21.0245, 105.8532},
-	}
-	for name, point := range points {
-		t.Run(name, func(t *testing.T) {
-			organiser.PatchJSON("/admin/forge/venues/"+itoa(loft.ID), venue(loft.Name, loft.City, map[string]any{"location": point})).
-				AssertUnprocessable().
-				AssertInvalid("location")
-		})
-	}
-	if pin := venueNamed(t, client, loft.Name).Location; pin == nil || pin.V != loft.Location.V {
-		t.Errorf("the venue's pin is %v", pin)
-	}
+		AssertInvalid("longitude")
 }
 
 func TestTheDashboardLeadsToTheNextMeetupOnItsVenuesMap(t *testing.T) {
@@ -94,7 +77,7 @@ func TestTheDashboardLeadsToTheNextMeetupOnItsVenuesMap(t *testing.T) {
 	if shown.Title == nil || *shown.Title != next.Title || shown.StartsAt == nil || *shown.StartsAt != next.StartsAt.Format(time.RFC3339) {
 		t.Errorf("the dashboard shows %+v as the next meetup, not %s", shown, next.Title)
 	}
-	if next.Venue != nil && (shown.Venue == nil || *shown.Venue != next.Venue.Name || shown.Location == nil || *shown.Location != next.Venue.Location.V) {
+	if next.Venue != nil && (shown.Venue == nil || *shown.Venue != next.Venue.Name || shown.Location == nil || *shown.Location != (widgets.Place{Lat: *next.Venue.Latitude, Lng: *next.Venue.Longitude})) {
 		t.Errorf("the next meetup is at %v, %v", shown.Venue, shown.Location)
 	}
 	// The moderator keeps the panel's zone, Hanoi's.

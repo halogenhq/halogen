@@ -38,7 +38,8 @@ func TestLocateOnMapPinsTheAddressThatOpenStreetMapFinds(t *testing.T) {
 		{"lat": "21.0245", "lon": "105.8532", "display_name": "12 Hàng Bài, Hoàn Kiếm, Hà Nội"},
 	}))
 	halogentest.ResourceAt("/admin/forge/venues").FormAction("locate-on-map", address()).Send(t, moderator).
-		AssertSet("location", map[string]any{"lat": 21.0245, "lng": 105.8532})
+		AssertSet("latitude", 21.0245).
+		AssertSet("longitude", 105.8532)
 	geocoder.AssertSent(func(req *httpclienttest.Request) bool {
 		return req.Method == http.MethodGet &&
 			strings.HasPrefix(req.URL, admin.Nominatim) &&
@@ -55,14 +56,15 @@ func TestLocateOnMapLeavesThePinWhenOpenStreetMapFindsNothing(t *testing.T) {
 	client := tests.New(t)
 	moderator := tests.As(t, client, models.RoleModerator)
 	pinned := room(t, client, "The pinned loft", 40)
-	if err := model.Update(client.Context(), &pinned, db.Values{"location": db.NewJSON(models.Location{Lat: 21.0, Lng: 105.8})}); err != nil {
+	if err := model.Update(client.Context(), &pinned, db.Values{"latitude": 21.0, "longitude": 105.8}); err != nil {
 		t.Fatal(err)
 	}
 	venues := halogentest.ResourceAt("/admin/forge/venues")
 
 	geocoder := httpclienttest.New(client).Respond("nominatim.openstreetmap.org/*", httpclienttest.JSON([]any{}))
 	venues.FormAction("locate-on-map", address()).Record(pinned.ID).Send(t, moderator).
-		AssertNotSet("location").
+		AssertNotSet("latitude").
+		AssertNotSet("longitude").
 		AssertNotification(schema.StatusWarning, "OpenStreetMap không biết địa chỉ này. Tự đặt ghim trên bản đồ.")
 
 	// No street, so nothing to search for.

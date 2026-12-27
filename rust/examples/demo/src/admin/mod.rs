@@ -3,7 +3,6 @@ pub mod assistant;
 pub mod auth;
 pub mod backup;
 pub mod blocks;
-pub mod components;
 pub mod dashboard;
 pub mod health;
 pub mod navigation;
@@ -23,8 +22,6 @@ use halogen::accounts::{AppAuthentication, EmailAuthentication, MultiFactorAuthe
 use halogen::ai::Mcp;
 use halogen::api::Api;
 use halogen::assistant::Assistant;
-use halogen::csp::Directive;
-use halogen::custom::{CustomColumn, CustomEntry, CustomField};
 use halogen::form::FormDefaults;
 use halogen::widgets::CustomWidget;
 use halogen::{
@@ -32,6 +29,7 @@ use halogen::{
     ResourcePage, SubNavigationPosition, ThemeColor, ability,
 };
 use halogen_forge_theme::Forge;
+use halogen_maps::Maps;
 use halogen_redirects::Redirects;
 use halogen_translatable::Translatable;
 use laravel::http::StatusCode;
@@ -40,7 +38,6 @@ use laravel::time::ToSpan;
 
 use self::actions::{ClearMyDrafts, ResetDemo};
 use self::auth::StaffLogin;
-use self::components::{LocationColumn, LocationEntry, MapPicker};
 use self::navigation::{Desk, WebsiteCluster};
 use self::pages::{EditPublicationProfilePage, PurgeCache, RegisterPublicationPage};
 use self::resources::{PostResource, Shelf};
@@ -290,12 +287,7 @@ pub fn panel() -> Panel<User> {
         // its manifest, and the theme that Tailwind compiles from its components' utilities; the repository keeps both
         // built. The module lists what its `halogen-extensions.ts` registers, and the boot fails on a component that it
         // leaves out.
-        .asset_module(renderer.asset_module().components([
-            MapPicker::COMPONENT,
-            LocationColumn::COMPONENT,
-            LocationEntry::COMPONENT,
-            NextMeetupData::COMPONENT,
-        ]))
+        .asset_module(renderer.asset_module().components([NextMeetupData::COMPONENT]))
         .theme(renderer.theme())
         .theme_preset::<Forge>()
         // The plugin keeps the old links of the posts, which it lists with its Check a link page in the Website
@@ -320,6 +312,8 @@ pub fn panel() -> Panel<User> {
         // The meetups' photos, which the community team adds to a meetup and the editors keep on a page of the Events
         // desk.
         .plugin_with(photos::plugin())
+        // The venues on OpenStreetMap, where organisers pin them.
+        .plugin::<Maps>()
         // The publication's settings, which the Settings page edits and the website reads, in the plugin's table.
         .plugin::<halogen_settings::Settings>()
         // The issues' preheaders go through Spatie's laravel-translatable, as the rest of the newsroom's code reads them.
@@ -327,9 +321,7 @@ pub fn panel() -> Panel<User> {
         // A writer's covers and content images that wait for a save, so that abandoned drafts can't
         // fill the newsroom's disk.
         .max_pending_upload_bytes(64 * 1024 * 1024)
-        // The venue's map picker draws OpenStreetMap's tiles, and the newsroom's log shows what the strict policy
-        // refused, as when a plugin's update injects a style.
-        .content_security_policy(Directive::ImgSrc, ["https://tile.openstreetmap.org"])
+        // The newsroom's log shows what the strict policy refused, as when a plugin's update injects a style.
         .content_security_policy_report_to_panel()
         // Licensed covers that wait for a save and the subscribers' workbooks stay on the private disk,
         // which the deploy points at a private bucket.

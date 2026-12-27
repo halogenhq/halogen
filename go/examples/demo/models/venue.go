@@ -5,8 +5,6 @@ import (
 
 	"go.laravel.com/db"
 	"go.laravel.com/model"
-	"go.laravel.com/validation"
-	"go.laravel.com/validation/rule"
 
 	"halogenhq.dev/halogen/schema"
 )
@@ -57,20 +55,6 @@ func (a Amenity) Icon() schema.Icon {
 	return ""
 }
 
-// Location is where a venue is on the map.
-type Location struct {
-	Lat float64 `json:"lat"`
-	Lng float64 `json:"lng"`
-}
-
-// Rules refuse half a point, whose other coordinate would read as 0.
-func (l *Location) Rules() validation.Rules {
-	return validation.For(l,
-		rule.Field(&l.Lat, rule.Required),
-		rule.Field(&l.Lng, rule.Required),
-	)
-}
-
 // Venue is a place where the magazine holds its meetups, in Vietnam or
 // Singapore.
 type Venue struct {
@@ -94,10 +78,12 @@ type Venue struct {
 	Details db.JSON[[][2]string] `json:"details" db:",default"`
 	// Photos are the paths of the venue's photos on the public disk, the
 	// first leading.
-	Photos    db.JSON[[]string]  `json:"photos" db:",default"`
-	Location  *db.JSON[Location] `json:"location"`
-	CreatedAt time.Time          `json:"created_at"`
-	UpdatedAt time.Time          `json:"updated_at"`
+	Photos db.JSON[[]string] `json:"photos" db:",default"`
+	// Latitude and Longitude are where the venue is on the map, in degrees.
+	Latitude  *float64  `json:"latitude"`
+	Longitude *float64  `json:"longitude"`
+	CreatedAt time.Time `json:"created_at"`
+	UpdatedAt time.Time `json:"updated_at"`
 
 	Meetups []Meetup `json:"meetups,omitzero" model:"has_many"`
 	// MeetupsCount is how many meetups the venue has hosted or will host,

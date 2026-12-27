@@ -14,7 +14,8 @@ pub fn meetups_nearby() -> UrlAction<Venue> {
         .label("Meetups nearby")
         .icon(Icon::Radar)
         .url_with(|venue: &Venue| {
-            let near = FilterValue::from_json(&json!({ "place": venue.location?, "km": 50 }))?;
+            let near = json!({ "latitude": venue.latitude?, "longitude": venue.longitude?, "km": 50 });
+            let near = FilterValue::from_json(&near)?;
             ListUrl::<MeetupResource>::new().filter_named("near", near).url().ok()
         })
 }

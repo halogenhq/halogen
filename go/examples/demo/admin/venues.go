@@ -5,6 +5,8 @@ import (
 	"strconv"
 	"time"
 
+	maps "github.com/halogenhq/halogen-maps/go"
+
 	"halogenhq.dev/halogen"
 	"halogenhq.dev/halogen/action"
 	"halogenhq.dev/halogen/ai"
@@ -64,9 +66,7 @@ func Venues(meetups *Resource[models.Meetup]) *Resource[models.Venue] {
 					KeyLabel("Detail").
 					ValueLabel("Value").
 					ColumnSpanFull(),
-				entries.NewCustomEntry(&v.Location, "LocationEntry").
-					Props(LocationAt(16)).
-					ColumnSpanFull(),
+				venuePlace().Entry("place").ColumnSpanFull(),
 				// How busy a venue is, counted by the query that finds it.
 				entries.NewCountTextEntry(&v.Meetups).Label("Meetups booked").Numeric(0),
 				// The months when it is busy, which an organizer plans around.
@@ -111,7 +111,7 @@ func Venues(meetups *Resource[models.Meetup]) *Resource[models.Venue] {
 						// its venues hold together.
 						table.NewTextColumn(&v.Capacity).Numeric(0).Suffix(" seats").Sortable().Summarize(table.NewSum()),
 					).From(schema.ContainerSizeXS),
-					table.NewPanel(table.NewCustomColumn(&v.Location, "LocationColumn").Props(LocationAt(15))).Collapsed(),
+					table.NewPanel(venuePlace().Column("place")).Collapsed(),
 				).
 				ResponsiveContentGrid(schema.Responsive[int]{Default: new(1), At: map[schema.ContainerSize]int{schema.ContainerSize3XL: 2, schema.ContainerSize5XL: 3}}).
 				ClientSide()
@@ -133,15 +133,15 @@ func meetupsNearby(meetups *Resource[models.Meetup]) *action.URLAction[models.Ve
 		Label("Meetups nearby").
 		Icon(schema.IconRadar).
 		URLFunc(func(ctx context.Context, venue *models.Venue) (string, error) {
-			if venue.Location == nil {
+			if venue.Latitude == nil || venue.Longitude == nil {
 				return "", nil
 			}
-			at := venue.Location.V
 
 			return widgets.NewListURL(meetups).
 				FilterNamed("near", schema.FilterValue{Fields: map[string]schema.FilterValue{
-					"place": {Fields: map[string]schema.FilterValue{"lat": degrees(at.Lat), "lng": degrees(at.Lng)}},
-					"km":    {Value: "50"},
+					"latitude":  degrees(*venue.Latitude),
+					"longitude": degrees(*venue.Longitude),
+					"km":        {Value: "50"},
 				}}).
 				URL(ctx)
 		})
@@ -240,12 +240,14 @@ func venueForm(v *models.Venue) *form.Form {
 			PanelLayout(schema.PanelLayoutGrid).
 			AppendFiles().
 			ColumnSpanFull(),
-		// Hanoi, where most of the venues are, until the organiser drops a
-		// pin.
-		form.NewCustomField(&v.Location, "MapPicker").
-			Props(MapPickerAt([2]float64{21.0285, 105.8542}, 12)).
-			ColumnSpanFull(),
+		venuePlace().Picker(v).ColumnSpanFull(),
 	).Columns(2)
+}
+
+// A venue's place, whose map starts at Hanoi, where most of the venues are.
+func venuePlace() *maps.Coordinates[models.Venue, *float64] {
+	return maps.NewCoordinates(func(v *models.Venue) (latitude, longitude **float64) { return &v.Latitude, &v.Longitude }).
+		Center(21.0285, 105.8542)
 }
 
 // The meetups held at a venue. Its edit page books another meetup there, and

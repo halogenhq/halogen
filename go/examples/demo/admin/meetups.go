@@ -21,6 +21,7 @@ import (
 	"halogenhq.dev/halogen/schema"
 	"halogenhq.dev/halogen/table"
 
+	maps "github.com/halogenhq/halogen-maps/go"
 	medialibrary "github.com/halogenhq/halogen-media-library/go"
 
 	"demo/models"
@@ -424,7 +425,7 @@ func meetupTable(m *models.Meetup) *table.Table {
 			Label("Near a place").
 			QueryFunc(near).
 			IndicatorsFunc(func(ctx context.Context, n *Near) []*table.Indicator {
-				within := lang.Get(ctx, "Within :km km of :lat, :lng", "km", n.Km, "lat", fmt.Sprint(n.Place.Lat), "lng", fmt.Sprint(n.Place.Lng))
+				within := lang.Get(ctx, "Within :km km of :lat, :lng", "km", n.Km, "lat", fmt.Sprint(*n.Latitude), "lng", fmt.Sprint(*n.Longitude))
 				return []*table.Indicator{table.NewIndicator(within).Removable()}
 			}),
 		topics().Filter[models.User]("topics").Label("Topics"),
@@ -461,15 +462,18 @@ func nextOccurrence(query *model.Builder[models.Meetup], direction table.SortDir
 // Near is the "Near a place" filter's input: a pin on the map, and how far
 // around it the organizer looks.
 type Near struct {
-	Place *models.Location `json:"place"`
-	Km    int32            `json:"km"`
+	Latitude  *float64 `json:"latitude"`
+	Longitude *float64 `json:"longitude"`
+	Km        int32    `json:"km"`
 }
 
 func nearForm(n *Near) *form.Form {
 	return form.New(
-		form.NewCustomField(&n.Place, "MapPicker").
-			Props(MapPickerAt([2]float64{21.0285, 105.8542}, 10)).
-			Required(),
+		maps.NewCoordinates(func(n *Near) (latitude, longitude **float64) { return &n.Latitude, &n.Longitude }).
+			Center(21.0285, 105.8542).
+			Zoom(10).
+			Required().
+			Picker(n),
 		form.NewTextInput(&n.Km).
 			Label("Within").
 			Required().
@@ -487,14 +491,14 @@ func near(_ context.Context, query *model.Builder[models.Meetup], _ *models.User
 	// A degree of latitude is 111.32 km, and one of longitude narrows toward
 	// the poles.
 	north := float64(n.Km) / 111.32
-	east := north / math.Cos(n.Place.Lat*math.Pi/180)
+	east := north / math.Cos(*n.Latitude*math.Pi/180)
 
 	return query.HasWhere("venue", func(venues *model.Builder[models.Venue]) *model.Builder[models.Venue] {
 		return venues.
-			WhereGe("location->lat", n.Place.Lat-north).
-			WhereLe("location->lat", n.Place.Lat+north).
-			WhereGe("location->lng", n.Place.Lng-east).
-			WhereLe("location->lng", n.Place.Lng+east)
+			WhereGe("latitude", *n.Latitude-north).
+			WhereLe("latitude", *n.Latitude+north).
+			WhereGe("longitude", *n.Longitude-east).
+			WhereLe("longitude", *n.Longitude+east)
 	}), nil
 }
 

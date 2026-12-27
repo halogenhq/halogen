@@ -1,6 +1,6 @@
 {
     "$schema": "../case.schema.json",
-    "description": "A filter whose form holds the app's own map picker reads a nested value, `filter[near][place][lat]`, and compares a JSON column's numbers as numbers: a venue's page leads to the meetups within 50 km of it, 700 km from Hanoi reach Da Nang but not Ho Chi Minh City, and a distance, a place, half a place or a coordinate that the form refuses filters nothing.",
+    "description": "A filter whose form holds the Maps plugin's picker reads its two inputs: a venue's page leads to the meetups within 50 km of it, 700 km from Hanoi reach Da Nang but not Ho Chi Minh City, and a distance, a place, half a place or a coordinate that is no number or off the map filters nothing.",
     "persona": "moderator",
     "steps": [
         {
@@ -11,7 +11,7 @@
                 "props": {
                     "actionStates": {
                         "meetups-nearby": {
-                            "url": "http://localhost/admin/forge/meetups?filter%5Bnear%5D%5Bkm%5D=50&filter%5Bnear%5D%5Bplace%5D%5Blat%5D=21.0245&filter%5Bnear%5D%5Bplace%5D%5Blng%5D=105.8532",
+                            "url": "http://localhost/admin/forge/meetups?filter%5Bnear%5D%5Bkm%5D=50&filter%5Bnear%5D%5Blatitude%5D=21.0245&filter%5Bnear%5D%5Blongitude%5D=105.8532",
                             "$etc": true
                         },
                         "$etc": true
@@ -26,8 +26,8 @@
                 "path": "/admin/forge/meetups",
                 "query": {
                     "filter[near][km]": "50",
-                    "filter[near][place][lat]": "21.0245",
-                    "filter[near][place][lng]": "105.8532",
+                    "filter[near][latitude]": "21.0245",
+                    "filter[near][longitude]": "105.8532",
                     "sort": "venue__name"
                 }
             },
@@ -48,7 +48,10 @@
                         "near": [{ "label": "Trong vòng 50 km quanh 21.0245, 105.8532", "removable": true }]
                     },
                     "filterForms": {
-                        "near": { "values": { "km": 50, "place": { "lat": 21.0245, "lng": 105.8532 } }, "optionLabels": {} }
+                        "near": {
+                            "values": { "km": 50, "latitude": 21.0245, "longitude": 105.8532 },
+                            "optionLabels": {}
+                        }
                     },
                     "$etc": true
                 }
@@ -60,8 +63,8 @@
                 "path": "/admin/forge/meetups",
                 "query": {
                     "filter[near][km]": "700",
-                    "filter[near][place][lat]": "21.0245",
-                    "filter[near][place][lng]": "105.8532",
+                    "filter[near][latitude]": "21.0245",
+                    "filter[near][longitude]": "105.8532",
                     "sort": "venue__name"
                 }
             },
@@ -87,7 +90,7 @@
             "request": {
                 "method": "GET",
                 "path": "/admin/forge/meetups",
-                "query": { "filter[near][place][lat]": "21.0245", "filter[near][place][lng]": "105.8532" }
+                "query": { "filter[near][latitude]": "21.0245", "filter[near][longitude]": "105.8532" }
             },
             "response": {
                 "status": 200,
@@ -99,16 +102,8 @@
             "request": {
                 "method": "GET",
                 "path": "/admin/forge/meetups",
-                "query": { "filter[near][km]": "50", "filter[near][place][lat]": "21.0245" }
+                "query": { "filter[near][km]": "50", "filter[near][latitude]": "21.0245" }
             },
-            "response": {
-                "status": 200,
-                "component": "Halogen/Resources/Index",
-                "props": { "records": { "total": 8, "$etc": true }, "filterIndicators": {}, "$etc": true }
-            }
-        },
-        {
-            "request": { "method": "GET", "path": "/admin/forge/meetups", "query": { "filter[near][km]": "50" } },
             "response": {
                 "status": 200,
                 "component": "Halogen/Resources/Index",
@@ -119,7 +114,39 @@
             "request": {
                 "method": "GET",
                 "path": "/admin/forge/meetups",
-                "query": { "filter[near][km]": "50", "filter[near][place][lat]": "NaN", "filter[near][place][lng]": "105.8532" }
+                "query": { "filter[near][km]": "50" }
+            },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Index",
+                "props": { "records": { "total": 8, "$etc": true }, "filterIndicators": {}, "$etc": true }
+            }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/meetups",
+                "query": {
+                    "filter[near][km]": "50",
+                    "filter[near][latitude]": "NaN",
+                    "filter[near][longitude]": "105.8532"
+                }
+            },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Index",
+                "props": { "records": { "total": 8, "$etc": true }, "filterIndicators": {}, "$etc": true }
+            }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/meetups",
+                "query": {
+                    "filter[near][km]": "50",
+                    "filter[near][latitude]": "91",
+                    "filter[near][longitude]": "105.8532"
+                }
             },
             "response": {
                 "status": 200,

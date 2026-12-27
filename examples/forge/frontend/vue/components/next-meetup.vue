@@ -38,7 +38,7 @@ const startsAt = computed(
                 <dd>{{ props.venue ?? props.words.online }}</dd>
             </dl>
             <div class="col-span-full flex flex-col items-start gap-2 pointer-coarse:gap-6 @3xl:col-span-1">
-                <PlaceLink v-if="props.location" :location="props.location" :zoom="15" :open-map="props.words.openMap" />
+                <PlaceLink v-if="props.location" :location="props.location" :open-map="props.words.openMap" />
                 <Link
                     v-if="props.calendarUrl"
                     :href="props.calendarUrl"

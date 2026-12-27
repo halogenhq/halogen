@@ -31,6 +31,7 @@ halogen-backup = { path = "../../../plugins/backup/rust" }
 # The house style of both panels, a crate of the workspace, as an application adds a published theme.
 halogen-forge-theme = { path = "themes/forge" }
 halogen-health = { path = "../../../plugins/health/rust" }
+halogen-maps = { path = "../../../plugins/maps/rust" }
 halogen-media-library = { path = "../../../plugins/media-library/rust" }
 halogen-translatable = { path = "../../../plugins/translatable/rust" }
 halogen-operations = { path = "../../../plugins/operations/rust" }

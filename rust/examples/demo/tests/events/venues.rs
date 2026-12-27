@@ -1,17 +1,15 @@
-//! Venues: the form, whose map picker is a host field with typed props and a typed `Location`, which
-//! "Locate on map" fills from the address through OpenStreetMap; the list's and the View page's location, host components
-//! too, whose props are what their `.schema.json` describes; the View page's logistics, its meetups and the footer widget that counts them; "Schedule a
-//! meetup", the View page's wizard; and the Meetups manager.
+//! Venues: the form, whose map takes a place in two columns, which "Locate on map" fills from the address through
+//! OpenStreetMap; the place in the list and on the View page; the View page's logistics, its meetups and the footer
+//! widget that counts them; "Schedule a meetup", the View page's wizard; and the Meetups manager.
 
 use app::admin::actions::{
     CancelMeetup, CancelMeetupInput, LocateOnMap, NOMINATIM, ScheduleMeetup, ScheduleMeetupInput,
 };
 use app::admin::relation_managers::MeetupsRelationManager;
 use app::admin::resources::{MeetupResource, VenueResource};
-use app::models::{Amenity, Location, Meetup, MeetupKind, Role, User, Venue};
+use app::models::{Amenity, Meetup, MeetupKind, Role, User, Venue};
 use halogen::Status;
 use halogen::action::EditAction;
-use halogen::testing::assert_custom_props;
 use halogen::testing::prelude::*;
 use laravel::db::Json;
 use laravel::http::client;
@@ -52,23 +50,6 @@ async fn saved(name: &str) -> laravel::Result<Venue> {
         .expect("the venue is saved"))
 }
 
-#[test]
-fn the_venues_host_components_receive_what_their_schemas_describe() {
-    let panel = app::admin::panel();
-    assert_custom_props(
-        &panel,
-        "MapPicker",
-        include_str!("../../../../../examples/forge/schemas/map-picker.schema.json"),
-    );
-    for component in ["LocationColumn", "LocationEntry"] {
-        assert_custom_props(
-            &panel,
-            component,
-            include_str!("../../../../../examples/forge/schemas/location.schema.json"),
-        );
-    }
-}
-
 /// The address of a venue in Hanoi, as the form holds it.
 fn address() -> FormData<Venue> {
     FormData::new()
@@ -106,13 +87,8 @@ async fn locate_on_map_pins_the_address_that_openstreetmap_finds(app: Applicatio
         .call_form_action::<VenueResource, LocateOnMap>(address())
         .acting_as_past_challenge(&moderator)
         .await
-        .assert_set(
-            Venue::location,
-            Location {
-                lat: 21.0245,
-                lng: 105.8532,
-            },
-        );
+        .assert_set(Venue::latitude, 21.0245)
+        .assert_set(Venue::longitude, 105.8532);
     http.assert_sent(|request| {
         let url = request.url();
         url.starts_with(NOMINATIM)
@@ -132,8 +108,7 @@ async fn locate_on_map_pins_the_address_that_openstreetmap_finds(app: Applicatio
 async fn locate_on_map_leaves_the_pin_when_openstreetmap_finds_nothing(app: Application) -> laravel::Result<()> {
     let forge = forge().await?;
     let moderator = staff(Role::Moderator).await?;
-    let pinned = Location { lat: 21.0, lng: 105.8 };
-    let venue = create!(Venue::factory() { location: pinned }).await?;
+    let venue = create!(Venue::factory() { latitude: 21.0, longitude: 105.8 }).await?;
 
     let http = client::fake().with("nominatim.openstreetmap.org/*", json!([]));
     app.halogen()
@@ -142,7 +117,8 @@ async fn locate_on_map_leaves_the_pin_when_openstreetmap_finds_nothing(app: Appl
         .record(venue.id)
         .acting_as_past_challenge(&moderator)
         .await
-        .assert_not_set(Venue::location)
+        .assert_not_set(Venue::latitude)
+        .assert_not_set(Venue::longitude)
         .assert_json_path("notification.status", "warning");
 
     app.halogen()
@@ -164,14 +140,9 @@ async fn locate_on_map_leaves_the_pin_when_openstreetmap_finds_nothing(app: Appl
 }
 
 #[laravel::test]
-async fn a_host_field_round_trips_its_value(app: Application) -> laravel::Result<()> {
+async fn a_venues_place_round_trips(app: Application) -> laravel::Result<()> {
     let forge = forge().await?;
     let moderator = staff(Role::Moderator).await?;
-    let location = Location {
-        lat: 10.7731,
-        lng: 106.7009,
-    };
-
     app.halogen()
         .tenant(&forge)
         .store::<VenueResource>(
@@ -181,63 +152,34 @@ async fn a_host_field_round_trips_its_value(app: Application) -> laravel::Result
                 .set(Venue::city, "Ho Chi Minh City")
                 .set(Venue::country_code, "VN")
                 .set(Venue::capacity, 150)
-                .set(Venue::location, location),
+                .set(Venue::latitude, 10.7731)
+                .set(Venue::longitude, 106.7009),
         )
         .acting_as_past_challenge(&moderator)
         .await
         .assert_redirect_contains("/edit");
     let hall = saved("Saigon Assembly Hall").await?;
-    assert_eq!(hall.location, Some(location));
+    assert_eq!((hall.latitude, hall.longitude), (Some(10.7731), Some(106.7009)));
 
     app.halogen()
         .tenant(&forge)
-        .edit::<VenueResource>(hall.id)
+        .view::<VenueResource>(hall.id)
         .acting_as_past_challenge(&moderator)
         .await
         .assert_halogen()
-        .equals("record.location", json!({ "lat": 10.7731, "lng": 106.7009 }));
+        .equals("record.place", json!({ "lat": 10.7731, "lng": 106.7009 }));
 
-    // Clearing the picker stores no location.
     app.halogen()
         .tenant(&forge)
         .update_raw::<VenueResource>(
             hall.id,
-            venue_input("Saigon Assembly Hall", json!({ "location": null })),
+            venue_input("Saigon Assembly Hall", json!({ "latitude": null, "longitude": null })),
         )
         .acting_as_past_challenge(&moderator)
         .await
         .assert_redirect_to(format!("/admin/forge/venues/{}/edit", hall.id));
-    assert_eq!(Venue::find_or_fail(hall.id).await?.location, None);
-    Ok(())
-}
-
-#[laravel::test]
-async fn a_host_field_refuses_a_point_without_both_coordinates(app: Application) -> laravel::Result<()> {
-    let forge = forge().await?;
-    let moderator = staff(Role::Moderator).await?;
-    let pinned = Location {
-        lat: 21.0245,
-        lng: 105.8532,
-    };
-    let loft = create!(Venue::factory() { name: "The Forge Loft", location: pinned }).await?;
-    let edit = app.halogen().tenant(&forge).edit_url::<VenueResource>(loft.id);
-
-    // The picker's text inputs hold one coordinate while the organiser types the other.
-    for point in [
-        json!({ "lat": null, "lng": 105.8532 }),
-        json!({ "lat": 21.0245 }),
-        json!({ "lat": "north", "lng": 105.8532 }),
-        json!([21.0245, 105.8532]),
-    ] {
-        app.halogen()
-            .tenant(&forge)
-            .update_raw::<VenueResource>(loft.id, venue_input("The Forge Loft", json!({ "location": point })))
-            .acting_as_past_challenge(&moderator)
-            .submitted_from(&edit)
-            .await
-            .assert_redirect_back_with_errors(&["location"]);
-    }
-    assert_eq!(Venue::find_or_fail(loft.id).await?.location, Some(pinned));
+    let hall = Venue::find_or_fail(hall.id).await?;
+    assert_eq!((hall.latitude, hall.longitude), (None, None));
     Ok(())
 }
 

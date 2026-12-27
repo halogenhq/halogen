@@ -9,9 +9,7 @@ use app::admin::actions::Approve;
 use app::admin::dashboard::{AdminDashboard, AudienceDashboard, DashboardFilters, RemoveBouncedReaders};
 use app::admin::resources::CommentResource;
 use app::admin::widgets::{AudienceOverview, NewSubscribers, PostsByCategory, WriterFees};
-use app::models::{
-    Category, Comment, CommentStatus, Location, Meetup, Post, Role, Subscriber, SubscriberStatus, User, Venue,
-};
+use app::models::{Category, Comment, CommentStatus, Meetup, Post, Role, Subscriber, SubscriberStatus, User, Venue};
 use halogen::Status;
 use halogen::testing::AssertableHalogenPage;
 use halogen::testing::prelude::*;
@@ -512,11 +510,7 @@ async fn the_next_meetup_shows_with_its_venues_place(app: Application) -> larave
         }),
     );
 
-    let place = Location {
-        lat: 21.0285,
-        lng: 105.8542,
-    };
-    let venue = create!(Venue::factory() { name: "The Hanoi Hub", location: place }).await?;
+    let venue = create!(Venue::factory() { name: "The Hanoi Hub", latitude: 21.0285, longitude: 105.8542 }).await?;
     create!(Meetup::factory() { title: "Rust Hanoi", venue_id: venue.id }).await?;
     create!(Meetup::factory() { title: "Held last month", starts_at: Timestamp::now() - (30 * 24).hours() }).await?;
     create!(Meetup::factory() { title: "Later", starts_at: Timestamp::now() + (60 * 24).hours() }).await?;

@@ -2,6 +2,4 @@
 
 @import '@halogenhq/vue/app.css';
 
-@import 'leaflet/dist/leaflet.css' layer(components);
-
 @source '.';

@@ -40,7 +40,7 @@
             </dl>
             <div class="col-span-full flex flex-col items-start gap-2 pointer-coarse:gap-6 @3xl:col-span-1">
                 {#if props.location}
-                    <PlaceLink location={props.location} zoom={15} openMap={props.words.openMap} />
+                    <PlaceLink location={props.location} openMap={props.words.openMap} />
                 {/if}
                 {#if props.calendarUrl}
                     <Link href={props.calendarUrl} class="relative hit-area underline underline-offset-4">

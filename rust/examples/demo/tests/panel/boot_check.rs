@@ -11,9 +11,9 @@ use std::future::Future;
 use std::panic::{AssertUnwindSafe, catch_unwind};
 
 use app::admin::actions::{ClearMyDrafts, SubmitForReview};
-use app::admin::components::MapPicker;
 use app::admin::panel;
 use app::admin::resources::{IssueResource, PostResource, StaffResource, SubscriberResource};
+use app::admin::widgets::NextMeetupData;
 use app::models::{Category, CategoryPolicy, Post, PostPolicy, Tag, User};
 use app::write::Write;
 use halogen::accounts::social::Provider;
@@ -534,7 +534,7 @@ fn an_option_form_in_a_relation_managers_form_fails_the_boot_naming_its_select()
     assert!(!report.contains("`reviewer_id`"), "{report}");
 }
 
-/// A page with a module that lists the venues' map picker alone, as after a component was registered in
+/// A page with a module that lists the next meetup alone, as after a component was registered in
 /// `halogen-extensions.ts` and left out of the panel's list.
 #[test]
 fn a_component_that_no_asset_module_lists_fails_the_boot() {
@@ -542,7 +542,7 @@ fn a_component_that_no_asset_module_lists_fails_the_boot() {
         .renderer::<React>()
         .custom_page::<StyleGuide>()
         .asset_module(
-            AssetModule::new(React, "/build/halogen-extensions/extensions.js").components([MapPicker::COMPONENT]),
+            AssetModule::new(React, "/build/halogen-extensions/extensions.js").components([NextMeetupData::COMPONENT]),
         );
     assert_eq!(
         boot_report(&panel),
