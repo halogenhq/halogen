@@ -182,6 +182,13 @@ func (t *Table) PageSize(query schema.TableQuery) int {
 	return int(*query.PerPage)
 }
 
+// IsUntouched reports whether query asks for every record in the table's own
+// order.
+func (t *Table) IsUntouched(query schema.TableQuery) bool {
+	return query.Search == nil && len(query.SearchColumns) == 0 && len(query.Filters) == 0 && query.Tab == nil &&
+		query.Group == nil && query.Layout == "" && slices.Equal(query.Sort, t.defaultSort())
+}
+
 func (t *Table) defaultSort() []schema.SortLevel {
 	levels := []schema.SortLevel{}
 	if level := t.Schema.DefaultSort; level != nil {

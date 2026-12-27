@@ -15,11 +15,11 @@ import (
 	"demo/policies"
 )
 
-// Categories is each title's sections, in a tree, found by their slugs in URLs
-// and named by their names, which the list creates and edits in its modal: a
-// list that searches and sorts them by name and counts each section's posts,
-// in the order of the website's menu, which the editors change by dragging a
-// section's row, and the form that names them, nests them and picks their
+// Categories is each title's sections, found by their slugs in URLs and named
+// by their names, which the list creates and edits in its modal: a list that
+// searches and sorts them by name and counts each section's posts, and shows
+// them as the website's menu does, in two levels, where the staff drag a
+// section to its place, and the form that names them, nests them and picks their
 // accents and their icons in the website's menu. Sections under different
 // parents may share a name, as News › Releases and Events › Releases do, so
 // only the top-level ones need their own; the slug is the section's URL on the
@@ -93,6 +93,8 @@ func Categories() *Resource[models.Category] {
 				table.NewSparklineColumn(&c.Posts, func(p *models.Post) **time.Time { return &p.PublishedAt }).Per(schema.IntervalWeek).Last(12).Label("Posts per week"),
 			).ClientSide().
 				DefaultSortBy(table.NewSort(&c.Position, table.SortDirectionAsc)).
-				Reorderable(&c.Position)
+				Reorderable(&c.Position).
+				Tree(&c.Parent).
+				MaxDepth(2)
 		})
 }

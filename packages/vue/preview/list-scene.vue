@@ -21,6 +21,7 @@ const table = computed(() => {
         query,
         groups: props?.groups,
         boardColumns: props?.boardColumns,
+        recordParents: props?.recordParents,
         filterIndicators: props?.filterIndicators,
         summaries: props?.allSummaries && { page: props.pageSummaries, all: props.allSummaries },
         tabCounts: props?.tabCounts,

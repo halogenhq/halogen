@@ -31,6 +31,7 @@ final readonly class ResourcesIndexProps extends WireObject
      * @param  Map<ColumnSummary>|null|Absent  $pageSummaries
      * @param  Map<Map<RecordActionState>>|null|Absent  $recordActions
      * @param  Map<list<IconElement>>|Absent  $recordIconNodes
+     * @param  Map<null|string>|null|Absent  $recordParents
      * @param  Map<null|string>|null|Absent  $recordUrls
      * @param  Map<int|string>|null|Absent  $recordVersions
      * @param  CursorPaginator<int, ResourceRecord>|Paginator<int, ResourceRecord>|Absent  $records
@@ -62,6 +63,7 @@ final readonly class ResourcesIndexProps extends WireObject
         public Map|Absent|null $recordActions = Absent::Property,
         public Map|Absent $recordIconNodes = Absent::Property,
         public RecordModal|Absent|null $recordModal = Absent::Property,
+        public Map|Absent|null $recordParents = Absent::Property,
         public Map|Absent|null $recordUrls = Absent::Property,
         public Map|Absent|null $recordVersions = Absent::Property,
         public CursorPaginator|Paginator|Absent $records = Absent::Property,

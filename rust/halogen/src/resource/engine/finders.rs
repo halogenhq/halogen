@@ -15,6 +15,7 @@ use crate::resource::attributes::attribute_of;
 use crate::resource::{BoxFuture, ErasedRecord, RecordAbility, ResourceFacts, parse_key};
 use crate::schema::CheckboxListOptions;
 use crate::table::option_text;
+use crate::table::tree::Tree;
 use crate::{PanelUser, RecordLink, ResourcePage};
 
 // The record that a URL names by its route key, which the schema advertises as `recordRouteKeyName`. A key that no record
@@ -273,29 +274,51 @@ pub fn find_key<'a>(engine: Box<dyn ResourceEngine + 'a>, name: &'a str, value: 
     })
 }
 
-/// The route key of the record whose key is `key`, and the key of its `parent` in the model's tree,
-/// whatever the resource's query scope. It locks the record until the transaction ends.
-pub fn tree_node<'a>(
-    engine: Box<dyn ResourceEngine + 'a>,
-    parent: &'a str,
-    key: &'a Value,
-) -> BoxFuture<'a, Option<(String, Value)>> {
-    Box::pin(async move {
-        let model = engine.query()?.model();
-        let Some(key) = model.decode_key(key) else {
-            return Ok(None);
+// As many records as a tree select offers.
+const TREE_LIMIT: usize = 1000;
+
+/// Whether the record whose route key is `record`, or one that isn't created yet for none, may sit in `tree` under the
+/// one whose key is `above`, whatever the resource's query scope. It locks each row that it reads until the transaction
+/// ends, so that two saves that move records at once can't close a loop between them.
+pub(crate) async fn tree_takes(
+    engine: &dyn ResourceEngine,
+    tree: Tree,
+    record: Option<&str>,
+    above: &Value,
+) -> laravel::Result<bool> {
+    if record.is_none() && tree.max_depth.is_none() {
+        return Ok(true);
+    }
+    let model = engine.query()?.model();
+    let (mut key, mut ancestors) = (above.clone(), HashSet::new());
+    while let Some(id) = model.decode_key(&key)
+        && ancestors.len() < TREE_LIMIT
+        && ancestors.insert(option_text(&key))
+    {
+        let found = model.query().filter(model.key_column().eq(id)).lock_for_update();
+        let Some(found) = found.first(engine.slug()).await? else {
+            break;
         };
-        let record = model
-            .query()
-            .lock_for_update()
-            .filter(model.key_column().eq(key))
-            .first(engine.slug());
-        let Some(record) = record.await? else {
-            return Ok(None);
-        };
-        let json = model.record().json(&record)?;
-        Ok(Some((model.record().route_key_in(&json)?, json[parent].clone())))
-    })
+        if Some(model.record().route_key_of(&found)?.as_str()) == record {
+            return Ok(false);
+        }
+        key = model.record().attribute(&found, tree.parent)?;
+    }
+    let Some(max_depth) = tree.max_depth else {
+        return Ok(true);
+    };
+    // How many levels start at the record, read no further than one past the most.
+    let mut height = 0_u64;
+    let mut level = match record.and_then(|record| model.parse_route_key(record)) {
+        Some(key) => model.query().filter(model.route_key_column().eq(key)).keys().await?,
+        None => Vec::new(),
+    };
+    while !level.is_empty() && height <= max_depth {
+        height += 1;
+        let under = model.query().filter(model.column(tree.parent).is_in(level));
+        level = under.lock_for_update().keys().await?;
+    }
+    Ok(ancestors.len() as u64 + height.max(1) <= max_depth)
 }
 
 /// `record` as the wire holds it.

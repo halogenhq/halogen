@@ -16,6 +16,7 @@ use Halogen\Files\HoldsFiles;
 use Halogen\Form\ChoosesRecords;
 use Halogen\Form\Field;
 use Halogen\Form\ListField;
+use Halogen\Form\TreeSelect;
 use Halogen\Http\ListSearch;
 use Halogen\Relations\ManagedResource;
 use Halogen\Resource;
@@ -169,6 +170,10 @@ final readonly class TableProblems
         } elseif ($resource->lens() === null && self::hasReorderHook($resource)) {
             $this->check->problems[] = DeclarationCheck::at($resource)." has a reorder hook, but its table isn't reorderable: make it reorderable(), or drop beforeReorder() and afterReorder().";
         }
+        $tree = $table->nesting();
+        if ($tree !== null) {
+            $this->tree($at, $resource, $table, $tree);
+        }
         if ($resource instanceof ManagedResource) {
             if (! $resource->isNested() && ($written !== [] || $table->position !== null)) {
                 $this->check->problems[] = "{$at}: a relation manager has no cell that writes, no board, no calendar and no order of its own. Edit its records with an action.";
@@ -183,6 +188,21 @@ final readonly class TableProblems
             } elseif ($choosesRecords && ! ($field instanceof ChoosesRecords && $field->relatedRecords() !== null)) {
                 $this->check->problems[] = "{$at}: {$what} chooses a related record for [{$name}], and the form's field doesn't.";
             }
+        }
+    }
+
+    /** @param \Halogen\Resource<Model> $resource */
+    private function tree(string $at, Resource $resource, Table $table, Tree $tree): void
+    {
+        $this->named($resource, "{$at}: tree()", $tree->column());
+        if ($resource->lens() !== null || $resource instanceof ManagedResource && ! $resource->isNested()) {
+            $this->check->problems[] = "{$at}: tree() needs every record of the resource, and a lens and a relation manager have some of them. Show the tree in the resource's own table.";
+
+            return;
+        }
+        $isChosen = fn (Field $field): bool => $field instanceof TreeSelect && $field->name() === $tree->parent && $field->relatedRecords()->settings->ignoresRecord && $field->writesOn(Operation::Edit);
+        if ($table->position !== null && ! array_any($resource->resolveForm()->fields, $isChosen)) {
+            $this->check->problems[] = "{$at}: a move in the tree writes [{$tree->parent}] through the form's field of that column. Add TreeSelect::relationship() with ignoreRecord() to the form.";
         }
     }
 

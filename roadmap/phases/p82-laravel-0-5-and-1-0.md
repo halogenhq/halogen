@@ -13,7 +13,7 @@
 | T82.1 | **`main` on the 0.5.0 tags,** in both languages, the examples and the frameworks' skills in `.agents/skills`. | `rust/Cargo.toml`, `rust/Cargo.lock`, the five `go.mod` files | done |
 | T82.2 | **`main` at `0.6.0-dev.0`** (D81), from the branch `build/0.6.0-dev`. | the manifests | done |
 | T82.3 | **Go's previous and next record on MySQL and MariaDB.** Every record answers the same place and neighbours in a list sorted by a date or a relationship. It fails the nightly round, and no release has it. | `go/internal/bind/neighbours.go` | done |
-| T82.4 | **The Rust assistant on Halogen's own clients,** as 0.5 has them, for [the bugs of 0.5.0's SDK](p56-generative-ui-and-assistant.md#the-provider-layer). The clients go once a release passes each case there. | `rust/halogen/src/assistant` | done |
+| T82.4 | **The Rust assistant on Halogen's own clients,** as 0.5 has them, for [what the SDK lacks](p56-generative-ui-and-assistant.md#the-provider-layer). The clients go once a release passes each case there. 0.7.0 doesn't: a refusal on Chat Completions is an empty answer. | `rust/halogen/src/assistant` | done |
 | T82.5 | **Halogen's own mails in the reader's language:** the sign-in code, the email change and a discussion's notice, whose title is worded on delivery. | the mails and notifications of both languages | done |
 | T82.6 | **Go's queue carries the language.** `Locale` in `go/origin.go` goes once an empty language no longer stands for something else. | `go/origin.go` | dropped: Laravel's queue fake runs a job without its payload, and an empty `Locale` says that no request started the work |
 | T82.7 | **The 0.6 upgrade guide as one account,** in the order in which a reader meets each change. | `docs/prologue/upgrade/0-6.md` | done |
@@ -61,7 +61,7 @@ These change nothing in Halogen: a route's constraint decides whether the route 
 | Forwarded headers | `trust_forwarded_headers`, `m.TrustedHeaders` | none of Halogen's. The panel reads the scheme, host and address that Laravel resolved |
 | A message that can't be delivered | `queue::Refused` (rust#1410) | none of Halogen's, which has no mail transport and no notification channel |
 | Pauses in tests | `task::fake_sleep` (rust#1454) | not used. Halogen's unit tests pause Tokio's clock, and The Forge's sleeps wait for real tasks |
-| AI clients | the AI SDKs | stay in 0.8. 0.7.0 of both SDKs names a refusal and reports a stream that was cut off, so the minor after 0.8 runs them through `conformance/assistant` |
+| AI clients | the AI SDKs | stay. 0.7.0 of both SDKs reports a stream that was cut off, and neither passes every case of `conformance/assistant` ([what each lacks](p56-generative-ui-and-assistant.md#the-provider-layer)) |
 
 ## The day of 1.0's tag
 

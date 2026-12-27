@@ -101,10 +101,12 @@ export function rowRules({
 }
 
 // A row of every column would scroll sideways on a phone, so there each record is a card, unless the table opts out,
-// and a table with a columns layout lays its records out as cards at every width.
+// and a table with a columns layout lays its records out as cards at every width. A tree keeps its rows, whose indent
+// shows what is under what.
 export function showsCards(resource: Pick<Resource, 'table'>, narrow: boolean): boolean {
     return (
-        (resource.table.columnsLayout ?? []).length > 0 || (narrow && resource.table.withoutStackedOnMobile !== true)
+        (resource.table.columnsLayout ?? []).length > 0 ||
+        (narrow && resource.table.withoutStackedOnMobile !== true && !resource.table.tree)
     );
 }
 

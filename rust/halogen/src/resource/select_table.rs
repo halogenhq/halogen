@@ -63,6 +63,7 @@ fn only_choosing(table: &mut schema::Table) {
     table.polling_interval = None;
     table.polling_toggle = false;
     table.reorderable = false;
+    table.tree = None;
 }
 
 #[cfg(test)]
@@ -82,6 +83,7 @@ mod tests {
         let mut table = schema::Table {
             searchable: true,
             reorderable: true,
+            tree: Some(schema::TableTree::default()),
             polling_interval: Some(30_000),
             record_actions: vec![schema::Action::default().into()],
             filters: vec![filter("TrashedFilter", "trashed"), filter("SelectFilter", "status")],

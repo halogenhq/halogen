@@ -82,6 +82,7 @@ type ResourcesIndex struct {
 	RecordActions       *inertia.Prop                       `json:"recordActions,omitzero"`
 	RecordIconNodes     *inertia.Prop                       `json:"recordIconNodes,omitzero"`
 	RecordModal         *inertia.Prop                       `json:"recordModal,omitzero"`
+	RecordParents       *inertia.Prop                       `json:"recordParents,omitzero"`
 	RecordURLs          *inertia.Prop                       `json:"recordUrls,omitzero"`
 	RecordVersions      *inertia.Prop                       `json:"recordVersions,omitzero"`
 	Records             *inertia.Prop                       `json:"records,omitzero"`

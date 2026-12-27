@@ -124,7 +124,11 @@ func (pg *resourcePages) index(r *web.Request) *web.Response {
 			if err != nil {
 				return schema.Nullable[schema.RecordVersions]{}, err
 			}
-			return pg.recordVersions(r, read.listing.Rows, read.bulkActions, hasEditableCells(table))
+			moves, err := resource.movesInTree(r)
+			if err != nil {
+				return schema.Nullable[schema.RecordVersions]{}, err
+			}
+			return pg.recordVersions(r, read.listing.Rows, read.bulkActions, moves || hasEditableCells(table))
 		})
 	}
 	if hasFilterForms(seen.list) {
@@ -161,7 +165,7 @@ func (pg *resourcePages) index(r *web.Request) *web.Response {
 			return read.recordURLs, err
 		})
 	}
-	pg.listProps(query, rows, &page, lazyLoaded)
+	pg.listProps(table, query, rows, &page, lazyLoaded)
 	page.RecordIconNodes = loadedAfterPage(lazyLoaded, func(context.Context) (schema.IconNodes, error) {
 		read, err := rows()
 		return recordIconNodes(read.listing.CellIcons, read.recordActions), err
@@ -1085,7 +1089,7 @@ func (pg *resourcePages) viewURL(r *web.Request, can []schema.RecordAbility, key
 	return &location, nil
 }
 
-// Every row's version where the table writes cells, or else that of each row that allows a bulk action which requires it.
+// Every row's version where the table writes cells or moves its rows in a tree, or else that of each row that allows a bulk action which requires it.
 func (pg *resourcePages) recordVersions(r *web.Request, rows []any, allowed schema.BulkActionNames, editable bool) (schema.Nullable[schema.RecordVersions], error) {
 	var versioned []string
 	for _, action := range bind.Actions(pg.placed(placeToolbar)) {
