@@ -21,8 +21,8 @@ const ACTIVE: &str = "halogen.active";
 
 const ENDED: &str = "halogen.idle_logout";
 
-// Where Laravel's session guard keeps its user. One whom the application logs in for each request isn't there, as a
-// test's or a request guard's.
+// Where Laravel's session guard keeps its user. One whom the application logs in for each request, as a test does,
+// isn't there, and is never idle.
 const GUARD: &str = "_auth.web";
 
 #[derive(Clone)]
@@ -52,18 +52,16 @@ pub(crate) async fn check<U: PanelUser>(panel: &AnyPanel<U>, request: Request) -
         return Ok(request);
     };
     let session = request.session()?.clone();
+    if !session.has(GUARD) {
+        return Ok(request);
+    }
     let id = at_the_keyboard(&session, &user)?;
     let active_at = active_at::<U>(&session, &id);
     let is_activity = !is_session_read_only(&request) && !request.prefetch();
     let limit = panel.auth.idle_timeout;
     let Some(limit) = limit.filter(|limit| active_at.is_none_or(|at| since(at) >= *limit)) else {
         if is_activity && active_at.is_some() {
-            let active = Confirmed {
-                user: id,
-                user_type: Some(marks::declared::<U>().to_owned()),
-                at: now(),
-            };
-            session.put(&marks::key::<U>(ACTIVE), active);
+            put_active::<U>(&session, id);
         }
         return Ok(request);
     };
@@ -85,6 +83,23 @@ pub(crate) async fn check<U: PanelUser>(panel: &AnyPanel<U>, request: Request) -
         .await;
     }
     Ok(request)
+}
+
+// An impersonation puts its user in the session. An impersonator whom the application logs in for each request has no
+// login there to count from.
+pub(crate) fn start_impersonation<U: PanelUser>(session: &Session, impersonator: Value) {
+    if !session.has(GUARD) {
+        put_active::<U>(session, impersonator);
+    }
+}
+
+fn put_active<U: PanelUser>(session: &Session, id: Value) {
+    let active = Confirmed {
+        user: id,
+        user_type: Some(marks::declared::<U>().to_owned()),
+        at: now(),
+    };
+    session.put(&marks::key::<U>(ACTIVE), active);
 }
 
 // Of a login that `check` let through.
@@ -118,7 +133,7 @@ fn active_at<U: PanelUser>(session: &Session, id: &Value) -> Option<i64> {
     };
     let active = at(session.get(&marks::key::<U>(ACTIVE)));
     let logged_in = at(marks::get::<U, Confirmed>(session, LOGGED_IN));
-    active.max(logged_in).or_else(|| (!session.has(GUARD)).then(now))
+    active.max(logged_in)
 }
 
 // The one who acts as another, or the user themselves.

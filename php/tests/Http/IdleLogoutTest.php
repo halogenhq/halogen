@@ -124,8 +124,9 @@ it('counts from the login on a page of the application', function () {
     get('/lounge/patrons')->assertRedirect('/lounge/login');
 });
 
-it('counts from the first request of a user whom a test acts as', function () {
+it('never logs out a user whom a test acts as', function () {
     actingAs(Patron::join());
+    get('/lounge/patrons')->assertOk();
     travel(3)->hours();
     get('/lounge/patrons')->assertOk();
     assertAuthenticated();

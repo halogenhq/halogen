@@ -7,7 +7,7 @@ use serde_json::Value;
 
 use crate::PanelId;
 use crate::accounts::impersonation::Impersonation;
-use crate::accounts::{HasImpersonation, impersonation, user_param};
+use crate::accounts::{HasImpersonation, idle, impersonation, user_param};
 use crate::events::{ImpersonationStarted, ImpersonationStopped, dispatch_security};
 use crate::http::handlers::dashboard;
 use crate::http::throttle;
@@ -81,6 +81,7 @@ pub(crate) async fn store<U: HasImpersonation, I: PanelId>(
     };
     access.authorize()?;
 
+    idle::start_impersonation::<U>(&session, actor.clone());
     auth.login(&user).await?;
     impersonation::begin(&panel, &session, &impersonator, &user).await?;
     dispatch_security(ImpersonationStarted {

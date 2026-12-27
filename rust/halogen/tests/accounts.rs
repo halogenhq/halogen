@@ -960,8 +960,13 @@ async fn an_idle_timeout_counts_from_a_login_that_the_application_records(app: A
 #[laravel::test(app = with_an_idle_timeout)]
 async fn a_member_whom_a_test_acts_as_is_never_idle(app: Application) {
     let ada = Member::new(1, "ada");
-    app.travel(3.hours());
-    app.get("/admin").acting_as(&ada).await.assert_ok();
+    let page = app.get("/admin").acting_as(&ada).await;
+    app.travel(20.minutes());
+    app.get("/admin")
+        .acting_as(&ada)
+        .with_cookies_from(&page)
+        .await
+        .assert_ok();
 }
 
 #[laravel::test(app = create)]
