@@ -128,6 +128,10 @@ A table grows on any day, so this is advice only: `--strict` still succeeds. The
 Some settings are fine while you develop but not in production. The command reports these:
 
 :::rust
+- `APP_DEBUG` is on, so an error can show details of your application to anyone. Set it to `false`.
+- The cache store is `discard`, which keeps nothing. Failed logins aren't counted, and a queued action says that it didn't run, even when it did. Set `CACHE_STORE` to a store that your servers share, such as `database`.
+- The mailer is `log`, so nobody gets the panel's emails, such as a link to reset a password. The command only reports this if your panel sends emails.
+- The panel serves [AI apps](../ai-and-api/mcp-server.md) or [OAuth](../ai-and-api/oauth.md), and `APP_URL` has no `https`. Apps connect at that address alone.
 - The queue uses `sync`, or the session is kept in a cookie. [Choose others](deployment.md#setting-the-environment).
 - The private disk may be public. Read about [private files](queues-and-files.md#files).
 - The browser's history isn't encrypted. Read about [the history](security.md#protecting-the-browsers-history).
@@ -137,7 +141,12 @@ Some settings are fine while you develop but not in production. The command repo
 :::
 
 :::go
+- `APP_DEBUG` is on, so an error can show details of your application to anyone. Set it to `false`.
+- The cache store is `discard`, which keeps nothing. Failed logins aren't counted, and a queued action says that it didn't run, even when it did. Set `CACHE_STORE` to a store that your servers share, such as `database`.
+- The mailer is `log`, so nobody gets the panel's emails, such as a link to reset a password. The command only reports this if your panel sends emails.
+- The panel serves [AI apps](../ai-and-api/mcp-server.md) or [OAuth](../ai-and-api/oauth.md), and `APP_URL` has no `https`. Apps connect at that address alone.
 - The queue uses `sync`, or the session is kept in a cookie. [Choose others](deployment.md#setting-the-environment).
+- The application is built with another minor of Laravel than Halogen runs on. [Upgrade the two together](../prologue/upgrade/index.md).
 - The private disk may be public. Read about [private files](queues-and-files.md#files).
 - The browser's history isn't encrypted. Read about [the history](security.md#protecting-the-browsers-history).
 - A resource sends [whole records](security.md#sending-whole-records).
@@ -145,15 +154,17 @@ Some settings are fine while you develop but not in production. The command repo
 :::
 
 :::php
+- `APP_DEBUG` is on, so an error can show details of your application to anyone. Set it to `false`.
+- The cache store is `array` or `null`, which keeps nothing. Failed logins aren't counted, and a queued action says that it didn't run, even when it did. Set `CACHE_STORE` to a store that your servers share, such as `database`.
+- The mailer is `log` or `array`, so nobody gets the panel's emails, such as a link to reset a password. The command only reports this if your panel sends emails.
+- The panel serves [AI apps](../ai-and-api/mcp-server.md) or [OAuth](../ai-and-api/oauth.md), and `APP_URL` has no `https`. Apps connect at that address alone.
 - The queue uses `sync`, or the session is kept in a cookie. [Choose others](deployment.md#setting-the-environment).
 - The application has no cache of its configuration, events, routes or panels, so each request builds them again. Run `php artisan optimize` [in each release](deployment.md#building-the-application).
-- The mailer is `log` or `array`, so nobody gets the panel's emails, such as a link to reset a password.
 - The scripts in `public/vendor` belong to another release. Run `php artisan vendor:publish --tag=halogen-assets --force`.
 - The files for [server rendering](performance.md#server-rendering) belong to an older release. Run `php artisan halogen:ssr` and restart Node.
 - The panel keeps its private files on a public disk, or `allowPublicFilesDisk` lets it. Read about [private files](queues-and-files.md#files).
 - The browser's history isn't encrypted. Read about [the history](security.md#protecting-the-browsers-history).
 - An import can't read [Excel workbooks](../resources/importing.md#reading-excel-workbooks), because OpenSpout is missing or too old. It still reads CSV files.
-- The panel serves [AI apps](../ai-and-api/mcp-server.md) or [OAuth](../ai-and-api/oauth.md), and `APP_URL` has no `https`. Apps connect at that address alone.
 
 On your own machine, where `APP_ENV` is `local`, it also checks that PHPStan can find a wrong column in your resources. It reports a missing [Larastan](../getting-started/installation.md), a level below 5, and settings without `parseModelCastsMethod`. Each message says what to run or to change, and `--strict` fails until you do. A release installs no development packages, so the command doesn't look for them there.
 :::
@@ -233,14 +244,17 @@ Laravel answers `/up` as soon as the application runs. If your load balancer sho
 | Status | When |
 |---|---|
 | `204` | The panel can work. |
-| `503` | A table or a column that the panel reads is missing, or the disk can't be written to. |
-| `500` | The database can't be checked. |
+| `503` | The database doesn't answer, a table or a column that the panel reads is missing, or the disk can't be written to. |
 
 It also answers `503` during [maintenance](deployment.md#pausing-the-panel). Other findings, such as a missing index, don't change the status. A slow list therefore never takes your servers out of the load balancer.
 
 The route needs no login, and its answer doesn't say what is wrong. Run the command to see that.
 
-The checks read the structure of your tables, never their rows, and write a file. The route accepts six requests a minute from one address. Ask it during a release, and use `/up` for a check every few seconds.
+Your load balancer may ask as often as it likes. The checks read the structure of your tables, never their rows, and write a small file. Each server runs them at most once every ten seconds, and answers with the last result in between. After you fix a problem, the route may therefore need ten seconds to notice. Maintenance is checked on every request.
+
+:::php
+Each server keeps the result in Laravel's `file` cache store, whichever store your application uses. The route still works when the cache that your servers share is down.
+:::
 
 ## Tracing requests [#observability]
 
