@@ -109,12 +109,12 @@ test('a relation manager’s tabs and switches line up with its table', async ({
     );
 });
 
-test('a form’s buttons line up with its fields and its headings', async ({ page }) => {
+test('a form’s buttons line up with its cards and its headings', async ({ page }) => {
     await page.goto('/admin/forge/venues/1/edit');
     await apart(
         'the bar under the form',
         async () => (await box(page.getByRole('button', { name: 'Save changes' }))).start,
-        async () => (await box(page.getByLabel(/^Name/).first())).start,
+        async () => (await box(page.locator('form [data-slot="card"]').first())).start,
     );
 
     await page.goto('/admin/forge/posts/1/edit');

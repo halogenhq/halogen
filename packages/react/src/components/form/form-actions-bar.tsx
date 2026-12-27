@@ -15,7 +15,7 @@ export function FormActionsBar({
     children,
 }: {
     sticky: boolean;
-    // The card's of a `sticky` bar.
+    // The row's of a `sticky` bar.
     className?: string;
     children: ReactNode;
 }) {
@@ -101,7 +101,7 @@ export function FormStatus({ saving, failure, errors, isDirty, saved, onRetry, o
         <div
             data-form-status=""
             // Without a status it takes no line of a phone's bar, and its live region stays.
-            className="ms-auto flex items-center gap-2 text-sm text-muted-foreground max-sm:order-first max-sm:basis-full max-sm:has-[>[role=status]:only-child:empty]:absolute [&_svg]:size-4 [&_svg]:shrink-0"
+            className="flex items-center gap-2 text-sm text-muted-foreground sm:ms-2 max-sm:order-first max-sm:basis-full max-sm:has-[>[role=status]:only-child:empty]:absolute [&_svg]:size-4 [&_svg]:shrink-0"
         >
             <div
                 role="status"

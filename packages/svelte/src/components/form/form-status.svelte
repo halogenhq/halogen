@@ -44,7 +44,7 @@
 <!-- Without a status it takes no line of a phone's bar, and its live region stays. -->
 <div
     data-form-status=""
-    class="ms-auto flex items-center gap-2 text-sm text-muted-foreground max-sm:order-first max-sm:basis-full max-sm:has-[>[role=status]:only-child:empty]:absolute [&_svg]:size-4 [&_svg]:shrink-0"
+    class="flex items-center gap-2 text-sm text-muted-foreground sm:ms-2 max-sm:order-first max-sm:basis-full max-sm:has-[>[role=status]:only-child:empty]:absolute [&_svg]:size-4 [&_svg]:shrink-0"
 >
     <div
         role="status"

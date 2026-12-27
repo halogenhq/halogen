@@ -11,7 +11,7 @@
         children,
     }: {
         sticky: boolean;
-        // The card's of a `sticky` bar.
+        // The row's of a `sticky` bar.
         class?: string;
         children: Snippet;
     } = $props();
