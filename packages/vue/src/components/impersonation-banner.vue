@@ -25,7 +25,7 @@ async function stop(url: string) {
     <Banner
         v-if="auth.impersonation && auth.user"
         tone="warning"
-        class="rounded-none border-x-0 border-t-0 px-4 sm:px-6 xl:px-8"
+        class="rounded-none border-x-0 border-t-0 px-4 sm:px-6 xl:px-8 print:hidden"
     >
         {{ t('auth.impersonation.banner', { name: auth.user.name }) }}
         <template #actions>

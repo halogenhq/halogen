@@ -220,7 +220,7 @@ const pinnedTint = (row: ListRow) => rows.tint(row.original, rowIndexes.get(row.
         <div
             v-if="bar?.shows()"
             ref="cover"
-            :class="cn('flex border-b px-3 has-[>:empty]:hidden', HEAD_SURFACE, headless ? 'h-10' : COVER)"
+            :class="cn('flex border-b px-3 has-[>:empty]:hidden print:hidden', HEAD_SURFACE, headless ? 'h-10' : COVER)"
         >
             <div :ref="setBar" class="flex min-w-0 flex-1" />
         </div>

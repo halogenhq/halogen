@@ -1,0 +1,179 @@
+/*
+ * A page on paper: what the user reads, without the shell around it or a control that paper can't press. The browser's
+ * own header and footer name the page, its address and the sheet. Outside the layers, over the utilities. Each
+ * renderer's `initializeAppearance` prints a dark panel light, since a panel's colours and a host's theme write `.dark`
+ * rules of their own.
+ */
+@media print {
+    [data-slot='sidebar'],
+    [data-halogen-topbar],
+    [data-halogen-breadcrumbs],
+    [data-halogen-sub-navigation] > nav,
+    [data-halogen-environment],
+    [data-section-links],
+    [data-slot='page-actions'],
+    [data-page-actions-bar],
+    [data-sticky-action-bar],
+    [data-action-progress],
+    [data-slot='list-card-band'],
+    [data-slot='pagination'],
+    [data-halogen-table] [data-slot='select-trigger'],
+    [data-halogen-stat] [data-slot='select-trigger'],
+    [data-halogen-form] [role='toolbar'],
+    [data-slot='button']:not([data-halogen-table] table *),
+    [data-halogen-button],
+    [data-halogen-tab][data-halogen-state='inactive'],
+    /* What lies over the page: a menu, a tooltip, a dialog, a toast. */
+    body > [data-slot] {
+        display: none;
+    }
+
+    /* The page's own ground is the paper. */
+    body,
+    [data-slot='sidebar-wrapper'],
+    [data-slot='sidebar-inset'] {
+        min-height: 0;
+        margin: 0;
+        background: none;
+        box-shadow: none;
+    }
+
+    *,
+    ::before,
+    ::after {
+        transition: none !important;
+    }
+
+    /*
+     * A list shows every column whole. Its text wraps, and a browser shrinks a page that is still too wide for the
+     * sheet, which a box that cuts or scrolls would keep from it.
+     */
+    [data-slot='sidebar-inset'],
+    [data-slot='sidebar-inset'] > *,
+    [data-slot='sidebar-inset'] > * > *,
+    [data-halogen-table],
+    [data-halogen-table] :is([data-slot='card'], [data-halogen-density], [data-slot='table-container']) {
+        overflow: visible;
+    }
+
+    [data-halogen-table] [data-slot='card'] {
+        background: none;
+        box-shadow: none;
+    }
+
+    [data-halogen-table] [data-slot='card-footer'] {
+        border: none;
+        background: none;
+    }
+
+    /* A flex or grid item keeps the height it had before its table repeated the names of the columns on a sheet. */
+    :is([data-halogen-widget], [data-halogen-widget] > *, [data-halogen-table], [data-halogen-table] *):has(table) {
+        display: block;
+        height: auto;
+    }
+
+    [data-halogen-table] table {
+        --cell-padding: calc(var(--spacing) * 1.5);
+        --text-sm: var(--text-xs);
+        font-size: var(--text-xs);
+
+        & :is(th, td) {
+            position: static;
+            width: auto !important;
+            translate: none;
+            white-space: normal;
+        }
+
+        & [scope='row'] {
+            min-width: calc(var(--spacing) * 40);
+        }
+
+        /* A sheet repeats the names of the columns, but in Chromium not what is positioned or a button's box in them. */
+        & thead * {
+            position: static;
+        }
+
+        & thead button {
+            display: contents !important;
+        }
+
+        & thead button > svg {
+            display: inline;
+            margin-inline: var(--spacing);
+        }
+
+        & :is(thead .opacity-0, td button > svg) {
+            display: none;
+        }
+
+        & thead {
+            break-after: avoid;
+        }
+
+        & tbody > tr:first-child {
+            break-before: avoid;
+        }
+
+        /* Its ground would cover the rule above it. */
+        & tbody [data-pinned] {
+            background: none;
+        }
+
+        /* The sums end the last sheet alone. */
+        & tfoot {
+            display: table-row-group;
+        }
+
+        & [data-pinned]::after {
+            display: none;
+        }
+
+        /* The columns of checkboxes, handles and actions close up. The cells stay, for the rows that span them. */
+        & :is([data-halogen-table-cell=''], thead th:not([data-column], [colspan]), td:empty) {
+            min-width: 0;
+            padding: 0;
+
+            & > * {
+                display: none;
+            }
+        }
+    }
+
+    :is(.truncate, [class*='line-clamp-']):not([data-halogen-badge], [data-halogen-badge] *) {
+        overflow: visible;
+        max-width: none !important;
+        white-space: normal;
+        -webkit-line-clamp: none;
+    }
+
+    /* A chart keeps the size that it was drawn in, which its `viewBox` scales to the sheet. */
+    [data-slot='chart'] :is(div:has(svg), svg[viewBox]) {
+        width: 100% !important;
+    }
+
+    /* A colour that says something prints, where the browser would save the ink. */
+    [data-halogen-widget],
+    [data-halogen-badge],
+    [data-slot^='progress'],
+    [data-slot='switch'],
+    [data-slot='checkbox'],
+    [data-slot='radio'] {
+        print-color-adjust: exact;
+    }
+
+    tr,
+    [data-slot='chart'],
+    [data-slot='field']:not(:has([data-slot='field'])),
+    [data-halogen-stat] {
+        break-inside: avoid;
+    }
+
+    h1,
+    h2,
+    h3,
+    h4,
+    [data-slot='card-header'],
+    [data-halogen-tabs] {
+        break-after: avoid;
+    }
+}

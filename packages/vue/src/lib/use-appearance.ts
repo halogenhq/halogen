@@ -1,3 +1,4 @@
+import { isPrinting, watchPrint } from '@halogenhq/core';
 import { readonly, ref, type Ref } from 'vue';
 
 export type Appearance = 'light' | 'dark' | 'system';
@@ -25,7 +26,7 @@ function setCookie(name: string, value: string) {
 // The browser's chrome takes the panel's theme color.
 function apply() {
     const system = systemDark().matches;
-    const dark = current.value === 'dark' || (current.value === 'system' && system);
+    const dark = !isPrinting() && (current.value === 'dark' || (current.value === 'system' && system));
     document.documentElement.classList.toggle('dark', dark);
     setCookie(SCHEME_COOKIE, system ? 'dark' : 'light');
     const themeColor = document.querySelector<HTMLMetaElement>('meta[name="theme-color"]');
@@ -40,6 +41,7 @@ export function initializeAppearance() {
     current.value = isAppearance(rendered) ? rendered : 'system';
     apply();
     systemDark().addEventListener('change', apply);
+    watchPrint(apply);
 }
 
 function updateAppearance(appearance: Appearance) {

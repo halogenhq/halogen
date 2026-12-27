@@ -14,6 +14,7 @@
 @import './patterns/fields.css';
 @import './patterns/toast.css';
 @import './patterns/safe-area.css';
+@import './patterns/print.css';
 
 @custom-variant dark (&:is(.dark *));
 
