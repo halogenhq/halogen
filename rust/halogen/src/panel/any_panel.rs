@@ -2,7 +2,9 @@ use std::any::TypeId;
 use std::fmt::Display;
 use std::sync::Arc;
 
+use laravel::db::Builder;
 use laravel::http::Request;
+use laravel::model::Model;
 use serde_json::Value;
 
 use super::mounted::current_name;
@@ -20,7 +22,7 @@ use crate::plugin::{AssetModule, Stylesheet};
 use crate::records::{ResourceError, UserRecords};
 use crate::resource::engine::managers::RelatedResource;
 use crate::resource::engine::writes::EditForm;
-use crate::resource::{Resource, ResourceIdentity};
+use crate::resource::{ModelQuery, Resource, ResourceIdentity};
 use crate::theme::Preset;
 use crate::workplace::Workplace;
 use crate::{PanelUser, i18n, schema, tenancy};
@@ -292,6 +294,26 @@ impl<U> AnyPanel<U> {
 }
 
 impl<U: PanelUser> AnyPanel<U> {
+    /// A query of the records that `user` reaches through the resource of the model `M`, for code that knows the model
+    /// alone, as a resource's own `scoped_query` is: those that its `query` hook keeps, in the request's tenant. The
+    /// policy's `view` still says which of them the user may see, as [`record_links`](crate::record_links) answers.
+    ///
+    /// # Errors
+    ///
+    /// Fails when the panel has no resource of `M`, or only one nested under a parent record.
+    pub fn scoped_query<M: Model>(&self, user: &U) -> laravel::Result<Builder<M>> {
+        self.unnested_resource_of(TypeId::of::<M>())
+            .and_then(|resource| resource.authorization().scoped_query(user))
+            .map(ModelQuery::downcast)
+            .ok_or_else(|| {
+                laravel::Error::msg(format!(
+                    "the panel `{}` has no resource of `{}`",
+                    self.id(),
+                    short_name::<M>()
+                ))
+            })
+    }
+
     pub(crate) async fn resolve_locale(&self, request: &Request) -> laravel::Result<&str> {
         let user = match self.localization.locale_resolver {
             Some(_) => request_user::<U>(request).await?,
