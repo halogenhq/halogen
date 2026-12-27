@@ -13,6 +13,7 @@ use Halogen\Form\ListField;
 use Halogen\Form\OfferedRecords;
 use Halogen\Form\RelatedRecord;
 use Halogen\Form\Repeater;
+use Halogen\Http\RecordValues;
 use Halogen\Http\RelatedItems;
 use Halogen\Http\RelatedRecords;
 use Halogen\Resource;
@@ -32,7 +33,7 @@ use Illuminate\Database\Eloquent\Model;
  */
 final readonly class RecordTitles
 {
-    public function __construct(private RelatedRecords $related, private RelatedItems $items, private CurrentTenant $tenant) {}
+    public function __construct(private RelatedRecords $related, private RelatedItems $items, private RecordValues $values, private CurrentTenant $tenant) {}
 
     /**
      * The titles that the log keeps of the records that the changes name, as the writer's form shows them.
@@ -62,12 +63,30 @@ final readonly class RecordTitles
     }
 
     /**
-     * Looks up what a page of entries names, in one query or two for each field that names records.
+     * The record's title, or null for one that the log keeps no value of. What the resource withholds from the program that
+     * writes is no secret of the log's.
+     *
+     * @param  \Halogen\Resource<Model>  $resource
+     */
+    public function of(Resource $resource, Model $record): ?string
+    {
+        $own = ActivityRecorder::own($resource)->withholding([]);
+        $name = $own->resolveRecordTitle()?->name();
+        if (! ActivityRecorder::wordsTitles($own) && ($name === null || ActivityRecorder::isSecret($record, $name))) {
+            return null;
+        }
+
+        return $this->values->title($own, $record);
+    }
+
+    /**
+     * Looks up what a page of entries names, in one query or two for each field or relation manager that names records.
      *
      * @param  list<Field>  $fields
      * @param  list<list<Change>>  $entries  The changes of each.
+     * @param  array<string, \Halogen\Resource<Model>>  $linked  The resources of what relation managers linked, by the prop of each.
      */
-    public function named(array $fields, array $entries): NamedRecords
+    public function named(array $fields, array $entries, array $linked = []): NamedRecords
     {
         $all = $titles = $gone = $reached = $deleted = [];
         foreach ($entries as $changes) {
@@ -88,6 +107,18 @@ final readonly class RecordTitles
                     $untitled = array_filter($keys, fn (string $key): bool => ! isset($titles[$place][(string) $type][$key]));
                     $gone[$place][(string) $type] = array_fill_keys($this->gone(new ($offered->model), $offered->key, $untitled), true);
                 }
+            }
+        }
+        foreach ($linked as $place => $related) {
+            $changes = array_filter(array_merge(...$entries), fn (array $change): bool => $change['field'] === $place);
+            $keys = array_values(array_unique(array_merge(...array_map(fn (array $change): array => [...RelatedRecords::keys($change['old']) ?? [], ...RelatedRecords::keys($change['new']) ?? []], array_values($changes)))));
+            $model = new ($related->model());
+            foreach ($related->scopedQuery()->whereKey(array_filter($keys, fn (string $key): bool => Conditions::takesKey($model, $model->getKeyName(), $key)))->get() as $record) {
+                $title = $this->of($related, $record);
+                $title === null || $titles[$place][''][RelatedItems::text($record->getKey())] = $title;
+            }
+            if (! $related->narrowsQuery()) {
+                $gone[$place][''] = array_fill_keys($this->gone($model, $model->getKeyName(), array_diff($keys, array_map(strval(...), array_keys($titles[$place][''] ?? [])))), true);
             }
         }
         foreach ($this->listed($fields, array_merge(...$entries)) as $place => [$resource, $holder, $keys]) {

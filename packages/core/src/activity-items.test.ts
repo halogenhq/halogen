@@ -200,6 +200,14 @@ describe('choices', () => {
         expect(told(change(tags, null, ['8']))).toEqual(['added Go']);
     });
 
+    it('tells what a relation manager linked, and a list that an action reported', () => {
+        const linked = { field: 'relationManager:tags', label: 'Tags', old: ['3', '5'], new: [] };
+        const optionLabels = { 'relationManager:tags': [{ value: '5', label: 'Rust' }] };
+        expect(told({ ...linked, optionLabels })).toEqual(['removed 3', 'removed Rust']);
+        expect(told({ field: 'feeds', label: 'Feeds', old: ['rss'], new: ['rss', 'atom'] })).toEqual(['added atom']);
+        expect(told({ field: 'feeds', label: 'Feeds', old: [], new: [{ url: '/rss' }] })).toBeUndefined();
+    });
+
     it('leaves a new order, a single value and a field of another kind to their values', () => {
         expect(told(change(tags, ['3', '4'], ['4', '3']))).toBeUndefined();
         expect(told(change(field('Select', 'reviewer'), '2', '5'))).toBeUndefined();

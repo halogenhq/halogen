@@ -80,8 +80,10 @@ type runSteps struct {
 	Proposals []frozenProposal    `json:"proposals,omitzero"`
 	// Shared is what the message shares, which the run reads again as the
 	// user.
-	Shared []schema.SharedContext  `json:"shared,omitzero"`
-	Events []assistantstream.Event `json:"events"`
+	Shared []schema.SharedContext `json:"shared,omitzero"`
+	// Labels is how the conversation names what the user's message shares.
+	Labels []schema.SharedContextLabel `json:"labels,omitzero"`
+	Events []assistantstream.Event     `json:"events"`
 	// Stepped and Called count the answer's steps and calls, which an approval goes on from, so that the run's limits
 	// hold across its approvals.
 	Stepped int `json:"stepped,omitzero"`
@@ -364,8 +366,15 @@ func (p *panel) storeConversation(r *web.Request) *web.Response {
 	if refused != nil {
 		return refused
 	}
+	labels, err := p.sharedLabels(r, message.Context)
+	if err != nil {
+		return web.Fail(err)
+	}
 	opened, err := p.ai.conversations.Open(r, auth.ID(r), p.conversationPlace(r), conversationTitle(message.Text), userParts(message))
 	if err != nil {
+		return web.Fail(err)
+	}
+	if err := p.keepAsked(r, opened, runSteps{Labels: labels}); err != nil {
 		return web.Fail(err)
 	}
 
@@ -388,6 +397,10 @@ func (p *panel) storeMessage(r *web.Request) *web.Response {
 	if refused != nil {
 		return refused
 	}
+	labels, err := p.sharedLabels(r, message.Context)
+	if err != nil {
+		return web.Fail(err)
+	}
 	if err := p.emptyEarlier(r, conversation.ID); err != nil {
 		return web.Fail(err)
 	}
@@ -398,11 +411,29 @@ func (p *panel) storeMessage(r *web.Request) *web.Response {
 	case !admitted:
 		return web.Fail(web.Errorf(http.StatusConflict, "Conflict"))
 	}
-	if err := p.noteUndone(r, opened); err != nil {
+	steps, err := p.noteUndone(r, opened)
+	if err != nil {
+		return web.Fail(err)
+	}
+	steps.Labels = labels
+	if err := p.keepAsked(r, opened, steps); err != nil {
 		return web.Fail(err)
 	}
 
 	return p.startRun(r, opened, message.Context)
+}
+
+// keepAsked keeps with the message that opened starts what the panel says beside its words.
+func (p *panel) keepAsked(ctx context.Context, opened assistant.Opened, steps runSteps) error {
+	if len(steps.Labels) == 0 && steps.Note == "" {
+		return nil
+	}
+	kept, err := json.Marshal(steps)
+	if err != nil {
+		return err
+	}
+
+	return p.ai.conversations.ReplaceSteps(ctx, opened.MessageID, string(schema.MessageStatusCompleted), kept)
 }
 
 func userParts(message schema.ConversationMessageWrite) jsontext.Value {

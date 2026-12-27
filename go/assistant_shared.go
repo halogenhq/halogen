@@ -3,6 +3,7 @@ package halogen
 import (
 	"encoding/json/jsontext"
 	"encoding/json/v2"
+	"fmt"
 	"maps"
 	"net/url"
 	"slices"
@@ -50,6 +51,79 @@ func (p *panel) openedContext(context []schema.SharedContext) []schema.SharedCon
 
 		return false
 	})
+}
+
+// sharedLabels are how the conversation names what a message shares, as the user on r may read it.
+func (p *panel) sharedLabels(r *web.Request, context []schema.SharedContext) ([]schema.SharedContextLabel, error) {
+	var labels []schema.SharedContextLabel
+	for _, shared := range context {
+		label, err := p.sharedLabel(r, shared)
+		if err != nil {
+			return nil, err
+		}
+		labels = append(labels, label)
+	}
+
+	return labels, nil
+}
+
+func (p *panel) sharedLabel(r *web.Request, shared schema.SharedContext) (schema.SharedContextLabel, error) {
+	switch {
+	case shared.Record != nil:
+		return p.recordLabel(r, shared.Record.Resource, shared.Record.Key)
+	case shared.List != nil:
+		label := schema.SharedContextLabel{Label: p.pluralLabel(r, shared.List.Resource)}
+		if res := p.resourceBySlug(shared.List.Resource); res != nil && res.hasPages() && !res.isNested() {
+			address := p.base(r) + "/" + shared.List.Resource
+			if query := strings.TrimPrefix(shared.List.Query, "?"); query != "" {
+				address += "?" + query
+			}
+			label.URL = &address
+		}
+
+		return label, nil
+	case shared.Selection != nil:
+		label := p.pluralLabel(r, shared.Selection.Resource)
+		if selection := shared.Selection.Selection; !selection.All {
+			label = fmt.Sprintf("%s · %d", label, len(selection.Keys))
+		}
+
+		return schema.SharedContextLabel{Label: label}, nil
+	case shared.Form != nil && shared.Form.Key != nil:
+		return p.recordLabel(r, shared.Form.Resource, *shared.Form.Key)
+	case shared.Form != nil:
+		return schema.SharedContextLabel{Label: p.trans(r, "assistant.shared.new", map[string]string{"resource": p.recordsLabel(r, shared.Form.Resource, 1)})}, nil
+	case shared.Screen != nil:
+		return schema.SharedContextLabel{Label: p.trans(r, "assistant.shared.screen", nil), URL: new(p.screenURL(r, shared.Screen.ID))}, nil
+	}
+
+	return schema.SharedContextLabel{}, nil
+}
+
+// recordLabel is the title of a record that the user may view, with its page, and its key else.
+func (p *panel) recordLabel(r *web.Request, slug string, key schema.RecordKey) (schema.SharedContextLabel, error) {
+	label := schema.SharedContextLabel{Label: key.String()}
+	e, err := p.screenToolbox(r, "assistant").target(r, slug, nil, bind.OperationRead, "")
+	var record any
+	if err == nil {
+		record, err = e.resource.find(e.within(r), key.String())
+	}
+	if err == nil {
+		err = e.authorizeView(r, record)
+	}
+	if err != nil {
+		if _, refused := toolErrorOf(r, err); refused {
+			return label, nil
+		}
+
+		return label, err
+	}
+	if label.Label, err = e.title(r, record); err != nil {
+		return label, err
+	}
+	label.URL, err = e.pageOf(r, record)
+
+	return label, err
 }
 
 // ownTools are show-screen, and what the message shares makes the model

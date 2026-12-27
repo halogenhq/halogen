@@ -66,14 +66,14 @@
         },
         "ActivityChange": {
             "additionalProperties": false,
-            "description": "A field that an entry changed, as the viewer may see it now, or what an action reported that it changed beyond the record's columns.",
+            "description": "A field that an entry changed, as the viewer may see it now, what a relation manager attached and detached, or what an action reported that it changed beyond the record's columns.",
             "properties": {
                 "component": {
                     "$ref": "./schema.schema.json#/$defs/Component",
                     "description": "The form's field, which formats both values as the record's View page would."
                 },
                 "field": {
-                    "description": "The field's name, or the name of what an action reported.",
+                    "description": "The field's name, the relation manager's prop, as `relationManager:tags`, whose values are the keys that it attached in `new` and those that it detached in `old`, or the name of what an action reported.",
                     "type": "string"
                 },
                 "itemKeys": {
@@ -84,7 +84,7 @@
                     "type": "object"
                 },
                 "label": {
-                    "description": "The field's label, or the one that the action gave what it reported.",
+                    "description": "The field's label, the relation manager's title, or the label that the action gave what it reported.",
                     "type": "string"
                 },
                 "masked": {
@@ -101,7 +101,7 @@
                 },
                 "optionLabels": {
                     "$ref": "./schema.schema.json#/$defs/OptionLabels",
-                    "description": "The titles of the records that either value names, by the field or by the path of a select in a list's items. A record whose title the viewer may not see has none, so its key shows."
+                    "description": "The titles of the records that either value names, by `field` or by the path of a select in a list's items. A record whose title the viewer may not see has none, so its key shows."
                 },
                 "restorable": {
                     "description": "Whether Restore puts the field's old value back for the viewer: the resource is `restorable`, the viewer may write the field, and the log kept its old value, which it keeps of no secret, relationship or file.",

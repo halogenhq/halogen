@@ -128,7 +128,7 @@ func (b *toolbox) proposal(r *web.Request, e exposed, label string, record any, 
 	if err != nil {
 		return schema.Proposal{}, err
 	}
-	proposed.Changes = projection.changes(changes, nil)
+	proposed.Changes = projection.changes(changes, openPages{})
 	if err := projection.name(e.within(r), shownChanges(Activity{Changes: changes}, proposed.Changes)); err != nil {
 		return schema.Proposal{}, err
 	}

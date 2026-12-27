@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Halogen\ActivityLog;
 
+use Closure;
 use Halogen\Action\BoundAction;
 use Halogen\Form\Field;
 use Halogen\Form\ItemForm;
@@ -13,6 +14,7 @@ use Halogen\Form\Repeater;
 use Halogen\Form\ShownForm;
 use Halogen\Http\RecordValues;
 use Halogen\I18n\Translations;
+use Halogen\Relations\RegisteredManager;
 use Halogen\Schema\Absent;
 use Halogen\Schema\ActivityChange;
 use Halogen\Schema\Component;
@@ -39,8 +41,9 @@ final readonly class ActivityProjection
     /**
      * @param  Model  $holder  Holds the fields' columns.
      * @param  array<string, BoundAction>  $actions  By the event that a run of each is logged as.
+     * @param  Closure(string): ?string  $managerLabel  Of the relation manager that a change is of, or null for one that the user doesn't see.
      */
-    public function __construct(public string $label, private ShownForm $form, private Model $holder, public array $actions, private RecordValues $values)
+    public function __construct(public string $label, private ShownForm $form, private Model $holder, public array $actions, private RecordValues $values, private Closure $managerLabel)
     {
         $this->fields = self::byName($form->fields());
     }
@@ -65,7 +68,7 @@ final readonly class ActivityProjection
     /**
      * @param  list<Change>  $changes
      * @param  string|null  $tenant  The tenant of the entry.
-     * @return list<ActivityChange> Those of the fields, then what an action reported, each under the label that it gave.
+     * @return list<ActivityChange> Those of the fields, then what a relation manager linked, and what an action reported, each under the label that it gave.
      */
     public function changes(array $changes, NamedRecords $named, ?string $tenant): array
     {
@@ -99,6 +102,14 @@ final readonly class ActivityProjection
             $shown[] = $isMasked
                 ? new ActivityChange($name, $field->resolvedLabel(), null, null, masked: true)
                 : self::change($field, [...$change, 'old' => $old, 'new' => $new], $this->form->draw([$field])[0] ?? Absent::Property, $named, $beside, $tenant);
+        }
+
+        foreach ($written as $change) {
+            $label = RegisteredManager::isProp($change['field']) ? ($this->managerLabel)($change['field']) : null;
+            if ($label !== null) {
+                $titles = $named->linked($change, $tenant);
+                $shown[] = new ActivityChange($change['field'], $label, $change['new'], $change['old'], optionLabels: $titles === [] ? Absent::Property : new Map([$change['field'] => $titles]));
+            }
         }
 
         foreach ($reported as $change) {

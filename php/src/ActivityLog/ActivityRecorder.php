@@ -85,6 +85,29 @@ final readonly class ActivityRecorder
     }
 
     /**
+     * What a relation manager linked to its owner and unlinked through a join table, on the owner's timeline.
+     *
+     * @param  list<Model>  $attached
+     * @param  list<Model>  $detached
+     */
+    public function linked(ManagedResource $manager, array $attached = [], array $detached = []): void
+    {
+        [$holder, $owner] = [self::own($manager->holder), $manager->owner];
+        if ($attached === [] && $detached === [] || ! $this->keeps($holder)) {
+            return;
+        }
+        $name = $manager->registered->prop();
+        $keyOf = fn (Model $record): string => RelatedItems::text($record->getKey());
+        $change = ['field' => $name, 'old' => array_map($keyOf, $detached), 'new' => array_map($keyOf, $attached)];
+        $labels = [];
+        foreach ([...$attached, ...$detached] as $record) {
+            $title = $this->titleOf($manager, $record);
+            $title === null || $labels[] = ['value' => $keyOf($record), 'label' => $title];
+        }
+        $this->add(LoggedEvent::Updated->value, $holder->declaredPath(), $owner, $this->titleOf($holder, $owner), [$labels === [] ? $change : [...$change, 'labels' => [$name => $labels]]]);
+    }
+
+    /**
      * An action that ran on no record.
      *
      * @param  \Halogen\Resource<Model>  $resource
@@ -145,21 +168,10 @@ final readonly class ActivityRecorder
         return in_array($name, $record->getHidden(), true) || Str::startsWith($cast, ['encrypted', 'hashed', strtolower(AsEncryptedCollection::class), strtolower(AsEncryptedArrayObject::class)]);
     }
 
-    /**
-     * The record's title, or null for one that the log keeps no value of. What the resource withholds from the program that
-     * writes is no secret of the log's.
-     *
-     * @param  \Halogen\Resource<Model>  $resource
-     */
+    /** @param \Halogen\Resource<Model> $resource */
     public function titleOf(Resource $resource, Model $record): ?string
     {
-        $own = self::own($resource)->withholding([]);
-        $name = $own->resolveRecordTitle()?->name();
-        if (! self::wordsTitles($own) && ($name === null || self::isSecret($record, $name))) {
-            return null;
-        }
-
-        return $this->app->make(RecordValues::class)->title($own, $record);
+        return $this->app->make(RecordTitles::class)->of($resource, $record);
     }
 
     /**
