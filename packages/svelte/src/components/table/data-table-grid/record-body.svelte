@@ -47,6 +47,7 @@
         loading,
         groupProps,
         summaryCells,
+        onBranchToggle,
         empty,
     }: {
         resource: Resource;
@@ -61,6 +62,8 @@
         isCollapsed: (group: RecordGroup | null) => boolean;
         summaryCells: SummaryCell[];
         summarized: Column[];
+        // Opens and closes a branch of a tree.
+        onBranchToggle?: (key: string, open: boolean) => void;
         empty?: Snippet;
     } = $props();
 
@@ -92,7 +95,11 @@
     const summaryPlace = (group: RecordGroup) => groupSummaryPlace(group, summarized, isCollapsed(group));
 </script>
 
-<RecordRows class={cn(loading && 'opacity-60 transition-opacity duration-100')} onRowToggle={rows.selection.toggleRow}>
+<RecordRows
+    class={cn(loading && 'opacity-60 transition-opacity duration-100')}
+    onRowToggle={rows.selection.toggleRow}
+    {onBranchToggle}
+>
     {#if hasRows}
         {#each runs as run, runIndex (run.group ? groupId(run.group) : `rows-${runIndex}`)}
             {#if run.group}
