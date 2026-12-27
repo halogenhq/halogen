@@ -2,6 +2,7 @@
     import type { DiscussionMessage } from '@halogenhq/core';
     import { Button } from '@/components/patterns/button';
     import { useTranslator } from '@/lib/i18n';
+    import ConfirmDelete from './confirm-delete.svelte';
 
     // A message's actions, those that the server says the reader may take. A delete asks first, in their place.
     let {
@@ -24,11 +25,7 @@
 
 <div class="-ms-2 mt-1 flex flex-wrap gap-1">
     {#if confirming}
-        <span class="self-center text-xs text-muted-foreground">{t('discussions.delete_confirm')}</span>
-        <Button variant="destructive" size="xs" onclick={onDelete}>{t('discussions.delete')}</Button>
-        <Button variant="ghost" size="xs" onclick={() => (confirming = false)}>
-            {t('discussions.composer.cancel')}
-        </Button>
+        <ConfirmDelete {onDelete} onCancel={() => (confirming = false)} />
     {:else}
         {#if canReply}
             <Button variant="ghost" size="xs" onclick={onReply}>{t('discussions.reply')}</Button>

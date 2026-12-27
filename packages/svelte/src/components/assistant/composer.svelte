@@ -7,10 +7,12 @@
         isShared,
         shareContext,
         subscribeToContextOffers,
+        takeQuestions,
     } from '@halogenhq/core/assistant-context';
     import ArrowUpIcon from '@lucide/svelte/icons/arrow-up';
     import CheckIcon from '@lucide/svelte/icons/check';
     import SquareIcon from '@lucide/svelte/icons/square';
+    import { onMount } from 'svelte';
     import { Button } from '@/components/patterns/button';
     import { FieldError } from '@/components/ui/field';
     import { InputGroup, InputGroupAddon, InputGroupTextarea } from '@/components/ui/input-group';
@@ -42,6 +44,7 @@
     export const focus = () => box?.focus();
 
     let text = $state('');
+    onMount(() => takeQuestions((question) => (text = question)));
     const tooLong = $props.id();
     const offers = useSnapshot({ subscribe: subscribeToContextOffers, getSnapshot: contextOffers }, (all) =>
         all.map((offer) => ({ offer, id: contextOfferId(offer), isOn: isShared(offer) })),

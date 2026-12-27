@@ -1,26 +1,49 @@
 <script lang="ts">
-    import type { Discussion, DiscussionMessage as Message, DiscussionUser } from '@halogenhq/core';
     import {
+        errorMessage,
+        type Discussion,
+        type DiscussionAssistant,
+        type DiscussionMessage as Message,
+        type DiscussionUser,
+        type Resource,
+    } from '@halogenhq/core';
+    import { contextOffers, shareContext, subscribeToContextOffers } from '@halogenhq/core/assistant-context';
+    import {
+        answerNews,
+        askAgain,
         deleteMessage,
         discussionDraftKey,
         editMessage,
         fetchLoaded,
         fetchThread,
+        isUnfinished,
         mergeMessages,
+        newestSeen,
         postMessage,
+        reloadMessages,
         threads,
         writeLastSeen,
     } from '@halogenhq/core/discussions';
+    import { usePage } from '@inertiajs/svelte';
     import MessageCircleIcon from '@lucide/svelte/icons/message-circle';
     import { announce } from '@ui-sdk/core';
     import { untrack } from 'svelte';
+    import { askInAssistant } from '@/components/assistant/assistant-button';
     import DiscussionComposer from '@/components/discussions/discussion-composer.svelte';
     import MessageView from '@/components/discussions/discussion-message.svelte';
     import { Button } from '@/components/patterns/button';
     import EmptyState from '@/components/patterns/empty-state.svelte';
     import { useTranslator } from '@/lib/i18n';
+    import { usePanel } from '@/lib/panel-context.svelte';
     import { usePolling } from '@/lib/use-polling.svelte';
     import { useRememberedDraft } from '@/lib/use-remembered-draft.svelte';
+    import { useSnapshot } from '@/lib/use-snapshot.svelte';
+
+    const NEWS = {
+        running: 'discussions.assistant.running',
+        completed: 'assistant.answered',
+        failed: 'discussions.assistant.failed',
+    } as const;
 
     // In the side panel, beside the page, so that the user keeps editing while it is open.
     let { discussion, seenKey }: { discussion: Discussion; seenKey: string } = $props();
@@ -34,6 +57,14 @@
     let replyTo = $state<string | null>(null);
     let reply = $state('');
     let editing = $state.raw<{ id: string; body: string } | null>(null);
+    let assistant = $state.raw<DiscussionAssistant>();
+    // Why the server took no question, under the message that it answers or under none.
+    let refusal = $state.raw<{ parentId: string | null; reason: string }>();
+    const page = usePage<{ resource?: Resource }>();
+    const panel = usePanel();
+    const record = useSnapshot({ subscribe: subscribeToContextOffers, getSnapshot: contextOffers }, (offers) =>
+        offers.find((offer) => offer.type === 'record'),
+    );
     const known = new Set<string>();
     const drawn = $derived(threads(messages));
 
@@ -41,8 +72,8 @@
         const fresh = incoming.filter((message) => !known.has(message.id));
         for (const message of incoming) known.add(message.id);
         messages = mergeMessages(messages, incoming);
-        writeLastSeen(seenKey, incoming.at(-1)?.id);
-        const others = fresh.filter((message) => !message.isOwn && !message.deleted);
+        writeLastSeen(seenKey, newestSeen(incoming));
+        const others = fresh.filter((message) => !message.isOwn && !message.deleted && !message.answer);
         if (!announceNew || others.length === 0) return;
         announce(
             others.length === 1
@@ -53,13 +84,19 @@
 
     // The newest messages as the sheet opens, and as the page's `discussion` prop reloads, every message shown again back
     // to the oldest, so that an edit or a delete of one that an older page brought shows too. The prop's identity changes
-    // with each reload, live or polled.
+    // with each reload, live or polled. The live event of a write leaves out who made it.
+    let writes = $state(0);
     $effect(() => {
+        void writes;
         const { url } = discussion;
         const controller = new AbortController();
         untrack(() => fetchLoaded(url, messages[0]?.id ?? null, controller.signal)).then(
             (thread) => {
+                const news = loaded ? answerNews(messages, thread.messages) : undefined;
+                messages = reloadMessages(messages, thread.messages);
                 remember(thread.messages, loaded);
+                assistant = thread.assistant;
+                if (news) announce(t(NEWS[news]));
                 before = thread.before ?? null;
                 loaded = true;
             },
@@ -90,10 +127,21 @@
 
     const send =
         (parentId: string | null) =>
-        async (body: string, mentions: Array<number | string>, picked: DiscussionUser[]): Promise<boolean> => {
+        async (
+            body: string,
+            mentions: Array<number | string>,
+            picked: DiscussionUser[],
+            asksAssistant: boolean,
+        ): Promise<boolean> => {
             status = '';
+            refusal = undefined;
             try {
-                const posted = await postMessage(discussion.url, { body, parentId, mentions });
+                const posted = await postMessage(discussion.url, {
+                    body,
+                    parentId,
+                    mentions,
+                    ...(asksAssistant && { asksAssistant }),
+                });
                 remember([posted.message], false);
                 unnotified(posted.unnotified, picked);
                 if (parentId) {
@@ -102,9 +150,12 @@
                 } else {
                     draft.current = '';
                 }
+                if (asksAssistant) writes += 1;
                 return true;
-            } catch {
-                status = t('discussions.failed');
+            } catch (failure) {
+                const reason = asksAssistant && errorMessage(failure);
+                if (reason) refusal = { parentId, reason };
+                else status = t('discussions.failed');
                 return false;
             }
         };
@@ -125,13 +176,51 @@
             }
         };
 
+    // The control that the user pressed goes with the answer that it was on.
+    let composer: HTMLElement;
+    const focusComposer = () => composer.querySelector('textarea')?.focus();
+
+    async function tryAgain(message: Message) {
+        status = '';
+        try {
+            await askAgain(discussion.url, message.id);
+            focusComposer();
+            writes += 1;
+        } catch (failure) {
+            status = errorMessage(failure) ?? t('discussions.failed');
+        }
+    }
+
     async function remove(message: Message) {
         await deleteMessage(discussion.url, message.id);
+        if (isUnfinished(message)) {
+            focusComposer();
+            messages = messages.filter((each) => each.id !== message.id);
+            writes += 1;
+            return;
+        }
         remember(
             [{ ...message, deleted: true, bodyHtml: '', body: undefined, canEdit: false, canDelete: false }],
             false,
         );
     }
+
+    const asking = $derived.by(() => {
+        const offer = panel.current.assistant && record.current;
+        return (
+            assistant && {
+                ...assistant,
+                label: page.props.resource?.modelLabel ?? '',
+                onAskPrivately: offer
+                    ? (question: string) => {
+                          shareContext(offer, true);
+                          askInAssistant(question);
+                      }
+                    : undefined,
+            }
+        );
+    });
+    const refusedUnder = (parentId: string | null) => (refusal?.parentId === parentId ? refusal.reason : undefined);
 </script>
 
 {#snippet item(message: Message, isReply: boolean)}
@@ -142,6 +231,7 @@
         onReply={() => (replyTo = message.id)}
         onEdit={() => (editing = { id: message.id, body: message.body ?? '' })}
         onDelete={() => void remove(message)}
+        onAskAgain={assistant && (() => void tryAgain(message))}
         editor={editing?.id === message.id ? editor : undefined}
     />
     {#snippet editor()}
@@ -194,9 +284,17 @@
                             {#if replyTo === message.id}
                                 <li>
                                     <DiscussionComposer
-                                        bind:value={reply}
+                                        bind:value={
+                                            () => reply,
+                                            (text) => {
+                                                reply = text;
+                                                refusal = undefined;
+                                            }
+                                        }
                                         url={discussion.url}
                                         send={send(message.id)}
+                                        assistant={asking}
+                                        error={refusedUnder(message.id)}
                                         canCancel
                                         label={t('discussions.composer.replying_to', {
                                             name: message.author?.name ?? t('discussions.former_user'),
@@ -215,13 +313,21 @@
         </ol>
     {/if}
 </div>
-<div class="border-t p-4">
+<div class="border-t p-4" bind:this={composer}>
     <p class="mb-2 text-xs text-muted-foreground empty:hidden" role="status">{status}</p>
     {#if discussion.canPost}
         <DiscussionComposer
-            bind:value={draft.current}
+            bind:value={
+                () => draft.current,
+                (text) => {
+                    draft.current = text;
+                    refusal = undefined;
+                }
+            }
             url={discussion.url}
             send={send(null)}
+            assistant={asking}
+            error={refusedUnder(null)}
             label={t('discussions.composer.label')}
             placeholder={t('discussions.composer.placeholder')}
             submitLabel={t('discussions.composer.send')}
