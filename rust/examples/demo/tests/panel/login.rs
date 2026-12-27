@@ -71,8 +71,7 @@ async fn the_login_form_shows_its_fields(app: Application) -> laravel::Result<()
         .equals("form.components.0.autocomplete", "username")
         .equals("form.components.1.name", "password")
         .equals("form.components.1.revealable", true)
-        .equals("form.components.1.autocomplete", "current-password")
-        .equals("form.components.2.name", "remember");
+        .equals("form.components.1.autocomplete", "current-password");
     Ok(())
 }
 
@@ -88,7 +87,6 @@ async fn the_login_page_draws_a_plain_form_before_the_bundle_runs(app: Applicati
         .assert_see_html(r#"<label for="halogen-login-email">Email address</label>"#)
         .assert_see_html(r#"name="email" type="email" autocomplete="username" required autofocus"#)
         .assert_see_html(r#"name="password" type="password" autocomplete="current-password" required>"#)
-        .assert_see_html(r#"<input name="remember" type="checkbox" value="1">"#)
         .assert_see_html(r#"<button type="submit">Log in</button>"#);
     Ok(())
 }

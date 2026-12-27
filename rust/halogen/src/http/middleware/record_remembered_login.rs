@@ -1,9 +1,7 @@
 use laravel::auth::Auth;
-use laravel::axum::extract::FromRequestParts;
-use laravel::axum::http;
 use laravel::prelude::*;
 
-use super::{is_held, panel_access};
+use super::{is_held, panel_access, request_auth};
 use crate::events::{LoggedIn, dispatch_security};
 use crate::panel::AnyPanel;
 use crate::{Panel, PanelId, PanelUser};
@@ -17,9 +15,7 @@ pub(super) async fn record_remembered_login<U: PanelUser, P: PanelId>(
     if is_held(&request) {
         return Ok(request);
     }
-    let (mut parts, body) = request.into_http().into_parts();
-    let auth = Auth::<U>::from_request_parts(&mut parts, &()).await?;
-    let request = Request::from_http(http::Request::from_parts(parts, body));
+    let (request, auth) = request_auth::<U>(request).await?;
     // A user who can't be read fails the request further in, where the panel draws the error.
     if let Ok(Some(user)) = remembered(panel, &auth).await {
         dispatch_security(LoggedIn {

@@ -404,6 +404,7 @@ fn checked() -> Vec<Checked> {
         props::FileUrls,
         props::HiddenResource,
         props::HomeGuide,
+        props::IdleStatus,
         props::Impersonation,
         props::MultiFactorAuthenticationProviderState,
         props::MultiFactorAuthenticationState,

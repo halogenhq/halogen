@@ -14,11 +14,12 @@ use serde_json::{Map, Value};
 use crate::PanelId;
 use crate::accounts::timebox::Timebox;
 use crate::accounts::{
-    LOGIN_PATH, Login, PanelLogin, REQUEST_PASSWORD_RESET_PATH, confirmation, login_form, login_key,
+    LOGIN_PATH, Login, PanelLogin, REQUEST_PASSWORD_RESET_PATH, confirmation, idle, login_form, login_key,
     multi_factor_authentication, validate,
 };
 use crate::cache_lock::locked;
 use crate::events::{Lockout, LoggedIn, LoggedOut, LoginFailed, LoginFailure, dispatch_reported, dispatch_security};
+use crate::form::FieldAccess;
 use crate::http::handlers::{dashboard, multi_factor_challenge, registrations, social_logins};
 use crate::http::precognition::Precognition;
 use crate::icon_nodes;
@@ -49,7 +50,7 @@ pub(crate) struct Credentials {
     remember: bool,
 }
 
-pub(crate) async fn show_login<P: Login, I: PanelId>(panel: Inject<Panel<P::User, I>>) -> Page {
+pub(crate) async fn show_login<P: Login, I: PanelId>(panel: Inject<Panel<P::User, I>>, session: Session) -> Page {
     let social_providers: Vec<_> = panel
         .auth
         .social_login
@@ -58,7 +59,14 @@ pub(crate) async fn show_login<P: Login, I: PanelId>(panel: Inject<Panel<P::User
         .filter(|provider| provider.is_configured())
         .map(|provider| provider.to_schema(&panel, social_logins::redirect_url(&panel, provider)))
         .collect();
-    let form = panel.auth.password_login.then(|| login_form::<P>(&panel).to_schema());
+    let mut access = FieldAccess::default();
+    if !panel.auth.remembers(true) {
+        access.hide("remember");
+    }
+    let form = panel
+        .auth
+        .password_login
+        .then(|| login_form::<P>(&panel).to_schema_for(&access));
     let mut props = props! {
         iconNodes => icon_nodes::of(&(&form, &social_providers)),
         requestPasswordResetUrl => panel
@@ -72,7 +80,16 @@ pub(crate) async fn show_login<P: Login, I: PanelId>(panel: Inject<Panel<P::User
         props.insert("form", form);
         props.insert("url", panel.login_url());
     }
-    inertia::render(PageComponent::AuthLogin, props).without_ssr()
+    let ended_after = idle::ended_after(&session);
+    if let Some(limit) = ended_after {
+        props.insert("idleTimeout", limit);
+    }
+    let page = inertia::render(PageComponent::AuthLogin, props).without_ssr();
+    // Each tab keeps a history of its own.
+    match ended_after {
+        Some(_) => page.clear_history(),
+        None => page,
+    }
 }
 
 #[cfg(feature = "passkeys")]
@@ -153,6 +170,7 @@ pub(crate) async fn login<P: Login, I: PanelId>(
     let write = Write::sent(WriteKind::Form, input, Precognition::current());
     let (data, values) = validate(&login_form::<P>(&panel), write).await?;
     let credentials = credentials?;
+    let remember = panel.auth.remembers(credentials.remember);
     let login = values.get(login_field).and_then(Value::as_str).unwrap_or_default();
 
     // One bucket for the login from the network, and one for the network whatever the login, so
@@ -178,7 +196,7 @@ pub(crate) async fn login<P: Login, I: PanelId>(
                 return Err(throttled(&panel, login_field, &too_many));
             }
         }
-        attempt.begin(credentials.remember).await;
+        attempt.begin(remember).await;
         let (refusal, denied, reason) = match P::authenticate(data, request).await {
             Err(refusal) => (refusal, None, LoginFailure::LoginPage),
             Ok(()) => match auth.validate(login, &credentials.password).await {
@@ -214,11 +232,11 @@ pub(crate) async fn login<P: Login, I: PanelId>(
     if let Some(mfa) = &panel.auth.multi_factor_authentication
         && mfa.is_enabled(&user)
     {
-        multi_factor_authentication::begin(request.session()?, &panel.path, &user, credentials.remember)?;
+        multi_factor_authentication::begin(request.session()?, &panel.path, &user, remember)?;
         return Ok(Redirect::to(panel.url(multi_factor_challenge::PATH)));
     }
 
-    log_in::<P::User, I>(&auth, request.session()?, &user, credentials.remember).await?;
+    log_in::<P::User, I>(&auth, request.session()?, &user, remember).await?;
     dispatch_security(LoggedIn {
         panel: panel.path.to_string(),
         actor: serde_json::to_value(user.auth_id())?,

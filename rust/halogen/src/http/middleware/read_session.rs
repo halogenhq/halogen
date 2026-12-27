@@ -1,5 +1,4 @@
 use std::future::{pending, poll_fn};
-use std::marker::PhantomData;
 use std::ops::ControlFlow;
 use std::pin::pin;
 use std::sync::{Arc, Mutex, PoisonError};
@@ -11,10 +10,11 @@ use laravel::http::{HeaderValue, Method, Middleware, Next};
 use laravel::prelude::*;
 use serde_json::{Map, Value};
 
-use super::{BlockSession, is_held, request_user};
+use super::{BlockSession, is_held, request_user, unauthenticated};
 use crate::PanelUser;
-use crate::accounts::impersonation;
+use crate::accounts::{idle, impersonation};
 use crate::macro_support::boxed;
+use crate::panel::AnyPanel;
 
 // The renderer sends it with a write and with a visit that the user starts on the page, such as a filter's. The browser
 // copies a write's headers to the page that its redirect leads to, which shows the write's toast and so takes it out of
@@ -95,6 +95,7 @@ impl Middleware for ReadSession {
             }
             match load(request, next).await {
                 ControlFlow::Break(response) => Ok(response),
+                ControlFlow::Continue((request, _)) if idle::has_ended(&request) => Ok(unauthenticated(&request)),
                 ControlFlow::Continue((request, next)) => {
                     let mut response = boxed(|| read(request, next)).await?;
                     forget_csrf_cookie(&mut response);
@@ -159,13 +160,7 @@ async fn load(mut request: Request, next: Next) -> ControlFlow<Response, Rest> {
 }
 
 // Right after `StartSession` and `PreventStaleDatabaseReads`, since it reads the user.
-pub(crate) struct SessionLoaded<U>(PhantomData<fn() -> U>);
-
-impl<U> SessionLoaded<U> {
-    pub(crate) const fn new() -> Self {
-        Self(PhantomData)
-    }
-}
+pub(crate) struct SessionLoaded<U>(pub(crate) Arc<AnyPanel<U>>);
 
 impl<U: PanelUser> Middleware for SessionLoaded<U> {
     fn handle(&self, request: Request, next: Next) -> impl Future<Output = laravel::Result<Response>> + Send {
@@ -173,11 +168,22 @@ impl<U: PanelUser> Middleware for SessionLoaded<U> {
             let mut request = request;
             let session = request.session()?.clone();
             let before = contents(&session);
-            if !is_held(&request) && impersonation::is_impersonating(&session) {
-                request = boxed(|| impersonation::end_refused::<U>(request)).await?;
+            if !is_held(&request) {
+                if impersonation::is_impersonating(&session) {
+                    request = boxed(|| impersonation::end_refused::<U>(request)).await?;
+                }
+                request = boxed(|| idle::check(&self.0, request)).await?;
             }
+            let has_ended = idle::has_ended(&request);
             if is_session_read_only(&request) {
                 let loaded = request.extensions_mut().remove::<Loaded>();
+                if has_ended {
+                    let Some(loaded) = loaded else {
+                        return Ok(unauthenticated(&request));
+                    };
+                    loaded.put((request, next));
+                    return pending().await;
+                }
                 request_user::<U>(&request).await?;
                 // The guard logged a remembered user in again, or out since their password changed
                 // or their impersonator may no longer act as them, which is saved.
@@ -192,7 +198,15 @@ impl<U: PanelUser> Middleware for SessionLoaded<U> {
                 return pending().await;
             }
             if !request.prefetch() {
-                return Ok(next.run(request).await);
+                let response = next.run(request).await;
+                if has_ended {
+                    // The next to log in here may be someone else.
+                    session.forget("url.intended");
+                }
+                return Ok(response);
+            }
+            if has_ended {
+                return Ok(unauthenticated(&request));
             }
             // A prefetched page may never show, so what it would flash waits for the next visit.
             let flashed = FLASHED.map(|key| (key, session.pull::<Value>(key)));

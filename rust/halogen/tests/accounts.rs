@@ -1,8 +1,9 @@
 //! A panel's accounts, on users in memory who log in with a username and get their email elsewhere,
 //! which The Forge's staff don't: the limits that a login's other spellings and answers sent at once
 //! can't outrun, the password reset by email, Laravel's own events beside the panel's, the logins of
-//! a remember cookie, the login that confirms it's a member without a password, the callback that each
-//! panel names for a social login, and the code that Laravel's own second factor asks for.
+//! a remember cookie, the end of an idle login, the login that confirms it's a member without a
+//! password, the callback that each panel names for a social login, and the code that Laravel's own
+//! second factor asks for.
 
 use std::borrow::Cow;
 use std::sync::{LazyLock, Mutex, PoisonError};
@@ -11,13 +12,13 @@ use halogen::accounts::social::Provider;
 use halogen::accounts::{HasSocialLogin, NewAccount, Registration};
 use halogen::action::PanelAction;
 use halogen::events::{
-    AuthorizationDenied, Lockout, LoggedIn, LoginFailed, LoginFailure, PasswordConfirmationFailed, PasswordConfirmed,
-    PasswordResetRequested,
+    AuthorizationDenied, Lockout, LoggedIn, LoggedOutForInactivity, LoginFailed, LoginFailure,
+    PasswordConfirmationFailed, PasswordConfirmed, PasswordResetRequested,
 };
 use halogen::form::{Form, TextInput, field};
 use halogen::i18n::Label;
-use halogen::testing::assert_security_event;
 use halogen::testing::prelude::*;
+use halogen::testing::{assert_panel_boots, assert_security_event};
 use halogen::{Action, ActionDefinition, ActionResult, Input, MenuItem, Page, Panel, PanelId, PanelPage};
 use laravel::auth::{
     Access, Auth, Authenticatable, ResetPasswordEmail, TwoFactor, TwoFactorAuthenticatable, TwoFactorCredentials,
@@ -861,6 +862,112 @@ async fn the_panels_remember_cookie_lasts_as_long_as_the_application_says(app: A
         .find(|cookie| cookie.starts_with("remember_web="))
         .expect("a remember cookie");
     assert!(cookie.contains("Max-Age=2592000"), "{cookie}");
+}
+
+fn with_an_idle_timeout() -> Application {
+    configure(admin().idle_timeout(15.minutes())).create()
+}
+
+#[laravel::test(app = with_an_idle_timeout)]
+async fn an_idle_login_ends_once_and_the_login_page_says_why(app: Application) {
+    app.freeze_time();
+    let events = event::fake();
+    let logged_in = login(&app, "ada", "password").await;
+    logged_in.assert_redirect_to("/admin");
+    app.travel(15.minutes());
+
+    // What the page sends by itself, and a link that the pointer passes, leave the end to a visit.
+    let asked = app
+        .get("/admin/idle")
+        .with_cookies_from(&logged_in)
+        .header("accept", "application/json")
+        .await;
+    let prefetched = app
+        .get("/admin")
+        .with_cookies_from(&logged_in)
+        .header("purpose", "prefetch")
+        .await;
+    for response in [&asked, &prefetched] {
+        response
+            .assert_status(401)
+            .assert_exact_json(json!({ "message": "Unauthenticated.", "reason": "idle" }));
+    }
+    events.assert_not_dispatched::<LoggedOutForInactivity>();
+
+    let left = app.get("/admin").with_cookies_from(&logged_in).await;
+    left.assert_redirect_to("/admin/login").assert_guest();
+    app.get("/admin")
+        .with_cookies_from(&left)
+        .await
+        .assert_redirect_to("/admin/login");
+    let ended = events.dispatched::<LoggedOutForInactivity>();
+    assert_eq!(ended.len(), 1);
+    assert_eq!((ended[0].panel.as_str(), &ended[0].actor), ("/admin", &json!(1)));
+
+    let page = app.get("/admin/login").with_cookies_from(&left).await;
+    page.assert_see_html("for 15 minutes.</p>")
+        .assert_dont_see_html(r#"name="remember""#)
+        .assert_halogen()
+        .equals("idleTimeout", 900);
+}
+
+#[laravel::test(app = with_an_idle_timeout)]
+async fn a_panel_with_an_idle_timeout_remembers_no_login_and_refuses_a_remembered_one(app: Application) {
+    let logged_in = app
+        .post("/admin/login")
+        .json(json!({ "username": "ada", "password": "password", "remember": true }))
+        .await;
+    logged_in.assert_redirect_to("/admin");
+    assert_eq!(logged_in.cookie("remember_web"), None);
+
+    let (_, cookie) = remember(&app, "ada").await;
+    let refused = app.get("/admin").cookie("remember_web", &cookie).await;
+    refused.assert_redirect_to("/admin/login").assert_guest();
+    app.get("/admin/login")
+        .with_cookies_from(&refused)
+        .await
+        .assert_halogen()
+        .missing("idleTimeout");
+    app.get("/site/login")
+        .await
+        .assert_see_html(r#"<input name="remember" type="checkbox" value="1">"#);
+}
+
+#[laravel::test(app = with_an_idle_timeout)]
+async fn an_idle_timeout_counts_from_a_login_that_the_application_records(app: Application) {
+    app.freeze_time();
+    let unrecorded = app
+        .post("/login")
+        .json(json!({ "username": "ada", "password": "password" }))
+        .await;
+    app.get("/admin")
+        .with_cookies_from(&unrecorded)
+        .await
+        .assert_redirect_to("/admin/login");
+
+    let recorded = app.get("/sso/callback").await;
+    for _ in 0..2 {
+        app.travel(14.minutes());
+        app.get("/admin").with_cookies_from(&recorded).await.assert_ok();
+    }
+    app.travel(15.minutes());
+    app.get("/admin")
+        .with_cookies_from(&recorded)
+        .await
+        .assert_redirect_to("/admin/login");
+}
+
+#[laravel::test(app = with_an_idle_timeout)]
+async fn a_member_whom_a_test_acts_as_is_never_idle(app: Application) {
+    let ada = Member::new(1, "ada");
+    app.travel(3.hours());
+    app.get("/admin").acting_as(&ada).await.assert_ok();
+}
+
+#[laravel::test(app = create)]
+#[should_panic(expected = "the session ends after 120 minutes, before its `idle_timeout`")]
+async fn an_idle_timeout_past_the_end_of_the_session_fails_the_boot(_app: Application) {
+    assert_panel_boots(&admin().idle_timeout(3.hours()));
 }
 
 #[laravel::test(app = with_github)]
