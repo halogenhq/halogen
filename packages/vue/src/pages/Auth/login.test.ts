@@ -48,6 +48,16 @@ describe('the login page', () => {
         expect(document.activeElement).toBe(password);
     });
 
+    it('says why the panel logged the user out', async () => {
+        showPage('/admin/login', {
+            panel: { path: '/admin', locale: 'en', catalogUrl: english, loginField: 'email' },
+        });
+        await render(() => h(Login, { ...props, idleTimeout: 900 }));
+        expect(screen.getByRole('status').textContent).toBe(
+            "You were logged out because you weren't active for 15 minutes.",
+        );
+    });
+
     it('takes the error of wrong details away as the user types the password again', async () => {
         showPage('/admin/login', {
             panel: { path: '/admin', locale: 'en', catalogUrl: english, loginField: 'email' },
