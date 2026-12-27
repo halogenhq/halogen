@@ -6,6 +6,7 @@
     "additionalProperties": false,
     "required": [
         "questions",
+        "discussion",
         "otherwise",
         "otherwiseNone",
         "failed",
@@ -21,6 +22,21 @@
             "minItems": 1,
             "items": {
                 "$ref": "#/$defs/Question"
+            }
+        },
+        "discussion": {
+            "type": "object",
+            "description": "The one question that the provider answers in a record's discussion, where it has no tools and reads the messages of the <context> block. A mention of the assistant before the words doesn't count.",
+            "additionalProperties": false,
+            "required": ["ask", "say", "none", "otherwise"],
+            "properties": {
+                "ask": { "$ref": "#/$defs/Words" },
+                "say": {
+                    "$ref": "#/$defs/Words",
+                    "description": "The answer, whose `:messages` stands for a Markdown list of the messages that hold a question mark, oldest first, each as its author's name in bold, a colon and its text."
+                },
+                "none": { "$ref": "#/$defs/Words", "description": "The answer where no message holds a question mark." },
+                "otherwise": { "$ref": "#/$defs/Words", "description": "The answer to any other question." }
             }
         },
         "otherwise": {

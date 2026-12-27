@@ -190,6 +190,8 @@ class PostResource extends Resource
             ->bulkAction(PublishSelected::class)
             ->relationManager(PostTags::class)
             ->withoutFields([$post->fee])
+            // Bao reads the answers too, and nobody but an admin sees what a writer earns.
+            ->discussionFields([$post->title, $post->stage, $post->excerpt])
             ->description("The magazine's articles, from a writer's draft through review to publication.");
     }
 

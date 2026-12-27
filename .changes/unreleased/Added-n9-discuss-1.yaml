@@ -1,0 +1,3 @@
+kind: Added
+body: '**Discussions:** Users ask the assistant in a record''s discussion in PHP, by mentioning it or with the button in the composer. It reads the discussion and the fields that the resource names with `discussionFields`, and everyone who can open the record sees its answer.'
+time: 2026-12-27T20:20:00.000000+07:00

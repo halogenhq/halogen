@@ -1,0 +1,258 @@
+{
+    "$schema": "../case.schema.json",
+    "description": "Minh, an editor, asks the assistant in the review thread of post 6, which his discussion says reads the messages with the title, the stage and the excerpt. The question posts at once, and the answer comes in its thread: Markdown, marked as the assistant's with what it read, whose author is who asked. He may delete it and never edit it. An edit of the question with the same input asks nothing.",
+    "persona": "editor",
+    "steps": [
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/posts/6/discussion",
+                "headers": {
+                    "Accept": "application/json"
+                }
+            },
+            "response": {
+                "status": 200,
+                "json": {
+                    "assistant": {
+                        "reads": [
+                            "Tiêu đề",
+                            "Giai đoạn",
+                            "Đoạn trích"
+                        ]
+                    },
+                    "messages": [
+                        {
+                            "$etc": true
+                        },
+                        {
+                            "$etc": true
+                        },
+                        {
+                            "$etc": true
+                        }
+                    ],
+                    "canPost": true,
+                    "$etc": true
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/posts/6/discussion",
+                "json": {
+                    "body": "@Assistant What is still open here?",
+                    "asksAssistant": true
+                }
+            },
+            "response": {
+                "status": 201,
+                "headers": {
+                    "Cache-Control": "no-store"
+                },
+                "json": {
+                    "message": {
+                        "id": {
+                            "$capture": "question"
+                        },
+                        "answer": "$absent",
+                        "isOwn": true,
+                        "$etc": true
+                    },
+                    "$etc": true
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/posts/6/discussion",
+                "headers": {
+                    "Accept": "application/json"
+                }
+            },
+            "response": {
+                "status": 200,
+                "json": {
+                    "assistant": {
+                        "reads": [
+                            "Tiêu đề",
+                            "Giai đoạn",
+                            "Đoạn trích"
+                        ]
+                    },
+                    "messages": [
+                        {
+                            "$etc": true
+                        },
+                        {
+                            "$etc": true
+                        },
+                        {
+                            "$etc": true
+                        },
+                        {
+                            "author": {
+                                "id": 2,
+                                "$etc": true
+                            },
+                            "$etc": true
+                        },
+                        {
+                            "answer": {
+                                "messages": 4,
+                                "reads": [
+                                    "Tiêu đề",
+                                    "Giai đoạn",
+                                    "Đoạn trích"
+                                ],
+                                "status": "completed"
+                            },
+                            "bodyHtml": "",
+                            "author": {
+                                "id": 2,
+                                "$etc": true
+                            },
+                            "parentId": "$any",
+                            "$etc": true,
+                            "id": {
+                                "$capture": "answer"
+                            },
+                            "body": "Các tin nhắn này đang hỏi:\n\n- **Bao Le (Cộng tác viên)**: @Minh Nguyen, the benchmarks run long. Can I cut the cold-start numbers and keep the table?\n- **Minh Nguyen (Biên tập viên)**: Keep the cold starts, readers ask for them every time. @Linh Tran, shall we cut the intro instead?",
+                            "isOwn": true,
+                            "canDelete": true,
+                            "canEdit": "$absent"
+                        }
+                    ],
+                    "unread": 3,
+                    "$etc": true
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "PATCH",
+                "path": "/admin/forge/posts/6/discussion/{answer}",
+                "json": {
+                    "body": "Nothing is."
+                }
+            },
+            "response": {
+                "status": 403
+            }
+        },
+        {
+            "request": {
+                "method": "PATCH",
+                "path": "/admin/forge/posts/6/discussion/{question}",
+                "json": {
+                    "body": "@Assistant And now?",
+                    "asksAssistant": true
+                }
+            },
+            "response": {
+                "status": 200
+            }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/posts/6/discussion",
+                "headers": {
+                    "Accept": "application/json"
+                }
+            },
+            "response": {
+                "status": 200,
+                "json": {
+                    "messages": [
+                        {
+                            "$etc": true
+                        },
+                        {
+                            "$etc": true
+                        },
+                        {
+                            "$etc": true
+                        },
+                        {
+                            "$etc": true
+                        },
+                        {
+                            "$etc": true
+                        }
+                    ],
+                    "$etc": true
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "DELETE",
+                "path": "/admin/forge/posts/6/discussion/{answer}",
+                "headers": {
+                    "Accept": "application/json"
+                }
+            },
+            "response": {
+                "status": 204
+            }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/posts/6/discussion",
+                "headers": {
+                    "Accept": "application/json"
+                }
+            },
+            "response": {
+                "status": 200,
+                "json": {
+                    "messages": [
+                        {
+                            "$etc": true
+                        },
+                        {
+                            "$etc": true
+                        },
+                        {
+                            "$etc": true
+                        },
+                        {
+                            "author": {
+                                "id": 2,
+                                "$etc": true
+                            },
+                            "$etc": true
+                        },
+                        {
+                            "answer": {
+                                "messages": 4,
+                                "reads": [
+                                    "Tiêu đề",
+                                    "Giai đoạn",
+                                    "Đoạn trích"
+                                ],
+                                "status": "completed"
+                            },
+                            "bodyHtml": "",
+                            "author": {
+                                "id": 2,
+                                "$etc": true
+                            },
+                            "parentId": "$any",
+                            "$etc": true,
+                            "body": "$absent",
+                            "deleted": true,
+                            "canDelete": "$absent",
+                            "canEdit": "$absent"
+                        }
+                    ],
+                    "$etc": true
+                }
+            }
+        }
+    ]
+}

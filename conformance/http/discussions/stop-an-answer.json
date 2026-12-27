@@ -1,0 +1,189 @@
+{
+    "$schema": "../case.schema.json",
+    "description": "A running answer is deleted to stop it, by who asked or a moderator of the discussion, and leaves nothing. Bao, who is neither, gets a 403. The question stays, and the assistant takes another.",
+    "persona": "editor",
+    "env": {
+        "QUEUE_CONNECTION": "database"
+    },
+    "steps": [
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/posts/6/discussion",
+                "json": {
+                    "body": "@Assistant What is still open here?",
+                    "asksAssistant": true
+                }
+            },
+            "response": {
+                "status": 201,
+                "json": {
+                    "message": {
+                        "id": {
+                            "$capture": "question"
+                        },
+                        "$etc": true
+                    },
+                    "$etc": true
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/posts/6/discussion",
+                "headers": {
+                    "Accept": "application/json"
+                }
+            },
+            "response": {
+                "status": 200,
+                "json": {
+                    "messages": [
+                        {
+                            "$etc": true
+                        },
+                        {
+                            "$etc": true
+                        },
+                        {
+                            "$etc": true
+                        },
+                        {
+                            "author": {
+                                "id": 2,
+                                "$etc": true
+                            },
+                            "$etc": true
+                        },
+                        {
+                            "answer": {
+                                "messages": 4,
+                                "reads": [
+                                    "Tiêu đề",
+                                    "Giai đoạn",
+                                    "Đoạn trích"
+                                ],
+                                "status": "running"
+                            },
+                            "bodyHtml": "",
+                            "author": {
+                                "id": 2,
+                                "$etc": true
+                            },
+                            "parentId": "$any",
+                            "$etc": true,
+                            "id": {
+                                "$capture": "answer"
+                            },
+                            "isOwn": true,
+                            "canDelete": true,
+                            "body": "$absent"
+                        }
+                    ],
+                    "$etc": true
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "DELETE",
+                "path": "/admin/forge/posts/6/discussion/{answer}",
+                "persona": "contributor",
+                "headers": {
+                    "Accept": "application/json"
+                }
+            },
+            "response": {
+                "status": 403
+            }
+        },
+        {
+            "request": {
+                "method": "DELETE",
+                "path": "/admin/forge/posts/6/discussion/{answer}",
+                "headers": {
+                    "Accept": "application/json"
+                }
+            },
+            "response": {
+                "status": 204
+            }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/posts/6/discussion",
+                "headers": {
+                    "Accept": "application/json"
+                }
+            },
+            "response": {
+                "status": 200,
+                "json": {
+                    "assistant": {
+                        "reads": [
+                            "Tiêu đề",
+                            "Giai đoạn",
+                            "Đoạn trích"
+                        ]
+                    },
+                    "messages": [
+                        {
+                            "$etc": true
+                        },
+                        {
+                            "$etc": true
+                        },
+                        {
+                            "$etc": true
+                        },
+                        {
+                            "author": {
+                                "id": 2,
+                                "$etc": true
+                            },
+                            "$etc": true
+                        }
+                    ],
+                    "$etc": true
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "DELETE",
+                "path": "/admin/forge/posts/6/discussion/{answer}",
+                "headers": {
+                    "Accept": "application/json"
+                }
+            },
+            "response": {
+                "status": 404
+            }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/posts/6/discussion/{answer}/answer",
+                "json": {}
+            },
+            "response": {
+                "status": 404
+            }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/posts/6/discussion",
+                "json": {
+                    "body": "@Assistant What is still open here?",
+                    "asksAssistant": true
+                }
+            },
+            "response": {
+                "status": 201
+            }
+        }
+    ]
+}
