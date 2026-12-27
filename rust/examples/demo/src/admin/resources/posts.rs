@@ -323,7 +323,7 @@ impl halogen::ResourceHooks for PostResource {
             .label("Submit for review")
             .set(Post::stage, Stage::InReview)
             .hidden_on(Operation::Edit)
-            .visible_when(field(Post::stage).eq(Stage::Draft));
+            .visible_when(field(Post::stage).eq("draft"));
         form.table_of_contents().save_buttons([submit]).components((
             // The policy sees a post as it was before the write, so it can't stop a writer from
             // naming someone else: a new post's author is the staff member who creates it. The edit
