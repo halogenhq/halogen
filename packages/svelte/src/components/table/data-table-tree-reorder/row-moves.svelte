@@ -23,7 +23,7 @@
 {#if !row.tree?.isParentHidden}
     <RowMovesMenu title={row.title}>
         {#each BESIDE as { to, label } (to)}
-            <parts.Move value={row.key} {to}>
+            <parts.Move item={row.key} {to}>
                 {#snippet render({ props, state })}
                     <DropdownMenuItem {...props} disabled={state.disabled}>{t(label)}</DropdownMenuItem>
                 {/snippet}
@@ -31,7 +31,7 @@
         {/each}
         {#if nesting.allows(row)}
             {#each NEST as { to, label } (to)}
-                <parts.Move value={row.key} {to}>
+                <parts.Move item={row.key} {to}>
                     {#snippet render({ props, state })}
                         {#if state.around !== undefined}
                             <DropdownMenuItem {...props}>

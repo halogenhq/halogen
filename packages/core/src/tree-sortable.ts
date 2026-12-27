@@ -42,7 +42,7 @@ type HandleProps = { value: string; label?: string };
 // Where a press moves a row: past the row beside it, under the one before it, or out of its parent.
 export type TreeStep = 'up' | 'down' | 'in' | 'out';
 
-type MoveProps = { value: string; to: TreeStep };
+type MoveProps = { id?: string; item: string; to: TreeStep };
 
 type TreeSortableState = { value: TreeReorderRow[]; moving: TreeReorderDraft | null };
 
@@ -112,15 +112,15 @@ export const treeSortable = definePrimitive({
         // Moves its row by a press alone, on a button or a menu's item. `around` is the row that it goes under or
         // leaves.
         move: slot<MoveProps, { disabled: boolean; around?: string }>({
-            focus: 'native',
-            props: { value: 'string', to: 'string' },
-            state: (state, { api, key, props }) => {
-                const place = treePlaceOf(api.reorder.rows(state), key, props.to, api.maxDepth());
+            focus: { none: "The menu's item that draws it takes the focus." },
+            props: { id: 'id', item: 'string', to: 'string' },
+            state: (state, { api, props: { item, to } }) => {
+                const place = treePlaceOf(api.reorder.rows(state), item, to, api.maxDepth());
                 return { disabled: !place, around: place?.around };
             },
-            press: ({ api, key, props, store }) => {
-                const place = treePlaceOf(api.reorder.rows(store.get()), key, props.to, api.maxDepth());
-                if (place) api.reorder.move(key, place.before, place.depth);
+            press: ({ api, props: { item, to }, store }) => {
+                const place = treePlaceOf(api.reorder.rows(store.get()), item, to, api.maxDepth());
+                if (place) api.reorder.move(item, place.before, place.depth);
             },
         }),
     }),

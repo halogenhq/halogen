@@ -151,7 +151,7 @@ function RowMoves({ row, nests, titleOf }: RowMovesProps) {
     const t = useTranslator();
     const move = (to: TreeStep, label: string) => (
         <parts.Move
-            value={row.key}
+            item={row.key}
             to={to}
             render={(props, { disabled }) => (
                 <DropdownMenuItem {...props} disabled={disabled}>
@@ -163,7 +163,7 @@ function RowMoves({ row, nests, titleOf }: RowMovesProps) {
     // Offered with the row that it goes under or leaves alone.
     const nest = (to: TreeStep, label: 'table.tree.move_under' | 'table.tree.move_out') => (
         <parts.Move
-            value={row.key}
+            item={row.key}
             to={to}
             render={(props, { around }) =>
                 around === undefined ? (

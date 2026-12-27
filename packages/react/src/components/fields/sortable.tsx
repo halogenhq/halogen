@@ -146,7 +146,7 @@ function MoveButton({
             name={name}
             render={
                 <SortableMove
-                    value={value}
+                    item={value}
                     by={by}
                     render={(props, { disabled }) => (
                         <Button

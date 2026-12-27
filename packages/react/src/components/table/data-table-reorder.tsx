@@ -102,7 +102,7 @@ function RowMoves({ row }: { row: RowState }) {
     const t = useTranslator();
     const move = (by: number, label: string) => (
         <SortableMove
-            value={row.key}
+            item={row.key}
             by={by}
             render={(props, { disabled }) => (
                 <DropdownMenuItem {...props} disabled={disabled}>

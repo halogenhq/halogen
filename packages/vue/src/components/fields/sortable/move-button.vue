@@ -9,7 +9,7 @@ const { size = 'icon-sm' } = defineProps<{ value: string; by: number; name: stri
 <template>
     <NameTip :name="name">
         <template #render="{ props, children }">
-            <parts.Move v-bind="props" :value="value" :by="by">
+            <parts.Move v-bind="props" :item="value" :by="by">
                 <template #render="move">
                     <Button
                         v-bind="move.props"

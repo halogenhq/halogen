@@ -35,7 +35,7 @@ export type SortableOptions = {
 type HandleProps = { value: string; label?: string };
 
 // `by` is how many places a press moves the item, back below zero.
-type MoveProps = { value: string; by: number };
+type MoveProps = { id?: string; item: string; by: number };
 
 type SortableState = { value: string[]; moving: ReorderDraft | null };
 
@@ -116,14 +116,16 @@ export const sortable = definePrimitive({
         }),
         // Moves its item by a press alone, on a button or a menu's item.
         move: slot<MoveProps, { disabled: boolean }>({
-            focus: 'native',
-            props: { value: 'string', by: 'number' },
-            state: (state, { api, key, props }) => ({ disabled: !hasPlace(api.reorder.order(state), key, props.by) }),
-            press: ({ api: { reorder }, key, props, store }) => {
+            focus: { none: "The button or the menu's item that draws it takes the focus." },
+            props: { id: 'id', item: 'string', by: 'number' },
+            state: (state, { api, props: { item, by } }) => ({
+                disabled: !hasPlace(api.reorder.order(state), item, by),
+            }),
+            press: ({ api: { reorder }, props: { item, by }, store }) => {
                 const order = reorder.order(store.get());
-                if (!hasPlace(order, key, props.by) || !reorder.grab(key)) return;
+                if (!hasPlace(order, item, by) || !reorder.grab(item)) return;
                 // As the keyboard does, so the list shows the move before its owner answers.
-                reorder.moveTo(order.indexOf(key) + props.by);
+                reorder.moveTo(order.indexOf(item) + by);
                 reorder.drop();
             },
         }),

@@ -15,7 +15,7 @@
 
 <NameTip {name}>
     {#snippet render({ props })}
-        <parts.Move {...props} {value} {by}>
+        <parts.Move {...props} item={value} {by}>
             {#snippet render(move)}
                 <Button
                     {...move.props}

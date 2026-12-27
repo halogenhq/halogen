@@ -11,7 +11,7 @@ const t = useTranslator();
 
 <template>
     <RowMovesMenu :title="row.title">
-        <SortableMove v-for="by in [-1, 1]" :key="by" :value="row.key" :by="by">
+        <SortableMove v-for="by in [-1, 1]" :key="by" :item="row.key" :by="by">
             <template #render="{ props, state }">
                 <DropdownMenuItem v-bind="props" :disabled="state.disabled">
                     {{ t(by < 0 ? 'table.reorder.move_up' : 'table.reorder.move_down') }}

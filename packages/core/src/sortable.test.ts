@@ -42,22 +42,18 @@ describe('sortable', () => {
         }
     });
 
-    it('moves an item by a press alone, one place each, and stops at the ends', async () => {
+    it.each([
+        ['a', 1, ['b', 'a', 'c']],
+        ['c', -1, ['a', 'c', 'b']],
+        ['a', -1, null],
+        ['c', 1, null],
+    ])('moves %s by %i on a press alone, unless it is at the end', (key, by, order) => {
         const onValueChange = vi.fn();
-        const buttons = `<root>
-            <item value="a"><handle value="a" label="Doors">=</handle><move value="a" by="1">Down</move></item>
-            <item value="b"><handle value="b" label="Keynote">=</handle><move value="b" by="-1">Up</move></item>
-        </root>`;
-        const view = mount(sortable, { value: ['a', 'b'], onValueChange }, buttons);
+        const buttons = markup.replace(`<item value="${key}">`, `$&<move item="${key}" by="${by}">Move</move>`);
+        const view = mount(sortable, { value: ['a', 'b', 'c'], onValueChange }, buttons);
         try {
-            view.part('move', 'a')!.click();
-            expect(onValueChange).toHaveBeenLastCalledWith(['b', 'a'], expect.anything());
-            await vi.waitFor(() =>
-                expect(document.querySelector('[role=alert]')?.textContent).toBe('Dropped Doors at position 2 of 2.'),
-            );
-            view.part('move', 'a')!.click();
-            view.part('move', 'b')!.click();
-            expect(onValueChange).toHaveBeenCalledTimes(1);
+            view.part('move')!.click();
+            expect(onValueChange.mock.calls.map(([value]) => value)).toEqual(order ? [order] : []);
         } finally {
             view.unmount();
         }

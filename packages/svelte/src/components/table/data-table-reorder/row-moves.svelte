@@ -11,7 +11,7 @@
 
 <RowMovesMenu title={row.title}>
     {#each [-1, 1] as by (by)}
-        <SortableMove value={row.key} {by}>
+        <SortableMove item={row.key} {by}>
             {#snippet render({ props, state })}
                 <DropdownMenuItem {...props} disabled={state.disabled}>
                     {t(by < 0 ? 'table.reorder.move_up' : 'table.reorder.move_down')}

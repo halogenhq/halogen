@@ -26,13 +26,13 @@ const NEST = [
 
 <template>
     <RowMovesMenu :title="row.title">
-        <parts.Move v-for="{ to, label } in BESIDE" :key="to" :value="row.key" :to="to">
+        <parts.Move v-for="{ to, label } in BESIDE" :key="to" :item="row.key" :to="to">
             <template #render="{ props, state }">
                 <DropdownMenuItem v-bind="props" :disabled="state.disabled">{{ t(label) }}</DropdownMenuItem>
             </template>
         </parts.Move>
         <template v-if="nests">
-            <parts.Move v-for="{ to, label } in NEST" :key="to" :value="row.key" :to="to">
+            <parts.Move v-for="{ to, label } in NEST" :key="to" :item="row.key" :to="to">
                 <template #render="{ props, state }">
                     <DropdownMenuItem v-if="state.around !== undefined" v-bind="props">
                         {{ t(label, { parent: titleOf(state.around) }) }}

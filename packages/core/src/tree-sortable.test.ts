@@ -50,16 +50,16 @@ describe('treeSortable', () => {
         }
     });
 
-    it('moves a row by a press alone, where one may go', () => {
+    it.each([
+        ['in', [{ key: 'tutorials', parent: 'news', index: 1 }]],
+        ['out', []],
+    ])('moves a row %s on a press alone, where one may go', (to, moves) => {
         const onValueChange = vi.fn();
-        const buttons = markup.replace('Tutorials">=</handle>', '$&<move value="tutorials" to="in">Under</move>');
+        const buttons = markup.replace('<item value="tutorials">', `$&<move item="tutorials" to="${to}">Move</move>`);
         const view = mount(treeSortable, { value, onValueChange }, buttons);
         try {
-            view.part('move', 'tutorials')!.click();
-            expect(sent(onValueChange)).toEqual([{ key: 'tutorials', parent: 'news', index: 1 }]);
-            // It has no row beside it there.
-            view.part('move', 'tutorials')!.click();
-            expect(onValueChange).toHaveBeenCalledTimes(1);
+            view.part('move')!.click();
+            expect(sent(onValueChange)).toEqual(moves);
         } finally {
             view.unmount();
         }
