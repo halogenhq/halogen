@@ -18,6 +18,8 @@ export const chunks = {
     screenTable: () => import('@/components/screens/screen-table'),
     // A phone number, which brings every country's numbering plan.
     phoneNumber: () => import('@/components/phone-number'),
+    // A dashboard's widgets as the user arranges them, with the menus and the drag.
+    dashboardLayout: () => import('@/components/widgets/dashboard-layout'),
     headerActions: () => import('@/components/actions/page-header-actions'),
     // The profile's second factors, with their code inputs.
     multiFactorAuthentication: () => import('@/components/multi-factor-authentication'),
