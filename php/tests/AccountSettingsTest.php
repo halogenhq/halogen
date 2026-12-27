@@ -117,7 +117,9 @@ it('refuses settings that need another', function (Closure $panel) {
 ])->throws(LogicException::class);
 
 it('refuses a panel without a password login beside what needs one, and says what to leave out', function (Closure $panel, string $setter) {
-    expect(fn () => $panel(lounge()->socialLogin([SocialProvider::make('github')])->withoutPasswordLogin())->definition())
+    $built = $panel(lounge()->socialLogin([SocialProvider::make('github')])->withoutPasswordLogin());
+    assert($built instanceof Panel);
+    expect(fn () => $built->definition())
         ->toThrow(LogicException::class, "leave out `{$setter}`");
 })->with([
     [fn (Panel $panel): Panel => $panel->passwordReset(), 'passwordReset()'],

@@ -108,7 +108,7 @@ describe('the error page', () => {
         renderError({}, null, { status: 410, message: 'The link expired.' });
         expect(screen.getByRole('heading', { level: 1, name: 'Expired' })).toBeTruthy();
         expect(screen.getByText('The link expired.').tagName).toBe('P');
-        expect(document.title).toBe('Expired');
+        expect(document.title).toBe('Expired · The Forge');
         expect(linkTo('Log in')).toBe('/admin/login');
         expect(screen.queryByRole('link', { name: /^Go to / })).toBeNull();
     });

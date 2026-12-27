@@ -13,6 +13,7 @@ use Halogen\FormPage;
 use Halogen\Notification;
 use Halogen\Schema\Operation;
 use Halogen\Testing\HalogenPage;
+use Halogen\Tests\Fixtures\Lounge\DoorPage;
 use Halogen\Tests\Fixtures\Models\Status;
 use Halogen\Tests\Fixtures\Studio\CalendarPage;
 use Halogen\Tests\Fixtures\Studio\PurgeCache;
@@ -175,7 +176,7 @@ it('runs the actions of a page through the test kit', function () {
     $ran = $studio->callPageAction(SettingsPage::class, PurgeCache::class, ['store' => 'images'])->assertSaved()
         ->assertNotification(Notification::make('Purged images'));
     expect(fn () => $ran->assertNotification(Notification::make('Purged images')->body('All of them.')))->toThrow(ExpectationFailedException::class, 'All of them.')
-        ->and(fn () => $studio->callPageAction(StudioTestCase::class, PurgeCache::class))->toThrow(LogicException::class, 'has no page');
+        ->and(fn () => $studio->callPageAction(DoorPage::class, PurgeCache::class))->toThrow(LogicException::class, 'has no page');
 });
 
 it('saves what the user changed of a page, and keeps the rest', function () {

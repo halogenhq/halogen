@@ -32,8 +32,8 @@ it('shows the other buttons alone, before the bundle runs too', function () {
     propsOf($page, 'AuthLoginProps');
 
     expect($page->inertiaProps())->not->toHaveKeys(['form'])->not->toHaveKeys(['url'])
-        ->and($page->inertiaProps('socialProviders.0.name'))->toBe('github')
-        ->and((string) $page->getContent())->toContain('data-halogen-shell="auth" data-halogen-auth-page')->not->toContain('<form');
+        ->and($page->inertiaProps('socialProviders.0.name'))->toBe('github');
+    $page->assertSee('data-halogen-shell="auth" data-halogen-auth-page', false)->assertDontSee('<form', false);
 });
 
 it('takes no password to log in', function () {

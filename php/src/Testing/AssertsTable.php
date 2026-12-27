@@ -245,8 +245,9 @@ trait AssertsTable
             if (! is_array($item)) {
                 continue;
             }
-            if (is_string($item['name'] ?? null)) {
-                $found[] = $item;
+            $name = $item['name'] ?? null;
+            if (is_string($name)) {
+                $found[] = ['name' => $name] + $item;
             }
             foreach (['actions', 'columns'] as $nested) {
                 if (is_array($item[$nested] ?? null)) {

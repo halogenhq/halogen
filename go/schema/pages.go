@@ -344,7 +344,7 @@ type AuthLoginProps struct {
 	// configured, in order.
 	SocialProviders []SocialLoginProvider `json:"socialProviders,omitzero"`
 	// URL is where the form posts. Absent without Form.
-	URL string `json:"url,omitzero"`
+	URL *string `json:"url,omitzero"`
 }
 
 // AuthMultiFactorChallengeProps is the props of the second step of a login,

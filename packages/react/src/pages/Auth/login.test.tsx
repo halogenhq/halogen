@@ -142,7 +142,7 @@ describe('the login page', () => {
         const page = { props: { panel: { path: '/admin', locale: 'en', catalogUrl: english, loginField: 'email' } } };
         const drawn = (password: object = {}) => {
             vi.mocked(usePage).mockReturnValue(page as unknown as ReturnType<typeof usePage>);
-            const [email, own] = props.form.components;
+            const [email, own] = props.form!.components;
             const form = { ...props.form, components: [email, { ...own, ...password }] } as AuthLoginProps['form'];
             render(<Login {...props} form={form} requestPasswordResetUrl="/admin/password-reset/request" />);
             return screen.getByRole('link', { name: 'Forgot password?' });

@@ -132,7 +132,7 @@ describe('the login page', () => {
         const page = { props: { panel: { path: '/admin', locale: 'en', catalogUrl: english, loginField: 'email' } } };
         const drawn = async (password: object = {}) => {
             showPage('/admin/login', page.props);
-            const [email, own] = props.form.components;
+            const [email, own] = props.form!.components;
             const form = { ...props.form, components: [email, { ...own, ...password }] } as AuthLoginProps['form'];
             await render(() => h(Login, { ...props, form, requestPasswordResetUrl: '/admin/password-reset/request' }));
             return screen.getByRole('link', { name: 'Forgot password?' });
