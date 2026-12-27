@@ -150,9 +150,9 @@ final readonly class HalogenPage
         $name = WireNames::action($action);
         $places = ['resource.table.recordActions', 'resource.table.toolbarActions', 'resource.table.headerActions', 'headerActions', 'page.headerActions', 'dashboard.headerActions'];
         $shown = array_merge([], ...array_map(fn (string $place): array => self::itemsIn(Arr::wrap($this->prop($place))), $places));
-        $found = array_find($shown, fn (array $item): bool => $item['name'] === $name)
+        $found = array_find($shown, fn (array $one): bool => $one['name'] === $name)
             ?? Assert::fail($this->told("should have the action [{$name}] and has {$this->listed(array_column($shown, 'name'))}"));
-        Assert::assertSame($expected, $found[$part] ?? null, $this->told("shows another {$part} of the action [{$name}]"));
+        Assert::assertSame($expected, $found['item'][$part] ?? null, $this->told("shows another {$part} of the action [{$name}]"));
 
         return $this;
     }

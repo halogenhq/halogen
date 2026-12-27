@@ -236,7 +236,7 @@ trait AssertsTable
 
     /**
      * @param  array<mixed>  $items
-     * @return list<array{name: string, ...}>
+     * @return list<array{name: string, item: array<mixed>}>
      */
     private static function itemsIn(array $items): array
     {
@@ -247,7 +247,7 @@ trait AssertsTable
             }
             $name = $item['name'] ?? null;
             if (is_string($name)) {
-                $found[] = ['name' => $name] + $item;
+                $found[] = ['name' => $name, 'item' => $item];
             }
             foreach (['actions', 'columns'] as $nested) {
                 if (is_array($item[$nested] ?? null)) {
