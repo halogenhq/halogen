@@ -3,7 +3,7 @@
 Put a place on a map in your [Halogen](https://halogenhq.dev) panel: in a form, on a record's page, in a list and in a filter.
 
 > [!IMPORTANT]
-> The maps come from [OpenStreetMap's tile server](https://operations.osmfoundation.org/policies/tiles/) unless you name another. It is free, run on donations, and has no guarantee. Its policy asks you to keep the credit on the map visible and to load no more tiles than people look at, and it may block an application at any time. For a commercial or a busy panel, [use a tile server of your own](php/README.md#use-another-tile-server) or a paid one.
+> The maps come from [OpenStreetMap's tile server](https://operations.osmfoundation.org/policies/tiles/) unless you name another. It is free, run on donations, and has no guarantee. Its policy asks you to keep the credit on the map visible and to load no more tiles than people look at, and it may block an application at any time. For a commercial or a busy panel, use a tile server of your own or a paid one: `tiles` names it.
 >
 > The browser of whoever opens a map asks that server for the pictures. The server sees their IP address, the area on the map and your panel's domain, never the record or its page. The plugin sends nothing anywhere else.
 
@@ -16,6 +16,8 @@ Put a place on a map in your [Halogen](https://halogenhq.dev) panel: in a form, 
 
 | Laravel | Command | Setup |
 |---|---|---|
+| Rust | `cargo add halogen-maps` | [Guide](rust/README.md) |
+| Go | `go get github.com/halogenhq/halogen-maps/go` | [Guide](go/README.md) |
 | PHP | `composer require halogen/maps` | [Guide](php/README.md) |
 
 ## Help
