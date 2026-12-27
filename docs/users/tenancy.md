@@ -220,7 +220,9 @@ A query on your model isn't limited to the current store, also inside the panel.
 :::
 
 :::rust
-`halogen::panel` returns the first panel of these users. If the stores belong to another one, get it by its ID, as in `laravel::resolve::<Panel<User, Warehouse>>().await?`. Enter one store after the other, because code that runs at the same time shares the store.
+`halogen::panel` returns the first panel of these users. If the stores belong to another one, get it by its ID, as in `laravel::resolve::<Panel<User, Warehouse>>().await?`.
+
+Enter one store after the other. `in_tenant` fails if your code is in a store already, also in one that you entered at the same time. Wait for each task that you spawn inside it, because the task shares the store.
 
 In a test, you may enter a store with `.tenant(&store).scope(async || ..)`.
 :::

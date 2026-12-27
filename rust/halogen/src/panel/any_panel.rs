@@ -187,8 +187,10 @@ impl<U> AnyPanel<U> {
     ///
     /// # Errors
     ///
-    /// Fails in a panel without tenants or with those of another model, as `work` fails, and when other
-    /// work of the same context entered another tenant meanwhile: run one tenant after the other.
+    /// Fails in a panel without tenants or with those of another model, as `work` fails, and before it runs
+    /// `work` where the context is under a tenant already: in a request or a job of one, inside another
+    /// `in_tenant`, or beside one that runs at the same time. Everything that shares the context shares the
+    /// tenant, so run one after the other, and wait for each task that `work` spawns.
     pub async fn in_tenant<T: tenancy::Tenant, R>(
         &self,
         tenant: &T,
@@ -213,17 +215,16 @@ impl<U> AnyPanel<U> {
         }
         let tenant = tenancy::Identified::of(tenant, self.tenancy.attribute())?;
         Workplace::of(self, Some(tenant.clone()))
-            .scope(async {
-                let output = work().await?;
-                if tenancy::Identified::current().as_ref() == Some(&tenant) {
-                    return Ok(output);
-                }
+            .scope_alone(work())
+            .await
+            .unwrap_or_else(|current| {
                 Err(laravel::Error::msg(format!(
-                    "the work under the tenant `{}` ended under another: run one tenant after the other",
+                    "the context is under the tenant `{}` already, so `in_tenant` can't enter `{}`: run one tenant \
+                     after the other",
+                    current.id(),
                     tenant.id()
                 )))
             })
-            .await
     }
 
     /// Who each of the panel's resources is, its plugins' among them, in the order they registered.

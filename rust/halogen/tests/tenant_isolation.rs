@@ -82,14 +82,6 @@ async fn a_command_enters_one_tenant_after_the_other(_app: Application) -> larav
         assert_eq!(key(), None);
     }
 
-    let nested = panel
-        .in_tenant(&FORGE, async || {
-            let inner = panel.in_tenant(&ANVIL, async || Ok(key())).await?;
-            Ok((inner, key()))
-        })
-        .await?;
-    assert_eq!(nested, (Some(ANVIL.id), Some(FORGE.id)));
-
     let failed = panel
         .in_tenant(&FORGE, async || Err::<(), _>(laravel::Error::msg("no paper")))
         .await;
@@ -99,18 +91,51 @@ async fn a_command_enters_one_tenant_after_the_other(_app: Application) -> larav
 }
 
 #[laravel::test(app = create)]
-async fn tenants_entered_at_once_fail(_app: Application) -> laravel::Result<()> {
+async fn a_second_tenant_waits_for_the_first(app: Application) -> laravel::Result<()> {
     let panel = halogen::panel::<User>().await?;
+    let key = halogen::tenancy::key_as::<i64>;
     let work = async |tenant: Publication| {
         panel
             .in_tenant(&tenant, async || {
-                tokio::task::yield_now().await;
-                Ok(())
+                let mut keys = vec![key()];
+                for _ in 0..3 {
+                    tokio::task::yield_now().await;
+                    keys.push(key());
+                }
+                Ok(keys)
             })
             .await
     };
-    let (forge, anvil) = tokio::join!(work(FORGE), work(ANVIL));
-    assert!(forge.is_err() || anvil.is_err());
+
+    let (forge, anvil, again) = tokio::join!(work(FORGE), work(ANVIL), work(FORGE));
+    assert_eq!(forge?, [Some(FORGE.id); 4]);
+    for refused in [anvil, again] {
+        let error = refused.unwrap_err().to_string();
+        assert!(error.contains("run one tenant after the other"), "{error}");
+    }
+    assert_eq!(work(ANVIL).await?, [Some(ANVIL.id); 4]);
+
+    let nested = panel
+        .in_tenant(&FORGE, async || Ok((work(ANVIL).await.is_err(), key())))
+        .await?;
+    assert_eq!(nested, (true, Some(FORGE.id)));
+
+    let under_a_request = app
+        .halogen::<User>()
+        .tenant(&FORGE)
+        .scope(async || Ok((work(ANVIL).await.is_err(), key())))
+        .await?;
+    assert_eq!(under_a_request, (true, Some(FORGE.id)));
+
+    let cut_off = tokio::time::timeout(
+        std::time::Duration::ZERO,
+        panel.in_tenant(&FORGE, async || {
+            std::future::pending::<()>().await;
+            Ok(())
+        }),
+    );
+    assert!(cut_off.await.is_err());
+    assert_eq!(key(), None);
     Ok(())
 }
 

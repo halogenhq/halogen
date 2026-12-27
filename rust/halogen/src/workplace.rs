@@ -2,7 +2,7 @@
 // queued work carries its `Workplace` besides.
 
 use std::future::Future;
-use std::sync::Arc;
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
 use laravel::context::{self, Context};
 use serde::{Deserialize, Serialize};
@@ -135,6 +135,21 @@ impl Workplace {
         work.await
     }
 
+    // As `scope`, or the tenant that the context is under already. A context has one set of values, which every task
+    // that shares it reads, so a second tenant would be the first one's too.
+    pub(crate) async fn scope_alone<F: Future>(&self, work: F) -> Result<F::Output, Box<Identified>> {
+        let _alone = {
+            let _turn = turn();
+            let before = Self::current();
+            if let Some(tenant) = before.tenant {
+                return Err(tenant);
+            }
+            self.enter();
+            Alone(Some(Before(before)))
+        };
+        Ok(work.await)
+    }
+
     fn restore(&self) {
         match &self.panel {
             Some(panel) => context::add_hidden(CURRENT, panel),
@@ -170,6 +185,21 @@ impl Drop for Before {
         if Context::current().is_some() {
             self.0.restore();
         }
+    }
+}
+
+// Two tasks of one context may enter from two threads.
+fn turn() -> MutexGuard<'static, ()> {
+    static TURN: Mutex<()> = Mutex::new(());
+    TURN.lock().unwrap_or_else(PoisonError::into_inner)
+}
+
+struct Alone(Option<Before>);
+
+impl Drop for Alone {
+    fn drop(&mut self) {
+        let _turn = turn();
+        drop(self.0.take());
     }
 }
 
