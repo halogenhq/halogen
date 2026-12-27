@@ -1,4 +1,4 @@
-package samples
+package migrations
 
 import (
 	"encoding/json/jsontext"
@@ -11,7 +11,6 @@ import (
 
 	"shop/admin"
 	"shop/database/factories"
-	"shop/docs/upgrade/0-8/migrations"
 	"shop/tests"
 )
 
@@ -41,7 +40,7 @@ func TestAScreenSavedIn07OpensWithItsTab(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if err := migrations.NameTabsAndLensesApart.Run(ctx); err != nil {
+	if err := nameTabsAndLensesApart(ctx); err != nil {
 		t.Fatal(err)
 	}
 
@@ -66,7 +65,7 @@ func TestAScreenSavedIn07OpensWithItsTab(t *testing.T) {
 		t.Errorf("a number lost its digits: %s", kept.Value)
 	}
 
-	if err := migrations.NameTabsAndLensesTogether.Run(ctx); err != nil {
+	if err := nameTabsAndLensesTogether(ctx); err != nil {
 		t.Fatal(err)
 	}
 	undone, err := db.Table("halogen_conversation_messages").Value[crypt.Encrypted[jsontext.Value]](ctx, "steps")

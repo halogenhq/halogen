@@ -192,10 +192,10 @@ func OrderedPhotosForm(p *models.Product) *form.Form {
 
 //#region forms/file-upload/5
 
-// MovablePhotosForm adds buttons that move a photo.
-func MovablePhotosForm(p *models.Product) *form.Form {
+// DraggedPhotosForm moves a photo by its handle alone.
+func DraggedPhotosForm(p *models.Product) *form.Form {
 	return form.New(
-		form.NewFileUpload(&p.Images).ReorderableWithButtons(),
+		form.NewFileUpload(&p.Images).Reorderable().WithoutReorderingButtons(),
 	)
 }
 

@@ -70,7 +70,7 @@
                         {t('notifications.unread_label')}{' '}
                     </span>{/if}{notification.title}{#if !readAt}<span
                         aria-hidden="true"
-                        class="ms-2 inline-block size-2 rounded-full bg-primary align-middle"
+                        class="ms-2 inline-block size-2 rounded-full bg-primary align-middle forced-colors:bg-[CanvasText]"
                     ></span>{/if}
             </p>
             {#if date}

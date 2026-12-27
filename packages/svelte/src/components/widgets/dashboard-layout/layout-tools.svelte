@@ -31,6 +31,10 @@
         arrange(addWidget(widget.name));
         announce(t('widgets.layout.added', { label: widgetLabel(widget) }));
     }
+    function startOver() {
+        reset();
+        announce(t('widgets.layout.was_reset'));
+    }
 </script>
 
 <ToolButton
@@ -68,6 +72,6 @@
     title={t('widgets.layout.reset_title')}
     description={t('widgets.layout.reset_description')}
     submit={t('widgets.layout.reset')}
-    onConfirm={reset}
+    onConfirm={startOver}
     finalFocus={() => resetButton}
 />

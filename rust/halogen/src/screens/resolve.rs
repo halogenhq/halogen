@@ -8,6 +8,7 @@ use crate::PanelUser;
 use crate::Resource;
 use crate::ai::Operation;
 use crate::ai::tools::{Refusal, Toolbox};
+use crate::offered::unread_column;
 use crate::records::{ExposedSchema, ListQuery, MAX_PER_PAGE, ResourceError};
 use crate::resource::engine::aggregates::{Aggregated, Aggregation, Split};
 use crate::resource::member_record_view;
@@ -385,7 +386,7 @@ async fn table<U: PanelUser>(
         if !schema.columns.iter().any(|name| name == column) {
             faults.add(
                 format!("{path}.columns[{index}]"),
-                format!("These records have no column `{column}` that you may read."),
+                unread_column(column, &schema.columns),
             );
         }
     }

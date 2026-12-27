@@ -8,13 +8,15 @@ import {
     type ResourceRecord,
 } from '@halogenhq/core';
 import { router } from '@inertiajs/vue3';
-import { computed } from 'vue';
+import { computed, provide } from 'vue';
 import { SortableList } from '@/components/fields/sortable';
+import { ROW_MOVES } from '@/components/table/data-table-cells';
 import type { ListRow, RowStateOf } from '@/components/table/use-rows-context';
 import { TableBody } from '@/components/ui/table';
 import { useTranslator } from '@/lib/i18n';
 import { toast } from '@/lib/toast';
 import ReorderRow from './reorder-row.vue';
+import RowMoves from './row-moves.vue';
 
 const { resource, base, rows } = defineProps<{
     resource: Resource;
@@ -27,6 +29,7 @@ const { resource, base, rows } = defineProps<{
 }>();
 defineSlots<{ cells: (scope: { row: ListRow }) => unknown }>();
 const t = useTranslator();
+provide(ROW_MOVES, RowMoves);
 const byKey = computed(() => new Map(rows.map((row) => [row.id, row])));
 
 // One write at a time, so two quick drops can't land out of order.

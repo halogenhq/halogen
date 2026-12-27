@@ -151,6 +151,8 @@ func checkPerPage(perPage int, options []int64, slug string) error {
 	return fmt.Errorf("halogen: TableWidget.PerPage(%d) isn't a page size of the %s table, which offers %v: offer it with the table's Paginated, or choose one of those", perPage, slug, options)
 }
 
+// keepColumns returns those of columns that names asks for, in its order. One that the list hides until its user shows it
+// is shown, as it is asked for by name.
 func keepColumns(columns []schema.Column, names []string) []schema.Column {
 	kept := []schema.Column{}
 	for _, name := range names {
@@ -159,7 +161,10 @@ func keepColumns(columns []schema.Column, names []string) []schema.Column {
 			return json.Unmarshal(column.Props["name"], &named) == nil && named == name
 		})
 		if index >= 0 {
-			kept = append(kept, columns[index])
+			column := columns[index]
+			column.Props = maps.Clone(column.Props)
+			delete(column.Props, "toggledHiddenByDefault")
+			kept = append(kept, column)
 		}
 	}
 

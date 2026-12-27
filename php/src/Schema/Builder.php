@@ -26,11 +26,11 @@ final readonly class Builder extends WireObject implements BuiltinComponent
         public bool|Absent $collapsible = Absent::Property,
         public int|Absent $maxItems = Absent::Property,
         public int|Absent $minItems = Absent::Property,
-        public bool|Absent $reorderableWithButtons = Absent::Property,
         public bool|Absent $requiresDeleteConfirmation = Absent::Property,
         public bool|Absent $searchable = Absent::Property,
         public bool|Absent $withoutAdding = Absent::Property,
         public bool|Absent $withoutDeleting = Absent::Property,
         public bool|Absent $withoutReordering = Absent::Property,
+        public bool|Absent $withoutReorderingButtons = Absent::Property,
     ) {}
 }

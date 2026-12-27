@@ -28,6 +28,10 @@ function add(widget: Widget) {
     arrange(addWidget(widget.name));
     announce(t('widgets.layout.added', { label: widgetLabel(widget) }));
 }
+function startOver() {
+    reset();
+    announce(t('widgets.layout.was_reset'));
+}
 </script>
 
 <template>
@@ -67,6 +71,6 @@ function add(widget: Widget) {
         :description="t('widgets.layout.reset_description')"
         :submit="t('widgets.layout.reset')"
         :final-focus="() => elementOf(resetButton)"
-        @confirm="reset"
+        @confirm="startOver"
     />
 </template>

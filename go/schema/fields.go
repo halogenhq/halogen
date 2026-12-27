@@ -337,9 +337,9 @@ type FileUpload struct {
 	PanelLayout PanelLayout `json:"panelLayout,omitzero"`
 	// Reorderable is whether the user reorders the files of a list.
 	Reorderable *bool `json:"reorderable,omitzero"`
-	// ReorderableWithButtons is whether each file of a reorderable list has buttons that move it up
-	// and down.
-	ReorderableWithButtons *bool `json:"reorderableWithButtons,omitzero"`
+	// WithoutReorderingButtons is whether the handle alone moves a file, without the buttons that move
+	// it up and down.
+	WithoutReorderingButtons *bool `json:"withoutReorderingButtons,omitzero"`
 	// WithoutDeleting prevents removing a chosen file.
 	WithoutDeleting *bool `json:"withoutDeleting,omitzero"`
 	// WithoutPasting is whether a file pasted into the drop zone is left alone.
@@ -486,9 +486,9 @@ type KeyValue struct {
 	// handle or with the keyboard, as a column that holds a list of pairs does. The value is then a
 	// list of [key, value] pairs rather than an object.
 	Reorderable *bool `json:"reorderable,omitzero"`
-	// ReorderableWithButtons is whether each row of reorderable pairs also has buttons that move it up
-	// and down.
-	ReorderableWithButtons *bool `json:"reorderableWithButtons,omitzero"`
+	// WithoutReorderingButtons is whether the handle alone moves a row, without the buttons that move
+	// it up and down.
+	WithoutReorderingButtons *bool `json:"withoutReorderingButtons,omitzero"`
 	// KeyLabel is the heading of the keys' column. The renderer's default is the catalog's.
 	KeyLabel *string `json:"keyLabel,omitzero"`
 	// KeyPlaceholder is text shown in an empty key input.
@@ -828,9 +828,9 @@ type TagsInput struct {
 	// Reorderable is whether the user may reorder the tags, by dragging their chips or with the
 	// keyboard.
 	Reorderable *bool `json:"reorderable,omitzero"`
-	// ReorderableWithButtons is whether each chip of a reorderable list also has buttons that move it
-	// back and forth.
-	ReorderableWithButtons *bool `json:"reorderableWithButtons,omitzero"`
+	// WithoutReorderingButtons is whether the handle alone moves a chip, without the buttons that move
+	// it back and forth.
+	WithoutReorderingButtons *bool `json:"withoutReorderingButtons,omitzero"`
 	// SearchDebounce is how long, in milliseconds, the user's typing pauses before a search goes to
 	// the server.
 	SearchDebounce *int64 `json:"searchDebounce,omitzero"`

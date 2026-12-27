@@ -97,6 +97,29 @@ Some users ask their system for more contrast. For them, `--border`, `--input` a
 }
 ```
 
+### Strengthening the edge of a field [#strengthening-the-edge-of-a-field]
+
+By default, the edge of a field has less contrast than WCAG 2.2 asks for at level AA. On a card it is 1.8 to 1 in light mode and 2.3 to 1 in dark mode, where the guidelines ask for 3 to 1. If your panel has to meet that rule, set `--input` in both modes:
+
+```css {title="public/brand/theme.css"}
+:root {
+    --input: #83857d;
+}
+
+.dark {
+    --input: #70736b;
+}
+
+@media (prefers-contrast: more) {
+    :root,
+    .dark {
+        --input: var(--control);
+    }
+}
+```
+
+With Halogen's own surfaces, these edges have at least 3 to 1 on the page, on cards, in modals and in the sidebar. If your theme changes a surface too, check them again. This fixes the edges of fields alone, so it doesn't show that your whole panel meets level AA.
+
 ## Colors with a meaning [#colors]
 
 Actions, badges and toasts have a color with a meaning, such as `success`. Each of these colors has up to three tokens:

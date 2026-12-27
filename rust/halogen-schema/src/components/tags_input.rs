@@ -47,9 +47,9 @@ pub struct TagsInput {
     /// Whether the user may reorder the tags, by dragging their chips or with the keyboard.
     #[serde(default, skip_serializing_if = "is_false")]
     pub reorderable: bool,
-    /// Whether each chip of a reorderable list also has buttons that move it back and forth.
+    /// Whether the handle alone moves a chip, without the buttons that move it back and forth.
     #[serde(default, skip_serializing_if = "is_false")]
-    pub reorderable_with_buttons: bool,
+    pub without_reordering_buttons: bool,
 }
 
 builtin!(TagsInput);

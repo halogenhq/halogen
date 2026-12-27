@@ -93,7 +93,7 @@ The test also fails if a language of the panel has no messages at all.
 
 ### Languages written from right to left
 
-For a language such as Arabic, set `layout.direction` to `rtl`. The whole panel then turns around, with the sidebar on the right:
+For a language such as Arabic, set `layout.direction` to `rtl`. The whole panel then turns around, with the sidebar on the right. A color, a time, a code or a name in English still reads from left to right:
 
 ::include[../../rust/examples/shop/docs/panels/src/languages.rs#panels/languages/3]{meta='title="src/admin/mod.rs"'}
 

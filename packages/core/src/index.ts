@@ -179,6 +179,7 @@ export {
     MAX_COLUMN_WIDTH,
     defaultLayout,
     readLayout,
+    writeLayout,
     orderedColumns,
     sameLayout,
     withVisibility,

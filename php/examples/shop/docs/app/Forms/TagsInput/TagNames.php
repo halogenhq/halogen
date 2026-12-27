@@ -53,7 +53,7 @@ final class TagNames extends RelatedValue implements SearchesOptions
 
     public function save(Model $record, mixed $value, Save $save): ?Change
     {
-        $record->tags()->sync(array_map(fn (string $name): int => Tag::query()->where('slug', Str::slug($name))
+        $record->tags()->sync(array_map(fn (string $name): int => Tag::query()->where('name', $name)->orWhere('slug', Str::slug($name))
             ->firstOr(fn (): Tag => Tag::query()->forceCreate(['name' => $name, 'slug' => Str::slug($name)]))->id, $value));
 
         return null;

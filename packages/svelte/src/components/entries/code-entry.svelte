@@ -48,7 +48,7 @@
 </script>
 
 {#if code}
-    <div class="min-w-0 overflow-hidden rounded-lg border bg-muted/40 text-sm" {@attach codeView}></div>
+    <div dir="ltr" class="min-w-0 overflow-hidden rounded-lg border bg-muted/40 text-sm" {@attach codeView}></div>
 {:else}
     <p class="text-sm text-muted-foreground">{component.placeholder ?? '—'}</p>
 {/if}

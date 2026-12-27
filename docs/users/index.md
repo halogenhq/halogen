@@ -44,7 +44,7 @@ A user of your application can't open the panel until you let them in. :rust[You
 
 Halogen checks the rule at login and on every request to a protected page. If you take a colleague off the team, they lose the panel on their next click, even with the page open.
 
-If your rule refuses someone at login, they read the same message as for a wrong password. This way the form never tells a stranger which accounts exist. You may read [the real reason](../reference/events.md#reading-why-a-login-failed) in your log.
+If your rule refuses someone at login, they read the same message as for a wrong password. This way the form never tells a stranger which accounts exist. While `APP_DEBUG` is on, the message says that your rule refused them. In production, you may read [the real reason](../reference/events.md#reading-why-a-login-failed) in your log.
 
 ### Explaining a refusal
 

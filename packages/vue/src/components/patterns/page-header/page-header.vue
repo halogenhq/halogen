@@ -54,7 +54,7 @@ const hasDescription = () => !!description || !!slots.description;
                 "
             >
                 <h1 v-bind="heading">
-                    <slot name="title">{{ title }}</slot>
+                    <bdi><slot name="title">{{ title }}</slot></bdi>
                 </h1>
                 <!--
                     Level with a title of one line and its description, and there too beside a title that wraps, so that

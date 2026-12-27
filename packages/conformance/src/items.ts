@@ -1,7 +1,7 @@
 import { screen, waitFor, within } from '@testing-library/dom';
 import { describe, expect, it } from 'vitest';
 import { formPage } from './form-page';
-import { announced, click, find, get, inVietnamese, press, said, sayVietnamese, type } from './harness';
+import { announced, click, find, focus, get, inVietnamese, press, said, sayVietnamese, type } from './harness';
 import type { Mount } from './scene';
 
 const text = { component: 'TextInput', required: false };
@@ -98,7 +98,7 @@ export function runItems({ mount }: ItemsOptions): void {
             });
 
             it('moves an item by the keys on its handle, and announces each step', async () => {
-                await show();
+                await show([ada, grace], { withoutReorderingButtons: true });
                 expect(button('Move Grace up')).toBeNull();
                 const handle = await get('button', 'Reorder Grace');
                 await press(handle, ' ');
@@ -120,9 +120,12 @@ export function runItems({ mount }: ItemsOptions): void {
             });
 
             it('moves, clones and deletes items with its buttons', async () => {
-                await show([ada, grace], { reorderableWithButtons: true });
+                await show();
                 expect((await get('button', 'Move Ada up')).getAttribute('aria-disabled')).toBe('true');
-                await push('Move Grace up');
+                focus(await get('button', 'Move Grace up'));
+                await click(document.activeElement!);
+                await warned('Dropped Grace at position 1 of 2');
+                await isFocused(() => screen.getByRole('button', { name: 'Move Grace up' }));
                 await push('Duplicate Ada');
                 expect(await form.written()).toEqual([grace, ada, ada]);
                 expect(button('Duplicate Ada')).toBeNull();
@@ -240,6 +243,10 @@ export function runItems({ mount }: ItemsOptions): void {
                 await press(handle, 'Enter');
                 expect(await form.written()).toEqual([{ ...grace, name: 'Grace Hopper' }, ada]);
                 await form.audit();
+                await push('Open actions for Ada');
+                expect((await get('menuitem', 'Move down')).getAttribute('aria-disabled')).toBe('true');
+                await click(await get('menuitem', 'Move up'));
+                expect(await form.written()).toEqual([ada, { ...grace, name: 'Grace Hopper' }]);
             });
 
             it('shows an item of a simple repeater as its one field, between its handle and buttons', async () => {
@@ -324,7 +331,7 @@ export function runItems({ mount }: ItemsOptions): void {
             });
 
             it('moves a block by the keys on its handle, and announces where it lands', async () => {
-                await show();
+                await show([intro, gap], { withoutReorderingButtons: true });
                 expect(button('Move Spacer 2 up')).toBeNull();
                 const handle = await get('button', 'Reorder Spacer 2');
                 await press(handle, ' ');
@@ -335,7 +342,7 @@ export function runItems({ mount }: ItemsOptions): void {
             });
 
             it('moves, clones and deletes blocks with its buttons, up to its max items', async () => {
-                await show([intro, gap], { reorderableWithButtons: true });
+                await show();
                 await push('Move Spacer 2 up');
                 await push('Duplicate Heading 2');
                 expect(await form.written()).toEqual([gap, intro, intro]);

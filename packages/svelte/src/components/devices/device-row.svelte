@@ -37,7 +37,7 @@
             {#if device.isCurrent}<Badge variant="outline">{t('auth.devices.current')}</Badge>{/if}
         </ItemTitle>
         <ItemDescription class="wrap-anywhere">
-            {device.ipAddress && active ? `${device.ipAddress} · ` : device.ipAddress}
+            <bdi>{device.ipAddress}</bdi>{device.ipAddress && active ? ' · ' : ''}
             {#if active}
                 <time datetime={active.machine} title={active.full}>
                     {t('auth.devices.last_active', { time: active.text })}

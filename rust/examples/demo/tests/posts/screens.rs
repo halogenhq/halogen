@@ -340,7 +340,9 @@ async fn a_screen_resolves_without_a_conversation_for_its_rules(app: Application
         .await
         .assert_fault(
             "parts[0].stats[0].column",
-            "These records have no column `fee` that you may read.",
+            "These records have no column `fee` that you may read. The columns are `id`, `title`, `slug`, `stage`, \
+             `category_id`, `published`, `published_at`, `expires_on`, `featured`, `reading_time`, `submitted_at`, \
+             `comments_enabled`, `cover`, `created_at`.",
         );
     app.halogen()
         .tenant(&forge)

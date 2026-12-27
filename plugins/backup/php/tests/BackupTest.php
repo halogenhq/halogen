@@ -84,12 +84,12 @@ final class BackupTest extends TestCase
 
         [$europe, $america] = $this->cards();
 
-        $this->assertSame(['shop on vault_eu', 'Healthy', 'success'], [$europe['label'], $europe['value'], $europe['color']]);
+        $this->assertSame(['shop on the vault_eu disk', 'Healthy', 'success'], [$europe['label'], $europe['value'], $europe['color']]);
         $this->assertSame('Last backup :newest, :size in total.', $europe['description']);
         $this->assertStringStartsWith('2026-12-24T01:00:00', $europe['descriptionValues']['newest']['value']);
         $this->assertSame(34, $europe['descriptionValues']['size']['value']);
-        $this->assertSame(['shop on vault_us', 'Unhealthy', 'danger'], [$america['label'], $america['value'], $america['color']]);
-        $this->assertStringStartsWith('The newest archive is older than the monitor allows. The newest archive', $america['description']);
+        $this->assertSame(['shop on the vault_us disk', 'Unhealthy', 'danger'], [$america['label'], $america['value'], $america['color']]);
+        $this->assertStringStartsWith('The newest archive is older than the monitor allows. Last backup', $america['description']);
         $this->assertSame('1', $this->badge());
 
         event(new HealthyBackupWasFound('vault_us', 'shop'));
@@ -282,7 +282,7 @@ final class BackupTest extends TestCase
         $this->actingAs($manager = Member::named('Manager'));
         event(new BackupHasFailed(new RuntimeException('disk_error_8')));
 
-        $this->archives()->callResourceAction('back-up-now')->assertNotified(Status::Info);
+        $this->archives()->callResourceAction('back-up-now')->assertNotNotified();
         $this->assertSame(['backups'], DB::table('jobs')->pluck('queue')->all());
         $this->archives()->callResourceAction('back-up-now')->assertNotified(Status::Warning);
         $this->assertDatabaseCount('jobs', 1);
@@ -298,7 +298,7 @@ final class BackupTest extends TestCase
     {
         $this->actingAs(Member::named('Manager'));
         foreach (range(1, 5) as $ignored) {
-            $this->archives()->callResourceAction('back-up-now')->assertNotified(Status::Info);
+            $this->archives()->callResourceAction('back-up-now')->assertNotNotified();
             $this->work();
         }
 

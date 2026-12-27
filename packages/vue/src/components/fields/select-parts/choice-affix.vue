@@ -12,8 +12,8 @@ const icon = computed(() => (side === 'prefix' ? choice.affixes?.prefixIcon : ch
 
 <template>
     <InputGroupText v-if="shown" class="shrink-0">
-        <template v-if="side === 'prefix'">{{ choice.affixes?.prefix }}</template>
+        <bdi v-if="side === 'prefix' && choice.affixes?.prefix">{{ choice.affixes?.prefix }}</bdi>
         <Icon v-if="icon" :name="icon" aria-hidden="true" />
-        <template v-if="side === 'suffix'">{{ choice.affixes?.suffix }}</template>
+        <bdi v-if="side === 'suffix' && choice.affixes?.suffix">{{ choice.affixes?.suffix }}</bdi>
     </InputGroupText>
 </template>

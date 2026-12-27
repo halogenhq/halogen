@@ -1,6 +1,7 @@
 <script lang="ts" generics="Item extends ToolbarItem">
     import XIcon from '@lucide/svelte/icons/x';
-    import type { Snippet } from 'svelte';
+    import { announce } from '@ui-sdk/core';
+    import { onMount, type Snippet } from 'svelte';
     import { Button } from '@/components/patterns/button';
     import { Toolbar, type ToolbarItem } from '@/components/patterns/toolbar';
     import { cn } from '@/lib/cn';
@@ -31,6 +32,8 @@
         class?: string;
     } = $props();
     const t = useTranslator();
+    // A status that comes with its text says nothing. Its later changes speak for themselves.
+    onMount(() => announce(count));
 </script>
 
 <div role="region" aria-label={label} class={cn('flex min-w-0 items-center gap-2 text-sm', className)}>

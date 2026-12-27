@@ -1,0 +1,351 @@
+{
+  "$schema": "../case.schema.json",
+  "description": "The editor-in-chief asks his AI client which posts wait and since when. It learns from describe-resources that the list's Category is `category_id` and its Author `user__name`, each by the name that a screen's table takes. The posts' list hides Submitted until its user shows it, and a table that names it shows it, in the order named. A column that the sections' list doesn't have is refused with those that it has, in the list's order, whether a table names it or a figure, which offers only what it can compute over.",
+  "steps": [
+    {
+      "request": {
+        "method": "GET",
+        "path": "/admin/forge/posts",
+        "persona": "admin"
+      },
+      "response": {
+        "status": 200,
+        "component": "Halogen/Resources/Index",
+        "props": {
+          "$etc": true
+        }
+      }
+    },
+    {
+      "request": {
+        "method": "POST",
+        "path": "/admin/confirm-password",
+        "persona": "admin",
+        "json": {
+          "recovery_code": "forgeadmin-singlecode"
+        }
+      },
+      "response": {
+        "status": 201
+      }
+    },
+    {
+      "request": {
+        "method": "POST",
+        "path": "/admin/forge/access-tokens",
+        "persona": "admin",
+        "json": {
+          "name": "Reading assistant",
+          "scopes": ["read"],
+          "expiresInDays": 30
+        }
+      },
+      "response": {
+        "status": 200,
+        "json": {
+          "plainText": {
+            "$capture": "editor"
+          },
+          "$etc": true
+        }
+      }
+    },
+    {
+      "request": {
+        "method": "POST",
+        "path": "/admin/forge/mcp",
+        "headers": {
+          "authorization": "Bearer {editor}",
+          "accept": "application/json, text/event-stream",
+          "mcp-protocol-version": "2026-07-28",
+          "mcp-method": "tools/call",
+          "mcp-name": "describe-resources"
+        },
+        "json": {
+          "jsonrpc": "2.0",
+          "id": 1,
+          "method": "tools/call",
+          "params": {
+            "name": "describe-resources",
+            "arguments": {
+              "resource": "posts"
+            },
+            "_meta": {
+              "io.modelcontextprotocol/protocolVersion": "2026-07-28",
+              "io.modelcontextprotocol/clientCapabilities": {
+                "extensions": {
+                  "io.modelcontextprotocol/ui": {
+                    "mimeTypes": ["text/html;profile=mcp-app"]
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "response": {
+        "status": 200,
+        "json": {
+          "jsonrpc": "2.0",
+          "id": 1,
+          "result": {
+            "structuredContent": {
+              "resources": [
+                {
+                  "resource": "posts",
+                  "columns": {
+                    "$contains": [
+                      {
+                        "name": "user__name",
+                        "label": "Author"
+                      },
+                      {
+                        "name": "category_id",
+                        "label": "Category"
+                      },
+                      {
+                        "name": "submitted_at",
+                        "label": "Submitted"
+                      }
+                    ]
+                  },
+                  "$etc": true
+                }
+              ],
+              "$etc": true
+            },
+            "$etc": true
+          }
+        }
+      }
+    },
+    {
+      "request": {
+        "method": "POST",
+        "path": "/admin/forge/mcp",
+        "headers": {
+          "authorization": "Bearer {editor}",
+          "accept": "application/json, text/event-stream",
+          "mcp-protocol-version": "2026-07-28",
+          "mcp-method": "tools/call",
+          "mcp-name": "show-screen"
+        },
+        "json": {
+          "jsonrpc": "2.0",
+          "id": 1,
+          "method": "tools/call",
+          "params": {
+            "name": "show-screen",
+            "arguments": {
+              "title": "Waiting",
+              "parts": [
+                {
+                  "type": "table",
+                  "resource": "posts",
+                  "filters": {
+                    "stage": ["in_review"]
+                  },
+                  "per_page": 2,
+                  "columns": ["submitted_at", "title", "user__name"]
+                }
+              ]
+            },
+            "_meta": {
+              "io.modelcontextprotocol/protocolVersion": "2026-07-28",
+              "io.modelcontextprotocol/clientCapabilities": {
+                "extensions": {
+                  "io.modelcontextprotocol/ui": {
+                    "mimeTypes": ["text/html;profile=mcp-app"]
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "response": {
+        "status": 200,
+        "json": {
+          "jsonrpc": "2.0",
+          "id": 1,
+          "result": {
+            "_meta": {
+              "halogenhq.dev/screen": {
+                "data": {
+                  "0": {
+                    "type": "table",
+                    "table": {
+                      "resource": {
+                        "table": {
+                          "columns": [
+                            {
+                              "component": "TextColumn",
+                              "name": "submitted_at",
+                              "label": "Submitted",
+                              "toggledHiddenByDefault": "$absent",
+                              "$etc": true
+                            },
+                            {
+                              "component": "TextColumn",
+                              "name": "title",
+                              "label": "Title",
+                              "toggledHiddenByDefault": "$absent",
+                              "$etc": true
+                            },
+                            {
+                              "component": "TextColumn",
+                              "name": "user__name",
+                              "label": "Author",
+                              "toggledHiddenByDefault": "$absent",
+                              "$etc": true
+                            }
+                          ],
+                          "$etc": true
+                        },
+                        "$etc": true
+                      },
+                      "$etc": true
+                    }
+                  }
+                },
+                "$etc": true
+              },
+              "$etc": true
+            },
+            "$etc": true
+          }
+        }
+      }
+    },
+    {
+      "request": {
+        "method": "POST",
+        "path": "/admin/forge/mcp",
+        "headers": {
+          "authorization": "Bearer {editor}",
+          "accept": "application/json, text/event-stream",
+          "mcp-protocol-version": "2026-07-28",
+          "mcp-method": "tools/call",
+          "mcp-name": "show-screen"
+        },
+        "json": {
+          "jsonrpc": "2.0",
+          "id": 1,
+          "method": "tools/call",
+          "params": {
+            "name": "show-screen",
+            "arguments": {
+              "title": "Sections",
+              "parts": [
+                {
+                  "type": "table",
+                  "resource": "categories",
+                  "columns": ["name", "post__title"]
+                }
+              ]
+            },
+            "_meta": {
+              "io.modelcontextprotocol/protocolVersion": "2026-07-28",
+              "io.modelcontextprotocol/clientCapabilities": {
+                "extensions": {
+                  "io.modelcontextprotocol/ui": {
+                    "mimeTypes": ["text/html;profile=mcp-app"]
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "response": {
+        "status": 200,
+        "json": {
+          "jsonrpc": "2.0",
+          "id": 1,
+          "result": {
+            "isError": true,
+            "structuredContent": {
+              "error": "invalid",
+              "faults": [
+                {
+                  "path": "parts[0].columns[1]",
+                  "message": "These records have no column `post__title` that you may read. The columns are `icon`, `name`, `slug`, `color`, `posts_count`, `posts_trend_published_at`."
+                }
+              ],
+              "$etc": true
+            },
+            "$etc": true
+          }
+        }
+      }
+    },
+    {
+      "request": {
+        "method": "POST",
+        "path": "/admin/forge/mcp",
+        "headers": {
+          "authorization": "Bearer {editor}",
+          "accept": "application/json, text/event-stream",
+          "mcp-protocol-version": "2026-07-28",
+          "mcp-method": "tools/call",
+          "mcp-name": "show-screen"
+        },
+        "json": {
+          "jsonrpc": "2.0",
+          "id": 1,
+          "method": "tools/call",
+          "params": {
+            "name": "show-screen",
+            "arguments": {
+              "title": "Sections",
+              "parts": [
+                {
+                  "type": "stats",
+                  "stats": [
+                    {
+                      "label": "Places",
+                      "resource": "categories",
+                      "aggregate": "sum",
+                      "column": "position"
+                    }
+                  ]
+                }
+              ]
+            },
+            "_meta": {
+              "io.modelcontextprotocol/protocolVersion": "2026-07-28",
+              "io.modelcontextprotocol/clientCapabilities": {
+                "extensions": {
+                  "io.modelcontextprotocol/ui": {
+                    "mimeTypes": ["text/html;profile=mcp-app"]
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "response": {
+        "status": 200,
+        "json": {
+          "jsonrpc": "2.0",
+          "id": 1,
+          "result": {
+            "isError": true,
+            "structuredContent": {
+              "error": "invalid",
+              "faults": [
+                {
+                  "path": "parts[0].stats[0].column",
+                  "message": "These records have no column `position` that you may read. The columns are `icon`, `name`, `slug`, `color`."
+                }
+              ],
+              "$etc": true
+            },
+            "$etc": true
+          }
+        }
+      }
+    }
+  ]
+}

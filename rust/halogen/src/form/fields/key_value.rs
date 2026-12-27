@@ -35,7 +35,7 @@ struct KeyValueSpec {
     without_editing_keys: bool,
     without_editing_values: bool,
     reorderable: bool,
-    reorderable_with_buttons: bool,
+    without_reordering_buttons: bool,
 }
 
 impl<M, V> std::fmt::Debug for KeyValue<M, V> {
@@ -51,7 +51,7 @@ impl<M, V> std::fmt::Debug for KeyValue<M, V> {
             .field("without_editing_keys", &self.spec.without_editing_keys)
             .field("without_editing_values", &self.spec.without_editing_values)
             .field("reorderable", &self.spec.reorderable)
-            .field("reorderable_with_buttons", &self.spec.reorderable_with_buttons)
+            .field("without_reordering_buttons", &self.spec.without_reordering_buttons)
             .finish_non_exhaustive()
     }
 }
@@ -83,7 +83,7 @@ impl<M, V> KeyValue<M, V> {
                 without_editing_keys: false,
                 without_editing_values: false,
                 reorderable: V::ORDERED,
-                reorderable_with_buttons: false,
+                without_reordering_buttons: false,
             },
             model: PhantomData,
         }
@@ -138,12 +138,13 @@ impl<M, V> KeyValue<M, V> {
         self
     }
 
-    /// Adds buttons that move each row up and down, beside the handle that a list of pairs gives it.
-    pub fn reorderable_with_buttons(mut self) -> Self
+    /// Leaves out the buttons that move each row of a list of pairs up and down, so that its handle
+    /// alone moves it.
+    pub fn without_reordering_buttons(mut self) -> Self
     where
         V: TextPairs,
     {
-        self.spec.reorderable_with_buttons = true;
+        self.spec.without_reordering_buttons = true;
         self
     }
 }
@@ -161,7 +162,7 @@ impl KeyValueSpec {
             without_editing_keys: self.without_editing_keys,
             without_editing_values: self.without_editing_values,
             reorderable: self.reorderable,
-            reorderable_with_buttons: self.reorderable_with_buttons,
+            without_reordering_buttons: self.without_reordering_buttons,
         }
     }
 }
@@ -200,9 +201,9 @@ mod tests {
         let links = serde_json::to_value(KeyValue::new(Post::LINKS).spec.to_schema()).unwrap();
         assert_eq!(links["default"], json!([]));
         assert_eq!(links["reorderable"], json!(true));
-        assert!(links.get("reorderableWithButtons").is_none());
-        let buttons = serde_json::to_value(KeyValue::new(Post::LINKS).reorderable_with_buttons().spec.to_schema());
-        assert_eq!(buttons.unwrap()["reorderableWithButtons"], json!(true));
+        assert!(links.get("withoutReorderingButtons").is_none());
+        let handles = serde_json::to_value(KeyValue::new(Post::LINKS).without_reordering_buttons().spec.to_schema());
+        assert_eq!(handles.unwrap()["withoutReorderingButtons"], json!(true));
         let details = serde_json::to_value(KeyValue::new(Post::DETAILS).spec.to_schema()).unwrap();
         assert!(details.get("reorderable").is_none(), "a map keeps no order");
     }

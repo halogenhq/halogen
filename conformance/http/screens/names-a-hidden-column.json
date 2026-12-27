@@ -1,0 +1,130 @@
+{
+  "$schema": "../case.schema.json",
+  "description": "A screen's table shows each column that it names, in the order named, whatever the list hides by default: the desk's reviews with Submitted, which the posts' list hides until its user shows it.",
+  "persona": "admin",
+  "steps": [
+    {
+      "request": {
+        "method": "POST",
+        "path": "/admin/forge/assistant/conversations",
+        "json": {
+          "text": "What waits for a review?"
+        }
+      },
+      "response": {
+        "status": 200,
+        "stream": [
+          {
+            "type": "start",
+            "messageId": "$any",
+            "messageMetadata": "$any"
+          },
+          {
+            "type": "start-step"
+          },
+          {
+            "type": "tool-input-available",
+            "toolCallId": "call-1-0",
+            "toolName": "show-screen",
+            "input": "$any",
+            "dynamic": true,
+            "title": "Show a screen"
+          },
+          {
+            "type": "tool-output-available",
+            "toolCallId": "call-1-0",
+            "output": {
+              "screen": {
+                "parts": [
+                  {
+                    "dataUrl": {
+                      "$capture": "review"
+                    },
+                    "$etc": true
+                  }
+                ],
+                "$etc": true
+              }
+            }
+          },
+          {
+            "type": "finish-step"
+          },
+          {
+            "type": "start-step"
+          },
+          {
+            "type": "text-start",
+            "id": "text-1"
+          },
+          {
+            "type": "text-delta",
+            "id": "text-1",
+            "delta": "$any"
+          },
+          {
+            "type": "text-delta",
+            "id": "text-1",
+            "delta": "$any"
+          },
+          {
+            "type": "text-end",
+            "id": "text-1"
+          },
+          {
+            "type": "finish-step"
+          },
+          {
+            "type": "finish",
+            "messageMetadata": "$any"
+          }
+        ]
+      }
+    },
+    {
+      "request": {
+        "method": "GET",
+        "path": "{review}"
+      },
+      "response": {
+        "status": 200,
+        "json": {
+          "type": "table",
+          "table": {
+            "resource": {
+              "table": {
+                "columns": [
+                  {
+                    "component": "TextColumn",
+                    "name": "title",
+                    "label": "Title",
+                    "toggledHiddenByDefault": "$absent",
+                    "$etc": true
+                  },
+                  {
+                    "component": "TextColumn",
+                    "name": "stage",
+                    "label": "Stage",
+                    "toggledHiddenByDefault": "$absent",
+                    "$etc": true
+                  },
+                  {
+                    "component": "TextColumn",
+                    "name": "submitted_at",
+                    "label": "Submitted",
+                    "toggleable": true,
+                    "toggledHiddenByDefault": "$absent",
+                    "$etc": true
+                  }
+                ],
+                "$etc": true
+              },
+              "$etc": true
+            },
+            "$etc": true
+          }
+        }
+      }
+    }
+  ]
+}
