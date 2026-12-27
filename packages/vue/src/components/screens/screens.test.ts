@@ -1,11 +1,19 @@
 // @vitest-environment jsdom
-import type { SavedScreen, ScreenPartData, ScreenView as View, SelectOption, TableWidgetData } from '@halogenhq/core';
+import type {
+    McpScreen,
+    SavedScreen,
+    ScreenPartData,
+    ScreenView as View,
+    SelectOption,
+    TableWidgetData,
+} from '@halogenhq/core';
 import { http, router } from '@inertiajs/vue3';
 import { fireEvent, screen, within } from '@testing-library/vue';
 import { h, nextTick, type VNodeChild } from 'vue';
 import { cleanup, render, showPage } from '@/test/draw';
 import axe from 'axe-core';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import McpScreenCard from '@/components/screens/mcp-screen.vue';
 import ScreenActions from '@/components/screens/screen-actions.vue';
 import ScreenOutput from '@/components/screens/screen-output.vue';
 import ScreenView from '@/components/screens/screen-view.vue';
@@ -31,7 +39,15 @@ function table(params: Record<string, unknown>): TableWidgetData {
             recordTitleAttribute: 'title',
             form: { columns: {}, components: [] },
             table: {
-                columns: [{ component: 'TextColumn', name: 'title', label: 'Title', sortable: true, searchable: true }],
+                columns: [
+                    {
+                        component: 'TextColumn',
+                        name: 'title',
+                        label: 'Title',
+                        sortable: true,
+                        searchable: true,
+                    },
+                ],
                 filters: [],
                 recordActions: [],
                 toolbarActions: [],
@@ -76,7 +92,14 @@ function lens(params: Record<string, unknown>): TableWidgetData {
     data.resource.lens = 'stale';
     const relationship = { titleAttribute: 'name' };
     data.resource.table.filters = [
-        { component: 'SelectFilter', name: 'author', label: 'Author', options: {}, relationship, searchable: true },
+        {
+            component: 'SelectFilter',
+            name: 'author',
+            label: 'Author',
+            options: {},
+            relationship,
+            searchable: true,
+        },
     ];
     data.resource.table.filtersLayout = 'dropdown';
     data.query.filters = { author: '8' };
@@ -228,7 +251,10 @@ describe('a screen', () => {
         await render(() => h('main', [h(ScreenView, { view, place: 'page' })]));
         await screen.findByRole('rowheader', { name: 'Rust in production' });
         const { violations } = await axe.run(document.body, {
-            runOnly: { type: 'tag', values: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22a', 'wcag22aa'] },
+            runOnly: {
+                type: 'tag',
+                values: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22a', 'wcag22aa'],
+            },
             rules: { 'color-contrast': { enabled: false } },
         });
         expect(violations.map(({ id, nodes }) => `${id}: ${nodes.map((node) => node.html).join(', ')}`)).toEqual([]);
@@ -272,7 +298,9 @@ describe("a screen's page", () => {
 
         const post = vi.spyOn(router, 'post').mockImplementation(() => {});
         await render(() =>
-            h(ScreenActions, { saved: { ...saved, isOwn: false, shared: true, owner: { id: 2, name: 'Grace' } } }),
+            h(ScreenActions, {
+                saved: { ...saved, isOwn: false, shared: true, owner: { id: 2, name: 'Grace' } },
+            }),
         );
         expect(screen.queryByRole('button', { name: 'Save' })).toBeNull();
         await fireEvent.click(screen.getByRole('button', { name: 'Save a copy' }));
@@ -310,7 +338,11 @@ describe('a screen in a conversation', () => {
             .spyOn(router, 'post')
             .mockImplementation((_url, _data, options) => void options?.onSuccess?.({} as never));
         await render(() =>
-            h(ScreenOutput, { view: { ...view, parts: [view.parts[3]] }, conversation: 'c1', toolCall: 't1' }),
+            h(ScreenOutput, {
+                view: { ...view, parts: [view.parts[3]] },
+                conversation: 'c1',
+                toolCall: 't1',
+            }),
         );
         expect(screen.getByRole('link', { name: 'Open as a page' }).getAttribute('href')).toBe('/admin/screens/s1');
         expect(screen.queryByRole('button', { name: /Replace/ })).toBeNull();
@@ -402,7 +434,11 @@ describe('a screen in a conversation', () => {
         const patch = vi.spyOn(router, 'patch').mockImplementation(() => {});
         onPage('Halogen/Screens/Show', { saved, view });
         await render(() =>
-            h(ScreenOutput, { view: { ...view, parts: [view.parts[3]] }, conversation: 'c1', toolCall: 't2' }),
+            h(ScreenOutput, {
+                view: { ...view, parts: [view.parts[3]] },
+                conversation: 'c1',
+                toolCall: 't2',
+            }),
         );
         await fireEvent.click(screen.getByRole('button', { name: 'Replace Review desk' }));
         expect(patch).toHaveBeenCalledWith(
@@ -410,5 +446,56 @@ describe('a screen in a conversation', () => {
             { source: { conversationId: 'c1', toolCallId: 't2' } },
             expect.objectContaining({ preserveScroll: true }),
         );
+    });
+});
+
+describe('a card in an AI client', () => {
+    const still = table({});
+    still.resource.table.columns = [
+        {
+            component: 'TextColumn',
+            name: 'title',
+            label: 'Title',
+            sortable: false,
+            searchable: false,
+            toggleable: false,
+        },
+    ];
+    still.paginated = false;
+    const answer: McpScreen = {
+        v: 'a1',
+        readAt: '2026-12-17T08:00:00Z',
+        panel: {
+            brandName: 'Forge',
+            url: '/admin',
+            locale: 'en',
+            formattingLocale: 'en',
+            timezone: 'UTC',
+        },
+        screen: {
+            title: 'To review',
+            url: 'https://forge.test/admin/posts?tab=needs_review',
+            parts: [{ type: 'table', dataUrl: '0' }],
+        },
+        data: { '0': { type: 'table', table: still } },
+    };
+
+    it('shows the records, how many there are, when they were read and one way to the panel', async () => {
+        answers['0'] = () => ({ type: 'table', table: still });
+        const { container } = await render(() => h(McpScreenCard, { answer, isStale: false }));
+        expect(await screen.findByText('Rust in production')).toBeTruthy();
+        expect(
+            screen.getByRole('heading', { name: 'To review' }).closest('[data-slot="card-header"]')!.textContent,
+        ).toBe('To review3');
+        expect(screen.getByText(/^As of Dec 17, 2026/)).toBeTruthy();
+        expect(screen.queryAllByRole('button')).toEqual([]);
+        expect(screen.getByRole('link', { name: 'Open in the panel' }).getAttribute('href')).toBe(answer.screen.url);
+        expect((await axe.run(container, { rules: { region: { enabled: false } } })).violations).toEqual([]);
+    });
+
+    it('of another build shows the way to the panel alone', async () => {
+        await render(() => h(McpScreenCard, { answer, isStale: true }));
+        expect(screen.queryByText('Rust in production')).toBeNull();
+        expect(screen.getByText('Open in the panel')).toBeTruthy();
     });
 });

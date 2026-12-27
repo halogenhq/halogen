@@ -21,7 +21,7 @@ if (answer.status === 'failed') {
     const panel = mcpPanel(screen, served);
     document.documentElement.lang = screen.panel.locale;
     document.documentElement.dir = directionOf(translator({ panel }));
-    openThroughClient(client.open);
+    openThroughClient(client.open, screen.panel.url);
     await createInertiaApp({
         // The frame has no address of its own, and Inertia's router gives its page back the one that it has.
         page: {

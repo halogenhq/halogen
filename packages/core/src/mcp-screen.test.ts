@@ -18,7 +18,11 @@ vi.mock('@modelcontextprotocol/ext-apps', async (original) => ({
     },
 }));
 
-const screen = { v: 'a1', data: { '0': { type: 'stats', stats: { stats: [] } } } } as unknown as McpScreen;
+const screen = {
+    v: 'a1',
+    panel: { url: 'https://example.com/admin' },
+    data: { '0': { type: 'stats', stats: { stats: [] } } },
+} as unknown as McpScreen;
 const answered = (_meta?: object, isError = false) => listeners.toolresult({ content: [], _meta, isError });
 
 afterEach(() => {
@@ -63,21 +67,28 @@ describe("a card's document", () => {
         await expect(ask('https://example.com')).rejects.toThrow('A card has no server');
     });
 
-    it('leaves out the copy buttons, which the sandbox refuses, and no value of that name', async () => {
+    it('leaves out what has no clipboard and no server, and no value of its name', async () => {
         const column = { component: 'TextColumn', name: 'slug', copyable: true };
-        const table = { resource: { table: { columns: [column] } }, records: { data: [{ id: 1, copyable: true }] } };
+        const table = {
+            resource: { table: { columns: [column] } },
+            records: {
+                data: [{ id: 1, copyable: true, $cells: { slug: { peek: '/admin/posts/1/peek', url: '/a' } } }],
+            },
+            recordUrls: { '1': '/admin/posts/1', '2': null },
+        };
         const client = mcpHttpClient({ ...screen, data: { '0': { type: 'table', table } } } as unknown as McpScreen);
         const { data } = await client.request({ url: '0', method: 'get' } as Parameters<typeof client.request>[0]);
         expect(JSON.parse(data as string).table).toEqual({
             resource: { table: { columns: [{ component: 'TextColumn', name: 'slug' }] } },
-            records: { data: [{ id: 1, copyable: true }] },
+            records: { data: [{ id: 1, copyable: true, $cells: { slug: { url: '/a' } } }] },
+            recordUrls: { '1': 'https://example.com/admin/posts/1', '2': null },
         });
     });
 
     it('opens a link through the client', () => {
         const open = vi.fn();
-        const stop = openThroughClient(open);
-        document.body.innerHTML = '<a href="https://example.com/admin/posts/1"><span>Post</span></a>';
+        const stop = openThroughClient(open, 'https://example.com/admin');
+        document.body.innerHTML = '<a href="/admin/posts/1"><span>Post</span></a>';
         const click = new MouseEvent('click', { bubbles: true, cancelable: true });
         document.querySelector('span')!.dispatchEvent(click);
         expect(open).toHaveBeenCalledExactlyOnceWith('https://example.com/admin/posts/1');

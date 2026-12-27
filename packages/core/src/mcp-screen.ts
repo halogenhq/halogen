@@ -4,7 +4,7 @@ import { App, applyDocumentTheme, type McpUiHostContext } from '@modelcontextpro
 import type { HttpClient } from '@inertiajs/core';
 import { HttpNetworkError, router } from '@inertiajs/core';
 import { registerCatalog } from './catalog';
-import type { Catalog, McpScreen, Panel, Resource, ScreenPartData } from './contract.gen';
+import type { Catalog, CellState, McpScreen, Panel, Resource, ResourceRecord, ScreenPartData } from './contract.gen';
 import { VERSION } from './version';
 
 // What the server writes into the document, in its `<script type="application/json">`.
@@ -88,31 +88,51 @@ export function mcpPanel({ panel }: McpScreen, { messages }: McpDocument): Parti
     };
 }
 
-// The sandbox keeps the clipboard from the card.
-function withoutCopying(part: ScreenPartData): ScreenPartData {
-    const still = <Drawn extends { resource: Resource }>(drawn: Drawn): Drawn => ({
-        ...drawn,
-        resource: JSON.parse(
-            JSON.stringify(drawn.resource, (name, value: unknown) => (name === 'copyable' ? undefined : value)),
-        ) as Resource,
-    });
-    if (part.type === 'table') return { ...part, table: still(part.table) };
-    return part.type === 'record' ? { ...part, record: still(part.record) } : part;
-}
-
-// Answers a part's request with the data that came with the screen. Anything else has no server to go to.
-export function mcpHttpClient({ data }: McpScreen): HttpClient {
+// The sandbox keeps the clipboard from the card, and no server answers its previews of related records.
+function forCard(part: ScreenPartData, panelUrl: string): ScreenPartData {
+    const still = (resource: Resource) =>
+        JSON.parse(
+            JSON.stringify(resource, (name, value: unknown) => (name === 'copyable' ? undefined : value)),
+        ) as Resource;
+    if (part.type === 'record') return { ...part, record: { ...part.record, resource: still(part.record.resource) } };
+    if (part.type !== 'table') return part;
+    const { resource, records, recordUrls } = part.table;
+    const rows = (records.data as ResourceRecord[]).map(({ $cells, ...row }) =>
+        $cells
+            ? {
+                  ...row,
+                  $cells: mapValues($cells as Record<string, CellState>, (cell) => ({ ...cell, peek: undefined })),
+              }
+            : row,
+    );
     return {
-        async request({ url }) {
-            const part = data[url];
-            if (!part) throw new HttpNetworkError('A card has no server', url);
-            return { status: 200, headers: {}, data: JSON.stringify(withoutCopying(part)) };
+        ...part,
+        table: {
+            ...part.table,
+            resource: still(resource),
+            records: { ...records, data: rows } as typeof records,
+            ...(recordUrls && { recordUrls: mapValues(recordUrls, (url) => url && new URL(url, panelUrl).href) }),
         },
     };
 }
 
-// Every link and visit of the card opens in the panel, through the client: the sandbox lets the frame go nowhere.
-export function openThroughClient(open: McpClient['open']): () => void {
+const mapValues = <From, To>(values: Record<string, From>, map: (value: From) => To): Record<string, To> =>
+    Object.fromEntries(Object.entries(values).map(([name, value]) => [name, map(value)]));
+
+// Answers a part's request with the data that came with the screen. Anything else has no server to go to.
+export function mcpHttpClient({ data, panel }: McpScreen): HttpClient {
+    return {
+        async request({ url }) {
+            const part = data[url];
+            if (!part) throw new HttpNetworkError('A card has no server', url);
+            return { status: 200, headers: {}, data: JSON.stringify(forCard(part, panel.url)) };
+        },
+    };
+}
+
+// Every link and visit of the card opens in the panel, at `panelUrl`, through the client: the sandbox lets the frame go
+// nowhere, and its document has no origin for a link that names none.
+export function openThroughClient(open: McpClient['open'], panelUrl: string): () => void {
     const stopVisits = router.on('before', ({ detail: { visit } }) => {
         if (!visit.prefetch) open(visit.url.href);
         return false;
@@ -122,7 +142,7 @@ export function openThroughClient(open: McpClient['open']): () => void {
         if (!(link instanceof HTMLAnchorElement)) return;
         event.preventDefault();
         event.stopPropagation();
-        open(link.href);
+        open(new URL(link.getAttribute('href')!, panelUrl).href);
     };
     document.addEventListener('click', onClick, true);
     return () => {
