@@ -1,6 +1,6 @@
 <script lang="ts">
     import type { RichEditorTool } from '@halogenhq/core';
-    import { RICH_TEXT_TOOLS } from '@halogenhq/core/rich-editor';
+    import { LINK_PROMPT, RICH_TEXT_TOOLS } from '@halogenhq/core/rich-editor';
     import { ToolbarButton } from '@ui-sdk/svelte/toolbar';
     import ToolButton, { toolClass } from '@/components/fields/tool-button.svelte';
     import { NameTip } from '@/components/patterns/tip';
@@ -43,7 +43,7 @@
                 aria-pressed={state.active}
                 aria-haspopup="dialog"
                 class={toolClass}
-                onclick={(event: MouseEvent) => tools.openLink(event.currentTarget as HTMLElement)}
+                onclick={(event: MouseEvent) => tools.ask(LINK_PROMPT, event.currentTarget as HTMLElement)}
             >
                 {@render icon()}
             </ToolbarButton>

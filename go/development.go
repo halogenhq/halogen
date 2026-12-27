@@ -319,6 +319,14 @@ func (r *resource) developmentSchema(ctx context.Context) (schema.Resource, erro
 	if answer.Form.Adjusted, err = bind.ResolveAdjustments(ctx, forEveryone(d.adjustments)); err != nil {
 		return schema.Resource{}, err
 	}
+	for _, button := range d.saveButtons {
+		button.VisibleFor = nil
+		shown, err := bind.ResolveSaveButtons(ctx, []bind.SaveButton{button})
+		if err != nil {
+			return schema.Resource{}, err
+		}
+		answer.Form.SaveButtons = append(answer.Form.SaveButtons, shown...)
+	}
 	declared, err := d.build(&answer)
 	if err != nil {
 		return schema.Resource{}, err

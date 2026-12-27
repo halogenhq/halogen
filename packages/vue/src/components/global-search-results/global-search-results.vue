@@ -1,13 +1,15 @@
 <script setup lang="ts">
 import type { GlobalSearchResultGroup } from '@halogenhq/core';
-import { CornerDownRightIcon, ExternalLinkIcon, FileSearchIcon } from '@lucide/vue';
+import { CornerDownRightIcon, ExternalLinkIcon, FileSearchIcon, ListIcon } from '@lucide/vue';
 import CommandRow from '@/components/shell/command-row.vue';
 import { CommandGroup } from '@/components/ui/command';
+import { useTranslator } from '@/lib/i18n';
 import { RECORD_VALUE } from './record-value';
 
 // A group per resource, in the server's order. A screen reader names an action with the record's title.
 const { groups } = defineProps<{ groups: GlobalSearchResultGroup[] }>();
 const emit = defineEmits<{ visit: [url: string, newTab?: boolean] }>();
+const t = useTranslator();
 
 // A resource's group, or a global search provider's, which a resource's slug never matches.
 const sourceOf = (group: GlobalSearchResultGroup) => group.resource ?? `provider:${group.provider}`;
@@ -45,5 +47,14 @@ const detailsOf = (result: GlobalSearchResultGroup['results'][number]) =>
                 <span class="min-w-0 flex-1 truncate">{{ action.label }}</span>
             </CommandRow>
         </template>
+        <CommandRow
+            v-if="group.allResultsUrl"
+            :value="`${RECORD_VALUE}${sourceOf(group)}:all`"
+            :label="t('global_search.all_results', { label: group.label })"
+            @select="() => emit('visit', group.allResultsUrl!)"
+        >
+            <ListIcon />
+            <span class="min-w-0 flex-1 truncate">{{ t('global_search.all_results', { label: group.label }) }}</span>
+        </CommandRow>
     </CommandGroup>
 </template>

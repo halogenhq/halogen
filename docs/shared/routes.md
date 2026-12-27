@@ -27,6 +27,7 @@ These endpoints belong to the whole panel:
 |---|---|
 | `GET` the panel's path | Shows the dashboard. |
 | `GET global-search?search=…` | Finds records for the command palette. |
+| `GET saved-views` | Lists the [saved views](../tables/tabs-and-saved-views.md) that the command palette finds. |
 | `GET activity` | Shows the activity log. |
 | `PUT locale` | Changes the language of the user. |
 | `POST uploads` | [Takes a file](#uploads). |

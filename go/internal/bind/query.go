@@ -237,6 +237,43 @@ func (t *Table) OpenTab(name string) (Tab, bool) {
 	return t.Tabs[0], true
 }
 
+// FindsLike reports whether the list finds the same records by search as
+// searched does by terms: in the same columns, by the same words.
+func (t *Table) FindsLike(search string, searched Searched, terms string) bool {
+	own := t.Searched()
+
+	return t.SearchQuery == nil && own.Mode == searched.Mode && slices.Equal(own.names(), searched.names()) && slices.Equal(own.words(search), searched.words(terms))
+}
+
+func (s Searched) names() []string {
+	names := slices.Clone(s.Columns)
+	for _, column := range s.Related {
+		names = append(names, column.Name())
+	}
+
+	return slices.Compact(slices.Sorted(slices.Values(names)))
+}
+
+// QueryOfAll returns the query string that opens the list on every record
+// that search finds: with the filters cleared when some have a default, and
+// on the first tab that keeps every record when the one that it opens on
+// doesn't. It returns false when each tab leaves some out.
+func (t *Table) QueryOfAll(search string) (string, bool) {
+	query := url.Values{"search": {search}}
+	if slices.ContainsFunc(t.Filters, func(filter Filter) bool { return filter.Default != nil }) {
+		query.Set("filter[]", "")
+	}
+	if open, ok := t.OpenTab(""); ok && len(open.Constraints) > 0 {
+		index := slices.IndexFunc(t.Tabs, func(tab Tab) bool { return len(tab.Constraints) == 0 })
+		if index < 0 {
+			return "", false
+		}
+		query.Set("tab", t.Tabs[index].Name)
+	}
+
+	return query.Encode(), true
+}
+
 // filter[status][]=a or filter[status][0]=a adds to a list, and a key that doesn't close or goes too deep is ignored. It tells whether filters took the value.
 func readFilterKey(filters map[string]schema.FilterValue, brackets, value string) bool {
 	var keys []string

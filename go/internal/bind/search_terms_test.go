@@ -7,6 +7,7 @@ import (
 
 	"go.laravel.com/db"
 
+	"halogenhq.dev/halogen/internal/dialect"
 	"halogenhq.dev/halogen/schema"
 )
 
@@ -32,7 +33,7 @@ func TestASearchOfOptionsReadsTheTrigramIndexesOfTheirTable(t *testing.T) {
 	}
 	options := Searched{Columns: []string{"email", "name"}}.through(trigrams)
 	for column, indexed := range map[string]bool{"email": true, "name": false} {
-		if clause, _ := options.contains(db.Postgres, column, "lan"); strings.HasPrefix(clause, "immutable_unaccent(") != indexed {
+		if clause, _ := options.holds(db.Postgres, column, "lan", dialect.Within); strings.HasPrefix(clause, "immutable_unaccent(") != indexed {
 			t.Errorf("a search of %s reads %s", column, clause)
 		}
 	}

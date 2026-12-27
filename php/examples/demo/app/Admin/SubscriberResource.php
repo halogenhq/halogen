@@ -76,7 +76,7 @@ final class SubscriberResource extends Resource
 
     public function globalSearch(Columns $subscriber): GlobalSearch
     {
-        return GlobalSearch::make([$subscriber->email, $subscriber->first_name, $subscriber->last_name]);
+        return GlobalSearch::make([$subscriber->email, $subscriber->first_name, $subscriber->last_name])->rankResults();
     }
 
     public function form(Columns $subscriber): Form

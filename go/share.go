@@ -490,6 +490,9 @@ func (p *panel) sharePanel(r *web.Request, base string, member, opens bool) iner
 	if palette := p.paletteOptions(); member && opens && palette != nil {
 		panel["globalSearch"] = palette
 	}
+	if member && opens && p.savedViews != nil {
+		panel["hasSavedViews"] = true
+	}
 	if shown := p.assistantProp(r, base); member && opens && shown != nil {
 		panel["assistant"] = shown
 	}

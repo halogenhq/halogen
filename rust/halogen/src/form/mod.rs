@@ -15,6 +15,7 @@ pub(crate) mod options;
 pub(crate) mod passwords;
 pub(crate) mod related;
 mod rules;
+mod save_button;
 mod secret;
 pub(crate) mod spec;
 pub(crate) mod state;
@@ -101,11 +102,13 @@ pub use related::{Change, Check, Offer, Read, RelatedOption, RelatedOptions, Rel
 pub use rules::resource::{Rule, Rules};
 pub use rules::{RuleKind, SchemaError};
 pub(crate) use rules::{Wording, key_of, with_attribute, word};
+pub use save_button::SaveButton;
+pub(crate) use save_button::save_buttons_problem;
 pub use secret::Secret;
 pub(crate) use spec::{
     FormComponentSpec, FormSpec, Restriction, field_of_page, fields_json_schema, fields_of_page, format_states,
 };
-pub use state::{FormState, StateUpdated};
+pub use state::{ByColumn, ByRelation, FormState, ItemsIn, ItemsMut, StateUpdated};
 pub(crate) use state::{hydrate_extra_inputs, update_state};
 pub use text::{Slot, Text};
 pub use translatable::{Translation, TranslationDriver};
@@ -183,6 +186,7 @@ impl<M: 'static> Form<M> {
                 table_of_contents: false,
                 components: Vec::new(),
                 disabled_when: None,
+                save_buttons: Vec::new(),
             },
             model: PhantomData,
         }
@@ -209,6 +213,16 @@ impl<M: 'static> Form<M> {
     /// disables it. A resource's `form_locked` does the same with a reason that the page shows.
     pub fn disabled_when(mut self, expression: Expression<M>) -> Self {
         self.spec.disabled_when = Some(expression.into());
+        self
+    }
+
+    /// Adds buttons after the form's own save, each of which saves the form with some of its fields
+    /// set (see [`SaveButton`]). The Enter key and the save shortcut stay with the form's own. The
+    /// form of a resource or of a relation manager takes them.
+    pub fn save_buttons(mut self, buttons: impl IntoIterator<Item = SaveButton<M>>) -> Self {
+        self.spec
+            .save_buttons
+            .extend(buttons.into_iter().map(SaveButton::into_spec));
         self
     }
 

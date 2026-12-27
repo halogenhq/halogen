@@ -13,6 +13,7 @@ import {
     editorExtensions,
     editorTriggers,
     holds,
+    floatingToolbars,
     imageSource,
     insertUpload,
     loadEditorExtensions,
@@ -284,7 +285,7 @@ function EditorField({
         [editor, triggers],
     );
 
-    const floating = component.floatingToolbars ?? {};
+    const floating = floatingToolbars(component.floatingToolbars);
     const tools = [...new Set([...toolsOf(toolbarButtons), ...Object.values(floating).flat()])];
 
     return (

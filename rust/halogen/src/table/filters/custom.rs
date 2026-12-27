@@ -10,6 +10,7 @@ use crate::action::form_action::form_actions_problem;
 use crate::action::{Input, InputField};
 use crate::custom::HostProps;
 use crate::form::options::unserved_choice;
+use crate::form::save_buttons_problem;
 use crate::form::state::{after_validation_problem, live_fields_problem};
 use crate::form::{FieldAccess, Form, FormSpec, Operation};
 use crate::i18n::Label;
@@ -181,6 +182,7 @@ impl FilterInput {
         problems.extend(live_fields_problem(form, owner));
         problems.extend(after_validation_problem(form, owner));
         problems.extend(form_actions_problem(form, owner));
+        problems.extend(save_buttons_problem(form, owner));
         problems
     }
 

@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json/jsontext"
 	"encoding/json/v2"
+	"net/http"
 	"slices"
 
 	"go.laravel.com/db"
@@ -21,6 +22,8 @@ type write struct {
 	values map[string]jsontext.Value
 	// The version that the writer read, or nothing to compare none.
 	version string
+	// The button beside the form's own save that sent it, or nil.
+	button *bind.SaveButton
 	// What a Precognition request asks to validate, or nil for a save.
 	check *validate.Precognition
 	// The session that uploaded the files whose tokens the values hold.
@@ -83,6 +86,22 @@ func sentWrite(r *web.Request, kind writeKind) (write, error) {
 		return write{}, err
 	}
 	return write{kind: kind, values: values, version: version, check: precognitionOf(r), session: upload.SessionOf(r)}, nil
+}
+
+// sentForm returns the write that the request of the resource's form sends, with the button that sent it.
+func (r *resource) sentForm(q *web.Request, kind writeKind) (write, error) {
+	var button *bind.SaveButton
+	if name := q.URL.Query().Get("_button"); name != "" {
+		at := slices.IndexFunc(r.resolved.saveButtons, func(button bind.SaveButton) bool { return button.Schema.Name == name })
+		if at < 0 {
+			return write{}, web.Errorf(http.StatusNotFound, "Not Found")
+		}
+		button = &r.resolved.saveButtons[at]
+	}
+	sent, err := sentWrite(q, kind)
+	sent.button = button
+
+	return sent, err
 }
 
 // versionIn returns the version that a page sends beside its fields, as it showed it, and whether it sends one.

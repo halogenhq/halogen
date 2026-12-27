@@ -7,13 +7,17 @@ import (
 	"runtime"
 	"strings"
 
+	"go.laravel.com/db"
+
 	"halogenhq.dev/halogen/internal/callsite"
+	"halogenhq.dev/halogen/internal/rows"
 )
 
 // ProbeOfNew returns the probe that NewProbe returns, over record, a pointer
 // to a zero struct.
 func ProbeOfNew(record any) *Probe {
 	allocateRelated(reflect.ValueOf(record).Elem())
+	allocateLists(reflect.ValueOf(record).Elem())
 
 	return ProbeOf(record)
 }
@@ -24,6 +28,21 @@ func allocateRelated(record reflect.Value) {
 			at.Set(reflect.New(field.Type.Elem()))
 		}
 	}
+}
+
+// Each nullable JSON column of a list holds an empty one, so that a pointer to its V names it.
+func allocateLists(record reflect.Value) {
+	for _, field := range db.Fields(record.Type()) {
+		value, err := record.FieldByIndexErr(field.Index)
+		if err == nil && value.Kind() == reflect.Pointer && value.CanSet() && holdsList(value.Type().Elem()) {
+			value.Set(reflect.New(value.Type().Elem()))
+		}
+	}
+}
+
+// Whether t is a db.JSON of a list.
+func holdsList(t reflect.Type) bool {
+	return t.Kind() == reflect.Struct && t.NumField() == 1 && t.Field(0).Name == "V" && t.Field(0).Type.Kind() == reflect.Slice
 }
 
 // The fields of t's relationships to one record. The related records' own relationships stay nil, so a model that
@@ -108,6 +127,7 @@ func ColumnsBy[R any](fields func(record *R) []any) ([]string, error) {
 // host's function names, or the problem of that function.
 type RelatedColumns struct {
 	Model   reflect.Type
+	Rows    rows.Model
 	Names   []string
 	Problem error
 }
@@ -121,7 +141,7 @@ func RelatedBy[R, V any](field func(record *R) *V) RelatedColumns {
 func RelatedAllBy[R any](fields func(record *R) []any) RelatedColumns {
 	names, err := ColumnsBy(fields)
 
-	return RelatedColumns{Model: reflect.TypeFor[R](), Names: names, Problem: err}
+	return RelatedColumns{Model: reflect.TypeFor[R](), Rows: rows.ModelOf[R](), Names: names, Problem: err}
 }
 
 // Name returns the first column's name, or "" without one.

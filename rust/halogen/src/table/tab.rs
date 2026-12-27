@@ -212,6 +212,10 @@ impl TabSpec {
         constraints
     }
 
+    pub(super) fn keeps_all(&self) -> bool {
+        self.constraints.is_empty() && self.closure.is_none()
+    }
+
     pub(super) fn closure(&self) -> Option<&QueryClosure> {
         self.closure.as_ref()
     }

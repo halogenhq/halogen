@@ -19,7 +19,7 @@ use crate::accounts::{
     PanelResetPassword, Registration, RequestPasswordReset, ResetPassword, confirmation, login_form, registration_form,
     request_password_reset_form, reset_password_form, timebox,
 };
-use crate::form::{FormSpec, Operation};
+use crate::form::{FormSpec, Operation, save_buttons_problem};
 use crate::http::routes::{self, Verification, VerifyPage};
 use crate::panel_id::{Admin, PanelId};
 use crate::resource::{BoxAbility, Resource};
@@ -619,6 +619,7 @@ fn form_problems<U: PanelUser>(panel: &AnyPanel<U>) -> Vec<String> {
     let mut problems = Vec::new();
     for (page, form, required) in pages {
         let form = form(panel);
+        problems.extend(save_buttons_problem(&form, &format!("its {page}'s form")));
         for name in required {
             if !form
                 .fields()

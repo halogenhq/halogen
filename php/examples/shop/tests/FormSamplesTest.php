@@ -210,3 +210,14 @@ it('adds up the lines of an order as they are typed', function () {
         ->assertOk()
         ->assertExactJson(['state' => ['total' => '59.90']]);
 });
+
+it("gives a customer's country to the addresses without one", function () {
+    /** @var array<string, Form> $samples */
+    $samples = require dirname(__DIR__).'/docs/forms/repeater.php';
+    serves(CustomerResource::class, new SampleResource($samples['forms/expressions/fill-items']));
+    $addresses = [['label' => 'Home', 'street' => 'Unter den Linden 1', 'city' => 'Berlin', 'country' => 'Austria'], ['label' => 'Office', 'street' => '', 'city' => '', 'country' => '']];
+
+    actingAs(member(Role::Staff))->postJson('/admin/customers/form-state', ['action' => 'create', 'field' => 'country', 'state' => ['country' => 'Germany', 'addresses' => $addresses]])
+        ->assertOk()
+        ->assertExactJson(['state' => ['addresses.1.country' => 'Germany']]);
+});

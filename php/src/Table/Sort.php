@@ -8,6 +8,7 @@ use Closure;
 use Halogen\Eloquent\Aggregate;
 use Halogen\Eloquent\AggregateFunction;
 use Halogen\Eloquent\Column as ModelColumn;
+use Halogen\Eloquent\RelatedColumn;
 use Halogen\Eloquent\Relation;
 use Halogen\Schema\SortLevel;
 use Illuminate\Database\Eloquent\Builder;
@@ -60,9 +61,55 @@ final readonly class Sort
      */
     public static function count(Relation $relation, SortDirection $direction = SortDirection::Descending): self
     {
-        $count = new Aggregate(AggregateFunction::Count, $relation);
+        return self::total(AggregateFunction::Count, $relation, $direction);
+    }
 
-        return new self($count, $direction, $count->name());
+    /**
+     * By the sum of a related column, which a `TextColumn::sum()` of the list shows.
+     *
+     * @param  RelatedColumn<*, mixed>  $column
+     */
+    public static function sum(RelatedColumn $column, SortDirection $direction = SortDirection::Descending): self
+    {
+        return self::total(AggregateFunction::Sum, $column, $direction);
+    }
+
+    /**
+     * By the average of a related column, which a `TextColumn::avg()` of the list shows.
+     *
+     * @param  RelatedColumn<*, mixed>  $column
+     */
+    public static function avg(RelatedColumn $column, SortDirection $direction = SortDirection::Descending): self
+    {
+        return self::total(AggregateFunction::Avg, $column, $direction);
+    }
+
+    /**
+     * By the largest value of a related column, which a `TextColumn::max()` of the list shows.
+     *
+     * @param  RelatedColumn<*, mixed>  $column
+     */
+    public static function max(RelatedColumn $column, SortDirection $direction = SortDirection::Descending): self
+    {
+        return self::total(AggregateFunction::Max, $column, $direction);
+    }
+
+    /**
+     * By the smallest value of a related column, which a `TextColumn::min()` of the list shows.
+     *
+     * @param  RelatedColumn<*, mixed>  $column
+     */
+    public static function min(RelatedColumn $column, SortDirection $direction = SortDirection::Descending): self
+    {
+        return self::total(AggregateFunction::Min, $column, $direction);
+    }
+
+    /** @param Relation<*>|RelatedColumn<*, mixed> $of */
+    private static function total(AggregateFunction $function, Relation|RelatedColumn $of, SortDirection $direction): self
+    {
+        $total = new Aggregate($function, $of);
+
+        return new self($total, $direction, $total->name());
     }
 
     /** @internal */

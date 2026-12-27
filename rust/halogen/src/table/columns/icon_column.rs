@@ -10,7 +10,7 @@ use crate::model_column::{Boolean, HasRelation, Marker, ModelColumn, RelationSou
 use crate::options::{EnumColumn, HasColor, HasIcon, HasOptions};
 use crate::resource::{ErasedRecord, RecordFn};
 use crate::schema::{self, CellState, Color, Icon, IconSize, ValueColor, ValueIcon, ValueLabel};
-use crate::table::{Aggregated, Column, ColumnSpec, Count, Joined, Stored, Summary, TableColumn, column};
+use crate::table::{Column, ColumnSpec, Count, Existence, Joined, Stored, Summary, TableColumn, column};
 
 /// Shows a column's value as an icon. `V` is the column's value type: a `bool` column shows a check
 /// or a cross with [`boolean`](Self::boolean), and any other column the icon that
@@ -19,7 +19,7 @@ use crate::table::{Aggregated, Column, ColumnSpec, Count, Joined, Stored, Summar
 ///
 /// `S` is where the value comes from: [`Stored`], a model column, as in [`new`](IconColumn::new);
 /// [`Listed`], the items of a model column's list, as in [`list`](IconColumn::list), whose type `V`
-/// then is; [`Aggregated`], whether a relation relates any record, as in
+/// then is; [`Existence`], whether a relation relates any record, as in
 /// [`exists`](IconColumn::exists); or [`Joined`], a column of the join row that links each record
 /// to a relation manager's owner, as in [`join_row`](IconColumn::join_row). The table can sort by a
 /// stored column alone.
@@ -138,7 +138,7 @@ impl<M, V> IconColumn<M, V, Listed> {
     }
 }
 
-impl<M> IconColumn<M, bool, Aggregated> {
+impl<M> IconColumn<M, bool, Existence> {
     /// Shows whether `relation` relates any record to each record, as a check or a cross, as in
     /// `IconColumn::exists(Meetup::agenda_items)`. The column is [`boolean`](Self::boolean), and the
     /// `table()` of a `#[halogen::resource]` names it after the relation, as in

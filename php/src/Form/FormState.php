@@ -4,15 +4,14 @@ declare(strict_types=1);
 
 namespace Halogen\Form;
 
+use Closure;
 use Halogen\Action\Input;
 use Halogen\Eloquent\Column;
+use Halogen\Eloquent\Columns;
 use Halogen\Eloquent\Relation;
 use Halogen\Http\RecordForm;
 use Halogen\Resource;
-use Halogen\Schema\Absent;
-use Halogen\Schema\FieldPatch;
 use Halogen\Schema\FormStatePatch;
-use Halogen\Schema\Map;
 use Halogen\Schema\Operation;
 use Halogen\Schema\SelectOption;
 use Illuminate\Database\Eloquent\Model;
@@ -20,32 +19,27 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Str;
+use LogicException;
 
 /**
- * The form as the browser holds it when a live field changes. What a hook changes is what the page shows: a save goes by
- * the fields' own rules and conditions. In a hook of an item's field, the columns of the item are that item's, and the
- * columns of the model are the form's own. A repeater's own hook runs after each change of its items, and after their own
- * hooks.
+ * The form as the browser holds it when a live field changes, or one item of a repeater. What a hook changes is what the
+ * page shows: a save goes by the fields' own rules and conditions. The hook of an item's field has the fields of that item
+ * alone, and that of a related record's field the form around the record too. A repeater's own hook runs after each change
+ * of its items, and after their own hooks. A value that a hook sets runs no other.
  */
 final class FormState
 {
-    /** @var array<string, mixed> */
-    private array $set = [];
-
-    /** @var array<string, array{disabled?: bool, hidden?: bool, options?: list<SelectOption>, required?: bool}> */
-    private array $changes = [];
-
     /**
      * @internal
      *
      * @param  \Halogen\Resource<Model>  $resource
-     * @param  non-empty-list<FormLevel>  $levels  The form's own last, after the item that the hook runs in and those around it.
      */
     public function __construct(
         public readonly Operation $operation,
         private readonly RecordForm $form,
         private readonly Resource $resource,
-        private array $levels,
+        private readonly FormLevel $level,
+        private readonly StateChanges $changes = new StateChanges,
     ) {}
 
     /**
@@ -58,9 +52,9 @@ final class FormState
      */
     public function get(Column $column): mixed
     {
-        [$name, $level] = [$column->name(), $this->levelOf($column->model())];
+        [$name, $level] = [$column->name(), $this->levelOf($column)];
         $field = $level->fields[$name] ?? null;
-        $values = [...$level->values, ...$this->setIn($level)];
+        $values = $this->valuesOf($level);
 
         /** @var TValue|null */
         return $field === null ? null : $this->form->read($this->resource, $field, $values[$name] ?? null, $values);
@@ -80,19 +74,13 @@ final class FormState
      */
     public function items(Relation $relation): Collection
     {
-        $level = $this->levelOf($relation->model());
-        $field = $level->fields[Str::snake($relation->name())] ?? null;
-        if (! $field instanceof Repeater || $field->relation === null || $field->isJoinTable) {
+        $level = $this->levelOf($relation);
+        $field = self::repeater($level, $relation);
+        $items = [];
+        if ($field === null || $field->relation === null) {
             return new Collection;
         }
-        $values = $level->values;
-        foreach ($this->set as $path => $value) {
-            if (str_starts_with($path, $level->path)) {
-                Arr::set($values, substr($path, strlen($level->path)), $value);
-            }
-        }
-        $items = [];
-        foreach ($field->itemsIn($values[$field->name()] ?? null) as $item) {
+        foreach ($this->itemsOf($level, $field) as $item) {
             if (is_array($item) && ($form = $field->itemForm($item)) !== null) {
                 $items[] = $this->form->unsaved($form, $form->values($item));
             }
@@ -100,6 +88,53 @@ final class FormState
 
         /** @var Collection<int, TItem> */
         return new Collection($items);
+    }
+
+    /**
+     * Runs a closure on each item of a `Repeater::hasMany()`, in their order, with the item's own state and its columns, as
+     * the hook of an item's field has them:
+     *
+     *     $state->eachItem($order->items, fn (FormState $line, Columns $item) => $line->set($item->price, $prices[$line->get($item->product_id)]))
+     *
+     * The items keep what the closure leaves alone, and no other hook runs.
+     *
+     * @template TItem of Model
+     *
+     * @param  Relation<HasMany<TItem, covariant Model>>  $relation
+     * @param  Closure(self, Columns<TItem>): mixed  $each
+     */
+    public function eachItem(Relation $relation, Closure $each): self
+    {
+        foreach ($this->itemStates($relation) as [$state, $class]) {
+            /** @var Columns<TItem> $columns */
+            $columns = new Columns($class);
+            $each($state, $columns);
+        }
+
+        return $this;
+    }
+
+    /**
+     * As `eachItem()` does, for a `Repeater::make()`, by its column and the class of its items:
+     *
+     *     $state->eachItemIn($meetup->speakers, Speaker::class, fn (FormState $line, Columns $speaker) => $line->set($speaker->topic, null))
+     *
+     * @template TItem of Input
+     *
+     * @param  Column<Model|Input, array<array-key, mixed>|Collection<covariant array-key, covariant mixed>>  $column
+     * @param  class-string<TItem>  $item
+     * @param  Closure(self, Columns<TItem>): mixed  $each
+     */
+    public function eachItemIn(Column $column, string $item, Closure $each): self
+    {
+        foreach ($this->itemStates($column) as [$state, $class]) {
+            if ($class !== $item) {
+                throw new LogicException("The items of [{$column->name()}] are of ".class_basename($class).', and eachItemIn() names '.class_basename($item).'.');
+            }
+            $each($state, new Columns($item));
+        }
+
+        return $this;
     }
 
     /**
@@ -113,10 +148,10 @@ final class FormState
      */
     public function set(Column $column, mixed $value): self
     {
-        $level = $this->levelOf($column->model());
+        $level = $this->levelOf($column);
         $field = $level->fields[$column->name()] ?? null;
-        if ($field !== null && $field->isSetOn($this->operation)) {
-            $this->set[$level->path.$column->name()] = $this->form->shown($this->resource, $field, $value);
+        if ($field !== null && $level->isOpen && $field->isSetOn($this->operation)) {
+            $this->changes->set($level->path.$column->name(), $this->form->shown($this->resource, $field, $value));
         }
 
         return $this;
@@ -155,21 +190,20 @@ final class FormState
         return $this->change($column, ['required' => $isRequired]);
     }
 
-    /** @internal The hook that runs next is of the list that holds the item. */
-    public function leaveItem(): void
+    /**
+     * The state of another level, after what the hooks changed.
+     *
+     * @internal
+     */
+    public function at(FormLevel $level): self
     {
-        if (count($this->levels) > 1) {
-            $this->levels = array_slice($this->levels, 1);
-        }
+        return new self($this->operation, $this->form, $this->resource, $level, $this->changes);
     }
 
     /** @internal */
     public function patch(): FormStatePatch
     {
-        return new FormStatePatch(
-            fields: $this->changes === [] ? Absent::Property : new Map(array_map(fn (array $change): FieldPatch => new FieldPatch(...$change), $this->changes)),
-            state: $this->set === [] ? Absent::Property : new Map($this->set),
-        );
+        return $this->changes->toPatch();
     }
 
     /**
@@ -178,31 +212,90 @@ final class FormState
      */
     private function change(Column $column, array $change): self
     {
-        $level = $this->levelOf($column->model());
+        $level = $this->levelOf($column);
         if (isset($level->fields[$column->name()])) {
-            $path = $level->path.$column->name();
-            $this->changes[$path] = [...$this->changes[$path] ?? [], ...$change];
+            $this->changes->show($level->path.$column->name(), $change);
         }
 
         return $this;
     }
 
-    /** @param class-string<Model|Input> $model */
-    private function levelOf(string $model): FormLevel
+    /**
+     * Each item of a repeater as the hook of its field has it, with the class that the item's fields name their columns of.
+     *
+     * @param  Relation<*>|Column<Model|Input, mixed>  $list
+     * @return list<array{self, class-string<Model|Input>}>
+     */
+    private function itemStates(Relation|Column $list): array
     {
-        return array_find($this->levels, fn (FormLevel $level): bool => $level->item === $model) ?? $this->levels[count($this->levels) - 1];
+        $around = $this->levelOf($list);
+        $field = self::repeater($around, $list);
+        if ($field === null) {
+            return [];
+        }
+        $states = [];
+        foreach ($this->itemsOf($around, $field) as $index => $item) {
+            $form = $field->itemForm($item);
+            if ($form === null || ! is_array($item)) {
+                continue;
+            }
+            $fields = array_filter($form->fields, fn (Field $field): bool => $field->showsOn($this->operation));
+            $states[] = [$this->at(new FormLevel(
+                array_combine(array_map(fn (Field $field): string => $field->name(), $fields), $fields),
+                $form->values($item),
+                $around->path.$form->path($field->name(), $index),
+                $form->class,
+                isOpen: $around->isOpen && $field->isSetOn($this->operation),
+            )), $form->class];
+        }
+
+        return $states;
     }
 
-    /** @return array<string, mixed> */
-    private function setIn(FormLevel $level): array
+    /**
+     * The fields that the column or the relation is of: those beside the hook's own, before the form around a related record.
+     *
+     * @param  Relation<*>|Column<Model|Input, mixed>  $of
+     */
+    private function levelOf(Relation|Column $of): FormLevel
     {
-        $set = [];
-        foreach (array_keys($level->fields) as $name) {
-            if (array_key_exists($level->path.$name, $this->set)) {
-                $set[$name] = $this->set[$level->path.$name];
+        for ($level = $this->level; $level->item !== null && $level->item !== $of->model(); $level = $level->around) {
+            if ($level->around === null) {
+                throw new LogicException("[{$of->name()}] is a ".($of instanceof Relation ? 'relation' : 'column').' of '.class_basename($of->model()).', and this hook has the fields of '.class_basename($this->level->item ?? '').' alone. A repeater\'s own afterStateUpdated() has the form around its items.');
             }
         }
 
-        return $set;
+        return $level;
+    }
+
+    /** @param Relation<*>|Column<Model|Input, mixed> $list */
+    private static function repeater(FormLevel $level, Relation|Column $list): ?Repeater
+    {
+        $field = $level->fields[$list instanceof Relation ? Str::snake($list->name()) : $list->name()] ?? null;
+
+        return $field instanceof Repeater && ! $field->isJoinTable ? $field : null;
+    }
+
+    /**
+     * @param  Repeater<*>  $list
+     * @return array<array-key, mixed>
+     */
+    private function itemsOf(FormLevel $level, Repeater $list): array
+    {
+        return $list->itemsIn($this->valuesOf($level)[$list->name()] ?? null);
+    }
+
+    /** @return array<string, mixed> The browser's values under what the hooks set. */
+    private function valuesOf(FormLevel $level): array
+    {
+        $values = $level->values;
+        foreach ($this->changes->values as $path => $value) {
+            if (str_starts_with($path, $level->path)) {
+                Arr::set($values, substr($path, strlen($level->path)), $value);
+            }
+        }
+
+        /** @var array<string, mixed> */
+        return $values;
     }
 }

@@ -78,25 +78,31 @@ func UnsignedWhole(d db.Dialect, column, operator string) (string, bool) {
 // accents apart, as for paths and codes, and reads a column that isn't text
 // as its text.
 func Contains(d db.Dialect, column, term string, folded bool) (string, any) {
+	return Matches(d, column, term, folded, Within)
+}
+
+// Matches returns the condition that column holds term at place, as Contains
+// compares them.
+func Matches(d db.Dialect, column, term string, folded bool, place Place) (string, any) {
 	text := d.Quote(column)
 	if d == db.Postgres {
 		text = "cast(" + text + " as text)"
 	}
 
-	return ContainsText(d, text, term, folded)
+	return MatchesText(d, text, term, folded, place)
 }
 
-// Trigram returns the condition that column contains term as Contains
+// Trigram returns the condition that column holds term at place as Matches
 // does, but that a folded match on PostgreSQL reads through
 // immutable_unaccent(column), unaccent marked immutable, which a gin_trgm_ops
 // index of pg_trgm can hold where unaccent can't be indexed. The host's
 // migration creates the function and the index.
-func Trigram(d db.Dialect, column, term string, folded bool) (string, any) {
+func Trigram(d db.Dialect, column, term string, folded bool, place Place) (string, any) {
 	if d != db.Postgres || !folded {
-		return Contains(d, column, term, folded)
+		return Matches(d, column, term, folded, place)
 	}
 
-	return "immutable_unaccent(" + d.Quote(column) + ") ilike immutable_unaccent(?) escape '" + likeEscape + "'", Pattern(term)
+	return "immutable_unaccent(" + d.Quote(column) + ") ilike immutable_unaccent(?) escape '" + likeEscape + "'", place.pattern(term)
 }
 
 // NullsFirst reports whether d's own order puts the rows without a value
@@ -195,23 +201,58 @@ func CollateJSONText(d db.Dialect, sql string, binary bool) string {
 // ContainsText returns the condition that sql, an expression of text such
 // as JSONText's, contains term, as Contains matches a column's.
 func ContainsText(d db.Dialect, sql, term string, folded bool) (string, any) {
-	escape := " escape '" + likeEscape + "'"
+	return MatchesText(d, sql, term, folded, Within)
+}
+
+// Place is where a text holds a term.
+type Place int
+
+// The places that a search ranks a text by.
+const (
+	Within Place = iota
+	AtStart
+	Entirely
+)
+
+func (p Place) pattern(term string) string {
+	pattern := Escaped(term)
+	if p == Within {
+		pattern = "%" + pattern
+	}
+	if p != Entirely {
+		pattern += "%"
+	}
+
+	return pattern
+}
+
+// MatchesText returns the condition that sql, an expression of text, holds
+// term at place, as Contains compares them.
+func MatchesText(d db.Dialect, sql, term string, folded bool, place Place) (string, any) {
+	escape, pattern := " escape '"+likeEscape+"'", place.pattern(term)
 	switch {
 	case d == db.Postgres && folded:
-		return "unaccent(" + sql + ") ilike unaccent(?)" + escape, Pattern(term)
+		return "unaccent(" + sql + ") ilike unaccent(?)" + escape, pattern
 	case d == db.Postgres:
-		return sql + " like ?" + escape, Pattern(term)
+		return sql + " like ?" + escape, pattern
 	case d == db.MySQL && folded:
-		return sql + " collate utf8mb4_0900_ai_ci like ?" + escape, Pattern(term)
+		return sql + " collate utf8mb4_0900_ai_ci like ?" + escape, pattern
 	case d == db.MariaDB && folded:
-		return sql + " collate utf8mb4_uca1400_ai_ci like ?" + escape, Pattern(term)
+		return sql + " collate utf8mb4_uca1400_ai_ci like ?" + escape, pattern
 	case d == db.MySQL || d == db.MariaDB:
-		return sql + " like ? collate utf8mb4_bin" + escape, Pattern(term)
+		return sql + " like ? collate utf8mb4_bin" + escape, pattern
 	case folded:
-		return sql + " like ?" + escape, Pattern(term)
+		return sql + " like ?" + escape, pattern
 	}
 	// SQLite's like ignores the case of ASCII letters, so the exact match
 	// finds the term as it is.
+	switch place {
+	case AtStart:
+		return "instr(" + sql + ", ?) = 1", term
+	case Entirely:
+		return "cast(" + sql + " as text) = ? collate binary", term
+	}
+
 	return "instr(" + sql + ", ?) > 0", term
 }
 

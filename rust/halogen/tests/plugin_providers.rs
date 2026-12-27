@@ -294,6 +294,7 @@ async fn a_global_search_providers_results_show_as_a_group_of_their_own(app: App
             resource: None,
             provider: Some("help-center".to_owned()),
             label: "Help center".to_owned(),
+            all_results_url: None,
             results: search.groups()[0].results.clone(),
         }
     );

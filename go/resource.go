@@ -197,6 +197,7 @@ type resolution struct {
 	inputs       []bind.Input
 	adjustments  []bind.Adjustment
 	disabledWhen *schema.Expr
+	saveButtons  []bind.SaveButton
 	stepHooks    []bind.StepHook
 	list         bind.Table
 	indexColumns []string
@@ -992,6 +993,7 @@ func (r *Resource[M, U]) Form[F FormSchema](build func(p *M) F) *Resource[M, U] 
 		probe.AllowStepHooks()
 		probe.AllowChildren()
 		probe.AllowRelated()
+		probe.AllowSaveButtons()
 		return build(p).BindForm(probe)
 	})
 
@@ -1168,6 +1170,7 @@ func (r *resource) bootProblems() []error {
 		problems = append(problems, fmt.Errorf("it has a reorder hook, but its table isn't reorderable: make it Reorderable, or drop BeforeReorder and AfterReorder"))
 	}
 	r.resolved.adjustments, r.resolved.disabledWhen, r.resolved.stepHooks = form.Adjustments, form.DisabledWhen, form.StepHooks
+	r.resolved.saveButtons = form.SaveButtons
 	// The default sort's columns are the table's to sort by, as its sortable
 	// columns are.
 	defaultSort := table.Schema.DefaultSortThen
@@ -1562,11 +1565,11 @@ func (r *resource) index(req *web.Request, scoped rows.Rows, query schema.TableQ
 	}
 	list := seen.list
 	query = seen.sorted(query)
-	filtered := r.aggregateQueries(req, list.Aggregates)
+	totals := r.totals(req, list.Aggregates)
 	if query.Layout == schema.ListLayoutCalendar {
 		scoped = list.Calendar.On(req, scoped, query)
 	}
-	listing, err := bind.List(req, scoped, list, rowQuery(req, list, query), r.resolved.keyColumn, filtered)
+	listing, err := bind.List(req, scoped, list, rowQuery(req, list, query), r.resolved.keyColumn, totals)
 	if err != nil {
 		return recordList{}, err
 	}
@@ -1636,7 +1639,7 @@ func (r *resource) index(req *web.Request, scoped rows.Rows, query schema.TableQ
 		}
 		paginator, items = counted.WithQueryString().Map(bind.BlankRow), counted.Items()
 	}
-	if err := r.loadAggregates(req, items, list.Aggregates, filtered); err != nil {
+	if err := r.loadAggregates(req, items, list.Aggregates, totals.Values); err != nil {
 		return recordList{}, err
 	}
 	if err := r.leaveOutRelatedTrash(req, items, list.Relations()); err != nil {

@@ -217,6 +217,8 @@ A condition can't look something up in your database. For that, pass a function 
 
 Your function receives the form as it is on the screen. Read a field with :rust[`get`]:go[`Get`]:php[`get`] and change one with :rust[`set`]:go[`Set`]:php[`set`]. Nothing is saved until someone submits the form, and they may still change what you filled in.
 
+A function only runs when someone changes its own field. If your code sets a field that has a function too, that function doesn't run.
+
 Your function can only read the fields that the user may see, and only change those they may edit. It may also fill in a :rust[`read_only`]:go[`ReadOnly`]:php[`readOnly`] field, which shows the value and isn't saved. If someone changes the field again before the answer arrives, Halogen ignores the first answer.
 
 ### Choosing when the request is sent
@@ -285,7 +287,7 @@ Each item has the same `get` method as the form. It returns `None` for a field t
 :::
 
 :::go
-You receive each item as a `models.OrderItem`. A field that is still empty holds its zero value.
+You receive a pointer to a `models.OrderItem` for each item. A field that is still empty holds its zero value.
 :::
 
 :::php
@@ -296,7 +298,33 @@ If a field of the item has a function of its own, that one runs first. The total
 
 The total isn't saved with the form, since the field is read-only. Add up the stored items in the :rust[`after_create` and `after_save`]:go[`AfterCreate` and `AfterSave`]:php[`afterCreate` and `afterSave`] [hooks](../resources/lifecycle-hooks.md) and save it there. If the column can't be empty, set it to zero in :rust[`mutate_before_create`]:go[`MutateBeforeCreate`]:php[`mutateBeforeCreate`].
 
-:rust[`items`]:go[`Items`]:php[`items`] reads the items of a [related-records repeater](repeater.md#editing-related-records). For a list in a JSON column, use :rust[`get`]:go[`Get`]:php[`get`] with the column.
+:rust[The `items` method takes the relationship of the repeater, or the column if the items are [saved as JSON](repeater.md).]:go[The `Items` method takes the relationship of the repeater. If the items are [saved as JSON](repeater.md), pass the list inside the column, as in `&c.Addresses.V`.]:php[The `items` method reads the items of a [related-records repeater](repeater.md#editing-related-records). For a list in a JSON column, use `get` with the column.]
+
+### Filling the items of a repeater
+
+A function may also change the items, :rust[using `items_mut`]:go[using the same `Items` method]:php[using `eachItem` with the relationship, or `eachItemIn` with the column and the class of its items]. It works in a function of the repeater and in one of any other field of the form. In this example, the country of a customer fills the addresses that don't have one yet:
+
+::include[../../rust/examples/shop/docs/forms/src/expressions/live_fields.rs#forms/expressions/fill-items]{meta='title="src/admin/resources/customers.rs"'}
+
+::include[../../go/examples/shop/docs/forms/expressions/live-fields/admin/addresses.go#forms/expressions/fill-items]{meta='title="admin/addresses.go"'}
+
+::include[../../php/examples/shop/docs/forms/repeater.php#forms/expressions/fill-items]{meta='title="app/Admin/CustomerResource.php"'}
+
+:::rust
+Each item has the methods of the form, such as `get`, `set` and `set_disabled`. They take the columns of the item.
+:::
+
+:::go
+Pass a pointer into the item to any method of the state, such as `Set` or `SetDisabled`. A plain `address.Country = country` changes nothing on the page.
+:::
+
+:::php
+Your closure runs once for each item. It receives the item, which has the methods of the form, and the item's columns.
+:::
+
+Only the fields that you set change. Everything else that your team typed stays as it is, even in the same item. If the user can't see or change a field of the items, setting it has no effect.
+
+Setting a field of an item runs neither the function of that field nor the one of the repeater. You can't add or remove an item this way. To replace the whole list of a JSON column, use :rust[`set`]:go[`Set`]:php[`set`] with the column.
 
 ### Filling a field in an action
 
@@ -413,6 +441,6 @@ These methods belong to a live field and the form its function receives:
 | Function | `after_state_updated` | `AfterStateUpdated` | `afterStateUpdated` | Run on the server when the field changes. |
 | Timing | `live`, `live_on_blur`, `live_debounced` | `Live`, `LiveOnBlur`, `LiveDebounced` | `liveOnBlur`, `liveDebounced` | Send at each change, on leaving or after a pause. |
 | Values | `get`, `set` | `Get`, `Set` | `get`, `set` | Read or change a field. |
-| Items | `items` | `Items` | `items` | Read the items of a repeater over related records. |
+| Items | `items`, `items_mut` | `Items` | `items`, `eachItem`, `eachItemIn` | Read or change the items of a repeater. |
 | Appearance | `set_options`, `set_hidden`, `set_disabled`, `set_required` | `SetOptions`, `SetHidden`, `SetDisabled`, `SetRequired` | `setOptions`, `setHidden`, `setDisabled`, `setRequired` | Change a field on the page. |
 | Page | `operation` | `Operation` | `operation` | Tell the create page from the edit page. |

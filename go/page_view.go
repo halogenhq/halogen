@@ -332,7 +332,7 @@ func listedResource(ctx context.Context, relation bind.Relation) (*resource, boo
 	if panel == nil {
 		return nil, true, nil
 	}
-	related, ok := panel.resourceOf(modelOf(relation.Related))
+	related, ok := panel.resourceOf(bind.RecordOf(relation.Related))
 	if !ok {
 		return nil, true, nil
 	}
@@ -449,22 +449,6 @@ func (r *resource) loadRelations(ctx context.Context, records []any, relations [
 	}
 
 	return nil
-}
-
-// A join row's element embeds the model.
-func modelOf(element reflect.Type) reflect.Type {
-	for i := range element.NumField() {
-		if element.Field(i).Tag.Get("model") != "join" {
-			continue
-		}
-		for j := range element.NumField() {
-			if element.Field(j).Anonymous {
-				return element.Field(j).Type
-			}
-		}
-	}
-
-	return element
 }
 
 // keepReached leaves in fields, each a relationship of one record, the related records that the user reaches.

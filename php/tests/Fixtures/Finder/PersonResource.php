@@ -9,9 +9,11 @@ use Halogen\Form\Form;
 use Halogen\Form\TextInput;
 use Halogen\GlobalSearch\GlobalSearch;
 use Halogen\Resource;
+use Halogen\Table\Tab;
 use Halogen\Table\Table;
 use Halogen\Table\TextColumn;
 use Halogen\Tests\Fixtures\Models\User;
+use Illuminate\Database\Eloquent\Builder;
 
 /** @extends \Halogen\Resource<User> */
 final class PersonResource extends Resource
@@ -30,7 +32,7 @@ final class PersonResource extends Resource
 
     public function globalSearch(Columns $user): GlobalSearch
     {
-        return GlobalSearch::make([$user->name])->withoutSplitTerms();
+        return GlobalSearch::make([$user->name])->withoutSplitTerms()->rankResults()->queryUsing(fn (Builder $query): Builder => $query->orderByDesc('name'));
     }
 
     public function form(Columns $user): Form
@@ -40,6 +42,6 @@ final class PersonResource extends Resource
 
     public function table(Columns $user): Table
     {
-        return Table::make([TextColumn::make($user->name)]);
+        return Table::make([TextColumn::make($user->name)->searchable()])->tabs([Tab::make('writers')->filter($user->role, 'writer'), Tab::make('all')]);
     }
 }

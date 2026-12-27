@@ -433,6 +433,7 @@ fn checked() -> Vec<Checked> {
         props::ResourcesRelatedProps,
         props::ResourcesViewProps,
         props::SavedView,
+        props::SavedViewLink,
         props::SavedViewWrite,
         props::SavedViews,
         props::SharedProps,

@@ -120,7 +120,39 @@ By default, each resource shows up to ten results. You may change this using :ru
 
 ::include[../../php/examples/shop/docs/app/GlobalSearch/Limits/OrderResource.php#resources/global-search/7]{meta='title="app/Admin/OrderResource.php"'}
 
-Inside a group, :rust[a full-text search puts the closest matches first. After that comes]:go[a full-text search puts the closest matches first. After that comes]:php[the first thing that counts is] the order you set in :rust[`modify_global_search_query`]:go[`ModifyGlobalSearchQueryFunc`]:php[`queryUsing`], and then the highest primary keys.
+### Finding the closest record first
+
+By default, the records with the highest primary keys come first inside a group. :rust[In a [full-text search](../tables/searching.md), the best matches come before them.]:go[In a [full-text search](../tables/searching.md), the best matches come before them.] If your team types whole order numbers, put the closest records first using :rust[`rank_global_search_results`]:go[`RankGlobalSearchResults`]:php[`rankResults`]:
+
+::include[../../rust/examples/shop/docs/resources-data/src/global_search.rs#resources/global-search/ranking]{meta='title="src/admin/resources/orders.rs"'}
+
+::include[../../go/examples/shop/docs/resources/global-search/limits/orders.go#resources/global-search/ranking]{meta='title="admin/orders.go"'}
+
+::include[../../php/examples/shop/docs/app/GlobalSearch/Ranking/OrderResource.php#resources/global-search/ranking]{meta='title="app/Admin/OrderResource.php"'}
+
+For the search "INV-10", the group then has this order:
+
+1. A record that has exactly "INV-10" in one of the searched columns.
+2. A record with a searched column that starts with it, such as "INV-1042".
+3. The other matches.
+
+If you sort the query yourself in :rust[`modify_global_search_query`]:go[`ModifyGlobalSearchQueryFunc`]:php[`queryUsing`], your order comes before the closest match.
+
+:::warning
+To compare the matches, the database reads all of them. Without this option, it stops once the group is full. The larger the table and the shorter the search, the longer it takes: a single letter matches almost every record. On PostgreSQL, add a [trigram index](../tables/searching.md#trigram) to each searched column. It helps most with longer searches.
+:::
+
+### Opening every match in the list
+
+If a resource has more matches than its limit, its group ends with a link such as **All results in Customers**. It opens the list with the same search.
+
+The list must show the same records as the search, so the link only appears if the list:
+
+- searches the same columns, without a search function of your own.
+- splits the search into words the same way.
+- has no tabs, or has a tab that keeps every record. The link opens that tab.
+
+If the table has [filters with a default](../tables/filters.md#setting-default-values), the link opens the list without them. A [nested resource](nested-resources.md) has no link, because its list shows the records of one parent.
 
 ## Including nested records [#include-nested-records]
 
@@ -215,6 +247,7 @@ These methods decide what the palette finds and how it shows each result.
 | One link | `UrlAction::new`, `url_with`, `open_url_in_new_tab` | `GlobalSearchAction` | `UrlAction::make`, `urlUsing`, `openUrlInNewTab` | Set a link's text, address and tab. |
 | Hidden link | `visible_with`, `visible_for` | Leave it out of the slice | `visibleUsing`, `visibleFor` | Show a link for some records or users. |
 | Limit | `global_search_results_limit` | `GlobalSearchResultsLimit` | `limit` | Change the number of results. |
+| Closest first | `rank_global_search_results` | `RankGlobalSearchResults` | `rankResults` | Put exact matches first. |
 | Order | `global_search_sort` | `GlobalSearchSort` | `sort` | Order the groups. |
 | Own source | `global_search_provider` | `GlobalSearchProviders` | `globalSearchProviders` | Add results from outside the resources. |
 | Delay | `global_search_debounce` | `GlobalSearchDebounce` | `globalSearchDebounce` | Change the wait after typing. |

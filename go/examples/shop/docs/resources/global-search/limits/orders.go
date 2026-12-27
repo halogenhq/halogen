@@ -8,8 +8,8 @@ import (
 	"shop/policies"
 )
 
-// Orders is the customers' orders, whose group shows five matches, after
-// the groups that keep the default order.
+// Orders is the customers' orders, whose group shows the five closest
+// matches, after the groups that keep the default order.
 func Orders() *Resource[models.Order] {
 	return panels.NewResource[models.Order]().
 		Policy(Policy[models.Order]{
@@ -29,6 +29,9 @@ func Orders() *Resource[models.Order] {
 		GlobalSearchResultsLimit(5).
 		GlobalSearchSort(1).
 		//#endregion resources/global-search/7
+		//#region resources/global-search/ranking
+		RankGlobalSearchResults().
+		//#endregion resources/global-search/ranking
 		Form(func(o *models.Order) *form.Form {
 			return form.New(form.NewTextInput(&o.Number).Required().MaxLength(20))
 		}).

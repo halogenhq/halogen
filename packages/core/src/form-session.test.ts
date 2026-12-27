@@ -9,7 +9,7 @@ import {
 } from '@inertiajs/core';
 import { createValidator, type ValidationConfig } from 'laravel-precognition';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { Component, FormAction } from './contract.gen';
+import type { Component, FormAction, SaveButton } from './contract.gen';
 import { createFormSession, type FormSessionOptions } from './form-session';
 import { translator } from './i18n';
 import { endSession } from './session-ended';
@@ -872,6 +872,89 @@ describe("a session's save", () => {
         session.setValue('body', 'See ![a](token) and');
         await land(visits[0], page({ record: { body: 'See ![a](/storage/a.jpg)', version: 2 } }));
         expect(form().values.body).toBe('See ![a](/storage/a.jpg) and');
+    });
+});
+
+describe("a session's save buttons", () => {
+    const publish: SaveButton = { name: 'publish', label: 'Publish', values: { status: 'live' } };
+    const components = [
+        text('title'),
+        text('status', { default: 'draft' }),
+        text('slug', { disabledWhen: { op: 'eq', field: 'status', value: 'live' } }),
+        text('excerpt', { visibleWhen: { op: 'eq', field: 'status', value: 'live' } }),
+    ];
+    const endpoint = { method: 'patch' as const, url: '/admin/posts/1?tab=mine' };
+    const record = { title: 'Rust', status: 'draft', slug: 'rust', excerpt: null, version: 3 };
+    const names = (form: { saveButtons: SaveButton[] }) => form.saveButtons.map(({ name }) => name);
+
+    it("sends the form's own values and those of the fields that the button opens", () => {
+        const { session } = open({ operation: 'edit', record, components, endpoint, saveButtons: [publish] });
+
+        session.setValue('slug', 'rust-1');
+        session.saveWith(publish);
+        expect(visits[0]).toMatchObject({
+            method: 'patch',
+            url: '/admin/posts/1?tab=mine&_button=publish',
+            data: { title: 'Rust', status: 'draft', slug: 'rust-1', excerpt: '', version: 3 },
+        });
+    });
+
+    it('shows what a refused save asks for, and keeps the values, until another answer', async () => {
+        const { session, form } = open({ operation: 'edit', record, components, endpoint, saveButtons: [publish] });
+
+        expect(form().states.get('excerpt')?.hidden).toBe(true);
+        session.saveWith(publish);
+        visits[0].options.onError?.({ excerpt: 'Required' }, {} as never);
+        visits[0].options.onFinish?.({} as never);
+        expect(form().states.get('excerpt')?.hidden).toBe(false);
+        expect(form().states.get('slug')?.disabled).toBe(false);
+        expect(form().values.status).toBe('draft');
+        expect(names(form())).toEqual(['publish']);
+
+        session.setValue('excerpt', 'Fast');
+        session.submit('patch', endpoint.url);
+        expect(visits[1].data).toEqual({ title: 'Rust', status: 'draft', slug: 'rust', version: 3 });
+        await visits[1].options.onSuccess?.(page({ record }), {} as never);
+        expect(form().states.get('excerpt')?.hidden).toBe(true);
+    });
+
+    it('goes again with the button after a save that overtook it, or that failed', async () => {
+        const { session } = open({ operation: 'edit', record, components, endpoint, saveButtons: [publish] });
+
+        session.saveWith(publish);
+        const conflict = { version: 4, theirs: { title: 'Rust 2', status: 'draft', slug: 'rust', excerpt: null } };
+        await visits[0].options.onSuccess?.(page({}, { conflict }), {} as never);
+        visits[0].options.onFinish?.({} as never);
+        expect(visits[1]).toMatchObject({ url: '/admin/posts/1?tab=mine&_button=publish', data: { version: 4 } });
+
+        visits[1].options.onNetworkError?.(new Error('Offline') as never);
+        visits[1].options.onFinish?.({} as never);
+        session.retry();
+        expect(visits[2].url).toBe('/admin/posts/1?tab=mine&_button=publish');
+    });
+
+    it('are those that would change the form, and whose fields the user may write', () => {
+        const saveButtons: SaveButton[] = [
+            publish,
+            { name: 'on-create', label: 'On create', values: { status: 'live' }, hiddenOn: ['edit'] },
+            { name: 'missing', label: 'Missing', values: { status: 'live', reviewer: 1 } },
+            { name: 'locked', label: 'Locked', values: { author: 'Ada' } },
+            { name: 'closing', label: 'Closing', values: { status: 'live', slug: 'x' } },
+            {
+                name: 'untitled',
+                label: 'Untitled',
+                values: { status: 'live' },
+                hiddenWhen: { op: 'filled', field: 'title' },
+            },
+        ];
+        const all = [...components, text('author', { disabledOn: ['edit'] })];
+        const { session, form } = open({ operation: 'edit', record, components: all, endpoint, saveButtons });
+
+        expect(names(form())).toEqual(['publish']);
+        session.setValue('title', '');
+        expect(names(form())).toEqual(['publish', 'untitled']);
+        session.setValue('status', 'live');
+        expect(names(form())).toEqual([]);
     });
 });
 

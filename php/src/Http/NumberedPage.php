@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace Halogen\Http;
 
 use Closure;
-use Halogen\Eloquent\Sql;
 use Halogen\Support\RecordKey;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
@@ -138,8 +137,7 @@ final readonly class NumberedPage
         $base = $query->getQuery();
         $orders = [];
         foreach ($base->orders ?? [] as $order) {
-            $column = is_array($order) ? $order['column'] ?? null : null;
-            if (! is_array($order) || ! in_array($order['direction'] ?? null, ['asc', 'desc'], true) || $column instanceof Sql && $column->hasDirection) {
+            if (! is_array($order) || ! in_array($order['direction'] ?? null, ['asc', 'desc'], true)) {
                 return false;
             }
             $orders[] = [...$order, 'direction' => $order['direction'] === 'asc' ? 'desc' : 'asc'];

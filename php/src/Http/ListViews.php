@@ -18,6 +18,7 @@ use Halogen\Table\Column;
 use Halogen\Tenancy\CurrentTenant;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Auth;
 
 /**
@@ -44,17 +45,37 @@ final readonly class ListViews
     /** @param \Halogen\Resource<Model> $resource */
     public function shown(Resource $resource, ListTable $table): SavedViews
     {
-        $views = $this->of($resource)->where(fn (Builder $views): Builder => $views->where('user_id', $this->user())->orWhere('shared', true))->orderBy('name')->orderBy('id')->get();
-        [$own, $others] = $views->partition($this->isOwn(...));
-
-        return new SavedViews($this->access->allows($resource, 'shareViews'), array_values($own->concat($others)->map(fn (SavedView $view): Schema => new Schema(
+        return new SavedViews($this->access->allows($resource, 'shareViews'), array_values($this->read($this->of($resource))->map(fn (SavedView $view): Schema => new Schema(
             $view->id,
             $view->is_default && $this->isOwn($view),
             $this->isOwn($view),
             $view->name,
             $view->shared,
-            $this->state($table, $view->state['query'] ?? null, self::layout($view->state['layout'] ?? null)),
+            $this->stateOf($view, $table),
         ))->all()));
+    }
+
+    /** @return Collection<int, SavedView> The user's own of every list, then those that others share. */
+    public function everyList(): Collection
+    {
+        return $this->read(SavedView::query()->where('panel', $this->scope()));
+    }
+
+    /**
+     * @param  Builder<SavedView>  $views
+     * @return Collection<int, SavedView>
+     */
+    private function read(Builder $views): Collection
+    {
+        [$own, $others] = $views->where(fn (Builder $views): Builder => $views->where('user_id', $this->user())->orWhere('shared', true))
+            ->orderBy('name')->orderBy('id')->get()->partition($this->isOwn(...));
+
+        return $own->concat($others);
+    }
+
+    public function stateOf(SavedView $view, ListTable $table): TableState
+    {
+        return $this->state($table, $view->state['query'] ?? null, self::layout($view->state['layout'] ?? null));
     }
 
     /**
@@ -166,7 +187,7 @@ final readonly class ListViews
         return $this->of($resource)->where('user_id', $this->user());
     }
 
-    private function isOwn(SavedView $view): bool
+    public function isOwn(SavedView $view): bool
     {
         return (string) $view->user_id === $this->user();
     }

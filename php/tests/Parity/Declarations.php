@@ -53,6 +53,7 @@ use Halogen\Form\MorphType;
 use Halogen\Form\OneTimeCodeInput;
 use Halogen\Form\PhoneInput;
 use Halogen\Form\Radio;
+use Halogen\Form\SaveButton;
 use Halogen\Form\Select;
 use Halogen\Form\Slider;
 use Halogen\Form\TagsInput;
@@ -526,6 +527,16 @@ final class Declarations
                     TextInput::make($post->title)->afterStateUpdated(fn () => null)->liveOnBlur(),
                     TextInput::make($post->keywords)->nullable()->afterStateUpdated(fn () => null)->liveDebounced(500),
                     TextInput::make($post->slug),
+                ]),
+            ],
+            'save-buttons' => [
+                Form::make([
+                    Select::make($post->status)->options(['draft' => 'Draft', 'published' => 'Published']),
+                    TextInput::make($post->keywords)->nullable(),
+                ])->saveButtons([
+                    SaveButton::make('send-to-press')->set($post->status, 'published')->visibleWhen(field($post->status)->eq('draft')),
+                    SaveButton::make('retire')->label('Retire the article')->set($post->status, 'draft')->set($post->keywords, null)
+                        ->hiddenOn(Operation::Create)->hiddenWhen(field($post->status)->eq('draft')),
                 ]),
             ],
             'date-range-picker' => [

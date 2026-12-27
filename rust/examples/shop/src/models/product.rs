@@ -134,6 +134,13 @@ impl ProductPolicy {
         user.is_admin()
     }
 
+    //#region resources/drafts-and-publishing/ability
+    /// Only an admin puts a product on sale.
+    pub fn publish(user: &User) -> bool {
+        user.is_admin()
+    }
+    //#endregion resources/drafts-and-publishing/ability
+
     pub fn create(user: &User) -> Access {
         keeps_catalog(user)
     }

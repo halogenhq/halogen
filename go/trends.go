@@ -59,7 +59,7 @@ func trendState(trend bind.Trend) func(ctx context.Context, record any, _ schema
 		}
 		related := trend.Related.Scoped(trend.Related.Query(), trend.Relation.Scope).Select().Reorder()
 		if of != nil {
-			related, _ = of.scopedRows(ctx, trend.Relation.Scope)
+			related = of.scopedRows(ctx, trend.Relation.Scope)
 		}
 		points, err := trendPoints(ctx, trend, related, []any{record})
 		if err != nil {

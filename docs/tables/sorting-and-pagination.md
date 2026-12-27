@@ -199,7 +199,7 @@ Cursor pagination and infinite scroll both continue from the values of the last 
 - Only sort and group by columns that can't be `null`.
 - Don't use an order you wrote yourself, since it has no column to continue from.
 - Don't use [custom group titles](grouping.md#naming-each-group), which sort by their position in your list.
-- Don't sort by a count of related records.
+- Don't sort by a [total of related records](relationship-columns.md#sorting-by-a-total), such as a count or a sum.
 
 Text sorts in the column's own order here, so `sort_collation` has no effect.
 
@@ -210,7 +210,7 @@ Neither works with full-text search or with `without_pagination`. If your table 
 - Only sort and group by columns that can't be `null`.
 - Don't use an order you wrote yourself, since it has no column to continue from.
 - Don't use [custom group titles](grouping.md#naming-each-group), which sort by their position in your list.
-- Don't sort by a count of related records.
+- Don't sort by a [total of related records](relationship-columns.md#sorting-by-a-total), such as a count or a sum.
 - Don't group by a related record.
 
 Text sorts in the column's own order here, so `SortCollation` has no effect.
@@ -223,7 +223,7 @@ Neither works with full-text search or with `WithoutPagination`. If your table c
 - Only sort by the table's own columns, or by those of a record that each row belongs to.
 - Don't use an order you wrote yourself, since it has no column to continue from.
 - Don't use [custom group titles](grouping.md#naming-each-group), which sort by their position in your list.
-- Don't sort by a count of related records.
+- Don't sort by a [total of related records](relationship-columns.md#sorting-by-a-total), such as a count or a sum.
 - Don't sort by a related record's column if a global scope or a tenant may hide that record.
 - Don't group by a related record.
 

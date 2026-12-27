@@ -41,7 +41,7 @@ pub use columns::progress_column::ProgressColumn;
 pub use columns::select_column::SelectColumn;
 pub use columns::sparkline_column::SparklineColumn;
 pub use columns::text_column::{
-    Aggregated, ColumnList, Computed, Counted, Joined, Loaded, Related, Stored, TextColumn,
+    Aggregated, ColumnList, Computed, Existence, Joined, Loaded, Related, Stored, TextColumn,
 };
 pub use columns::text_input_column::TextInputColumn;
 pub use columns::toggle_column::ToggleColumn;

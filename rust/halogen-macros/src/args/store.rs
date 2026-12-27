@@ -57,7 +57,7 @@ struct StoreResourceArgs {
     labels: Labels<Navigation<()>>,
 }
 
-const MODEL_ARGUMENTS: [(&str, &str); 14] = [
+const MODEL_ARGUMENTS: [(&str, &str); 15] = [
     ("version", "a model's version column"),
     ("input", "a model's write hooks"),
     ("representation", "a model's records"),
@@ -72,6 +72,7 @@ const MODEL_ARGUMENTS: [(&str, &str); 14] = [
     ("global_search_results_limit", "a model's query"),
     ("global_search_sort", "a model's query"),
     ("split_global_search_terms", "a model's query"),
+    ("rank_global_search_results", "a model's query"),
 ];
 
 impl StoreArgs {

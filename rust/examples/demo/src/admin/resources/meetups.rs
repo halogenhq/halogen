@@ -285,7 +285,7 @@ impl halogen::ResourceHooks for MeetupResource {
                             .item_label(AgendaItem::title)
                             .add_action_label("Add slot")
                             .order_column(AgendaItem::position)
-                            .after_state_updated(extend_end)
+                            .after_state_updated(settle_agenda)
                             .max_items(12)
                             .cloneable(),
                     )),
@@ -650,10 +650,33 @@ impl halogen::ResourceHooks for MeetupResource {
     }
 }
 
-/// A meetup fills the room it's held in: choosing a venue sets the capacity to the room's, which the
-/// organiser can still lower for a smaller event.
+/// Fits the meetup to an agenda that its organiser changes.
+async fn settle_agenda(state: &mut FormState<Meetup>, _user: &User) -> laravel::Result<()> {
+    move_overlapping(state);
+    extend_end(state)
+}
+
+/// A slot that starts before the one above it ends moves to that end, up to midnight. A break that the
+/// organiser left stays.
+fn move_overlapping(state: &mut FormState<Meetup>) {
+    let mut end = None;
+    for slot in state.items_mut(Meetup::agenda_items).iter_mut() {
+        let Some(mut starts_at) = slot.get(AgendaItem::starts_at) else {
+            continue;
+        };
+        if let Some(end) = end
+            && starts_at < end
+        {
+            starts_at = end;
+            slot.set(AgendaItem::starts_at, starts_at);
+        }
+        let minutes = slot.get(AgendaItem::minutes).flatten().unwrap_or_default();
+        end = starts_at.checked_add(minutes.minutes()).ok();
+    }
+}
+
 /// An agenda that runs past the meetup's end moves it, to the quarter hour that the venue is booked by.
-async fn extend_end(state: &mut FormState<Meetup>, _user: &User) -> laravel::Result<()> {
+fn extend_end(state: &mut FormState<Meetup>) -> laravel::Result<()> {
     let Some(starts_at) = state.get(Meetup::starts_at) else {
         return Ok(());
     };
@@ -676,6 +699,8 @@ async fn extend_end(state: &mut FormState<Meetup>, _user: &User) -> laravel::Res
     Ok(())
 }
 
+/// A meetup fills the room it's held in: choosing a venue sets the capacity to the room's, which the
+/// organiser can still lower for a smaller event.
 async fn fill_capacity(state: &mut FormState<Meetup>, _user: &User) -> laravel::Result<()> {
     if let Some(venue) = state.get(Meetup::venue_id).flatten()
         && let Some(venue) = Venue::find(venue).await?

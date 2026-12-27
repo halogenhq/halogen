@@ -8,18 +8,18 @@ use crate::model_column::{HasRelation, Marker, ModelColumn, Numeric, RelationSou
 use crate::progress::{Bar, bar};
 use crate::resource::{ErasedRecord, RecordFn};
 use crate::schema::{self, CellState};
-use crate::table::{Aggregated, Column, ColumnSpec, Counted, Stored, TableColumn, column};
+use crate::table::{Aggregated, Column, ColumnSpec, Stored, TableColumn, column};
 
 /// Shows a number as a bar that fills as it nears a maximum, beside both as text, as "6 of 80". A
 /// value above the maximum fills the bar and one below zero leaves it empty, and the text keeps the
 /// value as it is. A record whose maximum is zero or nothing shows the value alone.
 ///
 /// `V` is the number's type, and `S` is where it comes from: [`Stored`], a model column, as in
-/// [`new`](ProgressColumn::new); [`Counted`], the records of a relation, as in
-/// [`count`](ProgressColumn::count); or [`Aggregated`], a sum over them, as in
-/// [`sum`](ProgressColumn::sum). The maximum is another column's value with [`max`](Self::max), the
-/// same number for every record with [`max_value`](Self::max_value), or what a closure gives each
-/// record with [`max_with`](Self::max_with), and the panel fails to boot without one.
+/// [`new`](ProgressColumn::new); or [`Aggregated`], the records of a relation or a sum over them, as
+/// in [`count`](ProgressColumn::count) and [`sum`](ProgressColumn::sum). The maximum is another
+/// column's value with [`max`](Self::max), the same number for every record with
+/// [`max_value`](Self::max_value), or what a closure gives each record with
+/// [`max_with`](Self::max_with), and the panel fails to boot without one.
 ///
 /// ```ignore
 /// ProgressColumn::new(Meetup::reserved_seats).max(Meetup::capacity).lower_is_better()
@@ -57,7 +57,7 @@ impl<M, V: Numeric> ProgressColumn<M, V> {
     }
 }
 
-impl<M> ProgressColumn<M, i64, Counted> {
+impl<M> ProgressColumn<M, i64, Aggregated> {
     /// A bar of how many records `relation` relates to each record, as
     /// [`TextColumn::count`](crate::table::TextColumn::count) counts them.
     pub fn count<R, Q>(_relation: R) -> Self
@@ -66,13 +66,6 @@ impl<M> ProgressColumn<M, i64, Counted> {
         M: HasRelation<R>,
     {
         Self::of(Column::relation(RelationSource::of::<R>(RelationValue::Count)))
-    }
-
-    /// Lets users sort the table by the count. A cursor-paginated table can't sort by one, which the
-    /// panel checks at boot.
-    pub fn sortable(mut self) -> Self {
-        self.spec.column.set_sortable();
-        self
     }
 }
 
@@ -89,6 +82,13 @@ impl<M, V> ProgressColumn<M, V, Aggregated> {
         Self::of(Column::relation(RelationSource::of::<R>(RelationValue::Sum(
             column.name(),
         ))))
+    }
+
+    /// Lets users sort the table by the count or the sum. A cursor-paginated table can't sort by one,
+    /// which the panel checks at boot.
+    pub fn sortable(mut self) -> Self {
+        self.spec.column.set_sortable();
+        self
     }
 }
 

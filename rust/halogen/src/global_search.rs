@@ -29,7 +29,10 @@
 //! [`SearchMode::Contains`](crate::table::SearchMode::Contains) does. A column that the table shows
 //! only to some users is searched only for them, so that which records match never tells a value that
 //! the user may not see. The most relevant records to a full-text search come first, then those that
-//! `modify_global_search_query` orders first, then those of the highest keys.
+//! `modify_global_search_query` orders first, then those of the highest keys. With
+//! `rank_global_search_results`, those that the hook orders first come first, then those that hold the
+//! whole search in one of the columns, then those with a column that starts with it, and then the most
+//! relevant. The database reads every match to compare them.
 //!
 //! Each record found is a result only when the policy lets the user `view` or `update` it, and it
 //! carries its title, the details the resource returns, its URL and its URL actions, never the record
@@ -215,6 +218,7 @@ pub struct GlobalSearch {
     results_limit: u64,
     sort: Option<i32>,
     split_terms: Option<bool>,
+    is_ranked: bool,
 }
 
 impl GlobalSearch {
@@ -225,6 +229,7 @@ impl GlobalSearch {
             results_limit: RESULTS_LIMIT,
             sort: None,
             split_terms: None,
+            is_ranked: false,
         }
     }
 
@@ -258,6 +263,18 @@ impl GlobalSearch {
     pub fn without_split_search_terms(mut self) -> Self {
         self.split_terms = Some(false);
         self
+    }
+
+    /// Puts the records that hold the whole search in a column first, then those with a column that
+    /// starts with it.
+    pub fn rank_results(mut self) -> Self {
+        self.is_ranked = true;
+        self
+    }
+
+    /// Whether the search puts the closest records first.
+    pub fn is_ranked(&self) -> bool {
+        self.is_ranked
     }
 
     /// How many records the search returns at most.
@@ -449,6 +466,7 @@ pub(crate) async fn groups<U: PanelUser>(
                 resource: None,
                 provider: Some(id.to_owned()),
                 label: provider.label().text(),
+                all_results_url: None,
                 results: safe_results(id, results?),
             })),
             Err(_) => {

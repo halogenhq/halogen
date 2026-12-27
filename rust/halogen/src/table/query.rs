@@ -648,6 +648,24 @@ impl TableSpec {
         constraints
     }
 
+    /// The query string that opens the list on every record that `search` finds: with the filters
+    /// cleared when some have a default, and on the first tab that keeps every record when the one
+    /// that it opens on doesn't. `None` when each tab leaves some out.
+    pub(crate) fn query_of_all(&self, search: &str) -> Option<String> {
+        let mut query = form_urlencoded::Serializer::new(String::new());
+        if self
+            .shown_filters()
+            .any(|filter| filter.to_schema().props.contains_key("default"))
+        {
+            query.append_pair("filter[]", "");
+        }
+        query.append_pair("search", search);
+        if self.open_tab().is_some_and(|tab| !tab.keeps_all()) {
+            query.append_pair("tab", self.tabs.iter().find(|tab| tab.keeps_all())?.name());
+        }
+        Some(query.finish())
+    }
+
     fn open_tab(&self) -> Option<&TabSpec> {
         self.default_tab
             .and_then(|name| self.tabs.iter().find(|tab| tab.name() == name))

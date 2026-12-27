@@ -17,6 +17,24 @@ type SavedView struct {
 	State TableState `json:"state"`
 }
 
+// SavedViewLink is a view that the command palette opens, of any list that the user may open. `GET
+// {panel}/saved-views` answers them all: the user's own, then those that others share, each in name
+// order. A list under one record, such as a relation manager's, has none here.
+type SavedViewLink struct {
+	// ID is the view's key, a ULID.
+	ID string `json:"id"`
+	// IsOwn is whether the view is the user's own.
+	IsOwn bool `json:"isOwn"`
+	// ListLabel is what the menu calls the list.
+	ListLabel string `json:"listLabel"`
+	// ListURL is the path of the list, without a query.
+	ListURL string `json:"listUrl"`
+	// Name is the view's name.
+	Name string `json:"name"`
+	// State is what the view applies, through the table's whitelist as it stands.
+	State TableState `json:"state"`
+}
+
 // SavedViewWrite is the JSON body that saves a list's state as a view, `POST
 // {resource}/saved-views`, which needs a Name, or changes one of the user's views, `PATCH
 // {resource}/saved-views/{id}`, which keeps what it leaves out.

@@ -227,7 +227,13 @@ final readonly class ListSearch
     /** @return list<string> */
     private function words(string $search): array
     {
-        return $this->table->declared->splitsSearch ? self::terms($search) : [$search];
+        return self::wordsOf($this->table->declared, $search);
+    }
+
+    /** @return list<string> */
+    public static function wordsOf(Table $table, string $search): array
+    {
+        return $table->splitsSearch ? self::terms($search) : [$search];
     }
 
     /**

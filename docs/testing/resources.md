@@ -195,6 +195,7 @@ You may want to test a few other saves:
 
 - To save and create another record, call `query([("_another", 1)])` before `store`.
 - To save one section of the form, call `query([("_section", 1)])` before `update`.
+- To click a [button of the form](../resources/drafts-and-publishing.md), call `query([("_button", "publish")])` before `store` or `update`.
 - For a form that saves itself, use `autosave`. This save shows no message.
 :::
 
@@ -203,6 +204,7 @@ You may want to test a few other saves:
 
 - To save and create another record, send the form to the resource's address with `?_another=1`.
 - To save one section of the form, send it to the record's address with `?_section=1`.
+- To click a [button of the form](../resources/drafts-and-publishing.md), send it with `?_button=` and the name of the button.
 - For a form that saves itself, use `Autosave`. This save shows no message.
 :::
 
@@ -211,6 +213,7 @@ You may want to test a few other saves:
 
 - To save and create another record, send a `POST` to the resource's address with `?_another=1`.
 - To save one section of the form, send a `PATCH` to the record's address with `?_section=1`.
+- To click a [button of the form](../resources/drafts-and-publishing.md), send it with `?_button=` and the name of the button.
 - For a form that saves itself, use `autosave`. This save shows no message.
 :::
 

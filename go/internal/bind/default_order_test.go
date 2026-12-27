@@ -100,13 +100,16 @@ func TestMariaDBIsAskedForNoIndexOnAnExpression(t *testing.T) {
 	}
 }
 
-func TestTheKeysOwnOrderAndACountsNeedNoIndex(t *testing.T) {
+func TestTheKeysOwnOrderAndATotalsNeedNoIndex(t *testing.T) {
 	byKey := dispatches()
 	byKey.Schema.DefaultSort, byKey.Schema.DefaultSortThen = nil, nil
 	byCount := dispatches()
 	byCount.Schema.DefaultSort = &schema.DefaultSort{Column: "replies_count"}
 	byCount.Counts = map[string]string{"replies_count": "Replies"}
-	for _, table := range []*Table{byKey, byCount} {
+	bySum := dispatches()
+	bySum.Schema.DefaultSort = &schema.DefaultSort{Column: "replies_sum_words"}
+	bySum.Aggregates = []Aggregate{{Fn: "sum", Column: "words", Field: Field{Column: "replies_sum_words"}}}
+	for _, table := range []*Table{byKey, byCount, bySum} {
 		if order := table.defaultOrder(db.Postgres, "id", ""); order != nil {
 			t.Errorf("the order is %v", order.terms)
 		}

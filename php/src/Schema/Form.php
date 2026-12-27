@@ -10,6 +10,7 @@ final readonly class Form extends WireObject
     /**
      * @param  Map<int>  $columns
      * @param  list<Component>  $components
+     * @param  list<SaveButton>|Absent  $saveButtons
      */
     public function __construct(
         public Map $columns,
@@ -17,6 +18,7 @@ final readonly class Form extends WireObject
         public FormLocales|Absent $locales = Absent::Property,
         public bool|Absent $locked = Absent::Property,
         public Width|Absent $maxWidth = Absent::Property,
+        public array|Absent $saveButtons = Absent::Property,
         public bool|Absent $tableOfContents = Absent::Property,
     ) {}
 }

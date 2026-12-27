@@ -54,6 +54,10 @@ If your team often changes one part of a long form, you may give that section it
 
 The button only saves the fields in its section. Halogen validates them, runs the [save hooks](lifecycle-hooks.md) and checks for [conflicting edits](#stale-saves). The page stays open and keeps what the user typed in the other sections.
 
+## Adding your own buttons
+
+You may add a button that saves the form with some fields set, such as **Publish** beside **Save**. See [drafts and publishing](drafts-and-publishing.md).
+
 ## Adjusting the form width
 
 By default, a form is up to [48 rem wide](../forms/layout.md#limiting-the-width-of-the-form). You may change this using the :rust[`max_width`]:go[`MaxWidth`]:php[`maxWidth`] method:
@@ -206,6 +210,7 @@ These methods control the Edit page and its saves.
 | Header | `edit_header_actions` | `EditHeaderActions` | `editHeaderActions` | Replace View and Delete. |
 | Lock | `form_locked` | `FormLockedFunc` | `formLocked` | Explain why the form is read-only and refuse updates. |
 | Section | `footer_actions`, `SaveSectionAction` | `FooterActions`, `NewSaveSectionAction` | `footerActions`, `SaveSectionAction` | Save one section on Edit. |
+| Own buttons | `save_buttons` on a form | `SaveButtons` on a form | `saveButtons` on a form | Save the record with some fields set. |
 | Width | `max_width` | `MaxWidth` | `maxWidth` | Set the form's width. |
 | Destination | `edit_page_redirect`, `resource_edit_page_redirect` | `EditPageRedirectFunc`, `ResourceEditPageRedirect` | `editPageRedirect`, `resourceEditPageRedirect` | Choose a page for this resource or the panel. |
 | Confirmation | `saved_notification` | `SavedNotificationFunc` | `savedNotification` | Change or omit the notification. |

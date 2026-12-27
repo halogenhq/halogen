@@ -395,6 +395,58 @@ export function setLink(editor: Editor, address: string): void {
     (href === '' ? chain.unsetLink() : chain.setLink({ href })).run();
 }
 
+// Empty, it says that the image is decorative, which a screen reader skips.
+export function setAltText(editor: Editor, text: string): void {
+    editor
+        .chain()
+        .focus()
+        .updateAttributes('image', { alt: trim(text) })
+        .run();
+}
+
+// What a tool asks for in a popover that holds one text.
+export type EditorPrompt = {
+    // The popover's.
+    name: MessageKey;
+    label: MessageKey;
+    help?: MessageKey;
+    placeholder?: MessageKey;
+    type: 'text' | 'url';
+    // The button that empties a text that is there.
+    remove?: MessageKey;
+    read: (editor: Editor) => string;
+    write: (editor: Editor, text: string) => void;
+};
+
+const attribute = (editor: Editor, node: string, name: string) =>
+    (editor.getAttributes(node)[name] as string | null | undefined) ?? '';
+
+export const LINK_PROMPT: EditorPrompt = {
+    name: 'forms.fields.editor.link',
+    label: 'forms.fields.editor.link_url',
+    placeholder: 'forms.fields.editor.link_placeholder',
+    type: 'url',
+    remove: 'forms.fields.editor.unlink',
+    read: (editor) => attribute(editor, 'link', 'href'),
+    write: setLink,
+};
+
+export const ALT_TEXT_PROMPT: EditorPrompt = {
+    name: 'forms.fields.editor.alt_text',
+    label: 'forms.fields.editor.alt_text',
+    help: 'forms.fields.editor.alt_text_help',
+    type: 'text',
+    read: (editor) => attribute(editor, 'image', 'alt'),
+    write: setAltText,
+};
+
+// An image's toolbar shows without tools of the schema's, for its alternative text.
+export function floatingToolbars(
+    toolbars: Record<string, RichEditorTool[]> | null | undefined,
+): Record<string, RichEditorTool[]> {
+    return { image: [], ...toolbars };
+}
+
 export function insertMergeTag(editor: Editor, tag: MergeTag): void {
     editor
         .chain()

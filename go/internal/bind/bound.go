@@ -43,6 +43,8 @@ type Form struct {
 	// Entries is the form's entries, which show the record beside its
 	// fields.
 	Entries []Entry
+	// SaveButtons are the buttons beside the form's own save.
+	SaveButtons []SaveButton
 	// StepHooks are the AfterValidation of its wizard's steps.
 	StepHooks []StepHook
 }
@@ -1189,13 +1191,6 @@ type ImageColumn struct {
 	Storage files.Storage
 	// Openable is whether the images open over the page.
 	Openable bool
-}
-
-// Aggregate describes a relationship calculation and its destination field.
-type Aggregate struct {
-	Fn, Column string
-	Relation   Relation
-	Field      Field
 }
 
 // Trend describes what a sparkline draws of a relationship's records: an

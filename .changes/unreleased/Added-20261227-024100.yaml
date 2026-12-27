@@ -1,0 +1,3 @@
+kind: Added
+body: 'A resource can put the closest records first in the command palette, using `rank_global_search_results`, `RankGlobalSearchResults` or `rankResults`: one that has exactly what the user typed, then one that starts with it, then the rest.'
+time: 2026-12-27T02:41:00+07:00

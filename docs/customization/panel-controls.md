@@ -144,6 +144,8 @@ These methods send requests to the server:
 | `trackUpload()` | Marks an upload as running. Call the function that it returns when the upload ends. |
 | `actionState(action)`, `runAction(action)` | Read the state of an action of the form, and run it. |
 
+If a form has [buttons that set some fields](../resources/drafts-and-publishing.md), they are in its `saveButtons`. To save with one of them, add `_button` and its name to the `url`, as in `/admin/products/9?_button=publish`.
+
 A repeater and a related record have stores of their own. `item(list, index)` returns the store of one item in a repeater, and `related(relationship)` returns the store of a related record. After you move items, call `moveItems(list, from)`. `from` holds the old position of each item, or `-1` for an item that you added.
 
 ### Solving conflicts

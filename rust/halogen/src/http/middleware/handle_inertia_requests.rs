@@ -210,6 +210,9 @@ impl<U: PanelUser, P: PanelId> HandleInertiaRequests<U, P> {
         if member.is_some() && self.0.tenancy.domain.is_none() {
             panel = panel.with("passwordConfirmationUrl", self.0.root_url(confirmation::PATH));
         }
+        if member.is_some() && !outside_tenant && self.0.features.saved_views.is_some() {
+            panel = panel.with("hasSavedViews", true);
+        }
         if let Some(global_search) = global_search {
             panel = panel.with("globalSearch", global_search);
         }

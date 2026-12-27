@@ -27,6 +27,7 @@ What each release has is in its row.
 | [rust#1223](https://github.com/laravel/rust-framework/issues/1223) (U31) | fixed by [#1456](https://github.com/laravel/rust-framework/pull/1456) | P45 T45.7 runs SQLite's file tests in parallel, on Laravel 0.6 |
 | [rust#1224](https://github.com/laravel/rust-framework/issues/1224) (U67) | fixed by [#1455](https://github.com/laravel/rust-framework/pull/1455) | Halogen's cache lock has no wait of its own through a deadlock, on the port's branch |
 | [rust#1227](https://github.com/laravel/rust-framework/issues/1227) (U14) | not planned, on 2026-12-23 | nothing: P14 T14.8 has a link of Halogen's own |
+| [rust#1536](https://github.com/laravel/rust-framework/issues/1536) | not planned, on 2026-12-26 | nothing: a sort by a filtered total uses a subquery of Halogen's own, which is slow on SQLite; the docs say so |
 | [rust#1214](https://github.com/laravel/rust-framework/pull/1214) | unmerged. [#1472](https://github.com/laravel/rust-framework/pull/1472) carries it, merged on 2026-12-24 | A login leads to the application's challenge page. Halogen's own factors stay (P82) |
 | [go#785](https://github.com/laravel/go-framework/issues/785), by another user | fixed by [#818](https://github.com/laravel/go-framework/pull/818), which renames `Proxies` to `TrustedProxies` | Shop's sample |
 

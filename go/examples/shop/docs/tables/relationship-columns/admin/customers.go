@@ -46,6 +46,18 @@ func SpentTable(c *models.Customer) *table.Table {
 
 //#endregion tables/relationship-columns/5
 
+//#region tables/relationship-columns/sort-total
+
+// BestCustomersTable lets the team sort the customers by what their orders
+// came to.
+func BestCustomersTable(c *models.Customer) *table.Table {
+	return table.New(
+		table.NewSumTextColumn(&c.Orders, func(o *models.Order) *numeric.Decimal { return &o.Total }).Label("Spent").Money("USD").Sortable(),
+	)
+}
+
+//#endregion tables/relationship-columns/sort-total
+
 //#region tables/relationship-columns/6
 
 // AverageOrderTable lists the customers with what their average order came

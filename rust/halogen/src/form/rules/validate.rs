@@ -1,3 +1,5 @@
+use std::collections::HashSet;
+
 use laravel::validation::{self, InvalidInput, Rule, Rules};
 use serde_json::{Map, Value};
 
@@ -186,26 +188,23 @@ impl FormSpec {
         imported: &[String],
         wording: &Wording,
     ) -> laravel::Result<(FieldStates, Map<String, Value>)> {
-        self.check_items_for_processing(&input)?;
-        self.check_lists_for_processing(&input, wording)?;
+        self.resolve_with_open(operation, input, record, access, imported, &HashSet::new(), wording)
+    }
+
+    // `open` is what a save button left open (see `press`).
+    #[expect(clippy::too_many_arguments, reason = "the write path passes each of them")]
+    pub(crate) fn resolve_with_open(
+        &self,
+        operation: Operation,
+        input: Map<String, Value>,
+        record: Option<&Map<String, Value>>,
+        access: &FieldAccess,
+        imported: &[String],
+        open: &HashSet<&'static str>,
+        wording: &Wording,
+    ) -> laravel::Result<(FieldStates, Map<String, Value>)> {
+        let (states, values) = self.states(operation, &input, record, access, imported, open, wording)?;
         let fields: Vec<&Field> = self.fields().filter(|field| !field.is_hidden_on(operation)).collect();
-        let values = start_values(&fields, operation, &input, record, access);
-        let locked = |field: &Field| {
-            let is_imported = imported.iter().any(|name| name == field.name());
-            (!field.is_writable_on(operation) && !is_imported) || access.is_locked(field.name())
-        };
-        let states = FieldStates::resolve(&fields, &values, locked).map_err(|unsettled| {
-            let mut errors = InvalidInput::new();
-            for name in unsettled {
-                let label = fields
-                    .iter()
-                    .find(|field| field.name() == name)
-                    .map(|field| field.field_rules().attribute(&field.label()))
-                    .unwrap_or_default();
-                errors.add(name, with_attribute(&wording.message("validation.unsettled"), &label));
-            }
-            laravel::Error::from(errors)
-        })?;
         let written = match operation {
             Operation::Create => values,
             Operation::Edit | Operation::View => input,
@@ -223,6 +222,41 @@ impl FormSpec {
         Ok((states, values))
     }
 
+    // The states of the fields of `operation`'s page over `input`, and the values that the page then holds.
+    #[expect(clippy::too_many_arguments, reason = "the write path passes each of them")]
+    pub(crate) fn states(
+        &self,
+        operation: Operation,
+        input: &Map<String, Value>,
+        record: Option<&Map<String, Value>>,
+        access: &FieldAccess,
+        imported: &[String],
+        open: &HashSet<&'static str>,
+        wording: &Wording,
+    ) -> laravel::Result<(FieldStates, Map<String, Value>)> {
+        self.check_items_for_processing(input)?;
+        self.check_lists_for_processing(input, wording)?;
+        let fields: Vec<&Field> = self.fields().filter(|field| !field.is_hidden_on(operation)).collect();
+        let values = start_values(&fields, operation, input, record, access);
+        let locked = |field: &Field| {
+            let is_imported = imported.iter().any(|name| name == field.name());
+            (!field.is_writable_on(operation) && !is_imported) || access.is_locked(field.name())
+        };
+        let states = FieldStates::resolve_with_open(&fields, &values, locked, open).map_err(|unsettled| {
+            let mut errors = InvalidInput::new();
+            for name in unsettled {
+                let label = fields
+                    .iter()
+                    .find(|field| field.name() == name)
+                    .map(|field| field.field_rules().attribute(&field.label()))
+                    .unwrap_or_default();
+                errors.add(name, with_attribute(&wording.message("validation.unsettled"), &label));
+            }
+            laravel::Error::from(errors)
+        })?;
+        Ok((states, values))
+    }
+
     /// Whether a write of `input` requires the password of a user whom `access` asks for none, so that they confirm
     /// that it's them instead.
     pub(crate) fn requires_confirmation(
@@ -231,6 +265,7 @@ impl FormSpec {
         input: &Map<String, Value>,
         record: Option<&Map<String, Value>>,
         access: &FieldAccess,
+        open: &HashSet<&'static str>,
     ) -> bool {
         let confirmed = access.confirmed();
         if confirmed.is_empty() {
@@ -242,7 +277,7 @@ impl FormSpec {
         let locked = |field: &Field| {
             !field.is_writable_on(operation) || (access.is_locked(field.name()) && !confirmed.contains(&field.name()))
         };
-        let Ok(states) = FieldStates::resolve(&fields, &values, locked) else {
+        let Ok(states) = FieldStates::resolve_with_open(&fields, &values, locked, open) else {
             return true;
         };
         fields.iter().any(|field| {

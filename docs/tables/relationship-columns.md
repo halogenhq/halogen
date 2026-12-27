@@ -111,10 +111,10 @@ To count related records, use :rust[`TextColumn::count`]:go[`table.NewCountTextC
 
 ::include[../../php/examples/shop/docs/tables/relationship-columns.php#tables/relationship-columns/3]{meta='title="app/Admin/CustomerResource.php"'}
 
-You may sort by a count, unless the table uses [cursor pagination](sorting-and-pagination.md#keep-a-cursor-stable).
+Your team may [sort by the count](#sorting-by-a-total), as in this example.
 
 :::warning
-In a list, the columns of this section and the next include every related record that isn't in the trash, even those the user may not view.:rust[ In a panel with tenants, it also includes related records of other tenants.]:go[ In a panel with tenants, it also includes related records of other tenants.] If the value is private, [restrict the column](columns.md#restricting-access-to-a-column).
+In a list, the columns of this section and the next include every related record that isn't in the trash, even those the user may not view. In a list of records that several tenants share, they include the related records of the current tenant alone. If the value is private, [restrict the column](columns.md#restricting-access-to-a-column).
 :::
 
 :::go
@@ -184,7 +184,23 @@ You may use them with dates, numbers and text, and format the result as you woul
 
 ### Sorting by a total
 
-Your team can sort by a count. They can't sort or search by an existence check, a sum, an average, or a largest or smallest value.
+A total is often what your team wants to order the list by, such as the customers who spent the most. To let them sort by a count, a sum, an average, or a largest or smallest value, use :rust[`sortable`]:go[`Sortable`]:php[`sortable`]:
+
+::include[../../rust/examples/shop/docs/tables-columns/src/relationship_columns.rs#tables/relationship-columns/sort-total]{meta='title="src/admin/resources/customers.rs"'}
+
+::include[../../go/examples/shop/docs/tables/relationship-columns/admin/customers.go#tables/relationship-columns/sort-total]{meta='title="admin/customers.go"'}
+
+::include[../../php/examples/shop/docs/tables/relationship-columns.php#tables/relationship-columns/sort-total]{meta='title="app/Admin/CustomerResource.php"'}
+
+A customer without orders has a sum of 0, and sorts as 0. They have no average and no largest or smallest value, so they come last in both directions. To put them first, use :rust[`sort_nulls`]:go[`SortNulls`]:php[`sortNulls`], as for any [empty value](sorting-and-pagination.md#placing-empty-values).
+
+To sort, the database works out the total of every record that matches, not only of those on the page. On a large table, add an index to the column that links the records, such as `customer_id` on the orders.
+
+:::rust
+On SQLite, sorting by a sum, an average, or a largest or smallest value gets slow if the related resource has [soft deletes](../resources/deleting-records.md) and the list has thousands of records. An index doesn't help there. Leave the column unsorted, or store the total in a column of the customer and sort by that one. A count stays fast.
+:::
+
+A table with [cursor pagination](sorting-and-pagination.md#keep-a-cursor-stable) can't sort by a total. No table can sort by an existence check, or search by a total.
 
 To compare a total with a goal, you may show it as a [bar](progress-column.md).
 
@@ -282,7 +298,7 @@ The methods you may use on a [text column](text-column.md) and on [every column]
 | Smallest | `TextColumn::min` | `NewMinTextColumn` | `TextColumn::min` | Show the smallest value of a related column, such as the first date. |
 | Link | `TextColumn::join_row`, `IconColumn::join_row` | `NewJoinRowTextColumn`, `NewJoinRowIconColumn` | `TextColumn::make`, `IconColumn::boolean` | Show a column of the row that links two records. |
 | Computed | `TextColumn::computed` | `NewComputedTextColumn` | `TextColumn::computed` | Show the result of your function. |
-| Sorting | `sortable_by` | `SortableBy` | `sortableBy` | Choose the columns behind a sort. |
+| Sorting | `sortable`, `sortable_by` | `Sortable`, `SortableBy` | `sortable`, `sortableBy` | Sort by a total, or choose the columns behind a sort. |
 | Search | `searchable_by` | `SearchableBy` | `searchableBy` | Choose the columns behind a search. |
 | Later | `lazy` | `Lazy` | `lazy` | Show the rows before the value. |
 | Together | `TextColumn::loaded` | `NewLoadedTextColumn` | `TextColumn::loaded` | Load the values of a page in one call. |

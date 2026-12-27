@@ -27,6 +27,8 @@ final class GlobalSearch
 
     public private(set) ?bool $splitsTerms = null;
 
+    public private(set) bool $ranksResults = false;
+
     /** @var (Closure(Builder<Model>, string): Builder<Model>)|null */
     public private(set) ?Closure $query = null;
 
@@ -83,6 +85,17 @@ final class GlobalSearch
     public function withoutSplitTerms(): self
     {
         $this->splitsTerms = false;
+
+        return $this;
+    }
+
+    /**
+     * Puts a record that has exactly the search in a column first, then one with a column that starts with it. The
+     * database reads every match to compare them.
+     */
+    public function rankResults(): self
+    {
+        $this->ranksResults = true;
 
         return $this;
     }

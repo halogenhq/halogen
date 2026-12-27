@@ -52,6 +52,20 @@ final class Dialect
      */
     public static function whereLike(Builder $query, string $column, string $term, string $boolean = 'and', bool $startsWith = false, bool $endsWith = false, bool $byTrigrams = false): void
     {
+        [$like, $pattern] = self::like($query, $column, $term, $startsWith, $endsWith, $byTrigrams);
+        $query->whereRaw(new Sql($like), [$pattern], $boolean);
+    }
+
+    /**
+     * The condition of `whereLike()`, with the pattern that it binds.
+     *
+     * @template TModel of Model
+     *
+     * @param  Builder<TModel>  $query
+     * @return array{string, string}
+     */
+    public static function like(Builder $query, string $column, string $term, bool $startsWith = false, bool $endsWith = false, bool $byTrigrams = false): array
+    {
         $text = $query->getQuery()->getGrammar()->wrap($query->qualifyColumn($column));
         $engine = self::engine($query);
         $fold = $engine === 'sqlite' ? SearchFolding::on($query->getModel()->getConnection()) : null;
@@ -65,7 +79,7 @@ final class Dialect
         $term = $fold === null ? self::composed($term) : SearchFolding::fold($term);
         $pattern = ($startsWith ? '' : '%').self::escaped($term).($endsWith ? '' : '%');
 
-        $query->whereRaw(new Sql($like." escape '".self::ESCAPE."'"), [$pattern], $boolean);
+        return [$like." escape '".self::ESCAPE."'", $pattern];
     }
 
     /**
@@ -77,20 +91,37 @@ final class Dialect
      */
     public static function whereContainsExactly(Builder $query, string $column, string $term, string $boolean = 'and'): void
     {
+        [$like, $pattern] = self::likeExactly($query, $column, $term);
+        $query->whereRaw(new Sql($like), [$pattern], $boolean);
+    }
+
+    /**
+     * As `like()`, where the text holds the term as it is written.
+     *
+     * @template TModel of Model
+     *
+     * @param  Builder<TModel>  $query
+     * @return array{string, string}
+     */
+    public static function likeExactly(Builder $query, string $column, string $term, bool $startsWith = false, bool $endsWith = false): array
+    {
         $text = $query->getQuery()->getGrammar()->wrap($query->qualifyColumn($column));
         $engine = self::engine($query);
         if ($engine === 'sqlite') {
             // Its `like` leaves the case of ASCII letters aside.
-            $query->whereRaw(new Sql("instr({$text}, ?) > 0"), [$term], $boolean);
-
-            return;
+            return [match (true) {
+                $startsWith && $endsWith => "cast({$text} as text) = ? collate binary",
+                $startsWith => "instr({$text}, ?) = 1",
+                default => "instr({$text}, ?) > 0",
+            }, $term];
         }
         $like = match ($engine) {
             'pgsql' => "cast({$text} as text) like ?",
             'mysql', 'mariadb' => "convert({$text} using utf8mb4) collate utf8mb4_bin like ?",
             default => "{$text} like ?",
         };
-        $query->whereRaw(new Sql($like." escape '".self::ESCAPE."'"), ['%'.self::escaped($term).'%'], $boolean);
+
+        return [$like." escape '".self::ESCAPE."'", ($startsWith ? '' : '%').self::escaped($term).($endsWith ? '' : '%')];
     }
 
     /** A term whose letters and marks are one character, as text is stored and as an index or a `like` of MySQL compares it. */
@@ -271,29 +302,12 @@ final class Dialect
      * @param  Builder<TModel>  $query
      * @param  list<mixed>  $bindings
      */
-    public static function orderByValue(Builder $query, string $sql, SortDirection $direction, array $bindings = [], Ordering $ordering = new Ordering): void
+    public static function orderByValue(Builder $query, string $sql, SortDirection $direction, array $bindings = [], Ordering $ordering = new Ordering, bool $isNullable = true): void
     {
-        self::placeNulls($query, $sql, $direction, $ordering->nulls, $bindings);
-        $query->orderBy(new Sql(self::collated($query, $sql, $ordering->collation)), $direction)->getQuery()->addBinding($bindings, 'order');
-    }
-
-    /**
-     * Orders by what the query selects under a name, which PostgreSQL takes in no expression.
-     *
-     * @template TModel of Model
-     *
-     * @param  Builder<TModel>  $query
-     */
-    public static function orderByName(Builder $query, string $name, SortDirection $direction): void
-    {
-        $sql = $query->getQuery()->getGrammar()->wrap($name);
-        if (self::engine($query) === 'pgsql') {
-            // The builder writes a direction and no place for the nulls, so the level that has one comes before its own.
-            $isDescending = $direction === SortDirection::Descending;
-            $query->orderBy(new Sql($isDescending ? "{$sql} desc nulls last, {$sql}" : $sql, hasDirection: $isDescending), $direction);
-        } else {
-            self::orderByValue($query, $sql, $direction);
+        if ($isNullable) {
+            self::placeNulls($query, $sql, $direction, $ordering->nulls, $bindings);
         }
+        $query->orderBy(new Sql(self::collated($query, $sql, $ordering->collation)), $direction)->getQuery()->addBinding($bindings, 'order');
     }
 
     /**

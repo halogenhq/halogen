@@ -16,10 +16,26 @@ const pathnameOf = (url: string) => new URL(url, 'http://localhost').pathname;
 </script>
 
 <script setup lang="ts">
-import { isPanelUrl, recentRecords, recentRecordUrl, rememberedUrl, trim } from '@halogenhq/core';
+import {
+    isPanelUrl,
+    openSavedView,
+    recentRecords,
+    recentRecordUrl,
+    rememberedUrl,
+    trim,
+    type SavedViewLink,
+} from '@halogenhq/core';
 import { RECORD_MODAL_VISIT, recordModalUrl } from '@halogenhq/core/record-modal';
 import { router, usePage } from '@inertiajs/vue3';
-import { HistoryIcon, KeyboardIcon, LayoutGridIcon, MessageSquareTextIcon, PlusIcon, ZapIcon } from '@lucide/vue';
+import {
+    BookmarkIcon,
+    HistoryIcon,
+    KeyboardIcon,
+    LayoutGridIcon,
+    MessageSquareTextIcon,
+    PlusIcon,
+    ZapIcon,
+} from '@lucide/vue';
 import { CommandStatus } from '@ui-sdk/vue/command';
 import { computed, ref } from 'vue';
 import AliasedIcon from '@/components/aliased-icon.vue';
@@ -36,6 +52,7 @@ import {
     CommandShortcut,
 } from '@/components/ui/command';
 import { cn } from '@/lib/cn';
+import { useJson } from '@/lib/http';
 import { useTranslator } from '@/lib/i18n';
 import { useAuth, usePanel } from '@/lib/panel-context';
 import { useGlobalSearch } from '@/lib/use-global-search';
@@ -106,6 +123,9 @@ function create(target: string) {
 
 const isSearching = ref(false);
 const { groups: menus, modals } = useMenuCommands(isSearching, go);
+const { data: views } = useJson<SavedViewLink[]>(() =>
+    isSearching.value && panel.value.hasSavedViews ? `${panel.value.path}/saved-views` : null,
+);
 
 function search(query: string, details?: { composing?: boolean }) {
     isSearching.value = trim(query) !== '';
@@ -121,11 +141,14 @@ function settle(isOpen: boolean) {
     run?.();
 }
 
-// The records' commands, each result's and its actions', which the status leaves out of the other commands' count.
+// The records' commands, each result's with its actions' and a group's link to the rest, which the status leaves out of
+// the other commands' count.
 const recordCommands = computed(() =>
     found.value.reduce(
         (total, group) =>
-            total + group.results.reduce((commands, result) => commands + 1 + (result.actions?.length ?? 0), 0),
+            total +
+            group.results.reduce((commands, result) => commands + 1 + (result.actions?.length ?? 0), 0) +
+            (group.allResultsUrl ? 1 : 0),
         0,
     ),
 );
@@ -209,6 +232,20 @@ function searchStatus(shown: number): string {
                         :place="place"
                         @select="() => visit(item.url, item.openUrlInNewTab)"
                     />
+                </CommandGroup>
+                <CommandGroup v-if="views?.length" :heading="t('command_palette.views')">
+                    <CommandRow
+                        v-for="view in views"
+                        :key="view.id"
+                        :value="`view:${view.id}`"
+                        :label="view.name"
+                        :keywords="[view.listLabel]"
+                        @select="() => select(() => openSavedView(owner(), view))"
+                    >
+                        <BookmarkIcon />
+                        <RowTitle>{{ view.name }}</RowTitle>
+                        <RowDetail>{{ view.listLabel }}</RowDetail>
+                    </CommandRow>
                 </CommandGroup>
                 <GlobalSearchResults :groups="found" @visit="visit" />
                 <CommandGroup v-if="creatable.length > 0 || actions.length > 0" :heading="t('command_palette.actions')">

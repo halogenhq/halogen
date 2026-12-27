@@ -1,0 +1,38 @@
+{
+    "$schema": "../case.schema.json",
+    "description": "The palette asks for the views of every list at once: a moderator's own sweep of the comments, then the week's tutorials that an editor shares, with the lists' names in the moderator's Vietnamese. An author, who sees no other's sweep, gets the shared view alone.",
+    "persona": "moderator",
+    "steps": [
+        {
+            "request": { "method": "GET", "path": "/admin/forge/saved-views" },
+            "response": {
+                "status": 200,
+                "json": [
+                    {
+                        "id": "$any",
+                        "isOwn": true,
+                        "listLabel": "Bình luận",
+                        "listUrl": "/admin/forge/comments",
+                        "name": "My spam sweep",
+                        "state": { "layout": null, "query": "group=&tab=spam" }
+                    },
+                    {
+                        "id": "01jfg7q6ttweekstvt0r1a1s00",
+                        "isOwn": false,
+                        "listLabel": "Bài viết",
+                        "listUrl": "/admin/forge/posts",
+                        "name": "This week's tutorials",
+                        "state": { "layout": null, "query": "group=stage&filter%5Bcategory%5D=4" }
+                    }
+                ]
+            }
+        },
+        {
+            "request": { "method": "GET", "path": "/admin/forge/saved-views", "persona": "author" },
+            "response": {
+                "status": 200,
+                "json": [{ "id": "01jfg7q6ttweekstvt0r1a1s00", "isOwn": false, "name": "This week's tutorials", "$etc": true }]
+            }
+        }
+    ]
+}

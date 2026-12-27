@@ -17,6 +17,7 @@ import (
 	"slices"
 	"strconv"
 
+	"go.laravel.com/auth"
 	"go.laravel.com/validation"
 	"go.laravel.com/validation/rule"
 	"go.laravel.com/web"
@@ -97,6 +98,9 @@ type Form struct {
 	// Asked is what a Precognition request asks to validate, or nil for a
 	// write.
 	Asked *Precognition
+	// Button is the save button that sent Values, whose own it puts in place
+	// of theirs, or nil. A button that the page doesn't offer is a 403.
+	Button *bind.SaveButton
 }
 
 // Checked is an input that passed its form's rules.
@@ -168,6 +172,14 @@ func Check(ctx context.Context, form Form) (Checked, error) {
 			return Checked{}, err
 		}
 	}
+	if form.Button != nil {
+		if form, err = form.pressed(ctx, access, sent); err != nil {
+			return Checked{}, err
+		}
+		if body, sent, err = form.sent(ctx); err != nil {
+			return Checked{}, err
+		}
+	}
 	defaults, values, err := form.startValues(ctx, sent)
 	if err != nil {
 		return Checked{}, err
@@ -210,6 +222,58 @@ func Check(ctx context.Context, form Form) (Checked, error) {
 	}
 
 	return checked, nil
+}
+
+// pressed returns the form with what its button sets in place. A field that these values disable still writes what the
+// user gave it while it was open, and one of the button's own fields that they hide or disable refuses the button.
+func (f Form) pressed(ctx context.Context, access bind.Access, sent map[string]any) (Form, error) {
+	open, submitted, err := f.states(ctx, access, sent)
+	if err != nil {
+		return f, err
+	}
+	offered, err := f.Button.Offers(ctx, f.Operation, access, submitted)
+	if err != nil {
+		return f, err
+	}
+	if !offered {
+		return f, auth.Allow(false)
+	}
+	f.Inputs = slices.Clone(f.Inputs)
+	for i, field := range f.Inputs {
+		_, isSet := f.Button.Schema.Values[field.Field.Column]
+		if !isSet && !open.IsExcluded(field.Field.Column) {
+			f.Inputs[i].Conditions.DisabledWhen = nil
+		}
+	}
+	f.Values = f.Button.Place(f.Values)
+	if _, sent, err = f.sent(ctx); err != nil {
+		return f, err
+	}
+	pressed, _, err := f.states(ctx, access, sent)
+	if err != nil {
+		return f, err
+	}
+	for column := range f.Button.Schema.Values {
+		if pressed.IsExcluded(column) {
+			return f, auth.Allow(false)
+		}
+	}
+
+	return f, nil
+}
+
+// states resolves the form's conditions over sent, and returns what it submits, as the conditions read it.
+func (f Form) states(ctx context.Context, access bind.Access, sent map[string]any) (bind.States, map[string]any, error) {
+	_, values, err := f.startValues(ctx, sent)
+	if err != nil {
+		return bind.States{}, nil, err
+	}
+	values = bind.InLocale(f.Inputs, values, bind.FirstContentLocale(ctx))
+	states, _, _ := bind.ResolveStates(f.Inputs, values, f.Operation, access)
+	submitted := maps.Clone(values)
+	maps.DeleteFunc(submitted, func(column string, _ any) bool { return states.IsExcluded(column) })
+
+	return states, submitted, nil
 }
 
 // requiresPassword reports whether the form requires the password of a user

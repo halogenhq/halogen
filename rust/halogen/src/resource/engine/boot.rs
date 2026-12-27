@@ -2,7 +2,7 @@ use serde_json::Value;
 
 use super::model::ModelFacts;
 use super::relations::RelationColumn;
-use crate::table::{PaginationMode, RelationValue, TableSpec};
+use crate::table::{PaginationMode, TableSpec};
 
 /// Why `table` can't list the records of `model`, for `owner`'s boot check. `relation_filters` are the
 /// relations that its relationship filters name as `Model::relation`.
@@ -132,7 +132,12 @@ fn cursor_problems(owner: &str, table: &TableSpec, model: &ModelFacts) -> Vec<St
     }
     for sortable in table.sortable_columns() {
         for column in table.sort_columns(sortable).unwrap_or_default() {
-            if model.is_nullable(column) && column == sortable {
+            if model.table_column(column).is_some_and(RelationColumn::is_total) {
+                problems.push(format!(
+                    "{owner} can't sort by `{column}`: a cursor-paginated table can't sort by a total of related \
+                     records. Remove `sortable()` or `{paging}`"
+                ));
+            } else if model.is_nullable(column) && column == sortable {
                 problems.push(format!(
                     "{owner} can't sort by `{column}`: a cursor-paginated table can't sort by a column that holds \
                      NULL. Remove `sortable()` or `{paging}`"
@@ -141,13 +146,6 @@ fn cursor_problems(owner: &str, table: &TableSpec, model: &ModelFacts) -> Vec<St
                 problems.push(format!(
                     "{owner} can't sort `{sortable}` by `{column}`: a cursor-paginated table can't sort by a column \
                      that holds NULL. Sort it by columns that hold none, or remove `{paging}`"
-                ));
-            }
-            let is_count = |shown: &RelationColumn| matches!(shown.value, RelationValue::Count);
-            if model.table_column(column).is_some_and(is_count) {
-                problems.push(format!(
-                    "{owner} can't sort by `{column}`: a cursor-paginated table can't sort by a count. Remove \
-                     `sortable()` or `{paging}`"
                 ));
             }
         }

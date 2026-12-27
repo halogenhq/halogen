@@ -651,6 +651,7 @@ func (r *resource) validationForm(ctx context.Context, operation schema.Operatio
 		// A cell can invalidate an unchanged choice that depends on it.
 		EveryChoice: isPart,
 		Asked:       w.check,
+		Button:      w.button,
 	}
 	form.Access = func(access bind.Access, sent map[string]any) (bind.Access, error) {
 		access, err := r.onRecord(ctx, access, record)

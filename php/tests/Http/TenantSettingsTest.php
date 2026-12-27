@@ -330,6 +330,8 @@ it('keeps the views that a user saves to the tenant, those of everyone too', fun
     $views = fn (string $tenant): mixed => data_get(wire(propsOf(get("/desk/{$tenant}/issues?page=1"), 'ResourcesIndexProps')), 'savedViews.views.*.name');
 
     expect($views('forge'))->toBe(['Spring'])->and($views('anvil'))->toBe([]);
+    getJson('/desk/forge/saved-views')->assertJsonPath('0.listUrl', '/desk/forge/issues');
+    getJson('/desk/anvil/saved-views')->assertExactJson([]);
     get('/desk/anvil/issues')->assertOk();
     patchJson("/desk/anvil/issues/saved-views/{$view->id}", ['name' => 'Taken'])->assertNotFound();
     deleteJson("/desk/anvil/issues/saved-views/{$view->id}")->assertNotFound();

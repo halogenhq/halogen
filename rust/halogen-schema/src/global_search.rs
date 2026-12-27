@@ -14,6 +14,10 @@ pub struct GlobalSearchResultGroup {
     /// The resource's navigation label, as its sidebar item names it, as "Blog Posts", or the
     /// provider's label.
     pub label: String,
+    /// The URL of the resource's list with the same search, on a tab and with filters that hide none
+    /// of its records. `None` when `results` has every match, and for a list that searches other
+    /// columns or in another way.
+    pub all_results_url: Option<String>,
     /// The results, in the order the resource's query or the provider returned them.
     pub results: Vec<GlobalSearchResult>,
 }
@@ -72,6 +76,7 @@ mod tests {
             resource: Some("posts".into()),
             provider: None,
             label: "Posts".into(),
+            all_results_url: Some("/admin/posts?search=rust".into()),
             results: vec![GlobalSearchResult {
                 title: "Rust 2.0 release notes".into(),
                 url: "/admin/posts/1/edit".into(),
@@ -92,6 +97,7 @@ mod tests {
             json!({
                 "resource": "posts",
                 "label": "Posts",
+                "allResultsUrl": "/admin/posts?search=rust",
                 "results": [{
                     "title": "Rust 2.0 release notes",
                     "url": "/admin/posts/1/edit",

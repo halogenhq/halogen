@@ -74,7 +74,8 @@ final readonly class FormProblems
                 $this->check->problems[] = "{$at}: [{$field->name()}] opens a form or a table of its options, which only the form of a resource does. Drop createOptionForm(), editOptionForm() and tableSelect().";
             }
         }
-        if ($form->disabledWhen !== null && ($isModal || $isItem || $resource instanceof PageResource || ! $isPage && ! $resource instanceof ManagedResource)) {
+        $isOfRecords = ! $isModal && ! $isItem && ! $resource instanceof PageResource && ($isPage || $resource instanceof ManagedResource);
+        if ($form->disabledWhen !== null && ! $isOfRecords) {
             $this->check->problems[] = "{$at}: disabledWhen() reads the record that a resource's own form saves, and this form saves none. Disable its fields.";
         }
         $this->check->colors($at, $form);
@@ -95,6 +96,11 @@ final readonly class FormProblems
             $this->formEntries($at, $resource, $form, $isModal);
         }
         $this->formActions($at, $resource, $form, $isPage);
+        if ($form->saveButtons !== [] && ! $isOfRecords) {
+            $this->check->problems[] = "{$at}: saveButtons() save a record, which only the form of a resource or of a relation manager does. Remove them.";
+        } else {
+            $this->saveButtons($at, $resource, $form);
+        }
         $cycle = self::cycle(array_filter($form->fields, DeclarationCheck::isNamed(...)));
         if ($cycle !== []) {
             $this->check->problems[] = "{$at}: the conditions that hide or disable [".implode('] and [', $cycle).'] read these fields themselves, so the form never settles which of them it submits.';
@@ -167,6 +173,36 @@ final readonly class FormProblems
         }
         foreach (array_unique(array_diff_key($names, array_unique($names))) as $name) {
             $this->check->problems[] = "{$at}: two actions are [{$name}]. Give one a name() of its own.";
+        }
+    }
+
+    /** @param \Halogen\Resource<Model> $resource */
+    private function saveButtons(string $at, Resource $resource, Form $form): void
+    {
+        foreach (DeclarationCheck::twice(array_map(fn (SaveButton $button): string => $button->name, $form->saveButtons)) as $name) {
+            $this->check->problems[] = "{$at}: two save buttons are [{$name}]. Give each a name of its own.";
+        }
+        foreach ($form->saveButtons as $button) {
+            $of = "{$at}: the save button [{$button->name}]";
+            if (trim($button->name) === '' || $button->names() === []) {
+                $this->check->problems[] = trim($button->name) === ''
+                    ? "{$at}: a save button has no name."
+                    : "{$of} sets nothing, as the form's own save does. Give it a field with set().";
+            }
+            foreach ($button->names() as $name) {
+                $fields = array_filter($form->fields, fn (Field $field): bool => DeclarationCheck::isNamed($field) && $field->name() === $name);
+                $written = array_filter($fields, fn (Field $field): bool => $field->writesOn(Operation::Create) || $field->writesOn(Operation::Edit));
+                if ($written === []) {
+                    $this->check->problems[] = $fields === []
+                        ? "{$of} sets [{$name}], which the form has no field for. Add one: Hidden::make() shows nothing."
+                        : "{$of} sets [{$name}], which no page of the form writes.";
+                } elseif (array_any($fields, fn (Field $field): bool => $field->isWriteOnly() || $field->isTranslatable() || $field instanceof ListField || $field instanceof FileUpload)) {
+                    $this->check->problems[] = "{$of} sets [{$name}]. It sets no password, file, list of items or translatable field.";
+                }
+            }
+            foreach ($button->shown->abilities as $ability) {
+                $this->check->abilities->itemAbility($of, $resource, $ability);
+            }
         }
     }
 

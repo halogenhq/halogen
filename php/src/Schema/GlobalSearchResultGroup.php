@@ -11,6 +11,7 @@ final readonly class GlobalSearchResultGroup extends WireObject
     public function __construct(
         public string $label,
         public array $results,
+        public string|Absent $allResultsUrl = Absent::Property,
         public string|Absent $provider = Absent::Property,
         public string|Absent $resource = Absent::Property,
     ) {}

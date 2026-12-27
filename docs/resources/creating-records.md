@@ -48,6 +48,10 @@ If your team usually adds one record at a time, you may remove this button using
 
 ::include[../../go/examples/shop/docs/resources/pages/simple-resources/single/categories.go#resources/pages/simple-resources-3]{meta='title="admin/categories.go"'}
 
+## Adding your own buttons
+
+You may add a button that creates the record with some fields set, such as **Publish** beside **Create**. Pass it to the :rust[`save_buttons`]:go[`SaveButtons`]:php[`saveButtons`] method of the form, as shown in [drafts and publishing](drafts-and-publishing.md).
+
 ## Choosing where to go after creation
 
 By default, Halogen opens the record for editing. To go somewhere else, use the :rust[`create_page_redirect`]:go[`CreatePageRedirectFunc`]:php[`createPageRedirect`] method. It receives the customer you just created. This example returns to the list:
@@ -101,5 +105,6 @@ These methods control the Create page and what happens after it.
 | Header | `create_header_actions` | `CreateHeaderActions` | `createHeaderActions` | Offer actions above the form. |
 | Link | `add_resource_url`, `ResourceUrlAction::new`, `url_with` | `NewResourceURLAction`, `URLFunc` | `UrlAction::make`, `url` | Build a link without a record. |
 | Repeat entry | `without_create_another` | `WithoutCreateAnother` | `withoutCreateAnother` | Remove the second Create button. |
+| Own buttons | `save_buttons` on a form | `SaveButtons` on a form | `saveButtons` on a form | Create the record with some fields set. |
 | Destination | `create_page_redirect`, `resource_create_page_redirect` | `CreatePageRedirectFunc`, `ResourceCreatePageRedirect` | `createPageRedirect`, `resourceCreatePageRedirect` | Choose a page for this resource or the whole panel. |
 | Confirmation | `created_notification` | `CreatedNotificationFunc` | `createdNotification` | Change or omit the success notification. |

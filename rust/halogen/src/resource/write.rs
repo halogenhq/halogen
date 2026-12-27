@@ -13,6 +13,8 @@ pub struct Write {
     pub(crate) version: Option<Value>,
     /// What a Precognition request asks to validate, in place of a save.
     pub(crate) check: Option<Precognition>,
+    /// The name of the save button that sent the form, in place of its own save.
+    pub(crate) button: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -40,6 +42,7 @@ impl Write {
             values,
             version: version.filter(|version| !version.is_null()),
             check: None,
+            button: None,
         }
     }
 
@@ -50,6 +53,14 @@ impl Write {
         Self {
             check,
             ..Self::new(kind, values, version)
+        }
+    }
+
+    /// The write as the save button that the request's `_button` names sends it.
+    pub(crate) fn by(self, button: Option<String>) -> Self {
+        Self {
+            button: button.filter(|name| !name.is_empty()),
+            ..self
         }
     }
 

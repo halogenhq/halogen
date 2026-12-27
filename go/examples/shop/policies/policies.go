@@ -41,6 +41,17 @@ func ViewProductCost() auth.Ability[models.User] {
 
 //#endregion infolists/entry-basics/9
 
+//#region resources/drafts-and-publishing/ability
+
+// PublishProduct lets an admin put a product on sale.
+func PublishProduct() auth.Ability[models.User] {
+	return func(_ context.Context, user *models.User) error {
+		return auth.Allow(user.Role == models.RoleAdmin)
+	}
+}
+
+//#endregion resources/drafts-and-publishing/ability
+
 //#region getting-started/tutorial/roles-2
 
 // ViewAnyProducts lets the whole team list the products.

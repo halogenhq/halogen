@@ -30,10 +30,13 @@ import (
 // resource's records, under its navigation label, or a provider's results,
 // under its label. It names the one or the other.
 type GlobalSearchGroup struct {
-	Resource string               `json:"resource,omitzero"`
-	Provider string               `json:"provider,omitzero"`
-	Label    string               `json:"label"`
-	Results  []GlobalSearchResult `json:"results"`
+	Resource string `json:"resource,omitzero"`
+	Provider string `json:"provider,omitzero"`
+	Label    string `json:"label"`
+	// AllResultsURL opens the resource's list with the same search, when the
+	// list finds more than Results by the same columns.
+	AllResultsURL string               `json:"allResultsUrl,omitzero"`
+	Results       []GlobalSearchResult `json:"results"`
 }
 
 // GlobalSearchResult is exactly what a resource shows of a matching record.
@@ -65,6 +68,7 @@ type globalSearch struct {
 	limit   *int
 	order   int
 	split   *bool
+	ranks   bool
 	modify  func(ctx context.Context, query rows.Rows, text string) rows.Rows
 	details func(ctx context.Context, record any) []GlobalSearchDetail
 	title   func(ctx context.Context, record any) string
@@ -136,6 +140,14 @@ func (r *Resource[M, U]) WithoutSplitGlobalSearchTerms() *Resource[M, U] {
 	return r
 }
 
+// RankGlobalSearchResults puts a record that has exactly the search in one of
+// the columns first, then one with a column that starts with it. The database
+// reads every match to compare them.
+func (r *Resource[M, U]) RankGlobalSearchResults() *Resource[M, U] {
+	r.engine.search.ranks = true
+	return r
+}
+
 // ModifyGlobalSearchQueryFunc tunes the scoped query for the request on ctx
 // and the text that it searches for, for example to load the relations that
 // a result's details read.
@@ -185,7 +197,7 @@ func (r *resource) bootSearch(probe *bind.Probe) []error {
 		s.parent, _ = r.nested.relationship(probe)
 	}
 	if s.fields == nil {
-		if s.limit != nil || s.order != 0 || s.details != nil || s.title != nil || s.modify != nil || s.url != nil || s.actions != nil || s.split != nil {
+		if s.limit != nil || s.order != 0 || s.details != nil || s.title != nil || s.modify != nil || s.url != nil || s.actions != nil || s.split != nil || s.ranks {
 			return []error{fmt.Errorf("set GloballySearchableAttributes before configuring the global search")}
 		}
 		return nil
@@ -238,16 +250,18 @@ type foundRecord struct {
 	record   any
 }
 
-func (r *resource) searchRecords(ctx context.Context, text string) ([]foundRecord, error) {
+// searchRecords returns the records that the search finds, and the query string of the list with the same search when it
+// has more, "" when it hasn't or searches another way.
+func (r *resource) searchRecords(ctx context.Context, text string) ([]foundRecord, string, error) {
 	if r.search.fields == nil || strings.TrimSpace(strings.ReplaceAll(text, `"`, "")) == "" {
-		return nil, nil
+		return nil, "", nil
 	}
 	if ok, err := isAllowed(r.authorizeViewAny(ctx)); !ok {
-		return nil, err
+		return nil, "", err
 	}
 	table, err := r.tableFor(ctx)
 	if err != nil {
-		return nil, err
+		return nil, "", err
 	}
 	list, hidden := table.list, table.hidden
 	s := &r.search
@@ -257,15 +271,20 @@ func (r *resource) searchRecords(ctx context.Context, text string) ([]foundRecor
 		return slices.Contains(hidden, c.Name()) || r.keptOut(ctx).Holds(c.Name())
 	})
 	if len(searched.Searchable)+len(searched.SearchRelated) == 0 {
-		return nil, nil
+		return nil, "", nil
 	}
 	if searched.SearchMode == schema.SearchModeEngine && (len(hidden) > 0 || !slices.Equal(searched.Searchable, list.Searchable)) {
 		searched.SearchMode = schema.SearchModeContains
 	}
 	terms := text
 	panel, _ := ctx.Value(panelKey{}).(*panel)
-	if (s.split != nil && !*s.split) || (s.split == nil && panel != nil && panel.palette.withoutSplit) {
-		terms = `"` + strings.ReplaceAll(text, `"`, "") + `"`
+	if s.split != nil {
+		searched.WholeSearch = !*s.split
+	} else if panel != nil && panel.palette.withoutSplit {
+		searched.WholeSearch = true
+	}
+	if searched.WholeSearch {
+		terms = strings.ReplaceAll(text, `"`, "")
 	}
 	narrow := func(b rows.Rows) rows.Rows {
 		b = r.underParents(ctx, b)
@@ -279,42 +298,56 @@ func (r *resource) searchRecords(ctx context.Context, text string) ([]foundRecor
 		limit = *s.limit
 	}
 	reading, span := newTrace(r, "global_search").span(ctx, "query")
-	records, err := bind.Found(reading, r.scoped(ctx), searched.Searched(), terms, r.resolved.keyColumn, narrow, limit)
+	records, err := bind.Found(reading, r.scoped(ctx), searched.Searched(), terms, r.resolved.keyColumn, narrow, s.ranks, limit+1)
 	span.End()
 	if err != nil {
-		return nil, err
+		return nil, "", err
+	}
+	all := ""
+	if len(records) > limit {
+		records = records[:limit]
+		if r.nested == nil && list.FindsLike(text, searched.Searched(), terms) {
+			all, _ = list.QueryOfAll(text)
+		}
 	}
 	var found []foundRecord
 	for _, record := range records {
 		resource, err := r.forParent(ctx, record)
 		if err != nil {
-			return nil, err
+			return nil, "", err
 		}
 		if resource != nil {
 			found = append(found, foundRecord{resource, record})
 		}
 	}
 
-	return found, nil
+	return found, all, nil
 }
 
-func (r *resource) searchGlobally(ctx context.Context, text string) ([]GlobalSearchResult, error) {
-	found, err := r.searchRecords(ctx, text)
+func (r *resource) searchGlobally(ctx context.Context, text string) (GlobalSearchGroup, error) {
+	found, all, err := r.searchRecords(ctx, text)
 	if err != nil {
-		return nil, err
+		return GlobalSearchGroup{}, err
 	}
-	var results []GlobalSearchResult
+	group := GlobalSearchGroup{Resource: r.labels.Slug, Label: r.Labels().In(ctx).NavigationLabel}
 	for _, one := range found {
 		result, err := one.resource.searchResult(ctx, one.record)
 		if err != nil {
-			return nil, err
+			return GlobalSearchGroup{}, err
 		}
 		if result != nil {
-			results = append(results, *result)
+			group.Results = append(group.Results, *result)
 		}
 	}
+	if all != "" {
+		list, err := pageURL(ctx, r, "index", "")
+		if err != nil {
+			return GlobalSearchGroup{}, err
+		}
+		group.AllResultsURL = list + "?" + all
+	}
 
-	return results, nil
+	return group, nil
 }
 
 func (r *resource) searchResult(ctx context.Context, record any) (*GlobalSearchResult, error) {
@@ -483,10 +516,8 @@ func (p *panel) searchGroups(ctx context.Context, text string, searched []*resou
 	byOrder := slices.SortedStableFunc(slices.Values(searched), func(a, b *resource) int { return cmp.Compare(a.search.order, b.search.order) })
 	var searches []search[GlobalSearchGroup]
 	for _, resource := range byOrder {
-		labels := resource.Labels()
-		searches = append(searches, search[GlobalSearchGroup]{"resource", labels.Slug, func(ctx context.Context) (GlobalSearchGroup, error) {
-			results, err := resource.searchGlobally(ctx, text)
-			return GlobalSearchGroup{Resource: labels.Slug, Label: labels.In(ctx).NavigationLabel, Results: results}, err
+		searches = append(searches, search[GlobalSearchGroup]{"resource", resource.Labels().Slug, func(ctx context.Context) (GlobalSearchGroup, error) {
+			return resource.searchGlobally(ctx, text)
 		}})
 	}
 	for _, provider := range providers {

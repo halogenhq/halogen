@@ -1,5 +1,5 @@
 import type { RichEditorTool } from '@halogenhq/core';
-import { colorLabel, insertMergeTag, RICH_TEXT_TOOLS } from '@halogenhq/core/rich-editor';
+import { colorLabel, insertMergeTag, LINK_PROMPT, RICH_TEXT_TOOLS } from '@halogenhq/core/rich-editor';
 import { MenuCheckboxItem } from '@ui-sdk/react/menu';
 import { ToolbarButton } from '@ui-sdk/react/toolbar';
 import type { ReactElement, RefObject } from 'react';
@@ -34,7 +34,7 @@ export function MenuTools({
     opener: RefObject<HTMLElement | null>;
 }) {
     const t = useTranslator();
-    const { editor, states, onAttach, openLink } = useTools();
+    const { editor, states, onAttach, ask } = useTools();
 
     return (
         <>
@@ -47,7 +47,7 @@ export function MenuTools({
                 const select = () => {
                     if (tool === 'attachFiles') onAttach();
                     else if (tool === 'link') {
-                        if (opener.current) openLink(opener.current);
+                        if (opener.current) ask(LINK_PROMPT, opener.current);
                     } else run?.(editor);
                 };
                 const content = textual ? (

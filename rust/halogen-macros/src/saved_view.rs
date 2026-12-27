@@ -78,6 +78,27 @@ pub(crate) fn expand(item: TokenStream) -> syn::Result<TokenStream> {
                 ::core::result::Result::Ok(views)
             }
 
+            async fn all_views(
+                user: &#user,
+                panel: &str,
+            ) -> ::laravel::Result<::std::vec::Vec<(::std::string::String, ::halogen::schema::props::SavedView)>> {
+                let key: #user_key = #key;
+                let views = #ident::query()
+                    .filter(#ident::panel.eq(panel))
+                    .filter(#ident::user_id.eq(::core::clone::Clone::clone(&key)) | #ident::shared.eq(true))
+                    .order_by(#ident::name.asc())
+                    .order_by(#ident::id.asc())
+                    .get()
+                    .await?;
+                let to_view = #to_view;
+                let mut views: ::std::vec::Vec<_> = views
+                    .into_iter()
+                    .map(|view: #ident| (::core::clone::Clone::clone(&view.resource), to_view(view)))
+                    .collect();
+                views.sort_by_key(|(_, view)| !view.is_own);
+                ::core::result::Result::Ok(views)
+            }
+
             async fn default_view(
                 user: &#user,
                 panel: &str,
