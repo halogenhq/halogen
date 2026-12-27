@@ -82,6 +82,17 @@ export {
     withoutTools,
 } from './blank-list';
 export { focusList, takeBackFocus } from './list-focus';
+export {
+    type RecordMove,
+    type RecordTree,
+    type TreePlace,
+    inTreeOrder,
+    openKeys,
+    recordMove,
+    recordTree,
+    treePlace,
+    withRecordMove,
+} from './tree-rows';
 export { searchPlaceholder, searchDebounce } from './table-search';
 export { groupSummaryPlace, summarizers, summaryTexts, type SummaryText } from './table-summary';
 export { type AllSummariesOptions, createAllSummaries } from './all-summaries';
