@@ -93,9 +93,6 @@ final class PanelResources
         if ($panel->needsHome && ! $hasHome) {
             throw new LogicException("The [{$panel->id}] panel has widgets() and no home to show them on. Add a Dashboard whose slug() is empty to its pages().");
         }
-        if ($panel->keepsDashboardLayouts && ! array_any($resources, fn (Resource $resource): bool => $resource instanceof PageResource && $resource->page instanceof Dashboard)) {
-            throw new LogicException("The [{$panel->id}] panel has dashboardLayouts() and no dashboard to arrange. Add a Dashboard to its pages().");
-        }
         foreach ($resources as $class => $resource) {
             self::nest($resource, $class, $resources);
         }

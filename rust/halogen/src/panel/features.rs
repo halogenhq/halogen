@@ -286,7 +286,7 @@ impl<U: PanelUser, I: PanelId> Panel<U, I> {
     /// A widget that the application adds shows in its declared place to those who have a layout too,
     /// unless it is [`hidden_by_default`](crate::widgets::WidgetOptions::hidden_by_default). A dashboard
     /// whose [`HAS_LAYOUTS`](crate::Dashboard::HAS_LAYOUTS) is `false` stays as it is declared. Each
-    /// tenant keeps its own layouts. The panel fails to boot without a dashboard to arrange.
+    /// tenant keeps its own layouts.
     pub fn dashboard_layouts<S: DashboardLayoutStore<U> + laravel::model::Model>(mut self) -> Self {
         self.checks.sets("dashboard_layouts");
         self.features.dashboard_layouts = Some(dashboard_layout_store::of::<S, U>());

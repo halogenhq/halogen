@@ -33,6 +33,16 @@ final readonly class DashboardLayouts
         return $panel->keepsDashboardLayouts && $dashboard->hasLayouts();
     }
 
+    /** @return list<string> What the database lacks of it. */
+    public static function migrated(PanelDefinition $panel): array
+    {
+        $layout = new DashboardLayout;
+
+        return ! $panel->keepsDashboardLayouts || $layout->getConnection()->getSchemaBuilder()->hasTable($layout->getTable()) ? [] : [
+            "The database has no table [{$layout->getTable()}]: run `php artisan vendor:publish --tag=halogen-dashboard-layouts-migrations`, then `php artisan migrate`.",
+        ];
+    }
+
     /** @return list<PlacedWidget>|null What the user stored, or null for none. */
     public function stored(PageResource $dashboard): ?array
     {

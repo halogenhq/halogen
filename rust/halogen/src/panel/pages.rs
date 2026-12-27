@@ -443,13 +443,10 @@ fn run<'a, P: PanelPage>(
 }
 
 fn dashboard_layout_problems<U: PanelUser>(panel: &AnyPanel<U>) -> Vec<String> {
-    let mut dashboards = panel.pages.iter().filter_map(|page| page.as_dashboard()).peekable();
-    if dashboards.peek().is_none() && panel.features.dashboard_layouts.is_some() {
-        return vec![
-            "it keeps `dashboard_layouts` and has no dashboard to arrange: add one with `.dashboard::<D>()`".to_owned(),
-        ];
-    }
-    dashboards
+    panel
+        .pages
+        .iter()
+        .filter_map(|page| page.as_dashboard())
         .flat_map(|dashboard| dashboard.layout_problems(panel))
         .collect()
 }

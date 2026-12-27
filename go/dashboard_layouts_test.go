@@ -256,7 +256,4 @@ func TestAWidgetIsHiddenByDefaultOnlyWhereAUserCanAddIt(t *testing.T) {
 	if !strings.Contains(optedOut, "leave that to a dashboard with layouts") {
 		t.Errorf("the boot error doesn't refuse the panel's widget on a dashboard without layouts:\n%s", optedOut)
 	}
-	if message := boot(t, halogen.NewPanel("admin", everyone).DashboardLayouts(layoutsInMemory{})); !strings.Contains(message, "the admin panel has DashboardLayouts and no dashboard to arrange") {
-		t.Errorf("the boot error doesn't ask for a dashboard:\n%s", message)
-	}
 }

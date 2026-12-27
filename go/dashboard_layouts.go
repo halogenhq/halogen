@@ -293,9 +293,6 @@ func indexNamed(widgets []dashboardlayouts.Widget, name string) int {
 
 func (p *panel) dashboardLayoutProblems() []error {
 	var problems []error
-	if p.dashboardLayouts != nil && len(p.dashboards) == 0 {
-		problems = append(problems, fmt.Errorf("halogen: the %s panel has DashboardLayouts and no dashboard to arrange: add one with Dashboards", p.id))
-	}
 	for _, dashboard := range p.dashboards {
 		if dashboard.keepsLayouts(p) {
 			continue

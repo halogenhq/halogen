@@ -3,8 +3,11 @@
 declare(strict_types=1);
 
 use Halogen\DashboardLayouts\DashboardLayout;
+use Halogen\Doctor\Checkup;
 use Halogen\Tests\DashboardTestCase;
+use Halogen\Tests\MigratedTables;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Session;
 
 use function Pest\Laravel\actingAs;
@@ -14,6 +17,8 @@ use function Pest\Laravel\get;
 use function Pest\Laravel\putJson;
 
 uses(DashboardTestCase::class);
+
+afterEach(fn () => MigratedTables::$paths = []);
 
 /** @return array{array<mixed>, array<mixed>, bool|null} The names that a page shows, those that it offers, and whether the user has a layout. */
 function arrangement(string $url): array
@@ -113,4 +118,12 @@ it('takes no layout of a dashboard that has none, or from those who can\'t open 
     actingAs(user('guest-writer', 'bob@example.com'));
     putJson('/admin/reports/layout', ['widgets' => [], 'hidden' => []])->assertForbidden();
     expect(DashboardLayout::query()->count())->toBe(0);
+});
+
+it('asks for the table that keeps them', function () {
+    $findings = fn (): string => json_encode(app(Checkup::class)->reports()['panels'], JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES);
+    expect($findings())->not->toContain('[dashboard_layouts]');
+
+    Schema::drop('dashboard_layouts');
+    expect($findings())->toContain('The database has no table [dashboard_layouts]: run `php artisan vendor:publish --tag=halogen-dashboard-layouts-migrations`, then `php artisan migrate`.');
 });

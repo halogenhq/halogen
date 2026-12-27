@@ -193,8 +193,7 @@ it('hides a widget by default only where a user can add it', function () {
     $reports = fn (Panel $panel): array => array_values(array_filter(panelProblems($panel->pages([ReportsDashboard::class])), fn (string $problem): bool => str_contains($problem, 'hiddenByDefault')));
 
     expect($reports(clone $panel))->toBe(["ReportsDashboard::widgets(): {$hides} Leave that to a dashboard with layouts, on a panel with `dashboardLayouts()`."])
-        ->and($reports((clone $panel)->dashboardLayouts()))->toBe([])
-        ->and(fn () => PanelResources::build((clone $panel)->dashboardLayouts()->definition(), app()))->toThrow(LogicException::class, 'has dashboardLayouts() and no dashboard to arrange');
+        ->and($reports((clone $panel)->dashboardLayouts()))->toBe([]);
 });
 
 it('lists what keeps an export and an import from their files', function () {
