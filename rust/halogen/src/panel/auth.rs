@@ -3,6 +3,7 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use laravel::auth::MustVerifyEmail;
+use laravel::config::Config;
 use laravel::mail::Address;
 use laravel::rate_limit::Limit;
 use laravel::time::ZonedDateTimeArithmetic;
@@ -11,6 +12,7 @@ use super::{AnyPanel, LOGIN_PAGE, Panel};
 use crate::PanelUser;
 use crate::accounts::account_deletion::AccountDeletion;
 use crate::accounts::email_change::EmailChangeRoutes;
+use crate::accounts::idle;
 use crate::accounts::impersonation::ImpersonationRoutes;
 use crate::accounts::social::{Provider, SocialLogin};
 use crate::accounts::{
@@ -43,6 +45,7 @@ pub(crate) struct Auth<U> {
     pub(crate) devices: bool,
     pub(crate) account_deletion: Option<AccountDeletion<U>>,
     pub(crate) guest_access: bool,
+    pub(crate) idle_timeout: Option<i64>,
     pub(crate) password_confirmation_timeout: i64,
     pub(crate) timebox: Duration,
     pub(crate) revealable_passwords: bool,
@@ -80,6 +83,7 @@ impl<U: PanelUser> Default for Auth<U> {
             devices: true,
             account_deletion: None,
             guest_access: false,
+            idle_timeout: None,
             password_confirmation_timeout: confirmation::DEFAULT_TIMEOUT_SECONDS,
             timebox: timebox::DEFAULT_BUDGET,
             revealable_passwords: true,
@@ -110,6 +114,7 @@ impl<U> Clone for Auth<U> {
             devices: self.devices,
             account_deletion: self.account_deletion.clone(),
             guest_access: self.guest_access,
+            idle_timeout: self.idle_timeout,
             password_confirmation_timeout: self.password_confirmation_timeout,
             timebox: self.timebox,
             revealable_passwords: self.revealable_passwords,
@@ -120,6 +125,13 @@ impl<U> Clone for Auth<U> {
             login_rate_limit: self.login_rate_limit,
             encrypt_history: self.encrypt_history,
         }
+    }
+}
+
+impl<U> Auth<U> {
+    // A remembered login would outlast the panel's limit.
+    pub(crate) fn remembers(&self, asked: bool) -> bool {
+        asked && self.idle_timeout.is_none()
     }
 }
 
@@ -392,6 +404,34 @@ impl<U: PanelUser, I: PanelId> Panel<U, I> {
         self
     }
 
+    /// Logs a user out once they have done nothing for `limit`, as in `.idle_timeout(15.minutes())`.
+    ///
+    /// The panel asks them a minute before whether they are still there, and the login page then says why
+    /// they were logged out. A visit, a save and typing count. A poll, and whatever else a page loads by
+    /// itself, doesn't. The login page has no "Remember me", and a login that a remember cookie made is
+    /// refused. The user stays logged in on their other devices.
+    ///
+    /// The time counts from the login, which [`record_login`](crate::accounts::record_login) notes on a
+    /// login page of the application's own. Work in every panel of the application counts, and each
+    /// panel ends the login after its own limit. The panel fails to boot when the session ends before
+    /// `limit`, as `SESSION_LIFETIME` sets it. Only the host sets it: the panel fails to boot when a
+    /// plugin does.
+    ///
+    /// # Panics
+    ///
+    /// When `limit` is shorter than two minutes, so that the panel fails to build.
+    #[track_caller]
+    pub fn idle_timeout(mut self, limit: impl Into<ZonedDateTimeArithmetic>) -> Self {
+        let limit = crate::time::exact(limit);
+        assert!(
+            limit.as_secs() >= idle::SHORTEST_SECONDS,
+            "the idle timeout of {limit:?} is under two minutes, and the panel warns the user a minute before"
+        );
+        self.checks.host_only("idle_timeout");
+        self.auth.idle_timeout = Some(i64::try_from(limit.as_secs()).unwrap_or(i64::MAX));
+        self
+    }
+
     /// How long a user's confirmation that it's them lasts, which every change of their second factors
     /// and the actions that [require it](crate::ActionDefinition::requires_password_confirmation) ask
     /// for: three hours unless set, as Laravel's `auth.password_timeout`, as in
@@ -553,8 +593,9 @@ impl<U: PanelUser, I: PanelId> Panel<U, I> {
     }
 }
 
-pub(crate) fn problems<U: PanelUser>(panel: &AnyPanel<U>) -> Vec<String> {
+pub(crate) fn problems<U: PanelUser>(panel: &AnyPanel<U>, config: Option<&Config>) -> Vec<String> {
     let mut problems = multi_factor_authentication_problems(panel);
+    problems.extend(idle_timeout_problem(panel, config));
     problems.extend(form_problems(panel));
     if panel.auth.social_login.is_some() && panel.auth.login.is_none() {
         problems
@@ -583,6 +624,17 @@ pub(crate) fn problems<U: PanelUser>(panel: &AnyPanel<U>) -> Vec<String> {
         }
     }
     problems
+}
+
+fn idle_timeout_problem<U>(panel: &AnyPanel<U>, config: Option<&Config>) -> Option<String> {
+    let limit = u64::try_from(panel.auth.idle_timeout?).unwrap_or(u64::MAX);
+    let lifetime = config?.session.lifetime.as_secs();
+    (limit > lifetime).then(|| {
+        format!(
+            "the session ends after {} minutes, before its `idle_timeout`: raise `SESSION_LIFETIME`, or lower the limit",
+            lifetime / 60
+        )
+    })
 }
 
 fn passwordless_problems<U>(auth: &Auth<U>) -> impl Iterator<Item = String> {

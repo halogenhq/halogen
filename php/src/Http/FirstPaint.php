@@ -111,7 +111,7 @@ final readonly class FirstPaint
     /**
      * The login page's form, labeled as the page's own fields are, with the error of a refused login. Null on a page without one.
      *
-     * @return array{url: string, title: string, submit: string, field: string, type: string, value: string, error: string, password: string, isRemembered: bool, labels: array{login: string, password: string, remember: string}}|null
+     * @return array{url: string, title: string, submit: string, field: string, type: string, value: string, error: string, password: string, isRemembered: bool, idle: string, labels: array{login: string, password: string, remember: ?string}}|null
      */
     public function login(Request $request): ?array
     {
@@ -143,10 +143,11 @@ final readonly class FirstPaint
             'error' => is_string($error) ? $error : '',
             'password' => $of('password', 'default', ''),
             'isRemembered' => isset($kept['remember']),
+            'idle' => is_int($this->props['idleTimeout'] ?? null) ? $this->catalog->choice('auth.login.idle', intdiv($this->props['idleTimeout'], 60)) : '',
             'labels' => [
                 'login' => $of($field, 'label', $isEmail ? $this->catalog->message('auth.login.fields.email') : Str::ucfirst(str_replace('_', ' ', $field))),
                 'password' => $of('password', 'label', $this->catalog->message('auth.login.fields.password')),
-                'remember' => $of('remember', 'label', $this->catalog->message('auth.login.fields.remember')),
+                'remember' => ! isset($own['remember']) ? null : $of('remember', 'label', $this->catalog->message('auth.login.fields.remember')),
             ],
         ];
     }

@@ -99,7 +99,7 @@ pub(crate) async fn store<U: PanelUser, I: PanelId>(
     timebox.wait().await;
     let user = checked?;
 
-    auth.login(&user).remember(sent.remember).await?;
+    auth.login(&user).remember(panel.auth.remembers(sent.remember)).await?;
     let session = request.session()?;
     confirmation::record_login(session, &user)?;
     // The passkey proved the device and its biometric or PIN, which the second factor asks for.

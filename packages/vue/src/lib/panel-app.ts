@@ -1,6 +1,7 @@
 import { visitOptions, type PageComponent } from '@halogenhq/core';
 import type { Plugin } from 'vue';
 import { createApp, createSSRApp, h, type App, type Component } from 'vue';
+import IdlePrompt from '@/components/idle-prompt.vue';
 import LeavePrompt from '@/components/leave-prompt.vue';
 import PasswordConfirmationPrompt from '@/components/password-confirmation-prompt.vue';
 import Toasts from '@/components/toasts.vue';
@@ -29,7 +30,9 @@ export const appOptions = {
     title: (title: string) => title,
     defaults: { visitOptions },
     setup: ({ el, App, props, plugin }: Setup): App => {
-        const root = { render: () => [h(App, props), h(Toasts), h(LeavePrompt), h(PasswordConfirmationPrompt)] };
+        const root = {
+            render: () => [h(App, props), h(Toasts), h(LeavePrompt), h(IdlePrompt), h(PasswordConfirmationPrompt)],
+        };
         const app = !el || el.hasAttribute('data-server-rendered') ? createSSRApp(root) : createApp(root);
         app.use(plugin);
         providePanel(app);

@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { router } from '@inertiajs/core';
+import { HttpResponseError, router } from '@inertiajs/core';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { endSession, followSession, holdUnsavedForm } from './session-ended';
 import { followPage } from './toast';
@@ -113,6 +113,19 @@ describe('an ended session', () => {
         second();
         refuse();
         expect(visit).toHaveBeenCalledOnce();
+    });
+
+    it("leaves for the panel's login once its limit ended the login, unsaved form or not", () => {
+        const replace = vi.fn();
+        vi.stubGlobal('location', { ...window.location, replace });
+        forms.push(holdUnsavedForm());
+        const response = { status: 401, data: JSON.stringify({ reason: 'idle' }), headers: {} };
+        expect(fire('httpException', { response }).defaultPrevented).toBe(true);
+        endSession(new HttpResponseError('', response));
+        endSession({ reason: 'idle' });
+        expect(replace).toHaveBeenCalledExactlyOnceWith('/admin/forge');
+        expect(show).not.toHaveBeenCalled();
+        vi.unstubAllGlobals();
     });
 
     it("leaves every other refusal, and a page of the application's own, to the renderer", () => {

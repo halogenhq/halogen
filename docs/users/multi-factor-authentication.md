@@ -71,7 +71,7 @@ Your application may have [Laravel's own two-factor authentication](https://lara
 
 A user who [logs in with a passkey](#sign-in-with-a-passkey) skips both. If the panel requires a factor, Laravel's doesn't count as one.
 
-In the handler that checks the code, call `halogen::accounts::record_login(&session, &user)` after `two_factor.challenge(..)`. Then return `Redirect::intended(..)`, which leads back to the panel.
+In the handler that checks the code, call `halogen::accounts::record_login(&session, &user)` after `two_factor.challenge(..)`. Then return `Redirect::intended(..)`, which leads back to the panel. A panel that [logs out idle users](login.md#idle-timeout) refuses a login that isn't recorded.
 :::
 
 :::go
@@ -82,7 +82,7 @@ Your application may have [Laravel's own two-factor authentication](https://lara
 
 A user who [logs in with a passkey](#sign-in-with-a-passkey) skips both. If the panel requires a factor, Laravel's doesn't count as one.
 
-In the handler that checks the code, call `accounts.RecordLogin(r, user)` after `auth.CompleteTwoFactorChallenge(..)`. Then return `auth.RedirectIntended(..)`, which leads back to the panel.
+In the handler that checks the code, call `accounts.RecordLogin(r, user)` after `auth.CompleteTwoFactorChallenge(..)`. Then return `auth.RedirectIntended(..)`, which leads back to the panel. A panel that [logs out idle users](login.md#idle-timeout) refuses a login that isn't recorded.
 :::
 
 :::php

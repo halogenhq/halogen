@@ -24,6 +24,7 @@ pub(crate) mod filter_options;
 pub(crate) mod form_action_runs;
 pub(crate) mod form_states;
 pub(crate) mod global_search;
+pub(crate) mod idle;
 pub(crate) mod impersonations;
 pub(crate) mod imports;
 pub(crate) mod locales;

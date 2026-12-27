@@ -1,6 +1,6 @@
 ---
 title: Login
-description: Change the login form, limit failed logins, or send guests to a login page of your own.
+description: Change the login form, log out idle users, limit failed logins, or send guests to a login page of your own.
 type: how-to
 related:
   - users/registration
@@ -73,6 +73,57 @@ Set `remember` on your guard in `config/auth.php`, in minutes. For example, `'re
 "Remember me" doesn't skip the user's [second factor](multi-factor-authentication.md) when they come back.
 
 To leave, a user chooses "Log out" in the user menu, which sends a `POST` request to `/admin/logout`.
+
+## Logging out idle users [#idle-timeout]
+
+Someone may leave their desk with the panel open. You may log out a user who hasn't done anything for a while using the :rust[`idle_timeout`]:go[`IdleTimeout`]:php[`idleTimeout`, in seconds,] method:
+
+::include[../../rust/examples/shop/docs/users-and-access/src/login.rs#users-and-access/login/idle-timeout]{meta='title="src/admin/mod.rs"'}
+
+::include[../../go/examples/shop/docs/users-and-access/login/idle/panel.go#users-and-access/login/idle-timeout]{meta='title="admin/panel.go"'}
+
+::include[../../php/examples/shop/docs/app/Users/Snippets.php#users-and-access/login/idle-timeout]{meta='title="app/Providers/AdminPanelProvider.php"'}
+
+One minute before the end, a dialog asks "Still there?" and counts down the seconds. The user may stay logged in or log out. If they do nothing, the panel shows its login page, which says why. Their other devices stay logged in.
+
+Opening a page, saving, searching, typing and moving the pointer all count as activity. What a page loads by itself doesn't, such as the bell or a widget that refreshes. A user with several tabs stays logged in as long as they work in one of them.
+
+The browser reports typing at most once a minute, so a login can end up to a minute after the limit.
+
+:::warning
+The logout drops what the user hasn't saved, since the record must not stay on the screen. The dialog says so. A form that [saves by itself](../forms/drafts-and-autosave.md) keeps what it saved.
+:::
+
+### Choosing a limit
+
+By default, a panel has no limit of its own, and only [`SESSION_LIFETIME`](../production/deployment.md#sharing-sessions-between-servers) ends a login. These are common recommendations:
+
+| Source | Limit |
+|---|---|
+| [OWASP](https://cheatsheetseries.owasp.org/cheatsheets/Session_Management_Cheat_Sheet.html#session-expiration), for an application where much is at stake | 2 to 5 minutes |
+| OWASP, for one with a low risk | 15 to 30 minutes |
+| [NIST SP 800-63B](https://pages.nist.gov/800-63-4/sp800-63b.html), for a login with two factors (AAL2) | 1 hour at most |
+| NIST SP 800-63B, for its highest level (AAL3) | 15 minutes at most |
+
+The limit is at least two minutes, and at most `SESSION_LIFETIME`, which would end the login first. :rust[Your application doesn't start with another one.]:go[Your application doesn't start with another one.]:php[With another one, the panel shows an error.]
+
+### What else a limit changes
+
+- The login form has no "Remember me", which would undo the limit. A user whom only that checkbox brings back logs in again.
+- When you turn the limit on, the users who are logged in may have to log in once more.
+- The next person at the computer may be someone else, so the login after an idle logout opens the panel's first page and not the page that was left.
+- Your panels share a login. Work in one of them counts for the others, and each has its own limit. The other pages of your application don't count, and their login ends with the panel's.
+- [Access tokens](../ai-and-api/access-tokens.md) and connected apps keep working.
+
+:::rust
+If users log in on [a page of your application](#using-your-applications-login-page), call `record_login` there. The limit counts from it, and the panel refuses a login that isn't recorded.
+:::
+
+:::go
+If users log in on [a page of your application](#using-your-applications-login-page), call `accounts.RecordLogin` there. The limit counts from it, and the panel refuses a login that isn't recorded.
+:::
+
+Halogen dispatches `LoggedOutForInactivity` when the browser of such a user next opens a page. A browser that never comes back sends none.
 
 ## Hiding what is typed
 
@@ -231,7 +282,7 @@ When your page has checked who the user is, log them in. Then call `record_login
 
 ::include[../../rust/examples/shop/docs/users-and-access/src/login.rs#users-and-access/login/record-login]{meta='title="src/http.rs"'}
 
-`record_login` notes the time of the login. A user without a password needs it when the panel asks them to [confirm it's them](profile.md#what-counts-as-a-confirmation).
+`record_login` notes the time of the login. A panel that [logs out idle users](#idle-timeout) only lets in a login with that time. A user without a password needs it too, when the panel asks them to [confirm it's them](profile.md#what-counts-as-a-confirmation).
 
 If your application has [Laravel's two-factor authentication](https://laravel.com/rust/docs/0.x/two-factor-authentication), write `auth.login(&user).with_two_factor().await?` instead. A user who turned it on is then asked for their code.
 ::::
@@ -241,7 +292,7 @@ When your page has checked who the user is, log them in. Then call `accounts.Rec
 
 ::include[../../go/examples/shop/docs/users-and-access/login/own/enter.go#users-and-access/login/record-login]{meta='title="handlers/login.go"'}
 
-`accounts.RecordLogin` notes the time of the login. A user without a password needs it when the panel asks them to [confirm it's them](profile.md#what-counts-as-a-confirmation).
+`accounts.RecordLogin` notes the time of the login. A panel that [logs out idle users](#idle-timeout) only lets in a login with that time. A user without a password needs it too, when the panel asks them to [confirm it's them](profile.md#what-counts-as-a-confirmation).
 
 If your application has [Laravel's two-factor authentication](https://laravel.com/go/docs/0.x/two-factor-authentication), call `auth.LoginWithTwoFactor` instead of `auth.Login`. A user who turned it on is then asked for their code.
 
@@ -261,6 +312,7 @@ You may keep a record of logins, or warn a user about one, by listening for an e
 :::rust
 - `LoggedIn` after a login, once the user has passed any second factor. Its `remembered` field says whether "Remember me" brought the user back.
 - `LoggedOut` after they leave.
+- `LoggedOutForInactivity` after the panel [logged out an idle user](#idle-timeout).
 - `LoginFailed` when the login form or a [social login](social-login.md) refuses someone.
 - `Lockout` when one of these two is over a limit.
 
@@ -272,6 +324,7 @@ Signing up also logs the user in, but dispatches [`Registered`](registration.md#
 :::go
 - `LoggedIn` after a login, once the user has passed any second factor. Its `Remembered` field says whether "Remember me" brought the user back.
 - `LoggedOut` after they leave.
+- `LoggedOutForInactivity` after the panel [logged out an idle user](#idle-timeout).
 - `LoginFailed` when the login form or a [social login](social-login.md) refuses someone.
 - `Lockout` when one of these two is over a limit.
 
@@ -283,6 +336,8 @@ Signing up also logs the user in, but dispatches [`Registered`](registration.md#
 - `Logout` after they leave.
 - `Failed` when the login form or a [social login](social-login.md) refuses someone.
 - `Lockout` when one of these two is over a limit.
+
+Halogen adds `LoggedOutForInactivity`, in `Halogen\Events`, after the panel [logged out an idle user](#idle-timeout).
 :::
 
 ## Available methods
@@ -292,6 +347,7 @@ These are the methods of the panel:
 | Option | Rust | Go | PHP | Does |
 |---|---|---|---|---|
 | Login column | `#[auth(username)]` | `LoginField` | `loginField` | Choose the column users log in with. |
+| Idle logout | `idle_timeout` | `IdleTimeout` | `idleTimeout` | Log out a user who does nothing for this long. |
 | Reveal button | `without_revealable_passwords` | `WithoutRevealablePasswords` | `withoutRevealablePasswords` | Remove the button that shows a password. |
 | Network limit | `login_rate_limit` | `LoginRateLimit` | `loginRateLimit` | Set how many logins may fail from one network. |
 | Answer time | `timebox` | `Timebox` | `timebox` | Set the least time a login takes. |

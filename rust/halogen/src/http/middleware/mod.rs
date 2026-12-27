@@ -31,7 +31,7 @@ pub(crate) use handle_inertia_requests::{HandleInertiaRequests, SHARED_PROPS};
 pub(crate) use identify_tenant::IdentifyTenant;
 pub(crate) use intended::{detour, whole_page};
 pub(crate) use maintenance::{
-    KEY, Maintenance, PreventRequestsDuringMaintenance, ReportMaintenance, is_held, request_user,
+    KEY, Maintenance, PreventRequestsDuringMaintenance, ReportMaintenance, is_held, request_auth, request_user,
 };
 pub(crate) use page_response::PageResponse;
 pub use read_session::is_session_read_only;

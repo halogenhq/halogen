@@ -17,9 +17,9 @@ use crate::events::{
     AccessTokenCreated, AccessTokenRevoked, AccountDeleted, ActionChange, ActionRan, AiClientAuthorized,
     AiClientRevoked, AiScopeElevated, AuthorizationDenied, BulkActionRan, EmailChangeRequested, EmailChangeReverted,
     EmailChanged, ExportDownloaded, FieldChange, FilesNotDeleted, ImpersonationStarted, ImpersonationStopped,
-    ImportEnd, ImportEnded, ImportStarted, LoggedIn, LoggedOut, Origin, OtherDevicesLoggedOut, PageActionRan,
-    PageSaved, PanelActionRan, PasswordChanged, PasswordReset, RecordCreated, RecordDeleted, RecordUpdated,
-    RecoveryCodesRegenerated, ResourceActionRan, SecondFactorChanged,
+    ImportEnd, ImportEnded, ImportStarted, LoggedIn, LoggedOut, LoggedOutForInactivity, Origin, OtherDevicesLoggedOut,
+    PageActionRan, PageSaved, PanelActionRan, PasswordChanged, PasswordReset, RecordCreated, RecordDeleted,
+    RecordUpdated, RecoveryCodesRegenerated, ResourceActionRan, SecondFactorChanged,
 };
 use crate::panel::{AnyPanel, RowsPlace};
 use crate::schema::BuiltinActionName;
@@ -190,6 +190,8 @@ pub(crate) fn listen<U: PanelUser>(
     security! {
         LoggedIn => |event| "logged_in", None, Origin::Panel, [detail("ip", json!(event.ip))];
         LoggedOut => |event| "logged_out", None, Origin::Panel, [];
+        LoggedOutForInactivity => |event| "logged_out_for_inactivity", None, Origin::Panel,
+            [detail("ip", json!(event.ip))];
         PasswordReset => |event| "password_reset", None, Origin::Panel, [detail("ip", json!(event.ip))];
         PasswordChanged => |event| "password_changed", None, Origin::Panel, [detail("ip", json!(event.ip))];
         OtherDevicesLoggedOut => |event| "other_devices_logged_out", None, Origin::Panel,

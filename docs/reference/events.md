@@ -214,6 +214,7 @@ Halogen dispatches these events around logins, permissions and files, and writes
 | `PasswordResetRequested` | Someone asks for a reset link, even if no account has the address. | `email`, `ip` |
 | `PasswordReset` | A user saves a new password from the link. | `actor`, `ip` |
 | `PasswordChanged` | A user changes their password on their [profile](../users/profile.md). | `actor`, `ip` |
+| `LoggedOutForInactivity` | The panel [logged out an idle user](../users/login.md#idle-timeout), once their browser opens a page again. | `actor`, `ip` |
 | `OtherDevicesLoggedOut` | A user [logs out their other devices](../users/profile.md#devices). | `actor`, `ip` |
 | `AuthorizationDenied` | A user who is logged in tries something they may not do. | `actor`, `origin`, `method`, `path` |
 | `ExportDownloaded` | A user downloads an export. | `resource`, `actor`, `file` |
@@ -242,6 +243,7 @@ Halogen dispatches these events around logins, permissions and files, and writes
 | `PasswordResetRequested` | Someone asks for a reset link, even if no account has the address. | `Email`, `IP` |
 | `PasswordReset` | A user saves a new password from the link. | `Actor`, `IP` |
 | `PasswordChanged` | A user changes their password on their [profile](../users/profile.md). | `Actor`, `IP` |
+| `LoggedOutForInactivity` | The panel [logged out an idle user](../users/login.md#idle-timeout), once their browser opens a page again. | `Actor`, `IP` |
 | `OtherDevicesLoggedOut` | A user [logs out their other devices](../users/profile.md#devices). | `Actor`, `IP` |
 | `AuthorizationDenied` | A user who is logged in tries something they may not do. | `Actor`, `Origin`, `Method`, `Path` |
 | `ExportDownloaded` | A user downloads an export. | `Resource`, `Actor`, `File` |
@@ -274,6 +276,7 @@ The others are Halogen's, in `Halogen\Events`. Each holds the panel's ID and the
 | `SecondFactorFailed` | Someone gives a wrong code, recovery code or passkey after their password. | `actor`, `factor`, `ip` |
 | `SecondFactorChanged` | A user turns a [second factor](../users/multi-factor-authentication.md) on or off, or adds or removes a passkey. | `actor`, `factor`, `isEnabled`, `ip` |
 | `RecoveryCodesRegenerated` | A user replaces their recovery codes. | `actor`, `ip` |
+| `LoggedOutForInactivity` | The panel [logged out an idle user](../users/login.md#idle-timeout), once their browser opens a page again. | `actor`, `ip` |
 | `OtherDevicesLoggedOut` | A user [logs out their other devices](../users/profile.md#devices). | `actor`, `ip` |
 | `AuthorizationDenied` | A user tries something they may not do, or your access rule refuses them. | `actor`, `method`, `path` |
 | `ExportDownloaded` | A user downloads an export. | `resource`, `actor`, `file` |

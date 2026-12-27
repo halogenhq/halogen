@@ -7,6 +7,7 @@
 <script lang="ts">
     import { hasToasts, subscribeToToasts } from '@halogenhq/core';
     import type { Component } from 'svelte';
+    import IdlePrompt from '@/components/idle-prompt.svelte';
     import LeavePrompt from '@/components/leave-prompt.svelte';
     import PasswordConfirmationPrompt from '@/components/password-confirmation-prompt.svelte';
     import Suspense from '@/components/suspense.svelte';
@@ -21,4 +22,5 @@
 <App {...props} />
 {#if toasts.current}<Suspense><Toaster /></Suspense>{/if}
 <LeavePrompt />
+<IdlePrompt />
 <PasswordConfirmationPrompt />

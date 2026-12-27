@@ -33,7 +33,7 @@ final readonly class KeepPageOfEndedSession
         }
 
         return response()->json(
-            ['message' => 'Unauthenticated.'],
+            ['message' => 'Unauthenticated.', ...($request->attributes->has(EndIdleLogin::class) ? ['reason' => 'idle'] : [])],
             Response::HTTP_UNAUTHORIZED,
             $request->isAttemptingPrecognition() ? ['Precognition' => 'true'] : [],
         );

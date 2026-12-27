@@ -1,13 +1,13 @@
 {
     "$schema": "../case.schema.json",
-    "description": "The browser searches the sections' list, so its page brings every section, with the search and the searches of single columns for the browser to apply. An AI client has no such browser: the server searches the venues for it, and counts them and sums up the seats of those that it finds.",
+    "description": "The browser searches the sections' list, so its page brings every section, with the search for the browser to apply. An AI client has no such browser: the server searches the venues for it, and counts them and sums up the seats of those that it finds.",
     "persona": "moderator",
     "steps": [
         {
             "request": {
                 "method": "GET",
                 "path": "/admin/forge/categories",
-                "query": { "search": "Opinion", "search_columns[slug]": "opinion" }
+                "query": { "search": "Opinion" }
             },
             "response": {
                 "status": 200,
@@ -25,7 +25,7 @@
                         ],
                         "$etc": true
                     },
-                    "query": { "search": "Opinion", "searchColumns": { "slug": "opinion" }, "$etc": true },
+                    "query": { "search": "Opinion", "$etc": true },
                     "$etc": true
                 }
             }

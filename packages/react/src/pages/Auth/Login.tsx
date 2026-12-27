@@ -24,6 +24,7 @@ import { Icon } from '@/components/icon';
 import { RenderHook } from '@/components/render-hook';
 import { AUTH_LINK, AuthLink, ON_CARD, WRAPS } from '@/components/auth-link';
 import { SubmitButton } from '@/components/submit-button';
+import { Banner } from '@/components/patterns/banner';
 import { Button } from '@/components/patterns/button';
 import { FieldDescription, FieldError, FieldGroup, FieldSeparator } from '@/components/ui/field';
 import { useFormSelector, useFormStore } from '@/hooks/use-form-store';
@@ -41,6 +42,7 @@ const FRAME = 'form[data-halogen-login]';
 export default function Login({
     form,
     url,
+    idleTimeout,
     requestPasswordResetUrl,
     registrationUrl,
     passkeyLoginUrl,
@@ -92,6 +94,7 @@ export default function Login({
 
     return (
         <>
+            {idleTimeout && <Banner>{t('auth.login.idle', { count: Math.floor(idleTimeout / 60) })}</Banner>}
             <RenderHook hook="loginFormBefore" />
             {form && url && (
                 <form

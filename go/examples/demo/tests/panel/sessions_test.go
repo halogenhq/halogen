@@ -16,7 +16,7 @@ func TestSearchesOnAListKeepTheirUserLoggedIn(t *testing.T) {
 	// The header goes with each of the list's visits that the user starts.
 	list := author.WithHeader("X-Halogen-Save-Session", "true").Get("/admin/forge/posts?search=async").AssertOK()
 	for range 2 {
-		client.Travel(70 * time.Minute)
+		client.Travel(20 * time.Minute)
 		list.ReloadOnly("records").AssertOK().AssertInertia("Halogen/Resources/Index")
 	}
 }
@@ -27,14 +27,20 @@ func TestTheBellsPollsKeepNoIdleTabLoggedIn(t *testing.T) {
 	author.PostJSON("/admin/login", map[string]string{"email": "author@example.com", "password": "password"}).AssertRedirect("/admin")
 	page := author.Get("/admin/forge").AssertOK()
 
-	client.Travel(70 * time.Minute)
+	client.Travel(20 * time.Minute)
 	page.ReloadOnly("unreadDatabaseNotificationsCount").AssertOK()
-	client.Travel(70 * time.Minute)
+	client.Travel(20 * time.Minute)
 	page.ReloadOnly("unreadDatabaseNotificationsCount").AssertUnauthorized()
-	// The page visits itself, so that the login leads back to it.
-	author.WithoutRedirects().Get("/admin/forge").AssertRedirect("/admin/login")
-	author.WithoutRedirects().PostJSON("/admin/login", map[string]string{"email": "author@example.com", "password": "password"}).
-		AssertRedirect("http://example.com/admin/forge")
+}
+
+func TestTheLoginAfterAnEndedSessionLeadsBackToThePage(t *testing.T) {
+	client := tests.New(t)
+	author := client.Client.NewBrowser().WithoutRedirects()
+	login := map[string]string{"email": "author@example.com", "password": "password"}
+	author.PostJSON("/admin/login", login).AssertRedirect("/admin")
+	client.Travel(3 * time.Hour)
+	author.Get("/admin/forge").AssertRedirect("/admin/login")
+	author.PostJSON("/admin/login", login).AssertRedirect("http://example.com/admin/forge")
 }
 
 func TestASaveRefusedInAnEndedSessionPassesOnceTheUserLogsInAgain(t *testing.T) {
