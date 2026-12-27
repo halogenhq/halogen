@@ -15,6 +15,7 @@
 
 {#if row().canSelect}
     <Checkbox
+        class="print:hidden"
         aria-label={t('table.selection.select_record', { title: row().title })}
         {checked}
         onCheckedChange={(next: boolean | 'indeterminate', details: { event?: Event }) =>

@@ -95,7 +95,7 @@ watchPostEffect((onCleanup) => {
             :id="panelId"
             :aria-labelledby="titleId"
             :style="{ width: `${width}px`, blockSize: 'calc(100svh - var(--header-height))' }"
-            class="sticky top-(--header-height) flex max-w-1/2 shrink-0 flex-col self-start border-s bg-card text-sm text-card-foreground"
+            class="sticky top-(--header-height) flex max-w-1/2 shrink-0 flex-col self-start border-s bg-card text-sm text-card-foreground print:hidden"
         >
             <PartSuspense>
                 <SidePanelHandle

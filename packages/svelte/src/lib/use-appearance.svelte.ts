@@ -1,3 +1,5 @@
+import { isPrinting, watchPrint } from '@halogenhq/core';
+
 export type Appearance = 'light' | 'dark' | 'system';
 
 // The server reads the cookie to render the first page in its theme. It is the Laravel starter kits' cookie, so that
@@ -23,7 +25,7 @@ function setCookie(name: string, value: string) {
 // The browser's chrome takes the panel's theme color.
 function apply() {
     const system = systemDark().matches;
-    const dark = current === 'dark' || (current === 'system' && system);
+    const dark = !isPrinting() && (current === 'dark' || (current === 'system' && system));
     document.documentElement.classList.toggle('dark', dark);
     setCookie(SCHEME_COOKIE, system ? 'dark' : 'light');
     const themeColor = document.querySelector<HTMLMetaElement>('meta[name="theme-color"]');
@@ -38,6 +40,7 @@ export function initializeAppearance() {
     current = isAppearance(rendered) ? rendered : 'system';
     apply();
     systemDark().addEventListener('change', apply);
+    watchPrint(apply);
 }
 
 function updateAppearance(appearance: Appearance) {

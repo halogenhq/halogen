@@ -217,6 +217,7 @@ export {
 } from './panel-update';
 export { loadShown, PartLoadError, onRetry, resetFailedParts } from './part-load-error';
 export { managerProp } from './relation-managers';
+export { isPrinting, watchPrint } from './print';
 export { reportFailure } from './report-failure';
 export {
     visitOptions,

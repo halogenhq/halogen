@@ -30,7 +30,7 @@ export function SelectionStrip({ selection, bar, selectPage, sticky, below }: Pr
                     <div
                         data-list-selection={selecting && sticky && !below ? '' : undefined}
                         className={cn(
-                            'flex h-9 min-w-0 items-center gap-2',
+                            'flex h-9 min-w-0 items-center gap-2 print:hidden',
                             isBand && 'h-11 border-t bg-card-muted px-4',
                             !selectPage && !selecting && 'hidden',
                             selecting &&

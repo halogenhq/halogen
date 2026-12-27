@@ -53,7 +53,7 @@ const record = computed(() => (panel.value.withoutBreadcrumbs ? undefined : reco
         <template #beforeHeading>
             <p
                 v-if="record && !title.includes(record.title)"
-                class="line-clamp-2 text-sm wrap-break-word text-muted-foreground sm:hidden"
+                class="line-clamp-2 text-sm wrap-break-word text-muted-foreground sm:hidden print:block"
             >
                 {{ record.title }}
             </p>

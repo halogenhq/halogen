@@ -391,7 +391,11 @@ export function DataTableGrid({
             {bar && (
                 <div
                     ref={cover}
-                    className={cn('flex border-b px-3 has-[>:empty]:hidden', HEAD_SURFACE, headless ? 'h-10' : COVER)}
+                    className={cn(
+                        'flex border-b px-3 has-[>:empty]:hidden print:hidden',
+                        HEAD_SURFACE,
+                        headless ? 'h-10' : COVER,
+                    )}
                 >
                     <div ref={bar.ref} className="flex min-w-0 flex-1" />
                 </div>
@@ -605,7 +609,7 @@ function ScrollShadow({ side }: { side: 'start' | 'end' }) {
         <div
             aria-hidden
             className={cn(
-                'pointer-events-none absolute inset-y-0 z-4 w-3 opacity-0 transition-opacity duration-100',
+                'pointer-events-none absolute inset-y-0 z-4 w-3 opacity-0 transition-opacity duration-100 print:hidden',
                 side === 'start'
                     ? 'start-0 bg-linear-to-r from-black/10 rtl:bg-linear-to-l group-data-[scrolled-start]/table:opacity-100'
                     : 'end-0 bg-linear-to-l from-black/10 rtl:bg-linear-to-r group-data-[scrolled-end]/table:opacity-100',
