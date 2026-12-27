@@ -2,7 +2,7 @@
 # was linked against. The scheduler reads its cron timezones from the system's tz database, which the base image leaves out,
 # and the Backup plugin dumps the SQLite database with sqlite3. The HTTP client, which the assistant's provider uses, won't
 # build without the system's CA certificates.
-FROM --platform=linux/amd64 public.ecr.aws/docker/library/ubuntu:26.04
+FROM --platform=linux/amd64 mirror.gcr.io/library/ubuntu:26.04
 RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates sqlite3 tzdata && rm -rf /var/lib/apt/lists/*
 WORKDIR /app
 COPY app/ /app/
