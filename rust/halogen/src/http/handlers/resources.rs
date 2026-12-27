@@ -84,7 +84,8 @@ pub(super) async fn list<U: PanelUser>(
         None => query,
     };
     let row = row.as_deref();
-    authorize_list(&resource, &user, &query, row).await?;
+    let read = server_query(&table, &query);
+    authorize_list(&resource, &user, &read, row).await?;
     render_hook::enter_resource(page, &*resource, None);
     let counted: Vec<String> = table
         .tabs
@@ -137,7 +138,7 @@ pub(super) async fn list<U: PanelUser>(
     let read_only = table.read_only;
     let infinite = table.infinite_scroll;
     let route_key = resource.identity().record_route_key_name();
-    let page = (&resource, Some(&user), &query, row);
+    let page = (&resource, Some(&user), &read, row);
     // In a panel that broadcasts, each write of a record, and each event of the host's that the table follows,
     // reloads the rows of a list that pages. A list that scrolls infinitely merges its rows, which a live prop
     // can't, so its counts alone are live, and the page reloads its rows from the first page on the event they
@@ -168,7 +169,7 @@ pub(super) async fn list<U: PanelUser>(
             resource => schema_prop,
             filters => filters,
             records => after_page(if infinite {
-                scrolled(records(&resource, Some(&user), &query, row), route_key)
+                scrolled(records(&resource, Some(&user), &read, row), route_key)
             } else {
                 live(records_prop(page, |page| page.records.clone()), &listeners)
             }),
@@ -202,9 +203,9 @@ pub(super) async fn list<U: PanelUser>(
             } else {
                 inertia::null()
             },
-            lazyStates => lazy_states_prop(Some(&user), &resource, &query, lazy_keys(query_string)),
+            lazyStates => lazy_states_prop(Some(&user), &resource, &read, lazy_keys(query_string)),
             query => after_page(inertia::lazy({
-                let (query, page) = (query.clone(), records(&resource, Some(&user), &query, row));
+                let (query, page) = (query.clone(), records(&resource, Some(&user), &read, row));
                 async move || page.await.map(|page| with_current_page(query, &page))
             })),
             filterIndicators => after_page(records_prop(page, |page| page.filter_indicators.clone())),
@@ -324,7 +325,8 @@ async fn guest_list<U: PanelUser>(
         let resource = Arc::clone(&resource);
         inertia::defer(async move || resource.reads().tab_counts(None, counted).await)
     };
-    let page = (&resource, None, &query, None);
+    let read = server_query(&table, &query);
+    let page = (&resource, None, &read, None);
     // A guest's list is the same table as a member's, and loads its records after its page as theirs does.
     let summarized = summarizes(&table) && !table.client_side;
     let after_page = loaded_after_page(table.lazy_loaded);
@@ -333,7 +335,7 @@ async fn guest_list<U: PanelUser>(
         resource => schema_prop,
         filters => inertia::null(),
         records => after_page(if table.infinite_scroll {
-            scrolled(records(&resource, None, &query, None), resource.identity().record_route_key_name())
+            scrolled(records(&resource, None, &read, None), resource.identity().record_route_key_name())
         } else {
             records_prop(page, |page| page.records.clone())
         }),
@@ -355,9 +357,9 @@ async fn guest_list<U: PanelUser>(
         } else {
             inertia::null()
         },
-        lazyStates => lazy_states_prop(None, &resource, &query, lazy_keys(query_string)),
+        lazyStates => lazy_states_prop(None, &resource, &read, lazy_keys(query_string)),
         query => after_page(inertia::lazy({
-            let (query, page) = (query.clone(), records(&resource, None, &query, None));
+            let (query, page) = (query.clone(), records(&resource, None, &read, None));
             async move || page.await.map(|page| with_current_page(query, &page))
         })),
         filterIndicators => after_page(records_prop(page, |page| page.filter_indicators.clone())),
@@ -378,6 +380,16 @@ async fn guest_list<U: PanelUser>(
 fn with_current_page(mut query: TableQuery, page: &IndexRecords) -> TableQuery {
     if query.page.is_some() {
         query.page = page.records.get("current_page").and_then(Value::as_u64).or(query.page);
+    }
+    query
+}
+
+// The browser searches the records of a client-side table's page itself.
+fn server_query(table: &schema::Table, query: &TableQuery) -> TableQuery {
+    let mut query = query.clone();
+    if table.client_side {
+        query.search = None;
+        query.search_columns.clear();
     }
     query
 }

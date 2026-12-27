@@ -55,7 +55,7 @@ async fn paginate(
     let table = viewer.table(engine.table()).await?;
     let table = table.without(narrowing.withheld());
     let table = &*table;
-    let query = client_query(table, validate_filters(table, query, viewer).await?);
+    let query = validate_filters(table, query, viewer).await?;
     let listed = source.list(engine, table, &query, narrowing).await?;
     let rows = RowsOf {
         engine,
@@ -258,19 +258,6 @@ fn set_in_cells(rows: &mut [Value], column: &str, prop: &str, urls: Vec<Option<S
         }
         let cells = row.entry(CELL_STATES).or_insert_with(|| Value::Object(Map::new()));
         cells[column][prop] = Value::String(url);
-    }
-}
-
-// `query` as the server reads it for `table`: without its search when the browser searches the records of a client-side
-// table itself.
-pub(super) fn client_query(table: &TableSpec, query: TableQuery) -> TableQuery {
-    if !table.is_client_side() {
-        return query;
-    }
-    TableQuery {
-        search: None,
-        search_columns: BTreeMap::new(),
-        ..query
     }
 }
 
@@ -666,13 +653,12 @@ pub fn summaries<'a>(
         if !table.has_summaries() {
             return Ok(None);
         }
-        let query = client_query(&table, validate_filters(&table, query, engine.viewer()).await?);
+        let query = validate_filters(&table, query, engine.viewer()).await?;
         trace.query(engine.source().summaries(&*engine, &table, &query)).await
     })
 }
 
-/// The route keys of at most `limit` records that `query` selects, but those that `except` names. The search of a
-/// client-side table narrows them here, since no browser does.
+/// The route keys of at most `limit` records that `query` selects, but those that `except` names.
 pub fn matching_keys<'a>(
     engine: Box<dyn ResourceEngine + 'a>,
     query: TableQuery,
