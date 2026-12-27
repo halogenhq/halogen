@@ -56,6 +56,8 @@ const headingId = useId();
 const inCard = useInCard();
 const onPage = computed(() => aside && !inCard.value && variant !== 'flat');
 const beside = computed(() => inCard.value === 'beside');
+// A section that folds keeps its title in the card, which has nothing else to show while it is closed.
+const besideHeader = computed(() => beside.value && (collapsible ? '@3xl:col-start-2' : 'px-0'));
 const opened = ref(defaultOpen);
 const expanded = computed(() => !collapsible || (open ?? opened.value));
 const hasTitle = () => !!title || !!slots.title;
@@ -80,7 +82,7 @@ function toggle(next: boolean) {
         <SectionLayout :on-page="onPage" :beside="beside" :aside="aside" :variant="variant" :secondary="secondary">
             <CardHeader
                 v-if="hasTitle() || hasDescription() || $slots.actions || collapsible"
-                :class="cn('gap-y-0', onPage && 'px-0 @3xl:pt-4', beside && 'px-0')"
+                :class="cn('gap-y-0', onPage && 'px-0 @3xl:pt-4', besideHeader)"
             >
                 <div
                     :class="
