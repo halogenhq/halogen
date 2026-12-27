@@ -16,8 +16,21 @@
     }
 }
 
-/* The copy that a drag shows is out of the table, so it keeps the handle and the title alone, with how many rows it takes. */
+/*
+ * The copy that a drag shows is out of the table, so it keeps the handle and the title alone, with how many rows it takes.
+ * It carries the row's own box as inline styles.
+ */
 @utility tree-row {
+    /* Over the pinned cells, which cover an outline of the row. */
+    &[data-moving]:not([data-drag-preview])::after {
+        content: '';
+        position: absolute;
+        inset: 0;
+        z-index: 3;
+        border: 2px solid var(--color-ring);
+        pointer-events: none;
+    }
+
     &[data-dragging] > * {
         opacity: 0.4;
     }
@@ -29,10 +42,10 @@
         align-items: center;
         width: fit-content !important;
         max-width: calc(100vw - --spacing(8));
-        border: 1px solid var(--color-border);
-        border-radius: var(--radius-lg);
+        border: 1px solid var(--color-border) !important;
+        border-radius: var(--radius-lg) !important;
         box-shadow: var(--shadow-lg);
-        padding-inline-end: --spacing(3);
+        padding-inline-end: --spacing(3) !important;
     }
 
     &[data-drag-preview] > :not(:first-child, :has([data-tree-cell])) {

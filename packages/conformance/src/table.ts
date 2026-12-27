@@ -934,6 +934,13 @@ export function runTable({ mount }: TableOptions): void {
                 await scene.audit();
             });
 
+            it("shows the levels at the record's title, wherever its column stands", async () => {
+                onPhone();
+                await show({ ...tree, columns: [status, title] }, { recordParents: parents });
+                const button = await get('button', 'Hide what is under Rust in production');
+                expect(said(button.closest('th')!)).toContain('Rust in production');
+            });
+
             it('opens and closes a branch from its button, and from its row with the arrows', async () => {
                 await nest();
                 await push('Hide what is under Rust in production');

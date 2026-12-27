@@ -148,7 +148,7 @@ const TreeRow = memo(function TreeRow({ row, title, level, fixed, instructions, 
                     data-halogen-table-row=""
                     data-halogen-state="unselected"
                     className={cn(
-                        'tree-row relative h-10 bg-card group-data-[halogen-density=comfortable]/table:h-12 data-moving:z-1 data-moving:outline-2 data-moving:-outline-offset-2 data-moving:outline-ring data-dragging:outline-0',
+                        'tree-row relative h-10 bg-card hover:bg-card group-data-[halogen-density=comfortable]/table:h-12',
                         tint,
                     )}
                 />

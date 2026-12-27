@@ -315,7 +315,7 @@ export function ListTable({
         expansion,
         hasRowHooks,
         nesting,
-        treeColumn: title ?? shownColumns[0]?.name,
+        treeColumn: recordTitleColumn ?? title ?? shownColumns[0]?.name,
         reordering,
         onPreview: openPreview,
     });
