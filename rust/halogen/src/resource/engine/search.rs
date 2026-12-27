@@ -204,9 +204,6 @@ fn offered_condition(
     let Some(relation) = model.relation(name).filter(|_| table.narrows_relationship(name)) else {
         return Ok(related(model, name, keys));
     };
-    if user.is_none() && table.narrows_relationship_by_user(name) {
-        return Ok(Some(db::any(Vec::<Condition>::new())));
-    }
     let keys = relation.decode_keys(keys);
     if keys.is_empty() {
         return Ok(None);

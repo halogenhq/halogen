@@ -60,8 +60,8 @@ pub use crate::resource::engine::deletes::{
 pub use crate::resource::engine::export::{export, export_chunk, plan_export};
 pub use crate::resource::engine::facts::{RecordFacts, facts_of};
 pub use crate::resource::engine::finders::{
-    find_key, first_record, key_value, record_json, required_columns, route_key, route_key_by_key, route_key_of,
-    tree_node,
+    find_key, first_record, key_value, no_record, record_json, required_columns, route_key, route_key_by_key,
+    route_key_of, tree_node,
 };
 pub use crate::resource::engine::global_search::global_searched;
 pub use crate::resource::engine::imports::{has_imported_rows_table, import_row, imported_lines, prune_imported_rows};
@@ -70,8 +70,8 @@ pub use crate::resource::engine::links::{JoinRowValues, LinkFact};
 pub use crate::resource::engine::list::Listed;
 pub use crate::resource::engine::list::{expansion, index, matching_keys, summaries, tab_counts};
 pub use crate::resource::engine::managers::{
-    BoundRelation, LINKED, ManagesRelation, add_join_rows, join_row_problems, join_row_schema, link_actions,
-    link_problems, needs_update, option_form_problems, page_keys, related_resource, validate_join_row,
+    BoundRelation, LINKED, ManagesRelation, RelatedResource, add_join_rows, join_row_problems, join_row_schema,
+    link_actions, link_problems, needs_update, option_form_problems, page_keys, related_resource, validate_join_row,
 };
 pub use crate::resource::engine::model::ModelFacts;
 pub use crate::resource::engine::options::{
@@ -131,6 +131,7 @@ use crate::http::memo;
 use crate::model_column::ModelColumn;
 use crate::resource::{Asker, ErasedRecord, UserTable};
 use crate::schema;
+use crate::tenancy::TenantOwnership;
 use crate::{PanelUser, Resource};
 
 /// A model, as `#[halogen::resource(model = ..)]` and a relation manager's owner name one, which says
@@ -270,14 +271,38 @@ pub fn hooked<'a, U: Send + Sync + 'static>(
 /// that model soft-deletes them, which a relationship's aggregates over its records filter by: the
 /// panel that serves the request, or whose request dispatched the current job. None when the panel
 /// has no resource of `model`, or its resource doesn't soft-delete its records.
-pub(crate) async fn untrashed_condition<U: PanelUser>(
+pub(crate) fn untrashed_condition<U: PanelUser>(
     model: std::any::TypeId,
-) -> laravel::Result<Option<laravel::db::Condition>> {
-    let panel = crate::panel::current::<U>().await?;
-    Ok(panel
-        .resource_of(model)
-        .and_then(|resource| resource.writes())
-        .and_then(|writes| writes.untrashed()))
+) -> BoxFuture<'static, Option<laravel::db::Condition>> {
+    Box::pin(async move {
+        let panel = crate::panel::current::<U>().await?;
+        Ok(panel
+            .resource_of(model)
+            .and_then(|resource| resource.writes())
+            .and_then(|writes| writes.untrashed()))
+    })
+}
+
+/// The condition that a total over the records of `model` filters by, in a list of records that the tenants own as
+/// `listed` tells: out of the trash, as [`untrashed_condition`] tells, and the current tenant's. A record that one tenant
+/// alone reaches relates no other's.
+pub(crate) fn counted_condition<U: PanelUser>(
+    model: std::any::TypeId,
+    listed: TenantOwnership,
+) -> BoxFuture<'static, Option<laravel::db::Condition>> {
+    Box::pin(async move {
+        let untrashed = untrashed_condition::<U>(model).await?;
+        let panel = crate::panel::current::<U>().await?;
+        let tenant = panel
+            .resource_of(model)
+            .and_then(|resource| resource.tenancy())
+            .and_then(|tenancy| tenancy.tenant_condition())
+            .filter(|_| crate::tenancy::spans_tenants_in(&panel, listed));
+        Ok(match (untrashed, tenant) {
+            (Some(untrashed), Some(tenant)) => Some(untrashed & tenant),
+            (untrashed, tenant) => untrashed.or(tenant),
+        })
+    })
 }
 
 /// The edit page's form as `user` may see it when the record's form is locked: by the resource's

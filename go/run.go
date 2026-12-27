@@ -223,7 +223,7 @@ func (pg *resourcePages) runAlone(r *web.Request, run actionRun, place runPlace,
 		if result, err = run.action.Handle(r, nil, run.input); err != nil {
 			return err
 		}
-		return dispatchWrite(r, place.ran(panelOf(r), run.action.Schema.Name, auth.ID(r)))
+		return dispatchWrite(pg.resource.logged(r), place.ran(panelOf(r), run.action.Schema.Name, auth.ID(r)))
 	}
 	var err error
 	if place.transacts {

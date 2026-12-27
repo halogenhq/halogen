@@ -1160,6 +1160,9 @@ type NumberFormat struct {
 	DivideBy *int64 `json:"divideBy,omitzero"`
 	// Locale is the BCP 47 locale that writes the number, as in `"vi-VN"`, rather than the panel's.
 	Locale *string `json:"locale,omitzero"`
+	// MinorUnits is whether the value counts the minor unit of its currency, as an amount stored in
+	// cents, which ISO 4217 gives each currency. It takes no DivideBy.
+	MinorUnits *bool `json:"minorUnits,omitzero"`
 }
 
 // Operand is what an [Expr] compares a field's value with: a value, `{ "value": 3 }`, or the value

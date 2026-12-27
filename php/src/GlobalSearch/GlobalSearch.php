@@ -133,7 +133,8 @@ final class GlobalSearch
     }
 
     /**
-     * Leads a result elsewhere than the record's page. Null keeps that page.
+     * Leads a result elsewhere than the record's page. Null keeps that page. A record that the user may view is a
+     * result by this URL without a page of its own too.
      *
      * @template TModel of Model
      *

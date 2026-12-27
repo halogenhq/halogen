@@ -36,7 +36,7 @@ A toast may also have a body and a button. This one names the order, reminds you
 
 Not every run ends well. You may choose the message that fits:
 
-- :rust[`danger`]:go[`action.Danger`]:php[`danger`] says that the action couldn't do its job.
+- :rust[`danger`]:go[`action.Danger`]:php[`danger`] says that the action couldn't do its job. If the action has a window, it stays open with what the user typed, so they can correct it and try again, or cancel.
 - :rust[`notify`]:go[`action.Notify`]:php[`notify`] lets you choose the status yourself.
 - :rust[`none`]:go[`action.None`]:php[`none`] says nothing.
 
@@ -53,6 +53,8 @@ If you return `none` from a page's `submit`, the page still says "Saved".
 :::go
 A page's `SubmitFunc` returns a notification instead of a result. If you return `nil, nil` there, the page says "Saved".
 :::
+
+If you can't tell whether the work was done, such as when a payment provider doesn't answer, send a warning using :rust[`notify`]:go[`action.Notify`]:php[`notify`]. It closes the window, so nobody runs the action a second time by accident.
 
 :::warning
 A red toast doesn't undo what the handler already saved. :rust[To roll back, return an error and turn on `database_transactions` for the panel.]:go[To roll back, return an error and turn on `DatabaseTransactions` for the panel.]:php[To roll back, throw an exception.]

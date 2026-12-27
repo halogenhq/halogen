@@ -38,6 +38,7 @@ use super::engine::writes::EditForm;
 use super::{AiOpening, ErasedRecord, Exposure, LensSpec, ParentRecord, Resource, ResourceAdditions, Revisions};
 use crate::PanelUser;
 use crate::action::RecordAction;
+use crate::macro_support::untrashed_condition;
 use crate::schema::{Breadcrumb, BuiltinActionName};
 use crate::table::TableSpec;
 
@@ -156,6 +157,7 @@ impl<'a, U: PanelUser> DeclaredResource<'a, U> {
             writes: self.parts.writes,
             join_row: self.typed.join_row(),
             versions: self.typed.versions(),
+            untrashed: untrashed_condition::<U>,
         }
     }
 

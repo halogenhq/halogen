@@ -20,8 +20,8 @@ abstract class TestCase extends BaseTestCase
     use InteractsWithPanels;
     use RefreshDatabase;
 
-    // It names the key of the next meetup, and a server's sequence goes on after a rollback.
-    private const string COUNTING_CASE = 'actions/replicate';
+    // They name the key of the next record, and a server's sequence goes on after a rollback.
+    private const array COUNTING_CASES = ['actions/replicate', 'activity-log/links-of-a-new-record', 'writes/ready-from-the-start'];
 
     protected bool $seed = true;
 
@@ -51,7 +51,7 @@ abstract class TestCase extends BaseTestCase
     {
         // The limit of an export's download goes on after its test.
         set_time_limit(0);
-        if (($this->providedData()[0] ?? null) === self::COUNTING_CASE) {
+        if (in_array($this->providedData()[0] ?? null, self::COUNTING_CASES, true)) {
             RefreshDatabaseState::$migrated = false;
         }
         // The seed runs once and writes files, so they outlive a test, in a directory for each process of a parallel run.

@@ -24,7 +24,7 @@ members = [
 ]
 
 [workspace.package]
-version = "0.8.0-dev.0"
+version = "0.9.0-dev.0"
 edition = "2024"
 rust-version = "1.99"
 license = "MIT"
@@ -34,8 +34,8 @@ keywords = ["admin", "admin-panel", "dashboard", "crud", "laravel"]
 categories = ["web-programming"]
 
 [workspace.dependencies]
-halogen-schema = { path = "halogen-schema", version = "=0.8.0-dev.0" }
-laravel-rust = "0.6.0"
+halogen-schema = { path = "halogen-schema", version = "=0.9.0-dev.0" }
+laravel-rust = "0.7.0"
 base64 = "0.23.1"
 # Validates JSON against Halogen's contract: halogen-schema's tests, `halogen::testing` and the assistant's screens.
 jsonschema = { version = "0.66.1", default-features = false }

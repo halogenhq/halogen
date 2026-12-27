@@ -28,7 +28,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 pub use self::abilities::{
     AbilityList, AbilitySubject, AuthorizeWith, ByName, IntoAbility, NamedAbility, PanelAbility, PolicyAbility, Unnamed,
 };
-pub(crate) use self::abilities::{Decider, before, checked};
+pub(crate) use self::abilities::{Decider, before, checked, unnamed};
 pub use self::branding::{Colors, Font, ThemeColor};
 pub(crate) use self::branding::{Theme, attribute, css_length};
 pub use self::environment::EnvironmentIndicator;

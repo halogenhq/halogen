@@ -1,5 +1,5 @@
 {
-    "description": "The codes that a select of time zones, countries, currencies or languages offers: the countries of ISO 3166-1 and the zones of the IANA time zone database 2026f with `UTC`, the currencies of ISO 4217 that have minor units, without funds, and the languages of two letters of the IANA language subtag registry of 2026-11-30. `longerLanguages` are the registry's languages of three letters, the last two of each under its first, which a host may name and a select of every language leaves out. `timeZoneLinks` are the database's other names of these zones, which a backend takes and doesn't offer.",
+    "description": "The codes that a select of time zones, countries, currencies or languages offers: the countries of ISO 3166-1 and the zones of the IANA time zone database 2026f with `UTC`, the currencies of ISO 4217 that have minor units, without funds, and the languages of two letters of the IANA language subtag registry of 2026-11-30. `longerLanguages` are the registry's languages of three letters, the last two of each under its first, which a host may name and a select of every language leaves out. `minorUnits` are the digits of the minor unit in ISO 4217's list of 2026-09-17 for each currency, funds among them, that hasn't two. `timeZoneLinks` are the database's other names of these zones, which a backend takes and doesn't offer.",
     "countries": [
         "AD",
         "AE",
@@ -621,6 +621,34 @@
         "x": "aa ab ac ad ae ag ai aj ak al am an ao ap aq ar as at au av aw ay bb bc bd be bg bi bj bm bn bo bp br bw by cb cc ce cg ch cl cm cn co cr ct cu cv cw cy da dc dk dm do dq dy eb ed eg el em ep er es et eu fa ga gb gd gf gg gi gl gm gn gr gu gw ha hc hd he hm hr ht hu hv ib ii il in ir is iv iw iy jb jt ka kb kc kd ke kf kg ki kj kk kl kn ko kp kq kr ks kt ku kv kw kx ky kz la lb lc ld le lg li ln lo lp ls lu ly ma mb mc md me mf mg mh mj mk ml mm mn mo mp mq mr ms mt mu mv mw mx my mz na nb nd ng nh ni nj nk nm nn no nq nr ns nt nu ny nz oc od og oi ok om on oo op or ow pa pb pc pd pe pf pg ph pi pj pk pl pm pn po pp pq pr ps pt pu pv pw px py pz qa qt ra rb rd re rg ri rm rn rr rt ru rw sa sb sc sd se sh si sj sl sm sn so sp sq sr su sv sy ta tb tc td te tg th ti tj tl tm tn to tp tq tr ts tt tu tv tw ty ua ub ud ug uj ul um un uo up ur ut uu ve vi vn vo vs wa wc wd we wg wj wk wl wo wr wt ww xb xk xm xr xt ya yb yj yk yl yt yy zh zm zp",
         "y": "aa ab ac ad ae af ag ah ai aj ak al am an ao ap aq ar as at au av aw ax ay az ba bb be bh bi bj bk bl bm bn bo bx by ch cl cn cp cr da dd de dg dk ea ec ee ei ej el er es et eu ev ey ga gi gl gm gp gr gs gu gw ha hd hl hs ia if ig ih ii ij ik il im in ip iq ir is it iu iv ix iz ka kg kh ki kk kl km kn ko kr kt ku ky la lb le lg li ll lm ln lo lr lu ly mb mc md me mg mh mi mk ml mm mn mo mp mq mr ms mx mz na nb nd ne ng nk nl nn no nq ns nu ob og oi ok om on ot ox oy pa pb pg ph pk pm pn po pp pz ra rb re rk rl rm rn ro rs rw ry sc sd sg sl sm sn so sp sr ss sy ta tl tp tw ty ua ub uc ud ue uf ug ui uj uk ul um un up uq ur ut uw ux uy uz va vt wa wg wl wn wq wr wt wu ww xa xg xl xm xu xy yr yu yz zg zk",
         "z": "aa ab ac ad ae af ag ah ai aj ak al am ao ap aq ar as at au av aw ax ay az ba bc be bl bt bu bw ca cd ch dj ea eg eh em en ga gb gh gm gn gr hb hd hi hk hn hw hx ia ib ik il im in iw iz ka kd kg kh kk kn ko kp kr kt ku kv kz la le lj lm ln lq ls lu lw ma mb mc md me mf mg mh mi mj mk ml mm mn mo mp mq mr ms mt mu mv mw mx my mz na nd ne ng nk ns oc oh om oo oq or os pa pb pc pd pe pf pg ph pi pj pk pl pm pn po pp pq pr ps pt pu pv pw px py pz qe ra rg rn ro rp rs sa sk sl sm sr su te tg tl tm tn tp tq ts tt tu tx ty uh um un uy wa xx yb yg yj yn yp za zj"
+    },
+    "minorUnits": {
+        "BHD": 3,
+        "BIF": 0,
+        "CLF": 4,
+        "CLP": 0,
+        "DJF": 0,
+        "GNF": 0,
+        "IQD": 3,
+        "ISK": 0,
+        "JOD": 3,
+        "JPY": 0,
+        "KMF": 0,
+        "KRW": 0,
+        "KWD": 3,
+        "LYD": 3,
+        "OMR": 3,
+        "PYG": 0,
+        "RWF": 0,
+        "TND": 3,
+        "UGX": 0,
+        "UYI": 0,
+        "UYW": 4,
+        "VND": 0,
+        "VUV": 0,
+        "XAF": 0,
+        "XOF": 0,
+        "XPF": 0
     },
     "timeZones": [
         "Africa/Abidjan",

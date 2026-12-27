@@ -51,10 +51,11 @@ function keep(nodes: unknown): void {
     for (const [name, node] of Object.entries(nodes)) drawings.set(name, node as IconNode);
 }
 
-// Those of a page's own props and of each prop that loads by itself. A renderer calls it before it renders the page.
+// Those of a page's own props and of each prop that loads by itself, but for `record`, whose names are the model's
+// columns. A renderer calls it before it renders the page.
 export function keepPageIconNodes(props: Record<string, unknown>): void {
     keepIconNodes(props);
-    Object.values(props).forEach(keepIconNodes);
+    for (const [name, prop] of Object.entries(props)) if (name !== 'record') keepIconNodes(prop);
     const { panel } = props as Partial<SharedProps>;
     panel?.navigation?.forEach(keepIconNodes);
     keepIconNodes(panel?.userMenu);

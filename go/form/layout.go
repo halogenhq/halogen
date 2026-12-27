@@ -15,6 +15,7 @@ import (
 	"halogenhq.dev/halogen/internal/callsite"
 	"halogenhq.dev/halogen/internal/grid"
 	"halogenhq.dev/halogen/internal/rows"
+	"halogenhq.dev/halogen/internal/wire"
 	"halogenhq.dev/halogen/schema"
 )
 
@@ -157,14 +158,38 @@ func bindChildren(probe *bind.Probe, outer visibility, components []Component) (
 }
 
 func gate(child *schema.Component, component any, outer visibility) {
-	gated, ok := component.(interface {
+	if gated, ok := component.(interface {
 		audienceCheck() (*bind.Ability, func(record any) bool)
-	})
-	if !ok {
-		return
+	}); ok {
+		if user, record := gated.audienceCheck(); user != nil || record != nil {
+			outer.adjusting.mark(child, bind.Adjustment{VisibleFor: user, VisibleOn: record})
+		}
 	}
-	if user, record := gated.audienceCheck(); user != nil || record != nil {
-		outer.adjusting.mark(child, bind.Adjustment{VisibleFor: user, VisibleOn: record})
+	if conditional, ok := component.(interface {
+		recordCondition() func(record any) bool
+	}); ok {
+		if condition := conditional.recordCondition(); condition != nil {
+			outer.adjusting.mark(child, bind.Adjustment{VisibleOn: condition, ReadsRecord: true})
+		}
+	}
+}
+
+// Reports whether the conditions of an infolist's component show it on a record.
+func conditionOn(visibleWhen, hiddenWhen *schema.Expr) func(record any) bool {
+	return func(record any) bool {
+		attributes, err := wire.Record(record)
+		if err != nil {
+			return false
+		}
+		values := make(map[string]any, len(attributes))
+		for column, encoded := range attributes {
+			var value any
+			if json.Unmarshal(encoded, &value) == nil {
+				values[column] = value
+			}
+		}
+
+		return (visibleWhen == nil || visibleWhen.Evaluate(values)) && (hiddenWhen == nil || !hiddenWhen.Evaluate(values))
 	}
 }
 
@@ -179,6 +204,9 @@ func (a *audience) audienceCheck() (*bind.Ability, func(record any) bool) {
 }
 
 func (a *audience) restrict(probe *bind.Probe, shown visibility, what string) (visibility, error) {
+	if err := a.visibleFor.Problem(what + "'s VisibleFor"); err != nil {
+		return shown, err
+	}
 	if a.visibleFor != nil {
 		shown.visibleFor = append(slices.Clone(shown.visibleFor), a.visibleFor)
 	}
@@ -264,9 +292,13 @@ type shown[Self any] struct {
 	hiddenOn    []schema.Operation
 	visibleWhen []*Expression
 	hiddenWhen  []*Expression
+	// Its conditions over the record that an infolist shows, once bound there.
+	onRecord func(record any) bool
 }
 
 func (s *shown[Self]) declaredAt() callsite.Site { return s.site }
+
+func (s *shown[Self]) recordCondition() func(record any) bool { return s.onRecord }
 
 // HiddenOn hides it, with the components it holds, on the pages of
 // operations.
@@ -277,7 +309,8 @@ func (s *shown[Self]) HiddenOn(operations ...schema.Operation) Self {
 }
 
 // VisibleWhen shows it, with the components it holds, only while expression
-// holds over the form's values. Each call adds an expression that must hold.
+// holds over the form's values, or over the record that a View page's infolist
+// shows. Each call adds an expression that must hold.
 func (s *shown[Self]) VisibleWhen(expression *Expression) Self {
 	s.visibleWhen = append(s.visibleWhen, expression)
 
@@ -285,7 +318,8 @@ func (s *shown[Self]) VisibleWhen(expression *Expression) Self {
 }
 
 // HiddenWhen hides it, with the components it holds, while expression holds
-// over the form's values. Each call adds an expression that hides it.
+// over the form's values, or over the record that a View page's infolist shows.
+// Each call adds an expression that hides it.
 func (s *shown[Self]) HiddenWhen(expression *Expression) Self {
 	s.hiddenWhen = append(s.hiddenWhen, expression)
 
@@ -313,6 +347,12 @@ func (s *shown[Self]) visibility(probe *bind.Probe, outer visibility, what strin
 			exprs = append(exprs, &expr)
 		}
 		*condition.into = joined(condition.op, exprs...)
+	}
+	// The record stays as it is on the page, so the server decides.
+	if outer.infolist && (own.visibleWhen != nil || own.hiddenWhen != nil) {
+		s.onRecord = conditionOn(own.visibleWhen, own.hiddenWhen)
+		own.visibleOn = append(own.visibleOn, s.onRecord)
+		own.visibleWhen, own.hiddenWhen = nil, nil
 	}
 
 	return own.within(outer), errors.Join(problems...)

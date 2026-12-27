@@ -450,6 +450,8 @@ func (pg *schemaPage) boot() error {
 	if pg.access == nil {
 		problems = append(problems, fmt.Errorf("%s has no access ability: give NewPage the ability that lets a user open it", pg.place(pg.slug)))
 	}
+	problems = append(problems,
+		pg.submitAccess.Problem(pg.place(pg.slug)+"'s SubmitFor"), pg.moderators.Problem(pg.place(pg.slug)+"'s ModerateDiscussionFor"))
 	var bound bind.Form
 	if pg.form != nil {
 		var err error

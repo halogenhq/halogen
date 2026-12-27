@@ -113,6 +113,9 @@ func (pg *resourcePages) formOnRecord(r *web.Request, key, slug string) (*record
 	if err := pg.resource.authorize(r, schema.RecordAbilityView, record); err != nil {
 		return nil, nil, err
 	}
+	if err := pg.resource.outsideTrash(record); err != nil {
+		return nil, nil, err
+	}
 	frame := recordFrame{resource: pg.resource}
 	r = r.WithContext(context.WithValue(r.Context(), recordFrameKey{}, frame))
 	return page, onRecord(r, record), nil

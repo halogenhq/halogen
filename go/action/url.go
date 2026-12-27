@@ -110,6 +110,9 @@ func (a *URLAction[M]) bindAction(target bind.ActionTarget) (bind.ActionItem, er
 	if a.visible != nil {
 		action.Visible = func(_ context.Context, record any) bool { return a.visible(rows.As[M](record)) }
 	}
+	if err := a.allows.Problem("the " + name + " action's VisibleFor"); err != nil {
+		return bind.ActionItem{}, err
+	}
 	if a.allows != nil {
 		action.Check, action.Authorize = a.allows, func(ctx context.Context, _ any) error { return a.allows.Check(ctx) }
 	}
@@ -204,6 +207,9 @@ func (a *ResourceURLAction) bindAction(target bind.ActionTarget) (bind.ActionIte
 		Kind:   bind.ActionURL,
 		Schema: schema.Action{Name: name, OpenURLInNewTab: optional.Of(a.newTab), ResourceAction: new(true)},
 		URL:    func(ctx context.Context, _ any) (string, error) { return url(ctx) },
+	}
+	if err := a.allows.Problem("the " + name + " action's VisibleFor"); err != nil {
+		return bind.ActionItem{}, err
 	}
 	if a.allows != nil {
 		action.Check, action.Authorize = a.allows, func(ctx context.Context, _ any) error { return a.allows.Check(ctx) }

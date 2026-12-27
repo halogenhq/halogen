@@ -31,7 +31,7 @@ mod lenses;
 mod lifecycle;
 mod links;
 pub(crate) mod navigation;
-mod nesting;
+pub(crate) mod nesting;
 mod notify;
 mod page_methods;
 mod pageless;

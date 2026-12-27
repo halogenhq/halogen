@@ -56,7 +56,7 @@ type activityRow struct {
 
 var loginEvents = []string{"logged_in", "logged_out"}
 
-// What the page's reader may see entries of, by slug and by path.
+// What the page's reader may see entries of, by name in the log and by path.
 type activityListing struct {
 	panel       *panel
 	resources   map[string]*resource
@@ -283,10 +283,10 @@ func (p *panel) activityListing(ctx context.Context, recordKey string) (*activit
 		if err != nil {
 			return nil, bind.Table{}, err
 		}
-		labels := logged.Labels()
-		listing.resources[labels.Slug], listing.projections[labels.Slug] = logged, pr
+		name := logged.logName()
+		listing.resources[name], listing.projections[name] = logged, pr
 		reorders = reorders || logged.resolved.list.Reorder != nil
-		resources = append(resources, form.Option(labels.Slug, labels.In(ctx).NavigationLabel))
+		resources = append(resources, form.Option(name, logged.Labels().In(ctx).NavigationLabel))
 		ran(pr.actions)
 	}
 	for _, page := range p.loggedPages() {
@@ -401,6 +401,9 @@ read:
 			return schema.Records{}, nil, err
 		}
 		for _, stored := range chunk {
+			if l.panel.isUncertain(stored) {
+				continue
+			}
 			pr, listed := l.projections[stored.Resource]
 			elsewhere := query.Tenant != "" && stored.Tenant != query.Tenant
 			var link *string

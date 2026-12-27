@@ -5,6 +5,7 @@ import {
     isCustomLayout,
     isEntry,
     isLayout,
+    isStaticContent,
     placement,
     shownComponents,
     unreachable,
@@ -32,6 +33,7 @@ import { SectionLayout } from '@/components/fields/section';
 import { CustomLayoutView } from '@/components/layouts/custom-layout';
 import { FieldsetLayout } from '@/components/layouts/fieldset';
 import { FlexLayout } from '@/components/layouts/flex';
+import { StaticContentView } from '@/components/layouts/static-content';
 import { TabsLayout } from '@/components/layouts/tabs';
 import { SectionBody, SectionCard } from '@/components/patterns/section';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -246,6 +248,17 @@ function Items({
                             </GridLayout>
                         )}
                     />
+                </div>
+            );
+        }
+        if (isStaticContent(component)) {
+            return (
+                <div
+                    key={`content-${index}`}
+                    className={cn('min-w-0', span.className)}
+                    style={span.style as CSSProperties}
+                >
+                    <StaticContentView component={component} />
                 </div>
             );
         }

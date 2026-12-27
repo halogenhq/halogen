@@ -109,11 +109,11 @@ php artisan make:halogen-resource Product
 :::
 
 :::rust
-The command writes the resource, a policy that allows everything and a test. It also registers the resource in your panel.
+The command writes the resource and a test, and registers the resource in your panel. The model has no policy, so the command asks who may manage the products and writes the answer in `src/policies/product.rs`. Choose **Everyone who may open the panel**.
 :::
 
 :::go
-The command writes the resource in `admin/products.go`, a policy that allows everything in `policies/product.go`, and a test. It also adds `Resources(Products())` to the panel in `admin/panel.go`.
+The command writes the resource in `admin/products.go` and a test, and adds `Resources(Products())` to the panel in `admin/panel.go`. The model has no policy, so the command asks who may manage the products and writes the answer in `policies/product.go`. Choose **Everyone who may open the panel**.
 :::
 
 :::php
@@ -150,7 +150,7 @@ Create a product called "Desk Lamp" with the SKU `LAMP-01`, a price of 25 and 5 
 
 ## Choosing who may do what
 
-A resource asks its [policy](../users/policies.md) before every page and every change. :rust[The generated policy says yes to everything.]:go[The generated policy says yes to everything.]:php[Yours says yes to everything.] Change it so that a product can only be deleted once it has sold out:
+A resource asks its [policy](../users/policies.md) before every page and every change. Yours says yes to everything. Change it so that a product can only be deleted once it has sold out:
 
 ::include[../../rust/examples/shop/docs/getting-started/src/tutorial.rs#getting-started/quickstart/policy]{meta='title="src/policies/product.rs"'}
 

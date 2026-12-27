@@ -25,7 +25,7 @@ export function previewClient(scene: DocsPreview): HttpClient {
             }
             const peek = scene.peeks?.[url];
             if (peek) return { status: 200, headers: {}, data: JSON.stringify(peek) };
-            const field = /\/fields\/([^/]+)\/options$/.exec(url)?.[1];
+            const field = /\/fields\/([^/]+)\/options(?:\?|$)/.exec(url)?.[1];
             const options = field ? scene.options?.[decodeURIComponent(field)] : undefined;
             if (!options) throw new HttpNetworkError('A preview has no server', url);
             const search = String(params?.search ?? '').toLowerCase();

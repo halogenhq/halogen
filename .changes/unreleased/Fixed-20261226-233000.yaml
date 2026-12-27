@@ -1,3 +1,0 @@
-kind: Fixed
-body: In PHP, a repeater of a join table's rows shows a row whose related record a scope hides, such as one in the trash, and a save unlinks it only once its item is removed.
-time: 2026-12-26T23:30:00.012114+07:00

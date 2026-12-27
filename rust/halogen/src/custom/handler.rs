@@ -12,7 +12,7 @@ use serde::de::DeserializeOwned;
 
 use super::page::{CustomPage, RegisteredPage, authorize};
 use crate::macro_support::hooked;
-use crate::panel::{AbilityList, Decider};
+use crate::panel::AbilityList;
 use crate::resource::BoxFuture;
 use crate::tenancy::Segments;
 use crate::{Admin, Panel, PanelId, PolicyAbility};
@@ -182,7 +182,7 @@ impl<P: CustomPage> PageHandlers<P> {
     pub(super) fn list_abilities<'p>(&'p self, list: &mut AbilityList<'p, P::User>) {
         for handler in &self.handlers {
             let authorize = handler.authorize;
-            list.user(handler.ability, Some(Decider::Type(handler.handler)), move |user| {
+            list.own("a handler of ", handler.ability, handler.handler, move |user| {
                 Box::pin(async move { Ok(authorize(user).await?.allowed()) })
             });
         }

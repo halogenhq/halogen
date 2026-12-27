@@ -360,6 +360,7 @@ impl<R: StoreResource> TypedResource<R::User> for StoreTyped<R> {
         resource: Declared<'a, R::User>,
         user: &'a R::User,
         keys: &'a [String],
+        _parent: Option<&'a dyn Resource<R::User>>,
     ) -> BoxFuture<'a, Vec<ActivityReach>> {
         Box::pin(async move {
             let store = laravel::resolve::<R::Store>().await?;

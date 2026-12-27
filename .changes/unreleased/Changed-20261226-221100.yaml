@@ -1,3 +1,0 @@
-kind: Changed
-body: 'In PHP, the tools of `halogen:mcp` that read your panels see each change to your code. You don''t have to start the server again.'
-time: 2026-12-26T22:11:00.000000+07:00

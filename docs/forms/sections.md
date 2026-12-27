@@ -161,6 +161,7 @@ The related model needs a resource in the same panel, and the policy of that res
 
 - If someone may not update customers, they see these fields but can't change them.
 - If they may not view customers, the fields are hidden. They are also hidden if the order has no customer and the user may not create one.
+- If the customer is in the [trash](../resources/deleting-records.md), the fields are hidden until someone restores them.
 
 An error on a related field has the name of the relationship in front, as in `customer.email`. If another user gives the order a different customer while the form is open, Halogen reports a conflict and writes nothing.
 

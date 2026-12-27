@@ -388,6 +388,7 @@ pub(super) fn facts(parts: &FactParts) -> TokenStream {
             has_create_page: #has_create_page,
             default_registration_slug: #default_registration_slug,
             tenant_ownership: tenant_ownership(),
+            tenant_condition: tenant_reach(),
             requires_tenant_subscription: #requires_tenant_subscription,
             has_record_headings: #has_record_headings,
             parent_model: #parent_model,

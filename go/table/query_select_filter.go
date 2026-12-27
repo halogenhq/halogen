@@ -61,7 +61,8 @@ func NewQuerySelectFilter(name string) *QuerySelectFilter {
 // that it doesn't offer, as one that OptionLabelsFunc leaves out, never
 // reaches narrow, and the list ignores a filter that keeps none.
 //
-// The resource checks M and U against its own when the panel registers.
+// The filter keeps no record for a guest. The resource checks M and U
+// against its own when the panel registers.
 func (f *QuerySelectFilter) QueryFunc[M any, U any](narrow func(ctx context.Context, query *model.Builder[M], user *U, values []string) (*model.Builder[M], error)) *QuerySelectFilter {
 	f.query = bind.ValuedQueryOf(narrow)
 

@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace Halogen\Permissions;
 
 use Halogen\Tenancy\CurrentTenant;
-use Illuminate\Contracts\Container\Container;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
@@ -19,7 +18,7 @@ use Spatie\Permission\Support\Config;
 /** The roles that the panel's request reaches: those of its guard, and with Spatie's teams its tenant's and the application's. */
 final readonly class Roles
 {
-    public function __construct(private Container $container, private CurrentTenant $tenant) {}
+    public function __construct(private CurrentTenant $tenant) {}
 
     /** @return class-string<Role> */
     public static function model(): string
@@ -131,9 +130,9 @@ final readonly class Roles
         return Config::teamsEnabled() ? $role->getAttribute(Config::teamForeignKey()) : null;
     }
 
-    /** The one of the panel that runs. */
+    // Asked at each call, since the binding may change after the boot.
     private function plugin(): Permissions
     {
-        return $this->container->make(Permissions::class);
+        return app(Permissions::class);
     }
 }

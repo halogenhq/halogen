@@ -1,3 +1,0 @@
-kind: Added
-body: 'An open page of the panel reloads after a change to your code while `laravel dev` or `composer run dev` runs. In PHP, [add `app` to the paths that Vite watches](https://halogenhq.dev/php/docs/0.x/getting-started/installation#seeing-your-changes).'
-time: 2026-12-26T22:10:00.000000+07:00

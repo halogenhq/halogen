@@ -1,9 +1,29 @@
 // The tags field: the record's tags as chips, and a combobox that searches the field's type through the field's options
 // as the user types. A suggestion adds its tag by ID, and the last one adds the typed name as a new tag, which the
 // server creates for a user whom the field lets.
+const SVG = 'http://www.w3.org/2000/svg';
+
+// Lucide's `x`, which the panel's own chips draw.
+function cross() {
+    const svg = document.createElementNS(SVG, 'svg');
+    for (const [name, value] of Object.entries({
+        viewBox: '0 0 24 24',
+        fill: 'none',
+        stroke: 'currentColor',
+        'stroke-width': '2',
+        'stroke-linecap': 'round',
+        'stroke-linejoin': 'round',
+        'aria-hidden': 'true',
+    })) {
+        svg.setAttribute(name, value);
+    }
+    svg.appendChild(document.createElementNS(SVG, 'path')).setAttribute('d', 'M18 6 6 18M6 6l12 12');
+    return svg;
+}
+
 class SpatieTagsInput extends HTMLElement {
     #value = [];
-    #labels = { remove: '', create: '', empty: '' };
+    #labels = { remove: '', create: '', empty: '', placeholder: '' };
     #options;
     #disabled = false;
     #controlId = '';
@@ -64,7 +84,7 @@ class SpatieTagsInput extends HTMLElement {
 
     connectedCallback() {
         if (!this.#input) {
-            this.className = 'halogen-tags';
+            this.className = 'halogen-input halogen-tags';
             // A group frames the chips and the input, and a press on the frame types into the input.
             this.setAttribute('role', 'group');
             this.addEventListener('click', (event) => {
@@ -187,7 +207,8 @@ class SpatieTagsInput extends HTMLElement {
         const suggestions = this.#suggestions();
         input.id = this.#controlId;
         input.disabled = this.#disabled;
-        input.toggleAttribute('aria-invalid', Boolean(this.#error));
+        input.placeholder = this.#disabled ? '' : this.#labels.placeholder;
+        input.setAttribute('aria-invalid', String(Boolean(this.#error)));
         if (this.#describedBy) input.setAttribute('aria-describedby', this.#describedBy);
         else input.removeAttribute('aria-describedby');
         const listId = `${this.#controlId}-suggestions`;
@@ -197,12 +218,12 @@ class SpatieTagsInput extends HTMLElement {
         chips.replaceChildren(
             ...this.#value.map((tag, at) => {
                 const chip = document.createElement('li');
-                chip.className = 'halogen-tags-chip';
-                chip.append(tag.name);
+                chip.className = 'halogen-chip';
+                chip.appendChild(document.createElement('span')).textContent = tag.name;
+                if (this.#disabled) return chip;
                 const remove = chip.appendChild(document.createElement('button'));
                 remove.type = 'button';
-                remove.disabled = this.#disabled;
-                remove.textContent = '×';
+                remove.append(cross());
                 remove.setAttribute('aria-label', this.#word(this.#labels.remove, tag.name));
                 remove.addEventListener('click', () => this.#change(this.#value.filter((_, kept) => kept !== at)));
                 return chip;

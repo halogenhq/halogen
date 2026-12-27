@@ -34,3 +34,11 @@ func TestATreeSelectNarrowsTheRecordsItOffersAndAWriteChooses(t *testing.T) {
 		t.Errorf("a query of another model binds with %v", err)
 	}
 }
+
+func TestATreeSelectRefusesANilQueryFunc(t *testing.T) {
+	probe, s := bind.NewProbe[section]()
+	_, err := form.New(form.NewTreeSelect(&s.ParentID, &s.Parent, &s.Parent.Name, &s.Parent.ParentID).QueryFunc[section, member](nil)).BindForm(probe)
+	if want := "the parent_id tree select's QueryFunc has a nil function"; err == nil || !strings.Contains(err.Error(), want) {
+		t.Errorf("a nil QueryFunc binds with %v", err)
+	}
+}

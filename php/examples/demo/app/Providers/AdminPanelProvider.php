@@ -17,6 +17,7 @@ use App\Admin\Pages\ProfilePage;
 use App\Admin\Pages\PublicationProfile;
 use App\Admin\Pages\RegisterPublication;
 use App\Admin\Pages\StaffLogin;
+use App\Admin\PersonaRoles;
 use App\Admin\PostResource;
 use App\Admin\Widgets\PostsPerWeek;
 use App\Admin\Widgets\WriterFees;
@@ -46,6 +47,8 @@ use Halogen\Navigation\NavigationItem;
 use Halogen\Operations\Operations;
 use Halogen\Panel;
 use Halogen\PanelProvider;
+use Halogen\Permissions\Permissions;
+use Halogen\Permissions\RoleResource;
 use Halogen\Redirects\Redirect;
 use Halogen\Redirects\RedirectResource;
 use Halogen\Redirects\Redirects;
@@ -202,14 +205,20 @@ final class AdminPanelProvider extends PanelProvider
                 Health::make()->navigationGroup(Desk::Administration->name),
                 Backup::make()->timeout(1800)->navigationGroup(Desk::Administration->name),
                 Operations::make()->cluster(OperationsCluster::class)->queues(['backups'])->scheduleMonitor(),
+                Permissions::make()->superAdmin(PersonaRoles::EDITOR_IN_CHIEF)->navigationGroup(Desk::Administration->name),
                 // Both titles share the meetups, so they share the photos and the topics too.
                 MediaLibrary::make()->navigationGroup(Desk::Events->name)->navigationLabel('Photos')->preview('thumb')->acrossTenants(),
                 TagsPlugin::make()->sharedTypes('topic'),
             ])
-            // Only the magazine reads its posts, so it gives the plugin's list their column.
-            ->resourcesUsing(fn (Resource $resource, ResourceAdditions $additions): ?ResourceAdditions => $resource instanceof RedirectResource ? $additions->addColumns([
-                TextColumn::loaded('post', self::titlesOfLinks(...))->label(__('Post'))->placeholder(__('Added by an editor'))->toggleableHiddenByDefault(),
-            ]) : null)
+            ->resourcesUsing(fn (Resource $resource, ResourceAdditions $additions): ?ResourceAdditions => match (true) {
+                // Only the magazine reads its posts, so it gives the plugin's list their column.
+                $resource instanceof RedirectResource => $additions->addColumns([
+                    TextColumn::loaded('post', self::titlesOfLinks(...))->label(__('Post'))->placeholder(__('Added by an editor'))->toggleableHiddenByDefault(),
+                ]),
+                // The editor-in-chief's assistant and AI clients say who may do what. Every other plugin's records stay closed to AI.
+                $resource instanceof RoleResource => $additions->openToAi(),
+                default => null,
+            })
             ->userMenuItems([
                 MenuItem::make('Style guide')->url('/style-guide')->openUrlInNewTab()->icon(Icon::BookOpen)->visibleFor('view-style-guide'),
                 // Writers pitch and draft in the contributors' portal, which their session opens as it is.

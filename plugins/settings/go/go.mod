@@ -3,8 +3,8 @@ module github.com/halogenhq/halogen-settings/go
 go 1.27
 
 require (
-	go.laravel.com v0.6.0
-	halogenhq.dev/halogen v0.7.0
+	go.laravel.com v0.7.0
+	halogenhq.dev/halogen v0.8.0
 )
 
 require (

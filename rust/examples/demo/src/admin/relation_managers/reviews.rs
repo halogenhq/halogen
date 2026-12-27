@@ -1,5 +1,5 @@
 use halogen::action::{Actions, AssociateAction, DissociateAction, ViewAction};
-use halogen::form::{Form, TextInput, Textarea};
+use halogen::form::Form;
 use halogen::relation_manager::HeaderActions;
 use halogen::table::{Table, TextColumn};
 use halogen::{Badge, Color, Icon};
@@ -7,9 +7,9 @@ use halogen::{Badge, Color, Icon};
 use crate::models::{Post, User};
 
 /// The posts a staff member reviews, which their record assigns to them and releases, among the
-/// posts that the post resource gives the user, paged by cursor. A row opens the draft's title and
-/// excerpt in a modal, so the reviewer reads what they review without leaving the staff record. The
-/// tab counts the drafts that still await their review.
+/// posts that the post resource gives the user, paged by cursor. A row opens the draft as its View
+/// page shows it in a modal, so the reviewer reads what they review without leaving the staff
+/// record. The tab counts the drafts that still await their review.
 #[halogen::relation_manager(
     relationship = User::reviewed_posts,
     foreign_key = Post::reviewer_id,
@@ -23,11 +23,9 @@ impl halogen::RelationManagerHooks for ReviewsRelationManager {
         Ok((awaiting > 0).then(|| Badge::new(awaiting).color(Color::Warning).tooltip("Awaiting review")))
     }
 
+    // It writes no post, and a row opens the draft's own View.
     fn form(form: Form<Post>) -> Form<Post> {
-        form.components((
-            TextInput::new(Post::title).required().max_length(255),
-            Textarea::new(Post::excerpt).rows(3),
-        ))
+        form
     }
 
     fn table(table: Table<Post>) -> Table<Post> {

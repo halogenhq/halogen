@@ -8,6 +8,7 @@ import (
 	"encoding/json/v2"
 	"io"
 	"iter"
+	"math"
 	"reflect"
 	"slices"
 	"strconv"
@@ -16,6 +17,7 @@ import (
 	"unicode/utf8"
 
 	"halogenhq.dev/halogen/i18n"
+	"halogenhq.dev/halogen/internal/codes"
 	"halogenhq.dev/halogen/internal/optional"
 	"halogenhq.dev/halogen/internal/wire"
 	"halogenhq.dev/halogen/schema"
@@ -508,16 +510,17 @@ func (c *cellReader) formatted(value jsontext.Value, zone *time.Location, separa
 
 func (c *cellReader) item(value jsontext.Value, zone *time.Location, separator, currency string) string {
 	numeric := c.text.Numeric
-	if numeric != nil && numeric.DivideBy != nil && *numeric.DivideBy != 0 {
+	divisor, places := scaleOf(numeric, currency)
+	if divisor != 0 {
 		if amount, ok := numberOf(value); ok {
-			value = jsontext.Value(strconv.FormatFloat(amount/float64(*numeric.DivideBy), 'f', -1, 64))
+			value = jsontext.Value(strconv.FormatFloat(amount/divisor, 'f', -1, 64))
 		}
 	}
 	text, labelled := c.label(value)
 	switch {
 	case labelled:
-	case value.Kind() == '0' && numeric != nil && numeric.DecimalPlaces != nil:
-		text = fixed(value, *numeric.DecimalPlaces)
+	case value.Kind() == '0' && places != nil:
+		text = fixed(value, *places)
 	default:
 		text = rawText(value, separator)
 		if value.Kind() == '"' && c.text.Format != "" {
@@ -533,6 +536,23 @@ func (c *cellReader) item(value jsontext.Value, zone *time.Location, separator, 
 	}
 
 	return optional.Value(c.text.Prefix) + text + optional.Value(c.text.Suffix)
+}
+
+// scaleOf returns what divides an amount of currency, the record's own or "" for the format's, and the digits it shows
+// with, 0 and nil for none.
+func scaleOf(numeric *schema.NumberFormat, currency string) (float64, *int) {
+	if numeric == nil {
+		return 0, nil
+	}
+	if currency == "" {
+		currency = optional.Value(numeric.Currency)
+	}
+	if optional.Value(numeric.MinorUnits) && currency != "" {
+		digits := codes.MinorUnits(currency)
+		return math.Pow10(digits), cmp.Or(numeric.DecimalPlaces, &digits)
+	}
+
+	return float64(optional.Value(numeric.DivideBy)), numeric.DecimalPlaces
 }
 
 func (c *cellReader) label(value jsontext.Value) (string, bool) {

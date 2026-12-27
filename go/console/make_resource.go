@@ -11,6 +11,7 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+	"sync"
 
 	laravel "go.laravel.com"
 	"go.laravel.com/config"
@@ -27,7 +28,7 @@ import (
 // indexes in the database, with a relation manager of each relation whose
 // records it lists, and otherwise an empty form and the key's column.
 // Beside it, it writes the functions of the model's policy that the policies
-// package lacks, and the resource's smoke and snapshot tests.
+// package lacks, once it has asked who may manage the records, and the resource's smoke and snapshot tests.
 type makeResourceCommand struct {
 	dir                  string
 	generate             bool
@@ -71,18 +72,19 @@ func (m *makeResourceCommand) Run(ctx context.Context, c *console.Console) error
 	case !m.all && len(c.Args) == 0:
 		return console.Usagef("name the model, such as make:halogen-resource Post, or pass --all")
 	case !m.all:
-		return m.make(ctx, c, base, c.Args[0])
+		return m.make(ctx, c, base, c.Args[0], func() (bool, error) { return asksWho(ctx, c, names.LabelsOf(c.Args[0]).Plural) })
 	}
 	models, err := readModels(filepath.Join(base, "models"))
 	if err != nil {
 		return err
 	}
+	isOpen := sync.OnceValues(func() (bool, error) { return asksWho(ctx, c, "the records") })
 	written := 0
 	for _, name := range slices.Sorted(maps.Keys(models)) {
 		if !isModel(models[name]) || declaresFunction(filepath.Join(base, m.dir), str.Plural(name)) {
 			continue
 		}
-		if err := m.make(ctx, c, base, name); err != nil {
+		if err := m.make(ctx, c, base, name, isOpen); err != nil {
 			return fmt.Errorf("the %s resource: %w", name, err)
 		}
 		written++
@@ -94,11 +96,21 @@ func (m *makeResourceCommand) Run(ctx context.Context, c *console.Console) error
 	return nil
 }
 
+// asksWho reports whether the policy that the command writes lets every
+// panel user manage records, rather than nobody, as it does without an
+// answer.
+func asksWho(ctx context.Context, c *console.Console, records string) (bool, error) {
+	return c.Select(ctx, "Who may view, create, update and delete "+records+"?", []console.Item[bool]{
+		{Value: false, Label: "Nobody, until you write the policy"},
+		{Value: true, Label: "Everyone who may open the panel"},
+	}, console.Default(false))
+}
+
 func isModel(model modelStruct) bool {
 	return slices.ContainsFunc(model.fields, func(field modelField) bool { return field.name == "ID" })
 }
 
-func (m *makeResourceCommand) make(ctx context.Context, c *console.Console, base, modelName string) error {
+func (m *makeResourceCommand) make(ctx context.Context, c *console.Console, base, modelName string, asksOpen func() (bool, error)) error {
 	if !token.IsExported(modelName) || !token.IsIdentifier(modelName) {
 		return console.Usagef("%q isn't an exported Go type, such as Post", modelName)
 	}
@@ -175,11 +187,24 @@ func (m *makeResourceCommand) make(ctx context.Context, c *console.Console, base
 	if missing(base, resource.file) != nil {
 		return fmt.Errorf("a resource is at `%s` already", display)
 	}
-	tested, err := drafted(base, stem+"_test.go", "resource_test.go.stub", data)
+	abilities := policyAbilities(modelName, m.view)
+	policy, err := draftPolicy(base, module, modelName, abilities, true)
 	if err != nil {
 		return err
 	}
-	policy, err := draftPolicy(base, module, modelName, policyAbilities(modelName, m.view), false)
+	if policy.functions != "" {
+		isOpen, err := asksOpen()
+		if err != nil {
+			return err
+		}
+		if isOpen {
+			if policy, err = draftPolicy(base, module, modelName, abilities, false); err != nil {
+				return err
+			}
+		}
+	}
+	data["Denies"] = policy.denies && policy.functions != ""
+	tested, err := drafted(base, stem+"_test.go", "resource_test.go.stub", data)
 	if err != nil {
 		return err
 	}
@@ -210,6 +235,9 @@ func (m *makeResourceCommand) make(ctx context.Context, c *console.Console, base
 	switch {
 	case err == nil:
 		c.Successf("Created `%s`, whose first run writes the schema's snapshot for you to review and commit.", filepath.ToSlash(test))
+		if data["Denies"] == true {
+			c.Warn("Its tests are skipped while the policy refuses everyone: write the policy, then remove `t.Skip`.")
+		}
 		for _, factory := range slices.Compact([]string{"User", modelName}) {
 			if !declares(filepath.Join(base, "database", "factories"), factory) {
 				c.Warnf("`%s` creates its %s records with `factories.%s`: give %s a factory before you run it.", filepath.ToSlash(test), factory, factory, factory)

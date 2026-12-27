@@ -13,8 +13,6 @@ use Halogen\Eloquent\Column;
 use Halogen\Eloquent\Columns;
 use Halogen\Eloquent\Relation;
 use Halogen\Form\Form;
-use Halogen\Form\Textarea;
-use Halogen\Form\TextInput;
 use Halogen\RelationManager;
 use Halogen\Schema\Color;
 use Halogen\Schema\Icon;
@@ -55,12 +53,10 @@ final class StaffReviews extends RelationManager
         return $awaiting === 0 ? null : new NavigationBadge((string) $awaiting, Color::Warning, __('Awaiting review'));
     }
 
+    // A row opens the draft as its View page shows it, and the manager writes no post.
     public function form(Columns $post): Form
     {
-        return Form::make([
-            TextInput::make($post->title)->required()->maxLength(255),
-            Textarea::make($post->excerpt)->rows(3),
-        ]);
+        return Form::make([]);
     }
 
     public function table(Columns $post): Table

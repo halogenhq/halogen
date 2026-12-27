@@ -10,6 +10,7 @@ import (
 	"go.laravel.com/model"
 
 	"halogenhq.dev/halogen/internal/bind"
+	"halogenhq.dev/halogen/internal/rows"
 )
 
 // Only WithCountWhere accepts a constraint. Use the same subquery for a count's value and order.
@@ -22,13 +23,33 @@ func (r *resource) aggregateQueries(ctx context.Context, aggregates []bind.Aggre
 	for _, a := range aggregates {
 		rel := a.Relation
 		related, ok := panel.resourceOf(modelOf(rel.Related))
-		if !ok || !related.hasSoftDeletes() {
+		if !ok || !related.hasSoftDeletes() && !r.countsTenants(related) {
 			continue
 		}
-		rows, key := related.aggregateRows(rel.Scope)
-		filtered[a.Field.Column] = r.aggregateOf(ctx, a, rows, key)
+		counted := r.countedRows(ctx, related, related.model.Scoped(related.model.Query(), rel.Scope))
+		filtered[a.Field.Column] = r.aggregateOf(ctx, a, counted.Select().Reorder(), related.resolved.keyColumn)
 	}
 	return filtered
+}
+
+// A record that several tenants reach may relate records of each of them. A tenant's own relates no other's.
+func (r *resource) countsTenants(related *resource) bool {
+	return related.resolved.ownedBy != nil && r.spansTenants()
+}
+
+// countedRows keeps of query, over the records of related, those that a total in r's list counts: out of the trash,
+// and the current tenant's.
+func (r *resource) countedRows(ctx context.Context, related *resource, query rows.Rows) rows.Rows {
+	query = related.untrashed(query)
+	if !r.countsTenants(related) {
+		return query
+	}
+	current, ok := tenantOf(ctx)
+	if !ok {
+		return query.WhereRaw("1 = 0")
+	}
+
+	return related.tenantScope(query, current.Key)
 }
 
 func (r *resource) aggregateOf(ctx context.Context, a bind.Aggregate, rows *db.Query, key string) *db.Query {
@@ -119,10 +140,6 @@ func (r *resource) entryAggregates(ctx context.Context, records []any, aggregate
 	}
 
 	return nil
-}
-
-func (r *resource) aggregateRows(scope string) (*db.Query, string) {
-	return r.untrashed(r.model.Scoped(r.model.Query(), scope)).Select().Reorder(), r.resolved.keyColumn
 }
 
 // One query fills the page's aggregate fields with their declared Go types.

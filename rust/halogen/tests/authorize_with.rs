@@ -5,7 +5,7 @@
 //! whose `true` restricts the user is its policy's alone, which no hook lifts.
 
 use halogen::accounts::MultiFactorAuthentication;
-use halogen::custom::CustomPage;
+use halogen::custom::{CustomPage, PageHandler, PageHandlers};
 use halogen::export::ExportAction;
 use halogen::form::{Form, TextInput};
 use halogen::i18n::Label;
@@ -15,7 +15,8 @@ use halogen::table::{Table, TextColumn};
 use halogen::testing::FixtureNotification;
 use halogen::testing::prelude::*;
 use halogen::testing::{FakeMultiFactorAuthenticationProvider, PassesMultiFactorChallenges};
-use halogen::{AbilitySubject, AssetModule, Page, Panel, PanelPage, PolicyAbility, ability, any_user};
+use halogen::widgets::Widgets;
+use halogen::{AbilitySubject, AssetModule, Dashboard, Page, Panel, PanelPage, PolicyAbility, ability, any_user};
 use laravel::auth::{Access, policy};
 use laravel::model::{HasMany, model};
 use laravel::testing::prelude::*;
@@ -405,4 +406,99 @@ async fn a_hook_that_denies_a_restriction_leaves_it_in_place(app: Application) {
             "VenuePolicy::delete"
         ]
     );
+}
+
+/// A custom page and a dashboard whose checks have no name, and a handler of the page.
+struct NoticePage;
+
+impl PanelPage for NoticePage {
+    type User = User;
+    const SLUG: &'static str = "notice";
+
+    fn title() -> Label {
+        "Notice".into()
+    }
+}
+
+impl CustomPage for NoticePage {
+    type Props = ();
+    type Query = ();
+
+    const COMPONENT: &'static str = "Reports";
+
+    async fn authorize(_user: &User) -> laravel::Result<Access> {
+        Ok(Access::allow())
+    }
+
+    async fn props(_user: &User, _query: ()) -> laravel::Result<()> {
+        Ok(())
+    }
+
+    fn handlers(handlers: PageHandlers<Self>) -> PageHandlers<Self> {
+        handlers.add::<PinNotice>()
+    }
+}
+
+struct PinNotice;
+
+#[laravel::input]
+#[validate(authenticated)]
+struct Pin {
+    #[validate(required)]
+    title: String,
+}
+
+impl PageHandler<NoticePage> for PinNotice {
+    const NAME: &'static str = "pin";
+    type Input = Pin;
+    type Output = String;
+
+    async fn handle(_user: &User, input: Pin) -> laravel::Result<String> {
+        Ok(input.title)
+    }
+}
+
+struct Figures;
+
+impl PanelPage for Figures {
+    type User = User;
+    const SLUG: &'static str = "figures";
+
+    fn title() -> Label {
+        "Figures".into()
+    }
+}
+
+impl Dashboard for Figures {
+    type Filters = ();
+
+    async fn authorize(_user: &User) -> laravel::Result<Access> {
+        Ok(Access::allow())
+    }
+
+    fn widgets(widgets: Widgets<User>) -> Widgets<User> {
+        widgets
+    }
+}
+
+#[laravel::test]
+async fn the_doctor_names_the_checks_that_no_hook_answers() {
+    let app = support::create(panel().custom_page::<NoticePage>().dashboard::<Figures>());
+
+    // A check may mean to run alone, so none of them is a problem.
+    let doctor = app.command("halogen:doctor --strict").await;
+    doctor.assert_successful();
+
+    for unnamed in [
+        "the page `notice`",
+        "a handler of the page `notice`",
+        "the page `figures`",
+    ] {
+        assert!(
+            doctor.output().lines().any(|line| line.trim() == unnamed),
+            "{unnamed}: {}",
+            doctor.output()
+        );
+    }
+    assert!(!doctor.output().contains("the page `desk`"), "{}", doctor.output());
 }

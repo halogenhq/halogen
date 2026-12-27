@@ -32,6 +32,7 @@ impl CustomPage for {{ page }} {
     type Query = ();
 
     const COMPONENT: &'static str = "{{ name }}";
+    const OWNER: &'static str = "{{ page }}";
 
     fn authorize(user: &User) -> impl Future<Output = laravel::Result<Access>> + Send {
         Ability::check(AdminPolicy::view_panel, Some(user), ())

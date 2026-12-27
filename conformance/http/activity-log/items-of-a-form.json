@@ -8,6 +8,17 @@
             "response": { "status": 200, "component": "Halogen/Resources/View", "props": { "hasActivity": true, "$etc": true } }
         },
         {
+            "request": { "method": "GET", "path": "/admin/forge/meetups/7/edit" },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Edit",
+                "props": {
+                    "record": { "starts_at": { "$capture": "starts" }, "ends_at": { "$capture": "ends" }, "$etc": true },
+                    "$etc": true
+                }
+            }
+        },
+        {
             "request": {
                 "method": "PATCH",
                 "path": "/admin/forge/meetups/7",
@@ -15,8 +26,8 @@
                 "from": "/admin/forge/meetups/7/edit",
                 "json": {
                     "title": "Year-end editors' social",
-                    "starts_at": "2027-01-16T11:00:00Z",
-                    "ends_at": "2027-01-16T14:00:00Z",
+                    "starts_at": "{starts}",
+                    "ends_at": "{ends}",
                     "capacity": 120,
                     "reserved_seats": 10,
                     "agenda_items": [
@@ -48,8 +59,8 @@
                 "from": "/admin/forge/meetups/7/edit",
                 "json": {
                     "title": "Year-end editors' social",
-                    "starts_at": "2027-01-16T11:00:00Z",
-                    "ends_at": "2027-01-16T14:00:00Z",
+                    "starts_at": "{starts}",
+                    "ends_at": "{ends}",
                     "capacity": 120,
                     "reserved_seats": 10,
                     "agenda_items": [
@@ -114,8 +125,8 @@
                 "from": "/admin/forge/meetups/7/edit",
                 "json": {
                     "title": "Year-end editors' social",
-                    "starts_at": "2027-01-16T11:00:00Z",
-                    "ends_at": "2027-01-16T14:00:00Z",
+                    "starts_at": "{starts}",
+                    "ends_at": "{ends}",
                     "capacity": 120,
                     "reserved_seats": 10,
                     "agenda_items": [

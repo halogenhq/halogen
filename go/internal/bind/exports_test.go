@@ -245,3 +245,27 @@ func TestAnAmountInItsRecordsCurrencyIsFollowedByItsCode(t *testing.T) {
 		}
 	}
 }
+
+func TestAnAmountInMinorUnitsIsDividedByItsOwnCurrencys(t *testing.T) {
+	minor := func(currency *string, places *int) *schema.NumberFormat {
+		return &schema.NumberFormat{MinorUnits: new(true), Currency: currency, DecimalPlaces: places}
+	}
+	for _, c := range []struct {
+		numeric *schema.NumberFormat
+		own     string
+		want    string
+	}{
+		{minor(nil, nil), "USD", "5.00 USD"},
+		{minor(nil, nil), "JPY", "500 JPY"},
+		{minor(nil, nil), "KWD", "0.500 KWD"},
+		{minor(nil, nil), "", "500"},
+		{minor(new("EUR"), nil), "", "5.00"},
+		{minor(new("EUR"), new(0)), "", "5"},
+		{minor(new("EUR"), nil), "VND", "500 VND"},
+	} {
+		cells := cellReader{text: &schema.TextColumn{TextFormat: schema.TextFormat{Numeric: c.numeric}}}
+		if got := cells.item(jsontext.Value("500"), time.UTC, ", ", c.own); got != c.want {
+			t.Errorf("500 in %q shows as %q, not %q", c.own, got, c.want)
+		}
+	}
+}
