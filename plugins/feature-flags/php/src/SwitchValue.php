@@ -8,7 +8,6 @@ use Halogen\Action\Action;
 use Halogen\Action\ActionChange;
 use Halogen\Action\ActionResult;
 use Halogen\Action\Definition;
-use Illuminate\Validation\ValidationException;
 use Laravel\Pennant\Feature;
 use Laravel\Pennant\GlobalScope;
 
@@ -48,7 +47,7 @@ abstract class SwitchValue extends Action
         $holder = $isApplication ? null : $this->holders->named(collect([$value->scope]))[$value->scope] ?? null;
         $scope = $isApplication ? new GlobalScope : ($holder === null ? null : $this->holders->record($holder));
         if ($scope === null) {
-            throw ValidationException::withMessages(['holder' => __('The record is gone.')]);
+            return ActionResult::danger(__('The record is gone.'));
         }
         $this->state() === null ? Feature::for($scope)->forget($value->flag) : Feature::for($scope)->activate($value->flag, $this->state() === FlagState::On);
         $this->changed(ActionChange::make('value', $value->flag, $value->state->label(), $this->state()?->label()));
