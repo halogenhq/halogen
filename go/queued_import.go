@@ -1,6 +1,7 @@
 package halogen
 
 import (
+	"cmp"
 	"context"
 	"encoding/json/v2"
 	"fmt"
@@ -360,7 +361,8 @@ func (im *queuedImport) tellEnd(ctx context.Context, end ImportEnd) {
 		laravel.Report(ctx, err)
 		return
 	}
-	dispatch(context.WithValue(ctx, panelKey{}, p), ImportEnded{Panel: p.path, Resource: im.Slug, Actor: im.Origin.Owner, End: end, Written: written, Refused: refused})
+	ctx = context.WithValue(context.WithValue(ctx, panelKey{}, p), loggedResourceKey{}, loggedResource{im.Slug, cmp.Or(im.LogName, im.Slug)})
+	dispatch(ctx, ImportEnded{Panel: p.path, Resource: im.Slug, Actor: im.Origin.Owner, End: end, Written: written, Refused: refused})
 }
 
 // A chunk that a cancelled or failed run left has no result.

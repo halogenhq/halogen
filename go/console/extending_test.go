@@ -468,13 +468,13 @@ func TestTheResourcesAndActionsThatTheGeneratorsWriteCompile(t *testing.T) {
 
 	client.Command("halogen:install --renderer react").AssertSuccessful()
 	client.Command("make:halogen-action Publish --model BlogPost").AssertSuccessful().
-		AssertErrorOutputContains("`UpdateBlogPost` lets nobody in yet: write its rule.")
+		AssertErrorOutputContains("Nobody passes `UpdateBlogPost` until you write the rules.")
 	assertHolds(t, read(t, base, "policies/blog_post.go"), `return auth.Deny("Nobody may change blog posts yet.")`)
 	client.Command("make:halogen-action ArchiveSelected --model BlogPost --bulk --input").AssertSuccessful().
 		AssertErrorOutputMissing("policies/")
 	client.Command("make:halogen-action RebuildIndex --page Reports --input").AssertSuccessful()
 	client.Command("make:halogen-resource BlogPost --view").AssertSuccessful().
-		AssertErrorOutputContains("`ViewAnyBlogPost`, `CreateBlogPost`, `DeleteBlogPost`, `ViewBlogPost` let every panel user in")
+		AssertErrorOutputContains("Nobody passes `ViewAnyBlogPost`, `CreateBlogPost`, `DeleteBlogPost`, `ViewBlogPost` until you write the rules.")
 	client.Command("make:halogen-resource Tag").AssertSuccessful().
 		AssertErrorOutputContains("Policy written to `policies/tag.go`.")
 	client.Command("make:halogen-resource ABTest").AssertSuccessful().

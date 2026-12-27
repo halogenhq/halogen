@@ -2,7 +2,7 @@
 
 {{ uses }}
 
-#[laravel::test]
+#[laravel::test]{{ ignored }}
 async fn the_{{ records }}_list_opens(app: Application) -> laravel::Result<()> {
     let user = {{ user }}::factory().create().await?;
     {{ model }}::factory().create().await?;

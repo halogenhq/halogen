@@ -3,6 +3,8 @@ package backup_test
 import (
 	"cmp"
 	"context"
+	"crypto/hmac"
+	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json/v2"
 	"errors"
@@ -69,6 +71,8 @@ const (
 	newer = "2020-01-02-00-00-00.zip"
 	// Past what storage.Get reads into memory.
 	large = 4 * storage.MaxGet
+
+	appKey = "base64:aGFsb2dlbi1iYWNrdXAtdGVzdC1rZXktMzItYnl0ZXM="
 )
 
 func everyone() auth.Ability[user] {
@@ -128,7 +132,7 @@ func newApp(t *testing.T, configure ...func(*spatie.Config)) *laraveltest.Client
 			cfg.Filesystems.Disks["broken"] = config.LocalDisk{Root: filepath.Join(files, "notes.txt")}
 		},
 	},
-		laraveltest.Env(map[string]string{"DATABASE_URL": cmp.Or(os.Getenv("DATABASE_URL"), "sqlite::memory:")}),
+		laraveltest.Env(map[string]string{"APP_KEY": appKey, "DATABASE_URL": cmp.Or(os.Getenv("DATABASE_URL"), "sqlite::memory:")}),
 		laraveltest.RefreshDatabase,
 	)
 	for _, member := range []user{ada, bao, eve} {
@@ -152,13 +156,14 @@ func newApp(t *testing.T, configure ...func(*spatie.Config)) *laraveltest.Client
 	return client
 }
 
-func key(name string) string {
-	var id strings.Builder
-	for _, b := range []byte("backups:shop/" + name) {
-		id.WriteString(strconv.FormatInt(int64(b)+0x100, 16)[1:])
-	}
+// key returns the ID of the archive name of the disk backups.
+func key(name string) string { return keyOn("backups", name) }
 
-	return id.String()
+func keyOn(disk, name string) string {
+	mac := hmac.New(sha256.New, []byte(appKey))
+	mac.Write([]byte(disk + ":shop/" + name))
+
+	return hex.EncodeToString(mac.Sum(nil))
 }
 
 func record(name string) string { return "/admin/backups/" + key(name) }
@@ -292,7 +297,7 @@ func TestADownloadStreamsTheArchiveBehindItsAbilityAndThePassword(t *testing.T) 
 	if got := len(file.Body); got != large {
 		t.Errorf("the download has %d bytes", got)
 	}
-	halogentest.CallAction(confirmed.Client, "/admin/backups/6574632f706173737764", "download-archive", nil).AssertNotFound()
+	halogentest.CallAction(confirmed.Client, "/admin/backups/"+hex.EncodeToString([]byte("backups:shop/"+newer)), "download-archive", nil).AssertNotFound()
 }
 
 // The application's configuration has no disk of the name "cold".
@@ -302,7 +307,7 @@ func TestADiskThatResolveDiskMakesDownloadsAndDeletes(t *testing.T) {
 		cfg.ResolveDisk = func(context.Context, string) (spatie.Disk, error) { return storage.Use("backups"), nil }
 	})
 	cold := func(name string) string {
-		return "/admin/backups/" + hex.EncodeToString([]byte("cold:shop/"+name))
+		return "/admin/backups/" + keyOn("cold", name)
 	}
 	confirmed := halogentest.WithPasswordConfirmed(client.ActingAs(&ada), &ada)
 	started := halogentest.CallAction(confirmed.WithHeader("X-Inertia", "true").Client, cold(older), "download-archive", nil)

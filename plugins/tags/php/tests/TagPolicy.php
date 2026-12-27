@@ -15,7 +15,7 @@ final class TagPolicy
 
     public function create(Member $user): bool
     {
-        return $user->name === 'Ada';
+        return in_array($user->name, ['Ada', 'Cleo'], true);
     }
 
     public function update(Member $user, Tag $tag): bool

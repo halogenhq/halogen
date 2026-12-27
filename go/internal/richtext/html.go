@@ -104,8 +104,27 @@ func SanitizeHTML(content string, rules *Rules) string {
 		rules = defaultRules
 	}
 
-	return settle(rules.policyOf().Sanitize(content), rules)
+	return settle(balance(rules.policyOf().Sanitize(content)), rules)
 }
+
+// The policy filters one tag at a time, so a parse of what it keeps closes and nests the elements as a browser would.
+// The parser refuses elements nested hundreds deep, whose text alone stays.
+func balance(content string) string {
+	nodes, err := html.ParseFragment(strings.NewReader(content), &html.Node{Type: html.ElementNode, DataAtom: atom.Div, Data: "div"})
+	if err != nil {
+		return textAlone.Sanitize(content)
+	}
+	var balanced strings.Builder
+	for _, node := range nodes {
+		if err := html.Render(&balanced, node); err != nil {
+			return textAlone.Sanitize(content)
+		}
+	}
+
+	return balanced.String()
+}
+
+var textAlone = bluemonday.StrictPolicy()
 
 var defaultRules = &Rules{}
 

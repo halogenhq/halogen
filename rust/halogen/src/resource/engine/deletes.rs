@@ -46,25 +46,25 @@ pub fn deleted_twice<'a>(slug: &str) -> BoxFuture<'a, ()> {
 
 type Write<T> = Box<dyn Fn(ErasedRecord<'static>) -> BoxFuture<'static, T> + Send + Sync>;
 
-/// The writes of a resource whose records go to the trash: taking one out, and deleting it for
-/// good.
+/// The writes of a resource whose records go to the trash: putting one in, taking it out, and
+/// deleting it for good.
 pub struct Trash {
+    put: Write<()>,
     restore: Write<ErasedRecord<'static>>,
     force_delete: Write<()>,
 }
 
 impl Trash {
-    /// The writes of a model whose `restore` clears its deletion time through its setter, and whose
-    /// `force_delete` deletes the row.
+    /// The writes of a model whose `put` sets its deletion time through its setter, whose `restore`
+    /// clears it, and whose `force_delete` deletes the row.
     pub fn new<M: Send + Sync + 'static>(
+        put: fn(M) -> BoxFuture<'static, ()>,
         restore: fn(M) -> BoxFuture<'static, M>,
         force_delete: fn(M) -> BoxFuture<'static, ()>,
     ) -> Self {
         Self {
-            force_delete: Box::new(move |record| match record.downcast::<M>() {
-                Ok(record) => force_delete(record),
-                Err(error) => Box::pin(async move { Err(error) }),
-            }),
+            put: taking(put),
+            force_delete: taking(force_delete),
             restore: Box::new(move |record| {
                 let resource = record.resource().to_owned();
                 match record.downcast::<M>() {
@@ -77,6 +77,17 @@ impl Trash {
             }),
         }
     }
+
+    pub(crate) fn put(&self, record: ErasedRecord<'static>) -> BoxFuture<'static, ()> {
+        (self.put)(record)
+    }
+}
+
+fn taking<M: Send + Sync + 'static>(write: fn(M) -> BoxFuture<'static, ()>) -> Write<()> {
+    Box::new(move |record| match record.downcast::<M>() {
+        Ok(record) => write(record),
+        Err(error) => Box::pin(async move { Err(error) }),
+    })
 }
 
 impl std::fmt::Debug for Trash {

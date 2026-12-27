@@ -1,3 +1,0 @@
-kind: Fixed
-body: A field that updates others as you type runs its update even when you change another such field right after it. The updates run one after the other, each with what the one before it set.
-time: 2026-12-26T23:46:00+07:00

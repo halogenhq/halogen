@@ -72,6 +72,7 @@ type queuedImport struct {
 	ID        string         `json:"id"`
 	Origin    origin         `json:"origin"`
 	Slug      string         `json:"slug"`
+	LogName   string         `json:"logName,omitzero"`
 	Header    []string       `json:"header"`
 	Positions map[string]int `json:"positions"`
 	Rows      int            `json:"rows"`
@@ -190,6 +191,7 @@ func (r *resource) storeImport(p *panel, req *web.Request) *web.Response {
 		ID:        str.ULID(),
 		Origin:    r.originAt(req, p),
 		Slug:      slug,
+		LogName:   r.logName(),
 		Header:    rows[0],
 		Positions: positions,
 		Rows:      len(rows) - 1,
@@ -215,7 +217,7 @@ func (r *resource) storeImport(p *panel, req *web.Request) *web.Response {
 	if err := startImport(req, p, run, r.labels.In(req).NavigationLabel); err != nil {
 		return web.Fail(err)
 	}
-	dispatch(req, ImportStarted{Panel: p.path, Resource: slug, Actor: auth.ID(req), Rows: run.Rows})
+	dispatch(r.logged(req), ImportStarted{Panel: p.path, Resource: slug, Actor: auth.ID(req), Rows: run.Rows})
 	NewNotification(p.trans(req, "imports.queued.title", nil)).
 		Body(p.transChoice(req, "imports.queued.body", run.Rows)).
 		Status(schema.StatusInfo).

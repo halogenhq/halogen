@@ -235,10 +235,11 @@ async fn a_new_application_installs_the_panel_and_a_resource() {
 
     app.command("make:halogen-resource")
         .expects_question("Which model is the resource for?", "User")
+        .expects_choice("Who may view, create, update and delete users?", false)
         .await
         .assert_successful()
         .assert_error_output_contains("Created src/admin/resources/users.rs.")
-        .assert_error_output_contains("lets every panel user view, create, edit and delete every user");
+        .assert_error_output_contains("refuses everyone until you say who may view, create, update and delete users");
     let resource = skeleton.read("src/admin/resources/users.rs");
     assert!(
         resource.contains("TextInput::new(User::email).email().required()"),

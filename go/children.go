@@ -126,7 +126,19 @@ func (r *resource) childRows(children *bind.Children) rows.Rows {
 }
 
 func (r *resource) childrenOf(children *bind.Children, record any) rows.Rows {
-	query := r.childRows(children)
+	return r.heldBy(children, record, r.childRows(children))
+}
+
+func (r *resource) hasChildInTrash(ctx context.Context, children *bind.Children, record any) (bool, error) {
+	if !r.hasSoftDeletes() {
+		return false, nil
+	}
+	inTrash := r.model.Scoped(r.model.Query(), children.Relation.Scope).WhereNotNull(r.trash.column)
+
+	return r.heldBy(children, record, inTrash).Exists(ctx)
+}
+
+func (r *resource) heldBy(children *bind.Children, record any, query rows.Rows) rows.Rows {
 	key := reflect.ValueOf(record).Elem().FieldByIndex(children.Local.Index)
 	if key.Kind() == reflect.Pointer && key.IsNil() {
 		return query.WhereRaw("1 = 0")

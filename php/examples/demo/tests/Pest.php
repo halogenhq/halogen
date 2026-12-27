@@ -51,14 +51,6 @@ function formOf(string $path, array $changes = []): array
     return [...$record, ...$changes];
 }
 
-/** What a list's lazy columns load after it, by record. */
-function lazyStates(string $path): mixed
-{
-    $version = get($path)->assertOk()->inertiaPage()['version'] ?? null;
-
-    return get($path, ['X-Inertia' => 'true', 'X-Inertia-Version' => is_string($version) ? $version : '', 'X-Inertia-Partial-Component' => 'Halogen/Resources/Index', 'X-Inertia-Partial-Data' => 'lazyStates'])->assertOk()->json('props.lazyStates');
-}
-
 /** @return array<string, mixed> */
 function meetupForm(Meetup $meetup): array
 {
@@ -69,4 +61,12 @@ function meetupForm(Meetup $meetup): array
         'capacity' => $meetup->capacity,
         'reserved_seats' => $meetup->reserved_seats,
     ];
+}
+
+/** What a list's lazy columns load after it, by record. */
+function lazyStates(string $path): mixed
+{
+    $version = get($path)->assertOk()->inertiaPage()['version'] ?? null;
+
+    return get($path, ['X-Inertia' => 'true', 'X-Inertia-Version' => is_string($version) ? $version : '', 'X-Inertia-Partial-Component' => 'Halogen/Resources/Index', 'X-Inertia-Partial-Data' => 'lazyStates'])->assertOk()->json('props.lazyStates');
 }

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Models;
 
+use App\Admin\PersonaRoles;
 use Halogen\Tenancy\HasCurrentTenantLabel;
 use Halogen\Tenancy\HasTenantAvatar;
 use Halogen\Tenancy\Tenant;
@@ -15,6 +16,11 @@ use Illuminate\Support\Facades\Storage;
 #[RouteKey('slug')]
 final class Publication extends Model implements HasCurrentTenantLabel, HasTenantAvatar, Tenant
 {
+    protected static function booted(): void
+    {
+        self::created(fn (Publication $title) => app(PersonaRoles::class)->open($title));
+    }
+
     public function tenantName(): string
     {
         return $this->name;

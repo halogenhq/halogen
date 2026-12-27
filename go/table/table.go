@@ -571,7 +571,7 @@ func (t *Table) bindTable(probe *bind.Probe, title string) (bind.Table, error) {
 	table.Nullable, table.Text, table.Enums = bind.Columns(probe.Type())
 	problems := slices.Clone(t.problems)
 	labels, err := t.labels()
-	problems = append(problems, err)
+	problems = append(problems, err, t.readOnlyFor.Problem("the table's ReadOnlyFor"))
 	table.Labels = labels
 	var columns []bound
 	var hidden []string

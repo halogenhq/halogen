@@ -21,7 +21,7 @@ use crate::icon_nodes;
 use crate::macro_support::hooked;
 use crate::navigation::Badge;
 use crate::page::{AnyPage, Navigation, PanelPage, navigation};
-use crate::panel::{AbilityList, AnyPanel, Decider};
+use crate::panel::{AbilityList, AnyPanel};
 use crate::resource::BoxFuture;
 use crate::schema::{self, Columns, Version};
 use crate::widgets::{Location, WidgetConfiguration, Widgets, filters, props};
@@ -420,8 +420,7 @@ impl<D: Dashboard> AnyPage<D::User> for RegisteredDashboard<D> {
     }
 
     fn abilities<'p>(&'p self, list: &mut AbilityList<'p, D::User>) {
-        let decider = Some(Decider::Type(TypeId::of::<D>()));
-        list.user(self.ability(), decider, move |user| self.can_access(user));
+        list.own("", self.ability(), TypeId::of::<D>(), move |user| self.can_access(user));
         self.filters.list_abilities(list);
         for widget in &self.widgets {
             widget.list_abilities(list);

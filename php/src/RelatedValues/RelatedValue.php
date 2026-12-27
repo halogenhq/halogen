@@ -74,6 +74,16 @@ abstract class RelatedValue
         return null;
     }
 
+    /**
+     * The abilities that the value asks `Check::allows()` for, each with its model, which the panel lists among its own.
+     *
+     * @return list<array{string, class-string<Model>}>
+     */
+    public function abilities(): array
+    {
+        return [];
+    }
+
     /** @return list<string> What is wrong with the value's settings, which stops the application as it starts. */
     public function problems(): array
     {

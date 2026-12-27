@@ -108,7 +108,8 @@ func (t *Table) SearchOnBlur() *Table {
 // order's number typed whole or any part of its notes. The table shows its
 // search input without a searchable column, so word its placeholder for
 // what search looks in. It runs on the server, over the resource's model M
-// and its user U, which the panel checks at boot.
+// and its user U, which the panel checks at boot. A guest's search finds
+// nothing.
 func (t *Table) SearchFunc[M, U any](search func(ctx context.Context, query *model.Builder[M], user *U, search string) (*model.Builder[M], error)) *Table {
 	t.searchQuery = bind.ValuedQueryOf(search)
 

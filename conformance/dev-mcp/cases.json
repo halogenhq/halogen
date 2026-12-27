@@ -427,6 +427,10 @@
                     ]
                 },
                 "problems": 0
+            },
+            "rust": {
+                "replace": { "/answer/panels/$contains/0/unnamed": ["the home dashboard"] },
+                "note": "A Rust dashboard names its own `authorize` with an `OWNER`, and the home dashboard of The Forge, which every staff member opens, has none."
             }
         },
         {

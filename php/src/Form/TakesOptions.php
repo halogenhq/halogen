@@ -297,7 +297,7 @@ trait TakesOptions
 
         $problems = array_keys(array_filter([
             'needs a column that the model casts to a backed enum.' => $this->isEnum && $enum === null,
-            'offers nothing: call `options()`.' => ! $this->isEnum && $values === [],
+            'offers nothing: call `options()`.' => ! $this->isEnum && $this->options === null && $values === [],
             'chooses yes or no: drop `options()`.' => $this->isBoolean && $this->options !== null,
             "needs a list from the model: cast it to 'array'." => $this->isMultiple() && ! ModelCast::isJson($this->cast()),
             'offers '.self::quoted($wrong).", which the model's cast can't hold." => $wrong !== [],

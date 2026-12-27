@@ -47,6 +47,47 @@ func TestHTMLKeepsOnlyWhatTheEditorWrites(t *testing.T) {
 	}
 }
 
+func TestHTMLNestsItsElementsAsABrowserDoes(t *testing.T) {
+	for given, want := range map[string]string{
+		`</div></div><p>out</p>`:          `<p>out</p>`,
+		`<div><p>a</p></div></div>b`:      `<div><p>a</p></div>b`,
+		`<p><strong>a`:                    `<p><strong>a</strong></p>`,
+		`<p><strong><em>a</strong>b</em>`: `<p><strong><em>a</em></strong><em>b</em></p>`,
+		`<table><tbody><tr><td>a`:         `<table><tbody><tr><td>a</td></tr></tbody></table>`,
+		`<div data-config="{}"><div>gone</div></div></div><p>kept</p>`:                  `<p>kept</p>`,
+		strings.Repeat("<div>", 600) + "deep &lt;b&gt;" + strings.Repeat("</div>", 600): `deep &lt;b&gt;`,
+	} {
+		got := SanitizeHTML(given, nil)
+		if got != want {
+			t.Errorf("%.80s\n got %.200s\nwant %s", given, got, want)
+		}
+		if again := SanitizeHTML(got, nil); again != got {
+			t.Errorf("%.80s\n got %.200s\n then %.200s", given, got, again)
+		}
+	}
+}
+
+func TestHTMLThatTheEditorWroteComesOutAsItWas(t *testing.T) {
+	for _, written := range []string{
+		`<p></p>`,
+		`<p>a<br></p><hr><p style="text-align:center">b</p>`,
+		`<h1>a</h1><blockquote><p>b</p><blockquote><p>c</p></blockquote></blockquote>`,
+		`<ul><li><p>a</p><ol start="3"><li><p>b</p></li></ol></li></ul>`,
+		"<pre><code>a &lt; b\n\n  c</code></pre>",
+		`<p><a href="/a?b=1&amp;c=2" rel="noopener noreferrer nofollow"><strong><em><u><s>a</s></u></em></strong></a><sub>b</sub><sup>c</sup></p>`,
+		`<p>a<img src="/a.png" alt="A &amp; &quot;B&quot;" width="10" height="20">b</p>`,
+		`<table style="min-width:50px"><colgroup><col style="min-width:25px"><col style="width:25px"></colgroup><tbody><tr><th colspan="1" rowspan="1"><p>a</p></th><td colspan="1" rowspan="1" colwidth="25"><p>b</p></td></tr></tbody></table>`,
+		`<details><summary>a</summary><div data-type="detailsContent"><p>b</p><details><summary>c</summary><div data-type="detailsContent"><p>d</p></div></details></div></details>`,
+		`<div data-type="grid" data-cols="2"><div data-type="gridColumn"><p>a</p></div><div data-type="gridColumn"><p>b</p></div></div><div class="lead"><p>c</p></div>`,
+		"<table>\n<thead>\n<tr>\n<th>a</th>\n</tr>\n</thead>\n<tbody>\n<tr>\n<td>b</td>\n</tr>\n</tbody>\n</table>\n",
+		`plain &amp; <strong>bold</strong>&nbsp;text`,
+	} {
+		if got := SanitizeHTML(written, nil); got != written {
+			t.Errorf("wrote %s\n  got %s", written, got)
+		}
+	}
+}
+
 func TestHTMLKeepsTheNodesTheRulesDeclare(t *testing.T) {
 	rules := &Rules{Colors: []string{"brand"}, Schemes: []string{"ftp"}, Blocks: []Block{card{}}, Mentions: true, MergeTags: []string{"first_name"}}
 	for given, want := range map[string]string{

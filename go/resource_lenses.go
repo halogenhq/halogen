@@ -205,6 +205,9 @@ func (r *resource) bootLenses(declared resource) []error {
 		if strings.TrimSpace(lens.label) == "" {
 			refuse(errors.New("it has an empty label: give it one with Label, or drop Label to keep its name's"))
 		}
+		if err := lens.narrowed.Problem("its"); err != nil {
+			refuse(err)
+		}
 		list := declared
 		list.site, list.lens, list.resolved.lensOf, list.table = lens.site, lens, r, lens.table
 		list.managers, list.subNavigation, list.widgets = nil, nil, resourceWidgets{}

@@ -1,3 +1,0 @@
-kind: Fixed
-body: 'In Go, `halogen:prune` deletes the other stale files when one can''t be deleted, and counts those that it deleted.'
-time: 2026-12-27T02:26:00+07:00

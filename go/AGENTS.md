@@ -43,7 +43,7 @@ A pull request runs the tests on PostgreSQL, and Shop's on SQLite too. The night
 
 - **Find the framework's docs** for the resolved version, beside the module source, with `.agents/skills/writing-laravel-go-apps/scripts/docs-path.sh`.
 - **Never use `go.laravel.com/internal/...`, `//go:linkname` or reflection into unexported fields.** They reach the framework's internals.
-- **Pin Laravel in `go.mod`.** `main` builds on `v0.6.0`.
+- **Pin Laravel in `go.mod`.** `main` builds on `v0.7.0`.
 - **Mount the panel with `app.Bare`.** It carries Halogen's own middleware stack.
 - **Leave the database driver to `laravel.Options.Drivers`** in the host. Branch on the connection's dialect.
 
@@ -77,4 +77,4 @@ A pull request runs the tests on PostgreSQL, and Shop's on SQLite too. The night
 
 Load `writing-halogen-go-packages` for work in the module: the panel, its stack, accounts, resources, builders, renderer and test kit.
 
-`.agents/skills` copies the skills of `laravel/go`'s `v0.6.0`, `373487487cd885b1555d9a44d382d8e4964d277e`: `writing-laravel-go-apps`, `testing-laravel-go-apps`, `upgrading-laravel-go`, `ai-sdk`, `database-and-models`, `validation-and-input`, `auth-and-authorization`, `inertia-frontend` and `queues-and-workflows`.
+`.agents/skills` copies the skills of `laravel/go`'s `v0.7.0`, `18fecaf2fbb700cb649cdd4cb9f738cc797e3316`: `writing-laravel-go-apps`, `testing-laravel-go-apps`, `upgrading-laravel-go`, `ai-sdk`, `database-and-models`, `validation-and-input`, `auth-and-authorization`, `inertia-frontend` and `queues-and-workflows`.
