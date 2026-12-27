@@ -196,6 +196,10 @@ A customer without orders has a sum of 0, and sorts as 0. They have no average a
 
 To sort, the database works out the total of every record that matches, not only of those on the page. On a large table, add an index to the column that links the records, such as `customer_id` on the orders.
 
+:::rust
+On SQLite, sorting by a sum, an average, or a largest or smallest value gets slow if the related resource has [soft deletes](../resources/deleting-records.md) and the list has thousands of records. An index doesn't help there. Leave the column unsorted, or store the total in a column of the customer and sort by that one. A count stays fast.
+:::
+
 A table with [cursor pagination](sorting-and-pagination.md#keep-a-cursor-stable) can't sort by a total. No table can sort by an existence check, or search by a total.
 
 To compare a total with a goal, you may show it as a [bar](progress-column.md).
