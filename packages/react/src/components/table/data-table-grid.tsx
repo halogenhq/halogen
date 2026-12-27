@@ -35,6 +35,7 @@ import {
     useId,
     useMemo,
     useRef,
+    useState,
     type ComponentProps,
     type MouseEvent as ReactMouseEvent,
     type ReactNode,
@@ -591,12 +592,19 @@ type RecordTableRowProps = {
 // loading or a poll leaves the rows of the records that stay. TanStack builds `row` anew with each visit's records, and
 // its cells show what `state` and `cellLayout` hold. Only what shows the selection renders with it.
 const RecordTableRow = memo(
-    function RecordTableRow({ row, state, index, cellLayout }: RecordTableRowProps) {
+    function RecordTableRow({ row, state: next, index, cellLayout }: RecordTableRowProps) {
         const rows = use(RowsContext)!;
+        // A branch that opens or closes moves the rows after it, whose cells stay as they are.
+        const [state, setState] = useState(next);
+        if (!sameRow(state, next)) setState(next);
         const tint = rows.tint(state.record, index);
+        const pinnedTint = rows.tint(state.record, index, 'pinned');
         const expansion = rows.expansion(state);
         const click = (event: ReactMouseEvent<HTMLElement>) => rows.click(event, state);
-        const cells = rowCells(row.getVisibleCells(), rows.tint(state.record, index, 'pinned'), cellLayout);
+        const cells = useMemo(
+            () => rowCells(row.getVisibleCells(), pinnedTint, cellLayout),
+            [row, pinnedTint, cellLayout],
+        );
         return (
             <RowContext value={state}>
                 <WithSnapshot source={rows.selection} select={({ keys }) => keys.has(state.key)}>
