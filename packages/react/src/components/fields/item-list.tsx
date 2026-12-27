@@ -3,12 +3,13 @@ import type { ListAbilities } from '@halogenhq/core/list-fields';
 import { inOrder } from '@halogenhq/core/sortable';
 import type { FormDataConvertible } from '@inertiajs/core';
 import { renderElement, type PartProps } from '@ui-sdk/react/primitive';
-import { ArrowDownIcon, ArrowUpIcon, CopyIcon, PlusIcon, Trash2Icon } from 'lucide-react';
+import { CopyIcon, PlusIcon, Trash2Icon } from 'lucide-react';
 import { useState, type CSSProperties, type ReactElement, type ReactNode } from 'react';
 import { FormActionTrigger } from '@/components/fields/form-action-trigger';
 import { useShownActions } from '@/components/fields/form-actions';
 import { ItemButton } from '@/components/fields/item-button';
-import { SortableItem, SortableList } from '@/components/fields/sortable';
+import { MovesMenu, SortableMoves } from '@/components/fields/moves-menu';
+import { SortableButtons, SortableItem, SortableList } from '@/components/fields/sortable';
 import type { FormContext, ListComponent } from '@/components/form/form-field';
 import { AlertDialogAction, AlertDialogCancel, AlertDialogContent } from '@/components/patterns/alert-dialog';
 import {
@@ -23,6 +24,7 @@ import { useFormSelector } from '@/hooks/use-form-store';
 import { useItemFocus } from '@/hooks/use-item-focus';
 import { useOfferBack } from '@/hooks/use-offer-back';
 import { body } from '@/lib/body';
+import { cn } from '@/lib/cn';
 import { useTranslator } from '@/lib/i18n';
 
 export type ListFieldProps<Name extends ListComponent['component']> = {
@@ -34,7 +36,6 @@ export type ListFieldProps<Name extends ListComponent['component']> = {
 };
 
 export type ListEdits<T> = {
-    move: (index: number, to: number) => void;
     // Answers the item's key.
     insert: (index: number, item: T) => string;
     // `heading` names the item in the toast that offers it back.
@@ -61,7 +62,6 @@ function listEdits<T extends FormDataConvertible>(
         changeField(store, field, next);
     };
     return {
-        move: (index, to) => write(swap(items(), index, to), swap(keys, index, to)),
         insert: (index, item) => {
             const key = newKey();
             write(insert(items(), index, item), insert(keys, index, key));
@@ -167,24 +167,29 @@ export function ListItem({ value, sortable, ...props }: { value: string; sortabl
     );
 }
 
+// A table's row folds the moves into a menu, unless the rows stack or the table is wide.
+const FOLDS = { buttons: '@xl/rows:@max-5xl/rows:hidden', menu: '@max-xl/rows:hidden @5xl/rows:hidden' };
+
 export function ItemActions({
+    itemKey,
     index,
-    count,
     heading,
     can,
     edit,
     clone,
     confirm,
+    inTable = false,
     before,
 }: {
+    itemKey: string;
     index: number;
-    count: number;
     heading: string;
     can: ListAbilities;
-    edit: Pick<ListEdits<never>, 'move' | 'remove'>;
+    edit: Pick<ListEdits<never>, 'remove'>;
     // Nothing when the list takes no copy.
     clone?: () => void;
     confirm: boolean;
+    inTable?: boolean;
     // Such as a block's Edit.
     before?: ReactNode;
 }) {
@@ -193,22 +198,9 @@ export function ItemActions({
         <>
             {before}
             {can.buttons && (
-                <>
-                    <ItemButton
-                        label={t('forms.fields.repeater.move_up', { label: heading })}
-                        disabled={index === 0}
-                        onClick={() => edit.move(index, index - 1)}
-                    >
-                        <ArrowUpIcon />
-                    </ItemButton>
-                    <ItemButton
-                        label={t('forms.fields.repeater.move_down', { label: heading })}
-                        disabled={index === count - 1}
-                        onClick={() => edit.move(index, index + 1)}
-                    >
-                        <ArrowDownIcon />
-                    </ItemButton>
-                </>
+                <div className={cn('contents', inTable && FOLDS.buttons)}>
+                    <SortableButtons value={itemKey} label={heading} />
+                </div>
             )}
             {can.clone && clone && (
                 <ItemButton label={t('forms.fields.repeater.clone', { label: heading })} onClick={clone}>
@@ -217,6 +209,13 @@ export function ItemActions({
             )}
             {can.delete && (
                 <DeleteButton heading={heading} confirm={confirm} onDelete={() => edit.remove(index, heading)} />
+            )}
+            {can.buttons && inTable && (
+                <div className={FOLDS.menu}>
+                    <MovesMenu title={heading}>
+                        <SortableMoves value={itemKey} />
+                    </MovesMenu>
+                </div>
             )}
         </>
     );
@@ -311,12 +310,6 @@ export function useItemKeys(count: number) {
         return [fresh, setKeys, initial] as const;
     }
     return [keys, setKeys, initial] as const;
-}
-
-function swap<T>(list: T[], index: number, to: number) {
-    const next = [...list];
-    [next[index], next[to]] = [next[to], next[index]];
-    return next;
 }
 
 function insert<T>(list: T[], index: number, value: T) {

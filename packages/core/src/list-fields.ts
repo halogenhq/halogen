@@ -18,7 +18,7 @@ export function listAbilities(
         withoutAdding?: boolean;
         withoutDeleting?: boolean;
         withoutReordering?: boolean;
-        reorderableWithButtons?: boolean;
+        withoutReorderingButtons?: boolean;
         cloneable?: boolean;
     },
     disabled: boolean,
@@ -29,7 +29,7 @@ export function listAbilities(
         add: !disabled && !component.withoutAdding && !full,
         delete: !disabled && !component.withoutDeleting,
         reorder,
-        buttons: reorder && !!component.reorderableWithButtons,
+        buttons: reorder && !component.withoutReorderingButtons,
         clone: !disabled && !!component.cloneable && !full,
     };
 }

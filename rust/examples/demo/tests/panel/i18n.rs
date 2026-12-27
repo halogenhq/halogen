@@ -153,8 +153,8 @@ async fn a_sign_up_sheet_imported_in_vietnamese_reports_in_it(app: Application) 
         .follow_redirects()
         .await
         .assert_halogen()
-        .flash("toasts.0.title", "Đã bắt đầu nhập")
-        .flash("toasts.0.body", "1 dòng. Bạn sẽ nhận thông báo khi xong.");
+        .equals("queuedRuns.0.notification.title", "Đã nhập xong")
+        .equals("queuedRuns.0.notification.body", "Đã nhập 1 dòng.");
     // Vietnamese has no plural, so one row reads as any other count does.
     notifications.assert_database_notification_sent::<Notification>(&moderator, |notification| {
         notification.title == "Đã nhập xong" && notification.body.as_deref() == Some("Đã nhập 1 dòng.")

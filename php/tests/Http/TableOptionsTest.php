@@ -22,6 +22,7 @@ use Halogen\Tests\Fixtures\Models\User;
 use Halogen\Tests\Fixtures\Workshop\Finish;
 use Halogen\Tests\Fixtures\Workshop\MechanicResource;
 use Halogen\Tests\Fixtures\Workshop\Repair;
+use Halogen\Tests\Fixtures\Workshop\RepairTable;
 use Halogen\Tests\Fixtures\Workshop\Stage;
 use Halogen\Tests\WorkshopTestCase;
 use Illuminate\Support\Facades\Gate;
@@ -52,6 +53,19 @@ it('describes a cell, a row and where it leads from the record', function () {
         ->and($rows[$plain->id])->not->toHaveKey('$color')
         ->and($props['recordUrls'])->toBe([$paid->id => 'https://example.com/a', $plain->id => null])
         ->and($props['recordIconNodes'])->toHaveKey('check');
+});
+
+it('shows a column that a widget names and the list hides', function () {
+    repairs(fn (Columns $repair): Table => Table::make([TextColumn::make($repair->title), TextColumn::make($repair->notes)->toggleableHiddenByDefault()]));
+    $headers = ['X-Inertia' => 'true', 'X-Inertia-Version' => version('workshop'), 'X-Inertia-Partial-Component' => 'Halogen/Dashboard', 'X-Inertia-Partial-Data' => 'widget:repair-table'];
+    $shown = fn (): array => array_map(
+        fn (mixed $column): array => [data_get($column, 'name'), data_get($column, 'toggleable'), data_get($column, 'toggledHiddenByDefault')],
+        (array) data_get(get('/workshop/overview', $headers)->assertOk()->json('props'), 'widget:repair-table.resource.table.columns'),
+    );
+
+    expect($shown())->toBe([['title', false, null], ['notes', true, true]]);
+    RepairTable::$named = ['notes', 'title'];
+    expect($shown())->toBe([['notes', true, null], ['title', false, null]]);
 });
 
 it('leads the row of a widget to the modal that a simple resource opens, or else to its page', function (bool $isEdited, string $to) {

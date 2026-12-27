@@ -82,3 +82,18 @@ function timeZone(input: string, zone: string, locale: string) {
     const offset = parts.find((part) => part.type === 'timeZoneName')?.value;
     return { name: zone, offset: offset ?? zone };
 }
+
+type TimeSegment = { key: string; type: string; text: string };
+
+// The segments of a time input in runs: its digits, which read from left to right in every language, and its day period
+// with the space beside it, which stands where the page's direction has it.
+export function timeRuns<Segment extends TimeSegment>(segments: readonly Segment[]) {
+    const runs: { key: string; dir?: 'ltr'; segments: Segment[] }[] = [];
+    for (const segment of segments) {
+        const dir = segment.type === 'dayPeriod' || segment.text.trim() === '' ? undefined : 'ltr';
+        const last = runs.at(-1);
+        if (last && last.dir === dir) last.segments.push(segment);
+        else runs.push({ key: segment.key, dir, segments: [segment] });
+    }
+    return runs;
+}

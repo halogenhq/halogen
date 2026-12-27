@@ -22,8 +22,6 @@ const { items, layout } = defineProps<{
 const emit = defineEmits<{ reorder: [values: string[]]; remove: [value: string]; dismiss: [file: Pending] }>();
 const values = computed(() => items.map(({ value }) => value));
 const ordered = (order: string[]) => order.flatMap((value) => items.find((item) => item.value === value) ?? []);
-const isFirst = (item: FileItemValue) => items[0] === item;
-const isLast = (item: FileItemValue) => items.at(-1) === item;
 
 // The files hold no error of the field's, whose colour they would take.
 const classes = computed(() =>
@@ -32,13 +30,6 @@ const classes = computed(() =>
         layout === 'grid' ? 'grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4' : 'flex flex-col gap-2',
     ),
 );
-
-function move(value: string, by: number) {
-    const next = [...values.value];
-    const from = next.indexOf(value);
-    next.splice(from + by, 0, ...next.splice(from, 1));
-    emit('reorder', next);
-}
 </script>
 
 <template>
@@ -63,9 +54,6 @@ function move(value: string, by: number) {
                 :open="openerOf(item)"
                 :instructions="instructions"
                 :removable="removable"
-                :is-first="isFirst(item)"
-                :is-last="isLast(item)"
-                @move="(by) => move(item.value, by)"
                 @remove="emit('remove', item.value)"
             />
             <ComingFiles
@@ -85,8 +73,6 @@ function move(value: string, by: number) {
             :layout="layout"
             :open="openerOf(item)"
             :removable="removable"
-            :is-first="isFirst(item)"
-            :is-last="isLast(item)"
             @remove="emit('remove', item.value)"
         />
         <ComingFiles

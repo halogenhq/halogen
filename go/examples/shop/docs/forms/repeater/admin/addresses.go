@@ -215,14 +215,14 @@ func SettledOrderForm(c *models.Customer) *form.Form {
 	)
 }
 
-// MovableAddressesForm moves an address with buttons too.
-func MovableAddressesForm(c *models.Customer) *form.Form {
+// DraggedAddressesForm moves an address by its handle alone.
+func DraggedAddressesForm(c *models.Customer) *form.Form {
 	return form.New(
 		//#region forms/repeater/27
 		form.NewRepeater(&c.Addresses).
 			Schema(addressFields).
 			ItemLabel(func(a *models.Address) *string { return &a.Label }).
-			ReorderableWithButtons(),
+			WithoutReorderingButtons(),
 		//#endregion forms/repeater/27
 	)
 }

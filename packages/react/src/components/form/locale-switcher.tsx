@@ -106,7 +106,10 @@ export function ContentLocaleSwitcher({
                             {isRequired && <RequiredMark />}
                             {mark === 'errors' ? <CircleAlertIcon aria-hidden className="text-destructive" /> : null}
                             {mark === 'missing' ? (
-                                <span aria-hidden className="size-1.5 rounded-full bg-muted-foreground" />
+                                <span
+                                    aria-hidden
+                                    className="size-1.5 rounded-full bg-muted-foreground forced-colors:bg-[CanvasText]"
+                                />
                             ) : null}
                         </NameTip>
                     );

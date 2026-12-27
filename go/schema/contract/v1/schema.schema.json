@@ -633,10 +633,6 @@
                             "minimum": 0,
                             "type": "integer"
                         },
-                        "reorderableWithButtons": {
-                            "description": "Whether each block also has buttons that move it up and down.",
-                            "type": "boolean"
-                        },
                         "requiresDeleteConfirmation": {
                             "description": "Whether deleting a block asks the user to confirm first.",
                             "type": "boolean"
@@ -655,6 +651,10 @@
                         },
                         "withoutReordering": {
                             "description": "Keeps the list in its original order.",
+                            "type": "boolean"
+                        },
+                        "withoutReorderingButtons": {
+                            "description": "Whether the handle alone moves a block, without the buttons that move it up and down.",
                             "type": "boolean"
                         }
                     },
@@ -5211,10 +5211,6 @@
                             "description": "Whether the user may reorder the files of a list, by dragging them or with the keyboard.",
                             "type": "boolean"
                         },
-                        "reorderableWithButtons": {
-                            "description": "Whether each file of a reorderable list also has buttons that move it up and down.",
-                            "type": "boolean"
-                        },
                         "withoutDeleting": {
                             "description": "Whether the user can't remove a file once it is chosen, only replace one or add others.",
                             "type": "boolean"
@@ -5225,6 +5221,10 @@
                         },
                         "withoutPreviews": {
                             "description": "Whether the field shows its files by name alone, without an image's preview.",
+                            "type": "boolean"
+                        },
+                        "withoutReorderingButtons": {
+                            "description": "Whether the handle alone moves a file, without the buttons that move it up and down.",
                             "type": "boolean"
                         }
                     }
@@ -6617,10 +6617,6 @@
                             "description": "Whether the pairs keep the order that the user gives them, by dragging a row's handle or with the\nkeyboard, as a column that holds a list of pairs does. The value is then a list of `[key, value]`\npairs rather than an object.",
                             "type": "boolean"
                         },
-                        "reorderableWithButtons": {
-                            "description": "Whether each row of reorderable pairs also has buttons that move it up and down.",
-                            "type": "boolean"
-                        },
                         "valueLabel": {
                             "description": "The heading of the values' column. The renderer's default is the catalog's.",
                             "type": "string"
@@ -6643,6 +6639,10 @@
                         },
                         "withoutEditingValues": {
                             "description": "Locks row values.",
+                            "type": "boolean"
+                        },
+                        "withoutReorderingButtons": {
+                            "description": "Whether the handle alone moves a row, without the buttons that move it up and down.",
                             "type": "boolean"
                         }
                     }
@@ -8325,10 +8325,6 @@
                             "minimum": 0,
                             "type": "integer"
                         },
-                        "reorderableWithButtons": {
-                            "description": "Whether each item also has buttons that move it up and down.",
-                            "type": "boolean"
-                        },
                         "requiresDeleteConfirmation": {
                             "description": "Whether deleting an item asks the user to confirm first.",
                             "type": "boolean"
@@ -8354,6 +8350,10 @@
                         },
                         "withoutReordering": {
                             "description": "Keeps the list in its original order.",
+                            "type": "boolean"
+                        },
+                        "withoutReorderingButtons": {
+                            "description": "Whether the handle alone moves an item, without the buttons that move it up and down.",
                             "type": "boolean"
                         }
                     },
@@ -10633,10 +10633,6 @@
                             "description": "Whether the user may reorder the tags, by dragging their chips or with the keyboard.",
                             "type": "boolean"
                         },
-                        "reorderableWithButtons": {
-                            "description": "Whether each chip of a reorderable list also has buttons that move it back and forth.",
-                            "type": "boolean"
-                        },
                         "searchDebounce": {
                             "description": "How long, in milliseconds, the user's typing pauses before a search goes to the server.",
                             "minimum": 0,
@@ -10674,6 +10670,10 @@
                         },
                         "withoutNewTags": {
                             "description": "Whether the user adds only the tags that the input suggests. Those that the record holds\nstay.",
+                            "type": "boolean"
+                        },
+                        "withoutReorderingButtons": {
+                            "description": "Whether the handle alone moves a chip, without the buttons that move it back and forth.",
                             "type": "boolean"
                         }
                     }

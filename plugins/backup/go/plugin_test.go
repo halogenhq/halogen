@@ -248,7 +248,7 @@ func TestTheListHasTheArchivesNewestFirstAndEachCardSaysWhatIsWrong(t *testing.T
 		AssertProp("records.data.1.name", older)
 
 	destinations := cards[backup.DestinationCards[user]](t, client)
-	if len(destinations) != 2 || destinations[0].Label != "shop on backups" {
+	if len(destinations) != 2 || destinations[0].Label != "shop on the backups disk" {
 		t.Fatalf("the cards are %+v", destinations)
 	}
 	assertCard(t, destinations[0], "Unhealthy", "older than the monitor allows", ":size in total")

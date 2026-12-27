@@ -61,19 +61,19 @@ The field tells your team both numbers before they upload anything.
 
 ### Reordering files
 
-The files are saved in the order they appear, so your store may use the first photo as the cover. You may let your team drag the files into place using the :rust[`reorderable`]:go[`Reorderable`]:php[`reorderable`] method:
+The files are saved in the order they appear, so your store may use the first photo as the cover. You may let your team move the files using the :rust[`reorderable`]:go[`Reorderable`]:php[`reorderable`] method:
 
-::include[../../rust/examples/shop/docs/forms-rich-fields/src/file_upload.rs#forms/file-upload/reorderable]{meta='title="src/admin/resources/products.rs"'}
+::include[../../rust/examples/shop/docs/forms-rich-fields/src/file_upload.rs#forms/file-upload/reorderable]{meta='title="src/admin/resources/products.rs" preview="Three images, each with a handle and buttons to move it up or down."'}
 
 ::include[../../go/examples/shop/docs/forms/file-upload/admin/products.go#forms/file-upload/reorderable]{meta='title="admin/products.go"'}
 
 ::include[../../php/examples/shop/docs/forms/file-upload.php#forms/file-upload/reorderable]{meta='title="app/Admin/ProductResource.php"'}
 
-The handles also work from the keyboard. Press Space to pick up a file, move it with the arrow keys and press Space again.
+Each file gets a handle to drag it by, and buttons that move it up or down. In a [grid](#panel_layout), the buttons move a picture back or forward. The handles also work from the keyboard. Press Space to pick up a file, move it with the arrow keys and press Space again.
 
-To add buttons that move a file up or down as well, use :rust[`reorderable_with_buttons`]:go[`ReorderableWithButtons`]:php[`reorderableWithButtons`]. You don't need to call both methods:
+You may leave out the buttons using :rust[`without_reordering_buttons`]:go[`WithoutReorderingButtons`]:php[`withoutReorderingButtons`]. Some people can't drag, so only do this if the order hardly matters:
 
-::include[../../rust/examples/shop/docs/forms-rich-fields/src/file_upload.rs#forms/file-upload/5]{meta='title="src/admin/resources/products.rs" preview="Three images, each with a handle and buttons to move it up or down."'}
+::include[../../rust/examples/shop/docs/forms-rich-fields/src/file_upload.rs#forms/file-upload/5]{meta='title="src/admin/resources/products.rs" preview="Three images, each with a handle and no buttons to move it."'}
 
 ::include[../../go/examples/shop/docs/forms/file-upload/admin/products.go#forms/file-upload/5]{meta='title="admin/products.go"'}
 
@@ -379,7 +379,7 @@ A file upload also has the [methods fields share](fields.md).
 |---|---|---|---|---|
 | Upload | `FileUpload::new` | `NewFileUpload` | `FileUpload::make` | Upload one file, or several into a list. |
 | Count | `min_files`, `max_files` | `MinFiles`, `MaxFiles` | `minFiles`, `maxFiles` | Limit the number of files. |
-| Order | `reorderable`, `reorderable_with_buttons` | `Reorderable`, `ReorderableWithButtons` | `reorderable`, `reorderableWithButtons` | Move the files in a list. |
+| Order | `reorderable`, `without_reordering_buttons` | `Reorderable`, `WithoutReorderingButtons` | `reorderable`, `withoutReorderingButtons` | Move the files in a list, or by their handles alone. |
 | Position | `append_files` | `AppendFiles` | `appendFiles` | Add the latest files to the end. |
 | Simultaneous uploads | `max_parallel_uploads` | `MaxParallelUploads` | `maxParallelUploads` | Upload a few files at a time. |
 | Place | `disk`, `directory` | `Disk`, `Directory` | `disk`, `directory` | Choose the disk and folder. |

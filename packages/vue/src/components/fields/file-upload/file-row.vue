@@ -1,9 +1,8 @@
 <script setup lang="ts">
 import type { FileUpload } from '@halogenhq/core';
-import { ArrowDownIcon, ArrowUpIcon, XIcon } from '@lucide/vue';
+import { XIcon } from '@lucide/vue';
 import { computed } from 'vue';
-import ItemButton from '@/components/fields/item-button.vue';
-import { SortableHandle, SortableItem } from '@/components/fields/sortable';
+import { SortableButtons, SortableHandle, SortableItem } from '@/components/fields/sortable';
 import type { FileOpeners } from '@/components/files/use-file-viewer';
 import { Button } from '@/components/patterns/button';
 import { useTranslator } from '@/lib/i18n';
@@ -19,13 +18,10 @@ const { item, component, instructions } = defineProps<{
     // The id of the sortable list's instructions, whose item the file then is.
     instructions?: string;
     removable: boolean;
-    isFirst: boolean;
-    isLast: boolean;
 }>();
-const emit = defineEmits<{ move: [by: number]; remove: [] }>();
+const emit = defineEmits<{ remove: [] }>();
 const t = useTranslator();
-const label = computed(() => ({ label: item.label }));
-const moves = computed(() => !!instructions && component.reorderableWithButtons);
+const moves = computed(() => !!instructions && !component.withoutReorderingButtons);
 </script>
 
 <template>
@@ -37,21 +33,8 @@ const moves = computed(() => !!instructions && component.reorderableWithButtons)
             <template v-if="instructions" #handle>
                 <SortableHandle :value="item.value" :label="item.label" :instructions="instructions" />
             </template>
-            <template v-if="moves">
-                <ItemButton
-                    :label="t('forms.fields.file_upload.move_up', label)"
-                    :disabled="isFirst"
-                    @click="emit('move', -1)"
-                >
-                    <ArrowUpIcon aria-hidden="true" />
-                </ItemButton>
-                <ItemButton
-                    :label="t('forms.fields.file_upload.move_down', label)"
-                    :disabled="isLast"
-                    @click="emit('move', 1)"
-                >
-                    <ArrowDownIcon aria-hidden="true" />
-                </ItemButton>
+            <template v-if="moves" #moves>
+                <SortableButtons :value="item.value" :label="item.label" :inline="layout === 'grid'" />
             </template>
             <Button
                 v-if="removable"
@@ -59,7 +42,7 @@ const moves = computed(() => !!instructions && component.reorderableWithButtons)
                 variant="ghost"
                 size="icon-sm"
                 data-file-remove=""
-                :aria-label="t('forms.fields.file_upload.remove', label)"
+                :aria-label="t('forms.fields.file_upload.remove', { label: item.label })"
                 @click="emit('remove')"
             >
                 <XIcon aria-hidden="true" />

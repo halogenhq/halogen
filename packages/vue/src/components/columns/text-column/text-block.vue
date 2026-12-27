@@ -105,7 +105,7 @@ const fallback = computed(() => fallbackLocale(record, column.name));
             :class="
                 cn('text-[0.8125rem]/4.5 font-normal text-muted-foreground', truncate ? 'truncate' : CELL_DESCRIPTION)
             "
-            >{{ description }}</span
+            ><bdi>{{ description }}</bdi></span
         >
         <!-- Without the button's own padding and border, its words start where the list's do. -->
         <Button

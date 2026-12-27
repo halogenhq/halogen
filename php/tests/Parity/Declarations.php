@@ -440,7 +440,7 @@ final class Declarations
                     KeyValue::make($post->sources)->keyLabel('Outlet')->valueLabel('Link')->keyPlaceholder('The Forge')->valuePlaceholder('https://'),
                 ]),
                 Form::make([
-                    KeyValue::make($post->links)->keyLabel('Outlet')->valueLabel('Link')->reorderableWithButtons(),
+                    KeyValue::make($post->links)->keyLabel('Outlet')->valueLabel('Link')->reorderable(),
                 ]),
             ],
             'color-picker' => [

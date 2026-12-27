@@ -22,9 +22,9 @@
             <TableBody>
                 {#each rows as [key, text], index (`${index}:${key}`)}
                     <TableRow>
-                        <TableCell class="font-medium wrap-anywhere whitespace-normal">{key}</TableCell>
+                        <TableCell class="font-medium wrap-anywhere whitespace-normal"><bdi>{key}</bdi></TableCell>
                         <TableCell class="wrap-anywhere whitespace-normal text-muted-foreground">
-                            {isBlankText(text) ? '—' : text}
+                            <bdi>{isBlankText(text) ? '—' : text}</bdi>
                         </TableCell>
                     </TableRow>
                 {/each}

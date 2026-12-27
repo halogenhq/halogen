@@ -38,7 +38,7 @@ final class KeyValue extends Field
 
     private bool $isReorderable = false;
 
-    private bool $hasReorderingButtons = false;
+    private bool $hasReorderingButtons = true;
 
     /** @param Column<Model|Input, array<array-key, mixed>|Collection<covariant array-key, covariant mixed>|object> $column */
     public static function make(Column $column): self
@@ -116,9 +116,10 @@ final class KeyValue extends Field
         return $this;
     }
 
-    public function reorderableWithButtons(): self
+    /** Leaves out the buttons beside a row's handle that move it up and down. */
+    public function withoutReorderingButtons(): self
     {
-        $this->isReorderable = $this->hasReorderingButtons = true;
+        $this->hasReorderingButtons = false;
 
         return $this;
     }
@@ -135,13 +136,13 @@ final class KeyValue extends Field
             keyLabel: $this->keyLabel ?? Absent::Property,
             keyPlaceholder: $this->keyPlaceholder ?? Absent::Property,
             reorderable: $this->isReorderable ?: Absent::Property,
-            reorderableWithButtons: $this->hasReorderingButtons ?: Absent::Property,
             valueLabel: $this->valueLabel ?? Absent::Property,
             valuePlaceholder: $this->valuePlaceholder ?? Absent::Property,
             withoutAdding: $this->canAdd ? Absent::Property : true,
             withoutDeleting: $this->canDelete ? Absent::Property : true,
             withoutEditingKeys: $this->canEditKeys ? Absent::Property : true,
             withoutEditingValues: $this->canEditValues ? Absent::Property : true,
+            withoutReorderingButtons: $this->hasReorderingButtons ? Absent::Property : true,
         );
     }
 

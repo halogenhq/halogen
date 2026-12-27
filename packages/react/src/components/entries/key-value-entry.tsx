@@ -18,9 +18,11 @@ export function KeyValueEntryContent({ component, value }: { component: KeyValue
                 <TableBody>
                     {rows.map(([key, text], index) => (
                         <TableRow key={`${index}:${key}`}>
-                            <TableCell className="font-medium wrap-anywhere whitespace-normal">{key}</TableCell>
+                            <TableCell className="font-medium wrap-anywhere whitespace-normal">
+                                <bdi>{key}</bdi>
+                            </TableCell>
                             <TableCell className="wrap-anywhere whitespace-normal text-muted-foreground">
-                                {isBlankText(text) ? '—' : text}
+                                <bdi>{isBlankText(text) ? '—' : text}</bdi>
                             </TableCell>
                         </TableRow>
                     ))}

@@ -75,8 +75,12 @@ final readonly class LoginController
             throw ValidationException::withMessages([$this->panel->accounts->loginField => $catalog->choice('auth.throttled', $wait)]);
         }
         $page->authenticate($request, $data);
-        $user = $guard->check($data->login, $data->password, $data->remember)
-            ?? throw ValidationException::withMessages([$this->panel->accounts->loginField => $catalog->message('auth.login.failed')]);
+        $isRefused = false;
+        $user = $guard->check($data->login, $data->password, $data->remember, $isRefused);
+        if ($user === null) {
+            $message = $isRefused && config()->boolean('app.debug') ? 'auth.login.refused' : 'auth.login.failed';
+            throw ValidationException::withMessages([$this->panel->accounts->loginField => $catalog->message($message)]);
+        }
         $throttle->forgive($request, $data->login);
 
         return $flow->afterPassword($request, $user, $data->password, $data->remember);

@@ -14,6 +14,7 @@ use Halogen\Tests\Fixtures\Newsroom\SeriesTags;
 use Halogen\Tests\Fixtures\Newsroom\Tag;
 use Halogen\Tests\NewsroomTestCase;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Facades\DB;
 
 use function Pest\Laravel\postJson;
 
@@ -66,6 +67,7 @@ it('tells the owner\'s history what its relation manager attached and detached',
 it('names a related record as far as the reader sees it', function () {
     [$series, [$rust, $go]] = seriesWithTags();
     tagged($series, 'actions/attach', ['source' => 'desk', 'records' => idsOf($rust, $go)]);
+    DB::table('series_tag')->where('tag_id', $rust->id)->delete();
     $rust->delete();
     // Moved to a tenant whose tags this one doesn't list.
     $go->update(['publication_id' => publication('theirs')->id]);

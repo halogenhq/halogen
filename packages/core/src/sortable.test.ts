@@ -45,6 +45,23 @@ describe('sortable', () => {
         }
     });
 
+    it.each([
+        ['a', 1, ['b', 'a', 'c']],
+        ['c', -1, ['a', 'c', 'b']],
+        ['a', -1, null],
+        ['c', 1, null],
+    ])('moves %s by %i on a press alone, unless it is at the end', (key, by, order) => {
+        const onValueChange = vi.fn();
+        const buttons = markup.replace(`<item value="${key}">`, `$&<move item="${key}" by="${by}">Move</move>`);
+        const view = mount(sortable, { value: ['a', 'b', 'c'], onValueChange }, buttons);
+        try {
+            view.part('move')!.click();
+            expect(onValueChange.mock.calls.map(([value]) => value)).toEqual(order ? [order] : []);
+        } finally {
+            view.unmount();
+        }
+    });
+
     it('declares its handle a button, with no style of its own, and renders on the server', () => {
         const html = checkServer(sortable, { value: ['a', 'b', 'c'] }, markup);
         expect(html).toContain('type="button"');

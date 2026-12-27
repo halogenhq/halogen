@@ -56,8 +56,8 @@ it('queues the backup by its name, once at a time', function () {
     ServesPanel::signIn(Role::Admin);
     $run = '/admin/actions/back-up';
 
-    post($run)->assertInertiaFlash('toasts.0.status', 'info');
-    post($run);
+    post($run)->assertInertiaFlashMissing('toasts');
+    post($run)->assertInertiaFlash('toasts.0.status', 'warning');
 
     Bus::assertBatchCount(1);
 });

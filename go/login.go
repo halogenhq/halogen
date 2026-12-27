@@ -8,6 +8,7 @@ import (
 
 	laravel "go.laravel.com"
 	"go.laravel.com/auth"
+	"go.laravel.com/config"
 	"go.laravel.com/event"
 	"go.laravel.com/inertia"
 	"go.laravel.com/rate"
@@ -166,7 +167,11 @@ func (p *panel) login(r *web.Request) *web.Response {
 			}
 		}
 		p.loginFailed(r, input.Login, found, refusalOf(found))
-		refused = web.Invalid(p.loginField, p.trans(r, "auth.login.failed", nil))
+		message := "auth.login.failed"
+		if found != nil && config.From(r).App.Debug {
+			message = "auth.login.refused"
+		}
+		refused = web.Invalid(p.loginField, p.trans(r, message, nil))
 
 		return nil
 	})

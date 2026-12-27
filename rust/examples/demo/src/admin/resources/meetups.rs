@@ -17,7 +17,7 @@ use halogen::table::{
     Alignment, Calendar, ContainerSize, Count, DateStyle, FontWeight, IconColumn, IconSize, ImageColumn, Indicator,
     ProgressColumn, QueryFilter, Responsive, Sort, SortDirection, Table, TextColumn, TextSize,
 };
-use halogen::{Badge, Color, HasDescription, HasLabel, Icon, Status, SubNavigation};
+use halogen::{Badge, Color, HasDescription, HasLabel, Icon, Status, SubNavigation, ability};
 use halogen_maps::Coordinates;
 use halogen_media_library::{MediaCollection, MediaUpload};
 use laravel::db::{Builder, Direction, expr};
@@ -359,7 +359,7 @@ impl halogen::ResourceHooks for MeetupResource {
                         // The editors' topics in the reader's language, which the list filters by.
                         topics()
                             .input("topics")
-                            .new_tags_for(MeetupPolicy::create_topics)
+                            .new_tags_for(ability!(MeetupPolicy::create_topics))
                             .empty_message("No topics match."),
                         // The announcements' hashtags: one word each, split as they're typed.
                         TagsInput::new(Meetup::hashtags)

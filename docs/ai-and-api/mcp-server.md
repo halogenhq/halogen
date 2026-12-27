@@ -166,7 +166,7 @@ An app asks for the tools and their inputs with `tools/list`, and for what the s
 
 ### Reading records
 
-An app starts with `describe-resources`. It returns the fields, the actions, the relationships, the filters, the tabs and the lenses the user may use.
+An app starts with `describe-resources`. It returns the fields, the columns of the list, the actions, the relationships, the filters, the tabs and the lenses the user may use.
 
 `list-records` returns up to 50 records at a time, or as many as `per_page` asks for. `count` says how many records match, even if the table loads more as you scroll. It stops at 10,000 there, or at the [limit your table sets](../tables/sorting-and-pagination.md), and `countIsCapped` is then `true`. An app may choose a tab with `tab` or a [lens](../resources/lenses.md) with `lens`, but not both. In `sort` and `group`, a `-` before the column reverses the order. With `summaries: true`, the answer includes the totals of the table.
 

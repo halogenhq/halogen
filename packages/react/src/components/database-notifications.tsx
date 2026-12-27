@@ -169,7 +169,7 @@ function Item({ stored, panelPath, onMark, onRemove, onAction, onClose }: ItemPr
                         {!readAt && (
                             <span
                                 aria-hidden="true"
-                                className="ms-2 inline-block size-2 rounded-full bg-primary align-middle"
+                                className="ms-2 inline-block size-2 rounded-full bg-primary align-middle forced-colors:bg-[CanvasText]"
                             />
                         )}
                     </p>
