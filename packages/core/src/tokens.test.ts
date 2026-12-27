@@ -274,6 +274,7 @@ describe('sticky layers', () => {
         expect(bar.has('background-color')).toBe(false);
         const stuck = declarations(built, '.sticky-action-bar[data-stuck]::before');
         expect(stuck.get('background-color')).toBe('var(--background)');
+        expect(stuck.get('inset-inline')).toBe('-100vw');
         const frame = declarations(built, '.sticky-action-bar-frame');
         expect(frame.get('overflow-x')).toBe('clip');
     });
