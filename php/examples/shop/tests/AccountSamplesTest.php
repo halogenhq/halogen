@@ -10,6 +10,7 @@ use App\Models\User;
 use Carbon\CarbonInterval;
 use Docs\Policies\OrderPolicy;
 use Docs\Testing\OrderResource;
+use Docs\Users\Company;
 use Docs\Users\Factors;
 use Docs\Users\Login\Acknowledge;
 use Docs\Users\Login\Arrange;
@@ -18,6 +19,7 @@ use Docs\Users\PasswordReset;
 use Docs\Users\Profile;
 use Docs\Users\Registration;
 use Docs\Users\Snippets;
+use Docs\Users\Social;
 use Halogen\Accounts\EmailChangeLink;
 use Halogen\Accounts\EmailChangeNotice;
 use Halogen\Accounts\ResetPasswordLink;
@@ -234,6 +236,84 @@ it('logs in the user whose address GitHub verified', function () {
         get('/admin/auth/github/callback')->assertRedirect($to);
     }
     assertAuthenticatedAs(member(Role::Staff));
+});
+
+it('replaces the password of a user whose address was never verified', function () {
+    Schema::table('users', fn (Blueprint $table) => $table->string('password')->nullable()->change());
+    config(['auth.providers.users.model' => Social\User::class, 'services.github.client_id' => 'shop', 'services.github.client_secret' => 'secret']);
+    Gate::define('open-admin', fn (Social\User $user): bool => true);
+    ServesPanel::serve(Snippets::socialLogin());
+    member(Role::Admin)->forceFill(['email_verified_at' => null])->save();
+
+    foreach ([Role::Staff, Role::Admin] as $role) {
+        auth()->logout();
+        Socialite::fake('github', SocialUser::fake(['id' => '1234', 'email' => member($role)->email]));
+        get('/admin/auth/github/callback')->assertRedirect('/admin');
+    }
+    expect(Social\User::query()->findOrFail(member(Role::Staff)->id)->password)->not->toBeNull()
+        ->and(Social\User::query()->findOrFail(member(Role::Admin)->id)->only(['password']))->toBe(['password' => null])
+        ->and(member(Role::Admin)->email_verified_at)->not->toBeNull();
+});
+
+it('takes no password beside GitHub', function () {
+    config(['services.github' => ['client_id' => 'shop', 'client_secret' => 'secret', 'redirect' => null]]);
+    ServesPanel::serve(Snippets::withoutPassword());
+
+    expect(get('/admin/login')->inertiaProps())->not->toHaveKey('form');
+    post('/admin/login', ['email' => member(Role::Staff)->email, 'password' => 'password'])->assertNotFound();
+    assertGuest();
+});
+
+it('lets the groups of the company in, each with its role', function () {
+    Schema::table('users', function (Blueprint $table): void {
+        $table->string('password')->nullable()->change();
+        $table->string('okta_id')->nullable()->unique();
+    });
+    config(['auth.providers.users.model' => Company\User::class, 'services' => require base_path('docs/app/Users/Company/config/services.php')]);
+    config(['services.okta.client_id' => 'shop', 'services.okta.client_secret' => 'secret']);
+    Gate::define('open-admin', fn (Company\User $user): bool => true);
+    ServesPanel::serve(Snippets::companyLogin());
+    $comes = function (string $id, string $email, mixed $groups, string $to): void {
+        auth()->logout();
+        Socialite::fake('okta', SocialUser::fake(['id' => $id, 'email' => $email, 'name' => 'Nina'])->setRaw(['email_verified' => $email !== 'typed@example.com', 'groups' => $groups]));
+        get('/admin/auth/okta/callback')->assertRedirect($to);
+    };
+
+    foreach ([['finance'], [], null, 'shop-admins-of-another'] as $groups) {
+        $comes('1', 'nina@example.com', $groups, '/admin/login');
+    }
+    $comes('1', 'typed@example.com', ['shop-staff'], '/admin/login');
+    expect(Company\User::query()->whereNotNull('okta_id')->exists())->toBeFalse();
+
+    travel(2)->minutes();
+    $comes('1', 'Nina@example.com', ['shop-staff'], '/admin');
+    $comes('1', 'nina@acme.example', ['shop-staff', 'shop-admins'], '/admin');
+    expect(Company\User::query()->where('okta_id', '1')->sole()->only(['email', 'role', 'password']))
+        ->toBe(['email' => 'nina@example.com', 'role' => Role::Admin, 'password' => null]);
+
+    $staff = member(Role::Staff);
+    $comes('2', $staff->email, ['shop-staff'], '/admin');
+    $linked = Company\User::query()->where('okta_id', '2')->sole();
+    expect($linked->id)->toBe($staff->id)->and($linked->password)->not->toBeNull();
+
+    $unverified = member(Role::Admin);
+    $unverified->forceFill(['email_verified_at' => null])->save();
+    $comes('3', $unverified->email, ['shop-staff'], '/admin');
+    $linked = Company\User::query()->where('okta_id', '3')->sole();
+    expect($linked->id)->toBe($unverified->id)->and($linked->password)->toBeNull()->and($linked->email_verified_at)->not->toBeNull();
+
+    $comes('4', $staff->email, ['shop-admins'], '/admin/login');
+    expect(Company\User::query()->where('okta_id', '4')->exists())->toBeFalse()
+        ->and(Company\User::query()->findOrFail($staff->id)->only(['okta_id', 'role']))->toBe(['okta_id' => '2', 'role' => Role::Staff]);
+});
+
+it('takes a password while the environment asks for it', function () {
+    ServesPanel::serve(Company\AdminPanelProvider::class);
+    expect(get('/admin/login')->inertiaProps())->not->toHaveKey('form');
+
+    config(['app.admin_password_login' => true]);
+    ServesPanel::serve(Company\AdminPanelProvider::class);
+    expect(get('/admin/login')->inertiaProps())->toHaveKey('form');
 });
 
 it('names the buttons of the providers', function () {

@@ -11,7 +11,7 @@
     // Each login is a ceremony of its own, whose options the server answers once. The login field's autofill waits for a
     // passkey from the page's start, and a click on the button stops it for a ceremony of the button's own; a failed or
     // cancelled one starts the autofill's again.
-    let { url, store }: { url: string; store: FormStore } = $props();
+    let { url, store, hasField }: { url: string; store: FormStore; hasField: boolean } = $props();
     const t = useTranslator();
     let pending = $state(false);
     let error = $state<string>();
@@ -46,7 +46,7 @@
     }
 
     async function autofill(signal: AbortSignal) {
-        if (!(await isConditionalMediationAvailable())) return;
+        if (!hasField || !(await isConditionalMediationAvailable())) return;
         const credential = await ceremony(signal, 'conditional');
         if (credential && !signal.aborted) submit(credential);
     }

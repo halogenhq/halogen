@@ -133,7 +133,7 @@ pub(crate) async fn show<U: PanelUser, I: PanelId>(
         resend_url: Some(resend_url),
         passkey_options,
         cancel_url,
-        has_password: user.auth_password().is_some(),
+        has_password: confirmation::password_of(&panel, &user).is_some(),
         has_recovery,
     };
     // The dialog over an action asks for the page's props alone.
@@ -247,7 +247,7 @@ async fn verify<U: PanelUser>(
 ) -> laravel::Result<bool> {
     if enabled.is_empty() {
         let password = answer.password.as_ref().map_or("", Password::as_str);
-        return Ok(match user.auth_password() {
+        return Ok(match confirmation::password_of(panel, user) {
             Some(hash) if !password.is_empty() => laravel::hash::check(password, hash).await,
             _ => false,
         });

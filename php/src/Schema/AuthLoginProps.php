@@ -12,11 +12,11 @@ final readonly class AuthLoginProps extends WireObject
     /** @param  list<SocialLoginProvider>|Absent  $socialProviders */
     public function __construct(
         public SharedProps $sharedProps,
-        public Form $form,
-        public string $url,
+        public Form|Absent $form = Absent::Property,
         public string|Absent|null $passkeyLoginUrl = Absent::Property,
         public string|Absent|null $registrationUrl = Absent::Property,
         public string|Absent|null $requestPasswordResetUrl = Absent::Property,
         public array|Absent $socialProviders = Absent::Property,
+        public string|Absent $url = Absent::Property,
     ) {}
 }

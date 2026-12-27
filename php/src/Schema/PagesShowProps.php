@@ -49,5 +49,6 @@ final readonly class PagesShowProps extends WireObject
         public array|Absent $subNavigation = Absent::Property,
         public Map|Absent $subNavigationBadges = Absent::Property,
         public TableWidgetData|Absent|null $table = Absent::Property,
+        public bool|Absent $withoutPasswordLogin = Absent::Property,
     ) {}
 }

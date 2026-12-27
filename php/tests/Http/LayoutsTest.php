@@ -6,6 +6,7 @@ use Halogen\Events\ActionRan;
 use Halogen\Events\ResourceActionRan;
 use Halogen\Tests\AgendaTestCase;
 use Halogen\Tests\Fixtures\Agenda\Talk;
+use Halogen\Tests\Fixtures\Agenda\TalkResource;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Session;
 
@@ -162,6 +163,16 @@ it('runs an action of a layout on what the user sees of the form', function () {
     $run('thank', [])->assertOk()->assertExactJson(['state' => ['title' => 'Thanks']]);
     Event::assertDispatched(ResourceActionRan::class, fn (ResourceActionRan $ran): bool => $ran->action === 'thank');
     $run('waive', [], $talk->id)->assertServerError();
+});
+
+it('runs an action of a form through the test kit', function () {
+    /** @var AgendaTestCase $this */
+    $talk = talk();
+    actingAs(user('editor'));
+    $talks = $this->panel('agenda')->resource(TalkResource::class);
+
+    $talks->callFormAction('praise', ['title' => 'Rust'], $talk)->assertOk()->assertJsonPath('state.review', 'Rust is fine');
+    $talks->callFormAction('praise', ['title' => 'Rust'])->assertNotFound();
 });
 
 it('filters the days of a list by the zone that its page shows', function () {

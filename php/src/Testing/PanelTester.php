@@ -6,8 +6,10 @@ namespace Halogen\Testing;
 
 use Closure;
 use Halogen\Accounts\MultiFactor\SecondFactorSession;
+use Halogen\Action\HasDefinition;
 use Halogen\Assistant\Toolboxes;
 use Halogen\PanelDefinition;
+use Halogen\PanelPage;
 use Halogen\PanelResources;
 use Halogen\Schema\Absent;
 use Halogen\Schema\GlobalSearchResult;
@@ -110,6 +112,39 @@ final readonly class PanelTester
             'X-Inertia-Partial-Component' => $page->component,
             'X-Inertia-Partial-Data' => implode(',', $props),
         ]));
+    }
+
+    /**
+     * An action in the header of a page beside the resources, a dashboard or a custom page among them.
+     *
+     * @param  class-string<PanelPage>  $page
+     * @param  class-string<HasDefinition<*, *>>|string  $action
+     * @param  array<string, mixed>  $input  What the user enters in its modal.
+     */
+    public function callPageAction(string $page, string $action, array $input = []): PanelResponse
+    {
+        $path = $this->pathOf($page);
+
+        return $this->write('POST', ltrim("{$path}/actions/", '/').WireNames::action($action), $input, $path);
+    }
+
+    /**
+     * Runs an action beside a field of a page's form, as `ResourceTester::callFormAction()` does on a resource's.
+     *
+     * @param  class-string<PanelPage>  $page
+     * @param  class-string<HasDefinition<*, *>>|string  $action
+     * @param  array<string, mixed>  $state  The form's.
+     * @return TestResponse<Response>
+     */
+    public function callPageFormAction(string $page, string $action, array $state = []): TestResponse
+    {
+        return $this->post("{$this->pathOf($page)}/form-actions/".WireNames::action($action), ['state' => (object) $state]);
+    }
+
+    /** @param class-string<PanelPage> $page */
+    private function pathOf(string $page): string
+    {
+        return ($this->resources()[$page] ?? throw new LogicException("The [{$this->panel->id}] panel has no page {$page}."))->path();
     }
 
     /**

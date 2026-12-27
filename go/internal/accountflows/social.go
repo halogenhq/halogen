@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"regexp"
+	"strings"
 
 	"go.laravel.com/auth"
 	"go.laravel.com/auth/social"
@@ -70,10 +71,28 @@ func builtinClient(ctx context.Context, name social.Provider) (client *config.OA
 	}
 }
 
-// The panel names its own callback, so that each panel may offer the same provider. A provider of the application's own
-// keeps its client, whose RedirectURI names one.
+// ReadSocialClients reads the keys of the providers that the application registers by their names, as Laravel does those
+// of its own.
+func (a *Accounts) ReadSocialClients(env *config.Env) {
+	a.socialClients = map[social.Provider]*config.OAuthClient{}
+	for _, provider := range a.SocialProviders {
+		name := provider.BindProvider().Name
+		prefix := strings.ToUpper(strings.ReplaceAll(string(name), "-", "_"))
+		id, hasID := env.Lookup(prefix + "_CLIENT_ID")
+		secret, hasSecret := env.Lookup(prefix + "_CLIENT_SECRET")
+		if hasID && hasSecret {
+			a.socialClients[name] = &config.OAuthClient{ClientID: id, ClientSecret: secret}
+		}
+	}
+}
+
+// The panel names its own callback, so that each panel may offer the same provider. A provider that the application
+// registered with keys of another name keeps its client, whose RedirectURI names one.
 func (a *Accounts) socialClient(ctx context.Context, name social.Provider) *config.OAuthClient {
-	configured, _ := builtinClient(ctx, name)
+	configured, builtin := builtinClient(ctx, name)
+	if !builtin {
+		configured = a.socialClients[name]
+	}
 	if configured == nil {
 		return nil
 	}

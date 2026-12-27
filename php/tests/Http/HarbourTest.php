@@ -9,6 +9,7 @@ use Halogen\Accounts\EmailChangeLink;
 use Halogen\Accounts\EmailChangeNotice;
 use Halogen\Accounts\MultiFactor\SecondFactorSession;
 use Halogen\Accounts\ResetPasswordLink;
+use Halogen\Accounts\SocialAccount;
 use Halogen\Action\ImpersonateAction;
 use Halogen\ActivityLog\ActivityLogEntry;
 use Halogen\Eloquent\Columns;
@@ -195,6 +196,12 @@ describe('a social login', function () {
         'Google, silent' => ['google', 'ada@example.com', [], false],
         'nobody\'s' => ['github', 'bob@example.com', [], false],
     ]);
+
+    it('hands the application all that the provider answered', function () {
+        $user = SocialUser::fake(['id' => '1234', 'email' => 'ada@example.com', 'name' => 'Ada'])->setRaw(['email_verified' => true, 'groups' => ['crew', 'deck']]);
+
+        expect(SocialAccount::of('okta', $user)->raw)->toBe(['email_verified' => true, 'groups' => ['crew', 'deck']]);
+    });
 
     it('says the same of nobody and of a user whom the panel refuses, after the same time', function () {
         Event::fake([Failed::class, AuthorizationDenied::class]);
@@ -409,6 +416,23 @@ function captain(): Sailor
 
     return $ada;
 }
+
+it('reads an impersonation through the test kit', function () {
+    /** @var HarbourTestCase $this */
+    [$ada, $bob] = [Sailor::join(with: ['role' => 'admin']), Sailor::join('bob')];
+    actingAs($ada);
+    $this->assertNotImpersonating('harbour');
+    $url = $this->panel('harbour')->resource(SailorResource::class)->callAction(ImpersonateAction::class, $bob)->impersonationUrl();
+    get($url)->assertRedirect('/harbour');
+    $this->assertImpersonatedBy($ada, 'harbour');
+
+    Session::flush();
+    actingAs($bob);
+    $this->impersonatedBy($ada, 'harbour')->panel('harbour')->get('')->assertProp('auth.impersonation.stopUrl', 'http://localhost/harbour/impersonation');
+    $this->assertImpersonatedBy($ada, 'harbour');
+    delete('/harbour/impersonation')->assertRedirect('/harbour');
+    $this->assertNotImpersonating('harbour');
+});
 
 describe('an impersonation', function () {
     it('opens the panel as the other user, and returns', function () {

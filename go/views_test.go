@@ -30,7 +30,7 @@ func TestTheRootViewPaintsTheLoginsShellBeforeTheBundleRuns(t *testing.T) {
 		`<html lang="en" dir="ltr" class="h-full" data-appearance="system">`,
 		// The safe areas' insets are 0 on iOS unless the page covers the whole screen.
 		`<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">`,
-		`<div data-halogen-shell="auth">`,
+		`<div data-halogen-shell="auth" data-halogen-auth-page>`,
 		`#app:not(:empty) ~ [data-halogen-shell] { display: none; }`,
 		`/vendor/halogen-fixture/app.js?id=`,
 		`/vendor/halogen-fixture/app.css?id=`,

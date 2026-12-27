@@ -568,6 +568,7 @@ const withoutImports = {
   "plugins/publish-a-plugin": { php: "a configuration file needs none" },
   "production/queues-and-files": { rust: "a macro writes the whole migration" },
   "reference/configuration": { php: "a configuration file needs none" },
+  "users/company-login": { php: "a configuration file needs none" },
   "tutorial/actions-and-dashboard": {
     rust: "a method for a policy that the reader has",
     go: "a function for a file of policies that the reader has",

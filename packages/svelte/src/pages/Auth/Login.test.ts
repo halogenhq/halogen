@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import type { AuthLoginProps } from '@halogenhq/core';
 import { router } from '@inertiajs/svelte';
-import { fireEvent, screen } from '@testing-library/svelte';
+import { cleanup, fireEvent, screen } from '@testing-library/svelte';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import Login from '@/pages/Auth/Login.svelte';
 import { english } from '@/test/catalog';
@@ -63,5 +63,22 @@ describe('the login page', () => {
 
         await fireEvent.input(screen.getByLabelText(/^Password/), { target: { value: 'right' } });
         expect(screen.queryByText(wrong)).toBeNull();
+    });
+
+    it('shows the other ways to log in alone on a panel without a password login, and says so when it has none', async () => {
+        Object.assign(page.props, {
+            panel: { path: '/admin', locale: 'en', catalogUrl: english, loginField: 'email' },
+        });
+        render(Login, {
+            socialProviders: [{ name: 'okta', label: 'Okta', url: '/admin/auth/okta' }],
+        } as AuthLoginProps);
+        expect(screen.queryByLabelText(/^Password/)).toBeNull();
+        expect(screen.queryByRole('button', { name: 'Log in' })).toBeNull();
+        expect(screen.queryByText('Or')).toBeNull();
+        expect(screen.getByRole('link', { name: 'Continue with Okta' }).getAttribute('href')).toBe('/admin/auth/okta');
+
+        cleanup();
+        render(Login, {} as AuthLoginProps);
+        expect(screen.getByText('No login is set up for this browser. Ask an administrator.')).toBeTruthy();
     });
 });

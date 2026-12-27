@@ -13,10 +13,12 @@ type Options = { publicKey: PublicKeyCredentialRequestOptionsJSON };
 // Each login is a ceremony of its own, whose options the server answers once. The login field's autofill waits for a
 // passkey from the page's start, and a click on the button stops it for a ceremony of the button's own; a failed or
 // cancelled one starts the autofill's again.
-const { url, remembers } = defineProps<{
+const { url, remembers, hasField } = defineProps<{
     url: string;
     // Whether the login form's box to stay logged in is ticked.
     remembers: () => boolean;
+    // Whether the page has the login field, whose autofill offers the passkeys.
+    hasField: boolean;
 }>();
 const t = useTranslator();
 const pending = ref(false);
@@ -53,7 +55,7 @@ function submit(credential: string) {
 
 async function autofill() {
     const signal = begin();
-    if (!(await isConditionalMediationAvailable()) || signal.aborted) return;
+    if (!hasField || !(await isConditionalMediationAvailable()) || signal.aborted) return;
     const credential = await ceremony(signal, 'conditional');
     if (credential && !signal.aborted) submit(credential);
 }

@@ -228,6 +228,10 @@ pub struct PagesShowProps {
         with = "serde_with::rust::double_option"
     )]
     pub table: Option<Option<TableWidgetData>>,
+    /// Whether the panel takes no password at its login, so the profile leaves out the form that changes
+    /// the user's.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub without_password_login: bool,
     /// The widgets above the page's content that the user may see.
     #[serde(default)]
     pub header_widgets: Vec<Widget>,

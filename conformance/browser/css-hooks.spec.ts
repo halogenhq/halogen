@@ -8,6 +8,7 @@ test('the login card carries its hook', async ({ page }) => {
     await expect(card, 'the login card').toHaveCount(1);
     await expect(card).toHaveAttribute('data-halogen-card', '');
     await expect(card.getByRole('button', { name: 'Log in', exact: true })).toBeVisible();
+    await expect(page.locator('[data-halogen-auth-page]').filter({ has: card }), 'the page around it').toHaveCount(1);
 });
 
 test.describe('as the admin', () => {

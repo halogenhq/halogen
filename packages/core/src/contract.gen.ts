@@ -3905,9 +3905,9 @@ export type AuthEmailVerificationPromptProps = SharedProps & {
 export type AuthLoginProps = SharedProps & {
     /**
      * The login form: the panel's login page's, its login, password and "Remember me" unless the page
-     * sets others.
+     * sets others. Absent with `url` on a panel without a password login, which shows its other buttons alone.
      */
-    form: Form;
+    form?: Form;
     /**
      * Where a passkey signs the user in, when the panel offers it: a `GET` answers the WebAuthn request
      * options as JSON, `{"publicKey": ..}`, and a `POST` takes the assertion as `credential` with
@@ -3928,9 +3928,9 @@ export type AuthLoginProps = SharedProps & {
      */
     socialProviders?: SocialLoginProvider[];
     /**
-     * Where the form posts.
+     * Where the form posts. Absent without `form`.
      */
-    url: string;
+    url?: string;
 };
 /**
  * The props of the second step of a login, `Halogen/Auth/MultiFactorChallenge`, which asks for a
@@ -4421,6 +4421,10 @@ export type PagesShowProps = SharedProps & {
      * when the page has no table.
      */
     table?: TableWidgetData | null;
+    /**
+     * Leaves the form that changes the user's password out of the profile, on a panel without a password login.
+     */
+    withoutPasswordLogin?: boolean;
     /**
      * This interface was referenced by `undefined`'s JSON-Schema definition
      * via the `patternProperty` "^widget:.+$".
@@ -5614,8 +5618,9 @@ export interface PasswordConfirmation {
      */
     cancelUrl: string;
     /**
-     * Whether the user has a password, which the page asks for without a second factor. With neither, the
-     * page offers to log in again, since a recent login then confirms it's them.
+     * Whether the user has a password, which the page asks for without a second factor. False for every user
+     * of a panel without a password login. With neither, the page offers to log in again, since a recent login
+     * then confirms it's them.
      */
     hasPassword: boolean;
     /**

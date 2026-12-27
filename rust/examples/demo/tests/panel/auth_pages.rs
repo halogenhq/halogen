@@ -556,9 +556,9 @@ async fn a_new_email_needs_the_current_password_and_waits_for_its_link(app: Appl
             .acting_as_past_challenge(&ada)
     };
 
-    submit("new@example.test", None)
-        .await
-        .assert_invalid(&["current_password"]);
+    for email in ["taken@example.test", "new@example.test"] {
+        submit(email, None).await.assert_invalid(&["current_password"]);
+    }
     submit("new@example.test", Some("wrong"))
         .await
         .assert_invalid(&["current_password"]);

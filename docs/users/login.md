@@ -7,6 +7,7 @@ related:
   - users/password-reset
   - users/multi-factor-authentication
   - users/social-login
+  - users/company-login
   - reference/events
 api:
   rust: halogen::accounts::Login
@@ -184,9 +185,38 @@ This check runs once the fields are valid. :rust[Its first argument holds the va
 
 If you need to change what the user typed, call :rust[`dehydrate_state_with`]:go[`DehydrateStateFunc`]:php[`dehydrateStateUsing`] on the login field. Halogen looks for the account with the changed value.
 
+## Logging in without a password
+
+If your team logs in with a [social login](social-login.md) or a [passkey](multi-factor-authentication.md#sign-in-with-a-passkey), you may leave out the password form using the :rust[`without_password_login`]:go[`WithoutPasswordLogin`]:php[`withoutPasswordLogin`] method:
+
+::include[../../rust/examples/shop/docs/users-and-access/src/login.rs#users-and-access/login/without-password-login]{meta='title="src/admin/mod.rs"'}
+
+::include[../../go/examples/shop/docs/users-and-access/login/passwordless/panel.go#users-and-access/login/without-password-login]{meta='title="admin/panel.go"'}
+
+::include[../../php/examples/shop/docs/app/Users/Snippets.php#users-and-access/login/without-password-login]{meta='title="app/Providers/AdminPanelProvider.php"'}
+
+The login page then only shows the other buttons, and the server refuses a password that someone sends anyway. This changes four other things:
+
+- The [profile](profile.md) has no section to change the password.
+- When the panel asks a user to [confirm it's them](profile.md#what-counts-as-a-confirmation), they use their second factor. Without one, they log in again. This also applies before they delete their account or change their email address.
+- A form that [asks for the current password](profile.md#asking-for-the-current-password) leaves that field out, and asks for the same confirmation.
+- If the page has no button to show, such as while the keys of the provider are missing, it tells the user to ask an administrator.
+
+The panel can't have a [registration page](registration.md) or a [password reset](password-reset.md), because both ask for a password. It also needs its own login page, without a form of yours, and at least one other way to log in. If one of these is wrong, :rust[your application doesn't start]:go[your application doesn't start]:php[the panel shows an error], and the message says what to remove.
+
+:::warning
+Your panel shares its users and sessions with the rest of your application. A user who logs in with a password on another page of it is logged in to the panel too, and so is one who logs in to another panel. Turn off the password there as well.
+:::
+
+:::php
+[Laravel Fortify](https://laravel.com/docs/13.x/fortify) has a login route of its own, even if you don't show a form for it.
+:::
+
+The page about [company login](company-login.md) shows a whole setup, with a way in for the day your provider is down.
+
 ## Using your application's login page
 
-Your application may already have a login page, or your company may use single sign-on. Turn off the panel's page using :rust[`without_login`]:go[`WithoutLogin`]:php[`withoutLogin`]:
+Your application may already have a login page of its own. Turn off the panel's page using :rust[`without_login`]:go[`WithoutLogin`]:php[`withoutLogin`]:
 
 ::include[../../rust/examples/shop/docs/users-and-access/src/login.rs#users-and-access/login/without-login]{meta='title="src/admin/mod.rs"'}
 
@@ -266,6 +296,7 @@ These are the methods of the panel:
 | Network limit | `login_rate_limit` | `LoginRateLimit` | `loginRateLimit` | Set how many logins may fail from one network. |
 | Answer time | `timebox` | `Timebox` | `timebox` | Set the least time a login takes. |
 | Login page | `login` | `Login` | `login` | Use a form of your own. |
+| No password | `without_password_login` | `WithoutPasswordLogin` | `withoutPasswordLogin` | Leave out the password form. |
 | Other login page | `without_login` | `WithoutLogin` | `withoutLogin` | Send guests to your application's page. |
 
 A login page of your own has these:

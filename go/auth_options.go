@@ -73,6 +73,22 @@ func (p *Panel[U]) WithoutLogin() *Panel[U] {
 	return p
 }
 
+// WithoutPasswordLogin takes no password: the login page shows the buttons
+// of SocialLogin and PasskeyLogin alone, and the profile has no form that
+// changes the password. A user confirms it's them with their second factor,
+// or else by logging in again.
+//
+// Only the host sets it. The panel fails to boot beside PasswordReset,
+// Registration, Login and WithoutLogin, and without a social or a passkey
+// login. A panel shares its session with the application, so one that
+// another login page of the same users lets in is let in here.
+func (p *Panel[U]) WithoutPasswordLogin() *Panel[U] {
+	p.engine.checks.hostOnly("WithoutPasswordLogin")
+	p.engine.accounts.WithoutPasswordLogin = true
+
+	return p
+}
+
 // Registration offers sign-up on the login page, at {panel}/register, with
 // page's form and the two password fields that the panel adds.
 func (p *Panel[U]) Registration(page *accounts.Registration[U]) *Panel[U] {
@@ -174,8 +190,31 @@ func (p *panel) loginProblems() []error {
 	return problems
 }
 
+func (p *panel) passwordlessProblems() []error {
+	if !p.accounts.WithoutPasswordLogin {
+		return nil
+	}
+	var problems []error
+	for _, conflict := range []struct {
+		has  bool
+		says string
+	}{
+		{p.account.withoutLogin, "has no login page of its own: drop WithoutPasswordLogin or WithoutLogin"},
+		{p.account.login != nil, "never shows the form of its Login page: drop Login"},
+		{p.passwordReset, "resets a password that it never asks for: drop PasswordReset"},
+		{p.accounts.Registration != nil, "asks for a password at the sign-up: drop Registration"},
+		{!p.accounts.HasSocialProviders() && !p.account.passkeyLogin, "has no way to log in: add SocialLogin or PasskeyLogin"},
+	} {
+		if conflict.has {
+			problems = append(problems, fmt.Errorf("halogen: the %s panel has WithoutPasswordLogin and %s", p.id, conflict.says))
+		}
+	}
+
+	return problems
+}
+
 func (p *panel) accountProblems() []error {
-	return slices.Concat(p.passwordResetProblems(), p.emailVerificationProblems(), p.accountPageProblems(), p.loginProblems())
+	return slices.Concat(p.passwordResetProblems(), p.emailVerificationProblems(), p.accountPageProblems(), p.loginProblems(), p.passwordlessProblems())
 }
 
 // The sign-up page's password fields, beside the host's own.

@@ -10,7 +10,6 @@ use App\Models\User;
 use Tests\TestCase;
 
 use function Pest\Laravel\actingAs;
-use function Pest\Laravel\getJson;
 
 it('adds a delivery to the stock', function () {
     /** @var TestCase $this */
@@ -18,7 +17,7 @@ it('adds a delivery to the stock', function () {
     $product = Product::query()->where('sku', 'KIT-2001')->firstOrFail();
     $products = $this->panel()->resource(ProductResource::class);
 
-    getJson("/admin/products/{$product->slug}/action-modal?action=restock")
+    $products->actionModal('restock', $product)
         ->assertOk()
         ->assertJsonMissingPath('fill.quantity');
 
