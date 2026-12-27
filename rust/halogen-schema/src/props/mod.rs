@@ -38,12 +38,12 @@ pub use auth::{
 pub use pages::{DashboardProps, ErrorDenial, ErrorProps, HiddenResource, HomeGuide, PageError, PagesShowProps};
 pub use resources::{
     ActivityIndexProps, BoardColumnRecords, BulkActionNames, BulkActionRun, BulkSelection, CalendarView,
-    ColumnSummaries, FileDetails, FileDetailsByPath, FileUrls, FileViewer, FilterValue, ListLayout, OptionLabel,
-    OptionLabels, RecordAbilities, RecordAbility, RecordActionStates, RecordGroup, RecordKeyedProps, RecordModal,
-    RecordNavigation, RecordParents, RecordPeek, RecordUrls, RecordVersions, RecordView, RelationManagerTab,
-    RelationManagerTable, RelationManagerTables, ResourcesCreateProps, ResourcesEditProps, ResourcesIndexProps,
-    ResourcesRelatedProps, ResourcesViewProps, SavedView, SavedViewLink, SavedViewWrite, SavedViews, SortLevel,
-    TableLayout, TableQuery, TableState, TableSummaries,
+    ColumnSummaries, FileDetails, FileDetailsByPath, FileUrls, FileViewer, FilterValue, ListLayout, NamedImage,
+    OptionLabel, OptionLabels, RecordAbilities, RecordAbility, RecordActionStates, RecordGroup, RecordKeyedProps,
+    RecordModal, RecordNavigation, RecordParents, RecordPeek, RecordUrls, RecordVersions, RecordView,
+    RelationManagerTab, RelationManagerTable, RelationManagerTables, ResourcesCreateProps, ResourcesEditProps,
+    ResourcesIndexProps, ResourcesRelatedProps, ResourcesViewProps, SavedView, SavedViewLink, SavedViewWrite,
+    SavedViews, SortLevel, TableLayout, TableQuery, TableState, TableSummaries,
 };
 pub use screens::{ScreensIndexProps, ScreensShowProps};
 

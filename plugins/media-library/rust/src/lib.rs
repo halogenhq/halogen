@@ -1,5 +1,5 @@
 //! Spatie's [media library](spatie_medialibrary) in a Halogen panel: a field that uploads, orders, renames,
-//! crops and deletes the media of one collection of a record, thumbnails for a record's list and View
+//! crops and deletes the media of one collection of a record, their images in a record's list and on its View
 //! page, and a Media page over every collection.
 //!
 //! The field keeps its value in Spatie's `media` table, through Halogen's related value:
@@ -20,6 +20,13 @@
 //! ))
 //! ```
 //!
+//! Halogen's image column and entry show the collection:
+//!
+//! ```ignore
+//! ImageColumn::related("photos", MediaCollection::new(photos()).preview("thumb")).square().limit(3)
+//! ImageEntry::related::<MediaCollection<Meetup>>("photos").wrap()
+//! ```
+//!
 //! The application's user says who sees the Media page and who changes the media there, through
 //! [`MediaUser`]. In a record's form, the record's own policy decides, as for any field.
 
@@ -30,12 +37,11 @@ mod links;
 mod page;
 mod placement;
 mod policy;
-mod thumbnails;
 
 use std::sync::OnceLock;
 
 use halogen::cluster::ClusterInfo;
-use halogen::custom::{CustomEntry, CustomField};
+use halogen::custom::CustomField;
 use halogen::i18n::Label;
 use halogen::{AnyPanel, AssetModule, Cluster, CustomElements, Panel, PanelId, Plugin};
 use laravel::config::{Config, Env};
@@ -55,7 +61,6 @@ pub use self::page::{
 };
 pub use self::placement::Placement;
 pub use self::policy::{CheckUser, MediaPolicy, MediaUser};
-pub use self::thumbnails::{MediaThumbnails, MediaThumbnailsProps, Thumbnail, Thumbnails};
 
 /// The plugin's asset module and the files that it imports, which the crate embeds.
 const BUNDLE: Embedded = laravel::embed!("dist");
@@ -63,7 +68,7 @@ const BUNDLE: Embedded = laravel::embed!("dist");
 // is registered again.
 const NAMESPACE: &str = "media-library-panel";
 
-/// Spatie's media library in the panel: the field's and the thumbnails' elements, and the Media page.
+/// Spatie's media library in the panel: the field's element and the Media page.
 #[derive(Clone, Default)]
 pub struct MediaLibraryPlugin {
     cluster: Option<ClusterInfo>,
@@ -147,7 +152,7 @@ impl<U: MediaUser, P: PanelId> Plugin<U, P> for MediaLibraryPlugin {
         panel
             .asset_module(
                 AssetModule::embedded(CustomElements, NAMESPACE, BUNDLE, "media-library.js")
-                    .components([MediaUpload::COMPONENT, <MediaThumbnails as CustomEntry>::COMPONENT])
+                    .components([MediaUpload::COMPONENT])
                     .stylesheets(["media-library.css"])
                     .schema(1),
             )

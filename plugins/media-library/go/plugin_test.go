@@ -81,7 +81,7 @@ func TestThePanelListsThePluginsAbilitiesByName(t *testing.T) {
 			{"RenameMedia::authorize", true},
 			{"RegenerateConversions::authorize", true},
 		},
-		// The meetups' own policy alone: the field and the thumbnails check nothing of their own.
+		// The meetups' own policy alone: the field and the image column check nothing of their own.
 		"meetups": {
 			{"MeetupPolicy::view_any", false},
 			{"MeetupPolicy::create", false},

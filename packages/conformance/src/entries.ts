@@ -173,6 +173,10 @@ export function runEntries({ mount }: EntriesOptions): void {
                 await entry(cover, 'https://example.com/cover.png');
                 expect((await get('img', 'The cover')).getAttribute('src')).toBe('https://example.com/cover.png');
                 expect(await shows(cover, null)).toBe('No cover');
+                expect(await shows(cover, [{ name: 'Front.pdf' }, { name: 'Back', url: '/back.png' }])).toBe(
+                    'Front.pdf',
+                );
+                await get('img', 'Back');
             });
         });
 

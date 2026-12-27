@@ -26,14 +26,15 @@ use halogen::form::{
     ToolbarItem, Wizard, field, prime,
 };
 use halogen::form::{
-    AspectRatio, Autocapitalize, Autocomplete, ColorFormat, GridDirection, ImageDimensions, Money, PanelLayout,
-    Pattern, PhoneFormat, SplitKey,
+    AspectRatio, Autocapitalize, Autocomplete, Change, ColorFormat, GridDirection, ImageDimensions, Money, PanelLayout,
+    Pattern, PhoneFormat, Read, RelatedValue, Save, SplitKey,
 };
 use halogen::i18n::Label;
 use halogen::import::{ImportAction, ImportColumn};
 use halogen::macro_support::{ActionsSpec, BulkActionsSpec, FormSpec, InfolistSpec, Labels};
 use halogen::relation_manager::{AssociateAction, AttachAction, CreateAction, HeaderActions};
 use halogen::rich_content::{CustomBlock, Mentions};
+use halogen::schema::props::NamedImage;
 use halogen::schema::{
     self, ActionSize, Alignment, ContainerSize, DropdownPlacement, FiltersLayout, IconPosition, Responsive,
     SelectPosition,
@@ -60,6 +61,7 @@ use laravel::db::{self, Json};
 use laravel::hash::PasswordHash;
 use laravel::model::model;
 use laravel::time::{Timestamp, Weekday, civil};
+use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
@@ -229,6 +231,12 @@ impl Serialize for Talk {
 }
 
 // A bar reads its maximum from the record's attributes.
+impl Clone for Post {
+    fn clone(&self) -> Self {
+        Self
+    }
+}
+
 impl Serialize for Post {
     fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
         serializer.serialize_unit()
@@ -278,6 +286,29 @@ fn no_author(_: &Post) -> Value {
 
 fn no_talks(_: &Meetup) -> &[Talk] {
     &[]
+}
+
+#[derive(Serialize, Deserialize, JsonSchema)]
+struct Photo(String);
+
+impl From<Photo> for NamedImage {
+    fn from(Photo(name): Photo) -> Self {
+        Self { name, url: None }
+    }
+}
+
+struct Photos;
+
+impl RelatedValue<Post> for Photos {
+    type Value = Vec<Photo>;
+
+    async fn load(&self, records: &[&Post], _read: &Read) -> laravel::Result<Vec<Vec<Photo>>> {
+        Ok(records.iter().map(|_| Vec::new()).collect())
+    }
+
+    async fn save(&self, _record: &Post, _value: Vec<Photo>, _save: &Save<'_>) -> laravel::Result<Option<Change>> {
+        Ok(None)
+    }
 }
 
 /// The posts' resource, which the actions are typed by.
@@ -2014,18 +2045,25 @@ async fn daily_views(_: Vec<i64>) -> laravel::Result<HashMap<i64, Vec<f64>>> {
 }
 
 fn image_entry() -> Vec<Built> {
-    vec![Built::infolist(
-        Infolist::<Post>::new()
-            .components((
-                ImageEntry::new(Post::cover).alt("The post's cover").size(160),
-                ImageEntry::new(Post::gallery)
-                    .decorative()
-                    .circular()
-                    .stacked()
-                    .limit(2),
-            ))
-            .to_schema(),
-    )]
+    vec![
+        Built::infolist(
+            Infolist::<Post>::new()
+                .components((
+                    ImageEntry::new(Post::cover).alt("The post's cover").size(160),
+                    ImageEntry::new(Post::gallery)
+                        .decorative()
+                        .circular()
+                        .stacked()
+                        .limit(2),
+                ))
+                .to_schema(),
+        ),
+        Built::infolist(
+            Infolist::<Post>::new()
+                .components([ImageEntry::related::<Photos>("photos").size(40).square().wrap()])
+                .to_schema(),
+        ),
+    ]
 }
 
 fn file_entry() -> Vec<Built> {
@@ -2505,15 +2543,25 @@ fn column_details() -> Vec<Built> {
 }
 
 fn image_column() -> Vec<Built> {
-    vec![Built::table(
-        Table::<Post>::new()
-            .columns((
-                TextColumn::new(Post::title),
-                ImageColumn::new(Post::cover).alt("Cover").circular().image_height(40),
-                ImageColumn::new(Post::gallery).decorative().stacked().limit(2),
-            ))
-            .to_schema(),
-    )]
+    vec![
+        Built::table(
+            Table::<Post>::new()
+                .columns((
+                    TextColumn::new(Post::title),
+                    ImageColumn::new(Post::cover).alt("Cover").circular().image_height(40),
+                    ImageColumn::new(Post::gallery).decorative().stacked().limit(2),
+                ))
+                .to_schema(),
+        ),
+        Built::table(
+            Table::<Post>::new()
+                .columns((
+                    TextColumn::new(Post::title),
+                    ImageColumn::related("photos", Photos).square().limit(2),
+                ))
+                .to_schema(),
+        ),
+    ]
 }
 
 fn column_presentation() -> Vec<Built> {

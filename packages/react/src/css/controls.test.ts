@@ -17,18 +17,3 @@ it("gives an element's `halogen-input` the utilities of the registry's input", (
     );
     expect(classesOf('.halogen-input')).toEqual(registry.sort());
 });
-
-it("gives a group with `halogen-input` the utilities of the registry's box of chips", () => {
-    const registry = utilitiesOf('../components/ui/combobox.tsx', 'flex min-h-8').map((utility) =>
-        utility.replace('has-data-[slot=combobox-chip]', 'has-[.halogen-chip]'),
-    );
-    expect(classesOf(".halogen-input[role='group']")).toEqual([...registry, 'h-auto'].sort());
-});
-
-it("gives an element's `halogen-chip` the utilities of the registry's chip", () => {
-    const registry = utilitiesOf('../components/ui/combobox.tsx', 'flex h-[calc').filter(
-        (utility) => !utility.startsWith('has-data-'),
-    );
-    // A long name is cut short, as the panel's own chips cut it.
-    expect(classesOf('.halogen-chip')).toEqual([...registry, 'has-[>button]:pe-0', 'max-w-full', 'min-w-0'].sort());
-});

@@ -52,11 +52,13 @@ where
     })
 }
 
-// The future outlives the page's borrowed records, so it loads from clones of them.
-pub(crate) fn related_loader<M, R>(value: R) -> Loader
+// The future outlives the page's borrowed records, so it loads from clones of them. A cell gets what `shown` makes of a
+// record's value.
+pub(crate) fn related_loader<M, R, S>(value: R, shown: fn(R::Value) -> S) -> Loader
 where
     M: Any + Clone + Send + Sync,
     R: RelatedValue<M>,
+    S: Serialize + 'static,
 {
     let value = Arc::new(value);
     Box::new(move |records: &[ErasedRecord<'_>]| {
@@ -67,7 +69,7 @@ where
             let values = value.load(&records, &Read::current().await).await?;
             Ok(values
                 .into_iter()
-                .map(|value| serde_json::to_value(value).unwrap_or(Value::Null))
+                .map(|value| serde_json::to_value(shown(value)).unwrap_or(Value::Null))
                 .collect())
         })
     })

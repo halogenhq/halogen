@@ -243,9 +243,9 @@ final readonly class RecordEntries
                 in_array($entry->name(), $withheld, true) => null,
                 $entry instanceof RepeatableEntry => $this->items($shown, $entry, $held, $of, $resource, $record),
                 $entry instanceof FileEntry => $this->files->files($resource, $record, $entry, $held[$source->name()] ?? null, $of()),
+                $source instanceof Computed => $this->values->computed(($source->state)($of())),
                 $entry instanceof ImageEntry => $this->files->images($resource, $record, $entry, $held[$source->name()] ?? null),
                 $source instanceof Column => $held[$source->name()] ?? null,
-                $source instanceof Computed => $this->values->computed(($source->state)($of())),
                 default => ! $source instanceof Relation && ($holder = $of()) instanceof Model ? $this->values->of($holder, $source) : null,
             };
             if ($entry instanceof TextEntry && $entry->rendersHtml()) {

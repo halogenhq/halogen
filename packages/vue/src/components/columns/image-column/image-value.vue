@@ -1,6 +1,6 @@
 <script lang="ts">
 import type { ImageColumn } from '@halogenhq/core';
-import { imagesOf, openLabel, type ShownFile } from '@halogenhq/core/files';
+import { imageAlt, imagesOf, openLabel, type ShownFile, type ShownImage } from '@halogenhq/core/files';
 
 export type ImageFormat = Pick<
     ImageColumn,
@@ -31,7 +31,9 @@ export const OPENS_IMAGE =
 </script>
 
 <script setup lang="ts">
+import { FileIcon } from '@lucide/vue';
 import { computed } from 'vue';
+import IconBox from './icon-box.vue';
 import { Placeholder } from '@/components/columns/placeholder';
 import { useFileViewer } from '@/components/files/use-file-viewer';
 import { cn } from '@/lib/cn';
@@ -46,7 +48,7 @@ const { format, value, size, placeholder } = defineProps<{
 
 const t = useTranslator();
 
-const sources = computed<ReturnType<typeof imagesOf>>(() => {
+const sources = computed<ShownImage[]>(() => {
     const images = imagesOf(value);
     return images.length || !format.defaultUrl ? images : [{ url: format.defaultUrl }];
 });
@@ -54,16 +56,15 @@ const files = computed(() => sources.value.flatMap(({ file }) => file ?? []));
 const { opener, viewer: Viewer } = useFileViewer(files);
 const shown = computed(() => (format.limit ? sources.value.slice(0, format.limit) : sources.value));
 const more = computed(() => sources.value.length - shown.value.length);
-const alt = computed(() => (format.decorative ? '' : (format.alt ?? '')));
 const rounded = computed(() => (format.circular ? 'rounded-full' : 'rounded-sm'));
 // The images of a stack cover each other, so the stack is one button that opens at its first.
 const opensStack = computed(() => !!format.stacked && files.value.length > 0);
 const opensAlone = (file?: ShownFile): file is ShownFile => !!file && !format.stacked;
 
 const px = (length: number | string) => (typeof length === 'number' ? `${length}px` : length);
-const styleOf = (index: number) => {
+const styleOf = (index: number, hasPicture = true) => {
     const height = format.size ?? size;
-    const isCropped = format.circular || format.square || format.stacked;
+    const isCropped = format.circular || format.square || format.stacked || !hasPicture;
     return {
         height: px(height),
         width: px(format.imageWidth ?? (isCropped ? height : 'auto')),
@@ -80,12 +81,12 @@ const styleOf = (index: number) => {
     <span
         v-else
         data-cell-values=""
-        :class="cn('inline-flex items-center', format.wrap && 'flex-wrap', !format.stacked && 'gap-1')"
+        :class="cn('inline-flex items-center align-middle', format.wrap && 'flex-wrap', !format.stacked && 'gap-1')"
     >
         <button
             v-if="opensStack"
             type="button"
-            :aria-label="openLabel(t, alt || files[0].name, 0, files.length)"
+            :aria-label="openLabel(t, imageAlt(format) || files[0].name, 0, files.length)"
             :class="cn(OPENS_IMAGE, 'inline-flex items-center', format.wrap && 'flex-wrap', rounded)"
             v-bind="opener(0)"
         >
@@ -99,11 +100,18 @@ const styleOf = (index: number) => {
                 :class="cn('max-w-none object-cover', rounded)"
             />
         </button>
-        <template v-for="({ url, file }, index) in shown" v-else :key="index">
+        <template v-for="({ url, name, file }, index) in shown" v-else :key="index">
+            <IconBox
+                v-if="!url"
+                :icon="FileIcon"
+                :text="imageAlt(format, name)"
+                :circular="format.circular"
+                :style="styleOf(index, false)"
+            />
             <button
-                v-if="opensAlone(file)"
+                v-else-if="opensAlone(file)"
                 type="button"
-                :aria-label="openLabel(t, alt || file.name, files.indexOf(file), files.length)"
+                :aria-label="openLabel(t, imageAlt(format) || file.name, files.indexOf(file), files.length)"
                 :class="cn(OPENS_IMAGE, 'shrink-0', rounded)"
                 v-bind="opener(files.indexOf(file))"
             >
@@ -118,7 +126,7 @@ const styleOf = (index: number) => {
             <img
                 v-else
                 :src="url"
-                :alt="alt"
+                :alt="imageAlt(format, name)"
                 loading="lazy"
                 :style="styleOf(index)"
                 :class="cn('max-w-none object-cover', rounded)"

@@ -88,6 +88,25 @@ const (
 	FileViewerVideo FileViewer = "video"
 )
 
+// NamedImage is an image that an image column or an image entry shows by its own name, such as one of a
+// record's media.
+type NamedImage struct {
+	// Name is the image's text alternative.
+	Name string `json:"name"`
+	// URL is the URL that shows the image. Absent for a file that has no picture, which shows as an
+	// icon.
+	URL *string `json:"url,omitzero"`
+}
+
+// NamedImage returns the image itself, a [Pictured].
+func (i NamedImage) NamedImage() NamedImage { return i }
+
+// Pictured is an item of a plugin's value that an image column or an image entry shows, such as a media
+// of a collection.
+type Pictured interface {
+	NamedImage() NamedImage
+}
+
 // RecordAbilities is what the user may do to each record of a table's page, by route key.
 type RecordAbilities map[string][]RecordAbility
 

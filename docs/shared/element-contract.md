@@ -59,13 +59,7 @@ The panel draws the label, the help text and the error around the field. The ele
 - If there is an `error`, mark the control as invalid.
 - If `disabled` is `true`, disable it.
 
-The element may use these classes, from `@halogenhq/core/controls.css`. The stylesheet of a renderer must therefore include this file.
-
-| Class | On | Looks like |
-|---|---|---|
-| `halogen-input` | A text input | The panel's own inputs. |
-| `halogen-input` | An element with `role="group"`, around chips and the input that adds one | The panel's own fields of several values. |
-| `halogen-chip` | An element with the text in a `span`, and optionally a `button` with an icon that removes it | The chips of those fields. |
+The element may give a text input the `halogen-input` class, from `@halogenhq/core/controls.css`, to make it look like the panel's own. The stylesheet of a renderer must therefore include this file.
 
 A field may ask the server for more. `options.search(text)` finds options, and `options.labels(values)` returns the labels of values that are already chosen. `upload(file, { signal, onProgress })` sends a file and returns the [token](routes.md#uploads) to use as the value. These calls fail if the server's side of the field doesn't offer them.
 

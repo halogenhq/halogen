@@ -186,8 +186,7 @@ pub trait CustomColumn: 'static {
     }
 
     /// The column of what the related value `value` loads for the records of a page, under `name`,
-    /// with `props` for its component, as a plugin shows a media collection's thumbnails or a type of
-    /// tags. The component gets the JSON of [`RelatedValue::Value`](crate::form::RelatedValue::Value),
+    /// with `props` for its component, as a plugin shows a type of tags on a scale of its own. The component gets the JSON of [`RelatedValue::Value`](crate::form::RelatedValue::Value),
     /// its `Value` or an `Option` of it.
     ///
     /// The column is lazy, as [`TextColumn::related`](crate::table::TextColumn::related)'s is: the
@@ -211,7 +210,7 @@ pub trait CustomColumn: 'static {
             component_name(Self::COMPONENT),
             HostProps::new(props),
             None,
-            Some(related_loader(value)),
+            Some(related_loader(value, |value| value)),
         )
     }
 }
@@ -281,9 +280,8 @@ pub trait CustomEntry: 'static {
     }
 
     /// The entry of the related value `R` that the form's field `name` keeps in rows of its own, as
-    /// [`CustomField::related`] declares it, with `props` for its component, such as a media
-    /// collection's thumbnails: `<MediaThumbnails as CustomEntry>::related::<Photos, _>("photos",
-    /// props)`. The View page loads the value through the field, for a user who sees the field, as
+    /// [`CustomField::related`] declares it, with `props` for its component, such as the
+    /// photos of a gallery: `<PhotoStrip as CustomEntry>::related::<Photos, _>("photos", props)`. The View page loads the value through the field, for a user who sees the field, as
     /// [`TextEntry::related`](crate::entries::TextEntry::related) does, and the component gets the
     /// JSON of [`RelatedValue::Value`](crate::form::RelatedValue::Value), its `Value` or an `Option`
     /// of it.

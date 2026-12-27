@@ -981,6 +981,10 @@ final class Declarations
                     ImageColumn::make($post->cover)->alt('Cover')->circular()->imageHeight(40),
                     ImageColumn::make($post->gallery)->decorative()->stacked()->limit(2),
                 ]),
+                self::columns(fn (Columns $post): array => [
+                    TextColumn::make($post->title),
+                    ImageColumn::loaded('photos', fn (): array => [])->square()->limit(2),
+                ]),
             ],
             'openable-images' => [
                 1 => self::columns(fn (Columns $post): array => [

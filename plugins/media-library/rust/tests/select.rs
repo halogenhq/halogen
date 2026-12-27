@@ -1,4 +1,4 @@
-//! A select of records that have files, as the records of a shared library do: its table shows the thumbnails, and its
+//! A select of records that have files, as the records of a shared library do: its table shows the images, and its
 //! create form uploads the files.
 
 use halogen::form::{Form, Select, TextInput};
@@ -70,7 +70,7 @@ fn create() -> Application {
 }
 
 #[laravel::test(app = create)]
-async fn the_selects_table_shows_the_thumbnails(app: Application) -> laravel::Result<()> {
+async fn the_selects_table_shows_the_images(app: Application) -> laravel::Result<()> {
     let harbour = meetup("Harbour night").await?;
     let (session, token) = upload(&app, "photos", Some(harbour.id), "boat.png", None).await;
     app.halogen::<User>()
@@ -90,7 +90,7 @@ async fn the_selects_table_shows_the_thumbnails(app: Application) -> laravel::Re
         .await;
     assert_eq!(response.assert_select_table().options[0].label, "Harbour night");
     let answer = response.json();
-    let shown = &answer["records"]["data"][0]["thumbnails"][0];
+    let shown = &answer["records"]["data"][0]["photos"][0];
     assert_eq!(shown["name"], "Boat");
     assert!(shown["url"].is_string(), "{shown}");
     Ok(())

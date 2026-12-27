@@ -5,6 +5,7 @@ declare(strict_types=1);
 use App\Enums\Role;
 use App\Models\Meetup;
 use Illuminate\Http\UploadedFile;
+use Inertia\Testing\AssertableInertia;
 use Spatie\MediaLibrary\MediaCollections\Models\Media;
 use Tests\TestCase;
 
@@ -26,8 +27,10 @@ it('shows the photo that the community team adds to a meetup', function () {
     $token = post("/admin/forge/uploads?resource=meetups&field=photos&record={$meetup->id}", ['file' => $crowd], ['Accept' => 'application/json'])->assertOk()->json('token');
     patch("/admin/forge/meetups/{$meetup->id}", [...meetupForm($meetup), 'photos' => [['upload' => $token, 'name' => 'The crowd']]])->assertSessionHasNoErrors();
 
-    expect(get("/admin/forge/meetups/{$meetup->id}")->assertOk()->inertiaProps('record.photos.0.name'))->toBe('The crowd')
-        ->and(collect((array) get('/admin/forge/meetups')->inertiaProps('records.data'))->firstWhere('id', $meetup->id))->toHaveKey('thumbnails.0.name', 'The crowd');
+    expect(get("/admin/forge/meetups/{$meetup->id}")->assertOk()->inertiaProps('record.photos.0.name'))->toBe('The crowd');
+    config(['inertia.testing.ensure_pages_exist' => false]);
+    get('/admin/forge/meetups')->assertInertia(fn (AssertableInertia $page) => $page
+        ->reloadOnly('lazyStates', fn (AssertableInertia $loaded) => $loaded->where("lazyStates.{$meetup->id}.photos.0.name", 'The crowd')->etc())->etc());
 });
 
 it('leaves the photos to the editors, on a page that the community team reads', function () {

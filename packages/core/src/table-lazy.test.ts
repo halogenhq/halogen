@@ -5,13 +5,13 @@ import { awaitingLazyStates, awaitsLazyState, withAskedLazyStates, withLazyState
 const base = { sortable: false, searchable: false, toggleable: false };
 const title = { ...base, component: 'TextColumn', name: 'title', label: 'Title' } as Column;
 const views = { ...base, component: 'TextColumn', name: 'views', label: 'Views', lazy: true } as Column;
-const photos = {
+const attendance = {
     ...base,
-    component: 'MediaThumbnails',
+    component: 'Attendance',
     custom: 'column',
     props: {},
-    name: 'photos',
-    label: 'Photos',
+    name: 'attendance',
+    label: 'Attendance',
     lazy: true,
 } as Column;
 
@@ -37,9 +37,9 @@ describe('lazy column states', () => {
         ]);
         expect(awaitingLazyStates([title, views], filled.data, 'id')).toEqual(['2']);
         expect(awaitingLazyStates([title], page.data, 'id')).toEqual([]);
-        expect(awaitingLazyStates([title, photos], filled.data, 'id')).toEqual(['1', '2']);
-        const pictured = withLazyStates(page, { '1': { photos: ['front.jpg'] }, '2': { photos: [] } }, 'id');
-        expect(awaitingLazyStates([title, photos], pictured.data, 'id')).toEqual([]);
+        expect(awaitingLazyStates([title, attendance], filled.data, 'id')).toEqual(['1', '2']);
+        const counted = withLazyStates(page, { '1': { attendance: [12] }, '2': { attendance: [] } }, 'id');
+        expect(awaitingLazyStates([title, attendance], counted.data, 'id')).toEqual([]);
         expect(withLazyStates(page, null, 'id')).toBe(page);
     });
 

@@ -1,5 +1,15 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { canShow, expiresSoon, fileKind, isExpired, isFileDetails, refreshDelay, zoomBy } from './files';
+import {
+    canShow,
+    expiresSoon,
+    fileKind,
+    imageAlt,
+    imagesOf,
+    isExpired,
+    isFileDetails,
+    refreshDelay,
+    zoomBy,
+} from './files';
 
 const MINUTE = 60_000;
 
@@ -27,6 +37,23 @@ describe('a stored file', () => {
     it('tells its details from a plain URL', () => {
         expect(isFileDetails({ name: 'a.png' })).toBe(true);
         expect(['/a.png', null, 3, {}, []].some(isFileDetails)).toBe(false);
+    });
+
+    it('reads as an image by its URL, its own name or both', () => {
+        const hall = { name: 'Main hall', url: '/hall.png' };
+        expect(imagesOf(['/a.png', '', null, hall, { name: 'plan.pdf' }])).toEqual([
+            { url: '/a.png' },
+            hall,
+            { name: 'plan.pdf', url: undefined },
+        ]);
+        const opened = { ...hall, type: 'image/png', viewer: 'image', expiresAt: 1 };
+        expect(imagesOf(opened)).toEqual([{ url: '/hall.png', file: opened }]);
+        expect([imageAlt({ alt: 'Photo' }, 'Main hall'), imageAlt({ alt: 'Photo' }), imageAlt({})]).toEqual([
+            'Main hall',
+            'Photo',
+            '',
+        ]);
+        expect(imageAlt({ alt: 'Photo', decorative: true }, 'Main hall')).toBe('');
     });
 
     it("reads its kind from the server's type, and from its name only without one", () => {

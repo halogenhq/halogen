@@ -484,7 +484,7 @@ func TestARelatedCustomColumnLoadsAPagesValuesAfterTheRowsInOneCall(t *testing.T
 	probe, d := bind.NewProbe[desk]()
 	bound, err := table.New(
 		table.NewTextColumn(&d.Name),
-		table.NewRelatedCustomColumn[desk, []string]("photos", "MediaThumbnails", deskPhotos{&asked}).
+		table.NewRelatedCustomColumn[desk, []string]("photos", "PhotoStrip", deskPhotos{&asked}).
 			Props(map[string]int{"size": 48}).
 			Label("Photos"),
 	).BindTable(probe, "name")
@@ -492,7 +492,7 @@ func TestARelatedCustomColumnLoadsAPagesValuesAfterTheRowsInOneCall(t *testing.T
 		t.Fatal(err)
 	}
 	photos := bound.Schema.Columns[1]
-	if photos.Component != "MediaThumbnails" {
+	if photos.Component != "PhotoStrip" {
 		t.Errorf("the column's component is %s", photos.Component)
 	}
 	for prop, want := range map[string]string{"name": `"photos"`, "custom": `"column"`, "lazy": "true", "props": `{"size":48}`} {
@@ -525,9 +525,44 @@ func TestARelatedCustomColumnLoadsAPagesValuesAfterTheRowsInOneCall(t *testing.T
 		t.Errorf("a column of the model's own is lazy: %s", bound.Schema.Columns[0].Props["lazy"])
 	}
 
-	_, err = table.New(table.NewRelatedCustomColumn[desk, []string]("photos", "MediaThumbnails", deskPhotos{&asked}).Sortable()).BindTable(probe, "name")
+	_, err = table.New(table.NewRelatedCustomColumn[desk, []string]("photos", "PhotoStrip", deskPhotos{&asked}).Sortable()).BindTable(probe, "name")
 	if want := "the photos column loads its values after the rows, so the list can't sort by it or search it"; err == nil || !strings.Contains(err.Error(), want) {
 		t.Errorf("a related column that sorts says %v", err)
+	}
+}
+
+type deskPhoto struct{ file string }
+
+func (p deskPhoto) NamedImage() schema.NamedImage { return schema.NamedImage{Name: p.file} }
+
+type deskGallery struct{}
+
+func (deskGallery) Load(context.Context, []*desk) ([][]deskPhoto, error) {
+	return [][]deskPhoto{{{"front.jpg"}}, nil}, nil
+}
+
+func TestARelatedImageColumnLoadsNamedImagesAfterTheRows(t *testing.T) {
+	probe, _ := bind.NewProbe[desk]()
+	bound, err := table.New(table.NewRelatedImageColumn("photos", deskGallery{}).Limit(3)).BindTable(probe, "name")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if lazy := string(bound.Schema.Columns[0].Props["lazy"]); lazy != "true" {
+		t.Errorf("the column's lazy is %q", lazy)
+	}
+	states, err := bound.LazyStates(t.Context(), []any{&desk{Name: "News"}, &desk{Name: "Events"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for at, want := range []string{`[{"name":"front.jpg"}]`, "[]"} {
+		if got := string(states[at]["photos"]); got != want {
+			t.Errorf("record %d's photos are %s, want %s", at, got, want)
+		}
+	}
+
+	_, err = table.New(table.NewRelatedImageColumn("photos", deskGallery{}).Disk("local")).BindTable(probe, "name")
+	if want := "the photos column's images come with their own URLs"; err == nil || !strings.Contains(err.Error(), want) {
+		t.Errorf("a related column that reads a disk says %v", err)
 	}
 }
 

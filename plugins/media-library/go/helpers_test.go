@@ -178,11 +178,11 @@ func meetups() *halogen.Resource[meetup, user] {
 		Table(func(m *meetup) *table.Table {
 			return table.New(
 				table.NewTextColumn(&m.Title),
-				medialibrary.NewMediaThumbnailsColumn("thumbnails", medialibrary.NewThumbnails(photos())),
+				table.NewRelatedImageColumn("photos", photos()),
 			)
 		}).
 		Infolist(func(m *meetup) *entries.Infolist {
-			return entries.New(entries.NewTextEntry(&m.Title), medialibrary.NewMediaThumbnailsEntry(&m.Photos))
+			return entries.New(entries.NewTextEntry(&m.Title), entries.NewRelatedImageEntry(&m.Photos))
 		}).
 		RecordActions(action.NewReplicateAction()).
 		// It runs once the media have written their files, which the

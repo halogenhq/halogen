@@ -89,7 +89,7 @@ final readonly class RecordValues
 
         // The list's images are files of its records, so each row's policy says who sees them.
         foreach ($columns as $column) {
-            if ($column instanceof ImageColumn) {
+            if ($column instanceof ImageColumn && ! $column->column instanceof Computed) {
                 $values[$column->name()] = $this->files->images($resource, $record, $column, $values[$column->name()] ?? null);
             }
         }

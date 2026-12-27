@@ -1,6 +1,6 @@
 ---
 title: Image Entry
-description: Show a record's photos from a disk or a URL, size, crop and stack them, and open them over the page.
+description: Show a record's photos from a disk, a URL or a plugin's table, size, crop and stack them, and open them over the page.
 type: reference
 related:
   - infolists/entries
@@ -37,7 +37,7 @@ A screen reader can't see a photo. It announces the text you pass to :rust[`alt`
 
 ::include[../../php/examples/shop/docs/infolists/image-entry.php#infolists/icon-entry/image-entry-4]{meta='title="app/Admin/ProductResource.php"'}
 
-Every image entry needs one of the two.
+Every image entry over a field of the model needs one of the two.
 
 :::rust
 Until you call one, the compiler won't accept the entry:
@@ -94,6 +94,12 @@ If there's no photo to show, you may show a stand-in using :rust[`default_url`]:
 ::include[../../go/examples/shop/docs/infolists/icon-entry/admin/image_entry.go#infolists/icon-entry/image-entry-7]{meta='title="admin/products.go"'}
 
 ::include[../../php/examples/shop/docs/infolists/image-entry.php#infolists/icon-entry/image-entry-7]{meta='title="app/Admin/ProductResource.php"'}
+
+## Showing photos that a plugin stores [#related]
+
+A [plugin](../plugins/index.md) or a [field of your own](../customization/custom-components.md#storing-a-value-in-another-table) may keep the photos in another table. Pass :rust[the type of the field's value and the field's name to `ImageEntry::related`, such as `ImageEntry::related::<MediaCollection<Product>>("photos")`]:go[the pointer that the field takes to `entries.NewRelatedImageEntry`, such as `entries.NewRelatedImageEntry(&p.Photos)`]:php[a name and a function to `ImageEntry::loaded`. It takes the same function as the [image column](../tables/image-column.md#related)].
+
+:rust[The entry shows the photos to a user who may see the field. ]:go[The entry shows the photos to a user who may see the field. ]Each photo brings its own name and URL, so you don't need :rust[`alt`]:go[`Alt`]:php[`alt`] or a disk. A file without a URL, such as a PDF, shows as an icon.
 
 ## Sizing the photos
 
@@ -194,6 +200,7 @@ An image entry also has the [methods that entries share](entries.md).
 | Option | Rust | Go | PHP | Does |
 |---|---|---|---|---|
 | Photos | `ImageEntry::new` | `NewImageEntry` | `ImageEntry::make` | Read one image or a list. |
+| Photos of a plugin | `ImageEntry::related` | `NewRelatedImageEntry` | `ImageEntry::loaded` | Show photos that another table or service holds. |
 | Description | `alt`, `decorative` | `Alt`, `Decorative` | `alt`, `decorative` | Describe the photos or let screen readers skip them. |
 | Storage | `disk`, `visibility` | `Disk`, `Visibility` | `disk`, `visibility` | Choose a disk and public or signed URLs. |
 | Missing files | `check_file_existence` | `CheckFileExistence` | `checkFileExistence` | Leave out photos that aren't on the disk. |

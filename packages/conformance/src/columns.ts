@@ -215,12 +215,25 @@ export function runColumns({ mount }: ColumnsOptions): void {
                 expect(decorative.querySelector('img')?.getAttribute('alt')).toBe('');
                 const none = await cell({ ...images, alt: 'Cover' }, null);
                 expect([sources(none), said(none)]).toEqual([[], 'No image']);
+                expect(await shows({ ...images, alt: 'Cover' }, [])).toBe('—Empty');
                 expect(sources(await cell({ ...images, alt: 'Cover', defaultUrl: '/none.png' }, null))).toEqual([
                     '/none.png',
                 ]);
                 const stacked = { ...images, alt: 'Member', stacked: true, limit: 2 };
                 const team = await cell(stacked, ['/a.png', '/b.png', '/c.png']);
                 expect([sources(team), said(team)]).toEqual([['/a.png', '/b.png'], 'and 1 more']);
+            });
+
+            it('describes each image by its own name, and shows an icon for one without a picture', async () => {
+                const photos = { ...images, square: true, limit: 2 };
+                const named = [{ name: 'Main hall', url: '/hall.png' }, { name: 'floor-plan.pdf' }, { name: 'Stage' }];
+                const shown = await cell(photos, named);
+                await get('img', 'Main hall');
+                expect(sources(shown)).toEqual(['/hall.png']);
+                expect(said(shown)).toMatch(/^floor-plan\.pdf ?and 1 more$/);
+                const decorative = await cell({ ...photos, decorative: true }, named);
+                expect([within(decorative).queryByRole('img'), said(decorative)]).toEqual([null, 'and 1 more']);
+                expect(await shows({ ...photos, lazy: true })).toBe('Loading Value…');
             });
 
             it('opens the images that the server checked, those past its limit too', async () => {

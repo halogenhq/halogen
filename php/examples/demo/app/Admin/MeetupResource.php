@@ -311,7 +311,7 @@ final class MeetupResource extends Resource implements HasNavigationBadge
             self::topics()->entry('topic_names')->label(__('Topics'))->placeholder(__('No topics')),
             TextEntry::make($meetup->hashtags)->badge()->placeholder(__('No hashtags')),
             TextEntry::make($meetup->keywords)->separator(',')->badge()->color(Color::Gray)->placeholder(__('No keywords')),
-            self::photos()->entry('photos')->label(__('Photos'))->columnSpanFull(),
+            self::photos()->entry('photos')->label(__('Photos'))->square()->wrap()->columnSpanFull(),
             // An organiser checks each deck, by its speaker's own name for it, before the event page links to it.
             FileEntry::make($meetup->slides)->disk('public')->fileNames($meetup->slide_names)->placeholder(__('No slides'))->columnSpanFull(),
             // The guest speakers in the order that they take the stage.
@@ -336,7 +336,7 @@ final class MeetupResource extends Resource implements HasNavigationBadge
     public function table(Columns $meetup): Table
     {
         return Table::make([
-            self::photos()->column('thumbnails', limit: 3)->label(__('Photos'))->toggleable(),
+            self::photos()->column('photos')->label(__('Photos'))->imageSize(32)->limit(3)->toggleable(),
             TextColumn::make($meetup->title)->sortable()->searchable()->cardTitle(),
             TextColumn::make($meetup->kind)->badge()->labels(MeetupKind::options())->colors(MeetupKind::colors())->cardBadge(),
             TextColumn::relationship($meetup->venue->name)->label(__('Venue'))->icon(Icon::MapPin)->sortable()->searchable()->cardMeta(),

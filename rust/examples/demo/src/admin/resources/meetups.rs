@@ -3,7 +3,9 @@ use halogen::action::{
     ReplicateAction,
 };
 use halogen::ai::AiAccess;
-use halogen::entries::{FileEntry, IconEntry, Infolist, ProgressEntry, RepeatableEntry, TableColumn, TextEntry};
+use halogen::entries::{
+    FileEntry, IconEntry, ImageEntry, Infolist, ProgressEntry, RepeatableEntry, TableColumn, TextEntry,
+};
 use halogen::form::{
     self, Callout, CheckboxList, DateRangePicker, DateTimePicker, FileUpload, FileVisibility, Flex, Form, FormActions,
     FormData, FormState, Group, Hidden, Operation, Repeater, RichEditor, RichEditorTool, Section, Select, SplitKey,
@@ -12,12 +14,12 @@ use halogen::form::{
 use halogen::i18n::{Label, timezone};
 use halogen::relation_manager::RelationManagers;
 use halogen::table::{
-    Alignment, Calendar, ContainerSize, Count, DateStyle, FontWeight, IconColumn, IconSize, Indicator, ProgressColumn,
-    QueryFilter, Responsive, Sort, SortDirection, Table, TextColumn, TextSize,
+    Alignment, Calendar, ContainerSize, Count, DateStyle, FontWeight, IconColumn, IconSize, ImageColumn, Indicator,
+    ProgressColumn, QueryFilter, Responsive, Sort, SortDirection, Table, TextColumn, TextSize,
 };
 use halogen::{Badge, Color, HasDescription, HasLabel, Icon, Status, SubNavigation};
 use halogen_maps::Coordinates;
-use halogen_media_library::{MediaThumbnails, MediaUpload};
+use halogen_media_library::{MediaCollection, MediaUpload};
 use laravel::db::{Builder, Direction, expr};
 use laravel::lang;
 use laravel::time::tz::TimeZone;
@@ -27,7 +29,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::admin::actions::{AddSpeakers, AddSpeakersToSelected, TestStream, UploadSlides};
 use crate::admin::navigation::Desk;
-use crate::admin::photos::{meetup_photos, thumbnails};
+use crate::admin::photos::meetup_photos;
 use crate::admin::relation_managers::MeetupIssuesRelationManager;
 use crate::admin::resources::AgendaItemResource;
 use crate::admin::resources::venues::booking_form;
@@ -419,7 +421,10 @@ impl halogen::ResourceHooks for MeetupResource {
                 .badge()
                 .color(Color::Gray)
                 .placeholder("No keywords"),
-            MediaThumbnails::entry("photos").label("Photos").column_span_full(),
+            ImageEntry::related::<MediaCollection<Meetup>>("photos")
+                .square()
+                .wrap()
+                .column_span_full(),
             // An organiser checks each deck, by its speaker's own name for it, before the event page links to it.
             FileEntry::new(Meetup::slides)
                 .disk("public")
@@ -459,8 +464,9 @@ impl halogen::ResourceHooks for MeetupResource {
         table
             .columns((
                 // The night's first photos beside its title, as the event page leads with them.
-                MediaThumbnails::column("thumbnails", thumbnails())
-                    .label("Photos")
+                ImageColumn::related("photos", meetup_photos())
+                    .image_size(32)
+                    .limit(3)
                     .toggleable(),
                 TextColumn::new(Meetup::title).sortable().searchable().card_title(),
                 TextColumn::new(Meetup::kind)

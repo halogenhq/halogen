@@ -4,13 +4,16 @@ declare(strict_types=1);
 
 namespace Halogen\Table;
 
+use Closure;
 use Halogen\Eloquent\Column as ModelColumn;
 use Halogen\Eloquent\RelatedColumn;
 use Halogen\Eloquent\ValueKind;
+use Halogen\Files\NamedImage;
 use Halogen\Files\ShowsImages;
 use Halogen\Schema\Absent;
 use Halogen\Schema\CardRole;
 use Halogen\Schema\ImageColumn as Schema;
+use Illuminate\Database\Eloquent\Collection as EloquentCollection;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Collection;
 
@@ -29,6 +32,22 @@ final class ImageColumn extends Column
     public static function relationship(RelatedColumn $column): self
     {
         return new self($column);
+    }
+
+    /**
+     * Shows the images that one call loads for all the records of a page, by their keys, such as the media of a collection.
+     * Each image's name is its text. They load after the page shows.
+     *
+     * @template TModel of Model
+     *
+     * @param  Closure(EloquentCollection<int, TModel>): iterable<array-key, iterable<NamedImage>>  $load
+     */
+    public static function loaded(string $name, Closure $load): self
+    {
+        $column = new self(new Computed($name, fn (): null => null));
+        [$column->load, $column->isLazy] = [self::named($load), true];
+
+        return $column;
     }
 
     /** Heads the card that a narrow list shows of each record with the image. */
@@ -67,6 +86,6 @@ final class ImageColumn extends Column
 
     public function toSchema(CardRole|Absent $card): Schema
     {
-        return new Schema($this->base($card), ...$this->imageProperties());
+        return new Schema($this->base($card), ...$this->imageProperties(), lazy: $this->isLazy ?: Absent::Property);
     }
 }

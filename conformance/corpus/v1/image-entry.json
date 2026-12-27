@@ -44,6 +44,45 @@
                     "text": "Gallery"
                 }
             ]
+        },
+        {
+            "name": "a related value's images by their own names, one without a picture as an icon",
+            "infolist": {
+                "columns": {
+                    "default": 1,
+                    "md": 2
+                },
+                "components": [
+                    {
+                        "component": "ImageEntry",
+                        "square": true,
+                        "size": 40,
+                        "wrap": true,
+                        "name": "photos",
+                        "label": "Photos"
+                    }
+                ]
+            },
+            "record": {
+                "photos": [
+                    {
+                        "name": "The main hall",
+                        "url": "/storage/hall.jpg"
+                    },
+                    {
+                        "name": "floor-plan.pdf"
+                    }
+                ]
+            },
+            "expect": [
+                {
+                    "role": "img",
+                    "name": "The main hall"
+                },
+                {
+                    "text": "floor-plan.pdf"
+                }
+            ]
         }
     ]
 }

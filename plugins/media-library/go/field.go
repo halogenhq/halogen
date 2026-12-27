@@ -23,6 +23,7 @@ import (
 
 	"halogenhq.dev/halogen/form"
 	"halogenhq.dev/halogen/i18n"
+	"halogenhq.dev/halogen/schema"
 )
 
 const mediaUploadComponent = "MediaUpload"
@@ -225,6 +226,11 @@ type MediaItem struct {
 // upload or a copy.
 func (i MediaItem) IsNew() bool {
 	return i.Upload != "" || i.Existing != ""
+}
+
+// NamedImage is what an image column or entry shows of the item.
+func (i MediaItem) NamedImage() schema.NamedImage {
+	return schema.NamedImage{Name: i.Name, URL: i.URL}
 }
 
 // UnmarshalJSONFrom reads an item that is either a kept media, with what the
