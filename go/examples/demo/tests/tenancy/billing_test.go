@@ -24,6 +24,7 @@ import (
 	"halogenhq.dev/halogen/schema"
 	"halogenhq.dev/halogen/table"
 
+	maps "github.com/halogenhq/halogen-maps/go"
 	medialibrary "github.com/halogenhq/halogen-media-library/go"
 	tags "github.com/halogenhq/halogen-tags/go"
 
@@ -158,9 +159,7 @@ func eventsDesk() *halogen.Panel[models.User] {
 		RequiresTenantSubscription().
 		Colors(halogen.NewColors().Register("chlorine", "#c9f31d")).
 		Resources(meetups, admin.AgendaItems(meetups), admin.Venues(meetups)).
-		AssetModules(halogen.NewAssetModule(renderer, "/build/halogen-extensions/extensions.js").
-			Components("MapPicker", "LocationColumn", "LocationEntry")).
-		Plugins(tags.New[models.User](), medialibrary.New[models.User]().AcrossTenants())
+		Plugins(tags.New[models.User](), medialibrary.New[models.User]().AcrossTenants(), maps.New[models.User]())
 }
 
 func TestANestedResourceNeedsItsSubscriptionUnderItsParentsRecord(t *testing.T) {

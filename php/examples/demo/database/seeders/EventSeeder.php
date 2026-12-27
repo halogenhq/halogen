@@ -25,28 +25,28 @@ final class EventSeeder extends Seeder
             'postal_code' => '100000', 'phone' => '+842438260100', 'capacity' => 80,
             'amenities' => [Amenity::Wifi, Amenity::Projector, Amenity::StepFreeAccess],
             'details' => [['Door code', '2468#'], ['Wi-Fi', 'Forge-Guest'], ['Contact', 'Chi Vo']],
-            'photos' => ['venues/hanoi-1.jpg', 'venues/hanoi-2.jpg'], 'location' => ['lat' => 21.0245, 'lng' => 105.8532],
+            'photos' => ['venues/hanoi-1.jpg', 'venues/hanoi-2.jpg'], 'latitude' => 21.0245, 'longitude' => 105.8532,
         ],
         [
             'name' => 'Saigon Assembly Hall', 'address' => '45 Le Loi, District 1', 'city' => 'Ho Chi Minh City', 'country_code' => 'VN',
             'postal_code' => '700000', 'phone' => '+842838220200', 'capacity' => 150,
             'amenities' => [Amenity::Wifi, Amenity::Projector, Amenity::Parking, Amenity::StepFreeAccess],
             'details' => [['Contact', 'Front desk, ground floor'], ['Wi-Fi', 'Assembly-Events']],
-            'photos' => ['venues/saigon-1.jpg', 'venues/saigon-2.jpg'], 'location' => ['lat' => 10.7731, 'lng' => 106.7009],
+            'photos' => ['venues/saigon-1.jpg', 'venues/saigon-2.jpg'], 'latitude' => 10.7731, 'longitude' => 106.7009,
         ],
         [
             'name' => 'Han River Studio', 'address' => '88 Bach Dang, Hai Chau', 'city' => 'Da Nang', 'country_code' => 'VN',
             'postal_code' => '550000', 'phone' => '+842363820300', 'capacity' => 40,
             'amenities' => [Amenity::Wifi, Amenity::Parking],
             'details' => [['Door code', '1357'], ['Wi-Fi', 'HanRiver']],
-            'photos' => ['venues/da-nang-1.jpg', 'venues/da-nang-2.jpg'], 'location' => ['lat' => 16.0678, 'lng' => 108.2244],
+            'photos' => ['venues/da-nang-1.jpg', 'venues/da-nang-2.jpg'], 'latitude' => 16.0678, 'longitude' => 108.2244,
         ],
         [
             'name' => 'Marina Commons', 'address' => '1 Straits View', 'city' => 'Singapore', 'country_code' => 'SG',
             'postal_code' => '018989', 'phone' => '+6568000400', 'capacity' => 120,
             'amenities' => [Amenity::Wifi, Amenity::Projector, Amenity::StepFreeAccess],
             'details' => [['Contact', 'Level 3 reception'], ['Wi-Fi', 'Commons-Guest']],
-            'photos' => ['venues/singapore-1.jpg', 'venues/singapore-2.jpg'], 'location' => ['lat' => 1.2789, 'lng' => 103.8536],
+            'photos' => ['venues/singapore-1.jpg', 'venues/singapore-2.jpg'], 'latitude' => 1.2789, 'longitude' => 103.8536,
         ],
     ];
 

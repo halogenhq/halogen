@@ -7,6 +7,7 @@ import (
 	"errors"
 	"html"
 	"net/http"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -864,6 +865,32 @@ type gallery struct {
 	ID     int64    `json:"id"`
 	Title  string   `json:"title"`
 	Photos []string `json:"photos" db:"-"`
+}
+
+func TestAComputedCustomEntryShowsWhatItsFunctionReturns(t *testing.T) {
+	shown := bound(t, func(*post) *entries.Infolist {
+		return entries.New(entries.NewComputedCustomEntry("address", "PostLink", func(_ context.Context, p *post) []string { return []string{"blog", p.Slug} }).Props(map[string]int{"max": 5}))
+	})
+	encoded, err := json.Marshal(shown.Schema.Components[0])
+	if err != nil {
+		t.Fatal(err)
+	}
+	var component map[string]any
+	if err := json.Unmarshal(encoded, &component); err != nil {
+		t.Fatal(err)
+	}
+	if component["component"] != "PostLink" || component["custom"] != "entry" || component["name"] != "address" {
+		t.Errorf("the entry is %s", encoded)
+	}
+	address, err := shown.Entries[0].State(t.Context(), &post{Slug: "rust"}, schema.ResourceRecord{})
+	if got, ok := address.([]string); err != nil || !ok || !slices.Equal(got, []string{"blog", "rust"}) {
+		t.Errorf("the entry shows %v: %v", address, err)
+	}
+
+	_, err = infolist(t, func(*post) *entries.Infolist {
+		return entries.New(entries.NewComputedCustomEntry("address", "PostLink", func(context.Context, *gallery) string { return "" }))
+	})
+	wantProblem(t, err, "write its function over *post")
 }
 
 func TestACustomEntryOfARelatedValueShowsWhatTheFieldLoads(t *testing.T) {

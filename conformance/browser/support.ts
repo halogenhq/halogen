@@ -80,7 +80,7 @@ class BrowserErrors {
 }
 
 /**
- * One blank map tile, which answers the venue map picker's requests for OpenStreetMap's tiles in every context, so
+ * One blank map tile, which answers the maps' requests for OpenStreetMap's tiles in every context, so
  * that no scenario reaches the network and every screenshot of the map is the same.
  */
 const BLANK_TILE = Buffer.from(

@@ -149,7 +149,7 @@ it('pins a venue where OpenStreetMap finds its address', function () {
     Http::fakeSequence('nominatim.openstreetmap.org/*')->push([['lat' => '21.0245', 'lon' => '105.8532']])->push([])->pushStatus(500);
     $address = ['address' => '12 Hang Bai', 'city' => 'Hanoi', 'country_code' => 'VN'];
 
-    $run($address)->assertOk()->assertJsonPath('state.location', ['lat' => 21.0245, 'lng' => 105.8532]);
+    $run($address)->assertOk()->assertJsonPath('state.latitude', 21.0245)->assertJsonPath('state.longitude', 105.8532);
     $run($address)->assertOk()->assertJsonPath('notification.status', 'warning');
     $run($address)->assertServiceUnavailable();
     $run(['city' => 'Hanoi'])->assertUnprocessable();

@@ -25,7 +25,8 @@ return new class extends Migration
             $table->json('amenities')->default($emptyList);
             $table->json('details')->default($emptyList);
             $table->json('photos')->default($emptyList);
-            $table->json('location')->nullable();
+            $table->double('latitude')->nullable();
+            $table->double('longitude')->nullable();
             $table->timestamps();
         });
     }

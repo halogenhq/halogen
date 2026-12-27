@@ -6,10 +6,4 @@
 // `npm run props:types` generates from `examples/forge/schemas`, and their utilities are in `theme.css`.
 import { registerHalogenComponent } from '@halogenhq/core/registry';
 
-const location = () => import('./components/location');
-
-registerHalogenComponent('MapPicker', () => import('./components/map-picker'));
-registerHalogenComponent('LocationColumn', () => location().then((module) => ({ default: module.LocationColumn })));
-registerHalogenComponent('LocationEntry', () => location().then((module) => ({ default: module.LocationEntry })));
 registerHalogenComponent('NextMeetup', () => import('./components/next-meetup'));
-

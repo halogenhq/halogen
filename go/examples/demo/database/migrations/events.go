@@ -20,7 +20,8 @@ func createVenuesTable(ctx context.Context) error {
 		table.JSON("amenities").Default("[]")
 		table.JSON("details").Default("[]")
 		table.JSON("photos").Default("[]")
-		table.JSON("location").Nullable()
+		table.Double("latitude").Nullable()
+		table.Double("longitude").Nullable()
 		table.Timestamps()
 
 		// The Venues list's sorts.

@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "642083df54fdba39cc5fb6a6d3eaee18",
+    "content-hash": "44a98b18ef4ce0479a1fe9482f80d801",
     "packages": [
         {
             "name": "brick/math",
@@ -1719,6 +1719,49 @@
             "support": {
                 "issues": "https://github.com/halogenhq/halogen/issues",
                 "source": "https://github.com/halogenhq/halogen-health"
+            },
+            "transport-options": {
+                "relative": true
+            }
+        },
+        {
+            "name": "halogen/maps",
+            "version": "dev-main",
+            "dist": {
+                "type": "path",
+                "url": "../../../plugins/maps"
+            },
+            "require": {
+                "halogen/halogen": "^0.9",
+                "php": "^8.4"
+            },
+            "type": "library",
+            "extra": {
+                "laravel": {
+                    "providers": [
+                        "Halogen\\Maps\\MapsServiceProvider"
+                    ]
+                }
+            },
+            "autoload": {
+                "psr-4": {
+                    "Halogen\\Maps\\": "php/src/"
+                }
+            },
+            "license": [
+                "MIT"
+            ],
+            "description": "A place on a map in a Halogen panel: in a form, on a record's page, in a list and in a filter.",
+            "keywords": [
+                "coordinates",
+                "halogen",
+                "halogen-plugin",
+                "laravel",
+                "map"
+            ],
+            "support": {
+                "issues": "https://github.com/halogenhq/halogen/issues",
+                "source": "https://github.com/halogenhq/halogen-maps"
             },
             "transport-options": {
                 "relative": true
@@ -14768,6 +14811,7 @@
         "halogen/backup": 20,
         "halogen/halogen": 20,
         "halogen/health": 20,
+        "halogen/maps": 20,
         "halogen/media-library": 20,
         "halogen/operations": 20,
         "halogen/permissions": 20,

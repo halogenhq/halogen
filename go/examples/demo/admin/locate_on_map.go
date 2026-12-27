@@ -8,7 +8,6 @@ import (
 	"strings"
 
 	"go.laravel.com/config"
-	"go.laravel.com/db"
 	"go.laravel.com/httpclient"
 	"go.laravel.com/lang"
 	"go.laravel.com/rate"
@@ -83,7 +82,8 @@ func (LocateOnMap) Handle(ctx context.Context, state *form.State, v *models.Venu
 		lat, latErr := strconv.ParseFloat(places[0].Lat, 64)
 		lng, lngErr := strconv.ParseFloat(places[0].Lon, 64)
 		if latErr == nil && lngErr == nil {
-			state.Set(&v.Location, new(db.NewJSON(models.Location{Lat: lat, Lng: lng})))
+			state.Set(&v.Latitude, &lat)
+			state.Set(&v.Longitude, &lng)
 
 			return action.None(), nil
 		}
