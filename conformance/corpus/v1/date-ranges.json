@@ -1,0 +1,128 @@
+{
+    "description": "DateFilter's default, a range of days that moves with today, and the operators of a query builder's date constraint.",
+    "cases": [
+        {
+            "name": "a date filter that opens on a named range, and a date rule of every operator",
+            "resource": {
+                "v": 1,
+                "slug": "posts",
+                "modelLabel": "post",
+                "pluralModelLabel": "posts",
+                "navigationLabel": "Posts",
+                "recordRouteKeyName": "id",
+                "recordTitleAttribute": "title",
+                "form": {
+                    "columns": {},
+                    "components": []
+                },
+                "table": {
+                    "columns": [
+                        {
+                            "component": "TextColumn",
+                            "name": "title",
+                            "label": "Title",
+                            "sortable": false,
+                            "searchable": false,
+                            "toggleable": false,
+                            "card": "title"
+                        }
+                    ],
+                    "filters": [
+                        {
+                            "component": "DateFilter",
+                            "name": "published_at",
+                            "label": "Published at",
+                            "default": "last_7_days"
+                        },
+                        {
+                            "component": "QueryBuilder",
+                            "name": "builder",
+                            "label": "Segment",
+                            "constraints": [
+                                {
+                                    "name": "published_at",
+                                    "label": "Published at",
+                                    "kind": "date",
+                                    "operators": [
+                                        "is_after",
+                                        "is_before",
+                                        "is_date",
+                                        "is_month",
+                                        "is_year",
+                                        "is_range",
+                                        "is_filled"
+                                    ]
+                                }
+                            ],
+                            "maxRules": 100,
+                            "maxDepth": 5
+                        }
+                    ],
+                    "recordActions": [],
+                    "toolbarActions": [],
+                    "headerActions": [],
+                    "createAnother": true,
+                    "paginationPageOptions": [
+                        10,
+                        25,
+                        50,
+                        100
+                    ],
+                    "defaultPaginationPageOption": 10,
+                    "maxSelectableRecords": 1000,
+                    "filtersLayout": "aboveContent",
+                    "filtersFormColumns": {
+                        "default": 1,
+                        "md": 2,
+                        "2xl": 3,
+                        "4xl": 4
+                    },
+                    "filtersFormWidth": "sm"
+                }
+            },
+            "records": [
+                {
+                    "id": 1,
+                    "title": "Rust in production",
+                    "status": "published",
+                    "published": true,
+                    "featured": true,
+                    "published_at": "2026-11-02T09:30:00Z",
+                    "created_at": "2026-10-30T12:00:00Z",
+                    "embargo_on": "2026-11-01",
+                    "reading_time": 7,
+                    "fee": 1250.5,
+                    "tags": [
+                        "rust",
+                        "ops"
+                    ],
+                    "excerpt": "What a year of Rust services taught us.",
+                    "cover": "/storage/covers/rust.jpg",
+                    "author_id": 3
+                },
+                {
+                    "id": 2,
+                    "title": "Draft: async traits",
+                    "status": "draft",
+                    "published": false,
+                    "featured": false,
+                    "published_at": null,
+                    "created_at": "2026-11-20T08:00:00Z",
+                    "embargo_on": null,
+                    "reading_time": null,
+                    "fee": null,
+                    "tags": [],
+                    "excerpt": null,
+                    "cover": null,
+                    "author_id": 4
+                }
+            ],
+            "expect": [
+                {
+                    "role": "group",
+                    "name": "Published at"
+                }
+            ]
+        }
+    ]
+}

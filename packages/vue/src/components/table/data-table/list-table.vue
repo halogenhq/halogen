@@ -1,5 +1,6 @@
 <script lang="ts">
 import FilterIndicators from '@/components/filters/filter-indicators.vue';
+import UnreadFilters from '@/components/filters/unread-filters.vue';
 import { lazyPart } from '@/lib/lazy';
 
 // A list's filters above, below or in a sidebar load with the first list that has them there.
@@ -540,6 +541,12 @@ const selectsPage = computed(
             </div>
 
             <FilterIndicators v-if="!chipsInToolbar && hasChips" v-bind="chips" />
+            <UnreadFilters
+                v-if="!embedded?.source"
+                :filters="schema.filters"
+                :kept="query.filters"
+                :namespace="embedded?.namespace"
+            />
         </ListCardBand>
 
         <FileProps :value="fileProps">

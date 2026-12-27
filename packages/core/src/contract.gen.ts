@@ -10555,12 +10555,17 @@ export type QueryFilter = FilterBase & {
 export type QueryBuilder = FilterBase & QueryBuilderProps;
 /**
  * A filter of the records whose date or instant column falls in a range of days,
- * `filter[name]=from..until`, either end of which may be open, or with `time`, of minutes.
+ * `filter[name]=from..until`, either end of which may be open, or with `time`, of minutes. The name
+ * of a `DateRange` stands for its days, `filter[name]=last_7_days`.
  *
  * This interface was referenced by `HalogenContractV1Schema`'s JSON-Schema
  * via the `definition` "DateFilter".
  */
 export type DateFilter = FilterBase & {
+    /**
+     * The range that the list keeps while its query string sets none of the table's filters.
+     */
+    default?: DateRange;
     /**
      * Whether either end takes a time of day, to the minute, beside its day.
      */
@@ -10827,6 +10832,29 @@ export type Custom = 'field' | 'entry' | 'column' | 'filter' | 'layout';
  * via the `definition` "DateFormat".
  */
 export type DateFormat = 'date' | 'dateTime' | 'time' | 'since';
+/**
+ * A range of days by its name, which moves with the calendar: the server works out its days on
+ * each request, in the time zone that the page shows its dates in.
+ *
+ * This interface was referenced by `HalogenContractV1Schema`'s JSON-Schema
+ * via the `definition` "DateRange".
+ */
+export type DateRange =
+    | 'today'
+    | 'yesterday'
+    | 'last_7_days'
+    | 'last_30_days'
+    | 'next_7_days'
+    | 'next_30_days'
+    | 'this_week'
+    | 'last_week'
+    | 'this_month'
+    | 'last_month'
+    | 'this_quarter'
+    | 'last_quarter'
+    | 'this_year'
+    | 'before_today'
+    | 'after_today';
 /**
  * How long a date or a time is written in the viewer's locale, as the `dateStyle` and `timeStyle`
  * of the browser's `Intl.DateTimeFormat` write it.
@@ -11373,6 +11401,7 @@ export type QueryOperator =
     | 'is_date'
     | 'is_month'
     | 'is_year'
+    | 'is_range'
     | 'is_true'
     | 'is'
     | 'is_filled';
@@ -11494,8 +11523,9 @@ export type SelectPosition = 'top' | 'bottom';
  */
 export type SplitKey = 'Tab' | ' ' | ',' | ';';
 /**
- * A range that a stat covers, up to the current moment, in UTC: `{n}d` for the last `n` days, as
- * `30d`, `mtd` for the month so far and `ytd` for the year so far.
+ * A range that a stat covers, up to the current moment: `{n}d` for the last `n` times 24 hours, as
+ * `30d`, `mtd` for the month so far, `qtd` for the quarter so far and `ytd` for the year so far. The
+ * last three start at midnight in the time zone that the page shows its dates in.
  *
  * This interface was referenced by `HalogenContractV1Schema`'s JSON-Schema
  * via the `definition` "StatRange".
@@ -15221,8 +15251,8 @@ export interface Stat {
 /**
  * How a stat's value, an aggregate over the last `days`, compares with the same aggregate over the
  * `days` before them, which the renderer words as "+12% vs the previous 30 days". Under a stat's `range`
- * of `mtd` or `ytd`, the value covers the month or the year so far, and the period before it the same
- * stretch of the month or the year before, which the renderer words as "+12% vs the same period last
+ * of `mtd`, `qtd` or `ytd`, the value covers the month, the quarter or the year so far, and the period
+ * before it the same stretch of the one before, which the renderer words as "+12% vs the same period last
  * month".
  *
  * This interface was referenced by `HalogenContractV1Schema`'s JSON-Schema
@@ -15235,8 +15265,8 @@ export interface StatComparison {
      */
     change: number | null;
     /**
-     * How many days each of the two periods spans, or under a `range` of `mtd` or `ytd`, the days of
-     * the month or the year so far, today's included.
+     * How many days each of the two periods spans, or under a `range` of `mtd`, `qtd` or `ytd`, the
+     * days of the month, the quarter or the year so far, today's included.
      */
     days: number;
 }

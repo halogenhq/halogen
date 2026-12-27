@@ -1,7 +1,9 @@
 import { isBuiltinFilterName } from './components';
 import { isObject, sameJson } from './json';
-import { dateRange } from './date-filter';
+import { dateEnds, namedRange, RANGE_LABELS } from './date-filter';
 import type { Translator } from './i18n';
+import { resolveUrl } from './url';
+import { isBlankText } from './whitespace';
 import { requestJson } from './writes';
 import type {
     BuiltinFilter,
@@ -126,6 +128,26 @@ export function filterParams(key: string, value: FilterValue): [string, string][
     if (typeof value === 'string') return [[key, value]];
     if (Array.isArray(value)) return value.map((item) => [`${key}[]`, item]);
     return Object.entries(value).flatMap(([field, item]) => filterParams(`${key}[${field}]`, item));
+}
+
+// Names the filters that the page's address gives a value and the server didn't keep, as it couldn't read it. A table
+// beside others on its page has its `namespace`.
+export function unreadFilters(
+    { filters, kept, namespace }: { filters: Filter[]; kept: Record<string, FilterValue>; namespace?: string },
+    address: string,
+    t: Translator,
+    locale?: string,
+): string | null {
+    const prefix = namespace === undefined ? 'filter' : `${namespace}[filter]`;
+    const given = [...resolveUrl(address).searchParams].filter(([, value]) => !isBlankText(value));
+    const labels = filters
+        .filter(
+            ({ name }) =>
+                kept[name] === undefined && given.some(([key]) => `${key}[`.startsWith(`${prefix}[${name}][`)),
+        )
+        .map(({ label }) => label);
+    if (!labels.length) return null;
+    return t('table.filters.unread', { count: labels.length, filters: new Intl.ListFormat(locale).format(labels) });
 }
 
 // The label of the choice that doesn't filter.
@@ -260,7 +282,9 @@ export function indicatorOf(filter: Filter, value: FilterValue, labels: Record<s
             case 'QueryBuilder':
                 return filter.label;
             case 'DateFilter': {
-                const [from, until] = dateRange(value).map((end) => end.replace('T', ' '));
+                const named = namedRange(value);
+                if (named) return t('table.filters.indicator', { label: filter.label, value: t(RANGE_LABELS[named]) });
+                const [from, until] = dateEnds(value).map((end) => end.replace('T', ' '));
                 if (from && until) return t('table.filters.date.range_indicator', { label: filter.label, from, until });
                 if (from) return t('table.filters.date.from_indicator', { label: filter.label, from });
                 return t('table.filters.date.until_indicator', { label: filter.label, until });

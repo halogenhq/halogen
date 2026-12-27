@@ -50,7 +50,7 @@ final class AudienceOverview extends StatsOverviewWidget
 
         return Stat::count(__('New subscribers'), $subscribed)
             ->comparePrevious($joined, 30)
-            ->ranges(StatRange::days(7), StatRange::days(30), StatRange::days(90), StatRange::monthToDate())
+            ->ranges(StatRange::days(7), StatRange::days(30), StatRange::days(90), StatRange::monthToDate(), StatRange::quarterToDate())
             ->icon(Icon::Users)
             ->color(Color::Success)
             ->chart(array_map(fn (TrendValue $day): int|float => $day->value, $days));

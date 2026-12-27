@@ -1,6 +1,6 @@
 {
     "$schema": "../case.schema.json",
-    "description": "A stat covers the range that the viewer picks: an editor opens the dashboard, whose new subscribers count the last 30 days against the 30 before them and offer 7, 30 or 90 days and the month so far, then reloads the overview alone with each range in the widget's query key, as the picker does, and gets the stat over that range, compared over as many days before it, or over the same days of the month before. A range that the stat doesn't offer covers its default.",
+    "description": "A stat covers the range that the viewer picks: an editor opens the dashboard, whose new subscribers count the last 30 days against the 30 before them and offer 7, 30 or 90 days and the month and the quarter so far, then reloads the overview alone with each range in the widget's query key, as the picker does, and gets the stat over that range, compared over as many days before it, or over the same days of the month or the quarter before. A range that the stat doesn't offer covers its default.",
     "persona": "editor",
     "steps": [
         {
@@ -17,7 +17,7 @@
                                     "value": "$any",
                                     "comparison": { "change": "$any", "days": 30 },
                                     "range": "30d",
-                                    "ranges": ["7d", "30d", "90d", "mtd"],
+                                    "ranges": ["7d", "30d", "90d", "mtd", "qtd"],
                                     "$etc": true
                                 }
                             ]
@@ -48,7 +48,7 @@
                                     "value": "$any",
                                     "comparison": { "change": "$any", "days": 7 },
                                     "range": "7d",
-                                    "ranges": ["7d", "30d", "90d", "mtd"],
+                                    "ranges": ["7d", "30d", "90d", "mtd", "qtd"],
                                     "$etc": true
                                 }
                             ]
@@ -78,7 +78,7 @@
                                     "value": "$any",
                                     "comparison": { "change": "$any", "days": 30 },
                                     "range": "30d",
-                                    "ranges": ["7d", "30d", "90d", "mtd"],
+                                    "ranges": ["7d", "30d", "90d", "mtd", "qtd"],
                                     "$etc": true
                                 }
                             ]
@@ -108,7 +108,7 @@
                                     "value": "$any",
                                     "comparison": { "change": "$any", "days": 90 },
                                     "range": "90d",
-                                    "ranges": ["7d", "30d", "90d", "mtd"],
+                                    "ranges": ["7d", "30d", "90d", "mtd", "qtd"],
                                     "$etc": true
                                 }
                             ]
@@ -138,7 +138,37 @@
                                     "value": "$any",
                                     "comparison": { "change": "$any", "days": "$any" },
                                     "range": "mtd",
-                                    "ranges": ["7d", "30d", "90d", "mtd"],
+                                    "ranges": ["7d", "30d", "90d", "mtd", "qtd"],
+                                    "$etc": true
+                                }
+                            ]
+                        },
+                        "$etc": true
+                    }
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge",
+                "query": { "audience-overview[range]": "qtd" },
+                "inertia": true,
+                "partial": { "component": "Halogen/Dashboard", "only": ["widget:audience-overview"] }
+            },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Dashboard",
+                "props": {
+                    "widget:audience-overview": {
+                        "stats": {
+                            "$contains": [
+                                {
+                                    "label": "Người đăng ký mới",
+                                    "value": "$any",
+                                    "comparison": { "change": "$any", "days": "$any" },
+                                    "range": "qtd",
+                                    "ranges": ["7d", "30d", "90d", "mtd", "qtd"],
                                     "$etc": true
                                 }
                             ]
@@ -168,7 +198,7 @@
                                     "value": "$any",
                                     "comparison": { "change": "$any", "days": 30 },
                                     "range": "30d",
-                                    "ranges": ["7d", "30d", "90d", "mtd"],
+                                    "ranges": ["7d", "30d", "90d", "mtd", "qtd"],
                                     "$etc": true
                                 }
                             ]

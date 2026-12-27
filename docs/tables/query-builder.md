@@ -25,7 +25,7 @@ To accept one thing or another, your team may press **Add “or” groups**. Eac
 
 The filter is called **Builder** unless you give it a :rust[`label`]:go[`Label`]:php[`label`]. A constraint may have a label too, as above. If a table has two query builders, give one another :rust[`name`]:go[`Name`]:php[`name`], as you do for [two filters on one column](filters.md#using-a-column-twice).
 
-If a rule in the URL isn't valid, the query builder doesn't filter the table at all.
+If a rule in the URL isn't valid, the query builder doesn't filter the table at all, and a notice names it.
 
 ## Text constraint
 
@@ -65,9 +65,9 @@ It takes any number column, decimals included.
 
 ## Date constraint
 
-A date constraint finds records after or before a day, on that day, or in a month or year:
+A date constraint finds records after or before a day, on that day, in a month or year, or in a range that moves with today, such as the last seven days:
 
-::include[../../rust/examples/shop/docs/tables-filters/src/filters/query_builder.rs#tables/query-builder/date]{meta='title="src/admin/resources/orders.rs" preview="A Placed rule with its comparisons open, from is after to isn’t in the year."'}
+::include[../../rust/examples/shop/docs/tables-filters/src/filters/query_builder.rs#tables/query-builder/date]{meta='title="src/admin/resources/orders.rs" preview="A Placed rule with its comparisons open, from is after to isn’t in the range."'}
 
 ::include[../../go/examples/shop/docs/tables/filters/query-builder/admin/segments.go#tables/query-builder/date]{meta='title="admin/orders.go"'}
 
@@ -145,7 +145,7 @@ Neither limit can be zero or higher than its default. With a depth of one, there
 | Limits | `max_rules`, `max_depth` | `MaxRules`, `MaxDepth` | `maxRules`, `maxDepth` | Lower the number of rules or of nested levels. |
 | Text | `TextConstraint` | `NewTextConstraint` | `TextConstraint` | Compare part or all of a text. |
 | Number | `NumberConstraint` | `NewNumberConstraint` | `NumberConstraint` | Compare with a number. |
-| Date | `DateConstraint` | `NewDateConstraint` | `DateConstraint` | Compare with a day, a month or a year. |
+| Date | `DateConstraint` | `NewDateConstraint` | `DateConstraint` | Compare with a day, a month, a year or a range such as the last seven days. |
 | Boolean | `BooleanConstraint` | `NewBooleanConstraint` | `BooleanConstraint` | Ask whether a value is true. |
 | Select | `SelectConstraint`, `options` | `NewSelectConstraint`, `Options`, `EnumOptions` | `SelectConstraint`, `options`, `SelectConstraint::enum` | Compare with values from a list. |
 | Relationship | `RelationshipConstraint` | `NewRelationshipConstraint` | `RelationshipConstraint` | Ask whether related records exist. |

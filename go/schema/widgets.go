@@ -240,20 +240,23 @@ type StatComparison struct {
 	// Change is the change as a fraction of the previous value, as `0.12` for 12% more, or null when
 	// the previous value was zero or none.
 	Change *float64 `json:"change"`
-	// Days is how many days each of the two periods spans, or under a `range` of `mtd` or `ytd`, the
-	// days of the month or the year so far, today's included.
+	// Days is how many days each of the two periods spans, or under a `range` of `mtd`, `qtd` or
+	// `ytd`, the days of the month, the quarter or the year so far, today's included.
 	Days int64 `json:"days"`
 }
 
-// StatRange is a range that a stat covers, up to the current moment, in UTC: `{n}d` for the last
-// `n` days, as `30d`, which StatRangeDays gives, `mtd` for the month so far and `ytd` for the year
-// so far.
+// StatRange is a range that a stat covers, up to the current moment: `{n}d` for the last `n` times
+// 24 hours, as `30d`, which StatRangeDays gives, `mtd` for the month so far, `qtd` for the quarter
+// so far and `ytd` for the year so far. The last three start at midnight in the time zone that the
+// page shows its dates in.
 type StatRange string
 
 // The values of StatRange that aren't days.
 const (
 	// The month so far, from its first day.
 	StatRangeMonthToDate StatRange = "mtd"
+	// The quarter so far, from the first day of January, April, July or October.
+	StatRangeQuarterToDate StatRange = "qtd"
 	// The year so far, from its first day.
 	StatRangeYearToDate StatRange = "ytd"
 )
@@ -280,7 +283,7 @@ func (r StatRange) Days() (int, bool) {
 func (r StatRange) IsValid() bool {
 	_, days := r.Days()
 
-	return days || r == StatRangeMonthToDate || r == StatRangeYearToDate
+	return days || r == StatRangeMonthToDate || r == StatRangeQuarterToDate || r == StatRangeYearToDate
 }
 
 // StatsOverview is the data of a `StatsOverviewWidget`.

@@ -66,6 +66,10 @@ vi.mock(import('@/lib/panel-context'), async (original) => {
             const place = placeOf(usePage());
             return use(context.PlaceContext) ?? place;
         },
+        usePageUrl: () => {
+            const { url } = usePage();
+            return use(context.PageUrlContext) ?? url;
+        },
     };
 });
 

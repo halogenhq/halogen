@@ -14,7 +14,7 @@ export type OrGroups = { or: Group[] };
 export type Group = (Rule | OrGroups)[];
 
 // A month is `YYYY-MM`.
-export type ValueKind = 'none' | 'text' | 'number' | 'date' | 'month' | 'year' | 'options';
+export type ValueKind = 'none' | 'text' | 'number' | 'date' | 'month' | 'year' | 'range' | 'options';
 
 export function isOr(item: Rule | OrGroups): item is OrGroups {
     return 'or' in item;
@@ -105,6 +105,8 @@ export function valueKind(constraint: QueryConstraint, operator: string): ValueK
             return 'month';
         case 'is_year':
             return 'year';
+        case 'is_range':
+            return 'range';
         case 'equals':
             return constraint.kind === 'number' ? 'number' : 'text';
         default:
@@ -159,6 +161,8 @@ const OPERATORS: Record<string, MessageKey> = {
     'is_month.inverse': 'table.filters.query_builder.is_month_inverse',
     is_year: 'table.filters.query_builder.is_year',
     'is_year.inverse': 'table.filters.query_builder.is_year_inverse',
+    is_range: 'table.filters.query_builder.is_range',
+    'is_range.inverse': 'table.filters.query_builder.is_range_inverse',
     is_true: 'table.filters.query_builder.is_true',
     'is_true.inverse': 'table.filters.query_builder.is_true_inverse',
     is: 'table.filters.query_builder.is',
