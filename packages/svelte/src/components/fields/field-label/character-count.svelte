@@ -10,6 +10,9 @@
     const count = $derived(characterCount(value as FormDataConvertible));
 </script>
 
-<span class={cn('ms-auto shrink-0 tabular-nums', max != null && count > max && 'text-destructive')}>
+<span
+    dir={max == null ? undefined : 'ltr'}
+    class={cn('ms-auto shrink-0 tabular-nums', max != null && count > max && 'text-destructive')}
+>
     {max == null ? t('forms.fields.character_count', { count }) : t('forms.fields.character_count_max', { count, max })}
 </span>

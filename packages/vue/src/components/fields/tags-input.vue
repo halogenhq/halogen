@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import { colorClass, fieldUrl, isBlankText, type SplitKey, type TagsInput } from '@halogenhq/core';
 import { suggestedTags, typedTags } from '@halogenhq/core/tags';
-import type { ComboboxQueryChangeReason } from '@ui-sdk/vue/combobox';
+import { announce } from '@ui-sdk/core';
+import type { ComboboxQueryChangeReason, ListAnnouncement } from '@ui-sdk/vue/combobox';
 import { computed, ref } from 'vue';
 import type { ControlEmits, ControlProps } from '@/components/fields/props';
 import { useRelatedSearch } from '@/components/fields/select-relationship';
@@ -25,7 +26,7 @@ const { component, value, disabled, optionsUrl, path, recordKey } = defineProps<
 >();
 const emit = defineEmits<ControlEmits>();
 const t = useTranslator();
-const announcement = useListAnnouncement();
+const results = useListAnnouncement();
 const anchor = useComboboxAnchor();
 
 // The list closes as the person moves on from the input, which keeps the text they typed.
@@ -60,10 +61,23 @@ function write(text: string, composing?: boolean) {
     query.value = text;
 }
 
+// A list without a match refuses nothing where the user may add a tag of their own.
+const announcement = (change: ListAnnouncement) => {
+    const isHeard = component.withoutNewTags || change.type === 'removed' || change.loading || change.count > 0;
+    return isHeard ? results(change) : '';
+};
+
+// Says which tags came, since the list has nothing to say about a tag that it doesn't offer.
+function take(next: string[]) {
+    const added = next.filter((tag) => !tags.value.includes(tag));
+    if (added.length > 0) announce(t('controls.added', { label: added.join(', ') }));
+    emit('change', next);
+}
+
 // Returns what the input takes no tag of, which stays in it until the person moves on.
 function add(typed: string) {
     const { added, unknown } = typedTags(component, typed, tags.value, suggested.value);
-    if (added.length > 0) emit('change', [...tags.value, ...added]);
+    if (added.length > 0) take([...tags.value, ...added]);
     return unknown;
 }
 
@@ -89,7 +103,7 @@ function onQueryChange(typed: string, details: { reason: ComboboxQueryChangeReas
 }
 
 function onValueChange(next: string[]) {
-    if (component.maxItems == null || next.length <= component.maxItems) emit('change', next);
+    if (component.maxItems == null || next.length <= component.maxItems) take(next);
 }
 </script>
 

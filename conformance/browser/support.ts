@@ -554,9 +554,9 @@ export const columnIndex = (table: Locator, label: string) =>
         }, label);
 
 // The day of the seed's next meetup, "WebAssembly beyond the browser", six days ahead at 18:00 in Hanoi, which is 11:00
-// UTC on the same day. In a month's last days it falls in the month after, whose agenda an address without a date
+// UTC on the same day. The run may pass midnight after its seed. In a month's last days it falls in the month after, whose agenda an address without a date
 // doesn't show.
-export const nextMeetup = () => new Date(Date.now() + 6 * 86_400_000).toISOString().slice(0, 10);
+export const nextMeetup = () => new Date(Date.parse(process.env.SEEDED_AT!) + 6 * 86_400_000).toISOString().slice(0, 10);
 
 /**
  * The cards of the list named `name`, which shows its records as cards below `sm`, and at every width when its table

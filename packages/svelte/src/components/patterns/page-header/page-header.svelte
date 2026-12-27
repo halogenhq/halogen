@@ -53,7 +53,7 @@
                     headingProps?.class,
                 )}
             >
-                <Content of={title} />
+                <bdi><Content of={title} /></bdi>
             </h1>
             {#if actions}
                 <!--

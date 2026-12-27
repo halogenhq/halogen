@@ -163,7 +163,11 @@ export function TextInputField(props: FieldProps<TextInput>) {
                         {labelInside && <InsideLabel label={component.label} id={id} />}
                         {(prefixText || prefixIcon) && (
                             <InputGroupAddon align="inline-start">
-                                {prefixText && <InputGroupText>{prefixText}</InputGroupText>}
+                                {prefixText && (
+                                    <InputGroupText>
+                                        <bdi>{prefixText}</bdi>
+                                    </InputGroupText>
+                                )}
                                 {prefixIcon && <Icon name={prefixIcon} aria-hidden="true" />}
                             </InputGroupAddon>
                         )}
@@ -171,7 +175,11 @@ export function TextInputField(props: FieldProps<TextInput>) {
                         {(suffixText || suffixIcon || revealable || copy) && (
                             <InputGroupAddon align="inline-end">
                                 {suffixIcon && <Icon name={suffixIcon} aria-hidden="true" />}
-                                {suffixText && <InputGroupText>{suffixText}</InputGroupText>}
+                                {suffixText && (
+                                    <InputGroupText>
+                                        <bdi>{suffixText}</bdi>
+                                    </InputGroupText>
+                                )}
                                 {copy}
                                 {revealable && (
                                     <PasswordInputToggle

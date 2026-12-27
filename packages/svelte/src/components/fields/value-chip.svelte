@@ -52,7 +52,7 @@
     render={instructions ? sortable : undefined}
 >
     {#if instructions}<SortableHandle {value} label={name} {instructions} size="xs" />{/if}
-    <span class="min-w-0 truncate">{@render children()}</span>
+    <span class="min-w-0 truncate"><bdi>{@render children()}</bdi></span>
     {#if instructions && buttons}
         <ItemButton
             size="icon-xs"

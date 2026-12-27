@@ -38,7 +38,8 @@ const { headings } = defineProps<{
 const t = useTranslator();
 const nav = useTemplateRef('nav');
 const shown = useShown(nav);
-const links = computed(() => headings.map((heading) => ({ heading, id: sectionId(heading) })));
+// Sections of one heading share its link.
+const links = computed(() => [...new Set(headings)].map((heading) => ({ heading, id: sectionId(heading) })));
 const { current, follow } = useSectionInView(() => links.value.map(({ id }) => id));
 </script>
 
