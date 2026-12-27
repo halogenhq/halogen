@@ -33,7 +33,13 @@ Laravel Rust and Laravel Go released 0.6.0 on 2026-12-26 and 0.7.0 on the day af
 
 ### 3. Halogen 0.9.0
 
-Four lanes come first: dates that move in filters, forms whose fields set others, lists that find and sort by related records, and a login without a password. A plugin for feature flags follows them.
+What is on `main`:
+
+- Filters for dates that move, forms whose fields set others, lists that find and sort by related records, and a login through a company's accounts, with the password off where a team wants that.
+- Copies that take their items, lists on paper, one file for many records, and the devices that a user is logged in on.
+- The Feature flags plugin.
+
+What follows, each in its own pull request: nested records, a logout after a time without use, dashboards that each user arranges, files chosen from the media library, a plugin for maps, Halogen's screens in an AI client, and the assistant in a record's discussion.
 
 Taylor Otwell is [targeting January 4](https://x.com/taylorotwell/status/2130756601594478629) for the stable release of Laravel Rust and Go. That is a target, and "stable" most likely means 1.0. 0.9.0 runs on it (T82.12).
 

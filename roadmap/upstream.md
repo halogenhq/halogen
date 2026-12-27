@@ -12,8 +12,8 @@ Checked on 2026-12-27 against Laravel 0.7.0.
 | [rust#1502](https://github.com/laravel/rust-framework/pull/1502) | An OAuth server, Laravel's own, which #1142 needs | P82 T82.9 |
 | [rust#1142](https://github.com/laravel/rust-framework/pull/1142) (U33) | MCP servers, Laravel's own | P82 T82.9 |
 | [go#929](https://github.com/laravel/go-framework/pull/929) | Two-factor, password confirmation and a login limit, as rust#1472 | Go's logins ask for Laravel's second factor (P82) |
-| Rust, prepared and not filed | A refusal on Chat Completions is an empty answer that ends with `stop`. It was the third case of [rust#1339](https://github.com/laravel/rust-framework/issues/1339), and [rust#1591](https://github.com/laravel/rust-framework/pull/1591) fixes the Responses API alone | P82 T82.4 |
-| Go, prepared and not filed | OpenAI's reasoning items are neither returned nor sent back with their function calls | P70 T70.60 |
+| [rust#1613](https://github.com/laravel/rust-framework/issues/1613) | A refusal on Chat Completions is an empty answer that ends with `stop`. It was the third case of [rust#1339](https://github.com/laravel/rust-framework/issues/1339), and [rust#1591](https://github.com/laravel/rust-framework/pull/1591) fixes the Responses API alone | P82 T82.4 |
+| [go#1025](https://github.com/laravel/go-framework/issues/1025) | OpenAI's reasoning items are neither returned nor sent back with their function calls | P70 T70.60 |
 | LG5, not filed | Go's verification link to a route of the package | nothing: P14 T14.8 has a link of Halogen's own |
 | LG2, LG4, LG9, LG17 to LG20, LG22, LG23 | Go, not filed | Nothing: a workaround holds each. One that changes a public signature is filed before Laravel Go 1.0 |
 
