@@ -42,6 +42,9 @@ func requestAddress(ctx context.Context, user *models.User, profile Profile) err
 	if profile.Email == user.Email {
 		return nil
 	}
+	if err := accounts.RequirePasswordConfirmation(ctx); err != nil {
+		return err
+	}
 	if err := AvailableAddress(ctx, profile.Email); err != nil {
 		return err
 	}

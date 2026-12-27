@@ -96,7 +96,7 @@ where
     if email == user.email_for_verification() {
         return Ok(());
     }
-    confirmation::require_given::<U>().await?;
+    confirmation::require_password_confirmation::<U>().await?;
     let id = user_param(user)?;
     throttle(
         &panel,

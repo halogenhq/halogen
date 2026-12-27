@@ -101,6 +101,7 @@ pub mod generate_account_page {
 
         async fn submit(user: &User, profile: Profile) -> laravel::Result<ActionResult> {
             if profile.email != user.email {
+                halogen::accounts::require_password_confirmation::<User>().await?;
                 let input = Map::from_iter([(
                     "email".to_owned(),
                     Value::from(profile.email.as_str()),

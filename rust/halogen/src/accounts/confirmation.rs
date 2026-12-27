@@ -178,7 +178,8 @@ pub(crate) async fn require_recent<U: Send + Sync + 'static>() -> laravel::Resul
     if context::Context::current().is_none() || is_noted_recent() {
         return Ok(());
     }
-    Err(refuse(&crate::panel::current::<U>().await?))
+    let panel = crate::panel::current::<U>().await?;
+    Err(refuse(&panel))
 }
 
 pub(crate) fn note_given() {
@@ -197,9 +198,26 @@ pub(crate) fn note_blank(field: &str, message: String) {
     }
 }
 
-// The form's current password confirms the request too.
-pub(crate) async fn require_given<U: Send + Sync + 'static>() -> laravel::Result<()> {
-    if context::Context::current().is_none() || is_given() || is_noted_recent() {
+/// Asks the user to confirm that it's them before the code that follows, such as in a page's `submit`:
+///
+/// ```ignore
+/// if profile.email != user.email {
+///     halogen::accounts::require_password_confirmation::<User>().await?;
+/// }
+/// ```
+///
+/// The current password that the request's form took confirms it, and so does a confirmation within
+/// [`Panel::password_confirmation`](crate::Panel::password_confirmation)'s timeout.
+///
+/// # Errors
+///
+/// [`InvalidInput`] on the form's field for the current password that the user left blank, and else a
+/// `423`, which sends them to confirm, then back.
+pub async fn require_password_confirmation<U: PanelUser>() -> laravel::Result<()> {
+    if context::Context::current().is_none() {
+        return Err(laravel::abort(423));
+    }
+    if is_given() || is_noted_recent() {
         return Ok(());
     }
     match context::get_hidden::<(String, String)>(BLANK) {

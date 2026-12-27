@@ -44,6 +44,9 @@ func ProfilePage() *halogen.Page[Profile, models.User] {
 
 func saveProfile(ctx context.Context, user *models.User, profile Profile) (*halogen.Notification, error) {
 	if profile.Email != user.Email {
+		if err := accounts.RequirePasswordConfirmation(ctx); err != nil {
+			return nil, err
+		}
 		taken, err := model.Query[models.User]().WhereEq("email", profile.Email).Exists(ctx)
 		if err != nil {
 			return nil, err

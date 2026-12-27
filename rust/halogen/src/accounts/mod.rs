@@ -35,7 +35,7 @@ pub(crate) mod timebox;
 
 pub use self::account_deletion::HasAccountDeletion;
 pub use self::app_authentication::{AppAuthentication, HasAppAuthentication, HasAppAuthenticationRecovery};
-pub use self::confirmation::record_login;
+pub use self::confirmation::{record_login, require_password_confirmation};
 pub use self::current_password::check_current_password;
 pub use self::email_authentication::{EmailAuthentication, HasEmailAuthentication};
 pub use self::email_change::{HasEmailChangeVerification, request_email_change};

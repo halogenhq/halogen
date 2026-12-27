@@ -68,7 +68,10 @@ func TestAccountsEmailChangeWaitsForVerificationAndCanBeReverted(t *testing.T) {
 	author.PostJSON("/admin/login", map[string]string{"email": "author@example.com", "password": "password"}).AssertRedirect("/admin")
 	profile := map[string]any{"name": "An Pham", "email": "other@example.test", "locale": "en", "avatar": nil, "bio": nil}
 	const page = "/admin/forge/profile"
-	author.PatchJSON(page, profile).AssertUnprocessable().AssertInvalid("current_password")
+	for _, email := range []string{"admin@example.com", "other@example.test"} {
+		profile["email"] = email
+		author.PatchJSON(page, profile).AssertUnprocessable().AssertInvalid("current_password")
+	}
 	profile["current_password"] = "wrong"
 	author.PatchJSON(page, profile).AssertUnprocessable().AssertInvalid("current_password")
 	emails.AssertQueuedTimes[accounts.EmailChangeVerification](0)
