@@ -4148,6 +4148,13 @@ export type DashboardProps = SharedProps & {
     [k: string]: unknown;
 };
 /**
+ * A computer, or a phone or a tablet.
+ *
+ * This interface was referenced by `HalogenContractV1Pages`'s JSON-Schema
+ * via the `definition` "DeviceKind".
+ */
+export type DeviceKind = 'desktop' | 'mobile';
+/**
  * The props of the page of a visit that failed, `Halogen/Error`.
  *
  * This interface was referenced by `HalogenContractV1Pages`'s JSON-Schema
@@ -5927,9 +5934,9 @@ export interface Device {
      */
     isCurrent: boolean;
     /**
-     * Whether the device is a computer, or a phone or a tablet. Absent when its user agent doesn't say.
+     * What the device is. Absent when its user agent doesn't say.
      */
-    kind?: 'desktop' | 'mobile';
+    kind?: DeviceKind;
     /**
      * When the user last opened a page or saved something with it, as an RFC 3339 instant. What a page
      * loads by itself doesn't count.
