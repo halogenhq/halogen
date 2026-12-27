@@ -160,7 +160,7 @@ This skill and its references name React's files and hooks. The others have them
 | `components/table/`, `columns/`, `filters/`, `widgets/`, `relation-managers/` | Lists, dashboards and related records |
 | `components/actions/`, `discussions/` | Actions with their modals, and a record's discussion |
 | `components/assistant/`, `screens/` | The assistant, and the screens that it composes |
-| `components/patterns/`, `components/ui/` | The shared compositions, the side panel among them, and shadcn's registry output, unedited |
+| `components/patterns/`, `components/ui/` | The shared compositions, the side panel among them, and the registry's primitives with Halogen's classes |
 | `hooks/`, `lib/` | Bindings of core, `registry.ts`, `http.ts`, `toast.ts`, `pages.ts`, `page-chunks.ts`, `cn.ts` |
 | `../preview/`, `../stubs/` | The docs' frame, and the source of the generators' templates |
 

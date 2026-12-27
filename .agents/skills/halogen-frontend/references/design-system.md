@@ -14,7 +14,7 @@ Every renderer uses the CSS in `packages/core/css/` (D45). Document token change
 
 ## Tokens
 
-The tokens are shadcn's, with their meaning, so that the registry's components draw in Halogen's colours unedited. Halogen adds the few that those lack, such as `--control`, the edge of an unchecked box, and `--header-height`. A size, a gap, a layer and a duration are Tailwind's own classes.
+The tokens are shadcn's, with their meaning, so that the registry's components draw in Halogen's colours. Halogen adds the few that those lack, such as `--control`, the edge of an unchecked box, and `--header-height`. A size, a gap, a layer and a duration are Tailwind's own classes.
 
 `tokens.test.ts` checks the values in both themes and densities: 4.5:1 for text, 3:1 for a boundary, a ring and a chart's mark, a visible step between the dark surfaces, and the targets. When it fails, change the token.
 
@@ -44,14 +44,14 @@ A pinned part takes `z-10`, a bar over it `z-20`, and the page's own layers more
 - **A choice of one view** is `Segmented` with its `Segment`s, of `components/patterns/segmented.tsx`.
 - **An icon alone** has a `NameTip` of `components/patterns/tip.tsx`, with its name and its shortcut, and no native `title`. `Tip` is for a text that adds to a name.
 - **An edge** says what a control does. `--input` is for one that holds a value, `--control` for a box or a switch that is off, and `--border` for one that acts. A dashed edge is a drop target.
-- **The focus** has two signs: the registry's ring on a control, and an outline of 2 px on a link in the text, from `controls.css`.
+- **The focus** has two signs: the registry's ring on a control, and an outline of 2 px on a link in the text, from `controls.css`. A button's border takes the ring's colour in the dark too, and a toggle, whose plain variant has no border, takes the ring at full strength.
 - **A skeleton** holds its room, shows after 200 ms and has no minimum time. `--skeleton-delay` is for one that has waited already.
 - **An empty place** is `EmptyState`, with `size="compact"` in a side panel or a widget.
 
 ## Stylesheets
 
 - **`app.css`** is the renderer's, and the host's entry, such as `@halogenhq/react/app.css`. It imports UI SDK's layer first, then Tailwind with `source(none)`, core's preset, tokens and controls, and names the renderer's sources. It holds no rule.
-- **`controls.css`** of core is what every renderer adds to the registry's controls: the 44 pixel targets, the states that the registry leaves faint, forced colours and reduced motion. It selects by `data-slot`, and `tokens.css` keeps the values and utilities.
+- **`controls.css`** of core is what every renderer adds to the registry's controls, by `data-slot`. A rule goes into its `components` layer, where a utility class wins over it: the hit areas, `halogen-input`, `halogen-chip` and the heights of an account page. Outside the layers stands only what must win over the registry's own utilities in a place that a class can't name, with its reason: the 44 pixel targets, a form's read-only field, the View page's contrast, reduced motion and forced colours. A state that is wrong wherever a primitive stands is a class on the primitive, in `components/ui/` of the three renderers.
 - **A host's theme** (`Panel::theme`) imports `app.css`, adds its own sources and replaces it in the page, so that one pass orders every utility.
 - **A theme preset** (`Panel::theme_preset`) is a crate's or a Go module's sheet of token values and rules on the public hooks, layered over `app.css`. It has no component and no script, and it keeps to the theme contract (D66).
 - **The theme contract's version.** A token or a hook that you add joins `theme-contract.json` and its copy in `rust/halogen/resources/`, which `theme-contract.test.ts` and the crate's own test hold to core. A rename or a removal starts the next version, with Rust's `theme::CONTRACT` and Go's `bundle.ThemeContract`.
