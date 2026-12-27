@@ -1383,13 +1383,14 @@ export interface HalogenContractV1Errors {
     [k: string]: unknown;
 }
 /**
- * The body of an error to a JSON request, such as a `403`, a `404` or a `429`: its message. A `403` for a missing or stale CSRF token carries the header `X-CSRF-Error: token-mismatch`; an Inertia visit gets a `303` back to its page instead, with the toast `errors.expired` in its flash. A `401` tells that nobody is logged in, as once the session has ended: every request for JSON gets it, and so does an Inertia visit that writes or that the page sends by itself, such as a poll, so that the renderer can keep the page. A visit that the user starts leads to the login page instead.
+ * The body of an error to a JSON request, such as a `403`, a `404` or a `429`: its message. A `403` for a missing or stale CSRF token carries the header `X-CSRF-Error: token-mismatch`; an Inertia visit gets a `303` back to its page instead, with the toast `errors.expired` in its flash. A `401` tells that nobody is logged in, as once the session has ended: every request for JSON gets it, and so does an Inertia visit that writes or that the page sends by itself, such as a poll, so that the renderer can keep the page. A visit that the user starts leads to the login page instead. A `401` past the panel's `idleTimeout` has the `reason` `idle`, and the renderer leaves the page for the login even over a form that isn't saved.
  *
  * This interface was referenced by `HalogenContractV1Errors`'s JSON-Schema
  * via the `definition` "ErrorResponse".
  */
 export interface ErrorResponse {
     message: string;
+    reason?: 'idle';
 }
 /**
  * The header of an undo that failed, by its lowercase name. Without it, the undo can't run again.
@@ -3908,6 +3909,11 @@ export type AuthLoginProps = SharedProps & {
      * sets others. Absent with `url` on a panel without a password login, which shows its other buttons alone.
      */
     form?: Form;
+    /**
+     * The panel's limit in seconds, which logged the user out because they weren't active for as long. Only
+     * until the next login.
+     */
+    idleTimeout?: number;
     /**
      * Where a passkey signs the user in, when the panel offers it: a `GET` answers the WebAuthn request
      * options as JSON, `{"publicKey": ..}`, and a `POST` takes the assertion as `credential` with
@@ -6460,6 +6466,19 @@ export interface OauthServer {
      * Its URL, which the token is bound to (RFC 8707).
      */
     url: string;
+}
+/**
+ * How long the user stays logged in without doing anything, from `GET {path}/idle` on a panel with an
+ * `idleTimeout`. Asking isn't an activity.
+ *
+ * This interface was referenced by `HalogenContractV1Pages`'s JSON-Schema
+ * via the `definition` "IdleStatus".
+ */
+export interface IdleStatus {
+    /**
+     * The whole seconds until the limit.
+     */
+    secondsLeft: number;
 }
 /**
  * Whether the user confirmed it's them within the panel's timeout, from
@@ -16799,6 +16818,11 @@ export interface Panel {
         [k: string]: Icon;
     };
     /**
+     * After how many seconds without an activity the panel logs a member out. The renderer warns them a minute
+     * before. Absent on a panel without a limit.
+     */
+    idleTimeout?: number;
+    /**
      * The BCP 47 tag of the locale whose messages the page shows, such as `en` or `pt-BR`.
      */
     locale: string;
@@ -16845,6 +16869,11 @@ export interface Panel {
      * The components of the asset modules that render in the layout's `RenderHook`s, in order.
      */
     renderHooks?: RenderHookComponent[];
+    /**
+     * Whether the renderer tells the server that the member is active, with `POST {path}/idle` at most once a
+     * minute: a panel of the application has an `idleTimeout`, this one or another that the same login opens.
+     */
+    reportsActivity?: boolean;
     /**
      * How the sidebar collapses, and whether it is collapsed.
      */

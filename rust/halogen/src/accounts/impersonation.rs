@@ -1,9 +1,7 @@
 use std::future::Future;
 use std::sync::Arc;
 
-use laravel::auth::{Auth, Authenticatable};
-use laravel::axum::extract::FromRequestParts;
-use laravel::axum::http;
+use laravel::auth::Authenticatable;
 use laravel::crypt::Encrypter;
 use laravel::http::Request;
 use laravel::routing::Router;
@@ -14,7 +12,7 @@ use serde_json::Value;
 use crate::PanelUser;
 use crate::accounts::multi_factor_authentication as mfa;
 use crate::hash::keyed_hash;
-use crate::http::middleware::panel_access;
+use crate::http::middleware::{panel_access, request_auth};
 use crate::panel::{self, AnyPanel, Panels};
 use crate::resource::BoxFuture;
 
@@ -211,9 +209,7 @@ pub(crate) async fn end_refused<U: PanelUser>(request: Request) -> laravel::Resu
     let Some(id) = session.get::<Value>(IMPERSONATOR) else {
         return Ok(request);
     };
-    let (mut parts, body) = request.into_http().into_parts();
-    let auth = Auth::<U>::from_request_parts(&mut parts, &()).await?;
-    let request = Request::from_http(http::Request::from_parts(parts, body));
+    let (request, auth) = request_auth::<U>(request).await?;
     let Some(user) = auth.user().await? else {
         return Ok(request);
     };

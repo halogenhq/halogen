@@ -78,7 +78,7 @@ export function createActionModal(initial: ActionModalOptions): ActionModalSessi
         const { t, notify, onFailed, onInvalid } = options;
         const errors = fieldErrors(failure);
         if (errors && onInvalid) onInvalid(errors);
-        else if (isUnauthenticated(failure)) endSession();
+        else if (isUnauthenticated(failure)) endSession(failure);
         else notify(refusal(t, failure));
         onFailed();
     };

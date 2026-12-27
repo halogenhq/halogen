@@ -622,6 +622,18 @@ final class Panel
         return $this;
     }
 
+    /** Logs out a user who has done nothing for so long. The panel warns them a minute before, and doesn't offer "Remember me". */
+    public function idleTimeout(int $seconds): self
+    {
+        $this->plugins->hostSets(__FUNCTION__);
+        if ($seconds < 120) {
+            throw new InvalidArgumentException('idleTimeout() takes at least 120 seconds, since the panel warns the user a minute before.');
+        }
+        $this->accounts['idleSeconds'] = $seconds;
+
+        return $this;
+    }
+
     /**
      * Leaves the devices that a user is logged in on out of the profile, such as for an account that several people share: each
      * would see the others' addresses, and could log them out.

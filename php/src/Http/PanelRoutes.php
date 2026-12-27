@@ -43,6 +43,7 @@ use Halogen\Http\Controllers\FileController;
 use Halogen\Http\Controllers\FormStateController;
 use Halogen\Http\Controllers\GlobalSearchController;
 use Halogen\Http\Controllers\HomeController;
+use Halogen\Http\Controllers\IdleController;
 use Halogen\Http\Controllers\ImpersonationController;
 use Halogen\Http\Controllers\ImportController;
 use Halogen\Http\Controllers\ListController;
@@ -85,6 +86,7 @@ use Halogen\Http\Middleware\BindRelationManager;
 use Halogen\Http\Middleware\CompressResponse;
 use Halogen\Http\Middleware\ConfirmBeforeFactorChange;
 use Halogen\Http\Middleware\EncryptCookies;
+use Halogen\Http\Middleware\EndIdleLogin;
 use Halogen\Http\Middleware\EndRefusedImpersonation;
 use Halogen\Http\Middleware\HandlePanelRequests;
 use Halogen\Http\Middleware\IdentifyTenant;
@@ -139,6 +141,7 @@ final readonly class PanelRoutes
         ShareErrorsFromSession::class,
         AuthenticateSession::class,
         EndRefusedImpersonation::class,
+        EndIdleLogin::class,
         UseLocale::class,
         KeepPageOfEndedSession::class,
         // Outside the checks after it, whose refusals it answers.
@@ -372,6 +375,7 @@ final readonly class PanelRoutes
     private function inside(Router $router, PanelDefinition $panel): void
     {
         $this->added($router, $panel->extensions->authenticatedRoutes);
+        $this->idle($router, $panel);
         if ($panel->programs->oauth !== null) {
             $router->middleware([RefuseOtherHosts::class, RefuseImpersonator::class])->group(function (Router $router): void {
                 $router->get('oauth/authorize', [ConsentController::class, 'show'])->name('oauth.authorize');
@@ -408,6 +412,16 @@ final readonly class PanelRoutes
             }
             $this->pages($router, $panel);
         });
+    }
+
+    // Outside the tenant's own gate, whose page a member stays on too.
+    private function idle(Router $router, PanelDefinition $panel): void
+    {
+        $routes = function (Router $router): void {
+            $router->get('idle', [IdleController::class, 'show'])->name('idle');
+            $router->post('idle', [IdleController::class, 'store'])->name('idle.store');
+        };
+        $panel->tenant === null ? $routes($router) : self::underTenant($router, $panel)->middleware(IdentifyTenant::class)->group($routes);
     }
 
     /** @param list<Closure(Router): mixed> $routes */

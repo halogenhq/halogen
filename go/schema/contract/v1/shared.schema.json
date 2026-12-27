@@ -543,6 +543,12 @@
                     "description": "The icons that replace the panel's own, by the place they show in.",
                     "type": "object"
                 },
+                "idleTimeout": {
+                    "description": "After how many seconds without an activity the panel logs a member out. The renderer warns them a minute\nbefore. Absent on a panel without a limit.",
+                    "maximum": 9007199254740991,
+                    "minimum": 1,
+                    "type": "integer"
+                },
                 "locale": {
                     "description": "The BCP 47 tag of the locale whose messages the page shows, such as `en` or `pt-BR`.",
                     "type": "string"
@@ -591,6 +597,10 @@
                         "$ref": "#/$defs/RenderHookComponent"
                     },
                     "type": "array"
+                },
+                "reportsActivity": {
+                    "description": "Whether the renderer tells the server that the member is active, with `POST {path}/idle` at most once a\nminute: a panel of the application has an `idleTimeout`, this one or another that the same login opens.",
+                    "type": "boolean"
                 },
                 "sidebar": {
                     "$ref": "#/$defs/Sidebar",

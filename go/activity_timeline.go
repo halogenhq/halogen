@@ -42,7 +42,7 @@ var writeEvents = []loggedWrite{
 }
 
 var securityEvents = []string{
-	"logged_in", "logged_out", "password_reset", "password_changed", "other_devices_logged_out",
+	"logged_in", "logged_out", "logged_out_for_inactivity", "password_reset", "password_changed", "other_devices_logged_out",
 	"second_factor_enabled", "second_factor_disabled",
 	"recovery_codes_regenerated", "passkey_added", "passkey_removed", "email_change_requested", "email_changed", "email_change_reverted",
 	"impersonation_started", "impersonation_stopped", "access_token_created", "access_token_revoked", "ai_client_authorized",

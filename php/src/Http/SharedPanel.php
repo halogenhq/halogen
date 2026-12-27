@@ -6,6 +6,7 @@ namespace Halogen\Http;
 
 use Closure;
 use Halogen\Accounts\EmailVerification;
+use Halogen\Accounts\IdleLogin;
 use Halogen\Accounts\Impersonation;
 use Halogen\Accounts\MultiFactor\SecondFactors;
 use Halogen\Accounts\PasswordConfirmation;
@@ -81,6 +82,7 @@ final readonly class SharedPanel implements ProvidesInertiaProperties
         private PanelHome $home,
         private SecondFactors $factors,
         private Impersonation $impersonation,
+        private IdleLogin $idle,
         private Palette $palette,
         private RenderHooks $hooks,
         private AssistantAccess $assistantAccess,
@@ -124,6 +126,7 @@ final readonly class SharedPanel implements ProvidesInertiaProperties
             errorNotifications: $this->errorNotifications(),
             homeLabel: $isMember ? $this->home->label() : Absent::Property,
             homeUrl: $this->home->prop($isMember ? $user : null),
+            idleTimeout: $isMember ? $this->panel->accounts->idleSeconds ?? Absent::Property : Absent::Property,
             locales: count($this->panel->languages->offered) > 1 ? $this->panel->languages->offered : Absent::Property,
             loginUrl: $user === null ? $this->panel->loginUrl() : Absent::Property,
             databaseNotifications: $isMember && $settings->isStored ? $settings->toSchema($this->panel->shell) : Absent::Property,
@@ -133,6 +136,7 @@ final readonly class SharedPanel implements ProvidesInertiaProperties
             notificationsPosition: $settings->toasts ?? Absent::Property,
             passwordConfirmationUrl: $isMember ? $this->confirmation->url() : Absent::Property,
             renderHooks: $this->hooks->shown($request, $isMember) ?: Absent::Property,
+            reportsActivity: $isMember && $this->idle->isCounted() ?: Absent::Property,
             tenant: $this->panel->tenant === null ? Absent::Property : $this->tenant($isMember ? $user : null),
             withoutErrorNotifications: ! $this->panel->serving->hasErrorNotifications ?: Absent::Property,
         );

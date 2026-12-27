@@ -2,13 +2,17 @@ package halogen_test
 
 import (
 	"context"
+	"net/url"
+	"path"
 	"sync"
 	"testing"
 	"time"
 
 	laravel "go.laravel.com"
+	"go.laravel.com/auth"
 	"go.laravel.com/eventtest"
 	"go.laravel.com/laraveltest"
+	"go.laravel.com/mailtest"
 	"go.laravel.com/session"
 	"go.laravel.com/webtest"
 
@@ -139,6 +143,32 @@ func TestEndingAUsersOtherSessionsKeepsTheUserOfAnotherTypeWithTheirID(t *testin
 			customer.Get("/shop").AssertOK()
 		})
 	}
+}
+
+func TestAPasswordResetByEmailKeepsTheUserOfAnotherTypeWithTheID(t *testing.T) {
+	client := bootDevices(t, func(admin *halogen.Panel[colleague]) { admin.PasswordReset() }, true)
+	emails := mailtest.New(client)
+	customer := loggedInBrowser(t, client, "shop", "bob")
+	phone := loggedInBrowser(t, client, "admin", "ada")
+	guest := client.Client.NewBrowser().WithoutRedirects()
+	guest.From("/admin/forgot-password").PostJSON("/admin/forgot-password", map[string]any{"email": "ada@example.com"}).
+		AssertRedirect("/admin/forgot-password")
+	sent := emails.Queued[auth.ResetPasswordEmail]()
+	if len(sent) != 1 {
+		t.Fatalf("the links queued are %+v", sent)
+	}
+	link, err := url.Parse(sent[0].Mailable.URL)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	guest.PostJSON("/admin/reset-password", map[string]any{
+		"email": "ada@example.com", "token": path.Base(link.Path),
+		"password": "a-new-password", "password_confirmation": "a-new-password",
+	}).AssertRedirect("/admin/login")
+
+	phone.Get("/admin/profile").AssertRedirect("/admin/login")
+	customer.Get("/shop").AssertOK()
 }
 
 func TestADevicesLogoutTakesThePassword(t *testing.T) {

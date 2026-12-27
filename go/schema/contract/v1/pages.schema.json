@@ -706,6 +706,12 @@
                             "$ref": "./schema.schema.json#/$defs/Form",
                             "description": "The login form: the panel's login page's, its login, password and \"Remember me\" unless the page\nsets others. Absent with `url` on a panel without a password login, which shows its other buttons alone."
                         },
+                        "idleTimeout": {
+                            "description": "The panel's limit in seconds, which logged the user out because they weren't active for as long. Only\nuntil the next login.",
+                            "maximum": 9007199254740991,
+                            "minimum": 1,
+                            "type": "integer"
+                        },
                         "passkeyLoginUrl": {
                             "description": "Where a passkey signs the user in, when the panel offers it: a `GET` answers the WebAuthn request\noptions as JSON, `{\"publicKey\": ..}`, and a `POST` takes the assertion as `credential` with\n`remember`.",
                             "type": [
@@ -2677,6 +2683,22 @@
                 "hasPassword",
                 "hasRecovery"
             ]
+        },
+        "IdleStatus": {
+            "description": "How long the user stays logged in without doing anything, from `GET {path}/idle` on a panel with an\n`idleTimeout`. Asking isn't an activity.",
+            "type": "object",
+            "properties": {
+                "secondsLeft": {
+                    "description": "The whole seconds until the limit.",
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 9007199254740991
+                }
+            },
+            "required": [
+                "secondsLeft"
+            ],
+            "additionalProperties": false
         },
         "PasswordConfirmationStatus": {
             "description": "Whether the user confirmed it's them within the panel's timeout, from\n`GET {passwordConfirmationUrl}/status`. The renderer asks before it runs an action that requires it.",

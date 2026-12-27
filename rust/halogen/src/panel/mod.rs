@@ -655,7 +655,7 @@ mod tests {
     #[test]
     fn a_login_page_without_a_field_that_the_panel_reads_fails_at_boot() {
         let panel = admin().login::<PasswordAlone>();
-        let problems = auth::problems(&panel);
+        let problems = auth::problems(&panel, None);
         assert_eq!(
             problems,
             [
@@ -682,7 +682,7 @@ mod tests {
 
     #[test]
     fn a_registration_page_needs_the_password_twice_and_no_name() {
-        let problems = auth::problems(&admin().registration::<UnconfirmedPassword>());
+        let problems = auth::problems(&admin().registration::<UnconfirmedPassword>(), None);
         assert_eq!(
             problems,
             [
