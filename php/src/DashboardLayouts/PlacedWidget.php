@@ -13,6 +13,7 @@ use JsonSerializable;
  */
 final readonly class PlacedWidget implements JsonSerializable
 {
+    /** @param int|'full'|null $columnSpan */
     public function __construct(public string $name, public int|string|null $columnSpan = null, public bool $isHidden = false) {}
 
     /** What the database holds, or null for what a layout can't. */
@@ -23,6 +24,7 @@ final readonly class PlacedWidget implements JsonSerializable
         return is_array($stored) && is_string($name) ? new self($name, self::width($stored['columnSpan'] ?? null), ($stored['hidden'] ?? false) === true) : null;
     }
 
+    /** @return int|'full'|null */
     public static function width(mixed $width): int|string|null
     {
         return $width === 'full' || is_int($width) && $width >= 1 && $width <= 255 ? $width : null;

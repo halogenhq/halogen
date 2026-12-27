@@ -87,7 +87,7 @@ final readonly class WidgetProps
      * @param  array<Placement<TFilters>>  $widgets
      * @param  Context<TFilters>  $context
      * @param  class-string<Model>|null  $model  Whose policy decides where a widget names none.
-     * @param  array<int|string|null>  $spans  The widths that the user chose, by the widget's name.
+     * @param  array<int|'full'|null>  $spans  The widths that the user chose, by the widget's name.
      * @return array{list<Schema>, array<string, mixed>}
      */
     public function of(Request $request, array $widgets, Context $context, ?string $model = null, array $spans = []): array

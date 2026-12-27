@@ -31,7 +31,7 @@ final readonly class DashboardLayoutController
 
     public function update(Request $request): RedirectResponse
     {
-        /** @var array{widgets: list<array{name: string, columnSpan?: int|string|null}>, hidden: list<string>} $sent */
+        /** @var array{widgets: list<array{name: string, columnSpan?: int|'full'|null}>, hidden: list<string>} $sent */
         $sent = $request->validate([
             'widgets' => ['present', 'list', 'max:'.self::MOST],
             'widgets.*.name' => ['required', 'string', 'distinct:strict'],
