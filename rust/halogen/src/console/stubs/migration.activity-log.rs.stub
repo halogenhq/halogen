@@ -4,7 +4,7 @@ pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
     tx.schema()
         .create("activity_log", |table| {
             table.ulid("id").primary();
-            table.{{ user_key_column }}("user_id").nullable().constrained().null_on_delete();
+            table.{{ user_key_column }}("user_id").nullable().{{ user_reference }}.null_on_delete();
             table.string("panel");
             table.string("resource").nullable();
             table.string("record_key").nullable();

@@ -1,0 +1,79 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Halogen\Eloquent;
+
+use Halogen\PanelDefinition;
+use Halogen\Panels;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Foundation\Auth\User;
+use Illuminate\Support\Facades\Schema;
+use Illuminate\Support\Str;
+
+/** The tables whose rows belong to the users of a panel. */
+enum UserTable: string
+{
+    case SavedViews = 'saved_views';
+    case DashboardLayouts = 'dashboard_layouts';
+    case Conversations = 'halogen_conversations';
+    case ConversationTokens = 'halogen_conversation_tokens';
+    case Screens = 'halogen_screens';
+    case Discussions = 'halogen_discussion_messages';
+
+    /** Whom the table's migration points `user_id` at: the users of the first panel that keeps rows there. */
+    public function userModel(): Model
+    {
+        $panels = app(Panels::class)->all();
+        $panel = array_find($panels, $this->isKeptBy(...)) ?? $panels[0] ?? null;
+        $provider = $panel?->userProvider() ?? config()->string('auth.guards.'.config()->string('auth.defaults.guard').'.provider');
+        $class = config("auth.providers.{$provider}.model");
+        if (is_string($class) && is_a($class, Model::class, true)) {
+            return new $class;
+        }
+        $table = config("auth.providers.{$provider}.table");
+
+        return (new User)->setTable(is_string($table) ? $table : 'users');
+    }
+
+    /**
+     * @return list<string> The foreign keys that refuse the panel's users.
+     *
+     * @internal
+     */
+    public static function problems(PanelDefinition $panel): array
+    {
+        $class = $panel->userModel();
+        if ($class === null || ! is_a($class, Model::class, true)) {
+            return [];
+        }
+        $users = Str::afterLast((new $class)->getTable(), '.');
+        $prefixed = Schema::getConnection()->getTablePrefix().$users;
+        $problems = [];
+        foreach (self::cases() as $table) {
+            if (! $table->isKeptBy($panel) || ! Schema::hasTable($table->value)) {
+                continue;
+            }
+            /** @var list<array{columns: list<string>, foreign_table: string}> $keys */
+            $keys = Schema::getForeignKeys($table->value);
+            foreach ($keys as ['columns' => $columns, 'foreign_table' => $other]) {
+                if ($columns === ['user_id'] && strcasecmp($other, $prefixed) !== 0) {
+                    $problems[] = "The [{$panel->id}] panel keeps its users in [{$users}], and [{$table->value}.user_id] is a foreign key of [{$other}], which refuses them: drop it in a migration, with `\$table->dropForeign(['user_id'])`.";
+                }
+            }
+        }
+
+        return $problems;
+    }
+
+    private function isKeptBy(PanelDefinition $panel): bool
+    {
+        return match ($this) {
+            self::SavedViews => $panel->savesViews,
+            self::DashboardLayouts => $panel->keepsDashboardLayouts,
+            self::Conversations, self::ConversationTokens => $panel->assistant !== null,
+            self::Screens => $panel->keepsScreens,
+            self::Discussions => $panel->collaboration->discussions !== null,
+        };
+    }
+}
