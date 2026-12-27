@@ -20,6 +20,7 @@ import (
 	"halogenhq.dev/halogen/internal/icons"
 	"halogenhq.dev/halogen/internal/messages"
 	"halogenhq.dev/halogen/internal/pages"
+	"halogenhq.dev/halogen/internal/registry"
 	"halogenhq.dev/halogen/internal/turn"
 	"halogenhq.dev/halogen/internal/validate"
 	"halogenhq.dev/halogen/schema"
@@ -281,10 +282,18 @@ func (p *panel) updatePassword(r *web.Request) *web.Response {
 	if err := auth.UpdatePassword(r, form.Password); err != nil {
 		return web.Fail(err)
 	}
+	p.keepOtherUserTypes(r)
 	dispatch(r, PasswordChanged{Panel: p.path, Actor: auth.ID(r), IP: r.IP()})
 	NewNotification(p.trans(r, "auth.profile.password.updated", nil)).Status(schema.StatusSuccess).send(r)
 
 	return web.Back()
+}
+
+// The store would delete the sessions of another type's user with the same ID. The password's hash ends this user's.
+func (p *panel) keepOtherUserTypes(r *web.Request) {
+	if registry.From(r).UserType(p.users.Type()) != "" {
+		r.Session().DestroyOtherSessions("")
+	}
 }
 
 func currentPasswordKey(ctx context.Context) string {
