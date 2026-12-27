@@ -254,7 +254,7 @@ function FiltersSection({ section, children }: { section: FiltersFormSection; ch
         <section aria-labelledby={heading}>
             <Collapsible defaultOpen className="flex flex-col gap-2">
                 <CollapsibleTrigger
-                    render={<Button type="button" variant="ghost" size="sm" className="group -ms-2 self-start" />}
+                    render={<Button type="button" variant="ghost" size="sm" className="group -ms-2.75 self-start" />}
                 >
                     {title}
                     <ChevronDownIcon className="transition-transform group-data-closed:-rotate-90" />

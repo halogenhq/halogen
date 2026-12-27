@@ -42,13 +42,13 @@
     {#snippet render({ props, children })}<li {...props}>{@render children?.()}</li>{/snippet}
     <ItemMedia variant="icon"><KindIcon aria-hidden="true" /></ItemMedia>
     <ItemContent class="min-w-0">
-        <ItemTitle class="max-w-full">
+        <ItemTitle class="max-w-full overflow-visible">
             {#if open}
                 <Button
                     type="button"
                     variant="link"
                     aria-label={t('files.open', { name: file.name })}
-                    class="h-auto min-w-0 shrink p-0"
+                    class="-mx-px h-auto min-w-0 shrink p-0 pointer-coarse:-my-3"
                     {...open}
                 >
                     <span class="truncate">{file.name}</span>

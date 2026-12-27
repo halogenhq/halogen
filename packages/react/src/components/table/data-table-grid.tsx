@@ -265,7 +265,7 @@ export function DataTableGrid({
                     // An end-aligned label ends the button, its arrows before it, so it lines up with the values' end
                     // whether the arrows show or not. A tooltip's button after it ends the cell instead.
                     className={cn(
-                        'px-1.5',
+                        'px-1.5 pointer-coarse:focus-visible:ring-inset',
                         column?.alignment === 'end' ? 'flex-row-reverse text-end' : '-ms-1.75 text-start',
                         column?.alignment === 'end' && !column.headerTooltip && '-me-1.75',
                         column?.wrapHeader && 'h-auto min-h-8 whitespace-normal',

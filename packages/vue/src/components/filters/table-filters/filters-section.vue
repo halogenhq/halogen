@@ -22,7 +22,7 @@ const heading = useId();
         <Collapsible default-open class="flex flex-col gap-2">
             <CollapsibleTrigger>
                 <template #render="{ props, children }">
-                    <Button type="button" variant="ghost" size="sm" class="group -ms-2 self-start" v-bind="props">
+                    <Button type="button" variant="ghost" size="sm" class="group -ms-2.75 self-start" v-bind="props">
                         <component :is="children" />
                     </Button>
                 </template>

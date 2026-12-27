@@ -7,7 +7,12 @@ const { error, fills } = defineProps<{ error: string | undefined; fills?: boolea
 
 <template>
     <span
-        :class="cn('inline-flex max-w-full min-w-0 flex-col gap-1', fills && 'group-[:not([data-fluid])]/cell:w-full')"
+        :class="
+            cn(
+                'inline-flex max-w-full min-h-lh min-w-0 flex-col justify-center gap-1 align-top',
+                fills && 'group-[:not([data-fluid])]/cell:w-full',
+            )
+        "
     >
         <slot />
         <span v-if="error" role="alert" class="text-xs text-destructive">{{ error }}</span>

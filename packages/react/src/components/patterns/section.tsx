@@ -79,7 +79,7 @@ export function Section({
             <div
                 className={cn(
                     'flex min-w-0 flex-wrap justify-between gap-x-4 gap-y-2',
-                    description ? 'items-start' : 'items-center',
+                    description ? 'items-start' : 'items-center self-center',
                 )}
             >
                 <div className="flex min-w-0 flex-col gap-1">
@@ -98,7 +98,7 @@ export function Section({
                 {actions && <div className="flex shrink-0 items-center gap-2">{actions}</div>}
             </div>
             {collapsible && (
-                <CardAction className={cn('row-span-1', !description && 'self-center')}>
+                <CardAction className={cn('row-span-1', description ? '-mt-0.75' : 'self-center')}>
                     <CollapsibleTrigger
                         render={<Button type="button" variant="ghost" size="icon-sm" aria-labelledby={headingId} />}
                     >
