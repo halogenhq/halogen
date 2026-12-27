@@ -101,7 +101,7 @@ it('matches a whole phrase, and limits what it shows', function () {
 
 it('puts the order of exactly that number first', function () {
     /** @var TestCase $this */
-    Order::query()->oldest('id')->firstOrFail()->update(['number' => '10']);
+    Order::query()->oldest('id')->firstOrFail()->forceFill(['number' => '10'])->save();
     ServesPanel::serve(ServesPanel::panel()->resources([GlobalSearch\Ranking\OrderResource::class]));
     ServesPanel::signIn(Role::Staff);
 
