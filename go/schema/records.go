@@ -137,6 +137,11 @@ type RecordNavigation struct {
 	Total *int64 `json:"total"`
 }
 
+// RecordParents is the route key of each record's parent in a list that shows as a tree, by the
+// record's own route key. A record without a parent isn't here. One whose parent the list doesn't
+// hold, such as one in the trash, is nil, which the wire sends as null.
+type RecordParents map[string]*string
+
 // RecordURLs is the URLs that a table's `record_url` gives its rows, by route key: nil, which the
 // wire sends as null, for a row that isn't a link. A row the table gives no URL links to its
 // record's page.

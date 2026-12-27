@@ -570,6 +570,23 @@ impl<'a, U, T> TestPanel<'a, U, T> {
             .json(json!({ "keys": keys }))
     }
 
+    /// Moves the record whose route key is `key` in a reorderable tree, as the list does once the user
+    /// drops its row: under the record `parent`, or at the top for none, before the record `before`
+    /// there, or last for none, with the record's version from [`versions`](Self::versions). For
+    /// example, `move_record::<CategoryResource>("opinion", Some("news"), None)`.
+    #[track_caller]
+    pub fn move_record<R>(&self, key: impl Display, parent: Option<&str>, before: Option<&str>) -> TestRequest
+    where
+        R: Resource<U> + ModelResource + Default,
+    {
+        let key = key.to_string();
+        let mut body = json!({ "key": key, "parent": parent, "before": before });
+        if let Some(version) = self.versions.get(&key) {
+            body["version"] = version.clone();
+        }
+        self.app.post(self.url::<R>("/reorderings")).json(body)
+    }
+
     /// Saves the record whose route key is `key` from the form's `input`, as the edit page of a
     /// resource that autosaves does on its own: without a toast, back to the edit page.
     #[track_caller]

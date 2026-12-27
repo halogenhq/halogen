@@ -147,7 +147,8 @@ trait AssertsTenantIsolation
             $this->isMissing('what a row opens', $this->read("{$key}/expansion"));
         }
         if ($table->position !== null) {
-            $this->isMissing('a list in another order', $this->panel->write('POST', $this->path('reorderings'), ['keys' => [$key]], $this->path()));
+            $sent = $table->nesting() === null ? ['keys' => [$key]] : ['key' => $key, 'parent' => null, 'before' => null];
+            $this->isMissing('a list in another order', $this->panel->write('POST', $this->path('reorderings'), $sent, $this->path()));
         }
 
         $actions = app(ResourceActions::class);

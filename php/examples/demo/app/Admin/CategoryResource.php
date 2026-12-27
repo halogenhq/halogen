@@ -99,11 +99,11 @@ final class CategoryResource extends Resource
         return Table::make([
             IconColumn::make($category->icon),
             TextColumn::make($category->name)->sortable()->searchable(),
-            TextColumn::make($category->slug),
+            TextColumn::make($category->slug)->searchableIndividually(),
             ColorColumn::make($category->color)->label(__('Accent'))->copyable(),
             TextColumn::count($category->posts)->label(__('Posts'))->sortable(),
             SparklineColumn::trend($category->posts->published_at)->per(Interval::Week)->last(12)->label(__('Posts per week')),
-        ])->defaultSort($category->position)->clientSide()->reorderable($category->position)->recordActions([ActionGroup::make([
+        ])->defaultSort($category->position)->clientSide()->reorderable($category->position)->tree($category->parent)->maxDepth(2)->recordActions([ActionGroup::make([
             ViewAction::make()->inModal(),
             UrlAction::make('Comments')
                 ->label(__('Comments'))

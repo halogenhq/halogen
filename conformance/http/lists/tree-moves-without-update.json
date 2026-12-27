@@ -1,0 +1,65 @@
+{
+    "$schema": "../case.schema.json",
+    "description": "A moderator puts The Forge's sections in order and may edit none of them: a move among those of the same parent lands, and one to another parent or to the top changes a section, so it gets a `403` and writes nothing.",
+    "persona": "moderator",
+    "steps": [
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/categories/reorderings",
+                "inertia": true,
+                "from": "/admin/forge/categories",
+                "json": { "key": "industry", "parent": "news", "before": "releases" }
+            },
+            "response": { "status": 302, "redirect": "/admin/forge/categories" }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/categories/reorderings",
+                "json": { "key": "releases", "parent": "tutorials", "before": null }
+            },
+            "response": { "status": 403 }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/categories/reorderings",
+                "json": { "key": "releases", "parent": null, "before": "news" }
+            },
+            "response": { "status": 403 }
+        },
+        {
+            "request": { "method": "GET", "path": "/admin/forge/categories" },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Index",
+                "props": {
+                    "resource": {
+                        "table": { "reorderable": true, "tree": { "maxDepth": 2 }, "$etc": true },
+                        "$etc": true
+                    },
+                    "records": {
+                        "data": [
+                            { "slug": "news", "$etc": true },
+                            { "slug": "industry", "$etc": true },
+                            { "slug": "releases", "$etc": true },
+                            { "slug": "tutorials", "$etc": true },
+                            { "slug": "databases", "$etc": true },
+                            { "slug": "web", "$etc": true },
+                            { "slug": "opinion", "$etc": true }
+                        ],
+                        "$etc": true
+                    },
+                    "recordParents": {
+                        "industry": "news",
+                        "releases": "news",
+                        "databases": "tutorials",
+                        "web": "tutorials"
+                    },
+                    "$etc": true
+                }
+            }
+        }
+    ]
+}

@@ -1,0 +1,75 @@
+{
+    "$schema": "../case.schema.json",
+    "description": "The Forge's sections, two levels of them, come as a tree in the order of the website's menu: the table says how many levels a move may make, and the page which section each is under. A viewer reads the same tree without its handles, and a sort sends flat rows.",
+    "persona": "editor",
+    "steps": [
+        {
+            "request": { "method": "GET", "path": "/admin/forge/categories" },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Index",
+                "props": {
+                    "resource": {
+                        "table": { "reorderable": true, "tree": { "maxDepth": 2 }, "$etc": true },
+                        "$etc": true
+                    },
+                    "records": {
+                        "data": [
+                            { "slug": "news", "$etc": true },
+                            { "slug": "releases", "$etc": true },
+                            { "slug": "industry", "$etc": true },
+                            { "slug": "tutorials", "$etc": true },
+                            { "slug": "databases", "$etc": true },
+                            { "slug": "web", "$etc": true },
+                            { "slug": "opinion", "$etc": true }
+                        ],
+                        "$etc": true
+                    },
+                    "recordParents": {
+                        "releases": "news",
+                        "industry": "news",
+                        "databases": "tutorials",
+                        "web": "tutorials"
+                    },
+                    "$etc": true
+                }
+            }
+        },
+        {
+            "request": { "method": "GET", "path": "/admin/forge/categories", "persona": "viewer" },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Index",
+                "props": {
+                    "resource": {
+                        "table": {
+                            "reorderable": "$absent",
+                            "tree": { "maxDepth": 2 },
+                            "$etc": true
+                        },
+                        "$etc": true
+                    },
+                    "recordParents": {
+                        "releases": "news",
+                        "industry": "news",
+                        "databases": "tutorials",
+                        "web": "tutorials"
+                    },
+                    "$etc": true
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/categories",
+                "query": { "sort": "name" }
+            },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Index",
+                "props": { "recordParents": null, "$etc": true }
+            }
+        }
+    ]
+}

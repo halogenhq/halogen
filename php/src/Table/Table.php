@@ -20,6 +20,7 @@ use Halogen\Action\ViewAction;
 use Halogen\Eloquent\Aggregate;
 use Halogen\Eloquent\Column as ModelColumn;
 use Halogen\Eloquent\RelatedColumn;
+use Halogen\Eloquent\Relation;
 use Halogen\Entries\Infolist;
 use Halogen\ResourceAdditions;
 use Halogen\Schema;
@@ -40,6 +41,7 @@ use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Contracts\Broadcasting\ShouldBroadcast;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use SortDirection;
 
 final class Table
@@ -297,6 +299,15 @@ final class Table
      * @var ModelColumn<Model, mixed>|null
      */
     public private(set) ?ModelColumn $position = null;
+
+    /**
+     * @internal
+     *
+     * @var Relation<*>|null
+     */
+    public private(set) ?Relation $parent = null;
+
+    private ?int $maxDepth = null;
 
     private bool $hasOwnRecordActions = false;
 
@@ -672,7 +683,7 @@ final class Table
     {
         $table = clone $this;
         $table->filters = array_values(array_filter($this->filters, fn (Filter $filter): bool => ! $filter instanceof TrashedFilter));
-        [$table->board, $table->calendar, $table->position] = [null, null, null];
+        [$table->board, $table->calendar, $table->position, $table->parent, $table->maxDepth] = [null, null, null, null, null];
 
         return $table;
     }
@@ -893,7 +904,7 @@ final class Table
 
     /**
      * Lets a user whom the policy's `reorder` allows put the records in order, which the column keeps from one on. The table
-     * sorts by the column alone, on one page.
+     * sorts by the column alone, on one page. With tree(), each record has its position among those under the same parent.
      *
      * @param  ModelColumn<Model, int>  $position
      */
@@ -902,6 +913,33 @@ final class Table
         $this->position = $position;
 
         return $this;
+    }
+
+    /**
+     * Shows each record under the one that the relationship names, in the table's default sort and on one page. A search, a
+     * filter and another sort list the records flat.
+     *
+     * @param  Relation<BelongsTo<covariant Model, covariant Model>>  $parent
+     */
+    public function tree(Relation $parent): self
+    {
+        $this->parent = $parent;
+
+        return $this;
+    }
+
+    /** The most levels that a record of the tree goes down to, counted from 1 for those without a parent. */
+    public function maxDepth(int $levels): self
+    {
+        $this->maxDepth = $levels;
+
+        return $this;
+    }
+
+    /** @internal */
+    public function nesting(): ?Tree
+    {
+        return $this->parent === null ? null : Tree::of($this->parent, $this->maxDepth);
     }
 
     /** Reads the records after the page shows, for a table whose query is slow. */
@@ -1080,6 +1118,7 @@ final class Table
             'groups() order a query, which a source has none of.' => $this->groups !== [],
             'board() and calendar() narrow a query, which a source has none of.' => $this->board !== null || $this->calendar !== null,
             'reorderable() writes the positions, which a source has none of.' => $this->position !== null,
+            'tree() reads a relation, which a row of a source has none of.' => $this->parent !== null,
             'expand() reads one record, which a page has no URL for.' => ! $isOfStore && $this->expansion !== null,
             'a source searches on its own. Drop searchMode(), searchEngine() and searchUsing().' => $this->searchMode !== SearchMode::Contains || $this->searchedUsing !== null,
             'a column searches on its own, and a source gets one search alone. Drop searchableIndividually().' => array_any($this->columns, fn (Column $column): bool => $column->isSearchedAlone),
@@ -1206,6 +1245,15 @@ final class Table
             'reorderable() needs every record on one page: call withoutPagination().' => $this->position !== null && $this->pagination !== Pagination::None,
             'reorderable() orders the whole list, and only() keeps some of it off the board. Drop only().' => $this->position !== null && ($this->board->leavesOut ?? false),
             'reorderable() orders the whole list, and a group has an order of its own. Drop the groups.' => $this->position !== null && $this->groups !== [],
+            'maxDepth() counts the levels of a tree: call tree().' => $this->maxDepth !== null && $this->parent === null,
+            "maxDepth() [{$this->maxDepth}] leaves no level." => $this->maxDepth !== null && $this->maxDepth < 1,
+            "tree() needs a BelongsTo of the model to itself, which [{$this->parent?->name()}] isn't." => $this->parent !== null && $this->nesting() === null,
+            'tree() needs every record on one page: call withoutPagination().' => $this->parent !== null && $this->pagination !== Pagination::None,
+            'tree() shows every record under its parent, and a tab shows some of them. Drop the tabs.' => $this->parent !== null && $this->tabs !== [],
+            'tree() puts each record under its parent, and a group under its own heading. Drop the groups.' => $this->parent !== null && $this->groups !== [],
+            'tree() nests rows, and a card has none. Drop the layout of cards.' => $this->parent !== null && $this->showsCards(),
+            'tree() opens what stands under a row, and expand() the row itself. Drop one.' => $this->parent !== null && $this->expansion !== null,
+            'reorderable() puts the records of a tree in order under each parent, and board() in one order of its own. Drop one.' => $this->parent !== null && $this->position !== null && $this->board !== null,
             'infiniteScroll() loads its first records with the page. Drop lazyLoaded().' => $this->pagination === Pagination::Scroll && $this->isLazyLoaded,
             'countLimit() needs numbered pages, and one record at least.' => $this->countLimit !== null && ($this->countLimit < 1 || $this->pagination !== Pagination::Numbered),
             'searchMode(SearchMode::Engine) needs the keys that the engine finds: call searchEngine().' => $this->searchMode === SearchMode::Engine && $this->searchEngine === null,

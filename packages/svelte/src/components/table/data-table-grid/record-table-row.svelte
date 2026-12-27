@@ -15,6 +15,17 @@
     setContext(ROW, () => drawn.state);
 
     const isSelected = $derived(rows.selected.keys.has(drawn.state.key));
+    const tree = $derived.by(() => {
+        const place = drawn.state.tree;
+        return (
+            place && {
+                'aria-level': place.level,
+                'aria-posinset': place.position,
+                'aria-setsize': place.size,
+                'aria-expanded': place.isBranch ? place.isOpen : undefined,
+            }
+        );
+    });
     const pressed = presses((event) => rows.click(event, drawn.state));
 </script>
 
@@ -28,6 +39,7 @@
     value={drawn.state.key}
     index={drawn.index}
     data-record-row={drawn.state.key}
+    {...tree}
     data-state={isSelected ? 'selected' : undefined}
     data-halogen-table-row=""
     data-halogen-state={isSelected ? 'selected' : 'unselected'}

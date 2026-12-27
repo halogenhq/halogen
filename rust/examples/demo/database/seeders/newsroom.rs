@@ -395,7 +395,7 @@ pub async fn newsroom() -> laravel::Result<()> {
     review_thread(&editor, &admin).await?;
     quarter_screen(&forge, &admin).await?;
 
-    anvil(&editor, &admin).await
+    anvil(&editor, &admin, tutorials).await
 }
 
 /// Linh's screen of the quarter's publishing, which the assistant showed her, saved, shared with the
@@ -457,9 +457,20 @@ async fn tags(publication: &Publication, tags: &[(&str, &str)]) -> laravel::Resu
 
 /// The Anvil's newsroom: sections of its own, whose News and whose Rust tag share The Forge's names and
 /// slugs, its posts by the section editor and the editor-in-chief in turn, and its readers' comments.
-async fn anvil(editor: &User, admin: &User) -> laravel::Result<()> {
+async fn anvil(editor: &User, admin: &User, tutorials: i64) -> laravel::Result<()> {
     let anvil = title("anvil").await?;
     let categories = sections(&anvil, &ANVIL_CATEGORIES).await?;
+    // The Anvil's repair guides began in The Forge's tutorials, and still stand under them in the menu of both titles.
+    create!(Category {
+        publication_id: anvil.id,
+        parent_id: Some(tutorials),
+        name: "Repairs",
+        slug: "repairs",
+        color: "#0f766e",
+        icon: "hammer",
+        position: ANVIL_CATEGORIES.len() as i32 + 1,
+    })
+    .await?;
     let tags = tags(&anvil, &ANVIL_TAGS).await?;
     let id_of = |name: &str| {
         categories

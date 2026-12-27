@@ -88,12 +88,13 @@ export function ListCards({
                     columns={columns}
                     heading={groupProps(group).title}
                     headingShown={false}
+                    isBand={isLines}
                     values={group.summaries as ColumnSummaries}
                 />
             </Suspense>
         ) : null;
-    const records = (
-        <Suspense fallback={placeholder}>
+    const groups = (
+        <>
             {runs.map((run, index) => (
                 <Fragment key={run.group ? groupId(run.group) : `rows-${index}`}>
                     {run.group && (
@@ -125,6 +126,11 @@ export function ListCards({
                     {run.group && groupSummaries(run.group)}
                 </Fragment>
             ))}
+        </>
+    );
+    return (
+        <Suspense fallback={placeholder}>
+            {isOnCard ? <div className={cn('flex flex-col border-t', !isLines && 'gap-4 p-4')}>{groups}</div> : groups}
             {summarized.length > 0 && summaries && (
                 <Suspense>
                     <CardsFooterSummary columns={columns} label={resource.pluralModelLabel} summaries={summaries} />
@@ -132,8 +138,6 @@ export function ListCards({
             )}
         </Suspense>
     );
-    if (!isOnCard) return records;
-    return <div className={cn('flex flex-col border-t', !isLines && 'gap-4 p-4')}>{records}</div>;
 }
 
 export function CardsLoading({ label }: { label: string }) {

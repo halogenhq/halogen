@@ -145,8 +145,13 @@ impl<U: PanelUser> ResourceWrites<U> for DeclaredResource<'_, U> {
         restore_key(self.engine(Some(user)), written_by(user), key)
     }
 
-    fn reorder<'a>(&'a self, user: &'a U, keys: Vec<String>) -> BoxFuture<'a, Reordering> {
-        self.typed.reorder(self, user, keys)
+    fn reorder<'a>(
+        &'a self,
+        user: &'a U,
+        input: Map<String, Value>,
+        related: &'a [(&'a str, &'a dyn Resource<U>)],
+    ) -> BoxFuture<'a, Reordering> {
+        self.put_in_order(user, input, related)
     }
 }
 

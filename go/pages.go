@@ -70,7 +70,12 @@ func (pg *resourcePages) index(r *web.Request) *web.Response {
 	pg.panel.enterPage(r, schema.PageComponentResourcesIndex)
 	query = pg.panel.accounts.GuestQuery(r, query, table)
 	lazyLoaded := optional.Value(table.LazyLoaded)
-	rows := sync.OnceValues(func() (indexRows, error) { return pg.rows(r, query) })
+	read := query
+	if optional.Value(table.ClientSide) {
+		// The browser searches the records of a client-side table's page itself.
+		read.Search, read.SearchColumns = nil, nil
+	}
+	rows := sync.OnceValues(func() (indexRows, error) { return pg.rows(r, read) })
 	// The list's states hold its toolbar's too, which run on no record. A read-only table has no toolbar.
 	shown := []actionPlace{placeIndexHeader, placeToolbar}
 	if seen.readOnly {
@@ -99,7 +104,7 @@ func (pg *resourcePages) index(r *web.Request) *web.Response {
 	if page.Heading, err = pg.heading(r, RecordLessPageIndex); err != nil {
 		return web.Fail(err)
 	}
-	if page.LazyStates, err = pg.lazyStatesProp(r, query, table.MaxSelectableRecords); err != nil {
+	if page.LazyStates, err = pg.lazyStatesProp(r, read, table.MaxSelectableRecords); err != nil {
 		return web.Fail(err)
 	}
 	page.Records = loadedAfterPage(lazyLoaded, func(context.Context) (schema.Records, error) {
@@ -124,7 +129,11 @@ func (pg *resourcePages) index(r *web.Request) *web.Response {
 			if err != nil {
 				return schema.Nullable[schema.RecordVersions]{}, err
 			}
-			return pg.recordVersions(r, read.listing.Rows, read.bulkActions, hasEditableCells(table))
+			moves, err := resource.movesInTree(r)
+			if err != nil {
+				return schema.Nullable[schema.RecordVersions]{}, err
+			}
+			return pg.recordVersions(r, read.listing.Rows, read.bulkActions, moves || hasEditableCells(table))
 		})
 	}
 	if hasFilterForms(seen.list) {
@@ -161,7 +170,7 @@ func (pg *resourcePages) index(r *web.Request) *web.Response {
 			return read.recordURLs, err
 		})
 	}
-	pg.listProps(query, rows, &page, lazyLoaded)
+	pg.listProps(table, query, rows, &page, lazyLoaded)
 	page.RecordIconNodes = loadedAfterPage(lazyLoaded, func(context.Context) (schema.IconNodes, error) {
 		read, err := rows()
 		return recordIconNodes(read.listing.CellIcons, read.recordActions), err
@@ -1085,7 +1094,7 @@ func (pg *resourcePages) viewURL(r *web.Request, can []schema.RecordAbility, key
 	return &location, nil
 }
 
-// Every row's version where the table writes cells, or else that of each row that allows a bulk action which requires it.
+// Every row's version where the table writes cells or moves its rows in a tree, or else that of each row that allows a bulk action which requires it.
 func (pg *resourcePages) recordVersions(r *web.Request, rows []any, allowed schema.BulkActionNames, editable bool) (schema.Nullable[schema.RecordVersions], error) {
 	var versioned []string
 	for _, action := range bind.Actions(pg.placed(placeToolbar)) {

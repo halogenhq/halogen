@@ -16,7 +16,6 @@ use super::fields::file_upload::{StoredFiles, UploadTarget, store_files};
 use super::fields::relation::{add_invalid_choice, attached};
 use super::fields::repeater::{item_fields, item_fields_of_page};
 use super::fields::repeater_relationship::ItemKeys;
-use super::fields::tree_select::nests_under;
 use super::item_passwords::ItemPasswords;
 use super::json_schema::{ULID, array_of, nullable, schema, string_matching, string_of};
 use super::state::Reach;
@@ -1224,7 +1223,10 @@ pub(crate) async fn check_relationships<U: Sync + 'static>(
                             .await?
                             .iter()
                             .all(Option::is_some)
-                        && !nests_under(*resource, &options, value).await?)
+                        && match options.parent().filter(|_| options.is_ignoring_record()) {
+                            Some(parent) => resource.reads().tree_takes(parent, except, value).await?,
+                            None => true,
+                        })
             }
         };
         if !allowed {

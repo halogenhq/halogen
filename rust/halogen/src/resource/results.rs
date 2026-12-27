@@ -10,7 +10,7 @@ use crate::entries::InfolistAccess;
 use crate::events::FieldChange;
 use crate::form::FieldAccess;
 use crate::schema;
-use crate::schema::props::{BoardColumnRecords, ColumnSummaries, RecordGroup};
+use crate::schema::props::{BoardColumnRecords, ColumnSummaries, RecordGroup, RecordParents};
 
 /// A page of the list, which [`ResourceReads::index`](super::ResourceReads::index) returns.
 #[derive(Debug, Clone, PartialEq)]
@@ -30,8 +30,8 @@ pub struct IndexRecords {
     /// The names of the bulk actions that each record of the page allows, by route key. Only a
     /// record that allows one can be selected.
     pub bulk_actions: BTreeMap<String, Vec<String>>,
-    /// The version of each record that a bulk action requiring versions may select, by route key,
-    /// which the run of that action sends back.
+    /// The version of each record that a bulk action requiring versions may select, or that the user
+    /// may change in the list, by route key, which the run of that action or the write sends back.
     pub record_versions: BTreeMap<String, Value>,
     /// The groups of the page's records, in order, when the query groups them, with their
     /// summaries when the table's columns have any.
@@ -39,6 +39,9 @@ pub struct IndexRecords {
     /// The columns of the table's board, in order, when the query lays the list out as one, whose first
     /// records `records` holds.
     pub board_columns: Option<Vec<BoardColumnRecords>>,
+    /// Which record each record stands under, when the table has a tree and the page holds every record
+    /// in the table's own order.
+    pub record_parents: Option<RecordParents>,
     /// The summaries of the table's columns over the page's records, when they have any and the page is one of
     /// several.
     pub page_summaries: Option<ColumnSummaries>,
@@ -162,9 +165,12 @@ pub enum Preview {
 /// What [`ResourceWrites::reorder`](super::ResourceWrites::reorder) did.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Reordering {
-    /// It wrote each record's new position.
+    /// It wrote each record's new position, and the parent of one that moved in a tree.
     Reordered,
-    /// It wrote nothing, because the keys weren't those of every record of the user's scope, as
-    /// when a record was added or deleted since the list loaded.
+    /// It wrote nothing, because the keys weren't those of every record of the user's scope, or the
+    /// tree has no such place, as when a record was added, moved or deleted since the list loaded.
     Changed,
+    /// It wrote nothing, because another save changed the record that moves since the version that the
+    /// input carries.
+    Stale,
 }

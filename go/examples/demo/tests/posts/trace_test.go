@@ -91,7 +91,7 @@ func TestAnExportTheOrderOfTheSectionsAndTheGlobalSearchHaveTheirSpans(t *testin
 		}, []string{"authorize posts export", "query posts export"}},
 		{"a reorder", func() {
 			editor.From("/admin/forge/categories").PostJSON("/admin/forge/categories/reorderings", map[string]any{
-				"keys": []string{"opinion", "news", "releases", "industry", "tutorials", "databases", "web"},
+				"key": "opinion", "parent": nil, "before": "news",
 			}).AssertRedirect("/admin/forge/categories")
 		}, []string{"authorize categories reorder", "query categories reorder", "write categories reorder"}},
 		{"a global search", func() {

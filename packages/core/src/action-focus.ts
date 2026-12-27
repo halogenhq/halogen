@@ -1,3 +1,4 @@
+import { LIST_NAME } from './list-focus';
 import { afterWrites } from './writes';
 
 // Where the user opened an action's modal from: its trigger, with the trigger's record, the list that holds it and the
@@ -40,15 +41,15 @@ function refocus(origin: Origin) {
 }
 
 // The first control of the trigger's record, or of the one now at its place, which followed the one that went, or else
-// the last, or else the list's caption.
+// the last, or else the list's name.
 function nearest({ scope, list, index }: Origin): HTMLElement | null {
-    const caption = (within: Element | null) => within?.querySelector<HTMLElement>('caption') ?? null;
-    if (scope?.isConnected) return firstControl(scope) ?? caption(list);
-    const records = list ?? document.querySelector<HTMLElement>(`${LIST}:has(caption)`);
+    const name = (within: Element | null) => within?.querySelector<HTMLElement>(LIST_NAME) ?? null;
+    if (scope?.isConnected) return firstControl(scope) ?? name(list);
+    const records = list ?? document.querySelector<HTMLElement>(`${LIST}:has(${LIST_NAME})`);
     if (!records) return null;
     const rows = records.querySelectorAll<HTMLElement>(RECORD);
     const row = index >= 0 ? rows[Math.min(index, rows.length - 1)] : undefined;
-    return (row && firstControl(row)) ?? caption(records);
+    return (row && firstControl(row)) ?? name(records);
 }
 
 // The row itself when the keyboard moves along the rows, or else its link to its record, or else its first control.

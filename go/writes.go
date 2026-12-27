@@ -587,7 +587,7 @@ func (r *resource) takesFiles(w write) bool {
 
 // The check reads the tree with its rows locked.
 func (r *resource) hasTree() bool {
-	return slices.ContainsFunc(r.resolved.inputs, func(input bind.Input) bool { return input.TreeNode != nil })
+	return slices.ContainsFunc(r.resolved.inputs, func(input bind.Input) bool { return input.Tree != nil })
 }
 
 // A field that the user may not write, or that an expression hides or disables, submits nothing, whatever the request holds.
@@ -834,11 +834,21 @@ func (r *resource) chosen(ctx context.Context, field bind.Input, record any) (va
 		return nil, nil
 	}
 	rule, err := chosenIn(ctx, field)
-	if err != nil || record == nil {
-		return rule, err
+	if err != nil {
+		return nil, err
+	}
+	if chosen, ok := rule.(chosenRule); ok && field.Tree != nil {
+		chosen.tree = field.Tree.Within(chosen.related.tree())
+		if record != nil {
+			chosen.treeKey = field.Tree.KeyOf(record)
+		}
+		rule = chosen
+	}
+	if record == nil {
+		return rule, nil
 	}
 	ignored := ""
-	if field.TreeNode != nil || field.IgnoresRecord {
+	if field.Tree != nil || field.IgnoresRecord {
 		key, err := model.RouteKey(record, r.resolved.keyColumn)
 		if err != nil {
 			return nil, err
@@ -854,7 +864,7 @@ func (r *resource) chosen(ctx context.Context, field bind.Input, record any) (va
 		return rule, nil
 	case chosenRule:
 		rule.stored = keyText(reflect.ValueOf(record).Elem().FieldByIndex(field.Field.Index))
-		rule.tree, rule.ignored = field.TreeNode, ignored
+		rule.ignored = ignored
 		return rule, nil
 	}
 
@@ -866,7 +876,9 @@ type chosenRule struct {
 	holds   func(ctx context.Context, base rows.Rows, keys []any) (bool, error)
 	stored  string
 	held    func() ([]string, error)
-	tree    func(ctx context.Context, key any) (any, bool, error)
+	// The tree that the record of treeKey, nil for one to create, sits in.
+	tree    *bind.Tree
+	treeKey any
 	// The key of the record being edited, which the field leaves out.
 	ignored string
 }
@@ -892,11 +904,9 @@ func (c chosenRule) Validate(ctx context.Context, field validation.Field) error 
 		return err
 	}
 	if allowed && c.tree != nil {
-		nested, err := nestsUnder(ctx, c.tree, key, c.ignored)
-		if err != nil {
+		if allowed, err = c.tree.Takes(ctx, c.treeKey, key); err != nil {
 			return err
 		}
-		allowed = !nested
 	}
 	if !allowed {
 		return &validation.Failure{Rule: "exists"}
@@ -908,31 +918,6 @@ func (c chosenRule) Validate(ctx context.Context, field validation.Field) error 
 // Implicit runs the rule on a key of spaces, which Laravel skips as blank.
 func (chosenRule) Implicit() bool {
 	return true
-}
-
-// As many records as a tree select offers.
-const treeLimit = 1000
-
-// Each row up the tree is locked, so that two saves that move records at once can't close a loop between them.
-func nestsUnder(ctx context.Context, node func(ctx context.Context, key any) (any, bool, error), key any, record string) (bool, error) {
-	seen := map[string]bool{}
-	for key != nil && len(seen) < treeLimit {
-		text := keyText(reflect.ValueOf(key))
-		if text == record {
-			return true, nil
-		}
-		if text == "" || seen[text] {
-			return false, nil
-		}
-		seen[text] = true
-		parent, found, err := node(ctx, key)
-		if err != nil || !found {
-			return false, err
-		}
-		key = parent
-	}
-
-	return false, nil
 }
 
 func reaches(ctx context.Context, related *resource, holds func(ctx context.Context, base rows.Rows, keys []any) (bool, error), keys []any) (bool, error) {
