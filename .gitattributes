@@ -5,6 +5,7 @@
 /rust/halogen-*/ssr/** binary linguist-generated
 /go/*/ssr/dist/** binary linguist-generated
 /php/*/ssr/** binary linguist-generated
+/php/react/mcp/** binary linguist-generated
 /examples/forge/frontend/dist/** binary linguist-generated
 /rust/halogen-*/stubs/** linguist-generated
 /go/*/stubs/** linguist-generated

@@ -1,9 +1,18 @@
 // @vitest-environment jsdom
-import type { SavedScreen, ScreenPartData, ScreenView as View, SelectOption, TableWidgetData } from '@halogenhq/core';
+import type {
+    McpScreen,
+    SavedScreen,
+    ScreenPartData,
+    ScreenView as View,
+    SelectOption,
+    TableWidgetData,
+} from '@halogenhq/core';
+import { mcpHttpClient } from '@halogenhq/core/mcp-screen';
 import { http, router, usePage } from '@inertiajs/react';
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import axe from 'axe-core';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { McpScreenCard } from '@/components/screens/mcp-screen';
 import { ScreenActions } from '@/components/screens/screen-actions';
 import { ScreenOutput } from '@/components/screens/screen-output';
 import { ScreenView } from '@/components/screens/screen-view';
@@ -407,5 +416,50 @@ describe('a screen in a conversation', () => {
             { source: { conversationId: 'c1', toolCallId: 't2' } },
             expect.objectContaining({ preserveScroll: true }),
         );
+    });
+});
+
+describe('a card in an AI client', () => {
+    const still = table({});
+    still.resource.table.columns = [
+        {
+            component: 'TextColumn',
+            name: 'title',
+            label: 'Title',
+            sortable: false,
+            searchable: false,
+            toggleable: false,
+        },
+    ];
+    still.paginated = false;
+    const answer: McpScreen = {
+        v: 'a1',
+        readAt: '2026-12-17T08:00:00Z',
+        panel: { brandName: 'Forge', url: '/admin', locale: 'en', formattingLocale: 'en', timezone: 'UTC' },
+        screen: {
+            title: 'To review',
+            url: 'https://forge.test/admin/posts?tab=needs_review',
+            parts: [{ type: 'table', dataUrl: '0' }],
+        },
+        data: { '0': { type: 'table', table: still } },
+    };
+
+    it('shows the records, how many there are, when they were read and one way to the panel', async () => {
+        vi.spyOn(http, 'getClient').mockReturnValue(mcpHttpClient(answer));
+        const { container } = render(<McpScreenCard answer={answer} isStale={false} />);
+        expect(await screen.findByText('Rust in production')).toBeTruthy();
+        expect(
+            screen.getByRole('heading', { name: 'To review' }).closest('[data-slot="card-header"]')!.textContent,
+        ).toBe('To review3');
+        expect(screen.getByText(/^As of Dec 17, 2026/)).toBeTruthy();
+        expect(screen.queryAllByRole('button')).toEqual([]);
+        expect(screen.getByRole('link', { name: 'Open in the panel' }).getAttribute('href')).toBe(answer.screen.url);
+        expect((await axe.run(container, { rules: { region: { enabled: false } } })).violations).toEqual([]);
+    });
+
+    it('of another build shows the way to the panel alone', () => {
+        render(<McpScreenCard answer={answer} isStale />);
+        expect(screen.queryByText('Rust in production')).toBeNull();
+        expect(screen.getByText('Open in the panel')).toBeTruthy();
     });
 });
