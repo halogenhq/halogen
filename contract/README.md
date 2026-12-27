@@ -140,6 +140,22 @@ A field's `pattern` comes from the setters that declare one, such as `alpha_dash
 
 Both `200` answers carry a weak `ETag` and `Vary: Accept-Encoding`, and a matching `If-None-Match` gets a `304`. The route needs no session, since the login page loads the module too. The document links it as its first `modulepreload`, with the request's nonce. A renderer waits for it before it draws the page.
 
+## End an idle login
+
+A panel with an `idleTimeout` logs a member out after that many seconds without an activity. The server alone keeps the time, in the session.
+
+| Request | What it does |
+|---|---|
+| A visit, a search that the user starts on the page, a write, `POST {path}/idle` | Counts as an activity |
+| A poll, a deferred or prefetched prop, a request for JSON that only reads, `GET {path}/idle` | Doesn't |
+| `POST {path}/idle` | `204` |
+| `GET {path}/idle` | `IdleStatus`, the seconds that are left |
+
+- Every panel of the application counts the activity, and each checks its own limit, before it answers any request.
+- The count starts with the login. A login that only a "Remember me" cookie made has none, so a panel with a limit refuses it. Its login page has no "Remember me".
+- Past the limit, a request that keeps its page gets a `401` with the `reason` `idle`. Any other ends the login in this browser and goes on as a guest's: a visit leads to the login page, which has the `idleTimeout` that ended it and keeps no way back to the page.
+- An impersonation ends with the login of the user who started it.
+
 ## Encode a table query
 
 Query keys are snake_case and nest in brackets. The table of a widget or of a relation manager puts its name before its keys, as in `posts[search]` and `posts[filter][status]`. The keys here aren't URL encoded.
