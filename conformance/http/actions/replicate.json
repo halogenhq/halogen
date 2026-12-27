@@ -15,17 +15,16 @@
                 "from": "/admin/forge/meetups",
                 "json": {}
             },
-            "response": { "status": 302, "redirect": "/admin/forge/meetups/9/edit" }
+            "response": { "status": 302, "headers": { "location": { "$capture": "copy" } } }
         },
         {
-            "request": { "method": "GET", "path": "/admin/forge/meetups/9/edit", "inertia": true },
+            "request": { "method": "GET", "path": "{copy}", "inertia": true },
             "response": {
                 "status": 200,
                 "component": "Halogen/Resources/Edit",
                 "flash": { "toasts": [{ "status": "success", "body": "Rust in production: the first year (không chép: Chương trình)", "$etc": true }] },
                 "props": {
                     "record": {
-                        "id": 9,
                         "title": "Rust in production: the first year",
                         "capacity": 80,
                         "reserved_seats": 6,
