@@ -21,6 +21,13 @@ final readonly class EndIdleLogin
     /** @param Closure(Request): Response $next */
     public function handle(Request $request, Closure $next): Response
     {
+        $acting = $this->idle->acting($request);
+        if ($acting !== null) {
+            $response = $next($request);
+            $this->idle->startActing($request, $acting);
+
+            return $response;
+        }
         if (! $this->idle->check($request)) {
             return $next($request);
         }

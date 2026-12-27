@@ -78,10 +78,6 @@ final readonly class Impersonation
     public function begin(Request $request, Authenticatable $user, Authenticatable $other): void
     {
         $held = self::started($this->panel, $this->guard->guard(), $user, $other, $this->factors->hasPassed($request, $user));
-        // The session gets a user now. One whom the application logs in for each request has no login there to count from.
-        if (! $request->session()->has($this->guard->guard()->getName())) {
-            IdleLogin::start($request->session(), $this->panel->guard, self::key($user));
-        }
         $this->switchTo($other);
         $this->factors->forgetPassed($request);
         $request->session()->put(self::name($this->panel->guard), $held);

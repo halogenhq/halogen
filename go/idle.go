@@ -82,11 +82,19 @@ func (p *panel) countsActivity(ctx context.Context) bool {
 // after the guard, so that the request goes on as a guest's.
 func (p *panel) endIdleLogin(r *web.Request, next web.Next) *web.Response {
 	user := p.users.Current(r)
-	// One whom the application logs in for each request, as a test does, isn't in the session, and is never idle.
-	if _, held := maintenance.Held(r); held || user == nil || !r.Session().Has(session.UserIDKey) || !p.countsActivity(r) {
+	if _, held := maintenance.Held(r); held || user == nil || !p.countsActivity(r) {
 		return next(r)
 	}
 	limit, now, actor := p.account.idleTimeout, date.Now(r), accountflows.AtTheKeyboard(r)
+	// One whom the application logs in for each request, as a test does, isn't in the session, and is never idle. An
+	// impersonation and a change of password put them there, and their time counts from it.
+	if !r.Session().Has(session.UserIDKey) {
+		response := next(r)
+		if r.Session().Has(session.UserIDKey) {
+			accountsession.PutActive(r.Session(), user, actor, now)
+		}
+		return response
+	}
 	at, known := accountsession.ActiveAt(r.Session(), user, actor)
 	isActivity := !panelsession.IsReadOnly(r) && !r.IsPrefetch()
 	if limit == 0 || known && now.Sub(at) < limit {

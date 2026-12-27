@@ -11,7 +11,6 @@ use Halogen\PanelDefinition;
 use Halogen\Panels;
 use Halogen\Support\Dispatch;
 use Halogen\Support\RecordKey;
-use Illuminate\Contracts\Session\Session;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Inertia\Inertia;
@@ -39,8 +38,7 @@ final readonly class IdleLogin
     /** Counts the request, or ends the login that it came too late for, and tells whether it did. */
     public function check(Request $request): bool
     {
-        // One whom the application logs in for each request, as a test does, isn't in the session, and is never idle.
-        if (Auth::user() === null || ! $request->session()->has($this->guard->guard()->getName()) || ! $this->isCounted()) {
+        if (Auth::user() === null || ! $this->isHeld($request) || ! $this->isCounted()) {
             return false;
         }
         $limit = $this->panel->accounts->idleSeconds;
@@ -51,15 +49,34 @@ final readonly class IdleLogin
             return true;
         }
         if ($activeAt !== null && ! SessionUse::isReadOnly($request)) {
-            self::start($request->session(), $this->panel->guard, $this->user($request));
+            $this->start($request, $this->user($request));
         }
 
         return false;
     }
 
-    public static function start(Session $session, string $guard, string $user): void
+    /** The user whom the application logs in for each request, as a test does. They aren't in the session, and are never idle. */
+    public function acting(Request $request): ?string
     {
-        $session->put(self::key($guard), ['user' => $user, 'at' => now()->getTimestamp()]);
+        return Auth::user() === null || $this->isHeld($request) || ! $this->isCounted() ? null : $this->user($request);
+    }
+
+    /** An impersonation puts one who acts in the session, whose time counts from there. */
+    public function startActing(Request $request, string $user): void
+    {
+        if ($this->isHeld($request)) {
+            $this->start($request, $user);
+        }
+    }
+
+    private function start(Request $request, string $user): void
+    {
+        $request->session()->put($this->key(), ['user' => $user, 'at' => now()->getTimestamp()]);
+    }
+
+    private function isHeld(Request $request): bool
+    {
+        return $request->session()->has($this->guard->guard()->getName());
     }
 
     /** Of a login that `check()` let through. */
@@ -87,7 +104,7 @@ final readonly class IdleLogin
     private function activeAt(Request $request): ?int
     {
         $user = $this->user($request);
-        $held = $request->session()->get(self::key($this->panel->guard));
+        $held = $request->session()->get($this->key());
         $at = is_array($held) && ($held['user'] ?? null) === $user && is_int($held['at'] ?? null) ? $held['at'] : null;
         $loggedInAt = PasswordConfirmation::loggedInAt($request, $this->panel->guard, $user);
 
@@ -121,9 +138,9 @@ final readonly class IdleLogin
         return Impersonation::by($this->panel->guard, $request->session()) ?? (string) $this->guard->guard()->id();
     }
 
-    private static function key(string $guard): string
+    private function key(): string
     {
-        return self::ACTIVE.".{$guard}";
+        return self::ACTIVE.".{$this->panel->guard}";
     }
 
     private static function since(int $at): int

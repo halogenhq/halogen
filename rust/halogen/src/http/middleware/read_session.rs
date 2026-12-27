@@ -198,7 +198,9 @@ impl<U: PanelUser> Middleware for SessionLoaded<U> {
                 return pending().await;
             }
             if !request.prefetch() {
+                let acting = idle::acting(&request);
                 let response = next.run(request).await;
+                idle::start::<U>(&session, acting);
                 if has_ended {
                     // The next to log in here may be someone else.
                     session.forget("url.intended");

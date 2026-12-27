@@ -21,9 +21,12 @@ const ACTIVE: &str = "halogen.active";
 
 const ENDED: &str = "halogen.idle_logout";
 
-// Where Laravel's session guard keeps its user. One whom the application logs in for each request, as a test does,
-// isn't there, and is never idle.
+// Where Laravel's session guard keeps its user.
 const GUARD: &str = "_auth.web";
+
+// One whom the application logs in for each request, as a test does. They aren't in the session, and are never idle.
+#[derive(Clone)]
+struct Acting(Value);
 
 #[derive(Clone)]
 struct HasEnded;
@@ -52,10 +55,11 @@ pub(crate) async fn check<U: PanelUser>(panel: &AnyPanel<U>, request: Request) -
         return Ok(request);
     };
     let session = request.session()?.clone();
+    let id = at_the_keyboard(&session, &user)?;
     if !session.has(GUARD) {
+        request.extensions_mut().insert(Acting(id));
         return Ok(request);
     }
-    let id = at_the_keyboard(&session, &user)?;
     let active_at = active_at::<U>(&session, &id);
     let is_activity = !is_session_read_only(&request) && !request.prefetch();
     let limit = panel.auth.idle_timeout;
@@ -85,11 +89,14 @@ pub(crate) async fn check<U: PanelUser>(panel: &AnyPanel<U>, request: Request) -
     Ok(request)
 }
 
-// An impersonation puts its user in the session. An impersonator whom the application logs in for each request has no
-// login there to count from.
-pub(crate) fn start_impersonation<U: PanelUser>(session: &Session, impersonator: Value) {
-    if !session.has(GUARD) {
-        put_active::<U>(session, impersonator);
+pub(crate) fn acting(request: &Request) -> Option<Value> {
+    request.extension::<Acting>().map(|acting| acting.0.clone())
+}
+
+// An impersonation and a change of password put one who acts in the session, whose time counts from there.
+pub(crate) fn start<U: PanelUser>(session: &Session, acting: Option<Value>) {
+    if let Some(id) = acting.filter(|_| session.has(GUARD)) {
+        put_active::<U>(session, id);
     }
 }
 
