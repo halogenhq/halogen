@@ -2,6 +2,7 @@ package halogen_test
 
 import (
 	"context"
+	"slices"
 	"strings"
 	"testing"
 
@@ -81,6 +82,48 @@ func TestARelatedFieldSearchesItsOptionsForAUserWhoSeesItAlone(t *testing.T) {
 		AssertJSON([]map[string]any{{"value": "2", "label": "Go"}})
 	client.ActingAs(&staffer{ID: 2}).GetJSON("/admin/workshops/fields/topics/options?search=Ru").AssertForbidden()
 	client.ActingAs(&staffer{ID: 2}).GetJSON("/admin/workshops/fields/topics/options?values[]=2").AssertForbidden()
+}
+
+// searchedTopicNames are workshopTopicNames that finds one of them.
+type searchedTopicNames struct{ workshopTopicNames }
+
+func (searchedTopicNames) Search(context.Context, string) ([]schema.SelectOption, error) {
+	return []schema.SelectOption{{Value: "Rust", Label: "Rust"}}, nil
+}
+
+func (searchedTopicNames) Labels(_ context.Context, keys []string) ([]schema.SelectOption, error) {
+	if !slices.Contains(keys, "Rust") {
+		return nil, nil
+	}
+
+	return []schema.SelectOption{{Value: "Rust", Label: "Rust"}}, nil
+}
+
+func TestATagsInputTakesATagThatItDoesntSuggestFromWhomItsAbilityAllowsAlone(t *testing.T) {
+	workshops := halogen.For[staffer]().NewResource[workshop]().Policy(workshopPolicy()).
+		Form(func(w *workshop) *form.Form {
+			return form.New(
+				form.NewTextInput(&w.Title).Required(),
+				form.NewRelatedTagsInput[workshop](&w.Levels, searchedTopicNames{}).Suggestions("Go").NewTagsFor(editorsOnly),
+			)
+		}).
+		Table(func(w *workshop) *table.Table { return table.New(table.NewTextColumn(&w.Title)) })
+	panel := halogen.NewPanel("admin", staffersOnly).Renderer(halogentest.NewFixtureRenderer()).Resources(workshops)
+	client := laraveltest.New(t, laravel.Options{Packages: []laravel.Package{panel}})
+	editor, writer := client.ActingAs(&staffer{ID: 1}), client.ActingAs(&staffer{ID: 2})
+
+	editor.Get("/admin/workshops/create").AssertOK().
+		AssertProp("resource.form.components.1.searchResults", true).
+		AssertPropMissing("resource.form.components.1.withoutNewTags")
+	writer.Get("/admin/workshops/create").AssertOK().AssertProp("resource.form.components.1.withoutNewTags", true)
+	writer.GetJSON("/admin/workshops/fields/levels/options?search=Ru").AssertOK().
+		AssertJSON([]map[string]any{{"value": "Rust", "label": "Rust"}})
+
+	tags := func(tags ...string) map[string]any { return map[string]any{"title": "Systems", "levels": tags} }
+	writer.WithPrecognition().PostJSON("/admin/workshops", tags("Go", "Rust")).AssertSuccessfulPrecognition()
+	writer.WithPrecognition().PostJSON("/admin/workshops", tags("Go", "Zig")).AssertUnprocessable().
+		AssertInvalidMessage("levels.1", "The selected levels is invalid.")
+	editor.WithPrecognition().PostJSON("/admin/workshops", tags("Go", "Zig")).AssertSuccessfulPrecognition()
 }
 
 type listedWorkshops struct{}

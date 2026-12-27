@@ -9026,6 +9026,11 @@ export type TagsInput = FieldBase & {
      */
     color?: Color;
     /**
+     * The text shown when no suggested tag matches, in place of the catalog's, while the input takes
+     * no new tags.
+     */
+    emptyMessage?: string;
+    /**
      * The most tags that may be added. The renderer stops taking more once they are.
      */
     maxItems?: number;
@@ -9042,6 +9047,15 @@ export type TagsInput = FieldBase & {
      */
     reorderableWithButtons?: boolean;
     /**
+     * How long, in milliseconds, the user's typing pauses before a search goes to the server.
+     */
+    searchDebounce?: number;
+    /**
+     * Whether the server finds more tags to suggest as the user types, from the field-options
+     * endpoint's `?search=`. An option's value is the tag.
+     */
+    searchResults?: boolean;
+    /**
      * The text that joins the tags in a text column. Typing or pasting it also adds the tags typed
      * so far. A list column has none.
      */
@@ -9051,7 +9065,8 @@ export type TagsInput = FieldBase & {
      */
     splitKeys?: SplitKey[];
     /**
-     * Tags that the input offers as the user types. The user may still add others.
+     * Tags that the input offers as the user types. The user may add others too, unless
+     * `withoutNewTags`.
      */
     suggestions?: string[];
     /**
@@ -9062,6 +9077,11 @@ export type TagsInput = FieldBase & {
      * Text shown after each tag in its chip, which the value doesn't hold.
      */
     tagSuffix?: string;
+    /**
+     * Whether the user adds only the tags that the input suggests. Those that the record holds
+     * stay.
+     */
+    withoutNewTags?: boolean;
 };
 /**
  * An editor of pairs of text, one row per key. The wire carries them as a JSON object of strings, or as a

@@ -229,6 +229,7 @@ export function useRelatedSearch(
         options,
         failed: async.status === 'error',
         total: opened ? total : undefined,
+        search: async.setQuery,
         props: {
             items: options,
             filter: false as const,

@@ -282,6 +282,10 @@ pub(crate) async fn validated<U: Send + Sync + 'static>(
             .await,
     )?;
     Precognition::asked(check, form.check_search_results(Operation::Create, &values, None).await)?;
+    Precognition::asked(
+        check,
+        form.check_new_tags(Operation::Create, &values, None, &access).await,
+    )?;
     if let Some(panel) = relating_panel::<U>(form).await? {
         check_relationships(
             form,

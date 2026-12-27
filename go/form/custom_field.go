@@ -10,7 +10,6 @@ import (
 	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/internal/files"
 	"halogenhq.dev/halogen/internal/messages"
-	"halogenhq.dev/halogen/internal/rows"
 	"halogenhq.dev/halogen/schema"
 )
 
@@ -186,12 +185,7 @@ func (c *CustomField) bind(probe *bind.Probe) (schema.Component, []bind.Input, e
 	input := resolved.input
 	input.RelatedValue = c.related
 	if c.search != nil {
-		input.Options = func(ctx context.Context, query bind.OptionsQuery) ([]schema.SelectOption, error) {
-			return c.search.Search(ctx, query.Search)
-		}
-		input.OptionLabels = func(ctx context.Context, _ rows.Rows, values []string) ([]schema.SelectOption, error) {
-			return c.search.Labels(ctx, values)
-		}
+		input.Options, input.OptionLabels = searchedBy(c.search)
 	}
 	if wire, dehydrate := unwrapped(resolved.field.Type); wire != nil {
 		input.Wire, input.Dehydrate = wire, dehydrate

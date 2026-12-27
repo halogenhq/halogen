@@ -83,7 +83,7 @@ pub trait CustomField: 'static {
 
     /// A field that keeps its value in rows of its own rather than a column of the model `M`, under
     /// `name`, with `props` for its component: `value` says how it loads, checks and saves it, as a
-    /// plugin's media collection or type of tags does. The value is the JSON of
+    /// plugin's media collection does. The value is the JSON of
     /// [`RelatedValue::Value`](crate::form::RelatedValue::Value), the component's value or an `Option`
     /// of it, under `name`, which no column of the model and no other field of the form may have.
     ///

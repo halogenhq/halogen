@@ -1114,7 +1114,7 @@ impl SearchOptions {
         self.labels.is_some()
     }
 
-    async fn labelled(&self, values: Vec<String>) -> laravel::Result<Vec<SelectOption>> {
+    pub(super) async fn labelled(&self, values: Vec<String>) -> laravel::Result<Vec<SelectOption>> {
         match &self.labels {
             Some(labels) if !values.is_empty() => labels(values).await,
             _ => Ok(Vec::new()),
@@ -1131,7 +1131,8 @@ impl fmt::Debug for SearchOptions {
 }
 
 pub(crate) async fn search_result_labels(field: &Field, value: &Value) -> laravel::Result<Option<Value>> {
-    let Some(options) = field.search_options() else {
+    // A tag is its own label.
+    let Some(options) = field.search_options().filter(|_| field.suggested_tags().is_none()) else {
         return Ok(None);
     };
     let labelled = options.labelled(texts(value)).await?;

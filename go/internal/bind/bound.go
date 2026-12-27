@@ -272,6 +272,9 @@ type Input struct {
 	// as the user types, of no relationship, whose OptionLabels a write's
 	// chosen values must be among.
 	SearchResults bool
+	// Tags, when set, are what a tags input suggests, beside the tags that
+	// its Options find, and who adds others.
+	Tags *Tags
 	// Wire, when set, is the type that the request's value binds to in
 	// place of the column's, such as the list of tags that a text column
 	// stores joined.

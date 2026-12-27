@@ -685,6 +685,44 @@ export function runFields({ mount }: FieldsOptions): void {
                 expect(await form.written()).toEqual(['rust', 'axum']);
             });
 
+            it('takes no tag but those that it suggests, and says so while the user types', async () => {
+                const emptyMessage = 'No topic matches.';
+                await form.field(
+                    { ...tags, suggestions: ['Rust', 'Ops'], splitKeys: [' '], withoutNewTags: true, emptyMessage },
+                    ['cobol'],
+                );
+                const box = await input();
+                await focus(box);
+                await type(box, 'zig');
+                await find({ text: emptyMessage });
+                for (const key of ['Enter', ' ']) {
+                    await press(box, key);
+                    expect(box.value).toBe('zig');
+                }
+                await focus(await get('button', 'Save changes'));
+                expect(box.value).toBe('');
+                await focus(box);
+                await type(box, 'rust');
+                await press(box, ' ');
+                expect(box.value).toBe('');
+                await type(box, 'ops');
+                await focus(await get('button', 'Save changes'));
+                expect(await form.written()).toEqual(['cobol', 'Rust', 'Ops']);
+            });
+
+            it('suggests the tags that the server finds as the user types, and takes others too', async () => {
+                form.answers(({ params }) => (params?.search === 'ru' ? [{ value: 'Rust', label: 'Rust' }] : []));
+                await form.field({ ...tags, searchResults: true, searchDebounce: 0 }, []);
+                const box = await input();
+                await focus(box);
+                await type(box, 'ru');
+                await click(await get('option', 'Rust'));
+                await type(box, 'zig');
+                await press(box, 'Enter');
+                expect(await form.written()).toEqual(['Rust', 'zig']);
+                expect(form.requests.map(({ url }) => url)).toContain('/admin/posts/fields/title/options?record=1');
+            });
+
             it('moves a tag by the keys on its handle, and by its buttons once it has them', async () => {
                 await form.field({ ...tags, reorderable: true }, ['rust', 'laravel', 'inertia']);
                 const handle = await get('button', 'Reorder inertia');

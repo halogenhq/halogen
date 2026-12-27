@@ -814,6 +814,9 @@ type TagsInput struct {
 
 	// Color is the color of the tags' chips. It defaults to the neutral one.
 	Color Color `json:"color,omitzero"`
+	// EmptyMessage is the text shown when no suggested tag matches, in place of the catalog's, while
+	// the input takes no new tags.
+	EmptyMessage *string `json:"emptyMessage,omitzero"`
 	// MaxItems is the most tags that may be added.
 	MaxItems *int `json:"maxItems,omitzero"`
 	// MinItems is the fewest tags to add. An empty list falls short of it too.
@@ -824,17 +827,27 @@ type TagsInput struct {
 	// ReorderableWithButtons is whether each chip of a reorderable list also has buttons that move it
 	// back and forth.
 	ReorderableWithButtons *bool `json:"reorderableWithButtons,omitzero"`
+	// SearchDebounce is how long, in milliseconds, the user's typing pauses before a search goes to
+	// the server.
+	SearchDebounce *int64 `json:"searchDebounce,omitzero"`
+	// SearchResults is whether the server finds more tags to suggest as the user types, from the
+	// field-options endpoint's ?search=. An option's value is the tag.
+	SearchResults *bool `json:"searchResults,omitzero"`
 	// Separator is the text that joins the tags in a text column. Typing or pasting it also adds the
 	// tags typed so far. A list column has none.
 	Separator *string `json:"separator,omitzero"`
 	// SplitKeys is the keys that add the tag typed so far, besides Enter.
 	SplitKeys []SplitKey `json:"splitKeys,omitzero"`
-	// Suggestions is tags that the input offers as the user types. The user may still add others.
+	// Suggestions is tags that the input offers as the user types. The user may add others too,
+	// unless WithoutNewTags.
 	Suggestions []string `json:"suggestions,omitzero"`
 	// TagPrefix is text shown before each tag in its chip, which the value doesn't hold.
 	TagPrefix *string `json:"tagPrefix,omitzero"`
 	// TagSuffix is text shown after each tag in its chip, which the value doesn't hold.
 	TagSuffix *string `json:"tagSuffix,omitzero"`
+	// WithoutNewTags is whether the user adds only the tags that the input suggests. Those that the
+	// record holds stay.
+	WithoutNewTags *bool `json:"withoutNewTags,omitzero"`
 }
 
 // Textarea is an input of several lines of text.

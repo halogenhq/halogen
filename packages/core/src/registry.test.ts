@@ -125,14 +125,14 @@ describe('the custom elements', () => {
 
 describe("a page's asset modules", () => {
     const host = { url: '/build/extensions.js' };
-    const tags = {
-        url: '/vendor/tags/tags.js?id=1',
-        components: ['SpatieTagsInput'],
-        stylesheets: ['/vendor/tags/tags.css?id=2'],
+    const media = {
+        url: '/vendor/media/media.js?id=1',
+        components: ['MediaUpload'],
+        stylesheets: ['/vendor/media/media.css?id=2'],
     };
     const redirects = { url: '/vendor/redirects/redirects.js?id=3', components: ['RedirectsNotice'] };
     const reports = { url: '/vendor/reports/reports.js?id=4', pages: ['ReportsPage'] };
-    const assetModules = [host, tags, redirects, reports];
+    const assetModules = [host, media, redirects, reports];
     const notice = { component: 'RedirectsNotice', hook: 'pageEnd', props: null, resources: ['posts'] };
     const page = (component: string, props: object) => ({
         component,
@@ -144,8 +144,8 @@ describe("a page's asset modules", () => {
     });
 
     it("hold a plugin's on a page that shows its component, its render hook or its page", () => {
-        const field = { type: 'custom', custom: 'field', component: 'SpatieTagsInput', props: {} };
-        expect(modulesOf(page('Halogen/Resources/Edit', { schema: { components: [field] } }))).toEqual([host, tags]);
+        const field = { type: 'custom', custom: 'field', component: 'MediaUpload', props: {} };
+        expect(modulesOf(page('Halogen/Resources/Edit', { schema: { components: [field] } }))).toEqual([host, media]);
         expect(modulesOf(page('Halogen/Resources/Index', { resource: { slug: 'posts' } }))).toEqual([host, redirects]);
         expect(modulesOf(page('ReportsPage', {}))).toEqual([host, reports]);
     });
@@ -160,15 +160,15 @@ describe("a page's asset modules", () => {
         document.head.innerHTML =
             '<meta name="halogen-module-stylesheets" content=""><link rel="stylesheet" href="/panel.css">';
         vi.spyOn(window, 'reportError').mockImplementation(() => {});
-        const loading = loadAssetModules([tags]);
-        const link = document.head.querySelector<HTMLLinkElement>('link[href="/vendor/tags/tags.css?id=2"]');
+        const loading = loadAssetModules([media]);
+        const link = document.head.querySelector<HTMLLinkElement>('link[href="/vendor/media/media.css?id=2"]');
         expect(link?.nextElementSibling?.getAttribute('name')).toBe('halogen-module-stylesheets');
         link?.dispatchEvent(new Event('load'));
         await loading;
 
-        expect(moduleLoading('SpatieTagsInput', assetModules)).toBeUndefined();
+        expect(moduleLoading('MediaUpload', assetModules)).toBeUndefined();
         expect(moduleLoading('RedirectsNotice', assetModules)).toBe(moduleLoading('RedirectsNotice', assetModules));
-        expect(document.head.querySelectorAll('link[href="/vendor/tags/tags.css?id=2"]')).toHaveLength(1);
+        expect(document.head.querySelectorAll('link[href="/vendor/media/media.css?id=2"]')).toHaveLength(1);
         await moduleLoading('RedirectsNotice', assetModules);
     });
 });

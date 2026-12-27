@@ -57,6 +57,7 @@ export function useRelatedSearch(
         options,
         failed: computed(() => state.value.status === 'error'),
         total: computed(() => (opened.value ? total.value : undefined)),
+        search: setQuery,
         // The combobox's, with its events.
         props: computed(() => ({
             items: options.value,

@@ -291,6 +291,7 @@ final readonly class FieldProblems
         foreach (array_unique(array_filter([...$field->abilities, $field->editableAbility])) as $ability) {
             $this->check->abilities->ability($at, AbilityProblems::gated($resource), $ability, takesRecord: false);
         }
+        $this->check->abilities->newTags($at, $field);
         if ($field instanceof ListField) {
             $this->check->items->items($at, $resource, $field);
         }

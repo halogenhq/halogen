@@ -276,6 +276,10 @@ func TestAChoiceRefusesWhatItsColumnCantHold(t *testing.T) {
 			func(i *issue) *form.Form { return form.New(form.NewSeparatedTagsInput(&i.Keywords, " ")) },
 			"must hold more than whitespace",
 		},
+		"only suggested tags with no suggestion": {
+			func(i *issue) *form.Form { return form.New(form.NewTagsInput(&i.Channels).WithoutNewTags()) },
+			"the channels tags input takes only the tags that it suggests, and suggests none",
+		},
 		"a radio without options": {
 			func(i *issue) *form.Form { return form.New(form.NewRadio(&i.Status)) },
 			"the status radio names no source of options: call Options, EnumOptions or Boolean",

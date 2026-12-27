@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace Halogen\Authorization;
 
 use Halogen\DeclarationCheck;
+use Halogen\Form\Field;
+use Halogen\Form\TagsInput;
 use Halogen\Http\NoRecord;
 use Halogen\Http\PageResource;
 use Halogen\Http\SourceResource;
@@ -61,6 +63,13 @@ final readonly class AbilityProblems
                 $model === NoRecord::class => 'no gate has.',
                 default => "no policy of {$model} and no gate has.",
             };
+        }
+    }
+
+    public function newTags(string $at, Field $field): void
+    {
+        if ($field instanceof TagsInput && $field->newTagsAbility !== null) {
+            $this->ability($at, $field->newTagsModel(), $field->newTagsAbility, takesRecord: false);
         }
     }
 

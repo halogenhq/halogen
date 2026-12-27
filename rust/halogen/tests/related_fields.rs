@@ -5,7 +5,7 @@
 
 use halogen::action::{Actions, Attribute, ReplicateAction};
 use halogen::custom::CustomField;
-use halogen::form::{Change, Form, Read, RelatedOption, RelatedValue, Save, TextInput};
+use halogen::form::{Change, Form, Read, RelatedOption, RelatedValue, Save, TagsInput, TextInput};
 use halogen::table::{Table, TextColumn};
 use halogen::testing::assert_panel_boots;
 use halogen::{AssetModule, CustomElements, Panel, any_user};
@@ -130,10 +130,28 @@ impl halogen::ResourceHooks for MisnamedWorkshopResource {
     }
 }
 
+/// The workshops again, whose topics are tags, which an editor alone adds.
+#[halogen::resource(model = Workshop, policy = WorkshopPolicy, user = User, slug = "tagged-workshops")]
+impl halogen::ResourceHooks for TaggedWorkshopResource {
+    fn form(form: Form<Workshop>) -> Form<Workshop> {
+        form.components((
+            TextInput::new(Workshop::title).required(),
+            TagsInput::related("topics", Topics)
+                .suggestions(["Rust"])
+                .new_tags_for(WorkshopPolicy::pick_topics),
+        ))
+    }
+
+    fn table(table: Table<Workshop>) -> Table<Workshop> {
+        table.columns((TextColumn::new(Workshop::title),))
+    }
+}
+
 fn panel() -> Panel<User> {
     Panel::new(any_user::<User>)
         .renderer::<Fixture>()
         .resource::<WorkshopResource>()
+        .resource::<TaggedWorkshopResource>()
         .asset_module(
             AssetModule::embedded(
                 CustomElements,
@@ -170,6 +188,34 @@ async fn a_related_fields_options_answer_whom_the_field_shows_to_alone(app: Appl
         .assert_exact_json(json!([{ "value": "2", "label": "Go" }]));
     options("search=Ru", &WRITER).await.assert_forbidden();
     options("values[]=2", &WRITER).await.assert_forbidden();
+}
+
+#[laravel::test(app = create)]
+async fn a_tags_input_takes_a_tag_that_it_doesnt_suggest_from_whom_its_ability_allows_alone(app: Application) {
+    let create = async |user: &User| {
+        app.get("/admin/tagged-workshops/create")
+            .acting_as(user)
+            .await
+            .assert_ok()
+            .assert_halogen()
+    };
+    create(&EDITOR)
+        .await
+        .equals("resource.form.components.1.searchResults", true)
+        .missing("resource.form.components.1.withoutNewTags");
+    create(&WRITER)
+        .await
+        .equals("resource.form.components.1.withoutNewTags", true);
+
+    let write = |topics: [&str; 2], user: &User| {
+        app.post("/admin/tagged-workshops")
+            .json(json!({ "title": "Systems", "topics": topics }))
+            .precognitive()
+            .acting_as(user)
+    };
+    write(["Rust", "2"], &WRITER).await.assert_successful_precognition();
+    write(["Rust", "Zig"], &WRITER).await.assert_invalid(&["topics.1"]);
+    write(["Rust", "Zig"], &EDITOR).await.assert_successful_precognition();
 }
 
 #[test]

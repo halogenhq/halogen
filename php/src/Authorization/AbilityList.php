@@ -16,6 +16,7 @@ use Halogen\Form\Form;
 use Halogen\Form\ListField;
 use Halogen\Form\RelatedRecord;
 use Halogen\Form\Repeater;
+use Halogen\Form\TagsInput;
 use Halogen\FormPage;
 use Halogen\HookComponent;
 use Halogen\Http\MemberRecord;
@@ -248,6 +249,9 @@ final class AbilityList
             $this->addAll([...$field->abilitiesToSee(), ...array_filter([$field->editableAbility])], $subject);
             foreach ($field->related?->abilities() ?? [] as [$ability, $model]) {
                 $this->add($ability, $model);
+            }
+            if ($field instanceof TagsInput && $field->newTagsAbility !== null) {
+                $this->add($field->newTagsAbility, $field->newTagsModel() ?? []);
             }
             $this->ofActions($this->actions->inLayout($resource, $field->actions())->all(), $subject);
             if ($field instanceof ListField) {

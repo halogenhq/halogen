@@ -273,7 +273,8 @@ impl<M: 'static> Form<M> {
 /// from changing. The pages leave the hidden ones out, with the layouts whose `visible_for` denies
 /// the user and their entries, and show the others read-only. The server neither validates nor writes either. It also
 /// holds the values that `default_with` starts their create page with, the options that
-/// `disabled_options_with` keeps them from choosing and the props that `props_with` gives a custom component.
+/// `disabled_options_with` keeps them from choosing, the tags inputs that take only the tags that they suggest and the
+/// props that `props_with` gives a custom component.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
 pub struct FieldAccess {
     // The fields hidden whole. Those of the items are their own access's.
@@ -288,6 +289,8 @@ pub struct FieldAccess {
     defaults: BTreeMap<&'static str, Value>,
     #[serde(skip_serializing_if = "BTreeMap::is_empty")]
     disabled_options: BTreeMap<&'static str, Vec<String>>,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    without_new_tags: Vec<&'static str>,
     #[serde(skip_serializing_if = "BTreeMap::is_empty")]
     props: BTreeMap<&'static str, Value>,
     // The entries of the layouts that deny the user, which the layouts' positions name in a key.
@@ -400,6 +403,33 @@ impl FieldAccess {
                 props.insert("disabledOptions".into(), values.into());
             }
             None => {}
+        }
+    }
+
+    pub(crate) fn refuse_new_tags(&mut self, field: &'static str) {
+        self.without_new_tags.push(field);
+    }
+
+    /// Whether the tags input at `path`, such as `topics` or an item's `sections.sponsor.topics`, takes only the tags
+    /// that it suggests.
+    pub(crate) fn refuses_new_tags(&self, path: &str) -> bool {
+        let Some((list, rest)) = path.split_once('.') else {
+            return self.without_new_tags.contains(&path);
+        };
+        if let Some(items) = self.items.get(list) {
+            return items.refuses_new_tags(rest);
+        }
+        let Some((block, rest)) = rest.split_once('.') else {
+            return false;
+        };
+        self.items
+            .get(&format!("{list}.{block}"))
+            .is_some_and(|items| items.refuses_new_tags(rest))
+    }
+
+    pub(crate) fn show_new_tags(&self, field: &str, props: &mut Map<String, Value>) {
+        if self.refuses_new_tags(field) {
+            props.insert("withoutNewTags".into(), true.into());
         }
     }
 

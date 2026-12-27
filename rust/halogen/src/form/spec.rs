@@ -279,6 +279,9 @@ impl FormSpec {
             if !field.is_editable_by(user).await? {
                 access.read_only.push(field.name());
             }
+            if !field.takes_new_tags_of(user).await? {
+                access.refuse_new_tags(field.name());
+            }
             if let Some(user) = user {
                 if let Some(default) = field.hydrated_default(user)? {
                     access.defaults.insert(field.name(), default);

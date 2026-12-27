@@ -46,7 +46,7 @@ use crate::action::Input;
 use crate::form::fields::rich_editor::{
     Piece, Rules, escape, is_tag, node_type, pieces, rewrite_images, sanitize_html_with, tag_attributes,
 };
-use crate::form::{FieldAccess, FileStorage, FileVisibility, Form, FormSpec, RichEditorExtension, TextColor};
+use crate::form::{FileStorage, FileVisibility, Form, FormSpec, RichEditorExtension, TextColor};
 use crate::i18n::Label;
 use crate::model_column::{HasQuery, ModelColumn, Searchable};
 use crate::resource::{BoxFuture, RecordOptions};
@@ -170,13 +170,14 @@ impl<B: CustomBlock> BlockType for Block<B> {
     fn preview(&self, values: Map<String, Value>) -> BoxFuture<'_, schema::RichEditorBlockPreview> {
         Box::pin(async move {
             let form = Self::form().await?;
-            let access = FieldAccess::default();
+            let access = form.guest_access().await?;
             let wording = crate::form::Wording::current().await;
             let (states, mut values) = form.resolve(Operation::Create, values, None, &access, &[], &wording)?;
             let rules = laravel::validation::Rules::new();
             let unique = |_| -> Rule { unreachable!("`Block::form` refuses a unique field") };
             form.validate_resolved(Operation::Create, &states, &mut values, &access, rules, unique)
                 .await?;
+            form.check_new_tags(Operation::Create, &values, None, &access).await?;
             let block = B::decode(values)?;
             let preview = block.preview().await?;
             Ok(schema::RichEditorBlockPreview {

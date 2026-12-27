@@ -360,6 +360,9 @@ func tagsInput(t testing.TB) []conformance.Parts {
 				form.NewSeparatedTagsInput(&p.Keywords, ","),
 			)
 		}))},
+		{Form: new(formOf(t, func(p *story) *form.Form {
+			return form.New(form.NewTagsInput(&p.Tags).Suggestions("rust", "ops", "web").WithoutNewTags().EmptyMessage("No topic matches."))
+		}))},
 	}
 }
 

@@ -51,6 +51,152 @@ pub mod suggestions {
     }
 }
 
+pub mod without_new_tags {
+    use crate::models::Customer;
+    use halogen::form::{Form, TagsInput};
+    fn form(form: Form<Customer>) -> Form<Customer> {
+        form.components([
+            //#region forms/tags-input/without-new-tags
+            TagsInput::new(Customer::tags)
+                .suggestions(["wholesale", "vip", "press"])
+                .without_new_tags(),
+            //#endregion forms/tags-input/without-new-tags
+        ])
+    }
+}
+
+pub mod new_tags_for {
+    use crate::models::{Customer, TagPolicy};
+    use halogen::form::{Form, TagsInput};
+    fn form(form: Form<Customer>) -> Form<Customer> {
+        form.components([
+            //#region forms/tags-input/new-tags-for
+            TagsInput::new(Customer::tags)
+                .suggestions(["wholesale", "vip", "press"])
+                .new_tags_for(TagPolicy::create),
+            //#endregion forms/tags-input/new-tags-for
+        ])
+    }
+}
+
+pub mod empty_message {
+    use crate::models::Customer;
+    use halogen::form::{Form, TagsInput};
+    fn form(form: Form<Customer>) -> Form<Customer> {
+        form.components([
+            //#region forms/tags-input/empty-message
+            TagsInput::new(Customer::tags)
+                .suggestions(["wholesale", "vip", "press"])
+                .without_new_tags()
+                .empty_message("No such tag. Ask an admin to add it."),
+            //#endregion forms/tags-input/empty-message
+        ])
+    }
+}
+
+pub mod related {
+    //#region forms/tags-input/related
+    use halogen::form::{
+        Change, Form, Read, RelatedOption, RelatedValue, Save, TagsInput,
+    };
+    use laravel::str::Str;
+
+    use crate::models::{Product, Tag};
+
+    /// A product's tags by name, which its `product_tag` rows hold.
+    pub struct TagNames;
+
+    impl RelatedValue<Product> for TagNames {
+        type Value = Vec<String>;
+
+        const SEARCHES: bool = true;
+
+        async fn load(
+            &self,
+            products: &[&Product],
+            _read: &Read,
+        ) -> laravel::Result<Vec<Vec<String>>> {
+            let mut names = Vec::with_capacity(products.len());
+            for product in products {
+                let tags = product.tags().query().get().await?;
+                names.push(tags.into_iter().map(|tag| tag.name).collect());
+            }
+            Ok(names)
+        }
+
+        async fn search(
+            &self,
+            search: &str,
+            _read: &Read,
+        ) -> laravel::Result<Vec<RelatedOption>> {
+            let tags = Tag::query()
+                .filter(Tag::name.contains(search))
+                .order_by(Tag::name.asc())
+                .limit(20)
+                .get()
+                .await?;
+            Ok(options(tags))
+        }
+
+        async fn labels(
+            &self,
+            names: &[String],
+            _read: &Read,
+        ) -> laravel::Result<Vec<RelatedOption>> {
+            let tags = Tag::query()
+                .filter(Tag::name.is_in(names.to_vec()))
+                .get()
+                .await?;
+            Ok(options(tags))
+        }
+
+        async fn save(
+            &self,
+            product: &Product,
+            names: Vec<String>,
+            _save: &Save<'_>,
+        ) -> laravel::Result<Option<Change>> {
+            let mut keys = Vec::with_capacity(names.len());
+            for name in names {
+                let slug = name.slug();
+                let tag = match Tag::query().filter(Tag::slug.eq(&slug)).first().await? {
+                    Some(tag) => tag,
+                    None => Tag::create().slug(slug).name(name).await?,
+                };
+                keys.push(tag.id);
+            }
+            product.tags().sync(keys).await?;
+            Ok(None)
+        }
+    }
+
+    fn options(tags: Vec<Tag>) -> Vec<RelatedOption> {
+        tags.into_iter()
+            .map(|tag| RelatedOption::new(tag.name.clone(), tag.name))
+            .collect()
+    }
+
+    pub fn form(form: Form<Product>) -> Form<Product> {
+        form.components([TagsInput::related("tag_names", TagNames)])
+    }
+    //#endregion forms/tags-input/related
+}
+
+pub mod search_debounce {
+    use super::related::TagNames;
+    use crate::models::Product;
+    use halogen::form::{Form, TagsInput};
+    use std::time::Duration;
+    fn form(form: Form<Product>) -> Form<Product> {
+        form.components([
+            //#region forms/tags-input/search-debounce
+            TagsInput::related("tag_names", TagNames)
+                .search_debounce(Duration::from_millis(500)),
+            //#endregion forms/tags-input/search-debounce
+        ])
+    }
+}
+
 pub mod default {
     use crate::models::Customer;
     use halogen::form::{Form, TagsInput};
