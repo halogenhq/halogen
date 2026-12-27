@@ -264,7 +264,7 @@ The bar stops when the goal is reached, but the figure keeps counting. A goal of
 
 ### Changing the color on the way
 
-:rust[The `thresholds` method changes the color of the bar at each percentage you name.]:go[The `Thresholds` method changes the color of the bar at each percentage you name.]:php[The `threshold` method changes the color of the bar from a percentage up. Call it once for each color.] In this example, the bar starts red, turns orange at 50% and green at 90%:
+The :rust[`thresholds`]:go[`Thresholds`]:php[`thresholds`] method changes the color of the bar at each percentage you name. In this example, the bar starts red, turns orange at 50% and green at 90%:
 
 ::include[../../rust/examples/shop/docs/widgets/src/stats.rs#widgets/stats/thresholds]{meta='preview="A stat card labelled Packed today showing 34 of 60 above an orange bar that is just over half full."'}
 
@@ -371,6 +371,6 @@ These methods change what a card shows.
 | Separate colors | `description_color`, `chart_color` | `DescriptionColor`, `ChartColor` | `descriptionColor`, `chartColor` | Color only the description or the line. |
 | Line | `chart` | `Chart` | `chart` | Draws recent values. |
 | Goal | `target` | `Target` | `target` | Fills a bar toward a number. |
-| Bar colors | `thresholds`, `lower_is_better` | `Thresholds`, `LowerIsBetter` | `threshold`, `lowerIsBetter` | Change the bar's color by percentage. |
+| Bar colors | `thresholds`, `lower_is_better` | `Thresholds`, `LowerIsBetter` | `thresholds`, `lowerIsBetter` | Change the bar's color by percentage. |
 | Link | `url` | `URL` | `url` | Opens an address on a click. |
 | List address | `ListUrl::new`, `tab`, `filter`, `filter_named`, `url` | `NewListURL`, `Tab`, `Filter`, `FilterNamed`, `URL` | `ListUrl::to`, `tab`, `filter` | Builds the address of a resource's list. |
