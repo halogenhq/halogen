@@ -11,6 +11,7 @@ import (
 	"slices"
 	"strconv"
 	"sync"
+	"time"
 
 	laravel "go.laravel.com"
 	"go.laravel.com/auth"
@@ -486,6 +487,12 @@ func (p *panel) sharePanel(r *web.Request, base string, member, opens bool) iner
 	// A session on a tenant's domain doesn't reach the confirm page's, so a run there leads to it.
 	if member && (p.tenancy == nil || p.tenantOptions.domain == "") {
 		panel["passwordConfirmationUrl"] = p.ownURL(r, p.basePath()+"/confirm-password")
+	}
+	if member && p.account.idleTimeout > 0 {
+		panel["idleTimeout"] = int64(p.account.idleTimeout / time.Second)
+	}
+	if member && p.countsActivity(r) {
+		panel["reportsActivity"] = true
 	}
 	if palette := p.paletteOptions(); member && opens && palette != nil {
 		panel["globalSearch"] = palette

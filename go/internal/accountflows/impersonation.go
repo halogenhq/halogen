@@ -7,8 +7,10 @@ import (
 	"strings"
 
 	"go.laravel.com/auth"
+	"go.laravel.com/date"
 	"go.laravel.com/event"
 	"go.laravel.com/inertia"
+	"go.laravel.com/session"
 	"go.laravel.com/urls"
 	"go.laravel.com/web"
 
@@ -37,6 +39,16 @@ func impersonation(r *web.Request) (accountsession.Impersonation, bool) {
 	state, ok := r.Session().Value[accountsession.Impersonation](accountsession.ImpersonatorKey)
 
 	return state, ok && state.Target == auth.ID(r)
+}
+
+// AtTheKeyboard returns the ID of the one who acts as another, or of the
+// user themselves.
+func AtTheKeyboard(r *web.Request) string {
+	if state, ok := impersonation(r); ok {
+		return state.Actor
+	}
+
+	return auth.ID(r)
 }
 
 // IsImpersonated reports whether the session holds an impersonation.
@@ -166,6 +178,10 @@ func (a *Accounts) start(r *web.Request) *web.Response {
 	state := accountsession.Impersonation{Panel: panel, Actor: actor, Target: target.AuthIdentifier(), Passed: HasPassed(r, panel, impersonator)}
 	if state.Fingerprint, err = accountsession.Fingerprint(r, impersonator); err != nil {
 		return web.Fail(err)
+	}
+	// The session gets a user now. An actor whom the application logs in for each request has no login there to count from.
+	if !r.Session().Has(session.UserIDKey) {
+		accountsession.PutActive(r.Session(), impersonator, actor, date.Now(r))
 	}
 	if err := a.loginQuietly(r, target); err != nil {
 		return web.Fail(err)

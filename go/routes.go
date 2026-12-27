@@ -81,6 +81,10 @@ func (p *panel) routes(route *routing.Router) {
 		signedIn := route.Middleware(append([]web.Middleware{p.accounts.MembersOnly(p.authenticate), p.accounts.MembersOnly(p.admit)}, p.serving.authMiddleware...)...)
 		// Who logs out leaves the page, whether or not the session has ended.
 		signedIn.Without(panelsession.Ended{}).Post("/logout", p.logout).Name("logout")
+		p.idleRoutes(signedIn)
+		if p.tenancy != nil {
+			p.tenantGroup(signedIn, p.idleRoutes)
+		}
 		challenged, member := p.factorRoutes(open, p.emailVerificationRoutes(signedIn))
 		p.accounts.Mount(open, guest, signedIn, challenged, member, accountflows.Services{
 			Path: p.path, Login: p.loginPath(), LoginField: p.loginField, Intended: p.intendedKey(),
