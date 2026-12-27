@@ -27,14 +27,19 @@ async function open(page: Page) {
     await records(tree(page)).first().waitFor();
 }
 
-/** Moves the section named `name` with `keys`, and waits for the server's answer. */
+/** Moves the section named `name` with `keys`, and waits for the page that the server answers a move that it took with. */
 async function move(page: Page, name: string, ...keys: string[]) {
-    const saved = page.waitForResponse(
-        (response) => response.request().method() === 'POST' && response.url().endsWith('/categories/reorderings'),
+    // A refusal goes back to the list too, with an error or a toast.
+    const answered = page.waitForResponse(
+        (response) => response.request().redirectedFrom()?.url().endsWith('/categories/reorderings') ?? false,
     );
     await handle(page, name).focus();
     for (const key of ['Space', ...keys, 'Space']) await page.keyboard.press(key);
-    await saved;
+    const { props, flash } = await (await answered).json();
+    expect({ errors: props.errors, toasts: flash?.toasts ?? [] }, 'the server takes the move').toEqual({
+        errors: {},
+        toasts: [],
+    });
 }
 
 test("the sections' order moves by keyboard and holds after a reload", async ({ page }) => {

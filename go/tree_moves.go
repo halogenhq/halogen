@@ -64,10 +64,9 @@ func (r *resource) movesInTree(ctx context.Context) (bool, error) {
 }
 
 type treeMove struct {
-	Key     string         `json:"key"`
-	Parent  *string        `json:"parent"`
-	Before  *string        `json:"before"`
-	Version jsontext.Value `json:"version"`
+	Key    string  `json:"key"`
+	Parent *string `json:"parent"`
+	Before *string `json:"before"`
 }
 
 // move puts one record of the tree under another, or under none, before one of those there or after them all. It writes
@@ -77,7 +76,12 @@ func (r *resource) move(req *web.Request, trace trace, tree *bind.Tree) (bool, e
 	if err := req.ValidateInto(&input, validate.Worded(rule.Field(&input.Key, rule.Required), rule.Field(&input.Parent, rule.Present), rule.Field(&input.Before, rule.Present))...); err != nil {
 		return false, err
 	}
-	version, _, err := versionIn(map[string]jsontext.Value{"version": input.Version})
+	// The validator takes no JSON as it is, which a version, a text or a number, is read from.
+	sent, err := validate.Values(req)
+	if err != nil {
+		return false, err
+	}
+	version, _, err := versionIn(sent)
 	if err != nil {
 		return false, err
 	}
