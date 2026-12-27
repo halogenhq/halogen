@@ -15,3 +15,4 @@ mod index;
 mod mfa;
 mod profile;
 mod registration;
+mod social_login;

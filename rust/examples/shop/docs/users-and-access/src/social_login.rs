@@ -21,14 +21,16 @@ pub mod match_returned_profile {
     use laravel::auth::{Authenticatable, RememberToken};
     use laravel::hash::PasswordHash;
     use laravel::model::model;
+    use laravel::time::Timestamp;
 
     #[model]
     #[derive(Authenticatable)]
     pub struct User {
         pub id: i64,
         pub email: String,
+        pub email_verified_at: Option<Timestamp>,
         #[serde(skip)]
-        pub password: PasswordHash,
+        pub password: Option<PasswordHash>,
         #[serde(skip)]
         pub remember_token: Option<RememberToken>,
     }
@@ -36,15 +38,26 @@ pub mod match_returned_profile {
     //#region users-and-access/social-login/3
     use halogen::accounts::HasSocialLogin;
     use laravel::auth::social;
+    use laravel::model::update;
 
     impl HasSocialLogin for User {
         async fn find_for_social_login(
             profile: &social::User,
         ) -> laravel::Result<Option<Self>> {
-            match profile.verified_email() {
-                Some(email) => User::query().filter(User::email.eq(email)).first().await,
-                None => Ok(None),
+            let Some(email) = profile.verified_email() else {
+                return Ok(None);
+            };
+            let Some(mut user) = User::first_where(User::email.eq(email)).await? else {
+                return Ok(None);
+            };
+            if user.email_verified_at.is_none() {
+                update!(user {
+                    password: None,
+                    email_verified_at: laravel::now()
+                })
+                .await?;
             }
+            Ok(Some(user))
         }
     }
     //#endregion users-and-access/social-login/3

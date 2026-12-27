@@ -70,9 +70,11 @@ Halogen never creates an account from a social login. Your user model says which
 
 ::include[../../rust/examples/shop/docs/users-and-access/src/social_login.rs#users-and-access/social-login/3]{meta='title="src/models/user.rs"'}
 
-::include[../../go/examples/shop/models/user.go#users-and-access/social-login/3]{meta='title="models/user.go"'}
+::include[../../go/examples/shop/docs/users-and-access/social-login/models/user.go#users-and-access/social-login/3]{meta='title="models/user.go"'}
 
-::include[../../php/examples/shop/app/Models/User.php#users-and-access/social-login/3]{meta='title="app/Models/User.php"'}
+::include[../../php/examples/shop/docs/app/Users/Social/User.php#users-and-access/social-login/3]{meta='title="app/Models/User.php"'}
+
+The provider proves that the address belongs to the user. If your own application never verified it, the sample marks it as verified and removes the old password, so the `password` column may be empty.
 
 If nobody matches, return :rust[`Ok(None)`]:go[`nil, nil`]:php[`null`]. The user goes back to the login page and reads "No account uses this login. Try another way to log in.":rust[ Return an error only if the search itself failed.]:go[ Return an error only if the search itself failed.]
 

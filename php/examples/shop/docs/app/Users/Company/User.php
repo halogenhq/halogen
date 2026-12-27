@@ -10,6 +10,7 @@ use Halogen\Accounts\SocialAccount;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Support\Str;
 
+/** @property string|null $okta_id */
 final class User extends Authenticatable implements HasSocialLogin
 {
     protected function casts(): array

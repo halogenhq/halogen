@@ -19,6 +19,7 @@ use Docs\Users\PasswordReset;
 use Docs\Users\Profile;
 use Docs\Users\Registration;
 use Docs\Users\Snippets;
+use Docs\Users\Social;
 use Halogen\Accounts\EmailChangeLink;
 use Halogen\Accounts\EmailChangeNotice;
 use Halogen\Accounts\ResetPasswordLink;
@@ -235,6 +236,23 @@ it('logs in the user whose address GitHub verified', function () {
         get('/admin/auth/github/callback')->assertRedirect($to);
     }
     assertAuthenticatedAs(member(Role::Staff));
+});
+
+it('replaces the password of a user whose address was never verified', function () {
+    Schema::table('users', fn (Blueprint $table) => $table->string('password')->nullable()->change());
+    config(['auth.providers.users.model' => Social\User::class, 'services.github.client_id' => 'shop', 'services.github.client_secret' => 'secret']);
+    Gate::define('open-admin', fn (Social\User $user): bool => true);
+    ServesPanel::serve(Snippets::socialLogin());
+    member(Role::Admin)->forceFill(['email_verified_at' => null])->save();
+
+    foreach ([Role::Staff, Role::Admin] as $role) {
+        auth()->logout();
+        Socialite::fake('github', SocialUser::fake(['id' => '1234', 'email' => member($role)->email]));
+        get('/admin/auth/github/callback')->assertRedirect('/admin');
+    }
+    expect(Social\User::query()->findOrFail(member(Role::Staff)->id)->password)->not->toBeNull()
+        ->and(Social\User::query()->findOrFail(member(Role::Admin)->id)->only(['password']))->toBe(['password' => null])
+        ->and(member(Role::Admin)->email_verified_at)->not->toBeNull();
 });
 
 it('takes no password beside GitHub', function () {

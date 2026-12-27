@@ -8,29 +8,13 @@ use laravel::testing::prelude::*;
 use laravel::time::Timestamp;
 use users_and_access::company_login::team::User;
 
-fn from_okta(id: &str, email: &str, groups: &[&str]) -> social::User {
-    social::User {
-        provider: "okta".into(),
-        id: id.to_owned(),
-        name: Some("Nina".to_owned()),
-        nickname: None,
-        email: Some(social::Email {
-            address: email.to_owned(),
-            verified: true,
-        }),
-        avatar: None,
-        token: social::Token {
-            access: "a-token".to_owned(),
-            refresh: None,
-            expires_at: None,
-            scopes: Vec::new(),
-        },
-        raw: json!({ "groups": groups }),
-    }
-}
-
 async fn comes(id: &str, email: &str) -> laravel::Result<Option<User>> {
-    User::find_for_social_login(&from_okta(id, email, &["shop-staff"])).await
+    let profile = social::User::fake(id)
+        .name("Nina")
+        .verified_email(email)
+        .raw(json!({ "groups": ["shop-staff"] }))
+        .into();
+    User::find_for_social_login(&profile).await
 }
 
 #[laravel::test]
