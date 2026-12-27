@@ -9,6 +9,8 @@ import { useTranslator } from '@/lib/i18n';
 type DropZoneProps = {
     // The browse button's, which the field's label names, so a press on the label opens the picker.
     id: string;
+    // The field's, which the button's name starts with before the word that it shows.
+    label: string;
     multiple: boolean;
     // The types that the field takes (see `accepted`).
     accept?: string;
@@ -37,6 +39,7 @@ const NO_FILES: File[] = [];
 // that takes files can use the zone.
 export function FileDropZone({
     id,
+    label,
     multiple,
     accept,
     room,
@@ -52,9 +55,11 @@ export function FileDropZone({
 }: DropZoneProps) {
     const t = useTranslator();
     const [refused, setRefused] = useState<FileRejection[]>([]);
+    const word = t(replacing ? 'forms.fields.file_upload.replace' : 'forms.fields.file_upload.browse');
     const trigger = (
         <FileInputTrigger
             id={id}
+            aria-label={`${label}: ${word}`}
             aria-invalid={invalid}
             aria-describedby={ariaDescribedBy}
             onBlur={onBlur}
@@ -71,7 +76,7 @@ export function FileDropZone({
                 )
             }
         >
-            {t(replacing ? 'forms.fields.file_upload.replace' : 'forms.fields.file_upload.browse')}
+            {word}
         </FileInputTrigger>
     );
     return (

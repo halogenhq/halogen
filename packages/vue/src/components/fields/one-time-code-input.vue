@@ -26,6 +26,7 @@ useFocusOnMount(() => component.autofocus && id);
 
 <template>
     <InputOTP
+        dir="ltr"
         :id="id"
         :name="component.name"
         :required="component.required"
@@ -38,7 +39,7 @@ useFocusOnMount(() => component.autofocus && id);
         :value="code"
         :aria-invalid="!!error"
         :aria-describedby="ariaDescribedBy"
-        class="w-full"
+        class="w-full rtl:justify-end"
         @value-change="(next: string) => emit('change', textValue(component, next))"
         @value-commit="completed = !!component.submitOnCompletion"
         @blur="emit('blur')"

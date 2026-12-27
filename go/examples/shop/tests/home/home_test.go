@@ -59,6 +59,7 @@ func panels() []laravel.Package {
 		panel("counter").Resources(categories, admin.Tags()).NavigationFunc(func(*models.User) *navigation.Builder {
 			return navigation.NewBuilder().Items(navigation.NewResourceItem(categories))
 		}),
+		halogen.NewPanel("safe", policies.UpdateSettings).Renderer(react.New()),
 	}
 }
 

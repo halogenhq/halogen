@@ -6,19 +6,23 @@ error[E0277]: `halogen::entries::ImageEntry<Post, Option<String>>` isn't a compo
    |                                     |
    |                                     required by a bound introduced by this call
    |
+   = help: the trait `InfolistComponent<Post>` is not implemented for `halogen::entries::ImageEntry<Post, Option<String>>`
    = note: an infolist shows the record and writes nothing, so it holds no fields
-help: the trait `InfolistComponent<Post>` is not implemented for `ImageEntry<Post, Option<String>, Undescribed>`
-      but it is implemented for `ImageEntry<Post, Option<String>, Described>`
+help: the following other types implement trait `InfolistComponent<M>`
   --> src/entries/mod.rs
    |
    |         impl<M: 'static, $($param: 'static),*> $crate::entries::InfolistComponent<M> for $ty {
    |         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   |         |
+   |         `halogen::entries::ImageEntry<M, V, Described>`
+   |         `halogen::entries::ImageEntry<M, Vec<String>, halogen::table::Loaded>`
    |
   ::: src/entries/image_entry.rs
    |
    | entry_component!([V] ImageEntry<M, V, Described>);
    | ------------------------------------------------- in this macro invocation
-   = help: for that trait implementation, expected `Described`, found `Undescribed`
+   | entry_component!([] ImageEntry<M, Vec<String>, Loaded>);
+   | ------------------------------------------------------- in this macro invocation
    = note: required for `(halogen::entries::ImageEntry<Post, Option<String>>,)` to implement `IntoComponents<(dyn InfolistComponent<Post> + 'static)>`
 note: required by a bound in `halogen::entries::Infolist::<M>::components`
   --> src/entries/infolist.rs

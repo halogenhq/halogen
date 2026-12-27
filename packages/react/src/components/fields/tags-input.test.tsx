@@ -42,7 +42,7 @@ describe('TagsInputField', () => {
                 fireEvent.click(save);
             },
         ],
-    ])('keeps the text typed as a tag on %s, and drops it on Escape', (_, leave) => {
+    ])('keeps the text typed as a tag on %s, and drops it on Escape', async (_, leave) => {
         const { onChange } = controlled(['rust'], (props) => (
             <>
                 <TagsInputField component={{ ...base, suggestions: ['rust', 'laravel'] }} {...props} />
@@ -55,6 +55,7 @@ describe('TagsInputField', () => {
         fireEvent.change(input, { target: { value: 'axum' } });
         leave(input, save);
         expect(onChange).toHaveBeenLastCalledWith(['rust', 'axum']);
+        expect(await screen.findByText('axum added')).toBeTruthy();
         expect(input).toHaveProperty('value', '');
         act(() => input.focus());
         fireEvent.change(input, { target: { value: 'tokio' } });

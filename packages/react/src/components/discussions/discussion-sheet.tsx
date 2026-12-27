@@ -162,6 +162,7 @@ export function DiscussionSheet({ discussion, seenKey }: { discussion: Discussio
             });
             wanted.current = posted.message.id;
             remember([posted.message], false);
+            announce(t('discussions.sent'));
             unnotified(posted.unnotified, picked);
             if (parentId) {
                 setReply('');
@@ -188,6 +189,7 @@ export function DiscussionSheet({ discussion, seenKey }: { discussion: Discussio
         try {
             const posted = await editMessage(url, id, { body, mentions });
             remember([posted.message], false);
+            announce(t('discussions.saved'));
             unnotified(posted.unnotified, picked);
             flushSync(() => setEditing(null));
             focusMessage(id, 'edit');

@@ -259,7 +259,10 @@ function CharacterCount({ value, max }: { value?: FormDataConvertible; max?: num
     const t = useTranslator();
     const count = characterCount(value);
     return (
-        <span className={cn('ms-auto shrink-0 tabular-nums', max != null && count > max && 'text-destructive')}>
+        <span
+            dir={max == null ? undefined : 'ltr'}
+            className={cn('ms-auto shrink-0 tabular-nums', max != null && count > max && 'text-destructive')}
+        >
             {max == null
                 ? t('forms.fields.character_count', { count })
                 : t('forms.fields.character_count_max', { count, max })}

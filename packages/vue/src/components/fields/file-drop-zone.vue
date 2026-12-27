@@ -27,6 +27,7 @@ import FileTrigger from './file-trigger.vue';
 // that takes files can use the zone. The slot shows below the call to drop, such as the largest size.
 const {
     id,
+    label,
     replacing,
     invalid,
     ariaDescribedBy,
@@ -35,6 +36,8 @@ const {
 } = defineProps<{
     // The browse button's, which the field's label names, so a press on the label opens the picker.
     id: string;
+    // The field's, which the button's name starts with before the word that it shows.
+    label: string;
     multiple: boolean;
     // The types that the field takes (see `accepted`).
     accept?: string;
@@ -57,7 +60,7 @@ const emit = defineEmits<{
 }>();
 const t = useTranslator();
 const refused = shallowRef<FileRejection[]>([]);
-const trigger = computed(() => ({ id, replacing, invalid, ariaDescribedBy }));
+const trigger = computed(() => ({ id, label, replacing, invalid, ariaDescribedBy }));
 
 function take(_: File[], details: FileInputValueChangeDetails) {
     if (details.reason === 'paste' && !pastes) return;

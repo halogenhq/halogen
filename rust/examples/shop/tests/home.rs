@@ -48,6 +48,12 @@ impl PanelId for Counter {
     const ID: &'static str = "counter";
 }
 
+struct Safe;
+
+impl PanelId for Safe {
+    const ID: &'static str = "safe";
+}
+
 #[halogen::page(user = User, policy = AdminPolicy::view_panel)]
 impl halogen::Page for StocktakingPage {
     fn components(form: Form<()>) -> Form<()> {
@@ -109,6 +115,12 @@ fn main() -> ExitCode {
                     .navigation_with(|menu, _| {
                         menu.items([NavigationItem::resource::<CategoryResource>()])
                     }),
+            );
+            providers.add(
+                Panel::new(ReportPolicy::view_revenue)
+                    .id::<Safe>()
+                    .path("/safe")
+                    .renderer::<React>(),
             );
         })
     })

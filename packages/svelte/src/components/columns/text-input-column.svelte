@@ -49,7 +49,7 @@
         />
         {#if column.prefix || column.prefixIcon}
             <InputGroupAddon align="inline-start">
-                {#if column.prefix}<InputGroupText>{column.prefix}</InputGroupText>{/if}
+                {#if column.prefix}<InputGroupText><bdi>{column.prefix}</bdi></InputGroupText>{/if}
                 {#if column.prefixIcon}
                     <Icon name={column.prefixIcon} aria-hidden="true" class={iconClass(column.prefixIconColor)} />
                 {/if}
@@ -60,7 +60,7 @@
                 {#if column.suffixIcon}
                     <Icon name={column.suffixIcon} aria-hidden="true" class={iconClass(column.suffixIconColor)} />
                 {/if}
-                {#if column.suffix}<InputGroupText>{column.suffix}</InputGroupText>{/if}
+                {#if column.suffix}<InputGroupText><bdi>{column.suffix}</bdi></InputGroupText>{/if}
             </InputGroupAddon>
         {/if}
     </InputGroup>

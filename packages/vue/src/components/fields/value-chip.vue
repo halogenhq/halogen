@@ -26,7 +26,9 @@ const { class: className } = defineProps<{
             <SortableItem v-bind="props" :value="value"><component :is="children" /></SortableItem>
         </template>
         <SortableHandle v-if="instructions" :value="value" :label="name" :instructions="instructions" size="xs" />
-        <span class="min-w-0 truncate"><slot /></span>
+        <span class="min-w-0 truncate"
+            ><bdi><slot /></bdi
+        ></span>
         <SortableButtons v-if="instructions && buttons" :value="value" :label="name" inline />
         <ChipRemove v-if="removeLabel" :label="removeLabel" />
     </ComboboxChip>

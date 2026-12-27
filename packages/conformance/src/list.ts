@@ -281,7 +281,11 @@ export function runList({ mount }: ListOptions): void {
                 await selectRow('Rust in production');
                 const bar = await selectionBar();
                 const count = (text: string) => within(bar).findByText(text, undefined, { timeout: 5000 });
-                await count(message({ message: 'table.selection.count', replace: { count: '1' } }));
+                const one = message({ message: 'table.selection.count', replace: { count: '1' } });
+                await count(one);
+                // The bar's own status comes with its text, which a screen reader doesn't say.
+                const isSaid = (status: Element) => !bar.contains(status) && status.textContent === one;
+                await waitFor(() => expect(within(document.body).getAllByRole('status').some(isSaid)).toBe(true));
 
                 await selectPage();
                 await count(message({ message: 'table.selection.count', replace: { count: '3' } }));

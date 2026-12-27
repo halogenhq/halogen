@@ -409,7 +409,7 @@ export function RepeaterItem({
                 {handle}
                 {icon}
                 <span id={headingId} className="min-w-0 flex-1 truncate text-sm font-medium">
-                    {heading}
+                    <bdi>{heading}</bdi>
                 </span>
                 {actions}
                 {collapsible && (

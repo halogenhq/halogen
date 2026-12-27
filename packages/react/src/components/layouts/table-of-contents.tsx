@@ -54,7 +54,8 @@ export function TableOfContents({
                     isLine ? 'w-max min-w-full gap-x-6 shadow-[inset_0_-1px_var(--border)]' : 'items-center gap-x-1',
                 )}
             >
-                {headings.map((heading) => (
+                {/* Sections of one heading share its link. */}
+                {[...new Set(headings)].map((heading) => (
                     <li key={heading} className="flex shrink-0">
                         <a
                             href={`#${sectionId(heading)}`}

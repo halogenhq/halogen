@@ -22,10 +22,10 @@ const rows = computed(() => keyValuePairs(value));
             </TableHeader>
             <TableBody>
                 <TableRow v-for="([key, text], index) in rows" :key="`${index}:${key}`">
-                    <TableCell class="font-medium wrap-anywhere whitespace-normal">{{ key }}</TableCell>
-                    <TableCell class="wrap-anywhere whitespace-normal text-muted-foreground">{{
-                        isBlankText(text) ? '—' : text
-                    }}</TableCell>
+                    <TableCell class="font-medium wrap-anywhere whitespace-normal"><bdi>{{ key }}</bdi></TableCell>
+                    <TableCell class="wrap-anywhere whitespace-normal text-muted-foreground"
+                        ><bdi>{{ isBlankText(text) ? '—' : text }}</bdi></TableCell
+                    >
                 </TableRow>
             </TableBody>
         </Table>

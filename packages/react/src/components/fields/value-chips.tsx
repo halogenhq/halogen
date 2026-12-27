@@ -46,7 +46,9 @@ export function ValueChips({
                 render={onReorder ? <SortableItem value={key} /> : undefined}
             >
                 {onReorder && <SortableHandle value={key} label={name} instructions={instructions} size="xs" />}
-                <span className="min-w-0 truncate">{contentOf(key)}</span>
+                <span className="min-w-0 truncate">
+                    <bdi>{contentOf(key)}</bdi>
+                </span>
                 {onReorder && buttons && <SortableButtons value={key} label={name} inline />}
                 {removeLabel && <ChipRemove label={removeLabel(name)} />}
             </ComboboxChip>

@@ -53,5 +53,5 @@ watchPostEffect((onCleanup) => {
 
 <template>
     <p v-if="!code" class="text-sm text-muted-foreground">{{ component.placeholder ?? '—' }}</p>
-    <div v-else ref="host" class="min-w-0 overflow-hidden rounded-lg border bg-muted/40 text-sm" />
+    <div v-else ref="host" dir="ltr" class="min-w-0 overflow-hidden rounded-lg border bg-muted/40 text-sm" />
 </template>

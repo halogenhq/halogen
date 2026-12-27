@@ -39,12 +39,20 @@ final readonly class PanelGuard
             : throw new LogicException("The [{$this->panel->id}] panel needs a guard of the `session` driver.");
     }
 
-    /** The user whose password it is, whom nothing logs in yet. One whom the panel refuses fails as a wrong password does. */
-    public function check(string $login, #[SensitiveParameter] string $password, bool $isRemembered): ?Authenticatable
+    /**
+     * The user whose password it is, whom nothing logs in yet. One whom the panel refuses fails as a wrong password does.
+     *
+     * @param  bool  $isRefused  Set to true where the password is right and the panel refuses its user.
+     */
+    public function check(string $login, #[SensitiveParameter] string $password, bool $isRemembered, bool &$isRefused = false): ?Authenticatable
     {
-        return $this->attempt([$this->panel->accounts->loginField => $login, 'password' => $password], $isRemembered, function (UserProvider $users, array $credentials, ?Authenticatable &$user): ?Authenticatable {
+        return $this->attempt([$this->panel->accounts->loginField => $login, 'password' => $password], $isRemembered, function (UserProvider $users, array $credentials, ?Authenticatable &$user) use (&$isRefused): ?Authenticatable {
             $user = $users->retrieveByCredentials($credentials);
-            if ($user === null || ! $users->validateCredentials($user, $credentials) || ! $this->admits($user)) {
+            if ($user === null || ! $users->validateCredentials($user, $credentials)) {
+                return null;
+            }
+            $isRefused = ! $this->admits($user);
+            if ($isRefused) {
                 return null;
             }
             event(new Validated($this->panel->guard, $user));
