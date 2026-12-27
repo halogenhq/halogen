@@ -82,6 +82,12 @@ describe('withStateValue', () => {
         expect(withStateValue(fields, values, 'title', 'Async Rust')?.title).toBe('Async Rust');
     });
 
+    it('sets a password, which never starts from a record', () => {
+        const token = field('TextInput', { name: 'api_token', type: 'password' });
+        expect(withStateValue([token], { api_token: '' }, 'api_token', 'k7Qx')).toEqual({ api_token: 'k7Qx' });
+        expect(withStateValue([token], { api_token: 'k7Qx' }, 'api_token', null)).toEqual({ api_token: '' });
+    });
+
     it("sets an item's field by its path, and leaves the other items as they are", () => {
         const set = withStateValue(fields, values, 'speakers.1.role', 'Grace speaks');
         expect(set?.speakers).toEqual([{ name: 'Ada' }, { name: 'Grace', role: 'Grace speaks' }]);
