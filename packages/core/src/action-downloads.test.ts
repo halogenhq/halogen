@@ -26,10 +26,10 @@ it("shows what a bulk download's run left out before the browser fetches its fil
     vi.stubGlobal('window', { ...window, location: { href: window.location.href, assign } });
     expect(answer('/admin/posts/bulk-actions/downloads/a1?signature=2')).toBe(false);
     expect(assign).not.toHaveBeenCalled();
-    const { only, headers, onFinish } = reload.mock.lastCall?.[0] as ReloadOptions;
-    expect(only).toEqual(['errors']);
-    expect(headers).toEqual({ 'X-Halogen-Save-Session': 'true' });
-    void onFinish?.({} as never);
+    const visit = reload.mock.lastCall?.[0] as ReloadOptions | undefined;
+    expect(visit?.only).toEqual(['errors']);
+    expect(visit?.headers).toEqual({ 'X-Halogen-Save-Session': 'true' });
+    void visit?.onFinish?.({} as never);
     expect(assign.mock.lastCall?.map(String)).toEqual([
         'http://localhost:3000/admin/posts/bulk-actions/downloads/a1?signature=2',
     ]);
