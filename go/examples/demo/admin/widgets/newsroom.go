@@ -162,8 +162,8 @@ func (PostsByCategory) Content(ctx context.Context, c *widgets.Context[models.Us
 	return widgets.NewDoughnutChart().Partition(lang.Get(ctx, "Posts"), groups), nil
 }
 
-// PostsPerWeek is above the posts list: the posts published in each of the
-// last eight weeks, stacked by top-level section, of the writer alone while
+// PostsPerWeek is above the posts list, and on the home page of those who add
+// it: the posts published in each of the last eight weeks, stacked by top-level section, of the writer alone while
 // the list keeps to their own posts.
 type PostsPerWeek struct{}
 
