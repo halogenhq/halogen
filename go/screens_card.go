@@ -5,6 +5,7 @@ import (
 	"encoding/json/v2"
 	"fmt"
 	"maps"
+	"reflect"
 	"regexp"
 	"slices"
 	"strings"
@@ -91,7 +92,7 @@ func (b *toolbox) cardTable(r *web.Request, part schema.ScreenTable) resolvedPar
 		size = *part.PerPage
 	}
 	resolved.data = func(r *web.Request) (schema.ScreenPartData, error) {
-		data, err := asked.still(r, part.Columns, size)
+		data, err := asked.still(r, part.Columns, size, func(model reflect.Type) (bool, error) { return b.names(r, bind.Input{Related: model}) })
 		if err != nil {
 			return schema.ScreenPartData{}, err
 		}
@@ -102,8 +103,8 @@ func (b *toolbox) cardTable(r *web.Request, part schema.ScreenTable) resolvedPar
 }
 
 // still is the first size records of the list, in the columns named or else every one that a card draws, on a page that
-// asks the server nothing more.
-func (a askedTable) still(r *web.Request, names []string, size int) (schema.TableWidgetData, error) {
+// asks the server nothing more. The caller reads the records of a model that reads reports.
+func (a askedTable) still(r *web.Request, names []string, size int, reads func(model reflect.Type) (bool, error)) (schema.TableWidgetData, error) {
 	r = a.of.within(r)
 	res := a.list.resource
 	if err := res.authorizeViewAny(r); err != nil {
@@ -128,7 +129,20 @@ func (a askedTable) still(r *web.Request, names []string, size int) (schema.Tabl
 	}
 	// A function of the host's, such as a cell's tooltip or a record's URL, may read a column that is kept out.
 	whole := a.of.exposure().KeptOut == nil
-	rows, err := cardRecords(recordRows(data.Records), res.resolved.routeKey, declared.Table.Columns, whole)
+	chosen := map[string]bool{}
+	related, err := res.cellRelationships(r)
+	if err != nil {
+		return data, err
+	}
+	for name, column := range related {
+		if column.Relationship == nil {
+			continue
+		}
+		if chosen[name], err = reads(column.Relationship.Model); err != nil {
+			return data, err
+		}
+	}
+	rows, err := cardRecords(recordRows(data.Records), res.resolved.routeKey, declared.Table.Columns, chosen, whole)
 	if err != nil {
 		return data, err
 	}
@@ -196,8 +210,9 @@ func cardResource(declared schema.Resource, columns []schema.Column) schema.Reso
 	}
 }
 
-// cardRecords are rows with the values of columns alone, and what a function of the host's gives them when whole.
-func cardRecords(rows []schema.ResourceRecord, routeKey string, columns []schema.Column, whole bool) ([]schema.ResourceRecord, error) {
+// cardRecords are rows with the values of columns alone, and what a function of the host's gives them when whole. The
+// cells of the columns in chosen have the titles of the records that they choose without that too.
+func cardRecords(rows []schema.ResourceRecord, routeKey string, columns []schema.Column, chosen map[string]bool, whole bool) ([]schema.ResourceRecord, error) {
 	markup := map[string]bool{}
 	for _, column := range columns {
 		name, isHTML, err := namedProps(column.Props)
@@ -223,6 +238,11 @@ func cardRecords(rows []schema.ResourceRecord, routeKey string, columns []schema
 				cards[i][name] = value
 			case strings.HasPrefix(name, "$") && name != schema.RecordTitle && name != schema.RecordColor && (whole || name == schema.RecordLocales):
 				cards[i][name], err = membersOf(value, kept)
+			case name == schema.CellStates:
+				var named jsontext.Value
+				if named, err = titlesOf(value, func(name string) bool { return kept(name) && chosen[name] }); named != nil {
+					cards[i][name] = named
+				}
 			}
 			if err != nil {
 				return nil, err
@@ -242,6 +262,25 @@ func membersOf(value jsontext.Value, kept func(name string) bool) (jsontext.Valu
 	maps.DeleteFunc(members, func(name string, _ jsontext.Value) bool { return !kept(name) })
 
 	return json.Marshal(members, json.Deterministic(true))
+}
+
+// titlesOf is value, the states of cells by column, with the labels of those that kept keeps, nil without one.
+func titlesOf(value jsontext.Value, kept func(name string) bool) (jsontext.Value, error) {
+	var cells map[string]schema.CellState
+	if err := json.Unmarshal(value, &cells); err != nil {
+		return nil, err
+	}
+	titles := map[string]schema.CellState{}
+	for name, cell := range cells {
+		if cell.Label != nil && kept(name) {
+			titles[name] = schema.CellState{Label: cell.Label}
+		}
+	}
+	if len(titles) == 0 {
+		return nil, nil
+	}
+
+	return json.Marshal(titles, json.Deterministic(true))
 }
 
 func namedProps(props map[string]jsontext.Value) (name string, isHTML bool, err error) {

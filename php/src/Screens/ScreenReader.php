@@ -168,7 +168,7 @@ final readonly class ScreenReader
             $drawn = $shown->only(array_values(array_map(fn (Column $column): string => $column->name(), array_filter($shown->columns, fn (Column $column): bool => CardParts::draws($at, $column)))));
 
             return new ReadPart(ScreenPartKind::Table, function () use ($at, $drawn, $query, $listUrl): array {
-                [$page, $count] = $this->cards->table($at, $drawn, $query, $listUrl ?? $this->panel->url());
+                [$page, $count] = $this->cards->table($at, $drawn, $query, $listUrl ?? $this->panel->url(), $this->names(...));
 
                 return [new ScreenTableData($page), [new ShownFigure($at->resource->pluralModelLabel(), $count)]];
             }, listUrl: $listUrl);

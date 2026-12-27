@@ -34,6 +34,7 @@ use Halogen\Http\ResourceSchema;
 use Halogen\Records\Exposed;
 use Halogen\Records\ProgramRecords;
 use Halogen\Schema\Absent;
+use Halogen\Schema\CellState;
 use Halogen\Schema\Component;
 use Halogen\Schema\DateFormat;
 use Halogen\Schema\DateTimePicker as DateTimePickerSchema;
@@ -90,16 +91,20 @@ final readonly class CardParts
         return $at->tellsColumn($column) && ! $column instanceof ImageColumn && ! $column instanceof CustomColumn;
     }
 
-    /** @return array{TableWidgetData, int|null} With how many records match. */
-    public function table(Exposed $at, ListTable $table, ListQuery $asked, string $listUrl): array
+    /**
+     * @param  Closure(OfferedRecords): bool  $names  Whether the program reads the records that a column chooses.
+     * @return array{TableWidgetData, int|null} With how many records match.
+     */
+    public function table(Exposed $at, ListTable $table, ListQuery $asked, string $listUrl, Closure $names): array
     {
         $none = BoundActions::none();
         $most = min(self::ROWS, $asked->perPage ?? self::ROWS);
         $list = new RecordList($at->resource, $table, $asked, $this->access, $this->values, $this->states, $none, $none, perPage: $most);
         $html = array_map(fn (Column $column): string => $column->name(), array_filter($table->columns, fn (Column $column): bool => $column instanceof TextColumn && $column->rendersHtml()));
+        $chosen = self::isWhole($at) ? [] : self::chosenBy($at, $names);
         $rows = array_map(fn (ResourceRecord $row): ResourceRecord => self::isWhole($at)
             ? new ResourceRecord(self::cut($row->attributes, $html), $row->title, $row->cells, $row->currencies, $row->locales, $row->maxValues, color: $row->color)
-            : new ResourceRecord(self::cut($row->attributes, $html), $row->title, locales: $row->locales), $list->rows());
+            : new ResourceRecord(self::cut($row->attributes, $html), $row->title, self::named($row->cells, $chosen), locales: $row->locales), $list->rows());
         [$count] = $list->count();
         [$icons, $urls] = [self::isWhole($at) ? $list->iconNodes() : new Map, self::isWhole($at) || $table->declared->recordUrl === null ? $list->urlsOutsideTheList() : null];
 
@@ -142,6 +147,38 @@ final readonly class CardParts
     private static function isWhole(Exposed $at): bool
     {
         return $at->access->withheld === [];
+    }
+
+    /**
+     * The fields that choose records which the program reads.
+     *
+     * @param  Closure(OfferedRecords): bool  $names
+     * @return list<string>
+     */
+    private static function chosenBy(Exposed $at, Closure $names): array
+    {
+        $fields = array_filter($at->resource->resolveForm()->fields, fn (Field $field): bool => $field instanceof ChoosesRecords && ($offered = $field->relatedRecords()) !== null && $names($offered));
+
+        return array_values(array_map(fn (Field $field): string => $field->name(), $fields));
+    }
+
+    /**
+     * The titles of the records that the columns named by `$chosen` choose, without what a closure of the host's gives.
+     *
+     * @param  Map<CellState>|Absent  $cells
+     * @param  list<string>  $chosen
+     * @return Map<CellState>|Absent
+     */
+    private static function named(Map|Absent $cells, array $chosen): Map|Absent
+    {
+        $named = [];
+        foreach ($cells instanceof Map ? $cells->entries : [] as $name => $cell) {
+            if ($cell->label !== Absent::Property && in_array($name, $chosen, true)) {
+                $named[$name] = new CellState(label: $cell->label);
+            }
+        }
+
+        return $named === [] ? Absent::Property : new Map($named);
     }
 
     /** @param Closure(OfferedRecords): bool $names */

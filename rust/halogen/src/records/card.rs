@@ -99,17 +99,25 @@ impl<U: PanelUser> UserRecords<'_, U> {
         self.exposure().excluded_fields().is_empty()
     }
 
-    /// The first `size` records that `request` matches, in the columns named, or else every one that a card draws.
+    /// The first `size` records that `request` matches, in the columns named, or else every one that a card draws. The
+    /// program doesn't read the records that the columns named by `closed` choose.
     pub(crate) async fn card_table(
         &self,
         request: ListQuery,
         names: &[String],
         size: u32,
+        closed: &[&str],
     ) -> Result<CardTable, ResourceError> {
-        Ok(self.drawn_table(request, names, size).await?)
+        Ok(self.drawn_table(request, names, size, closed).await?)
     }
 
-    async fn drawn_table(&self, request: ListQuery, names: &[String], size: u32) -> laravel::Result<CardTable> {
+    async fn drawn_table(
+        &self,
+        request: ListQuery,
+        names: &[String],
+        size: u32,
+        closed: &[&str],
+    ) -> laravel::Result<CardTable> {
         let (lens, Asked { schema, mut query }) = self.asked(request).await?;
         let mut invalid = InvalidInput::new();
         for (index, name) in names.iter().enumerate() {
@@ -150,7 +158,7 @@ impl<U: PanelUser> UserRecords<'_, U> {
             Some(Value::Array(rows)) => rows
                 .into_iter()
                 .filter_map(|row| match row {
-                    Value::Object(row) => Some(Value::Object(drawn_row(row, &declared, is_whole))),
+                    Value::Object(row) => Some(Value::Object(drawn_row(row, &declared, is_whole, closed))),
                     _ => None,
                 })
                 .collect(),
@@ -340,8 +348,14 @@ fn still(resource: schema::Resource, columns: Vec<schema::Column>) -> schema::Re
     }
 }
 
-// The row with the values of the card's columns alone, and what a function of the host's gives them when `is_whole`.
-fn drawn_row(row: Map<String, Value>, resource: &schema::Resource, is_whole: bool) -> Map<String, Value> {
+// The row with the values of the card's columns alone, and what a function of the host's gives them when `is_whole`. A
+// cell's label is the title of the record that it chooses.
+fn drawn_row(
+    row: Map<String, Value>,
+    resource: &schema::Resource,
+    is_whole: bool,
+    closed: &[&str],
+) -> Map<String, Value> {
     let column = |name: &str| resource.table.columns.iter().find(|column| column.name == name);
     row.into_iter()
         .filter_map(|(name, mut value)| {
@@ -351,6 +365,18 @@ fn drawn_row(row: Map<String, Value>, resource: &schema::Resource, is_whole: boo
                 RECORD_COLOR if is_whole => {}
                 RECORD_LOCALES | CELL_STATES | MAX_VALUES | CURRENCIES if is_whole || name == RECORD_LOCALES => {
                     value.as_object_mut()?.retain(|name, _| column(name).is_some());
+                }
+                CELL_STATES => {
+                    let cells = value.as_object_mut()?;
+                    cells.retain(|name, cell| {
+                        let is_named = column(name).is_some() && !closed.contains(&name.as_str());
+                        let label = cell.get("label").filter(|_| is_named).cloned();
+                        *cell = json!({ "label": label });
+                        label.is_some()
+                    });
+                    if cells.is_empty() {
+                        return None;
+                    }
                 }
                 name => shorten(&mut value, column(name)?.props.get("html") == Some(&Value::Bool(true))),
             }

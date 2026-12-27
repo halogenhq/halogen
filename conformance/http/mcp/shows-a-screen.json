@@ -1,6 +1,6 @@
 {
     "$schema": "../case.schema.json",
-    "description": "The editor-in-chief and a contributor ask their AI clients, which draw the panel's cards, for the posts that are ready, and she for one post beside them. She gets the magazine's and the contributor their own, in Vietnamese as the panel is for them. The card holds the rows that it draws, with no column that they didn't ask for, and the writer's fee, which no program reads, is a column that the resource doesn't have.",
+    "description": "The editor-in-chief and a contributor ask their AI clients, which draw the panel's cards, for the posts that are ready, and she for one post beside them. She gets the magazine's and the contributor their own, in Vietnamese as the panel is for them. The card holds the rows that it draws, with no column that they didn't ask for, and a section by its name alone, without the color that the magazine computes from the post. The writer's fee, which no program reads, is a column that the resource doesn't have.",
     "steps": [
         {
             "request": {
@@ -83,7 +83,8 @@
                                     },
                                     "columns": [
                                         "title",
-                                        "stage"
+                                        "stage",
+                                        "category_id"
                                     ],
                                     "sort": "title",
                                     "per_page": 2
@@ -151,7 +152,8 @@
                                                 "stage": {
                                                     "value": "ready",
                                                     "label": "Ready"
-                                                }
+                                                },
+                                                "category_id": "$any"
                                             }
                                         },
                                         {
@@ -161,7 +163,8 @@
                                                 "stage": {
                                                     "value": "ready",
                                                     "label": "Ready"
-                                                }
+                                                },
+                                                "category_id": "$any"
                                             }
                                         }
                                     ]
@@ -241,6 +244,12 @@
                                                         "stage": "ready",
                                                         "fee": "$absent",
                                                         "body": "$absent",
+                                                        "category_id": "$any",
+                                                        "$cells": {
+                                                            "category_id": {
+                                                                "label": "$any"
+                                                            }
+                                                        },
                                                         "$etc": true
                                                     },
                                                     {
@@ -249,6 +258,12 @@
                                                         "stage": "ready",
                                                         "fee": "$absent",
                                                         "body": "$absent",
+                                                        "category_id": "$any",
+                                                        "$cells": {
+                                                            "category_id": {
+                                                                "label": "$any"
+                                                            }
+                                                        },
                                                         "$etc": true
                                                     }
                                                 ],

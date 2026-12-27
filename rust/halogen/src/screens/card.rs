@@ -94,7 +94,8 @@ async fn table<U: PanelUser>(
         return Ok(None);
     }
     let size = part.per_page.map_or(CARD_ROWS, |asked| asked.max(1));
-    let table = match records.card_table(list_query(part), &part.columns, size).await {
+    let closed = toolbox.closed_choices(&*resource).await?;
+    let table = match records.card_table(list_query(part), &part.columns, size, &closed).await {
         Ok(table) => table,
         Err(error) => {
             faults.refuse(path, error)?;
