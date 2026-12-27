@@ -34,6 +34,7 @@ function nests(?Closure $also = null, bool $isReorderable = true): Publication
 {
     app()->bind(SeriesResource::class, fn () => new class($also, $isReorderable) extends SeriesResource
     {
+        /** @param (Closure(Table, Columns<Series>): Table)|null $also */
         public function __construct(private readonly ?Closure $also, private readonly bool $isReorderable) {}
 
         public function table(Columns $series): Table
@@ -210,8 +211,19 @@ it('asks for reorder, and for update once the parent changes', function () {
     $intern->forceFill(['role' => 'intern'])->save();
     switchTo($intern);
     moves($sealed, null, $a)->assertForbidden();
-    expect(data_get(treeOf(), 'resource.table'))->toHaveKey('tree')->not->toHaveKey('reorderable');
+    $table = data_get(treeOf(), 'resource.table');
+    expect($table)->toHaveKey('tree')->and($table)->not->toHaveKey('reorderable');
 });
+
+it('compares the version that a move carries, as text or a number', function (string|int $version) {
+    $forge = nests();
+    actingAs(editor($forge));
+    [$a, $b] = [placed($forge, 'A'), placed($forge, 'B', position: 2)];
+
+    postJson('/newsroom/forge/series/reorderings', ['key' => (string) $b->id, 'parent' => (string) $a->id, 'before' => null, 'version' => $version])
+        ->assertRedirect()->assertSessionHas('inertia.flash_data.toasts.0.status', 'danger');
+    expect($b->refresh()->parent_id)->toBeNull();
+})->with(['stale', 1]);
 
 it('moves no record that the form locks', function () {
     $forge = nests();
@@ -224,13 +236,13 @@ it('moves no record that the form locks', function () {
 
 it('names what a tree lacks', function () {
     $series = new Columns(Series::class);
-    $problems = fn (Closure $of): array => $of(Table::make([TextColumn::make($series->title)])->defaultSort($series->position))->problems();
+    $table = fn (): Table => Table::make([TextColumn::make($series->title)])->defaultSort($series->position);
 
-    expect($problems(fn (Table $table): Table => $table->withoutPagination()->tree($series->parent)->maxDepth(3)))->toBe([])
-        ->and($problems(fn (Table $table): Table => $table->maxDepth(3)))->toBe(['maxDepth() counts the levels of a tree: call tree().'])
-        ->and($problems(fn (Table $table): Table => $table->withoutPagination()->tree($series->publication)))->toBe(["tree() needs a BelongsTo of the model to itself, which [publication] isn't."])
-        ->and($problems(fn (Table $table): Table => $table->tree($series->parent)->maxDepth(0)->tabs([Tab::make('all')])->groups([Group::make($series->desk)])->contentGrid(['md' => 2])
-            ->expand(Infolist::make([TextEntry::make($series->title)]))))->toBe([
+    expect($table()->withoutPagination()->tree($series->parent)->maxDepth(3)->problems())->toBe([])
+        ->and($table()->maxDepth(3)->problems())->toBe(['maxDepth() counts the levels of a tree: call tree().'])
+        ->and($table()->withoutPagination()->tree($series->publication)->problems())->toBe(["tree() needs a BelongsTo of the model to itself, which [publication] isn't."])
+        ->and($table()->tree($series->parent)->maxDepth(0)->tabs([Tab::make('all')])->groups([Group::make($series->desk)])->contentGrid(['md' => 2])
+            ->expand(Infolist::make([TextEntry::make($series->title)]))->problems())->toBe([
                 'maxDepth() [0] leaves no level.',
                 'tree() needs every record on one page: call withoutPagination().',
                 'tree() shows every record under its parent, and a tab shows some of them. Drop the tabs.',
@@ -238,18 +250,25 @@ it('names what a tree lacks', function () {
                 'tree() nests rows, and a card has none. Drop the layout of cards.',
                 'tree() opens what stands under a row, and expand() the row itself. Drop one.',
             ])
-        ->and($problems(fn (Table $table): Table => $table->withoutPagination()->tree($series->parent)->reorderable($series->position)->board(Board::make($series->desk)->columns(['news' => 'News']))))
+        ->and($table()->withoutPagination()->tree($series->parent)->reorderable($series->position)->board(Board::make($series->desk)->columns(['news' => 'News']))->problems())
         ->toBe(['reorderable() puts the records of a tree in order under each parent, and board() in one order of its own. Drop one.']);
 });
 
-it('moves only by a tree select that leaves the record out', function (?Closure $field, bool $isRefused) {
-    $resource = new class($field) extends SeriesResource
+it('moves only by a tree select that leaves the record out', function (?bool $leavesItOut, bool $isRefused) {
+    $resource = new class($leavesItOut) extends SeriesResource
     {
-        public function __construct(private readonly ?Closure $field) {}
+        public function __construct(private readonly ?bool $leavesItOut) {}
 
         public function form(Columns $series): Form
         {
-            return Form::make([TextInput::make($series->title)->required()->maxLength(120), ...($this->field === null ? [] : [($this->field)($series)])]);
+            $title = TextInput::make($series->title)->required()->maxLength(120);
+            $parent = TreeSelect::relationship($series->parent->title, $series->parent->parent_id)->nullable();
+
+            return Form::make(match ($this->leavesItOut) {
+                null => [$title],
+                false => [$title, $parent],
+                true => [$title, $parent->ignoreRecord()],
+            });
         }
 
         public function relationManagers(): array
@@ -266,6 +285,6 @@ it('moves only by a tree select that leaves the record out', function (?Closure 
     expect(str_contains(faults([$resource]), 'a move in the tree writes [parent_id] through the form\'s field of that column. Add TreeSelect::relationship() with ignoreRecord() to the form.'))->toBe($isRefused);
 })->with([
     'none' => [null, true],
-    'one that offers the record itself' => [fn (Columns $series): TreeSelect => TreeSelect::relationship($series->parent->title, $series->parent->parent_id)->nullable(), true],
-    'one that leaves it out' => [fn (Columns $series): TreeSelect => TreeSelect::relationship($series->parent->title, $series->parent->parent_id)->nullable()->ignoreRecord(), false],
+    'one that offers the record itself' => [false, true],
+    'one that leaves it out' => [true, false],
 ]);

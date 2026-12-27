@@ -108,7 +108,7 @@ final readonly class ListController
             $sent = $request->validate(['keys' => ['required', 'list', "max:{$table->declared->maxSelectableRecords}"], 'keys.*' => ['string', 'distinct:strict']]);
             $write = fn (): bool => $writer->reorder($this->resource, $position->name(), $sent['keys'], $isDescending);
         } else {
-            /** @var array{key: string, parent: string|null, before: string|null, version?: string|int|null} $move */
+            /** @var array{key: string, parent: string|null, before: string|null, version?: mixed} $move */
             $move = $request->validate(['key' => ['required', 'string'], 'parent' => ['present', 'nullable', 'string'], 'before' => ['present', 'nullable', 'string'], 'version' => ['nullable']]);
             $write = fn (): bool => $writer->move($this->resource, $tree, $position->name(), $move['key'], $move['parent'], $move['before'], $move['version'] ?? null, $isDescending);
         }

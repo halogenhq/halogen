@@ -564,7 +564,7 @@ final readonly class RecordWriter
      *
      * @throws StaleRecord
      */
-    public function move(Resource $resource, Tree $tree, string $column, string $key, ?string $parent, ?string $before, ?string $version, bool $isDescending): bool
+    public function move(Resource $resource, Tree $tree, string $column, string $key, ?string $parent, ?string $before, mixed $version, bool $isDescending): bool
     {
         /** @var list<array{Model, array<string, mixed>}>|null $placed */
         $placed = $resource->scopedQuery()->getConnection()->transaction(function () use ($resource, $tree, $column, $key, $parent, $before, $version, $isDescending): ?array {
