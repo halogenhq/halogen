@@ -23,3 +23,4 @@ pub mod layout;
 pub mod reordering;
 pub mod saved_views;
 pub mod search;
+pub mod tree;
