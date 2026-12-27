@@ -14119,6 +14119,11 @@ export interface Dashboard {
      */
     headerActions?: ActionItem[];
     /**
+     * How the user arranges the widgets, in a panel that keeps dashboard layouts, unless the dashboard
+     * opts out or nobody is logged in.
+     */
+    layout?: DashboardLayout;
+    /**
      * Whether the browser remembers the filters that the user applied last, which a visit without
      * filters in its query string returns to.
      */
@@ -14137,9 +14142,30 @@ export interface Dashboard {
      */
     v: Version;
     /**
-     * The widgets, in order.
+     * The widgets, in order. With a `layout`, those that the user shows, in the user's order and widths.
      */
     widgets: Widget[];
+}
+/**
+ * How a user arranges a dashboard: the widgets that they may add to it, and where a change goes.
+ *
+ * This interface was referenced by `HalogenContractV1Schema`'s JSON-Schema
+ * via the `definition` "DashboardLayout".
+ */
+export interface DashboardLayout {
+    /**
+     * The widgets that the dashboard offers and doesn't show, in their declared order.
+     */
+    hidden: Widget[];
+    /**
+     * Whether the user has a layout of their own, which `DELETE {url}` drops.
+     */
+    isCustomized?: boolean;
+    /**
+     * The URL that takes a `DashboardLayoutWrite` by `PUT`, and `DELETE` to go back to the declared
+     * layout. Both answer with a redirect to the page that sent them.
+     */
+    url: string;
 }
 /**
  * A widget of the dashboard, or of the header or footer of a resource's page. Its data is the
@@ -14193,6 +14219,43 @@ export interface Widget {
      * after the page.
      */
     whenVisible?: boolean;
+}
+/**
+ * A widget that a dashboard layout shows.
+ *
+ * This interface was referenced by `HalogenContractV1Schema`'s JSON-Schema
+ * via the `definition` "DashboardLayoutWidget".
+ */
+export interface DashboardLayoutWidget {
+    /**
+     * The width that the user chose, or none to keep the one that the widget has.
+     */
+    columnSpan?: ColumnSpan;
+    /**
+     * The widget's `name`.
+     */
+    name: string;
+}
+/**
+ * The JSON body that arranges a dashboard for its user. A name that the dashboard doesn't have, or
+ * that the user may not see, is left out without a word. A name in it twice is refused.
+ *
+ * This interface was referenced by `HalogenContractV1Schema`'s JSON-Schema
+ * via the `definition` "DashboardLayoutWrite".
+ */
+export interface DashboardLayoutWrite {
+    /**
+     * The names of the widgets that it doesn't show.
+     *
+     * @maxItems 200
+     */
+    hidden: string[];
+    /**
+     * The widgets that it shows, in their order.
+     *
+     * @maxItems 200
+     */
+    widgets: DashboardLayoutWidget[];
 }
 /**
  * A column a table is sorted by when its query asks for no sort, or the group it is grouped by
