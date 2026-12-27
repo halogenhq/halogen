@@ -4,8 +4,10 @@ import (
 	"context"
 	"testing"
 
+	laravel "go.laravel.com"
 	"go.laravel.com/auth/social"
 	"go.laravel.com/db"
+	"go.laravel.com/laraveltest"
 	"go.laravel.com/model"
 	"go.laravel.com/schema"
 
@@ -13,14 +15,17 @@ import (
 	"shop/tests"
 )
 
+func alterUsers(_ testing.TB, o *laravel.Options) {
+	o.Migrations = append(o.Migrations, db.Migration{Name: "2026_12_27_120000_alter_users_table", Run: func(ctx context.Context) error {
+		return schema.Alter(ctx, "users", func(table *schema.Blueprint) {
+			table.String("password").Nullable().Change()
+			table.String("okta_id").Nullable().Unique()
+		})
+	}})
+}
+
 func TestAnAccountKeepsTheUserOfItsAddress(t *testing.T) {
-	ctx := tests.New(t).Context()
-	if err := schema.Alter(ctx, "users", func(table *schema.Blueprint) {
-		table.String("password").Nullable().Change()
-		table.String("okta_id").Nullable().Unique()
-	}); err != nil {
-		t.Fatal(err)
-	}
+	ctx := tests.New(t, laraveltest.OptionFunc(alterUsers)).Context()
 	olivia, err := model.Query[models.User]().First(ctx)
 	if err != nil {
 		t.Fatal(err)
@@ -30,7 +35,7 @@ func TestAnAccountKeepsTheUserOfItsAddress(t *testing.T) {
 	if linked == nil || linked.ID != olivia.ID || linked.Password == nil {
 		t.Errorf("a verified address brings %+v", linked)
 	}
-	if err := model.Update(ctx, &olivia, db.Values{"okta_id": nil, "email_verified_at": nil}); err != nil {
+	if err := model.Update(ctx, linked, db.Values{"okta_id": nil, "email_verified_at": nil}); err != nil {
 		t.Fatal(err)
 	}
 	linked = comes(t, ctx, "2", olivia.Email)
