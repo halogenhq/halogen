@@ -107,7 +107,7 @@ To end it at once, change the role or a column such as `is_active` on the user, 
 
 ## Getting in when the provider is down [#emergency-login]
 
-If the provider doesn't answer, nobody can log in. You may keep a way in that is closed most of the time, by turning off the password form only while a variable isn't set:
+If the provider doesn't answer, nobody can log in. You may keep a way in that is closed most of the time, by turning off the password form unless a variable is `true`:
 
 ::include[../../rust/examples/shop/docs/users-and-access/src/company_login.rs#users-and-access/company-login/emergency]{meta='title="src/admin/mod.rs"'}
 

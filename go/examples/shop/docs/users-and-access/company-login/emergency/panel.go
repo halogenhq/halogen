@@ -13,12 +13,12 @@ import (
 	"shop/policies"
 )
 
-// Panel takes passwords only while ADMIN_PASSWORD_LOGIN is set.
+// Panel takes passwords only while ADMIN_PASSWORD_LOGIN is true.
 func Panel() *halogen.Panel[models.User] {
 	panel := halogen.NewPanel("admin", policies.ViewPanel).Renderer(react.New()).
 		SocialLogin(accounts.NewProvider("okta").Label("Acme"))
 
-	if os.Getenv("ADMIN_PASSWORD_LOGIN") != "" {
+	if os.Getenv("ADMIN_PASSWORD_LOGIN") == "true" {
 		return panel
 	}
 

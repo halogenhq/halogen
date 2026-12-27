@@ -153,7 +153,7 @@ pub mod emergency {
             .renderer::<React>()
             .social_login([Provider::new("okta").label("Acme")]);
 
-        if std::env::var_os("ADMIN_PASSWORD_LOGIN").is_some() {
+        if std::env::var("ADMIN_PASSWORD_LOGIN").as_deref() == Ok("true") {
             panel
         } else {
             panel.without_password_login()
