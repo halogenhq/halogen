@@ -1,0 +1,3 @@
+kind: Fixed
+body: The first icon of a collapsed sidebar keeps its full shade when the sidebar was scrolled before it closed.
+time: 2026-12-28T02:18:00+07:00
