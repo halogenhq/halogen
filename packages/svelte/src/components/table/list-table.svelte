@@ -628,6 +628,7 @@
     isFlush={embedded?.isOnCard}
     {narrow}
     headingLevel={embedded?.headingLevel}
+    range={embedded?.range}
     savedViews={views}
     {url}
     tab={pending.current.tab ?? shown}

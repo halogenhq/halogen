@@ -44,6 +44,7 @@ type Props = {
     isFlush?: boolean;
     narrow: boolean;
     headingLevel?: HeadingLevel;
+    range?: string;
     savedViews: SavedViews | null | undefined;
     url: string;
     onLayout: (layout: TableLayout) => void;
@@ -68,6 +69,7 @@ export function ListFrame({
     isFlush,
     narrow,
     headingLevel: Heading = 'h2',
+    range,
     savedViews,
     url,
     onLayout,
@@ -198,9 +200,14 @@ export function ListFrame({
                     <>
                         {/* The toolbar follows at once where it shows, and the rows otherwise. */}
                         {headsCard && (heading || described) && (
-                            <div className="flex flex-col gap-0.5 p-4 [&+*_[data-slot=list-card-band]:first-child]:pt-0">
-                                {heading && <Heading className="text-sm font-medium">{heading}</Heading>}
-                                {described}
+                            <div className="flex items-baseline gap-4 p-4 [&+*_[data-slot=list-card-band]:first-child]:pt-0">
+                                <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+                                    {heading && <Heading className="text-sm font-medium">{heading}</Heading>}
+                                    {described}
+                                </div>
+                                {range && (
+                                    <p className="shrink-0 text-sm text-muted-foreground tabular-nums">{range}</p>
+                                )}
                             </div>
                         )}
                         {!embedded && <RenderHook hook="listRecordsTabsEnd" />}
