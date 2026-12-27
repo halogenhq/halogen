@@ -233,7 +233,7 @@ final class FeatureFlagsTest extends TestCase
         }
         $read = [];
         DB::listen(function (QueryExecuted $query) use (&$read): void {
-            if (str_contains($query->sql, 'from "features"')) {
+            if (preg_match('/from ["`]features["`]/', $query->sql) === 1) {
                 $read[] = $query->sql;
             }
         });
