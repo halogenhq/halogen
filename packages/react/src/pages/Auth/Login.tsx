@@ -49,9 +49,10 @@ export default function Login({
     const t = useTranslator();
     const { panel } = usePage().props;
     const passkeys = !!passkeyLoginUrl && isPasskeySupported();
+    const hasButtons = passkeys || socialProviders.length > 0;
     // The login field's autofill offers the user's passkeys too.
     const components = useMemo(() => {
-        const shown = withoutRequiredMarks(form.components);
+        const shown = withoutRequiredMarks(form?.components ?? []);
         return passkeys
             ? shown.map((component) =>
                   component.component === 'TextInput' && 'name' in component && component.name === panel.loginField
@@ -59,7 +60,7 @@ export default function Login({
                       : component,
               )
             : shown;
-    }, [passkeys, form.components, panel.loginField]);
+    }, [passkeys, form?.components, panel.loginField]);
     const forgot = useMemo(
         () =>
             requestPasswordResetUrl ? (
@@ -67,7 +68,7 @@ export default function Login({
             ) : null,
         [requestPasswordResetUrl, t],
     );
-    const onLabel = form.components.some(hasRoomForLink);
+    const onLabel = !!form?.components.some(hasRoomForLink);
     const labelLinks = useMemo(() => (onLabel && forgot ? { password: forgot } : undefined), [onLabel, forgot]);
     const store = useFormStore({ components, operation: 'create' });
     const processing = useFormSelector(store, (form) => form.processing);
@@ -92,32 +93,37 @@ export default function Login({
     return (
         <>
             <RenderHook hook="loginFormBefore" />
-            <form
-                noValidate
-                onSubmit={(event) => {
-                    event.preventDefault();
-                    store.submit('post', url, { onSuccess: () => router.flushAll() });
-                }}
-            >
-                <FieldGroup>
-                    <FormRenderer
-                        store={store}
-                        resourceUrl={url}
-                        columns={form.columns}
-                        autofocus={frame?.focused}
-                        labelLinks={labelLinks}
-                    />
-                    <SubmitButton pending={processing} className="w-full">
-                        {t('auth.login.actions.login')}
-                    </SubmitButton>
-                    {!onLabel && forgot}
-                </FieldGroup>
-            </form>
-            {(passkeys || socialProviders.length > 0) && (
+            {form && url && (
+                <form
+                    noValidate
+                    onSubmit={(event) => {
+                        event.preventDefault();
+                        store.submit('post', url, { onSuccess: () => router.flushAll() });
+                    }}
+                >
+                    <FieldGroup>
+                        <FormRenderer
+                            store={store}
+                            resourceUrl={url}
+                            columns={form.columns}
+                            autofocus={frame?.focused}
+                            labelLinks={labelLinks}
+                        />
+                        <SubmitButton pending={processing} className="w-full">
+                            {t('auth.login.actions.login')}
+                        </SubmitButton>
+                        {!onLabel && forgot}
+                    </FieldGroup>
+                </form>
+            )}
+            {!form && !hasButtons && <FieldDescription>{t('auth.login.unavailable')}</FieldDescription>}
+            {hasButtons && (
                 <>
-                    <FieldSeparator className={ON_CARD}>{t('auth.login.or')}</FieldSeparator>
+                    {form && <FieldSeparator className={ON_CARD}>{t('auth.login.or')}</FieldSeparator>}
                     <div className="flex flex-col gap-2">
-                        {passkeys && passkeyLoginUrl && <PasskeyLogin url={passkeyLoginUrl} store={store} />}
+                        {passkeys && passkeyLoginUrl && (
+                            <PasskeyLogin url={passkeyLoginUrl} store={store} hasField={!!form} />
+                        )}
                         {socialProviders.map((provider) => (
                             <Button
                                 key={provider.name}
@@ -163,7 +169,7 @@ type Options = { publicKey: PublicKeyCredentialRequestOptionsJSON };
 // Each login is a ceremony of its own, whose options the server answers once. The login field's autofill waits for
 // a passkey from the page's start, and a click on the button stops it for a ceremony of the button's own; a failed or
 // cancelled one starts the autofill's again.
-function PasskeyLogin({ url, store }: { url: string; store: FormStore }) {
+function PasskeyLogin({ url, store, hasField }: { url: string; store: FormStore; hasField: boolean }) {
     const t = useTranslator();
     const [pending, setPending] = useState(false);
     const [error, setError] = useState<string>();
@@ -193,7 +199,7 @@ function PasskeyLogin({ url, store }: { url: string; store: FormStore }) {
     };
 
     const autofill = useEffectEvent(async (signal: AbortSignal) => {
-        if (!(await isConditionalMediationAvailable())) return;
+        if (!hasField || !(await isConditionalMediationAvailable())) return;
         const credential = await ceremony(signal, 'conditional');
         if (credential && !signal.aborted) submit(credential);
     });

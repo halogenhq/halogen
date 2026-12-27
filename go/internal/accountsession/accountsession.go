@@ -201,6 +201,15 @@ type Scope struct {
 	// Recent is whether the user confirmed it's them within the panel's
 	// window, or logged in within it where the login stands for that.
 	Recent bool
+	// Given is whether the request's form gave the user's current password.
+	Given bool
+	// Blank is the error of the current password that the request's form
+	// shows and the user left blank.
+	Blank error
+	// Confirm refuses a save that asks for the password of a user whose
+	// password the panel doesn't take, until they confirm otherwise. It is
+	// nil for the others.
+	Confirm func(context.Context) error
 	// Destination is where a password confirmation returns to, which
 	// Require sets when it refuses the request.
 	Destination string
@@ -220,7 +229,12 @@ type scopeKey struct{}
 
 // With returns ctx with scope.
 func With(ctx context.Context, scope *Scope) context.Context {
-	return context.WithValue(ctx, scopeKey{}, scope)
+	var confirm func(context.Context) error
+	if scope != nil {
+		confirm = scope.Confirm
+	}
+
+	return context.WithValue(bind.WithoutPassword(ctx, confirm), scopeKey{}, scope)
 }
 
 // From returns the scope on ctx, or nil outside a panel request.

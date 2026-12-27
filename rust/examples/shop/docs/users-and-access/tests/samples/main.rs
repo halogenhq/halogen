@@ -9,8 +9,10 @@
 use app::models;
 
 mod authorization;
+mod company_login;
 mod impersonation;
 mod index;
 mod mfa;
 mod profile;
 mod registration;
+mod social_login;

@@ -12,10 +12,12 @@ use Halogen\Http\PanelGuard;
 use Halogen\PanelDefinition;
 use Halogen\Panels;
 use Illuminate\Auth\Access\Response;
+use Illuminate\Auth\SessionGuard;
 use Illuminate\Container\Attributes\Scoped;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Contracts\Events\Dispatcher;
 use Illuminate\Contracts\Routing\UrlGenerator;
+use Illuminate\Contracts\Session\Session;
 use Illuminate\Events\NullDispatcher;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -75,17 +77,29 @@ final readonly class Impersonation
 
     public function begin(Request $request, Authenticatable $user, Authenticatable $other): void
     {
-        $held = [
-            'panel' => $this->panel->id,
+        $held = self::started($this->panel, $this->guard->guard(), $user, $other, $this->factors->hasPassed($request, $user));
+        $this->switchTo($other);
+        $this->factors->forgetPassed($request);
+        $request->session()->put(self::name($this->panel->guard), $held);
+    }
+
+    /** @return array{panel: string, user: string, by: string, password: string, passed: bool} */
+    private static function started(PanelDefinition $panel, SessionGuard $guard, Authenticatable $user, Authenticatable $other, bool $hasPassed): array
+    {
+        return [
+            'panel' => $panel->id,
             'user' => self::key($other),
             'by' => self::key($user),
             // Of the impersonator, whose own sessions a change of their password ends.
-            'password' => $this->guard->guard()->hashPasswordForCookie($user->getAuthPassword()),
-            'passed' => $this->factors->hasPassed($request, $user),
+            'password' => $guard->hashPasswordForCookie($user->getAuthPassword()),
+            'passed' => $hasPassed,
         ];
-        $this->switchTo($other);
-        $this->factors->forgetPassed($request);
-        $request->session()->put($this->name(), $held);
+    }
+
+    /** @return array<string, array<string, mixed>> What the session of the other holds, for a test that starts there. */
+    public static function seeded(PanelDefinition $panel, SessionGuard $guard, Authenticatable $user, Authenticatable $other): array
+    {
+        return [self::name($panel->guard) => self::started($panel, $guard, $user, $other, true)];
     }
 
     /** @return ?Authenticatable The impersonator, who is back in their own account. Null where this panel holds none. */
@@ -97,7 +111,7 @@ final readonly class Impersonation
             return null;
         }
         $this->switchTo($user);
-        $request->session()->forget($this->name());
+        $request->session()->forget(self::name($this->panel->guard));
         $held['passed'] ? $this->factors->pass($request, $user) : $this->factors->forgetPassed($request);
 
         return $user;
@@ -115,6 +129,12 @@ final readonly class Impersonation
         $held = $this->held($request);
 
         return $held !== null && $held['panel'] === $this->panel->id && $held['user'] === self::key($user);
+    }
+
+    /** The key of the user who acts as the one logged in, for a test. */
+    public static function by(string $guard, Session $session): ?string
+    {
+        return self::holds($session->get(self::name($guard)), Auth::guard($guard)->user())['by'] ?? null;
     }
 
     public function stopUrl(Request $request): ?string
@@ -147,8 +167,12 @@ final readonly class Impersonation
      */
     private function held(Request $request): ?array
     {
-        $held = $request->hasSession() ? $request->session()->get($this->name()) : null;
-        $user = Auth::user();
+        return self::holds($request->hasSession() ? $request->session()->get(self::name($this->panel->guard)) : null, Auth::user());
+    }
+
+    /** @return array{panel: string, user: string, by: string, password: string, passed: bool}|null */
+    private static function holds(mixed $held, ?Authenticatable $user): ?array
+    {
         if (! is_array($held) || $user === null) {
             return null;
         }
@@ -158,9 +182,9 @@ final readonly class Impersonation
     }
 
     // Two guards of one session may each have an impersonation.
-    private function name(): string
+    private static function name(string $guard): string
     {
-        return self::KEY.".{$this->panel->guard}";
+        return self::KEY.".{$guard}";
     }
 
     // Neither switch is a login of either user, which the activity log, the recent logins and the host's listeners would count.

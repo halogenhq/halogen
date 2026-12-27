@@ -30,12 +30,11 @@ final readonly class LoginController
     {
         $accounts = $this->panel->accounts;
         $buttons = $social->buttons();
-        $form = $this->form->schema($this->form->page($accounts->login));
+        $form = $accounts->hasPasswordLogin ? $this->form->schema($this->form->page($accounts->login)) : null;
         $icons = IconDrawings::in($form, $buttons);
 
         return Inertia::render(PageComponent::AuthLogin->value, [
-            'form' => $form,
-            'url' => $this->panel->url('login'),
+            ...($form === null ? [] : ['form' => $form, 'url' => $this->panel->url('login')]),
             ...($icons === null ? [] : ['iconNodes' => $icons]),
             ...($buttons === [] ? [] : ['socialProviders' => $buttons]),
             ...($accounts->registration === null ? [] : ['registrationUrl' => $this->panel->url('register')]),
@@ -46,6 +45,8 @@ final readonly class LoginController
 
     public function store(Request $request, PanelGuard $guard, LoginThrottle $throttle, LoginFlow $flow): Redirect
     {
+        // Here, since cached routes outlive a change of the panel.
+        abort_unless($this->panel->accounts->hasPasswordLogin, 404);
         try {
             return $this->login($request, $guard, $throttle, $flow);
         } catch (ValidationException $refusal) {

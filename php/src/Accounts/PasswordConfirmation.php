@@ -9,6 +9,7 @@ use Halogen\Action\BoundAction;
 use Halogen\Http\Catalog;
 use Halogen\PanelDefinition;
 use Halogen\Tenancy\CurrentTenant;
+use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Str;
@@ -53,17 +54,23 @@ final readonly class PasswordConfirmation
         return $user !== null && ($this->isRecent($request) || $this->factors->awaitsSetUp($user) && $this->isWithinTimeout($request, self::LOGGED_IN));
     }
 
+    /** Whether the panel takes the user's password. One without a password login takes nobody's, even where the model has one. */
+    public function hasPassword(Authenticatable $user): bool
+    {
+        return $this->panel->accounts->hasPasswordLogin && (string) $user->getAuthPassword() !== '';
+    }
+
     /** A user with neither a password nor a second factor has only their login to show. */
     private function hasNothingToShow(): bool
     {
         $user = Auth::user();
 
-        return $user !== null && (string) $user->getAuthPassword() === '' && ! $this->factors->isEnabled($user);
+        return $user !== null && ! $this->hasPassword($user) && ! $this->factors->isEnabled($user);
     }
 
     private function isWithinTimeout(Request $request, string $key): bool
     {
-        $confirmed = $request->session()->get($key);
+        $confirmed = $request->hasSession() ? $request->session()->get($key) : null;
         if (! is_array($confirmed) || ($confirmed['user'] ?? null) !== self::user($this->panel->guard, Auth::id()) || ! is_int($confirmed['at'] ?? null)) {
             return false;
         }
@@ -77,6 +84,12 @@ final readonly class PasswordConfirmation
         self::record($request, self::CONFIRMED, $this->panel->guard, Auth::id());
     }
 
+    /** @return array<string, array{user: string, at: int}> What a session holds of a user who confirmed, for a test that starts there. */
+    public static function confirmed(string $guard, mixed $id): array
+    {
+        return [self::CONFIRMED => self::mark($guard, $id)];
+    }
+
     public static function recordLogin(Request $request, string $guard, mixed $id): void
     {
         self::record($request, self::LOGGED_IN, $guard, $id);
@@ -84,7 +97,13 @@ final readonly class PasswordConfirmation
 
     private static function record(Request $request, string $key, string $guard, mixed $id): void
     {
-        $request->session()->put($key, ['user' => self::user($guard, $id), 'at' => now()->getTimestamp()]);
+        $request->session()->put($key, self::mark($guard, $id));
+    }
+
+    /** @return array{user: string, at: int} */
+    private static function mark(string $guard, mixed $id): array
+    {
+        return ['user' => self::user($guard, $id), 'at' => now()->getTimestamp()];
     }
 
     /**

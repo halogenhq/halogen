@@ -9,8 +9,10 @@ use Halogen\ActivityLog\ActivityLogEntry;
 use Halogen\Events\SecondFactorChanged;
 use Halogen\Events\SecondFactorFailed;
 use Halogen\Testing\FakeAuthenticator;
+use Halogen\Testing\FakeMultiFactorAuthenticationProvider;
 use Halogen\Tests\Fixtures\Vault\Keeper;
 use Halogen\Tests\Fixtures\Vault\ProfilePage;
+use Halogen\Tests\Fixtures\Vault\Riddle;
 use Halogen\Tests\VaultTestCase;
 use Halogen\Transfers\Origin;
 use Halogen\Transfers\PanelSession;
@@ -29,6 +31,7 @@ use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\Session;
 use Illuminate\Testing\TestResponse;
+use PHPUnit\Framework\ExpectationFailedException;
 use Symfony\Component\HttpFoundation\Response;
 
 use function Pest\Laravel\actingAs;
@@ -466,6 +469,28 @@ describe('a provider of the application\'s own', function () {
         expect(wire(propsOf(get('/vault/multi-factor-authentication/challenge'), 'AuthMultiFactorChallengeProps'))['providers'])->toBe([['id' => 'riddle', 'input' => ['type' => 'code', 'length' => 4], 'label' => 'Riddle']]);
         post('/vault/multi-factor-authentication/challenge', ['provider' => 'riddle', 'code' => 'wolf'])->assertRedirect('/vault');
     });
+});
+
+it('answers for a provider with a fake', function () {
+    /** @var VaultTestCase $this */
+    app()->instance(Riddle::class, $fake = new FakeMultiFactorAuthenticationProvider('riddle', code: '2468'));
+    $ada = Keeper::join();
+    $fake->enable($ada)->assertNothingPrepared();
+
+    passesPassword()->assertRedirect('/vault/multi-factor-authentication/challenge');
+    get('/vault/multi-factor-authentication/challenge')->assertOk();
+    $fake->assertPreparedFor($ada);
+    expect(fn () => $fake->assertVerifiedFor($ada))->toThrow(ExpectationFailedException::class);
+    post('/vault/multi-factor-authentication/challenge', ['provider' => 'riddle', 'code' => '0000'])->assertSessionHasErrors('code');
+    post('/vault/multi-factor-authentication/challenge', ['provider' => 'riddle', 'code' => '2468'])->assertRedirect('/vault');
+    $fake->assertVerifiedFor($ada);
+});
+
+it('has a user confirm their password before the test', function () {
+    /** @var VaultTestCase $this */
+    actingAs($ada = Keeper::join());
+    postJson('/vault/multi-factor-authentication/riddle/actions/learn-riddle')->assertStatus(423);
+    $this->withPasswordConfirmed($ada)->post('/vault/multi-factor-authentication/riddle/actions/learn-riddle', [], ['Referer' => 'http://localhost/vault/profile'])->assertRedirect('/vault/profile');
 });
 
 describe('passkeys', function () {

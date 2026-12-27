@@ -32,13 +32,13 @@ func (AuthEmailVerificationPrompt) Component() string {
 
 // AuthLogin is the props of the login page, Halogen/Auth/Login.
 type AuthLogin struct {
-	Form                    schema.Form                  `json:"form"`
+	Form                    *schema.Form                 `json:"form,omitzero"`
 	IconNodes               *inertia.Prop                `json:"iconNodes,omitzero"`
 	PasskeyLoginURL         schema.Nullable[string]      `json:"passkeyLoginUrl,omitzero"`
 	RegistrationURL         schema.Nullable[string]      `json:"registrationUrl,omitzero"`
 	RequestPasswordResetURL schema.Nullable[string]      `json:"requestPasswordResetUrl,omitzero"`
 	SocialProviders         []schema.SocialLoginProvider `json:"socialProviders,omitzero"`
-	URL                     string                       `json:"url"`
+	URL                     *string                      `json:"url,omitzero"`
 }
 
 // Component returns the page's Inertia component.

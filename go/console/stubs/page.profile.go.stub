@@ -9,6 +9,7 @@ import (
 	"go.laravel.com/web"
 
 	"halogenhq.dev/halogen"
+	"halogenhq.dev/halogen/accounts"
 	"halogenhq.dev/halogen/form"
 
 	"{{.Module}}/models"
@@ -45,18 +46,19 @@ func {{.Page}}() *halogen.Page[Profile, models.User] {
 		SubmitFunc(func(ctx context.Context, user *models.User, profile Profile) (*halogen.Notification, error) {
 			values := db.Values{"name": profile.Name}
 			if profile.Email != user.Email {
-				// The panel checks a current password that the form sends
-				// against the user's, against the budget of guesses that its
-				// password update shares.
-				if profile.CurrentPassword == nil || *profile.CurrentPassword == "" {
-					return nil, invalid("current_password", "The current password field is required.")
+				// The form's current password confirms the change. A user who
+				// has none confirms it on the panel's own page.
+				if err := accounts.RequirePasswordConfirmation(ctx); err != nil {
+					return nil, err
 				}
 				taken, err := model.Query[models.User]().WhereEq("email", profile.Email).Exists(ctx)
 				if err != nil {
 					return nil, err
 				}
 				if taken {
-					return nil, invalid("email", "The email has already been taken.")
+					var fields validation.Errors
+					fields.Add("email", "The email has already been taken.")
+					return nil, &web.InputError{Fields: fields}
 				}
 				// A new address is unverified until its owner opens the link
 				// that the panel sends it.
@@ -65,13 +67,4 @@ func {{.Page}}() *halogen.Page[Profile, models.User] {
 
 			return nil, model.Update(ctx, user, values)
 		})
-}
-
-// invalid returns the error of the field whose input fails with message,
-// which the page shows under the field.
-func invalid(field, message string) error {
-	var fields validation.Errors
-	fields.Add(field, message)
-
-	return &web.InputError{Fields: fields}
 }

@@ -325,7 +325,7 @@ final readonly class ProgramActions
     {
         $own = $action->own();
         $fields = $this->form->fields($resource, $action);
-        if ($own?->isPasswordConfirmed || array_any($fields, RecordForm::isCurrentPassword(...))) {
+        if ($own?->isPasswordConfirmed || array_any($action->fields, RecordForm::isCurrentPassword(...))) {
             throw new HttpException(423, 'This action asks for the user\'s password, which only the panel\'s pages take: run it there.');
         }
         if ($own?->isDownload) {

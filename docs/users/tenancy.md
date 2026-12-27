@@ -207,7 +207,7 @@ It doesn't work for records that belong to a store through a parent, and the pan
 
 A queued action, an import or an export remembers the store it was started from. So does a job that your own code dispatches from a page.
 
-:rust[A command or a scheduled task has no store. A query on your model returns the records of every store, so filter it yourself:]:go[A command or a scheduled task has no store. Enter each store using the panel's `InTenant` method, and pass on the context that it returns:]:php[A command or a scheduled task has no store. Enter each store using the `run` method of `CurrentTenant`. It takes the panel's ID, the store and your code:]
+:rust[A command or a scheduled task has no store. Enter each store using the panel's `in_tenant` method:]:go[A command or a scheduled task has no store. Enter each store using the panel's `InTenant` method, and pass on the context that it returns:]:php[A command or a scheduled task has no store. Enter each store using the `run` method of `CurrentTenant`. It takes the panel's ID, the store and your code:]
 
 ::include[../../rust/examples/shop/docs/users-and-access/src/tenancy.rs#users-and-access/tenancy/outside-a-request]{meta='title="src/console/coupon_counts.rs"'}
 
@@ -220,6 +220,10 @@ A query on your model isn't limited to the current store, also inside the panel.
 :::
 
 :::rust
+`halogen::panel` returns the first panel of these users. If the stores belong to another one, get it by its ID, as in `laravel::resolve::<Panel<User, Warehouse>>().await?`.
+
+Enter one store after the other. `in_tenant` fails if your code is in a store already, also in one that you entered at the same time. Wait for each task that you spawn inside it, because the task shares the store.
+
 In a test, you may enter a store with `.tenant(&store).scope(async || ..)`.
 :::
 
@@ -237,7 +241,7 @@ These belong to the panel:
 | Address | `tenant_slug_attribute`, `tenant_route_prefix` | `TenantSlugAttribute`, `TenantRoutePrefix` | `tenant`, `tenantRoutePrefix` | Choose the column and the word in the address. |
 | Ask | `has_tenancy`, `tenant_model` | `Info` |  | Tell whether a panel has tenants, and of which model. |
 | Middleware | `tenant_middleware` | `TenantMiddleware` | `tenantMiddleware` | Run code once the tenant is known. |
-| Outside a request |  | `InTenant` | `CurrentTenant::run` | Enter a tenant from a command. |
+| Outside a request | `in_tenant` | `InTenant` | `CurrentTenant::run` | Enter a tenant from a command. |
 
 These belong to your models:
 

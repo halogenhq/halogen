@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Halogen\Tests;
 
 use Halogen\HalogenServiceProvider;
+use Halogen\Tests\Fixtures\Harbour\BeaconPanelProvider;
 use Halogen\Tests\Fixtures\Harbour\HarbourPanelProvider;
 use Halogen\Tests\Fixtures\Harbour\PierPanelProvider;
 use Halogen\Tests\Fixtures\Harbour\ProfilePage;
@@ -40,6 +41,6 @@ abstract class HarbourTestCase extends PanelTestCase
 
     protected function getPackageProviders($app): array
     {
-        return [ServiceProvider::class, SocialiteServiceProvider::class, HalogenServiceProvider::class, AppServiceProvider::class, HarbourPanelProvider::class, PierPanelProvider::class];
+        return [ServiceProvider::class, SocialiteServiceProvider::class, HalogenServiceProvider::class, AppServiceProvider::class, HarbourPanelProvider::class, PierPanelProvider::class, BeaconPanelProvider::class];
     }
 }

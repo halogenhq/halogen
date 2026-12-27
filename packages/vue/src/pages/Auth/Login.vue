@@ -62,9 +62,10 @@ const {
 const t = useTranslator();
 const panel = usePanel();
 const passkeys = computed(() => !!passkeyLoginUrl && isPasskeySupported());
+const hasButtons = computed(() => passkeys.value || socialProviders.length > 0);
 // The login field's autofill offers the user's passkeys too.
 const components = computed(() => {
-    const shown = withoutRequiredMarks(form.components);
+    const shown = withoutRequiredMarks(form?.components ?? []);
     return passkeys.value
         ? shown.map((component) =>
               component.component === 'TextInput' && 'name' in component && component.name === panel.value.loginField
@@ -73,7 +74,7 @@ const components = computed(() => {
           )
         : shown;
 });
-const onLabel = computed(() => form.components.some(hasRoomForLink));
+const onLabel = computed(() => !!form?.components.some(hasRoomForLink));
 const labelLinks = computed(() => {
     const href = requestPasswordResetUrl;
     return onLabel.value && href
@@ -85,7 +86,7 @@ const processing = useFormSelector(store, (form) => form.processing);
 useWhileMounted(() => clearLoginError(store, panel.value.loginField));
 const focused = ref<string>();
 
-const submit = () => store.submit('post', url, { onSuccess: () => router.flushAll() });
+const submit = () => url && store.submit('post', url, { onSuccess: () => router.flushAll() });
 const remembers = () => store.getSnapshot().values.remember === true;
 
 // Before the fields mount, whose autofocus would take the focus from the plain form's field.
@@ -109,7 +110,7 @@ onMounted(() => {
 
 <template>
     <RenderHook hook="loginFormBefore" />
-    <form novalidate @submit.prevent="submit">
+    <form v-if="form && url" novalidate @submit.prevent="submit">
         <FieldGroup>
             <FormRenderer
                 :store="store"
@@ -124,10 +125,16 @@ onMounted(() => {
             </AuthLink>
         </FieldGroup>
     </form>
-    <template v-if="passkeys || socialProviders.length > 0">
-        <FieldSeparator :class="ON_CARD">{{ t('auth.login.or') }}</FieldSeparator>
+    <FieldDescription v-else-if="!hasButtons">{{ t('auth.login.unavailable') }}</FieldDescription>
+    <template v-if="hasButtons">
+        <FieldSeparator v-if="form" :class="ON_CARD">{{ t('auth.login.or') }}</FieldSeparator>
         <div class="flex flex-col gap-2">
-            <PasskeyLogin v-if="passkeys && passkeyLoginUrl" :url="passkeyLoginUrl" :remembers="remembers" />
+            <PasskeyLogin
+                v-if="passkeys && passkeyLoginUrl"
+                :url="passkeyLoginUrl"
+                :remembers="remembers"
+                :has-field="!!form"
+            />
             <Button v-for="provider in socialProviders" :key="provider.name" variant="outline" :class="WRAPS">
                 <template #render="{ props, children }">
                     <a :href="provider.url" v-bind="props"><component :is="children" /></a>

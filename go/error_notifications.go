@@ -10,6 +10,7 @@ import (
 	"go.laravel.com/web"
 
 	"halogenhq.dev/halogen/i18n"
+	"halogenhq.dev/halogen/internal/accountsession"
 	"halogenhq.dev/halogen/schema"
 )
 
@@ -70,10 +71,13 @@ func (n errorNotifications) worded(ctx context.Context) map[string]schema.ErrorN
 
 // A server's error is reported, and its toast tells its message only under APP_DEBUG.
 func (p *panel) failure(r *web.Request, err error) *web.Response {
-	if p.errorNotifications.disabled {
+	status := web.StatusOf(err)
+	// The account scope sends a refusal with a destination to the confirm page.
+	scope := accountsession.From(r)
+	confirms := status == http.StatusLocked && scope != nil && scope.Destination != ""
+	if p.errorNotifications.disabled || confirms {
 		return web.Fail(err)
 	}
-	status := web.StatusOf(err)
 	if status == http.StatusForbidden {
 		noteDenial(r)
 	}

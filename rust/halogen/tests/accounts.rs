@@ -14,9 +14,11 @@ use halogen::events::{
     AuthorizationDenied, Lockout, LoggedIn, LoginFailed, LoginFailure, PasswordConfirmationFailed, PasswordConfirmed,
     PasswordResetRequested,
 };
+use halogen::form::{Form, TextInput, field};
+use halogen::i18n::Label;
 use halogen::testing::assert_security_event;
 use halogen::testing::prelude::*;
-use halogen::{Action, ActionDefinition, ActionResult, MenuItem, Panel, PanelId};
+use halogen::{Action, ActionDefinition, ActionResult, Input, MenuItem, Page, Panel, PanelId, PanelPage};
 use laravel::auth::{
     Access, Auth, Authenticatable, ResetPasswordEmail, TwoFactor, TwoFactorAuthenticatable, TwoFactorCredentials,
     TwoFactorUpdate, UserProvider, events as laravel_events, social,
@@ -31,7 +33,7 @@ use laravel::session::Session;
 use laravel::testing::prelude::*;
 use laravel::testing::{TestRequest, TestResponse};
 use laravel::{cache, event, mail, task};
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 
 pub mod support;
 
@@ -928,4 +930,169 @@ async fn an_inertia_login_loads_the_applications_challenge_page_whole(app: Appli
             .header("x-inertia-location")
             .is_some_and(|url| url.ends_with("/two-factor-challenge"))
     );
+}
+
+/// Those who log in with GitHub alone, and a profile.
+fn passwordless() -> Application {
+    configure(
+        Panel::new(Member::is_staff)
+            .renderer::<Fixture>()
+            .timebox(1.millisecond())
+            .password_confirmation(15.minutes())
+            .user_menu_items([MenuItem::action::<LogOutOtherDevices>()])
+            .profile::<Account>()
+            .social_login([Provider::github()])
+            .without_password_login(),
+    )
+    .with_envs([("GITHUB_CLIENT_ID", "the-client"), ("GITHUB_CLIENT_SECRET", "a-secret")])
+    .create()
+}
+
+#[derive(Input, Serialize, Deserialize)]
+struct Contact {
+    email: String,
+    #[serde(default, skip_serializing)]
+    current_password: Option<String>,
+}
+
+struct Account;
+
+impl PanelPage for Account {
+    type User = Member;
+    const SLUG: &'static str = "profile";
+
+    fn title() -> Label {
+        "Profile".into()
+    }
+}
+
+impl Page for Account {
+    type Data = Contact;
+
+    const HAS_SUBMIT: bool = true;
+
+    async fn authorize(_member: &Member) -> laravel::Result<Access> {
+        Ok(Access::allow())
+    }
+
+    fn components(form: Form<Contact>) -> Form<Contact> {
+        form.components((
+            TextInput::new(Contact::email).required(),
+            TextInput::new(Contact::current_password)
+                .password()
+                .current_password()
+                .required_when(field(Contact::email).eq("ada@example.com").not()),
+        ))
+    }
+
+    async fn mount(member: &Member) -> laravel::Result<Option<Contact>> {
+        Ok(Some(Contact {
+            email: member.email.clone(),
+            current_password: None,
+        }))
+    }
+
+    async fn submit(_member: &Member, contact: Contact) -> laravel::Result<ActionResult> {
+        assert_eq!(contact.current_password, None);
+        Ok(ActionResult::none())
+    }
+}
+
+async fn by_github(app: &Application, id: &str) -> TestResponse {
+    let _social = social::fake().with(social::Provider::GITHUB, social::User::fake(id));
+    app.get("/admin/auth/github/callback").await
+}
+
+#[laravel::test(app = passwordless)]
+async fn a_panel_without_a_password_login_takes_no_password(app: Application) {
+    app.get("/admin/login")
+        .await
+        .assert_halogen()
+        .missing("form")
+        .missing("url")
+        .equals("socialProviders.0.name", "github");
+    // A guest's JSON gets the `401` of a page whose session ended at each address that guests have no route for.
+    let refused = login(&app, "ada", "password").await;
+    refused.assert_status(401);
+    let nowhere = app.post("/admin/nowhere").json(json!({})).await;
+    assert_eq!((nowhere.status(), nowhere.text()), (refused.status(), refused.text()));
+    app.get("/admin")
+        .with_cookies_from(&refused)
+        .await
+        .assert_redirect_to("/admin/login");
+
+    let logged_in = by_github(&app, "1").await;
+    logged_in.assert_redirect_to("/admin");
+    app.get("/admin/profile")
+        .with_cookies_from(&logged_in)
+        .await
+        .assert_halogen()
+        .equals("withoutPasswordLogin", true);
+    let unrouted = login(&app, "ada", "password").with_cookies_from(&logged_in).await;
+    assert!(
+        [404, 405].contains(&unrouted.status().as_u16()),
+        "{}",
+        unrouted.status()
+    );
+    let changed = app
+        .put("/admin/password")
+        .with_cookies_from(&logged_in)
+        .json(json!({
+            "current_password": "password",
+            "password": "another-password",
+            "password_confirmation": "another-password",
+        }))
+        .await;
+    assert!([404, 405].contains(&changed.status().as_u16()), "{}", changed.status());
+}
+
+#[laravel::test(app = passwordless)]
+async fn a_panel_without_a_password_login_confirms_what_a_form_asks_the_password_for(app: Application) {
+    app.freeze_time();
+    let logged_in = by_github(&app, "1").await;
+    let page = app.get("/admin/profile").with_cookies_from(&logged_in).await;
+    assert!(!page.text().contains("current_password"));
+    let save = |input: serde_json::Value| app.patch("/admin/profile").with_cookies_from(&logged_in).json(input);
+    save(json!({ "email": "new@example.com" })).await.assert_redirect();
+
+    app.travel(15.minutes());
+    for input in [
+        json!({ "email": "new@example.com" }),
+        json!({ "email": "new@example.com", "current_password": "" }),
+        json!({ "email": "new@example.com", "current_password": "password" }),
+    ] {
+        save(input).await.assert_status(423);
+    }
+    save(json!({ "email": "ada@example.com" })).await.assert_redirect();
+    save(json!({ "email": "new@example.com" }))
+        .header("precognition", "true")
+        .await
+        .assert_status(204);
+    save(json!({ "email": "new@example.com" }))
+        .header("x-inertia", "true")
+        .await
+        .assert_redirect_to("/admin/confirm-password");
+}
+
+#[laravel::test(app = passwordless)]
+async fn a_panel_without_a_password_login_confirms_by_another(app: Application) {
+    app.freeze_time();
+    // ada has a password, which the panel ignores.
+    let logged_in = by_github(&app, "1").await;
+    log_out_other_devices(&app, &logged_in).await.assert_redirect();
+    app.travel(15.minutes());
+    log_out_other_devices(&app, &logged_in).await.assert_status(423);
+    app.get("/admin/confirm-password")
+        .with_cookies_from(&logged_in)
+        .await
+        .assert_halogen()
+        .equals("hasPassword", false);
+    for password in ["password", ""] {
+        app.post("/admin/confirm-password")
+            .with_cookies_from(&logged_in)
+            .json(json!({ "password": password }))
+            .await
+            .assert_invalid(&["password"]);
+    }
+    log_out_other_devices(&app, &logged_in).await.assert_status(423);
 }

@@ -32,7 +32,8 @@
         */}}
         <style nonce="{{cspNonce}}">
             #app:not(:empty) ~ [data-halogen-shell] { display: none; }
-            [data-halogen-shell] { display: flex; min-height: 100svh; background: var(--background); color: var(--foreground); }
+            :where([data-halogen-shell]) { background: var(--background); }
+            [data-halogen-shell] { display: flex; min-height: 100svh; color: var(--foreground); }
             [data-halogen-shell] .bar { border-radius: var(--radius); background: var(--muted); animation: halogen-shell-pulse 1.6s ease-in-out infinite; }
             [data-halogen-shell="app"]:has(.sidebar) { background: var(--sidebar); }
             [data-halogen-shell="app"] .sidebar { display: var(--shell-docked, none); flex-direction: column; flex: none; box-sizing: border-box; width: var(--shell-width, 16rem); padding: 0.5rem; color: var(--sidebar-foreground); font-size: 0.875rem; }
@@ -65,7 +66,7 @@
             [data-halogen-shell="auth"] button { height: 2.5rem; border: 0; border-radius: var(--radius); background: var(--primary); color: var(--primary-foreground); font: inherit; font-weight: 500; cursor: pointer; }
             @media (min-width: 40rem) { [data-breakpoint="sm"] { --shell-docked: flex; --shell-inset: 0.5rem; --shell-radius: calc(var(--radius) * 1.4); } }
             @media (min-width: 40rem) { [data-halogen-shell="app"] .content { gap: 1.5rem; padding: 1.5rem; } [data-halogen-shell="app"] .title { height: 2.25rem; } }
-            @media (min-width: 40rem) { [data-halogen-shell="auth"] { background: var(--sidebar); padding: calc(13svh + 3.5rem) 1.5rem 1.5rem; } [data-halogen-shell="auth"] .card { padding: 1.5rem; border-radius: calc(var(--radius) * 1.4); background: var(--card); box-shadow: 0 0 0 1px color-mix(in oklab, var(--foreground) 10%, transparent); } }
+            @media (min-width: 40rem) { :where([data-halogen-shell="auth"]) { background: var(--sidebar); } [data-halogen-shell="auth"] { padding: calc(13svh + 3.5rem) 1.5rem 1.5rem; } [data-halogen-shell="auth"] .card { padding: 1.5rem; border-radius: calc(var(--radius) * 1.4); background: var(--card); box-shadow: 0 0 0 1px color-mix(in oklab, var(--foreground) 10%, transparent); } }
             @media (pointer: coarse) { [data-halogen-shell="auth"] :is(input:not([type="checkbox"]), button) { height: 2.75rem; } }
             @media (min-width: 48rem) { [data-breakpoint="md"] { --shell-docked: flex; --shell-inset: 0.5rem; --shell-radius: calc(var(--radius) * 1.4); } }
             @media (min-width: 64rem) { [data-breakpoint="lg"] { --shell-docked: flex; --shell-inset: 0.5rem; --shell-radius: calc(var(--radius) * 1.4); } }
@@ -123,7 +124,7 @@
             errors back once the bundle runs.
         */}}
         {{- with $shell.Login}}
-        <div data-halogen-shell="auth">
+        <div data-halogen-shell="auth" data-halogen-auth-page>
             <form class="card" method="post" action="{{.URL}}" data-halogen-login>
                 {{csrfField}}
                 <h1>{{.Title}}</h1>
@@ -145,7 +146,7 @@
         </div>
         {{- end}}
         {{- else if eq $shell.Kind "auth"}}
-        <div data-halogen-shell="auth" aria-hidden="true">
+        <div data-halogen-shell="auth" data-halogen-auth-page aria-hidden="true">
             <div class="card">
                 <div class="bar" style="height: 2rem; width: 60%"></div>
                 <div class="bar" style="height: 2.5rem"></div>

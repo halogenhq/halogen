@@ -46,7 +46,7 @@ final readonly class ConfirmPasswordController
         $props = [
             ...$this->factors->ask($request, $user)->props($this->confirmation->url()),
             'cancelUrl' => $this->confirmation->returnUrl($request),
-            'hasPassword' => (string) $user->getAuthPassword() !== '',
+            'hasPassword' => $this->confirmation->hasPassword($user),
             'hasRecovery' => $this->factors->hasRecovery($user),
         ];
 
@@ -71,7 +71,7 @@ final readonly class ConfirmPasswordController
             $throttle->hit('confirm-password-network', $network, $this->panel->loginRateLimit),
         ];
         AccountThrottle::refuse($field, max($waits));
-        if ($answer === null ? ! self::isPassword($request->input('password'), $user, $hasher) : ! $this->factors->verify($request, $user, $answer)) {
+        if ($answer === null ? ! $this->isPassword($request->input('password'), $user, $hasher) : ! $this->factors->verify($request, $user, $answer)) {
             Dispatch::event(new PasswordConfirmationFailed($this->panel->id, $id, $request->ip()));
             throw ValidationException::withMessages([$field => Catalog::current()->message($answer?->message() ?? 'auth.password_confirmation.invalid')]);
         }
@@ -103,8 +103,8 @@ final readonly class ConfirmPasswordController
         return redirect()->back(fallback: $this->confirmation->url());
     }
 
-    private static function isPassword(#[SensitiveParameter] mixed $password, Authenticatable $user, Hasher $hasher): bool
+    private function isPassword(#[SensitiveParameter] mixed $password, Authenticatable $user, Hasher $hasher): bool
     {
-        return is_string($password) && $password !== '' && $hasher->check($password, (string) $user->getAuthPassword());
+        return is_string($password) && $password !== '' && $this->confirmation->hasPassword($user) && $hasher->check($password, (string) $user->getAuthPassword());
     }
 }
