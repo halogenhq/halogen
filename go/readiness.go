@@ -6,7 +6,7 @@ import (
 	"sync"
 	"time"
 
-	"go.laravel.com"
+	laravel "go.laravel.com"
 	"go.laravel.com/date"
 	"go.laravel.com/routing"
 	"go.laravel.com/web"
