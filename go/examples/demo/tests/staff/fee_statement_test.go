@@ -2,9 +2,12 @@ package staff
 
 import (
 	"net/http"
+	"path"
 	"strconv"
+	"strings"
 	"testing"
 
+	"go.laravel.com/cache"
 	"go.laravel.com/model"
 
 	"halogenhq.dev/halogen/halogentest"
@@ -29,6 +32,11 @@ func TestAnAdminDownloadsAFreelancersFeeStatementOnceFromTheirRow(t *testing.T) 
 	link := halogentest.CallAction(admin.From("/admin/forge/staff").WithoutRedirects(), record, "download-fee-statement", nil).
 		AssertStatus(http.StatusFound).
 		Header.Get("Location")
+
+	token, _, _ := strings.Cut(path.Base(link), "?")
+	if kept, ok, err := cache.Get[string](ctx, "halogen.actions.download:"+token); err != nil || !ok || strings.Contains(kept, "fee-statement") {
+		t.Errorf("the run waits as %q, %v", kept, err)
+	}
 
 	// The editor, who sees no fee, can't follow the admin's link either.
 	editor := tests.As(t, client, models.RoleEditor)

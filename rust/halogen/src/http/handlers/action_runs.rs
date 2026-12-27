@@ -2,7 +2,7 @@ use std::sync::Arc;
 
 use laravel::inertia;
 use laravel::prelude::*;
-use laravel::{cache, url};
+use laravel::{cache, crypt, url};
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 
@@ -84,7 +84,7 @@ async fn run<U: PanelUser, I: PanelId>(
                     version,
                 };
                 let lifetime = DOWNLOAD_LIFETIME_MINUTES.minutes();
-                cache::put(&download_key(&token), pending, lifetime).await?;
+                cache::put(&download_key(&token), crypt::encrypt(&pending)?, lifetime).await?;
                 let params = crate::tenancy::with_tenant([("resource", slug), ("token", token)]);
                 let link = url::temporary_signed_route(downloads::show::<U, I>, lifetime, params)?;
                 Ok(inertia::location(link)?.into_response())
@@ -171,8 +171,8 @@ pub(crate) mod downloads {
     use crate::action::run::RunInput;
     use crate::tenancy::Segments;
     use crate::{PanelId, PanelUser};
-    use laravel::cache;
     use laravel::prelude::*;
+    use laravel::{cache, crypt};
 
     use super::{PendingDownload, download_key};
     use crate::Panel;
@@ -187,8 +187,9 @@ pub(crate) mod downloads {
     ) -> laravel::Result<Response> {
         let key = download_key(&token);
         // Of visits at the same time, only the one whose delete removes the entry goes on.
-        let pending = cache::get::<PendingDownload>(&key)
+        let pending = cache::get::<String>(&key)
             .await?
+            .and_then(|sealed| crypt::decrypt::<PendingDownload>(&sealed).ok())
             .filter(|pending| pending.owner == owner(&user) && pending.resource == slug)
             .ok_or_else(|| laravel::abort(404))?;
         if !cache::forget(&key).await? {

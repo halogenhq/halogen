@@ -16,6 +16,7 @@ import (
 
 	"go.laravel.com/auth"
 	"go.laravel.com/cache"
+	"go.laravel.com/crypt"
 	"go.laravel.com/db"
 	"go.laravel.com/inertia"
 	"go.laravel.com/model"
@@ -467,7 +468,11 @@ func (pg *resourcePages) pendDownload(r *web.Request, run actionRun, key string)
 	token := str.Random(40)
 	slug := pg.resource.Labels().Slug
 	pending := pendingDownload{Owner: auth.ID(r), Resource: slug, Key: key, Action: run.action.Schema.Name, Input: input, Version: run.version}
-	if err := cache.Put(r, downloadKey(token), pending, downloadLifetime); err != nil {
+	sealed, err := crypt.Encrypt(r, pending)
+	if err == nil {
+		err = cache.Put(r, downloadKey(token), sealed, downloadLifetime)
+	}
+	if err != nil {
 		return web.Fail(err)
 	}
 	location, err := urls.TemporarySignedRoute(r, pg.routeName("action-downloads"), downloadLifetime, pg.routeParams(r, "record", key, "downloads", "action-downloads", "token", token)...)
@@ -484,11 +489,13 @@ func (pg *resourcePages) actionDownload(r *web.Request) *web.Response {
 		return web.Abort(http.StatusForbidden)
 	}
 	key := downloadKey(r.PathValue("token"))
-	pending, ok, err := cache.Get[pendingDownload](r, key)
-	switch {
-	case err != nil:
+	sealed, _, err := cache.Get[string](r, key)
+	if err != nil {
 		return web.Fail(err)
-	case !ok || pending.Owner != auth.ID(r) || pending.Resource != pg.resource.Labels().Slug || pending.Key != r.PathValue("record"):
+	}
+	pending, err := crypt.Decrypt[pendingDownload](r, sealed)
+	switch {
+	case err != nil || pending.Owner != auth.ID(r) || pending.Resource != pg.resource.Labels().Slug || pending.Key != r.PathValue("record"):
 		return web.Abort(http.StatusNotFound)
 	}
 	if err := claimOnce(r, key, downloadLifetime); err != nil {

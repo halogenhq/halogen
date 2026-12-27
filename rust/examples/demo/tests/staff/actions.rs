@@ -9,6 +9,7 @@ use app::models::{Post, Role, User};
 use halogen::events::MASKED;
 use halogen::testing::prelude::*;
 use halogen::testing::{ActivityEvent, AssertableHalogenPage};
+use laravel::cache;
 use laravel::model::create;
 use laravel::testing::prelude::*;
 use serde_json::Value;
@@ -185,6 +186,14 @@ async fn an_admin_downloads_a_writers_fee_statement_through_a_one_time_link(app:
         link.contains("/admin/forge/staff/action-downloads/") && link.contains("signature="),
         "{link}"
     );
+    let token = link
+        .split(['/', '?'])
+        .find(|part| part.len() == 26)
+        .expect("the link's token");
+    let kept: String = cache::get(&format!("halogen.actions.download:{token}"))
+        .await?
+        .expect("the run that waits");
+    assert!(!kept.contains("fee-statement"), "{kept}");
 
     app.get(link.as_str())
         .acting_as_past_challenge(&editor)
