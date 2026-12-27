@@ -458,6 +458,10 @@ describe('the window of existing files', () => {
         fireEvent.click(dialog.getByRole('checkbox', { name: /^Logo/ }));
         expect(add.disabled).toBe(true);
         expect(dialog.getByRole('status').textContent).toBe('Choose up to 1 file.');
+        fireEvent.click(dialog.getByRole('checkbox', { name: /^Logo/ }));
+        fireEvent.click(add);
+        expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Choose existing files' }).disabled).toBe(true);
+        expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Remove Venue hall' }));
     });
 
     it('offers no window once the collection is full', () => {

@@ -337,9 +337,15 @@ class MediaUpload extends HTMLElement {
             search,
             translate: (key, replacements) => this.#t(key, replacements),
             onAdd: (options) => this.#copy(options),
-            onClose: () => (this.#window = undefined),
+            onClose: () => this.#closed(),
         });
         this.#window.open(/** @type {HTMLDivElement} */ (this.#root));
+    }
+
+    // The button that opened the window is off once the files that it added fill the collection.
+    #closed() {
+        this.#window = undefined;
+        if (document.activeElement === document.body) this.#entries.at(-1)?.parts?.remove.focus();
     }
 
     /** @param {SelectOption[]} options */

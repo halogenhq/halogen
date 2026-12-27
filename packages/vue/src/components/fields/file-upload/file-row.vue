@@ -2,6 +2,7 @@
 import type { FileUpload } from '@halogenhq/core';
 import { ArrowDownIcon, ArrowUpIcon, XIcon } from '@lucide/vue';
 import { computed } from 'vue';
+import ItemButton from '@/components/fields/item-button.vue';
 import { SortableHandle, SortableItem } from '@/components/fields/sortable';
 import type { FileOpeners } from '@/components/files/use-file-viewer';
 import { Button } from '@/components/patterns/button';
@@ -36,33 +37,28 @@ const moves = computed(() => !!instructions && component.reorderableWithButtons)
             <template v-if="instructions" #handle>
                 <SortableHandle :value="item.value" :label="item.label" :instructions="instructions" />
             </template>
-            <Button
-                v-if="moves"
-                type="button"
-                variant="ghost"
-                size="icon-sm"
-                :disabled="isFirst"
-                :aria-label="t('forms.fields.file_upload.move_up', label)"
-                @click="emit('move', -1)"
-            >
-                <ArrowUpIcon aria-hidden="true" />
-            </Button>
-            <Button
-                v-if="moves"
-                type="button"
-                variant="ghost"
-                size="icon-sm"
-                :disabled="isLast"
-                :aria-label="t('forms.fields.file_upload.move_down', label)"
-                @click="emit('move', 1)"
-            >
-                <ArrowDownIcon aria-hidden="true" />
-            </Button>
+            <template v-if="moves">
+                <ItemButton
+                    :label="t('forms.fields.file_upload.move_up', label)"
+                    :disabled="isFirst"
+                    @click="emit('move', -1)"
+                >
+                    <ArrowUpIcon aria-hidden="true" />
+                </ItemButton>
+                <ItemButton
+                    :label="t('forms.fields.file_upload.move_down', label)"
+                    :disabled="isLast"
+                    @click="emit('move', 1)"
+                >
+                    <ArrowDownIcon aria-hidden="true" />
+                </ItemButton>
+            </template>
             <Button
                 v-if="removable"
                 type="button"
                 variant="ghost"
                 size="icon-sm"
+                data-file-remove=""
                 :aria-label="t('forms.fields.file_upload.remove', label)"
                 @click="emit('remove')"
             >

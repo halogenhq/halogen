@@ -109,3 +109,19 @@ export function createUploadQueue(limit: number = Infinity): <T>(task: () => Pro
         }
     };
 }
+
+// Call it before a change to the files of the field whose browse button has `id`, and what it returns once the change is
+// drawn: as the change takes the focused control away, the next file's Remove takes the focus, the one before it, or the
+// browse button.
+export function holdFileFocus(id: string): () => void {
+    const held = document.activeElement;
+    const field = held?.closest('[data-slot="field"]');
+    const removes = () => [...(field?.querySelectorAll<HTMLElement>('[data-file-remove]') ?? [])];
+    const at = removes().findIndex((remove) => remove === held);
+    return () => {
+        if (!field || held?.isConnected || document.activeElement !== document.body) return;
+        const left = removes();
+        const next = at < 0 ? undefined : (left[at] ?? left[at - 1]);
+        (next ?? document.getElementById(id) ?? left.at(-1))?.focus();
+    };
+}

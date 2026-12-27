@@ -59,6 +59,71 @@ describe('FileUploadField', () => {
         ]);
     });
 
+    it('keeps the focus in the field as its files come and go', async () => {
+        const { release } = serve();
+        controlled(['a.pdf', 'b.pdf'], (props) =>
+            h(FileUploadField, {
+                component: { ...base, name: 'slides', multiple: true, maxFiles: 1 },
+                target: { resource: 'meetups' },
+                ...props,
+            }),
+        );
+        const button = (name: string) => screen.getByRole('button', { name });
+        for (const [removed, next] of [
+            ['Remove a.pdf', 'Remove b.pdf'],
+            ['Remove b.pdf', 'Title'],
+        ]) {
+            button(removed).focus();
+            await fireEvent.click(button(removed));
+            await waitFor(() => expect(document.activeElement).toBe(button(next)));
+        }
+        await choose(pdf('deck.pdf'));
+        await waitFor(() => expect(document.activeElement).toBe(button('Remove deck.pdf')));
+        await release();
+        await waitFor(() => expect(document.activeElement).toBe(button('Remove deck.pdf')));
+    });
+
+    it("moves a grid's file along its row by the arrow keys", async () => {
+        const { onChange } = controlled(['a.pdf', 'b.pdf'], (props) =>
+            h(FileUploadField, {
+                component: { ...base, name: 'slides', multiple: true, reorderable: true, panelLayout: 'grid' },
+                target: { resource: 'meetups' },
+                ...props,
+            }),
+        );
+        const handle = screen.getByRole('button', { name: 'Reorder a.pdf' });
+        handle.focus();
+        for (const key of [' ', 'ArrowRight', ' ']) await fireEvent.keyDown(document.activeElement!, { key });
+        expect(onChange).toHaveBeenLastCalledWith(['b.pdf', 'a.pdf']);
+    });
+
+    it('keeps the focus on the button that moves a file, at the end of the list too', async () => {
+        const { onChange } = controlled(['a.pdf', 'b.pdf'], (props) =>
+            h(FileUploadField, {
+                component: {
+                    ...base,
+                    name: 'slides',
+                    multiple: true,
+                    reorderable: true,
+                    reorderableWithButtons: true,
+                },
+                target: { resource: 'meetups' },
+                ...props,
+            }),
+        );
+        for (const [name, order] of [
+            ['Move a.pdf down', ['b.pdf', 'a.pdf']],
+            ['Move a.pdf up', ['a.pdf', 'b.pdf']],
+        ] as const) {
+            const button = screen.getByRole('button', { name });
+            button.focus();
+            await fireEvent.click(button);
+            expect(onChange).toHaveBeenLastCalledWith(order);
+            await waitFor(() => expect(document.activeElement).toBe(screen.getByRole('button', { name })));
+            expect(button.getAttribute('aria-disabled')).toBe('true');
+        }
+    });
+
     it('takes no file without a target, as a form that has nothing to upload for', () => {
         controlled(['a.pdf'], (props) =>
             h(FileUploadField, { component: { ...base, name: 'gallery', multiple: true }, ...props }),
