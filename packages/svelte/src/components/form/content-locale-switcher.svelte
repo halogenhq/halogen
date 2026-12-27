@@ -51,7 +51,10 @@
                         {#if marks[index] === 'errors'}
                             <CircleAlertIcon aria-hidden="true" class="text-destructive" />
                         {:else if marks[index] === 'missing'}
-                            <span aria-hidden="true" class="size-1.5 rounded-full bg-muted-foreground"></span>
+                            <span
+                                aria-hidden="true"
+                                class="size-1.5 rounded-full bg-muted-foreground forced-colors:bg-[CanvasText]"
+                            ></span>
                         {/if}
                     </Segment>
                 {/snippet}

@@ -181,11 +181,54 @@
     }
 }
 
-/* Forced colours drop every fill, so there an outline inside the border marks a pressed toggle and a current item. */
+/*
+ * Forced colours drop every shadow and every fill but a system colour. So an outline marks what a ring or a fill marks
+ * elsewhere, what a control fills takes the text's colour, and a colour that is itself the value stays.
+ */
 @media (forced-colors: active) {
+    /* Tailwind's utility draws the outline here at all times, on every item of a menu and of the sidebar. */
+    .outline-hidden {
+        outline: none;
+    }
+
+    [data-slot$='-content']:is([data-side], [role='dialog'], [role='alertdialog']) {
+        outline: 1px solid;
+    }
+
     [data-slot='toggle'][data-pressed],
-    [data-sidebar^='menu-'][data-active] {
+    [data-slot='tabs-tab'][data-selected],
+    [data-sidebar^='menu-'][data-active],
+    nav a[aria-current] {
         outline: 2px solid;
         outline-offset: -4px;
+    }
+
+    [data-highlighted],
+    [data-slot='calendar-day'][data-selected] {
+        outline: 2px solid Highlight;
+        outline-offset: -2px;
+    }
+
+    :focus-visible:not([tabindex='-1'], [data-slot='input-group-control']),
+    [data-slot='input-group']:has([data-slot='input-group-control']:focus-visible) {
+        outline: 2px solid Highlight;
+        outline-offset: 1px;
+    }
+
+    [data-slot='switch-thumb'],
+    [data-slot='radio-indicator'] > span,
+    [data-slot='slider-indicator'],
+    [data-slot='progress-indicator'] {
+        background-color: CanvasText;
+    }
+
+    [data-slot='slider-track'],
+    [data-slot='progress-track'] {
+        outline: 1px solid;
+    }
+
+    [style*='background'],
+    [data-slot^='color-picker-'] {
+        forced-color-adjust: none;
     }
 }
