@@ -27,6 +27,7 @@
     // that takes files can use the zone.
     let {
         id,
+        label,
         multiple,
         accept,
         room,
@@ -42,6 +43,8 @@
     }: {
         // The browse button's, which the field's label names, so a press on the label opens the picker.
         id: string;
+        // The field's, which the button's name starts with before the word that it shows.
+        label: string;
         multiple: boolean;
         // The types that the field takes (see `accepted`).
         accept?: string;
@@ -72,7 +75,7 @@
     }
 </script>
 
-{#snippet trigger()}<FileTrigger {id} {replacing} {invalid} {ariaDescribedBy} {onBlur} />{/snippet}
+{#snippet trigger()}<FileTrigger {id} {label} {replacing} {invalid} {ariaDescribedBy} {onBlur} />{/snippet}
 {#snippet hint()}{#if hints}<EmptyDescription>{@render hints()}</EmptyDescription>{/if}{/snippet}
 
 <FileInput

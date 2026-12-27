@@ -178,8 +178,10 @@ export function FileUploadField(props: Props) {
     };
     const edited = (crop: ImageCrop | null) => {
         const [current] = editing;
-        setEditing((queued) => queued.slice(1));
-        if (current && crop) void upload(current.file, crop);
+        keepFocus(() => {
+            setEditing((queued) => queued.slice(1));
+            if (current && crop) void upload(current.file, crop);
+        });
     };
     const remove = (item: string) => {
         const preview = uploaded.get(item)?.preview;
@@ -211,6 +213,7 @@ export function FileUploadField(props: Props) {
     const zone = !locked && room > 0 && (
         <FileDropZone
             id={id}
+            label={component.label}
             multiple={!!multiple}
             accept={accepted(acceptedFileTypes ?? [], !!image)}
             room={room}
