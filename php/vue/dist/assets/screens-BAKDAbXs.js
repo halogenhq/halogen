@@ -1,1 +1,0 @@
-import{Eo as e,Lo as t}from"./app-DGEXCntQ.js";import{Vt as n,qt as r}from"./records-BWULbyAN.js";async function i(n,r,i){let a=await e({method:`get`,url:n,params:r,signal:i});return Object.values(a).forEach(t),a}function a({records:e,resource:t},i){return r(e,t,i,n(e,t.table.countLimit))}export{a as n,i as t};
