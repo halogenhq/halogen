@@ -243,8 +243,10 @@ func (p *panel) activityIndex(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	title := p.trans(r, "activity.title", nil)
-	resource := schema.Resource{Slug: activitySlug, NavigationLabel: title, PluralModelLabel: title, ModelLabel: p.trans(r, "activity.entry", nil), RecordRouteKeyName: "id", Table: list.Schema}
+	resource := schema.Resource{
+		Slug: activitySlug, NavigationLabel: p.trans(r, "activity.title", nil), ModelLabel: p.trans(r, "activity.entry", nil), PluralModelLabel: p.trans(r, "activity.entries", nil),
+		RecordRouteKeyName: "id", Table: list.Schema,
+	}
 	resource.IconNodes = icons.Of(resource)
 
 	return pages.Render(pages.ActivityIndex{Resource: resource, Records: records, RecordURLs: links, RecordIconNodes: icons.Of(records), Query: query}, nil)

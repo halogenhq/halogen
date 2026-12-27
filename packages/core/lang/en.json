@@ -82,6 +82,7 @@
     "global_search.all_results": "All results in :label",
     "activity.title": "Activity",
     "activity.entry": "entry",
+    "activity.entries": "entries",
     "activity.heading": "Activity",
     "activity.empty": "No activity yet",
     "activity.search": "Search by title or ID",

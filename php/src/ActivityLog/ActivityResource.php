@@ -51,7 +51,7 @@ final class ActivityResource extends Resource
 
     public function pluralModelLabel(): string
     {
-        return self::word('title');
+        return self::word('entries');
     }
 
     public function navigationLabel(): string

@@ -1,0 +1,3 @@
+kind: Fixed
+body: A file under a kilobyte gives its size as "651 bytes".
+time: 2026-12-28T02:13:00+07:00
