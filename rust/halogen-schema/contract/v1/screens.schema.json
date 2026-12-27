@@ -3,6 +3,77 @@
     "title": "Halogen contract v1, screens",
     "description": "The screens that the assistant composes and a user may save: the queries that a screen keeps, what a viewer sees of it, and each part's data.",
     "$defs": {
+        "McpScreen": {
+            "additionalProperties": false,
+            "description": "A screen in an AI client: what the `show-screen` tool of a panel's MCP server answers under `_meta[\"halogenhq.dev/screen\"]`, for the card that the client draws. It holds only what its reader may see, though a client keeps it from the model.",
+            "properties": {
+                "data": {
+                    "additionalProperties": {
+                        "$ref": "#/$defs/ScreenPartData"
+                    },
+                    "description": "The data of each part, by the part's `dataUrl`, so that the card asks the server for nothing.",
+                    "type": "object"
+                },
+                "panel": {
+                    "$ref": "#/$defs/McpScreenPanel",
+                    "description": "The panel that it comes from."
+                },
+                "readAt": {
+                    "description": "When it was read, in RFC 3339.",
+                    "type": "string"
+                },
+                "screen": {
+                    "$ref": "#/$defs/ScreenView",
+                    "description": "The screen. Its `url` is the page of the panel that shows the same."
+                },
+                "v": {
+                    "description": "The build of the document that draws it, which the document's `ui://` address names. A card of another build shows only the way to the panel.",
+                    "type": "string"
+                }
+            },
+            "required": [
+                "v",
+                "readAt",
+                "panel",
+                "screen",
+                "data"
+            ],
+            "type": "object"
+        },
+        "McpScreenPanel": {
+            "additionalProperties": false,
+            "description": "What a card reads of the panel: its address, and how it writes words, numbers and dates for the user.",
+            "properties": {
+                "brandName": {
+                    "description": "The panel's name.",
+                    "type": "string"
+                },
+                "formattingLocale": {
+                    "description": "The locale that numbers and dates are written in, as a BCP 47 tag.",
+                    "type": "string"
+                },
+                "locale": {
+                    "description": "The language of its words, as a BCP 47 tag.",
+                    "type": "string"
+                },
+                "timezone": {
+                    "description": "The IANA time zone that dates and times are written in.",
+                    "type": "string"
+                },
+                "url": {
+                    "description": "The panel's address, with its origin.",
+                    "type": "string"
+                }
+            },
+            "required": [
+                "brandName",
+                "url",
+                "locale",
+                "formattingLocale",
+                "timezone"
+            ],
+            "type": "object"
+        },
         "SavedScreen": {
             "additionalProperties": false,
             "description": "A screen that a user keeps.",
