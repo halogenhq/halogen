@@ -1,0 +1,3 @@
+kind: Fixed
+body: A form that asks a user without a password to confirm who they are goes by the values that it saves, those that a save button sets among them.
+time: 2026-12-28T01:15:00+07:00

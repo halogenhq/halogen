@@ -12,7 +12,7 @@ use Halogen\Table\Table;
 use Halogen\Table\TextColumn;
 
 /** @extends resource<Patron> */
-final class PatronResource extends Resource
+class PatronResource extends Resource
 {
     protected string $model = Patron::class;
 
