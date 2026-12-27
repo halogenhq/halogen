@@ -443,7 +443,7 @@ final class RecordList
     }
 
     /**
-     * What each record's version is, where its cells write or it allows a bulk action that refuses one that changed since.
+     * What each record's version is, where its cells or its place in a tree write or it allows a bulk action that refuses one that changed since.
      *
      * @return Map<int|string>|null
      */
@@ -454,7 +454,7 @@ final class RecordList
         }
 
         $versions = fn (): Map => $this->each(fn (Model $record): int|string => RecordVersion::current($this->resource, $record));
-        if (! $this->table->declared->isReadOnly && ! ($this->resource instanceof ManagedResource && $this->resource->isReadOnly) && ($this->table->carried() !== [] || array_any($this->table->columns, fn (Column $column): bool => $column instanceof EditableColumn))) {
+        if (! $this->table->declared->isReadOnly && ! ($this->resource instanceof ManagedResource && $this->resource->isReadOnly) && ($this->table->carried() !== [] || $this->table->tree !== null && $this->table->isReorderable || array_any($this->table->columns, fn (Column $column): bool => $column instanceof EditableColumn))) {
             return $versions();
         }
         $versioned = array_map(fn (BoundAction $action): string => $action->name, array_filter($this->toolbarActions->all(), fn (BoundAction $action): bool => $action->isVersioned()));
