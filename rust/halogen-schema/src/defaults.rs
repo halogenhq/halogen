@@ -280,6 +280,8 @@ fn checked() -> Vec<Checked> {
         Live,
         LiveField,
         MarkdownEditor,
+        McpScreen,
+        McpScreenPanel,
         MenuItem,
         MergeTag,
         NavigationBadge,
