@@ -70,7 +70,7 @@ Remember that your site uses the same policy. When you allow something for the p
 
 Your users sign in with the email address and the password they already have. The panel uses Laravel's own hashing, so it works with every hash that your application reads.
 
-The panel shares the session of your site. A user who is logged in on your site is also logged in to the panel, and a logout in one ends both. This holds as long as both use the same guard. If your team has a guard of its own, name it with the panel's `guard` method.
+The panel shares the session of your site. A user who is logged in on your site is also logged in to the panel, and a logout in one ends both. This holds as long as both use the same guard. If your team has a guard of its own, name it with the panel's `guard` method [before you migrate](../users/index.md#users-in-a-table-of-their-own).
 
 Being logged in isn't enough to open the panel. Its rule decides [who may](../users/index.md). A column that you have, such as `is_admin`, is a good start.
 

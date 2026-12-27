@@ -180,3 +180,19 @@ it('writes no home without its widget', function () {
     expect(fn () => ScratchTestCase::command('make:halogen-dashboard', ['name' => 'Overview', '--home' => true])->run())->toThrow(ErrorException::class)
         ->and(File::exists(app_path('Admin/Dashboards/OverviewDashboard.php')))->toBeFalse();
 });
+
+it('writes a widget that shares its name with a class that it uses', function (string $name, array $options) {
+    /** @var array<string, mixed> $options */
+    listArticles();
+    ScratchTestCase::command('make:halogen-widget', ['name' => $name, ...$options])->assertSuccessful();
+
+    expect(File::get(app_path("Admin/Widgets/{$name}.php")))->toContain('\\Halogen\\Widgets\\')->not()->toMatch('/^use .*\\\\'.$name.';/m')
+        ->and("App\\Admin\\Widgets\\{$name}")->toHaveMethod('content');
+})->with([
+    ['StatsOverview', []],
+    ['Stat', ['--model' => ['Article']]],
+    ['Chart', ['--chart' => true]],
+    ['Trend', ['--chart' => true, '--model' => ['Article']]],
+    ['WidgetTable', ['--table' => true, '--resource' => 'ArticleResource']],
+    ['TableWidget', ['--table' => true, '--resource' => 'ArticleResource']],
+]);

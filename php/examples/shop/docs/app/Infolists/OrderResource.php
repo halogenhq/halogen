@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace Docs\Infolists;
 
 use App\Admin\Actions\MarkAsShipped;
-use App\Enums\OrderStatus;
 use App\Models\Order;
 use Halogen\Eloquent\Column;
 use Halogen\Eloquent\Columns;
@@ -41,7 +40,6 @@ final class OrderResource extends Resource
         return Infolist::make([
             TextEntry::enum($order->status)
                 ->badge()
-                ->colors(OrderStatus::colors())
                 ->suffixAction(MarkAsShipped::class),
         ]);
     }

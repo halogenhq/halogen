@@ -43,7 +43,7 @@ it('lists what the preview of a whole resource shows', function (string $resourc
     /** @var array<string, mixed> $scene */
     $scene = data_get(decoded(json_decode((string) file_get_contents(scene($id)))), 'resource.table');
 
-    expect(array_diff_key($table, ['locales' => true]))->toEqual($scene);
+    expect(drawnAs($scene, array_diff_key($table, ['locales' => true])))->toEqual($scene);
 })->with([
     [Board\OrderResource::class, 'orders', 'tables/board/1'],
     [Calendar\ProductResource::class, 'products', 'tables/calendar/1'],

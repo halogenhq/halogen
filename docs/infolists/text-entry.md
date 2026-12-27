@@ -48,7 +48,7 @@ To name the unit of a quantity, use :rust[`suffix`]:go[`Suffix`]:php[`suffix`]. 
 
 ## Showing a badge
 
-You may put a value in a badge using :rust[`badge`]:go[`Badge`]:php[`badge`]. Give each stored value a name using :rust[`labels`]:go[`Labels`]:php[`labels`] and a color using :rust[`colors`]:go[`Colors`]:php[`colors`]:
+You may put a value in a badge using :rust[`badge`]:go[`Badge`]:php[`badge`]. Give each stored value a name using :rust[`labels`]:go[`Labels`]:php[`labels`] and a color using :rust[`colors`]:go[`Colors`]:php[`colors`], or let an [enum](../resources/enums.md) bring both:
 
 ::include[../../rust/examples/shop/docs/infolists/src/text_entry.rs#infolists/text-entry/14]{meta='title="src/admin/resources/orders.rs" preview="A Shipped badge in the primary color."'}
 
@@ -61,11 +61,11 @@ Here, `enum_labels` and `enum_colors` read the label and the color of each `Orde
 :::
 
 :::go
-Here, `EnumLabels` and `EnumColors` read the `Label` and `Color` methods of each `OrderStatus`. You may also name a single value, such as `table.ValueLabel(models.OrderStatusShipped, "On its way")`.
+Here, `EnumLabels` and `EnumColors` read the label and the color of each `OrderStatus`. You may also name a single value, such as `table.ValueLabel(models.OrderStatusShipped, "On its way")`.
 :::
 
 :::php
-If your model casts the column to an enum, `TextEntry::enum` names each case for you. The name is the case's own in words, unless the enum implements `HasLabel`. If it implements `HasColor` or `HasIcon`, the entry uses its colors and icons too, without a call to `colors` or `icons`. For other values, use `TextEntry::make` and pass an array with the stored values as keys, such as `['shipped' => 'On its way']`.
+Here, `TextEntry::enum` reads the label and the color of each `OrderStatus`, and it reads the icon if the enum has one. For other values, use `TextEntry::make` and pass an array with the stored values as keys, such as `['shipped' => 'On its way']`.
 :::
 
 A badge is gray unless you give its value a color. If you name the same value twice, Halogen uses the last name.

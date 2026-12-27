@@ -13,6 +13,7 @@ use super::model::ModelFacts;
 use super::query::ModelQuery;
 use crate::entries::PeekSpec;
 use crate::form::input::to_wire;
+use crate::model_type::ModelType;
 use crate::resource::{ErasedRecord, RecordFn, decode_key};
 use crate::table::{RelationValue, TableSpec};
 
@@ -25,7 +26,7 @@ pub(crate) struct ForeignKey {
 /// A relation of a resource's model that its table goes through.
 pub struct RelationFact {
     name: &'static str,
-    pub(crate) related: TypeId,
+    pub(crate) related: ModelType,
     pub(crate) related_table: &'static str,
     pub(crate) related_key: &'static str,
     exists: Box<dyn Fn(Option<Condition>) -> Condition + Send + Sync>,
@@ -46,7 +47,7 @@ impl RelationFact {
         let related = <R::Related as Model>::META;
         Self {
             name,
-            related: TypeId::of::<R::Related>(),
+            related: ModelType::of::<R::Related>(),
             related_table: related.table,
             related_key: related.key.name(),
             exists: Box::new(move |condition| match condition {
@@ -485,7 +486,7 @@ fn is_text<T: 'static>() -> bool {
 
 /// The columns of `table` that link to their one related record, each with the related model, whose
 /// resource in the panel opens the record.
-pub fn related_links(table: &TableSpec, model: &ModelFacts) -> Vec<(&'static str, TypeId)> {
+pub fn related_links(table: &TableSpec, model: &ModelFacts) -> Vec<(&'static str, ModelType)> {
     table
         .related_link_columns()
         .filter_map(|name| {
@@ -500,7 +501,7 @@ pub fn related_links(table: &TableSpec, model: &ModelFacts) -> Vec<(&'static str
 pub struct RelatedPeek<'a> {
     pub(crate) name: &'static str,
     pub(crate) relates_one: bool,
-    pub(crate) model: TypeId,
+    pub(crate) model: ModelType,
     pub(crate) peek: &'a PeekSpec,
 }
 

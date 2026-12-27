@@ -31,7 +31,7 @@ use function Laravel\Prompts\suggest;
 
 final class RelationManagerMakeCommand extends GeneratorCommand
 {
-    use NamesModel, ReadsText, ResolvesStubs;
+    use NamesModel, NamesResources, ReadsText, ResolvesStubs;
 
     private const array KINDS = [HasMany::class, MorphMany::class, BelongsToMany::class, HasManyThrough::class];
 
@@ -64,14 +64,16 @@ final class RelationManagerMakeCommand extends GeneratorCommand
 
             return false;
         }
+        if (! $this->hasResourceOf($relation->getRelated())) {
+            $this->components->error('The panel has no resource of ['.$relation->getRelated()::class.'], whose query() and policy say what the user reaches. '.$this->listing($relation->getRelated()).' first.');
+
+            return false;
+        }
         if (parent::handle() === false) {
             return false;
         }
         $manager = $this->qualifyClass($this->getNameInput());
-        $this->components->bulletList([
-            "Add [{$manager}::class] to the relationManagers() of ".class_basename($owner).'Resource.',
-            'The panel needs a resource of '.class_basename($relation->getRelated()).', whose query() and policy say what the user reaches.',
-        ]);
+        $this->components->bulletList(["Add [{$manager}::class] to the relationManagers() of ".class_basename($owner).'Resource.']);
 
         return null;
     }
@@ -88,15 +90,15 @@ final class RelationManagerMakeCommand extends GeneratorCommand
 
     protected function getDefaultNamespace($rootNamespace): string
     {
-        return $rootNamespace.'\\'.Str::studly($this->textOption('panel') ?? 'admin').'\\RelationManagers';
+        return $this->inPanel($rootNamespace, 'RelationManagers');
     }
 
     protected function buildClass($name): string
     {
         $related = $this->relation->getRelated();
         $variable = Str::camel(class_basename($related));
-        $body = new ResourceBody($related, $variable, $this->filled());
-        array_map($this->components->warn(...), $body->skipped);
+        $body = new ResourceBody($related, $variable, $this->hasResourceOf(...), $this->filled());
+        $this->report($body);
         $joins = $this->relation instanceof BelongsToMany;
 
         $imports = [Columns::class, Form::class, Relation::class, RelationManager::class, Table::class, ...$body->imports(),

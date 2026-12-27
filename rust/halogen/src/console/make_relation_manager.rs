@@ -4,7 +4,7 @@ use laravel::console::{Console, command};
 use laravel::str::Str;
 
 use super::edit::{self, RESOURCE_HOOKS};
-use super::make_resource::{Tables, read_tables};
+use super::make_resource::{Tables, read_tables, unlisted};
 use super::model::{self, Crate};
 use super::project::{Edit, Flags, Note, PanelModule, Project, report};
 use super::stub::resource::{RelationManager, relation_managers_method};
@@ -17,6 +17,9 @@ pub(super) async fn make_relation_manager(
     owner: String,
     /// The relation, such as `posts`.
     relation: String,
+    /// The panel whose resource gets the relation manager, by its ID type, such as `Write`. The admin panel by default.
+    #[arg(long, value_name = "PANEL")]
+    panel: Option<String>,
     #[command(flatten)] flags: Flags,
     console: &mut Console,
 ) -> u8 {
@@ -29,7 +32,8 @@ pub(super) async fn make_relation_manager(
         .into_iter()
         .collect();
     let (tables, mut notes) = read_tables(&base, &related, None).await;
-    let made = make(&base, &PanelModule::of(None), &owner, &relation, &flags, Some(&tables)).map(|made| {
+    let panel = PanelModule::of(panel.as_deref());
+    let made = make(&base, &panel, &[], &owner, &relation, &flags, Some(&tables)).map(|made| {
         notes.extend(made);
         notes
     });
@@ -61,10 +65,11 @@ pub(crate) fn related_model(base: &Path, model: &str, relation: &str, path: Opti
 
 /// Writes `relation_managers/<relation>.rs` of `panel` for `model`'s `relation` under the project at
 /// `base`, and adds it to the model's resource. `tables` holds the related model's table that
-/// [`read_tables`] read, which sizes and checks the generated fields.
+/// [`read_tables`] read, which sizes and checks the generated fields. The panel gets a resource of each of `adding` too.
 pub(crate) fn make(
     base: &Path,
     panel: &PanelModule,
+    adding: &[String],
     model: &str,
     relation: &str,
     flags: &Flags,
@@ -97,13 +102,21 @@ pub(crate) fn make(
         .clone()
         .ok_or_else(|| format!("Can't tell the model that `{owner}::{relation}` relates to."))?;
 
+    if !panel.has_resource(&krate, adding, &related_name) {
+        return Err(format!(
+            "The panel has no resource of {related_name}, whose query scope and policy bound the manager's records: run \
+             `{}` first.",
+            panel.command(&format!("halogen-resource {related_name}"))
+        ));
+    }
+
     let manager = RelationManager::name(&relation);
     let file = panel.file(&format!("relation_managers/{relation}.rs"));
     project.refuse_existing(&file, flags.force)?;
     let related = model::find(base, &krate, &related_name, None)?;
 
     let mut notes = Vec::new();
-    let relations = project.relations(&krate, &related.model, &mut notes)?;
+    let relations = project.relations(&krate, panel, adding, &related.model, &mut notes)?;
     let many = JOINED.contains(&declared.kind.as_str());
     // The relation fills in what relates a record to the owner, so the form leaves it out.
     let filled: Vec<String> = match (declared.kind.as_str(), &declared.morph_to) {
@@ -130,6 +143,7 @@ pub(crate) fn make(
     .render(&project);
     project.write(&file, &code)?;
     notes.push(Note::Done(format!("Created {file}.")));
+    notes.extend(unlisted(panel, &related.model.name, &relations, &filled));
     register(&project, panel, &owner, &relation, &manager, &mut notes)?;
     Ok(notes)
 }
@@ -214,6 +228,22 @@ mod tests {
             ),
             ("src/admin/mod.rs", "pub mod resources;\n\nuse halogen::Panel;\n"),
             (
+                "src/admin/resources/mod.rs",
+                "mod issues;\nmod posts;\nmod tags;\nmod users;\n",
+            ),
+            (
+                "src/admin/resources/issues.rs",
+                "#[halogen::resource(model = Issue)]\nimpl halogen::ResourceHooks for IssueResource {}\n",
+            ),
+            (
+                "src/admin/resources/posts.rs",
+                "#[halogen::resource(model = Post)]\nimpl halogen::ResourceHooks for PostResource {}\n",
+            ),
+            (
+                "src/admin/resources/tags.rs",
+                "#[halogen::resource(model = Tag)]\nimpl halogen::ResourceHooks for TagResource {}\n",
+            ),
+            (
                 "src/admin/resources/users.rs",
                 "use halogen::form::Form;\nuse halogen::table::Table;\n\nuse crate::models::{User, UserPolicy};\n\n\
                  #[halogen::resource(model = User, policy = UserPolicy)]\nimpl halogen::ResourceHooks for UserResource \
@@ -230,6 +260,7 @@ mod tests {
         let notes = make(
             &project.0,
             &PanelModule::of(None),
+            &[],
             "User",
             "posts",
             &Flags::default(),
@@ -271,6 +302,7 @@ mod tests {
         make(
             &project.0,
             &PanelModule::of(None),
+            &[],
             "User",
             "posts",
             &Flags::forced(),
@@ -279,6 +311,29 @@ mod tests {
         .unwrap();
         let again = project.read("src/admin/resources/users.rs");
         assert_eq!(again.matches("PostsRelationManager>()").count(), 1);
+    }
+
+    #[test]
+    fn a_relation_whose_model_has_no_resource_in_the_panel_gets_the_command_that_writes_it() {
+        let project = blog();
+
+        let error = make(
+            &project.0,
+            &PanelModule::of(Some("Write")),
+            &[],
+            "User",
+            "posts",
+            &Flags::default(),
+            None,
+        )
+        .unwrap_err();
+
+        assert_eq!(
+            error,
+            "The panel has no resource of Post, whose query scope and policy bound the manager's records: run `laravel \
+             make:halogen-resource Post --panel Write` first."
+        );
+        assert!(!project.exists("src/write/relation_managers/posts.rs"));
     }
 
     #[test]
@@ -294,6 +349,7 @@ mod tests {
         make(
             &project.0,
             &PanelModule::of(None),
+            &[],
             "User",
             "posts",
             &Flags::default(),
@@ -319,6 +375,7 @@ mod tests {
         let notes = make(
             &project.0,
             &PanelModule::of(None),
+            &[],
             "User",
             "posts",
             &Flags::default(),
@@ -345,6 +402,7 @@ mod tests {
         make(
             &project.0,
             &PanelModule::of(None),
+            &[],
             "Post",
             "tags",
             &Flags::default(),
@@ -400,6 +458,7 @@ mod tests {
         make(
             &project.0,
             &PanelModule::of(None),
+            &[],
             "Post",
             "issues",
             &Flags::default(),
@@ -432,6 +491,7 @@ mod tests {
         make(
             &project.0,
             &PanelModule::of(None),
+            &[],
             "User",
             "issues",
             &Flags::default(),
@@ -451,6 +511,7 @@ mod tests {
         make(
             &project.0,
             &PanelModule::of(None),
+            &[],
             "Post",
             "labels",
             &Flags::default(),
@@ -480,6 +541,7 @@ mod tests {
             make(
                 &project.0,
                 &PanelModule::of(None),
+                &[],
                 "User",
                 "name",
                 &Flags::default(),
@@ -493,6 +555,7 @@ mod tests {
             make(
                 &project.0,
                 &PanelModule::of(None),
+                &[],
                 "User",
                 "comments",
                 &Flags::default(),
@@ -506,6 +569,7 @@ mod tests {
             make(
                 &project.0,
                 &PanelModule::of(None),
+                &[],
                 "User",
                 "posts",
                 &Flags::default(),

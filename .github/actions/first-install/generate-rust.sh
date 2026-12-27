@@ -3,6 +3,43 @@
 # tests both.
 set -euo pipefail
 
+# A model that belongs to one without a resource, whose panel still boots and generates the other's.
+laravel make:migration create_visits_table
+cat >"$(ls database/migrations/*_create_visits_table.rs)" <<'RUST'
+use laravel::db::Transaction;
+
+pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
+    tx.schema()
+        .create("visits", |table| {
+            table.id();
+            table.foreign_id("user_id").constrained();
+            table.string("page");
+        })
+        .await
+}
+RUST
+cat >src/models/visit.rs <<'RUST'
+use laravel::model::{BelongsTo, model};
+
+use super::User;
+
+#[model]
+pub struct Visit {
+    pub id: i64,
+    pub user_id: i64,
+    pub page: String,
+
+    #[belongs_to]
+    pub user: BelongsTo<User>,
+}
+RUST
+printf 'mod visit;\npub use visit::Visit;\n' >>src/models/mod.rs
+laravel migrate
+laravel make:halogen-resource Visit 2>&1 | tee "$RUNNER_TEMP/visits.txt"
+grep 'laravel make:halogen-resource User' "$RUNNER_TEMP/visits.txt"
+# Its test needs a factory, and the panel's own tests boot the panel.
+rm tests/visits_resource.rs
+
 # The email verification that `halogen:install --ai` needs, as in docs/users/registration.md#email-verification.
 laravel make:halogen-resource User
 # The tests of the resource need a policy that lets them in.

@@ -69,7 +69,10 @@ func TestGenerateReadsTheMagazinesOwnModelsAndTables(t *testing.T) {
 		"table.NewTextColumn(&p.Capacity).Numeric(0).Sortable(),",
 	)
 
+	client.Command("make:halogen-resource AgendaItem --generate").AssertSuccessful().
+		AssertErrorOutputContains("The panel has no resource of Meetup, so the form takes meetup_id as it is typed. Run `laravel make:halogen-resource Meetup`")
 	client.Command("make:halogen-resource Meetup --generate").AssertSuccessful().
+		AssertErrorOutputContains("The panel has no resource of Issue, so the resource has no manager of Issues.").
 		AssertErrorOutputContains("The speakers column of Meetup is left out: the generator writes no field for a list of Speaker, so add one by hand, such as a Repeater of its fields.")
 	meetups := read(t, base, "admin/meetups.go")
 	assertHolds(t, meetups,

@@ -18,6 +18,8 @@ final readonly class Analysis
 {
     private const string PACKAGE = 'larastan/larastan';
 
+    private const string EXTENSION = 'vendor/halogen/halogen/extension.neon';
+
     private Composer $composer;
 
     public function __construct(private Application $app, private Filesystem $files)
@@ -34,6 +36,12 @@ final readonly class Analysis
     public function install(OutputInterface $output): bool
     {
         return $this->composer->requirePackages([self::PACKAGE], dev: true, output: $output);
+    }
+
+    /** Whether PHPStan finds the extensions of the installed packages, Halogen's among them, by itself. */
+    public function findsExtensions(): bool
+    {
+        return $this->composer->hasPackage('phpstan/extension-installer');
     }
 
     /** @return list<string> The files that PHPStan reads its settings from. */
@@ -54,6 +62,7 @@ final readonly class Analysis
         $level = preg_match('/^\s*level:\s*(\d+)/m', $settings, $found) === 1 ? (int) $found[1] : null;
 
         return array_keys(array_filter([
+            "PHPStan doesn't know the columns that a resource names: add `".self::EXTENSION.'` to its includes.' => ! $this->findsExtensions() && ! str_contains($settings, self::EXTENSION),
             "PHPStan runs at level {$level}, which doesn't check what a field is given: set `level: 5` or higher." => $level !== null && $level < 5,
             "PHPStan doesn't know a column's type from the model's casts: set `parseModelCastsMethod: true` in its parameters." => ! str_contains($settings, 'parseModelCastsMethod'),
         ]));

@@ -8,6 +8,7 @@ use Halogen\Accounts\AccountResource;
 use Halogen\Action\ActionProblems;
 use Halogen\Appearance\CustomColors;
 use Halogen\Authorization\AbilityProblems;
+use Halogen\Console\MissingResource;
 use Halogen\Eloquent\ColumnProblems;
 use Halogen\Eloquent\RelatedColumn;
 use Halogen\Entries\EntryProblems;
@@ -194,7 +195,7 @@ final class DeclarationCheck
     /** @param class-string<Model> $model */
     public function unlisted(string $at, string $model): string
     {
-        return "{$at}: the panel has no resource of {$model}, whose query and policy say which records it offers.";
+        return "{$at}: the panel has no resource of {$model}, whose query and policy say which records it offers. Create one with `".MissingResource::command($model, $this->panel->id ?? 'admin').'`.';
     }
 
     // A field of a relation that the model lacks, or of another kind, can't tell its name.

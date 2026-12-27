@@ -7,6 +7,7 @@
 // root.
 use app::{admin, models, policies};
 
+pub mod enums;
 pub mod labels_and_urls;
 pub mod pages;
 pub mod record_pages;

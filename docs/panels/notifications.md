@@ -212,6 +212,12 @@ php artisan make:notifications-table
 ```
 
 It writes a migration. If you don't have a panel yet, `php artisan halogen:install --notifications` writes one with a bell and the migration.
+
+If the keys of your users are UUIDs, write `uuidMorphs` in place of `morphs` in the migration, and `ulidMorphs` for ULIDs. Otherwise PostgreSQL refuses the messages:
+
+```php title="database/migrations/2026_12_10_012000_create_notifications_table.php"
+$table->uuidMorphs('notifiable');
+```
 :::
 
 ::include[../../rust/examples/shop/src/models/database_notification.rs#panels/notifications/database-2]{meta='title="src/models/database_notification.rs"'}
