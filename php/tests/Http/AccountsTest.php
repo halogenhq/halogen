@@ -4,13 +4,18 @@ declare(strict_types=1);
 
 use Halogen\Accounts\ResetPasswordLink;
 use Halogen\Accounts\VerifyEmailLink;
+use Halogen\Eloquent\Columns;
 use Halogen\Events\AccountDeleted;
 use Halogen\Events\PasswordChanged;
 use Halogen\Events\PasswordConfirmationFailed;
 use Halogen\Events\PasswordConfirmed;
+use Halogen\Form\Form;
+use Halogen\Form\SaveButton;
+use Halogen\Form\TextInput;
 use Halogen\Tests\Fixtures\Lounge\Greet;
 use Halogen\Tests\Fixtures\Lounge\LoungePanelProvider;
 use Halogen\Tests\Fixtures\Lounge\Patron;
+use Halogen\Tests\Fixtures\Lounge\PatronResource;
 use Halogen\Tests\Fixtures\Lounge\ProfilePage;
 use Halogen\Tests\LoungeTestCase;
 use Illuminate\Auth\Events\PasswordReset;
@@ -35,6 +40,7 @@ use Illuminate\Testing\TestResponse;
 use Mockery\MockInterface;
 use Symfony\Component\HttpFoundation\Response;
 
+use function Halogen\Form\field;
 use function Pest\Laravel\actingAs;
 use function Pest\Laravel\assertAuthenticatedAs;
 use function Pest\Laravel\assertDatabaseCount;
@@ -457,6 +463,36 @@ describe('a password confirmation', function () {
         postJson('/lounge/door/actions/greet')->assertStatus(423);
         expect(get('/lounge/confirm-password')->inertiaProps('hasPassword'))->toBeFalse();
     });
+
+    it('goes by the values that a form saves', function (bool $byRole, string $query, array $sent, int $status) {
+        app()->instance(PatronResource::class, new class($byRole) extends PatronResource
+        {
+            public function __construct(private readonly bool $byRole) {}
+
+            public function form(Columns $columns): Form
+            {
+                return Form::make([
+                    TextInput::make($columns->name)->required(),
+                    TextInput::make($columns->role)->editableFor('delete'),
+                    TextInput::make($columns->input('current_password'))->password()->currentPassword()
+                        ->requiredWhen($this->byRole ? field($columns->role)->eq('admin') : field($columns->name)->eq('Admiral')),
+                ])->saveButtons([SaveButton::make('commission')->set($columns->name, 'Admiral')]);
+            }
+        });
+        social();
+        Patron::query()->update(['role' => 'admin']);
+        Auth::forgetGuards();
+        $ada = Patron::query()->sole();
+        travel(3)->hours();
+
+        patchJson("/lounge/patrons/{$ada->id}{$query}", $sent)->assertStatus($status);
+        expect($ada->refresh()->name)->toBe($status === 423 ? 'Ada Lovelace' : $sent['name']);
+    })->with([
+        'a value that asks for nothing' => [false, '', ['name' => 'Ada'], 302],
+        'a value that the user typed' => [false, '', ['name' => 'Admiral'], 423],
+        'a value that a button sets' => [false, '?_button=commission', ['name' => 'Ada'], 423],
+        'a value that the user may only read' => [true, '', ['name' => 'Ada', 'role' => 'editor'], 423],
+    ]);
 
     it('is no login that a cookie remembered', function () {
         $name = Auth::guard()->getRecallerName();
