@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import { router, type VisitOptions } from '@inertiajs/core';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
@@ -54,6 +55,24 @@ describe('createActionRun', () => {
         expect(onSuccess).toHaveBeenCalledOnce();
         expect(session.getSnapshot().running).toBeNull();
         expect(listener).toHaveBeenCalledTimes(2);
+    });
+
+    it('has run once the browser leaves for its file, and not on the answer of an updated server', () => {
+        const onSuccess = vi.fn();
+        const leave = (versionChange: boolean) =>
+            document.dispatchEvent(
+                new CustomEvent('inertia:location', {
+                    detail: { url: new URL('http://localhost/file'), versionChange },
+                }),
+            );
+        page().run(action('statements'), '/admin/posts/bulk-actions/statements', null, { onSuccess });
+        leave(true);
+        expect(onSuccess).not.toHaveBeenCalled();
+        leave(false);
+        const [, , visit] = sent();
+        visit.onFinish?.({} as never);
+        leave(false);
+        expect(onSuccess).toHaveBeenCalledOnce();
     });
 
     it('opens the modal of an action that has one, whose action stays as it closes', () => {

@@ -203,6 +203,105 @@ pub mod hand_user_file {
     //#endregion actions/results/3
 }
 
+pub mod download_selection {
+    //#region actions/results/download-selection
+    use halogen::{Action, ActionDefinition, ActionResult, BulkCollectionAction, Icon};
+    use laravel::auth::Access;
+    use laravel::http::Download;
+
+    use crate::models::{Order, OrderItem, Product, User};
+
+    #[derive(Action)]
+    pub struct DownloadPickingList;
+
+    impl BulkCollectionAction for DownloadPickingList {
+        type Model = Order;
+        type User = User;
+        type Input = ();
+
+        fn definition(definition: ActionDefinition<Order>) -> ActionDefinition<Order> {
+            definition
+                .label("Picking list")
+                .icon(Icon::Download)
+                .downloads()
+        }
+
+        async fn authorize(_user: &User, _order: &Order) -> laravel::Result<Access> {
+            Ok(Access::allow())
+        }
+
+        async fn handle(
+            orders: &mut [Order],
+            _user: &User,
+            _input: &(),
+        ) -> laravel::Result<ActionResult> {
+            let mut list = String::new();
+            for order in orders.iter() {
+                let items = OrderItem::query()
+                    .filter(OrderItem::order_id.eq(order.id))
+                    .get()
+                    .await?;
+                for item in items {
+                    let product = Product::find_or_fail(item.product_id).await?;
+                    list.push_str(&format!(
+                        "{},{},{}\n",
+                        order.number, product.sku, item.quantity
+                    ));
+                }
+            }
+            if list.is_empty() {
+                return Ok(ActionResult::danger("These orders have no items."));
+            }
+            Ok(ActionResult::download(Download::new(
+                "picking-list.csv",
+                format!("Order,SKU,Quantity\n{list}"),
+            )))
+        }
+    }
+    //#endregion actions/results/download-selection
+}
+
+pub mod download_list {
+    //#region actions/results/download-list
+    use halogen::action::ResourceAction;
+    use halogen::{Action, ActionDefinition, ActionResult, Icon};
+    use laravel::auth::Access;
+    use laravel::http::Download;
+
+    use crate::admin::resources::ProductResource;
+    use crate::models::{Product, User};
+
+    #[derive(Action)]
+    pub struct DownloadStockList;
+
+    impl ResourceAction<ProductResource> for DownloadStockList {
+        type Input = ();
+
+        fn definition(definition: ActionDefinition<(), ()>) -> ActionDefinition<(), ()> {
+            definition
+                .label("Stock list")
+                .icon(Icon::Download)
+                .downloads()
+        }
+
+        async fn authorize(_user: &User) -> laravel::Result<Access> {
+            Ok(Access::allow())
+        }
+
+        async fn handle(_user: &User, _input: ()) -> laravel::Result<ActionResult> {
+            let mut list = "SKU,Stock\n".to_owned();
+            for product in Product::query().order_by(Product::sku).get().await? {
+                list.push_str(&format!("{},{}\n", product.sku, product.stock));
+            }
+            Ok(ActionResult::download(Download::new(
+                "stock-list.csv",
+                list,
+            )))
+        }
+    }
+    //#endregion actions/results/download-list
+}
+
 pub mod report_partial_work {
     //#region actions/results/4
     use halogen::ActionResult;

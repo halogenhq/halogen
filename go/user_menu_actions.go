@@ -32,6 +32,10 @@ func bindMenuItems(menu string, user reflect.Type, items []*bind.MenuItem) (map[
 				continue
 			}
 			name = action.Schema.Name
+			if action.Downloads {
+				problems = append(problems, item.Site.At(fmt.Errorf("halogen: %s has the action %s, which downloads a file: only an action of a page does", menu, name)))
+				continue
+			}
 			if names[name] {
 				problems = append(problems, item.Site.At(fmt.Errorf("halogen: %s has the action %s twice: show it once", menu, name)))
 				continue

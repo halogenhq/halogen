@@ -367,6 +367,13 @@ func (d *dashboard) routes(route *routing.Router, panel *panel) {
 	precognitive(route).Post(d.path()+"/actions/{action}", run).Name(name + "actions")
 	reading(route).Post(d.path()+"/actions/{action}/form-state", modalState(run)).Name(name + "actions.form-state")
 	reading(route).Get(d.path()+"/actions/{action}/fields/{field}/options", modalOptions(run)).Name(name + "actions.fields.options")
+	route.Get(d.path()+"/actions/downloads/{token}", func(r *web.Request) *web.Response {
+		if err := d.authorize(r); err != nil {
+			return web.Fail(err)
+		}
+		find := func(name string) (*bind.Action, bool) { return findAction(d.boundActions, name) }
+		return (&resourcePages{panel: panel}).downloadAlone(r, find, d.actionPlace)
+	}).Name(name + "actions.downloads")
 }
 
 func (d *dashboard) authorize(ctx context.Context) error {

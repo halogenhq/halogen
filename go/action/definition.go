@@ -203,7 +203,8 @@ func (d *Definition[M, I]) RateLimitedNotificationFunc(notification func(wait ti
 // such as a statement that it writes as it streams. The run's request
 // checks and validates the input as any run does, then sends the browser to
 // a one-time link for the user, where the action runs and streams its file
-// while the page stays. Only a record action downloads.
+// while the page stays. A record action, a resource's, a page's and a
+// [NewBulkCollectionAction] download.
 func (d *Definition[M, I]) Downloads() *Definition[M, I] {
 	d.downloads = true
 
@@ -277,7 +278,7 @@ func (d *Definition[M, I]) formActionProblem() string {
 	case d.withoutTransactions:
 		return "runs in no transaction already: remove its WithoutDatabaseTransactions"
 	case d.downloads:
-		return "downloads no file: only a record action downloads"
+		return "downloads no file: it runs on the form's state, so make it an action of the page"
 	case d.optimistic != nil || d.optimisticFunc != nil:
 		return "patches no row: it runs on the form's state, which its Handle changes, so drop its Optimistic"
 	case d.style.isSet() || d.countBadge != nil:

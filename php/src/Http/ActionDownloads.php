@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace Halogen\Http;
 
-use Halogen\Action\BoundAction;
+use Halogen\Action\ActionKind;
 use Halogen\PanelDefinition;
 use Halogen\PanelResources;
 use Halogen\Resource;
@@ -13,6 +13,7 @@ use Halogen\Tenancy\CurrentTenant;
 use Illuminate\Contracts\Cache\Repository;
 use Illuminate\Contracts\Encryption\StringEncrypter;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\URL;
 use Illuminate\Support\Str;
@@ -23,6 +24,8 @@ use SensitiveParameter;
  * action. Its input waits encrypted.
  *
  * @internal
+ *
+ * @phpstan-type Pending array{action: string, values: array<mixed>, version?: string|null, keys?: list<string>, versions?: array<string>}
  */
 final readonly class ActionDownloads
 {
@@ -32,49 +35,50 @@ final readonly class ActionDownloads
 
     /**
      * @param  \Halogen\Resource<Model>  $resource
-     * @param  array<mixed>  $values
+     * @param  Pending  $pending  With the version of the record, or the keys and the versions of a selection.
      */
-    public function pend(Resource $resource, BoundAction $action, Model $record, #[SensitiveParameter] array $values, ?string $version): string
+    public function pend(Resource $resource, ActionKind $kind, #[SensitiveParameter] array $pending, ?Model $record = null): string
     {
         $token = Str::random(40);
         $tenant = $this->tenant->get();
-        $this->cache->put(self::key($token), $this->encrypter->encryptString(json_encode([
-            'owner' => $this->owner($resource, $record),
-            'action' => $action->name,
-            'values' => $values,
-            'version' => $version,
-        ], JSON_THROW_ON_ERROR)), now()->addMinutes(self::MINUTES));
+        $this->cache->put(self::key($token), $this->encrypter->encryptString(json_encode(['owner' => $this->owner($resource, $kind, $record), 'pending' => $pending], JSON_THROW_ON_ERROR)), now()->addMinutes(self::MINUTES));
+        $lens = $kind === ActionKind::Bulk ? $resource->lens() : null;
 
         return URL::temporarySignedRoute(
-            "halogen.{$this->panel->id}.".PanelResources::routeName($resource).'.action-download',
+            "halogen.{$this->panel->id}.".PanelResources::routeName($resource).($lens === null ? '' : ".lenses.{$lens->name}").match ($kind) {
+                ActionKind::Record => '.action-download',
+                ActionKind::Bulk => '.bulk-action-download',
+                default => '.resource-action-download',
+            },
             now()->addMinutes(self::MINUTES),
-            [...($tenant === null ? [] : ['tenant' => $this->panel->tenancy->keyOf($tenant)]), ...PanelResources::parentParameter($resource, $record), 'record' => $record->getRouteKey(), 'token' => $token],
+            [...($tenant === null ? [] : ['tenant' => $this->panel->tenancy->keyOf($tenant)]), ...PanelResources::parentParameter($resource, $record), ...($record === null ? [] : ['record' => $record->getRouteKey()]), 'token' => $token],
             absolute: false,
         );
     }
 
     /**
      * @param  \Halogen\Resource<Model>  $resource
-     * @return array{action: string, values: array<mixed>, version: string|null}
+     * @return Pending
      */
-    public function claim(Resource $resource, Model $record, string $token): array
+    public function claim(Request $request, Resource $resource, ActionKind $kind, string $token, ?Model $record = null): array
     {
+        abort_unless($request->hasValidSignature(absolute: false), 403);
         $kept = $this->cache->get(self::key($token));
         abort_unless(is_string($kept), 404);
-        /** @var array{owner: string, action: string, values: array<mixed>, version: string|null} $pending */
-        $pending = json_decode($this->encrypter->decryptString($kept), true, flags: JSON_THROW_ON_ERROR);
-        abort_unless($pending['owner'] === $this->owner($resource, $record), 404);
+        /** @var array{owner: string, pending: Pending} $download */
+        $download = json_decode($this->encrypter->decryptString($kept), true, flags: JSON_THROW_ON_ERROR);
+        abort_unless($download['owner'] === $this->owner($resource, $kind, $record), 404);
         // Of two visits at once, one alone adds it.
         abort_unless($this->cache->add(self::key($token).':claimed', true, now()->addMinutes(self::MINUTES)), 404);
         $this->cache->forget(self::key($token));
 
-        return $pending;
+        return $download['pending'];
     }
 
     /** @param \Halogen\Resource<Model> $resource */
-    private function owner(Resource $resource, Model $record): string
+    private function owner(Resource $resource, ActionKind $kind, ?Model $record): string
     {
-        return hash('sha256', serialize([$this->panel->id, $this->tenant->get()?->getKey(), $resource::class, $resource->path(), (string) RecordKey::of($record->getRouteKey()), (string) Auth::id()]));
+        return hash('sha256', serialize([$this->panel->id, $this->tenant->get()?->getKey(), $resource::class, $resource->path(), $kind->name, $record === null ? null : (string) RecordKey::of($record->getRouteKey()), (string) Auth::id()]));
     }
 
     private static function key(string $token): string

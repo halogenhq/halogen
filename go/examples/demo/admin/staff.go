@@ -4,7 +4,9 @@ import (
 	"context"
 	"encoding/csv"
 	"io"
+	"maps"
 	"net/http"
+	"slices"
 	"strconv"
 	"time"
 
@@ -167,7 +169,7 @@ func Staff(posts *Resource[models.Post]) *Resource[models.User] {
 			accounts.NewImpersonateAction(),
 			action.NewDeleteAction(),
 		)).
-		ToolbarActions(action.NewActionGroup(action.NewDeleteBulkAction())).
+		ToolbarActions(action.NewActionGroup(action.NewBulkCollectionAction(DownloadFeeStatements{}), action.NewDeleteBulkAction())).
 		RelationManagers(StaffPosts(posts), Reviews(), Beats()).
 		// A staff member's pages: their profile, its editing, and their
 		// contact details, which the newsroom keeps current on a page of
@@ -256,6 +258,62 @@ func (DownloadFeeStatement) Handle(ctx context.Context, member *models.User, _ *
 				published = post.PublishedAt.Format(time.RFC3339)
 			}
 			if err := rows.Write([]string{post.Title, published, strconv.FormatInt(*post.Fee, 10)}); err != nil {
+				return err
+			}
+		}
+		rows.Flush()
+
+		return rows.Error()
+	}), nil
+}
+
+// DownloadFeeStatements downloads what the magazine owes the selected writers
+// in one file, which accounts reconciles with their invoices at the end of the
+// month.
+type DownloadFeeStatements struct{ DownloadFeeStatement }
+
+// Definition labels the action and lets it answer with the file.
+func (DownloadFeeStatements) Definition(d *action.Definition[models.User, struct{}]) *action.Definition[models.User, struct{}] {
+	return d.Label("Download fee statements").Icon(schema.IconDownload).Downloads().DeselectRecordsAfterCompletion()
+}
+
+// Handle streams the posts of members that carry a fee, a writer after the
+// other.
+func (DownloadFeeStatements) Handle(ctx context.Context, members []*models.User, _ *models.User, _ struct{}) (*action.Result, error) {
+	names := make(map[int64]string, len(members))
+	for _, member := range members {
+		names[member.ID] = member.Name
+	}
+	posts := func() *model.Builder[models.Post] {
+		return model.Query[models.Post]().WhereIn("user_id", slices.Collect(maps.Keys(names))).WhereNotNull("fee")
+	}
+	if any, err := posts().Exists(ctx); err != nil {
+		return nil, err
+	} else if !any {
+		return action.Danger("None of them has a post with a fee"), nil
+	}
+
+	header := []string{
+		lang.Get(ctx, "Writer"),
+		lang.Get(ctx, "Title"),
+		lang.Get(ctx, "Published at"),
+		lang.Get(ctx, "Fee (VND)"),
+	}
+
+	return action.Download(lang.Get(ctx, "Fee statements")+".csv", func(w io.Writer) error {
+		rows := csv.NewWriter(w)
+		if err := rows.Write(header); err != nil {
+			return err
+		}
+		for post, err := range posts().OrderBy("user_id").Latest().OrderByDesc("id").Cursor(ctx) {
+			if err != nil {
+				return err
+			}
+			published := ""
+			if post.PublishedAt != nil {
+				published = post.PublishedAt.UTC().Format(time.RFC3339)
+			}
+			if err := rows.Write([]string{names[post.UserID], post.Title, published, strconv.FormatInt(*post.Fee, 10)}); err != nil {
 				return err
 			}
 		}
