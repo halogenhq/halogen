@@ -1,0 +1,628 @@
+{
+    "$schema": "../case.schema.json",
+    "description": "The editor-in-chief and a contributor ask their AI clients, which draw the panel's cards, for the posts that are ready, and she for one post beside them. She gets the magazine's and the contributor their own, in Vietnamese as the panel is for them. The card holds the rows that it draws, with no column that they didn't ask for, and a section by its name alone, without the color that the magazine computes from the post. The writer's fee, which no program reads, is a column that the resource doesn't have.",
+    "steps": [
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/posts",
+                "persona": "admin"
+            },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Index",
+                "props": {
+                    "$etc": true
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/confirm-password",
+                "persona": "admin",
+                "json": {
+                    "recovery_code": "forgeadmin-singlecode"
+                }
+            },
+            "response": {
+                "status": 201
+            }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/access-tokens",
+                "persona": "admin",
+                "json": {
+                    "name": "Reading assistant",
+                    "scopes": [
+                        "read"
+                    ],
+                    "expiresInDays": 30
+                }
+            },
+            "response": {
+                "status": 200,
+                "json": {
+                    "plainText": {
+                        "$capture": "editor"
+                    },
+                    "$etc": true
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/mcp",
+                "headers": {
+                    "authorization": "Bearer {editor}",
+                    "accept": "application/json, text/event-stream",
+                    "mcp-protocol-version": "2026-07-28",
+                    "mcp-method": "tools/call",
+                    "mcp-name": "show-screen"
+                },
+                "json": {
+                    "jsonrpc": "2.0",
+                    "id": 1,
+                    "method": "tools/call",
+                    "params": {
+                        "name": "show-screen",
+                        "arguments": {
+                            "title": "Ready to publish",
+                            "parts": [
+                                {
+                                    "type": "table",
+                                    "resource": "posts",
+                                    "heading": "Ready",
+                                    "filters": {
+                                        "stage": [
+                                            "ready"
+                                        ]
+                                    },
+                                    "columns": [
+                                        "title",
+                                        "stage",
+                                        "category_id"
+                                    ],
+                                    "sort": "title",
+                                    "per_page": 2
+                                },
+                                {
+                                    "type": "stats",
+                                    "stats": [
+                                        {
+                                            "label": "Ready",
+                                            "resource": "posts",
+                                            "aggregate": "count",
+                                            "filters": {
+                                                "stage": [
+                                                    "ready"
+                                                ]
+                                            }
+                                        }
+                                    ]
+                                },
+                                {
+                                    "type": "record",
+                                    "resource": "posts",
+                                    "key": 58
+                                }
+                            ]
+                        },
+                        "_meta": {
+                            "io.modelcontextprotocol/protocolVersion": "2026-07-28",
+                            "io.modelcontextprotocol/clientCapabilities": {
+                                "extensions": {
+                                    "io.modelcontextprotocol/ui": {
+                                        "mimeTypes": [
+                                            "text/html;profile=mcp-app"
+                                        ]
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            },
+            "response": {
+                "status": 200,
+                "json": {
+                    "jsonrpc": "2.0",
+                    "id": 1,
+                    "result": {
+                        "structuredContent": {
+                            "title": "Ready to publish",
+                            "parts": [
+                                {
+                                    "path": "parts[0]",
+                                    "type": "table",
+                                    "figures": [
+                                        {
+                                            "label": "posts",
+                                            "value": "$any"
+                                        }
+                                    ],
+                                    "records": [
+                                        {
+                                            "key": "$any",
+                                            "attributes": {
+                                                "title": "$any",
+                                                "stage": {
+                                                    "value": "ready",
+                                                    "label": "Ready"
+                                                },
+                                                "category_id": "$any"
+                                            }
+                                        },
+                                        {
+                                            "key": "$any",
+                                            "attributes": {
+                                                "title": "$any",
+                                                "stage": {
+                                                    "value": "ready",
+                                                    "label": "Ready"
+                                                },
+                                                "category_id": "$any"
+                                            }
+                                        }
+                                    ]
+                                },
+                                {
+                                    "path": "parts[1]",
+                                    "type": "stats",
+                                    "figures": [
+                                        {
+                                            "label": "Ready",
+                                            "value": "$any",
+                                            "$etc": true
+                                        }
+                                    ]
+                                },
+                                {
+                                    "path": "parts[2]",
+                                    "type": "record",
+                                    "record": {
+                                        "resource": "posts",
+                                        "key": "58",
+                                        "title": "$any",
+                                        "attributes": {
+                                            "stage": "$any",
+                                            "fee": "$absent",
+                                            "$etc": true
+                                        }
+                                    }
+                                }
+                            ]
+                        },
+                        "_meta": {
+                            "halogenhq.dev/screen": {
+                                "v": "$any",
+                                "readAt": "$any",
+                                "panel": {
+                                    "brandName": "The Forge",
+                                    "url": "$any",
+                                    "locale": "en",
+                                    "formattingLocale": "$any",
+                                    "timezone": "$any"
+                                },
+                                "screen": {
+                                    "title": "Ready to publish",
+                                    "url": "$any",
+                                    "parts": [
+                                        {
+                                            "type": "table",
+                                            "heading": "Ready",
+                                            "listUrl": "$any",
+                                            "dataUrl": "0"
+                                        },
+                                        {
+                                            "type": "stats",
+                                            "dataUrl": "1"
+                                        },
+                                        {
+                                            "type": "record",
+                                            "dataUrl": "2"
+                                        }
+                                    ],
+                                    "$etc": true
+                                },
+                                "data": {
+                                    "0": {
+                                        "type": "table",
+                                        "table": {
+                                            "paginated": false,
+                                            "can": {},
+                                            "recordActions": {},
+                                            "records": {
+                                                "total": "$any",
+                                                "from": 1,
+                                                "to": 2,
+                                                "data": [
+                                                    {
+                                                        "id": "$any",
+                                                        "title": "$any",
+                                                        "stage": "ready",
+                                                        "fee": "$absent",
+                                                        "body": "$absent",
+                                                        "category_id": "$any",
+                                                        "$cells": {
+                                                            "category_id": {
+                                                                "label": "$any"
+                                                            }
+                                                        },
+                                                        "$etc": true
+                                                    },
+                                                    {
+                                                        "id": "$any",
+                                                        "title": "$any",
+                                                        "stage": "ready",
+                                                        "fee": "$absent",
+                                                        "body": "$absent",
+                                                        "category_id": "$any",
+                                                        "$cells": {
+                                                            "category_id": {
+                                                                "label": "$any"
+                                                            }
+                                                        },
+                                                        "$etc": true
+                                                    }
+                                                ],
+                                                "$etc": true
+                                            },
+                                            "$etc": true
+                                        }
+                                    },
+                                    "1": {
+                                        "type": "stats",
+                                        "stats": {
+                                            "$etc": true
+                                        }
+                                    },
+                                    "2": {
+                                        "type": "record",
+                                        "record": {
+                                            "entryUrls": {},
+                                            "record": {
+                                                "id": "$any",
+                                                "stage": "$any",
+                                                "fee": "$absent",
+                                                "cover": "$absent",
+                                                "$title": "$any",
+                                                "$etc": true
+                                            },
+                                            "$etc": true
+                                        }
+                                    }
+                                }
+                            },
+                            "$etc": true
+                        },
+                        "$etc": true
+                    }
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/mcp",
+                "headers": {
+                    "authorization": "Bearer {editor}",
+                    "accept": "application/json, text/event-stream",
+                    "mcp-protocol-version": "2026-07-28",
+                    "mcp-method": "tools/call",
+                    "mcp-name": "show-screen"
+                },
+                "json": {
+                    "jsonrpc": "2.0",
+                    "id": 1,
+                    "method": "tools/call",
+                    "params": {
+                        "name": "show-screen",
+                        "arguments": {
+                            "title": "Fees",
+                            "parts": [
+                                {
+                                    "type": "table",
+                                    "resource": "posts",
+                                    "columns": [
+                                        "title",
+                                        "fee"
+                                    ]
+                                }
+                            ]
+                        },
+                        "_meta": {
+                            "io.modelcontextprotocol/protocolVersion": "2026-07-28",
+                            "io.modelcontextprotocol/clientCapabilities": {
+                                "extensions": {
+                                    "io.modelcontextprotocol/ui": {
+                                        "mimeTypes": [
+                                            "text/html;profile=mcp-app"
+                                        ]
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            },
+            "response": {
+                "status": 200,
+                "json": {
+                    "jsonrpc": "2.0",
+                    "id": 1,
+                    "result": {
+                        "isError": true,
+                        "_meta": {
+                            "halogenhq.dev/screen": "$absent",
+                            "$etc": true
+                        },
+                        "structuredContent": {
+                            "error": "invalid",
+                            "faults": [
+                                {
+                                    "path": "parts[0].columns[1]",
+                                    "message": "$any"
+                                }
+                            ],
+                            "$etc": true
+                        },
+                        "$etc": true
+                    }
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/posts",
+                "persona": "contributor"
+            },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Index",
+                "props": {
+                    "$etc": true
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/confirm-password",
+                "persona": "contributor",
+                "json": {
+                    "password": "password"
+                }
+            },
+            "response": {
+                "status": 201
+            }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/access-tokens",
+                "persona": "contributor",
+                "json": {
+                    "name": "Reading assistant",
+                    "scopes": [
+                        "read"
+                    ],
+                    "expiresInDays": 30
+                }
+            },
+            "response": {
+                "status": 200,
+                "json": {
+                    "plainText": {
+                        "$capture": "contributor"
+                    },
+                    "$etc": true
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/mcp",
+                "headers": {
+                    "authorization": "Bearer {contributor}",
+                    "accept": "application/json, text/event-stream",
+                    "mcp-protocol-version": "2026-07-28",
+                    "mcp-method": "tools/call",
+                    "mcp-name": "show-screen"
+                },
+                "json": {
+                    "jsonrpc": "2.0",
+                    "id": 1,
+                    "method": "tools/call",
+                    "params": {
+                        "name": "show-screen",
+                        "arguments": {
+                            "title": "Ready to publish",
+                            "parts": [
+                                {
+                                    "type": "table",
+                                    "resource": "posts",
+                                    "heading": "Ready",
+                                    "filters": {
+                                        "stage": [
+                                            "ready"
+                                        ]
+                                    },
+                                    "columns": [
+                                        "title",
+                                        "stage"
+                                    ],
+                                    "sort": "title",
+                                    "per_page": 2
+                                },
+                                {
+                                    "type": "stats",
+                                    "stats": [
+                                        {
+                                            "label": "Ready",
+                                            "resource": "posts",
+                                            "aggregate": "count",
+                                            "filters": {
+                                                "stage": [
+                                                    "ready"
+                                                ]
+                                            }
+                                        }
+                                    ]
+                                }
+                            ]
+                        },
+                        "_meta": {
+                            "io.modelcontextprotocol/protocolVersion": "2026-07-28",
+                            "io.modelcontextprotocol/clientCapabilities": {
+                                "extensions": {
+                                    "io.modelcontextprotocol/ui": {
+                                        "mimeTypes": [
+                                            "text/html;profile=mcp-app"
+                                        ]
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            },
+            "response": {
+                "status": 200,
+                "json": {
+                    "jsonrpc": "2.0",
+                    "id": 1,
+                    "result": {
+                        "structuredContent": {
+                            "title": "Ready to publish",
+                            "parts": [
+                                {
+                                    "path": "parts[0]",
+                                    "type": "table",
+                                    "figures": [
+                                        {
+                                            "label": "bài viết",
+                                            "value": 7
+                                        }
+                                    ],
+                                    "records": [
+                                        {
+                                            "key": "$any",
+                                            "attributes": {
+                                                "title": "$any",
+                                                "stage": {
+                                                    "value": "ready",
+                                                    "label": "Sẵn sàng"
+                                                }
+                                            }
+                                        },
+                                        {
+                                            "key": "$any",
+                                            "attributes": {
+                                                "title": "$any",
+                                                "stage": {
+                                                    "value": "ready",
+                                                    "label": "Sẵn sàng"
+                                                }
+                                            }
+                                        }
+                                    ]
+                                },
+                                {
+                                    "path": "parts[1]",
+                                    "type": "stats",
+                                    "figures": [
+                                        {
+                                            "label": "Ready",
+                                            "value": 7,
+                                            "$etc": true
+                                        }
+                                    ]
+                                }
+                            ]
+                        },
+                        "_meta": {
+                            "halogenhq.dev/screen": {
+                                "v": "$any",
+                                "readAt": "$any",
+                                "panel": {
+                                    "brandName": "The Forge",
+                                    "url": "$any",
+                                    "locale": "vi",
+                                    "formattingLocale": "$any",
+                                    "timezone": "$any"
+                                },
+                                "screen": {
+                                    "title": "Ready to publish",
+                                    "url": "$any",
+                                    "parts": [
+                                        {
+                                            "type": "table",
+                                            "heading": "Ready",
+                                            "listUrl": "$any",
+                                            "dataUrl": "0"
+                                        },
+                                        {
+                                            "type": "stats",
+                                            "dataUrl": "1"
+                                        }
+                                    ],
+                                    "$etc": true
+                                },
+                                "data": {
+                                    "0": {
+                                        "type": "table",
+                                        "table": {
+                                            "paginated": false,
+                                            "can": {},
+                                            "recordActions": {},
+                                            "records": {
+                                                "total": 7,
+                                                "from": 1,
+                                                "to": 2,
+                                                "data": [
+                                                    {
+                                                        "id": "$any",
+                                                        "title": "$any",
+                                                        "stage": "ready",
+                                                        "fee": "$absent",
+                                                        "body": "$absent",
+                                                        "$etc": true
+                                                    },
+                                                    {
+                                                        "id": "$any",
+                                                        "title": "$any",
+                                                        "stage": "ready",
+                                                        "fee": "$absent",
+                                                        "body": "$absent",
+                                                        "$etc": true
+                                                    }
+                                                ],
+                                                "$etc": true
+                                            },
+                                            "$etc": true
+                                        }
+                                    },
+                                    "1": {
+                                        "type": "stats",
+                                        "stats": {
+                                            "$etc": true
+                                        }
+                                    }
+                                }
+                            },
+                            "$etc": true
+                        },
+                        "$etc": true
+                    }
+                }
+            }
+        }
+    ]
+}

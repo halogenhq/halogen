@@ -73,6 +73,11 @@ type RendererBundle struct {
 	// component.field, component.column, component.entry, page.custom,
 	// extensions.vite.config and theme.css.
 	Stubs map[string]string
+	// ScreenDocument is the HTML document that an AI client draws a screen
+	// with, whole, with an empty <script type="application/json"></script>
+	// for the panel's words. An MCP server of a renderer without one shows no
+	// screens.
+	ScreenDocument string
 }
 
 // SharedModule is a bare specifier of the panel's import map and the entry
@@ -130,6 +135,9 @@ func (b RendererBundle) Check() error {
 	}
 	if len(missing) > 0 {
 		problems = append(problems, fmt.Errorf("the renderer %s's bundle has no %s: build it, and embed the directory that holds it", b.ID, strings.Join(missing, ", ")))
+	}
+	if b.ScreenDocument != "" && !strings.Contains(b.ScreenDocument, documentWords) {
+		problems = append(problems, fmt.Errorf("the renderer %s's screen document has no place for the words: leave an empty %s in it", b.ID, documentWords))
 	}
 	if len(problems) == 0 {
 		if _, err := bundle.Read(b.Assets, b.Pages, b.Extension); err != nil {

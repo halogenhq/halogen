@@ -26,6 +26,16 @@ pub mod limit_rate {
     //#endregion integrations/mcp-server/4
 }
 
+pub mod leave_out_cards {
+    //#region integrations/mcp-server/without-screens
+    use halogen::ai::Mcp;
+
+    pub fn mcp() -> Mcp {
+        Mcp::new().without_screens()
+    }
+    //#endregion integrations/mcp-server/without-screens
+}
+
 pub mod allow_origins {
     //#region integrations/mcp-server/origins
     use halogen::ai::Mcp;

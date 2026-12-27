@@ -16,6 +16,8 @@ use Halogen\Mcp\CallLimits;
 use Halogen\Mcp\ClientCapabilities;
 use Halogen\Mcp\Confirmation;
 use Halogen\Mcp\Middleware\ChallengeScope;
+use Halogen\Mcp\ScreenDocument;
+use Halogen\Mcp\ScreenTool;
 use Halogen\Mcp\Tasks;
 use Halogen\Mcp\ToolAnswer;
 use Halogen\PanelDefinition;
@@ -39,12 +41,14 @@ final readonly class CallTool implements Method
     {
         $name = $request->get('name');
         $name = is_string($name) ? $name : '';
-        $tool = Tool::tryFrom($name) ?? throw new JsonRpcException("Unknown tool: {$name}", ErrorCode::INVALID_PARAMS->value, $request->id);
+        $isScreen = $name === ScreenTool::NAME && ClientCapabilities::of($request)->drawsScreens($this->http) && ScreenDocument::isServed($this->panel);
+        $tool = $isScreen ? null : Tool::tryFrom($name) ?? throw new JsonRpcException("Unknown tool: {$name}", ErrorCode::INVALID_PARAMS->value, $request->id);
         $program = ProgramEntry::of($this->http);
         try {
-            $this->limits->count($program, $tool);
+            $this->limits->count($program, $tool?->writes() ?? false);
+            $sent = $request->get('arguments');
 
-            return JsonRpcResponse::result($request->id, $this->answer($request, $program, $tool));
+            return JsonRpcResponse::result($request->id, $tool === null ? new ScreenTool($program, $this->panel)->call(is_array($sent) ? $sent : []) : $this->answer($request, $program, $tool));
         } catch (Throwable $failure) {
             $error = ToolError::of($failure) ?? throw $failure;
         }

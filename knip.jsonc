@@ -22,17 +22,20 @@
         "packages/react": {
             // The panel's build names its entries in `vite.config.ts`, where one is a virtual module that Knip can't
             // read, so the entries are listed here; `cn:tables` reads `cn.config.mjs`, `vite.ssr.config.ts` aliases the
-            // modules that only a browser runs to `browser-only.ts`, `pages.test-d.ts` is a file of types that `tsc`
+            // modules that only a browser runs to `browser-only.ts`, as `vite.mcp.config.ts` does to `mcp`, `pages.test-d.ts` is a file of types that `tsc`
             // checks, and the docs include `samples`.
             "entry": [
                 "vite.config.ts",
                 "cn.config.mjs",
                 "src/app.tsx",
                 "src/lib/browser-only.ts",
+                "mcp/*.{ts,tsx}",
                 "samples/**/*.{ts,tsx}",
                 "src/**/*.test-d.ts"
             ],
-            "vite": { "config": ["vite.lib.config.ts", "vite.preview.config.ts", "vite.ssr.config.ts"] },
+            "vite": {
+                "config": ["vite.lib.config.ts", "vite.mcp.config.ts", "vite.preview.config.ts", "vite.ssr.config.ts"]
+            },
             // TipTap's docs install the bubble menu's extension beside `@tiptap/react/menus`, which imports it.
             "ignoreDependencies": ["@tiptap/extension-bubble-menu"]
         },
@@ -43,9 +46,10 @@
                 "cn.config.mjs",
                 "src/app.ts",
                 "src/lib/browser-only.ts",
+                "mcp/*.{ts,vue}",
                 "samples/**/*.{ts,vue}"
             ],
-            "vite": { "config": ["vite.lib.config.ts", "vite.preview.config.ts", "vite.ssr.config.ts"] },
+            "vite": { "config": ["vite.lib.config.ts", "vite.mcp.config.ts", "vite.preview.config.ts", "vite.ssr.config.ts"] },
             "ignoreDependencies": ["@tiptap/extension-bubble-menu"]
         },
         // The entries are listed as React's are.
@@ -55,9 +59,10 @@
                 "src/app.ts",
                 "src/lib/browser-only.ts",
                 "src/**/*.test-d.ts",
+                "mcp/*.{ts,svelte}",
                 "samples/**/*.{ts,svelte}"
             ],
-            "vite": { "config": ["vite.config.ts", "vite.preview.config.ts", "vite.ssr.config.ts"] }
+            "vite": { "config": ["vite.config.ts", "vite.mcp.config.ts", "vite.preview.config.ts", "vite.ssr.config.ts"] }
         },
         // Tailwind's docs install `tailwindcss` beside its CLI, which a theme's CSS imports.
         "examples/forge/frontend": {

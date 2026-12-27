@@ -246,6 +246,8 @@ type MCP struct {
 	// Actions are the actions of the panel and of its pages that the server
 	// opens.
 	Actions []ActionRef
+	// WithoutScreens is whether no client draws the panel's screens.
+	WithoutScreens bool
 	// Serve answers a request with server, over the transport that only a
 	// host with an MCP server links.
 	Serve func(w http.ResponseWriter, r *http.Request, server mcpwire.Server)

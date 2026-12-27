@@ -10,7 +10,7 @@ homepage.workspace = true
 repository.workspace = true
 keywords = ["admin-panel", "laravel", "react", "inertia", "renderer"]
 categories.workspace = true
-include = ["/src", "/dist", "/ssr", "/stubs", "/README.md", "/LICENSE.md"]
+include = ["/src", "/dist", "/mcp", "/ssr", "/stubs", "/README.md", "/LICENSE.md"]
 
 [lints]
 workspace = true

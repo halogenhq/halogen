@@ -69,11 +69,12 @@ test('a place in a form, a list and a page', async ({ page, run }) => {
     page.on('request', (request) => {
         if (request.url().startsWith('https://tile.openstreetmap.org/')) tiles += 1;
     });
-    await page.setViewportSize({ width: 1280, height: 480 });
+    await page.setViewportSize({ width: 1280, height: 320 });
     await page.goto(edit.replace(/\/edit$/, ''));
     const entry = page.locator('maps-entry');
     await entry.locator('.leaflet-container').waitFor({ state: 'attached' });
     await page.waitForLoadState('networkidle');
+    await expect(entry, 'the map starts below the window').not.toBeInViewport();
     expect(tiles, 'a map that nobody scrolled to asks for no tile').toBe(0);
     await entry.scrollIntoViewIfNeeded();
     await expect.poll(() => tiles, 'and loads once in view').toBeGreaterThan(0);

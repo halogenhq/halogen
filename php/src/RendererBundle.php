@@ -23,6 +23,7 @@ final readonly class RendererBundle
      * @param  string  $stubs  The directory of the generators' stubs: `component.field`, `component.column`, `component.entry`, `page.custom`, `extensions.vite.config` and `theme.css`.
      * @param  array<string, string>  $sharedModules  The bundle's file for each bare specifier that a host's components share with the panel.
      * @param  string|null  $serverModule  The file that `ssr()` renders the pages with: one ES module that runs on Node with no other package, and exports `render(page)` and `serve()`.
+     * @param  string|null  $screenDocument  The file that an AI client draws a screen with: one HTML document that loads nothing, whose `<script type="application/json">` takes the words of a locale.
      */
     public function __construct(
         public string $id,
@@ -33,6 +34,7 @@ final readonly class RendererBundle
         public string $stubs,
         public array $sharedModules = [],
         public ?string $serverModule = null,
+        public ?string $screenDocument = null,
     ) {}
 
     /**

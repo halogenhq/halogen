@@ -147,7 +147,7 @@ pub(crate) async fn call<U: PanelUser>(
     Ok((answer, ScreenOutput { screen: shown }))
 }
 
-fn refused(faults: &Faults) -> Refusal {
+pub(crate) fn refused(faults: &Faults) -> Refusal {
     let said: Vec<String> = faults
         .iter()
         .map(|(path, message)| format!("{path}: {message}"))

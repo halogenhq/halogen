@@ -381,6 +381,15 @@ abstract class Column implements Laid
         return $column;
     }
 
+    /** @internal The column on a page that neither sorts nor searches. */
+    public function still(): static
+    {
+        $column = $this->withoutSearch();
+        $column->isSortable = $column->isSearchedAlone = false;
+
+        return $column;
+    }
+
     /** @internal What the closures give the record's cell. */
     public function cell(Model $record): ?CellState
     {

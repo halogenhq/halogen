@@ -58,6 +58,21 @@ struct Fault {
 }
 
 impl Faults {
+    // Those of a refused read, whose fields go under `path`.
+    pub(super) fn refuse(&mut self, path: &str, error: ResourceError) -> laravel::Result<()> {
+        match error {
+            ResourceError::Invalid(invalid) => {
+                for (field, messages) in invalid.errors() {
+                    for message in messages {
+                        self.add(format!("{path}.{field}"), message.clone());
+                    }
+                }
+            }
+            error => self.add(path, refused(error.into())?),
+        }
+        Ok(())
+    }
+
     pub(crate) fn add(&mut self, path: impl Into<String>, message: impl Into<String>) {
         self.0.push(Fault {
             path: path.into(),
@@ -135,7 +150,7 @@ async fn part<U: PanelUser>(
     }
 }
 
-async fn stats<U: PanelUser>(
+pub(super) async fn stats<U: PanelUser>(
     toolbox: &Toolbox<'_, U>,
     part: &ScreenStats,
     path: &str,
@@ -359,28 +374,10 @@ async fn table<U: PanelUser>(
             return Ok(None);
         }
     };
-    let request = ListQuery {
-        tab: part.tab.clone(),
-        lens: part.lens.clone(),
-        search: part.search.clone(),
-        filters: part.filters.clone(),
-        sort: part.sort.clone(),
-        group: part.group.clone(),
-        per_page: part.per_page.map(u64::from),
-        ..ListQuery::default()
-    };
-    let (lens, schema) = match toolbox.records(&*resource).checked(request).await {
+    let (lens, schema) = match toolbox.records(&*resource).checked(list_query(part)).await {
         Ok(checked) => checked,
-        Err(ResourceError::Invalid(invalid)) => {
-            for (field, messages) in invalid.errors() {
-                for message in messages {
-                    faults.add(format!("{path}.{field}"), message.clone());
-                }
-            }
-            return Ok(None);
-        }
         Err(error) => {
-            faults.add(path, refused(error.into())?);
+            faults.refuse(path, error)?;
             return Ok(None);
         }
     };
@@ -425,8 +422,21 @@ async fn table<U: PanelUser>(
     }))
 }
 
+pub(super) fn list_query(part: &ScreenTable) -> ListQuery {
+    ListQuery {
+        tab: part.tab.clone(),
+        lens: part.lens.clone(),
+        search: part.search.clone(),
+        filters: part.filters.clone(),
+        sort: part.sort.clone(),
+        group: part.group.clone(),
+        per_page: part.per_page.map(u64::from),
+        ..ListQuery::default()
+    }
+}
+
 // The part's query as its list's query string, whose address names a lens.
-fn own_query(part: &ScreenTable, per_page: Option<u64>) -> String {
+pub(super) fn own_query(part: &ScreenTable, per_page: Option<u64>) -> String {
     let mut query = form_urlencoded::Serializer::new(String::new());
     let pairs = [
         ("tab", part.tab.as_ref()),
@@ -453,7 +463,7 @@ fn own_query(part: &ScreenTable, per_page: Option<u64>) -> String {
 }
 
 // The page size of a table that the viewer pages on: the largest up to `asked` that the list offers, or its smallest.
-fn page_size(schema: &ExposedSchema, asked: u64) -> u64 {
+pub(super) fn page_size(schema: &ExposedSchema, asked: u64) -> u64 {
     let offered = || schema.page_sizes.iter().copied();
     let wanted = asked.clamp(1, MAX_PER_PAGE);
     let within = offered().filter(|&size| size <= wanted).max();
@@ -562,7 +572,7 @@ async fn record<U: PanelUser>(
 }
 
 // A key as a client sends it, text or a number, as text.
-fn key_text(key: &Value) -> String {
+pub(super) fn key_text(key: &Value) -> String {
     match key {
         Value::String(key) => key.clone(),
         key => key.to_string(),
@@ -650,23 +660,15 @@ async fn aggregate<U: PanelUser>(
         .and_then(|column| number_format(&*resource, column));
     match toolbox.records(&*resource).aggregate(read.query, aggregation).await {
         Ok(aggregated) => Ok(Some((aggregated, resource, format))),
-        Err(ResourceError::Invalid(invalid)) => {
-            for (field, messages) in invalid.errors() {
-                for message in messages {
-                    faults.add(format!("{at}.{field}"), message.clone());
-                }
-            }
-            Ok(None)
-        }
         Err(error) => {
-            faults.add(at, refused(error.into())?);
+            faults.refuse(at, error)?;
             Ok(None)
         }
     }
 }
 
 // The words that the model reads of a refusal, or the application's own failure.
-fn refused(refusal: Refusal) -> laravel::Result<String> {
+pub(super) fn refused(refusal: Refusal) -> laravel::Result<String> {
     match refusal {
         Refusal::Tool(error) => Ok(error.message),
         Refusal::StepUp(_) => Ok("These records need an access that this conversation doesn't hold.".to_owned()),

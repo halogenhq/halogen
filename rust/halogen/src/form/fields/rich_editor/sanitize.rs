@@ -445,7 +445,7 @@ pub(crate) fn tag_attributes(tag: &str) -> Option<(&str, Vec<(String, String)>)>
     rest.is_empty().then_some((name, attributes))
 }
 
-fn unescape(value: &str) -> String {
+pub(crate) fn unescape(value: &str) -> String {
     value
         .replace("&quot;", "\"")
         .replace("&lt;", "<")

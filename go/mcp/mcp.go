@@ -80,4 +80,12 @@ func (m *MCP) Action[A any]() *MCP {
 	return m
 }
 
+// WithoutScreens leaves out show-screen, the tool that shows a table, figures
+// or a record as a card in the chat of a client that draws one.
+func (m *MCP) WithoutScreens() *MCP {
+	m.settings.WithoutScreens = true
+
+	return m
+}
+
 func (m *MCP) bindMCP() bind.MCP { return m.settings }

@@ -24,6 +24,7 @@ final class Vue implements Renderer
                 '@halogenhq/vue' => 'runtime/halogen-vue.js',
             ],
             serverModule: dirname(__DIR__).'/ssr/ssr.js',
+            screenDocument: dirname(__DIR__).'/mcp/screen.html',
         );
     }
 }

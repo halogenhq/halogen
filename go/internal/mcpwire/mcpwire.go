@@ -14,8 +14,15 @@ import (
 type Server interface {
 	// Info says what the server is.
 	Info() Info
-	// Tools are the tools that the client reaches, in their order.
-	Tools() ([]Tool, error)
+	// ShowsScreens is whether the panel has a document that a client draws its
+	// screens with.
+	ShowsScreens() bool
+	// Tools are the tools that the client reaches, in their order. One that
+	// draws has the tool that shows a screen.
+	Tools(draws bool) ([]Tool, error)
+	// Document is the document at uri, or today's for "". It is nil for an
+	// address that isn't a document's.
+	Document(uri string) (*Document, error)
 	// Call runs a tool. An error is the protocol's, an [*Error].
 	Call(call Call) (Result, error)
 	// Task answers the state of a task, and CancelTask cancels one.
@@ -38,6 +45,14 @@ type Tool struct {
 	// ReadOnly, Destructive and Idempotent are hints, by which no client is
 	// authorized.
 	ReadOnly, Destructive, Idempotent bool
+	// Document is the address of the document that draws what the tool
+	// answers, or "".
+	Document string
+}
+
+// Document is an HTML document that a client draws in its chat.
+type Document struct {
+	URI, Name, Title, Description, HTML string
 }
 
 // Elicitation is how a client asks its user something for the server.
@@ -67,6 +82,8 @@ type Call struct {
 	Elicitation    Elicitation
 	// TakesTasks is whether the client follows a task.
 	TakesTasks bool
+	// Draws is whether the client draws a document of the server's.
+	Draws bool
 }
 
 // Answer is what the user answered a question.
@@ -81,8 +98,10 @@ type Result struct {
 	Text       string
 	Structured jsontext.Value
 	IsError    bool
-	Question   *Question
-	Task       *Task
+	// Meta is what the client reads and gives no model.
+	Meta     map[string]any
+	Question *Question
+	Task     *Task
 }
 
 // Question asks the user something before the tool runs: a form of Schema, or

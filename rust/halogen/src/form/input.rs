@@ -1652,6 +1652,13 @@ mod tests {
     }
 
     #[test]
+    fn the_error_of_an_objects_member_is_the_fields() {
+        let mut form = input(json!({ "details": { "Floor": "2", "Lift": null } }), &["details"]);
+        assert!(form.take::<Json<BTreeMap<String, String>>>("details").is_none());
+        assert_eq!(form.errors.errors().keys().collect::<Vec<_>>(), ["details"]);
+    }
+
+    #[test]
     fn a_timestamp_needs_an_offset() {
         for (raw, decodes) in [
             ("2026-12-02T10:00:00Z", true),

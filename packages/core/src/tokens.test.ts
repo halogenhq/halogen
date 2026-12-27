@@ -1,7 +1,9 @@
 import { oklch, parse, rgb, wcagContrast, type Rgb } from 'culori';
 import { describe, expect, it } from 'vitest';
 import contrastRules from '../css/contrast.json';
+import clients from '../test/mcp-clients.json';
 import { declarations, stylesheet } from '../test/stylesheet';
+import { CLIENT_TOKENS } from './mcp-screen';
 
 const css = await stylesheet();
 
@@ -78,6 +80,23 @@ describe.each(themes)('the %s %s theme', (mode, _, theme) => {
             });
         },
     );
+});
+
+describe("a card under Claude's variables", () => {
+    it.each(['light', 'dark'] as const)('holds what it draws to the same rules in %s mode', (mode) => {
+        const variables: Record<string, string> = clients.claude;
+        const own = Object.entries(CLIENT_TOKENS).flatMap(([token, variable]) => {
+            const [, light, dark] = /^light-dark\((.+), (.+)\)$/.exec(variables[variable] ?? '') ?? [];
+            return light ? [[token, mode === 'light' ? light : dark] as const] : [];
+        });
+        const theme = new Map([...(mode === 'light' ? light : dark), ...own]);
+        for (const { ratio, opacity = 1, pairs } of rules.filter((rule) => rule.modes?.includes(mode) ?? true)) {
+            for (const [foreground, background] of pairs.filter(([, surface]) => !surface.startsWith('sidebar'))) {
+                const measured = translucentContrast(theme, foreground, opacity, background);
+                expect(measured, `${foreground} on ${background}`).toBeGreaterThanOrEqual(ratio);
+            }
+        }
+    });
 });
 
 describe('more contrast', () => {
@@ -255,6 +274,7 @@ describe('sticky layers', () => {
         expect(bar.has('background-color')).toBe(false);
         const stuck = declarations(built, '.sticky-action-bar[data-stuck]::before');
         expect(stuck.get('background-color')).toBe('var(--background)');
+        expect(stuck.get('inset-inline')).toBe('-100vw');
         const frame = declarations(built, '.sticky-action-bar-frame');
         expect(frame.get('overflow-x')).toBe('clip');
     });

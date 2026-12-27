@@ -12,6 +12,7 @@ mod run_action;
 mod search;
 mod update;
 
+use std::any::TypeId;
 use std::pin::Pin;
 use std::sync::{Arc, LazyLock};
 
@@ -701,6 +702,56 @@ impl<U: PanelUser> Toolbox<'_, U> {
             Some(key) => self.panel.trans(key, &[]),
             None => action.label.clone(),
         })
+    }
+
+    /// The page of the record `key` of `resource`, where the user may open one.
+    pub(crate) async fn page(&self, resource: &dyn Resource<U>, key: &str) -> laravel::Result<Option<String>> {
+        Ok(self.pages(resource, &[key.to_owned()]).await?.pop().flatten())
+    }
+
+    pub(crate) fn shows_pages(&self) -> bool {
+        links::shows_pages(self.panel)
+    }
+
+    /// The slugs of the resources whose records the caller lists or reads.
+    pub(crate) async fn readable(&self) -> laravel::Result<Vec<&str>> {
+        let mut slugs = Vec::new();
+        for resource in self.reachable() {
+            if self.can(resource, Operation::List).await?.is_allowed()
+                || self.can(resource, Operation::Read).await?.is_allowed()
+            {
+                slugs.push(resource.identity().slug());
+            }
+        }
+        Ok(slugs)
+    }
+
+    /// The form's fields that choose records which the caller doesn't read, or whose resource keeps something of them
+    /// from it: a card would show the records' titles. A polymorphic choice is among them.
+    pub(crate) async fn closed_choices(&self, resource: &dyn Resource<U>) -> laravel::Result<Vec<&'static str>> {
+        let mut closed = Vec::new();
+        for field in resource.schema().form_fields() {
+            let is_open = match (field.morph(), field.relationship()) {
+                (Some(_), _) => false,
+                (None, None) => true,
+                (None, Some(options)) => match options.model() {
+                    Some(model) => self.names(model).await?,
+                    None => false,
+                },
+            };
+            if !is_open {
+                closed.push(field.name());
+            }
+        }
+        Ok(closed)
+    }
+
+    async fn names(&self, model: TypeId) -> laravel::Result<bool> {
+        let Some(related) = self.reachable().find(|resource| resource.identity().model() == model) else {
+            return Ok(false);
+        };
+        let records = self.records(related);
+        Ok(records.is_whole() && !records.is_represented() && self.can(related, Operation::Read).await?.is_allowed())
     }
 
     /// The page of each record of `resource` whose route key is in `keys`, where the user may open one.

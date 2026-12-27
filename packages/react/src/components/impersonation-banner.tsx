@@ -17,7 +17,7 @@ export const ImpersonationBanner = memo(function ImpersonationBanner() {
     return (
         <Banner
             tone="warning"
-            className="rounded-none border-x-0 border-t-0 px-4 sm:px-6 xl:px-8 print:hidden"
+            className="rounded-none border-x-0 border-t-0 px-4 sm:px-6 print:hidden"
             actions={
                 <Button
                     type="button"

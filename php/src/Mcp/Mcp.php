@@ -31,6 +31,9 @@ final class Mcp
      */
     public private(set) array $actions = [];
 
+    /** @internal */
+    public private(set) bool $showsScreens = true;
+
     private function __construct() {}
 
     public static function make(): self
@@ -50,6 +53,14 @@ final class Mcp
     public function writeRateLimit(int $perMinute): self
     {
         $this->writeRateLimit = self::positive($perMinute);
+
+        return $this;
+    }
+
+    /** Leaves out the tool that shows a table, figures or a record as a card in the chat of a client that draws one. */
+    public function withoutScreens(): self
+    {
+        $this->showsScreens = false;
 
         return $this;
     }

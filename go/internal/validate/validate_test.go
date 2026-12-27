@@ -13,6 +13,7 @@ import (
 	"go.laravel.com/auth"
 	"go.laravel.com/db"
 	"go.laravel.com/validation"
+	"go.laravel.com/validation/rule"
 	"go.laravel.com/web"
 
 	"halogenhq.dev/halogen/form"
@@ -127,6 +128,38 @@ func TestAModalFailsUnderTheFieldsThatItRequires(t *testing.T) {
 	}
 	if input.Tags != "go" || input.Reviewer == nil || *input.Reviewer != "Ana" || input.Fee != nil {
 		t.Errorf("the modal passes on %+v", input)
+	}
+}
+
+type point struct {
+	Lat float64 `json:"lat"`
+	Lng float64 `json:"lng"`
+}
+
+func (p *point) Rules() validation.Rules {
+	return validation.For(p, rule.Field(&p.Lat, rule.Required), rule.Field(&p.Lng, rule.Required))
+}
+
+type stop struct {
+	Place *db.JSON[point] `json:"place"`
+}
+
+func TestTheErrorOfAnObjectsMemberIsTheFields(t *testing.T) {
+	probe, s := bind.NewProbe[stop]()
+	bound, err := form.New(form.NewCustomField(&s.Place, "MapPicker")).BindForm(probe)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, body := range []string{`{"place":{"lat":21.0245}}`, `{"place":{"lat":null,"lng":105.8532}}`} {
+		_, err := modal[stop](run("").Context(), sent(t, body), bound.Inputs)
+		invalid, ok := errors.AsType[*web.InputError](err)
+		if !ok {
+			t.Errorf("%s answers %v", body, err)
+			continue
+		}
+		if len(invalid.Fields) != 1 || invalid.Fields[0].Field != "place" {
+			t.Errorf("%s fails under %v, not the place alone", body, invalid.Fields)
+		}
 	}
 }
 

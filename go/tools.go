@@ -314,6 +314,8 @@ type toolDefinition struct {
 	Input, Output            map[string]any
 	// ReadOnly, Destructive and Idempotent are hints, by which nobody is authorized.
 	ReadOnly, Destructive, Idempotent bool
+	// Document is the address of the document that draws what the tool answers, or "".
+	Document string
 }
 
 // definition is the tool as a caller reaches it: with the slugs of the resources that it applies to.
@@ -450,7 +452,7 @@ func (b *toolbox) can(r *web.Request, res *resource, kind bind.OperationKind, ac
 }
 
 // One answer for a resource that doesn't exist and for one that is closed to AI clients, so that neither is revealed.
-func unknownResource(slug string) error {
+func unknownResource(slug string) *toolError {
 	return newToolError("not_found", "No resource `%s` is open to you: describe-resources lists those that are.", slug)
 }
 
@@ -546,6 +548,15 @@ func truncated(value jsontext.Value) (jsontext.Value, error) {
 	if len(value) <= longestText {
 		return value, nil
 	}
+
+	return withTexts(value, func(text string) (any, bool) {
+		cut, ok := cutText(text)
+		return cut, ok
+	})
+}
+
+// withTexts is value with each of its texts, the names of an object's members aside, as change has it.
+func withTexts(value jsontext.Value, change func(text string) (any, bool)) (jsontext.Value, error) {
 	decoder := jsontext.NewDecoder(bytes.NewReader(value))
 	var answer bytes.Buffer
 	encoder := jsontext.NewEncoder(&answer)
@@ -560,9 +571,8 @@ func truncated(value jsontext.Value) (jsontext.Value, error) {
 		}
 		isName := within == '{' && length%2 == 0
 		if token.Kind() == '"' && !isName {
-			text := token.String()
-			if cut, ok := cutText(text); ok {
-				if err := json.MarshalEncode(encoder, cut); err != nil {
+			if changed, ok := change(token.String()); ok {
+				if err := json.MarshalEncode(encoder, changed); err != nil {
 					return nil, err
 				}
 				continue

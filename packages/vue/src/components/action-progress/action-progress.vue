@@ -29,7 +29,7 @@ usePolling(
         v-if="runs.length > 0"
         data-action-progress=""
         :aria-label="t('actions.queued.running')"
-        class="flex flex-col gap-2 border-b bg-muted/40 px-4 py-2 sm:px-6 xl:px-8"
+        class="flex flex-col gap-2 border-b bg-muted/40 px-4 py-2 sm:px-6"
     >
         <QueuedRun v-for="run in runs" :key="run.id" :run="run" />
     </ul>
