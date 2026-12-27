@@ -300,8 +300,8 @@ type viewedList struct {
 }
 
 // The lists of views that the user may open, by the path that a view keeps.
-func (p *panel) viewedLists(ctx context.Context, views []savedviews.Listed) (map[string]viewedList, error) {
-	resources, err := p.subscribedTo(ctx, slices.DeleteFunc(slices.Clone(p.resources), func(r *resource) bool { return r.isNested() || !r.hasPages() }))
+func (p *panel) viewedLists(r *web.Request, views []savedviews.Listed) (map[string]viewedList, error) {
+	resources, err := p.subscribedTo(r, slices.DeleteFunc(slices.Clone(p.resources), func(resource *resource) bool { return resource.isNested() || !resource.hasPages() }))
 	if err != nil {
 		return nil, err
 	}
@@ -312,29 +312,25 @@ func (p *panel) viewedLists(ctx context.Context, views []savedviews.Listed) (map
 			if !slices.ContainsFunc(views, func(view savedviews.Listed) bool { return view.Resource == path }) {
 				continue
 			}
-			opens, err := isAllowed(list.authorizeViewAny(ctx))
+			opens, err := isAllowed(list.authorizeViewAny(r))
 			if err != nil {
 				return nil, err
 			}
 			if !opens {
 				continue
 			}
-			table, err := list.tableFor(ctx)
+			table, err := list.tableFor(r)
 			if err != nil {
 				return nil, err
 			}
 			if optional.Value(table.settings.WithoutSavedViews) {
 				continue
 			}
-			url, err := pageURL(ctx, list, "index", "")
-			if err != nil {
-				return nil, err
-			}
-			label := list.Labels().In(ctx).NavigationLabel
+			label := list.Labels().In(r).NavigationLabel
 			if list.lens != nil {
-				label = message(ctx, list.lens.label, list.lens.labelKey)
+				label = message(r, list.lens.label, list.lens.labelKey)
 			}
-			lists[path] = viewedList{resource: list, label: label, url: url}
+			lists[path] = viewedList{resource: list, label: label, url: p.base(r) + "/" + path}
 		}
 	}
 
