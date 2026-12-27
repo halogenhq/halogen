@@ -99,11 +99,31 @@ The field takes every setter of a field. Whoever may edit the record may change 
 | `max_size(kilobytes)` | Allows files of at most `kilobytes`. `MEDIA_MAX_FILE_SIZE` applies too |
 | `reorderable()` | Lets the user change the order |
 | `image_editor()` | Lets the user crop an image |
+| `existing_media()` | Lets the user [choose an existing file](#choose-an-existing-file) |
 | `visibility(FileVisibility)` | Serves the files at permanent URLs, or at links that expire |
 
 The collection's own `single_file` and `only_keep_latest` also limit the field.
 
 A save applies all the changes at once: uploads, names, order, crops and deletions. If the save fails, the uploaded files are removed. A crop changes the conversions and keeps the original, so you can crop again later.
+
+## Choose an existing file
+
+A field with `existing_media()` has a **Choose existing files** button. It opens a window with the newest files of every record, which the user can search by name. The window shows the files that the collection takes, by their type and size.
+
+```rust
+MediaCollection::new(photos()).preview("thumb").max_files(12).existing_media()
+```
+
+A save copies the file, so a later change of one record leaves the other alone. The copy keeps the file's custom properties and its crop.
+
+Only users with `can_view_media` see the button. Others find no file, and a save refuses one that they name.
+
+The window follows the Media page, which lists every file. A hook in `Panel::authorize_with` that refuses `MediaPolicy::view` hides no file in either.
+
+- A chosen file can be cropped after the save.
+- The copy lies on the collection's own disk. A file from a private disk is public in a public collection.
+
+In a panel with tenants, the window shows the files of every tenant, as the Media page does. `across_tenants()` accepts both.
 
 ## Show thumbnails
 
@@ -175,14 +195,13 @@ If you give abilities to roles, with [Halogen Permissions](https://halogenhq.dev
 
 | Ability | Allows | Without roles |
 |---|---|---|
-| `MediaPolicy::view_any` | Opening the page | `can_view_media` |
-| `MediaPolicy::view` | Seeing a file in the list | `can_view_media` |
+| `MediaPolicy::view_any` | Opening the page, and choosing an existing file | `can_view_media` |
 | `MediaPolicy::delete` | **Delete** | `can_manage_media` |
 | `DownloadMedia::authorize` | **Download** | `can_view_media` |
 | `RenameMedia::authorize` | **Rename** | `can_manage_media` |
 | `RegenerateConversions::authorize` | **Regenerate conversions** | `can_manage_media` |
 
-`MediaPolicy::create` and `MediaPolicy::update` are in the list too, but the page doesn't use them.
+`MediaPolicy::view`, `MediaPolicy::create` and `MediaPolicy::update` are in the list too, but the page doesn't use them.
 
 Don't name a policy of your own `MediaPolicy`. The panel doesn't start with two.
 

@@ -39,6 +39,7 @@ Most of these features are off until you turn them on:
 | The assistant's usage | How many tokens each user spent. It outlives a conversation that they delete. | Two days. |
 | [Saved screens](../ai-and-api/assistant-screens.md) | The screens a user kept, encrypted. | Until they or their account are deleted. |
 | [Saved views](../tables/tabs-and-saved-views.md#saved-views) | The filters and searches a user kept, which may contain a name. | Until they or their account are deleted. |
+| [Dashboard layouts](../widgets/dashboards.md#layouts) | Which widgets a user shows, in which order and how wide. | Until they reset the dashboard or their account is deleted. |
 | [Notifications](../panels/notifications.md) | The text of each message and who received it. | Forever, unless you [delete old ones](../panels/notifications.md#removing-old-messages). |
 | [Discussions](../panels/collaboration.md#discussions) | The messages, their authors and the people they mention, and the [assistant's answers](../panels/collaboration.md#assistant) with the names of the columns that it read. A message that somebody deletes is hidden, but its text stays. | Until the record is gone. The discussion of a page has no record, so it stays forever. |
 | [Shared drafts](../panels/collaboration.md) | Text that people write together and haven't saved. | 30 days after the last edit, or :rust[`collaboration_draft_retention`]:go[`CollaborationDraftRetention`]:php[`collaborationDraftRetention`]. |
@@ -64,7 +65,7 @@ Three more places aren't in these tables:
 | :rust[`activity_log`]:go[`activity_log`]:php[`halogen_activity_log`] | `user_id` for who did it. `record_key`, `record_title` and `changes` for whom it is about. |
 | `halogen_conversations` | `user_id` |
 | `halogen_conversation_messages` | The conversation of `conversation_id` |
-| `halogen_conversation_tokens`, `halogen_screens`, `saved_views` | `user_id` |
+| `halogen_conversation_tokens`, `halogen_screens`, `saved_views`, `dashboard_layouts` | `user_id` |
 | `notifications` | :rust[`user_id`]:go[`user_id`]:php[`notifiable_id`, with the model in `notifiable_type`] |
 | `halogen_discussion_messages` | `user_id` for the author, or for the person who asked if the row is an answer, `mentions` for the people it mentions, and `body` |
 | `halogen_collaboration_drafts` | No column names a writer. `resource` and `record_key` name the record. |
@@ -136,7 +137,7 @@ Search the `body` column of the discussions in the same way. You can't search th
 
 ## Removing a user
 
-Users may [delete their own account](../users/profile.md#delete-the-account), or you may delete them as you delete any record. :rust[With the user go their access tokens, connected apps, conversations, saved screens, saved views and notifications.]:go[With the user go their access tokens, connected apps, conversations, saved screens, saved views and notifications.]:php[With the user go their conversations, saved screens and saved views.] :rust[Two places need more: the discussions and the activity log.]:go[Two places need more: the discussions and the activity log.]:php[Three places need more: the discussions, the tables without a foreign key and the activity log.]
+Users may [delete their own account](../users/profile.md#delete-the-account), or you may delete them as you delete any record. :rust[With the user go their access tokens, connected apps, conversations, saved screens, saved views, dashboard layouts and notifications.]:go[With the user go their access tokens, connected apps, conversations, saved screens, saved views, dashboard layouts and notifications.]:php[With the user go their conversations, saved screens, saved views and dashboard layouts.] :rust[Two places need more: the discussions and the activity log.]:go[Two places need more: the discussions and the activity log.]:php[Three places need more: the discussions, the tables without a foreign key and the activity log.]
 
 ### Clearing the tables
 

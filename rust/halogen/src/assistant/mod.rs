@@ -38,7 +38,7 @@ use crate::i18n::{self, Label};
 use crate::panel::AbilityList;
 use crate::resource::{BoxAbility, BoxFuture};
 use crate::schema::{AssistantPanel, Key, KeyBinding};
-use crate::widgets::{LoneWidget, Widget, WidgetOptions, lone};
+use crate::widgets::{LoneWidget, Widget, WidgetOptions, hidden_by_default_problem, lone};
 
 /// The panel's assistant: who may open it, and what an empty conversation offers.
 ///
@@ -380,6 +380,9 @@ impl<U: Send + Sync + 'static> Assistant<U> {
         }
         if self.daily_token_budget == Some(0) {
             problems.push("its assistant's daily token budget is 0, which no message fits: raise it".to_owned());
+        }
+        for widget in self.widgets.iter().filter(|widget| widget.is_hidden_by_default()) {
+            problems.push(hidden_by_default_problem("its assistant", widget.name(), "a dashboard"));
         }
         problems
     }

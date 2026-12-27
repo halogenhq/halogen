@@ -9,7 +9,6 @@ use App\Admin\Actions\AddSpeakersToSelected;
 use App\Admin\Actions\Lineup;
 use App\Admin\Actions\TestStream;
 use App\Admin\Actions\UploadSlides;
-use App\Admin\Components\MapPicker;
 use App\Admin\Filters\Near;
 use App\Admin\Items\Speaker;
 use App\Admin\RelationManagers\MeetupIssues;
@@ -60,6 +59,7 @@ use Halogen\Form\ToggleButtons;
 use Halogen\GlobalSearch\GlobalSearch;
 use Halogen\HasNavigationBadge;
 use Halogen\I18n\Timezone;
+use Halogen\Maps\Coordinates;
 use Halogen\MediaLibrary\MediaCollection;
 use Halogen\Navigation\SubNavigationPage;
 use Halogen\Resource;
@@ -228,7 +228,7 @@ final class MeetupResource extends Resource implements HasNavigationBadge
                             ->openable()
                             ->columnSpanFull(),
                         Hidden::make($meetup->slide_names),
-                        self::photos()->maxFiles(12)->reorderable()->imageEditor()->input($meetup->input('photos'))->label(__('Photos'))->columnSpanFull(),
+                        self::photos()->maxFiles(12)->reorderable()->imageEditor()->existingMedia()->input($meetup->input('photos'))->label(__('Photos'))->columnSpanFull(),
                     ]),
                 ]),
                 Group::make()->withoutGrow()->schema([
@@ -386,7 +386,7 @@ final class MeetupResource extends Resource implements HasNavigationBadge
                 self::topics()->filter('topics')->label(__('Topics')),
                 // Two nights in one city share its readers, so an organiser looks around a place before booking it.
                 FormFilter::make('near', Near::class, fn (Columns $near): array => [
-                    MapPicker::make($near->place, center: [21.0285, 105.8542], zoom: 10)->required(),
+                    Coordinates::make($near->latitude, $near->longitude)->center(21.0285, 105.8542)->zoom(10)->required()->picker(),
                     TextInput::make($near->km)
                         ->label(__('Within'))
                         ->required()
@@ -399,7 +399,7 @@ final class MeetupResource extends Resource implements HasNavigationBadge
                     ->label(__('Near a place'))
                     ->queryUsing(self::near(...))
                     ->indicatorsUsing(fn (Near $near): array => [
-                        Indicator::make(__('Within :km km of :lat, :lng', ['km' => $near->km, 'lat' => $near->place->lat, 'lng' => $near->place->lng]))->removable(),
+                        Indicator::make(__('Within :km km of :lat, :lng', ['km' => $near->km, 'lat' => $near->latitude, 'lng' => $near->longitude]))->removable(),
                     ]),
             ])
             // Organisers spread the nights over the month, and drag one to the day that the venue has free.
@@ -433,10 +433,9 @@ final class MeetupResource extends Resource implements HasNavigationBadge
     {
         // A degree of latitude is 111.32 km, and one of longitude narrows toward the poles.
         $north = $near->km / 111.32;
-        $east = $north / max(cos(deg2rad($near->place->lat)), 0.01);
-        $venues = Venue::query()->whereNotNull('location')->get()->filter(fn (Venue $venue): bool => $venue->location !== null
-            && abs($venue->location['lat'] - $near->place->lat) <= $north
-            && abs($venue->location['lng'] - $near->place->lng) <= $east);
+        $east = $north / max(cos(deg2rad($near->latitude)), 0.01);
+        $venues = Venue::query()->whereNotNull('latitude')->whereNotNull('longitude')->get()->filter(fn (Venue $venue): bool => abs((float) $venue->latitude - $near->latitude) <= $north
+            && abs((float) $venue->longitude - $near->longitude) <= $east);
         $query->whereIn('venue_id', $venues->modelKeys());
     }
 

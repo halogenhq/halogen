@@ -203,7 +203,14 @@ A custom page or a dashboard has its own path. The page of a record is under `{k
 | `POST {page}/actions/{action}`, `POST {page}/form-actions/{action}` | Runs an action of the header or the form. |
 | `POST {page}/form-state`, `GET {page}/fields/{field}/options` | Works out the form, and finds options. |
 
-On a dashboard, `fields/{field}/options` finds options for its filters.
+On a dashboard, `fields/{field}/options` finds options for its filters. A dashboard that [users arrange](../widgets/dashboards.md#layouts) has two more:
+
+| Request | Does |
+|---|---|
+| `PUT {page}/layout` | Saves the user's layout. |
+| `DELETE {page}/layout` | Goes back to the declared layout. |
+
+A layout has `widgets`, the shown ones in their order, each with a `name` and a `columnSpan` if the user chose one, and `hidden`, the names of the others. Both are required. The home dashboard's path is `layout`, under the panel's.
 
 ## AI clients and screens
 

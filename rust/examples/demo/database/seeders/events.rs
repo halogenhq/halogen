@@ -10,7 +10,7 @@ use laravel::time::{ToSpan, civil};
 use serde_json::{Value, json};
 
 use super::at;
-use crate::models::{AgendaItem, Amenity, Audience, Level, Location, Meetup, MeetupKind, Post, Speaker, Venue};
+use crate::models::{AgendaItem, Amenity, Audience, Level, Meetup, MeetupKind, Post, Speaker, Venue};
 
 struct Place {
     name: &'static str,
@@ -23,7 +23,8 @@ struct Place {
     amenities: &'static [Amenity],
     details: &'static [(&'static str, &'static str)],
     photos: [(&'static str, &'static [u8]); 2],
-    location: Location,
+    latitude: f64,
+    longitude: f64,
 }
 
 const VENUES: [Place; 4] = [
@@ -47,10 +48,8 @@ const VENUES: [Place; 4] = [
                 include_bytes!("../../../../../examples/forge/media/venues/hanoi-2.jpg"),
             ),
         ],
-        location: Location {
-            lat: 21.0245,
-            lng: 105.8532,
-        },
+        latitude: 21.0245,
+        longitude: 105.8532,
     },
     Place {
         name: "Saigon Assembly Hall",
@@ -77,10 +76,8 @@ const VENUES: [Place; 4] = [
                 include_bytes!("../../../../../examples/forge/media/venues/saigon-2.jpg"),
             ),
         ],
-        location: Location {
-            lat: 10.7731,
-            lng: 106.7009,
-        },
+        latitude: 10.7731,
+        longitude: 106.7009,
     },
     Place {
         name: "Han River Studio",
@@ -102,10 +99,8 @@ const VENUES: [Place; 4] = [
                 include_bytes!("../../../../../examples/forge/media/venues/da-nang-2.jpg"),
             ),
         ],
-        location: Location {
-            lat: 16.0678,
-            lng: 108.2244,
-        },
+        latitude: 16.0678,
+        longitude: 108.2244,
     },
     Place {
         name: "Marina Commons",
@@ -127,10 +122,8 @@ const VENUES: [Place; 4] = [
                 include_bytes!("../../../../../examples/forge/media/venues/singapore-2.jpg"),
             ),
         ],
-        location: Location {
-            lat: 1.2789,
-            lng: 103.8536,
-        },
+        latitude: 1.2789,
+        longitude: 103.8536,
     },
 ];
 
@@ -474,7 +467,8 @@ pub async fn events() -> laravel::Result<()> {
                 .iter()
                 .map(|(path, _)| path.to_string())
                 .collect::<Vec<_>>(),
-            location: place.location,
+            latitude: place.latitude,
+            longitude: place.longitude,
         })
         .await?;
         venues.push(venue);

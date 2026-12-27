@@ -77,14 +77,9 @@ async fn a_resource_reads_the_tables_and_fills_the_list_and_json_columns_in(app:
         }
     };
 
-    // The name and the country code are `varchar(255)` and `varchar(2)`; the amenities are four options, the
-    // details a map of text, and the location the map picker's own `Location`, which the generator leaves out.
-    app.command("make:halogen-resource Venue")
-        .await
-        .assert_successful()
-        .assert_error_output_contains(
-            "No form field for `location`: the generator writes no field for its type, so add one by hand if you need it",
-        );
+    // The name and the country code are `varchar(255)` and `varchar(2)`; the amenities are four options, and the
+    // details a map of text.
+    app.command("make:halogen-resource Venue").await.assert_successful();
     let venues = unwrapped("src/admin/resources/venues.rs");
     for line in [
         format!("TextInput::new(Venue::name).required(){},", max_length(255)),

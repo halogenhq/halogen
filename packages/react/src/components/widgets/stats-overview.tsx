@@ -175,7 +175,7 @@ function StatCell({
                             stat.label
                         )}
                     </div>
-                    {picker && <div className="relative z-1 ms-auto -me-1 shrink-0 @md:-me-2.5">{picker}</div>}
+                    {picker && <div className="relative z-1 ms-auto -me-0.75 shrink-0 @md:-me-2.75">{picker}</div>}
                 </div>
                 {/* A sparkline beside its figure takes the room that the figure leaves. */}
                 <div
@@ -197,7 +197,7 @@ function StatCell({
                         <Sparkline
                             points={stat.chart}
                             color={chartColor(lineColor, 0)}
-                            className={cn('max-w-45', isLineUnder ? 'w-full' : 'min-w-0 flex-1')}
+                            className={cn('max-w-45 pe-2 @md:pe-0', isLineUnder ? 'w-full' : 'min-w-0 flex-1')}
                         />
                     )}
                 </div>

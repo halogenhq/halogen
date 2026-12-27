@@ -90,7 +90,7 @@
             <div
                 class={cn(
                     'flex min-w-0 flex-wrap justify-between gap-x-4 gap-y-2',
-                    description ? 'items-start' : 'items-center',
+                    description ? 'items-start' : 'items-center self-center',
                 )}
             >
                 <div class="flex min-w-0 flex-col gap-1">
@@ -113,7 +113,7 @@
                 {#if actions}<div class="flex shrink-0 items-center gap-2">{@render actions()}</div>{/if}
             </div>
             {#if collapsible}
-                <CardAction class={cn('row-span-1', !description && 'self-center')}>
+                <CardAction class={cn('row-span-1', description ? '-mt-0.75' : 'self-center')}>
                     <CollapsibleTrigger>
                         {#snippet render({ props })}
                             <Button {...props} type="button" variant="ghost" size="icon-sm" aria-labelledby={headingId}>

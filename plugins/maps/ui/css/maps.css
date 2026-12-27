@@ -1,0 +1,92 @@
+/*
+ * The source of `dist/maps.css`, which `npm run build` compiles: Halogen's utilities that the elements name, and what
+ * Leaflet's own stylesheet, which loads before it, leaves to the panel's tokens.
+ */
+@import '@halogenhq/core/plugin.css';
+@source '../src/*.js';
+
+maps-picker,
+maps-entry {
+    display: flex;
+    flex-direction: column;
+    gap: calc(var(--spacing) * 2);
+    container-type: inline-size;
+}
+
+maps-picker {
+    &::part(group) {
+        display: flex;
+        flex-direction: column;
+        gap: calc(var(--spacing) * 2);
+    }
+
+    &::part(label) {
+        font-size: var(--text-sm);
+        font-weight: 500;
+    }
+
+    &::part(inputs) {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(min(100%, 9rem), 1fr));
+        gap: calc(var(--spacing) * 3);
+    }
+}
+
+.halogen-maps-canvas {
+    height: 16rem;
+    overflow: hidden;
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    /* Keeps Leaflet's panes under the form's sticky bar. */
+    isolation: isolate;
+
+    @container (min-width: 36rem) {
+        height: 20rem;
+    }
+}
+
+.halogen-maps-canvas.leaflet-container {
+    background: var(--muted);
+    font: inherit;
+
+    &:focus-visible {
+        outline: 2px solid var(--ring);
+        outline-offset: 2px;
+    }
+
+    & .leaflet-control-attribution {
+        background: var(--background);
+        color: var(--foreground);
+        font-size: var(--text-xs);
+
+        & a {
+            color: inherit;
+            text-decoration: underline;
+        }
+    }
+}
+
+.halogen-maps-picks.leaflet-container {
+    cursor: crosshair;
+
+    /* The middle, where Enter places the pin. */
+    &:focus-visible::after {
+        content: '';
+        position: absolute;
+        inset: 0;
+        z-index: 1000;
+        width: 1rem;
+        height: 1rem;
+        margin: auto;
+        pointer-events: none;
+        background:
+            linear-gradient(var(--foreground), var(--foreground)) center / 2px 100% no-repeat,
+            linear-gradient(var(--foreground), var(--foreground)) center / 100% 2px no-repeat;
+    }
+}
+
+.halogen-maps-pin {
+    fill: var(--primary);
+    fill-opacity: 1;
+    stroke: var(--primary-foreground);
+}

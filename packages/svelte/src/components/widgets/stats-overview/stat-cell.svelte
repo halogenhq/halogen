@@ -74,7 +74,7 @@
                 {/if}
             </div>
             {#if reload && stat.ranges && stat.range}
-                <div class="relative z-1 ms-auto -me-1 shrink-0 @md:-me-2.5">
+                <div class="relative z-1 ms-auto -me-0.75 shrink-0 @md:-me-2.75">
                     <RangePicker label={stat.label} range={stat.range} ranges={stat.ranges} {reload} />
                 </div>
             {/if}
@@ -94,7 +94,7 @@
             </span>
             {#if stat.chart && hasLine(stat)}
                 <Sparkline
-                    class={cn('max-w-45', isLineUnder ? 'w-full' : 'min-w-0 flex-1')}
+                    class={cn('max-w-45 pe-2 @md:pe-0', isLineUnder ? 'w-full' : 'min-w-0 flex-1')}
                     points={stat.chart}
                     color={chartColor(lineColor, 0)}
                 />

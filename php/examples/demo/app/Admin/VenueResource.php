@@ -6,8 +6,6 @@ namespace App\Admin;
 
 use App\Admin\Actions\LocateOnMap;
 use App\Admin\Actions\ScheduleMeetup;
-use App\Admin\Components\Location;
-use App\Admin\Components\MapPicker;
 use App\Admin\RelationManagers\VenueMeetups;
 use App\Admin\Widgets\VenueActivity;
 use App\Enums\Amenity;
@@ -38,6 +36,7 @@ use Halogen\Form\Select;
 use Halogen\Form\TextInput;
 use Halogen\Form\ToggleButtons;
 use Halogen\GlobalSearch\GlobalSearch;
+use Halogen\Maps\Coordinates;
 use Halogen\Resource;
 use Halogen\Schema\Alignment;
 use Halogen\Schema\Autocapitalize;
@@ -125,7 +124,7 @@ final class VenueResource extends Resource
                 ->appendFiles()
                 ->columnSpanFull(),
             // Hanoi, where most of the venues are, until the organiser drops a pin.
-            MapPicker::make($venue->location, center: [21.0285, 105.8542], zoom: 12)->columnSpanFull(),
+            self::place($venue)->picker()->columnSpanFull(),
         ])->columns(2);
     }
 
@@ -167,7 +166,7 @@ final class VenueResource extends Resource
             // The months when it is busy, which an organiser plans around.
             SparklineEntry::trend($venue->meetups->starts_at)->per(Interval::Month)->last(12)->label(__('Meetups per month')),
             KeyValueEntry::make($venue->details)->visibleFor('viewDetails')->keyLabel(__('Detail'))->valueLabel(__('Value'))->columnSpanFull(),
-            Location::entry($venue->location)->columnSpanFull(),
+            self::place($venue)->entry('place')->columnSpanFull(),
             RepeatableEntry::relationship($venue->meetups)
                 ->label(__('Meetups'))
                 ->placeholder(__('No meetups yet'))
@@ -201,8 +200,14 @@ final class VenueResource extends Resource
                 // An organiser who searches a city reads how many seats its venues hold together.
                 TextColumn::make($venue->capacity)->numeric(0)->suffix(' '.__('seats'))->sortable()->summarize(Sum::make()),
             ])->from(ContainerSize::Xs),
-            Panel::make([Location::column($venue->location)])->collapsed(),
+            Panel::make([self::place($venue)->column('place')])->collapsed(),
         ])->contentGrid(['default' => 1, '3xl' => 2, '5xl' => 3])->clientSide();
+    }
+
+    /** @param Columns<Venue> $venue */
+    private static function place(Columns $venue): Coordinates
+    {
+        return Coordinates::make($venue->latitude, $venue->longitude)->center(21.0285, 105.8542);
     }
 
     /** An organiser books the next night at a venue once nothing else is on around it. */
@@ -213,7 +218,7 @@ final class VenueResource extends Resource
             UrlAction::make('Meetups nearby')
                 ->label(__('Meetups nearby'))
                 ->icon(Icon::Radar)
-                ->urlUsing(fn (Venue $venue): ?string => $venue->location === null ? null : MeetupResource::indexUrl(['filter' => ['near' => ['km' => 50, 'place' => $venue->location]]])),
+                ->urlUsing(fn (Venue $venue): ?string => $venue->latitude === null || $venue->longitude === null ? null : MeetupResource::indexUrl(['filter' => ['near' => ['km' => 50, 'latitude' => $venue->latitude, 'longitude' => $venue->longitude]]])),
             EditAction::make(),
         ];
     }

@@ -60,8 +60,7 @@ func TestGenerateReadsTheMagazinesOwnModelsAndTables(t *testing.T) {
 		return fmt.Sprintf(".MaxLength(%d)", length)
 	}
 
-	client.Command("make:halogen-resource Venue --generate").AssertSuccessful().
-		AssertErrorOutputContains("The location column of Venue is left out: the generator writes no field for JSON of the type Location, so add one by hand.")
+	client.Command("make:halogen-resource Venue --generate").AssertSuccessful()
 	assertHolds(t, read(t, base, "admin/venues.go"),
 		"form.NewTextInput(&p.Name)"+maxLength(255)+".Required(),",
 		"form.NewTextInput(&p.CountryCode)"+maxLength(2)+".Required(),",

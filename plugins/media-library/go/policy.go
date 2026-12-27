@@ -10,13 +10,15 @@ import (
 )
 
 // MediaUser is what the plugin asks of the application's user for its Media
-// page. The page lists the media of every record and every tenant, so answer
-// for the application's own staff, never for a tenant's administrators. A
-// record's media field follows the record's own policy instead.
+// page, and for the files that a field with ExistingMedia offers. Both list
+// the media of every record and every tenant, so answer for the
+// application's own staff, never for a tenant's administrators. Everything
+// else of a record's media field follows the record's own policy.
 type MediaUser interface {
 	auth.Authenticatable
-	// CanViewMedia reports whether the user sees the Media page and
-	// downloads an original from it.
+	// CanViewMedia reports whether the user sees the Media page, downloads
+	// an original from it, and chooses among its files in a field with
+	// ExistingMedia.
 	CanViewMedia() bool
 	// CanManageMedia reports whether the user renames media, regenerates
 	// their conversions and deletes them on the Media page.
@@ -49,12 +51,14 @@ func nobody[U MediaUser]() auth.Ability[U] {
 	return func(context.Context, *U) error { return auth.Allow(false) }
 }
 
+const policyOwner = "MediaPolicy"
+
 // A record's form adds media, never the Media page, which renames through
 // its action and has no form. The abilities go by the Rust crate's policy
 // type, so a role's grant of MediaPolicy::delete holds in Rust and Go.
 func policy[U MediaUser]() halogen.Policy[MediaFile, U] {
 	return halogen.Policy[MediaFile, U]{
-		Owner:   "MediaPolicy",
+		Owner:   policyOwner,
 		ViewAny: View[U],
 		Create:  nobody[U],
 		View:    func(*MediaFile) auth.Ability[U] { return View[U]() },

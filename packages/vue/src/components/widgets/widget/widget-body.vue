@@ -13,12 +13,14 @@ const { widget } = defineProps<{
     chartSize: ChartSize;
     withData: boolean;
     framed?: boolean;
+    // Whether it asks for its data no more than once.
+    still?: boolean;
 }>();
 const prop = computed(() => widgetProp(widget.name));
 </script>
 
 <template>
-    <Poll v-if="widget.pollingInterval != null" :prop="prop" :interval="widget.pollingInterval" />
+    <Poll v-if="widget.pollingInterval != null && !still" :prop="prop" :interval="widget.pollingInterval" />
     <WhenShown v-if="widget.whenVisible" :prop="prop">
         <WidgetData :widget="widget" :prop="prop" :chart-size="chartSize" :with-data="withData" :framed="framed" />
         <template #fallback><Loading :widget="widget" :chart-size="chartSize" /></template>

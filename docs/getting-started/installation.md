@@ -272,6 +272,7 @@ You may run the installer again at any time to add another feature.
 |---|---|
 | `--notifications` | A [bell](../panels/notifications.md) that keeps each user's messages. |
 | `--saved-views` | [Views](../tables/tabs-and-saved-views.md) that keep a list's filters and columns. |
+| `--dashboard-layouts` | [Dashboards](../widgets/dashboards.md#layouts) that each user arranges. |
 | `--activity-log` | A [history](../resources/activity-log.md) of who changed a record. |
 | `--discussions` | Messages that your team writes on a record. |
 | `--collaboration` | Drafts that several people [edit together](../panels/collaboration.md). |
@@ -288,6 +289,7 @@ You may run the installer again at any time to add another feature.
 |---|---|
 | `--notifications` | A [bell](../panels/notifications.md) that keeps each user's messages. |
 | `--saved-views` | [Views](../tables/tabs-and-saved-views.md) that keep a list's filters and columns. |
+| `--dashboard-layouts` | [Dashboards](../widgets/dashboards.md#layouts) that each user arranges. |
 | `--activity-log` | A [history](../resources/activity-log.md) of who changed a record. |
 | `--discussions` | Messages that your team writes on a record. |
 | `--collaboration` | Drafts that several people [edit together](../panels/collaboration.md). |
@@ -304,6 +306,7 @@ You may run the installer again at any time to add another feature.
 |---|---|
 | `--notifications` | A [bell](../panels/notifications.md) that keeps each user's messages. |
 | `--saved-views` | [Views](../tables/tabs-and-saved-views.md) that keep a list's filters and columns. |
+| `--dashboard-layouts` | [Dashboards](../widgets/dashboards.md#layouts) that each user arranges. |
 | `--activity-log` | A [history](../resources/activity-log.md) of who changed a record. |
 | `--discussions` | Messages that your team writes on a record, with the bell that announces them. |
 | `--collaboration` | Drafts that several people [edit together](../panels/collaboration.md). |
@@ -564,6 +567,7 @@ Write a migration that drops the tables of the features you turned on:
 |---|---|
 | Activity log | :rust[`activity_log`]:go[`activity_log`]:php[`halogen_activity_log`] |
 | Saved views | `saved_views` |
+| Dashboard layouts | `dashboard_layouts` |
 | Imports | :rust[`imported_rows`]:go[`imported_rows`]:php[`halogen_import_rows`] |
 | Discussions | `halogen_discussion_messages` |
 | Shared drafts | `halogen_collaboration_drafts` |

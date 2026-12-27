@@ -31,6 +31,7 @@ final class InstallCommand extends Command
     {--notifications : Shows a bell with the messages that the application keeps for each user}
     {--activity-log : Keeps who changed which record}
     {--saved-views : Keeps the views that each user saves of a list}
+    {--dashboard-layouts : Keeps how each user arranges the dashboards}
     {--discussions : Keeps the discussions of records and pages, which need the notifications}
     {--collaboration : Keeps the drafts of the rich editors that several people write in together}
     {--ai : Lets users make access tokens for AI clients and scripts}
@@ -76,6 +77,7 @@ final class InstallCommand extends Command
             'collaborationDrafts' => $this->option('collaboration'),
             'accessTokens' => $this->option('ai'),
             'savedViews' => $this->option('saved-views'),
+            'dashboardLayouts' => $this->option('dashboard-layouts'),
             'assistant(Assistant::make()->provider(config()->string(\'ai.default\')))' => $this->option('assistant'),
             'screens' => $this->option('assistant'),
         ])));
@@ -90,13 +92,14 @@ final class InstallCommand extends Command
                 ? $this->components->info('The migration of the [notifications] table created.')
                 : $this->components->warn('The [notifications] table has a migration, which stays as it is.');
         }
-        if ($this->option('saved-views')) {
+        foreach (array_filter(['saved-views', 'dashboard-layouts'], fn (string $kept): bool => $this->option($kept) === true) as $kept) {
+            $table = str_replace('-', '_', $kept);
             // Published again it takes another date, and creates the table twice.
-            if ($files->glob($this->laravel->databasePath('migrations/*_create_saved_views_table.php')) !== []) {
-                $this->components->warn('The [saved_views] table has a migration, which stays as it is.');
+            if ($files->glob($this->laravel->databasePath("migrations/*_create_{$table}_table.php")) !== []) {
+                $this->components->warn("The [{$table}] table has a migration, which stays as it is.");
             } else {
-                $this->callSilently('vendor:publish', ['--tag' => 'halogen-saved-views-migrations']);
-                $this->components->info('The migration of the [saved_views] table created.');
+                $this->callSilently('vendor:publish', ['--tag' => "halogen-{$kept}-migrations"]);
+                $this->components->info("The migration of the [{$table}] table created.");
             }
         }
 
@@ -114,7 +117,7 @@ final class InstallCommand extends Command
 
             return self::SUCCESS;
         }
-        $keeps = array_any(['notifications', 'activity-log', 'saved-views', 'discussions', 'collaboration', 'ai', 'assistant'], fn (string $kept): bool => $this->option($kept) === true);
+        $keeps = array_any(['notifications', 'activity-log', 'saved-views', 'dashboard-layouts', 'discussions', 'collaboration', 'ai', 'assistant'], fn (string $kept): bool => $this->option($kept) === true);
         $this->components->info('Your panel is ready. Next:');
         $steps = [...($keeps || ! $this->hasUsersTable() ? ['migrate'] : []), 'make:halogen-user'.($id === 'admin' ? '' : " --panel={$id}"), 'serve'];
         foreach ($steps as $index => $step) {

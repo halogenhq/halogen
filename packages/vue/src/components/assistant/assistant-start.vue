@@ -16,7 +16,7 @@ const assistant = computed(() => panel.value.assistant);
         <p v-if="assistant?.description" class="text-muted-foreground">{{ assistant.description }}</p>
         <ul
             v-if="assistant?.suggestions && assistant.suggestions.length > 0"
-            class="-mx-2 flex flex-col"
+            class="-mx-2.25 flex flex-col"
             :aria-label="t('assistant.suggestions')"
         >
             <li v-for="suggestion in assistant.suggestions" :key="suggestion">

@@ -28,11 +28,12 @@ import (
 type CustomFilter[I any] struct {
 	filter
 
-	component  string
-	hostProps  any
-	query      *bind.ValuedNarrowing[*I]
-	indicators func(ctx context.Context, input *I) []*Indicator
-	problems   []error
+	component     string
+	hostProps     any
+	hostPropsFunc func(ctx context.Context) (any, error)
+	query         *bind.ValuedNarrowing[*I]
+	indicators    func(ctx context.Context, input *I) []*Indicator
+	problems      []error
 }
 
 // NewCustomFilter returns a filter named name, its key in ?filter[name]=,
@@ -62,10 +63,19 @@ func (f *CustomFilter[I]) Props(props any) *CustomFilter[I] {
 	return f
 }
 
+// PropsFunc computes the host's own props for the request on ctx, in place of
+// Props, such as from what [halogenhq.dev/halogen.PluginOf] gives. Its error
+// fails the request.
+func (f *CustomFilter[I]) PropsFunc(props func(ctx context.Context) (any, error)) *CustomFilter[I] {
+	f.hostPropsFunc = props
+
+	return f
+}
+
 // Bind reports props that don't encode.
 func (f *CustomFilter[I]) adjustment() bind.TableAdjustment {
 	adjustment := f.filter.adjustment()
-	_, adjustment.HostProps, _ = messages.Props(f.hostProps)
+	_, adjustment.HostProps, _ = messages.Props(f.hostProps, f.hostPropsFunc)
 
 	return adjustment
 }
@@ -139,7 +149,7 @@ func (f *CustomFilter[I]) bind(*bind.Probe) (schema.Filter, bind.Filter, error) 
 	if f.query == nil {
 		problems = append(problems, fmt.Errorf("the %s filter has no query: give it one with QueryFunc", f.name))
 	}
-	encoded, _, err := messages.Props(f.hostProps)
+	encoded, _, err := messages.Props(f.hostProps, f.hostPropsFunc)
 	if err != nil {
 		problems = append(problems, fmt.Errorf("the %s filter's props: %w", f.name, err))
 	}

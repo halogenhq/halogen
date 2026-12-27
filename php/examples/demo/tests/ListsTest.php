@@ -49,7 +49,7 @@ it('lets a board member read the posts and write nothing from their list', funct
 it('puts a section where the editor drops it', function () {
     /** @var TestCase $this */
     actAs(Role::Editor);
-    $sections = fn (?string $under): array => Category::query()->where('publication_id', 1)->where('parent_id', $under === null ? null : Category::query()->where('slug', $under)->value('id'))->orderBy('position')->pluck('slug')->all();
+    $sections = fn (?string $under): array => Category::query()->where('publication_id', 1)->where('parent_id', $under === null ? null : Category::query()->where('publication_id', 1)->where('slug', $under)->value('id'))->orderBy('position')->pluck('slug')->all();
     $categories = forge($this)->resource(CategoryResource::class);
 
     $categories->move('opinion', before: 'news')->assertSaved();

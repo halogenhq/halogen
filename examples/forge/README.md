@@ -141,7 +141,7 @@ npm run copies
 To build this frontend alone, run `npm run build --workspace halogen-forge`. It writes `dist`, which each Forge serves at `/build`: React's files at the top, Vue's in `vue` and Svelte's in `svelte`.
 
 - `<renderer>/theme.css` imports the renderer's stylesheet and compiles the components' utilities into `halogen/theme.css`.
-- `<renderer>/halogen-extensions.ts` builds the module in `halogen-extensions`. It registers the map picker, the location's column and entry, and the next meetup.
+- `<renderer>/halogen-extensions.ts` builds the module in `halogen-extensions`. It registers the next meetup.
 
 After you change a schema in `schemas`, run `npm run props:types` to write its TypeScript.
 

@@ -15,6 +15,7 @@ use halogen::Plugin;
 use halogen::testing::prelude::*;
 use halogen_backup::Backup;
 use halogen_health::Health;
+use halogen_maps::Maps;
 use halogen_media_library::MediaLibraryPlugin;
 use halogen_operations::Operations;
 use halogen_permissions::Permissions;
@@ -117,6 +118,14 @@ async fn the_report_lists_each_plugin(app: Application) -> laravel::Result<()> {
                 "version": <MediaLibraryPlugin as Plugin<User>>::VERSION,
                 "schema": 1,
                 "assetModules": [{ "module": "media-library-panel/media-library.js", "renderer": null }],
+                "configSection": "none",
+            },
+            {
+                "id": "maps",
+                "name": "Maps",
+                "version": <Maps as Plugin<User>>::VERSION,
+                "schema": 1,
+                "assetModules": [{ "module": "maps-panel/maps.js", "renderer": null }],
                 "configSection": "none",
             },
             {

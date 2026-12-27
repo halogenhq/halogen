@@ -6,6 +6,7 @@ require (
 	github.com/google/uuid v1.6.0
 	github.com/halogenhq/halogen-backup/go v0.3.0
 	github.com/halogenhq/halogen-health/go v0.3.0
+	github.com/halogenhq/halogen-maps/go v0.3.0
 	github.com/halogenhq/halogen-media-library/go v0.3.0
 	github.com/halogenhq/halogen-operations/go v0.3.0
 	github.com/halogenhq/halogen-permissions/go v0.3.0
@@ -129,6 +130,7 @@ replace redirects => ./plugins/redirects
 replace (
 	github.com/halogenhq/halogen-backup/go => ../../../plugins/backup/go
 	github.com/halogenhq/halogen-health/go => ../../../plugins/health/go
+	github.com/halogenhq/halogen-maps/go => ../../../plugins/maps/go
 	github.com/halogenhq/halogen-media-library/go => ../../../plugins/media-library/go
 	github.com/halogenhq/halogen-operations/go => ../../../plugins/operations/go
 	github.com/halogenhq/halogen-permissions/go => ../../../plugins/permissions/go

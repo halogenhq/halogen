@@ -256,13 +256,14 @@ async fn a_new_application_installs_the_panel_and_a_resource() {
 
     // The flags of what only some panels need.
     app.command(
-        "halogen:install --notifications --saved-views --activity-log --discussions --collaboration --imports --ai",
+        "halogen:install --notifications --saved-views --dashboard-layouts --activity-log --discussions --collaboration --imports --ai",
     )
     .await
     .assert_successful();
     for model in [
         "database_notification",
         "saved_view",
+        "dashboard_layout",
         "activity_entry",
         "discussion_message",
         "collaboration_draft",
@@ -280,7 +281,7 @@ async fn a_new_application_installs_the_panel_and_a_resource() {
         .unwrap()
         .map(|entry| entry.unwrap().path())
         .collect();
-    assert_eq!(migrations.len(), 9, "{migrations:?}");
+    assert_eq!(migrations.len(), 10, "{migrations:?}");
     // The Forge's suite migrates the same tables on every engine.
     for (suffix, migrated) in THE_FORGES_MIGRATIONS {
         let file = migrations
@@ -317,7 +318,7 @@ async fn an_installed_application_adds_what_the_doctor_and_the_skill_ask_for() {
 }
 
 /// The migrations of The Forge that `halogen:install` writes as they are, by the end of their files' names.
-const THE_FORGES_MIGRATIONS: [(&str, &str); 7] = [
+const THE_FORGES_MIGRATIONS: [(&str, &str); 8] = [
     (
         "_create_notifications_table.rs",
         include_str!("../../examples/demo/database/migrations/0001_01_01_000016_create_notifications_table.rs"),
@@ -325,6 +326,10 @@ const THE_FORGES_MIGRATIONS: [(&str, &str); 7] = [
     (
         "_create_saved_views_table.rs",
         include_str!("../../examples/demo/database/migrations/0001_01_01_000019_create_saved_views_table.rs"),
+    ),
+    (
+        "_create_dashboard_layouts_table.rs",
+        include_str!("../../examples/demo/database/migrations/2026_12_27_090000_create_dashboard_layouts_table.rs"),
     ),
     (
         "_create_activity_log_table.rs",

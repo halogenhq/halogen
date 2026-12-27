@@ -71,7 +71,10 @@ const lineColor = computed(
                     </Link>
                     <template v-else>{{ stat.label }}</template>
                 </div>
-                <div v-if="reload && stat.ranges && stat.range" class="relative z-1 ms-auto -me-1 shrink-0 @md:-me-2.5">
+                <div
+                    v-if="reload && stat.ranges && stat.range"
+                    class="relative z-1 ms-auto -me-0.75 shrink-0 @md:-me-2.75"
+                >
                     <RangePicker :label="stat.label" :range="stat.range" :ranges="stat.ranges" :reload="reload" />
                 </div>
             </div>
@@ -95,7 +98,7 @@ const lineColor = computed(
                     v-if="stat.chart && hasLine(stat)"
                     :points="stat.chart"
                     :color="chartColor(lineColor, 0)"
-                    :class="cn('max-w-45', isLineUnder ? 'w-full' : 'min-w-0 flex-1')"
+                    :class="cn('max-w-45 pe-2 @md:pe-0', isLineUnder ? 'w-full' : 'min-w-0 flex-1')"
                 />
             </div>
         </div>

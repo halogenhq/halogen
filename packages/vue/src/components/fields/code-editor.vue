@@ -9,7 +9,8 @@ function editable(readOnly: boolean): Extension {
 const theme = EditorView.theme({
     '&': { backgroundColor: 'transparent', color: 'var(--color-foreground)' },
     '&.cm-focused': { outline: 'none' },
-    '.cm-content': { fontFamily: 'var(--font-mono)', minHeight: '8rem', padding: '0.5rem 0' },
+    '.cm-content, .cm-gutter': { minHeight: '8rem' },
+    '.cm-content': { fontFamily: 'var(--font-mono)', padding: '0.5rem 0' },
     '.cm-gutters': {
         backgroundColor: 'transparent',
         color: 'var(--color-muted-foreground)',

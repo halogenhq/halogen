@@ -84,7 +84,7 @@
     <div class="flex min-h-7 items-center justify-between gap-2">
         <h3 class="text-sm font-medium" id={`${id}-heading`}>{t('table.columns')}</h3>
         {#if !sameLayout(layout, defaultLayout, columns)}
-            <Button class="-me-2" variant="ghost" size="sm" onclick={() => onLayout(defaultLayout)}>
+            <Button class="-me-2.75" variant="ghost" size="sm" onclick={() => onLayout(defaultLayout)}>
                 {t('table.layout.reset')}
             </Button>
         {/if}

@@ -9,13 +9,14 @@ use super::{AnyPanel, Panel};
 use crate::PanelUser;
 use crate::activity_log::ActivityLog;
 use crate::collaboration::drafts::Drafts;
+use crate::dashboard_layouts::store::{self as dashboard_layout_store, UserDashboardLayouts};
 use crate::discussions::{DiscussionChannel, DiscussionMail, DiscussionNotification, DiscussionReason, Discussions};
 use crate::global_search::GlobalSearchProvider;
 use crate::panel_id::PanelId;
 use crate::resource::BoxAbility;
 use crate::saved_views::store::{self as saved_view_store, UserSavedViews};
 use crate::schema::{Key, KeyBinding};
-use crate::store::{ActivityLogStore, CollaborationDraftStore, DiscussionStore, SavedViewStore};
+use crate::store::{ActivityLogStore, CollaborationDraftStore, DashboardLayoutStore, DiscussionStore, SavedViewStore};
 
 const GLOBAL_SEARCH_DEBOUNCE: Duration = Duration::from_millis(500);
 
@@ -24,6 +25,7 @@ pub(crate) struct Features<U> {
     pub(crate) discussions: Option<Discussions<U>>,
     pub(crate) global_search: Option<GlobalSearchOptions<U>>,
     pub(crate) saved_views: Option<Arc<dyn UserSavedViews<U>>>,
+    pub(crate) dashboard_layouts: Option<Arc<dyn UserDashboardLayouts<U>>>,
     pub(crate) collaboration_drafts: Option<Drafts>,
 }
 
@@ -34,6 +36,7 @@ impl<U> Default for Features<U> {
             discussions: None,
             global_search: Some(GlobalSearchOptions::default()),
             saved_views: None,
+            dashboard_layouts: None,
             collaboration_drafts: None,
         }
     }
@@ -46,6 +49,7 @@ impl<U> Clone for Features<U> {
             discussions: self.discussions.clone(),
             global_search: self.global_search.clone(),
             saved_views: self.saved_views.clone(),
+            dashboard_layouts: self.dashboard_layouts.clone(),
             collaboration_drafts: self.collaboration_drafts.clone(),
         }
     }
@@ -266,6 +270,26 @@ impl<U: PanelUser, I: PanelId> Panel<U, I> {
     pub fn saved_views<S: SavedViewStore<U> + laravel::model::Model>(mut self) -> Self {
         self.checks.sets("saved_views");
         self.features.saved_views = Some(saved_view_store::of::<S, U>());
+        self
+    }
+
+    /// Lets each user move, add, remove and widen the widgets of a dashboard, and keeps their layout in
+    /// the table of the model `S`, which `#[derive(halogen::DashboardLayoutStore)]` declares and
+    /// `halogen:install --dashboard-layouts` writes:
+    ///
+    /// ```ignore
+    /// Panel::new(AdminPolicy::view_panel)
+    ///     .dashboard::<AdminDashboard>()
+    ///     .dashboard_layouts::<DashboardLayout>()
+    /// ```
+    ///
+    /// A widget that the application adds shows in its declared place to those who have a layout too,
+    /// unless it is [`hidden_by_default`](crate::widgets::WidgetOptions::hidden_by_default). A dashboard
+    /// whose [`HAS_LAYOUTS`](crate::Dashboard::HAS_LAYOUTS) is `false` stays as it is declared. Each
+    /// tenant keeps its own layouts.
+    pub fn dashboard_layouts<S: DashboardLayoutStore<U> + laravel::model::Model>(mut self) -> Self {
+        self.checks.sets("dashboard_layouts");
+        self.features.dashboard_layouts = Some(dashboard_layout_store::of::<S, U>());
         self
     }
 

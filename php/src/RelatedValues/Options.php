@@ -60,6 +60,18 @@ final class Options
         );
     }
 
+    /**
+     * Every option, without its heading.
+     *
+     * @internal
+     *
+     * @return list<SelectOption>
+     */
+    public function flat(): array
+    {
+        return self::shown($this->all());
+    }
+
     /** @return list<Option> */
     private function all(): array
     {
@@ -81,6 +93,6 @@ final class Options
      */
     private static function shown(array $options): array
     {
-        return array_map(fn (Option $option): SelectOption => new SelectOption($option->label, $option->value, description: $option->description ?? Absent::Property), $options);
+        return array_map(fn (Option $option): SelectOption => new SelectOption($option->label, $option->value, description: $option->description ?? Absent::Property, image: $option->image ?? Absent::Property), $options);
     }
 }

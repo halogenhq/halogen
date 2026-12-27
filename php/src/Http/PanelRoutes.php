@@ -33,6 +33,7 @@ use Halogen\Http\Controllers\ConfirmPasswordController;
 use Halogen\Http\Controllers\ConversationController;
 use Halogen\Http\Controllers\CspReportController;
 use Halogen\Http\Controllers\DashboardController;
+use Halogen\Http\Controllers\DashboardLayoutController;
 use Halogen\Http\Controllers\DatabaseNotificationController;
 use Halogen\Http\Controllers\DiscussionController;
 use Halogen\Http\Controllers\EditorController;
@@ -733,6 +734,10 @@ final readonly class PanelRoutes
             $routes += [
                 'index' => $router->get($slug, [PageController::class, 'dashboard']),
                 'field-options' => $router->get("{$slug}/fields/{field}/options", [OptionsController::class, 'field']),
+                ...(DashboardLayouts::has($panel, $page) ? [
+                    'layout.update' => $router->put("{$slug}/layout", [DashboardLayoutController::class, 'update']),
+                    'layout.destroy' => $router->delete("{$slug}/layout", [DashboardLayoutController::class, 'destroy']),
+                ] : []),
             ];
         }
         if ($page instanceof CustomPage) {

@@ -64,11 +64,12 @@ func TestWritersReadTheRedirectsBannerOnPostEditPagesAndGuestsGetNone(t *testing
 	// The host's module loads with every page, and each plugin's with the
 	// pages that show what it lists.
 	modules := dashboard.Prop[[]schema.AssetModule]("panel.assetModules")
-	if len(modules) != 4 || !strings.HasPrefix(modules[0].URL, "/build/halogen-extensions/extensions.js?id=") || len(modules[0].Components) > 0 ||
+	if len(modules) != 5 || !strings.HasPrefix(modules[0].URL, "/build/halogen-extensions/extensions.js?id=") || len(modules[0].Components) > 0 ||
 		!strings.Contains(modules[1].URL, "/vendor/redirects/redirects.js?id=") ||
 		!slices.Equal(modules[1].Components, []string{"RedirectsNotice", "BrokenLinksNotice"}) ||
 		!strings.Contains(modules[2].URL, "/vendor/tags/halogen-tags.js?id=") || len(modules[2].Components) == 0 ||
-		!strings.Contains(modules[3].URL, "/vendor/media-library-panel/media-library.js?id=") || len(modules[3].Components) == 0 {
+		!strings.Contains(modules[3].URL, "/vendor/media-library-panel/media-library.js?id=") || len(modules[3].Components) == 0 ||
+		!strings.Contains(modules[4].URL, "/vendor/maps-panel/maps.js?id=") || len(modules[4].Components) == 0 {
 		t.Errorf("the panel loads the modules %v", modules)
 	}
 	// The banner renders on the pages of posts alone, so the dashboard

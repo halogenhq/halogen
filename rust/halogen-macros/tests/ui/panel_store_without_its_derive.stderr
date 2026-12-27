@@ -222,3 +222,25 @@ note: required by a bound in `halogen::panel::ai::<impl halogen::Panel<U, I>>::o
 ...
    |     pub fn oauth<S: OauthStore<U> + EnterpriseIdentityStore<U>>(mut self) -> Self {
    |                                     ^^^^^^^^^^^^^^^^^^^^^^^^^^ required by this bound in `halogen::panel::ai::<impl Panel<U, I>>::oauth`
+
+error[E0277]: `Post` doesn't keep the dashboard layouts of a `support::User`
+  --> tests/ui/panel_store_without_its_derive.rs:25:41
+   |
+25 |     let _ = panel().dashboard_layouts::<Post>();
+   |                     -----------------   ^^^^ derive `halogen::DashboardLayoutStore` for this `#[model]`
+   |                     |
+   |                     required by a bound introduced by this call
+   |
+help: the trait `DashboardLayoutStore<support::User>` is not implemented for `Post`
+  --> tests/ui/support/mod.rs
+   |
+   | pub struct Post {
+   | ^^^^^^^^^^^^^^^
+   = note: add `#[derive(halogen::DashboardLayoutStore)]` and `#[dashboard_layout(user = support::User)]` to `Post`, or run `halogen:install --dashboard-layouts`, which writes the model and its migration
+note: required by a bound in `halogen::panel::features::<impl halogen::Panel<U, I>>::dashboard_layouts`
+  --> $WORKSPACE/halogen/src/panel/features.rs
+   |
+   | impl<U: PanelUser, I: PanelId> Panel<U, I> {
+...
+   |     pub fn dashboard_layouts<S: DashboardLayoutStore<U> + laravel::model::Model>(mut self) -> Self {
+   |                                 ^^^^^^^^^^^^^^^^^^^^^^^ required by this bound in `halogen::panel::features::<impl Panel<U, I>>::dashboard_layouts`

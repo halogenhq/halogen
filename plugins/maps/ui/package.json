@@ -1,0 +1,26 @@
+{
+    "name": "halogen-maps",
+    "private": true,
+    "type": "module",
+    "scripts": {
+        "build": "vite build && tailwindcss -i css/maps.css -o dist/maps.css --minify && cp ../../../node_modules/leaflet/dist/leaflet.css dist/leaflet.css",
+        "check": "stylelint css/maps.css dist/maps.css",
+        "test": "vitest run"
+    },
+    "devDependencies": {
+        "@halogenhq/conformance": "0.9.0-dev.0",
+        "@halogenhq/core": "0.9.0-dev.0",
+        "@tailwindcss/cli": "^4.3.5",
+        "@testing-library/dom": "^10.4.2",
+        "axe-core": "^4.14.1",
+        "jsdom": "^31.3.0",
+        "leaflet": "^1.9.4",
+        "stylelint": "^18.2.0",
+        "tailwindcss": "^4.3.5",
+        "vite": "^8.4.4",
+        "vitest": "^5.1.2"
+    },
+    "engines": {
+        "node": ">=26"
+    }
+}

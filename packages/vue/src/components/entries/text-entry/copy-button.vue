@@ -20,6 +20,7 @@ const textOf = (item: unknown) => (typeof item === 'object' ? JSON.stringify(ite
         v-if="items.length"
         variant="ghost"
         size="icon-xs"
+        class="-my-0.5"
         :aria-label="t('table.copy', { label })"
         @click="copyText(items.map(textOf).join(', '), t)"
     >

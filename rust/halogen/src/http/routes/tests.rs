@@ -400,8 +400,8 @@ async fn the_reserved_segments_are_those_of_the_registered_routes(app: Applicati
             _ => {}
         }
     }
-    // The assistant's, which no route takes yet.
-    panel.extend(["assistant", "screens"]);
+    // The assistant's, which no route takes yet, and the home dashboard's, which this panel has none of.
+    panel.extend(["assistant", "screens", "layout"]);
     let own = ["login", "manifest.webmanifest", "profile"];
     let reserved: BTreeSet<&str> = PANEL_SEGMENTS.iter().chain(&own).copied().collect();
     assert_eq!(panel, reserved, "{uris:#?}");

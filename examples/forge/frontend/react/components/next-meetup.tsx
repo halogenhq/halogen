@@ -3,8 +3,7 @@ import { formatDate } from '@halogenhq/core/formatted-date';
 import { StatusBadge, useFormattingLocale, useTimeZone } from '@halogenhq/react';
 import { Link } from '@inertiajs/react';
 import type { ReactNode } from 'react';
-import type { NextMeetupData } from '../../../schemas/next-meetup.schema';
-import { PlaceLink } from './location';
+import type { Location, NextMeetupData } from '../../../schemas/next-meetup.schema';
 
 export default function NextMeetup({ props }: CustomWidgetProps<NextMeetupData>) {
     const { words } = props;
@@ -25,7 +24,7 @@ export default function NextMeetup({ props }: CustomWidgetProps<NextMeetupData>)
                 </Fact>
                 <Fact label={words.where}>{props.venue ?? words.online}</Fact>
                 <div className="col-span-full flex flex-col items-start gap-2 pointer-coarse:gap-6 @3xl:col-span-1">
-                    {props.location && <PlaceLink location={props.location} zoom={15} openMap={words.openMap} />}
+                    {props.location && <PlaceLink location={props.location} openMap={words.openMap} />}
                     {props.calendarUrl && (
                         <Link href={props.calendarUrl} className="relative hit-area underline underline-offset-4">
                             {words.calendar}
@@ -34,6 +33,19 @@ export default function NextMeetup({ props }: CustomWidgetProps<NextMeetupData>)
                 </div>
             </div>
         </div>
+    );
+}
+
+function PlaceLink({ location: { lat, lng }, openMap }: { location: Location; openMap: string }) {
+    return (
+        <a
+            href={`https://www.openstreetmap.org/?mlat=${lat}&mlon=${lng}#map=15/${lat}/${lng}`}
+            target="_blank"
+            rel="noreferrer"
+            className="relative hit-area underline underline-offset-4"
+        >
+            {openMap.replace(':place', `${lat.toFixed(4)}, ${lng.toFixed(4)}`)}
+        </a>
     );
 }
 

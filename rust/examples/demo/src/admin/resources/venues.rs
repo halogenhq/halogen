@@ -1,6 +1,5 @@
 use halogen::action::{self, EditAction};
 use halogen::ai::AiAccess;
-use halogen::custom::{CustomColumn, CustomEntry, CustomField};
 use halogen::entries::{ImageEntry, Infolist, KeyValueEntry, RepeatableEntry, SparklineEntry, TextEntry};
 use halogen::form::{
     Autocapitalize, Autocomplete, Fieldset, FileUpload, FileVisibility, Form, FormActions, FusedGroup, KeyValue,
@@ -13,9 +12,9 @@ use halogen::table::{
 };
 use halogen::widgets::{Interval, WidgetPage, Widgets};
 use halogen::{HasOptions, Icon, ability};
+use halogen_maps::Coordinates;
 
 use crate::admin::actions::{LocateOnMap, ScheduleMeetup, meetups_nearby};
-use crate::admin::components::{LocationColumn, LocationEntry, LocationProps, MapPicker, MapPickerProps};
 use crate::admin::navigation::Desk;
 use crate::admin::relation_managers::MeetupsRelationManager;
 use crate::admin::widgets::VenueActivity;
@@ -123,7 +122,11 @@ impl halogen::ResourceHooks for VenueResource {
                 .panel_layout(PanelLayout::Grid)
                 .append_files()
                 .column_span_full(),
-            MapPicker::new(Venue::location, MapPickerProps::at([21.0285, 105.8542], 12)).column_span_full(),
+            // Most of the venues are in Hanoi.
+            Coordinates::new(Venue::latitude, Venue::longitude)
+                .center(21.0285, 105.8542)
+                .picker()
+                .column_span_full(),
         ))
     }
 
@@ -158,7 +161,9 @@ impl halogen::ResourceHooks for VenueResource {
                 .key_label("Detail")
                 .value_label("Value")
                 .column_span_full(),
-            LocationEntry::new(Venue::location, LocationProps::at(16)).column_span_full(),
+            Coordinates::new(Venue::latitude, Venue::longitude)
+                .entry("place")
+                .column_span_full(),
             TextEntry::count(Venue::meetups).label("Meetups booked").numeric(0),
             // The months when it is busy, which an organizer plans around.
             SparklineEntry::trend(Venue::meetups, Meetup::starts_at)
@@ -212,7 +217,8 @@ impl halogen::ResourceHooks for VenueResource {
                         .summarize(Sum::new()),
                 ))
                 .from(ContainerSize::Xs),
-                CollapsiblePanel::new([LocationColumn::new(Venue::location, LocationProps::at(15))]).collapsed(),
+                CollapsiblePanel::new([Coordinates::new(Venue::latitude, Venue::longitude).column("place")])
+                    .collapsed(),
             ))
             .content_grid(
                 Responsive::new(1)

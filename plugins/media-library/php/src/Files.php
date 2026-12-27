@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace Halogen\MediaLibrary;
 
-use Illuminate\Http\File;
 use Spatie\MediaLibrary\MediaCollections\Filesystem;
 use Spatie\MediaLibrary\MediaCollections\Models\Media;
 use Spatie\MediaLibrary\MediaCollections\Models\Observers\MediaObserver;
@@ -54,16 +53,16 @@ final class Files
     }
 
     /**
-     * The name that the user gave the file. One that says a page or a script of a file that holds neither gets the extension
-     * of what it holds, since a web server goes by the name.
+     * The file's name in the collection. One that says a page or a script of a file that holds neither gets the extension of
+     * what it holds, since a web server goes by the name.
      */
-    public static function nameOf(string $name, File $file): string
+    public static function nameOf(string $name, ?string $type): string
     {
         $types = MimeTypes::getDefault()->getMimeTypes(strtolower(pathinfo($name, PATHINFO_EXTENSION)));
-        if (array_intersect($types, self::ACTIVE) === [] || in_array($file->getMimeType(), self::ACTIVE, true)) {
+        if (array_intersect($types, self::ACTIVE) === [] || in_array($type, self::ACTIVE, true)) {
             return $name;
         }
 
-        return pathinfo($name, PATHINFO_FILENAME).'.'.($file->guessExtension() ?? 'bin');
+        return pathinfo($name, PATHINFO_FILENAME).'.'.(MimeTypes::getDefault()->getExtensions($type ?? '')[0] ?? 'bin');
     }
 }

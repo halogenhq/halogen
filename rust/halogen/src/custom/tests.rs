@@ -7,10 +7,11 @@ use serde_json::{Value, json};
 use super::*;
 use crate::action::Input;
 use crate::entries::InfolistComponent;
-use crate::form::{FormComponent, HostLayout, Operation, RelatedValue};
+use crate::form::{Form, FormComponent, HostLayout, Operation, RelatedValue};
 use crate::i18n::Label;
 use crate::i18n::tests::localized as application;
 use crate::model_column::fixtures::Post;
+use crate::ready::ready;
 use crate::resource::ErasedRecord;
 use crate::schema;
 use crate::table::{LazyStates, Table, TableColumn, TableFilter, TableSpec};
@@ -67,6 +68,32 @@ fn a_custom_field_is_a_field_of_its_column_with_its_props() {
 
     let picker = <Picker as CustomField>::new(Post::TITLE, PickerProps { zoom: 12 });
     assert!(!Box::new(picker).into_spec().fields()[0].is_nullable());
+}
+
+#[test]
+fn a_custom_fields_props_may_come_with_each_request() {
+    let visits = Arc::new(AtomicUsize::new(0));
+    let counted = Arc::clone(&visits);
+    let picker = <Picker as CustomField>::new(Post::BODY, PickerProps { zoom: 12 }).props_with(move || {
+        let visit = counted.fetch_add(1, Ordering::SeqCst);
+        async move {
+            Ok(PickerProps {
+                zoom: if visit == 0 { 3 } else { 4 },
+            })
+        }
+    });
+    let form = Form::<Post>::new().components((picker,));
+    let props = |schema: schema::Form| serde_json::to_value(schema).unwrap()["components"][0]["props"].clone();
+    assert_eq!(
+        props(form.to_schema()),
+        json!({ "zoom": 12 }),
+        "a schema without a request has those of `new`"
+    );
+    let first = ready(form.spec.access(&())).unwrap();
+    let second = ready(form.spec.access(&())).unwrap();
+    assert_eq!(props(form.spec.to_schema_for(&first)), json!({ "zoom": 3 }));
+    assert_eq!(props(form.spec.to_schema_for(&second)), json!({ "zoom": 4 }));
+    assert_ne!(first, second, "the props are part of what tells the schemas apart");
 }
 
 /// The labels of each post, which a table of their own would hold.
@@ -144,6 +171,36 @@ fn a_custom_columns_cells_and_a_custom_entry_carry_their_props() {
         })
     );
     assert_eq!(entry.entries()[0].entry.base().name(), "title");
+}
+
+#[test]
+fn a_computed_custom_column_and_entry_show_what_their_closure_returns() {
+    let place = |_: &Post| Some("Hà Nội".to_owned());
+    let column = <Picker as CustomColumn>::computed("place", PickerProps { zoom: 3 }, place)
+        .sortable_by([Post::BODY])
+        .searchable_by([Post::TITLE]);
+    let column: Box<dyn TableColumn<Post>> = Box::new(column);
+    let column = column.into_spec();
+    let schema = serde_json::to_value(column.to_schema()).unwrap();
+    assert_eq!(
+        (
+            &schema["name"],
+            &schema["sortable"],
+            &schema["searchable"],
+            schema.get("lazy")
+        ),
+        (&json!("place"), &json!(true), &json!(true), None)
+    );
+    let record = ErasedRecord::new("posts", &Post);
+    assert_eq!(column.state(&record), Some(json!("Hà Nội")));
+
+    let entry = <Picker as CustomEntry>::computed("place", PickerProps { zoom: 5 }, place);
+    let entry: Box<dyn InfolistComponent<Post>> = Box::new(entry);
+    let entry = entry.into_spec();
+    let shown = &entry.entries()[0].entry;
+    assert_eq!(shown.base().name(), "place");
+    assert!(shown.computes("place"));
+    assert_eq!(shown.state(&record, &serde_json::Map::new()).unwrap(), json!("Hà Nội"));
 }
 
 /// Each post's scans, whose URLs carry a signature that each read signs again.

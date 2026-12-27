@@ -16,6 +16,7 @@ members = [
     "../plugins/backup/rust",
     "../plugins/feature-flags/rust",
     "../plugins/health/rust",
+    "../plugins/maps/rust",
     "../plugins/media-library/rust",
     "../plugins/operations/rust",
     "../plugins/permissions/rust",

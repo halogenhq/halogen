@@ -10,6 +10,7 @@ use app::{admin, models, policies, stores};
 pub mod activity_log;
 pub mod drafts_and_publishing;
 pub mod exports;
+pub mod file_library;
 pub mod global_search;
 pub mod lenses;
 pub mod lifecycle_hooks;

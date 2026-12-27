@@ -82,7 +82,7 @@ watchPostEffect((onCleanup) => {
             :class="
                 vertical
                     ? 'shrink-0'
-                    : 'max-w-full justify-start overflow-x-auto pb-1.5 group-data-horizontal/tabs:h-auto'
+                    : '-ms-1 max-w-full justify-start overflow-x-auto pb-1.5 group-data-horizontal/tabs:h-auto'
             "
         >
             <TabsTrigger

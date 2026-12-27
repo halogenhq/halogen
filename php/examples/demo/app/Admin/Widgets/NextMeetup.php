@@ -27,13 +27,14 @@ final class NextMeetup extends CustomWidget
     public function content(Context $context): array
     {
         $meetup = Meetup::query()->with('venue')->where('starts_at', '>=', now())->oldest('starts_at')->first();
+        $venue = $meetup?->venue;
         $day = $meetup?->starts_at->setTimezone(Timezone::current())->toDateString();
 
         return [
             'title' => $meetup?->title,
             'startsAt' => $meetup?->starts_at->toIso8601ZuluString(),
-            'venue' => $meetup?->venue?->name,
-            'location' => $meetup?->venue?->location,
+            'venue' => $venue?->name,
+            'location' => $venue?->latitude === null || $venue->longitude === null ? null : ['lat' => $venue->latitude, 'lng' => $venue->longitude],
             'calendarUrl' => $day === null ? null : MeetupResource::indexUrl(['layout' => 'calendar', 'date' => $day]),
             'words' => [
                 'none' => __('No meetup is planned'),

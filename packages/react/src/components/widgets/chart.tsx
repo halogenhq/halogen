@@ -54,6 +54,7 @@ export function ChartControls({ data, name, prop, heading, open, onOpenChange }:
                 <Button
                     variant="ghost"
                     size="icon-sm"
+                    className="-me-1.5"
                     aria-expanded={open}
                     onClick={() => onOpenChange(!open)}
                     aria-label={trim(
@@ -95,9 +96,15 @@ export function ChartTools({
                     <ChartKey data={data} heading={heading} colorsGroups={colorsGroups} />
                 </div>
             )}
-            <div className="ms-auto -me-2 flex shrink-0 items-center gap-1 empty:hidden">
+            <div className="ms-auto flex shrink-0 items-center gap-1 empty:hidden">
                 {draws && (
-                    <Button variant="ghost" size="sm" aria-expanded={withData} onClick={() => onWithData(!withData)}>
+                    <Button
+                        variant="ghost"
+                        size="sm"
+                        className="last:-me-2.75"
+                        aria-expanded={withData}
+                        onClick={() => onWithData(!withData)}
+                    >
                         {t(withData ? 'widgets.chart.hide_data' : 'widgets.chart.data')}
                     </Button>
                 )}

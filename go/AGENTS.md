@@ -12,7 +12,7 @@ What is particular to the Go implementation. The [root guide](../AGENTS.md) hold
 | `ability` | A policy's abilities with their names |
 | `ai`, `api`, `mcp` | What AI clients and scripts reach |
 | `assistant` | The panel's assistant |
-| `activitylog`, `collaboration`, `databasenotifications`, `discussions`, `savedviews` | The stores that keep their rows in the host's database |
+| `activitylog`, `collaboration`, `dashboardlayouts`, `databasenotifications`, `discussions`, `savedviews` | The stores that keep their rows in the host's database |
 | `console` | The commands, with the skills that the module ships in `agents` |
 | `views` | The root view |
 | `schema` | The wire's Go types on `encoding/json/v2`, its enums and the generated `schema.Icon` constants |

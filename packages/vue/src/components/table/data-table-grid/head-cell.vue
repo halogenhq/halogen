@@ -89,7 +89,7 @@ const tabIndex = computed(() => (bar?.shows() && isSelecting(rows.selected) ? -1
                 variant="ghost"
                 :class="
                     cn(
-                        'px-1.5',
+                        'px-1.5 pointer-coarse:focus-visible:ring-inset',
                         isEnd ? 'flex-row-reverse text-end' : '-ms-1.75 text-start',
                         isEnd && !column?.headerTooltip && '-me-1.75',
                         column?.wrapHeader && 'h-auto min-h-8 whitespace-normal',
