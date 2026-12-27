@@ -343,8 +343,8 @@ func (b *toolbox) askedTable(r *web.Request, part schema.ScreenTable) (resolvedP
 		query.Set("per_page", strconv.Itoa(exposedPageSize(seen.list.PageSizes, strconv.Itoa(*part.PerPage))))
 	}
 	for j, name := range part.Columns {
-		if !shows(seen.settings.Columns, name) {
-			resolved.faults.Add(fmt.Sprintf("columns[%d]", j), unreadColumn(name))
+		if !slices.ContainsFunc(seen.settings.Columns, func(column schema.Column) bool { return columnName(column) == name }) {
+			resolved.faults.Add(fmt.Sprintf("columns[%d]", j), unreadColumn(name, namesOf(seen.settings.Columns, columnName)))
 		}
 	}
 	if len(resolved.faults) > 0 {
@@ -369,15 +369,6 @@ func encodedQuery(query url.Values) string {
 	}
 
 	return "?" + query.Encode()
-}
-
-// shows reports whether columns, a table's as its viewer sees it, hold one named name, which no field of the model may
-// hold.
-func shows(columns []schema.Column, name string) bool {
-	return slices.ContainsFunc(columns, func(column schema.Column) bool {
-		var named string
-		return json.Unmarshal(column.Props["name"], &named) == nil && named == name
-	})
 }
 
 // partRequest is r with the part's own query over what the browser asks for: the browser pages, sorts and searches

@@ -373,6 +373,15 @@ abstract class Column implements Laid
     }
 
     /** @internal */
+    /** @internal */
+    public function shownByDefault(): static
+    {
+        $column = clone $this;
+        $column->isToggledHidden = false;
+
+        return $column;
+    }
+
     public function withoutSearch(): static
     {
         $column = clone $this;

@@ -36,7 +36,7 @@ type ScreenResolution struct {
 // application's, such as the test client's Context.
 //
 //	halogentest.ResolveScreen(t, ctx, "admin", "forge", contributor, screen).
-//		AssertFault("parts[0].column", "These records have no column `fee` that you may read.")
+//		AssertFault("parts[0].column", "These records have no column `fee` that you may read. The columns are `title`, `views`.")
 func ResolveScreen[U auth.Authenticatable](t testing.TB, ctx context.Context, panel, tenant string, user *U, screen any) *ScreenResolution {
 	t.Helper()
 	encoded, err := json.Marshal(screen)
