@@ -1122,6 +1122,74 @@
             ],
             "unevaluatedProperties": false
         },
+        "Device": {
+            "additionalProperties": false,
+            "description": "A session that the user is logged in with.",
+            "properties": {
+                "browser": {
+                    "description": "The browser's name, such as `Firefox`, by the rules of `conformance/vectors/user-agents.json`.\nAbsent when they name none.",
+                    "type": "string"
+                },
+                "ipAddress": {
+                    "description": "The address of the session's last request.",
+                    "type": "string"
+                },
+                "isCurrent": {
+                    "description": "Whether the session is the one that asks.",
+                    "type": "boolean"
+                },
+                "kind": {
+                    "$ref": "#/$defs/DeviceKind",
+                    "description": "What the device is. Absent when its user agent doesn't say."
+                },
+                "lastActiveAt": {
+                    "description": "When the user last opened a page or saved something with it, as an RFC 3339 instant. What a page\nloads by itself doesn't count.",
+                    "type": "string"
+                },
+                "system": {
+                    "description": "The operating system's name, such as `Windows`, by the same rules. Absent when they name none.",
+                    "type": "string"
+                }
+            },
+            "required": [
+                "isCurrent",
+                "lastActiveAt"
+            ],
+            "type": "object"
+        },
+        "DeviceKind": {
+            "description": "A computer, or a phone or a tablet.",
+            "enum": [
+                "desktop",
+                "mobile"
+            ],
+            "type": "string"
+        },
+        "DevicesState": {
+            "additionalProperties": false,
+            "description": "The profile's section of the devices that the user is logged in on.",
+            "properties": {
+                "items": {
+                    "description": "The devices, this one first and then the last active. At most 50. Absent when the panel can't tell\nthem, such as when the sessions aren't in the database.",
+                    "items": {
+                        "$ref": "#/$defs/Device"
+                    },
+                    "maxItems": 50,
+                    "type": "array"
+                },
+                "logoutUrl": {
+                    "description": "Where a `DELETE` with the user's `password` logs out every device but this one. Absent for a user\nwithout a password.",
+                    "type": "string"
+                },
+                "more": {
+                    "description": "How many devices `items` leaves out.",
+                    "maximum": 9007199254740991,
+                    "minimum": 1,
+                    "type": "integer"
+                }
+            },
+            "type": "object"
+        },
         "Discussion": {
             "additionalProperties": false,
             "description": "What a record's View and edit pages, and a page with a discussion, tell its Discussion button: where\nthe discussion answers, and the newest message, which a new message changes. In a panel that\nbroadcasts, the prop is live on the context's channel, which carries the IDs of the messages alone.",
@@ -2336,6 +2404,17 @@
                                 "$ref": "./schema.schema.json#/$defs/Breadcrumb"
                             },
                             "type": "array"
+                        },
+                        "devices": {
+                            "anyOf": [
+                                {
+                                    "$ref": "#/$defs/DevicesState"
+                                },
+                                {
+                                    "type": "null"
+                                }
+                            ],
+                            "description": "The profile's section of the devices that the user is logged in on. Absent when it has neither a list\nnor a way to log the others out, on a panel without it, and while the user acts as another."
                         },
                         "discussion": {
                             "anyOf": [

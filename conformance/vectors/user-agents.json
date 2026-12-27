@@ -1,0 +1,313 @@
+{
+    "description": "What the profile's list of devices calls a session by its user agent. The first browser and the first system that a rule finds name it, in the order of `rules`: a rule finds its name when the user agent has one of its `tokens`, letter for letter, and each of its `with`. What no rule finds is absent. A browser that sends another's user agent reads as that one, as Brave does, and an iPad reads as a Mac unless it asks for mobile pages.",
+    "rules": {
+        "browsers": [
+            {
+                "name": "Edge",
+                "tokens": [
+                    "Edg/",
+                    "EdgA/",
+                    "EdgiOS/"
+                ]
+            },
+            {
+                "name": "Opera",
+                "tokens": [
+                    "OPR/",
+                    "OPT/"
+                ]
+            },
+            {
+                "name": "Samsung Internet",
+                "tokens": [
+                    "SamsungBrowser/"
+                ]
+            },
+            {
+                "name": "Firefox",
+                "tokens": [
+                    "Firefox/",
+                    "FxiOS/"
+                ]
+            },
+            {
+                "name": "Chrome",
+                "tokens": [
+                    "Chrome/",
+                    "CriOS/"
+                ]
+            },
+            {
+                "name": "Safari",
+                "tokens": [
+                    "Safari/"
+                ],
+                "with": [
+                    "Version/"
+                ]
+            }
+        ],
+        "systems": [
+            {
+                "name": "iOS",
+                "kind": "mobile",
+                "tokens": [
+                    "iPhone",
+                    "iPad",
+                    "iPod"
+                ]
+            },
+            {
+                "name": "Android",
+                "kind": "mobile",
+                "tokens": [
+                    "Android"
+                ]
+            },
+            {
+                "name": "Windows",
+                "kind": "desktop",
+                "tokens": [
+                    "Windows"
+                ]
+            },
+            {
+                "name": "ChromeOS",
+                "kind": "desktop",
+                "tokens": [
+                    "CrOS"
+                ]
+            },
+            {
+                "name": "macOS",
+                "kind": "desktop",
+                "tokens": [
+                    "Macintosh"
+                ]
+            },
+            {
+                "name": "Linux",
+                "kind": "desktop",
+                "tokens": [
+                    "Linux"
+                ]
+            }
+        ]
+    },
+    "cases": [
+        {
+            "name": "Chrome on Windows",
+            "userAgent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Safari/537.36",
+            "device": {
+                "browser": "Chrome",
+                "system": "Windows",
+                "kind": "desktop"
+            }
+        },
+        {
+            "name": "Chrome on a Mac",
+            "userAgent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Safari/537.36",
+            "device": {
+                "browser": "Chrome",
+                "system": "macOS",
+                "kind": "desktop"
+            }
+        },
+        {
+            "name": "Chrome on Linux",
+            "userAgent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Safari/537.36",
+            "device": {
+                "browser": "Chrome",
+                "system": "Linux",
+                "kind": "desktop"
+            }
+        },
+        {
+            "name": "Chrome on a Chromebook",
+            "userAgent": "Mozilla/5.0 (X11; CrOS x86_64 14541.0.0) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Safari/537.36",
+            "device": {
+                "browser": "Chrome",
+                "system": "ChromeOS",
+                "kind": "desktop"
+            }
+        },
+        {
+            "name": "Chrome on an Android phone",
+            "userAgent": "Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Mobile Safari/537.36",
+            "device": {
+                "browser": "Chrome",
+                "system": "Android",
+                "kind": "mobile"
+            }
+        },
+        {
+            "name": "Chrome on an Android tablet, which leaves Mobile out",
+            "userAgent": "Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Safari/537.36",
+            "device": {
+                "browser": "Chrome",
+                "system": "Android",
+                "kind": "mobile"
+            }
+        },
+        {
+            "name": "Chrome on an iPhone",
+            "userAgent": "Mozilla/5.0 (iPhone; CPU iPhone OS 18_6 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) CriOS/143.0.7499.92 Mobile/15E148 Safari/604.1",
+            "device": {
+                "browser": "Chrome",
+                "system": "iOS",
+                "kind": "mobile"
+            }
+        },
+        {
+            "name": "Edge on Windows, which names Chrome too",
+            "userAgent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Safari/537.36 Edg/143.0.0.0",
+            "device": {
+                "browser": "Edge",
+                "system": "Windows",
+                "kind": "desktop"
+            }
+        },
+        {
+            "name": "Edge on Android",
+            "userAgent": "Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Mobile Safari/537.36 EdgA/143.0.0.0",
+            "device": {
+                "browser": "Edge",
+                "system": "Android",
+                "kind": "mobile"
+            }
+        },
+        {
+            "name": "Edge on an iPhone",
+            "userAgent": "Mozilla/5.0 (iPhone; CPU iPhone OS 18_6 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 EdgiOS/143.0.3650.80 Mobile/15E148 Safari/604.1",
+            "device": {
+                "browser": "Edge",
+                "system": "iOS",
+                "kind": "mobile"
+            }
+        },
+        {
+            "name": "Opera on Windows, which names Chrome too",
+            "userAgent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/142.0.0.0 Safari/537.36 OPR/126.0.0.0",
+            "device": {
+                "browser": "Opera",
+                "system": "Windows",
+                "kind": "desktop"
+            }
+        },
+        {
+            "name": "Opera on an iPhone",
+            "userAgent": "Mozilla/5.0 (iPhone; CPU iPhone OS 18_6 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.6 Mobile/15E148 Safari/604.1 OPT/6.2.0",
+            "device": {
+                "browser": "Opera",
+                "system": "iOS",
+                "kind": "mobile"
+            }
+        },
+        {
+            "name": "Samsung Internet, which names Chrome too",
+            "userAgent": "Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) SamsungBrowser/29.0 Chrome/136.0.0.0 Mobile Safari/537.36",
+            "device": {
+                "browser": "Samsung Internet",
+                "system": "Android",
+                "kind": "mobile"
+            }
+        },
+        {
+            "name": "Firefox on Windows",
+            "userAgent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:146.0) Gecko/20100101 Firefox/146.0",
+            "device": {
+                "browser": "Firefox",
+                "system": "Windows",
+                "kind": "desktop"
+            }
+        },
+        {
+            "name": "Firefox on a Mac",
+            "userAgent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10.15; rv:146.0) Gecko/20100101 Firefox/146.0",
+            "device": {
+                "browser": "Firefox",
+                "system": "macOS",
+                "kind": "desktop"
+            }
+        },
+        {
+            "name": "Firefox on Linux",
+            "userAgent": "Mozilla/5.0 (X11; Linux x86_64; rv:146.0) Gecko/20100101 Firefox/146.0",
+            "device": {
+                "browser": "Firefox",
+                "system": "Linux",
+                "kind": "desktop"
+            }
+        },
+        {
+            "name": "Firefox on Android, which names no Linux",
+            "userAgent": "Mozilla/5.0 (Android 16; Mobile; rv:146.0) Gecko/146.0 Firefox/146.0",
+            "device": {
+                "browser": "Firefox",
+                "system": "Android",
+                "kind": "mobile"
+            }
+        },
+        {
+            "name": "Firefox on an iPhone",
+            "userAgent": "Mozilla/5.0 (iPhone; CPU iPhone OS 18_6 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) FxiOS/146.0 Mobile/15E148 Safari/604.1",
+            "device": {
+                "browser": "Firefox",
+                "system": "iOS",
+                "kind": "mobile"
+            }
+        },
+        {
+            "name": "Safari on a Mac",
+            "userAgent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.1 Safari/605.1.15",
+            "device": {
+                "browser": "Safari",
+                "system": "macOS",
+                "kind": "desktop"
+            }
+        },
+        {
+            "name": "Safari on an iPhone",
+            "userAgent": "Mozilla/5.0 (iPhone; CPU iPhone OS 18_6 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.1 Mobile/15E148 Safari/604.1",
+            "device": {
+                "browser": "Safari",
+                "system": "iOS",
+                "kind": "mobile"
+            }
+        },
+        {
+            "name": "Safari on an iPad that asks for mobile pages",
+            "userAgent": "Mozilla/5.0 (iPad; CPU OS 18_6 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.6 Mobile/15E148 Safari/604.1",
+            "device": {
+                "browser": "Safari",
+                "system": "iOS",
+                "kind": "mobile"
+            }
+        },
+        {
+            "name": "an app's view of a page, which names no browser",
+            "userAgent": "Mozilla/5.0 (iPhone; CPU iPhone OS 18_6 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148",
+            "device": {
+                "system": "iOS",
+                "kind": "mobile"
+            }
+        },
+        {
+            "name": "a program",
+            "userAgent": "curl/8.17.0",
+            "device": {}
+        },
+        {
+            "name": "a system that no rule names",
+            "userAgent": "Mozilla/5.0 (PlayStation; PlayStation 5/9.00) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Safari/605.1.15",
+            "device": {
+                "browser": "Safari"
+            }
+        },
+        {
+            "name": "no user agent",
+            "userAgent": "",
+            "device": {}
+        }
+    ]
+}
