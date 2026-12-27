@@ -85,6 +85,7 @@
         "@inertiajs/core": "^3.12.0",
         "@inertiajs/svelte": "^3.12.0",
         "@intlify/eslint-plugin-svelte": "^1.0.0",
+        "@modelcontextprotocol/ext-apps": "^2.2.0",
         "@sveltejs/package": "^3.0.3",
         "@sveltejs/vite-plugin-svelte": "^7.3.3",
         "@tailwindcss/vite": "^4.3.5",
