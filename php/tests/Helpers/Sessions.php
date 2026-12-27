@@ -12,6 +12,8 @@ const FIREFOX = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:146.0) Gecko/20100
 function keepsSessions(): void
 {
     config(['session.driver' => 'database']);
+    // A server keeps the table after its test.
+    Schema::dropIfExists('sessions');
     Schema::create('sessions', function (Blueprint $table): void {
         $table->string('id')->primary();
         $table->foreignId('user_id')->nullable()->index();

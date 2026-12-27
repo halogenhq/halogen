@@ -147,7 +147,17 @@ pub(crate) fn dashboard_routes<D: Dashboard, I: PanelId>(route: &mut Router, pat
     route
         .post(&format!("{path}/actions/{{action}}"), page_action_runs::store::<D, I>)
         .middleware(HandlePrecognitiveRequests);
+    page_download_route::<D, I>(route, path);
     page_modal_routes::<D, I>(route, path);
+}
+
+fn page_download_route<P: PanelPage, I: PanelId>(route: &mut Router, path: &str) {
+    route
+        .get(
+            &format!("{path}/actions/downloads/{{token}}"),
+            page_action_runs::downloads::show::<P, I>,
+        )
+        .middleware(ValidateSignature);
 }
 
 fn page_modal_routes<P: PanelPage, I: PanelId>(route: &mut Router, path: &str) {
@@ -176,6 +186,7 @@ pub(crate) fn schema_page_routes<P: Page, I: PanelId>(route: &mut Router, path: 
     route
         .post(&format!("{path}/actions/{{action}}"), page_action_runs::store::<P, I>)
         .middleware(HandlePrecognitiveRequests);
+    page_download_route::<P, I>(route, path);
     page_modal_routes::<P, I>(route, path);
     if P::HAS_SUBMIT {
         route.post(
@@ -202,6 +213,7 @@ pub(crate) fn custom_page_routes<P: CustomPage, I: PanelId>(route: &mut Router, 
     route
         .post(&format!("{path}/actions/{{action}}"), page_action_runs::store::<P, I>)
         .middleware(HandlePrecognitiveRequests);
+    page_download_route::<P, I>(route, path);
     if has_handlers {
         route.post(&format!("{path}/{{handler}}"), crate::custom::handle::<P, I>);
     }
@@ -1016,6 +1028,18 @@ fn signed_resource_routes<U: PanelUser, I: PanelId>(route: &mut Router) {
         .get(
             "/{resource}/action-downloads/{token}",
             action_runs::downloads::show::<U, I>,
+        )
+        .middleware(ValidateSignature);
+    route
+        .get(
+            "/{resource}/actions/downloads/{token}",
+            resource_action_runs::downloads::show::<U, I>,
+        )
+        .middleware(ValidateSignature);
+    route
+        .get(
+            "/{resource}/bulk-actions/downloads/{token}",
+            bulk_action_runs::downloads::show::<U, I>,
         )
         .middleware(ValidateSignature);
 }

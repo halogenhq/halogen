@@ -1,0 +1,3 @@
+kind: Fixed
+body: 'In Rust, an action that downloads in a relation manager gave no file. The panel refuses to start with one.'
+time: 2026-12-27T16:12:00.000000+07:00

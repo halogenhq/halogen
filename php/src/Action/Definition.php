@@ -297,7 +297,7 @@ final class Definition extends Modal
         return $this;
     }
 
-    /** Lets a record's action answer with `ActionResult::download()`. */
+    /** Lets an action on one record, on a selection as a whole or on none answer with `ActionResult::download()`. */
     public function downloads(): static
     {
         $this->isDownload = true;

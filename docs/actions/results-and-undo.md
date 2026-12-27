@@ -96,9 +96,39 @@ If the action makes a file, call :rust[`downloads`]:go[`Downloads`]:php[`downloa
 
 ::include[../../php/examples/shop/docs/app/Actions/DownloadPackingSlip.php#actions/results/3]{meta='title="app/Admin/Actions/DownloadPackingSlip.php"'}
 
-The browser first gets a link that works once and only for a short time. Your handler runs when the browser follows it, after another access check. No toast appears.
+The browser first gets a link that works once and only for five minutes. Your handler runs when the browser follows it, after another access check. No toast appears.
 
-Only an action on one record can download, and it can't be [queued](queued-actions.md).
+A PDF, an image or a ZIP file goes into the same response. If you make PDFs with a library, :rust[pass its bytes to `Download::new`]:go[write its bytes in the function that `action.Download` takes]:php[write its bytes in the function that `streamDownload` takes].
+
+You may download from a record, a selection, and the header of a list, a page or a dashboard. It doesn't work in a relation manager, the user menu or a form, or [on the queue](queued-actions.md).
+
+### One file for a selection
+
+To put several records in one file, use :rust[a [`BulkCollectionAction`](bulk-actions.md#handling-the-selection-in-one-call)]:go[an [`action.BulkCollection`](bulk-actions.md#handling-the-selection-in-one-call)]:php[a [`BulkCollectionAction`](bulk-actions.md#handling-the-selection-in-one-call)]. This one lists what the warehouse needs to fetch for the selected orders:
+
+::include[../../rust/examples/shop/docs/actions/src/results.rs#actions/results/download-selection]{meta='title="src/admin/actions/download_picking_list.rs"'}
+
+::include[../../go/examples/shop/docs/actions/results/admin/download_picking_list.go#actions/results/download-selection]{meta='title="admin/download_picking_list.go"'}
+
+::include[../../php/examples/shop/docs/app/Actions/DownloadPickingList.php#actions/results/download-selection]{meta='title="app/Admin/Actions/DownloadPickingList.php"'}
+
+The file leaves out the orders that this user may not take, and a toast says how many. If none are left, there's no file.
+
+Halogen checks each order again when the browser follows the link. If one of them was deleted or refused since, there's no file, and the toast says which one.
+
+When there's nothing to write, return a message as this handler does. The user sees it in place of an empty file.
+
+### A file from a header
+
+An action on [no record](index.md#running-an-action-without-a-record) downloads the same way. This one goes in the header of the product list:
+
+::include[../../rust/examples/shop/docs/actions/src/results.rs#actions/results/download-list]{meta='title="src/admin/actions/download_stock_list.rs"'}
+
+::include[../../go/examples/shop/docs/actions/results/admin/download_stock_list.go#actions/results/download-list]{meta='title="admin/download_stock_list.go"'}
+
+::include[../../php/examples/shop/docs/app/Actions/DownloadStockList.php#actions/results/download-list]{meta='title="app/Admin/Actions/DownloadStockList.php"'}
+
+To download the rows of a list as your team filtered them, use an [export](../resources/exporting.md).
 
 ## Running an action from a toast
 

@@ -175,6 +175,7 @@ func (p *panel) listRoutes(route *routing.Router, pages *resourcePages) {
 	route.Get("/", handle((*resourcePages).index)).Name("index")
 	part.Get("/{record}/expansion", handle((*resourcePages).expansion)).Name("expansion")
 	precognitive(route).Post("/bulk-actions/{action}", handle((*resourcePages).bulkAction)).Name("bulk-actions")
+	route.Get("/bulk-actions/downloads/{token}", handle((*resourcePages).bulkDownload)).Name("bulk-actions.downloads")
 	if p.savedViews != nil {
 		route.Post("/saved-views", handle((*resourcePages).storeView)).Name("saved-views.store")
 		route.Patch("/saved-views/{view}", handle((*resourcePages).updateView)).Name("saved-views.update")
@@ -209,6 +210,7 @@ func (p *panel) recordRoutes(route *routing.Router, pages *resourcePages) {
 	route.Post("/undo/{token}", handle((*resourcePages).undo)).Name("undo")
 	part.Delete("/undo/{token}", handle((*resourcePages).undo)).Name("undo.destroy")
 	live.Post("/actions/{action}", handle((*resourcePages).resourceAction)).Name("resource-actions")
+	route.Get("/actions/downloads/{token}", handle((*resourcePages).resourceDownload)).Name("resource-actions.downloads")
 	route.Post("/reorderings", handle((*resourcePages).reorderings)).Name("reorderings")
 	part.Get("/fields/{field}/options", handle((*resourcePages).fieldOptions)).Name("fields.options")
 	part.Get("/fields/{field}/table", handle((*resourcePages).fieldTable)).Name("fields.table")

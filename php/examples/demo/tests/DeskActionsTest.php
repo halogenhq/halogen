@@ -82,6 +82,18 @@ it("streams a writer's fees to the admins alone", function () {
     post("/admin/forge/staff/{$writer->id}/actions/download-fee-statement")->assertForbidden();
 });
 
+it('puts the fees of the selected writers in one file', function () {
+    actAs(Role::Admin);
+    [$author, $writer] = [persona(Role::Author), persona(Role::Contributor)];
+    Post::query()->update(['fee' => null]);
+    foreach ([[$writer, 'Rust, "in" the kernel', 1_500_000], [$author, 'Laravel in Hue', 900_000]] as [$owner, $title, $fee]) {
+        Post::query()->oldest('id')->whereNull('fee')->firstOrFail()->forceFill(['user_id' => $owner->id, 'title' => $title, 'fee' => $fee, 'published_at' => '2026-10-01 02:00:00'])->save();
+    }
+    $url = (string) post('/admin/forge/staff/bulk-actions/download-fee-statements', ['keys' => [(string) $writer->id, (string) $author->id]], ['X-Inertia' => 'true'])->assertStatus(409)->headers->get('X-Inertia-Location');
+    expect(get($url)->assertOk()->assertDownload('Fee statements.csv')->streamedContent())
+        ->toBe("Writer,Title,\"Published at\",\"Fee (VND)\"\n\"{$author->name}\",\"Laravel in Hue\",2026-10-01T02:00:00Z,900000\n\"{$writer->name}\",\"Rust, \"\"in\"\" the kernel\",2026-10-01T02:00:00Z,1500000\n");
+});
+
 it("rebuilds a title's search index on the search worker, and nobody else's", function () {
     actAs(Role::Viewer);
     postJson('/admin/forge/website/settings/actions/rebuild-search-index')->assertForbidden();

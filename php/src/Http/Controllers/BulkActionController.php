@@ -5,16 +5,22 @@ declare(strict_types=1);
 namespace Halogen\Http\Controllers;
 
 use Halogen\Accounts\PasswordConfirmation;
+use Halogen\Action\ActionKind;
 use Halogen\Action\ActionResult;
+use Halogen\Action\BoundAction;
 use Halogen\Http\ActionAnswer;
+use Halogen\Http\ActionDownloads;
 use Halogen\Http\ActionForm;
 use Halogen\Http\ActionRunner;
 use Halogen\Http\ActionThrottle;
 use Halogen\Http\BulkActionRequest;
+use Halogen\Http\BulkOutcome;
 use Halogen\Http\Catalog;
 use Halogen\Http\ListQuery;
 use Halogen\Http\ListRecords;
 use Halogen\Http\ListTables;
+use Halogen\Http\ResourceAccess;
+use Halogen\Http\ResourceActions;
 use Halogen\Http\Undos;
 use Halogen\Notification;
 use Halogen\PanelResources;
@@ -26,6 +32,8 @@ use Halogen\Schema\Status;
 use Illuminate\Container\Attributes\RouteParameter;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\Request;
+use Inertia\Inertia;
+use SensitiveParameter;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpKernel\Exception\BadRequestHttpException;
 
@@ -40,6 +48,7 @@ final readonly class BulkActionController
         private ActionRunner $runner,
         private ActionThrottle $throttle,
         private ActionAnswer $answer,
+        private ActionDownloads $downloads,
         private ActionForm $form,
         private ListTables $tables,
         private Undos $undos,
@@ -66,6 +75,9 @@ final readonly class BulkActionController
         if (count($keys) > $most) {
             return $this->refused('bulk_actions.too_many', ['max' => $most]);
         }
+        if ($bound->own()->isDownload ?? false) {
+            return $this->link($bound, $keys, $asked->input(), $this->versions($request));
+        }
         $this->throttle->attempt($this->resource, $bound);
         if ($isQueued) {
             $this->queue->start($this->resource, $bound, $keys, $asked->input(), $this->versions($request));
@@ -80,6 +92,46 @@ final readonly class BulkActionController
         ($undo === null ? $outcome->toast() : $this->undos->offer($this->resource, $outcome->toast(), $undo))?->send();
 
         return $this->toList();
+    }
+
+    public function download(Request $request, ResourceActions $actions, ResourceAccess $access, string $token): Response
+    {
+        $access->authorize($this->resource, 'viewAny');
+        $pending = $this->downloads->claim($request, $this->resource, ActionKind::Bulk, $token);
+        $bound = $actions->onSelection($this->resource, $pending['action']);
+        abort_unless($bound->own()->isDownload ?? false, 404);
+        $this->throttle->attempt($this->resource, $bound);
+        $outcome = $this->runner->onSelection($this->resource, $bound, $pending['keys'] ?? [], $this->form->withoutPassword($this->resource, $bound, $pending['values']), $pending['versions'] ?? []);
+        if ($outcome instanceof ActionResult || ! $outcome->leftAny()) {
+            return $this->answer->file($request, $this->resource, $bound, $outcome instanceof ActionResult ? $outcome : null);
+        }
+        $outcome->toast()->send();
+
+        return $this->toList();
+    }
+
+    /**
+     * Sends the browser to the file of the records that the user may take, with a toast of those that it leaves out.
+     *
+     * @param  list<string>  $keys
+     * @param  array<mixed>  $sent
+     * @param  array<string>  $versions
+     */
+    private function link(BoundAction $bound, array $keys, #[SensitiveParameter] array $sent, array $versions): Response
+    {
+        $input = $this->form->input($this->resource, $bound, $sent);
+        $outcome = BulkOutcome::of($bound);
+        $taken = $this->runner->taken($this->resource, $bound, $keys, $input, $versions, $outcome);
+        if ($taken === [] || $outcome->leftAny()) {
+            $outcome->toast()->send();
+        }
+
+        return $taken === [] ? $this->toList() : Inertia::location($this->downloads->pend($this->resource, ActionKind::Bulk, [
+            'action' => $bound->name,
+            'values' => $this->form->kept($this->resource, $bound, $sent),
+            'keys' => $taken,
+            'versions' => array_intersect_key($versions, array_flip($taken)),
+        ]));
     }
 
     private function toList(): Response

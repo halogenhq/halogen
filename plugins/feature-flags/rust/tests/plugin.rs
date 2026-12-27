@@ -767,7 +767,7 @@ async fn what_the_panel_cannot_change_is_shown_alone(app: Application) -> larave
         .await
         .assert_halogen()
         .equals("records.total", 1)
-        .equals("records.data.0.value", r#""wide""#);
+        .equals("records.data.0.$cells.state.description", r#""wide""#);
     app.halogen()
         .call_action::<ValueTable, ForgetValue<Member>>(id_of("layout", &key(&ada)).await?, ())
         .acting_as(&grace)

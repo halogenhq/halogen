@@ -206,6 +206,7 @@ export { type ToastNotification, toastOptions } from './toast-options';
 export { CSS_HOOKS, HOOK_STATE, CHART_LABELS_HOOK, type CssHook } from './css-hooks';
 export { UNDO_ACTION, undoUrl, forgetUndo } from './undo';
 export { previewRestore, restorableFields, restoreWrite } from './activity-restore';
+export { followDownloads } from './action-downloads';
 export { endSession, followSession, holdUnsavedForm } from './session-ended';
 export { MAX_WIDTHS, fieldWidth, modalWidth, pageWidth } from './width';
 export { focusFirstEmpty } from './focus-first-empty';

@@ -13,6 +13,7 @@ use super::builtin::{assert_not_builtin, assert_own_transaction, own_ability};
 use super::definition::{self, ActionSpec, Words};
 use super::queued::{QueuedRun, assert_queueable};
 use super::record_less::{RecordLessAction, ResourceAction};
+use super::result::is_downloading;
 use super::run::{
     ActionsAccess, ModalAccess, RunInput, assert_no_uploads, check_modal, failed, input_json_schema, modal_access,
     modal_with, throttle, validated,
@@ -992,6 +993,12 @@ impl<U: Send + Sync + 'static> BulkActionsSpec<U> {
         self.record_less().map(RecordLessAction::name).collect()
     }
 
+    pub(crate) fn download_names(&self) -> impl Iterator<Item = &str> {
+        self.actions()
+            .filter(|action| action.is_download())
+            .map(BulkRecordAction::name)
+    }
+
     /// The names of the bulk actions that `record` allows `user` to run on it.
     pub async fn allowed(&self, user: &U, record: &ErasedRecord<'_>) -> laravel::Result<Vec<String>> {
         let mut names = Vec::new();
@@ -1197,6 +1204,7 @@ pub struct BulkRecordAction<U> {
     run: super::queued::RunOptions,
     without_database_transactions: bool,
     destructive: bool,
+    downloads: bool,
     form: Option<FormSpec>,
     runner: Box<dyn BulkRunner<U>>,
 }
@@ -1212,6 +1220,7 @@ impl<U> std::fmt::Debug for BulkRecordAction<U> {
             .field("queued", &self.queued)
             .field("without_database_transactions", &self.without_database_transactions)
             .field("destructive", &self.destructive)
+            .field("downloads", &self.downloads)
             .finish_non_exhaustive()
     }
 }
@@ -1220,6 +1229,12 @@ impl<U: Send + Sync + 'static> BulkRecordAction<U> {
     fn new<A: BulkActionOf<R, User = U>, R: 'static>() -> Self {
         assert_not_builtin(TypeId::of::<A>(), A::NAME);
         let definition = A::definition(ActionDefinition::new()).spec;
+        assert!(
+            !definition.downloads,
+            "the bulk action `{}` runs on each record by itself, so it downloads no file: implement \
+             `BulkCollectionAction`, which makes one file of the selection",
+            A::NAME,
+        );
         Self::defined(
             A::NAME,
             type_name::<A>(),
@@ -1248,8 +1263,12 @@ impl<U: Send + Sync + 'static> BulkRecordAction<U> {
         assert_no_uploads(name, definition.form.as_ref(), "bulk actions");
         let schema = definition.to_schema(name);
         assert!(
-            !definition.downloads && !definition.replica.is_set(),
-            "the bulk action `{name}` runs on the selected records: only a record action downloads or makes a copy",
+            !definition.replica.is_set(),
+            "the bulk action `{name}` runs on the selected records: only a record action makes a copy",
+        );
+        assert!(
+            !(definition.downloads && definition.undoable),
+            "the bulk action `{name}` downloads a file, which changes no record's values to undo",
         );
         assert_queueable(name, &definition);
         assert_own_transaction(name, &definition, false);
@@ -1269,6 +1288,7 @@ impl<U: Send + Sync + 'static> BulkRecordAction<U> {
             run: definition.run.clone(),
             without_database_transactions: definition.without_database_transactions,
             destructive: definition.destructive,
+            downloads: definition.downloads,
             form: definition.form,
             runner,
         }
@@ -1341,6 +1361,11 @@ impl<U: Send + Sync + 'static> BulkRecordAction<U> {
     #[cfg(feature = "dev-mcp")]
     pub(crate) fn declared_input(&self) -> Schema {
         super::run::declared_input(self.form.as_ref(), || self.runner.json_schema())
+    }
+
+    /// Whether the action answers with a file (see [`ActionDefinition::downloads`]).
+    pub(crate) fn is_download(&self) -> bool {
+        self.downloads
     }
 
     /// Whether the action is a [`BulkCollectionAction`], whose `handle` takes every allowed record at
@@ -1436,7 +1461,8 @@ impl<U: PanelUser> BulkRecordAction<U> {
     /// hasn't given recently is a `423`.
     pub(crate) async fn throttle(&self, user: &U, slug: &str, check: Option<&Precognition>) -> laravel::Result<()> {
         crate::accounts::confirmation::require::<U>(&self.schema, None, check).await?;
-        if self.queued && super::queued::is_running() {
+        // The run of a download's link counts, which makes the file.
+        if (self.downloads && !is_downloading()) || (self.queued && super::queued::is_running()) {
             return Ok(());
         }
         throttle(
@@ -1519,6 +1545,10 @@ impl<U: Send + Sync + 'static> BulkRun<'_, U> {
     /// Whether the run takes the allowed records together, as a [`BulkCollectionAction`]'s does.
     pub fn is_all_records(&self) -> bool {
         self.action.is_all_records()
+    }
+
+    pub(crate) fn is_download(&self) -> bool {
+        self.action.downloads
     }
 
     pub(crate) fn action(&self) -> &BulkRecordAction<U> {

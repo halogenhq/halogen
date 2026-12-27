@@ -330,12 +330,15 @@ async fn exposed_actions<U: Clone + Send + Sync + 'static>(
             .or_else(|| actions.toolbar.find_record_less(name).ok());
         if let Some(action) = record_less {
             let input = action.input_json_schema(user).await?.map(schemars::Schema::to_value);
-            exposed.push(ExposedAction::of(
-                action.schema_for(user).await?,
-                ActionTarget::Resource,
-                action.is_destructive(),
-                input,
-            ));
+            exposed.push(ExposedAction {
+                is_download: action.is_download(),
+                ..ExposedAction::of(
+                    action.schema_for(user).await?,
+                    ActionTarget::Resource,
+                    action.is_destructive(),
+                    input,
+                )
+            });
         }
     }
     for name in opened_bulk {
@@ -343,6 +346,7 @@ async fn exposed_actions<U: Clone + Send + Sync + 'static>(
             let input = Some(action.input_json_schema(user).await?.to_value());
             exposed.push(ExposedAction {
                 is_undoable: action.is_undoable(),
+                is_download: action.is_download(),
                 ..ExposedAction::of(
                     action.schema_for(user).await?,
                     ActionTarget::Records,

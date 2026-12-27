@@ -141,6 +141,25 @@ final readonly class ActionRunner
         return $this->announcer->gather(fn (): BulkOutcome|ActionResult => $this->select($connection, $run, $keys, $outcome, $chunk));
     }
 
+    /**
+     * The keys of the selected records that the user may run a download on, which asks again as it makes the file.
+     *
+     * @param  \Halogen\Resource<Model>  $resource
+     * @param  list<string>  $keys
+     * @param  array<string>  $versions
+     * @return list<string>
+     */
+    public function taken(Resource $resource, BoundAction $action, array $keys, Input $input, array $versions, BulkOutcome $outcome): array
+    {
+        [$records, $titles] = $this->records(new BulkRun($resource, $action, $input, $versions, (string) Str::ulid()), $keys, $outcome);
+        $taken = array_map(strval(...), array_keys($records));
+        foreach ($taken as $key) {
+            $outcome->succeed($key, $titles[$key]);
+        }
+
+        return $taken;
+    }
+
     /** @param list<string> $keys */
     private function select(Connection $connection, BulkRun $run, array $keys, BulkOutcome $outcome, ?QueuedChunk $chunk): BulkOutcome|ActionResult
     {
@@ -236,6 +255,28 @@ final readonly class ActionRunner
     }
 
     /**
+     * The selected records that the user may run the action on, by key, and their titles.
+     *
+     * @param  list<string>  $keys
+     * @return array{array<Model>, array<string|null>}
+     */
+    private function records(BulkRun $run, array $keys, BulkOutcome $outcome): array
+    {
+        $records = $titles = [];
+        foreach ($keys as $key) {
+            $title = null;
+            try {
+                $records[$key] = $this->selected($run, $key, $title);
+                $titles[$key] = $title;
+            } catch (Skip $skipped) {
+                $outcome->leave(Outcome::Rejected, $key, $title, $skipped->getMessage());
+            }
+        }
+
+        return [$records, $titles];
+    }
+
+    /**
      * @param  BulkCollectionAction<Model, Input>  $handler
      * @param  list<string>  $keys
      */
@@ -243,16 +284,18 @@ final readonly class ActionRunner
     {
         $records = $titles = [];
         try {
-            $result = $connection->transaction(function () use ($handler, $run, $keys, $outcome, &$records, &$titles): ?ActionResult {
-                $this->writer->hold($run->resource);
-                foreach ($keys as $key) {
-                    $title = null;
-                    try {
-                        $records[$key] = $this->selected($run, $key, $title);
-                        $titles[$key] = $title;
-                    } catch (Skip $skipped) {
-                        $outcome->leave(Outcome::Rejected, $key, $title, $skipped->getMessage());
+            $go = function () use ($handler, $run, $keys, $outcome, &$records, &$titles): ?ActionResult {
+                if (! $run->isDownload()) {
+                    $this->writer->hold($run->resource);
+                }
+                [$records, $titles] = $this->records($run, $keys, $outcome);
+                if ($run->isDownload() && $outcome->leftAny()) {
+                    // The toast of the click named the records of the file, so it has all of them or none.
+                    foreach (array_keys($records) as $key) {
+                        $outcome->succeed((string) $key, $titles[$key]);
                     }
+                    $outcome->undo($keys);
+                    $records = [];
                 }
                 if ($records === []) {
                     return null;
@@ -271,7 +314,8 @@ final readonly class ActionRunner
                 }
 
                 return $result;
-            });
+            };
+            $result = $run->isDownload() ? $go() : $connection->transaction($go);
         } catch (Throwable $failure) {
             $run->undo?->clear();
             foreach (array_keys($records) as $key) {
@@ -290,7 +334,7 @@ final readonly class ActionRunner
     }
 
     /**
-     * The locked row that a selection's key names, once the user may run the action on it.
+     * The row that a selection's key names, once the user may run the action on it: locked, unless the run only makes a file.
      *
      * @param-out string|null $title
      *
@@ -298,7 +342,8 @@ final readonly class ActionRunner
      */
     private function selected(BulkRun $run, string $key, ?string &$title): Model
     {
-        $record = RecordQuery::ofRoute($run->resource, $key)->lockForUpdate()->first();
+        $found = RecordQuery::ofRoute($run->resource, $key);
+        $record = ($run->isDownload() ? $found : $found->lockForUpdate())->first();
         // A collation may find one record by two spellings of its key, and the run takes it once.
         if ($record === null || (string) RecordKey::of($record->getRouteKey()) !== $key) {
             throw new Skip;
