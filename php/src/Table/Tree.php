@@ -50,6 +50,9 @@ final readonly class Tree
     /** Whether the record of the key, or one that isn't created yet, may stand under the other. */
     public function takes(?string $key, string $parent): bool
     {
+        if ($key === null && $this->maxDepth === null) {
+            return true;
+        }
         $above = $this->above($parent);
 
         return ! in_array($key, $above, true)
