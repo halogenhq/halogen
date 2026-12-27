@@ -478,6 +478,7 @@ pub mod let_users_arrange {
 }
 
 pub mod keep_one_layout {
+    use halogen::i18n::Label;
     use halogen::widgets::Widgets;
     use halogen::{Dashboard, PanelPage};
 
@@ -489,6 +490,10 @@ pub mod keep_one_layout {
     impl PanelPage for ReportsDashboard {
         type User = User;
         const SLUG: &'static str = "reports";
+
+        fn title() -> Label {
+            "Reports".into()
+        }
     }
 
     //#region widgets/dashboards/without-layouts

@@ -40,6 +40,7 @@ func ShopDashboard() *halogen.Dashboard[models.User, struct{}] {
 // ReportsDashboard is the same page for everyone.
 func ReportsDashboard() *halogen.Dashboard[models.User, struct{}] {
 	return panels.NewDashboard[struct{}]("reports").
+		Title("Reports").
 		Widgets(halogenwidgets.New(widgets.RevenuePerWeek{})).
 		WithoutLayouts()
 }
