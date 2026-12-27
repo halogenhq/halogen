@@ -34,7 +34,8 @@ const FAILED_LOAD =
  */
 class BrowserErrors {
     readonly messages: string[] = [];
-    private readonly allowed: RegExp[] = [];
+    // The browser's own notice that it delivers the rest of a resize in the next frame. WebKit gives it as an error.
+    private readonly allowed = [/^ResizeObserver loop completed with undelivered notifications\.$/];
     private readonly watched = new WeakSet<BrowserContext>();
     private readonly cancelled = new WeakMap<Page, number>();
     private readonly leaving = new WeakSet<Page>();
