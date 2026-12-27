@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "bd48a574a4ba3054644a3dc420ccea2c",
+    "content-hash": "4be2314e74d77a077b84577f688b1d80",
     "packages": [
         {
             "name": "brick/math",
@@ -1231,6 +1231,50 @@
             }
         },
         {
+            "name": "halogen/feature-flags",
+            "version": "dev-main",
+            "dist": {
+                "type": "path",
+                "url": "./feature-flags"
+            },
+            "require": {
+                "halogen/halogen": "^0.9",
+                "laravel/pennant": "^1.28",
+                "php": "^8.4"
+            },
+            "type": "library",
+            "extra": {
+                "laravel": {
+                    "providers": [
+                        "Halogen\\FeatureFlags\\FeatureFlagsServiceProvider"
+                    ]
+                }
+            },
+            "autoload": {
+                "psr-4": {
+                    "Halogen\\FeatureFlags\\": "php/src/"
+                }
+            },
+            "license": [
+                "MIT"
+            ],
+            "description": "The application's feature flags in a Halogen panel, over Laravel Pennant.",
+            "keywords": [
+                "feature-flags",
+                "halogen",
+                "halogen-plugin",
+                "laravel",
+                "pennant"
+            ],
+            "support": {
+                "issues": "https://github.com/halogenhq/halogen/issues",
+                "source": "https://github.com/halogenhq/halogen-feature-flags"
+            },
+            "transport-options": {
+                "relative": true
+            }
+        },
+        {
             "name": "halogen/halogen",
             "version": "dev-main",
             "dist": {
@@ -1958,6 +2002,83 @@
                 "source": "https://github.com/laravel/framework"
             },
             "time": "2026-12-22T15:23:42+00:00"
+        },
+        {
+            "name": "laravel/pennant",
+            "version": "v1.28.0",
+            "source": {
+                "type": "git",
+                "url": "https://github.com/laravel/pennant.git",
+                "reference": "5bfcabf7784381f26124e7b0964bbd45c3eb799d"
+            },
+            "dist": {
+                "type": "zip",
+                "url": "https://api.github.com/repos/laravel/pennant/zipball/5bfcabf7784381f26124e7b0964bbd45c3eb799d",
+                "reference": "5bfcabf7784381f26124e7b0964bbd45c3eb799d",
+                "shasum": ""
+            },
+            "require": {
+                "illuminate/console": "^12.0|^13.0",
+                "illuminate/container": "^12.0|^13.0",
+                "illuminate/contracts": "^12.0|^13.0",
+                "illuminate/database": "^12.0|^13.0",
+                "illuminate/queue": "^12.0|^13.0",
+                "illuminate/support": "^12.0|^13.0",
+                "php": "^8.2",
+                "symfony/console": "^7.0|^8.0",
+                "symfony/finder": "^7.0|^8.0"
+            },
+            "require-dev": {
+                "laravel/octane": "^2.0",
+                "orchestra/testbench": "^10.8|^11.0",
+                "phpstan/phpstan": "^1.10"
+            },
+            "type": "library",
+            "extra": {
+                "laravel": {
+                    "aliases": {
+                        "Feature": "Laravel\\Pennant\\Feature"
+                    },
+                    "providers": [
+                        "Laravel\\Pennant\\PennantServiceProvider"
+                    ]
+                },
+                "branch-alias": {
+                    "dev-master": "1.x-dev"
+                }
+            },
+            "autoload": {
+                "files": [
+                    "src/helpers.php",
+                    "src/functions.php"
+                ],
+                "psr-4": {
+                    "Laravel\\Pennant\\": "src/"
+                }
+            },
+            "notification-url": "https://packagist.org/downloads/",
+            "license": [
+                "MIT"
+            ],
+            "authors": [
+                {
+                    "name": "Taylor Otwell",
+                    "email": "taylor@laravel.com"
+                }
+            ],
+            "description": "A simple, lightweight library for managing feature flags.",
+            "homepage": "https://github.com/laravel/pennant",
+            "keywords": [
+                "feature",
+                "flags",
+                "laravel",
+                "pennant"
+            ],
+            "support": {
+                "issues": "https://github.com/laravel/pennant/issues",
+                "source": "https://github.com/laravel/pennant"
+            },
+            "time": "2026-11-11T14:11:47+00:00"
         },
         {
             "name": "laravel/prompts",
@@ -12133,6 +12254,7 @@
     "minimum-stability": "stable",
     "stability-flags": {
         "halogen/backup": 20,
+        "halogen/feature-flags": 20,
         "halogen/halogen": 20,
         "halogen/health": 20,
         "halogen/media-library": 20,

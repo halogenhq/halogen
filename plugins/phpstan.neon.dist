@@ -3,6 +3,8 @@ parameters:
     paths:
         - backup/php/src
         - backup/php/tests
+        - feature-flags/php/src
+        - feature-flags/php/tests
         - health/php/src
         - health/php/tests
         - media-library/php/src

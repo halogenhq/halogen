@@ -21,6 +21,7 @@
                 "reference": "none",
                 "versions": {
                     "halogen/backup": "dev-main",
+                    "halogen/feature-flags": "dev-main",
                     "halogen/health": "dev-main",
                     "halogen/media-library": "dev-main",
                     "halogen/operations": "dev-main",
@@ -36,6 +37,7 @@
         "php": "^8.4",
         "halogen/halogen": "dev-main",
         "halogen/backup": "dev-main",
+        "halogen/feature-flags": "dev-main",
         "halogen/health": "dev-main",
         "halogen/media-library": "dev-main",
         "halogen/operations": "dev-main",
@@ -58,6 +60,7 @@
     "autoload-dev": {
         "psr-4": {
             "Halogen\\Backup\\Tests\\": "backup/php/tests/",
+            "Halogen\\FeatureFlags\\Tests\\": "feature-flags/php/tests/",
             "Halogen\\Health\\Tests\\": "health/php/tests/",
             "Halogen\\MediaLibrary\\Tests\\": "media-library/php/tests/",
             "Halogen\\Operations\\Tests\\": "operations/php/tests/",
