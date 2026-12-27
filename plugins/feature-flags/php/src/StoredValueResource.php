@@ -73,7 +73,7 @@ final class StoredValueResource extends Resource
         return Table::make([
             TextColumn::make($value->holder)->label(__('For'))->searchable()->urlUsing(fn (StoredValue $one): ?string => $one->holder_url),
             TextColumn::make($value->flag)->label(__('Flag')),
-            TextColumn::make($value->state)->label(__('State'))->badge()->descriptionUsing(fn (StoredValue $one): ?string => $one->value),
+            TextColumn::enum($value->state)->label(__('State'))->badge()->descriptionUsing(fn (StoredValue $one): ?string => $one->value),
             TextColumn::make($value->updated_at)->label(__('Changed'))->since()->sortable(),
         ])
             ->defaultSort($value->updated_at, SortDirection::Descending)

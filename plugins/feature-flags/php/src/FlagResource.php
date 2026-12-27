@@ -104,7 +104,7 @@ final class FlagResource extends Resource
         return Table::make([
             TextColumn::make($flag->name)->label(__('Flag'))->searchable(),
             TextColumn::computed('scopes', fn (Flag $one): array => $one->scopes)->label(__('For'))->placeholder(__('Unknown')),
-            TextColumn::make($flag->state)->label(__('State'))->badge(),
+            TextColumn::enum($flag->state)->label(__('State'))->badge(),
             TextColumn::make($flag->on)->label(__('On'))->numeric()->placeholder('–'),
             TextColumn::make($flag->off)->label(__('Off'))->numeric()->placeholder('–'),
         ])
@@ -118,7 +118,7 @@ final class FlagResource extends Resource
     public function infolist(Columns $flag): Infolist
     {
         return Infolist::make([
-            TextEntry::make($flag->state)->label(__('State'))->badge(),
+            TextEntry::enum($flag->state)->label(__('State'))->badge(),
             TextEntry::computed('scopes', fn (Flag $one): array => $one->scopes)->label(__('For'))->placeholder(__('Unknown')),
             TextEntry::make($flag->on)->label(__('On'))->numeric()->placeholder('–'),
             TextEntry::make($flag->off)->label(__('Off'))->numeric()->placeholder('–'),

@@ -203,6 +203,8 @@ final class FeatureFlagsTest extends TestCase
         Feature::for($this->ada)->value('layout');
         Feature::for($this->linus)->activate('layout');
 
+        $this->assertStringContainsString('{"label":"Other","value":"other"}', (string) json_encode($this->flags()->index()->props));
+        $this->flags()->index()->assertTableColumnState('state', 'other', 'layout')->assertTableColumnState('on', null, 'layout');
         foreach (['layout' => 'aren\'t on or off', 'team~2Fbilling' => 'told whom it'] as $flag => $notice) {
             $page = $this->flags()->show($flag);
             $this->assertStringContainsString($notice, (string) json_encode($page->props, JSON_UNESCAPED_SLASHES));

@@ -13,7 +13,7 @@ use Illuminate\Database\Eloquent\Model;
  * @property string $name
  * @property list<string> $scopes What it can be on for.
  * @property FlagState $state
- * @property int|null $on Null where the store lists no values.
+ * @property int|null $on Null where the store lists no values, or the flag has others.
  * @property int|null $off
  * @property bool $has_holders Whether it can be on for a record that the user picks.
  * @property bool $has_application Whether it can be on for the whole application.

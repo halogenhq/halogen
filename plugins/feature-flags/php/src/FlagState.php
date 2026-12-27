@@ -40,7 +40,7 @@ enum FlagState: string implements HasColor, HasLabel
             self::Off => __('Off'),
             self::Mixed => __('On for some'),
             self::Unchecked => __('Not checked yet'),
-            self::Other => __('Other values'),
+            self::Other => __('Other'),
             self::Unknown => __('Unknown'),
         };
     }

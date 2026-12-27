@@ -79,13 +79,15 @@ final class Flags extends RecordStore implements ChecksExistence, FindsRecords
         $hasApplication = $this->holders->acceptsApplication($name);
         $state = $counts === null ? FlagState::Unknown : FlagState::together($counts);
 
+        $told = $state === FlagState::Other ? null : $counts;
+
         return new Flag([
             'id' => Flag::idOf($name),
             'name' => $name,
             'scopes' => $hasApplication ? [...$labels, __('The whole application')] : $labels,
             'state' => $state,
-            'on' => $counts?->on,
-            'off' => $counts?->off,
+            'on' => $told?->on,
+            'off' => $told?->off,
             'has_holders' => $labels !== [],
             'has_application' => $hasApplication,
             'is_changeable' => $this->store->isKept() && $state !== FlagState::Other && ($labels !== [] || $hasApplication),
