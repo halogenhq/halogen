@@ -1,19 +1,19 @@
 import {
-    DATE_PRESETS,
-    PRESET_LABELS,
+    DATE_RANGES,
+    RANGE_LABELS,
     dateRange,
     joinEnd,
-    presetRange,
+    namedRange,
     splitEnd,
     toDateRange,
     todayIn,
 } from '@halogenhq/core/date-filter';
 import type { FilterOf } from '@halogenhq/core/filters';
+import { firstDayOfWeek } from '@ui-sdk/core/date';
 import {
     createDatePickerController,
     DatePicker,
     DatePickerContent,
-    DatePickerPreset,
     DatePickerTrigger,
 } from '@ui-sdk/react/date-picker';
 import { CalendarIcon, CheckIcon } from 'lucide-react';
@@ -38,8 +38,9 @@ export function DateFilter({ filter, value, onChange, labelId }: FilterProps<Fil
     const [row, setRow] = useState<HTMLElement | null>(null);
     const id = useId();
     const today = todayIn(timeZone);
-    const [from, until] = dateRange(value).map(splitEnd);
+    const [from, until] = dateRange(value, today, firstDayOfWeek(locale)).map(splitEnd);
     const range = from.date && until.date ? ([from.date, until.date] as [string, string]) : null;
+    const named = namedRange(value);
     const hasTime = filter.time === true;
     const ends = [
         { end: from, isEnd: false, label: t('table.filters.date.from'), timeLabel: t('table.filters.date.from_time') },
@@ -126,27 +127,30 @@ export function DateFilter({ filter, value, onChange, labelId }: FilterProps<Fil
                     })}
                 </div>
             </div>
-            <DatePickerContent anchor={row} className={cn(POPUP, 'flex flex-col gap-2 p-2 sm:flex-row')}>
+            <DatePickerContent
+                anchor={row}
+                className={cn(POPUP, 'flex max-h-(--available-height) flex-col gap-2 overflow-y-auto p-2 sm:flex-row')}
+            >
                 <div
                     role="group"
                     aria-label={t('table.filters.date.presets')}
-                    className="flex flex-wrap gap-1 sm:w-40 sm:flex-col sm:flex-nowrap sm:border-e sm:pe-2"
+                    className="flex flex-wrap gap-1 sm:grid sm:w-72 sm:grid-flow-col sm:grid-cols-2 sm:grid-rows-8 sm:border-e sm:pe-2"
                 >
-                    {DATE_PRESETS.map((preset) => (
-                        <DatePickerPreset
-                            key={preset}
-                            value={presetRange(preset, today)}
-                            render={
-                                <Button
-                                    variant="ghost"
-                                    size="sm"
-                                    className="group/preset justify-between data-[selected]:font-medium"
-                                />
-                            }
+                    {DATE_RANGES.map((range) => (
+                        <Button
+                            key={range}
+                            variant="ghost"
+                            size="sm"
+                            aria-pressed={range === named}
+                            className="group/range justify-between aria-pressed:font-medium"
+                            onClick={() => {
+                                onChange(range);
+                                controller.close();
+                            }}
                         >
-                            {t(PRESET_LABELS[preset])}
-                            <CheckIcon aria-hidden="true" className="invisible group-data-[selected]/preset:visible" />
-                        </DatePickerPreset>
+                            {t(RANGE_LABELS[range])}
+                            <CheckIcon aria-hidden="true" className="invisible group-aria-pressed/range:visible" />
+                        </Button>
                     ))}
                 </div>
                 <CalendarMonths />

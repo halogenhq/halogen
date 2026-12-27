@@ -4,6 +4,7 @@
 
 <script lang="ts">
     import type { QueryConstraint } from '@halogenhq/core';
+    import { DATE_RANGES, namedRange, RANGE_LABELS } from '@halogenhq/core/date-filter';
     import { newRule, operatorWords, operatorsOf, valueKind, type Rule } from '@halogenhq/core/query-builder';
     import XIcon from '@lucide/svelte/icons/x';
     import { Button } from '@/components/patterns/button';
@@ -66,6 +67,13 @@
             options={constraint?.options ?? []}
             value={Array.isArray(rule.value) ? rule.value : []}
             onChange={changeValue}
+        />
+    {:else if kind === 'range'}
+        <WordSelect
+            label={t('table.filters.query_builder.value')}
+            items={DATE_RANGES.map((range) => ({ value: range, label: t(RANGE_LABELS[range]) }))}
+            value={namedRange(rule.value)}
+            onChange={(range) => range && changeValue(range)}
         />
     {:else if kind !== 'none'}
         <Input

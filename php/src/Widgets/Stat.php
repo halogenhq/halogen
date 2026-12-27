@@ -9,6 +9,7 @@ use DateTimeInterface;
 use Halogen\Eloquent\Column;
 use Halogen\Eloquent\Moments;
 use Halogen\Http\SafeUrl;
+use Halogen\I18n\Timezone;
 use Halogen\Schema\Absent;
 use Halogen\Schema\Color;
 use Halogen\Schema\CustomColor;
@@ -387,7 +388,7 @@ final class Stat
         }
 
         $range = in_array($picked, $offered, true) ? StatRange::of((string) $picked) : $default;
-        $now = CarbonImmutable::now();
+        $now = CarbonImmutable::now(Timezone::current());
         [$current, $previous] = array_map(fn (array $span) => $calculation->value(Moments::between($query, $date, ...$span)), [$range->current($now), $range->previous($now)]);
         $change = $current === null || $previous === null || $previous == 0 ? null : ((float) $current - (float) $previous) / abs((float) $previous);
 

@@ -1,5 +1,6 @@
 <script module lang="ts">
     import FilterIndicators from '@/components/filters/filter-indicators.svelte';
+    import UnreadFilters from '@/components/filters/unread-filters.svelte';
     import { lazyPart } from '@/lib/lazy';
 
     // A list's filters above, below or in a sidebar load with the first list that has them there.
@@ -662,6 +663,9 @@
             <div data-shown-from="3xl" class="@max-3xl/list:hidden">{@render panelOfFilters()}</div>
         {/if}
         {#if !chipsInToolbar && hasChips}{@render filterChips()}{/if}
+        {#if !embedded?.source}
+            <UnreadFilters filters={schema.filters} kept={query.filters} namespace={embedded?.namespace} />
+        {/if}
     </ListCardBand>
 
     <FileProps value={fileProps}>

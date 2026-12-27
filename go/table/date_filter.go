@@ -11,17 +11,21 @@ import (
 
 	"halogenhq.dev/halogen/i18n"
 	"halogenhq.dev/halogen/internal/bind"
+	"halogenhq.dev/halogen/internal/codes"
+	"halogenhq.dev/halogen/internal/localize"
 	"halogenhq.dev/halogen/internal/messages"
 	"halogenhq.dev/halogen/schema"
 )
 
 // DateFilter keeps the records whose date or instant column falls in a
 // range of days, ?filter[name]=from..until, either end of which may be
-// open, or with Time, a range of minutes, as 2026-01-01T09:00..
+// open, or with Time, a range of minutes, as 2026-01-01T09:00.., or in a
+// schema.DateRange, ?filter[name]=last_7_days, whose days move with today.
 type DateFilter struct {
 	filter
 
-	time bool
+	time   bool
+	opened schema.DateRange
 }
 
 // NewDateFilter returns a filter of the column of field, a pointer to a
@@ -67,6 +71,14 @@ func (f *DateFilter) Label[T i18n.Words](label T) *DateFilter {
 	return f
 }
 
+// Default keeps the records in named while the query string sets none of the
+// table's filters.
+func (f *DateFilter) Default(named schema.DateRange) *DateFilter {
+	f.opened = named
+
+	return f
+}
+
 // Time takes a time of day at either end, to the minute, beside its day,
 // which a column of dates holds none of.
 func (f *DateFilter) Time() *DateFilter {
@@ -91,16 +103,30 @@ func (f *DateFilter) bind(probe *bind.Probe) (schema.Filter, bind.Filter, error)
 	case days && f.time:
 		return schema.Filter{}, bind.Filter{}, fmt.Errorf("the %s date filter takes no time: its column holds dates, so drop Time", field.Column)
 	}
-	shown := schema.DateFilter{FilterBase: f.base(field.Column, cmpLabel(f.label, field))}
+	var opened *schema.FilterValue
+	if f.opened != "" {
+		if !isDateRange(string(f.opened)) {
+			return schema.Filter{}, bind.Filter{}, fmt.Errorf("the %s date filter opens on %q: give Default a range such as schema.DateRangeLast7Days", field.Column, f.opened)
+		}
+		opened = &schema.FilterValue{Value: string(f.opened)}
+	}
+	shown := schema.DateFilter{FilterBase: f.base(field.Column, cmpLabel(f.label, field)), Default: f.opened}
 	if f.time {
 		shown.Time = new(true)
 	}
 	filter, err := schema.FilterOf(schema.BuiltinFilter{DateFilter: &shown})
 	withTime := f.time
 	bound := bind.Filter{
-		Name:   field.Column,
-		Column: field.Column,
+		Name:    field.Column,
+		Column:  field.Column,
+		Default: opened,
 		Constrain: func(ctx context.Context, value schema.FilterValue) ([]bind.Constraint, error) {
+			zone := i18n.Timezone(ctx)
+			if isDateRange(value.Value) {
+				first, last := rangeEnds(schema.DateRange(value.Value), date.TodayIn(ctx, zone), codes.WeekStart(i18n.FormattingLocale(ctx)))
+				within, _ := betweenEnds(field.Column, first, last, days, zone)
+				return []bind.Constraint{within}, nil
+			}
 			text, until, ok := strings.Cut(value.Value, "..")
 			if !ok {
 				return nil, nil
@@ -113,15 +139,8 @@ func (f *DateFilter) bind(probe *bind.Probe) (schema.Filter, bind.Filter, error)
 			if !ok {
 				return nil, nil
 			}
-			zone := i18n.Timezone(ctx)
-			from, to := first.first(days, zone), last.last(days, zone)
-			switch {
-			case from != nil && to != nil:
-				return []bind.Constraint{{Column: field.Column, Op: bind.ConstraintBetween, Values: []any{from, to}}}, nil
-			case from != nil:
-				return []bind.Constraint{{Column: field.Column, Op: bind.ConstraintGe, Values: []any{from}}}, nil
-			case to != nil:
-				return []bind.Constraint{{Column: field.Column, Op: bind.ConstraintLe, Values: []any{to}}}, nil
+			if within, ok := betweenEnds(field.Column, first, last, days, zone); ok {
+				return []bind.Constraint{within}, nil
 			}
 			return nil, nil
 		},
@@ -167,7 +186,7 @@ func (e end) first(days bool, zone *time.Location) any {
 		return e.wall(zone).UTC()
 	}
 
-	return e.day.In(zone).UTC()
+	return localize.At(e.day.In(time.UTC), zone).UTC()
 }
 
 // Its day, or the last microsecond of its day or of its minute.
@@ -181,12 +200,11 @@ func (e end) last(days bool, zone *time.Location) any {
 		return e.wall(zone).Add(time.Minute - time.Microsecond).UTC()
 	}
 
-	return e.day.AddDays(1).In(zone).Add(-time.Microsecond).UTC()
+	return localize.At(e.day.AddDays(1).In(time.UTC), zone).Add(-time.Microsecond).UTC()
 }
 
-// A gap that a change of the clocks skips gives the moment after it.
 func (e end) wall(zone *time.Location) time.Time {
-	return time.Date(e.day.Year, e.day.Month, e.day.Day, e.at.Hour(), e.at.Minute(), 0, 0, zone)
+	return localize.At(time.Date(e.day.Year, e.day.Month, e.day.Day, e.at.Hour(), e.at.Minute(), 0, 0, time.UTC), zone)
 }
 
 func cmpLabel(label string, field bind.Field) string {

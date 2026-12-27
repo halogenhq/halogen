@@ -11,7 +11,9 @@ import (
 	"testing"
 	"time"
 
+	laravel "go.laravel.com"
 	"go.laravel.com/auth"
+	"go.laravel.com/laraveltest"
 	"go.laravel.com/model"
 
 	"halogenhq.dev/halogen/action"
@@ -774,4 +776,40 @@ func containsAll(values []string, want ...string) bool {
 	}
 
 	return true
+}
+
+func TestADateFilterOpensOnANamedRange(t *testing.T) {
+	bound, err := bindTable(t, func(s *story) *table.Table {
+		return table.New(table.NewTextColumn(&s.Title)).Filters(table.NewDateFilter(&s.PublishedAt).Default(schema.DateRangeLast7Days))
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := string(mustJSON(t, bound.Schema.Filters)); !strings.Contains(got, `"default":"last_7_days"`) {
+		t.Errorf("the filters are %s", got)
+	}
+	probe, s := bind.NewProbe[story]()
+	if _, err := table.New().Filters(table.NewDateFilter(&s.PublishedAt).Default("last_9_days")).BindTable(probe, ""); err == nil {
+		t.Error("a filter opens on a range that the contract lacks")
+	}
+}
+
+func TestAWeekStartsOnTheDayOfTheFormattingLocale(t *testing.T) {
+	bound, err := bindTable(t, func(s *story) *table.Table {
+		return table.New(table.NewTextColumn(&s.Title)).Filters(table.NewDateFilter(&s.PublishedAt))
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	client := laraveltest.New(t, laravel.Options{})
+	for locale, want := range map[string]time.Weekday{"en": time.Sunday, "vi": time.Monday, "ar-EG": time.Saturday, "en-GB-u-fw-sun": time.Sunday} {
+		ctx := localize.WithFormattingLocale(client.Context(), locale)
+		constraints, err := bound.Filters[0].Constrain(ctx, schema.FilterValue{Value: "this_week"})
+		if err != nil || len(constraints) != 1 {
+			t.Fatalf("%s keeps %+v, %v", locale, constraints, err)
+		}
+		if first := constraints[0].Values[0].(time.Time).UTC(); first.Weekday() != want {
+			t.Errorf("a week in %s starts on %s, not %s", locale, first.Weekday(), want)
+		}
+	}
 }

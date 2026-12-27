@@ -17,6 +17,7 @@ enum QueryOperator: string
     case IsDate = 'is_date';
     case IsMonth = 'is_month';
     case IsYear = 'is_year';
+    case IsRange = 'is_range';
     case IsTrue = 'is_true';
     case Is = 'is';
     case IsFilled = 'is_filled';

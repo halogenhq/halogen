@@ -42,6 +42,7 @@ impl Widget for AudienceOverview {
                             StatRange::days(30),
                             StatRange::days(90),
                             StatRange::MonthToDate,
+                            StatRange::QuarterToDate,
                         ],
                     )
                     .count()

@@ -11,6 +11,9 @@ import (
 	"slices"
 	"strings"
 	"sync"
+	"time"
+
+	"golang.org/x/text/language"
 
 	"halogenhq.dev/halogen/i18n"
 	"halogenhq.dev/halogen/schema"
@@ -30,6 +33,9 @@ type lists struct {
 	MinorUnits    map[string]int `json:"minorUnits"`
 	TimeZones     []string       `json:"timeZones"`
 	TimeZoneLinks []string       `json:"timeZoneLinks"`
+	// WeekStarts is the regions and languages whose weeks start on each day,
+	// from 0 for Sunday, with a space between two. The others start on Monday.
+	WeekStarts map[string]string `json:"weekStarts"`
 }
 
 var standard = sync.OnceValue(func() lists {
@@ -56,6 +62,32 @@ func MinorUnits(currency string) int {
 	}
 
 	return 2
+}
+
+// WeekStart returns the day that the calendars of a formatting locale start a
+// week on: that of its region, or of the likely region of its language.
+func WeekStart(locale string) time.Weekday {
+	tag, err := language.Parse(locale)
+	if err != nil {
+		return time.Monday
+	}
+	if day := slices.Index([]string{"sun", "mon", "tue", "wed", "thu", "fri", "sat"}, tag.TypeForKey("fw")); day >= 0 {
+		return time.Weekday(day)
+	}
+	base, script, region := tag.Raw()
+	found := []string{base.String() + "-" + script.String(), base.String()}
+	if region != (language.Region{}) {
+		found = []string{region.String()}
+	}
+	for _, code := range found {
+		for day, codes := range standard().WeekStarts {
+			if slices.Contains(strings.Fields(codes), code) {
+				return time.Weekday(day[0] - '0')
+			}
+		}
+	}
+
+	return time.Monday
 }
 
 // Options is the codes of a standard that a select offers: all of them, or

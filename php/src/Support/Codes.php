@@ -13,7 +13,7 @@ use Halogen\Schema\OptionsSource;
  *
  * @internal
  *
- * @phpstan-type Lists array{countries: list<string>, currencies: list<string>, languages: list<string>, longerLanguages: array<string, string>, minorUnits: array<string, int>, timeZones: list<string>, timeZoneLinks: list<string>}
+ * @phpstan-type Lists array{countries: list<string>, currencies: list<string>, languages: list<string>, longerLanguages: array<string, string>, minorUnits: array<string, int>, timeZones: list<string>, timeZoneLinks: list<string>, weekStarts: array<int, string>}
  */
 final readonly class Codes
 {
@@ -119,6 +119,23 @@ final readonly class Codes
     public static function minorUnits(string $currency): int
     {
         return self::lists()['minorUnits'][$currency] ?? 2;
+    }
+
+    /** The day that a locale's calendars start a week on, from 0 for Sunday: that of its region, or of its language's likely one. */
+    public static function weekStart(string $locale): int
+    {
+        preg_match('/^([a-z]+)(-[a-z]{4})?(?:-([a-z]{2}|\d{3}))?(?:-|$)/iD', $locale, $parts);
+        [, $language, $script, $region] = $parts + ['', '', '', ''];
+        $language = strtolower($language);
+        $starts = array_map(fn (string $codes): array => explode(' ', $codes), self::lists()['weekStarts']);
+        foreach ($region === '' ? [$language.ucwords(strtolower($script), '-'), $language] : [strtoupper($region)] as $code) {
+            $day = array_find_key($starts, fn (array $codes): bool => in_array($code, $codes, true));
+            if ($day !== null) {
+                return $day;
+            }
+        }
+
+        return 1;
     }
 
     /** @return Lists */

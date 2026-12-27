@@ -256,6 +256,8 @@ const (
 	QueryOperatorIsMonth QueryOperator = "is_month"
 	// The date is in the rule's year.
 	QueryOperatorIsYear QueryOperator = "is_year"
+	// The date is in the days that the rule's DateRange names.
+	QueryOperatorIsRange QueryOperator = "is_range"
 	// The boolean is true.
 	QueryOperatorIsTrue QueryOperator = "is_true"
 	// The value is one of the rule's choices.

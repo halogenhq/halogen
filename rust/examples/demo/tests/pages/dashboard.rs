@@ -158,7 +158,7 @@ async fn the_new_subscribers_cover_the_range_that_the_editor_picks(app: Applicat
         let range = stat.range.expect("the new subscribers cover a range").to_string();
         assert_eq!(
             stat.ranges.iter().map(ToString::to_string).collect::<Vec<_>>(),
-            ["7d", "30d", "90d", "mtd"]
+            ["7d", "30d", "90d", "mtd", "qtd"]
         );
         (range, stat.value, comparison.change, comparison.days)
     };

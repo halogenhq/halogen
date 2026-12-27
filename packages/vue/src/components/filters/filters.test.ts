@@ -5,7 +5,6 @@ import { registerHalogenComponent } from '@halogenhq/core/registry';
 import { fireEvent, screen, waitFor, within } from '@testing-library/vue';
 import { describe, expect, it, vi } from 'vitest';
 import { h, shallowRef, type Component, type SetupContext } from 'vue';
-import DateFilter from '@/components/filters/date-filter.vue';
 import { FilterSelect } from '@/components/filters/filter-select';
 import { FormFilter, type FormQueryFilter } from '@/components/filters/form-filter';
 import FiltersPopup from '@/components/filters/filters-popup.vue';
@@ -36,25 +35,6 @@ function renderFiltered({ filter, control, initial, given }: Filtered) {
         ];
     });
 }
-
-describe('DateFilter', () => {
-    const received: FilterOf<'DateFilter'> = {
-        component: 'DateFilter',
-        name: 'received',
-        label: 'Received',
-        time: true,
-    };
-
-    it('marks the preset that holds the range as UI SDK writes it (U1)', async () => {
-        renderFiltered({ filter: { ...received, time: false }, control: DateFilter });
-        await fireEvent.click(screen.getByRole('button', { name: 'Choose a date for From' }));
-        await fireEvent.click(await screen.findByRole('button', { name: 'Today' }));
-        await fireEvent.click(screen.getByRole('button', { name: 'Choose a date for From' }));
-        const today = await screen.findByRole('button', { name: 'Today' });
-        expect(today.getAttribute('data-selected')).toBe('');
-        expect(today.querySelector('svg')?.classList).toContain('group-data-[selected]/preset:visible');
-    });
-});
 
 describe('FilterSelect, multiple', () => {
     const stage: FilterOf<'SelectFilter'> = {

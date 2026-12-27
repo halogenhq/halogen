@@ -5,6 +5,7 @@
 package files
 
 import (
+	"cmp"
 	"context"
 	"encoding/hex"
 	"errors"
@@ -92,6 +93,35 @@ func (s Storage) Use(ctx context.Context) *storage.Disk {
 	}
 
 	return storage.Use(s.Disk)
+}
+
+// Delete deletes the files at paths, and returns those that are left, each as
+// paths names it.
+func (s Storage) Delete(ctx context.Context, paths []string) []storage.DeleteFailure {
+	disk := s.Use(ctx)
+	var left []storage.DeleteFailure
+	keep := func(path string, err error) {
+		left = append(left, storage.DeleteFailure{Path: path, Err: fmt.Errorf("halogen: the file %s couldn't be deleted: %w", path, err)})
+	}
+	err := disk.DeleteMany(ctx, paths)
+	if failed, ok := errors.AsType[*storage.DeleteError](err); ok {
+		given := make(map[string]string, len(paths))
+		for _, name := range paths {
+			given[path.Clean(name)] = name
+		}
+		for _, failure := range failed.Failures {
+			keep(cmp.Or(given[failure.Path], failure.Path), failure.Err)
+		}
+	} else if err != nil {
+		// The disk refuses every path when one is invalid.
+		for _, path := range paths {
+			if err := disk.Delete(ctx, path); err != nil {
+				keep(path, err)
+			}
+		}
+	}
+
+	return left
 }
 
 // URL returns the URL of the file at path: its public URL, or for a private
@@ -445,7 +475,7 @@ func Prune(ctx context.Context, files Storage) (int, error) {
 // PruneOlder deletes the files in directory of the files disk, at any
 // depth, last written more than lifetime ago, and returns how many it
 // deleted. A file that went since the listing, as a finished import's do, is
-// passed over.
+// passed over, and one that can't be deleted leaves the others to go.
 func PruneOlder(ctx context.Context, files Storage, directory string, lifetime time.Duration) (int, error) {
 	disk := files.Use(ctx)
 	cutoff := date.Now(ctx).Add(-lifetime)
@@ -465,11 +495,11 @@ func PruneOlder(ctx context.Context, files Storage, directory string, lifetime t
 			stale = append(stale, path)
 		}
 	}
-	for _, path := range stale {
-		if err := disk.Delete(ctx, path); err != nil {
-			return 0, err
-		}
+	left := files.Delete(ctx, stale)
+	failed := make([]error, len(left))
+	for i, failure := range left {
+		failed[i] = failure.Err
 	}
 
-	return len(stale), nil
+	return len(stale) - len(left), errors.Join(failed...)
 }

@@ -13,6 +13,7 @@ use Docs\Tables\Filters\PriceRange;
 use Halogen\Eloquent\Columns;
 use Halogen\Form\Select;
 use Halogen\Form\TextInput;
+use Halogen\Schema\DateRange;
 use Halogen\Schema\FiltersLayout;
 use Halogen\Schema\Width;
 use Halogen\Table\DateFilter;
@@ -275,6 +276,11 @@ return [
         // #region tables/filters/date-filter-5
         DateFilter::make($order->placed_at)->label('Placed')->time(),
         // #endregion tables/filters/date-filter-5
+    ]),
+    'tables/filters/date-filter-default' => Table::make([TextColumn::make($order->number)])->filters([
+        // #region tables/filters/date-filter-default
+        DateFilter::make($order->placed_at)->label('Placed')->default(DateRange::Last7Days),
+        // #endregion tables/filters/date-filter-default
     ]),
     'tables/filters/query-filter-1' => Table::make([TextColumn::make($product->name)])->filters([
         // #region tables/filters/query-filter-1

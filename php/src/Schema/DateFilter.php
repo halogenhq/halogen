@@ -13,6 +13,7 @@ final readonly class DateFilter extends WireObject implements BuiltinFilter
 
     public function __construct(
         public FilterBase $filterBase,
+        public DateRange|Absent $default = Absent::Property,
         public bool|Absent $time = Absent::Property,
     ) {}
 }
