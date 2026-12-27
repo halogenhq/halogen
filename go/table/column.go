@@ -493,6 +493,8 @@ func (c *column[Self]) source(probe *bind.Probe) (source, error) {
 		return source{}, fmt.Errorf("the %s column only tells whether there are related records, which the list can't sort by: sort by a count of them", name)
 	case c.sortable && c.kind != kindCount && relation.OfMany:
 		return source{}, fmt.Errorf("the %s relationship picks one record of several, whose total the list can't sort by: leave Sortable off the %s column", relation.Name, name)
+	case c.sortable && c.kind != kindCount && relation.Scope != "" && bind.HoldsJoinRow(relation.Related):
+		return source{}, fmt.Errorf("the %s relationship holds join rows and has a scope, by whose total the list can't sort: leave Sortable off the %s column", relation.Name, name)
 	}
 
 	return source{field: aggregate.Field, aggregate: &aggregate}, nil

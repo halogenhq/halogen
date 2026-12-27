@@ -119,7 +119,7 @@ func (r *resource) leaveOutRelatedTrash(ctx context.Context, records []any, rela
 		if relation.Kind == "belongs_to" {
 			continue
 		}
-		related, ok := panel.resourceOf(modelOf(relation.Related))
+		related, ok := panel.resourceOf(bind.RecordOf(relation.Related))
 		if !ok || !related.hasSoftDeletes() {
 			continue
 		}
@@ -159,7 +159,7 @@ func searchedWithoutTrash(ctx context.Context, list *bind.Table) *bind.Table {
 			if column.Kind == "belongs_to" {
 				continue
 			}
-			if related, ok := panel.resourceOf(modelOf(column.Model)); ok && related.hasSoftDeletes() {
+			if related, ok := panel.resourceOf(bind.RecordOf(column.Model)); ok && related.hasSoftDeletes() {
 				columns[i].Trash = related.trash.column
 			}
 		}

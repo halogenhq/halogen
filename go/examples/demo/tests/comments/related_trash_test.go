@@ -9,6 +9,7 @@ import (
 	"go.laravel.com/db"
 	"go.laravel.com/model"
 
+	"halogenhq.dev/halogen"
 	"halogenhq.dev/halogen/action"
 	"halogenhq.dev/halogen/export"
 	"halogenhq.dev/halogen/halogentest"
@@ -112,6 +113,7 @@ type (
 		ID         int64       `json:"id"`
 		Posts      []topicPost `json:"posts,omitzero" model:"belongs_to_many,table=post_tag,parent_column=tag_id,related_column=post_id"`
 		PostsCount *int64      `json:"posts_count,omitzero" model:"count"`
+		PostsSumID *int64      `json:"posts_sum_id,omitzero" model:"sum=posts.id"`
 	}
 	topicPost struct {
 		models.Post
@@ -154,6 +156,52 @@ func TestARelationshipThroughJoinRowsLeavesOutTheRecordsInTheTrash(t *testing.T)
 		if row["posts_count"] != float64(len(kept)) {
 			t.Errorf("topic %v counts %v posts, not %d", row["id"], row["posts_count"], len(kept))
 		}
+	}
+}
+
+func TestAListSortsByASumThroughJoinRows(t *testing.T) {
+	policy := open[models.Post]()
+	policy.Restore, policy.ForceDelete = policy.Delete, policy.Delete
+	topics := panels.NewResource[topic]().Policy(open[topic]()).WithoutCreatePage().
+		Table(func(o *topic) *table.Table {
+			return table.New(table.NewSumTextColumn(&o.Posts, func(t *topicPost) *int64 { return &t.ID }).Sortable()).Paginated(100)
+		})
+	posts := panels.NewResource[models.Post]().Policy(policy).
+		SoftDeletes(func(p *models.Post) **time.Time { return &p.PublishedAt }).
+		Table(func(p *models.Post) *table.Table { return table.New(table.NewTextColumn(&p.Title)) })
+	for name, c := range map[string]struct {
+		resources []halogen.PanelResource[models.User]
+		kept      string
+	}{
+		"every post":         {[]halogen.PanelResource[models.User]{topics}, "1 = 1"},
+		"those out of trash": {[]halogen.PanelResource[models.User]{posts, topics}, "posts.published_at is null"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			client := fixture(t, c.resources...)
+			rows := tests.As(t, client, models.RoleEditor).Get("/fixture/topics?sort=-posts_sum_id").AssertOK().Prop[[]topic]("records.data")
+			if len(rows) < 2 {
+				t.Fatalf("the list has %d topics", len(rows))
+			}
+			var sums []int64
+			for _, row := range rows {
+				ids, err := db.Table("posts").Join("post_tag", "post_tag.post_id", "=", "posts.id").
+					WhereEq("post_tag.tag_id", row.ID).WhereRaw(c.kept).Pluck[int64](client.Context(), "posts.id")
+				if err != nil {
+					t.Fatal(err)
+				}
+				var want int64
+				for _, id := range ids {
+					want += id
+				}
+				if *row.PostsSumID != want {
+					t.Errorf("topic %d adds up to %d, not %d", row.ID, *row.PostsSumID, want)
+				}
+				sums = append(sums, -want)
+			}
+			if !slices.IsSorted(sums) {
+				t.Errorf("the topics add up to %v, out of order", sums)
+			}
+		})
 	}
 }
 

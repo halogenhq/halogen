@@ -359,6 +359,28 @@ func BelongsTo(t reflect.Type) iter.Seq[Relation] {
 	}
 }
 
+// RecordOf returns the model of a relationship's records: element, or the model
+// that it embeds beside its join row.
+func RecordOf(element reflect.Type) reflect.Type {
+	for i := range element.NumField() {
+		if element.Field(i).Tag.Get("model") != "join" {
+			continue
+		}
+		for j := range element.NumField() {
+			if element.Field(j).Anonymous {
+				return element.Field(j).Type
+			}
+		}
+	}
+
+	return element
+}
+
+// HoldsJoinRow reports whether element embeds its model beside a join row.
+func HoldsJoinRow(element reflect.Type) bool {
+	return RecordOf(element) != element
+}
+
 // KeyColumn returns the column of the key of the model t.
 func KeyColumn(t reflect.Type) (string, error) {
 	key, err := model.KeyField(t)

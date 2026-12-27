@@ -125,6 +125,32 @@ func TestRelationshipColumnsRefuseWhatTheListCantDo(t *testing.T) {
 	}
 }
 
+type (
+	anthology struct {
+		ID         int64            `json:"id"`
+		Stories    []collectedStory `json:"stories,omitzero" model:"belongs_to_many,scope=Kept"`
+		StoriesSum *int64           `json:"stories_sum_words,omitzero" model:"sum=stories.words"`
+	}
+	collectedStory struct {
+		story
+
+		Join struct {
+			Position int `json:"position"`
+		} `json:"join" model:"join"`
+	}
+)
+
+func TestATotalThroughScopedJoinRowsShowsButDoesntSort(t *testing.T) {
+	probe, s := bind.NewProbe[anthology]()
+	words := func(s *collectedStory) *int { return &s.Words }
+	if _, err := table.New(table.NewSumTextColumn(&s.Stories, words)).BindTable(probe, ""); err != nil {
+		t.Errorf("the total fails with %v", err)
+	}
+	if _, err := table.New(table.NewSumTextColumn(&s.Stories, words).Sortable()).BindTable(probe, ""); err == nil || !strings.Contains(err.Error(), "leave Sortable off the stories_sum_words column") {
+		t.Errorf("the sorted total fails with %v", err)
+	}
+}
+
 func TestADateFilterKeepsItsRangeOfDaysInTheRequestsZone(t *testing.T) {
 	bound, err := bindTable(t, func(s *story) *table.Table {
 		return table.New(table.NewTextColumn(&s.Title)).Filters(

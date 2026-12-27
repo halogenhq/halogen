@@ -317,7 +317,7 @@ type TypeColumn struct {
 // morph-to relationship relates records of several models, which no column
 // names, and fails.
 func (p *Probe) RelatedColumnOf(relation Relation, column string) (RelatedColumn, error) {
-	related := RelatedColumn{Relation: relation.Name, Kind: relation.Kind, Table: TableOf(relation.Related), Owner: p.Table(), Column: column, Model: relation.Related}
+	related := RelatedColumn{Relation: relation.Name, Kind: relation.Kind, Table: TableOf(RecordOf(relation.Related)), Owner: p.Table(), Column: column, Model: relation.Related}
 	switch relation.Kind {
 	case "belongs_to":
 		related.Key, related.ForeignKey = relation.OwnerKey, relation.ForeignKey
@@ -325,7 +325,7 @@ func (p *Probe) RelatedColumnOf(relation Relation, column string) (RelatedColumn
 		related.Key, related.ForeignKey = relation.ForeignKey, relation.LocalKey
 		related.RelatedMorph = relation.MorphType(p.Type())
 	case "belongs_to_many", "morph_to_many", "morphed_by_many":
-		key, err := KeyColumn(relation.Related)
+		key, err := KeyColumn(RecordOf(relation.Related))
 		if err != nil {
 			return RelatedColumn{}, err
 		}

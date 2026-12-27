@@ -20,15 +20,15 @@ func (r *resource) totals(ctx context.Context, aggregates []bind.Aggregate) bind
 	for _, a := range aggregates {
 		name := a.Field.Column
 		if panel != nil {
-			related, ok := panel.resourceOf(modelOf(a.Relation.Related))
+			related, ok := panel.resourceOf(bind.RecordOf(a.Relation.Related))
 			if ok && (related.hasSoftDeletes() || r.countsTenants(related)) {
 				counted := r.countedRows(ctx, related, related.model.Scoped(related.model.Query(), a.Relation.Scope)).Select().Reorder()
 				totals.Values[name], totals.Related[name] = a.Of(db.From(ctx).Dialect(), counted), counted
 				continue
 			}
 		}
-		if a.Related != nil {
-			totals.Related[name] = a.Related.Scoped(a.Related.Query(), a.Relation.Scope).Select().Reorder()
+		if rows := a.Rows(); rows != nil {
+			totals.Related[name] = rows
 		}
 	}
 
@@ -71,7 +71,7 @@ func (r *resource) entryAggregates(ctx context.Context, records []any, aggregate
 		var related *resource
 		ok := false
 		if panel != nil {
-			related, ok = panel.resourceOf(modelOf(a.Relation.Related))
+			related, ok = panel.resourceOf(bind.RecordOf(a.Relation.Related))
 		}
 		if !ok {
 			whole = append(whole, a)

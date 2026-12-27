@@ -41,6 +41,19 @@ func (p *Probe) AggregateOf(relation Relation, fn string, column RelatedColumns)
 	return a, err
 }
 
+// Rows returns the records that the calculation is over, nil for a count and
+// an exists. The framework queries no element that holds its join row.
+func (a Aggregate) Rows() *db.Query {
+	switch {
+	case a.Related == nil:
+		return nil
+	case HoldsJoinRow(a.Relation.Related):
+		return db.Table(TableOf(RecordOf(a.Relation.Related)))
+	}
+
+	return a.Related.Scoped(a.Related.Query(), a.Relation.Scope).Select().Reorder()
+}
+
 // Of returns the calculation over related, rows of the related model, for the
 // record of the list's query that it is a subquery of.
 func (a Aggregate) Of(d db.Dialect, related *db.Query) *db.Query {
