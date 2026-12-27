@@ -656,7 +656,7 @@ func (pg *resourcePages) store(r *web.Request) *web.Response {
 	if err != nil {
 		return pg.failed(r, err)
 	}
-	if err := pg.savedToast(r, record, true); err != nil {
+	if err := pg.savedToast(r, record, true, nil); err != nil {
 		return web.Fail(err)
 	}
 	switch another, _ := strconv.ParseBool(r.URL.Query().Get("_another")); {
@@ -932,7 +932,7 @@ func (pg *resourcePages) update(r *web.Request) *web.Response {
 	pg.panel.settleAttachments(r, pg.resource.Labels().Slug, attached)
 	autosave, _ := strconv.ParseBool(r.URL.Query().Get("_autosave"))
 	if !autosave {
-		if err := pg.savedToast(r, record, false); err != nil {
+		if err := pg.savedToast(r, record, false, nil); err != nil {
 			return web.Fail(err)
 		}
 	}
@@ -1117,7 +1117,8 @@ func (pg *resourcePages) recordVersions(r *web.Request, rows []any, allowed sche
 	return schema.NewNullable(versions), nil
 }
 
-func (pg *resourcePages) savedToast(r *web.Request, record any, created bool) error {
+// savedToast sends the toast of a save, which names left, the items that a copy goes without.
+func (pg *resourcePages) savedToast(r *web.Request, record any, created bool, left []string) error {
 	if hooked, ok, err := pg.resource.savedToast(r, record, created); ok || err != nil {
 		if hooked != nil && err == nil {
 			err = hooked.Send(r)
@@ -1131,6 +1132,17 @@ func (pg *resourcePages) savedToast(r *web.Request, record any, created bool) er
 	toast, err := pg.recordToast(r, message, record)
 	if err != nil {
 		return err
+	}
+	if len(left) > 0 {
+		title, err := pg.resource.recordTitle(r, record)
+		if err != nil {
+			return err
+		}
+		body := "resources.notifications.not_copied"
+		if title != "" {
+			body = "resources.notifications.copied_without"
+		}
+		toast.Body(pg.panel.trans(r, body, map[string]string{"record": title, "items": strings.Join(left, ", ")}))
 	}
 	canView, err := isAllowed(pg.resource.authorizeViewPage(r, record))
 	if err != nil {

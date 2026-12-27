@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { wordsOf } from '../test/words';
-import { errorDescription, errorsUnder, keepPageOnRefusal, refusedWriteToasts } from './errors';
+import { errorDescription, errorsUnder, errorToasts, keepPageOnRefusal, refusedWriteToasts } from './errors';
 
 describe('refusedWriteToasts', () => {
     const t = wordsOf({
@@ -30,6 +30,24 @@ describe('refusedWriteToasts', () => {
     it('words a response that is no page at all by its status', () => {
         expect(refusedWriteToasts({ status: 500, data: '<html>' }, t)).toEqual([
             { status: 'danger', title: 'Something went wrong', body: 'Please try again.' },
+        ]);
+    });
+});
+
+describe('errorToasts', () => {
+    const t = wordsOf({ 'forms.fields.repeater.item': 'Item :position' });
+
+    it('says each message once, with the items that it is about', () => {
+        const taken = 'The code has already been taken.';
+        const errors = {
+            capacity: 'The capacity field must be at least 1.',
+            'lines.0.code': taken,
+            'lines.2.code': taken,
+            'lines.2.parts.4.code': taken,
+        };
+        expect(errorToasts(errors, t)).toEqual([
+            { status: 'danger', title: 'The capacity field must be at least 1.' },
+            { status: 'danger', title: taken, body: 'Item 1, Item 3' },
         ]);
     });
 });

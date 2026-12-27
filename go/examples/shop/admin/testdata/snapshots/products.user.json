@@ -766,6 +766,13 @@
             "requiresConfirmation": false
           },
           {
+            "icon": "copy",
+            "label": "Duplicate as a variant",
+            "modalWidth": "md",
+            "name": "replicate",
+            "requiresConfirmation": true
+          },
+          {
             "color": "danger",
             "icon": "trash",
             "label": "Delete",

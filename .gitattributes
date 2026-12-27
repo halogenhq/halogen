@@ -35,6 +35,7 @@
 /plugins/*/*/resources/js/** linguist-generated
 /plugins/*/ui/** -linguist-generated
 /plugins/backup/go/lang/** linguist-generated
+/plugins/feature-flags/go/lang/** linguist-generated
 /plugins/media-library/go/lang/** linguist-generated
 /plugins/media-library/php/lang/** linguist-generated
 /plugins/media-library/rust/lang/** linguist-generated

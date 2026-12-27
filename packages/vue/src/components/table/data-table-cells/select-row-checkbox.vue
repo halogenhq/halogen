@@ -17,6 +17,7 @@ function isShiftEvent(event: Event | undefined) {
 <template>
     <Checkbox
         v-if="row().canSelect"
+        class="print:hidden"
         :aria-label="t('table.selection.select_record', { title: row().title })"
         :checked="checked"
         @checked-change="

@@ -291,6 +291,7 @@ export function SelectRowCheckbox() {
                     aria-label={t('table.selection.select_record', { title })}
                     checked={checked}
                     onCheckedChange={(next, details) => selectRow(key, next === true, isShiftEvent(details.event))}
+                    className="print:hidden"
                 />
             )}
         </WithSnapshot>

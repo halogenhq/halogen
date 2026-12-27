@@ -158,7 +158,7 @@ func (r *resource) bootActions(probe *bind.Probe, form bind.Form) []error {
 			if problem := queuedProblem(action); problem != "" {
 				problems = append(problems, action.Site.At(fmt.Errorf("its %s actions hold the %s action, %s", what[place], action.Schema.Name, problem)))
 			}
-			if problem := excludedProblem(action, form); problem != "" {
+			if problem := replicaProblem(action, form); problem != "" {
 				problems = append(problems, action.Site.At(fmt.Errorf("its %s actions hold the %s action, %s", what[place], action.Schema.Name, problem)))
 			}
 			if action.Builtin == bind.BuiltinEdit && action.Save != nil && (place != placeRecord || !r.editsInModal()) {
@@ -315,12 +315,23 @@ func keyBindingClashes(page string, actions []schema.Action, taken map[string]st
 	return problems
 }
 
-// A copy leaves out a related value by its field, which the form must keep.
-func excludedProblem(action *bind.Action, form bind.Form) string {
+// A copy leaves out a related value, and takes the items of a repeater, by its field, which the form must keep.
+func replicaProblem(action *bind.Action, form bind.Form) string {
 	for _, name := range action.ExcludedRelatedValues {
 		keeps := func(input bind.Input) bool { return input.Field.Column == name && input.RelatedValue != nil }
 		if !slices.ContainsFunc(form.Inputs, keeps) {
 			return fmt.Sprintf("whose ExcludedAttributes leaves the related value %s out of its copies, but no field of the form keeps one under that name: name a field that form.NewRelatedCustomField declares", name)
+		}
+	}
+	for _, name := range action.CopiedItems {
+		repeats := func(input bind.Input) bool {
+			return input.Field.Column == name && (input.JoinRows != nil || input.Children != nil && !input.Children.One()) && input.Writes(schema.OperationCreate)
+		}
+		if !slices.ContainsFunc(form.Inputs, repeats) {
+			return fmt.Sprintf("whose CopiedItems copies the items of %s, which the create form has no repeater of: add one, or leave it out", name)
+		}
+		if slices.Contains(action.Excluded, name) {
+			return fmt.Sprintf("which both copies %s and leaves it out: name it in CopiedItems or in ExcludedAttributes", name)
 		}
 	}
 

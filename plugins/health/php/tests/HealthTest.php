@@ -56,6 +56,8 @@ final class HealthTest extends TestCase
         $this->panel()->get('health')
             ->assertProp('table.records.total', 1)
             ->assertProp('table.records.data.0.status', 'warning')
+            ->assertProp('table.resource.table.columns.1.labels', [['label' => 'Passed', 'value' => 'passed'], ['label' => 'Warning', 'value' => 'warning'], ['label' => 'Failed', 'value' => 'failed']])
+            ->assertProp('table.resource.table.columns.1.colors', [['color' => 'success', 'value' => 'passed'], ['color' => 'warning', 'value' => 'warning'], ['color' => 'danger', 'value' => 'failed']])
             ->assertProp('table.records.data.0.problems', 'Disk');
         $this->assertSame(['/admin/health' => ['label' => '1', 'color' => 'danger']], $this->badges());
         $summary = $this->summary();

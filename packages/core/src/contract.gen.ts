@@ -4148,6 +4148,13 @@ export type DashboardProps = SharedProps & {
     [k: string]: unknown;
 };
 /**
+ * A computer, or a phone or a tablet.
+ *
+ * This interface was referenced by `HalogenContractV1Pages`'s JSON-Schema
+ * via the `definition` "DeviceKind".
+ */
+export type DeviceKind = 'desktop' | 'mobile';
+/**
  * The props of the page of a visit that failed, `Halogen/Error`.
  *
  * This interface was referenced by `HalogenContractV1Pages`'s JSON-Schema
@@ -4345,6 +4352,11 @@ export type PagesShowProps = SharedProps & {
      * page's, the cluster and the page.
      */
     breadcrumbs?: Breadcrumb[];
+    /**
+     * The profile's section of the devices that the user is logged in on. Absent when it has neither a list
+     * nor a way to log the others out, on a panel without it, and while the user acts as another.
+     */
+    devices?: DevicesState | null;
     /**
      * The page's discussion, when it has one.
      */
@@ -5906,6 +5918,64 @@ export interface HiddenResource {
      * have refused before it. Absent when the policy has no such method, which lets nobody in.
      */
     policyMethod?: string;
+}
+/**
+ * A session that the user is logged in with.
+ *
+ * This interface was referenced by `HalogenContractV1Pages`'s JSON-Schema
+ * via the `definition` "Device".
+ */
+export interface Device {
+    /**
+     * The browser's name, such as `Firefox`, by the rules of `conformance/vectors/user-agents.json`.
+     * Absent when they name none.
+     */
+    browser?: string;
+    /**
+     * The address of the session's last request.
+     */
+    ipAddress?: string;
+    /**
+     * Whether the session is the one that asks.
+     */
+    isCurrent: boolean;
+    /**
+     * What the device is. Absent when its user agent doesn't say.
+     */
+    kind?: DeviceKind;
+    /**
+     * When the user last opened a page or saved something with it, as an RFC 3339 instant. What a page
+     * loads by itself doesn't count.
+     */
+    lastActiveAt: string;
+    /**
+     * The operating system's name, such as `Windows`, by the same rules. Absent when they name none.
+     */
+    system?: string;
+}
+/**
+ * The profile's section of the devices that the user is logged in on.
+ *
+ * This interface was referenced by `HalogenContractV1Pages`'s JSON-Schema
+ * via the `definition` "DevicesState".
+ */
+export interface DevicesState {
+    /**
+     * The devices, this one first and then the last active. At most 50. Absent when the panel can't tell
+     * them, such as when the sessions aren't in the database.
+     *
+     * @maxItems 50
+     */
+    items?: Device[];
+    /**
+     * Where a `DELETE` with the user's `password` logs out every device but this one. Absent for a user
+     * without a password.
+     */
+    logoutUrl?: string;
+    /**
+     * How many devices `items` leaves out.
+     */
+    more?: number;
 }
 /**
  * What a record's View and edit pages, and a page with a discussion, tell its Discussion button: where

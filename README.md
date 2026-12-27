@@ -39,39 +39,34 @@ Describe a form and a table for a model. Halogen gives you the pages, and your p
 
 A resource describes one model: its form and its table.
 
-```php
-/** @extends \Halogen\Resource<Product> */
-class ProductResource extends Resource
-{
-    protected string $model = Product::class;
-
-    public function form(Columns $product): Form
-    {
-        return Form::make([
-            TextInput::make($product->name)->required()->maxLength(255),
-            TextInput::make($product->price)->prefix('$')->required()->minValue(0),
-        ]);
+```rust
+#[halogen::resource(model = Product, policy = ProductPolicy)]
+impl halogen::ResourceHooks for ProductResource {
+    fn form(form: Form<Product>) -> Form<Product> {
+        form.components((
+            TextInput::new(Product::name).required().max_length(255),
+            TextInput::new(Product::price).prefix("$").required().min_value(0.0),
+        ))
     }
 
-    public function table(Columns $product): Table
-    {
-        return Table::make([
-            TextColumn::make($product->name)->sortable()->searchable(),
-            TextColumn::make($product->price)->money('USD')->sortable(),
-        ]);
+    fn table(table: Table<Product>) -> Table<Product> {
+        table.columns((
+            TextColumn::new(Product::name).sortable().searchable(),
+            TextColumn::new(Product::price).money("USD").sortable(),
+        ))
     }
 }
 ```
 
-The model's policy decides who can open the list and who can save. See a resource in [Rust](rust/halogen/README.md#a-resource) and [Go](go/README.md#a-resource).
+The model's policy decides who can open the list and who can save. See a resource in [Go](go/README.md#a-resource) and [PHP](php/README.md#a-resource).
 
 ## Install
 
 | Laravel | Command | Guide |
 |---|---|---|
-| PHP | `composer require halogen/halogen` | [Installation](https://halogenhq.dev/php/docs/0.x/getting-started/installation) |
 | Rust | `cargo add halogen halogen-react` | [Installation](https://halogenhq.dev/rust/docs/0.x/getting-started/installation) |
 | Go | `go get halogenhq.dev/halogen@latest` | [Installation](https://halogenhq.dev/go/docs/0.x/getting-started/installation) |
+| PHP | `composer require halogen/halogen` | [Installation](https://halogenhq.dev/php/docs/0.x/getting-started/installation) |
 
 The guide takes you to your first login. The panel ships its own frontend, drawn with React, Vue or Svelte, so you don't need a build step.
 

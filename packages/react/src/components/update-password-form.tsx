@@ -1,12 +1,9 @@
 import { Form } from '@inertiajs/react';
-import { EyeIcon, EyeOffIcon } from 'lucide-react';
-import { useState, type ComponentProps } from 'react';
 import { sectionId } from '@/components/fields/section';
+import { PasswordInput } from '@/components/password-input';
 import { Section } from '@/components/patterns/section';
 import { SubmitButton } from '@/components/submit-button';
 import { Field, FieldError, FieldGroup, FieldLabel } from '@/components/ui/field';
-import { Input } from '@/components/ui/input';
-import { InputGroup, InputGroupAddon, InputGroupButton, InputGroupInput } from '@/components/ui/input-group';
 import { cn } from '@/lib/cn';
 import { useTranslator } from '@/lib/i18n';
 import { usePanel } from '@/lib/panel-context';
@@ -52,7 +49,6 @@ export function UpdatePasswordForm() {
                             >
                                 <FieldLabel htmlFor={`update-${name}`}>{labels[name]}</FieldLabel>
                                 <PasswordInput
-                                    revealable={!panel.withoutRevealablePasswords}
                                     id={`update-${name}`}
                                     name={name}
                                     autoComplete={name === 'current_password' ? 'current-password' : 'new-password'}
@@ -66,29 +62,5 @@ export function UpdatePasswordForm() {
                 </Section>
             )}
         </Form>
-    );
-}
-
-type PasswordInputProps = Pick<ComponentProps<'input'>, 'id' | 'name' | 'autoComplete' | 'required' | 'aria-invalid'>;
-
-function PasswordInput({ revealable, ...props }: PasswordInputProps & { revealable: boolean }) {
-    const t = useTranslator();
-    const [revealed, setRevealed] = useState(false);
-    if (!revealable) return <Input type="password" {...props} />;
-    return (
-        <InputGroup>
-            <InputGroupInput type={revealed ? 'text' : 'password'} {...props} />
-            <InputGroupAddon align="inline-end">
-                <InputGroupButton
-                    size="icon-xs"
-                    aria-label={t(revealed ? 'forms.fields.password.hide' : 'forms.fields.password.show')}
-                    aria-controls={props.id}
-                    aria-pressed={revealed}
-                    onClick={() => setRevealed((shown) => !shown)}
-                >
-                    {revealed ? <EyeOffIcon /> : <EyeIcon />}
-                </InputGroupButton>
-            </InputGroupAddon>
-        </InputGroup>
     );
 }

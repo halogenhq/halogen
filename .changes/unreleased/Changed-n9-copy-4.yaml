@@ -1,0 +1,3 @@
+kind: Changed
+body: '**AI and API:** A panel in Rust and Go refuses to start if a resource opens the action that copies a record to AI or the HTTP API, as in PHP. Open `create` instead.'
+time: 2026-12-27T15:34:00.000000+07:00

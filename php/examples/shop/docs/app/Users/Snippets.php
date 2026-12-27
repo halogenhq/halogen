@@ -209,6 +209,17 @@ final class Snippets
         // #endregion users-and-access/profile/password-confirmation-2
     }
 
+    public static function withoutDevices(): Panel
+    {
+        return Panel::make('admin')
+            ->renderer(React::class)
+            ->accessFor('open-admin')
+            // #region users-and-access/profile/without-devices
+            ->profile(ProfilePage::class)
+            ->withoutDevices();
+        // #endregion users-and-access/profile/without-devices
+    }
+
     public static function accountDeletion(): Panel
     {
         return Panel::make('admin')

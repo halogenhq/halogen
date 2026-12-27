@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use Halogen\Action\ReplicateAction;
 use Halogen\Eloquent\Columns;
 use Halogen\Events\RecordCreated;
 use Halogen\Events\RecordUpdated;
@@ -11,6 +12,8 @@ use Halogen\Form\Repeater;
 use Halogen\Form\Select;
 use Halogen\Form\TextInput;
 use Halogen\Schema\Operation;
+use Halogen\Table\Table;
+use Halogen\Table\TextColumn;
 use Halogen\Tests\FestivalTestCase;
 use Halogen\Tests\Fixtures\Festival\Band;
 use Halogen\Tests\Fixtures\Festival\Contract;
@@ -19,6 +22,7 @@ use Halogen\Tests\Fixtures\Festival\Festival;
 use Halogen\Tests\Fixtures\Festival\FestivalResource;
 use Halogen\Tests\Fixtures\Festival\Slot;
 use Halogen\Tests\Fixtures\Festival\Speaker;
+use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Storage;
@@ -38,6 +42,13 @@ beforeEach(fn () => actingAs(user('editor')));
 function slot(Festival $festival, array $attributes = []): Slot
 {
     return Slot::query()->create(['festival_id' => $festival->id, 'title' => 'Doors', ...$attributes])->refresh();
+}
+
+function copied(Festival $festival): Festival
+{
+    postJson("/festival/festivals/{$festival->id}/actions/replicate")->assertValid()->assertRedirect();
+
+    return Festival::query()->latest('id')->firstOrFail();
 }
 
 it('compares the items of a change by the fields that the reader sees', function () {
@@ -499,6 +510,104 @@ describe('items of related records', function () {
         patchJson("/festival/festivals/{$festival->id}", ['title' => $festival->title, 'slots' => []])->assertRedirect();
         Storage::disk('local')->assertMissing($path);
     });
+});
+
+describe('items of a copy', function () {
+    beforeEach(function () {
+        app()->instance(FestivalResource::class, new class extends FestivalResource
+        {
+            public function table(Columns $festival): Table
+            {
+                return Table::make([TextColumn::make($festival->title)])->recordActions([
+                    ReplicateAction::make()->copiedItems([$festival->slots, $festival->bands]),
+                ]);
+            }
+        });
+    });
+
+    it('are new records in the same order, with the ones under them and the links of a join table', function () {
+        $festival = festival();
+        Storage::disk('local')->put($poster = kept('posters', 'a', 'png'), png());
+        slot($festival, ['title' => 'Band', 'position' => 2, 'minutes' => 60, 'confirmed' => true]);
+        $doors = slot($festival, ['position' => 1, 'poster' => $poster]);
+        $doors->cues()->create(['name' => 'Lights']);
+        slot($festival, ['title' => 'Aftershow', 'position' => 3, 'secret' => true]);
+        $band = Band::query()->create(['name' => 'The Knights']);
+        $festival->bands()->attach($band, ['fee' => 100]);
+
+        $copy = copied($festival);
+
+        expect($copy->slots()->orderBy('position')->get(['title', 'minutes', 'position', 'poster', 'confirmed'])->toArray())->toBe([
+            ['title' => 'Doors', 'minutes' => 30, 'position' => 1, 'poster' => null, 'confirmed' => false],
+            ['title' => 'Band', 'minutes' => 60, 'position' => 2, 'poster' => null, 'confirmed' => false],
+        ])->and($copy->slots()->where('title', 'Doors')->sole()->cues()->pluck('name')->all())->toBe(['Lights'])
+            ->and($copy->bands()->pluck('bands.id')->all())->toBe([$band->id])
+            ->and($festival->slots()->count())->toBe(3)
+            ->and(Cue::query()->count())->toBe(2)
+            ->and(FestivalResource::$log)->toBe(['created Doors', 'created Band']);
+        Storage::disk('local')->assertExists($poster);
+    });
+
+    it('stay behind for a user who may not create them, whom the toast tells', function () {
+        $festival = festival();
+        slot($festival);
+        switchTo(user('proofreader', 'reader@example.com'));
+
+        $copy = copied($festival);
+
+        expect($copy->slots()->count())->toBe(0)->and(data_get(session('inertia.flash_data'), 'toasts.0.body'))->toBe('Midsummer (not copied: Slots)');
+    });
+
+    it('leaves nothing of the copy where one is refused', function () {
+        $festival = festival();
+        slot($festival, ['position' => 1]);
+        slot($festival, ['title' => '', 'position' => 2]);
+
+        postJson("/festival/festivals/{$festival->id}/actions/replicate")->assertJsonValidationErrors('slots.1.title');
+        expect(Festival::query()->count())->toBe(1)->and(Slot::query()->count())->toBe(2);
+    });
+
+    it('change as the closure says', function () {
+        app()->instance(FestivalResource::class, new class extends FestivalResource
+        {
+            public function table(Columns $festival): Table
+            {
+                return Table::make([TextColumn::make($festival->title)])->recordActions([
+                    ReplicateAction::make()->copiedItems([$festival->slots])->mutateRecordDataUsing(fn (array $values): array => [
+                        ...$values,
+                        'slots' => Arr::map(Arr::array($values, 'slots'), fn (mixed $slot): array => [...(array) $slot, 'title' => 'Doors, day two']),
+                    ]),
+                ]);
+            }
+        });
+        $festival = festival();
+        slot($festival, ['minutes' => 45]);
+
+        expect(copied($festival)->slots()->pluck('minutes', 'title')->all())->toBe(['Doors, day two' => 45]);
+    });
+
+    it('are no choices among many, which a copy keeps unless it leaves them out', function (string $excluded, int $kept) {
+        app()->instance(FestivalResource::class, new class($excluded) extends FestivalResource
+        {
+            public function __construct(private readonly string $excluded) {}
+
+            public function form(Columns $festival): Form
+            {
+                return Form::make([TextInput::make($festival->title)->required(), Select::belongsToMany($festival->bands->name)]);
+            }
+
+            public function table(Columns $festival): Table
+            {
+                return Table::make([TextColumn::make($festival->title)])->recordActions([
+                    ReplicateAction::make()->excludedAttributes([$festival->input($this->excluded)]),
+                ]);
+            }
+        });
+        $festival = festival();
+        $festival->bands()->attach(Band::query()->create(['name' => 'The Knights']), ['fee' => 100]);
+
+        expect(copied($festival)->bands()->count())->toBe($kept);
+    })->with(['kept' => ['notes', 1], 'left out' => ['bands', 0]]);
 });
 
 describe('items of a join table', function () {

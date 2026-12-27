@@ -259,7 +259,7 @@
     {/if}
     {#if bar?.shows}
         <div
-            class={cn('flex border-b px-3 has-[>:empty]:hidden', HEAD_SURFACE, headless ? 'h-10' : COVER)}
+            class={cn('flex border-b px-3 has-[>:empty]:hidden print:hidden', HEAD_SURFACE, headless ? 'h-10' : COVER)}
             bind:this={cover}
         >
             <div class="flex min-w-0 flex-1" {@attach setBar}></div>

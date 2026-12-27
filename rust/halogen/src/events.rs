@@ -52,6 +52,7 @@
 //! | [`PasswordResetRequested`] | A request for a reset link, whether or not the address has an account | `info` |
 //! | [`PasswordReset`] | A new password set through a reset link | `info` |
 //! | [`PasswordChanged`] | A user changed their password on the profile | `info` |
+//! | [`OtherDevicesLoggedOut`] | A user logged out their other devices on the profile | `info` |
 //! | [`AuthorizationDenied`] | A `403` to a logged-in user, or a denied save that goes back to its form | `warn` |
 //! | [`ExportDownloaded`] | The download of a streamed export or of a queued export's file | `info` |
 //! | [`ImportStarted`] | An import that the panel queued | `info` |
@@ -680,6 +681,24 @@ pub struct PasswordChanged {
 impl SecurityEvent for PasswordChanged {
     fn log(&self) {
         tracing::info!(panel = %self.panel, actor = %self.actor, ip = %self.ip, "Panel password changed");
+    }
+}
+
+/// A user logged out every device but the one they are on from the profile, which asks for their
+/// password. Logged at `info`.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Event, Queueable)]
+pub struct OtherDevicesLoggedOut {
+    /// The path of the panel, such as `/admin`.
+    pub panel: String,
+    /// The user's key.
+    pub actor: Value,
+    /// The client's IP address.
+    pub ip: String,
+}
+
+impl SecurityEvent for OtherDevicesLoggedOut {
+    fn log(&self) {
+        tracing::info!(panel = %self.panel, actor = %self.actor, ip = %self.ip, "Panel other devices logged out");
     }
 }
 

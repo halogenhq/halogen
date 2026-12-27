@@ -22,7 +22,7 @@ use crate::file_details::{PDF_PATH, show_pdf};
 use crate::http::handlers::modal_forms::transfer_options::{self, Exports, Imports};
 use crate::http::handlers::{
     access_tokens, action_runs, activity, activity_restores, ai_clients, app_authentication, assets, auth,
-    authorization_server, bulk_action_runs, column_updates, dashboard, database_notifications, discussions,
+    authorization_server, bulk_action_runs, column_updates, dashboard, database_notifications, devices, discussions,
     email_authentication, email_authentication_codes, exports, field_options, filter_options, form_action_runs,
     form_states, global_search, imports, locales, manifest, modal_forms, multi_factor_challenge,
     multi_factor_provider_actions, multi_factor_set_up, oauth_clients, oauth_consents, oauth_tokens, page_action_runs,
@@ -50,7 +50,7 @@ use crate::{PanelId, PanelUser};
 // A fixed segment beats a resource's or a page's `/{slug}` for the methods that it takes, so a slug among them would
 // lose those pages to the panel's route. `assistant` and `screens` are the assistant's, whose routes come in a patch,
 // which can't take a slug that a resource may have.
-pub(crate) const PANEL_SEGMENTS: [&str; 27] = [
+pub(crate) const PANEL_SEGMENTS: [&str; 28] = [
     "api",
     "logout",
     "auth",
@@ -61,6 +61,7 @@ pub(crate) const PANEL_SEGMENTS: [&str; 27] = [
     "password",
     "confirm-password",
     "database-notifications",
+    "devices",
     "multi-factor-authentication",
     "queued-runs",
     "global-search",
@@ -322,6 +323,7 @@ fn mount<U: PanelUser, I: PanelId>(route: &mut Router, panel: &Panel<U, I>) {
         panel.auth.verification,
         panel.auth.profile.is_some() && panel.auth.password_login,
     );
+    let logs_out_devices = changes_password && panel.auth.devices;
     let (registration, email_change, impersonation) = (
         panel.auth.registration,
         panel.auth.email_change,
@@ -582,7 +584,13 @@ fn mount<U: PanelUser, I: PanelId>(route: &mut Router, panel: &Panel<U, I>) {
                 // subscription the panel or a page or a resource requires gets past the user's account alone.
                 let panel_gate = || subscription.as_ref().and_then(Subscription::panel);
                 let panel_pages = |route: &mut Router, pages: &[Arc<dyn AnyPage<U>>]| {
-                    account_routes::<U, I>(route, changes_password, has_database_notifications, ai);
+                    account_routes::<U, I>(
+                        route,
+                        changes_password,
+                        logs_out_devices,
+                        has_database_notifications,
+                        ai,
+                    );
                     guarded(route, panel_gate(), |route| {
                         if has_assistant {
                             assistant::routes::<U, I>(route);
@@ -648,7 +656,13 @@ fn mount<U: PanelUser, I: PanelId>(route: &mut Router, panel: &Panel<U, I>) {
                             .cloned()
                             .partition(|page| tenancy.registration == Some(page.page_type()));
                         route.middleware(identify.clone()).group(|route| {
-                            account_routes::<U, I>(route, changes_password, has_database_notifications, ai);
+                            account_routes::<U, I>(
+                                route,
+                                changes_password,
+                                logs_out_devices,
+                                has_database_notifications,
+                                ai,
+                            );
                             for page in &outside {
                                 page.routes(route);
                             }
@@ -711,6 +725,7 @@ fn mount<U: PanelUser, I: PanelId>(route: &mut Router, panel: &Panel<U, I>) {
 fn account_routes<U: PanelUser, I: PanelId>(
     route: &mut Router,
     changes_password: bool,
+    logs_out_devices: bool,
     has_database_notifications: bool,
     ai: AiRoutes,
 ) {
@@ -739,6 +754,9 @@ fn account_routes<U: PanelUser, I: PanelId>(
         .without_middleware::<WriteSession>();
     if changes_password {
         route.put("/password", passwords::update::<U, I>);
+    }
+    if logs_out_devices {
+        route.delete("/devices", devices::destroy::<U, I>);
     }
     if has_database_notifications {
         route.patch("/database-notifications", database_notifications::all::update::<U, I>);

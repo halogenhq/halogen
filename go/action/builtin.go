@@ -303,12 +303,13 @@ func (a *ForceDeleteBulkAction) bindAction(target bind.ActionTarget) (bind.Actio
 // ExcludedAttributes and takes what MutateRecordDataFunc changes. The create's validation, hooks and
 // RecordCreated follow, as for the create page's save, so an invalid copy,
 // such as one whose unique slug the record holds, is a 422 that writes
-// nothing. A has-many repeater's records stay the record's own, and a
-// related value that copies itself, such as a media collection's files,
-// goes to the copy unless ExcludedAttributes names it or the user may not
-// see or change its field:
+// nothing. The items of a repeater over a relationship stay the record's
+// own unless CopiedItems names it, and a related value that copies itself,
+// such as a media collection's files, goes to the copy unless
+// ExcludedAttributes names it or the user may not see or change its field:
 //
 //	action.NewReplicateAction().Label("Duplicate as next month's meetup").
+//		CopiedItems(func(m *models.Meetup) []any { return []any{&m.AgendaItems} }).
 //		ExcludedAttributes(func(m *models.Meetup) []any { return []any{&m.Photos} }).
 //		MutateRecordDataFunc(func(data *form.FormData[models.Meetup], meetup *models.Meetup) {
 //			data.Set(&data.Record().StartsAt, meetup.StartsAt.AddDate(0, 1, 0))
@@ -318,6 +319,7 @@ type ReplicateAction struct {
 	visibility[*ReplicateAction]
 
 	excluded any
+	items    any
 	mutate   func(copied any, values *bind.FormValues, record any)
 	// The type of MutateRecordDataFunc's function, which the resource's model must take.
 	mutates reflect.Type
@@ -333,10 +335,24 @@ func NewReplicateAction() *ReplicateAction {
 
 // ExcludedAttributes leaves the fields that fields returns of p, a probe of
 // the model, out of the copy: a column's value, which the create form's
-// defaults, or MutateRecordDataFunc, fill, and a related value that copies
-// itself, such as a media collection's files, which the copy goes without.
+// defaults, or MutateRecordDataFunc, fill, the choices of a belongs-to-many
+// field, by its relationship, and a related value that copies itself, such as
+// a media collection's files, which the copy goes without.
 func (a *ReplicateAction) ExcludedAttributes[M any](fields func(p *M) []any) *ReplicateAction {
 	a.excluded = fields
+
+	return a
+}
+
+// CopiedItems gives the copy the items of the create form's repeaters over the
+// relationships that fields returns of p, a probe of the model: those of a
+// has-many repeater as new records, with the items of the repeaters in them,
+// and the links of a belongs-to-many repeater with their join rows' values.
+// The items keep their order and go through the rules, the hooks and the
+// related resource's policy as those of a new record do. One of the policy's
+// Create denials leaves the repeater's items behind, and the toast names them.
+func (a *ReplicateAction) CopiedItems[M any](fields func(p *M) []any) *ReplicateAction {
+	a.items = fields
 
 	return a
 }
@@ -355,25 +371,51 @@ func (a *ReplicateAction) MutateRecordDataFunc[M any](mutate func(data *form.For
 	return a
 }
 
+// fieldsOf returns the pointers that fields, the function that setter took, returns of the target's probe.
+func fieldsOf(target bind.ActionTarget, setter string, fields any) ([]any, error) {
+	if fields == nil {
+		return nil, nil
+	}
+	pick := reflect.ValueOf(fields)
+	if target.Probe == nil || pick.Type() != reflect.FuncOf([]reflect.Type{reflect.PointerTo(target.Model)}, []reflect.Type{reflect.TypeFor[[]any]()}, false) {
+		return nil, fmt.Errorf("its %s takes the fields of a %T: the records are %s", setter, fields, target.Model.Name())
+	}
+
+	return pick.Call([]reflect.Value{reflect.ValueOf(target.Probe.Value())})[0].Interface().([]any), nil
+}
+
 func (a *ReplicateAction) bindAction(target bind.ActionTarget) (bind.ActionItem, error) {
 	action := a.bind(bind.ActionRecord)
-	if a.excluded != nil {
-		fields := reflect.ValueOf(a.excluded)
-		if target.Probe == nil || fields.Type() != reflect.FuncOf([]reflect.Type{reflect.PointerTo(target.Model)}, []reflect.Type{reflect.TypeFor[[]any]()}, false) {
-			return bind.ActionItem{}, fmt.Errorf("its ExcludedAttributes takes the fields of a %T: the records are %s", a.excluded, target.Model.Name())
+	excluded, err := fieldsOf(target, "ExcludedAttributes", a.excluded)
+	if err != nil {
+		return bind.ActionItem{}, err
+	}
+	for _, field := range excluded {
+		resolved, err := target.Probe.Resolve(field)
+		if err == nil {
+			action.Excluded = append(action.Excluded, resolved.Column)
+			continue
 		}
-		for _, field := range fields.Call([]reflect.Value{reflect.ValueOf(target.Probe.Value())})[0].Interface().([]any) {
-			resolved, err := target.Probe.Resolve(field)
-			if err == nil {
-				action.Excluded = append(action.Excluded, resolved.Column)
-				continue
-			}
-			related, relatedErr := target.Probe.ResolveRelated(field)
-			if relatedErr != nil {
-				return bind.ActionItem{}, fmt.Errorf("its ExcludedAttributes: %w", err)
-			}
-			action.ExcludedRelatedValues = append(action.ExcludedRelatedValues, related.Column)
+		if relation, err := target.Probe.Relation(field); err == nil {
+			action.Excluded = append(action.Excluded, relation.Name)
+			continue
 		}
+		related, relatedErr := target.Probe.ResolveRelated(field)
+		if relatedErr != nil {
+			return bind.ActionItem{}, fmt.Errorf("its ExcludedAttributes: %w", err)
+		}
+		action.ExcludedRelatedValues = append(action.ExcludedRelatedValues, related.Column)
+	}
+	items, err := fieldsOf(target, "CopiedItems", a.items)
+	if err != nil {
+		return bind.ActionItem{}, err
+	}
+	for _, field := range items {
+		relation, err := target.Probe.Relation(field)
+		if err != nil {
+			return bind.ActionItem{}, fmt.Errorf("its CopiedItems: %w", err)
+		}
+		action.CopiedItems = append(action.CopiedItems, relation.Name)
 	}
 	if a.mutate != nil {
 		if a.mutates.In(1) != reflect.PointerTo(target.Model) {

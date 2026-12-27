@@ -8,6 +8,7 @@ const AiAccess = lazyPart(controls.AiAccess);
 const TableWidget = lazyPart(chunks.tableWidget);
 const PageHeaderActions = lazyPart(chunks.headerActions);
 const MultiFactorAuthentication = lazyPart(chunks.multiFactorAuthentication);
+const Devices = lazyPart(chunks.devices);
 const AccountDeletion = lazyPart(chunks.accountDeletion);
 </script>
 
@@ -115,6 +116,7 @@ const {
     isProfile,
     withoutPasswordLogin,
     multiFactorAuthentication,
+    devices,
     accountDeletion,
     aiAccess,
     table,
@@ -219,6 +221,7 @@ const headings = computed(() =>
         ...formHeadings.value,
         !withoutPasswordLogin && t('auth.profile.password.title'),
         multiFactorAuthentication && t('auth.multi_factor.title'),
+        devices && t('auth.devices.title'),
         hasAiAccess.value && aiAccess && t('ai.title'),
         accountDeletion && t('auth.account_deletion.title'),
     ]),
@@ -283,6 +286,7 @@ function submit() {
             <PartSuspense v-if="multiFactorAuthentication">
                 <MultiFactorAuthentication :state="multiFactorAuthentication" :aside="isProfile" />
             </PartSuspense>
+            <PartSuspense v-if="devices"><Devices :state="devices" /></PartSuspense>
             <PartSuspense v-if="hasAiAccess"><AiAccess /></PartSuspense>
             <PartSuspense v-if="accountDeletion"><AccountDeletion :state="accountDeletion" /></PartSuspense>
             <!-- What follows the table shows with it, so that nothing moves as the table takes its placeholder. -->

@@ -378,6 +378,10 @@ The items of a has-many repeater may hold another one. In this example, a custom
 
 When an order is removed, its items are deleted first. If the inner repeater has :rust[`without_deleting`]:go[`WithoutDeleting`]:php[`withoutDeleting`], nobody can remove an order that still has items, and the save is refused.
 
+### Copying the items with their record
+
+When your team [copies a record](../actions/built-in-actions.md#copying-the-items-of-a-repeater), its items stay with the original unless you name the repeater's relationship in :rust[`copied_items`]:go[`CopiedItems`]:php[`copiedItems`].
+
 ### Showing a total
 
 A function on the repeater runs each time someone changes, adds or removes an item. Use it to [add up the items](conditional-fields.md#adding-up-a-repeater) while someone fills in the form, or to [change their fields](conditional-fields.md#filling-the-items-of-a-repeater).

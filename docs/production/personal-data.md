@@ -49,9 +49,10 @@ Most of these features are off until you turn them on:
 | The tokens of those apps | A hash of each token, and whose it is. | A day after the token is revoked, or after both the token and the one that renews it have expired. |
 | Logins through your [identity provider](../ai-and-api/oauth.md#enterprise) | Which person there is which user here. | Until :rust[their account is deleted]:go[their account is deleted]:php[you delete it]. |
 
-Two more places aren't in these tables:
+Three more places aren't in these tables:
 
 - **Your application's log.** Halogen writes each login to it with the user's ID and IP address. A failed login and a request for a new password also have the login or the email address that was typed. A refused request has the user's ID and the address they asked for, and a download has the user's ID and the file. All this stays as long as your log files or your logging service keep it.
+- **Your application's sessions.** With the `database` session driver, each has the user's ID, IP address and browser, which the [profile lists](../users/profile.md#devices). Laravel deletes them some time after they end.
 - **The user's browser.** It keeps their choices, such as the columns of a table. The panel clears them when they log out.
 
 ### Where it is stored

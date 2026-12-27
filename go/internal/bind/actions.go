@@ -297,12 +297,14 @@ type Action struct {
 	Delete func(ctx context.Context, record any) error
 	// The host's function value behind Delete: two that are equal delete alike.
 	DeleteWrite unsafe.Pointer
-	// Excluded are the columns that the built-in Replicate leaves out of the
-	// copy, ExcludedRelatedValues the fields of the related values that the
-	// copy goes without, and Mutate what changes the values of copied, the
-	// copy of record, nil for nothing.
+	// Excluded are the columns and the belongs-to-many relationships that the
+	// built-in Replicate leaves out of the copy, ExcludedRelatedValues the
+	// fields of the related values that the copy goes without, CopiedItems
+	// the relationships whose repeaters' items the copy takes too, and Mutate
+	// what changes the values of copied, the copy of record, nil for nothing.
 	Excluded              []string
 	ExcludedRelatedValues []string
+	CopiedItems           []string
 	Mutate                func(copied any, values *FormValues, record any)
 	// Create is a relation manager's Create's write in place of the insert,
 	// nil for the insert.
@@ -310,6 +312,21 @@ type Action struct {
 	// Picker is what a relation manager's Attach or Associate picks its
 	// records from.
 	Picker *Picker
+}
+
+// Replicates reports whether the built-in Replicate copies the value that
+// input holds. The related records and the join rows that a repeater edits
+// stay the record's own unless CopiedItems names them, and a plugin's value
+// copies itself through its Replicate, if it has one.
+func (a *Action) Replicates(input Input) bool {
+	switch column := input.Field.Column; {
+	case input.JoinRows != nil || input.Children != nil:
+		return slices.Contains(a.CopiedItems, column)
+	case input.RelatedValue != nil || input.JoinRow || input.Field.Extra || input.Password:
+		return false
+	default:
+		return input.Writes(schema.OperationCreate) && !slices.Contains(a.Excluded, column)
+	}
 }
 
 // Picker is what the modal of a relation manager's Attach or Associate

@@ -1,0 +1,5 @@
+kind: Feature
+body: The Feature flags plugin lists every flag that your code defines, with whom it is on and off for. Turn one on or off for a person, for a team or for the whole application, change all its stored values at once, or forget them. It works on Pennant in PHP, and on the framework's own flags in Rust and Go. See [Feature flags](https://halogenhq.dev/plugins/feature-flags).
+time: 2026-12-27T19:30:00.000000+07:00
+custom:
+    Title: A page for your feature flags

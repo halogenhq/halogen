@@ -407,7 +407,7 @@ final class MeetupResource extends Resource implements HasNavigationBadge
             // By the city that hosts a meetup too, and by a talk on its agenda.
             ->searchable([$meetup->venue->city, $meetup->agendaItems->title])
             ->defaultSortBy([Sort::using('next_occurrence', self::byNextOccurrence(...))])
-            ->recordActions([AddSpeakers::class, UploadSlides::class, ActionGroup::make([EditAction::make(), $this->nextMonth(), DeleteAction::make()])])
+            ->recordActions([AddSpeakers::class, UploadSlides::class, ActionGroup::make([EditAction::make(), $this->nextMonth($meetup), DeleteAction::make()])])
             ->toolbarActions([AddSpeakersToSelected::class, DeleteBulkAction::make()]);
     }
 
@@ -558,17 +558,19 @@ final class MeetupResource extends Resource implements HasNavigationBadge
         }
     }
 
-    private function nextMonth(): ReplicateAction
+    /** @param Columns<Meetup> $meetup */
+    private function nextMonth(Columns $meetup): ReplicateAction
     {
         return ReplicateAction::make()
             ->label(__("Duplicate as next month's meetup"))
-            ->modalDescription(__("Slides, photos and agenda aren't copied"))
-            ->excludedAttributes([(new Columns(Meetup::class))->input('photos')])
-            ->mutateRecordDataUsing(fn (array $values, Meetup $meetup): array => [
+            ->modalDescription(__("Slides and photos aren't copied"))
+            ->copiedItems([$meetup->agendaItems])
+            ->excludedAttributes([$meetup->input('photos')])
+            ->mutateRecordDataUsing(fn (array $values, Meetup $last): array => [
                 ...$values,
-                'starts_at' => $meetup->starts_at->addMonthNoOverflow(),
-                'ends_at' => $meetup->ends_at?->addMonthNoOverflow(),
-                'registration_closes_at' => $meetup->registration_closes_at?->addMonthNoOverflow(),
+                'starts_at' => $last->starts_at->addMonthNoOverflow(),
+                'ends_at' => $last->ends_at?->addMonthNoOverflow(),
+                'registration_closes_at' => $last->registration_closes_at?->addMonthNoOverflow(),
             ]);
     }
 

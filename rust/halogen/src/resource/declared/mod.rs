@@ -39,6 +39,7 @@ use super::engine::writes::EditForm;
 use super::{AiOpening, ErasedRecord, Exposure, LensSpec, ParentRecord, Resource, ResourceAdditions, Revisions};
 use crate::PanelUser;
 use crate::action::RecordAction;
+use crate::form::Operation;
 use crate::macro_support::untrashed_condition;
 use crate::schema::{Breadcrumb, BuiltinActionName};
 use crate::table::TableSpec;
@@ -477,7 +478,7 @@ fn delete_problem<U: Send + Sync + 'static>(parts: &ResourceParts<U>) -> Option<
     })
 }
 
-// A copy leaves out a related value by its field's name, which the form must keep.
+// A copy leaves out a related value, and takes the items of a repeater, by its field's name, which the form must keep.
 fn replica_problems<U: Send + Sync + 'static>(parts: &ResourceParts<U>) -> Vec<String> {
     let slug = &parts.labels.slug;
     let keeps = |name: &str| {
@@ -486,22 +487,49 @@ fn replica_problems<U: Send + Sync + 'static>(parts: &ResourceParts<U>) -> Vec<S
             .fields()
             .any(|field| field.name() == name && field.related_value().is_some())
     };
+    let repeats = |name: &str| {
+        parts.form.fields().any(|field| {
+            field.name() == name
+                && field.is_writable_on(Operation::Create)
+                && field.items().is_some_and(|items| items.key().is_some())
+        })
+    };
     let places = [
         &parts.record_actions,
         &parts.edit_actions,
         &parts.view_actions,
         &parts.hidden_actions,
     ];
-    let problems: BTreeSet<String> = places
-        .into_iter()
-        .flat_map(|actions| actions.excluded_related_values())
-        .filter(|(_, name)| !keeps(name))
-        .map(|(action, name)| {
-            format!(
+    let mut problems = BTreeSet::new();
+    for (action, replica) in places.into_iter().flat_map(|actions| actions.replicas()) {
+        for (hook, exposure) in [("ai", &parts.ai), ("api", &parts.api)] {
+            if exposure.actions().contains(&action) {
+                problems.insert(format!(
+                    "the resource `{slug}`'s `{hook}` opens the action `{action}`, which only the panel's pages run: open \
+                     creating a record, which takes the values of the copy"
+                ));
+            }
+        }
+        for name in replica.excluded_related_values().iter().filter(|name| !keeps(name)) {
+            problems.insert(format!(
                 "the resource `{slug}`'s `{action}` action leaves the related value `{name}` out of its copies, but no \
                  field of its form keeps one under that name: name a field that `CustomField::related` declares"
-            )
-        })
-        .collect();
+            ));
+        }
+        for name in replica.copied_items() {
+            if !repeats(name) {
+                problems.insert(format!(
+                    "the resource `{slug}`'s `{action}` action copies the items of `{name}`, which the create form has \
+                     no repeater of: add one, or leave it out of `copied_items`"
+                ));
+            }
+            if replica.excludes(name) {
+                problems.insert(format!(
+                    "the resource `{slug}`'s `{action}` action both copies `{name}` and leaves it out: name it in \
+                     `copied_items` or in `excluded_attributes`"
+                ));
+            }
+        }
+    }
     problems.into_iter().collect()
 }

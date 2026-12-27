@@ -48,7 +48,8 @@
 //! The security events that have an actor are recorded too, without a record, once they are
 //! dispatched: [`LoggedIn`], [`LoggedOut`], [`AuthorizationDenied`], [`ExportDownloaded`],
 //! [`ImportStarted`] and [`ImportEnded`], and those that change a user's own way in:
-//! [`PasswordReset`], [`PasswordChanged`], [`SecondFactorChanged`], [`RecoveryCodesRegenerated`],
+//! [`PasswordReset`], [`PasswordChanged`], [`OtherDevicesLoggedOut`], [`SecondFactorChanged`],
+//! [`RecoveryCodesRegenerated`],
 //! [`EmailChangeRequested`], [`EmailChanged`], [`EmailChangeReverted`], [`ImpersonationStarted`],
 //! [`ImpersonationStopped`], [`AccessTokenCreated`], [`AccessTokenRevoked`], [`AiClientAuthorized`],
 //! [`AiClientRevoked`] and [`AiScopeElevated`]. An entry holds no password, code, token or secret.
@@ -93,6 +94,7 @@
 //! [`PanelActionRan`]: crate::events::PanelActionRan
 //! [`PasswordReset`]: crate::events::PasswordReset
 //! [`PasswordChanged`]: crate::events::PasswordChanged
+//! [`OtherDevicesLoggedOut`]: crate::events::OtherDevicesLoggedOut
 //! [`SecondFactorChanged`]: crate::events::SecondFactorChanged
 //! [`RecoveryCodesRegenerated`]: crate::events::RecoveryCodesRegenerated
 //! [`EmailChangeRequested`]: crate::events::EmailChangeRequested

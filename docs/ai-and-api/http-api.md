@@ -43,7 +43,7 @@ The methods work like those that [open a resource to AI](resource-access.md), bu
 
 - Start from :rust[`ApiAccess::read`]:go[`api.NewReadAccess`]:php[`ApiAccess::read`] to open the list and the records, or from :rust[`ApiAccess::none`]:go[`api.NewAccess`]:php[`ApiAccess::none`] to open nothing.
 - Add :rust[`create`, `update` and `delete`]:go[`Create`, `Update` and `Delete`]:php[`create`, `update` and `delete`] for the writes you need. Before you open `delete`, the resource needs a delete button on its rows or its record pages.
-- Add :rust[`action` or `bulk_action`]:go[`Action` or `BulkAction`]:php[`action` or `bulkAction`] for each action. The resource must also show it to your team.
+- Add :rust[`action` or `bulk_action`]:go[`Action` or `BulkAction`]:php[`action` or `bulkAction`] for each action. The resource must also show it to your team. The action that [copies a record](../actions/built-in-actions.md#copying-a-record) stays in the panel, so open the create instead.
 - Leave columns out with :rust[`without_fields`]:go[`WithoutFields`]:php[`withoutFields`]. Scripts can't read, write, sort or filter by them. If you leave out a foreign key, its relationship goes too.
 - Say what the resource holds with :rust[`description`]:go[`Description`]:php[`description`]. The text appears in the [API's description](#export-the-api-description).
 

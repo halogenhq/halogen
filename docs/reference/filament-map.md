@@ -326,6 +326,7 @@ A view page shows these entries:
 | `chunkSelectedRecords(100)` | :rust[`queued`]:go[`Queued`]:php[`queued`] |
 | `deselectRecordsAfterCompletion` | :rust[`deselect_records_after_completion`]:go[`DeselectRecordsAfterCompletion`]:php[`deselectRecordsAfterCompletion`] |
 | `CreateAction`, `ViewAction`, `EditAction`, `ReplicateAction` | The same names |
+| Related records copied in the `after` of `ReplicateAction` | :rust[`copied_items`]:go[`CopiedItems`]:php[`copiedItems`] |
 | `DeleteAction`, `RestoreAction`, `ForceDeleteAction` | The same names. For selected records, use `DeleteBulkAction`, `RestoreBulkAction` and `ForceDeleteBulkAction`. |
 | `AttachAction`, `DetachAction`, `AssociateAction`, `DissociateAction` | The same names. For selected records, use `DetachBulkAction` and `DissociateBulkAction`. |
 | `ExportAction`, `ImportAction`, `ExportBulkAction` | :rust[`export`, `import`, `ExportBulkAction`]:go[`Export`, `Import`, `action.NewExportBulkAction`]:php[`export`, `import`, `ExportBulkAction`] |

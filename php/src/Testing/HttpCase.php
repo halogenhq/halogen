@@ -20,6 +20,7 @@ use Illuminate\Session\ArraySessionHandler;
 use Illuminate\Session\SessionManager;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Cookie;
+use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Redirect;
 use Illuminate\Support\Facades\Route;
@@ -76,11 +77,12 @@ final class HttpCase
     /** The first step whose answer differs, or null when each is as the case expects. */
     public function problem(): ?string
     {
-        // The array driver keeps its sessions in the store that a request ends with.
-        $sessions = $this->app->make(SessionManager::class);
-        $handler = new ArraySessionHandler(120);
-        $sessions->extend('halogen-case', fn () => $handler);
-        config(['session.driver' => 'halogen-case']);
+        // The array driver keeps its sessions in the store that a request ends with. A case about the table names its driver.
+        if (config('session.driver') !== 'database') {
+            $handler = new ArraySessionHandler(120);
+            $this->app->make(SessionManager::class)->extend('halogen-case', fn () => $handler);
+            config(['session.driver' => 'halogen-case']);
+        }
 
         Event::listen(NotificationSending::class, function (NotificationSending $sending): void {
             if ($sending->notification instanceof ResetPasswordLink) {
@@ -125,6 +127,9 @@ final class HttpCase
 
     private function send(stdClass $step): Response
     {
+        if (is_int($step->travel ?? null)) {
+            Date::setTestNow(Date::now()->addSeconds($step->travel));
+        }
         $persona = $this->text($step->persona ?? $this->case->persona ?? '');
         $path = str_replace('{renderer}', $this->renderer ?? '', $this->matcher->filled($this->text($step->path)));
         $query = array_map($this->text(...), (array) ($step->query ?? []));
@@ -299,6 +304,7 @@ final class HttpCase
             $route->flushController();
         }
         Auth::forgetGuards();
+        $this->app->forgetInstance('auth.driver');
         Cookie::flushQueuedCookies();
         Inertia::flushShared();
     }

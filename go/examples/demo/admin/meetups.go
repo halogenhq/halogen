@@ -666,7 +666,8 @@ func nextMonth() *action.ReplicateAction {
 
 	return action.NewReplicateAction().
 		Label("Duplicate as next month's meetup").
-		ModalDescription("Slides, photos and agenda aren't copied").
+		ModalDescription("Slides and photos aren't copied").
+		CopiedItems(func(m *models.Meetup) []any { return []any{&m.AgendaItems} }).
 		ExcludedAttributes(func(m *models.Meetup) []any { return []any{&m.Photos} }).
 		MutateRecordDataFunc(func(data *form.FormData[models.Meetup], meetup *models.Meetup) {
 			copied := data.Record()

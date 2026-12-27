@@ -7,6 +7,10 @@ namespace App\Admin;
 use App\Admin\Plugins\ReorderPoints;
 use App\Enums\ProductStatus;
 use App\Models\Product;
+use Halogen\Action\ActionGroup;
+use Halogen\Action\DeleteAction;
+use Halogen\Action\EditAction;
+use Halogen\Action\ReplicateAction;
 use Halogen\Ai\AiAccess;
 use Halogen\Eloquent\Column;
 use Halogen\Eloquent\Columns;
@@ -149,7 +153,19 @@ final class ProductResource extends Resource
             // #region forms/translatable-fields/filter
             UntranslatedFilter::make($product->summary)->label('Summary not translated into'),
             // #endregion forms/translatable-fields/filter
-        ]);
+        ])->recordActions([ActionGroup::make([EditAction::make(), $this->variant(), DeleteAction::make()])]);
+    }
+
+    private function variant(): ReplicateAction
+    {
+        return ReplicateAction::make()
+            ->label('Duplicate as a variant')
+            ->mutateRecordDataUsing(fn (array $values, Product $product): array => [
+                ...$values,
+                'slug' => "{$product->slug}-variant",
+                'sku' => "{$product->sku}-V",
+                'status' => ProductStatus::Draft->value,
+            ]);
     }
 
     /** AI clients read the catalog and edit a product, such as its reorder point. */

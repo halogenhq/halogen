@@ -9,13 +9,13 @@
 <script lang="ts">
     import { Form } from '@inertiajs/svelte';
     import { sectionId } from '@/components/fields/section.svelte';
+    import PasswordInput from '@/components/password-input.svelte';
     import { Section } from '@/components/patterns/section';
     import SubmitButton from '@/components/submit-button.svelte';
     import { Field, FieldError, FieldGroup, FieldLabel } from '@/components/ui/field';
     import { cn } from '@/lib/cn';
     import { useTranslator } from '@/lib/i18n';
     import { usePanel } from '@/lib/panel-context.svelte';
-    import PasswordInput from './password-input.svelte';
 
     // The fields clear after each try, so that no password stays in the page.
     const panel = usePanel();

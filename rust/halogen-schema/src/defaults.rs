@@ -394,6 +394,8 @@ fn checked() -> Vec<Checked> {
         props::CreatedAccessToken,
         props::DashboardProps,
         props::DatabaseNotificationPage,
+        props::Device,
+        props::DevicesState,
         props::EmailAuthenticationState,
         props::ErrorDenial,
         props::ErrorProps,

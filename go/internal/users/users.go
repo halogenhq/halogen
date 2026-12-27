@@ -8,6 +8,8 @@ import (
 	"context"
 	"errors"
 	"reflect"
+	"slices"
+	"strings"
 
 	"go.laravel.com/auth"
 	"go.laravel.com/broadcast"
@@ -98,6 +100,9 @@ type Users interface {
 	// Session returns the guard of the panel's routes, whose remember cookie
 	// lasts as long as that of the application's own guard in stack.
 	Session(username string, stack web.Stack) web.Middleware
+	// IsOnlyTypeOf reports whether no guard in stack logs in users of another
+	// type.
+	IsOnlyTypeOf(stack web.Stack) bool
 	Validate(r *web.Request, login, password string) (auth.Authenticatable, error)
 	// Login asks for nothing more. LoginWithTwoFactor returns
 	// auth.ErrTwoFactorRequired for a user with Laravel's own second factor.
@@ -181,6 +186,18 @@ func (of[U]) Session(username string, stack web.Stack) web.Middleware {
 	}
 
 	return session
+}
+
+func (of[U]) IsOnlyTypeOf(stack web.Stack) bool {
+	return !slices.ContainsFunc(stack, func(part web.Middleware) bool {
+		kind := reflect.TypeOf(part)
+		if kind.Kind() == reflect.Pointer {
+			kind = kind.Elem()
+		}
+		own := reflect.TypeFor[auth.Session[U]]()
+
+		return kind.PkgPath() == own.PkgPath() && strings.HasPrefix(kind.Name(), "Session[") && kind != own
+	})
 }
 
 func (of[U]) Validate(r *web.Request, login, password string) (auth.Authenticatable, error) {

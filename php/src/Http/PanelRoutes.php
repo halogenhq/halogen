@@ -422,6 +422,9 @@ final readonly class PanelRoutes
     {
         if ($panel->accounts->profile !== null) {
             $router->put('password', [ProfileController::class, 'updatePassword'])->name('password.update')->withoutMiddleware(RequireTenantSubscription::class);
+            if ($panel->accounts->hasDevices) {
+                $router->delete('devices', [ProfileController::class, 'logOutOtherDevices'])->name('devices.destroy')->withoutMiddleware(RequireTenantSubscription::class);
+            }
         }
         if ($panel->programs->hasTokens) {
             $router->post('access-tokens', [AccessTokenController::class, 'store'])->name('access-tokens.store')->withoutMiddleware(RequireTenantSubscription::class);
