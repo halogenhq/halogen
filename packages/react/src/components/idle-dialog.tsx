@@ -14,8 +14,9 @@ import {
 // WCAG 2.2.1 gives a user 20 seconds to answer.
 const REMINDER = 20;
 
+// Over the whole window, on a phone too, and at once.
 const COVER =
-    'inset-0 h-dvh max-h-none max-w-none! translate-none! place-content-center justify-items-center rounded-none bg-background ring-0 data-open:animate-none';
+    'inset-0! h-dvh max-h-none! max-w-none! translate-none! place-content-center justify-items-center rounded-none! bg-background ring-0 data-open:animate-none';
 
 // Follows the member's activity for as long as it is mounted.
 export function IdleDialog() {
