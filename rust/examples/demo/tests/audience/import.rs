@@ -7,8 +7,6 @@
 
 use std::collections::BTreeSet;
 use std::sync::Mutex;
-use std::sync::atomic::{AtomicBool, Ordering};
-use std::time::Duration;
 
 use app::admin::resources::{SubscriberImportOptions, SubscriberResource};
 use app::models::{ActivityEntry, Publication, Role, Subscriber, SubscriberStatus, User};
@@ -26,9 +24,8 @@ use laravel::stream::TryStreamExt;
 use laravel::testing::TestRun;
 use laravel::testing::prelude::*;
 use laravel::time::ToSpan;
-use laravel::{broadcast, cache, notification, queue, storage, workflow};
+use laravel::{broadcast, notification, queue, storage, workflow};
 use rust_xlsxwriter::Workbook;
-use sha2::{Digest, Sha256};
 
 use crate::support::{anvil, forge, staff, with_reverb};
 
@@ -306,7 +303,7 @@ async fn each_chunk_of_a_sheet_tells_the_open_lists_of_its_readers_in_one_event(
 }
 
 /// An organizer follows a sheet among their runs, with the share of its readers written, and cancels
-/// one sent to the wrong title before its next chunk. The run shows once more, cancelled, then leaves.
+/// one sent to the wrong title before its next chunk. Their pages alone say so, and their notifications don't.
 #[laravel::test]
 async fn an_import_is_followed_and_cancelled_among_the_organizers_runs(app: Application) -> laravel::Result<()> {
     let forge = forge().await?;
@@ -314,6 +311,7 @@ async fn an_import_is_followed_and_cancelled_among_the_organizers_runs(app: Appl
     let disk = storage::fake("local")?;
     // The queue holds the run's first batch, so the run waits.
     let _queue = queue::fake();
+    let notifications = notification::fake();
 
     app.halogen()
         .tenant(&forge)
@@ -331,7 +329,7 @@ async fn an_import_is_followed_and_cancelled_among_the_organizers_runs(app: Appl
     page.equals("queuedRuns.0.label", "Import Subscribers")
         .equals("queuedRuns.0.records", 250)
         .equals("queuedRuns.0.progress", 0)
-        .equals("queuedRuns.0.isFinished", false)
+        .missing("queuedRuns.0.notification")
         .equals("queuedRuns.0.isCancelled", false);
     let id = page
         .prop("queuedRuns.0.id")
@@ -351,7 +349,16 @@ async fn an_import_is_followed_and_cancelled_among_the_organizers_runs(app: Appl
             .await
             .assert_halogen()
     };
-    runs().await.equals("queuedRuns.0.isCancelled", true);
+    for _ in 0..2 {
+        runs()
+            .await
+            .equals("queuedRuns.0.isCancelled", true)
+            .missing("queuedRuns.0.cancelUrl")
+            .equals("queuedRuns.0.notification.title", "Import cancelled")
+            .equals("queuedRuns.0.notification.status", "warning");
+    }
+    assert!(notifications.sent::<Notification>().is_empty());
+    app.travel(61.seconds());
     runs().await.equals("queuedRuns", serde_json::json!([]));
     assert_eq!(
         Subscriber::query().count().await?,
@@ -541,7 +548,7 @@ async fn the_activity_log_tells_how_an_import_ended(app: Application) -> laravel
     Ok(())
 }
 
-/// A moderator's sheet stopped, and the one that they imported since still runs. The first stays among their runs until
+/// A moderator's sheet stopped, and the one that they imported since still runs. The first goes on once
 /// the second is done with, and no other sheet starts beside it once it goes on.
 #[laravel::test]
 async fn a_sheet_that_stopped_waits_for_the_one_imported_since(app: Application) -> laravel::Result<()> {
@@ -577,16 +584,13 @@ async fn a_sheet_that_stopped_waits_for_the_one_imported_since(app: Application)
         .acting_as_past_challenge(&moderator)
         .await
         .assert_halogen();
-    page.equals("queuedRuns.0.isCancelled", false)
-        .equals("queuedRuns.1.isCancelled", true);
+    page.equals("queuedRuns.0.isCancelled", false);
     let text = |path: &str| {
         page.prop(path)
             .and_then(serde_json::Value::as_str)
             .unwrap_or_default()
             .to_owned()
     };
-    assert!(text("queuedRuns.1.retryUrl").ends_with(&retry));
-
     app.delete(text("queuedRuns.0.cancelUrl"))
         .acting_as_past_challenge(&moderator)
         .await
@@ -597,55 +601,6 @@ async fn a_sheet_that_stopped_waits_for_the_one_imported_since(app: Application)
     assert_eq!(refused.json()["errors"]["file"], running);
     run.advance().await.assert_completed();
     assert_eq!(Subscriber::query().count().await?, 1);
-    Ok(())
-}
-
-/// The moderator's list loads in another tab just as they try their sheet again, and their runs go on showing it.
-#[laravel::test]
-async fn a_list_that_loads_as_a_sheet_is_tried_again_goes_on_following_it(app: Application) -> laravel::Result<()> {
-    let forge = forge().await?;
-    let mut moderator = staff(Role::Moderator).await?;
-    let _notifications = notification::fake();
-    let (run, retry) = stopped_import(&app, &forge, &mut moderator).await?;
-    let _queue = queue::fake();
-    app.post(retry.as_str())
-        .acting_as_past_challenge(&moderator)
-        .await
-        .assert_redirect();
-    stop(&app, &run, &mut moderator).await?;
-    let list = async || {
-        app.halogen()
-            .tenant(&forge)
-            .index::<SubscriberResource>()
-            .acting_as_past_challenge(&moderator)
-            .await
-            .assert_halogen()
-    };
-
-    // The lock that a change of the moderator's runs holds.
-    let user: String = Sha256::digest(moderator.id.to_string())
-        .iter()
-        .map(|byte| format!("{byte:02x}"))
-        .collect();
-    let lock = cache::lock(&format!("halogen.queued-runs:{user}:lock"), 1.minute())?;
-    assert!(lock.acquire().await?);
-    let loaded = AtomicBool::new(false);
-    let load = async {
-        list().await;
-        loaded.store(true, Ordering::Relaxed);
-    };
-    let try_again = async {
-        tokio::time::sleep(Duration::from_secs(1)).await;
-        assert!(
-            !loaded.load(Ordering::Relaxed),
-            "the list waits for the change of the runs"
-        );
-        assert!(workflow::retry(run.id()).await.expect("the run is tried again"));
-        lock.release().await.expect("the runs are released");
-    };
-    tokio::join!(load, try_again);
-
-    list().await.equals("queuedRuns.0.isCancelled", false);
     Ok(())
 }
 
@@ -811,12 +766,15 @@ async fn an_import_that_stopped_when_its_moderator_left_the_audience_goes_on_fro
             .follow_redirects()
             .await
             .assert_halogen()
-            .assert_notified(Status::Info, "Import resumed");
+            .assert_not_notified()
+            .equals("queuedRuns.0.label", "Import Subscribers")
+            .missing("queuedRuns.0.notification")
+            .missing("queuedRuns.1");
     };
     try_again(&moderator).await;
     try_again(&moderator).await;
 
-    // It stops once more when they move again, and their runs offer the same retry.
+    // It stops once more when they move again, and the run offers the same retry.
     moderator.update().role(Role::Author).await?;
     for wait in [10.seconds(), 60.seconds()] {
         run.advance().await.assert_retrying("complete batch 0");
@@ -831,9 +789,10 @@ async fn an_import_that_stopped_when_its_moderator_left_the_audience_goes_on_fro
         .acting_as_past_challenge(&moderator)
         .await
         .assert_halogen();
-    page.equals("queuedRuns.0.isCancelled", true);
+    page.equals("queuedRuns.0.isCancelled", false)
+        .equals("queuedRuns.0.notification.title", "Import stopped");
     let again = page
-        .prop("queuedRuns.0.retryUrl")
+        .prop("queuedRuns.0.notification.actions.0.runUrl")
         .and_then(serde_json::Value::as_str)
         .unwrap_or_default();
     assert!(again.ends_with(&path), "{again}");

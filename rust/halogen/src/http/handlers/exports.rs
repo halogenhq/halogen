@@ -6,6 +6,7 @@ use laravel::{cache, url};
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 
+use crate::action::followed;
 use crate::dialog_options::choose;
 use crate::export::{ExportRequest, owner};
 use crate::hash::sha256_hex;
@@ -156,15 +157,15 @@ async fn start<U: PanelUser, I: PanelId>(
     )?;
     if lock.acquire().await? {
         let queued = export.into_queued(&slug, user, panel.files.disk.as_deref(), manager);
-        if let Err(error) = exports.queue_export(user, queued).await {
+        let label = resource.schema().declared().navigation_label;
+        let label = panel.trans("exports.dialog.heading", &[("label", &label)]);
+        let run = queued.followed();
+        let started = followed::start::<U, _>(&run, label, 0, exports.queue_export(user, queued), |()| None);
+        if let Err(error) = started.await {
             lock.release().await?;
             return Err(error);
         }
     }
-    Notification::new(panel.trans("exports.queued.title", &[]))
-        .body(panel.trans("exports.queued.body", &[]))
-        .status(Status::Info)
-        .send()?;
     Ok(to_page.into_response())
 }
 

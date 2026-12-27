@@ -520,7 +520,9 @@ async fn back_up_now_makes_a_backup_on_its_queue_one_at_a_time(app: Application)
     back_up()
         .await
         .assert_halogen()
-        .assert_notified(Status::Info, "Back up now is running in the background");
+        .assert_not_notified()
+        .equals("queuedRuns.0.label", "Back up now")
+        .missing("queuedRuns.0.notification");
     back_up()
         .await
         .assert_halogen()

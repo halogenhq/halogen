@@ -6,13 +6,13 @@
 
 use std::sync::Mutex;
 
-use app::admin::resources::{SubscriberExportOptions, SubscriberResource};
+use app::admin::resources::{PostResource, SubscriberExportOptions, SubscriberResource};
 use app::models::{Role, Subscriber};
+use halogen::Notification;
 use halogen::events::ExportDownloaded;
 use halogen::export::ExportJobs;
 use halogen::testing::prelude::*;
 use halogen::testing::{ExportChoice, assert_security_event};
-use halogen::{Notification, Status};
 use laravel::model::create;
 use laravel::stream::TryStreamExt;
 use laravel::testing::prelude::*;
@@ -426,6 +426,63 @@ async fn a_plan_that_fails_tells_the_moderator_and_deletes_the_keys_it_froze(app
     });
     let files: Vec<String> = local.all_files("halogen-files").try_collect().await?;
     assert!(files.is_empty(), "the plan's ranges are deleted: {files:?}");
+    app.halogen()
+        .tenant(&forge)
+        .index::<PostResource>()
+        .acting_as_past_challenge(&moderator)
+        .await
+        .assert_halogen()
+        .equals("queuedRuns.0.notification.title", "Export failed")
+        .equals("queuedRuns.0.notification.status", "danger");
+    Ok(())
+}
+
+/// The moderator goes on with the posts while the workbook is written, and downloads it from there.
+#[laravel::test]
+async fn an_exported_workbook_is_downloaded_from_any_page_for_a_minute(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
+    storage::fake("local")?;
+    let moderator = staff(Role::Moderator).await?;
+    create!(Subscriber::factory() { email: "ann@example.com", first_name: "Ann" })
+        .recycle(&forge)
+        .await?;
+    app.halogen()
+        .tenant(&forge)
+        .export::<SubscriberResource>()
+        .acting_as_past_challenge(&moderator)
+        .await
+        .assert_redirect();
+    let posts = || {
+        app.halogen()
+            .tenant(&forge)
+            .index::<PostResource>()
+            .acting_as_past_challenge(&moderator)
+    };
+
+    let page = posts().await.assert_halogen();
+    page.equals("queuedRuns.0.label", "Export Subscribers")
+        .equals("queuedRuns.0.notification.title", "Export ready")
+        .equals("queuedRuns.0.notification.actions.0.label", "Download");
+    let link = page
+        .prop("queuedRuns.0.notification.actions.0.url")
+        .and_then(serde_json::Value::as_str)
+        .expect("the workbook's link");
+    app.get(link)
+        .acting_as_past_challenge(&moderator)
+        .await
+        .assert_ok()
+        .assert_download("subscribers.xlsx");
+
+    app.travel(59.seconds());
+    posts()
+        .await
+        .assert_halogen()
+        .equals("queuedRuns.0.id", page.prop("queuedRuns.0.id"));
+    app.travel(2.seconds());
+    posts()
+        .await
+        .assert_halogen()
+        .equals("queuedRuns", serde_json::json!([]));
     Ok(())
 }
 
@@ -448,7 +505,13 @@ async fn a_second_click_on_export_starts_no_second_workbook(app: Application) ->
         export()
             .await
             .assert_halogen()
-            .assert_notified(Status::Info, "Export started");
+            .assert_not_notified()
+            .equals("queuedRuns.0.label", "Export Subscribers")
+            .equals("queuedRuns.0.records", 0)
+            .missing("queuedRuns.0.progress")
+            .missing("queuedRuns.0.cancelUrl")
+            .missing("queuedRuns.0.notification")
+            .missing("queuedRuns.1");
     }
     assert_eq!(plans(), 1);
 
@@ -457,7 +520,7 @@ async fn a_second_click_on_export_starts_no_second_workbook(app: Application) ->
     export()
         .await
         .assert_halogen()
-        .assert_notified(Status::Info, "Export started");
+        .equals("queuedRuns.1.label", "Export Subscribers");
     assert_eq!(plans(), 2);
     Ok(())
 }

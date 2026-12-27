@@ -10,6 +10,7 @@
 pub use crate::accounts::app_authentication::remaining_recovery_codes;
 pub use crate::action::actions::ActionsSpec;
 pub use crate::action::bulk::{BulkActionsSpec, BulkOutcome};
+pub use crate::action::followed::{FollowedRun, end_run};
 pub use crate::action::form_action::{FormActionEntry, form_actions_problem};
 pub use crate::action::input::{InputOf, Normalize, input_json_schema, normalize_input};
 pub use crate::action::queued::{RUN_TIMEOUT as QUEUED_RUN_TIMEOUT, finish_run, queued_actions, run_chunk};

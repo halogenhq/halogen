@@ -671,7 +671,10 @@ async fn the_selected_readers_are_emailed_once_as_blind_copies(app: Application)
         .await;
     emailed
         .assert_halogen()
-        .assert_notified(Status::Info, "Email is running in the background");
+        .assert_not_notified()
+        .equals("queuedRuns.0.label", "Email")
+        .equals("queuedRuns.0.notification.title", "Emailed 2 readers")
+        .missing("queuedRuns.0.progress");
     notifications.assert_database_notification_sent::<Notification>(&moderator, |notification| {
         notification.title == "Emailed 2 readers" && notification.status == Status::Success
     });
@@ -733,11 +736,11 @@ async fn unsubscribing_a_whole_list_runs_on_the_queue_a_chunk_at_a_time(app: App
         .follow_redirects()
         .await
         .assert_halogen()
-        .assert_notified(Status::Info, "Unsubscribe is running in the background")
+        .assert_not_notified()
         .equals("queuedRuns.0.label", "Unsubscribe")
         .equals("queuedRuns.0.records", 250)
         .equals("queuedRuns.0.progress", 0)
-        .equals("queuedRuns.0.isFinished", false);
+        .missing("queuedRuns.0.notification");
     queue.assert_action_queued::<UnsubscribeSelected>().assert_bulk_batch(3);
     assert_eq!(unsubscribed().await?, 0, "the request unsubscribes no one");
 
@@ -840,7 +843,9 @@ async fn a_queued_run_is_cancelled_by_the_editor_who_started_it(app: Application
         .acting_as_past_challenge(&moderator)
         .await
         .assert_halogen()
-        .equals("queuedRuns.0.isCancelled", true);
+        .equals("queuedRuns.0.isCancelled", true)
+        .missing("queuedRuns.0.cancelUrl")
+        .missing("queuedRuns.0.notification");
 
     // The first chunk ran before the cancel.
     let (jobs, finished) = queue.queued_run::<SubscriberResource, DatabaseNotification, _>();
@@ -854,14 +859,17 @@ async fn a_queued_run_is_cancelled_by_the_editor_who_started_it(app: Application
                 .as_deref()
                 .is_some_and(|body| body.contains("150 not attempted: the run was cancelled."))
     });
-    // A cancelled run shows once more, then leaves the pages.
     app.halogen()
         .tenant(&forge)
         .index::<SubscriberResource>()
         .acting_as_past_challenge(&moderator)
         .await
         .assert_halogen()
-        .equals("queuedRuns", json!([]));
+        .equals("queuedRuns.0.id", id)
+        .equals(
+            "queuedRuns.0.notification.title",
+            "Unsubscribe: done for 100, skipped 150",
+        );
     Ok(())
 }
 
@@ -889,9 +897,10 @@ async fn pending_readers_are_reminded_on_the_queue_one_reminder_at_a_time(app: A
     remind()
         .await
         .assert_halogen()
-        .assert_notified(Status::Info, "Remind pending readers is running in the background")
+        .assert_not_notified()
         .equals("queuedRuns.0.label", "Remind pending readers")
-        .equals("queuedRuns.0.records", 0);
+        .equals("queuedRuns.0.records", 0)
+        .missing("queuedRuns.0.progress");
     remind()
         .await
         .assert_halogen()
@@ -918,8 +927,62 @@ async fn pending_readers_are_reminded_on_the_queue_one_reminder_at_a_time(app: A
     remind()
         .await
         .assert_halogen()
-        .assert_notified(Status::Info, "Remind pending readers is running in the background");
+        .equals("queuedRuns.0.notification.title", "One pending reader was reminded")
+        .equals("queuedRuns.1.label", "Remind pending readers")
+        .missing("queuedRuns.1.notification");
     assert_eq!(queue.batches().len(), 2);
+    Ok(())
+}
+
+/// The worker of a reminder dies before it mails anyone, so the moderator's page says that it didn't finish. The worker
+/// of the next one dies as it notifies them, so it leaves their pages after five minutes.
+#[laravel::test]
+async fn a_reminder_that_did_not_finish_says_so(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
+    let moderator = staff(Role::Moderator).await?;
+    let queue = queue::fake();
+    let remind = || {
+        app.halogen()
+            .tenant(&forge)
+            .call_resource_action::<SubscriberResource, RemindPendingReaders>(())
+            .acting_as_past_challenge(&moderator)
+            .from(&app.halogen().tenant(&forge).index_url::<SubscriberResource>())
+            .follow_redirects()
+    };
+    let list = || {
+        app.halogen()
+            .tenant(&forge)
+            .index::<SubscriberResource>()
+            .acting_as_past_challenge(&moderator)
+    };
+
+    remind().await.assert_halogen();
+    let (_, finished) = queue.queued_run::<SubscriberResource, DatabaseNotification, _>();
+    app.callback(finished).finally().await?;
+    list()
+        .await
+        .assert_halogen()
+        .equals(
+            "queuedRuns.0.notification.title",
+            "Remind pending readers didn't finish",
+        )
+        .equals("queuedRuns.0.notification.status", "danger")
+        .equals("unreadDatabaseNotificationsCount", 1);
+
+    app.travel(2.minutes());
+    remind().await.assert_halogen();
+    let batch = queue.batches()[1].id().to_string();
+    drop(queue);
+    let now = Timestamp::now();
+    db::table("job_batches")
+        .insert(db::values! {
+            id: batch, name: "reminder", total_jobs: 1, pending_jobs: 0, failed_jobs: 0, options: "{}",
+            created_at: now, finished_at: now,
+        })
+        .await?;
+    list().await.assert_halogen().missing("queuedRuns.0.notification");
+    app.travel(6.minutes());
+    list().await.assert_halogen().equals("queuedRuns", json!([]));
     Ok(())
 }
 

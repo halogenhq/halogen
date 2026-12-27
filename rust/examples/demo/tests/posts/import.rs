@@ -108,12 +108,15 @@ async fn syndicated_posts_are_filed_under_their_original_url_which_a_second_impo
                 .column(Post::category_id, "Section"),
         )
         .acting_as_past_challenge(&editor)
+        .from("/admin/forge/posts")
         .follow_redirects()
         .await
         .assert_halogen()
-        .flash("toasts.0.title", "Import started")
-        .flash("toasts.0.body", "2 rows. You'll get a notification when they're done.")
-        .flash("toasts.0.status", "info");
+        .assert_not_notified()
+        .equals("queuedRuns.0.label", "Import Posts")
+        .equals("queuedRuns.0.records", 2)
+        .equals("queuedRuns.0.progress", 100)
+        .equals("queuedRuns.0.notification.title", "Import finished");
 
     // The start is on the security trail, whatever its rows become.
     assert_security_event::<ImportStarted>(&events, |event| {

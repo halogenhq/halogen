@@ -10,7 +10,11 @@ pub(super) fn notify() -> TokenStream {
         trait Sends {
             fn can_send(&self) -> ::laravel::Result<()>;
 
-            async fn send(&self, notification: ::halogen::Notification) -> ::laravel::Result<()>;
+            async fn send(
+                &self,
+                run: ::halogen::macro_support::FollowedRun,
+                notification: ::halogen::Notification,
+            ) -> ::laravel::Result<()>;
         }
 
         impl<T: ::laravel::notification::Receives<::halogen::Database> + ::halogen::PanelUser + Sync> Sends for Notifies<'_, T> {
@@ -18,15 +22,23 @@ pub(super) fn notify() -> TokenStream {
                 ::core::result::Result::Ok(())
             }
 
-            async fn send(&self, notification: ::halogen::Notification) -> ::laravel::Result<()> {
-                notification.send_to_database(self.0).await
+            async fn send(
+                &self,
+                run: ::halogen::macro_support::FollowedRun,
+                notification: ::halogen::Notification,
+            ) -> ::laravel::Result<()> {
+                ::halogen::macro_support::end_run(self.0, run, notification).await
             }
         }
 
         trait CannotSend {
             fn can_send(&self) -> ::laravel::Result<()>;
 
-            async fn send(&self, notification: ::halogen::Notification) -> ::laravel::Result<()>;
+            async fn send(
+                &self,
+                run: ::halogen::macro_support::FollowedRun,
+                notification: ::halogen::Notification,
+            ) -> ::laravel::Result<()>;
         }
 
         impl<T> CannotSend for &Notifies<'_, T> {
@@ -36,8 +48,12 @@ pub(super) fn notify() -> TokenStream {
                 ))
             }
 
-            async fn send(&self, notification: ::halogen::Notification) -> ::laravel::Result<()> {
-                let _ = notification;
+            async fn send(
+                &self,
+                run: ::halogen::macro_support::FollowedRun,
+                notification: ::halogen::Notification,
+            ) -> ::laravel::Result<()> {
+                let _ = (run, notification);
                 self.can_send()
             }
         }
