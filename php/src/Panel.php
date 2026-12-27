@@ -128,7 +128,7 @@ final class Panel
 
     private ?FormDefaults $formDefaults = null;
 
-    /** @var array{login?: class-string<Login>|null, loginField?: string, verifiesEmailChanges?: bool, impersonates?: bool, admitsGuests?: bool, socialProviders?: list<SocialProvider>, requestPasswordReset?: class-string<RequestPasswordReset>, resetPassword?: class-string<ResetPassword>, registration?: class-string<Registration<*>>, verifiesEmail?: bool, profile?: class-string<FormPage<*>>, confirmationSeconds?: int, deletesAccounts?: bool, deletionAbility?: string, onDeletion?: Closure, userName?: Closure, userAvatar?: Closure, multiFactor?: MultiFactorAuthentication, hasPasskeyLogin?: bool, timeboxMilliseconds?: int} */
+    /** @var array{login?: class-string<Login>|null, loginField?: string, verifiesEmailChanges?: bool, impersonates?: bool, admitsGuests?: bool, socialProviders?: list<SocialProvider>, requestPasswordReset?: class-string<RequestPasswordReset>, resetPassword?: class-string<ResetPassword>, registration?: class-string<Registration<*>>, verifiesEmail?: bool, profile?: class-string<FormPage<*>>, hasDevices?: bool, confirmationSeconds?: int, deletesAccounts?: bool, deletionAbility?: string, onDeletion?: Closure, userName?: Closure, userAvatar?: Closure, multiFactor?: MultiFactorAuthentication, hasPasskeyLogin?: bool, timeboxMilliseconds?: int} */
     private array $accounts = [];
 
     /** @var list<class-string<Widget<NoFilters>>|Placement<NoFilters>> */
@@ -618,6 +618,18 @@ final class Panel
             throw new InvalidArgumentException('A password confirmation stands for at least a second.');
         }
         $this->accounts['confirmationSeconds'] = $seconds;
+
+        return $this;
+    }
+
+    /**
+     * Leaves the devices that a user is logged in on out of the profile, such as for an account that several people share: each
+     * would see the others' addresses, and could log them out.
+     */
+    public function withoutDevices(): self
+    {
+        $this->plugins->hostSets(__FUNCTION__);
+        $this->accounts['hasDevices'] = false;
 
         return $this;
     }
@@ -1129,7 +1141,7 @@ final class Panel
 
     private function accounts(): AccountSettings
     {
-        $accounts = new AccountSettings(...$this->accounts);
+        $accounts = new AccountSettings(...$this->accounts, ownsSessions: $this->ownsSessions());
         if ($accounts->profile === null && ($accounts->deletesAccounts || $accounts->onDeletion !== null)) {
             throw new LogicException("The [{$this->id}] panel deletes accounts from its profile: name one with `profile()`.");
         }
@@ -1153,6 +1165,15 @@ final class Panel
         }
 
         return $accounts;
+    }
+
+    /** Laravel keeps the ID of the default guard's user in a session's row, and an ID of another provider is someone else. */
+    private function ownsSessions(): bool
+    {
+        $default = config()->string('auth.defaults.guard');
+        $guards = array_filter(config()->array('auth.guards'), fn (mixed $guard): bool => is_array($guard) && ($guard['driver'] ?? null) === 'session');
+
+        return ($this->guard ?? $default) === $default && count(array_unique(array_column($guards, 'provider'))) === 1;
     }
 
     private function checkPasswordless(AccountSettings $accounts): void

@@ -67,7 +67,7 @@ final readonly class MultiFactorChallengeController
         if (! Auth::check()) {
             return $this->flow->finish($request, $user, $login->isRemembered);
         }
-        $request->session()->regenerate();
+        $request->session()->regenerate(destroy: true);
         $this->session->pass($request, $user);
 
         return redirect($this->flow->intended($request));

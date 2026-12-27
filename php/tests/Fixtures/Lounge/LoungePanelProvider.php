@@ -13,9 +13,16 @@ final class LoungePanelProvider extends PanelProvider
     /** @var list<string> */
     public static array $deleted = [];
 
+    public static ?string $guard = null;
+
     public function panel(): Panel
     {
-        return Panel::make('lounge')->renderer(PlainRenderer::class)->accessFor('open-lounge')
+        $panel = Panel::make('lounge');
+        if (self::$guard !== null) {
+            $panel->guard(self::$guard);
+        }
+
+        return $panel->renderer(PlainRenderer::class)->accessFor('open-lounge')
             ->pages([DoorPage::class])->resources([PatronResource::class])
             ->passwordReset()->registration(SignUp::class)->emailVerification()->profile(ProfilePage::class)
             ->accountDeletionFor('close-account')

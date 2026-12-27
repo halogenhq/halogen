@@ -15,7 +15,7 @@ final class PierPanelProvider extends PanelProvider
 {
     public function panel(): Panel
     {
-        return Panel::make('pier')->renderer(PlainRenderer::class)->accessFor('enter-harbour')->profile(ProfilePage::class)
+        return Panel::make('pier')->renderer(PlainRenderer::class)->accessFor('enter-harbour')->profile(ProfilePage::class)->withoutDevices()
             ->multiFactorAuthentication(MultiFactorAuthentication::make()->app(AppAuthentication::make()));
     }
 }
