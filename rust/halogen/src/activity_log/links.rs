@@ -4,7 +4,7 @@
 use std::any::TypeId;
 use std::collections::{BTreeMap, HashMap, HashSet};
 
-use laravel::prelude::*;
+use laravel::event::Event;
 use serde_json::Value;
 
 use super::items::Shown;
@@ -14,6 +14,7 @@ use crate::macro_support::{dispatch_write, written_by};
 use crate::panel::AnyPanel;
 use crate::relation_manager::prop_name;
 use crate::resource::ErasedRecord;
+use crate::resource::engine::managers::ManagesRelation;
 use crate::schema::props::{OptionLabel, OptionLabels};
 use crate::schema::{self, SelectOption};
 use crate::{PanelUser, Resource, tenancy};
@@ -30,10 +31,12 @@ pub(crate) struct LinksChanged {
     pub(crate) changes: Vec<FieldChange>,
 }
 
-/// The records that a relation manager attached to its owner's record and those that it detached, by their keys.
+/// What a relation manager linked to its owner's record and unlinked.
 #[derive(Debug, Default)]
 pub struct Links {
+    /// The keys of the records that it attached.
     pub attached: Vec<Value>,
+    /// The keys of the records that it detached.
     pub detached: Vec<Value>,
 }
 
@@ -118,23 +121,29 @@ pub(super) async fn visible_managers<U: PanelUser>(
     resource: &dyn Resource<U>,
     record: &ErasedRecord<'_>,
 ) -> laravel::Result<Vec<String>> {
-    let conditional = resource.schema().relation_managers().iter().map(|one| one.manager());
-    let mut conditional = conditional
-        .filter(|manager| manager.has_visibility() && !manager.lists_nested_resource())
-        .peekable();
-    if conditional.peek().is_none() {
+    let managers = resource.schema().relation_managers();
+    if !managers
+        .iter()
+        .any(|registered| depends_on_record(registered.manager()))
+    {
         return Ok(Vec::new());
     }
     let panel = crate::panel::current::<U>().await?;
     let mut visible = Vec::new();
-    for manager in conditional {
-        if let Some(related) = panel.managed_resource_of(manager.related_model())
+    for registered in managers {
+        let manager = registered.manager();
+        if depends_on_record(manager)
+            && let Some(related) = panel.managed_resource_of(manager.related_model())
             && manager.bind(record, related)?.is_visible()
         {
             visible.push(prop_name(manager.relationship()));
         }
     }
     Ok(visible)
+}
+
+fn depends_on_record<U: PanelUser>(manager: &dyn ManagesRelation<U>) -> bool {
+    manager.has_visibility() && !manager.lists_nested_resource()
 }
 
 /// What the managers linked among `changes`, for those that show: `opened` names the ones that show on the record.
