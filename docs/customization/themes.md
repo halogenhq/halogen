@@ -191,6 +191,24 @@ The name or logo of your panel stands above the card, on the picture. `color` ch
 
 Put the picture beside your CSS file. One from another site also needs an entry in the panel's [content security policy](../production/security.md#csp).
 
+### Changing what a page prints
+
+A page prints from the browser without the sidebar, the top bar, the buttons and the filters of a list. A dark panel prints in its light colors. In Chrome, Edge and Firefox, a list repeats the names of its columns on every sheet. It prints the records of the page that the user sees, so choose more rows per page to print more of them.
+
+A part that loads while the user scrolls prints once it has loaded.
+
+Write your own rules under `@media print`. This one leaves out the charts and stats:
+
+```css {title="public/brand/theme.css"}
+@media print {
+    [data-halogen-widget] {
+        display: none;
+    }
+}
+```
+
+To leave out a part of your own component, give it the class `print:hidden`, if you [compile your stylesheet](#compiling-your-own-stylesheet), or a rule of its own under `@media print`.
+
 ## Writing a theme to share [#write-a-theme-crate]
 
 To use your CSS in several applications, or share it with others, put it in a package. This command creates a repository for it under `packages/`:

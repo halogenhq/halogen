@@ -313,6 +313,7 @@ fn checked() -> Vec<Checked> {
         RichEditorBlock,
         RichEditorBlockForm,
         RichEditorBlockPreview,
+        SaveButton,
         Section,
         Select,
         SelectColumn,

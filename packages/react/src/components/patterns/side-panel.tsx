@@ -168,7 +168,7 @@ export function SidePanelDock({ children }: { children: ReactNode }) {
                         id={panelId}
                         aria-labelledby={titleId}
                         style={{ width, blockSize: 'calc(100svh - var(--header-height))' }}
-                        className="sticky top-(--header-height) flex max-w-1/2 shrink-0 flex-col self-start border-s bg-card text-sm text-card-foreground"
+                        className="sticky top-(--header-height) flex max-w-1/2 shrink-0 flex-col self-start border-s bg-card text-sm text-card-foreground print:hidden"
                     >
                         <Suspense>
                             <SidePanelHandle
