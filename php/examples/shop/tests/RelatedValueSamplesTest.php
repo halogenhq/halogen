@@ -109,6 +109,6 @@ it('creates the tag that the store lacks', function () {
     $url = "/admin/products/{$product->slug}";
     expect(get("{$url}/edit")->assertOk()->inertiaProps('record.tag_names'))->toBe(['New']);
     getJson('/admin/products/fields/tag_names/options?search=SAL')->assertExactJson([['label' => 'On sale', 'value' => 'On sale']]);
-    patchJson($url, ['name' => $product->name, 'tag_names' => ['New', 'Gift idea']])->assertRedirect();
-    expect(slugs($product))->toBe(['gift-idea', 'new']);
+    patchJson($url, ['name' => $product->name, 'tag_names' => ['New', 'On sale', 'Gift idea']])->assertRedirect();
+    expect(slugs($product))->toBe(['gift-idea', 'new', 'sale']);
 });
