@@ -6,7 +6,7 @@ import { thumbnail } from './parts.js';
 import { formatSize } from './words.js';
 
 const ICON_BUTTON =
-    'inline-flex not-pointer-coarse:size-7 pointer-coarse:size-11 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-accent hover:text-accent-foreground! focus-visible:outline-2 focus-visible:outline-ring disabled:pointer-events-none disabled:opacity-50';
+    'relative inline-flex size-7 shrink-0 items-center justify-center rounded-md hover:bg-muted! pointer-coarse:after:absolute pointer-coarse:after:-inset-2 focus-visible:outline-2 focus-visible:outline-ring disabled:pointer-events-none disabled:opacity-50';
 
 /**
  * One media of the field: its preview, its name, what the server refused, and its buttons.
@@ -46,19 +46,19 @@ export function mediaTile({ entry, t, preview, disabled, isMovable, isCroppable,
     return html`
         ${isMovable && !disabled
             ? html`<span
-                  class="cursor-grab text-muted-foreground"
+                  class="flex size-7 shrink-0 cursor-grab items-center justify-center rounded-md hover:bg-muted! active:cursor-grabbing!"
                   aria-hidden="true"
                   @pointerdown=${() => on.onGrab(true)}
                   @pointerup=${() => on.onGrab(false)}
                   >${icon(GripVertical)}</span
               >`
             : nothing}
-        ${thumbnail(preview, 'size-12')}
-        <div class="flex min-w-0 grow basis-36 flex-col gap-1">
+        ${thumbnail(preview, 'size-8')}
+        <div class="-ms-1.5 flex min-w-0 grow basis-36 flex-col">
             <input
                 type="text"
                 autocomplete="off"
-                class="h-7 w-full min-w-0 rounded-sm border border-transparent bg-transparent px-1.5 text-sm font-medium text-foreground hover:border-input! focus-visible:border-ring! focus-visible:outline-2 focus-visible:outline-ring/50 disabled:pointer-events-none"
+                class="h-6 w-full min-w-0 rounded-sm border border-transparent bg-transparent px-1.25 text-sm font-medium text-foreground hover:border-input! focus-visible:border-ring! focus-visible:outline-2 focus-visible:outline-ring/50 disabled:pointer-events-none"
                 aria-label=${t('rename', { name: entry.label })}
                 ?disabled=${disabled || Boolean(entry.error)}
                 .value=${live(entry.name)}
@@ -72,15 +72,15 @@ export function mediaTile({ entry, t, preview, disabled, isMovable, isCroppable,
             </p>
             ${entry.controller
                 ? html`<progress
-                      class="mx-1.5 h-1.5 accent-primary"
+                      class="mx-1.5 my-1 h-1.5 accent-primary"
                       max="100"
                       .value=${entry.progress}
                       aria-label=${t('uploading', { name })}
                   ></progress>`
                 : nothing}
-            ${entry.error ? html`<p class="px-1.5 text-xs text-destructive" role="alert">${entry.error}</p>` : nothing}
+            ${entry.error ? html`<p class="px-1.5 text-sm text-destructive" role="alert">${entry.error}</p>` : nothing}
         </div>
-        <div class="ms-auto flex shrink-0 items-center">
+        <div class="ms-auto flex shrink-0 items-center gap-2">
             ${isMovable
                 ? [
                       button('up', t('moveUp', { name }), ArrowUp, isFirst, () => on.onStep(-1)),

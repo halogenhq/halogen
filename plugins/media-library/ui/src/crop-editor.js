@@ -116,14 +116,14 @@ class CropEditor extends LitElement {
             onClose: () => this.dispatchEvent(new Event('close')),
             content: html`
                 <div
-                    class="relative mx-auto w-fit max-w-full touch-none overflow-hidden rounded-md bg-muted select-none"
+                    class="relative mx-auto w-fit max-w-full touch-none select-none"
                     @pointerdown=${this.#grab}
                     @pointermove=${this.#pull}
                     @pointerup=${this.#release}
                     @pointercancel=${this.#release}
                 >
                     <img
-                        class="block max-h-[55dvh] max-w-full"
+                        class="block max-h-[55dvh] max-w-full rounded-md bg-muted"
                         alt=""
                         draggable="false"
                         src=${this.source}
@@ -160,7 +160,8 @@ class CropEditor extends LitElement {
         });
     }
 
-    // Set as a property, since the panel's content security policy refuses a `style` attribute.
+    // The shade ends at the image's edge, which the corners reach over. The place is set as a property, since the panel's
+    // content security policy refuses a `style` attribute.
     /** @param {Crop} crop */
     #selection({ x, y, width, height }, size) {
         const place = [
@@ -168,12 +169,17 @@ class CropEditor extends LitElement {
             `top: ${(y / size.height) * 100}%`,
             `width: ${(width / size.width) * 100}%`,
             `height: ${(height / size.height) * 100}%`,
-        ];
+        ].join('; ');
         return html`
             <div
-                class="absolute cursor-move crop-scrim outline-2 outline-background"
+                class="pointer-events-none absolute inset-0 overflow-hidden rounded-md"
+            >
+                <div class="absolute crop-scrim" .style=${place}></div>
+            </div>
+            <div
+                class="absolute cursor-move outline-2 outline-background"
                 data-corner=""
-                .style=${place.join('; ')}
+                .style=${place}
             >
                 ${Object.entries(CORNERS).map(
                     ([corner, at]) =>

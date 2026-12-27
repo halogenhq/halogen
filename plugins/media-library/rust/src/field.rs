@@ -114,7 +114,9 @@ pub struct MediaUploadProps {
 #[serde(rename_all = "camelCase")]
 pub struct MediaUploadLabels {
     pub drop: Label,
+    pub browse: Label,
     pub max_size: Label,
+    pub max_files: Label,
     pub rename: Label,
     pub uploading: Label,
     pub remove: Label,
@@ -155,14 +157,16 @@ pub struct MediaUploadLabels {
 impl MediaUploadLabels {
     /// The plugin's words, for a collection of one file when `single`.
     pub(crate) fn new(single: bool) -> Self {
-        let (drop, existing) = if single {
-            ("Drop a file here, or choose one.", "Choose an existing file")
+        let (drop, max_size, existing) = if single {
+            ("Drop a file here, or", "up to :size", "Choose an existing file")
         } else {
-            ("Drop files here, or choose them.", "Choose existing files")
+            ("Drop files here, or", "up to :size each", "Choose existing files")
         };
         Self {
             drop: drop.into(),
-            max_size: "Up to :size each.".into(),
+            browse: "browse".into(),
+            max_size: max_size.into(),
+            max_files: "up to :count files".into(),
             rename: "Name of :name".into(),
             uploading: "Uploading :name".into(),
             remove: "Remove :name".into(),

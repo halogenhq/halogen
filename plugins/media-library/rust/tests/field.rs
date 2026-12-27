@@ -362,7 +362,7 @@ async fn drop_label(app: &Application) -> laravel::Result<Value> {
 
 #[laravel::test(app = in_vietnamese)]
 async fn a_panel_in_vietnamese_shows_the_fields_words_in_vietnamese(app: Application) -> laravel::Result<()> {
-    assert_eq!(drop_label(&app).await?, "Thả tệp vào đây, hoặc chọn tệp.");
+    assert_eq!(drop_label(&app).await?, "Thả các tệp vào đây, hoặc");
     Ok(())
 }
 
@@ -384,7 +384,7 @@ async fn a_panel_in_vietnamese_names_the_field_by_its_label_in_its_limits_messag
 async fn a_panel_in_a_locale_that_the_plugin_lacks_shows_the_fields_words_in_english(
     app: Application,
 ) -> laravel::Result<()> {
-    assert_eq!(drop_label(&app).await?, "Drop files here, or choose them.");
+    assert_eq!(drop_label(&app).await?, "Drop files here, or");
     Ok(())
 }
 

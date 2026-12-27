@@ -100,7 +100,9 @@ type MediaUploadProps struct {
 // ExistingNewest and ExistingTooMany, whose forms a | separates.
 type MediaUploadLabels struct {
 	Drop        i18n.Label `json:"drop"`
+	Browse      i18n.Label `json:"browse"`
 	MaxSize     i18n.Label `json:"maxSize"`
+	MaxFiles    i18n.Label `json:"maxFiles"`
 	Rename      i18n.Label `json:"rename"`
 	Uploading   i18n.Label `json:"uploading"`
 	Remove      i18n.Label `json:"remove"`
@@ -142,14 +144,16 @@ type MediaUploadLabels struct {
 // mediaUploadLabels returns the plugin's words, for a collection of one
 // file when single.
 func mediaUploadLabels(single bool) MediaUploadLabels {
-	drop, existing := "Drop files here, or choose them.", "Choose existing files"
+	drop, maxSize, existing := "Drop files here, or", "up to :size each", "Choose existing files"
 	if single {
-		drop, existing = "Drop a file here, or choose one.", "Choose an existing file"
+		drop, maxSize, existing = "Drop a file here, or", "up to :size", "Choose an existing file"
 	}
 
 	return MediaUploadLabels{
 		Drop:        i18n.LabelOf(drop),
-		MaxSize:     i18n.LabelOf("Up to :size each."),
+		Browse:      i18n.LabelOf("browse"),
+		MaxSize:     i18n.LabelOf(maxSize),
+		MaxFiles:    i18n.LabelOf("up to :count files"),
 		Rename:      i18n.LabelOf("Name of :name"),
 		Uploading:   i18n.LabelOf("Uploading :name"),
 		Remove:      i18n.LabelOf("Remove :name"),

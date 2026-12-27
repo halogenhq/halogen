@@ -2,8 +2,10 @@ import type { MediaUploadProps, MediaUploadValue } from '../resources/js/halogen
 
 // The element's words as the servers send them.
 export const labels: MediaUploadProps['labels'] = {
-    drop: 'Drop files here, or choose them.',
-    maxSize: 'Up to :size each.',
+    drop: 'Drop files here, or',
+    browse: 'browse',
+    maxSize: 'up to :size each',
+    maxFiles: 'up to :count files',
     rename: 'Name of :name',
     uploading: 'Uploading :name',
     remove: 'Remove :name',

@@ -208,7 +208,7 @@ describe('MediaUpload', () => {
     it('takes files dropped on it', async () => {
         await mount();
 
-        fireEvent.drop(screen.getByText('Drop files here, or choose them.'), {
+        fireEvent.drop(screen.getByText('browse'), {
             dataTransfer: { files: [photo()], types: ['Files'] },
         });
 
@@ -373,7 +373,7 @@ describe('MediaUpload', () => {
         await field.updateComplete;
 
         expect(picker.getAttribute('aria-describedby')).toBe('photos-description photos-limits');
-        expect(document.getElementById('photos-limits')?.textContent?.trim()).toBe('Up to 10 MB each.');
+        expect(document.getElementById('photos-limits')?.textContent?.trim()).toBe('Up to 10 MB each · up to 12 files');
         expect(picker.getAttribute('aria-invalid')).toBe('true');
         expect(picker.accept).toBe('image/jpeg,image/png,application/pdf');
     });

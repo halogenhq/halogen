@@ -101,7 +101,8 @@ export class MediaUpload extends LitElement {
         const { props, disabled, t } = this;
         if (!props) return nothing;
         const { entries } = this.#list;
-        const limits = props.maxSize && this.controlId ? `${this.controlId}-limits` : undefined;
+        const hints = this.#hints();
+        const limits = hints && this.controlId ? `${this.controlId}-limits` : undefined;
         const describedBy = [this.describedBy, limits].filter(Boolean).join(' ');
         return html`
             <div
@@ -110,9 +111,19 @@ export class MediaUpload extends LitElement {
                 @dragleave=${this.#leaveZone}
                 @drop=${this.#dropFiles}
             >
+                ${entries.length > 0
+                    ? html`<ul class="flex flex-col gap-2">
+                          ${repeat(
+                              entries,
+                              (entry) => entry,
+                              (entry, index) => this.#item(entry, index),
+                          )}
+                      </ul>`
+                    : nothing}
                 <div
-                    class="relative flex flex-col items-center justify-center gap-1 rounded-lg border border-dashed border-input px-4 py-6 text-center text-sm text-muted-foreground transition-colors hover:border-ring! has-focus-visible:border-ring! has-focus-visible:outline-2 has-focus-visible:outline-ring/50 has-disabled:opacity-50 data-dragging:border-primary! data-dragging:bg-primary/10"
+                    class="relative flex flex-col items-center justify-center gap-2 rounded-xl border border-dashed border-input p-6 text-center text-sm/relaxed text-balance text-muted-foreground transition-colors has-focus-visible:border-ring! has-focus-visible:outline-2 has-focus-visible:outline-ring/50 has-disabled:opacity-50 data-dragging:bg-muted data-invalid:border-destructive!"
                     ?data-dragging=${this._isOver}
+                    ?data-invalid=${Boolean(this.error)}
                 >
                     <input
                         type="file"
@@ -125,13 +136,14 @@ export class MediaUpload extends LitElement {
                         ?disabled=${disabled}
                         @change=${this.#choose}
                     />
-                    ${icon(Upload, 'size-5')}
-                    <p>${t('drop')}</p>
-                    ${props.maxSize
-                        ? html`<p id=${limits ?? nothing} class="text-xs">
-                              ${t('maxSize', { size: formatSize(props.maxSize * 1024) })}
-                          </p>`
-                        : nothing}
+                    <span class="mb-2 flex size-8 items-center justify-center rounded-lg bg-muted text-foreground">
+                        ${icon(Upload)}
+                    </span>
+                    <p>
+                        ${t('drop')}
+                        <span class="font-medium text-primary-text underline underline-offset-4">${t('browse')}</span>
+                    </p>
+                    ${hints ? html`<p id=${limits ?? nothing}>${hints}</p>` : nothing}
                 </div>
                 ${props.existing && this.options
                     ? html`<button
@@ -144,19 +156,22 @@ export class MediaUpload extends LitElement {
                           ${icon(Images)}${t('existing')}
                       </button>`
                     : nothing}
-                ${entries.length > 0
-                    ? html`<ul class="flex flex-col gap-2">
-                          ${repeat(
-                              entries,
-                              (entry) => entry,
-                              (entry, index) => this.#item(entry, index),
-                          )}
-                      </ul>`
-                    : nothing}
                 ${this._cropped ? this.#editor(this._cropped) : nothing} ${this._isChoosing ? this.#files() : nothing}
                 <p class="sr-only" role="status">${this._status}</p>
             </div>
         `;
+    }
+
+    // The collection's limits, as the panel's own upload field writes them.
+    #hints() {
+        const { props, t } = this;
+        const hints = [
+            props.maxSize && t('maxSize', { size: formatSize(props.maxSize * 1024) }),
+            props.maxFiles > 1 && t('maxFiles', { count: props.maxFiles }),
+        ]
+            .filter(Boolean)
+            .join(' · ');
+        return hints.charAt(0).toLocaleUpperCase(document.documentElement.lang || undefined) + hints.slice(1);
     }
 
     /** @param {Entry} entry */
@@ -164,7 +179,7 @@ export class MediaUpload extends LitElement {
         const list = this.#list;
         return html`
             <li
-                class="flex flex-wrap items-center gap-2 rounded-lg border border-border bg-background p-2 data-dragging:opacity-50 data-drop:outline-2 data-drop:outline-primary data-failed:border-destructive!"
+                class="flex flex-wrap items-center gap-2.5 rounded-lg border border-border px-3 py-2.5 text-sm text-foreground data-dragging:opacity-50 data-drop:outline-2 data-drop:outline-primary data-failed:border-destructive!"
                 draggable=${this._grabbed === entry ? 'true' : nothing}
                 ?data-dragging=${this._dragged === entry}
                 ?data-drop=${this._target === entry}
@@ -258,7 +273,7 @@ export class MediaUpload extends LitElement {
         this.announce('removed', { name: entry.name });
         await this.updateComplete;
         const next = this.#list.entries[index] ?? this.#list.entries[index - 1];
-        (next ? this.#button(next, 'remove') : this.querySelector('input'))?.focus();
+        (next ? this.#button(next, 'remove') : this.querySelector('input[type=file]'))?.focus();
     }
 
     // The button keeps the focus as its media moves, unless the media reaches the end it moves to.
