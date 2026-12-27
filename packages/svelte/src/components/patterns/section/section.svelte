@@ -66,6 +66,7 @@
     const headingId = $props.id();
     const inCard = useInCard();
     const onPage = $derived(aside && !inCard && variant !== 'flat');
+    const beside = inCard === 'beside';
     let opened = $state(untrack(() => defaultOpen));
     const expanded = $derived(!collapsible || (open ?? opened));
 
@@ -86,7 +87,7 @@
 
 {#snippet parts()}
     {#if title || description || actions || collapsible}
-        <CardHeader class={cn('gap-y-0', onPage && 'px-0 @3xl:pt-4')}>
+        <CardHeader class={cn('gap-y-0', onPage && 'px-0 @3xl:pt-4', beside && 'px-0')}>
             <div
                 class={cn(
                     'flex min-w-0 flex-wrap justify-between gap-x-4 gap-y-2',
@@ -128,14 +129,14 @@
             {/if}
         </CardHeader>
     {/if}
-    <CollapsibleContent keepMounted class="min-w-0">
+    <CollapsibleContent keepMounted class={cn('min-w-0', beside && '@3xl:col-start-2')}>
         {#if onPage}{@render card(body)}{:else}{@render body()}{/if}
     </CollapsibleContent>
 {/snippet}
 
 {#snippet inside()}
     {#if aside}
-        <div class="grid gap-x-6 gap-y-4 @min-[46rem]:grid-cols-[minmax(12rem,1fr)_minmax(0,46rem)]">
+        <div class="grid gap-4 @3xl:grid-cols-[minmax(12rem,1fr)_minmax(0,2fr)]">
             {@render parts()}
         </div>
     {:else}
@@ -152,7 +153,18 @@
     data-halogen-state={expanded ? 'expanded' : 'collapsed'}
     class={cn('@container min-w-0', className)}
 >
-    {#if onPage}
+    {#if beside}
+        <div
+            class="grid gap-x-6 gap-y-4 text-sm [--card-spacing:0px] @3xl:grid-cols-[minmax(12rem,1fr)_minmax(0,48rem)] @3xl:[--card-spacing:--spacing(4)]"
+        >
+            {@render parts()}
+            {#if footer && expanded}
+                <div class="flex flex-wrap items-center gap-2 px-(--card-spacing) @3xl:col-start-2">
+                    {@render footer()}
+                </div>
+            {/if}
+        </div>
+    {:else if onPage}
         <div class="grid gap-x-6 gap-y-3 @3xl:grid-cols-[minmax(12rem,1fr)_minmax(0,48rem)]">{@render parts()}</div>
     {:else}
         {@render card(inside)}

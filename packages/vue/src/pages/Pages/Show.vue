@@ -22,7 +22,7 @@ import {
     type SharedProps,
 } from '@halogenhq/core';
 import { hasSections, linkedHeadings, sectionHeadings } from '@halogenhq/core/form-layout';
-import { cardsWidth, formPageWidth, isOneCard } from '@halogenhq/core/page-cards';
+import { cardsWidth, formPageWidth, hasTitlesBeside, isOneCard } from '@halogenhq/core/page-cards';
 import { LockIcon } from '@lucide/vue';
 import { computed, h, provide, shallowRef, type FunctionalComponent } from 'vue';
 import FileProps from '@/components/files/file-props.vue';
@@ -151,13 +151,14 @@ const wizard = computed(() => hasWizard(components.value));
 const hasAside = computed(() =>
     components.value.some((component) => isBuiltin(component) && component.component === 'Section' && component.aside),
 );
-// A profile's form shares the page with the panel's own, so it is one card that holds its button, however many
-// sections it has: in the column of the cards under it, or across both where its sections sit beside their headings.
-// So is any other form of one card, whose button a phone's bar holds instead.
+// A profile's form shares the page with the panel's own, so it is one card that holds its button, in the column of the
+// cards under it, with its sections' titles beside it as theirs. Any other form of one card is a card too, whose
+// button a phone's bar holds instead.
 const phone = useIsBelow('sm');
 const hasFormCard = computed(
     () => !!endpoint.value && !wizard.value && (isProfile || isOneCard(page.form, operation.value)),
 );
+const titlesBeside = computed(() => isProfile && hasTitlesBeside(components.value, operation.value));
 const hasFooter = computed(() => hasFormCard.value && (isProfile || !phone.value));
 // Beside the panel's own sections, which have a title each.
 const details = computed(() =>
@@ -257,9 +258,9 @@ function submit() {
                     </Section>
                     <div
                         v-else-if="hasFormCard"
-                        :class="isProfile && !hasAside ? ASIDE_COLUMN : cardsWidth(components, operation)"
+                        :class="isProfile ? !titlesBeside && ASIDE_COLUMN : cardsWidth(components, operation)"
                     >
-                        <FormCard>
+                        <FormCard :titles-beside="titlesBeside">
                             <Fields />
                             <template v-if="hasFooter" #footer>
                                 <Submit />
