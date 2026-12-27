@@ -113,7 +113,9 @@ func Posts(comments *Resource[models.Comment], tags *Resource[models.Tag]) *Reso
 				ActionWith[Publish](publish).
 				BulkAction[PublishSelected]().
 				RelationManager(&p.Tags).
-				WithoutFields(&p.Fee)
+				WithoutFields(&p.Fee).
+				// Bao reads the answers too, and nobody but an admin sees what a writer earns.
+				DiscussionFields(&p.Title, &p.Stage, &p.Excerpt)
 		}).
 		// The newsroom's weekly digest script lists the week's published
 		// posts by category, and its search-engine script rewrites a post's

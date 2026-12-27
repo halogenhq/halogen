@@ -6,7 +6,7 @@ import { cn } from '@/lib/cn';
 const { class: className } = defineProps<{ class?: HTMLAttributes['class'] }>();
 
 const classes =
-    'no-scrollbar max-h-[min(calc(--spacing(72)---spacing(9)),calc(var(--available-height)---spacing(9)))] scroll-py-1 overflow-y-auto overscroll-contain p-1 [--available-height:inherit] data-empty:p-0';
+    'no-scrollbar max-h-[min(15.75rem,max(var(--available-height),12rem)-2.25rem)] scroll-py-1 overflow-y-auto overscroll-contain p-1 [--available-height:inherit] data-empty:p-0';
 </script>
 
 <template>

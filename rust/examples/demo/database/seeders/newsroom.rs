@@ -2,7 +2,7 @@ use halogen::schema::props::TableState;
 use halogen::store::{NewScreen, ScreenStore};
 use halogen_redirects::{Redirect, RedirectStatus, RedirectsConfig};
 use laravel::db::seeder;
-use laravel::model::{IntoRow, create, joined, row};
+use laravel::model::{IntoRow, create, joined, row, update};
 use laravel::storage;
 use laravel::str::{Str, Ulid};
 use laravel::time::{Dates, Timestamp, ToSpan, civil, today};
@@ -393,6 +393,7 @@ pub async fn newsroom() -> laravel::Result<()> {
     .await?;
 
     review_thread(&editor, &admin).await?;
+    unanswered_thread(&editor, &admin).await?;
     quarter_screen(&forge, &admin).await?;
 
     anvil(&editor, &admin, tutorials).await
@@ -549,6 +550,36 @@ async fn review_thread(editor: &User, admin: &User) -> laravel::Result<()> {
     )
     .await?;
     Ok(())
+}
+
+/// Minh asked the assistant while its provider was down, so he alone may have it try again.
+async fn unanswered_thread(editor: &User, admin: &User) -> laravel::Result<()> {
+    let post = Post::find_or_fail(7).await?;
+    message(
+        &post,
+        admin,
+        "The intro repeats the headline. Can you cut it before Friday?",
+        &[],
+        None,
+        at(-3, 6, 0)?,
+    )
+    .await?;
+    let asked_at = at(-3, 8, 0)?;
+    let question = message(
+        &post,
+        editor,
+        "@Assistant What is still open here?",
+        &[],
+        None,
+        asked_at,
+    )
+    .await?;
+    let mut answer = message(&post, editor, "", &[], Some(question.id), asked_at + 1.seconds()).await?;
+    update!(answer {
+        answers_id: Some(question.id),
+        answer_status: Some("failed".to_owned()),
+    })
+    .await
 }
 
 /// A message of `post`'s discussion by `author`, which mentions `mentioned`.

@@ -44,6 +44,11 @@
             else if (focusComposer) focusComposer();
             else focusOnShow = true;
         },
+        ask: () => {
+            focusOnShow = !panel.isOpen;
+            if (panel.isOpen) focusComposer?.();
+            else panel.open();
+        },
     };
     onMount(() => {
         owners.add(owner);

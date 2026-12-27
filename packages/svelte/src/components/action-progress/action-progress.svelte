@@ -30,7 +30,7 @@
     <ul
         data-action-progress=""
         aria-label={t('actions.queued.running')}
-        class="flex flex-col gap-2 border-b bg-muted/40 px-4 sm:px-6 xl:px-8 py-2"
+        class="flex flex-col gap-2 border-b bg-muted/40 px-4 sm:px-6 py-2"
     >
         {#each runs as run (run.id)}<Run {run} />{/each}
     </ul>

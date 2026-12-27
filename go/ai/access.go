@@ -18,7 +18,10 @@ type Access struct {
 	exposure bind.Exposure
 	excluded []any
 	managers []any
-	problems []error
+	// What DiscussionFields names, once a call of it set asked.
+	discussed []any
+	asked     bool
+	problems  []error
 }
 
 // NewAccess returns an access that opens nothing, which keeps a resource out
@@ -134,6 +137,21 @@ func (a *Access) WithoutFields(fields ...any) *Access {
 	return a
 }
 
+// DiscussionFields lets the readers of a record's discussion ask the panel's
+// assistant in it, by mentioning it in a message. It reads the messages and
+// the columns that fields point to in the probe, and nothing else:
+//
+//	ai.NewReadAccess().DiscussionFields(&p.Title, &p.Stage, &p.Excerpt)
+//
+// Everyone who opens the discussion reads its answers, so the panel boots
+// with a field alone that each page with the discussion shows to every one
+// of its readers. A call without fields lets it read the messages alone.
+func (a *Access) DiscussionFields(fields ...any) *Access {
+	a.asked, a.discussed = true, append(a.discussed, fields...)
+
+	return a
+}
+
 func (a *Access) bindAIAccess(probe *bind.Probe) (bind.Exposure, error) {
 	if len(a.problems) > 0 {
 		return bind.Exposure{}, errors.Join(a.problems...)
@@ -144,6 +162,16 @@ func (a *Access) bindAIAccess(probe *bind.Probe) (bind.Exposure, error) {
 	}
 	exposure := a.exposure
 	exposure.KeptOut = kept
+	if a.asked {
+		exposure.DiscussionFields = make([]bind.Field, 0, len(a.discussed))
+	}
+	for _, column := range a.discussed {
+		field, err := probe.Resolve(column)
+		if err != nil {
+			return bind.Exposure{}, fmt.Errorf("its DiscussionFields, which takes the columns of the record itself: %w", err)
+		}
+		exposure.DiscussionFields = append(exposure.DiscussionFields, field)
+	}
 	for _, manager := range a.managers {
 		relation, err := probe.Relation(manager)
 		if err != nil {

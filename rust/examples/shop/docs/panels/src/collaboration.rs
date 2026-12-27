@@ -141,6 +141,52 @@ pub mod give_resources_records_discussion {
     //#endregion panels/collaboration/discussions-3
 }
 
+pub mod answer_in_discussion {
+    use halogen::Panel;
+    use halogen::ai::AiAccess;
+    use halogen::assistant::Assistant;
+    use halogen::form::{Form, TextInput, ToggleButtons};
+    use halogen::table::{Table, TextColumn};
+
+    use crate::models::{Conversation, Order, OrderPolicy, User};
+
+    pub fn panel() -> Panel<User> {
+        super::turn_discussions::panel()
+            .conversations::<Conversation>()
+            .assistant(Assistant::new())
+            .resource::<OrderResource>()
+    }
+
+    #[halogen::resource(
+        model = Order,
+        policy = OrderPolicy,
+        record_title_attribute = Order::number,
+        discussions
+    )]
+    impl halogen::ResourceHooks for OrderResource {
+        fn form(form: Form<Order>) -> Form<Order> {
+            form.components((
+                TextInput::new(Order::number)
+                    .prefix("#")
+                    .required()
+                    .max_length(20),
+                ToggleButtons::new(Order::status).enum_options(),
+                TextInput::new(Order::shipping_country).required(),
+            ))
+        }
+
+        fn table(table: Table<Order>) -> Table<Order> {
+            table.columns([TextColumn::new(Order::number).prefix("#").searchable()])
+        }
+
+        //#region panels/collaboration/assistant
+        fn ai() -> AiAccess<Self> {
+            AiAccess::read().discussion_fields((Order::status, Order::shipping_country))
+        }
+        //#endregion panels/collaboration/assistant
+    }
+}
+
 pub mod give_page_discussion {
     //#region panels/collaboration/discussions-4
     use halogen::entries::TextEntry;

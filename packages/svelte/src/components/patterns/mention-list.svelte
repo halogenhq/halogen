@@ -4,15 +4,18 @@
         TriggerMenuEmpty,
         TriggerMenuItem,
         TriggerMenuList,
+        TriggerMenuSeparator,
         TriggerMenuStatus,
         type TriggerMenuDataItem,
     } from '@ui-sdk/svelte/trigger-menu';
+    import type { Snippet } from 'svelte';
     import { useTranslator } from '@/lib/i18n';
 
     // The suggestions of a Trigger Menu, such as the users an `@` mentions: a polite status that says how many match or
     // that they load, in the panel's language, and the list at the caret, in the top layer, drawn as the registry draws a
-    // menu. The menu above it holds the triggers and the editor.
-    let { label, empty }: { label: string; empty: string } = $props();
+    // menu. The menu above it holds the triggers and the editor. `apart` is an item that is no user: it comes first, with
+    // its icon and a line under it.
+    let { label, empty, apart }: { label: string; empty: string; apart?: { value: string; icon: Snippet } } = $props();
     const t = useTranslator();
 </script>
 
@@ -33,14 +36,18 @@
     </TriggerMenuEmpty>
     <TriggerMenuList aria-label={label} class="aria-busy:opacity-60">
         {#snippet children(state)}
-            {#each state.items as TriggerMenuDataItem[] as item (item.value)}
+            {#each state.items as TriggerMenuDataItem[] as item, at (item.value)}
                 <TriggerMenuItem
                     value={item.value}
                     label={item.label}
-                    class="cursor-default rounded-md px-1.5 py-1 select-none data-disabled:opacity-50 data-highlighted:bg-accent data-highlighted:text-accent-foreground"
+                    class="flex cursor-default items-center gap-1.5 rounded-md px-1.5 py-1 select-none data-disabled:opacity-50 data-highlighted:bg-accent data-highlighted:text-accent-foreground"
                 >
+                    {#if item.value === apart?.value}{@render apart.icon()}{/if}
                     {item.label}
                 </TriggerMenuItem>
+                {#if item.value === apart?.value && at < state.items.length - 1}
+                    <TriggerMenuSeparator class="-mx-1 my-1 h-px bg-border" />
+                {/if}
             {/each}
         {/snippet}
     </TriggerMenuList>

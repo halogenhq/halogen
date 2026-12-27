@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace Halogen\Discussions;
 
 use Halogen\PanelDefinition;
+use Halogen\Schema\DiscussionAnswerRead;
+use Halogen\Schema\DiscussionAnswerStatus;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Database\Connection;
 use Illuminate\Database\DatabaseManager;
@@ -23,7 +25,12 @@ final readonly class Messages
 {
     public const string TABLE = 'halogen_discussion_messages';
 
+    public const array ANSWER_COLUMNS = ['answers_id', 'answer_status', 'answer_read'];
+
     private const int CHUNK = 500;
+
+    // In minutes. An answer that takes longer has lost its worker.
+    private const int LONGEST_ANSWER = 10;
 
     public function __construct(private DatabaseManager $databases) {}
 
@@ -38,20 +45,36 @@ final readonly class Messages
      */
     public function add(DiscussionContext $context, Authenticatable $author, ?string $parent, string $body, array $mentions): string
     {
-        $id = (string) Str::ulid();
-        $this->table()->insert([
-            'id' => $id,
-            'panel' => $context->panel,
-            'context_type' => $context->type,
-            'context_key' => $context->key,
-            'parent_id' => $parent,
-            'user_id' => $author->getAuthIdentifier(),
-            'body' => $body,
-            'mentions' => json_encode($mentions, JSON_THROW_ON_ERROR),
-            'created_at' => Date::now(),
-        ]);
+        return $this->insert($context, $author, ['parent_id' => $parent, 'body' => $body, 'mentions' => json_encode($mentions, JSON_THROW_ON_ERROR)]);
+    }
 
-        return $id;
+    /** @return string The ID of an answer that runs. */
+    public function addAnswer(DiscussionContext $context, Authenticatable $asker, string $question, string $thread): string
+    {
+        return $this->insert($context, $asker, ['parent_id' => $thread, 'body' => '', 'mentions' => '[]', 'answers_id' => $question, 'answer_status' => DiscussionAnswerStatus::Running->value]);
+    }
+
+    /** @return bool Whether it still ran, since a stop takes its row. */
+    public function completeAnswer(string $id, string $body, DiscussionAnswerRead $read): bool
+    {
+        return $this->running()->where('id', $id)->update(['body' => $body, 'answer_status' => DiscussionAnswerStatus::Completed->value, 'answer_read' => json_encode($read, JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE)]) > 0;
+    }
+
+    /** @return bool Whether it still ran. */
+    public function failAnswer(string $id): bool
+    {
+        return $this->running()->where('id', $id)->update(['answer_status' => DiscussionAnswerStatus::Failed->value]) > 0;
+    }
+
+    public function isAnswering(DiscussionContext $context): bool
+    {
+        return $this->of($context)->where('answer_status', DiscussionAnswerStatus::Running->value)->where('created_at', '>', self::lostBefore())->exists();
+    }
+
+    /** Leaves no trace, as nobody replied to an answer that never came. */
+    public function forget(string $id): void
+    {
+        $this->table()->where('id', $id)->delete();
     }
 
     /** @param list<int|string> $mentions */
@@ -79,18 +102,30 @@ final readonly class Messages
         return $this->read($users, $this->of($context)->where('id', $id)->lock($isLocked))[0] ?? null;
     }
 
+    /**
+     * What came before an answer, its question left out: the messages of the people, and the answers that completed.
+     *
+     * @return list<StoredMessage> Newest first.
+     */
+    public function before(DiscussionUsers $users, DiscussionContext $context, StoredMessage $answer, int $limit): array
+    {
+        return $this->read($users, $this->finished($context)->whereNull('deleted_at')->where('id', '<', $answer->id)->where('id', '!=', $answer->answers)->orderByDesc('id')->limit($limit));
+    }
+
+    /** An answer counts once it came. */
     public function latest(DiscussionContext $context): ?string
     {
-        $latest = $this->of($context)->whereNull('deleted_at')->max('id');
+        $latest = $this->finished($context)->whereNull('deleted_at')->max('id');
 
         return is_string($latest) ? $latest : null;
     }
 
-    /** How many of the others' came after the last that the reader saw. */
+    /** How many of the others' and of the assistant's came after the last that the reader saw. */
     public function unread(DiscussionContext $context, Authenticatable $reader, ?string $seen): int
     {
-        $query = $this->of($context)->whereNull('deleted_at')
-            ->where(fn (Builder $query): Builder => $query->whereNull('user_id')->orWhere('user_id', '!=', $reader->getAuthIdentifier()));
+        $query = $this->finished($context)->whereNull('deleted_at')
+            ->where(fn (Builder $query): Builder => $query->whereNull('user_id')->orWhere('user_id', '!=', $reader->getAuthIdentifier())
+                ->when($context->reads !== null, fn (Builder $query): Builder => $query->orWhereNotNull('answer_status')));
 
         return ($seen === null ? $query : $query->where('id', '>', $seen))->count();
     }
@@ -124,6 +159,42 @@ final readonly class Messages
         return $forgotten;
     }
 
+    /** @param array<string, mixed> $values */
+    private function insert(DiscussionContext $context, Authenticatable $user, array $values): string
+    {
+        $id = (string) Str::ulid();
+        $this->table()->insert(['id' => $id, 'panel' => $context->panel, 'context_type' => $context->type, 'context_key' => $context->key, 'user_id' => $user->getAuthIdentifier(), 'created_at' => Date::now(), ...$values]);
+
+        return $id;
+    }
+
+    private function running(): Builder
+    {
+        return $this->table()->where('answer_status', DiscussionAnswerStatus::Running->value);
+    }
+
+    /** Those of the people, with the answers that came. A table without the columns of an answer has none. */
+    private function finished(DiscussionContext $context): Builder
+    {
+        return $this->of($context)->when($context->reads !== null, fn (Builder $query): Builder => $query->where(
+            fn (Builder $query): Builder => $query->whereNull('answer_status')->orWhere('answer_status', DiscussionAnswerStatus::Completed->value),
+        ));
+    }
+
+    private static function readOf(?string $stored): ?DiscussionAnswerRead
+    {
+        $read = $stored === null ? null : json_decode($stored, true);
+
+        return is_array($read) && is_array($read['fields'] ?? null) && is_int($read['messages'] ?? null)
+            ? new DiscussionAnswerRead(array_values(array_filter($read['fields'], is_string(...))), $read['messages'])
+            : null;
+    }
+
+    private static function lostBefore(): Carbon
+    {
+        return Date::now()->subMinutes(self::LONGEST_ANSWER);
+    }
+
     private function table(): Builder
     {
         return $this->connection()->table(self::TABLE);
@@ -148,6 +219,8 @@ final readonly class Messages
             $text = fn (string $column): ?string => is_scalar($row[$column] ?? null) ? (string) $row[$column] : null;
             $date = fn (string $column): ?Carbon => $text($column) === null ? null : Date::parse($text($column));
             $mentions = json_decode($text('mentions') ?? '[]', true);
+            $answer = DiscussionAnswerStatus::tryFrom($text('answer_status') ?? '');
+            $isLost = $answer === DiscussionAnswerStatus::Running && $date('created_at') <= self::lostBefore();
 
             return new StoredMessage(
                 (string) $text('id'),
@@ -158,6 +231,9 @@ final readonly class Messages
                 $date('created_at') ?? Date::now(),
                 $date('edited_at'),
                 $text('deleted_at') !== null,
+                $isLost ? DiscussionAnswerStatus::Failed : $answer,
+                $text('answers_id'),
+                self::readOf($text('answer_read')),
             );
         }, array_values($rows));
     }

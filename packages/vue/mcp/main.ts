@@ -8,12 +8,13 @@ import {
     readMcpDocument,
 } from '@halogenhq/core/mcp-screen';
 import { createInertiaApp } from '@inertiajs/vue3';
+import { App } from '@modelcontextprotocol/ext-apps';
 import { createApp, defineComponent, h } from 'vue';
 import McpScreenCard from '@/components/screens/mcp-screen.vue';
 import { providePanel } from '@/lib/panel-context';
 
 const served = readMcpDocument();
-const client = connectToMcpClient(served);
+const client = connectToMcpClient(App, served);
 const answer = await client.answer;
 
 if (answer.status === 'failed') {

@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Halogen\Http\Controllers;
 
+use Halogen\Assistant\AnswerLimits;
+use Halogen\Assistant\AssistantAccess;
 use Halogen\Discussions\DiscussionAccess;
 use Halogen\Discussions\DiscussionContext;
 use Halogen\Discussions\DiscussionThreads;
@@ -55,6 +57,8 @@ final readonly class DiscussionController
         private DiscussionUsers $users,
         private Posts $posts,
         private PanelValidator $validator,
+        private AssistantAccess $assistant,
+        private AnswerLimits $limits,
         // The router keeps the controller, so only what the route itself fixes is injected.
         #[RouteParameter('resource')] private string $class,
     ) {
@@ -66,7 +70,9 @@ final readonly class DiscussionController
         /** @var array{before?: string|null, seen?: string|null} $query */
         $query = $this->validator->make($request->query->all(), ['before' => ['nullable', 'string', 'max:26'], 'seen' => ['nullable', 'string', 'max:26']])->validate();
 
-        return self::answer($this->threads->page($this->context($request), $this->user(), $query['before'] ?? null, $query['seen'] ?? null));
+        $context = $this->context($request);
+
+        return self::answer($this->threads->page($context, $this->user(), $query['before'] ?? null, $query['seen'] ?? null, $this->mayAsk($request, $context)));
     }
 
     public function mentions(Request $request): JsonResponse
@@ -83,11 +89,14 @@ final readonly class DiscussionController
 
     public function store(Request $request): JsonResponse
     {
-        [$body, $mentions, $replied] = $this->input($request);
+        [$body, $mentions, $replied, $asks] = $this->input($request);
         $context = $this->context($request);
-        abort_unless($context->canPost, 403);
+        abort_unless($context->canPost && (! $asks || $this->mayAsk($request, $context)), 403);
         $this->throttle($context);
-        $id = $this->posts->post($this->class, fn (): DiscussionContext => $this->context($request, isLocked: true), $this->user(), $replied, $body, $mentions);
+        if ($asks) {
+            $this->countQuestion($context);
+        }
+        $id = $this->posts->post($this->class, fn (): DiscussionContext => $this->context($request, isLocked: true), $this->user(), $replied, $body, $mentions, $asks);
 
         return self::answer($this->threads->posted($context, $this->user(), $id, $mentions), Response::HTTP_CREATED);
     }
@@ -97,7 +106,7 @@ final readonly class DiscussionController
         [$body, $mentions] = $this->input($request);
         $context = $this->context($request);
         $id = self::parameter($request, 'message');
-        $this->posts->writable($context, $this->user(), $id);
+        $this->posts->editable($context, $this->user(), $id);
         $this->throttle($context);
         $this->posts->edit($this->class, fn (): DiscussionContext => $this->context($request, isLocked: true), $this->user(), $id, $body, $mentions);
 
@@ -109,6 +118,31 @@ final readonly class DiscussionController
         $this->posts->delete(fn (): DiscussionContext => $this->context($request, isLocked: true), $this->user(), self::parameter($request, 'message'));
 
         return response()->noContent()->header('Cache-Control', 'no-store');
+    }
+
+    /** Has the assistant try again to answer a question of the user's. */
+    public function answerAgain(Request $request): JsonResponse
+    {
+        $context = $this->context($request);
+        abort_unless($this->mayAsk($request, $context), 403);
+        $failed = $this->posts->failed($context, $this->user(), self::parameter($request, 'message'));
+        $this->throttle($context);
+        $this->countQuestion($context);
+        $id = $this->posts->askAgain($this->class, fn (): DiscussionContext => $this->context($request, isLocked: true), $this->user(), $failed->id);
+
+        return self::answer($this->threads->posted($context, $this->user(), $id, []), Response::HTTP_CREATED);
+    }
+
+    // One that waits for a running answer takes nothing of the user's limits.
+    private function countQuestion(DiscussionContext $context): void
+    {
+        $this->posts->refuseWhileAnswering($context);
+        $this->limits->count($this->user());
+    }
+
+    private function mayAsk(Request $request, DiscussionContext $context): bool
+    {
+        return $context->canPost && $context->reads !== null && $this->assistant->admits($request, $this->user());
     }
 
     /** What the user may do in the discussion now. One that they can't read is a 404. */
@@ -129,18 +163,19 @@ final readonly class DiscussionController
         return is_string($value) ? $value : '';
     }
 
-    /** @return array{string, list<int|string>, string|null} */
+    /** @return array{string, list<int|string>, string|null, bool} */
     private function input(Request $request): array
     {
-        /** @var array{body: string, mentions?: list<mixed>|null, parentId?: string|null} $input */
-        $input = $this->validator->make($request->only(['body', 'mentions', 'parentId']), [
+        /** @var array{body: string, mentions?: list<mixed>|null, parentId?: string|null, asksAssistant?: bool|int|string|null} $input */
+        $input = $this->validator->make($request->only(['body', 'mentions', 'parentId', 'asksAssistant']), [
             'body' => ['required', 'string', 'max:10000'],
             'mentions' => ['nullable', 'list'],
             'parentId' => ['nullable', 'string', 'max:26'],
+            'asksAssistant' => ['nullable', 'boolean'],
         ])->validate();
         $mentions = array_filter($input['mentions'] ?? [], fn (mixed $key): bool => is_int($key) || is_string($key));
 
-        return [$input['body'], array_values($mentions), $input['parentId'] ?? null];
+        return [$input['body'], array_values($mentions), $input['parentId'] ?? null, (bool) ($input['asksAssistant'] ?? false)];
     }
 
     /** Posts and edits count together, for a user in the discussions of one resource. */

@@ -1,9 +1,12 @@
-use super::{DeclaredResource, RecordMethod, ResourceActivityLog, ResourceDiscussions, ResourceGlobalSearch};
+use super::{
+    DeclaredResource, RecordMethod, ResourceActivityLog, ResourceDiscussions, ResourceGlobalSearch, discussed,
+};
 use crate::activity_log::{ActivityReach, key_text};
 use crate::discussions::{DiscussionKey, RecordDiscussion};
 use crate::global_search::SearchText;
 use crate::records::search::FoundRecord;
-use crate::resource::{BoxFuture, ErasedRecord, RecordAbility, ResourceIdentity as _};
+use crate::resource::engine::writes::transaction;
+use crate::resource::{BoxFuture, ErasedRecord, RecordAbility, ResourceIdentity as _, ResourceSchema as _};
 use crate::{PanelUser, Resource, schema};
 
 impl<U: PanelUser> ResourceActivityLog<U> for DeclaredResource<'_, U> {
@@ -73,6 +76,40 @@ impl<U: PanelUser> ResourceDiscussions<U> for DeclaredResource<'_, U> {
                 can_post,
                 can_moderate,
             }))
+        })
+    }
+
+    fn discussion_reads(&self) -> Option<Vec<String>> {
+        let columns = self.ai_access().discussion_fields()?;
+        Some(discussed::labels(&self.parts, columns))
+    }
+
+    fn while_held<'a>(
+        &'a self,
+        user: &'a U,
+        key: &'a str,
+        write: BoxFuture<'a, (String, String)>,
+    ) -> BoxFuture<'a, (String, String)> {
+        Box::pin(async move {
+            let engine = self.engine(Some(user));
+            let source = engine.source();
+            transaction(source, true, async || {
+                source.find(key, true).await?.ok_or_else(|| laravel::abort(404))?;
+                write.await
+            })
+            .await
+        })
+    }
+
+    fn discussion_values<'a>(&'a self, user: &'a U, key: &'a str) -> BoxFuture<'a, Vec<(String, Option<String>)>> {
+        Box::pin(async move {
+            let record = self
+                .typed
+                .discussed(self.slug(), user, DiscussionKey::Primary(key))
+                .await?
+                .ok_or_else(|| laravel::abort(404))?;
+            let columns = self.ai_access().discussion_fields().unwrap_or_default();
+            discussed::values(&self.parts, columns, &record).await
         })
     }
 }

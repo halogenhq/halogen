@@ -324,6 +324,12 @@
             ]
         }
     ],
+    "discussion": {
+        "ask": "What is still open here?",
+        "say": "These messages ask something:\n\n:messages",
+        "none": "No message here asks anything.",
+        "otherwise": "This assistant runs a script, not a model. In a discussion it knows one question alone: What is still open here?"
+    },
     "otherwise": "This assistant runs a script, not a model, so it knows a few questions alone:\n\n:questions",
     "otherwiseNone": "This assistant runs a script, not a model, and none of its questions is one that you may ask.",
     "failed": {

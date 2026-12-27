@@ -164,7 +164,13 @@
             <span class="truncate" id={summaryId}>{chosenSummary(filter, value, labels, t)}</span>
         </ComboboxTrigger>
     {/if}
-    <ComboboxContent class={cn('responsive-dialog data-[presentation=sheet]:h-dvh', popup && 'w-72')} {anchor}>
+    <ComboboxContent
+        class={cn(
+            'responsive-dialog data-[presentation=sheet]:h-dvh data-[presentation=popover]:max-h-[max(var(--available-height),12rem)]',
+            popup && 'w-72',
+        )}
+        {anchor}
+    >
         <PopupSearch
             autofocus={!sheet.current}
             label={t('table.filters.search', { label: filter.label })}

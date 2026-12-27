@@ -43,6 +43,11 @@ const owner: Owner = {
         else if (focusComposer) focusComposer();
         else focusOnShow = true;
     },
+    ask: () => {
+        focusOnShow = !isOpen.value;
+        if (isOpen.value) focusComposer?.();
+        else open();
+    },
 };
 onMounted(() => owners.add(owner));
 onUnmounted(() => owners.delete(owner));

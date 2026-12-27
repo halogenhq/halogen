@@ -48,6 +48,8 @@ pub struct RecordDiscussion {
 pub(crate) struct Context {
     pub(crate) context_type: String,
     pub(crate) key: String,
+    /// The record's, empty for a page.
+    pub(crate) route_key: String,
     pub(crate) tenant: Option<String>,
     pub(crate) title: String,
     pub(crate) path: String,
@@ -55,6 +57,8 @@ pub(crate) struct Context {
     pub(crate) channel: Option<String>,
     pub(crate) can_post: bool,
     pub(crate) can_moderate: bool,
+    /// The labels of the fields that the assistant reads here, or none where it takes no question.
+    pub(crate) reads: Option<Vec<String>>,
 }
 
 impl Context {
@@ -107,6 +111,12 @@ fn of_record<U: PanelUser>(panel: &AnyPanel<U>, resource: &dyn Resource<U>, reco
         title: record.title,
         can_post: record.can_post,
         can_moderate: record.can_moderate,
+        route_key: record.route_key,
+        // The job finds a record by its resource's slug, which a nested one's path isn't.
+        reads: resource
+            .discussions()
+            .filter(|_| !slug.contains('/'))
+            .and_then(|discussions| discussions.discussion_reads()),
     }
 }
 
@@ -147,6 +157,8 @@ async fn page_under<U: PanelUser>(
         tenant: under,
         can_post: true,
         can_moderate: page.can_moderate_discussion(user).await?,
+        route_key: String::new(),
+        reads: None,
     }))
 }
 

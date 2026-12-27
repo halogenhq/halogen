@@ -1,10 +1,14 @@
-//! Each panel delivers its own page discussions under the current publication.
+//! Each panel delivers its own page discussions under the current publication, and the boot refuses the fields that
+//! the assistant would tell a reader of a discussion who can't see them.
 
 use std::sync::Mutex;
 
-use halogen::discussions::{ContextRef, NewMessage, StoredMessage};
-use halogen::form::Form;
+use halogen::ai::AiAccess;
+use halogen::discussions::{ContextRef, NewAnswer, NewMessage, StoredMessage};
+use halogen::form::{Form, Hidden, TextInput, Textarea, field};
+use halogen::schema::Operation;
 use halogen::store::{DatabaseNotificationStore, DiscussionStore};
+use halogen::table::{Table, TextColumn};
 use halogen::testing::MessageInput;
 use halogen::testing::prelude::*;
 use halogen::{
@@ -12,6 +16,7 @@ use halogen::{
 };
 use laravel::auth::Access;
 use laravel::inertia::ScrollMetadata;
+use laravel::model::model;
 use laravel::notification::{self, Receives};
 use laravel::prelude::*;
 use laravel::testing::prelude::*;
@@ -103,6 +108,7 @@ impl Messages {
             created_at: "2026-12-09T09:00:00Z".to_owned(),
             edited_at: None,
             deleted_at: None,
+            answer: None,
         }
     }
 }
@@ -141,6 +147,27 @@ impl DiscussionStore<User> for Messages {
 
     async fn delete(_id: &str) -> laravel::Result<()> {
         Ok(())
+    }
+
+    // Nobody asks the assistant in a page's discussion.
+    async fn forget_message(_id: &str) -> laravel::Result<()> {
+        unreachable!()
+    }
+
+    async fn start_answer(_answer: NewAnswer) -> laravel::Result<String> {
+        unreachable!()
+    }
+
+    async fn complete_answer(_id: &str, _body: String, _read: schema::DiscussionAnswerRead) -> laravel::Result<bool> {
+        unreachable!()
+    }
+
+    async fn fail_answer(_id: &str) -> laravel::Result<bool> {
+        unreachable!()
+    }
+
+    async fn is_answering(_context: ContextRef<'_>) -> laravel::Result<bool> {
+        Ok(false)
     }
 
     async fn latest(context: ContextRef<'_>) -> laravel::Result<Option<String>> {
@@ -401,4 +428,118 @@ async fn two_panels_at_one_path_keep_a_thread_each(app: Application) {
             "{host}"
         );
     }
+}
+
+#[model]
+pub struct Dispatch {
+    pub id: i64,
+    pub headline: String,
+    pub memo: String,
+}
+
+pub struct DispatchPolicy;
+
+impl DispatchPolicy {
+    pub fn view_any(_user: &User) -> bool {
+        true
+    }
+
+    pub fn view(_user: &User, _dispatch: &Dispatch) -> bool {
+        true
+    }
+
+    pub fn create(_user: &User) -> bool {
+        true
+    }
+
+    pub fn update(_user: &User, _dispatch: &Dispatch) -> bool {
+        true
+    }
+
+    pub fn delete(_user: &User, _dispatch: &Dispatch) -> bool {
+        true
+    }
+}
+
+/// A resource whose assistant answers from the memo, with the memo in its form as `$memo` shows it.
+macro_rules! dispatches {
+    ($resource:ident, $slug:literal, ($($memo:expr)?) $(, $ai:expr)?) => {
+        #[halogen::resource(model = Dispatch, policy = DispatchPolicy, user = User, slug = $slug, discussions)]
+        impl halogen::ResourceHooks for $resource {
+            fn form(form: Form<Dispatch>) -> Form<Dispatch> {
+                form.components((TextInput::new(Dispatch::headline).required(), $($memo,)?))
+            }
+
+            fn table(table: Table<Dispatch>) -> Table<Dispatch> {
+                table.columns((TextColumn::new(Dispatch::headline),))
+            }
+
+            fn ai() -> AiAccess<Self> {
+                AiAccess::read()$(.without_fields([$ai]))?.discussion_fields((Dispatch::headline, Dispatch::memo))
+            }
+        }
+    };
+}
+
+dispatches!(ShownResource, "shown", (Textarea::new(Dispatch::memo).required()));
+dispatches!(MissingResource, "missing", ());
+dispatches!(HiddenResource, "hidden", (Hidden::new(Dispatch::memo)));
+dispatches!(
+    NewResource,
+    "new",
+    (Textarea::new(Dispatch::memo).hidden_on(Operation::Edit))
+);
+dispatches!(
+    RuledResource,
+    "ruled",
+    (Textarea::new(Dispatch::memo).visible_when(field(Dispatch::headline).eq("Late")))
+);
+dispatches!(SecretResource, "secret", (TextInput::new(Dispatch::memo).password()));
+dispatches!(
+    WithheldResource,
+    "withheld",
+    (Textarea::new(Dispatch::memo).required()),
+    Dispatch::memo
+);
+
+#[test]
+fn the_assistant_answers_from_fields_that_every_reader_sees() {
+    let panel = Panel::new(any_user::<User>)
+        .renderer::<Fixture>()
+        .database_notifications::<Inbox>()
+        .discussions::<Messages>()
+        .resource::<ShownResource>()
+        .resource::<MissingResource>()
+        .resource::<HiddenResource>()
+        .resource::<NewResource>()
+        .resource::<RuledResource>()
+        .resource::<SecretResource>()
+        .resource::<WithheldResource>();
+    let report = support::boot_report(&panel);
+    let unseen = "and the View page doesn't show it to those who read the discussion there";
+    for (slug, problem) in [
+        ("missing", unseen),
+        ("hidden", unseen),
+        (
+            "new",
+            "and the edit page doesn't show it to those who read the discussion there",
+        ),
+        (
+            "ruled",
+            "and a rule hides it from some of those who read the discussion: drop the rule, or the name",
+        ),
+        (
+            "secret",
+            "which takes no file, no password, no list of items and no related record",
+        ),
+        ("withheld", "and in `without_fields`: keep one of the two"),
+    ] {
+        let problem = format!("the resource `{slug}` names `memo` in `discussion_fields`, {problem}");
+        assert!(report.contains(&problem), "{problem}\n\n{report}");
+    }
+    assert!(!report.contains("the resource `shown` names"), "{report}");
+    assert!(
+        report.contains("its `shown` resource lets people ask an assistant that the panel lacks"),
+        "{report}"
+    );
 }

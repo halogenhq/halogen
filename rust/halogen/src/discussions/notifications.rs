@@ -7,9 +7,9 @@ use laravel::queue::{Queueable, job};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
-use super::context;
+use super::answers::{self, AskedQuestion};
+use super::context::{self, Context};
 use super::store::UserDiscussions;
-use crate::PanelUser;
 use crate::database_notifications::NotifiableKey;
 use crate::i18n;
 use crate::mail::{DiscussionEmail, Reader};
@@ -17,6 +17,7 @@ use crate::panel::{AnyPanel, Panels};
 use crate::resource::BoxFuture;
 use crate::schema;
 use crate::workplace::Workplace;
+use crate::{Notification, NotificationAction, PanelUser};
 
 /// The channel of the discussions' notifications. It stores each in the user's database
 /// notifications, as [`Database`](crate::Database) does, once it has checked, as the queue
@@ -112,10 +113,14 @@ impl SendDiscussionEmail {
     }
 }
 
-trait Deliver: Send + Sync {
+pub(super) trait Deliver: Send + Sync {
     fn deliver(&self, user: NotifiableKey, delivery: DiscussionDelivery) -> BoxFuture<'static, ()>;
 
     fn mail(&self, user: NotifiableKey, delivery: DiscussionDelivery) -> BoxFuture<'static, ()>;
+
+    fn answer(&self, user: NotifiableKey, question: AskedQuestion) -> BoxFuture<'static, ()>;
+
+    fn fail_answer(&self, question: AskedQuestion) -> BoxFuture<'static, ()>;
 }
 
 #[derive(Clone)]
@@ -141,7 +146,7 @@ impl PanelDiscussions {
     }
 }
 
-async fn deliverer(name: &str) -> laravel::Result<Arc<dyn Deliver>> {
+pub(super) async fn deliverer(name: &str) -> laravel::Result<Arc<dyn Deliver>> {
     laravel::resolve::<Panels>()
         .await?
         .discussions(name)
@@ -189,6 +194,16 @@ impl<U: PanelUser> Deliver for PanelDelivery<U> {
                 .await?;
             Ok(())
         })
+    }
+
+    fn answer(&self, user: NotifiableKey, question: AskedQuestion) -> BoxFuture<'static, ()> {
+        let panel = Arc::clone(&self.panel);
+        Box::pin(async move { answers::answer(&panel, &user, &question).await })
+    }
+
+    fn fail_answer(&self, question: AskedQuestion) -> BoxFuture<'static, ()> {
+        let panel = Arc::clone(&self.panel);
+        Box::pin(async move { answers::fail(&panel, &question).await })
     }
 }
 
@@ -272,6 +287,46 @@ pub(crate) fn title<U>(panel: &AnyPanel<U>, reason: DiscussionReason, author: &s
     panel.trans(key, &[("name", &author), ("title", &title)])
 }
 
+/// Queues to `users` the notification of the message `body` of `author`, by their name.
+pub(crate) async fn notify<U: PanelUser>(
+    panel: &AnyPanel<U>,
+    author: String,
+    context: &Context,
+    users: Vec<U>,
+    reason: DiscussionReason,
+    body: &str,
+) -> laravel::Result<()> {
+    let Some(discussions) = panel.features.discussions.as_ref().filter(|_| !users.is_empty()) else {
+        return Ok(());
+    };
+    let notification = Notification::new(title(panel, reason, &author, &context.title))
+        .body(excerpt(body))
+        .icon(schema::Icon::MessageCircle)
+        .actions([
+            NotificationAction::new(panel.trans("discussions.notifications.open", &[])).url(context.link(panel)),
+        ]);
+    let delivery = DiscussionDelivery {
+        panel: panel.name(),
+        context_type: context.context_type.clone(),
+        context_key: context.key.clone(),
+        tenant: context.tenant.clone(),
+        reason,
+        author,
+        notification: notification.into(),
+    };
+    (discussions.notify)(users, delivery).await
+}
+
+const EXCERPT: usize = 140;
+
+fn excerpt(body: &str) -> String {
+    let line = body.split_whitespace().collect::<Vec<_>>().join(" ");
+    match line.char_indices().nth(EXCERPT) {
+        Some((end, _)) => format!("{}…", line[..end].trim_end()),
+        None => line,
+    }
+}
+
 fn email(reader: &Reader, notification: &schema::Notification) -> DiscussionEmail {
     let action = notification.actions.first();
     DiscussionEmail {
@@ -284,11 +339,7 @@ fn email(reader: &Reader, notification: &schema::Notification) -> DiscussionEmai
     }
 }
 
-pub(crate) async fn may_read<U: PanelUser>(
-    panel: &AnyPanel<U>,
-    user: &U,
-    context: &context::Context,
-) -> laravel::Result<bool> {
+pub(crate) async fn may_read<U: PanelUser>(panel: &AnyPanel<U>, user: &U, context: &Context) -> laravel::Result<bool> {
     let reach = reachable(
         panel,
         user,
@@ -306,7 +357,7 @@ async fn reachable<U: PanelUser>(
     context_type: &str,
     key: &str,
     tenant: Option<&str>,
-) -> laravel::Result<Option<(context::Context, Option<String>)>> {
+) -> laravel::Result<Option<(Context, Option<String>)>> {
     if !panel.access.rule.check(user).await?.allowed() {
         return Ok(None);
     }
@@ -340,7 +391,6 @@ mod tests {
 
     use super::*;
     use crate::ready::ready;
-    use crate::{Notification, NotificationAction};
 
     fn delivery(url: &str) -> DiscussionDelivery {
         DiscussionDelivery {
@@ -354,6 +404,15 @@ mod tests {
                 .actions([NotificationAction::new("Open").url(url)])
                 .into(),
         }
+    }
+
+    #[test]
+    fn an_excerpt_is_one_line_cut_at_its_length() {
+        assert_eq!(excerpt("Cut the\n\nintro?"), "Cut the intro?");
+        let long = "word ".repeat(60);
+        let cut = excerpt(&long);
+        assert!(cut.ends_with('…'));
+        assert!(cut.chars().count() <= EXCERPT + 1);
     }
 
     #[test]
@@ -421,6 +480,26 @@ mod tests {
 
         async fn delete(_: &str) -> laravel::Result<()> {
             unreachable!("a delivery deletes no message")
+        }
+
+        async fn forget_message(_: &str) -> laravel::Result<()> {
+            unreachable!("a delivery deletes no message")
+        }
+
+        async fn start_answer(_: crate::discussions::NewAnswer) -> laravel::Result<String> {
+            unreachable!("a delivery asks nothing")
+        }
+
+        async fn complete_answer(_: &str, _: String, _: schema::DiscussionAnswerRead) -> laravel::Result<bool> {
+            unreachable!("a delivery answers nothing")
+        }
+
+        async fn fail_answer(_: &str) -> laravel::Result<bool> {
+            unreachable!("a delivery answers nothing")
+        }
+
+        async fn is_answering(_: crate::discussions::ContextRef<'_>) -> laravel::Result<bool> {
+            Ok(false)
         }
 
         async fn latest(_: crate::discussions::ContextRef<'_>) -> laravel::Result<Option<String>> {

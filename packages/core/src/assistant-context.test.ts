@@ -2,12 +2,14 @@ import { describe, expect, it, vi } from 'vitest';
 import {
     contextOffers,
     isShared,
+    draftQuestion,
     offerContext,
     shareContext,
     sharedFormValues,
     sharedPlace,
     subscribeToContextOffers,
     suggestEdits,
+    takeQuestions,
 } from './assistant-context';
 import type { FormField } from './components';
 
@@ -110,5 +112,18 @@ describe("a page's offers", () => {
         expect(mine.suggest).toHaveBeenCalledWith(suggestions);
         expect(other.suggest).not.toHaveBeenCalled();
         for (const stop of withdraw) stop();
+    });
+
+    it('hands a question to the composer, also to one that comes after it', () => {
+        const [first, second] = [vi.fn(), vi.fn()];
+        draftQuestion('Is it ready?');
+        const leave = takeQuestions(first);
+        expect(first).toHaveBeenCalledExactlyOnceWith('Is it ready?');
+        draftQuestion('And the cover?');
+        expect(first).toHaveBeenLastCalledWith('And the cover?');
+        leave();
+        const stop = takeQuestions(second);
+        expect(second).not.toHaveBeenCalled();
+        stop();
     });
 });

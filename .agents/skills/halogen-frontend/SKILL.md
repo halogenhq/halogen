@@ -160,7 +160,7 @@ This skill and its references name React's files and hooks. The others have them
 | `components/table/`, `columns/`, `filters/`, `widgets/`, `relation-managers/` | Lists, dashboards and related records |
 | `components/actions/`, `discussions/` | Actions with their modals, and a record's discussion |
 | `components/assistant/`, `screens/` | The assistant, and the screens that it composes |
-| `components/patterns/`, `components/ui/` | The shared compositions, the side panel among them, and shadcn's registry output, unedited |
+| `components/patterns/`, `components/ui/` | The shared compositions, the side panel among them, and the registry's primitives with Halogen's classes |
 | `hooks/`, `lib/` | Bindings of core, `registry.ts`, `http.ts`, `toast.ts`, `pages.ts`, `page-chunks.ts`, `cn.ts` |
 | `../preview/`, `../stubs/` | The docs' frame, and the source of the generators' templates |
 
@@ -336,7 +336,7 @@ Core and every official plugin maintain two complete locales, English (`en`) and
 
 - **A card has no server.** Each part's data comes with the answer, and a request for anything else fails as a lost network does. A component that asks for more needs a stand-in in `mcp/`, which the config's aliases put in its place, as they do for an editable cell.
 - **`notDrawn`** names the modules that no card has, such as forms and filters. A module that a card's part imports for one of them adds to every card's size, so add it there and compare the size that the build prints.
-- **`@modelcontextprotocol/ext-apps`** is a dependency of core's `mcp-screen` entry alone. No chunk of the panel holds it.
+- **`@modelcontextprotocol/ext-apps`** is a dev dependency of each renderer, whose `mcp/main` hands its `App` to core's `mcp-screen`. Core depends on no SDK of the protocol, and no chunk of the panel holds one.
 - **The client's variables** replace the tokens of `CLIENT_TOKENS`. `tokens.test.ts` holds them to `contrast.json` under Claude's values, and `mcp-screens.spec.ts` of the browser suite draws the card under the extension's own bridge and policy.
 
 ## The bundle

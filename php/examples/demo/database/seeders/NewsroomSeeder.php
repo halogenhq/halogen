@@ -20,6 +20,7 @@ use Halogen\Redirects\Status;
 use Halogen\SavedViews\SavedView;
 use Halogen\Screens\StoredScreen;
 use Illuminate\Database\Seeder;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -193,6 +194,7 @@ final class NewsroomSeeder extends Seeder
         }
         $this->comments(150, collect($published));
         $this->thread(Post::query()->where('title', 'WebAssembly components in practice')->sole(), $editor, $admin);
+        $this->unansweredThread(Post::query()->whereKey(7)->sole(), $editor, $admin);
 
         // Three published posts were retitled once they ran, and the writers' guide became the style guide.
         foreach (array_slice($published, 0, 3) as $post) {
@@ -355,21 +357,40 @@ final class NewsroomSeeder extends Seeder
             [$editor, 7, "Keep the cold starts, readers ask for them every time. @{$admin->name}, shall we cut the intro instead?", [$admin->id]],
             [$admin, 9, 'Cut the intro. The table carries the piece.', []],
         ] as [$author, $hour, $body, $mentions]) {
-            $at = $this->at(-111, $hour);
-            $id = (string) Str::ulid($at);
-            DB::table('halogen_discussion_messages')->insert([
-                'id' => $id,
-                'panel' => '/admin',
-                'context_type' => 'posts',
-                'context_key' => (string) $post->id,
-                'parent_id' => $asked,
-                'user_id' => $author->id,
-                'body' => $body,
-                'mentions' => json_encode($mentions, JSON_THROW_ON_ERROR),
-                'created_at' => $at,
-            ]);
+            $id = $this->message($post, $author, $this->at(-111, $hour), $body, ['parent_id' => $asked, 'mentions' => json_encode($mentions, JSON_THROW_ON_ERROR)]);
             $asked ??= $id;
         }
+    }
+
+    /** Minh asked the assistant while its provider was down, so he alone may have it try again. */
+    private function unansweredThread(Post $post, User $editor, User $admin): void
+    {
+        $this->message($post, $admin, $this->at(-3, 6), 'The intro repeats the headline. Can you cut it before Friday?');
+        $question = $this->message($post, $editor, $this->at(-3, 8), '@Assistant What is still open here?');
+        $this->message($post, $editor, $this->at(-3, 8)->addSecond(), '', ['parent_id' => $question, 'answers_id' => $question, 'answer_status' => 'failed']);
+    }
+
+    /**
+     * @param  array<string, string|null>  $values
+     * @return string Its ID.
+     */
+    private function message(Post $post, User $author, Carbon $at, string $body, array $values = []): string
+    {
+        $id = (string) Str::ulid($at);
+        DB::table('halogen_discussion_messages')->insert([
+            'id' => $id,
+            'panel' => '/admin',
+            'context_type' => 'posts',
+            'context_key' => (string) $post->id,
+            'parent_id' => null,
+            'user_id' => $author->id,
+            'body' => $body,
+            'mentions' => '[]',
+            'created_at' => $at,
+            ...$values,
+        ]);
+
+        return $id;
     }
 
     /** @param list<string> $tags */

@@ -134,6 +134,19 @@ impl<R: ModelResource> AiAccess<R> {
         self
     }
 
+    /// Lets everyone who may post in a record's discussion ask the assistant there, which reads the
+    /// discussion's messages and `columns` of the record, and nothing else:
+    /// `discussion_fields((Post::title, Post::excerpt))`, or `discussion_fields(())` for the messages
+    /// alone.
+    ///
+    /// Every reader of the discussion reads the answer, so each page with the discussion shows them the
+    /// columns: one that a page leaves out, or that a rule hides from some readers, fails the panel's boot.
+    #[must_use]
+    pub fn discussion_fields(mut self, columns: impl IntoModelColumns<R::Model>) -> Self {
+        self.exposure.discussion_fields = Some(columns.into_names());
+        self
+    }
+
     /// What the resource is for, which tells the model when to reach for it.
     #[must_use]
     pub fn description(mut self, description: impl Into<String>) -> Self {

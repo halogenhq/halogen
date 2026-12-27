@@ -8,12 +8,13 @@ import {
     readMcpDocument,
 } from '@halogenhq/core/mcp-screen';
 import { createInertiaApp, type ResolvedComponent } from '@inertiajs/svelte';
+import { App } from '@modelcontextprotocol/ext-apps';
 import { mount } from 'svelte';
 import { providePanel } from '@/lib/panel-context.svelte';
 import McpScreenCard from '@/components/screens/mcp-screen.svelte';
 
 const served = readMcpDocument();
-const client = connectToMcpClient(served);
+const client = connectToMcpClient(App, served);
 const answer = await client.answer;
 
 if (answer.status === 'failed') {

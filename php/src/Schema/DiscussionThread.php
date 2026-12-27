@@ -11,6 +11,7 @@ final readonly class DiscussionThread extends WireObject
     public function __construct(
         public array $messages,
         public int $unread,
+        public DiscussionAssistant|Absent $assistant = Absent::Property,
         public string|Absent $before = Absent::Property,
         public bool|Absent $canPost = Absent::Property,
     ) {}

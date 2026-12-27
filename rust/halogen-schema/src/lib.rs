@@ -73,7 +73,8 @@ pub use assistant::*;
 pub use color::Color;
 pub use components::*;
 pub use discussion::{
-    Discussion, DiscussionMessage, DiscussionMessageWrite, DiscussionPosted, DiscussionThread, DiscussionUser,
+    Discussion, DiscussionAnswer, DiscussionAnswerRead, DiscussionAnswerStatus, DiscussionAssistant, DiscussionMessage,
+    DiscussionMessageWrite, DiscussionPosted, DiscussionThread, DiscussionUser,
 };
 pub use expr::{Expr, Operand, in_locale};
 pub use filter::*;

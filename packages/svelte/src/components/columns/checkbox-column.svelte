@@ -18,5 +18,6 @@
         disabled={cell.disabled}
         aria-label={column.label}
         aria-invalid={!!cell.error}
+        class="transition-none"
     />
 </CellControl>

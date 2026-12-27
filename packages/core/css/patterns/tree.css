@@ -6,10 +6,7 @@
 @utility tree-cell {
     --tree-step: 1.5rem;
 
-    display: flex;
-    align-items: center;
-    gap: --spacing(1);
-    padding-inline-start: calc(var(--tree-level) * var(--tree-step));
+    @apply flex items-center gap-1 ps-[calc(var(--tree-level)*var(--tree-step))];
 
     @media (width < 40rem) {
         --tree-step: 1rem;
@@ -23,58 +20,36 @@
 @utility tree-row {
     /* Over the pinned cells, which cover an outline of the row. */
     &[data-moving]:not([data-drag-preview])::after {
-        content: '';
-        position: absolute;
-        inset: 0;
-        z-index: 3;
-        border: 2px solid var(--color-ring);
-        pointer-events: none;
+        @apply pointer-events-none absolute inset-0 z-3 border-2 border-ring content-[''];
     }
 
     &[data-dragging] > * {
-        opacity: 0.4;
+        @apply opacity-40;
     }
 
     &[data-drag-preview] {
         --cell-padding: --spacing(2);
 
-        display: flex;
-        align-items: center;
-        width: fit-content !important;
-        max-width: calc(100vw - --spacing(8));
-        border: 1px solid var(--color-border) !important;
-        border-radius: var(--radius-lg) !important;
-        box-shadow: var(--shadow-lg);
-        padding-inline-end: --spacing(3) !important;
+        @apply flex w-fit! max-w-[calc(100vw---spacing(8))] items-center rounded-lg! border! border-border! pe-3! shadow-lg;
     }
 
     &[data-drag-preview] > :not(:first-child, :has([data-tree-cell])) {
-        display: none;
+        @apply hidden;
     }
 
     &[data-drag-preview] > * {
-        border: 0;
-        background: none;
-        position: static;
+        @apply static border-0 bg-transparent bg-none;
     }
 
     &[data-drag-preview] [data-tree-cell] {
-        padding-inline-start: 0;
+        @apply ps-0;
     }
 
     &[data-drag-preview] [data-tree-toggle] {
-        display: none;
+        @apply hidden;
     }
 
     &[data-drag-count]::after {
-        content: attr(data-drag-count);
-        min-width: --spacing(5);
-        border-radius: calc(infinity * 1px);
-        background: var(--color-primary);
-        padding-inline: --spacing(1.5);
-        color: var(--color-primary-foreground);
-        font-size: var(--text-xs);
-        line-height: --spacing(5);
-        text-align: center;
+        @apply min-w-5 rounded-full bg-primary px-1.5 text-center text-xs/5 text-primary-foreground content-[attr(data-drag-count)];
     }
 }

@@ -105,6 +105,12 @@ final class Shown
         }
     }
 
+    /** Whether some users or some records don't show it. */
+    public function isConditional(): bool
+    {
+        return $this->abilities !== [] || $this->conditions !== [] || $this->visibleWhen !== null || $this->hiddenWhen !== null;
+    }
+
     public function toSchema(): Visibility
     {
         return new Visibility($this->hiddenOn ?: Absent::Property, $this->hiddenWhen ?? Absent::Property, $this->visibleWhen ?? Absent::Property);

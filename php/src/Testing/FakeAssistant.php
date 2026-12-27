@@ -38,7 +38,7 @@ final class FakeAssistant extends ProviderSource implements StepTextGateway
     /** @var list<Reply> */
     private array $script;
 
-    /** @var list<array{instructions: string, messages: list<Message>, tools: list<string>, text: string}> */
+    /** @var list<array{instructions: string, messages: list<Message>, tools: list<string>, text: string, maxTokens: int|null}> */
     private array $sent = [];
 
     private int $calls = 0;
@@ -83,11 +83,31 @@ final class FakeAssistant extends ProviderSource implements StepTextGateway
         return $this;
     }
 
+    /** @param int|null $tokens How long the last step let the answer get, or null for the provider's own limit. */
+    public function assertLimited(?int $tokens): self
+    {
+        Assert::assertSame($tokens, array_last($this->sent)['maxTokens'] ?? null);
+
+        return $this;
+    }
+
     public function assertSteps(int $count): self
     {
         Assert::assertCount($count, $this->sent, 'The assistant asked the provider for another number of steps.');
 
         return $this;
+    }
+
+    /**
+     * What each step sent to the provider.
+     *
+     * @internal
+     *
+     * @return list<array{instructions: string, messages: list<string|null>}>
+     */
+    public function sent(): array
+    {
+        return array_map(fn (array $sent): array => ['instructions' => $sent['instructions'], 'messages' => array_map(fn (Message $message): ?string => $message->content, $sent['messages'])], $this->sent);
     }
 
     /** @internal */
@@ -117,6 +137,7 @@ final class FakeAssistant extends ProviderSource implements StepTextGateway
             'messages' => $messages,
             'tools' => array_values(array_map(fn ($tool): string => $tool instanceof ModelTool ? $tool->name() : '', $tools)),
             'text' => $instructions."\n".json_encode(array_map(fn (Message $message): array => (array) $message, $messages), JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE),
+            'maxTokens' => $options?->maxTokens,
         ];
         $reply = array_shift($this->script);
         if ($reply === null) {

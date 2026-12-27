@@ -77,6 +77,12 @@ impl<M, C: ModelColumn<M>> IntoModelColumns<M> for Vec<C> {
     }
 }
 
+impl<M> IntoModelColumns<M> for () {
+    fn into_names(self) -> Vec<&'static str> {
+        Vec::new()
+    }
+}
+
 macro_rules! tuple_columns {
     ($($c:ident),+) => {
         impl<M, $($c: ModelColumn<M>),+> IntoModelColumns<M> for ($($c,)+) {

@@ -13,9 +13,10 @@ Number fields are the documented exception to UI SDK's Number Input, which rever
 
 ## Registry primitives
 
-In React, `components/ui/` is what `npx shadcn@<pinned>` writes for the base in `components.json`. In Vue and Svelte it is the same primitives over their UI SDK package, a folder for each, with React's classes and slots. Nobody edits React's, and the formatter and the linter skip it.
+In React, `components/ui/` is what `npx shadcn@<pinned>` writes for the base in `components.json`, with Halogen's classes in place of the few that don't suit every use. In Vue and Svelte it is the same primitives over their UI SDK package, a folder for each, with React's classes and slots. The formatter and the linter skip React's, which keeps the CLI's own layout.
 
-- Compose around a primitive in the component that uses it, or in `components/patterns/` when two do, with its CSS in core's `css/patterns/`.
+- Edit a primitive's class when every use of it needs the change, in the three renderers at once. Its structure and its props stay the registry's.
+- For one use, compose around a primitive in the component that uses it, or in `components/patterns/` when two do, with its CSS in core's `css/patterns/`.
 - Import a UI SDK part directly when the registry has none, as the image cropper's, the date parts', the OTP input's, the Trigger Menu's and the File Input's.
 - The registry's primitives import `cn` from its package, which the builds alias to `@/lib/cn`. So a class with one of the preset's names replaces the primitive's own when it passes through `className`.
 
@@ -45,6 +46,6 @@ Follow the skill's `references/report-a-bug.md`: reproduce it with UI SDK's part
 1. Read the releases since the pin, and the Gaps and workarounds that they close.
 2. Pin the same exact `@ui-sdk/core` in `packages/core` and every renderer, and the matching `@ui-sdk/react`, `@ui-sdk/vue` and `@ui-sdk/svelte`. Run `npm install`, which links the new skill.
 3. Read the skill again, and the pages of the parts that changed.
-4. Raise shadcn in core's manifest. Run its `add --diff`, then write the primitives again with `--overwrite`, unchanged. Carry the difference into Vue's and Svelte's.
+4. Raise shadcn in core's manifest. Run its `add --diff` and take what it changes into React's primitives, keeping Halogen's classes, which `git log -p` on `components/ui/` shows. Carry the same into Vue's and Svelte's.
 5. Adapt the callers through the public API, and delete each workaround with its test, its boot check and its entry in the Gaps.
 6. Check Number Input again against what Halogen needs.

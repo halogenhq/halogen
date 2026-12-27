@@ -477,6 +477,25 @@ describe('a card in an AI client', () => {
         expect((await axe.run(container, { rules: { region: { enabled: false } } })).violations).toEqual([]);
     });
 
+    it("says a table's range beside its heading, once", async () => {
+        answers['0'] = () => ({ type: 'table', table: still });
+        answers['1'] = () => ({ type: 'stats', stats: { stats: [{ label: 'Waiting', value: 3 }] } });
+        const parts = [{ type: 'table' as const, heading: 'No reviewer', dataUrl: '0' }];
+        const stats = { type: 'stats' as const, dataUrl: '1' };
+        const several: McpScreen = {
+            ...answer,
+            screen: { ...answer.screen, parts: [...parts, stats] },
+            data: { ...answer.data, '1': { type: 'stats', stats: { stats: [] } } },
+        };
+        for (const shown of [several, { ...answer, screen: { ...answer.screen, parts } }]) {
+            const { unmount } = render(<McpScreenCard answer={shown} isStale={false} />);
+            const heading = await screen.findByRole('heading', { name: 'No reviewer' });
+            expect(heading.parentElement!.parentElement!.textContent).toBe('No reviewer1 to 2 of 3');
+            expect(screen.getAllByText('1 to 2 of 3')).toHaveLength(1);
+            unmount();
+        }
+    });
+
     it('of another build shows the way to the panel alone', () => {
         render(<McpScreenCard answer={answer} isStale />);
         expect(screen.queryByText('Rust in production')).toBeNull();

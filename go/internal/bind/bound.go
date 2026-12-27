@@ -176,6 +176,8 @@ type Input struct {
 	NeedsValue bool
 	// HiddenOn lists the operations whose pages don't show the field.
 	HiddenOn []schema.Operation
+	// Hidden is whether no page shows the field, a form.Hidden.
+	Hidden bool
 	// Unwritten lists the operations on which the field is hidden or
 	// disabled, so that a request never writes it there, whatever value it
 	// carries.

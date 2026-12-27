@@ -260,7 +260,7 @@ export function SelectPageCheckbox() {
                     checked={page === 'some' ? 'indeterminate' : page === 'all'}
                     onCheckedChange={(next) => selection.togglePage(next === true)}
                     className={cn(
-                        'relative flex size-4 shrink-0 items-center justify-center rounded-[4px] border border-input transition-colors outline-none after:absolute after:-inset-x-3 after:-inset-y-2 focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50',
+                        'relative flex size-4 shrink-0 items-center justify-center rounded-[4px] border border-input outline-none after:absolute after:-inset-x-3 after:-inset-y-2 focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50',
                         'data-checked:border-primary data-checked:bg-primary data-checked:text-primary-foreground data-indeterminate:border-primary data-indeterminate:bg-primary data-indeterminate:text-primary-foreground dark:data-checked:bg-primary dark:data-indeterminate:bg-primary',
                     )}
                 >
@@ -291,7 +291,7 @@ export function SelectRowCheckbox() {
                     aria-label={t('table.selection.select_record', { title })}
                     checked={checked}
                     onCheckedChange={(next, details) => selectRow(key, next === true, isShiftEvent(details.event))}
-                    className="print:hidden"
+                    className="transition-none print:hidden"
                 />
             )}
         </WithSnapshot>

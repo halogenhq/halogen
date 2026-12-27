@@ -215,6 +215,10 @@ The user opens **Conversations** at the top of the assistant to see their earlie
 
 The menu beside each conversation has **Rename** and **Delete**. Deleting asks the user first, and can't be undone.
 
+### Asking in a discussion
+
+If a record has a [discussion](../panels/collaboration.md#discussions), your team may mention the assistant there, and everyone who can open the record reads the answer. You choose [which columns it reads](../panels/collaboration.md#assistant).
+
 ### Approving changes
 
 The assistant never writes by itself. It shows what it wants to do, with the values or records involved, and waits for the user to choose **Approve** or **Decline**. If there are several proposals, the user may answer each one or use **Approve all** and **Decline all**. The assistant goes on once all of them have an answer.
@@ -268,6 +272,8 @@ Each method replaces a default:
 - :rust[`retention`]:go[`Retention`]:php[`retention`] sets how long a conversation is kept after its last message. The default is 90 days, and the `halogen:prune` command deletes the old ones.
 
 A user who reaches a limit is told so and may ask again later. The request gets the status `429`, with the seconds to wait in `Retry-After`.
+
+Questions in a [discussion](../panels/collaboration.md#assistant) count toward these limits too.
 
 The daily budget counts the tokens that your provider reports, in every panel and tenant together. It starts again at midnight in the panel's time zone, and deleting a conversation doesn't give tokens back. A budget of zero isn't allowed. To let users spend as much as they like, use :rust[`without_daily_token_budget`]:go[`WithoutDailyTokenBudget`]:php[`withoutDailyTokenBudget`].
 

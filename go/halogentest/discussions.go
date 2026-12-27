@@ -16,6 +16,7 @@ import (
 	"go.laravel.com/mail"
 	"go.laravel.com/mailtest"
 	"go.laravel.com/notificationtest"
+	"go.laravel.com/queuetest"
 	"go.laravel.com/webtest"
 
 	"halogenhq.dev/halogen"
@@ -31,6 +32,7 @@ type MessageInput struct {
 	body     string
 	parentID *string
 	mentions []any
+	asks     bool
 }
 
 // NewMessageInput returns a message whose body is the Markdown body.
@@ -65,8 +67,22 @@ func (m *MessageInput) MentionKey(key any) *MessageInput {
 	return m
 }
 
+// AsksAssistant has the assistant answer the message, as the picker's
+// Assistant does. AssertAssistantAsked checks the job that answers it, and
+// AssistantFake.On has a browser's panel answer with a fake provider.
+func (m *MessageInput) AsksAssistant() *MessageInput {
+	m.asks = true
+
+	return m
+}
+
 func (m *MessageInput) json() map[string]any {
-	return map[string]any{"body": m.body, "parentId": m.parentID, "mentions": m.mentions}
+	message := map[string]any{"body": m.body, "parentId": m.parentID, "mentions": m.mentions}
+	if m.asks {
+		message["asksAssistant"] = true
+	}
+
+	return message
 }
 
 // Discussion reads the newest page of the discussion of the record whose
@@ -81,6 +97,41 @@ func Discussion(browser *webtest.Client, record string) *webtest.Response {
 // notified nobody in its unnotified.
 func PostMessage(browser *webtest.Client, record string, message *MessageInput) *webtest.Response {
 	return browser.PostJSON(record+"/discussion", message.json())
+}
+
+// AskAgain has the assistant try again in the discussion of the record
+// whose page is at record, where its answer whose ID is answer failed, which
+// answers a DiscussionPosted.
+func AskAgain(browser *webtest.Client, record, answer string) *webtest.Response {
+	return browser.PostJSON(record+"/discussion/"+answer+"/answer", nil)
+}
+
+// AssertAssistantAsked fails t unless user asked the assistant in the
+// discussion of the record of the resource slug whose primary key is key,
+// through Laravel's queue fake:
+//
+//	queue := queuetest.New(client)
+//	question := halogentest.NewMessageInput("@Assistant what is still open?").AsksAssistant()
+//	halogentest.PostMessage(editor, "/admin/forge/posts/5", question).AssertCreated()
+//	halogentest.AssertAssistantAsked(t, queue, "posts", 5, user)
+func AssertAssistantAsked[U auth.Authenticatable](t testing.TB, fake *queuetest.Fake, slug string, key any, user *U) {
+	t.Helper()
+	var asked []string
+	for _, pushed := range fake.Pushed[halogen.AnswerDiscussion[U]]() {
+		resource, record := pushed.Job.Record()
+		if resource == slug && record == keyString(key) && pushed.Job.User == (*user).AuthIdentifier() {
+			return
+		}
+		asked = append(asked, "user "+pushed.Job.User+" on the "+resource+" record "+record)
+	}
+	t.Errorf("user %s didn't ask the assistant in the discussion of the %s record %v; those who asked: %s", (*user).AuthIdentifier(), slug, key, notificationsListed(asked))
+}
+
+// AssertAssistantNotAsked fails t when a user of the type U asked the
+// assistant in a discussion.
+func AssertAssistantNotAsked[U auth.Authenticatable](t testing.TB, fake *queuetest.Fake) {
+	t.Helper()
+	fake.AssertNotPushed[halogen.AnswerDiscussion[U]]()
 }
 
 // PageDiscussion reads the newest page of the discussion of the page at
