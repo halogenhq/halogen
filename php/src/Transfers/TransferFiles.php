@@ -74,7 +74,9 @@ final readonly class TransferFiles
         $oldest = Date::now()->subDays($panel->exportsRetention)->getTimestamp();
         $files = (new FileStorage($disk))->disk();
         $stale = array_filter($files->allFiles(Origin::directoryOf($panel->id)), fn (string $path): bool => $files->lastModified($path) <= $oldest);
-        $files->delete(array_values($stale));
+        if (! $files->delete(array_values($stale))) {
+            throw new RuntimeException("The disk [{$disk}] kept files of exports and imports that are past their time.");
+        }
 
         return count($stale);
     }
