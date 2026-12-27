@@ -69,7 +69,7 @@ The files are saved in the order they appear, so your store may use the first ph
 
 ::include[../../php/examples/shop/docs/forms/file-upload.php#forms/file-upload/reorderable]{meta='title="app/Admin/ProductResource.php"'}
 
-Each file gets a handle to drag it by, and buttons that move it up or down. The handles also work from the keyboard. Press Space to pick up a file, move it with the arrow keys and press Space again.
+Each file gets a handle to drag it by, and buttons that move it up or down. In a [grid](#panel_layout), the buttons move a picture back or forward. The handles also work from the keyboard. Press Space to pick up a file, move it with the arrow keys and press Space again.
 
 You may leave out the buttons using :rust[`without_reordering_buttons`]:go[`WithoutReorderingButtons`]:php[`withoutReorderingButtons`]. Some people can't drag, so only do this if the order hardly matters:
 

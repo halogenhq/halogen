@@ -909,7 +909,7 @@ export function runTable({ mount }: TableOptions): void {
                 await warned('Dropped Rust in production at position 2 of 3');
                 await waitFor(() => expect(visits).toHaveLength(1));
                 expect([visits[0].method, visits[0].path]).toEqual(['post', '/admin/posts/reorderings']);
-                expect(visits[0].data).toMatchObject({ keys: ['2', '1', '3'] });
+                expect(visits[0].data).toMatchObject({ keys: ['2', '1', '3'], key: '1' });
                 await push('Open actions for Async traits');
                 expect((await get('menuitem', 'Move up')).getAttribute('aria-disabled')).toBe('true');
                 await scene.audit();

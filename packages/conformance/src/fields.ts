@@ -832,6 +832,21 @@ export function runFields({ mount }: FieldsOptions): void {
                 ]);
             });
 
+            it("moves and deletes a row from the menu that a narrow list folds a row's buttons into", async () => {
+                const doors = [
+                    ['door', '2468#'],
+                    ['wifi', 'forge-guest'],
+                ];
+                await form.field({ ...pairs, reorderable: true }, doors);
+                await click(await get('button', 'Open actions for wifi'));
+                expect((await get('menuitem', 'Move down')).getAttribute('aria-disabled')).toBe('true');
+                await click(await get('menuitem', 'Move up'));
+                expect(await form.written()).toEqual([doors[1], doors[0]]);
+                await click(await get('button', 'Open actions for door'));
+                await click(await get('menuitem', 'Delete row'));
+                expect(await form.written()).toEqual([doors[1]]);
+            });
+
             it('offers no handle on a map, whose keys keep no order, nor on a locked list', async () => {
                 await form.field(pairs, { door: '2468#' });
                 await labelled('Key 1');

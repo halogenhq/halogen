@@ -20,7 +20,7 @@ In `packages/react/src/components/table/`, which Vue and Svelte [follow name by 
 | `list-toolbar.tsx`, `list-search.tsx`, `list-layout-switch.tsx`, `display-popover.tsx`, `list-frame.tsx` | The searches and the bar, the switch between rows, a board and a calendar, the Display panel, what stands around the list |
 | `saved-views-menu.tsx` | The view that the list is in, at the end of the tabs or the toolbar, and under Display on a phone |
 | `data-table-bulk-bar.tsx` | The selection's bar, with the bulk actions, which loads with the first selection |
-| `reorder-controls.tsx`, `data-table-reorder.tsx`, `row-moves-menu.tsx` | Reorder's button and column head, and the rows that move, which load once the user reorders |
+| `reorder-controls.tsx`, `data-table-reorder.tsx`, `fields/moves-menu.tsx` | Reorder's button and column head, the rows that move, which load once the user reorders, and a row's menu of moves, which a pair of a narrow form has too |
 
 What these decide of their data is in core's `./table`:
 

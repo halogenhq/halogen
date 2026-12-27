@@ -99,7 +99,7 @@ These four methods only change the form. The server still accepts other keys and
 
 A JSON object doesn't keep the order of its keys. If the order matters, save the pairs as a list. :rust[Give the column the type `Json<Vec<(String, String)>>`.]:go[Give the field the type `db.JSON[[][2]string]`.]:php[Call the `reorderable` method, and the column holds a list such as `[["Monday", "9 to 5"]]`.]
 
-Your team may then drag the rows by their handles, press the buttons that move a row up or down, or move it from the keyboard with Space and the arrow keys:
+Your team may then drag the rows by their handles, press the buttons that move a row up or down, or move it from the keyboard with Space and the arrow keys. On a narrow screen, the buttons of a row are in its menu:
 
 ::include[../../rust/examples/shop/docs/forms-rich-fields/src/tags_input/key_value.rs#forms/tags-input/key-value-support-hours]{meta='title="src/admin/pages/settings.rs" preview="Support hours in order, with a handle and two arrow buttons on each row."'}
 

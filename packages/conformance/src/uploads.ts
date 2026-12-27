@@ -151,6 +151,11 @@ export function runUploads({ mount }: UploadsOptions): void {
             expect(await form.written()).toEqual(['b.pdf', 'a.pdf']);
             await form.clear();
 
+            await form.field({ ...gallery, panelLayout: 'grid' }, ['a.pdf', 'b.pdf']);
+            await click(await get('button', 'Move b.pdf back'));
+            expect(await form.written()).toEqual(['b.pdf', 'a.pdf']);
+            await form.clear();
+
             await form.field({ ...gallery, readOnly: true }, ['a.pdf']);
             await find({ text: 'a.pdf' });
             expect(screen.queryByRole('button', { name: /a\.pdf/ })).toBeNull();
