@@ -1,4 +1,3 @@
-use std::any::TypeId;
 use std::sync::Arc;
 use std::{iter, ptr};
 
@@ -14,6 +13,7 @@ use crate::form::{Field, FieldAccess, FormSpec, json_schema, save_buttons_proble
 use crate::macro_support::{
     FormActionEntry, create_access, fill_access, form_access, form_for, record_form_access, resource_table, table_for,
 };
+use crate::model_type::ModelType;
 use crate::panel::AbilityList;
 use crate::records::{ExposedActions, ExposedSchema, exposed_schema};
 use crate::relation_manager::RelationManager;
@@ -184,7 +184,7 @@ impl<U: PanelUser> ResourceSchema<U> for DeclaredResource<'_, U> {
         })
     }
 
-    fn relationships(&self) -> Vec<(&'static str, TypeId)> {
+    fn relationships(&self) -> Vec<(&'static str, ModelType)> {
         self.parts.facts.relationships.clone()
     }
 
@@ -197,7 +197,7 @@ impl<U: PanelUser> ResourceSchema<U> for DeclaredResource<'_, U> {
             .collect()
     }
 
-    fn entry_relations(&self) -> Vec<(&'static str, TypeId)> {
+    fn entry_relations(&self) -> Vec<(&'static str, ModelType)> {
         self.parts.facts.entry_relations.clone()
     }
 
@@ -205,7 +205,7 @@ impl<U: PanelUser> ResourceSchema<U> for DeclaredResource<'_, U> {
         self.parts.model.map_or_else(Vec::new, ModelFacts::foreign_keys)
     }
 
-    fn related_links(&self) -> Vec<(&'static str, TypeId)> {
+    fn related_links(&self) -> Vec<(&'static str, ModelType)> {
         match self.parts.model {
             Some(model) => related_links(self.table(), model),
             None => Vec::new(),
@@ -389,7 +389,7 @@ impl<U: PanelUser> ResourceSchema<U> for DeclaredResource<'_, U> {
         self.table().for_access(&answer.access).unread_filters(query)
     }
 
-    fn filter_models(&self) -> Vec<(&'static str, TypeId)> {
+    fn filter_models(&self) -> Vec<(&'static str, ModelType)> {
         self.table().filter_models()
     }
 

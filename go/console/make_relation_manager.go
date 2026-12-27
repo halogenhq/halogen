@@ -73,14 +73,21 @@ func (m *makeRelationManagerCommand) Run(ctx context.Context, c *console.Console
 	if err != nil {
 		return err
 	}
-	manager, err := newRelationManager(ctx, models, owner, relation, m.generate)
+	panel, err := readResources(base, m.dir)
 	if err != nil {
 		return err
+	}
+	manager, err := newRelationManager(ctx, models, owner, relation, panel, m.generate)
+	if err != nil {
+		return err
+	}
+	if !panel.have(manager.related) {
+		return fmt.Errorf("the panel has no resource of %s, whose policy and scope bound the manager's records: run `%s` first", manager.related, panel.command("halogen-resource", manager.related))
 	}
 	if err := manager.write(c, base, module, m.dir); err != nil {
 		return err
 	}
-	c.Infof("List it with `.RelationManagers(%s())` on the %s resource, beside a resource of the related model in the panel.", manager.function, strings.ToLower(str.Headline(owner)))
+	c.Infof("List it with `.RelationManagers(%s())` on the %s resource.", manager.function, strings.ToLower(str.Headline(owner)))
 
 	return nil
 }
@@ -90,9 +97,10 @@ type relationManagerStub struct {
 	many                     bool
 	owner, relation          string
 	body                     generated
+	panel                    resources
 }
 
-func newRelationManager(ctx context.Context, models map[string]modelStruct, owner, relation string, fill bool) (*relationManagerStub, error) {
+func newRelationManager(ctx context.Context, models map[string]modelStruct, owner, relation string, panel resources, fill bool) (*relationManagerStub, error) {
 	model, ok := models[owner]
 	if !ok {
 		return nil, fmt.Errorf("the models package declares no %s struct", owner)
@@ -115,6 +123,7 @@ func newRelationManager(ctx context.Context, models map[string]modelStruct, owne
 		relation: relation,
 		related:  field.goType,
 		many:     field.isJoined(),
+		panel:    panel,
 		body:     generated{columns: []string{`table.NewTextColumn(&r.ID).Label("ID").Sortable()`}},
 	}
 	// An Order's Items take the name of the OrderItem resource.
@@ -132,7 +141,7 @@ func newRelationManager(ctx context.Context, models map[string]modelStruct, owne
 		if err != nil {
 			return nil, err
 		}
-		manager.body = generate(models, related, table, "r", field.filled()...)
+		manager.body = generate(models, related, table, panel, "r", field.filled()...)
 	}
 
 	return manager, nil
@@ -155,7 +164,7 @@ func (m *relationManagerStub) create(c *console.Console, base string, file draft
 	if err := file.create(base); err != nil {
 		return err
 	}
-	m.body.report(c, m.related)
+	m.body.report(c, m.related, m.panel)
 	c.Successf("Relation manager created at `%s`.", filepath.ToSlash(file.file))
 	if m.title == "" {
 		c.Warnf("%s has no name or title column to show its records by: name one with RecordTitleAttribute before adding an attach or an associate.", m.related)

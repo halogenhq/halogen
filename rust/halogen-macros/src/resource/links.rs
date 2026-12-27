@@ -66,7 +66,7 @@ pub(super) fn links(many: &[ManyRelationship], form: &syn::ImplItemFn) -> Links 
         .iter()
         .zip(many)
         .map(|(name, ManyRelationship { related, .. })| {
-            quote_spanned!(related.span()=> (#name, ::core::any::TypeId::of::<#related>()))
+            quote_spanned!(related.span()=> (#name, ::halogen::macro_support::ModelType::of::<#related>()))
         })
         .collect();
     Links { names, facts, types }

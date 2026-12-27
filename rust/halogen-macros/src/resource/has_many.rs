@@ -384,8 +384,8 @@ pub(super) fn has_many_code(resource: &Ident, user: &syn::Path, repeaters: &[Has
     let items = quote! {
         #(#relates)*
 
-        fn related_type<P, N: 'static>(_: fn(&P) -> ::laravel::db::Builder<N>) -> ::core::any::TypeId {
-            ::core::any::TypeId::of::<N>()
+        fn related_type<P, N: 'static>(_: fn(&P) -> ::laravel::db::Builder<N>) -> ::halogen::macro_support::ModelType {
+            ::halogen::macro_support::ModelType::of::<N>()
         }
 
         /// Decodes an item's value of a column into the column's type, as `take` does a field's.

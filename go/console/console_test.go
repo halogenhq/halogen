@@ -153,7 +153,7 @@ type User struct {
 	for _, column := range []string{"email", "password", "remember_token", "notes", "location"} {
 		columns[column] = db.ColumnInfo{Name: column, Type: "varchar(255)"}
 	}
-	out := generate(read, read["User"], tableInfo{columns: columns, unique: map[string]bool{"email": true}}, "p", "")
+	out := generate(read, read["User"], tableInfo{columns: columns, unique: map[string]bool{"email": true}}, resources{}, "p", "")
 
 	if want := []string{"form.NewTextInput(&p.Email).Email().MaxLength(255).Required().Unique()"}; !reflect.DeepEqual(out.fields, want) {
 		t.Errorf("the form's fields are %v, not %v", out.fields, want)
@@ -311,7 +311,7 @@ func TestEachKindOfColumnTakesItsFieldItsColumnAndItsFilter(t *testing.T) {
 		column.Default = &value
 		ships.columns[name] = column
 	}
-	out := generate(read, read["Ship"], ships, "p", "")
+	out := generate(read, read["Ship"], ships, resources{models: []string{"Port"}}, "p", "")
 
 	if want := []string{
 		`form.NewSelect(&p.PortID).Relationship(&p.Port, &p.Port.Name).Searchable().Required()`,
@@ -359,6 +359,13 @@ func TestEachKindOfColumnTakesItsFieldItsColumnAndItsFilter(t *testing.T) {
 	}; !slices.Equal(out.filters, want) {
 		t.Errorf("the table's filters are\n%s", strings.Join(out.filters, "\n"))
 	}
+	alone := generate(read, read["Ship"], ships, resources{}, "p", "")
+	if alone.fields[0] != "form.NewTextInput(&p.PortID).Required()" || slices.Contains(alone.filters, out.filters[0]) || !slices.Equal(alone.columns, out.columns) {
+		t.Errorf("without a resource of the ports, the form's fields are\n%s\nand the filters\n%s", strings.Join(alone.fields, "\n"), strings.Join(alone.filters, "\n"))
+	}
+	if want := (unlistedKey{"port_id", "Port", "form.NewSelect(&p.PortID).Relationship(&p.Port, &p.Port.Name).Searchable()", out.filters[0]}); len(out.unlisted) != 0 || !slices.Equal(alone.unlisted, []unlistedKey{want}) {
+		t.Errorf("the command names %+v", alone.unlisted)
+	}
 	if want := []skippedColumn{
 		{"location", "the generator writes no field for JSON of the type map[string]any, so add one by hand"},
 		{"crates", "the generator writes no field for a list of Port, so add one by hand, such as a Repeater of its fields"},
@@ -386,18 +393,18 @@ func TestTheRelationManagerStubRendersGoForEachRelation(t *testing.T) {
 			"ToolbarActions(action.NewDetachBulkAction())",
 		},
 	} {
-		manager, err := newRelationManager(t.Context(), read, "Ship", relation, false)
+		manager, err := newRelationManager(t.Context(), read, "Ship", relation, resources{}, false)
 		if err != nil {
 			t.Fatal(err)
 		}
 		assertRenders(t, manager, want...)
 	}
 
-	crew, err := newRelationManager(t.Context(), read, "Ship", "Crew", false)
+	crew, err := newRelationManager(t.Context(), read, "Ship", "Crew", resources{}, false)
 	if err != nil {
 		t.Fatal(err)
 	}
-	crew.body = generate(read, read["Crew"], tableOf(read["Crew"], nil), "r", "ship_id")
+	crew.body = generate(read, read["Crew"], tableOf(read["Crew"], nil), resources{}, "r", "ship_id")
 	source := assertRenders(t, crew,
 		"form.NewTextInput(&r.Rank).Required(),",
 		"table.NewTextColumn(&r.Rank).Numeric(0).Sortable(),",
@@ -412,7 +419,7 @@ func TestTheRelationManagerStubRendersGoForEachRelation(t *testing.T) {
 	if source := assertRenders(t, crew, "RecordActions(action.NewEditAction(), action.NewDetachAction())"); strings.Contains(source, "NewAttachAction") {
 		t.Errorf("the manager attaches records that it can't show:\n%s", source)
 	}
-	if _, err := newRelationManager(t.Context(), read, "Ship", "Port", false); err == nil || !strings.Contains(err.Error(), "isn't a relation whose records a manager lists") {
+	if _, err := newRelationManager(t.Context(), read, "Ship", "Port", resources{}, false); err == nil || !strings.Contains(err.Error(), "isn't a relation whose records a manager lists") {
 		t.Errorf("a belongs_to manager is %v", err)
 	}
 }
@@ -420,20 +427,20 @@ func TestTheRelationManagerStubRendersGoForEachRelation(t *testing.T) {
 func TestAManagerOfAMorphManyOrAThroughLeavesWhatItsRelationFillsToIt(t *testing.T) {
 	read := readShip(t)
 
-	entries, err := newRelationManager(t.Context(), read, "Ship", "Entries", false)
+	entries, err := newRelationManager(t.Context(), read, "Ship", "Entries", resources{}, false)
 	if err != nil {
 		t.Fatal(err)
 	}
 	fields := read["Ship"].fields
 	filled := fields[slices.IndexFunc(fields, func(f modelField) bool { return f.name == "Entries" })].filled()
-	entries.body = generate(read, read["Entry"], tableOf(read["Entry"], nil), "r", filled...)
+	entries.body = generate(read, read["Entry"], tableOf(read["Entry"], nil), resources{}, "r", filled...)
 	source := assertRenders(t, entries, "form.NewTextInput(&r.Note)", "RecordActions(action.NewEditAction(), action.NewDeleteAction())")
 	if strings.Contains(source, "Loggable") {
 		t.Errorf("the manager writes the morph that its relation fills in:\n%s", source)
 	}
 
 	// The cargo reached through the crew comes with no create of its own.
-	cargo, err := newRelationManager(t.Context(), read, "Ship", "Cargo", false)
+	cargo, err := newRelationManager(t.Context(), read, "Ship", "Cargo", resources{}, false)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -441,7 +448,7 @@ func TestAManagerOfAMorphManyOrAThroughLeavesWhatItsRelationFillsToIt(t *testing
 		t.Errorf("a through manager creates:\n%s", source)
 	}
 
-	pennants, err := newRelationManager(t.Context(), read, "Ship", "Pennants", false)
+	pennants, err := newRelationManager(t.Context(), read, "Ship", "Pennants", resources{}, false)
 	if err != nil {
 		t.Fatal(err)
 	}

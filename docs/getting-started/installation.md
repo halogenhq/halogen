@@ -444,7 +444,19 @@ Use an editor with [gopls](https://go.dev/gopls/), such as VS Code with the Go e
 :::
 
 :::php
-[PHPStan](https://phpstan.org) finds these mistakes. Install [Larastan](https://github.com/larastan/larastan) with Composer, and run the installer again if your application has no `phpstan.neon` yet. It writes one that knows Halogen.
+[PHPStan](https://phpstan.org) finds these mistakes. Install [Larastan](https://github.com/larastan/larastan) with Composer, and run the installer again. It writes a `phpstan.neon` that knows Halogen. If your application has one, as Laravel's starter kits do, the installer keeps it and tells you what to add:
+
+```neon title="phpstan.neon"
+includes:
+    - vendor/larastan/larastan/extension.neon
+    - vendor/halogen/halogen/extension.neon
+
+parameters:
+    level: 7
+    parseModelCastsMethod: true
+```
+
+With `phpstan/extension-installer`, PHPStan finds both extensions by itself, so leave them out of `includes`.
 
 - **PhpStorm** finds PHPStan in `vendor/bin`. Its settings are under **PHP**, **Quality Tools**, **PHPStan**.
 - **VS Code** needs an extension that runs PHPStan, such as [phpstan-vscode](https://github.com/SanderRonde/phpstan-vscode).

@@ -72,24 +72,41 @@ func (m *makeResourceCommand) Run(ctx context.Context, c *console.Console) error
 	case !m.all && len(c.Args) == 0:
 		return console.Usagef("name the model, such as make:halogen-resource Post, or pass --all")
 	case !m.all:
-		return m.make(ctx, c, base, c.Args[0], func() (bool, error) { return asksWho(ctx, c, names.LabelsOf(c.Args[0]).Plural) })
+		panel, err := readResources(base, m.dir, c.Args[0])
+		if err != nil {
+			return err
+		}
+
+		return m.make(ctx, c, base, c.Args[0], panel, func() (bool, error) { return asksWho(ctx, c, names.LabelsOf(c.Args[0]).Plural) })
 	}
 	models, err := readModels(filepath.Join(base, "models"))
 	if err != nil {
 		return err
 	}
 	isOpen := sync.OnceValues(func() (bool, error) { return asksWho(ctx, c, "the records") })
-	written := 0
+	var lacking []string
 	for _, name := range slices.Sorted(maps.Keys(models)) {
 		if !isModel(models[name]) || declaresFunction(filepath.Join(base, m.dir), str.Plural(name)) {
 			continue
 		}
-		if err := m.make(ctx, c, base, name, isOpen); err != nil {
+		// A resource that names one that can't be written would stop the panel.
+		if m.generate {
+			if _, err := readTable(ctx, models[name].table); err != nil {
+				return fmt.Errorf("the %s resource: %w", name, err)
+			}
+		}
+		lacking = append(lacking, name)
+	}
+	panel, err := readResources(base, m.dir, lacking...)
+	if err != nil {
+		return err
+	}
+	for _, name := range lacking {
+		if err := m.make(ctx, c, base, name, panel, isOpen); err != nil {
 			return fmt.Errorf("the %s resource: %w", name, err)
 		}
-		written++
 	}
-	if written == 0 {
+	if len(lacking) == 0 {
 		c.Success("Every model has a resource already.")
 	}
 
@@ -110,7 +127,7 @@ func isModel(model modelStruct) bool {
 	return slices.ContainsFunc(model.fields, func(field modelField) bool { return field.name == "ID" })
 }
 
-func (m *makeResourceCommand) make(ctx context.Context, c *console.Console, base, modelName string, asksOpen func() (bool, error)) error {
+func (m *makeResourceCommand) make(ctx context.Context, c *console.Console, base, modelName string, panel resources, asksOpen func() (bool, error)) error {
 	if !token.IsExported(modelName) || !token.IsIdentifier(modelName) {
 		return console.Usagef("%q isn't an exported Go type, such as Post", modelName)
 	}
@@ -152,6 +169,7 @@ func (m *makeResourceCommand) make(ctx context.Context, c *console.Console, base
 	}
 	var body generated
 	var managers []*relationManagerStub
+	var unmanaged []modelField
 	if m.generate {
 		model, ok := models[modelName]
 		if !ok {
@@ -161,12 +179,16 @@ func (m *makeResourceCommand) make(ctx context.Context, c *console.Console, base
 		if err != nil {
 			return err
 		}
-		body = generate(models, model, table, "p")
+		body = generate(models, model, table, panel, "p")
 		for _, field := range model.fields {
 			if !field.isManaged() {
 				continue
 			}
-			manager, err := newRelationManager(ctx, models, modelName, field.name, true)
+			if !panel.have(field.goType) {
+				unmanaged = append(unmanaged, field)
+				continue
+			}
+			manager, err := newRelationManager(ctx, models, modelName, field.name, panel, true)
 			if err != nil {
 				return err
 			}
@@ -222,7 +244,10 @@ func (m *makeResourceCommand) make(ctx context.Context, c *console.Console, base
 			return err
 		}
 	}
-	body.report(c, modelName)
+	body.report(c, modelName, panel)
+	for _, field := range unmanaged {
+		c.Warnf("The panel has no resource of %s, so the resource has no manager of %s. Run `%s`, then `%s`.", field.goType, field.name, panel.command("halogen-resource", field.goType), panel.command("halogen-relation-manager", modelName, field.name))
+	}
 	if err := resource.create(base); err != nil {
 		return err
 	}

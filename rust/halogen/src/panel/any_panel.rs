@@ -17,6 +17,7 @@ use crate::form::{Field, item_form_fields};
 use crate::global_search::SearchText;
 use crate::hash::content_hash;
 use crate::http::middleware::request_user;
+use crate::model_type::ModelType;
 use crate::page::{AnyPage, Page, PanelPage, Registered};
 use crate::plugin::{AssetModule, Stylesheet};
 use crate::records::{ResourceError, UserRecords};
@@ -295,7 +296,8 @@ impl<U> AnyPanel<U> {
             .filter_map(|resource| resource.writes()?.edit_form())
     }
 
-    pub(crate) fn resource_of(&self, model: TypeId) -> Option<&Arc<dyn Resource<U>>> {
+    pub(crate) fn resource_of(&self, model: impl Into<TypeId>) -> Option<&Arc<dyn Resource<U>>> {
+        let model = model.into();
         self.resources
             .iter()
             .find(|resource| resource.identity().model() == model)
@@ -676,7 +678,7 @@ impl<U: PanelUser> AnyPanel<U> {
         self.unnested_resource_of(nested.identity().parent_model()?)
     }
 
-    pub(crate) fn managed_resource_of(&self, model: TypeId) -> Option<RelatedResource<'_, U>> {
+    pub(crate) fn managed_resource_of(&self, model: impl Into<TypeId>) -> Option<RelatedResource<'_, U>> {
         let resource = &**self.resource_of(model)?;
         Some(RelatedResource {
             resource,
@@ -685,7 +687,8 @@ impl<U: PanelUser> AnyPanel<U> {
     }
 
     // Its URLs name no parent record.
-    pub(crate) fn unnested_resource_of(&self, model: TypeId) -> Option<&Arc<dyn Resource<U>>> {
+    pub(crate) fn unnested_resource_of(&self, model: impl Into<TypeId>) -> Option<&Arc<dyn Resource<U>>> {
+        let model = model.into();
         self.resources
             .iter()
             .find(|r| r.identity().model() == model && r.identity().parent_model().is_none())
@@ -706,7 +709,7 @@ impl<U: PanelUser> AnyPanel<U> {
 
     // Whatever the user may see of them: their query scopes bound the records that a write may choose.
     pub(crate) fn related_resources(&self, resource: &dyn Resource<U>) -> Vec<(&'static str, &dyn Resource<U>)> {
-        let items: Vec<(&'static str, TypeId)> = item_form_fields(resource.schema().form_fields())
+        let items: Vec<(&'static str, ModelType)> = item_form_fields(resource.schema().form_fields())
             .into_iter()
             .flat_map(|(_, field)| field.related_models())
             .collect();
@@ -716,10 +719,7 @@ impl<U: PanelUser> AnyPanel<U> {
             .into_iter()
             .chain(morph_models(resource))
             .chain(items)
-            .filter_map(|(field, model)| {
-                let related = self.resources.iter().find(|r| r.identity().model() == model)?;
-                Some((field, &**related))
-            })
+            .filter_map(|(field, model)| Some((field, &**self.resource_of(model)?)))
             .collect()
     }
 
@@ -729,7 +729,7 @@ impl<U: PanelUser> AnyPanel<U> {
             .entry_relations()
             .into_iter()
             .filter_map(|(relation, model)| {
-                let related = self.resources.iter().find(|r| r.identity().model() == model)?;
+                let related = self.resources.iter().find(|r| model == r.identity().model())?;
                 Some((relation, &**related))
             })
             .collect()
@@ -802,7 +802,7 @@ impl<U> AnyPanel<U> {
 }
 
 /// The models that the polymorphic relations of `resource`'s form may hold, by key field.
-pub(crate) fn morph_models<U>(resource: &dyn Resource<U>) -> Vec<(&'static str, TypeId)> {
+pub(crate) fn morph_models<U>(resource: &dyn Resource<U>) -> Vec<(&'static str, ModelType)> {
     let fields = resource.schema().form_fields();
     fields
         .into_iter()
