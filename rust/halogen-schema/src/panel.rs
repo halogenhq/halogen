@@ -128,6 +128,14 @@ pub struct Panel {
     /// answer it, whose runs lead to the confirm page.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub password_confirmation_url: Option<String>,
+    /// After how many seconds without an activity the panel logs a member out. The renderer warns them a
+    /// minute before. Absent on a panel without a limit.
+    pub idle_timeout: Option<u64>,
+    /// Whether the renderer tells the server that the member is active, with `POST {path}/idle` at most
+    /// once a minute: a panel of the application has an `idleTimeout`, this one or another that the same
+    /// login opens.
+    #[serde(default, skip_serializing_if = "components::is_false")]
+    pub reports_activity: bool,
     /// What the sidebar, the command palette and a link back to the home dashboard call it, when it has a
     /// `title` or a `navigation_label` of its own. None for a guest, and for a dashboard named by the
     /// catalog's `pages.dashboard.title`.

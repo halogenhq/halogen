@@ -13,7 +13,7 @@ import type {
     CollaborationUpdated,
 } from './contract.gen';
 import { CARET_AWARENESS, COLLABORATION_UPDATED } from './broadcast-events';
-import { requestJson } from './writes';
+import { isTokenMismatch, requestJson } from './writes';
 
 // Fires again each time the socket reconnects.
 export const SUBSCRIBED = 'pusher:subscription_succeeded';
@@ -264,12 +264,12 @@ export class CollaborationProvider {
     }
 }
 
-// `403` when the user may not join the document, and `404` when it isn't one. The CSRF check's `403`, which its
-// `X-CSRF-Error: token-mismatch` header tells apart, refuses nobody: the session expired, and the sync tries again.
+// `403` when the user may not join the document, and `404` when it isn't one. After the CSRF check's `403` the session
+// expired, and the sync tries again.
 function isRefused(error: unknown): boolean {
     if (!(error instanceof HttpResponseError)) return false;
-    const { status, headers } = error.response;
-    return status === 404 || (status === 403 && headers['x-csrf-error'] !== 'token-mismatch');
+    const { status } = error.response;
+    return status === 404 || (status === 403 && !isTokenMismatch(error));
 }
 
 export function toBase64(bytes: Uint8Array): string {

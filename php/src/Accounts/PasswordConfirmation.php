@@ -95,6 +95,14 @@ final readonly class PasswordConfirmation
         self::record($request, self::LOGGED_IN, $guard, $id);
     }
 
+    /** Null for a user whom a "Remember me" cookie logged in. */
+    public static function loggedInAt(Request $request, string $guard, mixed $id): ?int
+    {
+        $login = $request->session()->get(self::LOGGED_IN);
+
+        return is_array($login) && ($login['user'] ?? null) === self::user($guard, $id) && is_int($login['at'] ?? null) ? $login['at'] : null;
+    }
+
     private static function record(Request $request, string $key, string $guard, mixed $id): void
     {
         $request->session()->put($key, self::mark($guard, $id));

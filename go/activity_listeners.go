@@ -207,6 +207,9 @@ func (p *panel) listenForActivity(app *laravel.Registrar) {
 		laravel.Listen(func(ctx context.Context, e LoggedOut) error {
 			return security(ctx, e.Panel, "", e.Actor, "logged_out")
 		}),
+		laravel.Listen(func(ctx context.Context, e LoggedOutForInactivity) error {
+			return security(ctx, e.Panel, "", e.Actor, "logged_out_for_inactivity", detail("ip", e.IP))
+		}),
 		laravel.Listen(func(ctx context.Context, e PasswordReset) error {
 			return security(ctx, e.Panel, "", e.Actor, "password_reset", detail("ip", e.IP))
 		}),

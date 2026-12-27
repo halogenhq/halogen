@@ -197,6 +197,26 @@ A request then answers `401`. `followSession` takes care of it. If a form has un
 
 Leave a `401` to this function, also in a visit that handles other errors itself.
 
+### When the user is idle
+
+A panel may log out a user who does nothing for a while. The [`panel` prop](page-props.md) then has `idleTimeout`, in seconds. `@halogenhq/core/idle` reports what the user does, keeps the tabs of the browser together and asks the server for the time left. Your renderer draws the question:
+
+```ts
+import { followIdle, getIdleState, logOut, stayLoggedIn, subscribeToIdleState } from '@halogenhq/core/idle'
+```
+
+Call `followIdle` once the frame of the panel shows in the browser, and the function that it returns when the frame goes away. Do this in a panel without a limit too, since the user's work there may count for another panel. Then draw the `phase` of `getIdleState`:
+
+| Phase | Draw |
+|---|---|
+| `active` | Nothing |
+| `warning` | A dialog above everything, with `secondsLeft`. If `unsaved` is true, say that unsaved changes are lost. Its buttons call `stayLoggedIn` and `logOut`, and Escape calls `stayLoggedIn` |
+| `checking` | A cover over the whole window while the page asks whether the login still stands, such as after the computer slept |
+
+Announce the time as the dialog opens and once more at 20 seconds, and not each second. The page leaves for the login by itself.
+
+The [`Login` page](page-props.md#account-pages) has `idleTimeout` after such a logout. Say above the form why the user was logged out.
+
 ### When the server is updated
 
 A page that is open during a release may ask for a script that is gone. Call `followVersion` once when your renderer starts, and give it the function that shows a toast. When a part doesn't load, it asks the server for its version. If the version is another one, a toast offers to reload the page. It never reloads by itself.

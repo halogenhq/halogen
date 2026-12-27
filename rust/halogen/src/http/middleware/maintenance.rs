@@ -1,4 +1,6 @@
-use laravel::auth::Authenticatable;
+use laravel::auth::{Auth, Authenticatable};
+use laravel::axum::extract::FromRequestParts;
+use laravel::axum::http;
 use laravel::cache;
 use laravel::cookie::Cookie;
 use laravel::http::header::{REFRESH, RETRY_AFTER};
@@ -131,6 +133,14 @@ pub(crate) fn request_user<U: Authenticatable>(request: &Request) -> BoxFuture<'
             request.user::<U>().await
         }
     })
+}
+
+// For a middleware, which has no extractor.
+pub(crate) async fn request_auth<U: Authenticatable>(request: Request) -> laravel::Result<(Request, Auth<U>)> {
+    let (mut parts, body) = request.into_http().into_parts();
+    let auth = Auth::<U>::from_request_parts(&mut parts, &()).await?;
+    let request = Request::from_http(http::Request::from_parts(parts, body));
+    Ok((request, auth))
 }
 
 // A held request's page, which Inertia's middleware draws, in place of the route's and before the CSRF check, so that

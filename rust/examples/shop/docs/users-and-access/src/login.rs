@@ -34,6 +34,23 @@ pub mod make_every_attempt_take {
     }
 }
 
+pub mod log_out_when_idle {
+    use halogen::Panel;
+    use halogen_react::React;
+    use laravel::time::ToSpan;
+
+    use crate::models::User;
+    use crate::policies::AdminPolicy;
+
+    pub fn panel() -> Panel<User> {
+        Panel::new(AdminPolicy::view_panel)
+            .renderer::<React>()
+            //#region users-and-access/login/idle-timeout
+            .idle_timeout(15.minutes())
+        //#endregion users-and-access/login/idle-timeout
+    }
+}
+
 pub mod lay_out_login_form {
     //#region users-and-access/login/customize-auth-pages-1
     use halogen::Status;

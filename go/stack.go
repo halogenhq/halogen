@@ -130,6 +130,7 @@ func (p *panel) stack() web.Stack {
 	stack = append(stack,
 		p.users.Session(p.loginField, p.web.Web),
 		web.MiddlewareFunc(p.checkImpersonator),
+		web.MiddlewareFunc(p.endIdleLogin),
 		web.MiddlewareFunc(panelsession.Loaded),
 		panelsession.Ended{Opens: p.accounts.IsGuestRead},
 		web.MiddlewareFunc(p.localize),

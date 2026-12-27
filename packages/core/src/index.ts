@@ -195,6 +195,7 @@ export {
     hasToasts,
     toastTranslator,
     toastPanelPath,
+    shownPanel,
     toastPlacement,
     coverWindowBottom,
     subscribeToWindowBottom,

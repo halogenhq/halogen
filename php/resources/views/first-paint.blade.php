@@ -46,6 +46,9 @@
         <form class="card" method="post" action="{{ $login['url'] }}" data-halogen-login>
             @csrf
             <h1>{{ $login['title'] }}</h1>
+            @if ($login['idle'] !== '')
+                <p class="notice">{{ $login['idle'] }}</p>
+            @endif
             <div class="field">
                 <label for="halogen-login-{{ $login['field'] }}">{{ $login['labels']['login'] }}</label>
                 <input id="halogen-login-{{ $login['field'] }}" name="{{ $login['field'] }}" type="{{ $login['type'] }}" autocomplete="username" required autofocus value="{{ $login['value'] }}" @if ($login['error'] !== '') aria-invalid="true" aria-describedby="halogen-login-error" @endif>
@@ -57,10 +60,12 @@
                 <label for="halogen-login-password">{{ $login['labels']['password'] }}</label>
                 <input id="halogen-login-password" name="password" type="password" autocomplete="current-password" required value="{{ $login['password'] }}">
             </div>
-            <label class="check">
-                <input name="remember" type="checkbox" value="1" @checked($login['isRemembered'])>
-                {{ $login['labels']['remember'] }}
-            </label>
+            @if ($login['labels']['remember'] !== null)
+                <label class="check">
+                    <input name="remember" type="checkbox" value="1" @checked($login['isRemembered'])>
+                    {{ $login['labels']['remember'] }}
+                </label>
+            @endif
             <button type="submit">{{ $login['submit'] }}</button>
         </form>
     </div>

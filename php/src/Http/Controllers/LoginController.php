@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Halogen\Http\Controllers;
 
 use Halogen\Accounts\AccountForm;
+use Halogen\Accounts\IdleLogin;
 use Halogen\Accounts\LoginFlow;
 use Halogen\Accounts\SocialLogin;
 use Halogen\Http\Catalog;
@@ -26,16 +27,22 @@ final readonly class LoginController
 {
     public function __construct(private PanelDefinition $panel, private AccountForm $form) {}
 
-    public function show(SocialLogin $social): Response
+    public function show(Request $request, SocialLogin $social): Response
     {
         $accounts = $this->panel->accounts;
         $buttons = $social->buttons();
         $form = $accounts->hasPasswordLogin ? $this->form->schema($this->form->page($accounts->login)) : null;
         $icons = IconDrawings::in($form, $buttons);
+        $idle = IdleLogin::endedAfter($request);
+        if ($idle !== null) {
+            // Each tab keeps a history of its own.
+            Inertia::clearHistory();
+        }
 
         return Inertia::render(PageComponent::AuthLogin->value, [
             ...($form === null ? [] : ['form' => $form, 'url' => $this->panel->url('login')]),
             ...($icons === null ? [] : ['iconNodes' => $icons]),
+            ...($idle === null ? [] : ['idleTimeout' => $idle]),
             ...($buttons === [] ? [] : ['socialProviders' => $buttons]),
             ...($accounts->registration === null ? [] : ['registrationUrl' => $this->panel->url('register')]),
             ...($accounts->hasPasskeyLogin ? ['passkeyLoginUrl' => $this->panel->url('login/passkey')] : []),

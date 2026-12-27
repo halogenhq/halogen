@@ -25,6 +25,7 @@ pub(crate) mod current_password;
 pub(crate) mod devices;
 mod email_authentication;
 pub(crate) mod email_change;
+pub(crate) mod idle;
 pub(crate) mod impersonation;
 pub(crate) mod marks;
 mod mfa;

@@ -6,8 +6,8 @@ use laravel::inertia::{self, Config, IntoProp, LiveListener, Props, RootPage, pr
 use laravel::view::Html;
 use serde_json::Value;
 
-use crate::accounts::confirmation;
 use crate::accounts::impersonation::Impersonation;
+use crate::accounts::{confirmation, idle};
 use crate::database_notifications::store::UserNotifications;
 use crate::http::middleware::share_navigation::Viewer;
 use crate::http::middleware::{appearance, is_dark, is_held, request_user};
@@ -63,6 +63,7 @@ impl<U: PanelUser, P: PanelId> inertia::Middleware for HandleInertiaRequests<U, 
             .fold(page.view("halogen::app"), |view, (name, key)| {
                 view.with_html(name, Html::raw(attribute(&self.0.trans(key, &[]))))
             })
+            .with_html("login_idle", Html::raw(attribute(&self.idle_reason(page))))
             .with_html("class", Html::raw(class))
             .with_html("fonts", url("fonts.css"))
             .with_html("stylesheet", self.stylesheets(&renderer, &shown))
@@ -122,6 +123,15 @@ impl<U: PanelUser, P: PanelId> inertia::Middleware for HandleInertiaRequests<U, 
 }
 
 impl<U: PanelUser, P: PanelId> HandleInertiaRequests<U, P> {
+    // Why the login page shows, where the panel logged the user out for doing nothing.
+    fn idle_reason(&self, page: &RootPage<'_>) -> String {
+        let limit = page.page().props.get("idleTimeout").and_then(Value::as_u64);
+        limit.map_or_else(String::new, |seconds| {
+            let minutes = usize::try_from(seconds / 60).unwrap_or(usize::MAX);
+            self.0.trans_choice("auth.login.idle", minutes)
+        })
+    }
+
     async fn shared_props(&self, request: &Request) -> laravel::Result<Props> {
         // A request that maintenance holds gets its page without the user, the guests' sidebar or a home
         // that the host works out, none of which a migration may fail.
@@ -209,6 +219,14 @@ impl<U: PanelUser, P: PanelId> HandleInertiaRequests<U, P> {
         // A session on a tenant's domain doesn't reach the confirm page's, so a run there leads to it.
         if member.is_some() && self.0.tenancy.domain.is_none() {
             panel = panel.with("passwordConfirmationUrl", self.0.root_url(confirmation::PATH));
+        }
+        if member.is_some() {
+            if let Some(limit) = self.0.auth.idle_timeout {
+                panel = panel.with("idleTimeout", limit);
+            }
+            if idle::is_counted(&self.0).await? {
+                panel = panel.with("reportsActivity", true);
+            }
         }
         if member.is_some() && !outside_tenant && self.0.features.saved_views.is_some() {
             panel = panel.with("hasSavedViews", true);

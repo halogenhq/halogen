@@ -107,7 +107,7 @@ async fn log_in(app: &Application) -> laravel::Result<TestResponse> {
 async fn searches_on_a_list_keep_their_user_logged_in(app: Application) -> laravel::Result<()> {
     let mut page = log_in(&app).await?;
     for search in ["async", "borrow"] {
-        app.travel(70.minutes());
+        app.travel(20.minutes());
         let list = app
             .get(format!("/admin/forge/posts?search={search}"))
             .with_cookies_from(&page);
@@ -130,16 +130,13 @@ async fn the_bells_polls_keep_no_idle_tab_logged_in(app: Application) -> laravel
             .await
     };
 
-    app.travel(70.minutes());
+    app.travel(20.minutes());
     bell().await.assert_ok();
-    app.travel(70.minutes());
-    bell().await.assert_unauthorized();
-    // The page visits itself, so that the login leads back to it.
-    app.get("/admin/forge")
-        .with_cookies_from(&page)
+    app.travel(20.minutes());
+    bell()
         .await
-        .assert_redirect_to("/admin/login")
-        .assert_session_has("url.intended", "http://localhost/admin/forge");
+        .assert_unauthorized()
+        .assert_json(json!({ "reason": "idle" }));
     Ok(())
 }
 
@@ -169,6 +166,12 @@ async fn a_save_refused_in_an_ended_session_passes_once_its_user_logs_in_again(
     app.travel(3.hours());
     save(&page).await.assert_unauthorized();
     assert_eq!(Post::find_or_fail(post.id).await?.title, "Borrowing in async Rust");
+    // A page without changes visits itself, so that the login leads back to it.
+    app.get("/admin/forge")
+        .with_cookies_from(&page)
+        .await
+        .assert_redirect_to("/admin/login")
+        .assert_session_has("url.intended", "http://localhost/admin/forge");
 
     save(&log_in(&app).await?).await.assert_redirect();
     assert_eq!(

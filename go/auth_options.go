@@ -30,6 +30,7 @@ type accountOptions struct {
 	withoutLogin               bool
 	passkeyLogin               bool
 	passkeyEndpoints           bool
+	idleTimeout                time.Duration
 }
 
 // Timebox sets how long the login and a request for a reset link take at
