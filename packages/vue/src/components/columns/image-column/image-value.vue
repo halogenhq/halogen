@@ -81,7 +81,7 @@ const styleOf = (index: number, hasPicture = true) => {
     <span
         v-else
         data-cell-values=""
-        :class="cn('inline-flex items-center', format.wrap && 'flex-wrap', !format.stacked && 'gap-1')"
+        :class="cn('inline-flex items-center align-middle', format.wrap && 'flex-wrap', !format.stacked && 'gap-1')"
     >
         <button
             v-if="opensStack"

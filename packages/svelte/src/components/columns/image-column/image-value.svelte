@@ -83,7 +83,7 @@
 {:else}
     <span
         data-cell-values=""
-        class={cn('inline-flex items-center', format.wrap && 'flex-wrap', !format.stacked && 'gap-1')}
+        class={cn('inline-flex items-center align-middle', format.wrap && 'flex-wrap', !format.stacked && 'gap-1')}
     >
         {#if format.stacked && files.length > 0}
             <!-- The images of a stack cover each other, so the stack is one button that opens at its first. -->

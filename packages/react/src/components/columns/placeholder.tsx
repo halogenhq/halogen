@@ -18,7 +18,7 @@ export function Placeholder({ text }: { text?: string | null }) {
 export function LazyPlaceholder({ label, box }: { label: string; box?: CSSProperties }) {
     const t = useTranslator();
     return (
-        <span className="inline-flex">
+        <span className="inline-flex align-middle">
             <Skeleton aria-hidden className="h-4 w-16" style={box} />
             <span className="sr-only">{t('table.lazy_value', { label })}</span>
         </span>

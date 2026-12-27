@@ -215,6 +215,7 @@ export function runColumns({ mount }: ColumnsOptions): void {
                 expect(decorative.querySelector('img')?.getAttribute('alt')).toBe('');
                 const none = await cell({ ...images, alt: 'Cover' }, null);
                 expect([sources(none), said(none)]).toEqual([[], 'No image']);
+                expect(await shows({ ...images, alt: 'Cover' }, [])).toBe('—Empty');
                 expect(sources(await cell({ ...images, alt: 'Cover', defaultUrl: '/none.png' }, null))).toEqual([
                     '/none.png',
                 ]);

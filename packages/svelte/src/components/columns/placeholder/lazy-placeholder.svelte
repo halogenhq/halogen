@@ -8,7 +8,7 @@
     const t = useTranslator();
 </script>
 
-<span class="inline-flex">
+<span class="inline-flex align-middle">
     <Skeleton aria-hidden="true" class="h-4 w-16" style={box} />
     <span class="sr-only">{t('table.lazy_value', { label })}</span>
 </span>

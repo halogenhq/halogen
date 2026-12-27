@@ -189,7 +189,7 @@
                 },
                 {
                     "text": {
-                        "message": "values.no_image"
+                        "message": "values.empty"
                     }
                 }
             ],

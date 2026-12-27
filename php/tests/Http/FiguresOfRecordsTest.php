@@ -70,13 +70,13 @@ it('draws the numbers that another service holds of the record', function () {
 });
 
 it('shows the images that one call loads by their names', function () {
-    $north = Pier::create(['name' => 'North']);
+    [$north, $dry] = [Pier::create(['name' => 'North']), Pier::create(['name' => 'Dry'])];
     actingAs(user('admin'));
     $photos = [['name' => 'North', 'url' => '/pier.jpg'], ['name' => 'Depths.pdf']];
 
     expect(pierPage($north))->toHaveKey('photos', $photos)->and(pierRows()['North'])->not->toHaveKey('photos');
     $loaded = getJson('/harbor/piers', ['X-Inertia' => 'true', 'X-Inertia-Version' => version('harbor'), 'X-Inertia-Partial-Component' => 'Halogen/Resources/Index', 'X-Inertia-Partial-Data' => 'lazyStates']);
-    expect($loaded->json("props.lazyStates.{$north->id}.photos"))->toBe($photos);
+    expect($loaded->json("props.lazyStates.{$north->id}.photos"))->toBe($photos)->and($loaded->json("props.lazyStates.{$dry->id}.photos"))->toBe([]);
 });
 
 it('peeks at a related record that the user may view', function () {

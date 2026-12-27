@@ -20,15 +20,12 @@ const box = computed(() => {
     const height = column.size ?? SIZE;
     return { height: `${height}px`, width: `${column.imageWidth ?? height}px` };
 });
+// A list without images is as empty as any other cell. A column of one image keeps its room.
+const showsValue = computed(() => column.defaultUrl || Array.isArray(value) || imagesOf(value).length > 0);
 </script>
 
 <template>
     <LazyPlaceholder v-if="awaitsLazyState(column, record)" :label="column.label" :box="box" />
-    <ImageValue
-        v-else-if="column.defaultUrl || imagesOf(value).length > 0"
-        :format="column"
-        :value="value"
-        :size="SIZE"
-    />
+    <ImageValue v-else-if="showsValue" :format="column" :value="value" :size="SIZE" />
     <IconBox v-else :icon="ImageIcon" :text="t('values.no_image')" :circular="column.circular" :style="box" />
 </template>

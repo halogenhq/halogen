@@ -150,7 +150,7 @@ trait ShowsImages
     }
 
     /**
-     * What the loader answers, as the browser gets it.
+     * What the loader answers, as the browser gets it. A record that it leaves out has no images.
      *
      * @template TModel of Model
      *
@@ -164,7 +164,7 @@ trait ShowsImages
         return fn (Collection $records): iterable => array_map(
             fn (iterable $images): array => array_map($shown, iterator_to_array($images, false)),
             iterator_to_array($load($records)),
-        );
+        ) + array_fill_keys($records->modelKeys(), []);
     }
 
     private function showsList(): bool

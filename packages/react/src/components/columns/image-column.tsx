@@ -20,7 +20,8 @@ export function ImageColumnCell({ column, value, record }: ColumnCellProps<Image
     const height = column.size ?? SIZE;
     const box = { height, width: column.imageWidth ?? height };
     if (awaitsLazyState(column, record)) return <LazyPlaceholder label={column.label} box={box} />;
-    if (!column.defaultUrl && imagesOf(value).length === 0)
+    // A list without images is as empty as any other cell. A column of one image keeps its room.
+    if (!column.defaultUrl && !Array.isArray(value) && imagesOf(value).length === 0)
         return <IconBox icon={ImageIcon} text={t('values.no_image')} circular={column.circular} style={box} />;
     return <ImageValue format={column} value={value} size={SIZE} />;
 }
@@ -138,7 +139,11 @@ export function ImageValue({
     return (
         <span
             data-cell-values=""
-            className={cn('inline-flex items-center', format.wrap && 'flex-wrap', !format.stacked && 'gap-1')}
+            className={cn(
+                'inline-flex items-center align-middle',
+                format.wrap && 'flex-wrap',
+                !format.stacked && 'gap-1',
+            )}
         >
             {opensStack ? (
                 <button
