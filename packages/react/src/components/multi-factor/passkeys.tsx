@@ -34,13 +34,13 @@ export function Passkeys({
             title={t('auth.multi_factor.passkey.label')}
             description={t('auth.multi_factor.passkey.description')}
             isEnabled={passkeys.length > 0}
-            details={
+            rows={
                 passkeys.length > 0 && (
-                    <ul className="mt-2 flex flex-col gap-2">
+                    <ul className="flex flex-col divide-y border-t">
                         {passkeys.map((passkey) => (
                             <CredentialRow
                                 key={passkey.id}
-                                className="rounded-lg border px-3 py-2"
+                                className="py-3 last:pb-0"
                                 title={passkey.name}
                                 lines={[
                                     [
