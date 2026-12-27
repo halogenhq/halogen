@@ -11,7 +11,9 @@ import (
 	"testing"
 	"time"
 
+	laravel "go.laravel.com"
 	"go.laravel.com/auth"
+	"go.laravel.com/laraveltest"
 	"go.laravel.com/model"
 
 	"halogenhq.dev/halogen/action"
@@ -798,8 +800,9 @@ func TestAWeekStartsOnTheDayOfTheFormattingLocale(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	client := laraveltest.New(t, laravel.Options{})
 	for locale, want := range map[string]time.Weekday{"en": time.Sunday, "vi": time.Monday, "ar-EG": time.Saturday, "en-GB-u-fw-sun": time.Sunday} {
-		ctx := localize.WithFormattingLocale(t.Context(), locale)
+		ctx := localize.WithFormattingLocale(client.Context(), locale)
 		constraints, err := bound.Filters[0].Constrain(ctx, schema.FilterValue{Value: "this_week"})
 		if err != nil || len(constraints) != 1 {
 			t.Fatalf("%s keeps %+v, %v", locale, constraints, err)

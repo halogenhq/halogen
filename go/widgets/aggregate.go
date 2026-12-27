@@ -15,6 +15,7 @@ import (
 
 	"halogenhq.dev/halogen/i18n"
 	"halogenhq.dev/halogen/internal/bind"
+	"halogenhq.dev/halogen/internal/localize"
 	"halogenhq.dev/halogen/internal/messages"
 	"halogenhq.dev/halogen/internal/names"
 	"halogenhq.dev/halogen/internal/rows"
@@ -231,7 +232,7 @@ func holdsDays[T Moment]() bool {
 // firstDay returns the first day of zone that starts at a moment or later.
 func firstDay(at time.Time, zone *time.Location) date.Date {
 	day := date.Of(at.In(zone))
-	if day.In(zone).Before(at) {
+	if localize.At(day.In(time.UTC), zone).Before(at) {
 		return day.AddDays(1)
 	}
 

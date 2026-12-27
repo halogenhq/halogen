@@ -19,6 +19,7 @@ import (
 
 	"halogenhq.dev/halogen/i18n"
 	"halogenhq.dev/halogen/internal/dialect"
+	"halogenhq.dev/halogen/internal/localize"
 	"halogenhq.dev/halogen/schema"
 )
 
@@ -262,10 +263,13 @@ type StatSpans struct {
 // a year start at a midnight of now's location.
 func Spans(period schema.StatRange, now time.Time) (StatSpans, error) {
 	today := date.Of(now)
+	year, month, day := now.Date()
+	wall := time.Date(year, month, day, now.Hour(), now.Minute(), now.Second(), now.Nanosecond(), time.UTC)
+	at := func(wall time.Time) time.Time { return localize.At(wall, now.Location()).UTC() }
 	toDate := func(first date.Date, months int) (StatSpans, error) {
 		return StatSpans{
-			Current:  [2]time.Time{first.In(now.Location()).UTC(), now.UTC()},
-			Previous: [2]time.Time{first.AddMonths(-months).In(now.Location()).UTC(), date.AddMonths(now, -months).UTC()},
+			Current:  [2]time.Time{at(first.In(time.UTC)), now.UTC()},
+			Previous: [2]time.Time{at(first.AddMonths(-months).In(time.UTC)), at(date.AddMonths(wall, -months))},
 			Days:     first.DaysUntil(today) + 1,
 		}, nil
 	}

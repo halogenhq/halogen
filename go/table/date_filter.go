@@ -12,6 +12,7 @@ import (
 	"halogenhq.dev/halogen/i18n"
 	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/internal/codes"
+	"halogenhq.dev/halogen/internal/localize"
 	"halogenhq.dev/halogen/internal/messages"
 	"halogenhq.dev/halogen/schema"
 )
@@ -185,7 +186,7 @@ func (e end) first(days bool, zone *time.Location) any {
 		return e.wall(zone).UTC()
 	}
 
-	return e.day.In(zone).UTC()
+	return localize.At(e.day.In(time.UTC), zone).UTC()
 }
 
 // Its day, or the last microsecond of its day or of its minute.
@@ -199,12 +200,11 @@ func (e end) last(days bool, zone *time.Location) any {
 		return e.wall(zone).Add(time.Minute - time.Microsecond).UTC()
 	}
 
-	return e.day.AddDays(1).In(zone).Add(-time.Microsecond).UTC()
+	return localize.At(e.day.AddDays(1).In(time.UTC), zone).Add(-time.Microsecond).UTC()
 }
 
-// A gap that a change of the clocks skips gives the moment after it.
 func (e end) wall(zone *time.Location) time.Time {
-	return time.Date(e.day.Year, e.day.Month, e.day.Day, e.at.Hour(), e.at.Minute(), 0, 0, zone)
+	return localize.At(time.Date(e.day.Year, e.day.Month, e.day.Day, e.at.Hour(), e.at.Minute(), 0, 0, time.UTC), zone)
 }
 
 func cmpLabel(label string, field bind.Field) string {
