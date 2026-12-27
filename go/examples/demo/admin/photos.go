@@ -35,13 +35,15 @@ func MediaLibrary(change ...func(*spatie.Config)) *spatie.Package {
 
 // meetupPhotos are the photos as a meetup's form, its page and its list read
 // them: a dozen at most, in the organiser's order, each cropped as the
-// announcement needs.
+// announcement needs. A photo of another meetup's night may be one of them,
+// copied.
 func meetupPhotos() *medialibrary.MediaCollection[models.Meetup] {
 	return medialibrary.NewMediaCollection[models.Meetup](PhotosCollection()).
 		Preview("thumb").
 		MaxFiles(12).
 		Reorderable().
-		ImageEditor()
+		ImageEditor().
+		ExistingMedia()
 }
 
 // thumbnails are the first three photos of each meetup of a page of the

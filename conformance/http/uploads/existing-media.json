@@ -1,0 +1,76 @@
+{
+    "$schema": "../case.schema.json",
+    "description": "An editor gives the year-end social a photo of the first meetup: the photos' field finds the file by its name, with its size, and the save copies it under the name that the editor gives it, while the first meetup keeps its own. A viewer, who is refused the Photos page, finds no file.",
+    "persona": "editor",
+    "steps": [
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/meetups/fields/photos/options",
+                "query": { "search": "STAGE" }
+            },
+            "response": {
+                "status": 200,
+                "json": [
+                    {
+                        "value": { "$capture": "stage" },
+                        "label": "Lan Phan on stage",
+                        "description": "stage.jpg, 6.1 KB",
+                        "image": "$any"
+                    }
+                ]
+            }
+        },
+        {
+            "request": {
+                "method": "PATCH",
+                "path": "/admin/forge/meetups/7",
+                "inertia": true,
+                "from": "/admin/forge/meetups/7/edit",
+                "json": {
+                    "title": "Year-end editors' social",
+                    "starts_at": "2027-03-04T11:00:00Z",
+                    "ends_at": "2027-03-04T14:00:00Z",
+                    "capacity": 120,
+                    "reserved_seats": 10,
+                    "photos": [{ "existing": "{stage}", "name": "Our speaker" }]
+                }
+            },
+            "response": { "status": 303, "redirect": "/admin/forge/meetups/7/edit" }
+        },
+        {
+            "request": { "method": "GET", "path": "/admin/forge/meetups/7" },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/View",
+                "props": { "record": { "photos": [{ "name": "Our speaker", "$etc": true }], "$etc": true }, "$etc": true }
+            }
+        },
+        {
+            "request": { "method": "GET", "path": "/admin/forge/meetups/1" },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/View",
+                "props": {
+                    "record": {
+                        "photos": [
+                            { "name": "Lan Phan on stage", "$etc": true },
+                            { "name": "A full house", "$etc": true }
+                        ],
+                        "$etc": true
+                    },
+                    "$etc": true
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/meetups/fields/photos/options",
+                "query": { "search": "stage" },
+                "persona": "viewer"
+            },
+            "response": { "status": 200, "json": [] }
+        }
+    ]
+}

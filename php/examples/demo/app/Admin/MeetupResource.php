@@ -228,7 +228,7 @@ final class MeetupResource extends Resource implements HasNavigationBadge
                             ->openable()
                             ->columnSpanFull(),
                         Hidden::make($meetup->slide_names),
-                        self::photos()->maxFiles(12)->reorderable()->imageEditor()->input($meetup->input('photos'))->label(__('Photos'))->columnSpanFull(),
+                        self::photos()->maxFiles(12)->reorderable()->imageEditor()->existingMedia()->input($meetup->input('photos'))->label(__('Photos'))->columnSpanFull(),
                     ]),
                 ]),
                 Group::make()->withoutGrow()->schema([

@@ -1,0 +1,54 @@
+{
+    "$schema": "../case.schema.json",
+    "description": "A save names a photo that no meetup has and one that it chose already: each is an error at its own place, and the meetup keeps no photo.",
+    "persona": "editor",
+    "steps": [
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/meetups/fields/photos/options",
+                "query": { "search": "stage" }
+            },
+            "response": {
+                "status": 200,
+                "json": [{ "value": { "$capture": "stage" }, "label": "Lan Phan on stage", "$etc": true }]
+            }
+        },
+        {
+            "request": {
+                "method": "PATCH",
+                "path": "/admin/forge/meetups/7",
+                "json": {
+                    "title": "Year-end editors' social",
+                    "starts_at": "2027-03-04T11:00:00Z",
+                    "ends_at": "2027-03-04T14:00:00Z",
+                    "capacity": 120,
+                    "reserved_seats": 10,
+                    "photos": [
+                        { "existing": "00000000-0000-4000-8000-000000000000", "name": "Nobody" },
+                        { "existing": "{stage}", "name": "Our speaker" },
+                        { "existing": "{stage}", "name": "Our speaker again" }
+                    ]
+                }
+            },
+            "response": {
+                "status": 422,
+                "json": {
+                    "message": "$any",
+                    "errors": {
+                        "photos.0": ["Tệp không còn, hoặc bạn không được chọn tệp này."],
+                        "photos.2": ["Tệp được chọn hai lần."]
+                    }
+                }
+            }
+        },
+        {
+            "request": { "method": "GET", "path": "/admin/forge/meetups/7" },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/View",
+                "props": { "record": { "photos": [], "$etc": true }, "$etc": true }
+            }
+        }
+    ]
+}
