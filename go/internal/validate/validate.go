@@ -144,7 +144,9 @@ func (c Checked) Fields() []bind.Input {
 // they leave out takes its default, and the expressions read an edit's from
 // the stored record. Once the rules of the fields and of their items pass,
 // each choice is checked against the options that the server finds. A failure
-// is the framework's 422, with each field's errors under its name.
+// is the framework's 422, with each field's errors under its name. An input
+// that passes the rules and lacks the confirmation that stands for the
+// user's password fails with a 423.
 func Check(ctx context.Context, form Form) (Checked, error) {
 	asked := Precognition{}
 	if form.Asked != nil {
@@ -201,8 +203,33 @@ func Check(ctx context.Context, form Form) (Checked, error) {
 	if err := asked.FailuresOf(Choices(ctx, bind.OfPage(choices, form.Operation), submitted, form.Stored)); err != nil {
 		return Checked{}, err
 	}
+	if form.Asked == nil && form.requiresPassword(ctx, values, access) {
+		if err := bind.Confirm(ctx); err != nil {
+			return Checked{}, err
+		}
+	}
 
 	return checked, nil
+}
+
+// requiresPassword reports whether the form requires the password of a user
+// whom access asks for none.
+func (f Form) requiresPassword(ctx context.Context, values map[string]any, access bind.Access) bool {
+	shown, columns := access.Confirmed()
+	if len(columns) == 0 {
+		return false
+	}
+	values = maps.Clone(values)
+	for _, column := range columns {
+		delete(values, column)
+	}
+	states, _, settled := bind.ResolveStates(f.Inputs, bind.InLocale(f.Inputs, values, bind.FirstContentLocale(ctx)), f.Operation, shown)
+
+	return !settled || slices.ContainsFunc(f.Inputs, func(field bind.Input) bool {
+		column := field.Field.Column
+		return slices.Contains(columns, column) && field.Writes(f.Operation) && !states.IsExcluded(column) && !(field.Field.Extra && f.Formless) &&
+			(states.IsRequired(column) || slices.Contains(field.RequiredOn, f.Operation))
+	})
 }
 
 // Writable returns the columns that a save of the form writes when it sends

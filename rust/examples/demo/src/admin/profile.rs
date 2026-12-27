@@ -84,18 +84,13 @@ impl halogen::Page for ProfilePage {
         }))
     }
 
-    /// Saves the profile. A new email needs the current password, which the field has already
-    /// checked, and mustn't be another user's. It waits aside: the panel mails it a link, and the old
-    /// address a notice that can take the change back, and the address changes once the link is
-    /// opened.
+    /// Saves the profile. A new email mustn't be another user's. It waits aside, once the current
+    /// password confirms it: the panel mails it a link, and the old address a notice that can take the
+    /// change back, and the address changes once the link is opened.
     async fn submit(user: &User, profile: Profile) -> laravel::Result<ActionResult> {
         if profile.email != user.email {
-            let input = Map::from_iter([
-                ("current_password".to_owned(), Value::from(profile.current_password)),
-                ("email".to_owned(), Value::from(profile.email.as_str())),
-            ]);
+            let input = Map::from_iter([("email".to_owned(), Value::from(profile.email.as_str()))]);
             Rules::new()
-                .field("current_password", [Rule::required()])
                 .field("email", [Rule::unique(User::email).ignore(user.id)])
                 .validate(&input)
                 .await?;

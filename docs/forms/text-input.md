@@ -243,6 +243,8 @@ Before a sensitive change, such as a new email address, you may ask for the sign
 
 ::include[../../php/examples/shop/docs/forms/text-input.php#forms/text-input/8]{meta='title="app/Admin/UserResource.php"'}
 
+Someone without a password doesn't see the field, and [confirms it's them](../users/profile.md#what-counts-as-a-confirmation) before the form is saved.
+
 ## Keeping a secret [#secret]
 
 :rust[For a setting such as the key of a payment gateway, use a `Secret` column.]:go[For a setting such as the key of a payment gateway, use a `form.Secret` field.]:php[For a setting such as the key of a payment gateway, use the `password` method.] The form never sends the saved key to the browser, and leaving the field blank keeps it:

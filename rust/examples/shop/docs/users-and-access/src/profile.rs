@@ -101,15 +101,11 @@ pub mod generate_account_page {
 
         async fn submit(user: &User, profile: Profile) -> laravel::Result<ActionResult> {
             if profile.email != user.email {
-                let input = Map::from_iter([
-                    (
-                        "current_password".to_owned(),
-                        Value::from(profile.current_password),
-                    ),
-                    ("email".to_owned(), Value::from(profile.email.as_str())),
-                ]);
+                let input = Map::from_iter([(
+                    "email".to_owned(),
+                    Value::from(profile.email.as_str()),
+                )]);
                 Rules::new()
-                    .field("current_password", [Rule::required()])
                     .field("email", [Rule::unique(User::email).ignore(user.id)])
                     .validate(&input)
                     .await?;

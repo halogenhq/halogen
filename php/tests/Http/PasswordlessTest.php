@@ -2,9 +2,11 @@
 
 declare(strict_types=1);
 
+use Halogen\Accounts\EmailChangeLink;
 use Halogen\Tests\Fixtures\Harbour\Sailor;
 use Halogen\Tests\HarbourTestCase;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Notification;
 use Laravel\Socialite\Facades\Socialite;
 use Laravel\Socialite\Two\User as SocialUser;
 
@@ -12,6 +14,7 @@ use function Pest\Laravel\assertAuthenticatedAs;
 use function Pest\Laravel\assertGuest;
 use function Pest\Laravel\delete;
 use function Pest\Laravel\get;
+use function Pest\Laravel\patch;
 use function Pest\Laravel\post;
 use function Pest\Laravel\postJson;
 use function Pest\Laravel\putJson;
@@ -82,4 +85,23 @@ it('neither shows nor saves a new password on the profile', function () {
     putJson('/beacon/password', ['current_password' => 'secret-password', 'password' => 'another-password', 'password_confirmation' => 'another-password'])->assertNotFound();
     expect(Hash::check('secret-password', (string) $ada->refresh()->password))->toBeTrue();
     expect(get('/harbour/profile')->inertiaProps())->not->toHaveKey('withoutPasswordLogin');
+});
+
+it('confirms a new address as it confirms everything else', function () {
+    Notification::fake();
+    Sailor::join();
+    comesFromGitHub();
+    $input = ['name' => 'ada', 'email' => 'new@example.com', 'current_password' => 'secret-password'];
+    $page = get('/beacon/profile')->assertOk();
+    expect(json_encode($page->inertiaProps()))->toContain('"name":"email"')->not->toContain('current_password');
+
+    travel(4)->hours();
+    patch('/beacon/profile', $input)->assertRedirect('/beacon/confirm-password');
+    patch('/beacon/profile', ['name' => 'Ada L.', 'email' => 'ada@example.com'])->assertRedirect('/beacon/profile');
+    Notification::assertNothingSent();
+
+    post('/beacon/logout');
+    comesFromGitHub();
+    patch('/beacon/profile', $input)->assertRedirect('/beacon/profile');
+    Notification::assertSentOnDemand(EmailChangeLink::class);
 });

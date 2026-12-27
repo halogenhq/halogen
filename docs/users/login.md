@@ -195,10 +195,11 @@ If your team logs in with a [social login](social-login.md) or a [passkey](multi
 
 ::include[../../php/examples/shop/docs/app/Users/Snippets.php#users-and-access/login/without-password-login]{meta='title="app/Providers/AdminPanelProvider.php"'}
 
-The login page then only shows the other buttons, and the server refuses a password that someone sends anyway. This changes three other things:
+The login page then only shows the other buttons, and the server refuses a password that someone sends anyway. This changes four other things:
 
 - The [profile](profile.md) has no section to change the password.
-- When the panel asks a user to [confirm it's them](profile.md#what-counts-as-a-confirmation), they use their second factor. Without one, they log in again. This also applies before they delete their account.
+- When the panel asks a user to [confirm it's them](profile.md#what-counts-as-a-confirmation), they use their second factor. Without one, they log in again. This also applies before they delete their account or change their email address.
+- A form that [asks for the current password](profile.md#asking-for-the-current-password) leaves that field out, and asks for the same confirmation.
 - If the page has no button to show, such as while the keys of the provider are missing, it tells the user to ask an administrator.
 
 The panel can't have a [registration page](registration.md) or a [password reset](password-reset.md), because both ask for a password. It also needs its own login page, without a form of yours, and at least one other way to log in. If one of these is wrong, :rust[your application doesn't start]:go[your application doesn't start]:php[the panel shows an error], and the message says what to remove.

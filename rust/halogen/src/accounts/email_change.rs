@@ -9,7 +9,7 @@ use laravel::mail::{self, Address};
 use laravel::prelude::*;
 use laravel::rate_limit::Limit;
 
-use crate::accounts::user_param;
+use crate::accounts::{confirmation, user_param};
 use crate::events::{EmailChangeRequested, current_ip, dispatch_security};
 use crate::hash::cache_key;
 use crate::http::throttle;
@@ -62,7 +62,6 @@ pub trait HasEmailChangeVerification: MustVerifyEmail + Sized {
 /// ```ignore
 /// async fn submit(user: &User, profile: Profile) -> laravel::Result<ActionResult> {
 ///     if profile.email != user.email {
-///         halogen::accounts::check_current_password(user, &profile.current_password.unwrap_or_default()).await?;
 ///         halogen::accounts::request_email_change(user, &profile.email).await?;
 ///     }
 ///     user.clone().update().name(profile.name).await?;
@@ -74,10 +73,15 @@ pub trait HasEmailChangeVerification: MustVerifyEmail + Sized {
 /// link that reverts the change, dispatches [`EmailChangeRequested`], and shows a toast that says
 /// where the link went. The address stays as it is until the link is opened.
 ///
+/// The user shows that it's them first: with the form's
+/// [`current_password`](crate::form::TextInput::current_password) field, or on the page that asks for
+/// their password, their second factor or another login, where this sends them otherwise.
+///
 /// # Errors
 ///
-/// Fails when the panel has no email change verification, with a `429` and its toast after two
-/// requests in a minute, and when the emails can't be queued.
+/// Fails when the panel has no email change verification, when the user left the current password
+/// blank, with a `423` when nothing shows that it's them, with a `429` and its toast after two requests
+/// in a minute, and when the emails can't be queued.
 pub async fn request_email_change<U>(user: &U, email: &str) -> laravel::Result<()>
 where
     U: PanelUser + HasEmailChangeVerification,
@@ -89,6 +93,10 @@ where
             "`request_email_change` needs the panel's `email_change_verification()`",
         ));
     };
+    if email == user.email_for_verification() {
+        return Ok(());
+    }
+    confirmation::require_given::<U>().await?;
     let id = user_param(user)?;
     throttle(
         &panel,

@@ -78,7 +78,8 @@ func mailExpiry(ctx context.Context, key string, count int) string {
 // RequestEmailChange keeps the signed-in user's address until they follow
 // the link sent to email, and sends the current address a link that undoes
 // the change. It runs in a panel request whose panel has
-// EmailChangeVerification, such as a profile's save.
+// EmailChangeVerification, such as a profile's save, and needs what
+// [RequirePasswordConfirmation] does.
 func RequestEmailChange(ctx context.Context, user HasEmailChangeVerification, email string) error {
 	scope := accountsession.From(ctx)
 	if scope == nil || scope.Change == nil {
@@ -86,6 +87,12 @@ func RequestEmailChange(ctx context.Context, user HasEmailChangeVerification, em
 	}
 	if user.AuthIdentifier() != auth.ID(ctx) {
 		return auth.Deny("Only the signed-in user can change their address.")
+	}
+	if email == user.EmailForVerification() {
+		return nil
+	}
+	if err := RequirePasswordConfirmation(ctx); err != nil {
+		return err
 	}
 
 	return scope.Change(scope.Request.WithContext(ctx), user, email)

@@ -24,7 +24,17 @@ import (
 func passwordless(t *testing.T, env map[string]string) *laraveltest.Client {
 	t.Helper()
 	panel := halogen.NewPanel("beacon", letIn[colleague]).Renderer(halogentest.NewFixtureRenderer()).LoginField("username").
-		Profile(halogen.NewPage[address]("Profile", letIn[colleague])).
+		Profile(halogen.NewPage[emailChange]("Profile", letIn[colleague]).
+			Form(func(c *emailChange) *form.Form {
+				return form.New(
+					form.NewTextInput(&c.Email).Required(),
+					form.NewTextInput(&c.CurrentPassword).Password().CurrentPassword().RequiredWhen(form.Field(&c.Email).Eq("ada@example.com").Not()),
+				)
+			}).
+			MountFunc(func(_ context.Context, user *colleague) (*emailChange, error) {
+				return &emailChange{Email: user.Email}, nil
+			}).
+			SubmitFunc(func(context.Context, *colleague, emailChange) (*halogen.Notification, error) { return nil, nil })).
 		PasswordConfirmation(15*time.Minute).
 		UserMenuItems(navigation.NewActionMenuItem(action.NewPanelAction(logOutOtherDevices{}))).
 		SocialLogin(accounts.NewProvider(social.GitHub), accounts.NewProvider("okta")).
@@ -88,6 +98,53 @@ func TestAPanelWithoutAPasswordLoginConfirmsByAnother(t *testing.T) {
 		halogentest.ConfirmPassword(browser, "/beacon", password).AssertInvalid("password")
 	}
 	browser.From("/beacon").PostJSON(protected, nil).AssertStatus(423)
+}
+
+func TestAPanelWithoutAPasswordLoginConfirmsWhatAFormAsksThePasswordFor(t *testing.T) {
+	client := passwordless(t, gitHubKeys()).Freeze()
+	browser := client.Client.NewBrowser().WithoutRedirects().WithHeader("Referer", "/beacon/profile")
+	save := func(email string, more map[string]string) *webtest.Response {
+		values := map[string]any{"email": email}
+		for name, value := range more {
+			values[name] = value
+		}
+		return browser.PatchJSON("/beacon/profile", values)
+	}
+
+	comesFromGitHub(browser).AssertRedirect("/beacon")
+	if page := browser.Get("/beacon/profile").AssertOK(); strings.Contains(page.Body, "current_password") {
+		t.Error("the profile asks for a password that the panel doesn't take")
+	}
+	save("new@example.com", nil).AssertRedirect("/beacon/profile")
+
+	client.Travel(15 * time.Minute)
+	for _, given := range []map[string]string{nil, {"current_password": ""}, {"current_password": "password"}} {
+		save("new@example.com", given).AssertStatus(423)
+	}
+	save("ada@example.com", nil).AssertRedirect("/beacon/profile")
+	browser.WithHeader("Precognition", "true").PatchJSON("/beacon/profile", map[string]any{"email": "new@example.com"}).AssertNoContent()
+	browser.WithHeader("X-Inertia", "true").PatchJSON("/beacon/profile", map[string]any{"email": "new@example.com"}).AssertRedirect("/beacon/confirm-password")
+}
+
+func TestAPageConfirmsWithTheCurrentPasswordOfItsForm(t *testing.T) {
+	page := halogen.NewPage[emailChange]("Email", letIn[colleague]).
+		Form(func(c *emailChange) *form.Form {
+			return form.New(form.NewTextInput(&c.Email), form.NewTextInput(&c.CurrentPassword).Password().CurrentPassword())
+		}).
+		SubmitFunc(func(ctx context.Context, _ *colleague, _ emailChange) (*halogen.Notification, error) {
+			return nil, accounts.RequirePasswordConfirmation(ctx)
+		})
+	client := laraveltest.New(t, laravel.Options{
+		Packages: []laravel.Package{halogen.NewPanel("admin", letIn[colleague]).Renderer(halogentest.NewFixtureRenderer()).LoginField("username").Pages(page)},
+		Users:    []laravel.UserProvider{laravel.Users[colleague](&colleagues{rows: []*colleague{newColleague(1, "ada")}})},
+	})
+	browser := client.Client.NewBrowser().WithoutRedirects()
+	logIn(browser, "admin", "ada", "password", false)
+
+	for _, blank := range []map[string]any{{"email": "a"}, {"email": "a", "current_password": ""}, {"email": "a", "current_password": "wrong"}} {
+		browser.PatchJSON("/admin/email", blank).AssertUnprocessable().AssertInvalid("current_password")
+	}
+	browser.PatchJSON("/admin/email", map[string]any{"email": "a", "current_password": "password"}).AssertRedirect("/admin/email")
 }
 
 func TestAPanelWithoutAPasswordLoginRefusesWhatNeedsOne(t *testing.T) {

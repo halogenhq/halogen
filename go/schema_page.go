@@ -848,7 +848,8 @@ func (pg *schemaPage) update(p *panel, r *web.Request) *web.Response {
 			return web.Fail(err)
 		}
 	}
-	checked, err := validate.Check(r, validate.Form{Inputs: pg.inputs, Operation: operation, Values: values, Stored: stored, Lost: lost, Asked: asked})
+	sentForm := validate.Form{Inputs: pg.inputs, Operation: operation, Values: values, Stored: stored, Lost: lost, Asked: asked}
+	checked, err := validate.Check(r, sentForm)
 	if err == nil {
 		err = checked.Into(input)
 	}
@@ -866,7 +867,7 @@ func (pg *schemaPage) update(p *panel, r *web.Request) *web.Response {
 		}
 	}
 	if err == nil {
-		err = checkCurrentPasswords(r, checked.Fields(), values)
+		err = checkCurrentPasswords(r, sentForm.Fields(checked.Validated), values)
 	}
 	invalid := err
 	if invalid != nil && !versioned {

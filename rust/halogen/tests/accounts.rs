@@ -14,11 +14,11 @@ use halogen::events::{
     AuthorizationDenied, Lockout, LoggedIn, LoginFailed, LoginFailure, PasswordConfirmationFailed, PasswordConfirmed,
     PasswordResetRequested,
 };
-use halogen::form::Form;
+use halogen::form::{Form, TextInput, field};
 use halogen::i18n::Label;
 use halogen::testing::assert_security_event;
 use halogen::testing::prelude::*;
-use halogen::{Action, ActionDefinition, ActionResult, MenuItem, Page, Panel, PanelId, PanelPage};
+use halogen::{Action, ActionDefinition, ActionResult, Input, MenuItem, Page, Panel, PanelId, PanelPage};
 use laravel::auth::{
     Access, Auth, Authenticatable, ResetPasswordEmail, TwoFactor, TwoFactorAuthenticatable, TwoFactorCredentials,
     TwoFactorUpdate, UserProvider, events as laravel_events, social,
@@ -33,7 +33,7 @@ use laravel::session::Session;
 use laravel::testing::prelude::*;
 use laravel::testing::{TestRequest, TestResponse};
 use laravel::{cache, event, mail, task};
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 
 pub mod support;
 
@@ -948,6 +948,13 @@ fn passwordless() -> Application {
     .create()
 }
 
+#[derive(Input, Serialize, Deserialize)]
+struct Contact {
+    email: String,
+    #[serde(default, skip_serializing)]
+    current_password: Option<String>,
+}
+
 struct Account;
 
 impl PanelPage for Account {
@@ -960,14 +967,33 @@ impl PanelPage for Account {
 }
 
 impl Page for Account {
-    type Data = ();
+    type Data = Contact;
+
+    const HAS_SUBMIT: bool = true;
 
     async fn authorize(_member: &Member) -> laravel::Result<Access> {
         Ok(Access::allow())
     }
 
-    fn components(form: Form<()>) -> Form<()> {
-        form
+    fn components(form: Form<Contact>) -> Form<Contact> {
+        form.components((
+            TextInput::new(Contact::email).required(),
+            TextInput::new(Contact::current_password)
+                .password()
+                .current_password()
+                .required_when(field(Contact::email).eq("ada@example.com").not()),
+        ))
+    }
+
+    async fn mount(member: &Member) -> laravel::Result<Option<Contact>> {
+        Ok(Some(Contact {
+            email: member.email.clone(),
+            current_password: None,
+        }))
+    }
+
+    async fn submit(_member: &Member, _contact: Contact) -> laravel::Result<ActionResult> {
+        Ok(ActionResult::none())
     }
 }
 
@@ -1008,6 +1034,30 @@ async fn a_panel_without_a_password_login_takes_no_password(app: Application) {
         }))
         .await;
     assert!([404, 405].contains(&changed.status().as_u16()), "{}", changed.status());
+}
+
+#[laravel::test(app = passwordless)]
+async fn a_panel_without_a_password_login_confirms_what_a_form_asks_the_password_for(app: Application) {
+    app.freeze_time();
+    let logged_in = by_github(&app, "1").await;
+    let page = app.get("/admin/profile").with_cookies_from(&logged_in).await;
+    assert!(!page.text().contains("current_password"));
+    let save = |input: serde_json::Value| app.patch("/admin/profile").with_cookies_from(&logged_in).json(input);
+    save(json!({ "email": "new@example.com" })).await.assert_redirect();
+
+    app.travel(15.minutes());
+    for input in [
+        json!({ "email": "new@example.com" }),
+        json!({ "email": "new@example.com", "current_password": "" }),
+        json!({ "email": "new@example.com", "current_password": "password" }),
+    ] {
+        save(input).await.assert_status(423);
+    }
+    save(json!({ "email": "ada@example.com" })).await.assert_redirect();
+    save(json!({ "email": "new@example.com" }))
+        .header("precognition", "true")
+        .await
+        .assert_status(204);
 }
 
 #[laravel::test(app = passwordless)]

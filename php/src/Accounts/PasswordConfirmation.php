@@ -70,7 +70,7 @@ final readonly class PasswordConfirmation
 
     private function isWithinTimeout(Request $request, string $key): bool
     {
-        $confirmed = $request->session()->get($key);
+        $confirmed = $request->hasSession() ? $request->session()->get($key) : null;
         if (! is_array($confirmed) || ($confirmed['user'] ?? null) !== self::user($this->panel->guard, Auth::id()) || ! is_int($confirmed['at'] ?? null)) {
             return false;
         }

@@ -441,7 +441,7 @@ func reachRun(ctx context.Context, run *queuedRun, user auth.Authenticatable) (*
 	if err != nil {
 		return nil, nil, err
 	}
-	req = req.WithContext(log.WithHidden(admitted, queuedMarker, true))
+	req = req.WithContext(log.WithHidden(p.accounts.Confirmed(admitted, user), queuedMarker, true))
 	if run.Kind == queuedPage {
 		return &resourcePages{panel: p}, req, nil
 	}

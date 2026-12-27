@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Halogen\Http;
 
+use Halogen\Accounts\PasswordConfirmation;
 use Halogen\Form\Field;
 use Halogen\Form\ListField;
 use Halogen\Form\RelatedRecord;
@@ -11,6 +12,7 @@ use Halogen\Form\Repeater;
 use Halogen\Resource;
 use Illuminate\Container\Attributes\Scoped;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Facades\Auth;
 
 /**
  * What the user sees of a form's fields, and which of them they may change.
@@ -20,10 +22,11 @@ use Illuminate\Database\Eloquent\Model;
 #[Scoped]
 final readonly class FormAccess
 {
-    public function __construct(private ResourceAccess $access, private RelatedItems $items) {}
+    public function __construct(private ResourceAccess $access, private RelatedItems $items, private PasswordConfirmation $confirmation) {}
 
     /**
-     * Those that the user sees. One that they may not change is read-only.
+     * Those that the user sees. One that they may not change is read-only, and one that asks for a password that the panel
+     * doesn't take is left out.
      *
      * @param  Resource<*>  $resource
      * @param  array<Field>  $fields
@@ -33,7 +36,7 @@ final readonly class FormAccess
     {
         $seen = [];
         foreach ($fields as $field) {
-            if (! $this->access->shows($resource, $field, $record)) {
+            if (! $this->access->shows($resource, $field, $record) || $this->isConfirmedInstead($field)) {
                 continue;
             }
             if ($field instanceof RelatedRecord) {
@@ -49,6 +52,28 @@ final readonly class FormAccess
         }
 
         return $seen;
+    }
+
+    /**
+     * The fields that ask the user for a password that the panel doesn't take, which a confirmation stands for.
+     *
+     * @param  Resource<*>  $resource
+     * @param  array<Field>  $fields
+     * @return list<Field>
+     */
+    public function confirmed(Resource $resource, array $fields, ?Model $record): array
+    {
+        return array_values(array_filter($fields, fn (Field $field): bool => $this->isConfirmedInstead($field) && $this->access->shows($resource, $field, $record)));
+    }
+
+    private function isConfirmedInstead(Field $field): bool
+    {
+        if (! RecordForm::isCurrentPassword($field)) {
+            return false;
+        }
+        $user = Auth::user();
+
+        return $user !== null && ! $this->confirmation->hasPassword($user);
     }
 
     /**

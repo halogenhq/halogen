@@ -5,6 +5,7 @@ use laravel::auth::Authenticatable;
 use laravel::context;
 use laravel::hash::PasswordHash;
 use laravel::session::Session;
+use laravel::validation::InvalidInput;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
@@ -31,6 +32,11 @@ const RECENT: &str = "halogen.password_confirmation.recent";
 pub(crate) const RETURN: &str = "halogen.password_confirmation.return";
 
 const REQUIRED: &str = "halogen.password_confirmation.required";
+
+// The request's form gave the user's current password, or showed the field and the user left it blank.
+const GIVEN: &str = "halogen.password_confirmation.given";
+
+const BLANK: &str = "halogen.password_confirmation.blank";
 
 const RESUME: &str = "halogen.password_confirmation.resume";
 
@@ -165,6 +171,41 @@ pub(crate) async fn require<U: Send + Sync + 'static>(
         context::add_hidden(RESUME, Resume { page, query });
     }
     Err(refuse(&panel))
+}
+
+// What the form that asks for the password of a user who has none that the panel takes needs instead.
+pub(crate) async fn require_recent<U: Send + Sync + 'static>() -> laravel::Result<()> {
+    if context::Context::current().is_none() || is_noted_recent() {
+        return Ok(());
+    }
+    Err(refuse(&crate::panel::current::<U>().await?))
+}
+
+pub(crate) fn note_given() {
+    if context::Context::current().is_some() {
+        context::add_hidden(GIVEN, true);
+    }
+}
+
+pub(crate) fn is_given() -> bool {
+    context::Context::current().is_some() && context::get_hidden::<bool>(GIVEN) == Some(true)
+}
+
+pub(crate) fn note_blank(field: &str, message: String) {
+    if context::Context::current().is_some() {
+        context::add_hidden(BLANK, (field, message));
+    }
+}
+
+// The form's current password confirms the request too.
+pub(crate) async fn require_given<U: Send + Sync + 'static>() -> laravel::Result<()> {
+    if context::Context::current().is_none() || is_given() || is_noted_recent() {
+        return Ok(());
+    }
+    match context::get_hidden::<(String, String)>(BLANK) {
+        Some((field, message)) => Err(InvalidInput::new().with(field, message).into()),
+        None => require_recent::<U>().await,
+    }
 }
 
 // The page opens again with `name` in its query.

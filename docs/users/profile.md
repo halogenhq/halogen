@@ -79,14 +79,16 @@ You may ask for the password before some fields of your form change, such as the
 
 ::include[../../php/examples/shop/docs/app/Users/Profile/Email/ProfileData.php#users-and-access/profile/2]{meta='title="app/Admin/Pages/ProfileData.php"'}
 
-Halogen doesn't check an empty field. The sample asks for the password :rust[itself]:go[itself]:php[with `requiredWhen`] when the address changes, so a user who only edits their name can leave it empty. These checks share the five tries a minute with the password section.
+A user who only edits their name can leave the field empty. When the address changes, :rust[`request_email_change` asks for the password]:go[`accounts.RequestEmailChange` asks for the password]:php[`requiredWhen` requires it]. These checks share the five tries a minute with the password section.
+
+Someone without a password doesn't see this field, and neither does anyone if the panel is [without a password login](login.md#logging-in-without-a-password). They [confirm it's them](#what-counts-as-a-confirmation) in another way: Halogen sends them to `/admin/confirm-password`, which leads back to the form.
 
 :::php
 To check a password in your own code, use Laravel's `current_password` validation rule.
 :::
 
 :::rust
-To check a password in your own code, call `check_current_password`. A wrong password comes back as an error for the `current_password` field, and the order in this example isn't changed:
+To check a password in your own code, call `check_current_password`. A wrong password comes back as an error for the `current_password` field, and the order in this example isn't changed. Someone without a password confirms it's them instead:
 
 ::include[../../rust/examples/shop/docs/users-and-access/src/profile.rs#users-and-access/profile/own-code]{meta='title="src/orders.rs"'}
 :::
@@ -108,8 +110,10 @@ Halogen sends two emails from the queue, so [run a worker](../production/queues-
 
 A user may ask for two changes a minute. The links may be opened six times a minute for one user, and six times from one network. :rust[Check that nobody else has the address before you ask, as the sample does, and keep a unique index on the column.]:go[Check that nobody else has the address before you ask, as the sample does, and keep a unique index on the column.]:php[Keep a unique index on the column. If a colleague already has the address, the request gets the same answer and the link then says that it has expired, so nobody learns who has an account.]
 
+The request needs the password that the user has just typed in the form, as in the sample, or a [recent confirmation](#password-confirmation).
+
 :::php
-`EmailChange::request` needs the password that the user has just typed in the form, as in the sample. If it isn't there, Halogen asks for a [recent confirmation](#password-confirmation). Once the user opens the link, Halogen saves the address and the time it was verified, so your user model needs no method for it.
+Once the user opens the link, Halogen saves the address and the time it was verified, so your user model needs no method for it.
 
 The emails are the `EmailChangeLink` and `EmailChangeNotice` notifications in `Halogen\Accounts`. To write your own, pass a closure to their `toMailUsing` method.
 :::

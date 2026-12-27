@@ -20,6 +20,7 @@ import (
 
 	"halogenhq.dev/halogen/accounts"
 	"halogenhq.dev/halogen/internal/accountsession"
+	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/internal/optional"
 	"halogenhq.dev/halogen/internal/pages"
 	"halogenhq.dev/halogen/internal/panelsession"
@@ -52,6 +53,9 @@ func (a *Accounts) Scope(r *web.Request, next web.Next) *web.Response {
 	}
 	if r.HasSession() && auth.Check(r) {
 		scope.Recent = a.isRecent(r)
+		if user := a.users.Current(r); user != nil && !a.hasPassword(user) {
+			scope.Confirm = accounts.RequirePasswordConfirmation
+		}
 	}
 	response := next(r.WithContext(accountsession.With(r.Context(), scope)))
 	if scope.Destination == "" || response.Status != http.StatusLocked {
@@ -75,6 +79,16 @@ func (a *Accounts) Scope(r *web.Request, next web.Next) *web.Response {
 // itself.
 func isFetch(r *web.Request) bool {
 	return r.ExpectsJSON() && r.Header.Get("X-Inertia") == ""
+}
+
+// Confirmed returns ctx for a queued run of user, whose request confirmed
+// what its form asks.
+func (a *Accounts) Confirmed(ctx context.Context, user auth.Authenticatable) context.Context {
+	if a.hasPassword(user) {
+		return ctx
+	}
+
+	return bind.WithoutPassword(ctx, func(context.Context) error { return nil })
 }
 
 // A user with neither a password nor a second factor has only their login to
