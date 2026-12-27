@@ -355,7 +355,7 @@ export function runWidgets({ mount }: WidgetsOptions): void {
             expect((await get('button', 'Add')).getAttribute('aria-disabled')).toBe('true');
 
             await scene.clear();
-            await show([table('fees')], { isCustomized: true });
+            await show([table('fees')], { customized: true });
             await customize();
             await click(await get('button', 'Reset'));
             const dialog = await get('alertdialog', 'Reset this dashboard?');
@@ -367,7 +367,7 @@ export function runWidgets({ mount }: WidgetsOptions): void {
         });
 
         it('says so where the user has removed every widget, and has no button without layouts', async () => {
-            await show([table('fees')], { isCustomized: true }, { widgets: [] });
+            await show([table('fees')], { customized: true }, { widgets: [] });
             await find({ text: 'No widgets here' });
             await customize();
             await get('button', 'Add');

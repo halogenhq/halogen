@@ -1058,7 +1058,7 @@ async fn each_of_the_staff_has_one_layout_which_keeps_what_the_page_did_not_name
             "next-meetup"
         ]
     );
-    page.equals("dashboard.layout.isCustomized", true)
+    page.equals("dashboard.layout.customized", true)
         .equals("dashboard.layout.hidden.0.name", "posts-by-category")
         .equals("dashboard.layout.hidden.1.name", "posts-per-week");
 

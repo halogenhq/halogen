@@ -485,8 +485,8 @@ type Dashboard struct {
 type DashboardLayout struct {
 	// Hidden is the widgets that the dashboard offers and doesn't show, in their declared order.
 	Hidden []Widget `json:"hidden"`
-	// IsCustomized is whether the user has a layout of their own, which `DELETE {url}` drops.
-	IsCustomized *bool `json:"isCustomized,omitzero"`
+	// Customized is whether the user has a layout of their own, which `DELETE {url}` drops.
+	Customized *bool `json:"customized,omitzero"`
 	// URL is the URL that takes a [DashboardLayoutWrite] by `PUT`, and `DELETE` to go back to the
 	// declared layout. Both answer with a redirect to the page that sent them.
 	URL string `json:"url"`

@@ -143,7 +143,7 @@
                                     "$etc": true
                                 }
                             ],
-                            "isCustomized": true
+                            "customized": true
                         },
                         "$etc": true
                     }
@@ -258,7 +258,7 @@
                                     "$etc": true
                                 }
                             ],
-                            "isCustomized": true
+                            "customized": true
                         },
                         "$etc": true
                     }

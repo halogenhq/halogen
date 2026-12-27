@@ -237,7 +237,7 @@ export function LayoutTools({
     const { arrange, reset } = useArranging(dashboard);
     const [asking, setAsking] = useState(false);
     const resetButton = useRef<HTMLButtonElement>(null);
-    const { hidden, isCustomized = false } = dashboard.layout!;
+    const { hidden, customized = false } = dashboard.layout!;
     const add = (widget: Widget) => {
         arrange(addWidget(widget.name));
         announce(t('widgets.layout.added', { label: widgetLabel(widget) }));
@@ -250,7 +250,7 @@ export function LayoutTools({
                 ref={resetButton}
                 variant="ghost"
                 size={size}
-                disabled={!isCustomized}
+                disabled={!customized}
                 focusableWhenDisabled
                 onClick={() => setAsking(true)}
             />
