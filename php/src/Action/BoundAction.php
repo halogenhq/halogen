@@ -158,7 +158,7 @@ final readonly class BoundAction
             'runs on no record, and its closure takes one.' => $isRecordless && ($asksRecord($this->definition->visible)
                 || $asksRecord($own?->disabled) || $asksRecord($this->pageBadge())
                 || $this->definition instanceof UrlAction && $asksRecord($this->definition->url)),
-            'can\'t download a file: one record\'s action alone can.' => $own?->isDownload && $this->kind !== ActionKind::Record,
+            'can\'t download a file: it runs on each record by itself. Extend BulkCollectionAction, which makes one file of the selection.' => $own?->isDownload && $this->handler instanceof BulkAction,
             'takes files, which an action on one record or on none can, and one that downloads can\'t.' => ! $this->takesUploads()
                 && array_any(iterator_to_array(FormTree::declared($this->fields)), fn (Field $field): bool => $field instanceof HoldsFiles && $field->takesFiles()),
             'has a timeout() or withoutOverlapping(), which a run on the queue alone has: call queued().' => $own !== null && ! $own->isQueued && ($own->timeout !== null || $own->isExclusive),

@@ -2,6 +2,7 @@ package halogen_test
 
 import (
 	"context"
+	"io"
 	"net/http"
 	"slices"
 	"strconv"
@@ -11,6 +12,7 @@ import (
 	laravel "go.laravel.com"
 	"go.laravel.com/auth"
 	"go.laravel.com/laraveltest"
+	"go.laravel.com/rate"
 	"go.laravel.com/validation"
 	"go.laravel.com/validation/rule"
 	"go.laravel.com/webtest"
@@ -101,6 +103,25 @@ func (r resetTally) Handle(context.Context, *staffer, struct{}) (*action.Result,
 	return action.Success("Reset."), nil
 }
 
+type printTally struct{ count *int }
+
+func (printTally) Definition(d *action.Definition[struct{}, struct{}]) *action.Definition[struct{}, struct{}] {
+	return d.Downloads().RateLimit(rate.PerDay(2))
+}
+
+func (printTally) Authorize(context.Context, *staffer) error { return nil }
+
+func (p printTally) Handle(context.Context, *staffer, struct{}) (*action.Result, error) {
+	if *p.count == 0 {
+		return action.Danger("Nothing to print."), nil
+	}
+
+	return action.Download("tally.txt", func(w io.Writer) error {
+		_, err := io.WriteString(w, strconv.Itoa(*p.count))
+		return err
+	}), nil
+}
+
 func tallyClient(t *testing.T, count *int) (*laraveltest.Client, func(who staffer) *webtest.Client) {
 	t.Helper()
 	renderer := halogentest.NewFixtureRenderer()
@@ -108,7 +129,7 @@ func tallyClient(t *testing.T, count *int) (*laraveltest.Client, func(who staffe
 		halogen.NewCustomPage(tallyPage{count}).
 			NavigationIcon("calculator").
 			MaxContentWidth(schema.WidthFull).
-			HeaderActions(action.NewPageAction(resetTally{count})).
+			HeaderActions(action.NewPageAction(resetTally{count}), action.NewPageAction(printTally{count})).
 			Handler(countUp{count}),
 	).AssetModules(testModule(renderer).Pages("Tally"))
 	client := laraveltest.New(t, laravel.Options{Packages: []laravel.Package{panel}})
@@ -128,7 +149,7 @@ func TestACustomPageRendersItsPropsForTheQueryString(t *testing.T) {
 		AssertProp("maxContentWidth", "full").
 		AssertProp("props", map[string]any{"count": 4, "step": 3}).
 		AssertProp("headerActions.0.name", "reset-tally").
-		AssertProp("actionStates", map[string]any{"reset-tally": map[string]any{}})
+		AssertProp("actionStates", map[string]any{"reset-tally": map[string]any{}, "print-tally": map[string]any{}})
 	items := page.Prop[[]schema.NavigationGroup]("panel.navigation")
 	if len(items) != 1 || len(items[0].Items) != 1 || items[0].Items[0].URL != "/admin/tally" || items[0].Items[0].Icon != "calculator" {
 		t.Errorf("the sidebar is %+v", items)
@@ -198,6 +219,29 @@ func TestACustomPagesHeaderActionRunsAtThePage(t *testing.T) {
 		t.Errorf("the tally is %d", count)
 	}
 	as(staffer{ID: 1}).PostJSON("/admin/tally/actions/archive", map[string]any{}).AssertNotFound()
+}
+
+// The application has no database, so a download that opened the panel's transaction would fail.
+func TestACustomPagesDownloadRunsOnceAtItsLinkForItsUser(t *testing.T) {
+	count := 4
+	_, as := tallyClient(t, &count)
+	link := func() string {
+		return as(staffer{ID: 1}).WithoutRedirects().WithHeader("Referer", "/admin/tally").
+			PostJSON("/admin/tally/actions/print-tally", map[string]any{}).AssertStatus(http.StatusFound).Header.Get("Location")
+	}
+
+	first := link()
+	as(staffer{ID: 2}).Get(first).AssertNotFound()
+	as(staffer{ID: 1, Email: "guest@example.com"}).Get(first).AssertForbidden()
+	as(staffer{ID: 1}).Get(strings.Replace(first, "signature=", "signature=0", 1)).AssertForbidden()
+	if file := as(staffer{ID: 1}).Get(first).AssertOK().AssertDownload("tally.txt"); string(file.Body) != "4" {
+		t.Errorf("the file reads %q", file.Body)
+	}
+	as(staffer{ID: 1}).Get(first).AssertNotFound()
+
+	count = 0
+	as(staffer{ID: 1}).WithoutRedirects().WithHeader("Referer", "/admin/tally").Get(link()).AssertRedirect("/admin/tally")
+	as(staffer{ID: 1}).Get(link()).AssertStatus(http.StatusTooManyRequests)
 }
 
 type misnamed struct{}

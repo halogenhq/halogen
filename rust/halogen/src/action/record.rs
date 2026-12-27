@@ -643,6 +643,18 @@ impl<U: Send + Sync + 'static> RecordAction<U> {
         self.downloads
     }
 
+    // Its own name and its footer actions', of those that answer with a file.
+    pub(super) fn download_names(&self) -> impl Iterator<Item = &str> {
+        let footers = match &self.kind {
+            Kind::Run(run) => run.footers.as_slice(),
+            Kind::Url(..) => &[],
+        };
+        std::iter::once(self)
+            .chain(footers.iter().map(|footer| &footer.action))
+            .filter(|action| action.downloads)
+            .map(RecordAction::name)
+    }
+
     /// The JSON Schema 2020-12 of the input that a run by `user` takes: the modal's fields that
     /// `user` may change (see [`Form::json_schema`](crate::form::Form::json_schema)), or the action's
     /// input's own without a modal (see [`Input::json_schema`](super::Input::json_schema)). `None`

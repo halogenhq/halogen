@@ -106,6 +106,11 @@ impl<U: PanelUser> AnyPanelAction<U> {
             A::NAME,
         );
         assert!(
+            !definition.downloads,
+            "the action `{}` is the panel's own, which downloads no file: only a resource's or a page's action does",
+            A::NAME,
+        );
+        assert!(
             !definition.queued && definition.run == super::queued::RunOptions::default(),
             "the action `{}` is the panel's own, which runs during the request: only a resource's or a page's \
              action runs on the queue",

@@ -234,6 +234,11 @@ impl FormActionEntry {
         );
         definition.assert_no_transaction_to_leave(A::NAME);
         assert!(
+            !definition.downloads,
+            "the form action `{}` downloads no file: it runs on the form's state, so make it an action of the page",
+            A::NAME,
+        );
+        assert!(
             !definition.queued && definition.run == super::queued::RunOptions::default(),
             "the form action `{}` runs beside a field, as the form changes: only an action of a resource's rows, \
              toolbar or header, or of a page's header, runs on the queue",

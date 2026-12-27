@@ -75,7 +75,7 @@ final class StoryResource extends Resource
                         ->mutateRecordDataUsing(fn (array $values, Post $post): array => [...$values, 'title' => "Copy of {$post->title}"]),
                 ]),
             ])
-            ->toolbarActions([PublishSelected::class, PublishTogether::class, Digest::class, DeleteBulkAction::make()])
+            ->toolbarActions([PublishSelected::class, PublishTogether::class, Digest::class, Clippings::class, DeleteBulkAction::make()])
             ->emptyStateActions(SyncFeed::class);
     }
 
@@ -96,6 +96,11 @@ final class StoryResource extends Resource
     public function indexHeaderActions(): array
     {
         return [SyncFeed::class, UrlAction::make('Guidelines')->url('https://example.com/guide')->visibleFor('create')];
+    }
+
+    public function createHeaderActions(): array
+    {
+        return [PrintIndex::class];
     }
 
     public function editHeaderActions(Columns $post): array

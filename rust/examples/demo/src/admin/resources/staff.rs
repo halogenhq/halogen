@@ -18,7 +18,9 @@ use laravel::model::Relation;
 use laravel::time::tz;
 use serde::{Deserialize, Serialize};
 
-use crate::admin::actions::{ChangeRole, DownloadFeeStatement, RegenerateApiToken, ResetMultiFactorAuthentication};
+use crate::admin::actions::{
+    ChangeRole, DownloadFeeStatement, DownloadFeeStatements, RegenerateApiToken, ResetMultiFactorAuthentication,
+};
 use crate::admin::navigation::Desk;
 use crate::admin::pages::{AccessPage, ContactDetailsPage};
 use crate::admin::relation_managers::{BeatsRelationManager, PostsRelationManager, ReviewsRelationManager};
@@ -340,7 +342,11 @@ impl halogen::ResourceHooks for StaffResource {
     }
 
     fn toolbar_actions(actions: BulkActions<Self>) -> BulkActions<Self> {
-        actions.group(BulkActionGroup::new().add::<DeleteBulkAction>())
+        actions.group(
+            BulkActionGroup::new()
+                .add_collection::<DownloadFeeStatements>()
+                .add::<DeleteBulkAction>(),
+        )
     }
 
     /// Admins and the board read what a colleague changed on the Activity page, filtered by them.

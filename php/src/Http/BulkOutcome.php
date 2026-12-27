@@ -61,13 +61,19 @@ final class BulkOutcome
         $this->left[] = ['key' => $key, 'outcome' => $outcome, 'reason' => $reason === null || $reason === '' ? null : rtrim($reason, '.'), 'title' => $title];
     }
 
+    public function leftAny(): bool
+    {
+        return $this->left !== [];
+    }
+
     public function hasFailed(): bool
     {
         return $this->failure() !== null;
     }
 
     /**
-     * Counts the records that a failure rolled back, and those that the run never reached, as not attempted for its reason.
+     * Counts the records that a failure rolled back, and those that the run never reached, as not attempted for its reason, in the
+     * order of the selection.
      *
      * @param  list<string>  $keys
      */
@@ -79,6 +85,8 @@ final class BulkOutcome
         foreach (array_diff($keys, array_column($this->left, 'key')) as $key) {
             $this->leave(Outcome::NotAttempted, $key, $titles[$key] ?? null, $reason);
         }
+        $places = array_flip($keys);
+        usort($this->left, fn (array $one, array $other): int => $places[$one['key']] <=> $places[$other['key']]);
     }
 
     public function toast(): Notification

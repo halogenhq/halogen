@@ -130,7 +130,10 @@ export function createActionRun(initial: ActionRunOptions): ActionRun {
                 origin = originOf(trigger);
                 return openModal({ action, url, options: all });
             }
-            postRun(action, url, options, all, { onProcessing: (running) => show({ running: running ? url : null }) });
+            postRun(action, url, options, all, {
+                onProcessing: (running) => show({ running: running ? url : null }),
+                onLocation: all.onSuccess,
+            });
         },
         openLink: ({ action: name, record: key, version }) => {
             const linked = actionsOf(options.deepLinks ?? []).find((action) => action.name === name);
@@ -151,6 +154,9 @@ type RunCallbacks = {
     onProcessing?: (processing: boolean) => void;
     // As the run goes out, which is when the modal of an optimistic one closes.
     onSend?: () => void;
+    // As the run sends the browser to another address, such as a download's file, which it saves while the page stays.
+    // A modal listens for that itself.
+    onLocation?: () => void;
     // The modal's that runs it (`LoadedModal`).
     signal?: AbortSignal;
 };
@@ -168,15 +174,20 @@ export function postRun(
     url: string,
     { slug, t, notify }: Runs,
     options: RunOptions,
-    { onProcessing = () => {}, onSend, signal }: RunCallbacks = {},
+    { onProcessing = () => {}, onSend, onLocation, signal }: RunCallbacks = {},
 ) {
     const { selection, version, input = {}, only, optimistic, onSuccess } = options;
-    const post = () =>
+    const post = () => {
+        const stop = router.on('location', ({ detail }) => {
+            if (!detail.versionChange) onLocation?.();
+        });
         router.post(runUrl(url, version), runBody(selection, input), {
             ...(only && { only }),
-            ...(optimistic
-                ? { optimistic, onHttpException: keepPageOnRefusal(t, notify) }
-                : { onFinish: () => onProcessing(false) }),
+            ...(optimistic && { optimistic, onHttpException: keepPageOnRefusal(t, notify) }),
+            onFinish: () => {
+                stop();
+                if (!optimistic) onProcessing(false);
+            },
             preserveScroll: true,
             invalidateCacheTags: resourceCacheTag(slug),
             onSuccess: (page) => !failed(page) && onSuccess?.(),
@@ -184,6 +195,7 @@ export function postRun(
                 for (const notification of errorToasts(errors, t)) notify(notification);
             },
         });
+    };
     let waited = false;
     const onWaiting = (waiting: boolean) => {
         waited = waiting;

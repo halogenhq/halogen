@@ -1,0 +1,111 @@
+{
+    "$schema": "../case.schema.json",
+    "description": "An admin downloads the fee statements of two of the staff, and of a third who is gone since the list showed them, in one file. The run answers with the file's address, and the reload that the page sends before it opens the address brings the toast that says one was left out. The address answers the admin alone, and once.",
+    "persona": "admin",
+    "steps": [
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/staff"
+            },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Index",
+                "props": {
+                    "$etc": true
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/staff/bulk-actions/download-fee-statements",
+                "inertia": true,
+                "from": "/admin/forge/staff",
+                "json": {
+                    "keys": ["3", "4", "9999"],
+                    "input": {}
+                }
+            },
+            "response": {
+                "status": 409,
+                "headers": {
+                    "x-inertia-location": {
+                        "$capture": "file"
+                    }
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/staff",
+                "headers": {
+                    "X-Halogen-Save-Session": "true"
+                },
+                "partial": {
+                    "component": "Halogen/Resources/Index",
+                    "only": ["errors"]
+                }
+            },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Index",
+                "props": {
+                    "$etc": true
+                },
+                "flash": {
+                    "toasts": [
+                        {
+                            "status": "warning",
+                            "title": "Download fee statements: done for 2, skipped 1",
+                            "body": "1 skipped."
+                        }
+                    ]
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/staff",
+                "persona": "editor"
+            },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Index",
+                "props": {
+                    "$etc": true
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "{file}",
+                "persona": "editor"
+            },
+            "response": {
+                "status": 404
+            }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "{file}"
+            },
+            "response": {
+                "status": 200
+            }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "{file}"
+            },
+            "response": {
+                "status": 404
+            }
+        }
+    ]
+}

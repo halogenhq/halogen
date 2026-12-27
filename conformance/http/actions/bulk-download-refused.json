@@ -1,0 +1,212 @@
+{
+    "$schema": "../case.schema.json",
+    "description": "What keeps a bulk download from its file. An editor sees no fee, so the run goes back to the list with the policy's reason and no address. The address of a viewer's statement goes back with the action's own toast, as no post of theirs has a fee. The file has every writer that the click left in or none: one of two is gone once the browser asks for it, so the address goes back with a toast that names the other.",
+    "persona": "admin",
+    "steps": [
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/staff",
+                "persona": "editor"
+            },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Index",
+                "props": {
+                    "$etc": true
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/staff/bulk-actions/download-fee-statements",
+                "persona": "editor",
+                "inertia": true,
+                "from": "/admin/forge/staff",
+                "json": {
+                    "keys": ["4"],
+                    "input": {}
+                }
+            },
+            "response": {
+                "status": 302,
+                "redirect": "/admin/forge/staff"
+            }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/staff",
+                "persona": "editor",
+                "inertia": true
+            },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Index",
+                "props": {
+                    "$etc": true
+                },
+                "flash": {
+                    "toasts": [
+                        {
+                            "status": "danger",
+                            "title": "Tải bảng nhuận bút: đã xong 0, bỏ qua 1",
+                            "body": "Đã bỏ qua Bao Le: Chỉ quản trị viên mới xem được khoản tạp chí chi trả."
+                        }
+                    ]
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/staff"
+            },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Index",
+                "props": {
+                    "$etc": true
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/staff/bulk-actions/download-fee-statements",
+                "inertia": true,
+                "from": "/admin/forge/staff",
+                "json": {
+                    "keys": ["6"],
+                    "input": {}
+                }
+            },
+            "response": {
+                "status": 409,
+                "headers": {
+                    "x-inertia-location": {
+                        "$capture": "empty"
+                    }
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "{empty}",
+                "from": "/admin/forge/staff"
+            },
+            "response": {
+                "status": 302,
+                "redirect": "/admin/forge/staff"
+            }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/staff",
+                "inertia": true
+            },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Index",
+                "props": {
+                    "$etc": true
+                },
+                "flash": {
+                    "toasts": [
+                        {
+                            "status": "danger",
+                            "title": "None of them has a post with a fee"
+                        }
+                    ]
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/staff/bulk-actions/download-fee-statements",
+                "inertia": true,
+                "from": "/admin/forge/staff",
+                "json": {
+                    "keys": ["4", "6"],
+                    "input": {}
+                }
+            },
+            "response": {
+                "status": 409,
+                "headers": {
+                    "x-inertia-location": {
+                        "$capture": "late"
+                    }
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/staff/6/actions/delete",
+                "inertia": true,
+                "from": "/admin/forge/staff",
+                "json": {}
+            },
+            "response": {
+                "status": 302,
+                "redirect": "/admin/forge/staff"
+            }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/staff",
+                "inertia": true
+            },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Index",
+                "props": {
+                    "$etc": true
+                },
+                "flash": {
+                    "toasts": ["$any"]
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "{late}",
+                "from": "/admin/forge/staff"
+            },
+            "response": {
+                "status": 302,
+                "redirect": "/admin/forge/staff"
+            }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/staff",
+                "inertia": true
+            },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Index",
+                "props": {
+                    "$etc": true
+                },
+                "flash": {
+                    "toasts": [
+                        {
+                            "status": "danger",
+                            "title": "Download fee statements: done for 0, skipped 2",
+                            "body": "Bao Le not attempted. 1 skipped."
+                        }
+                    ]
+                }
+            }
+        }
+    ]
+}

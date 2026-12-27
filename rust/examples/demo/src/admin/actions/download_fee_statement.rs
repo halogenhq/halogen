@@ -26,11 +26,7 @@ impl Action for DownloadFeeStatement {
     }
 
     async fn authorize(user: &User, _member: &User) -> laravel::Result<Access> {
-        Ok(if PostPolicy::view_fee(user) {
-            Access::allow()
-        } else {
-            Access::deny(lang::get!("Only admins see what the magazine pays"))
-        })
+        Ok(access(user))
     }
 
     async fn handle(member: &mut User, _user: &User, _input: ()) -> laravel::Result<ActionResult> {
@@ -55,8 +51,16 @@ impl Action for DownloadFeeStatement {
     }
 }
 
+pub(super) fn access(user: &User) -> Access {
+    if PostPolicy::view_fee(user) {
+        Access::allow()
+    } else {
+        Access::deny(lang::get!("Only admins see what the magazine pays"))
+    }
+}
+
 /// One line of the statement, quoted as CSV needs.
-fn line<const N: usize>(fields: [impl AsRef<[u8]>; N]) -> laravel::Result<Vec<u8>> {
+pub(super) fn line<const N: usize>(fields: [impl AsRef<[u8]>; N]) -> laravel::Result<Vec<u8>> {
     let mut writer = csv::Writer::from_writer(Vec::new());
     writer.write_record(fields)?;
     Ok(writer.into_inner().map_err(|error| error.into_error())?)
