@@ -105,7 +105,6 @@ describe('FileUploadField', () => {
                     name: 'slides',
                     multiple: true,
                     reorderable: true,
-                    reorderableWithButtons: true,
                 },
                 target: { resource: 'meetups' },
                 ...props,

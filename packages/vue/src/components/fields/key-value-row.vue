@@ -1,8 +1,8 @@
 <script setup lang="ts">
 import type { KeyValue } from '@halogenhq/core';
-import { ArrowDownIcon, ArrowUpIcon, Trash2Icon } from '@lucide/vue';
+import { Trash2Icon } from '@lucide/vue';
 import ItemButton from '@/components/fields/item-button.vue';
-import { SortableHandle } from '@/components/fields/sortable';
+import { SortableButtons, SortableHandle } from '@/components/fields/sortable';
 import { Input } from '@/components/ui/input';
 import { cn } from '@/lib/cn';
 import { useTranslator } from '@/lib/i18n';
@@ -21,7 +21,6 @@ defineProps<{
     deletable: boolean;
     // Whether arrows move the row too.
     buttons: boolean;
-    isLast: boolean;
     handle?: { value: string; instructions: string };
     ariaDescribedBy?: string;
     invalid: boolean;
@@ -30,7 +29,6 @@ defineProps<{
 const emit = defineEmits<{
     edit: [part: 'key' | 'value', text: string];
     blur: [];
-    move: [by: number];
     remove: [];
 }>();
 const t = useTranslator();
@@ -66,22 +64,7 @@ const t = useTranslator();
             cn('flex items-center gap-1', buttons && '@max-md:col-[2/-1] @max-md:row-start-2 @max-md:justify-self-end')
         "
     >
-        <template v-if="buttons">
-            <ItemButton
-                :label="t('forms.fields.key_value.move_up', { label: name })"
-                :disabled="index === 0"
-                @click="emit('move', -1)"
-            >
-                <ArrowUpIcon aria-hidden="true" />
-            </ItemButton>
-            <ItemButton
-                :label="t('forms.fields.key_value.move_down', { label: name })"
-                :disabled="isLast"
-                @click="emit('move', 1)"
-            >
-                <ArrowDownIcon aria-hidden="true" />
-            </ItemButton>
-        </template>
+        <SortableButtons v-if="handle && buttons" :value="handle.value" :label="name" />
         <ItemButton
             v-if="deletable"
             :label="`${t('forms.fields.key_value.remove')} ${index + 1}`"

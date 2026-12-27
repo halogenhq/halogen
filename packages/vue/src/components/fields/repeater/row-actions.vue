@@ -9,12 +9,10 @@ defineProps<{ row: RowProps; item: FormStore; heading: string }>();
 <template>
     <ExtraActions v-if="row.component.extraItemActions" :actions="row.component.extraItemActions" :item="item" />
     <ItemActions
-        :index="row.index"
-        :count="row.count"
+        :item-key="row.itemKey"
         :heading="heading"
         :can="row.can"
         :confirm="!!row.component.requiresDeleteConfirmation"
-        @move="(to) => row.edit.move(row.index, to)"
         @clone="row.clone(row.index)"
         @remove="row.edit.remove(row.index, heading)"
     />

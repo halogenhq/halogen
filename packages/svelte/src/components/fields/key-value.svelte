@@ -40,7 +40,7 @@
     const ordered = $derived(!!component.reorderable);
     const locked = $derived(disabled || !!component.readOnly);
     const sortable = $derived(ordered && !locked);
-    const buttons = $derived(sortable && !!component.reorderableWithButtons);
+    const buttons = $derived(sortable && !component.withoutReorderingButtons);
 
     const toValue = (rows: Row[]) =>
         keyValueOf(
@@ -82,12 +82,6 @@
         offerBack(index, row, name);
     }
 
-    function move(index: number, to: number) {
-        const next = [...rows];
-        next.splice(to, 0, ...next.splice(index, 1));
-        write(next);
-    }
-
     const nameOf = (row: Row, index: number) =>
         isBlankText(row.key) ? t('forms.fields.key_value.row', { position: index + 1 }) : row.key;
 </script>
@@ -107,14 +101,12 @@
             keyLocked={!!component.readOnly || (!!component.withoutEditingKeys && !!row.stored)}
             deletable={!locked && !component.withoutDeleting}
             {buttons}
-            isLast={index === rows.length - 1}
             {handle}
             {ariaDescribedBy}
             invalid={!!error}
             {disabled}
             onEdit={(part, text) => write(rows.map((other, at) => (at === index ? { ...other, [part]: text } : other)))}
             {onBlur}
-            onMove={(by) => move(index, index + by)}
             onRemove={() => remove(index)}
         />
     {/if}

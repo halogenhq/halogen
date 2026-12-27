@@ -101,7 +101,6 @@ function canClone(index: number) {
                             :context="context"
                             :block="blockAt(index)"
                             :index="index"
-                            :count="count"
                             :heading="headingOf(index)"
                             :item-key="itemKey"
                             :instructions="sortable ? instructions : undefined"

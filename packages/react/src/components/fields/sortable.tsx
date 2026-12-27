@@ -1,13 +1,13 @@
 import { sortable, sortableMessage, type SortableOptions } from '@halogenhq/core/sortable';
 import { createParts, type PartProps } from '@ui-sdk/react/primitive';
-import { GripVerticalIcon } from 'lucide-react';
+import { ArrowDownIcon, ArrowLeftIcon, ArrowRightIcon, ArrowUpIcon, GripVerticalIcon } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { NameTip } from '@/components/patterns/tip';
-import { Button } from '@/components/patterns/button';
+import { Button, type ButtonSize } from '@/components/patterns/button';
 import { cn } from '@/lib/cn';
 import { useTranslator } from '@/lib/i18n';
 
-const parts = createParts(sortable, { root: 'div', item: 'div', handle: 'button' });
+const parts = createParts(sortable, { root: 'div', item: 'div', handle: 'button', move: 'button' });
 
 type ListProps = Omit<PartProps<'div', { order: string[] }>, 'children' | 'onChange'> & {
     // The keys of the items, in order.
@@ -95,6 +95,73 @@ export function SortableHandle({
             }
         >
             <GripVerticalIcon aria-hidden="true" />
+        </NameTip>
+    );
+}
+
+// Moves its item `by` places on a press. `render` draws it, as a button or a menu's item, by whether it can go there.
+export const SortableMove = parts.Move;
+
+// They move an item one place each, for who can't drag it. `inline` ones fit in a chip, whose list runs along a line.
+export function SortableButtons({ value, label, inline }: { value: string; label: string; inline?: boolean }) {
+    const t = useTranslator();
+    if (inline)
+        return (
+            <>
+                <MoveButton value={value} by={-1} size="icon-xs" name={t('forms.fields.chips.move_back', { label })}>
+                    <ArrowLeftIcon aria-hidden="true" className="rtl:rotate-180" />
+                </MoveButton>
+                <MoveButton value={value} by={1} size="icon-xs" name={t('forms.fields.chips.move_forward', { label })}>
+                    <ArrowRightIcon aria-hidden="true" className="rtl:rotate-180" />
+                </MoveButton>
+            </>
+        );
+    return (
+        <>
+            <MoveButton value={value} by={-1} name={t('forms.fields.sortable.move_up', { label })}>
+                <ArrowUpIcon aria-hidden="true" />
+            </MoveButton>
+            <MoveButton value={value} by={1} name={t('forms.fields.sortable.move_down', { label })}>
+                <ArrowDownIcon aria-hidden="true" />
+            </MoveButton>
+        </>
+    );
+}
+
+function MoveButton({
+    value,
+    by,
+    name,
+    size = 'icon-sm',
+    children,
+}: {
+    value: string;
+    by: number;
+    name: string;
+    size?: ButtonSize;
+    children: ReactNode;
+}) {
+    return (
+        <NameTip
+            name={name}
+            render={
+                <SortableMove
+                    value={value}
+                    by={by}
+                    render={(props, { disabled }) => (
+                        <Button
+                            {...props}
+                            type="button"
+                            variant="ghost"
+                            size={size}
+                            disabled={disabled}
+                            focusableWhenDisabled
+                        />
+                    )}
+                />
+            }
+        >
+            {children}
         </NameTip>
     );
 }

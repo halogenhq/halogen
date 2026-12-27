@@ -8,13 +8,15 @@
         type ResourceRecord,
     } from '@halogenhq/core';
     import { router } from '@inertiajs/svelte';
-    import type { Snippet } from 'svelte';
+    import { setContext, type Snippet } from 'svelte';
     import { SortableList } from '@/components/fields/sortable';
+    import { ROW_MOVES } from '@/components/table/data-table-cells';
     import type { ListRow, RowStateOf } from '@/components/table/use-rows-context.svelte';
     import { TableBody } from '@/components/ui/table';
     import { useTranslator } from '@/lib/i18n';
     import { toast } from '@/lib/toast';
     import ReorderRow from './reorder-row.svelte';
+    import RowMoves from './row-moves.svelte';
 
     let {
         resource,
@@ -38,6 +40,7 @@
     } = $props();
 
     const t = useTranslator();
+    setContext(ROW_MOVES, RowMoves);
     const byKey = $derived(new Map(rows.map((row) => [row.id, row])));
 
     // One write at a time, so two quick drops can't land out of order.

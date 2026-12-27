@@ -8,5 +8,15 @@ export { default as RowHooks } from './row-hooks.svelte';
 export { default as SelectPageCheckbox } from './select-page-checkbox.svelte';
 export { default as SelectRowCheckbox } from './select-row-checkbox.svelte';
 export { default as SortIcon } from './sort-icon.svelte';
-export { forwardToRowLink, ROW, ROWS, sameRow, useRows, type RowState, type RowsContext } from './context';
+export {
+    forwardToRowLink,
+    ROW,
+    ROW_MOVES,
+    ROWS,
+    sameRow,
+    useRows,
+    type RowMoves,
+    type RowState,
+    type RowsContext,
+} from './context';
 export { presses } from './presses';

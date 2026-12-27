@@ -63,7 +63,6 @@
         context,
         id: `${id}.${index}`,
         index,
-        count: count.current,
         can,
         edit,
         clone,

@@ -63,7 +63,6 @@ export function RepeaterField({ component, context, id, error, disabled }: ListF
         context,
         id: `${id}.${index}`,
         index,
-        count,
         can,
         edit,
         add,
@@ -135,7 +134,6 @@ const EMPTY = cn(LEGEND_ROW, 'justify-between [&>p]:basis-full [&>[role=alert]]:
 
 type RowProps = Pick<ListFieldProps<'Repeater'>, 'component' | 'context' | 'id'> & {
     index: number;
-    count: number;
     can: ListAbilities;
     edit: ListEdits<FormValues>;
     add: (index: number) => void;
@@ -145,7 +143,7 @@ type RowProps = Pick<ListFieldProps<'Repeater'>, 'component' | 'context' | 'id'>
     instructions?: string;
 };
 
-function useRow({ component, context, id, index, count, can, edit, clone, itemKey, instructions }: RowProps) {
+function useRow({ component, context, id, index, can, edit, clone, itemKey, instructions }: RowProps) {
     const t = useTranslator();
     const { item, error, invalid } = useItem(context.store, component.name, index);
     const label = useFormSelector(item, (form) => itemLabel(form.values, component));
@@ -163,8 +161,8 @@ function useRow({ component, context, id, index, count, can, edit, clone, itemKe
             <>
                 {component.extraItemActions && <ExtraActions actions={component.extraItemActions} item={item} />}
                 <ItemActions
+                    itemKey={itemKey}
                     index={index}
-                    count={count}
                     heading={heading}
                     can={can}
                     edit={edit}

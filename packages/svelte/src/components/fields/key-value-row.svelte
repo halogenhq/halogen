@@ -1,9 +1,7 @@
 <script lang="ts">
     import type { KeyValue } from '@halogenhq/core';
-    import ArrowDownIcon from '@lucide/svelte/icons/arrow-down';
-    import ArrowUpIcon from '@lucide/svelte/icons/arrow-up';
     import Trash2Icon from '@lucide/svelte/icons/trash-2';
-    import { SortableHandle } from '@/components/fields/sortable';
+    import { SortableButtons, SortableHandle } from '@/components/fields/sortable';
     import { Input } from '@/components/ui/input';
     import { cn } from '@/lib/cn';
     import { useTranslator } from '@/lib/i18n';
@@ -20,14 +18,12 @@
         keyLocked,
         deletable,
         buttons,
-        isLast,
         handle,
         ariaDescribedBy,
         invalid,
         disabled,
         onEdit,
         onBlur,
-        onMove,
         onRemove,
     }: {
         row: { key: string; value: string };
@@ -43,14 +39,12 @@
         deletable: boolean;
         // Whether arrows move the row too.
         buttons: boolean;
-        isLast: boolean;
         handle?: { value: string; instructions: string };
         ariaDescribedBy?: string;
         invalid: boolean;
         disabled: boolean;
         onEdit: (part: 'key' | 'value', text: string) => void;
         onBlur?: () => void;
-        onMove: (by: number) => void;
         onRemove: () => void;
     } = $props();
     const t = useTranslator();
@@ -81,22 +75,7 @@
 <div
     class={cn('flex items-center gap-1', buttons && '@max-md:col-[2/-1] @max-md:row-start-2 @max-md:justify-self-end')}
 >
-    {#if buttons}
-        <ItemButton
-            label={t('forms.fields.key_value.move_up', { label: name })}
-            disabled={index === 0}
-            onclick={() => onMove(-1)}
-        >
-            <ArrowUpIcon aria-hidden="true" />
-        </ItemButton>
-        <ItemButton
-            label={t('forms.fields.key_value.move_down', { label: name })}
-            disabled={isLast}
-            onclick={() => onMove(1)}
-        >
-            <ArrowDownIcon aria-hidden="true" />
-        </ItemButton>
-    {/if}
+    {#if handle && buttons}<SortableButtons value={handle.value} label={name} />{/if}
     {#if deletable}
         <ItemButton label={`${t('forms.fields.key_value.remove')} ${index + 1}`} size="icon" onclick={onRemove}>
             <Trash2Icon aria-hidden="true" />

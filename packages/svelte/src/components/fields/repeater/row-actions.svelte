@@ -8,12 +8,10 @@
 
 {#if row.component.extraItemActions}<ExtraActions actions={row.component.extraItemActions} {item} />{/if}
 <ItemActions
-    index={row.index}
-    count={row.count}
+    itemKey={row.itemKey}
     {heading}
     can={row.can}
     confirm={!!row.component.requiresDeleteConfirmation}
-    onMove={(to) => row.edit.move(row.index, to)}
     onClone={() => row.clone(row.index)}
     onRemove={() => row.edit.remove(row.index, heading)}
 />

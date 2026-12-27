@@ -48,7 +48,6 @@ const row = (index: number, itemKey: string, sortable: boolean): RowProps => ({
     context,
     id: `${id}.${index}`,
     index,
-    count: count.value,
     can: can.value,
     edit,
     clone,
