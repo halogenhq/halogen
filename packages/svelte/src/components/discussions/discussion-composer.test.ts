@@ -136,7 +136,7 @@ describe('DiscussionComposer', () => {
         await waitFor(() => expect((box as HTMLTextAreaElement).value).toBe('@Assistant '));
         const lines = document.getElementById(box.getAttribute('aria-describedby')!)!;
         expect(lines.textContent).toBe(
-            'It reads this discussion, Title, and Stage.Everyone who can open this post sees the answer.',
+            'It reads this discussion, Title, and Stage. Everyone who can open this post sees the answer.',
         );
         await user.keyboard('is it ready?{Control>}{Enter}{/Control}');
         await waitFor(() => expect(send).toHaveBeenCalledWith('@Assistant is it ready?', [], [], true));

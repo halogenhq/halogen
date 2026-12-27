@@ -52,7 +52,7 @@ const canDelete = computed(() => hasActions && message.canDelete);
         </template>
         <template #heading
             ><span class="font-semibold">{{ t('assistant.title') }}</span
-            ><span class="text-muted-foreground">, {{ askedBy }}</span></template
+            ><span class="text-muted-foreground">{{ `, ${askedBy}` }}</span></template
         >
         <DeletedMessage v-if="message.deleted" />
         <template v-else-if="answer.status === 'running'">
