@@ -270,6 +270,7 @@
     "auth.login.fields.remember": "Remember me",
     "auth.login.actions.login": "Log in",
     "auth.login.failed": "Your login details are wrong. Check them and try again.",
+    "auth.login.refused": "Your password is right, but the panel's access rule refuses you. Outside debug mode, this reads as a wrong password.",
     "auth.login.idle.one": "You were logged out because you weren't active for :count minute.",
     "auth.login.idle.other": "You were logged out because you weren't active for :count minutes.",
     "auth.login.forgot_password": "Forgot password?",

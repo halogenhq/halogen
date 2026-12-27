@@ -26,7 +26,7 @@ Every panel has a login page at `/login` under its own address, such as `/admin/
 
 A guest who asks for a page of the panel sees the login page first. Once logged in, they land on the page they asked for. You may also [open some pages to guests](authorization.md#guest-access).
 
-If the login fails, the form answers "Your login details are wrong. Check them and try again." The message is the same for a wrong password, an unknown address and someone whom your [access rule](index.md#panel-access) refuses.
+If the login fails, the form answers "Your login details are wrong. Check them and try again." The message is the same for a wrong password, an unknown address and someone whom your [access rule](index.md#panel-access) refuses. While `APP_DEBUG` is on, the form says so when the password is right and only your rule refuses the user.
 
 Password managers can fill in the form, and it works before the page's JavaScript has loaded.
 
