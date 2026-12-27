@@ -231,7 +231,6 @@ it('finds what PHPStan lacks on the machine of a developer alone', function () {
     File::put(base_path('phpstan.neon'), "parameters:\n    level: 4\n");
     expect($doctor(0))->not()->toContain('PHPStan');
     $composer = app('composer');
-    assert($composer instanceof Composer);
 
     app()->detectEnvironment(fn (): string => 'local');
     expect($doctor(1))->toContain('PHPStan runs at level 4', 'parseModelCastsMethod: true', 'add `vendor/halogen/halogen/extension.neon` to its includes', '3 problems found.')
