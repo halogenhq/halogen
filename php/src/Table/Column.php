@@ -373,7 +373,6 @@ abstract class Column implements Laid
     }
 
     /** @internal */
-    /** @internal */
     public function shownByDefault(): static
     {
         $column = clone $this;
@@ -382,6 +381,7 @@ abstract class Column implements Laid
         return $column;
     }
 
+    /** @internal */
     public function withoutSearch(): static
     {
         $column = clone $this;
