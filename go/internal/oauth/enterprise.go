@@ -11,6 +11,7 @@ import (
 	"time"
 
 	jose "github.com/go-jose/go-jose/v4"
+	laravel "go.laravel.com"
 	"go.laravel.com/cache"
 	"go.laravel.com/config"
 	"go.laravel.com/date"
