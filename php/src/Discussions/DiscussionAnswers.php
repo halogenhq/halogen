@@ -131,7 +131,6 @@ final readonly class DiscussionAnswers
         $text = DiscussionPrompt::text(
             $asked->body,
             $threads->user($asker)->name,
-            $question->locale,
             Date::now()->toImmutable()->utc()->toDateString(),
             $messages,
             $fields,

@@ -52,7 +52,7 @@ func TestThePromptIsTheSharedOne(t *testing.T) {
 
 				return text
 			}
-			prompt := Prompt{Question: asked.Question, Asker: shared.Asker, Locale: "en", Today: shared.Now[:10]}
+			prompt := Prompt{Question: asked.Question, Asker: shared.Asker, Today: shared.Now[:10]}
 			for _, message := range asked.Messages {
 				if message.Deleted || message.Answer != "" && message.Answer != "completed" {
 					continue

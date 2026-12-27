@@ -338,7 +338,6 @@ impl<U: PanelUser> Answering<'_, U> {
         let fields = discussions.discussion_values(user, &context.key).await?;
         Ok(Prompt {
             asker: mentions::shown(self.panel, user)?.name,
-            locale: i18n::locale(),
             today: laravel::time::today().to_string(),
             messages: self.said(context, &asked.id).await?,
             fields: fields

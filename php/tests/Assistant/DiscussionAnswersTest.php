@@ -321,10 +321,14 @@ it('answers under the tenant and in the language of the question', function () {
     app()->setLocale('vi');
     asks($dispatch)->assertCreated();
     app()->setLocale('en');
-    $fake = $this->fakeAssistant(Reply::text('Không.'));
+    $locale = null;
+    $fake = $this->fakeAssistant(Reply::text('Không.')->during(function () use (&$locale): void {
+        $locale = app()->getLocale();
+    }));
     answersLast();
 
-    $fake->assertPrompted('whose locale is vi')->assertNotPrompted('Of the courier');
+    $fake->assertSteps(1)->assertNotPrompted('Of the courier');
+    expect($locale)->toBe('vi');
 });
 
 it('drops a question that went before its turn', function () {

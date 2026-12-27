@@ -398,7 +398,7 @@ func (p *panel) discussionPrompt(ctx context.Context, asker auth.Authenticatable
 	if err != nil {
 		return discussion.Prompt{}, err
 	}
-	prompt := discussion.Prompt{Question: asked.body, Asker: name.Name, Locale: i18n.Locale(ctx), Today: date.Now(ctx).UTC().Format(time.DateOnly), Fields: fields}
+	prompt := discussion.Prompt{Question: asked.body, Asker: name.Name, Today: date.Now(ctx).UTC().Format(time.DateOnly), Fields: fields}
 	before := answer.id
 	for len(prompt.Messages) <= discussion.PromptMessages {
 		page, err := p.discussions.store.page(ctx, discussed.ref(p.rowsPath()), before, discussion.PromptMessages+2)
