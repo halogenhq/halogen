@@ -248,7 +248,7 @@ trait AssertsTable
             if (is_string($item['name'] ?? null)) {
                 $names[] = $item['name'];
             }
-            foreach (['actions', 'columns'] as $nested) {
+            foreach (['group', 'columns'] as $nested) {
                 if (is_array($item[$nested] ?? null)) {
                     $names = [...$names, ...self::namesIn($item[$nested])];
                 }

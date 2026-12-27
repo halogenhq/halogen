@@ -112,6 +112,6 @@ final class StoryResource extends Resource
 
     public function viewHeaderActions(Columns $post): array
     {
-        return [Publish::class];
+        return [Publish::class, ActionGroup::make([UrlAction::make('Preview')->url('https://example.com/preview')])];
     }
 }
