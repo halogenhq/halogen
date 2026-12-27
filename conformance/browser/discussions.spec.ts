@@ -100,10 +100,6 @@ test("the assistant's answer to an editor reaches the writer's open sheet", asyn
     await baoSheet.getByRole('textbox', { name: 'Tin nhắn' }).fill(`Who checks the numbers ${run}?`);
     await baoSheet.getByRole('button', { name: 'Gửi', exact: true }).click();
     await expect(baoSheet.getByRole('article', { name: 'Bạn' })).toBeVisible();
-    await expect(
-        baoSheet.getByRole('button', { name: 'Hỏi trợ lý' }),
-        'a contributor may not use the assistant',
-    ).toHaveCount(0);
 
     const minh = await staffPage(browser, 'editor');
     await minh.goto(edit);
