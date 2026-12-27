@@ -406,9 +406,9 @@ type request struct {
 	// IP is the address that the request comes from, instead of the test client's.
 	IP string `json:"ip"`
 	// Travel is the seconds that pass before the request, by the application's clock.
-	Travel int `json:"travel"`
-	JSON jsontext.Value `json:"json"`
-	Form map[string]any `json:"form"`
+	Travel int            `json:"travel"`
+	JSON   jsontext.Value `json:"json"`
+	Form   map[string]any `json:"form"`
 	// Body is sent as it is, of the Content-Type that Headers names.
 	Body  string          `json:"body"`
 	Files map[string]file `json:"files"`
