@@ -52,6 +52,20 @@ export function isOneCard(form: Form, operation: Operation): boolean {
     return !card.framed || (isBuiltin(first) && first.component === 'Section' && !first.aside);
 }
 
+// Whether the card is a section's own.
+export function isSectionCard({ components: [component] }: PageCard): boolean {
+    return isBuiltin(component) && component.component === 'Section';
+}
+
+// Whether the sections of a form in one card can have their titles beside it. A section that shares its row leaves its title
+// in the card.
+export function hasTitlesBeside(components: Component[], operation: Operation): boolean {
+    const cards = pageCards(components, operation);
+    return (
+        cards.some(isSectionCard) && !cards.some(({ framed, components: [component] }) => framed && spans(component))
+    );
+}
+
 // The width that a page takes from its form, so that its header ends where the form does, unless something `beside` the
 // form has a use for the rest of the page.
 export function formPageWidth(form: Form, operation: Operation, beside: unknown[]): Width | undefined {

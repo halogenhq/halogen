@@ -26,7 +26,7 @@ const name = computed(() => {
 </script>
 
 <template>
-    <Item v-bind="{ role: 'listitem' }" class="items-start border-0 p-0">
+    <Item v-bind="{ role: 'listitem' }" class="items-start gap-3 border-0 p-0">
         <ItemMedia variant="icon" class="text-muted-foreground">
             <SmartphoneIcon v-if="device.kind === 'mobile'" aria-hidden="true" />
             <MonitorIcon v-else aria-hidden="true" />

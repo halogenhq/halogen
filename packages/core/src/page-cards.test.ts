@@ -1,6 +1,15 @@
 import { describe, expect, it } from 'vitest';
 import type { FieldComponent } from './components';
-import { formPageWidth, isOneCard, listCount, mainColumn, pageCards, sharedZone, viewPageWidth } from './page-cards';
+import {
+    formPageWidth,
+    hasTitlesBeside,
+    isOneCard,
+    listCount,
+    mainColumn,
+    pageCards,
+    sharedZone,
+    viewPageWidth,
+} from './page-cards';
 import type { Component, FieldBase, Form, Infolist } from './contract.gen';
 
 const base: FieldBase = { name: 'field', label: 'Field', required: false };
@@ -21,6 +30,20 @@ describe('formPageWidth', () => {
         expect(formPageWidth(form(plain.components, { maxWidth: 'lg' }), 'edit', [])).toBe('lg');
         expect(formPageWidth(plain, 'edit', [[{ name: 'comments' }]])).toBeUndefined();
         expect(formPageWidth(form([field('RichEditor')]), 'edit', [])).toBeUndefined();
+    });
+});
+
+describe('hasTitlesBeside', () => {
+    it('puts titles beside the card for sections that take a row each', () => {
+        const tabs = {
+            component: 'Tabs',
+            children: [{ component: 'Tab', children: [section()] }],
+        } as unknown as Component;
+        expect(hasTitlesBeside([section({ aside: true }), section(), field('TextInput')], 'edit')).toBe(true);
+        expect(hasTitlesBeside([section({ columnSpan: 'full' })], 'edit')).toBe(true);
+        expect(hasTitlesBeside([section({ columnSpan: 1 }), section()], 'edit')).toBe(false);
+        expect(hasTitlesBeside([field('TextInput')], 'edit')).toBe(false);
+        expect(hasTitlesBeside([tabs], 'edit')).toBe(false);
     });
 });
 
