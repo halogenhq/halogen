@@ -275,6 +275,12 @@ final readonly class ListQuery
         return new self(null, $this->perPage, $this->search, $this->filters, $this->sort, $this->tab, null, null, $this->order, $this->locale, $this->group, $this->searchColumns, $this->fields, $this->layout, $this->calendar, $this->date, $this->limits, isByRelevance: $this->isByRelevance);
     }
 
+    /** What the server reads for the list's page: the browser searches the records of a client-side table itself. */
+    public function ofPage(ListTable $table): self
+    {
+        return ! $table->declared->isClientSide ? $this : new self($this->page, $this->perPage, null, $this->filters, $this->sort, $this->tab, $this->cursor, $this->sealed, $this->order, $this->locale, $this->group, [], $this->fields, $this->layout, $this->calendar, $this->date, $this->limits, total: $this->total);
+    }
+
     /**
      * Whether the list reads all that the query string narrows it by. A run on every match would take more records than the
      * list shows without the part that `read()` leaves out.

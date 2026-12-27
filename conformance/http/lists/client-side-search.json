@@ -1,0 +1,92 @@
+{
+    "$schema": "../case.schema.json",
+    "description": "The browser searches the sections' list, so its page brings every section, with the search and the searches of single columns for the browser to apply. An AI client has no such browser: the server searches the venues for it, and counts them and sums up the seats of those that it finds.",
+    "persona": "moderator",
+    "steps": [
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/categories",
+                "query": { "search": "Opinion", "search_columns[slug]": "opinion" }
+            },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Index",
+                "props": {
+                    "records": {
+                        "data": [
+                            { "slug": "news", "$etc": true },
+                            { "slug": "releases", "$etc": true },
+                            { "slug": "industry", "$etc": true },
+                            { "slug": "tutorials", "$etc": true },
+                            { "slug": "databases", "$etc": true },
+                            { "slug": "web", "$etc": true },
+                            { "slug": "opinion", "$etc": true }
+                        ],
+                        "$etc": true
+                    },
+                    "query": { "search": "Opinion", "searchColumns": { "slug": "opinion" }, "$etc": true },
+                    "$etc": true
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/confirm-password",
+                "json": { "password": "password" }
+            },
+            "response": { "status": 201 }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/access-tokens",
+                "json": { "name": "Venue report", "scopes": ["read"], "resources": ["venues"], "expiresInDays": 30 }
+            },
+            "response": { "status": 200, "json": { "plainText": { "$capture": "report" }, "$etc": true } }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/mcp",
+                "headers": {
+                    "authorization": "Bearer {report}",
+                    "accept": "application/json, text/event-stream",
+                    "mcp-protocol-version": "2026-07-28",
+                    "mcp-method": "tools/call",
+                    "mcp-name": "list-records"
+                },
+                "json": {
+                    "jsonrpc": "2.0",
+                    "id": 1,
+                    "method": "tools/call",
+                    "params": {
+                        "name": "list-records",
+                        "arguments": { "resource": "venues", "search": "Singapore", "summaries": true },
+                        "_meta": {
+                            "io.modelcontextprotocol/protocolVersion": "2026-07-28",
+                            "io.modelcontextprotocol/clientCapabilities": {}
+                        }
+                    }
+                }
+            },
+            "response": {
+                "status": 200,
+                "json": {
+                    "jsonrpc": "2.0",
+                    "id": 1,
+                    "result": {
+                        "structuredContent": {
+                            "records": [{ "attributes": { "city": "Singapore", "$etc": true }, "$etc": true }],
+                            "count": 1,
+                            "summaries": { "all": { "capacity": { "sum": 120 } }, "$etc": true },
+                            "$etc": true
+                        },
+                        "$etc": true
+                    }
+                }
+            }
+        }
+    ]
+}
