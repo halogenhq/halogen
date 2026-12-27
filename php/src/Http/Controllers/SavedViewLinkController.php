@@ -6,8 +6,8 @@ namespace Halogen\Http\Controllers;
 
 use Halogen\Http\ListTables;
 use Halogen\Http\ListViews;
+use Halogen\Http\PageResource;
 use Halogen\Http\ResourceAccess;
-use Halogen\PageResource;
 use Halogen\PanelResources;
 use Halogen\SavedViews\SavedView;
 use Halogen\Schema\SavedViewLink;

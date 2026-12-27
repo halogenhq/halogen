@@ -115,7 +115,12 @@ function mechanicsBy(Closure $columns, array $sorts): array
 {
     mechanics(fn (Columns $mechanic): Table => Table::make([TextColumn::make($mechanic->name), ...$columns($mechanic)])->paginated([10]));
 
-    return array_combine($sorts, array_map(fn (string $sort): array => (array) data_get(wire(propsOf(get("/workshop/mechanics?sort={$sort}"), 'ResourcesIndexProps')), 'records.data.*.name'), $sorts));
+    return array_combine($sorts, array_map(function (string $sort): array {
+        /** @var list<string> $names */
+        $names = data_get(wire(propsOf(get("/workshop/mechanics?sort={$sort}"), 'ResourcesIndexProps')), 'records.data.*.name');
+
+        return $names;
+    }, $sorts));
 }
 
 it('sorts a list by a total of related records', function () {
@@ -125,14 +130,13 @@ it('sorts a list by a total of related records', function () {
             repair(['mechanic_id' => $mechanic->id, 'minutes' => $minutes, 'title' => $title]);
         }
     }
-    $columns = fn (Columns $mechanic): array => [
+
+    expect(mechanicsBy(fn (Columns $mechanic): array => [
         TextColumn::sum($mechanic->repairs->minutes)->sortable(),
         TextColumn::avg($mechanic->repairs->minutes)->sortable(),
         TextColumn::min($mechanic->repairs->title)->sortable(),
-        ProgressColumn::sum($mechanic->repairs->fee)->maxValue(100)->sortable(),
-    ];
-
-    expect(mechanicsBy($columns, ['repairs_sum_minutes', '-repairs_sum_minutes', 'repairs_avg_minutes', '-repairs_avg_minutes', 'repairs_min_title', '-repairs_min_title']))->toBe([
+        ProgressColumn::sum($mechanic->repairs->position)->maxValue(100)->sortable(),
+    ], ['repairs_sum_minutes', '-repairs_sum_minutes', 'repairs_avg_minutes', '-repairs_avg_minutes', 'repairs_min_title', '-repairs_min_title']))->toBe([
         'repairs_sum_minutes' => ['Cyn', 'Dee', 'Bob', 'Ann'],
         '-repairs_sum_minutes' => ['Ann', 'Bob', 'Dee', 'Cyn'],
         'repairs_avg_minutes' => ['Dee', 'Ann', 'Bob', 'Cyn'],

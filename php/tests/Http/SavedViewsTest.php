@@ -165,6 +165,13 @@ it('answers the palette with the views of every list that the user opens', funct
     expect(getJson('/workshop/saved-views')->json('*.name'))->toBe(['Again']);
 });
 
+it('leaves a view out of the palette whose list has become a page', function () {
+    postJson('/workshop/repairs/saved-views', ['name' => 'A'])->assertRedirect();
+    SavedView::query()->sole()->update(['resource' => 'overview']);
+
+    getJson('/workshop/saved-views')->assertExactJson([]);
+});
+
 it('leaves the views of a table without them out of the palette', function () {
     postJson('/workshop/repairs/saved-views', ['name' => 'A'])->assertRedirect();
     repairs(fn (Columns $repair): Table => Table::make([TextColumn::make($repair->title)])->withoutSavedViews());

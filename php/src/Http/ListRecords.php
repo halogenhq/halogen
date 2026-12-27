@@ -392,7 +392,7 @@ final class ListRecords
      *
      * @param  \Halogen\Resource<*>  $resource
      * @param  Builder<TModel>  $query
-     * @param  Relation<Model, *, *>  $relation
+     * @param  Relation<Model, TModel, *>  $relation
      * @return Builder<Model>
      */
     public static function rows(Resource $resource, Builder $query, Relation $relation): Builder

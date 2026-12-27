@@ -235,7 +235,7 @@ final readonly class Palette
     {
         return $declared->splitsTerms ?? $this->panel->globalSearch->splitsTerms
             ? ListSearch::terms($search)
-            : array_values(array_filter([trim(str_replace('"', '', $search))], fn (string $term): bool => $term !== ''));
+            : array_filter([trim(str_replace('"', '', $search))], fn (string $term): bool => $term !== '');
     }
 
     /**
