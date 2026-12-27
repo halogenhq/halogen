@@ -129,7 +129,10 @@ function onValueChange(next: string[]) {
                 @blur="emit('blur')"
             />
         </ComboboxChips>
-        <ComboboxContent :anchor="anchor">
+        <ComboboxContent
+            :anchor="anchor"
+            :class="component.withoutNewTags ? undefined : 'not-has-[[role=option]:not([hidden])]:hidden'"
+        >
             <ComboboxEmpty v-if="component.withoutNewTags" v-slot="{ state }">{{
                 state.loading
                     ? t('forms.fields.select.searching')

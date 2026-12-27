@@ -137,7 +137,10 @@
             onblur={onBlur}
         />
     </ComboboxChips>
-    <ComboboxContent anchor={anchor.current}>
+    <ComboboxContent
+        anchor={anchor.current}
+        class={component.withoutNewTags ? undefined : 'not-has-[[role=option]:not([hidden])]:hidden'}
+    >
         {#if component.withoutNewTags}
             <ComboboxEmpty>
                 {#snippet children(state)}

@@ -125,7 +125,10 @@ export function TagsInputField(props: Props) {
                         aria-describedby={ariaDescribedBy}
                     />
                 </ComboboxChips>
-                <ComboboxContent anchor={anchor}>
+                <ComboboxContent
+                    anchor={anchor}
+                    className={withoutNewTags ? undefined : 'not-has-[[role=option]:not([hidden])]:hidden'}
+                >
                     {withoutNewTags && (
                         <ComboboxEmpty>
                             {(state) =>
