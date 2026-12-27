@@ -16,7 +16,6 @@ Number fields are the documented exception to UI SDK's Number Input, which rever
 In React, `components/ui/` is what `npx shadcn@<pinned>` writes for the base in `components.json`, with Halogen's classes in place of the few that don't suit every use. In Vue and Svelte it is the same primitives over their UI SDK package, a folder for each, with React's classes and slots. The formatter and the linter skip React's, which keeps the CLI's own layout.
 
 - Edit a primitive's class when every use of it needs the change, in the three renderers at once. Its structure and its props stay the registry's.
-
 - For one use, compose around a primitive in the component that uses it, or in `components/patterns/` when two do, with its CSS in core's `css/patterns/`.
 - Import a UI SDK part directly when the registry has none, as the image cropper's, the date parts', the OTP input's, the Trigger Menu's and the File Input's.
 - The registry's primitives import `cn` from its package, which the builds alias to `@/lib/cn`. So a class with one of the preset's names replaces the primitive's own when it passes through `className`.
