@@ -428,10 +428,10 @@ Return the old and the new value in a `Change`. The last argument of `save` and 
 |---|---|---|---|
 | The name of the field, for an error | `field()` | `Field` | `$save->field`, `$check->field` |
 | Whether the record is new | `created()` in `save`, `creates()` in `check` | `Created` in `Save`, `Creates` in `Check` | `$save->created`, `$check->creates` |
-| The user | `user::<User>()` | `auth.User[models.User](ctx)` | `Auth::user()` |
+| The user | `user::<User>()`, in `load` and `search` too | `auth.User[models.User](ctx)` | `Auth::user()` |
 | The language of the page | `locale()`, in `load` too | `i18n.Locale(ctx)` | `app()->getLocale()` |
 
-:rust[`user` returns `None` if the panel's users have another type.]
+:rust[`user` returns `None` if the panel's users have another type. In `load`, `search` and `labels`, it also returns `None` outside a request, such as in a job.]
 
 ### Showing the value in a table
 
@@ -493,7 +493,19 @@ If there are too many options to send at once, let the component search for them
 
 ::include[../../php/examples/shop/docs/app/RelatedValues/TagSlugs.php#extending/custom-components/related-search]{meta='title="app/Admin/TagSlugs.php"'}
 
-In your component, `options.search(text)` returns the options that match. `options.labels(values)` returns the labels of the values that are already saved, for up to 50 values at a time.
+In your component, `options.search(text)` returns the options that match. `options.labels(values)` returns the options of the values that are already saved, for up to 50 values at a time.
+
+:::rust
+Each option has a value and a label. Add a line of text with `description`, and an image with `image`, which takes its URL. To know who searches, call `read.user::<User>()`.
+:::
+
+:::go
+Each option has a value and a label. Add a line of text in its `Description` field, and the URL of an image in its `Image` field.
+:::
+
+:::php
+An option is a label by its value. To add a line of text or an image, return `Option::make($value, $label)` with its `description` or `image` method. To leave out what the user may not see, ask `CurrentPanel::allows('view', $tag)`, which checks your policy as the panel does.
+:::
 
 ### Uploading files
 
@@ -591,7 +603,7 @@ These belong to a value that you [store in another table](#storing-a-value-in-an
 | Load and save | `load`, `save` | `Load`, `Save` | `cast`, `load`, `save` | Read and write your table. |
 | Validation | `check` | `RelatedChecker` | `check` | Refuse a value. |
 | Version | `version` | `RelatedVersioner` | `version` | Decide when two values are the same. |
-| Search | `SEARCHES`, `search`, `labels` | `RelatedSearcher` | `SearchesOptions` | Send options to the component. |
+| Search | `SEARCHES`, `search`, `labels`, `RelatedOption` | `RelatedSearcher` | `SearchesOptions`, `Option` | Send options to the component. |
 | Uploads | `uploads`, with `FileRules` | `Uploads`, with `form.NewFileRules` | `uploads`, with `FileRules::make` | Accept files. |
 | Request | `Check`, `Save` and `Read` | `Check` and `Save` | `Check` and `Save` | Read the field, the user and the language. |
 | Change | `Change::new` | `form.Change` | `Change` | Report the old and new value to the activity log. |

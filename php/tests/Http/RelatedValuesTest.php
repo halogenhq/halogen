@@ -185,6 +185,7 @@ it("finds a class's options for those who write the field", function () {
     [$publication, $editor] = gazette();
     $url = GAZETTE.'/fields/stickers/options';
     getJson("{$url}?search=o")->assertOk()->assertExactJson([['label' => 'Moon', 'value' => 'moon']]);
+    getJson("{$url}?search=star")->assertOk()->assertExactJson([['label' => 'Star', 'value' => 'star', 'description' => 'Of gold.', 'image' => '/star.svg']]);
     getJson("{$url}?values[]=7&values[]=none")->assertOk()->assertExactJson([['label' => 'Seven', 'value' => '7']]);
     getJson(GAZETTE.'/fields/quota/options')->assertNotFound();
     getJson(GAZETTE.'/fields/photos/options')->assertNotFound();

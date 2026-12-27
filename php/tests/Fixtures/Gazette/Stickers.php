@@ -7,6 +7,7 @@ namespace Halogen\Tests\Fixtures\Gazette;
 use Halogen\RelatedValues\Change;
 use Halogen\RelatedValues\Check;
 use Halogen\RelatedValues\ImportsValue;
+use Halogen\RelatedValues\Option;
 use Halogen\RelatedValues\RelatedValue;
 use Halogen\RelatedValues\Save;
 use Halogen\RelatedValues\SearchesOptions;
@@ -80,7 +81,10 @@ final class Stickers extends RelatedValue implements ImportsValue, SearchesOptio
 
     public function search(string $search): array
     {
-        return array_filter(['star' => 'Star', 'moon' => 'Moon', '7' => 'Seven'], fn (string $label): bool => Str::contains($label, $search, true));
+        return array_filter(
+            ['star' => Option::make('star', 'Star')->description('Of gold.')->image('/star.svg'), 'moon' => 'Moon', '7' => 'Seven'],
+            fn (string|Option $option): bool => Str::contains(is_string($option) ? $option : $option->label, $search, true),
+        );
     }
 
     public function labels(array $values): array

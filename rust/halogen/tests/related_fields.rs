@@ -5,7 +5,7 @@
 
 use halogen::action::{Actions, Attribute, ReplicateAction};
 use halogen::custom::CustomField;
-use halogen::form::{Change, Form, Read, RelatedValue, Save, TextInput};
+use halogen::form::{Change, Form, Read, RelatedOption, RelatedValue, Save, TextInput};
 use halogen::table::{Table, TextColumn};
 use halogen::testing::assert_panel_boots;
 use halogen::{AssetModule, CustomElements, Panel, any_user};
@@ -73,15 +73,20 @@ impl RelatedValue<Workshop> for Topics {
         Ok(vec![Vec::new(); records.len()])
     }
 
-    async fn search(&self, _search: &str, _read: &Read) -> laravel::Result<Vec<(String, String)>> {
-        Ok(vec![("1".to_owned(), "Rust".to_owned())])
+    async fn search(&self, _search: &str, read: &Read) -> laravel::Result<Vec<RelatedOption>> {
+        let user = read.user::<User>().expect("a request has its user");
+        Ok(vec![
+            RelatedOption::new("1", "Rust")
+                .description(format!("Of {}", user.name))
+                .image("/rust.svg"),
+        ])
     }
 
-    async fn labels(&self, keys: &[String], _read: &Read) -> laravel::Result<Vec<(String, String)>> {
+    async fn labels(&self, keys: &[String], _read: &Read) -> laravel::Result<Vec<RelatedOption>> {
         Ok(keys
             .iter()
             .filter(|key| *key == "2")
-            .map(|key| (key.clone(), "Go".to_owned()))
+            .map(|key| RelatedOption::new(key, "Go"))
             .collect())
     }
 
@@ -153,7 +158,12 @@ async fn a_related_fields_options_answer_whom_the_field_shows_to_alone(app: Appl
     options("search=Ru", &EDITOR)
         .await
         .assert_ok()
-        .assert_exact_json(json!([{ "value": "1", "label": "Rust" }]));
+        .assert_exact_json(json!([{
+            "value": "1",
+            "label": "Rust",
+            "description": format!("Of {}", EDITOR.name),
+            "image": "/rust.svg",
+        }]));
     options("values[]=2&values[]=9", &EDITOR)
         .await
         .assert_ok()

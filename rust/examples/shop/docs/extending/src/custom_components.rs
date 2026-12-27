@@ -327,7 +327,9 @@ pub mod draw_related_value {
 
 pub mod related_tags {
     use halogen::custom::CustomField;
-    use halogen::form::{Change, Check, Form, Read, RelatedValue, Save, TextInput};
+    use halogen::form::{
+        Change, Check, Form, Read, RelatedOption, RelatedValue, Save, TextInput,
+    };
     use laravel::validation::InvalidInput;
     use serde_json::Value;
 
@@ -417,26 +419,32 @@ pub mod related_tags {
             &self,
             search: &str,
             _read: &Read,
-        ) -> laravel::Result<Vec<(String, String)>> {
+        ) -> laravel::Result<Vec<RelatedOption>> {
             let tags = Tag::query()
                 .filter(Tag::name.contains(search))
                 .order_by(Tag::name.asc())
                 .limit(20)
                 .get()
                 .await?;
-            Ok(tags.into_iter().map(|tag| (tag.slug, tag.name)).collect())
+            Ok(tags
+                .into_iter()
+                .map(|tag| RelatedOption::new(tag.slug, tag.name))
+                .collect())
         }
 
         async fn labels(
             &self,
             slugs: &[String],
             _read: &Read,
-        ) -> laravel::Result<Vec<(String, String)>> {
+        ) -> laravel::Result<Vec<RelatedOption>> {
             let tags = Tag::query()
                 .filter(Tag::slug.is_in(slugs.to_vec()))
                 .get()
                 .await?;
-            Ok(tags.into_iter().map(|tag| (tag.slug, tag.name)).collect())
+            Ok(tags
+                .into_iter()
+                .map(|tag| RelatedOption::new(tag.slug, tag.name))
+                .collect())
         }
         //#endregion extending/custom-components/related-search
 

@@ -4,7 +4,7 @@ use std::pin::Pin;
 use std::sync::Arc;
 
 use halogen::custom::CustomField;
-use halogen::form::{Change, Check, Read, RelatedValue, Save};
+use halogen::form::{Change, Check, Read, RelatedOption, RelatedValue, Save};
 use halogen::i18n::Label;
 use laravel::auth::Ability;
 use laravel::db::{self, Builder, col};
@@ -276,12 +276,14 @@ impl<M: HasTags + Send + Sync + 'static> RelatedValue<M> for Tags<M> {
         if errors.is_empty() { Ok(()) } else { Err(errors.into()) }
     }
 
-    async fn search(&self, search: &str, read: &Read) -> laravel::Result<Vec<(String, String)>> {
-        self.found(search, read.locale()).await
+    async fn search(&self, search: &str, read: &Read) -> laravel::Result<Vec<RelatedOption>> {
+        let found = self.found(search, read.locale()).await?;
+        Ok(found.into_iter().map(RelatedOption::from).collect())
     }
 
-    async fn labels(&self, keys: &[String], read: &Read) -> laravel::Result<Vec<(String, String)>> {
-        self.labelled(keys, read.locale()).await
+    async fn labels(&self, keys: &[String], read: &Read) -> laravel::Result<Vec<RelatedOption>> {
+        let labelled = self.labelled(keys, read.locale()).await?;
+        Ok(labelled.into_iter().map(RelatedOption::from).collect())
     }
 
     async fn save(&self, record: &M, value: Vec<TagChoice>, save: &Save<'_>) -> laravel::Result<Option<Change>> {
