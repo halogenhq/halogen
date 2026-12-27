@@ -8,6 +8,7 @@ import (
 	"testing"
 	"time"
 
+	"go.laravel.com/date"
 	"go.laravel.com/numeric"
 
 	"halogenhq.dev/halogen/internal/bind"
@@ -145,5 +146,28 @@ func TestAStatCoversTheRangeThatTheUserPicksAmongItsOwn(t *testing.T) {
 		if _, err := c.stat.Count(context.Background()); err == nil || !strings.Contains(err.Error(), c.want) {
 			t.Errorf("the stat fails with %v, not %q", err, c.want)
 		}
+	}
+}
+
+func TestAColumnOfDaysStartsARangeOnTheFirstDayThatStartsWithinIt(t *testing.T) {
+	newYork, err := time.LoadLocation("America/New_York")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for at, want := range map[string]date.Date{
+		"2026-12-01T05:00:00Z": {Year: 2026, Month: time.December, Day: 1},
+		"2026-12-01T05:00:01Z": {Year: 2026, Month: time.December, Day: 2},
+		"2026-12-01T04:59:59Z": {Year: 2026, Month: time.December, Day: 1},
+	} {
+		moment, err := time.Parse(time.RFC3339, at)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := firstDay(moment, newYork); got != want {
+			t.Errorf("the first day from %s is %v, not %v", at, got, want)
+		}
+	}
+	if !holdsDays[date.Date]() || !holdsDays[*date.Date]() || holdsDays[*time.Time]() {
+		t.Error("a column of days isn't told from one of moments")
 	}
 }

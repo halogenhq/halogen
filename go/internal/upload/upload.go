@@ -362,19 +362,36 @@ func (s *Stored) deleteReplaced(ctx context.Context) {
 			return
 		}
 	}
-	for _, file := range replaced {
-		DeleteAll(ctx, []File{file.File})
-	}
+	DeleteRecordFiles(ctx, replaced)
 }
 
-// DeleteAll deletes each file, and reports a file that it can't delete, as
-// the save that settles them already happened.
-func DeleteAll(ctx context.Context, all []File) {
+// DeleteAll deletes the files, and reports and returns those that it can't
+// delete, as the save that settles them already happened.
+func DeleteAll(ctx context.Context, all []File) (kept []File) {
+	disks := map[files.Storage][]string{}
 	for _, file := range all {
-		if err := file.Storage.Use(ctx).Delete(ctx, file.Path); err != nil {
-			laravel.Report(ctx, err)
+		disks[file.Storage] = append(disks[file.Storage], file.Path)
+	}
+	for disk, paths := range disks {
+		for _, left := range disk.Delete(ctx, paths) {
+			laravel.Report(ctx, left.Err)
+			kept = append(kept, File{Storage: disk, Path: left.Path})
 		}
 	}
+
+	return kept
+}
+
+// DeleteRecordFiles deletes all as [DeleteAll] does, and returns those that it
+// can't delete.
+func DeleteRecordFiles(ctx context.Context, all []RecordFile) []RecordFile {
+	named := make([]File, len(all))
+	for i, file := range all {
+		named[i] = file.File
+	}
+	kept := DeleteAll(ctx, named)
+
+	return slices.DeleteFunc(slices.Clone(all), func(file RecordFile) bool { return !slices.Contains(kept, file.File) })
 }
 
 // StoreForm stores the uploads that written, the fields that a save or a

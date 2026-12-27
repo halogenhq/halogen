@@ -21,6 +21,7 @@ use Halogen\Records\ProgramRecords;
 use Halogen\Resource;
 use Halogen\Schema\Absent;
 use Halogen\Schema\DateFilter;
+use Halogen\Schema\DateRange;
 use Halogen\Schema\Filter as ShownFilter;
 use Halogen\Schema\Operation;
 use Halogen\Schema\QueryFilter;
@@ -212,9 +213,11 @@ final readonly class FieldSchemas
             $shown instanceof TernaryFilter => $either($shown->trueLabel, $shown->falseLabel),
             $shown instanceof TrashedFilter => $either('With deleted records', 'Only deleted records'),
             $shown instanceof DateFilter => [
-                'type' => 'string',
-                'pattern' => sprintf('^(?:(?:%1$s)?\.\.(?:%1$s)?)$', '[0-9]{4}-[0-9]{2}-[0-9]{2}'.($shown->time === true ? '(?:T[0-9]{2}:[0-9]{2})?' : '')),
-                'description' => 'The range `from..until`, inclusive, either end of which may be left out.',
+                'anyOf' => [
+                    ['type' => 'string', 'enum' => array_column(DateRange::cases(), 'value')],
+                    ['type' => 'string', 'pattern' => sprintf('^(?:(?:%1$s)?\.\.(?:%1$s)?)$', '[0-9]{4}-[0-9]{2}-[0-9]{2}'.($shown->time === true ? '(?:T[0-9]{2}:[0-9]{2})?' : ''))],
+                ],
+                'description' => 'A range that moves with today, or the range `from..until`, inclusive, either end of which may be left out.',
             ],
             $filter instanceof FormFilter => $this->object($filter->shownFields(), ShownComponents::in($shown, array_map(fn (Field $field): string => $field->name(), $filter->shownFields())), true, Operation::Create),
             $filter instanceof CustomFilter => JsonSchemas::ofInput($filter->inputClass()),

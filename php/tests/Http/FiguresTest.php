@@ -6,7 +6,10 @@ use Carbon\CarbonImmutable;
 use Carbon\WeekDay;
 use Halogen\Eloquent\Column;
 use Halogen\Eloquent\Columns;
+use Halogen\Panel;
+use Halogen\PanelDefinition;
 use Halogen\Schema\Interval;
+use Halogen\Tests\Fixtures\Admin\PlainRenderer;
 use Halogen\Tests\Fixtures\Models\Booking;
 use Halogen\Tests\Fixtures\Models\Member;
 use Halogen\Tests\Fixtures\Models\Post;
@@ -106,6 +109,20 @@ it('keeps a period in its conditions, whatever the query has', function () {
     article(['published_at' => Date::now()->subDay(), 'title' => 'New']);
 
     expect(statOf(Stat::count('Published', Post::query()->where('title', 'Old')->orWhere('title', 'New'))->comparePrevious($post->published_at, 30))[0])->toBe(1);
+});
+
+it('starts a month, a quarter and a year at midnight in the page\'s time zone', function () {
+    $post = new Columns(Post::class);
+    Date::setTestNow('2026-12-31 17:30:00');
+    foreach (['2026-12-31 17:00:00', '2026-12-31 16:59:59', '2026-11-30 17:00:00'] as $at) {
+        article(['published_at' => $at]);
+    }
+    $stat = fn (StatRange $range): array => statOf(Stat::count('Published', Post::query())->comparePrevious($post->published_at, 7)->ranges(StatRange::days(7), $range), $range->value);
+    $ranges = [StatRange::monthToDate(), StatRange::quarterToDate(), StatRange::yearToDate()];
+
+    expect(array_map(fn (StatRange $range): mixed => $stat($range)[0], $ranges))->toBe([2, 3, 3]);
+    app()->instance(PanelDefinition::class, Panel::make('admin')->renderer(PlainRenderer::class)->accessFor('open-admin')->timezone('Asia/Ho_Chi_Minh')->definition());
+    expect(array_map(fn (StatRange $range): mixed => $stat($range)[0], $ranges))->toBe([1, 1, 1]);
 });
 
 it('covers whole days of a date', function () {

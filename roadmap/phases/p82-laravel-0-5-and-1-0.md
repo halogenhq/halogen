@@ -19,7 +19,7 @@
 | T82.7 | **The 0.6 upgrade guide as one account,** in the order in which a reader meets each change. | `docs/prologue/upgrade/0-6.md` | done |
 | T82.8 | **0.6.0, then the eight plugins on it.** | the release workflow, the plugins' repositories | done: 0.6.0 and a 0.2.0 of each plugin shipped on 2026-12-23 |
 | T82.9 | **What Laravel merges next.** Each replaces Halogen's own only where it covers what a host uses. The table below has the verdicts. | the API, `ai`, accounts | in progress: the verdicts on 0.7.0 are below. API resources (rust#1267), the OAuth server (rust#1502) and MCP (rust#1142) aren't in it |
-| T82.10 | **0.8.0 on Laravel 0.7,** in Rust and Go, with the plugins. | both implementations and `plugins/` | in progress: the release branch builds on 0.7.0, and the release is left |
+| T82.10 | **0.8.0 on Laravel 0.7,** in Rust and Go, with the plugins. | both implementations and `plugins/` | done: released 2026-12-27 |
 | T82.11 | **Sort a list by a sum, an average, a maximum or a minimum of related records,** in Rust, Go and PHP together. Rust orders by the relation aggregates of Laravel 0.6 (rust#1416). A sum of nothing sorts as 0. An empty average, maximum or minimum comes last in both directions unless `sort_nulls` says otherwise (D41). A related resource with soft deletes keeps its trash out of the order as it does out of the value, for which Rust needs those aggregates with a condition. A user can't sort by a column that they don't see. | the order of each engine, `conformance/http/lists` | after T82.10 |
 | T82.12 | **The next minor on Laravel 1.0,** in Rust and Go, with the plugins. | both implementations and `plugins/` | on the day of the tag |
 
@@ -52,9 +52,15 @@ These change nothing in Halogen: a route's constraint decides whether the route 
 | The cache lock's wait through a deadlock on MySQL | rust#1455 | replaced |
 | The `queue:retry` command to copy, in the Rust Operations plugin | `queue::retry` (rust#1451) | replaced by the Retry actions that Go and PHP have. A batch keeps its command: Rust has no public retry of one |
 | The login's limit | `auth.validate`'s | stays. Laravel's has no limit of a network whatever the login, and a right password that the access rule refuses clears its count |
-| Password confirmation | `Auth::confirm_password`, `auth.ConfirmPassword` | stays. Halogen's takes a passkey, a code or a recent login, has a timeout for each panel and resumes the action |
+| Password confirmation | `Auth::confirm_password`, `RequirePassword` and Go's `auth.ConfirmPassword` | stays. Halogen's takes a passkey, a code or a recent login, has a timeout for each panel and resumes the action |
 | Second factors | `TwoFactor`, `auth.LoginWithTwoFactor` | stays. Halogen's has email codes, passkeys and required factors |
 | Access tokens | rust#1435, go#867 | stays. Laravel's have no panel, resource, tenant or OAuth |
+| File deletes, one request each | `delete_many`, `storage.DeleteMany` | replaced for a record's files, a save's, the prune's and the Go Media library's. Stays for Backup, which deletes one archive, and PHP, whose `delete` sends one request a file for a list too |
+| The unique values of a repeater's field | the `distinct(field)` rule (rust#1506) | stays. Laravel's reads a typed struct's list. Halogen's reads the declared form, compares only items of the same block, looks inside a field of several values and lets any number of toggles stay off |
+| Logging out other devices | `logout_other_devices`, `auth.LogoutOtherDevices` | none of Halogen's. A new password in the profile does it already, through Laravel's `update_password` |
+| Forwarded headers | `trust_forwarded_headers`, `m.TrustedHeaders` | none of Halogen's. The panel reads the scheme, host and address that Laravel resolved |
+| A message that can't be delivered | `queue::Refused` (rust#1410) | none of Halogen's, which has no mail transport and no notification channel |
+| Pauses in tests | `task::fake_sleep` (rust#1454) | not used. Halogen's unit tests pause Tokio's clock, and The Forge's sleeps wait for real tasks |
 | AI clients | the AI SDKs | stay in 0.8. 0.7.0 of both SDKs names a refusal and reports a stream that was cut off, so the minor after 0.8 runs them through `conformance/assistant` |
 
 ## The day of 1.0's tag

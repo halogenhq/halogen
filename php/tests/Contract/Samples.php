@@ -20,7 +20,7 @@ final class Samples
         '^relationManager:.+$' => 'relationManager:comments',
         '^widget:.+$' => 'widget:views',
         '^[a-z0-9]+(-[a-z0-9]+)*$' => 'csv',
-        '^([1-9][0-9]*d|mtd|ytd)$' => '30d',
+        '^([1-9][0-9]*d|mtd|qtd|ytd)$' => '30d',
         '^[a-z][a-z0-9_]*$' => 'total',
         '^(/([^~/]|~[01])*)+$' => '/title',
         '^halogen\.[^.]+(\.[^.]+)?\.[^.]+$' => 'halogen.admin.posts',

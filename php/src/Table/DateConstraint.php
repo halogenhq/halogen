@@ -4,15 +4,19 @@ declare(strict_types=1);
 
 namespace Halogen\Table;
 
+use Carbon\CarbonImmutable;
 use Closure;
 use DateTimeImmutable;
 use DateTimeInterface;
 use DateTimeZone;
 use Halogen\Eloquent\Column as ModelColumn;
 use Halogen\Eloquent\Moments;
+use Halogen\I18n\FormattingLocale;
 use Halogen\I18n\Timezone;
+use Halogen\Schema\DateRange;
 use Halogen\Schema\QueryConstraintKind;
 use Halogen\Schema\QueryOperator;
+use Halogen\Support\Codes;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 
@@ -40,12 +44,15 @@ final class DateConstraint extends Constraint
 
     protected function known(): array
     {
-        return [QueryOperator::IsAfter, QueryOperator::IsBefore, QueryOperator::IsDate, QueryOperator::IsMonth, QueryOperator::IsYear];
+        return [QueryOperator::IsAfter, QueryOperator::IsBefore, QueryOperator::IsDate, QueryOperator::IsMonth, QueryOperator::IsYear, QueryOperator::IsRange];
     }
 
     protected function comparison(QueryOperator $operator, array $values): ?Closure
     {
         $text = count($values) === 1 ? $values[0] : '';
+        if ($operator === QueryOperator::IsRange) {
+            return $this->inRange(DateRange::tryFrom($text));
+        }
         $first = match ($operator) {
             QueryOperator::IsMonth => self::day($text.'-01'),
             QueryOperator::IsYear => self::day($text.'-01-01'),
@@ -65,6 +72,25 @@ final class DateConstraint extends Constraint
             QueryOperator::IsAfter => $query->where($query->qualifyColumn($column->name()), '>=', Moments::written($column, $end)),
             QueryOperator::IsBefore => $query->where($query->qualifyColumn($column->name()), '<', Moments::written($column, $first)),
             default => Moments::keep($query, $column, $first, $end),
+        };
+    }
+
+    private function inRange(?DateRange $range): ?Closure
+    {
+        $column = $this->column;
+        if ($range === null || ! $column instanceof ModelColumn) {
+            return null;
+        }
+        [$first, $last] = $range->days(CarbonImmutable::now(Timezone::current()), Codes::weekStart(FormattingLocale::current()));
+
+        return function (Builder $query) use ($column, $first, $last): void {
+            $name = $query->qualifyColumn($column->name());
+            if ($first !== null) {
+                $query->where($name, '>=', Moments::written($column, $first));
+            }
+            if ($last !== null) {
+                $query->where($name, '<', Moments::written($column, $last->modify('+1 day')));
+            }
         };
     }
 

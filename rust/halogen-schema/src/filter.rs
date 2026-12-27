@@ -1,3 +1,6 @@
+use std::fmt;
+use std::str::FromStr;
+
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 
@@ -209,7 +212,9 @@ pub struct QueryBuilder {
 
 builtin_filter!(QueryBuilder);
 
-/// A filter of a range of days, `filter[name]=from..until`, either end of which may be left out.
+/// A filter of a range of days, `filter[name]=from..until`, either end of which may be left out, or
+/// the name of a [`DateRange`], `filter[name]=last_7_days`.
+#[serde_with::skip_serializing_none]
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct DateFilter {
@@ -219,9 +224,119 @@ pub struct DateFilter {
     /// Whether either end may name a minute too, beside its day.
     #[serde(default, skip_serializing_if = "components::is_false")]
     pub time: bool,
+    /// The range while the query string sets none of the table's filters.
+    pub default: Option<DateRange>,
 }
 
 builtin_filter!(DateFilter);
+
+/// A range of days by its name, which moves with the calendar: the server works out its days on each
+/// request, in the panel's time zone.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, serde_with::SerializeDisplay, serde_with::DeserializeFromStr)]
+pub enum DateRange {
+    /// Today.
+    Today,
+    /// Yesterday.
+    Yesterday,
+    /// Seven days, of which today is the last.
+    Last7Days,
+    /// Thirty days, of which today is the last.
+    Last30Days,
+    /// Seven days, of which today is the first.
+    Next7Days,
+    /// Thirty days, of which today is the first.
+    Next30Days,
+    /// The whole week that holds today, which starts on the day that the panel's calendars start it on, by its
+    /// formatting locale.
+    ThisWeek,
+    /// The whole week before this one.
+    LastWeek,
+    /// The whole month that holds today.
+    ThisMonth,
+    /// The whole month before this one.
+    LastMonth,
+    /// The whole quarter that holds today, the first of which starts in January.
+    ThisQuarter,
+    /// The whole quarter before this one.
+    LastQuarter,
+    /// The whole year that holds today.
+    ThisYear,
+    /// Every day before today.
+    BeforeToday,
+    /// Every day after today.
+    AfterToday,
+}
+
+impl DateRange {
+    /// Every range, in the order that a date filter offers them.
+    pub const ALL: [Self; 15] = [
+        Self::Today,
+        Self::Yesterday,
+        Self::Last7Days,
+        Self::Last30Days,
+        Self::Next7Days,
+        Self::Next30Days,
+        Self::ThisWeek,
+        Self::LastWeek,
+        Self::ThisMonth,
+        Self::LastMonth,
+        Self::ThisQuarter,
+        Self::LastQuarter,
+        Self::ThisYear,
+        Self::BeforeToday,
+        Self::AfterToday,
+    ];
+
+    /// The range's name in a query string, such as `last_7_days`.
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Today => "today",
+            Self::Yesterday => "yesterday",
+            Self::Last7Days => "last_7_days",
+            Self::Last30Days => "last_30_days",
+            Self::Next7Days => "next_7_days",
+            Self::Next30Days => "next_30_days",
+            Self::ThisWeek => "this_week",
+            Self::LastWeek => "last_week",
+            Self::ThisMonth => "this_month",
+            Self::LastMonth => "last_month",
+            Self::ThisQuarter => "this_quarter",
+            Self::LastQuarter => "last_quarter",
+            Self::ThisYear => "this_year",
+            Self::BeforeToday => "before_today",
+            Self::AfterToday => "after_today",
+        }
+    }
+}
+
+impl fmt::Display for DateRange {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(self.as_str())
+    }
+}
+
+/// Why a string isn't a [`DateRange`].
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct DateRangeError(String);
+
+impl fmt::Display for DateRangeError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "`{}` isn't a range of days, such as `last_7_days`", self.0)
+    }
+}
+
+impl std::error::Error for DateRangeError {}
+
+impl FromStr for DateRange {
+    type Err = DateRangeError;
+
+    fn from_str(name: &str) -> Result<Self, Self::Err> {
+        Self::ALL
+            .into_iter()
+            .find(|range| range.as_str() == name)
+            .ok_or_else(|| DateRangeError(name.to_owned()))
+    }
+}
 
 /// The props of a `QueryBuilder` filter, whose rules the query string carries as
 /// `filter[name][..]`: rules keyed by position, each either a constraint's rule,
@@ -303,6 +418,8 @@ pub enum QueryOperator {
     IsMonth,
     /// The date is in the rule's year.
     IsYear,
+    /// The date is in the days that the rule's [`DateRange`] names.
+    IsRange,
     /// The boolean is true.
     IsTrue,
     /// The value is one of the rule's choices.
@@ -326,6 +443,7 @@ impl QueryOperator {
             Self::IsDate => "is_date",
             Self::IsMonth => "is_month",
             Self::IsYear => "is_year",
+            Self::IsRange => "is_range",
             Self::IsTrue => "is_true",
             Self::Is => "is",
             Self::IsFilled => "is_filled",
@@ -577,8 +695,10 @@ mod tests {
         let published = round_trip(BuiltinFilter::DateFilter(DateFilter {
             filter: base("published_at", "Published at"),
             time: true,
+            default: Some(DateRange::Last7Days),
         }));
         assert_eq!(published["time"], json!(true));
+        assert_eq!(published["default"], json!("last_7_days"));
     }
 
     #[test]
@@ -596,6 +716,7 @@ mod tests {
         let filter: Filter = DateFilter {
             filter: base("created_at", "Created"),
             time: true,
+            default: None,
         }
         .into();
         assert_eq!(filter.props["time"], json!(true));

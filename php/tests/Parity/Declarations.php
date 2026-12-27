@@ -77,6 +77,7 @@ use Halogen\Schema\Color;
 use Halogen\Schema\ColorFormat;
 use Halogen\Schema\ContainerSize;
 use Halogen\Schema\CustomColor;
+use Halogen\Schema\DateRange;
 use Halogen\Schema\DateStyle;
 use Halogen\Schema\Derive;
 use Halogen\Schema\DropdownPlacement;
@@ -110,6 +111,7 @@ use Halogen\Table\Column as TableColumn;
 use Halogen\Table\ColumnGroup;
 use Halogen\Table\Count;
 use Halogen\Table\CustomSummary;
+use Halogen\Table\DateConstraint;
 use Halogen\Table\DateFilter;
 use Halogen\Table\Filter;
 use Halogen\Table\FiltersGrid;
@@ -866,6 +868,12 @@ final class Declarations
                 TextColumn::relationship($post->author->name)->label('Author')->peek(),
             ])],
             'saved-views' => [self::footed(fn (Columns $post): array => [TextColumn::make($post->title), TextColumn::make($post->status)->sortable()])],
+            'date-ranges' => [
+                self::titled(fn (Table $table, Columns $post): Table => $table->filters([
+                    DateFilter::make($post->published_at)->default(DateRange::Last7Days),
+                    QueryBuilder::make()->label('Segment')->constraints([DateConstraint::make($post->published_at)->nullable()]),
+                ])->filtersLayout(FiltersLayout::AboveContent)),
+            ],
             'filter-forms' => [
                 self::titled(fn (Table $table, Columns $post): Table => $table->filters([
                     SelectFilter::make($post->status)->options(['draft' => 'Draft', 'published' => 'Published'])->alwaysVisible(),

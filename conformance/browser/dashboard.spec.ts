@@ -52,6 +52,7 @@ test('the new subscribers cover the range that the user picks, which a reload ke
         'Last 30 days',
         'Last 90 days',
         'Month to date',
+        'Quarter to date',
     ]);
     await page.getByRole('option', { name: 'Month to date' }).click();
     await page.waitForURL((url) => url.searchParams.get('audience-overview[range]') === 'mtd');

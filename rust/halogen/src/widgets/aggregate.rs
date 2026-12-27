@@ -3,14 +3,14 @@ use std::marker::PhantomData;
 use laravel::db::{AssertSqlSafe, Builder, Decode, Driver, Expr, Row, col};
 use laravel::model::Model;
 use laravel::numeric::Decimal;
-use laravel::time::{Timestamp, ToSpan, Weekday, ZonedDateTime, civil, tz::TimeZone};
+use laravel::time::{Span, Timestamp, ToSpan, Weekday, ZonedDateTime, civil, tz::TimeZone};
 use serde::Serialize;
 use serde_json::Value;
 
 use super::{Context, Stat, Widget};
 use crate::HasOptions;
 use crate::form::to_wire;
-use crate::i18n::Label;
+use crate::i18n::{self, Label};
 use crate::model_column::{DateTime, HasKey, HasQuery, KeyOf, ModelColumn, Text};
 use crate::resource::ModelQuery;
 use crate::resource::{BoxFuture, Labels};
@@ -179,9 +179,31 @@ pub struct Within {
     /// The date column.
     pub date: &'static str,
     /// The first moment.
-    pub from: Timestamp,
+    pub from: Moment,
     /// The moment after the last, which no row reaches.
-    pub to: Timestamp,
+    pub to: Moment,
+}
+
+/// A moment as a date column holds it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Moment {
+    /// In a timestamp column.
+    Timestamp(Timestamp),
+    /// In a date and time column, by the clock of the panel's time zone.
+    DateTime(civil::DateTime),
+    /// In a date column, the first day of the panel's time zone that starts no earlier.
+    Date(civil::Date),
+}
+
+impl Moment {
+    pub(crate) fn of<D: DateTime>(at: &ZonedDateTime) -> laravel::Result<Self> {
+        Ok(match (D::WITHOUT_TIME, D::WITHOUT_TIMEZONE) {
+            (true, _) if at.start_of_day()? == *at => Self::Date(at.date()),
+            (true, _) => Self::Date(at.date().tomorrow()?),
+            (false, true) => Self::DateTime(at.datetime()),
+            (false, false) => Self::Timestamp(at.timestamp()),
+        })
+    }
 }
 
 /// A model whose queries Halogen's stats, trends and partitions aggregate. Every
@@ -414,7 +436,17 @@ fn dated<Q>(table: &str, query: Builder<Q>, within: Option<Within>) -> Builder<Q
         return query;
     };
     let date = col(format!("{table}.{date}"));
-    query.filter(date.clone().ge(from)).filter(date.lt(to))
+    let since = match from {
+        Moment::Timestamp(from) => date.clone().ge(from),
+        Moment::DateTime(from) => date.clone().ge(from),
+        Moment::Date(from) => date.clone().ge(from),
+    };
+    let before = match to {
+        Moment::Timestamp(to) => date.lt(to),
+        Moment::DateTime(to) => date.lt(to),
+        Moment::Date(to) => date.lt(to),
+    };
+    query.filter(since).filter(before)
 }
 
 // laravel-rust's `avg` casts to a float, which holds about 15 significant digits of an amount.
@@ -691,6 +723,7 @@ impl<M: HasQuery> std::fmt::Debug for StatAggregate<M> {
 
 struct Comparison<M: HasQuery> {
     date: &'static str,
+    moment: fn(&ZonedDateTime) -> laravel::Result<Moment>,
     range: StatRange,
     copy: fn(&M::Query) -> M::Query,
 }
@@ -733,6 +766,7 @@ impl<M: Aggregates> StatAggregate<M> {
     {
         self.comparison = Some(Comparison {
             date: date.name(),
+            moment: Moment::of::<D::Value>,
             range: StatRange::days(days.max(1)),
             copy: Clone::clone,
         });
@@ -743,7 +777,8 @@ impl<M: Aggregates> StatAggregate<M> {
     /// picker, which reloads the widget with `{widget}[range]=7d`. The comparison of
     /// [`compare_previous`](Self::compare_previous) follows the pick, and its days are the range
     /// until the viewer picks one, so they are one of `ranges`. The stats of one overview that offer
-    /// ranges share the pick.
+    /// ranges share the pick. A month, a quarter and a year start in the panel's
+    /// [time zone](crate::Panel::timezone).
     ///
     /// ```ignore
     /// Stat::of(Subscriber::query())
@@ -834,7 +869,13 @@ impl<M: Aggregates> StatAggregate<M> {
         } = self;
         let label = set.unwrap_or(label);
         Box::pin(async move {
-            let Some(Comparison { date, range, copy }) = comparison else {
+            let Some(Comparison {
+                date,
+                moment,
+                range,
+                copy,
+            }) = comparison
+            else {
                 if ranges.is_some() {
                     return Err(laravel::Error::msg(format!(
                         "the `{label}` stat offers ranges of the date that `compare_previous` names: give it one"
@@ -853,7 +894,7 @@ impl<M: Aggregates> StatAggregate<M> {
                 }
                 Some(Ranges { offered, picked }) => (picked.unwrap_or(range), offered),
             };
-            let (value, comparison) = compared(aggregate, date, range, move |within| {
+            let (value, comparison) = compared(aggregate, date, moment, range, move |within| {
                 M::aggregate(copy(&query), aggregate, Some(within))
             })
             .await?;
@@ -872,22 +913,22 @@ impl<M: Aggregates> StatAggregate<M> {
 pub(crate) async fn compared(
     aggregate: Aggregate,
     date: &'static str,
+    moment: fn(&ZonedDateTime) -> laravel::Result<Moment>,
     range: StatRange,
     run: impl Fn(Within) -> BoxFuture<'static, Value>,
 ) -> laravel::Result<(Value, StatComparison)> {
-    let periods = Periods::of(range, &laravel::now())?;
-    let previous = run(Within {
-        date,
-        from: periods.previous.0,
-        to: periods.previous.1,
-    })
-    .await?;
-    let value = run(Within {
-        date,
-        from: periods.current.0,
-        to: periods.current.1,
-    })
-    .await?;
+    let now = laravel::now().with_time_zone(i18n::timezone());
+    let periods = Periods::of(range, &now)?;
+    let within = |(from, to): (Timestamp, Timestamp)| -> laravel::Result<Within> {
+        let held = |at: Timestamp| moment(&at.to_zoned_datetime(now.time_zone().clone()));
+        Ok(Within {
+            date,
+            from: held(from)?,
+            to: held(to)?,
+        })
+    };
+    let previous = run(within(periods.previous)?).await?;
+    let value = run(within(periods.current)?).await?;
     let value = zero_for_no_sum(aggregate, value);
     let comparison = StatComparison {
         change: change(&value, &zero_for_no_sum(aggregate, previous)),
@@ -896,9 +937,9 @@ pub(crate) async fn compared(
     Ok((value, comparison))
 }
 
-// What a stat's range covers up to now, in UTC, and the span that it compares with: the days before its last days, or
-// the same stretch of the month or the year before, which ends on the same day of it, or on its last day when that is
-// earlier, as March 31's ends on February 28.
+// What a stat's range covers up to now, and the span that it compares with: the days before its last days, or the same
+// stretch of the month, the quarter or the year before, which ends on the same day of it, or on its last day when that
+// is earlier, as March 31's ends on February 28. A month, a quarter and a year start at a midnight of now's zone.
 struct Periods {
     current: (Timestamp, Timestamp),
     previous: (Timestamp, Timestamp),
@@ -918,28 +959,25 @@ impl Periods {
                     days: days.get(),
                 }
             }
-            StatRange::MonthToDate => {
-                let start = now.first_of_month()?.start_of_day()?;
-                Self {
-                    current: (start.timestamp(), end),
-                    previous: (
-                        start.checked_sub(1.month())?.timestamp(),
-                        now.checked_sub(1.month())?.timestamp(),
-                    ),
-                    days: now.day().unsigned_abs().into(),
-                }
+            StatRange::MonthToDate => Self::to_date(now, now.date().first_of_month(), 1.month())?,
+            StatRange::QuarterToDate => {
+                let month = now.date().first_of_month();
+                let quarter = month.checked_sub(((month.month() - 1) % 3).months())?;
+                Self::to_date(now, quarter, 3.months())?
             }
-            StatRange::YearToDate => {
-                let start = now.first_of_year()?.start_of_day()?;
-                Self {
-                    current: (start.timestamp(), end),
-                    previous: (
-                        start.checked_sub(1.year())?.timestamp(),
-                        now.checked_sub(1.year())?.timestamp(),
-                    ),
-                    days: now.day_of_year().unsigned_abs().into(),
-                }
-            }
+            StatRange::YearToDate => Self::to_date(now, now.date().first_of_year(), 1.year())?,
+        })
+    }
+
+    fn to_date(now: &ZonedDateTime, first: civil::Date, back: Span) -> laravel::Result<Self> {
+        let midnight = |day: civil::Date| day.to_zoned_datetime(now.time_zone().clone());
+        Ok(Self {
+            current: (midnight(first)?.timestamp(), now.timestamp()),
+            previous: (
+                midnight(first.checked_sub(back)?)?.timestamp(),
+                now.checked_sub(back)?.timestamp(),
+            ),
+            days: (first.until(now.date())?.get_days() + 1).unsigned_abs(),
         })
     }
 }
@@ -1746,6 +1784,24 @@ mod tests {
         );
     }
 
+    #[test]
+    fn a_date_column_starts_a_range_on_the_first_day_that_starts_within_it() {
+        let at = |text: &str| text.parse::<ZonedDateTime>().unwrap();
+        let day = |text: &str| Moment::of::<civil::Date>(&at(text)).unwrap();
+        assert_eq!(
+            day("2026-12-01T00:00:00-05:00[America/New_York]"),
+            Moment::Date(civil::date(2026, 12, 1))
+        );
+        assert_eq!(
+            day("2026-12-09T15:30:00-05:00[America/New_York]"),
+            Moment::Date(civil::date(2026, 12, 10))
+        );
+        assert_eq!(
+            Moment::of::<civil::DateTime>(&at("2026-12-01T00:00:00+07:00[Asia/Ho_Chi_Minh]")).unwrap(),
+            Moment::DateTime(civil::date(2026, 12, 1).at(0, 0, 0, 0))
+        );
+    }
+
     // `conformance/vectors/stat-ranges.json` holds the spans that every language's stats compare alike.
     #[test]
     fn a_range_compares_with_the_span_before_it() {
@@ -1759,7 +1815,7 @@ mod tests {
             let now = text("now")
                 .parse::<Timestamp>()
                 .unwrap()
-                .to_zoned_datetime(TimeZone::UTC);
+                .to_zoned_datetime(TimeZone::get(text("timezone")).unwrap());
             let periods = Periods::of(text("range").parse().unwrap(), &now).unwrap();
             let span = |(from, to): (Timestamp, Timestamp)| json!([from.to_string(), to.to_string()]);
             assert_eq!(span(periods.previous), case["previous"], "{case}");

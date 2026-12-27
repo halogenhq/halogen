@@ -84,16 +84,17 @@ describe('comparisonChange', () => {
 });
 
 describe('statRangeMessage', () => {
-    it('reads the last days, the month so far and the year so far', () => {
+    it('reads the last days, and the month, the quarter and the year so far', () => {
         expect(statRangeMessage('7d')).toEqual({ key: 'widgets.stats.ranges.days', replacements: { count: 7 } });
         expect(statRangeMessage('mtd')).toEqual({ key: 'widgets.stats.ranges.month_to_date', replacements: {} });
+        expect(statRangeMessage('qtd')).toEqual({ key: 'widgets.stats.ranges.quarter_to_date', replacements: {} });
         expect(statRangeMessage('ytd')).toEqual({ key: 'widgets.stats.ranges.year_to_date', replacements: {} });
         expect(statRangeMessage('07d')).toBeNull();
     });
 });
 
 describe('comparisonMessage', () => {
-    it('compares with as many days before, or with the same stretch of the month or the year before', () => {
+    it('compares with as many days before, or with the same stretch of the month, the quarter or the year before', () => {
         const comparison = { change: 0.12, days: 21 };
         expect(comparisonMessage(comparison)).toEqual({ key: 'widgets.stats.compared', replacements: { count: 21 } });
         expect(comparisonMessage(comparison, '7d')).toEqual({
@@ -101,6 +102,10 @@ describe('comparisonMessage', () => {
             replacements: { count: 21 },
         });
         expect(comparisonMessage(comparison, 'mtd')).toEqual({ key: 'widgets.stats.compared_month', replacements: {} });
+        expect(comparisonMessage(comparison, 'qtd')).toEqual({
+            key: 'widgets.stats.compared_quarter',
+            replacements: {},
+        });
         expect(comparisonMessage(comparison, 'ytd')).toEqual({ key: 'widgets.stats.compared_year', replacements: {} });
     });
 });

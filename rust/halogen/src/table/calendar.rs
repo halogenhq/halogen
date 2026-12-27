@@ -201,7 +201,7 @@ fn shown_days(view: CalendarView, day: Date) -> Option<(Date, Date)> {
     })
 }
 
-fn today() -> Date {
+pub(super) fn today() -> Date {
     laravel::now().with_time_zone(i18n::timezone()).date()
 }
 
