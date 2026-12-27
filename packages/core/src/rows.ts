@@ -82,7 +82,12 @@ export const rows = definePrimitive({
                 const [open, close] = isRTL(row)
                     ? [TREE_KEYS.close, TREE_KEYS.open]
                     : [TREE_KEYS.open, TREE_KEYS.close];
-                if (onBranchToggle && event.target === row && matchesShortcut(event, `${open} ${close}`)) {
+                if (
+                    onBranchToggle &&
+                    event.target === row &&
+                    row.hasAttribute('aria-expanded') &&
+                    matchesShortcut(event, `${open} ${close}`)
+                ) {
                     event.preventDefault();
                     onBranchToggle(key, matchesShortcut(event, open));
                     return;

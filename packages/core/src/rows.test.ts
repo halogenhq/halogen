@@ -43,12 +43,16 @@ describe('rows', () => {
         }
     });
 
-    it('opens and closes a branch with Right and Left, which swap right to left', async () => {
+    it('opens and closes a branch with Right and Left, which swap right to left and leave a leaf as it is', async () => {
         const onBranchToggle = vi.fn();
         const view = mount(rows, { onBranchToggle }, markup);
         try {
+            view.part('row', '3')!.setAttribute('aria-expanded', 'true');
             view.part('row', '3')!.focus();
             await view.keys('ArrowRight', 'ArrowLeft');
+            view.part('row', '9')!.focus();
+            await view.keys('ArrowRight');
+            view.part('row', '3')!.focus();
             view.root.dir = 'rtl';
             await view.keys('ArrowRight');
             expect(onBranchToggle.mock.calls).toEqual([

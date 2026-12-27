@@ -3,11 +3,12 @@ import { lazyPart } from '@/lib/lazy';
 
 // The rows that move, with the drag and drop, load once the user turns reordering on.
 const DataTableReorder = lazyPart(reorderChunk);
+const DataTableTreeReorder = lazyPart(treeReorderChunk);
 const SortableInstructions = lazyPart(() => import('@/components/fields/sortable/sortable-instructions.vue'));
 </script>
 
 <script setup lang="ts">
-import type { Column, RecordGroup, Resource, TableLayout } from '@halogenhq/core';
+import type { Column, RecordGroup, RecordVersions, Resource, TableLayout } from '@halogenhq/core';
 import {
     groupClass,
     groupSpans,
@@ -16,18 +17,22 @@ import {
     CELL,
     cellStyles,
     HEAD_SURFACE,
+    SELECT,
+    type RowRules,
 } from '@halogenhq/core/table';
 import { computed, inject, shallowRef, useId, useTemplateRef, type ComponentPublicInstance } from 'vue';
 import PartSuspense from '@/components/suspense.vue';
 import { useRows } from '@/components/table/data-table-cells';
 import { useIsOnCard } from '@/components/table/list-frame';
-import { ReorderHead, reorderChunk } from '@/components/table/reorder-controls';
+import { ReorderHead, reorderChunk, treeReorderChunk } from '@/components/table/reorder-controls';
 import { SELECTION_PLACE } from '@/components/table/selection-place';
 import type { GroupProps, ListTableInstance } from '@/components/table/use-list-table';
+import type { RecordNesting } from '@/components/table/use-record-tree';
 import type { ListRow, RowStateOf } from '@/components/table/use-rows-context';
 import { Table, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { cn } from '@/lib/cn';
 import { elementOf } from '@/lib/element-of';
+import { useTranslator } from '@/lib/i18n';
 import { usePinnedOffsets, useScrollEdges, useStickyHeader, useTableFit } from '@/lib/use-table-scrolling';
 import type { CellLayout } from './cell-layout';
 import HeadCell from './head-cell.vue';
@@ -72,6 +77,7 @@ const {
     groupProps,
     isCollapsed,
     keepsHeader = false,
+    nesting,
     reordering,
 } = defineProps<{
     table: ListTableInstance;
@@ -92,12 +98,15 @@ const {
     isCollapsed: (group: RecordGroup | null) => boolean;
     // Whether the header stays over an empty table, whose records a search, a filter or a tab leaves out.
     keepsHeader?: boolean;
-    // Where the rows send their order as they move: `{panel}/{resource}`.
-    reordering?: { base: string };
+    // How the rows of a tree stand.
+    nesting?: RecordNesting;
+    // Where the rows send their order as they move, `{panel}/{resource}`, and what a move to another parent asks for.
+    reordering?: { base: string; rules: RowRules; versions: RecordVersions };
 }>();
 const emit = defineEmits<{ table: [element: HTMLTableElement | null] }>();
 defineSlots<{ empty?: () => unknown }>();
 const rows = useRows();
+const t = useTranslator();
 const instructions = useId();
 const isOnCard = useIsOnCard();
 const bar = inject(SELECTION_PLACE);
@@ -200,6 +209,17 @@ const body = computed(() => ({
     summaryCells: summaryCells.value,
     summarized: summarized.value,
 }));
+const name = computed(() => resource.table.heading ?? resource.navigationLabel);
+const grid = computed(() =>
+    nesting
+        ? {
+              role: 'treegrid',
+              'aria-label': name.value,
+              tabindex: -1,
+              'aria-multiselectable': columns.value.some((column) => column.id === SELECT) || undefined,
+          }
+        : {},
+);
 const pinnedTint = (row: ListRow) => rows.tint(row.original, rowIndexes.get(row.id) ?? 0, 'pinned');
 </script>
 
@@ -227,11 +247,14 @@ const pinnedTint = (row: ListRow) => rows.tint(row.original, rowIndexes.get(row.
         <Table
             :ref="setTable"
             :aria-busy="loading"
-            :class="cn(CELL_PADDING, ROW_LINES, resource.table.columnBorders && COLUMN_BORDERS)"
+            v-bind="grid"
+            :class="
+                cn(CELL_PADDING, ROW_LINES, resource.table.columnBorders && COLUMN_BORDERS, nesting && 'outline-none')
+            "
         >
             <!-- Named for assistive technology, and where the focus lands when no row is left to take it. -->
-            <caption tabindex="-1" class="sr-only">
-                {{ resource.table.heading ?? resource.navigationLabel }}
+            <caption v-if="!nesting" tabindex="-1" class="sr-only">
+                {{ name }}
             </caption>
             <!-- Without a record yet, the empty state stands alone. Each header cell carries the header's offset, layer and
                  surface: WebKit stacks no table section of its own, so a row's pinned or positioned cells would draw over a
@@ -278,7 +301,20 @@ const pinnedTint = (row: ListRow) => rows.tint(row.original, rowIndexes.get(row.
             </TableHeader>
             <!-- The rows stay as they are while the code that moves them loads, on the first reorder. -->
             <PartSuspense v-if="reordering">
+                <DataTableTreeReorder
+                    v-if="nesting"
+                    v-bind="reordering"
+                    :resource="resource"
+                    :rows="modelRows"
+                    :nesting="nesting"
+                    :layout="cellLayout"
+                    :tint="pinnedTint"
+                    :state-of="stateOf"
+                    :instructions="instructions"
+                    :class="cn(loading && 'opacity-60 transition-opacity duration-100')"
+                />
                 <DataTableReorder
+                    v-else
                     :resource="resource"
                     :base="reordering.base"
                     :rows="modelRows"
@@ -300,7 +336,7 @@ const pinnedTint = (row: ListRow) => rows.tint(row.original, rowIndexes.get(row.
                         ><template #empty><slot name="empty" /></template></RecordBody
                 ></template>
             </PartSuspense>
-            <RecordBody v-else v-bind="body"
+            <RecordBody v-else v-bind="body" :on-branch-toggle="nesting?.toggle"
                 ><template #empty><slot name="empty" /></template
             ></RecordBody>
             <TableSummary
@@ -310,6 +346,7 @@ const pinnedTint = (row: ListRow) => rows.tint(row.original, rowIndexes.get(row.
                 :label="resource.pluralModelLabel"
             />
         </Table>
-        <PartSuspense v-if="reordering"><SortableInstructions :id="instructions" /></PartSuspense>
+        <span v-if="reordering && nesting" :id="instructions" hidden>{{ t('table.tree.instructions') }}</span>
+        <PartSuspense v-else-if="reordering"><SortableInstructions :id="instructions" /></PartSuspense>
     </div>
 </template>
