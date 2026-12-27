@@ -52,6 +52,9 @@ pub struct DiscussionMessageWrite {
     pub parent_id: Option<Option<String>>,
     /// The keys of the users whom the message mentions.
     pub mentions: Vec<Value>,
+    /// Whether the message asks the assistant, which answers in its thread. A new message alone asks.
+    #[serde(default, skip_serializing_if = "crate::components::is_false")]
+    pub asks_assistant: bool,
 }
 
 /// A message of a discussion, as a reader sees it.
@@ -63,15 +66,18 @@ pub struct DiscussionMessage {
     pub id: String,
     /// The message that this one replies to, which is never a reply itself.
     pub parent_id: Option<String>,
-    /// Who wrote it: none once their account is gone.
+    /// Who wrote it, or who asked for an answer of the assistant's: none once their account is gone.
     pub author: Option<DiscussionUser>,
-    /// Whether the reader wrote it.
+    /// On an answer of the assistant's alone.
+    pub answer: Option<DiscussionAnswer>,
+    /// Whether the reader wrote it, or asked for the answer.
     #[serde(default, skip_serializing_if = "crate::components::is_false")]
     pub is_own: bool,
     /// The Markdown as written, which only a reader who may edit the message receives, for its editor.
+    /// Every reader receives that of an answer.
     pub body: Option<String>,
     /// The Markdown rendered on the server and sanitized with the rich editor's allow-list, without raw
-    /// HTML: empty once the message is deleted.
+    /// HTML: empty once the message is deleted, and for an answer.
     pub body_html: String,
     /// When it was posted, in RFC 3339.
     pub created_at: String,
@@ -80,12 +86,62 @@ pub struct DiscussionMessage {
     /// Whether it was deleted, which leaves its place among its replies.
     #[serde(default, skip_serializing_if = "crate::components::is_false")]
     pub deleted: bool,
-    /// Whether the reader may edit it: its author.
+    /// Whether the reader may edit it: its author. Nobody edits an answer.
     #[serde(default, skip_serializing_if = "crate::components::is_false")]
     pub can_edit: bool,
-    /// Whether the reader may delete it: its author, or a moderator.
+    /// Whether the reader may delete it: its author, or a moderator. For a running answer, that stops it.
     #[serde(default, skip_serializing_if = "crate::components::is_false")]
     pub can_delete: bool,
+}
+
+/// What makes a message an answer of the assistant's, whose author is the user who asked. The page renders
+/// its Markdown from the message's body by the assistant's rules, where an image is text and only an
+/// address of the panel is a link.
+#[serde_with::skip_serializing_none]
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct DiscussionAnswer {
+    /// Where the answer is.
+    pub status: DiscussionAnswerStatus,
+    /// What it was made of, once it completed.
+    pub read: Option<DiscussionAnswerRead>,
+}
+
+/// Where an answer in a discussion is: every reader sees that one is running, and only the user who asked
+/// sees that theirs failed.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum DiscussionAnswerStatus {
+    /// The assistant is writing it.
+    #[default]
+    Running,
+    /// It came.
+    Completed,
+    /// It never came.
+    Failed,
+}
+
+/// What the model read for an answer in a discussion, as it was then: a field that is renamed or named
+/// later changes no earlier answer.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct DiscussionAnswerRead {
+    /// The labels of the record's fields, in the language of the user who asked.
+    pub fields: Vec<String>,
+    /// How many messages of the discussion, the question included.
+    pub messages: u64,
+}
+
+/// The assistant in a discussion, for a reader who may ask it.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct DiscussionAssistant {
+    /// Whether it answers in the discussion at the moment. It takes the next question once it is done.
+    #[serde(default, skip_serializing_if = "crate::components::is_false")]
+    pub is_answering: bool,
+    /// The labels of the record's fields that it reads beside the messages, which every reader of the
+    /// discussion sees.
+    pub reads: Vec<String>,
 }
 
 /// A page of a discussion, which `GET {context}/discussion` answers: its messages, oldest first, up to
@@ -99,11 +155,15 @@ pub struct DiscussionThread {
     /// The cursor of the page of older messages, the ID of the oldest of this one: none when there are
     /// no older messages.
     pub before: Option<String>,
-    /// How many messages of the others came after the one that the request said the reader saw last.
+    /// How many messages of the others, the assistant's answers among them, came after the one that the
+    /// request said the reader saw last.
     pub unread: u64,
     /// Whether the reader may post and reply.
     #[serde(default, skip_serializing_if = "crate::components::is_false")]
     pub can_post: bool,
+    /// What the assistant would read: none for a reader who may not ask it, and where the resource names no
+    /// fields for it.
+    pub assistant: Option<DiscussionAssistant>,
 }
 
 /// What a post or an edit answers: the message as its author sees it, and the users whom it
@@ -144,6 +204,33 @@ mod tests {
                 "id": "01K7XRWX0E4CMFRGZ8F5T0XFJN",
                 "author": { "id": 7, "name": "Minh Nguyen" },
                 "bodyHtml": "<p>Cut the intro?</p>",
+                "createdAt": "2026-12-08T10:00:00Z",
+            })
+        );
+    }
+
+    #[test]
+    fn an_answer_round_trips_with_what_it_read() {
+        let answer = round_trip(DiscussionMessage {
+            id: "01K7XRWX0E4CMFRGZ8F5T0XFJP".into(),
+            answer: Some(DiscussionAnswer {
+                status: DiscussionAnswerStatus::Completed,
+                read: Some(DiscussionAnswerRead {
+                    fields: vec!["Title".into()],
+                    messages: 3,
+                }),
+            }),
+            body: Some("**Minh** did.".into()),
+            created_at: "2026-12-08T10:00:00Z".into(),
+            ..DiscussionMessage::default()
+        });
+        assert_eq!(
+            answer,
+            json!({
+                "id": "01K7XRWX0E4CMFRGZ8F5T0XFJP",
+                "answer": { "status": "completed", "read": { "fields": ["Title"], "messages": 3 } },
+                "body": "**Minh** did.",
+                "bodyHtml": "",
                 "createdAt": "2026-12-08T10:00:00Z",
             })
         );

@@ -25,6 +25,7 @@ static SCRIPT: LazyLock<Script> = LazyLock::new(|| {
 #[derive(Deserialize)]
 struct Script {
     questions: Vec<Question>,
+    discussion: Discussion,
     otherwise: String,
     #[serde(rename = "otherwiseNone")]
     otherwise_none: String,
@@ -41,6 +42,15 @@ struct Question {
     #[serde(default)]
     roles: Vec<crate::models::Role>,
     steps: Vec<Step>,
+}
+
+// The one question that the script answers in a record's discussion, where it has no tools.
+#[derive(Deserialize)]
+struct Discussion {
+    ask: String,
+    say: String,
+    none: String,
+    otherwise: String,
 }
 
 #[derive(Deserialize)]
@@ -196,9 +206,48 @@ pub struct Scripted(crate::models::Role);
 
 impl TextProvider for Scripted {
     fn stream_step(&self, request: &StepRequest) -> impl Future<Output = laravel::Result<StepStream>> + Send {
-        let events = answer(&request.messages, self.0);
+        let events = if request.tools.is_empty() {
+            Ok(finish(discuss(&request.messages), Vec::new()))
+        } else {
+            answer(&request.messages, self.0)
+        };
         async move { Ok(laravel::stream::iter(events?.into_iter().map(Ok)).boxed()) }
     }
+}
+
+// What a record's discussion asks, by its question marks.
+fn discuss(messages: &[Message]) -> String {
+    #[derive(Deserialize)]
+    struct Said {
+        author: Option<String>,
+        text: String,
+    }
+
+    let script = &SCRIPT.discussion;
+    let text = messages.last().map(words).unwrap_or_default();
+    let (question, thread) = text.split_once("\n\n<context>\n").unwrap_or((&text, ""));
+    let question = question.trim().to_lowercase();
+    let mentioned = [lang::get!("Assistant"), "Assistant".to_owned()]
+        .iter()
+        .find_map(|name| question.strip_prefix(&format!("@{}", name.to_lowercase())))
+        .unwrap_or(&question)
+        .trim_start_matches([' ', ',', ':']);
+    if mentioned != lang::get!(&script.ask).to_lowercase() && mentioned != script.ask.to_lowercase() {
+        return lang::get!(&script.otherwise);
+    }
+    let asks: Vec<String> = thread
+        .lines()
+        .filter_map(|line| serde_json::from_str::<Said>(line).ok())
+        .filter(|said| said.text.contains('?'))
+        .map(|said| {
+            let author = said.author.unwrap_or_else(|| lang::get!("Former user"));
+            format!("- **{author}**: {}", said.text)
+        })
+        .collect();
+    if asks.is_empty() {
+        return lang::get!(&script.none);
+    }
+    lang::get!(&script.say, messages = asks.join("\n"))
 }
 
 // One step of the conversation that `messages` holds: the next step of the question that its last user message asks.

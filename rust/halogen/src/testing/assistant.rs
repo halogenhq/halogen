@@ -18,7 +18,7 @@ use crate::assistant::{
     Answering, BoxTextProvider, FinishReason, StepEvent, StepRequest, StepResponse, StepStream, TextProvider, ToolCall,
     Usage,
 };
-use crate::resource::key_segment;
+use crate::resource::{BoxFuture, key_segment};
 use crate::schema::{
     ConversationPart, MessageChunk, MessageStatus, SharedContext, SharedForm, SharedList, SharedRecord,
     SharedSelection, ToolApproval, ToolCallState, ToolMessagePart, props::BulkSelection,
@@ -180,8 +180,20 @@ pub struct Reply {
     calls: Vec<(String, Value)>,
     usage: Usage,
     held: bool,
+    during: Option<Meanwhile>,
+    cut: bool,
     failure: Option<String>,
     status: Option<u16>,
+}
+
+/// What happens while a step is open, which the clones of a reply share and one step runs.
+#[derive(Clone)]
+struct Meanwhile(Arc<Mutex<Option<BoxFuture<'static, ()>>>>);
+
+impl std::fmt::Debug for Meanwhile {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter.write_str("Meanwhile")
+    }
 }
 
 impl Reply {
@@ -207,6 +219,8 @@ impl Reply {
             calls: calls.into_iter().map(|(tool, input)| (tool.into(), input)).collect(),
             usage: Usage::default(),
             held: false,
+            during: None,
+            cut: false,
             failure: None,
             status: None,
         }
@@ -248,6 +262,21 @@ impl Reply {
         self.held = true;
         self
     }
+
+    /// Runs `then` after the step's words and before it ends, as what happens while a model writes: a user who
+    /// loses their access, or a message that is deleted. The step fails with `then`.
+    #[must_use]
+    pub fn during(mut self, then: impl Future<Output = laravel::Result<()>> + Send + 'static) -> Self {
+        self.during = Some(Meanwhile(Arc::new(Mutex::new(Some(Box::pin(then))))));
+        self
+    }
+
+    /// Ends the reply at the most tokens that a step writes, in the middle of its words.
+    #[must_use]
+    pub fn cut_short(mut self) -> Self {
+        self.cut = true;
+        self
+    }
 }
 
 #[derive(Clone)]
@@ -281,7 +310,9 @@ impl TextProvider for Scripted {
         let response = StepResponse {
             text: reply.text.clone(),
             tool_calls: calls.clone(),
-            finish_reason: if calls.is_empty() {
+            finish_reason: if reply.cut {
+                FinishReason::Length
+            } else if calls.is_empty() {
                 FinishReason::Stop
             } else {
                 FinishReason::ToolCalls
@@ -290,6 +321,7 @@ impl TextProvider for Scripted {
             ..StepResponse::default()
         };
         let held = reply.held;
+        let during = reply.during.and_then(|during| lock(&during.0).take());
         let text = reply.text;
         let usage = reply.usage;
         Ok(Box::pin(laravel::stream::stream! {
@@ -301,6 +333,9 @@ impl TextProvider for Scripted {
             }
             if held {
                 script.released.notified().await;
+            }
+            if let Some(during) = during {
+                during.await?;
             }
             for call in calls {
                 yield laravel::Result::Ok(StepEvent::ToolCall(call));

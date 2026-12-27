@@ -141,6 +141,21 @@ impl FormSpec {
         entry_states(entries, operation, record, attributes, &access)
     }
 
+    pub(crate) fn entries(&self) -> impl Iterator<Item = &dyn EntrySpec> {
+        self.components.iter().flat_map(|component| component.entries())
+    }
+
+    /// Whether the `visible_for` of a layout of the field or the entry `name` keeps it from some users.
+    pub(crate) fn is_restricted(&self, name: &str) -> bool {
+        self.components
+            .iter()
+            .flat_map(|component| component.restrictions())
+            .any(|layout| {
+                layout.fields.iter().any(|field| field.name() == name)
+                    || layout.entries.iter().any(|entry| entry.base().name() == name)
+            })
+    }
+
     pub(crate) fn entry_names(&self) -> impl Iterator<Item = &'static str> {
         self.components
             .iter()

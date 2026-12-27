@@ -330,6 +330,19 @@ fn assistant_problems<U: PanelUser>(panel: &AnyPanel<U>) -> Vec<String> {
         ),
         None => {}
     }
+    if panel.ai.assistant.is_none() {
+        let asking = panel
+            .resources
+            .iter()
+            .filter(|resource| resource.schema().ai_access().discussion_fields().is_some());
+        problems.extend(asking.map(|resource| {
+            format!(
+                "its `{}` resource lets people ask an assistant that the panel lacks: add `.assistant(Assistant::new())`, \
+                 or drop `discussion_fields`",
+                resource.identity().slug()
+            )
+        }));
+    }
     problems
 }
 

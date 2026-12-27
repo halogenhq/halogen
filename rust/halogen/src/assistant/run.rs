@@ -341,13 +341,7 @@ impl<U: PanelUser> Working<U> {
         if let Some(written) = self.written.take()
             && !matches!(streamed, Streamed::Answered(_))
         {
-            let estimate = unreported(&request, written);
-            self.spend(if tokens(going) > tokens(estimate) {
-                going
-            } else {
-                estimate
-            })
-            .await?;
+            self.spend(counted(&request, written, going)).await?;
         }
         let response = match streamed {
             Streamed::Answered(response) => response,
@@ -796,6 +790,16 @@ fn over_limit(call: &ToolCall, of_step: bool) -> ToolResult {
     }
 }
 
+// The tokens of a step that ended before its response, whose provider counted `going` so far.
+pub(super) fn counted(request: &StepRequest, written: u64, going: Usage) -> Usage {
+    let estimate = unreported(request, written);
+    if tokens(going) > tokens(estimate) {
+        going
+    } else {
+        estimate
+    }
+}
+
 // What a step that ended before its response spent at most: a token of each byte that it sent and wrote.
 fn unreported(request: &StepRequest, written: u64) -> Usage {
     Usage {
@@ -806,7 +810,7 @@ fn unreported(request: &StepRequest, written: u64) -> Usage {
 }
 
 // The bytes that an event of the model wrote: a text's, and a call's name and arguments.
-fn wrote(event: &StepEvent) -> u64 {
+pub(super) fn wrote(event: &StepEvent) -> u64 {
     match event {
         StepEvent::TextDelta { delta } => delta.len() as u64,
         StepEvent::ToolCall(call) => (call.name.len() + call.arguments.to_string().len()) as u64,
@@ -814,7 +818,7 @@ fn wrote(event: &StepEvent) -> u64 {
     }
 }
 
-fn tokens(usage: Usage) -> u64 {
+pub(super) fn tokens(usage: Usage) -> u64 {
     usage.input_tokens.saturating_add(usage.output_tokens)
 }
 

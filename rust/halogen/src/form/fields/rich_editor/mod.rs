@@ -15,7 +15,7 @@ use serde_json::{Value, json};
 
 pub(crate) use self::sanitize::{
     Piece, escape, is_tag, node_type, opening_tag, pieces, rewrite_images, sanitize_html, sanitize_html_with,
-    tag_attributes,
+    tag_attributes, text_of,
 };
 use self::sanitize::{attach, attachment_ids, detach, sanitize};
 use super::file_upload::{FileRules, FileStorage, FileVisibility, Upload};

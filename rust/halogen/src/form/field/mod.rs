@@ -76,6 +76,8 @@ pub struct Field {
     hint_color: Option<Color>,
     hint_icon: Option<Icon>,
     hint_icon_tooltip: Option<Label>,
+    // Whether no page shows it, as a `Hidden`.
+    unseen: bool,
     hidden_label: bool,
     inline_label: bool,
     without_required_mark: bool,
@@ -169,6 +171,7 @@ impl Field {
             hint_color: None,
             hint_icon: None,
             hint_icon_tooltip: None,
+            unseen: false,
             hidden_label: false,
             inline_label: false,
             without_required_mark: false,
@@ -395,6 +398,33 @@ impl Field {
     /// Whether `operation`'s page leaves the field out, through `hidden_on` or `visible_on`.
     pub(crate) fn is_hidden_on(&self, operation: Operation) -> bool {
         self.hidden_on.contains(&operation) || (!self.visible_on.is_empty() && !self.visible_on.contains(&operation))
+    }
+
+    pub(crate) fn set_unseen(&mut self) {
+        self.unseen = true;
+    }
+
+    /// Whether `operation`'s page shows the field, to those that no rule hides it from.
+    pub(crate) fn is_shown_on(&self, operation: Operation) -> bool {
+        !self.unseen && !self.is_hidden_on(operation)
+    }
+
+    /// Whether a rule hides the field from some users, or by the form's values.
+    pub(crate) fn is_conditional(&self) -> bool {
+        self.visible_for.is_some() || self.visible_when.is_some() || self.hidden_when.is_some()
+    }
+
+    /// Whether its value is a value of the column itself that a page shows as words: no file, password, secret,
+    /// list of items or related record.
+    pub(crate) fn is_text(&self) -> bool {
+        let is_file = self.upload.as_ref().is_some_and(|upload| upload.content().is_none());
+        let is_related = self.relationship.is_some() || self.morph.is_some() || self.related.is_some();
+        !is_file
+            && !is_related
+            && self.items.is_none()
+            && !self.password
+            && !self.current_password
+            && !self.holds_secret
     }
 
     /// Whether `operation`'s page shows the field disabled, through `disabled` or `disabled_on`.

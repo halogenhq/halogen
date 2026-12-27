@@ -9,7 +9,6 @@ use std::time::Duration;
 
 use laravel::http::StatusCode;
 use laravel::prelude::*;
-use laravel::rate_limit;
 use laravel::validation::InvalidInput;
 use serde::de::DeserializeOwned;
 use serde_json::{Map, Value, json};
@@ -163,33 +162,44 @@ pub(crate) fn title_of(text: &str) -> String {
 
 /// The assistant of one user in one place of the panel.
 pub(crate) struct Assisted<U> {
-    panel: Arc<AnyPanel<U>>,
-    user: U,
-    store: Conversations<U>,
+    pub(super) panel: Arc<AnyPanel<U>>,
+    pub(super) user: U,
+    pub(super) store: Conversations<U>,
     place: String,
 }
 
 impl<U: PanelUser> Assisted<U> {
     /// The assistant of `user`, when it is theirs here.
     pub(crate) async fn of(panel: Arc<AnyPanel<U>>, user: U, is_impersonating: bool) -> laravel::Result<Self> {
+        Self::serving(panel, user, is_impersonating)
+            .await?
+            .ok_or_else(|| laravel::abort(404))
+    }
+
+    /// The assistant of `user`, or none where it isn't theirs.
+    pub(crate) async fn serving(
+        panel: Arc<AnyPanel<U>>,
+        user: U,
+        is_impersonating: bool,
+    ) -> laravel::Result<Option<Self>> {
         let (Some(assistant), Some(store)) = (&panel.ai.assistant, &panel.ai.conversations) else {
-            return Err(laravel::abort(404));
+            return Ok(None);
         };
         let outside_tenant = panel.tenancy.is_enabled() && crate::tenancy::current_key().is_none();
         if is_impersonating || outside_tenant || !assistant.has_provider().await || !assistant.admits(&user).await? {
-            return Err(laravel::abort(404));
+            return Ok(None);
         }
         let store = Arc::clone(store);
         let place = crate::screens::place(&panel);
-        Ok(Self {
+        Ok(Some(Self {
             panel,
             user,
             store,
             place,
-        })
+        }))
     }
 
-    fn assistant(&self) -> &Assistant<U> {
+    pub(super) fn assistant(&self) -> &Assistant<U> {
         self.panel
             .ai
             .assistant
@@ -357,18 +367,12 @@ impl<U: PanelUser> Assisted<U> {
         let text = write.text.trim().to_owned();
         self.check(&text, &write.context)?;
         let context = self.opened(write.context);
-        let assistant = self.assistant();
-        let Some(provider) = assistant.provider_for(&self.user).await? else {
+        let Some(provider) = self.assistant().provider_for(&self.user).await? else {
             return Err(laravel::abort(404));
         };
-        let key = format!(
-            "halogen.assistant|{}|messages|{}",
-            self.panel.channel_path(),
-            serde_json::to_string(&self.user.auth_id())?
-        );
-        rate_limit::attempt(&key, assistant.rate_limit).await??;
+        self.attempt().await??;
         if let Some(over) = self.over_budget().await? {
-            return Ok(over);
+            return Ok(over.into_response());
         }
         let labels = self.labels(&context).await?;
         let undone = match &row {
@@ -662,24 +666,6 @@ impl<U: PanelUser> Assisted<U> {
         } else {
             Err(invalid.into())
         }
-    }
-
-    // A `429` until the next day of the panel's time zone, once the user's tokens of the day are spent.
-    async fn over_budget(&self) -> laravel::Result<Option<Response>> {
-        let Some(budget) = self.assistant().daily_token_budget else {
-            return Ok(None);
-        };
-        let (today, tomorrow) = super::budget_day(&self.panel.localization.timezone)?;
-        let spent = self.store.spent_tokens(&self.user, &today.to_string()).await?;
-        if spent < budget {
-            return Ok(None);
-        }
-        let seconds = tomorrow.duration_since(laravel::now().timestamp()).as_secs().max(1);
-        let message = self.panel.trans("assistant.errors.budget", &[]);
-        Ok(Some(
-            (StatusCode::TOO_MANY_REQUESTS, Json(json!({ "message": message })))
-                .with_header("retry-after", seconds.to_string()),
-        ))
     }
 
     // The user's words for the provider, with what goes with them: the date, the locale and what they share, which
