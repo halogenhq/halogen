@@ -11,6 +11,7 @@ use Halogen\Form\TextInput;
 use Halogen\Form\TreeSelect;
 use Halogen\Table\Board;
 use Halogen\Table\Group;
+use Halogen\Table\Tab;
 use Halogen\Table\Table;
 use Halogen\Table\TextColumn;
 use Halogen\Tests\Fixtures\Newsroom\Publication;
@@ -228,10 +229,11 @@ it('names what a tree lacks', function () {
     expect($problems(fn (Table $table): Table => $table->withoutPagination()->tree($series->parent)->maxDepth(3)))->toBe([])
         ->and($problems(fn (Table $table): Table => $table->maxDepth(3)))->toBe(['maxDepth() counts the levels of a tree: call tree().'])
         ->and($problems(fn (Table $table): Table => $table->withoutPagination()->tree($series->publication)))->toBe(["tree() needs a BelongsTo of the model to itself, which [publication] isn't."])
-        ->and($problems(fn (Table $table): Table => $table->tree($series->parent)->maxDepth(0)->groups([Group::make($series->desk)])->contentGrid(['md' => 2])
+        ->and($problems(fn (Table $table): Table => $table->tree($series->parent)->maxDepth(0)->tabs([Tab::make('all')])->groups([Group::make($series->desk)])->contentGrid(['md' => 2])
             ->expand(Infolist::make([TextEntry::make($series->title)]))))->toBe([
                 'maxDepth() [0] leaves no level.',
                 'tree() needs every record on one page: call withoutPagination().',
+                'tree() shows every record under its parent, and a tab shows some of them. Drop the tabs.',
                 'tree() puts each record under its parent, and a group under its own heading. Drop the groups.',
                 'tree() nests rows, and a card has none. Drop the layout of cards.',
                 'tree() opens what stands under a row, and expand() the row itself. Drop one.',

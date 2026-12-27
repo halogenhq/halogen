@@ -1249,6 +1249,7 @@ final class Table
             "maxDepth() [{$this->maxDepth}] leaves no level." => $this->maxDepth !== null && $this->maxDepth < 1,
             "tree() needs a BelongsTo of the model to itself, which [{$this->parent?->name()}] isn't." => $this->parent !== null && $this->nesting() === null,
             'tree() needs every record on one page: call withoutPagination().' => $this->parent !== null && $this->pagination !== Pagination::None,
+            'tree() shows every record under its parent, and a tab shows some of them. Drop the tabs.' => $this->parent !== null && $this->tabs !== [],
             'tree() puts each record under its parent, and a group under its own heading. Drop the groups.' => $this->parent !== null && $this->groups !== [],
             'tree() nests rows, and a card has none. Drop the layout of cards.' => $this->parent !== null && $this->showsCards(),
             'tree() opens what stands under a row, and expand() the row itself. Drop one.' => $this->parent !== null && $this->expansion !== null,
