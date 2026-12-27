@@ -502,7 +502,7 @@ export const records = (table: Locator) =>
         .filter({ has: cellsOf(table.page()).nth(1) });
 
 // A row's cells in order, the one with the record's title, which heads the row, among them.
-export const cellsOf = (row: Locator | Page) => row.getByRole('cell').or(row.getByRole('rowheader'));
+export const cellsOf = (row: Locator | Page) => row.getByRole('cell').or(row.getByRole('gridcell')).or(row.getByRole('rowheader'));
 
 // Runs a worded action of a table's row, which the row's menu holds where the table lacks the room for its words.
 export async function runRowAction(row: Locator, name: string) {

@@ -18,6 +18,17 @@ const rows = useRows();
 provide(ROW, () => drawn.state);
 
 const isSelected = computed(() => rows.selected.keys.has(drawn.state.key));
+const tree = computed(() => {
+    const place = drawn.state.tree;
+    return (
+        place && {
+            'aria-level': place.level,
+            'aria-posinset': place.position,
+            'aria-setsize': place.size,
+            'aria-expanded': place.isBranch ? place.isOpen : undefined,
+        }
+    );
+});
 const click = (event: MouseEvent) => rows.click(event, drawn.state);
 </script>
 
@@ -27,6 +38,7 @@ const click = (event: MouseEvent) => rows.click(event, drawn.state);
         :value="drawn.state.key"
         :index="drawn.index"
         :data-record-row="drawn.state.key"
+        v-bind="tree"
         :data-state="isSelected ? 'selected' : undefined"
         data-halogen-table-row=""
         :data-halogen-state="isSelected ? 'selected' : 'unselected'"

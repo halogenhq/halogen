@@ -1,0 +1,157 @@
+{
+    "resource": {
+        "v": 1,
+        "slug": "categories",
+        "modelLabel": "category",
+        "pluralModelLabel": "categories",
+        "navigationLabel": "Categories",
+        "recordRouteKeyName": "id",
+        "recordTitleAttribute": "name",
+        "form": {
+            "columns": {
+                "default": 1,
+                "md": 2
+            },
+            "components": [
+                {
+                    "component": "TextInput",
+                    "name": "name",
+                    "label": "Name",
+                    "required": true
+                },
+                {
+                    "component": "TreeSelect",
+                    "relationship": {
+                        "titleAttribute": "name",
+                        "ignoreRecord": true,
+                        "preload": true
+                    },
+                    "name": "parent_id",
+                    "label": "Parent"
+                }
+            ]
+        },
+        "table": {
+            "columns": [
+                {
+                    "component": "TextColumn",
+                    "name": "name",
+                    "label": "Name",
+                    "sortable": false,
+                    "searchable": false,
+                    "toggleable": false,
+                    "card": "title"
+                }
+            ],
+            "filters": [],
+            "recordActions": [
+                {
+                    "group": [
+                        {
+                            "name": "edit",
+                            "label": "Edit",
+                            "icon": "pencil",
+                            "requiresConfirmation": false
+                        },
+                        {
+                            "name": "delete",
+                            "label": "Delete",
+                            "icon": "trash",
+                            "color": "danger",
+                            "requiresConfirmation": true,
+                            "modalWidth": "md"
+                        }
+                    ]
+                }
+            ],
+            "toolbarActions": [
+                {
+                    "name": "delete",
+                    "label": "Delete",
+                    "icon": "trash",
+                    "color": "danger",
+                    "requiresConfirmation": true,
+                    "modalWidth": "md",
+                    "deselectRecordsAfterCompletion": true
+                }
+            ],
+            "headerActions": [],
+            "createAnother": true,
+            "paginationPageOptions": [
+                10,
+                25,
+                50,
+                100
+            ],
+            "defaultPaginationPageOption": 10,
+            "maxSelectableRecords": 1000,
+            "defaultSort": {
+                "column": "position",
+                "descending": false
+            },
+            "tree": {},
+            "withoutPagination": true,
+            "filtersLayout": "dropdown",
+            "filtersFormColumns": {
+                "default": 1,
+                "md": 2,
+                "2xl": 3,
+                "4xl": 4
+            },
+            "filtersFormWidth": "sm"
+        },
+        "formActionsAreSticky": true
+    },
+    "records": [
+        {
+            "id": 1,
+            "parent_id": null,
+            "name": "Audio",
+            "position": 1
+        },
+        {
+            "id": 5,
+            "parent_id": 1,
+            "name": "Headphones",
+            "position": 1
+        },
+        {
+            "id": 6,
+            "parent_id": 1,
+            "name": "Speakers",
+            "position": 2
+        },
+        {
+            "id": 2,
+            "parent_id": null,
+            "name": "Kitchen",
+            "position": 2
+        },
+        {
+            "id": 7,
+            "parent_id": 2,
+            "name": "Coffee",
+            "position": 1
+        },
+        {
+            "id": 8,
+            "parent_id": 2,
+            "name": "Cookware",
+            "position": 2
+        },
+        {
+            "id": 3,
+            "parent_id": null,
+            "name": "Workspace",
+            "position": 3
+        }
+    ],
+    "props": {
+        "recordParents": {
+            "5": "1",
+            "6": "1",
+            "7": "2",
+            "8": "2"
+        }
+    }
+}

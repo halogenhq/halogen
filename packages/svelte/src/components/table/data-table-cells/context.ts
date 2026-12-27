@@ -6,7 +6,7 @@ import {
     type ResourceRecord,
 } from '@halogenhq/core';
 import type { RowSlots, RecordRunOptions } from '@halogenhq/core/action-items';
-import { isRowClick, type CellEdit, type RowTarget, type Selection } from '@halogenhq/core/table';
+import { isRowClick, type CellEdit, type RowTarget, type Selection, type TreePlace } from '@halogenhq/core/table';
 import { getContext, type Snippet } from 'svelte';
 
 // The cells of a list's rows and cards: a schema column's, which holds its row's link, the selection's checkboxes and
@@ -32,6 +32,8 @@ export type RowState = {
     // The action that a click runs, in a relation manager.
     opens: string | null;
     expanded: boolean;
+    // Where the row stands in a table that shows as a tree.
+    tree: TreePlace | null;
 };
 export const ROW = Symbol('halogen-row');
 
@@ -51,6 +53,13 @@ export type RowsContext = {
     // Best first (core's `tableColumns`).
     readonly linkColumns: string[];
     readonly title: string | undefined;
+    // The column whose cell carries the tree's levels, and what opens and closes a branch. `focusable` while the rows
+    // move, which take no focus themselves.
+    readonly tree: {
+        column: string | undefined;
+        toggle: (key: string, open: boolean) => void;
+        focusable: boolean;
+    } | null;
     // In a modal that chooses a record, a link would leave the form that the modal fills.
     readonly withoutLinks: boolean;
     // What a row's actions run with, whose place on the row the slots say, and which of those any row of the page fills.

@@ -26,6 +26,7 @@ func init() {
 		"v1/table-options.json":  tableOptions,
 		"v1/saved-views.json":    savedViews,
 		"v1/reordering.json":     reordering,
+		"v1/tree.json":           tree,
 		"v1/board.json":          board,
 		"v1/calendar.json":       calendar,
 		"v1/table-query.json":    tableQuery,
@@ -217,6 +218,17 @@ func reordering(t testing.TB) []conformance.Parts {
 	return []conformance.Parts{
 		{Resource: new(listOf(t, build))},
 		{Resource: new(listOf(t, build))},
+	}
+}
+
+func tree(t testing.TB) []conformance.Parts {
+	build := func(p *post) *table.Table {
+		return table.New(table.NewTextColumn(&p.Title)).WithoutPagination().DefaultSort(&p.Position, table.SortDirectionAsc).Tree(&p.Parent)
+	}
+	return []conformance.Parts{
+		{Resource: new(listOf(t, build))},
+		{Resource: new(listOf(t, build))},
+		{Resource: new(listOf(t, func(p *post) *table.Table { return build(p).Reorderable(&p.Position).MaxDepth(2) }))},
 	}
 }
 

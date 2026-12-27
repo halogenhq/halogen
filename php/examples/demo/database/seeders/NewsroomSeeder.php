@@ -204,7 +204,7 @@ final class NewsroomSeeder extends Seeder
         $this->views($forge, $editor, $sections['Tutorials']);
 
         // The Anvil's rows come after The Forge's, whose keys stay those of a seed with one title.
-        $this->anvil($editor, $admin);
+        $this->anvil($editor, $admin, $sections['Tutorials']);
     }
 
     /** The moderator opens the comments on their spam sweep, and the editor shares the week's tutorials with the newsroom. */
@@ -433,10 +433,20 @@ final class NewsroomSeeder extends Seeder
     }
 
     /** Its News and its Rust tag share The Forge's names and slugs. */
-    private function anvil(User $editor, User $admin): void
+    private function anvil(User $editor, User $admin, int $tutorials): void
     {
         $anvil = $this->publication('anvil');
         $sections = $this->categories($anvil, self::ANVIL_CATEGORIES);
+        // The Anvil's repair guides began in The Forge's tutorials, and still stand under them in the menu of both titles.
+        Category::query()->create([
+            'publication_id' => $anvil->id,
+            'parent_id' => $tutorials,
+            'name' => 'Repairs',
+            'slug' => 'repairs',
+            'color' => '#0f766e',
+            'icon' => 'hammer',
+            'position' => count(self::ANVIL_CATEGORIES) + 1,
+        ]);
         $tags = $this->tags($anvil, self::ANVIL_TAGS);
 
         $running = [];

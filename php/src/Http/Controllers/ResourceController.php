@@ -150,7 +150,8 @@ final readonly class ResourceController
         $scrolls = $table->declared->pagination === Pagination::Scroll;
         // A full visit shows the list, whatever row the last write named.
         $row = $scrolls && $request->headers->has(Header::PARTIAL_COMPONENT) ? ListQuery::text($request->query('row')) : null;
-        $list = new RecordList($this->resource, $table, ListQuery::read($request, $table), $this->access, $this->values, $this->states, $this->actions->ofRows($this->resource), $toolbar, row: $row);
+        $query = ListQuery::read($request, $table);
+        $list = new RecordList($this->resource, $table, $query->ofPage($table), $this->access, $this->values, $this->states, $this->actions->ofRows($this->resource), $toolbar, row: $row);
         $read = fn (Closure $prop): Closure|DeferProp => $table->declared->isLazyLoaded ? Inertia::defer($prop) : $prop;
         // The next page's join those above them.
         $ofRows = fn (Closure $prop): Closure|DeferProp|MergeProp => $scrolls ? Inertia::merge($prop) : $read($prop);
@@ -161,7 +162,7 @@ final readonly class ResourceController
             'resource' => fn (): OnceProp => $this->resource(null, $table),
             ...($asks('subNavigation', 'subNavigationBadges', ...self::HEADER) ? $this->aboveList($toolbar) : []),
             'canCreate' => fn (): bool => $this->access->allows($this->resource, 'create'),
-            ...($asks(...self::WIDGETS) ? $this->widgetsOf($request, new Context(page: Page::Index, list: $list->query(...), resource: $this->resource)) : []),
+            ...($asks(...self::WIDGETS) ? $this->widgetsOf($request, new Context(page: Page::Index, list: $query->toSchema(...), resource: $this->resource)) : []),
             ...($asks('heading') ? $this->heading(Page::Index) : []),
             'records' => $scrolls ? Inertia::scroll($list->records(...), metadata: $list->scroll(...))->matchOn('data.'.(new ($this->resource->model()))->getKeyName()) : $read($list->records(...)),
             ...($isLazy ? ['lazyStates' => new OptionalMerge(fn (): Map => $list->lazyStates(array_slice(ListQuery::texts((array) $request->query('lazy')), 0, $table->declared->maxSelectableRecords)))] : []),
@@ -170,7 +171,8 @@ final readonly class ResourceController
             ...(array_any($table->filters, fn (Filter $filter): bool => $filter instanceof FormFilter) ? ['filterForms' => $read($list->filterForms(...))] : []),
             ...(array_any($table->filters, fn (Filter $filter): bool => $filter instanceof FieldsFilter) ? ['filterIndicators' => $list->filterIndicators(...)] : []),
             ...($table->board === null ? [] : ['boardColumns' => $read($list->boardColumns(...))]),
-            'query' => $read($list->query(...)),
+            ...($table->tree === null ? [] : ['recordParents' => $read($list->parents(...))]),
+            'query' => $read($query->toSchema(...)),
             'can' => $ofRows($list->can(...)),
             'recordActions' => $ofRows($list->actions(...)),
             'recordIconNodes' => $ofRows($list->iconNodes(...)),

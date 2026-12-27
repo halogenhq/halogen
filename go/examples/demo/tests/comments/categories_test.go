@@ -93,33 +93,31 @@ func TestTheParentIsAnotherSectionInTheTreeWithoutTheOneBeingEdited(t *testing.T
 	}
 }
 
-func TestASectionNeverNestsUnderASectionOfItsOwn(t *testing.T) {
+func TestASectionNestsUnderAnyAtTheTopButItsOwnBranch(t *testing.T) {
 	client := tests.New(t)
 	editor := tests.As(t, client, models.RoleEditor).WithoutRedirects()
-	releases, opinion := category(t, client, "releases"), category(t, client, "opinion")
-	editor.PatchJSON("/admin/forge/categories/industry", map[string]any{"name": "Industry", "slug": "industry", "parent_id": releases.ID}).AssertFound()
-	industry := category(t, client, "industry")
+	releases, tutorials, news := category(t, client, "releases"), category(t, client, "tutorials"), category(t, client, "news")
 
-	// The server refuses a crafted save that names a section under the one
-	// it moves, however deep, which would close a loop out of the tree.
-	for _, below := range []int64{releases.ID, industry.ID} {
-		editor.PatchJSON("/admin/forge/categories/news", map[string]any{"name": "News", "slug": "news", "parent_id": below}).
+	// News has sections of its own, which under another would be a third level.
+	for _, parent := range []int64{releases.ID, tutorials.ID} {
+		editor.PatchJSON("/admin/forge/categories/news", map[string]any{"name": "News", "slug": "news", "parent_id": parent}).
 			AssertUnprocessable().
 			AssertInvalid("parent_id")
 	}
-	if news := category(t, client, "news"); news.ParentID != nil {
-		t.Errorf("News moved under %d", *news.ParentID)
-	}
+	editor.PatchJSON("/admin/forge/categories/opinion", map[string]any{"name": "Opinion", "slug": "opinion", "parent_id": releases.ID}).
+		AssertUnprocessable().
+		AssertInvalid("parent_id")
+	editor.PostJSON("/admin/forge/categories", map[string]any{"name": "Betas", "slug": "betas", "parent_id": releases.ID}).
+		AssertUnprocessable().
+		AssertInvalid("parent_id")
 
-	// A section moves under any other, and one under it moves out from
-	// under it.
-	editor.PatchJSON("/admin/forge/categories/news", map[string]any{"name": "News", "slug": "news", "parent_id": opinion.ID}).AssertFound()
-	editor.PatchJSON("/admin/forge/categories/industry", map[string]any{"name": "Industry", "slug": "industry", "parent_id": nil}).AssertFound()
-	if news := category(t, client, "news"); news.ParentID == nil || *news.ParentID != opinion.ID {
-		t.Errorf("News sits under %v, not Opinion", news.ParentID)
+	editor.PatchJSON("/admin/forge/categories/opinion", map[string]any{"name": "Opinion", "slug": "opinion", "parent_id": news.ID}).AssertFound()
+	if opinion := category(t, client, "opinion"); opinion.ParentID == nil || *opinion.ParentID != news.ID {
+		t.Errorf("Opinion sits under %v, not News", opinion.ParentID)
 	}
-	if industry := category(t, client, "industry"); industry.ParentID != nil {
-		t.Errorf("Industry sits under %d, not at the top", *industry.ParentID)
+	editor.PatchJSON("/admin/forge/categories/opinion", map[string]any{"name": "Opinion", "slug": "opinion", "parent_id": nil}).AssertFound()
+	if opinion := category(t, client, "opinion"); opinion.ParentID != nil {
+		t.Errorf("Opinion sits under %d, not at the top", *opinion.ParentID)
 	}
 }
 
@@ -136,7 +134,7 @@ func TestTheSectionsListSendsEverySectionForTheBrowserToSortAndSearch(t *testing
 		t.Fatal(err)
 	}
 
-	list := editor.Get("/admin/forge/categories?per_page=10").AssertOK().
+	list := editor.Get("/admin/forge/categories?per_page=10&search=Opinion&search_columns%5Bslug%5D=opinion").AssertOK().
 		AssertProp("resource.table.clientSide", true).
 		AssertProp("query.perPage", float64(1000))
 	halogentest.ReadList(t, list).AssertCountTableRecords(sections)

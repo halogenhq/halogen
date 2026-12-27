@@ -1,6 +1,6 @@
 {
     "$schema": "../case.schema.json",
-    "description": "An editor moves one category to the end of the magazine's order. Each category whose place changed has an entry of its own, which says that it was reordered, and those of one move share a run. The position is no field of the form, so the entries tell no value of it. A reader finds them by their event.",
+    "description": "An editor moves one of The Forge's sections to the top of the website's menu. Each section whose place changed has an entry of its own, which says that it was reordered, and those of one move share a run. The position is no field of the form, so the entries tell no value of it. A reader finds them by their event.",
     "persona": "editor",
     "steps": [
         {
@@ -8,31 +8,16 @@
                 "method": "POST",
                 "path": "/admin/forge/categories/reorderings",
                 "from": "/admin/forge/categories",
-                "json": {
-                    "keys": [
-                        "opinion",
-                        "news",
-                        "releases",
-                        "industry",
-                        "tutorials",
-                        "databases",
-                        "web"
-                    ]
-                }
+                "json": { "key": "opinion", "parent": null, "before": "news" }
             },
-            "response": {
-                "status": 302,
-                "redirect": "/admin/forge/categories"
-            }
+            "response": { "status": 302, "redirect": "/admin/forge/categories" }
         },
         {
             "request": {
                 "method": "GET",
                 "persona": "admin",
                 "path": "/admin/forge/activity",
-                "query": {
-                    "filter[event][]": "reorder"
-                }
+                "query": { "filter[event][]": "reorder" }
             },
             "response": {
                 "status": 200,
@@ -42,12 +27,12 @@
                         "data": [
                             {
                                 "event": "reorder",
-                                "label": "Reordered on 7 records",
+                                "label": "Reordered on 3 records",
                                 "record_kind": "Category",
                                 "entry": {
                                     "kind": "bulkAction",
                                     "event": "reorder",
-                                    "batchSize": 7,
+                                    "batchSize": 3,
                                     "changes": [],
                                     "$etc": true
                                 },
@@ -55,12 +40,12 @@
                             },
                             {
                                 "event": "reorder",
-                                "label": "Reordered on 7 records",
+                                "label": "Reordered on 3 records",
                                 "record_kind": "Category",
                                 "entry": {
                                     "kind": "bulkAction",
                                     "event": "reorder",
-                                    "batchSize": 7,
+                                    "batchSize": 3,
                                     "changes": [],
                                     "$etc": true
                                 },
@@ -68,64 +53,12 @@
                             },
                             {
                                 "event": "reorder",
-                                "label": "Reordered on 7 records",
+                                "label": "Reordered on 3 records",
                                 "record_kind": "Category",
                                 "entry": {
                                     "kind": "bulkAction",
                                     "event": "reorder",
-                                    "batchSize": 7,
-                                    "changes": [],
-                                    "$etc": true
-                                },
-                                "$etc": true
-                            },
-                            {
-                                "event": "reorder",
-                                "label": "Reordered on 7 records",
-                                "record_kind": "Category",
-                                "entry": {
-                                    "kind": "bulkAction",
-                                    "event": "reorder",
-                                    "batchSize": 7,
-                                    "changes": [],
-                                    "$etc": true
-                                },
-                                "$etc": true
-                            },
-                            {
-                                "event": "reorder",
-                                "label": "Reordered on 7 records",
-                                "record_kind": "Category",
-                                "entry": {
-                                    "kind": "bulkAction",
-                                    "event": "reorder",
-                                    "batchSize": 7,
-                                    "changes": [],
-                                    "$etc": true
-                                },
-                                "$etc": true
-                            },
-                            {
-                                "event": "reorder",
-                                "label": "Reordered on 7 records",
-                                "record_kind": "Category",
-                                "entry": {
-                                    "kind": "bulkAction",
-                                    "event": "reorder",
-                                    "batchSize": 7,
-                                    "changes": [],
-                                    "$etc": true
-                                },
-                                "$etc": true
-                            },
-                            {
-                                "event": "reorder",
-                                "label": "Reordered on 7 records",
-                                "record_kind": "Category",
-                                "entry": {
-                                    "kind": "bulkAction",
-                                    "event": "reorder",
-                                    "batchSize": 7,
+                                    "batchSize": 3,
                                     "changes": [],
                                     "$etc": true
                                 },

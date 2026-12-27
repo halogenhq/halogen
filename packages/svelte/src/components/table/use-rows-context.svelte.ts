@@ -23,6 +23,7 @@ import { menusOf } from '@/components/actions/action-group-menu';
 import type { RunnerState } from '@/components/actions/action-runner';
 import { forwardToRowLink, sameRow, type RowsContext, type RowState } from '@/components/table/data-table-cells';
 import type { DataTableSlots, ListProps } from '@/components/table/data-table-props';
+import type { RecordNesting } from '@/components/table/use-record-tree.svelte';
 import type { RowExpansion } from '@/components/table/use-row-expansion.svelte';
 import { useTranslator } from '@/lib/i18n';
 import { toast } from '@/lib/toast';
@@ -59,6 +60,9 @@ type Options = {
     expansion: RowExpansion;
     readonly drawExpansion: DataTableSlots['expansion'];
     readonly hasRowHooks: boolean;
+    readonly nesting: RecordNesting | undefined;
+    // The column that the tree's levels show in.
+    readonly treeColumn: string | undefined;
     // The rows move by their handles, and set what a click on them does aside.
     readonly reordering: boolean;
     // Previews the record whose route key is given in the View modal.
@@ -99,6 +103,7 @@ export function useRowsContext(
             clicks: !options.reordering && options.rules.clicks(record, canSelect),
             opens: options.reordering ? null : options.rules.rowAction(record),
             expanded: expansion.isExpanded(row.id),
+            tree: options.nesting?.place(row.id) ?? null,
         };
     };
     let previous: Map<string, RowState> | undefined;
@@ -187,6 +192,11 @@ export function useRowsContext(
         if (!states[name] || states[name].disabled) return null;
         return { label: actionLabel(action, t), run: (trigger) => run(action, trigger) };
     };
+    const tree = $derived(
+        options.nesting
+            ? { column: options.treeColumn, toggle: options.nesting.toggle, focusable: options.reordering }
+            : null,
+    );
     const rows: RowsContext = {
         selection,
         get selected() {
@@ -201,6 +211,9 @@ export function useRowsContext(
         },
         get title() {
             return options.columns.title;
+        },
+        get tree() {
+            return tree;
         },
         get withoutLinks() {
             return !!props.embedded?.choosing;

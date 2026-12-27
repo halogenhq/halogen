@@ -15,8 +15,9 @@ use crate::navigation::Badge;
 use crate::records::search::FoundRecord;
 use crate::resource::engine::ResourceEngine;
 use crate::resource::engine::writes::RecordVersions;
-use crate::resource::{BoxFuture, ErasedRecord, FormRecord, ModelQuery, Reordering, Resource};
+use crate::resource::{BoxFuture, ErasedRecord, FormRecord, ModelQuery, Resource};
 use crate::schema;
+use crate::table::ReorderColumn;
 
 /// The resource that a declared resource's capabilities hand the typed code of `#[halogen::resource]`.
 pub type Declared<'a, U> = &'a DeclaredResource<'a, U>;
@@ -154,9 +155,16 @@ pub trait TypedResource<U>: Send + Sync {
         Box::pin(async move { Ok(keys.to_vec()) })
     }
 
-    /// Puts the records of `keys` in that order.
-    fn reorder<'a>(&'a self, resource: Declared<'a, U>, user: &'a U, keys: Vec<String>) -> BoxFuture<'a, Reordering> {
-        let _ = (resource, user, keys);
+    /// Writes the positions of `records`, the locked rows in their new order, that change, between the resource's
+    /// `before_reorder` and `after_reorder`.
+    fn arrange<'a>(
+        &'a self,
+        resource: Declared<'a, U>,
+        user: &'a U,
+        records: Vec<ErasedRecord<'static>>,
+        order: ReorderColumn,
+    ) -> BoxFuture<'a, ()> {
+        let _ = (resource, user, records, order);
         Box::pin(async { Err(laravel::abort(404)) })
     }
 

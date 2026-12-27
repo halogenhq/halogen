@@ -8,6 +8,7 @@ import type {
     RecordActionState,
     RecordActionStates,
     RecordGroup,
+    RecordParents,
     Records,
     RecordUrls,
     RecordVersions,
@@ -78,6 +79,7 @@ export type ListProps = {
     query: TableQuery;
     groups?: RecordGroup[] | null;
     boardColumns?: BoardColumnRecords[] | null;
+    recordParents?: RecordParents | null;
     filterForms?: Record<string, FilterForm> | null;
     filterIndicators?: Record<string, FilterIndicator[]> | null;
     searchCapped?: boolean;

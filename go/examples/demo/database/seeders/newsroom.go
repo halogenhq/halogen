@@ -341,7 +341,7 @@ func newsroom(ctx context.Context) error {
 		return err
 	}
 
-	return anvil(ctx, &editor, &admin)
+	return anvil(ctx, &editor, &admin, sections["Tutorials"])
 }
 
 // quarterScreen saves Linh's screen of the quarter's publishing, which the
@@ -629,13 +629,25 @@ func message(
 }
 
 // Its News and its Rust tag share The Forge's names and slugs.
-func anvil(ctx context.Context, editor, admin *models.User) error {
+func anvil(ctx context.Context, editor, admin *models.User, tutorials int64) error {
 	title, err := title(ctx, "anvil")
 	if err != nil {
 		return err
 	}
 	sections, err := createSections(ctx, title.ID, anvilCategories)
 	if err != nil {
+		return err
+	}
+	// The Anvil's repair guides began in The Forge's tutorials, and still stand under them in the menu of both titles.
+	if err := model.Create(ctx, &models.Category{
+		PublicationID: title.ID,
+		ParentID:      &tutorials,
+		Name:          "Repairs",
+		Slug:          "repairs",
+		Color:         new("#0f766e"),
+		Icon:          new("hammer"),
+		Position:      int32(len(anvilCategories) + 1),
+	}); err != nil {
 		return err
 	}
 	tagIDs, err := createTags(ctx, title.ID, anvilTags)

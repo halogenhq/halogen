@@ -18,6 +18,7 @@ import {
     type CellEdit,
     type RowTarget,
     type Selection,
+    type TreePlace,
 } from '@halogenhq/core/table';
 import { config, Link } from '@inertiajs/react';
 import { CheckboxIndicator, Checkbox as CheckboxRoot } from '@ui-sdk/react/checkbox';
@@ -25,6 +26,7 @@ import { ArrowDownIcon, ArrowUpDownIcon, ArrowUpIcon, CheckIcon, MinusIcon } fro
 import { createContext, use, type MouseEvent as ReactMouseEvent, type ReactNode } from 'react';
 import type { MenuTarget } from '@/components/actions/action-group-menu';
 import { ColumnCell } from '@/components/columns/column-cell';
+import { TreeCell } from '@/components/table/tree-cell';
 import { Checkbox } from '@/components/ui/checkbox';
 import { WithSnapshot } from '@/hooks/use-snapshot';
 import { cn } from '@/lib/cn';
@@ -59,6 +61,8 @@ export type RowState = {
     // The action that a click runs, in a relation manager.
     opens: string | null;
     expanded: boolean;
+    // Where the row stands in a table that shows as a tree.
+    tree: TreePlace | null;
 };
 export const RowContext = createContext<RowState | null>(null);
 
@@ -78,6 +82,9 @@ export type RowsContextValue = {
     // Best first (core's `tableColumns`).
     linkColumns: string[];
     title: string | undefined;
+    // The column whose cell carries the tree's levels, and what opens and closes a branch. `focusable` while the rows
+    // move, which take no focus themselves.
+    tree: { column: string | undefined; toggle: (key: string, open: boolean) => void; focusable: boolean } | null;
     // In a modal that chooses a record, a link would leave the form that the modal fills.
     withoutLinks: boolean;
     // `inline` on a card's first line, which its triggers keep to, and `primary` and `menu` where a card holds them apart.
@@ -127,6 +134,23 @@ type DataCellProps = {
 };
 
 export function DataCell(props: DataCellProps) {
+    const { tree } = use(RowsContext)!;
+    const row = use(RowContext)!;
+    const cell = <LinkedCell {...props} />;
+    if (!tree || !row.tree || tree.column !== props.column.name) return cell;
+    return (
+        <TreeCell
+            place={row.tree}
+            title={row.title}
+            onToggle={(open) => tree.toggle(row.key, open)}
+            focusable={tree.focusable}
+        >
+            {cell}
+        </TreeCell>
+    );
+}
+
+function LinkedCell(props: DataCellProps) {
     const rows = use(RowsContext)!;
     const row = use(RowContext)!;
     const name = 'action' in props.column && typeof props.column.action === 'string' ? props.column.action : undefined;

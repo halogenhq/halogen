@@ -1,59 +1,105 @@
-// The magazine's sections, in the order of the website's menu, which the admin puts in order from the categories list:
-// Reorder records turns each row's leading cell into a handle and sets the row's link and actions aside,
-// and Finish reordering brings them back. The order holds after a reload. The scenario puts the sections back in the
-// seed's order before it ends.
-import type { Locator, Page } from '@playwright/test';
+// The magazine's sections, in the order of the website's menu and under their parents, which the admin arranges from
+// the categories list: an arrow closes what is under a section, Reorder records turns each row's leading cell into a
+// handle and sets the row's link and actions aside, and a section moves within its parent, to another level and past
+// what it may hold. The order holds after a reload. Each scenario puts the sections back before it ends.
+import type { Page } from '@playwright/test';
 import { expect, records, staff, test } from './support';
 
 test.use({ storageState: staff('admin') });
 
-/** The sections' names, in the order that the list shows them. */
-const order = (categories: Locator) =>
-    categories
-        .locator('[data-halogen-table-cell]')
-        .evaluateAll((cells) =>
-            cells
-                .filter((cell) => cell.getAttribute('data-halogen-table-cell') === 'name')
-                .map((cell) => (cell as HTMLElement).innerText),
-        );
+const tree = (page: Page) => page.getByRole('treegrid', { name: 'Categories', exact: true });
 
-/** Moves the row of the section named `name` up by one, from the keyboard, and waits for the server to keep it. */
-async function moveUp(page: Page, categories: Locator, name: string) {
+const handle = (page: Page, name: string) => page.getByRole('button', { name: `Reorder ${name}`, exact: true });
+
+/** The sections in the order that the list shows them, each with its level. */
+const sections = (page: Page) =>
+    records(tree(page)).evaluateAll((rows) =>
+        rows.map((row) => {
+            const name = row.querySelector<HTMLElement>('[data-halogen-table-cell="name"]')!.innerText.trim();
+            return `${row.getAttribute('aria-level')} ${name}`;
+        }),
+    );
+
+async function open(page: Page) {
+    await page.goto('/admin/forge/categories');
+    // The list sorts and searches in the browser once its chunk loads, which draws the table anew.
+    await page.waitForLoadState('networkidle');
+    await records(tree(page)).first().waitFor();
+}
+
+/** Moves the section named `name` with `keys`, and waits for the server's answer. */
+async function move(page: Page, name: string, ...keys: string[]) {
     const saved = page.waitForResponse(
         (response) => response.request().method() === 'POST' && response.url().endsWith('/categories/reorderings'),
     );
-    await categories.getByRole('button', { name: `Reorder ${name}`, exact: true }).focus();
-    await page.keyboard.press('Space');
-    await page.keyboard.press('ArrowUp');
-    await page.keyboard.press('Space');
+    await handle(page, name).focus();
+    for (const key of ['Space', ...keys, 'Space']) await page.keyboard.press(key);
     await saved;
 }
 
 test("the sections' order moves by keyboard and holds after a reload", async ({ page }) => {
-    await page.goto('/admin/forge/categories');
-    // The list sorts and searches in the browser once its chunk loads, which draws the table anew.
-    await page.waitForLoadState('networkidle');
-    const categories = page.getByRole('table', { name: 'Categories', exact: true });
-    await records(categories).first().waitFor();
-    const seeded = await order(categories);
-    const [first, second, ...rest] = seeded;
+    await open(page);
+    const seeded = await sections(page);
+    const [first, second] = seeded.filter((section) => section.startsWith('2 '));
+    const swapped = seeded.map((section) => (section === first ? second : section === second ? first : section));
 
     await page.getByRole('button', { name: 'Reorder records' }).click();
     await expect(page.getByRole('button', { name: 'Finish reordering' })).toBeVisible();
-    await expect(categories.getByRole('button', { name: 'Open actions' }), 'the actions step aside').toHaveCount(0);
+    await expect(tree(page).getByRole('button', { name: 'Open actions' }), 'the actions step aside').toHaveCount(0);
 
-    await moveUp(page, categories, second);
-    await expect.poll(() => order(categories)).toEqual([second, first, ...rest]);
+    await move(page, second.slice(2), 'ArrowUp');
+    await expect.poll(() => sections(page)).toEqual(swapped);
     await page.getByRole('button', { name: 'Finish reordering' }).click();
-    await expect(categories.getByRole('button', { name: `Reorder ${first}`, exact: true })).toHaveCount(0);
-    await expect(categories.getByRole('button', { name: 'Open actions' }).first()).toBeVisible();
+    await expect(handle(page, first.slice(2))).toHaveCount(0);
+    await expect(tree(page).getByRole('button', { name: 'Open actions' }).first()).toBeVisible();
 
-    await page.reload();
-    await page.waitForLoadState('networkidle');
-    await records(categories).first().waitFor();
-    await expect.poll(() => order(categories), 'the order holds after a reload').toEqual([second, first, ...rest]);
+    await open(page);
+    await expect.poll(() => sections(page), 'the order holds after a reload').toEqual(swapped);
 
     await page.getByRole('button', { name: 'Reorder records' }).click();
-    await moveUp(page, categories, first);
-    await expect.poll(() => order(categories)).toEqual(seeded);
+    await move(page, first.slice(2), 'ArrowUp');
+    await expect.poll(() => sections(page)).toEqual(seeded);
+});
+
+test('a section moves to another level, and Escape puts it back', async ({ page }) => {
+    await open(page);
+    const seeded = await sections(page);
+    // The last section under a parent moves up a level without passing another.
+    const index = seeded.findIndex((section, at) => section.startsWith('2 ') && !seeded[at + 1]?.startsWith('2 '));
+    const name = seeded[index].slice(2);
+    const raised = seeded.with(index, `1 ${name}`);
+
+    await page.getByRole('button', { name: 'Reorder records' }).click();
+    await handle(page, name).focus();
+    for (const key of ['Space', 'ArrowLeft', 'Escape']) await page.keyboard.press(key);
+    await expect.poll(() => sections(page), 'Escape puts it back').toEqual(seeded);
+
+    await move(page, name, 'ArrowLeft');
+    await expect.poll(() => sections(page)).toEqual(raised);
+    await open(page);
+    await expect.poll(() => sections(page), 'its parent holds after a reload').toEqual(raised);
+
+    await page.getByRole('button', { name: 'Reorder records' }).click();
+    await move(page, name, 'ArrowRight');
+    await expect.poll(() => sections(page)).toEqual(seeded);
+});
+
+test('a section closes over what is under it, and a search lists what it finds flat', async ({ page }) => {
+    await open(page);
+    const seeded = await sections(page);
+    const index = seeded.findIndex((_, at) => seeded[at + 1]?.startsWith('2 '));
+    const name = seeded[index].slice(2);
+    const rest = seeded.slice(index + 1);
+    const closed = [...seeded.slice(0, index + 1), ...rest.slice(rest.findIndex((section) => section.startsWith('1 ')))];
+
+    await page.getByRole('button', { name: `Hide what is under ${name}`, exact: true }).click();
+    await expect.poll(() => sections(page)).toEqual(closed);
+    await records(tree(page)).nth(index).focus();
+    await page.keyboard.press('ArrowRight');
+    await expect.poll(() => sections(page), 'the right arrow opens it').toEqual(seeded);
+
+    await page.getByRole('textbox', { name: 'Search' }).fill(rest[0].slice(2));
+    await expect(page.getByRole('table', { name: 'Categories', exact: true })).toBeVisible();
+    await expect(tree(page)).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Reorder records' })).toBeDisabled();
 });

@@ -116,6 +116,7 @@ const List = () => {
         query,
         groups: list.groups,
         boardColumns: list.boardColumns,
+        recordParents: list.recordParents,
         pageSummaries: list.pageSummaries,
         allSummaries: list.allSummaries,
         filterForms: list.filterForms,

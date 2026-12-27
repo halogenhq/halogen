@@ -9,14 +9,13 @@ import { lazyExport } from '@/lib/lazy';
 // The empty state shows only on some visits, so the list's first load leaves its code out.
 const DataTableEmpty = lazyExport(() => import('@/components/table/data-table-empty'), 'DataTableEmpty');
 
-type Props = Omit<ComponentProps<typeof DataTableGrid>, 'empty' | 'reordering'> & {
+type Props = Omit<ComponentProps<typeof DataTableGrid>, 'empty'> & {
     cards: boolean;
     isEmpty: boolean;
     selectable: boolean;
     // The shown columns, which a card lists, and the one whose value links its record.
     columns: Column[];
     linkColumn: string | undefined;
-    reordering: { base: string } | undefined;
     emptyState: ComponentProps<typeof DataTableEmpty>;
     groupLevel: HeadingLevel;
     isBrief?: boolean;
@@ -31,6 +30,7 @@ export function ListRows({
     linkColumn,
     emptyState,
     reordering,
+    nesting,
     groupLevel,
     isBrief,
     ...grid
@@ -58,6 +58,7 @@ export function ListRows({
             {...grid}
             empty={empty}
             keepsHeader={emptyState.narrowed || !!emptyState.tab}
+            nesting={nesting}
             reordering={reordering}
         />
     );

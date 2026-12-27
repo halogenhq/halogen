@@ -308,6 +308,7 @@ impl TableSpec {
                 self.is_reorderable(),
                 "`reorderable(..)`, which writes the positions through a model's query",
             ),
+            (self.tree.is_some(), "a tree, which reads the key of a model's record"),
             (
                 self.pagination_mode().is_cursor(),
                 "cursor pagination, which reads a model's query after a cursor",
