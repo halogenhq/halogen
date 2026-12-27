@@ -314,6 +314,12 @@ A column receives your data as `props`, with `column`, `value` and `record`:
 
 An entry receives `props`, `component` and `value`, with the type `CustomEntryProps`. In both, `value` is `null` if the database column is empty.
 
+Your component may also show a value that no database column has, such as one made of two columns. Give :rust[`CustomColumn::computed` or `CustomEntry::computed`]:go[`table.NewComputedCustomColumn` or `entries.NewComputedCustomEntry`]:php[`CustomColumn::computed` or `CustomEntry::computed`] a name and a function that returns the value from the record. A list can't sort or search by such a column until you name database columns in :rust[`sortable_by` and `searchable_by`]:go[`SortableBy` and `SearchableBy`]:php[`sortableBy` and `searchableBy`].
+
+:::go
+Your component's data may depend on the request. Give `PropsFunc` a function in place of `Props`: it receives the request's context, and Halogen calls it for each page.
+:::
+
 ## Drawing a filter
 
 You may write a filter with a control of your own. This slider keeps the products whose stock is between two numbers:
@@ -570,7 +576,9 @@ A custom field, column or entry also has the methods of every [field](../forms/f
 | Filter | `CustomFilter` | `table.NewCustomFilter` | `CustomFilter::make` | Narrow a list with your component. |
 | Layout | `CustomLayout`, with `schema` | `form.NewCustomLayout` | `CustomLayout::make`, with `schema` | Draw a frame around fields. |
 | Layout's place | `column_span`, `column_span_full`, `column_start`, `column_order` | `ColumnSpan`, `ColumnSpanFull`, `ColumnStart`, `ColumnOrder` | `columnSpan`, `columnSpanFull`, `columnStart`, `columnOrder` | Set its width and position in the grid. |
-| Data | `Props`, set in `new` | `Props` | `props` | Send data to the component. |
+| Computed value | `CustomColumn::computed`, `CustomEntry::computed` | `table.NewComputedCustomColumn`, `entries.NewComputedCustomEntry` | `CustomColumn::computed`, `CustomEntry::computed` | Show what a function returns for a record. |
+| Computed column's list | `sortable_by`, `searchable_by` | `SortableBy`, `SearchableBy` | `sortableBy`, `searchableBy` | Sort and search by database columns. |
+| Data | `Props`, set in `new` | `Props`, `PropsFunc` | `props` | Send data to the component. |
 | Default | `default` | `Default` | `default` | Fill the field in on the create page. |
 | Filter query | `query_with` | `QueryFunc` | `queryUsing` | Narrow the query with the chosen value. |
 | Filter labels | `indicators_with` | `IndicatorsFunc` | `indicatorsUsing` | Show what the filter keeps. |

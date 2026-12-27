@@ -97,6 +97,15 @@ func (c *CustomField) Props(props any) *CustomField {
 	return c
 }
 
+// PropsFunc computes the host's own props for the request on ctx, in place of
+// Props, such as from what [halogenhq.dev/halogen.PluginOf] gives. Its error
+// fails the request.
+func (c *CustomField) PropsFunc(props func(ctx context.Context) (any, error)) *CustomField {
+	c.hostProps = messages.PropsFunc(props)
+
+	return c
+}
+
 func (c *CustomField) requestOwnProps() func(ctx context.Context) (map[string]any, error) {
 	_, props, err := messages.Props(c.hostProps)
 	if err != nil {

@@ -33,6 +33,19 @@ func NewCustomEntry[V any](field *V, component string) *CustomEntry {
 	return e
 }
 
+// NewComputedCustomEntry returns an entry named name, which also gives its
+// default label, of what state computes from a record of M for the request on
+// ctx, that the component registered as component draws. Name it apart from
+// the form's fields:
+//
+//	entries.NewComputedCustomEntry("place", "MapPreview", func(_ context.Context, v *models.Venue) place { return placeOf(v) })
+func NewComputedCustomEntry[M, V any](name, component string, state func(ctx context.Context, record *M) V) *CustomEntry {
+	e := &CustomEntry{component: component}
+	ofComputed(&e.entry, e, e.bindEntry, name, state)
+
+	return e
+}
+
 // NewRelatedCustomEntry returns an entry of the related value that a
 // plugin's field keeps in rows of its own, over field, the pointer to the
 // field of the probe that no column holds which the form's field takes too,
@@ -54,6 +67,15 @@ func NewRelatedCustomEntry[V any](field *V, component string) *CustomEntry {
 // its :name placeholders for the component to fill.
 func (e *CustomEntry) Props(props any) *CustomEntry {
 	e.hostProps = props
+
+	return e
+}
+
+// PropsFunc computes the host's own props for the request on ctx, in place of
+// Props, such as from what [halogenhq.dev/halogen.PluginOf] gives. Its error
+// fails the request.
+func (e *CustomEntry) PropsFunc(props func(ctx context.Context) (any, error)) *CustomEntry {
+	e.hostProps = messages.PropsFunc(props)
 
 	return e
 }

@@ -41,6 +41,21 @@ func NewCustomColumn[V any](field *V, component string) *CustomColumn {
 	return c
 }
 
+// NewComputedCustomColumn returns a column named name of what state computes
+// from each record for the request on ctx, whose cells the component
+// registered as component draws. The list sorts by the columns that
+// SortableBy names and searches through those that SearchableBy names:
+//
+//	table.NewComputedCustomColumn("place", "MapPreview", func(_ context.Context, v *models.Venue) place { return placeOf(v) })
+func NewComputedCustomColumn[M, V any](name, component string, state func(ctx context.Context, record *M) V) *CustomColumn {
+	c := &CustomColumn{component: component}
+	c.column = newColumn(c, nil)
+	c.kind, c.name, c.model, c.computed = kindComputed, name, reflect.TypeFor[M](), reflect.TypeFor[V]()
+	c.state = func(ctx context.Context, record any) any { return state(ctx, rows.As[M](record)) }
+
+	return c
+}
+
 // NewRelatedCustomColumn returns a column of what value, a plugin's
 // form.RelatedValue, loads for the records of a page, under name, whose
 // cells the component registered as component draws, such as a media
@@ -71,6 +86,15 @@ func NewRelatedCustomColumn[M, V any](name, component string, value RelatedLoade
 // its :name placeholders for the component to fill.
 func (c *CustomColumn) Props(props any) *CustomColumn {
 	c.hostProps = props
+
+	return c
+}
+
+// PropsFunc computes the host's own props for the request on ctx, in place of
+// Props, such as from what [halogenhq.dev/halogen.PluginOf] gives. Its error
+// fails the request.
+func (c *CustomColumn) PropsFunc(props func(ctx context.Context) (any, error)) *CustomColumn {
+	c.hostProps = messages.PropsFunc(props)
 
 	return c
 }
@@ -108,6 +132,24 @@ func (c *CustomColumn) Description[V any](field *V) *CustomColumn {
 func (c *CustomColumn) DescriptionFunc[M any](description func(ctx context.Context, record *M) string) *CustomColumn {
 	c.cells.over(reflect.TypeFor[M](), "DescriptionFunc")
 	c.cells.description = func(ctx context.Context, record any) string { return description(ctx, rows.As[M](record)) }
+
+	return c
+}
+
+// SortableBy lets a computed column's header sort the table by it, which
+// orders the records by the model's columns of fields, pointers to fields
+// of the probe, in turn.
+func (c *CustomColumn) SortableBy(fields ...any) *CustomColumn {
+	c.sortableBy(fields)
+
+	return c
+}
+
+// SearchableBy makes the table's search look in a computed column through
+// the model's columns of fields, pointers to fields of the probe, that it
+// is computed from.
+func (c *CustomColumn) SearchableBy(fields ...any) *CustomColumn {
+	c.searchableBy(fields)
 
 	return c
 }

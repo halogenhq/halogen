@@ -1,6 +1,7 @@
 package form
 
 import (
+	"context"
 	"encoding/json/v2"
 	"errors"
 	"fmt"
@@ -41,6 +42,15 @@ func NewCustomLayout(component string, components ...Component) *CustomLayout {
 // [CustomField.Props] says.
 func (l *CustomLayout) Props(props any) *CustomLayout {
 	l.hostProps = props
+
+	return l
+}
+
+// PropsFunc computes the host's own props for the request on ctx, in place of
+// Props, such as from what [halogenhq.dev/halogen.PluginOf] gives. Its error
+// fails the request.
+func (l *CustomLayout) PropsFunc(props func(ctx context.Context) (any, error)) *CustomLayout {
+	l.hostProps = messages.PropsFunc(props)
 
 	return l
 }

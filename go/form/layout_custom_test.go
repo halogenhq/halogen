@@ -1,8 +1,11 @@
 package form_test
 
 import (
+	"context"
 	"encoding/json/v2"
+	"errors"
 	"reflect"
+	"strings"
 	"testing"
 
 	"halogenhq.dev/halogen/form"
@@ -50,6 +53,42 @@ type tagProps struct {
 	Heading i18n.Label  `json:"heading"`
 	Count   *i18n.Label `json:"count"`
 	Max     int         `json:"max"`
+}
+
+func TestACustomComponentsPropsFuncReadsTheRequest(t *testing.T) {
+	type room struct{}
+	of := func(ctx context.Context) (any, error) {
+		name, ok := ctx.Value(room{}).(string)
+		if !ok {
+			return nil, errors.New("no room")
+		}
+		return map[string]any{"room": name}, nil
+	}
+	bound, err := bindForm(t, func(s *story) *form.Form {
+		return form.New(
+			form.NewCustomField(&s.Title, "TagsInput").PropsFunc(of),
+			form.NewCustomLayout("TagsCard", form.NewTextInput(&s.Status)).PropsFunc(of),
+		)
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, name := range []string{"Hall", "Attic"} {
+		adjusted, err := bind.Adjust(context.WithValue(t.Context(), room{}, name), bound.Adjustments, bound.Schema)
+		if err != nil {
+			t.Fatal(err)
+		}
+		shown := bound
+		shown.Schema = adjusted
+		for i := range 2 {
+			if got := component(t, shown, i)["props"]; !reflect.DeepEqual(got, map[string]any{"room": name}) {
+				t.Errorf("component %d's props in the %s are %v", i, name, got)
+			}
+		}
+	}
+	if _, err := bind.Adjust(t.Context(), bound.Adjustments, bound.Schema); err == nil || !strings.Contains(err.Error(), "no room") {
+		t.Errorf("props that fail give %v", err)
+	}
 }
 
 func TestACustomComponentsPropsReadACatalogsLabelsInEachRequest(t *testing.T) {

@@ -146,6 +146,36 @@ fn a_custom_columns_cells_and_a_custom_entry_carry_their_props() {
     assert_eq!(entry.entries()[0].entry.base().name(), "title");
 }
 
+#[test]
+fn a_computed_custom_column_and_entry_show_what_their_closure_returns() {
+    let place = |_: &Post| Some("Hà Nội".to_owned());
+    let column = <Picker as CustomColumn>::computed("place", PickerProps { zoom: 3 }, place)
+        .sortable_by([Post::BODY])
+        .searchable_by([Post::TITLE]);
+    let column: Box<dyn TableColumn<Post>> = Box::new(column);
+    let column = column.into_spec();
+    let schema = serde_json::to_value(column.to_schema()).unwrap();
+    assert_eq!(
+        (
+            &schema["name"],
+            &schema["sortable"],
+            &schema["searchable"],
+            schema.get("lazy")
+        ),
+        (&json!("place"), &json!(true), &json!(true), None)
+    );
+    let record = ErasedRecord::new("posts", &Post);
+    assert_eq!(column.state(&record), Some(json!("Hà Nội")));
+
+    let entry = <Picker as CustomEntry>::computed("place", PickerProps { zoom: 5 }, place);
+    let entry: Box<dyn InfolistComponent<Post>> = Box::new(entry);
+    let entry = entry.into_spec();
+    let shown = &entry.entries()[0].entry;
+    assert_eq!(shown.base().name(), "place");
+    assert!(shown.computes("place"));
+    assert_eq!(shown.state(&record, &serde_json::Map::new()).unwrap(), json!("Hà Nội"));
+}
+
 /// Each post's scans, whose URLs carry a signature that each read signs again.
 struct Scans;
 

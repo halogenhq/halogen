@@ -62,6 +62,15 @@ func (f *CustomFilter[I]) Props(props any) *CustomFilter[I] {
 	return f
 }
 
+// PropsFunc computes the host's own props for the request on ctx, in place of
+// Props, such as from what [halogenhq.dev/halogen.PluginOf] gives. Its error
+// fails the request.
+func (f *CustomFilter[I]) PropsFunc(props func(ctx context.Context) (any, error)) *CustomFilter[I] {
+	f.hostProps = messages.PropsFunc(props)
+
+	return f
+}
+
 // Bind reports props that don't encode.
 func (f *CustomFilter[I]) adjustment() bind.TableAdjustment {
 	adjustment := f.filter.adjustment()
