@@ -14,7 +14,7 @@ error[E0277]: `laravel::model::Column<Pitch, std::option::Option<i64>>` can't ho
    = note: a column holds a record's tenant when its type is the tenant's key, never an `Option`, so that every record has one
    = note: a `#[belongs_to_many]` relation holds them when it relates the tenants' model, with a join table of no columns of its own
 help: the trait `TenantOwner<_>` is not implemented for `Column<Pitch, std::option::Option<i64>>`
-      but trait `TenantOwner<ByColumn>` is implemented for `Column<Pitch, i64>`
+      but trait `TenantOwner<_::ByColumn>` is implemented for `Column<Pitch, i64>`
   --> tests/ui/tenant_ownership_of_an_option.rs:52:1
    |
 52 | / #[halogen::resource(
