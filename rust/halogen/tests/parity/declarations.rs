@@ -142,6 +142,7 @@ support::model!(Post {
     cover: Option<String>,
     gallery: Json<Vec<String>>,
     author_id: i64,
+    parent_id: Option<i64>,
     category: Option<String>,
     channels: Json<Vec<String>>,
     credits: Json<Vec<Credit>>,
@@ -2933,6 +2934,21 @@ fn reordering() -> Vec<Built> {
     vec![Built::table(table()), Built::table(table())]
 }
 
+fn tree() -> Vec<Built> {
+    let table = || {
+        Table::<Post>::new()
+            .columns((TextColumn::new(Post::title),))
+            .without_pagination()
+            .default_sort(Post::position, halogen::table::SortDirection::Asc)
+            .tree(Post::parent_id)
+    };
+    vec![
+        Built::table(table().to_schema()),
+        Built::table(table().to_schema()),
+        Built::table(table().reorderable(Post::position).max_depth(2).to_schema()),
+    ]
+}
+
 fn board() -> Vec<Built> {
     let table = || Table::<Post>::new().columns((TextColumn::new(Post::title),));
     vec![
@@ -3917,6 +3933,7 @@ pub fn declarations() -> Vec<Declaration> {
         ("open-to-ai", open_to_ai),
         ("optimistic-actions", optimistic_actions),
         ("reordering", reordering),
+        ("tree", tree),
         ("board", board),
         ("calendar", calendar),
         ("custom-colors", custom_colors),

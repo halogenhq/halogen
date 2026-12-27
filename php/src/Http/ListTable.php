@@ -22,6 +22,7 @@ use Halogen\Table\Sort;
 use Halogen\Table\Tab;
 use Halogen\Table\Table;
 use Halogen\Table\TextColumn;
+use Halogen\Table\Tree;
 use Illuminate\Database\Eloquent\Model;
 
 /**
@@ -39,6 +40,7 @@ final class ListTable
      * @param  list<string>|null  $searchLabels  Where the search looks in a column that the list doesn't mark.
      * @param  list<Sort>  $defaultSort
      * @param  list<Group>  $groups
+     * @param  ?Tree  $tree  How the records stand under one another.
      * @param  SearchMode  $searchMode  How the user's search finds its words.
      * @param  bool  $isSearchedUsing  Whether the host's own conditions search for the user.
      * @param  bool  $isReorderable  Whether the user puts the records in order.
@@ -55,6 +57,7 @@ final class ListTable
         public private(set) ?Board $board = null,
         public private(set) ?Calendar $calendar = null,
         public private(set) bool $isReorderable = false,
+        public private(set) ?Tree $tree = null,
         public readonly SearchMode $searchMode = SearchMode::Contains,
         public readonly bool $isSearchedUsing = false,
     ) {}
@@ -228,7 +231,7 @@ final class ListTable
     public function asRows(): self
     {
         $table = clone $this;
-        [$table->board, $table->calendar, $table->isReorderable] = [null, null, false];
+        [$table->board, $table->calendar, $table->isReorderable, $table->tree] = [null, null, false, null];
         $table->columns = array_map(fn (Column $column): Column => $column->isLazy ? $column->withRows() : $column, $table->columns);
 
         return $table;

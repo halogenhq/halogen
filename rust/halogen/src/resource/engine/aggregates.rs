@@ -6,7 +6,6 @@ use serde_json::Value;
 
 use super::ResourceEngine;
 use super::columns::ColumnKind;
-use super::list::client_query;
 use super::model::ModelFacts;
 use super::query::ModelQuery;
 use super::search::filtered;
@@ -109,7 +108,7 @@ pub fn aggregate<'a>(
                 .into());
         };
         let named = Named::of(source.model(), &table, &aggregation)?;
-        let query = client_query(&table, validate_filters(&table, query, engine.viewer()).await?);
+        let query = validate_filters(&table, query, engine.viewer()).await?;
         let (matching, _) = filtered(&*engine, &table, &query).await?;
         trace.query(run(&*engine, matching, named)).await
     })

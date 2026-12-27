@@ -162,7 +162,7 @@ A cell saves without the form, so test who may change it. In Shop, staff can't f
 
 ::include[../../php/examples/shop/tests/Samples/FeatureAProductTest.php#tables/editable-cells/5]{meta='title="tests/Feature/FeatureAProductTest.php"'}
 
-If the list sends the version of each record, pass it on :rust[with `versions`]:go[as the last argument, which `TableRecordVersion` reads from the list]:php[as the last argument]. To test [reordering](../tables/reordering.md), call :rust[`reorder`]:go[`Reorder`]:php[`reorder`] with the keys in their new order.
+If the list sends the version of each record, pass it on :rust[with `versions`]:go[as the last argument, which `TableRecordVersion` reads from the list]:php[as the last argument]. To test [reordering](../tables/reordering.md), call :rust[`reorder`]:go[`Reorder`]:php[`reorder`] with the keys in their new order. For a [tree](../tables/tree.md#testing-a-move), call :rust[`move_record`]:go[`Move`]:php[`move`] with the record's new parent.
 
 ### Testing rows from another source
 
@@ -652,7 +652,7 @@ If a [render hook](../customization/render-hooks.md) computes its values on each
 | Columns, filters | `assert_table_column_exists`, `assert_computed_column_exists`, `assert_table_filter_exists` | `AssertTableColumnExists`, `AssertTableFilterExists` | `assertTableColumnExists`, `assertTableColumnDoesNotExist`, `assertTableFilterExists`, `assertTableColumnState` | Check what the list has. |
 | Late rows | `load_table`, `reload_only` | `LoadTable` | | Load what the page leaves for later. |
 | Saved views | `save_view`, `update_view`, `delete_view`, `saved_view`, `saved_views`, `assert_saved_view_missing` | `SaveView`, `UpdateView`, `DeleteView`, `SavedView`, `SavedViews`, `AssertSavedViewMissing` | `saveView`, `updateView`, `deleteView`, `savedView`, `savedViews`, `assertSavedViewMissing` | Test a saved view. |
-| Cells, order | `update_column`, `reorder`, `versions` | `UpdateColumn`, `Reorder`, `TableRecordVersion` | `updateColumn`, `reorder` | Change a cell or the order of the rows. |
+| Cells, order | `update_column`, `reorder`, `move_record`, `versions` | `UpdateColumn`, `Reorder`, `Move`, `TableRecordVersion` | `updateColumn`, `reorder`, `move` | Change a cell, the order of the rows or a row's place in a tree. |
 | Save | `store`, `update`, `store_raw`, `update_raw`, `autosave` | `Store`, `Update`, `Autosave` | `store`, `update`, `autosave`, `assertSaved` | Save a record. |
 | Form values | `submitted`, `submitted_from` | `Submitted`, `SubmittedFrom` | | Send the form as the browser does. |
 | Errors | `assert_has_form_errors`, `assert_has_no_form_errors`, `assert_halogen_invalid` | `AssertHasFormErrors`, `AssertHasNoFormErrors` | `assertInvalid` | Check the messages on the form. |

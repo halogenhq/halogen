@@ -1,5 +1,5 @@
 import type { Translator } from '@halogenhq/core';
-import { CARD_KEYS, ROW_KEYS } from '@halogenhq/core/rows';
+import { CARD_KEYS, ROW_KEYS, TREE_KEYS } from '@halogenhq/core/rows';
 import { shortcuts, useShortcutHint } from '@ui-sdk/react/shortcuts';
 import { useId, useState } from 'react';
 import { DialogHeader, DialogTitle } from '@/components/ui/dialog';
@@ -70,12 +70,18 @@ function ShortcutList({ heading, bindings, onRow }: { heading: string; bindings:
     );
 }
 
-function rowKeys(t: Translator): Listed[] {
+function rowKeys(t: Translator, hasBranches: boolean): Listed[] {
     return [
         { id: 'previous', label: t('shortcuts.row.previous'), keys: ROW_KEYS.previous },
         { id: 'next', label: t('shortcuts.row.next'), keys: ROW_KEYS.next },
         { id: 'open', label: t('shortcuts.row.open'), keys: ROW_KEYS.open },
         { id: 'select', label: t('shortcuts.row.select'), keys: ROW_KEYS.select },
+        ...(hasBranches
+            ? [
+                  { id: 'expand', label: t('shortcuts.row.expand'), keys: TREE_KEYS.open },
+                  { id: 'collapse', label: t('shortcuts.row.collapse'), keys: TREE_KEYS.close },
+              ]
+            : []),
     ];
 }
 
@@ -110,6 +116,7 @@ export function ShortcutSheet({ open, onOpenChange }: { open: boolean; onOpenCha
     const [singleKeys, setSingleKeys] = useSingleKeyShortcuts();
     const switchId = useId();
     const hasRows = useHasNavigation('rows');
+    const hasBranches = useHasNavigation('branches');
     const hasCards = useHasNavigation('cards');
     // The shortcuts as the sheet opens, before its own layer pauses the page's, which turning single keys off in it
     // leaves listed.
@@ -140,7 +147,7 @@ export function ShortcutSheet({ open, onOpenChange }: { open: boolean; onOpenCha
                 ) : (
                     !hasRows && !hasCards && <p className="text-muted-foreground">{t('shortcuts.none')}</p>
                 )}
-                {hasRows && <ShortcutList heading={t('shortcuts.rows')} bindings={rowKeys(t)} />}
+                {hasRows && <ShortcutList heading={t('shortcuts.rows')} bindings={rowKeys(t, hasBranches)} />}
                 {hasCards && <ShortcutList heading={t('shortcuts.cards')} bindings={cardKeys(t)} />}
                 <Field orientation="horizontal">
                     <Switch

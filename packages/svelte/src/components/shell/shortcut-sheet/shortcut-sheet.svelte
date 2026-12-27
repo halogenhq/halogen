@@ -24,6 +24,7 @@
     const bindings = useRegisteredKeyBindings();
     const singleKeys = useSingleKeyShortcuts();
     const hasRows = useHasNavigation('rows');
+    const hasBranches = useHasNavigation('branches');
     const hasCards = useHasNavigation('cards');
     const shell = useShellSidebar();
 
@@ -56,7 +57,10 @@
         {:else if !hasRows.current && !hasCards.current}
             <p class="text-muted-foreground">{t('shortcuts.none')}</p>
         {/if}
-        {#if hasRows.current}<ShortcutList heading={t('shortcuts.rows')} bindings={rowKeys(t)} />{/if}
+        {#if hasRows.current}<ShortcutList
+                heading={t('shortcuts.rows')}
+                bindings={rowKeys(t, hasBranches.current)}
+            />{/if}
         {#if hasCards.current}<ShortcutList heading={t('shortcuts.cards')} bindings={cardKeys(t)} />{/if}
         <Field orientation="horizontal">
             <Switch {id} bind:checked={singleKeys.current} aria-describedby={`${id}-description`} />

@@ -76,6 +76,7 @@
         recordVersions,
         groups,
         boardColumns,
+        recordParents,
         pageSummaries,
         allSummaries,
         lazyStates,
@@ -131,6 +132,7 @@
             {query}
             {groups}
             {boardColumns}
+            {recordParents}
             {pageSummaries}
             {allSummaries}
             {filterForms}

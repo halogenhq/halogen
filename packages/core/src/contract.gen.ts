@@ -4563,6 +4563,12 @@ export type ResourcesIndexProps = SharedProps & {
      */
     recordModal?: RecordModal | null;
     /**
+     * Which record each record of the page is under, when the table has a `tree` and the query shows it as
+     * one. Null when the records stand in flat rows: a search, a filter, a tab, another sort or more
+     * records than the page holds.
+     */
+    recordParents?: RecordParents | null;
+    /**
      * Where the rows that the table's `record_url` gives a URL lead.
      */
     recordUrls?: RecordUrls | null;
@@ -7408,6 +7414,17 @@ export interface RecordOutcome {
      * The record's title, when the run found the record.
      */
     title?: string;
+}
+/**
+ * The route key of each record's parent in a list that shows as a tree, by the record's own route key. A
+ * record without a parent isn't here. One whose parent the list doesn't hold, such as one in the
+ * trash, is null.
+ *
+ * This interface was referenced by `HalogenContractV1Records`'s JSON-Schema
+ * via the `definition` "RecordParents".
+ */
+export interface RecordParents {
+    [k: string]: string | null;
 }
 /**
  * The URLs that a table's `record_url` gives its rows, by route key: none for a row that isn't a
@@ -15104,7 +15121,9 @@ export interface Table {
     recordClick?: RecordClick;
     /**
      * Whether the user may put the records in order, which the list sends to
-     * `POST {panel}/{resource}/reorderings` as the route keys of every record in their new order.
+     * `POST {panel}/{resource}/reorderings` as the route keys of every record in their new order. In a
+     * `tree` it sends the one record that moved, as `key`, `parent`, null for the top, and `before`, the
+     * sibling that it goes before, null for the last place, beside the record's `version` when the page has it.
      */
     reorderable?: boolean;
     /**
@@ -15154,6 +15173,11 @@ export interface Table {
      * The actions on the selected rows, above the table.
      */
     toolbarActions: ActionItem[];
+    /**
+     * Shows each record under its parent, a record of the same list, while the list is in its own order
+     * with no search, filter or tab, as `recordParents` then tells of the page.
+     */
+    tree?: TableTree;
     /**
      * Whether the list shows its records on one page, of up to `maxSelectableRecords`, with no
      * page sizes, and previous and next only when more records match.
@@ -15232,6 +15256,19 @@ export interface TableTab {
      * The tab's value in the `tab` query string.
      */
     name: string;
+}
+/**
+ * A table whose records nest under one another, by a column that holds the key of each record's parent.
+ *
+ * This interface was referenced by `HalogenContractV1Schema`'s JSON-Schema
+ * via the `definition` "TableTree".
+ */
+export interface TableTree {
+    /**
+     * The most levels that a move may make, counted from 1 for the records without a parent. Records
+     * that are deeper already still show.
+     */
+    maxDepth?: number;
 }
 /**
  * The form of a custom block, which its modal shows.

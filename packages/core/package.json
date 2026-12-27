@@ -183,6 +183,11 @@
             "types": "./dist/sortable.d.ts",
             "import": "./dist/sortable.js"
         },
+        "./tree-sortable": {
+            "@halogenhq/source": "./src/tree-sortable.ts",
+            "types": "./dist/tree-sortable.d.ts",
+            "import": "./dist/tree-sortable.js"
+        },
         "./icon-grid": {
             "@halogenhq/source": "./src/icon-grid.ts",
             "types": "./dist/icon-grid.d.ts",

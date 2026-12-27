@@ -74,6 +74,15 @@ pub struct ResourcesIndexProps {
         with = "serde_with::rust::double_option"
     )]
     pub record_versions: Option<Option<RecordVersions>>,
+    /// Which record each record of the page is under, when the table has a `tree` and the query shows it as
+    /// one. Null when the records stand in flat rows: a search, a filter, a tab, another sort or more
+    /// records than the page holds.
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        with = "serde_with::rust::double_option"
+    )]
+    pub record_parents: Option<Option<RecordParents>>,
     /// The groups of the page's records, in order, when the query groups them.
     #[serde(
         default,
@@ -938,6 +947,12 @@ pub struct RecordAbilities(pub BTreeMap<String, Vec<RecordAbility>>);
 /// link. A row the table gives no URL links to its record's page.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct RecordUrls(pub BTreeMap<String, Option<String>>);
+
+/// The route key of each record's parent in a list that shows as a tree, by the record's own route key. A
+/// record without a parent isn't here. One whose parent the list doesn't hold, such as one in the
+/// trash, is null.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct RecordParents(pub BTreeMap<String, Option<String>>);
 
 /// What each record action is on each record of a table's page, by route key, then by action
 /// name. A record doesn't show an action that it has no state for.

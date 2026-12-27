@@ -13,6 +13,7 @@ import {
     showsMark,
     type ImageColumn,
 } from '@halogenhq/core/table';
+import { ChevronDownIcon } from 'lucide-react';
 import { memo, use, useState, type MouseEvent as ReactMouseEvent, type ReactNode } from 'react';
 import {
     DataCell,
@@ -147,7 +148,7 @@ export function CardBox({
                         onMouseUp={click}
                         onClick={click}
                         className={cn(
-                            '@container group/card relative min-w-0 bg-card data-[state=selected]:border-primary has-[[data-loading]]:bg-muted/50 has-[[data-row-link]]:cursor-pointer [&_[data-cell-values]]:min-w-0 [&_[data-cell-values]]:flex-wrap [&_[data-cell-values]_img]:max-w-full',
+                            '@container group/card relative min-w-0 content-start bg-card data-[state=selected]:border-primary has-[[data-loading]]:bg-muted/50 has-[[data-row-link]]:cursor-pointer [&_[data-cell-values]]:min-w-0 [&_[data-cell-values]]:flex-wrap [&_[data-cell-values]_img]:max-w-full',
                             rows.tint(state.record, 0),
                             state.clicks && 'cursor-pointer',
                             className,
@@ -209,7 +210,7 @@ export const RecordCard = memo(
                 <ItemContent className={CONTENT}>
                     <div
                         className={cn(
-                            'float-end ms-2 -me-1.5 -mt-1 -mb-1.5 flex items-center gap-1 empty:hidden *:empty:hidden pointer-coarse:mb-1 pointer-coarse:gap-2.5',
+                            'float-end ms-2 -me-1.5 -mt-1 -mb-1.5 flex items-center has-[:is(a,button)]:min-h-7 gap-1 empty:hidden *:empty:hidden pointer-coarse:mb-1 pointer-coarse:gap-2.5',
                             startsWithControl && 'mt-0 pointer-coarse:mt-2',
                             actsOnTitleLine(places) && 'pointer-coarse:group-has-[dl_:is(a,button)]/card:mb-2',
                         )}
@@ -499,8 +500,13 @@ function CardPanel({
     if (!collapsible) return <div className={surface}>{children}</div>;
     return (
         <Collapsible open={open} onOpenChange={setOpen} className="flex flex-col items-start gap-2">
-            <CollapsibleTrigger render={<Button type="button" variant="ghost" size="sm" className="-ms-2" />}>
+            <CollapsibleTrigger render={<Button type="button" variant="ghost" size="sm" className="-ms-2.75" />}>
                 {t(open ? 'table.panel.hide' : 'table.panel.show')}
+                <ChevronDownIcon
+                    aria-hidden="true"
+                    data-icon="inline-end"
+                    className={open ? 'rotate-180' : undefined}
+                />
             </CollapsibleTrigger>
             <CollapsibleContent className={cn(surface, 'w-full')}>{children}</CollapsibleContent>
         </Collapsible>

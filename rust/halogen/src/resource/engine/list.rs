@@ -24,10 +24,11 @@ use crate::macro_support::validate_filters;
 use crate::resource::{
     Abilities, BoxFuture, ErasedRecord, IndexRecords, Narrowing, RecordAbility, TableQuery, UnreadQuery,
 };
-use crate::schema::props::{BoardColumnRecords, ColumnSummaries, RecordGroup};
+use crate::schema::props::{BoardColumnRecords, ColumnSummaries, RecordGroup, RecordParents};
 use crate::schema::{self, CELL_STATES, SelectOption};
 use crate::table::columns::image_column::resolve_image_urls;
 use crate::table::source::source_page;
+use crate::table::tree::Tree;
 use crate::table::{Column, Constraint, LazyStates, PaginationMode, RecordUrl, TableSpec};
 use crate::trace::Trace;
 
@@ -55,12 +56,13 @@ async fn paginate(
     let table = viewer.table(engine.table()).await?;
     let table = table.without(narrowing.withheld());
     let table = &*table;
-    let query = client_query(table, validate_filters(table, query, viewer).await?);
+    let query = validate_filters(table, query, viewer).await?;
     let listed = source.list(engine, table, &query, narrowing).await?;
     let rows = RowsOf {
         engine,
         table,
         lazy_states: narrowing.lazy_states(),
+        shows_versions: table.has_editable_columns() || narrowing.moves_in_tree(),
         attributes: engine
             .index_attributes()
             .map(|names| row_attributes(source.record().route_key, engine.title_attribute(), table, names)),
@@ -86,6 +88,7 @@ async fn paginate(
         record_versions: rows.record_versions,
         groups: listed.groups,
         board_columns: listed.board_columns,
+        record_parents: listed.record_parents,
         page_summaries: listed.page_summaries,
         all_summaries: listed.all_summaries,
         lazy_states: (narrowing.lazy_states() == LazyStates::Loaded && table.has_lazy_columns())
@@ -109,6 +112,7 @@ pub struct Listed {
     pub(crate) count: Option<(u64, bool)>,
     pub(crate) groups: Option<Vec<RecordGroup>>,
     pub(crate) board_columns: Option<Vec<BoardColumnRecords>>,
+    pub(crate) record_parents: Option<RecordParents>,
     pub(crate) page_summaries: Option<ColumnSummaries>,
     // A table widget's summaries of all its records, which a list's page reads after the page instead.
     pub(crate) all_summaries: Option<ColumnSummaries>,
@@ -181,6 +185,13 @@ pub(super) async fn model_page(
     } else {
         None
     };
+    let is_whole = matches!(page, Page::Numbered(_) | Page::Simple(_)) && !page.is_one_of_several();
+    let record_parents = match table.shown_tree() {
+        Some(tree) if is_whole && narrowing.is_of_page() && table.is_untouched(query) => {
+            Some(parents(engine.slug(), model, tree, &records)?)
+        }
+        _ => None,
+    };
     let (mut groups, sampled) = record_groups(engine.slug(), model, table, query, &records)?;
     let (mut page_summaries, mut all_summaries) = (None, None);
     if narrowing.should_summarize() && table.has_summaries() {
@@ -209,10 +220,28 @@ pub(super) async fn model_page(
         count,
         groups,
         board_columns,
+        record_parents,
         page_summaries,
         all_summaries,
         options,
     })
+}
+
+// What each of `records`, which are the whole list, stands under in `tree`.
+fn parents(slug: &str, model: &ModelFacts, tree: Tree, records: &Records) -> laravel::Result<RecordParents> {
+    let facts = model.record();
+    let keys = records
+        .iter(slug)
+        .map(|record| Ok((facts.key_text(&facts.key_of(&record)?), facts.route_key_of(&record)?)))
+        .collect::<laravel::Result<BTreeMap<_, _>>>()?;
+    let mut parents = BTreeMap::new();
+    for record in records.iter(slug) {
+        let above = facts.attribute(&record, tree.parent)?;
+        if !above.is_null() {
+            parents.insert(facts.route_key_of(&record)?, keys.get(&facts.key_text(&above)).cloned());
+        }
+    }
+    Ok(RecordParents(parents))
 }
 
 // Each cell of a `url_to_related` column that shows its related record links to the page of it that the viewer may open,
@@ -258,19 +287,6 @@ fn set_in_cells(rows: &mut [Value], column: &str, prop: &str, urls: Vec<Option<S
         }
         let cells = row.entry(CELL_STATES).or_insert_with(|| Value::Object(Map::new()));
         cells[column][prop] = Value::String(url);
-    }
-}
-
-// `query` as the server reads it for `table`: without its search when the browser searches the records of a client-side
-// table itself.
-pub(super) fn client_query(table: &TableSpec, query: TableQuery) -> TableQuery {
-    if !table.is_client_side() {
-        return query;
-    }
-    TableQuery {
-        search: None,
-        search_columns: BTreeMap::new(),
-        ..query
     }
 }
 
@@ -412,6 +428,8 @@ struct RowsOf<'e> {
     engine: &'e dyn ResourceEngine,
     table: &'e TableSpec,
     lazy_states: LazyStates,
+    // Whether each row goes with its record's version, which a write from the list sends.
+    shows_versions: bool,
     // None carries the whole record.
     attributes: Option<Vec<&'static str>>,
     shown: Vec<&'static str>,
@@ -433,11 +451,10 @@ impl RowsOf<'_> {
     async fn read(&self, records: &Records) -> laravel::Result<Rows> {
         let (engine, table, slug) = (self.engine, self.table, self.engine.slug());
         let versions = engine.versions();
-        let writes_cells = table.has_editable_columns();
         let answers = engine
             .answers(
                 records,
-                versions.record_actions || !versions.toolbar_actions.is_empty() || writes_cells,
+                versions.record_actions || !versions.toolbar_actions.is_empty() || self.shows_versions,
             )
             .await?;
         let translated = table.translatable_columns();
@@ -469,7 +486,7 @@ impl RowsOf<'_> {
                 names.any(|name| versions.toolbar_actions.contains(name))
             };
             if let Some(version) = answers.version
-                && (writes_cells || runs_versioned())
+                && (self.shows_versions || runs_versioned())
             {
                 page.record_versions.insert(key.clone(), version);
             }
@@ -666,13 +683,12 @@ pub fn summaries<'a>(
         if !table.has_summaries() {
             return Ok(None);
         }
-        let query = client_query(&table, validate_filters(&table, query, engine.viewer()).await?);
+        let query = validate_filters(&table, query, engine.viewer()).await?;
         trace.query(engine.source().summaries(&*engine, &table, &query)).await
     })
 }
 
-/// The route keys of at most `limit` records that `query` selects, but those that `except` names. The search of a
-/// client-side table narrows them here, since no browser does.
+/// The route keys of at most `limit` records that `query` selects, but those that `except` names.
 pub fn matching_keys<'a>(
     engine: Box<dyn ResourceEngine + 'a>,
     query: TableQuery,

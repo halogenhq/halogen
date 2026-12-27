@@ -1200,6 +1200,10 @@ type ResourcesIndexProps struct {
 	// RecordModal is what the modal that creates a record of a simple resource, or edits the record
 	// that the query string's `edit` names, starts from, which the page asks for as the modal opens.
 	RecordModal Nullable[RecordModal] `json:"recordModal,omitzero"`
+	// RecordParents is which record each record of the page is under, when the table has a Tree and the
+	// query shows it as one. Null when the records stand in flat rows: a search, a filter, a tab,
+	// another sort or more records than the page holds.
+	RecordParents Nullable[RecordParents] `json:"recordParents,omitzero"`
 	// RecordURLs is where the rows that the table's `record_url` gives a URL lead.
 	RecordURLs Nullable[RecordURLs] `json:"recordUrls,omitzero"`
 	// RecordVersions is the version of each record that a bulk action requiring versions may select.

@@ -7,22 +7,33 @@ use serde_json::{Map, Value};
 use super::{DeclaredResource, ResourceReads};
 use crate::form::OPTIONS_LIMIT;
 use crate::form::item_passwords::leave_item_passwords_out;
+use crate::macro_support::table_for;
 use crate::resource::engine::aggregates::{Aggregated, Aggregation, aggregate};
 use crate::resource::engine::finders::{
-    find_key, page_links, peek_links, record_links, related_options, tree_node, viewable_links, viewable_records,
+    find_key, page_links, peek_links, record_links, related_options, tree_takes, viewable_links, viewable_records,
 };
 use crate::resource::engine::list::{expansion, index, matching_keys, summaries, tab_counts, unread_filters};
 use crate::resource::engine::options::{can_choose, missing_keys, record_options, record_options_for};
 use crate::resource::engine::record_navigation::record_navigation;
 use crate::resource::{
-    BoxFuture, ErasedRecord, IndexRecords, Narrowing, PageReader, RecordAbility, RecordOptions, ResourceSchema as _,
-    Seen, TableQuery, ViewedRecords, changed_values,
+    BoxFuture, ErasedRecord, IndexRecords, Narrowing, PageReader, RecordAbility, RecordOptions,
+    ResourceAuthorization as _, ResourceSchema as _, Seen, TableQuery, ViewedRecords, changed_values,
 };
 use crate::schema::props::{ColumnSummaries, RecordNavigation};
 use crate::schema::{self, Operation};
+use crate::table::tree::Tree;
 use crate::{PanelUser, RecordLink, Resource};
 
 impl<U: PanelUser> DeclaredResource<'_, U> {
+    // Whether `user` may drag the records of the list's tree.
+    async fn moves_in_tree(&self, user: &U) -> laravel::Result<bool> {
+        if !self.table().has_tree() {
+            return Ok(false);
+        }
+        let table = table_for(self.table(), Some(user)).await?;
+        Ok(table.is_reorderable() && !table.is_read_only() && self.can_reorder(user).await?)
+    }
+
     // An entry may show a list of the form's, whose items' passwords no page receives.
     fn hide_item_passwords(&self, record: &mut Value) {
         if let Value::Object(values) = record {
@@ -46,6 +57,10 @@ impl<U: PanelUser> ResourceReads<U> for DeclaredResource<'_, U> {
         narrowing: Narrowing,
     ) -> BoxFuture<'a, IndexRecords> {
         Box::pin(async move {
+            let narrowing = match user {
+                Some(user) if narrowing.is_of_page() && self.moves_in_tree(user).await? => narrowing.moving_in_tree(),
+                _ => narrowing,
+            };
             let mut index = index(self.engine(user), query, narrowing).await?;
             self.add_to_index(user, &mut index).await?;
             self.link_to_pages(&mut index)?;
@@ -368,10 +383,19 @@ impl<U: PanelUser> ResourceReads<U> for DeclaredResource<'_, U> {
         })
     }
 
-    fn tree_node<'a>(&'a self, parent: &'a str, key: &'a Value) -> BoxFuture<'a, Option<(String, Value)>> {
+    fn tree_takes<'a>(
+        &'a self,
+        parent: &'static str,
+        record: Option<&'a str>,
+        above: &'a Value,
+    ) -> BoxFuture<'a, bool> {
         if self.parts.model.is_none() {
-            return Box::pin(async { Ok(None) });
+            return Box::pin(async { Ok(true) });
         }
-        tree_node(self.engine(None), parent, key)
+        let tree = Tree {
+            parent,
+            max_depth: self.table().max_depth_of(parent),
+        };
+        Box::pin(async move { tree_takes(&*self.engine(None), tree, record, above).await })
     }
 }

@@ -10,18 +10,20 @@ use Halogen\Table\Board;
 use Halogen\Table\Calendar;
 use Halogen\Table\Column;
 use Halogen\Table\EditableColumn;
+use Halogen\Table\Tree;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Validation\ValidationException;
 
 /**
- * A write of a column from the list: from its cell, from a card of the board or from a day of the calendar.
+ * A write of a column from the list: from its cell, from a card of the board, from a day of the calendar or from
+ * a place in the tree.
  *
  * @internal
  */
 final readonly class CellWrite
 {
-    private function __construct(private string $name, private ?EditableColumn $column, private ?Board $board, private ?Calendar $calendar) {}
+    private function __construct(private string $name, private ?EditableColumn $column, private ?Board $board, private ?Calendar $calendar, private bool $isOfTree = false) {}
 
     /** Null for a column that the user's list doesn't write. */
     public static function of(ListTable $table, string $name): ?self
@@ -31,6 +33,12 @@ final readonly class CellWrite
         $calendar = array_any($table->calendar?->moved() ?? [], fn ($moved): bool => $moved->name() === $name) ? $table->calendar : null;
 
         return $column === null && $board === null && $calendar === null ? null : new self($name, $column instanceof EditableColumn ? $column : null, $board, $calendar);
+    }
+
+    /** Of a record's parent. The form's field says which it takes. */
+    public static function ofTree(Tree $tree): self
+    {
+        return new self($tree->parent, null, null, null, isOfTree: true);
     }
 
     /**
@@ -57,7 +65,7 @@ final readonly class CellWrite
         abort_unless(array_all($values, fn (mixed $value, string $name): bool => array_any($writable, fn (Field $field): bool => $field->name() === $name)), 403);
         abort_if($this->column?->isDisabled($record) ?? false, 403);
         // A card moves to the columns of the board, whatever the cell of the same column offers.
-        if (! ($this->column?->takes($values[$this->name]) ?? false) && ! ($this->board?->takes($values[$this->name]) ?? false) && $this->calendar === null) {
+        if (! ($this->column?->takes($values[$this->name]) ?? false) && ! ($this->board?->takes($values[$this->name]) ?? false) && $this->calendar === null && ! $this->isOfTree) {
             $field = array_find($writable, fn (Field $field): bool => $field->name() === $this->name);
 
             throw ValidationException::withMessages([$this->name => __('validation.in', ['attribute' => $field?->attribute() ?? $this->name])]);
