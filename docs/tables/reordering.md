@@ -85,7 +85,7 @@ Register both hooks on the resource with `BeforeReorder(topLevelFirst)` and `Aft
 
 The hooks and the save share one transaction. If a hook :rust[returns an error]:go[returns an error]:php[throws an exception], every record keeps its old position.
 
-Halogen only writes the positions that changed, and it doesn't run your model's own hooks for them.
+Halogen only writes the positions that changed, and it doesn't run your model's own hooks for them. The [activity log](../resources/activity-log.md) gets one entry, for the record that the user moved.
 
 ### Handling changes from someone else
 

@@ -12,8 +12,8 @@ const parts = createParts(sortable, { root: 'div', item: 'div', handle: 'button'
 type ListProps = Omit<PartProps<'div', { order: string[] }>, 'children' | 'onChange'> & {
     // The keys of the items, in order.
     keys: string[];
-    // Runs once a move drops.
-    onReorder: (keys: string[]) => void;
+    // Runs once a move of the item `moved` drops.
+    onReorder: (keys: string[], moved: string) => void;
     orientation?: SortableOptions['orientation'];
     preview?: SortableOptions['preview'];
     step?: SortableOptions['step'];
@@ -29,7 +29,7 @@ export function SortableList({ keys, onReorder, orientation, preview, step, chil
         <parts.Root
             {...props}
             value={keys}
-            onValueChange={onReorder}
+            onValueChange={(next, { moved }) => onReorder(next, moved)}
             orientation={orientation}
             preview={preview}
             step={step}

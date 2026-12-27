@@ -31,7 +31,7 @@ An entry also keeps the [title of its record](labels-and-urls.md#name-individual
 
 An entry names the resource by its whole slug. A resource in a [cluster](../panels/navigation.md) has the cluster's slug first, as in `catalog/products`. A [nested resource](nested-resources.md) has its parent's, as in `orders/order-items`.
 
-Each write leaves one entry. When someone deletes ten selected records, each record has an entry of its own that says "Deleted on 10 records".
+Each write leaves one entry. When someone deletes ten selected records, each record has an entry of its own that says "Deleted on 10 records". When someone moves a record in a list, only that record has an entry, and not the ones that made room for it.
 
 If a write is inside a database transaction that is undone, it leaves no entry.
 

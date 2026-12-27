@@ -18,7 +18,7 @@ pub use crate::action::run::RunInput;
 pub use crate::action::undo::keep_version as keep_undo_version;
 pub use crate::activity_log::links::{Links, tell_links};
 pub use crate::activity_log::page::ActivityReach;
-pub use crate::activity_log::runs::{Batch, REORDER, dispatch_as};
+pub use crate::activity_log::runs::{REORDER, dispatch_as, dispatch_unlogged};
 pub use crate::activity_log::store::key_text;
 pub use crate::activity_log::timeline::opened_pages;
 pub use crate::console::default_order::default_order;
@@ -40,7 +40,7 @@ pub use crate::import::workflow::{ImportedRow, LIST_ATTRIBUTE};
 pub use crate::model_column::{HasExistsRule, HasKey, HasQuery, HasUniqueInRule, HasUniqueRule, KeyOf, StoredRecords};
 #[cfg(feature = "passkeys")]
 pub use crate::model_database::holds_passkey;
-pub use crate::model_database::{connection, is_null, lost_race, tokens_table, transaction};
+pub use crate::model_database::{connection, is_null, lost_race, positions, tokens_table, transaction};
 pub use crate::page::nested_problems;
 pub use crate::panel::AbilityList;
 pub use crate::records::search::FoundRecord;

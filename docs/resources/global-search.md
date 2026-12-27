@@ -136,6 +136,8 @@ For the search "INV-10", the group then has this order:
 2. A record with a searched column that starts with it, such as "INV-1042".
 3. The other matches.
 
+To find the closest records, the database compares every match of the search, so a common word takes longer in a large table.
+
 If you sort the query yourself in :rust[`modify_global_search_query`]:go[`ModifyGlobalSearchQueryFunc`]:php[`queryUsing`], your order comes before the closest match.
 
 :::warning

@@ -67,6 +67,24 @@ it('leaves the index of a column that takes no null, or no text, of use', functi
     'MariaDB' => ['mariadb', '11.8.2-MariaDB', '`posts`.`title` asc', '`posts`.`fee` asc', SortDirection::Ascending],
 ]);
 
+it('runs the subquery of an order once where the engine names the place of the nulls', function (string $driver, string $version, string $ascending, string $descending) {
+    config(['database.connections.other' => ['driver' => $driver, 'database' => 'blog', 'prefix' => '']]);
+    DB::connection('other')->setPdo(server($version));
+
+    foreach ([[SortDirection::Ascending, $ascending], [SortDirection::Descending, $descending]] as [$direction, $order]) {
+        $sort = Post::on('other');
+        Dialect::orderByValue($sort, '(select max(fee) from bids where bids.kind = ?)', $direction, ['open']);
+        expect(str_replace('(select max(fee) from bids where bids.kind = ?)', 'top', $sort->toSql()))->toEndWith("order by {$order}")
+            ->and($sort->getBindings())->toHaveCount(substr_count($order, 'top'));
+    }
+})->with([
+    'SQLite' => ['sqlite', '3.50.0', 'top collate nocase asc nulls last', 'top collate nocase desc'],
+    'SQLite before 3.30' => ['sqlite', '3.26.0', 'top is null asc, top collate nocase asc', 'top collate nocase desc'],
+    'PostgreSQL' => ['pgsql', '18.0', 'top asc', 'top desc nulls last'],
+    'MySQL' => ['mysql', '8.4.0', 'top is null asc, top asc', 'top desc'],
+    'MariaDB' => ['mariadb', '11.8.2-MariaDB', 'top is null asc, top asc', 'top desc'],
+]);
+
 it('finds a term whatever its case and its accents', function (string $term, bool $isFound) {
     $ada = User::query()->create(['name' => 'Ada Lovelace', 'email' => 'ada@example.com', 'password' => 'secret-password'])->id;
     Post::query()->forceCreate(['author_id' => $ada, 'title' => 'Phở Đặc Biệt: 50% off_the_menu! Straße, SMØRREBRØD, 東京']);

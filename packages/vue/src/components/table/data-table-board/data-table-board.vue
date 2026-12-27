@@ -91,7 +91,7 @@ function move(moved: BoardMove) {
         write({
             method: 'post',
             url: `${base}/reorderings`,
-            data: () => ({ keys }),
+            data: () => ({ keys, key: moved.key }),
             optimistic: (props) => ({ records: withRecordOrder(props.records as Records, keyName, keys) }),
         });
         return;
