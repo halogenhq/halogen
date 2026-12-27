@@ -141,7 +141,7 @@ describe('MediaUpload', () => {
         choose(picker, photo('one.jpg'), photo('two.jpg'));
 
         expect(upload).toHaveBeenCalledTimes(1);
-        expect(screen.getByRole('alert').textContent).toBe('The collection holds no more files.');
+        expect(screen.getByRole('alert').textContent).toBe('The collection holds up to 3 files.');
     });
 
     it('shows the reason that the server gives for a refused upload', async () => {
@@ -457,7 +457,25 @@ describe('the window of existing files', () => {
         expect(add.disabled).toBe(false);
         fireEvent.click(dialog.getByRole('checkbox', { name: /^Logo/ }));
         expect(add.disabled).toBe(true);
-        expect(dialog.getByRole('status').textContent).toBe('The collection holds no more files.');
+        expect(dialog.getByRole('status').textContent).toBe('Choose up to 1 file.');
+    });
+
+    it('offers no window once the collection is full', () => {
+        mount({ props: { existing: true, maxFiles: 2 }, options });
+        const button = screen.getByRole<HTMLButtonElement>('button', { name: 'Choose existing files' });
+        expect(button.disabled).toBe(true);
+        fireEvent.click(screen.getByRole('button', { name: `Remove ${stage.name}` }));
+        expect(button.disabled).toBe(false);
+    });
+
+    it('says that more match than it shows', async () => {
+        search.mockResolvedValue(
+            Array.from({ length: 51 }, (_, place) => ({ value: `photo-${place}`, label: `Photo ${place}` })),
+        );
+        mount({ props: { existing: true }, options });
+        const dialog = await open();
+        expect(dialog.getAllByRole('checkbox')).toHaveLength(50);
+        expect(dialog.getByRole('status').textContent).toBe('The newest 50 files. Search for older ones.');
     });
 
     it('takes one file in place of the one of a single file collection', async () => {

@@ -10,6 +10,7 @@ use Halogen\Schema\AiScope;
 use Halogen\Testing\ResourceTester;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
 use Spatie\MediaLibrary\MediaCollections\Models\Media;
 
 final class ExistingFilesTest extends TestCase
@@ -49,6 +50,19 @@ final class ExistingFilesTest extends TestCase
         $this->assertSame([], $this->found('%'));
         $this->assertSame($contract->uuid, $this->meetups()->options('photos', 'contract', $this->pier)->json('0.value'));
         $this->meetups()->options('papers')->assertExactJson([]);
+    }
+
+    public function test_the_newest_that_the_user_may_choose_come_first(): void
+    {
+        $boat = $this->photo($this->harbour, 'Boat');
+        $sealed = $this->photo($this->harbour, 'Sealed bid');
+        foreach (range(1, 60) as $number) {
+            $copy = $number % 6 === 0 ? $sealed->replicate() : $boat->replicate()->forceFill(['name' => "Boat {$number}"]);
+            $copy->forceFill(['uuid' => (string) Str::uuid()])->save();
+        }
+        $found = array_column((array) $this->meetups()->options('photos')->assertOk()->json(), 'label');
+        $this->assertCount(51, $found);
+        $this->assertSame(['Boat 59', 'Boat'], [$found[0], $found[50]]);
     }
 
     public function test_who_may_not_see_the_media_library_chooses_none(): void

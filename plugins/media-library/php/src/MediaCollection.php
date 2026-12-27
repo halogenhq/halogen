@@ -50,7 +50,10 @@ use Throwable;
  */
 final class MediaCollection extends RelatedValue implements SearchesOptions
 {
-    private const int MOST_FOUND = 50;
+    /** One more than the field's window shows, which then says that there are more. */
+    private const int MOST_FOUND = 51;
+
+    private const int MOST_CHECKED = 500;
 
     private ?string $preview = null;
 
@@ -330,10 +333,11 @@ final class MediaCollection extends RelatedValue implements SearchesOptions
         // Not the field's own visibility, since these are the files of other collections.
         $links = new Links;
 
-        return array_values($found->latest((new (Files::model()))->getKeyName())->limit(self::MOST_FOUND)->get()
+        return array_values($found->latest((new (Files::model()))->getKeyName())->lazy(self::MOST_FOUND)->take(self::MOST_CHECKED)
             ->filter(fn (Media $media): bool => CurrentPanel::allows('view', $media))
+            ->take(self::MOST_FOUND)
             ->map(function (Media $media) use ($links): Option {
-                $option = Option::make($media->uuid, $media->name)->description($media->file_name.', '.self::size($media->size));
+                $option = Option::make($media->uuid, $media->name)->description($media->file_name.', '.Number::fileSize($media->size, maxPrecision: 1));
                 $preview = $links->preview($media, $this->preview);
 
                 return $preview === null ? $option : $option->image($preview);
@@ -374,15 +378,6 @@ final class MediaCollection extends RelatedValue implements SearchesOptions
             $this->maxSize !== null && $source->size > $this->maxSize * 1024 => trans()->string('The file is larger than the media library takes.'),
             default => null,
         };
-    }
-
-    // In 1,024s, as `maxSize()` counts, and as the field shows an upload's.
-    private static function size(int $bytes): string
-    {
-        $units = ['B', 'kB', 'MB', 'GB'];
-        $unit = $bytes < 1024 ? 0 : min(intdiv((int) floor(log($bytes, 2)), 10), 3);
-
-        return Number::format($bytes / 1024 ** $unit, maxPrecision: $unit < 2 ? 0 : 1, locale: app()->getLocale()).' '.$units[$unit];
     }
 
     private static function plugin(): ?MediaLibrary
@@ -558,7 +553,7 @@ final class MediaCollection extends RelatedValue implements SearchesOptions
                 'cropFailed' => __('The image couldn\'t be read.'),
                 'tooLarge' => __('The file is larger than :size.'),
                 'wrongType' => __('The collection doesn\'t take this type of file.'),
-                'tooMany' => __('The collection holds no more files.'),
+                'tooMany' => __('The collection holds up to :count file.|The collection holds up to :count files.'),
                 'failed' => __('The file couldn\'t be uploaded.'),
                 'uploaded' => __(':name uploaded.'),
                 'removed' => __(':name removed.'),
@@ -566,6 +561,8 @@ final class MediaCollection extends RelatedValue implements SearchesOptions
                 'existing' => $limit === 1 ? __('Choose an existing file') : __('Choose existing files'),
                 'existingSearch' => __('Search by name'),
                 'existingFound' => __('Files found: :count'),
+                'existingNewest' => __('The newest :count file. Search for older ones.|The newest :count files. Search for older ones.'),
+                'existingTooMany' => __('Choose up to :count file.|Choose up to :count files.'),
                 'existingNone' => __('No files match.'),
                 'existingFailed' => __('The files couldn\'t be loaded.'),
                 'existingChosen' => __('Chosen: :count'),

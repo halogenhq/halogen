@@ -38,6 +38,14 @@ function formatSize(bytes) {
     }).format(amount);
 }
 
+function pluralForm(count, forms) {
+    if (typeof count !== 'number' || forms === 1) return 0;
+    const rules = new Intl.PluralRules(document.documentElement.lang || undefined);
+    const categories = rules.resolvedOptions().pluralCategories;
+    const order = ['zero', 'one', 'two', 'few', 'many', 'other'].filter((category) => categories.includes(category));
+    return Math.min(order.indexOf(rules.select(count)), forms - 1);
+}
+
 // A file whose type the browser doesn't know is left to the server, which reads its content.
 function accepts(types, file) {
     if (types.length === 0 || file.type === '') return true;
@@ -169,8 +177,10 @@ class MediaUpload extends HTMLElement {
         for (const entry of this.#entries) this.#forgetPreview(entry);
     }
 
+    // A label with a form for each plural category of its language holds them apart by `|`, as Laravel's `trans_choice`.
     #t(key, replacements = {}) {
-        const text = this.#props?.labels?.[key] ?? key;
+        const forms = (this.#props?.labels?.[key] ?? key).split('|');
+        const text = forms[pluralForm(replacements.count, forms.length)];
         return text.replace(/:(\w+)/g, (match, name) => (name in replacements ? String(replacements[name]) : match));
     }
 
@@ -295,7 +305,7 @@ class MediaUpload extends HTMLElement {
                 this.#empty();
                 room = 1;
             }
-            if (!entry.error && room <= 0) entry.error = this.#t('tooMany');
+            if (!entry.error && room <= 0) entry.error = this.#t('tooMany', { count: props.maxFiles });
             if (!entry.error) room -= 1;
             this.#entries.push(entry);
             if (!entry.error) void this.#send(entry);
@@ -531,7 +541,7 @@ class MediaUpload extends HTMLElement {
 
         const choose = this.#choose;
         choose.hidden = !props.existing || !this.#options;
-        choose.disabled = this.#disabled;
+        choose.disabled = this.#disabled || (props.maxFiles !== 1 && this.#room() <= 0);
         /** @type {HTMLElement} */ (choose.lastChild).textContent = this.#t('existing');
         void this.#describe();
 

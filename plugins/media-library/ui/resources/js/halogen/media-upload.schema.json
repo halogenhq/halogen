@@ -284,7 +284,7 @@
                     "type": "string"
                 },
                 "tooMany": {
-                    "description": "A file past `maxFiles`, such as \"The collection holds no more files.\"",
+                    "description": "A file past `maxFiles`, with a form for each plural category of the language, apart by `|`, such as \"The collection holds up to :count file.|The collection holds up to :count files.\"",
                     "type": "string"
                 },
                 "failed": {
@@ -313,6 +313,14 @@
                 },
                 "existingFound": {
                     "description": "How many files match the search, such as \"Files found: :count\".",
+                    "type": "string"
+                },
+                "existingNewest": {
+                    "description": "How many files the window shows when more match, with a form for each plural category, such as \"The newest :count file. Search for older ones.|The newest :count files. Search for older ones.\"",
+                    "type": "string"
+                },
+                "existingTooMany": {
+                    "description": "More chosen files than the collection has room for, with a form for each plural category, such as \"Choose up to :count file.|Choose up to :count files.\"",
                     "type": "string"
                 },
                 "existingNone": {
@@ -370,6 +378,8 @@
                 "existing",
                 "existingSearch",
                 "existingFound",
+                "existingNewest",
+                "existingTooMany",
                 "existingNone",
                 "existingFailed",
                 "existingChosen",

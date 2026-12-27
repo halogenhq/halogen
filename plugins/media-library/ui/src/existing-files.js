@@ -11,6 +11,9 @@ import { BUTTON, OUTLINE, PRIMARY } from './styles.js';
 
 const TYPING = 200;
 
+// The server answers one more when more match.
+const MOST_SHOWN = 50;
+
 export class ExistingFiles {
     #dialog = document.createElement('dialog');
     #input = document.createElement('input');
@@ -108,7 +111,7 @@ export class ExistingFiles {
         if (search !== this.#searches) return;
         this.#list.removeAttribute('aria-busy');
         const { held, translate } = this.#options;
-        const offered = found?.filter((option) => !held.has(option.value)) ?? [];
+        const offered = found?.slice(0, MOST_SHOWN).filter((option) => !held.has(option.value)) ?? [];
         if (offered.length > 0) {
             this.#list.replaceChildren(...offered.map((option) => this.#row(option)));
         } else {
@@ -118,7 +121,9 @@ export class ExistingFiles {
             this.#list.replaceChildren(empty);
         }
         this.#list.scrollTop = 0;
-        this.#found = found ? translate('existingFound', { count: offered.length }) : translate('existingFailed');
+        const count = offered.length;
+        if (!found) this.#found = translate('existingFailed');
+        else this.#found = translate(found.length > MOST_SHOWN ? 'existingNewest' : 'existingFound', { count });
         this.#count();
     }
 
@@ -176,7 +181,7 @@ export class ExistingFiles {
         this.#status.classList.toggle('text-muted-foreground', !isFull);
         const chosen = count > 0 ? translate('existingChosen', { count }) : '';
         this.#status.textContent = isFull
-            ? translate('tooMany')
+            ? translate('existingTooMany', { count: room })
             : [this.#found, chosen].filter((text) => text !== '').join(' · ');
     }
 
