@@ -992,7 +992,8 @@ impl Page for Account {
         }))
     }
 
-    async fn submit(_member: &Member, _contact: Contact) -> laravel::Result<ActionResult> {
+    async fn submit(_member: &Member, contact: Contact) -> laravel::Result<ActionResult> {
+        assert_eq!(contact.current_password, None);
         Ok(ActionResult::none())
     }
 }
@@ -1067,6 +1068,10 @@ async fn a_panel_without_a_password_login_confirms_what_a_form_asks_the_password
         .header("precognition", "true")
         .await
         .assert_status(204);
+    save(json!({ "email": "new@example.com" }))
+        .header("x-inertia", "true")
+        .await
+        .assert_redirect_to("/admin/confirm-password");
 }
 
 #[laravel::test(app = passwordless)]
