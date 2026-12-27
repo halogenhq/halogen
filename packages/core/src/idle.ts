@@ -5,7 +5,7 @@ import { HttpResponseError, router, type PendingVisit } from '@inertiajs/core';
 import type { IdleStatus, Panel } from './contract.gen';
 import { endSession, hasUnsavedForm, isIdleLogout, leaveForLogin } from './session-ended';
 import { shownPanel } from './toast';
-import { isUnauthenticated, isVisiting, requestJson } from './writes';
+import { isTokenMismatch, isUnauthenticated, isVisiting, requestJson } from './writes';
 
 const TICK = 1000;
 const WARNING = 60;
@@ -81,18 +81,19 @@ function leave() {
     leaveForLogin();
 }
 
-// Any `401` leaves a panel with a limit, as another tab may have logged out.
+// A login that ended before the limit, as with a lost session, keeps the page of an unsaved form. The tab's own time runs
+// on, and at its end any `401` leaves, as another tab's visit may have ended the login.
 function refuse(failure: unknown) {
     if (!isUnauthenticated(failure)) return false;
-    if (panel?.idleTimeout || isIdleLogout(failure)) leave();
-    else endSession(failure);
+    if (isIdleLogout(failure) || state.phase === 'checking' || (panel?.idleTimeout && secondsLeft() <= 0)) leave();
+    else endSession(failure, state.phase === 'warning');
     return true;
 }
 
 // Without an answer, the time that the tab knows of runs on.
 function goOnWithout(failure: unknown) {
     const status = failure instanceof HttpResponseError ? failure.response.status : 0;
-    if (status === 403) leave();
+    if (status === 403 && !isTokenMismatch(failure)) leave();
     // The panel has no limit since a deploy.
     else if (status === 404) {
         panel = undefined;
@@ -119,9 +120,13 @@ async function report() {
         deadline = Math.max(deadline, at + idleTimeout * 1000);
         showTimeLeft();
     } catch (failure) {
-        if (refuse(failure)) return;
-        hasActed = true;
-        if (idleTimeout) goOnWithout(failure);
+        if (!refuse(failure)) {
+            hasActed = true;
+            if (idleTimeout) goOnWithout(failure);
+        } else if (idleTimeout && state.phase !== 'checking') {
+            deadline = Math.max(deadline, at + idleTimeout * 1000);
+            showTimeLeft();
+        }
     } finally {
         isReporting = false;
     }
@@ -146,6 +151,7 @@ async function ask() {
         else showTimeLeft();
     } catch (failure) {
         if (!refuse(failure)) goOnWithout(failure);
+        else if (state.phase === 'active') showTimeLeft();
     } finally {
         isAsking = false;
     }

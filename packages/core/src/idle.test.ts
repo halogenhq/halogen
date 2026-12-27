@@ -33,8 +33,8 @@ let activeAt: number;
 let failure: Error | undefined;
 let stops: (() => void)[];
 
-const refusal = (status: number, body: object = {}) =>
-    new HttpResponseError('', { status, data: JSON.stringify(body), headers: {} });
+const refusal = (status: number, body: object = {}, headers: Record<string, string> = {}) =>
+    new HttpResponseError('', { status, data: JSON.stringify(body), headers });
 
 async function answer({ method, url }: HttpRequestConfig) {
     sent.push(`${method} ${url}`);
@@ -231,6 +231,37 @@ describe('the end', () => {
         await pass(0);
         expect(leave).not.toHaveBeenCalled();
         expect(end).toHaveBeenCalledOnce();
+    });
+
+    it('leaves the page of a login that ended before its limit, whose form may hold changes, until the time is up', async () => {
+        await pass(60);
+        failure = refusal(401);
+        type();
+        await pass(0);
+        expect(end).toHaveBeenCalledExactlyOnceWith(failure, false);
+        await pass(LIMIT - 60);
+        expect(getIdleState()).toMatchObject({ phase: 'warning', secondsLeft: 60 });
+        expect(leave).not.toHaveBeenCalled();
+
+        stayLoggedIn();
+        await pass(0);
+        expect(getIdleState()).toEqual({ phase: 'active' });
+        expect(end).toHaveBeenLastCalledWith(failure, true);
+        await pass(LIMIT);
+        expect(leave).toHaveBeenCalled();
+    });
+
+    it('comes with the refusal of a user, and not with that of a stale CSRF token', async () => {
+        await pass(60);
+        failure = refusal(403, {}, { 'x-csrf-error': 'token-mismatch' });
+        type();
+        await pass(0);
+        expect(getIdleState()).toEqual({ phase: 'active' });
+        expect(leave).not.toHaveBeenCalled();
+
+        failure = refusal(403);
+        await pass(60);
+        expect(leave).toHaveBeenCalled();
     });
 
     const logout = (event: 'start' | 'finish') => {

@@ -77,10 +77,10 @@ export function followSession(shown: SessionToasts): () => void {
     return stop;
 }
 
-// Answers a `401` to what the user did, with its failure or its body.
-export function endSession(refusal?: unknown): void {
+// Answers a `401` with its failure or its body, to what the user did unless told otherwise.
+export function endSession(refusal?: unknown, byUser = true): void {
     if (isIdleLogout(refusal)) leaveForLogin();
-    else tellEnded(true);
+    else tellEnded(byUser);
 }
 
 // Whether the panel's limit ended the login, by the `401` or its body.
