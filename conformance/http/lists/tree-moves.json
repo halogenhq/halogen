@@ -1,0 +1,285 @@
+{
+    "$schema": "../case.schema.json",
+    "description": "An editor drags The Forge's sections, one at a time: Opinion before News at the top, then Releases out of News and before Databases under Tutorials. Each move counts the places under the one parent. A move under itself, one past two levels and one before a section of another parent write nothing and go back with a toast that tells the list changed. A section of The Anvil is a `404`, as the one that moves, its parent or the one that it goes before, and an author and a moderator, whom the policy denies, get a `403`.",
+    "persona": "editor",
+    "steps": [
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/categories/reorderings",
+                "inertia": true,
+                "from": "/admin/forge/categories",
+                "json": { "key": "opinion", "parent": null, "before": "news" }
+            },
+            "response": { "status": 302, "redirect": "/admin/forge/categories" }
+        },
+        {
+            "request": { "method": "GET", "path": "/admin/forge/categories" },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Index",
+                "props": {
+                    "records": {
+                        "data": [
+                            { "slug": "opinion", "$etc": true },
+                            { "slug": "news", "$etc": true },
+                            { "slug": "releases", "$etc": true },
+                            { "slug": "industry", "$etc": true },
+                            { "slug": "tutorials", "$etc": true },
+                            { "slug": "databases", "$etc": true },
+                            { "slug": "web", "$etc": true }
+                        ],
+                        "$etc": true
+                    },
+                    "recordParents": {
+                        "releases": "news",
+                        "industry": "news",
+                        "databases": "tutorials",
+                        "web": "tutorials"
+                    },
+                    "$etc": true
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/categories/reorderings",
+                "inertia": true,
+                "from": "/admin/forge/categories",
+                "json": { "key": "releases", "parent": "tutorials", "before": "databases" }
+            },
+            "response": { "status": 302, "redirect": "/admin/forge/categories" }
+        },
+        {
+            "request": { "method": "GET", "path": "/admin/forge/categories", "inertia": true },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Index",
+                "props": {
+                    "records": {
+                        "data": [
+                            { "slug": "releases", "$etc": true },
+                            { "slug": "opinion", "$etc": true },
+                            { "slug": "news", "$etc": true },
+                            { "slug": "databases", "$etc": true },
+                            { "slug": "industry", "$etc": true },
+                            { "slug": "tutorials", "$etc": true },
+                            { "slug": "web", "$etc": true }
+                        ],
+                        "$etc": true
+                    },
+                    "recordParents": {
+                        "industry": "news",
+                        "databases": "tutorials",
+                        "web": "tutorials",
+                        "releases": "tutorials"
+                    },
+                    "$etc": true
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/categories/reorderings",
+                "inertia": true,
+                "from": "/admin/forge/categories",
+                "json": { "key": "tutorials", "parent": "tutorials", "before": null },
+                "persona": "admin"
+            },
+            "response": { "status": 302, "redirect": "/admin/forge/categories" }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/categories",
+                "inertia": true,
+                "persona": "admin"
+            },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Index",
+                "flash": {
+                    "toasts": [
+                        {
+                            "status": "danger",
+                            "title": "The list changed since it loaded. Reorder it again.",
+                            "$etc": true
+                        }
+                    ]
+                },
+                "props": {
+                    "recordParents": {
+                        "industry": "news",
+                        "databases": "tutorials",
+                        "web": "tutorials",
+                        "releases": "tutorials"
+                    },
+                    "$etc": true
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/categories/reorderings",
+                "inertia": true,
+                "from": "/admin/forge/categories",
+                "json": { "key": "tutorials", "parent": "news", "before": null },
+                "persona": "admin"
+            },
+            "response": { "status": 302, "redirect": "/admin/forge/categories" }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/categories",
+                "inertia": true,
+                "persona": "admin"
+            },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Index",
+                "flash": {
+                    "toasts": [
+                        {
+                            "status": "danger",
+                            "title": "The list changed since it loaded. Reorder it again.",
+                            "$etc": true
+                        }
+                    ]
+                },
+                "props": {
+                    "recordParents": {
+                        "industry": "news",
+                        "databases": "tutorials",
+                        "web": "tutorials",
+                        "releases": "tutorials"
+                    },
+                    "$etc": true
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/categories/reorderings",
+                "inertia": true,
+                "from": "/admin/forge/categories",
+                "json": { "key": "opinion", "parent": null, "before": "web" },
+                "persona": "admin"
+            },
+            "response": { "status": 302, "redirect": "/admin/forge/categories" }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/categories",
+                "inertia": true,
+                "persona": "admin"
+            },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Index",
+                "flash": {
+                    "toasts": [
+                        {
+                            "status": "danger",
+                            "title": "The list changed since it loaded. Reorder it again.",
+                            "$etc": true
+                        }
+                    ]
+                },
+                "props": {
+                    "records": {
+                        "data": [
+                            { "slug": "releases", "$etc": true },
+                            { "slug": "opinion", "$etc": true },
+                            { "slug": "news", "$etc": true },
+                            { "slug": "databases", "$etc": true },
+                            { "slug": "industry", "$etc": true },
+                            { "slug": "tutorials", "$etc": true },
+                            { "slug": "web", "$etc": true }
+                        ],
+                        "$etc": true
+                    },
+                    "recordParents": {
+                        "industry": "news",
+                        "databases": "tutorials",
+                        "web": "tutorials",
+                        "releases": "tutorials"
+                    },
+                    "$etc": true
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/categories/reorderings",
+                "json": { "key": "boards", "parent": null, "before": null }
+            },
+            "response": { "status": 404 }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/categories/reorderings",
+                "json": { "key": "web", "parent": "boards", "before": null }
+            },
+            "response": { "status": 404 }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/categories/reorderings",
+                "json": { "key": "web", "parent": "news", "before": "boards" }
+            },
+            "response": { "status": 404 }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/categories/reorderings",
+                "persona": "author",
+                "json": { "key": "web", "parent": "news", "before": null }
+            },
+            "response": { "status": 403 }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/categories/reorderings",
+                "persona": "moderator",
+                "json": { "key": "web", "parent": "news", "before": null }
+            },
+            "response": { "status": 403 }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/categories/reorderings",
+                "inertia": true,
+                "from": "/admin/forge/categories",
+                "json": { "key": "industry", "parent": null, "before": null }
+            },
+            "response": { "status": 302, "redirect": "/admin/forge/categories" }
+        },
+        {
+            "request": { "method": "GET", "path": "/admin/forge/categories", "inertia": true },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Index",
+                "props": {
+                    "recordParents": {
+                        "databases": "tutorials",
+                        "web": "tutorials",
+                        "releases": "tutorials"
+                    },
+                    "$etc": true
+                }
+            }
+        }
+    ]
+}

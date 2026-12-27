@@ -2,8 +2,20 @@
     "description": "The HTTP cases of conformance/http that The Forge in Go doesn't pass yet, each with the phase that passes it. A case leaves the list in the change that makes it pass, since the runner fails a listed case that passes.",
     "missing": [
         {
+            "case": "activity-log/reorder",
+            "phase": "P82"
+        },
+        {
             "case": "assistant/a-closed-resources-page-shares-nothing",
             "phase": "P56"
+        },
+        {
+            "case": "lists/tree",
+            "phase": "P82"
+        },
+        {
+            "case": "lists/tree-moves",
+            "phase": "P82"
         }
     ]
 }
