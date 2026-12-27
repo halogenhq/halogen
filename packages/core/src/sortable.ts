@@ -21,6 +21,9 @@ export type SortableOptions = {
     onValueChange?: (value: string[]) => void;
     // `vertical` by default.
     orientation?: ReorderOrientation;
+    // Whether a copy of the item follows the pointer, and the page scrolls near its edges, while the item itself moves
+    // among the others.
+    preview?: boolean;
     // What screen readers hear at each step (see `sortableMessage`).
     message?: (message: ReorderMessage) => string;
 };
@@ -35,7 +38,7 @@ type SortableState = { value: string[]; moving: ReorderDraft | null };
 // an agent's until the agent bridge, which comes after v1.
 export const sortable = definePrimitive({
     name: 'sortable',
-    options: { value: 'list', onValueChange: 'callback', orientation: 'string', message: 'value' },
+    options: { value: 'list', onValueChange: 'callback', orientation: 'string', preview: 'boolean', message: 'value' },
     controlled: ['value'],
     state: (options: SortableOptions): SortableState => ({ value: options.value ?? [], moving: null }),
     sync: (options) => (options.value === undefined ? {} : { value: options.value }),
@@ -48,6 +51,10 @@ export const sortable = definePrimitive({
                 draft: 'moving',
                 set: (value, details) => change('value', value, details),
                 orientation: () => context.options().orientation ?? 'vertical',
+                // Read as a drag starts.
+                get preview() {
+                    return context.options().preview === true;
+                },
                 label: (key) =>
                     elements<HandleProps>(context, 'handle').find(({ props }) => props.value === key)?.props.label,
                 message: (message) => context.options().message?.(message) ?? reorderMessage(message),

@@ -237,6 +237,34 @@ export function fillingSpans(
     return spans;
 }
 
+// Tailwind's container sizes, in rem.
+const widths: PerSize<number> = {
+    default: 0,
+    xs: 20,
+    sm: 24,
+    md: 28,
+    lg: 32,
+    xl: 36,
+    '2xl': 42,
+    '3xl': 48,
+    '4xl': 56,
+    '5xl': 64,
+    '6xl': 72,
+    '7xl': 80,
+};
+
+// How many columns a grid of `width` rem has, and how many of them an item spans.
+export function spanAt(
+    columns: ResponsiveCount,
+    columnSpan: ResponsiveColumnSpan | undefined,
+    width: number,
+): { count: number; span: ColumnSpan } {
+    const size = sizes.filter((each) => width >= widths[each]).at(-1) ?? 'default';
+    const count = gridColumns(columns)[size];
+    const span = cascade<ColumnSpan>(columnSpan, 1)[size];
+    return { count, span: span === 'full' || span >= count ? 'full' : Math.max(1, Math.floor(span)) };
+}
+
 // A span or a start past the grid's last column stops at it, so that the grid never grows columns of its own.
 export function gridItem(
     columns: PerSize<number>,
