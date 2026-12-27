@@ -147,6 +147,10 @@ You also need the :rust[`option_label_with`]:go[`OptionLabelsFunc`]:php[`optionL
 Halogen also uses this label to validate the form. If you return a label for a value, users may save that value. Only return labels for values they are allowed to choose.
 :::
 
+:::rust
+If the options depend on who is searching, call `halogen::user::<User>().await?` to get the user of the request.
+:::
+
 If your options are records of another model, use a [relationship select](relationship-select.md) instead. It searches them for you.
 
 ### Changing the search delay

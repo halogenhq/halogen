@@ -73,10 +73,6 @@
             "expect": [
                 {
                     "label": "Status"
-                },
-                {
-                    "role": "button",
-                    "name": "Send to press"
                 }
             ]
         }

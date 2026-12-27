@@ -127,7 +127,7 @@ The only required check is `ci`. Auto-merge lands the pull request when it passe
 
 ## The official plugins
 
-Backup, Health, Media library, Operations, Permissions, Settings, Tags and Translatable live in `plugins/<name>`, and a change to Halogen goes in with the change that a plugin needs (D99).
+Backup, Feature flags, Health, Media library, Operations, Permissions, Settings, Tags and Translatable live in `plugins/<name>`, and a change to Halogen goes in with the change that a plugin needs (D99).
 
 | Path in `plugins/` | Contents |
 |---|---|

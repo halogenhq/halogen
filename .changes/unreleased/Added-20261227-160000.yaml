@@ -1,0 +1,3 @@
+kind: Added
+body: '**Rust:** `halogen::user` returns the user of the panel''s request where a function receives none, such as a select''s search, and `scoped_query` on the panel starts a query from the records of a model that a user reaches.'
+time: 2026-12-27T16:00:00.000000+07:00

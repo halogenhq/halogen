@@ -15,6 +15,7 @@ use crate::events::{ACTOR, AuthorizationDenied, Origin, PANEL, dispatch_security
 use crate::http::middleware::panel_access;
 use crate::http::user_decisions;
 use crate::panel::AnyPanel;
+use crate::panel_user::enter_user;
 use crate::{Admin, Panel, PanelId, PanelUser};
 
 // RFC 9728, section 3.1.
@@ -53,6 +54,7 @@ impl<U: PanelUser, P: PanelId> Middleware for AuthenticateApi<U, P> {
                 return Err(error);
             }
             laravel::context::add_hidden(ACTOR, caller.user.auth_id());
+            enter_user(&caller.user).await;
             laravel::context::add_hidden(PANEL, panel.path.clone());
             panel.enter_as(&request, &caller.user);
             panel.share_forms(&request).await;

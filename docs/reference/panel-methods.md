@@ -387,6 +387,7 @@ The panel comes from `halogen::panel::<User>().await?`, as in [knowing which pan
 | Option | Method | Does |
 |---|---|---|
 | Records | `records` | Read and write as one user. |
+| [Scope](../users/authorization.md#reuse-the-scope-in-your-own-code) | `scoped_query` | Start a query from the records of a model that a user reaches. |
 | Address | `id`, `path`, `domain` | Tell which panel this is and where it answers. |
 | Languages | `locale`, `locales` | Read the languages of the panel. |
 | Renderer | `renderer` | Read the ID of the package that draws the pages. |

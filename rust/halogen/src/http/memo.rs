@@ -43,6 +43,24 @@ pub(crate) async fn is_marked<K: Hash + Send + 'static>(id: K) -> bool {
     cell::<K, ()>(id).await.initialized()
 }
 
+// The first value that the request keeps under `id` stays.
+pub(crate) async fn keep<K, T>(id: K, value: T)
+where
+    K: Hash + Send + 'static,
+    T: Send + Sync + 'static,
+{
+    cell::<K, T>(id).await.get_or_init(async move || value).await;
+}
+
+pub(crate) async fn kept<K, T>(id: K) -> Option<T>
+where
+    K: Hash + Send + 'static,
+    T: Clone + Send + Sync + 'static,
+{
+    Context::current()?;
+    cell::<K, T>(id).await.get().cloned()
+}
+
 async fn cell<K, T>(id: K) -> Arc<OnceCell<T>>
 where
     K: Hash + Send + 'static,
