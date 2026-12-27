@@ -40,7 +40,7 @@ final readonly class ListTools implements Method
                 ],
             ];
         }
-        $screen = ClientCapabilities::of($request)->drawsScreens() && ScreenDocument::isServed($this->panel) ? new ScreenTool($program, $this->panel)->definition() : null;
+        $screen = ClientCapabilities::of($request)->drawsScreens($this->http) && ScreenDocument::isServed($this->panel) ? new ScreenTool($program, $this->panel)->definition() : null;
         if ($screen !== null) {
             $tools[] = $screen;
         }

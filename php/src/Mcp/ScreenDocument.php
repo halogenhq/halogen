@@ -10,8 +10,8 @@ use Halogen\PanelDefinition;
 use LogicException;
 
 /**
- * The HTML that an AI client draws the panel's screens with: the renderer's, with the words of a locale and nobody's
- * data, since a client may keep it for all its users.
+ * The HTML that an AI client draws the panel's screens with: the renderer's, with the words of a locale, the colors
+ * that the panel registers and nobody's data, since a client may keep it for all its users.
  *
  * @internal
  */
@@ -23,7 +23,7 @@ final readonly class ScreenDocument
 
     private const string WORDS = '<script type="application/json"></script>';
 
-    private function __construct(private string $html, private Catalog $catalog, public string $build) {}
+    private function __construct(private string $html, private string $colors, private Catalog $catalog, public string $build) {}
 
     public static function isServed(PanelDefinition $panel): bool
     {
@@ -53,7 +53,9 @@ final readonly class ScreenDocument
             throw new LogicException("The renderer's screen document has no place for the words.");
         }
 
-        return new self($html, $catalog, hash('xxh64', $html.json_encode($catalog->messages, JSON_THROW_ON_ERROR)));
+        $colors = $panel->look->registeredCss();
+
+        return new self($html, $colors, $catalog, hash('xxh64', $html.$colors.json_encode($catalog->messages, JSON_THROW_ON_ERROR)));
     }
 
     /** With the build in it, since clients keep a document by its address. */
@@ -66,6 +68,6 @@ final readonly class ScreenDocument
     {
         $words = json_encode(['v' => $this->build, 'locale' => $this->catalog->locale, 'messages' => $this->catalog->messages], JSON_THROW_ON_ERROR | JSON_HEX_TAG | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
 
-        return str_replace(self::WORDS, "<script type=\"application/json\">{$words}</script>", $this->html);
+        return str_replace(self::WORDS, "<script type=\"application/json\">{$words}</script>".($this->colors === '' ? '' : "<style>{$this->colors}</style>"), $this->html);
     }
 }

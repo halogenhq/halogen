@@ -41,7 +41,7 @@ final readonly class CallTool implements Method
     {
         $name = $request->get('name');
         $name = is_string($name) ? $name : '';
-        $isScreen = $name === ScreenTool::NAME && ClientCapabilities::of($request)->drawsScreens() && ScreenDocument::isServed($this->panel);
+        $isScreen = $name === ScreenTool::NAME && ClientCapabilities::of($request)->drawsScreens($this->http) && ScreenDocument::isServed($this->panel);
         $tool = $isScreen ? null : Tool::tryFrom($name) ?? throw new JsonRpcException("Unknown tool: {$name}", ErrorCode::INVALID_PARAMS->value, $request->id);
         $program = ProgramEntry::of($this->http);
         try {

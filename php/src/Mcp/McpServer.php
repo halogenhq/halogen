@@ -11,7 +11,9 @@ use Halogen\Mcp\Methods\GetTask;
 use Halogen\Mcp\Methods\ListResources;
 use Halogen\Mcp\Methods\ListTools;
 use Halogen\Mcp\Methods\ReadResource;
+use Halogen\Mcp\Middleware\KeepScreens;
 use Halogen\PanelDefinition;
+use Illuminate\Http\Request;
 use Laravel\Mcp\Schema\Icon;
 use Laravel\Mcp\Server;
 use Laravel\Mcp\Server\Contracts\Transport;
@@ -33,7 +35,7 @@ final class McpServer extends Server
 
     protected string $name = 'halogen';
 
-    public function __construct(Transport $transport, private readonly PanelDefinition $panel)
+    public function __construct(Transport $transport, private readonly PanelDefinition $panel, private readonly Request $http)
     {
         parent::__construct($transport);
         $this->version = InstalledVersions::getPrettyVersion('halogen/halogen') ?? 'dev';
@@ -64,7 +66,10 @@ final class McpServer extends Server
     /** Says what the server has for a client that draws screens to such a client alone. */
     protected function handleMessage(JsonRpcRequest $request, ServerContext $context): void
     {
-        if (ClientCapabilities::of($request)->drawsScreens() && ScreenDocument::isServed($this->panel)) {
+        if (ClientCapabilities::of($request)->drawsScreens($this->http) && ScreenDocument::isServed($this->panel)) {
+            if ($request->method === 'initialize') {
+                KeepScreens::keep($this->http);
+            }
             $context->serverCapabilities['resources'] = ['listChanged' => false];
             $context->serverCapabilities['extensions'] = [self::TASKS => (object) [], self::UI => (object) []];
         }
