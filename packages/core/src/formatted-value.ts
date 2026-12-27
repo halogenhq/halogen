@@ -38,12 +38,14 @@ export function replaceValues(text: string, values: Record<string, FormattedValu
     return replacePlaceholders(text, Object.fromEntries(written));
 }
 
-// In the largest unit of 1,000 that keeps it at one or more, as in "1.2 GB".
+// In the largest unit of 1,000 that keeps it at one or more, as in "1.2 GB". Bytes are written out, since the short form
+// has no plural.
 export function formatBytes(bytes: number, locale: string) {
     const power = bytes < 1 ? 0 : Math.min(Math.floor(Math.log10(bytes) / 3), byteUnits.length - 1);
     return new Intl.NumberFormat(locale, {
         style: 'unit',
         unit: byteUnits[power],
+        unitDisplay: power === 0 ? 'long' : 'short',
         maximumFractionDigits: power === 0 ? 0 : 1,
     }).format(bytes / 1000 ** power);
 }
