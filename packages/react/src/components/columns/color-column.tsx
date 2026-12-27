@@ -26,7 +26,7 @@ export function ColorSwatches({ colors, wrap }: { colors: string[]; wrap?: boole
                         className="size-4 shrink-0 self-center rounded-sm border"
                         style={{ backgroundColor: color }}
                     />
-                    <span className="font-mono text-xs">{color}</span>
+                    <bdi className="font-mono text-xs">{color}</bdi>
                 </span>
             ))}
         </span>

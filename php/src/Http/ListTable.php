@@ -198,6 +198,25 @@ final class ListTable
         return $this->withColumns(array_values(array_filter($columns)));
     }
 
+    /**
+     * The table with these columns, which a widget or a screen asks for by name, so that one that the list hides until its
+     * user shows it is shown.
+     *
+     * @param  list<string>  $names
+     */
+    public function named(array $names): self
+    {
+        $table = $this->only($names);
+
+        return $table->withColumns(array_map(fn (Column $column): Column => $column->shownByDefault(), $table->columns));
+    }
+
+    /** @return list<string> */
+    public function columnNames(): array
+    {
+        return array_map(fn (Column $column): string => $column->name(), $this->columns);
+    }
+
     /** @param list<Column> $columns The same columns, with what only the schema knows. */
     public function withColumns(array $columns): self
     {

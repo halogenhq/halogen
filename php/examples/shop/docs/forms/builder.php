@@ -98,7 +98,6 @@ return [
             BuilderBlock::make('product', ProductBlock::class, ProductBlock::fields(...)),
         ])
             ->cloneable()
-            ->reorderableWithButtons()
             ->requiresDeleteConfirmation(),
         // #endregion forms/repeater/builder-actions
     ]),

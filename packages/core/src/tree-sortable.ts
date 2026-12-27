@@ -6,6 +6,7 @@ import {
     createTreeReorder,
     definePrimitive,
     elements,
+    subtreeEnd,
     treeReorderMessage,
     type ChangeDetails,
     type TreePlace,
@@ -38,6 +39,11 @@ export type TreeSortableOptions = {
 // `label` is what screen readers call the row at each step.
 type HandleProps = { value: string; label?: string };
 
+// Where a press moves a row: past the row beside it, under the one before it, or out of its parent.
+export type TreeStep = 'up' | 'down' | 'in' | 'out';
+
+type MoveProps = { id?: string; item: string; to: TreeStep };
+
 type TreeSortableState = { value: TreeReorderRow[]; moving: TreeReorderDraft | null };
 
 export const treeSortable = definePrimitive({
@@ -50,13 +56,16 @@ export const treeSortable = definePrimitive({
         const change = createChange(context);
         const handle = (key: string) =>
             elements<HandleProps>(context, 'handle').find(({ props }) => props.value === key)?.props;
+        // From 0, as UI SDK counts them.
+        const maxDepth = () => (context.options().maxDepth ?? Infinity) - 1;
         return {
+            maxDepth,
             reorder: createTreeReorder<TreeSortableState>(context, {
                 key: 'value',
                 draft: 'moving',
                 set: (value, details) => change('value', value, details),
                 indent: () => context.options().indent ?? 24,
-                maxDepth: () => (context.options().maxDepth ?? Infinity) - 1,
+                maxDepth,
                 label: (key) => handle(key)?.label,
                 message: (message) => context.options().message?.(message) ?? treeReorderMessage(message),
                 preview: true,
@@ -100,9 +109,58 @@ export const treeSortable = definePrimitive({
                 },
             },
         }),
+        // Moves its row by a press alone, on a button or a menu's item. `around` is the row that it goes under or
+        // leaves.
+        move: slot<MoveProps, { disabled: boolean; around?: string }>({
+            focus: { none: "The menu's item that draws it takes the focus." },
+            props: { id: 'id', item: 'string', to: 'string' },
+            state: (state, { api, props: { item, to } }) => {
+                const place = treePlaceOf(api.reorder.rows(state), item, to, api.maxDepth());
+                return { disabled: !place, around: place?.around };
+            },
+            press: ({ api, props: { item, to }, store }) => {
+                const place = treePlaceOf(api.reorder.rows(store.get()), item, to, api.maxDepth());
+                if (place) api.reorder.move(item, place.before, place.depth);
+            },
+        }),
     }),
     agent: { actions: [] },
 });
+
+// The nearest row above that is no deeper than `depth`.
+function rowAbove(rows: readonly TreeReorderRow[], index: number, depth: number) {
+    let at = index - 1;
+    while (at >= 0 && rows[at].depth > depth) at -= 1;
+    return at;
+}
+
+type Place = { before: string | null; depth: number; around?: string };
+
+// Nothing where the row can't go. `before` is the row that it then stands before, or null at the end.
+export function treePlaceOf(
+    rows: readonly TreeReorderRow[],
+    key: string,
+    to: TreeStep,
+    maxDepth = Infinity,
+): Place | undefined {
+    const at = rows.findIndex((row) => row.key === key);
+    if (at < 0) return;
+    const { depth } = rows[at];
+    const end = subtreeEnd(rows, at);
+    const keyAt = (index: number) => rows[index]?.key ?? null;
+    const sibling = rows[rowAbove(rows, at, depth)];
+    const previous = sibling?.depth === depth ? sibling.key : undefined;
+    if (to === 'up') return previous === undefined ? undefined : { before: previous, depth };
+    if (to === 'down') return rows[end]?.depth === depth ? { before: keyAt(subtreeEnd(rows, end)), depth } : undefined;
+    if (to === 'in') {
+        const deepest = Math.max(...rows.slice(at, end).map((row) => row.depth));
+        if (previous === undefined || deepest >= maxDepth) return;
+        return { before: keyAt(end), depth: depth + 1, around: previous };
+    }
+    const parent = rowAbove(rows, at, depth - 1);
+    if (parent < 0) return;
+    return { before: keyAt(subtreeEnd(rows, parent)), depth: depth - 1, around: rows[parent].key };
+}
 
 const MESSAGES: Record<TreeReorderMessage['type'], MessageKey> = {
     grab: 'table.tree.grab',

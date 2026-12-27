@@ -8,6 +8,7 @@ use Halogen\HalogenServiceProvider;
 use Halogen\Tests\Fixtures\Providers\AppServiceProvider;
 use Halogen\Tests\Fixtures\Workshop\MechanicResource;
 use Halogen\Tests\Fixtures\Workshop\RepairResource;
+use Halogen\Tests\Fixtures\Workshop\RepairTable;
 use Halogen\Tests\Fixtures\Workshop\WorkshopPanelProvider;
 use Inertia\ServiceProvider;
 
@@ -20,6 +21,7 @@ abstract class WorkshopTestCase extends PanelTestCase
         MechanicResource::$table = RepairResource::$table = null;
         MechanicResource::$isInModals = false;
         MechanicResource::$isEdited = true;
+        RepairTable::$named = null;
     }
 
     protected function getPackageProviders($app): array

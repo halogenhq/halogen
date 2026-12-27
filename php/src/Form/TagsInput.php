@@ -51,7 +51,7 @@ final class TagsInput extends Field
 
     private bool $isReorderable = false;
 
-    private bool $hasReorderingButtons = false;
+    private bool $hasReorderingButtons = true;
 
     private bool $takesNewTags = true;
 
@@ -204,9 +204,10 @@ final class TagsInput extends Field
         return $this;
     }
 
-    public function reorderableWithButtons(): self
+    /** Leaves out the buttons beside a chip's handle that move it back and forth. */
+    public function withoutReorderingButtons(): self
     {
-        $this->isReorderable = $this->hasReorderingButtons = true;
+        $this->hasReorderingButtons = false;
 
         return $this;
     }
@@ -225,7 +226,6 @@ final class TagsInput extends Field
             maxItems: $this->maxItems ?? Absent::Property,
             minItems: $this->minItems ?? Absent::Property,
             reorderable: $this->isReorderable ?: Absent::Property,
-            reorderableWithButtons: $this->hasReorderingButtons ?: Absent::Property,
             searchDebounce: $this->searchDebounce ?? Absent::Property,
             searchResults: $this->related instanceof SearchesOptions ?: Absent::Property,
             separator: $this->separator ?? Absent::Property,
@@ -234,6 +234,7 @@ final class TagsInput extends Field
             tagPrefix: $this->tagPrefix ?? Absent::Property,
             tagSuffix: $this->tagSuffix ?? Absent::Property,
             withoutNewTags: ! $this->allowsNewTags() ?: Absent::Property,
+            withoutReorderingButtons: ! $this->hasReorderingButtons ?: Absent::Property,
         );
     }
 

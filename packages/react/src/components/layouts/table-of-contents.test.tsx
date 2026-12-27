@@ -18,6 +18,11 @@ it('marks itself as the section links that the sticky offset adds (UX-006, UX-01
     }
 });
 
+it('gives sections of one heading one link', () => {
+    render(<TableOfContents headings={['Content', 'Publishing', 'Content']} />);
+    expect(screen.getAllByRole('link').map((link) => link.textContent!.trim())).toEqual(['Content', 'Publishing']);
+});
+
 it("hides where the form's sections sit side by side, from the size of their row", () => {
     render(<TableOfContents headings={['Content', 'Publishing']} hiddenFrom="3xl" />);
     const nav = screen.getByRole('navigation', { name: 'Contents' });

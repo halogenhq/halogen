@@ -19,7 +19,7 @@
                                         "filters": {
                                             "stage": ["in_review"]
                                         },
-                                        "columns": ["title", "stage"],
+                                        "columns": ["title", "stage", "submitted_at"],
                                         "per_page": 10
                                     }
                                 ]

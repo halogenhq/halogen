@@ -37,7 +37,8 @@
     const t = useTranslator();
     let nav = $state<HTMLElement>();
     const shown = useShown(() => nav);
-    const links = $derived(headings.map((heading) => ({ heading, id: sectionId(heading) })));
+    // Sections of one heading share its link.
+    const links = $derived([...new Set(headings)].map((heading) => ({ heading, id: sectionId(heading) })));
     const inView = useSectionInView(() => links.map(({ id }) => id));
 </script>
 

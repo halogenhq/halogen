@@ -106,7 +106,7 @@
                 truncate ? 'truncate' : CELL_DESCRIPTION,
             )}
         >
-            {description}
+            <bdi>{description}</bdi>
         </span>
     {/if}{#if hidden > 0 && column.expandableLimitedList}
         <!-- Without the button's own padding and border, its words start where the list's do. -->

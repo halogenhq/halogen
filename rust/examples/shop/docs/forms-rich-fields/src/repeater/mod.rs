@@ -248,13 +248,13 @@ pub mod options {
         ])
     }
 
-    pub fn reorderable_buttons(form: Form<Customer>) -> Form<Customer> {
+    pub fn without_reordering_buttons(form: Form<Customer>) -> Form<Customer> {
         form.components([
             //#region forms/repeater/27
             Repeater::new(Customer::addresses)
                 .schema(address_fields)
                 .item_label(Address::label)
-                .reorderable_with_buttons(),
+                .without_reordering_buttons(),
             //#endregion forms/repeater/27
         ])
     }

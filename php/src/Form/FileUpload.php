@@ -74,7 +74,7 @@ final class FileUpload extends Field implements HoldsFiles
 
     private bool $isReorderable = false;
 
-    private bool $hasReorderingButtons = false;
+    private bool $hasReorderingButtons = true;
 
     private bool $appendsFiles = false;
 
@@ -245,11 +245,12 @@ final class FileUpload extends Field implements HoldsFiles
         return $this;
     }
 
-    public function reorderableWithButtons(): self
+    /** Leaves out the buttons beside a file's handle that move it up and down. */
+    public function withoutReorderingButtons(): self
     {
-        $this->hasReorderingButtons = true;
+        $this->hasReorderingButtons = false;
 
-        return $this->reorderable();
+        return $this;
     }
 
     /** Puts a new file at the end of the list rather than at its start. */
@@ -423,10 +424,10 @@ final class FileUpload extends Field implements HoldsFiles
             openable: $flag($this->isOpenable),
             panelLayout: $this->layout ?? Absent::Property,
             reorderable: $flag($this->isReorderable),
-            reorderableWithButtons: $flag($this->hasReorderingButtons),
             withoutDeleting: $flag(! $this->isDeletable),
             withoutPasting: $flag(! $this->takesPaste),
             withoutPreviews: $flag(! $this->hasPreviews),
+            withoutReorderingButtons: $flag(! $this->hasReorderingButtons),
         );
     }
 

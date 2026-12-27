@@ -39,9 +39,9 @@ final readonly class FileUpload extends WireObject implements BuiltinComponent
         public bool|Absent $openable = Absent::Property,
         public PanelLayout|Absent $panelLayout = Absent::Property,
         public bool|Absent $reorderable = Absent::Property,
-        public bool|Absent $reorderableWithButtons = Absent::Property,
         public bool|Absent $withoutDeleting = Absent::Property,
         public bool|Absent $withoutPasting = Absent::Property,
         public bool|Absent $withoutPreviews = Absent::Property,
+        public bool|Absent $withoutReorderingButtons = Absent::Property,
     ) {}
 }

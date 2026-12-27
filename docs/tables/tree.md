@@ -1,6 +1,6 @@
 ---
 title: Tree
-description: Show each record under its parent, and let your team drag records into order and from one parent to another.
+description: Show each record under its parent, and let your team put records in order and move them from one parent to another.
 type: how-to
 related:
   - tables/reordering
@@ -35,7 +35,7 @@ A tree holds up to 1,000 records. A longer list shows plain rows on pages, and n
 
 ## Reordering the tree
 
-You may let your team drag the records. Keep each record's position in an integer column and pass it to :rust[`reorderable`]:go[`Reorderable`]:php[`reorderable`]:
+You may let your team move the records. Keep each record's position in an integer column and pass it to :rust[`reorderable`]:go[`Reorderable`]:php[`reorderable`]:
 
 ::include[../../rust/examples/shop/docs/tables/src/tree.rs#tables/tree/reorder]{meta='title="src/admin/resources/categories.rs" preview="The tree of categories with a handle beside each row, under a Finish reordering button."'}
 
@@ -45,6 +45,8 @@ You may let your team drag the records. Keep each record's position in an intege
 
 The table gets a **Reorder records** button, which adds a handle to each row. Your team drags a row up or down to change its place, and to the right or left to change its level. What is under the row moves with it. A phone shows the tree in rows too, so your team can reorder it there.
 
+The menu of each row does the same without a drag. **Move up** and **Move down** change its place among the records beside it. **Move under** puts it under the record before it, and **Move out of** takes it out of its parent.
+
 From the keyboard, Space picks a row up and drops it. The up and down arrows change its place, the left and right arrows change its level, and Escape puts it back.
 
 A move to another parent is an edit of the record, so it goes through the form. The form needs a [tree select](../forms/relationship-select.md#tree-selects) of the parent that [leaves out the record itself](../forms/relationship-select.md#leaving-out-the-record-being-edited), as in the first example. If it's missing, the panel doesn't start.
@@ -53,7 +55,7 @@ Halogen numbers the positions from 1 under each parent. A list that sorts by the
 
 ### Choosing who may move a record
 
-The policy needs the same :rust[`reorder` method]:go[`Reorder` ability]:php[`reorder` method] as [any reorderable table](reordering.md#choosing-who-may-reorder). To move a record to another parent, the user must also be allowed to update that record.
+The policy needs the same :rust[`reorder` method]:go[`Reorder` ability]:php[`reorder` method] as [any reorderable table](reordering.md#choosing-who-may-reorder). To move a record to another parent, the user must also be allowed to update that record. The row's menu only offers **Move under** and **Move out of** to users who may.
 
 If a user may not see the parent's field, the table lists the records in plain rows for them.
 

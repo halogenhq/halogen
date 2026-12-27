@@ -55,7 +55,7 @@ function DeviceRow({ device }: { device: Device }) {
                     {device.isCurrent && <Badge variant="outline">{t('auth.devices.current')}</Badge>}
                 </ItemTitle>
                 <ItemDescription className="wrap-anywhere">
-                    {device.ipAddress}
+                    <bdi>{device.ipAddress}</bdi>
                     {device.ipAddress && !device.isCurrent && ' · '}
                     {!device.isCurrent && active && (
                         <time dateTime={active.machine} title={active.full}>

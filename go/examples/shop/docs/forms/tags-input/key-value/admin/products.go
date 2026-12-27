@@ -54,8 +54,7 @@ func SupportHoursForm(s *models.Setting) *form.Form {
 	return form.New(
 		form.NewKeyValue(&s.SupportHours).
 			KeyLabel("Days").
-			ValueLabel("Hours").
-			ReorderableWithButtons(),
+			ValueLabel("Hours"),
 	)
 }
 

@@ -94,8 +94,6 @@ export function Composer({ ref, status, reading, onSend, onStop }: Props) {
                         <Button
                             type="submit"
                             size="icon"
-                            // The registry fades a button by its native attribute, which stays off while it keeps the focus.
-                            className="data-disabled:opacity-50"
                             aria-label={t('assistant.send')}
                             disabled={!canSend}
                             // Stop turns into Send as the answer ends, and keeps the focus.

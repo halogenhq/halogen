@@ -92,7 +92,7 @@ describe('TextColumnCell', () => {
         expect(textOf(screen.getByRole('tooltip', { hidden: true }))).toBe('ada@example.com');
         expect(button.querySelector('.color-danger')).not.toBeNull();
         await waitFor(() => expect(container.querySelector('.lucide-pin')).not.toBeNull());
-        expect(screen.getByText('Two left').classList).toContain('text-muted-foreground');
+        expect(screen.getByText('Two left').parentElement!.classList).toContain('text-muted-foreground');
     });
 
     it("shows a value's icon in its badge, or before its text in place of the column's", async () => {

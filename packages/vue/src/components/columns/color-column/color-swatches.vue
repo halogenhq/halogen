@@ -23,7 +23,7 @@ const { colors, wrap } = defineProps<{ colors: string[]; wrap?: boolean | null }
                 class="size-4 shrink-0 self-center rounded-sm border"
                 :style="{ backgroundColor: color }"
             />
-            <span class="font-mono text-xs">{{ color }}</span>
+            <bdi class="font-mono text-xs">{{ color }}</bdi>
         </span>
     </span>
 </template>

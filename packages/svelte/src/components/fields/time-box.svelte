@@ -1,4 +1,5 @@
 <script lang="ts">
+    import { timeRuns } from '@halogenhq/core/date-time';
     import { TimeInput, TimeInputSegment } from '@ui-sdk/svelte/time-input';
     import type { ComponentProps } from 'svelte';
     import { InputGroup } from '@/components/ui/input-group';
@@ -29,19 +30,23 @@
         <InputGroup {...props}>{@render children?.(state)}</InputGroup>
     {/snippet}
     {#snippet children(state)}
-        {#each state.segments as segment (segment.key)}
-            {#if segment.editable}
-                <TimeInputSegment
-                    {segment}
-                    aria-invalid={invalid}
-                    class="min-h-6 min-w-6 rounded-sm bg-transparent text-center outline-none field-sizing-content focus:bg-accent focus:text-accent-foreground data-empty:text-muted-foreground"
-                >
-                    <!-- The slot whose focus and invalid state the group reads, in place of the segment's own. -->
-                    {#snippet render({ props })}<input {...props} data-slot="input-group-control" />{/snippet}
-                </TimeInputSegment>
-            {:else}
-                <TimeInputSegment {segment} />
-            {/if}
+        {#each timeRuns(state.segments) as run (run.key)}
+            <span dir={run.dir} class="flex items-center">
+                {#each run.segments as segment (segment.key)}
+                    {#if segment.editable}
+                        <TimeInputSegment
+                            {segment}
+                            aria-invalid={invalid}
+                            class="min-h-6 min-w-6 rounded-sm bg-transparent text-center outline-none field-sizing-content focus:bg-accent focus:text-accent-foreground data-empty:text-muted-foreground"
+                        >
+                            <!-- The slot whose focus and invalid state the group reads, in place of the segment's own. -->
+                            {#snippet render({ props })}<input {...props} data-slot="input-group-control" />{/snippet}
+                        </TimeInputSegment>
+                    {:else}
+                        <TimeInputSegment {segment} />
+                    {/if}
+                {/each}
+            </span>
         {/each}
     {/snippet}
 </TimeInput>
