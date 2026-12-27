@@ -3767,7 +3767,7 @@
                     },
                     "type": "array"
                 },
-                "isCustomized": {
+                "customized": {
                     "description": "Whether the user has a layout of their own, which `DELETE {url}` drops.",
                     "type": "boolean"
                 },

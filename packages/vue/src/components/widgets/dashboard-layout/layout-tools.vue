@@ -36,7 +36,7 @@ function add(widget: Widget) {
         :name="t('widgets.layout.reset')"
         variant="ghost"
         :size="size"
-        :disabled="!layout.isCustomized"
+        :disabled="!layout.customized"
         @click="asking = true"
     >
         <RotateCcwIcon aria-hidden="true" />

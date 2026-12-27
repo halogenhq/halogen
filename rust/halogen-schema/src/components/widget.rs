@@ -51,7 +51,7 @@ pub struct DashboardLayout {
     pub hidden: Vec<Widget>,
     /// Whether the user has a layout of their own, which `DELETE {url}` drops.
     #[serde(default, skip_serializing_if = "is_false")]
-    pub is_customized: bool,
+    pub customized: bool,
     /// The URL that takes a [`DashboardLayoutWrite`] by `PUT`, and `DELETE` to go back to the declared
     /// layout. Both answer with a redirect to the page that sent them.
     pub url: String,

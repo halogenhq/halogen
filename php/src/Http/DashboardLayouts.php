@@ -69,7 +69,7 @@ final readonly class DashboardLayouts
         return [$shown, new Schema(
             hidden: array_values(array_filter($widgets, fn (Widget $widget): bool => ! in_array($widget, $shown, true))),
             url: $this->resources->url($dashboard, 'layout.update'),
-            isCustomized: $stored !== null ?: Absent::Property,
+            customized: $stored !== null ?: Absent::Property,
         )];
     }
 

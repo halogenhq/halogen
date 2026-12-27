@@ -14196,7 +14196,7 @@ export interface DashboardLayout {
     /**
      * Whether the user has a layout of their own, which `DELETE {url}` drops.
      */
-    isCustomized?: boolean;
+    customized?: boolean;
     /**
      * The URL that takes a `DashboardLayoutWrite` by `PUT`, and `DELETE` to go back to the declared
      * layout. Both answer with a redirect to the page that sent them.
