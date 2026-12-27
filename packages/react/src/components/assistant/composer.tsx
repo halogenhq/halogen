@@ -5,10 +5,11 @@ import {
     isShared,
     shareContext,
     subscribeToContextOffers,
+    takeQuestions,
 } from '@halogenhq/core/assistant-context';
 import { MESSAGE_LIMIT } from '@halogenhq/core/assistant';
 import { ArrowUpIcon, CheckIcon, SquareIcon } from 'lucide-react';
-import { useId, useState, useSyncExternalStore, type FormEvent, type KeyboardEvent, type Ref } from 'react';
+import { useEffect, useId, useState, useSyncExternalStore, type FormEvent, type KeyboardEvent, type Ref } from 'react';
 import { Button } from '@/components/patterns/button';
 import { FieldError } from '@/components/ui/field';
 import { InputGroup, InputGroupAddon, InputGroupTextarea } from '@/components/ui/input-group';
@@ -29,6 +30,7 @@ type Props = {
 export function Composer({ ref, status, reading, onSend, onStop }: Props) {
     const t = useTranslator();
     const [text, setText] = useState('');
+    useEffect(() => takeQuestions(setText), []);
     const tooLong = useId();
     const offers = useSyncExternalStore(subscribeToContextOffers, contextOffers, contextOffers);
     const working = reading || status === 'running';

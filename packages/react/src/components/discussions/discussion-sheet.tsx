@@ -1,18 +1,34 @@
-import type { Discussion, DiscussionMessage as Message, DiscussionThread, DiscussionUser } from '@halogenhq/core';
 import {
+    errorMessage,
+    type Discussion,
+    type DiscussionAssistant,
+    type DiscussionMessage as Message,
+    type DiscussionThread,
+    type DiscussionUser,
+    type Resource,
+} from '@halogenhq/core';
+import { contextOffers, shareContext, subscribeToContextOffers } from '@halogenhq/core/assistant-context';
+import {
+    answerNews,
+    askAgain,
     deleteMessage,
     discussionDraftKey,
     editMessage,
     fetchLoaded,
     fetchThread,
+    isUnfinished,
     mergeMessages,
+    newestSeen,
     postMessage,
+    reloadMessages,
     threads,
     writeLastSeen,
 } from '@halogenhq/core/discussions';
+import { usePage } from '@inertiajs/react';
 import { announce } from '@ui-sdk/core';
 import { MessageCircleIcon } from 'lucide-react';
-import { useCallback, useEffect, useEffectEvent, useRef, useState } from 'react';
+import { useCallback, useEffect, useEffectEvent, useRef, useState, useSyncExternalStore } from 'react';
+import { askInAssistant } from '@/components/assistant/assistant-button';
 import { DiscussionComposer } from '@/components/discussions/discussion-composer';
 import { DiscussionMessage } from '@/components/discussions/discussion-message';
 import { EmptyState } from '@/components/patterns/empty-state';
@@ -20,6 +36,13 @@ import { Button } from '@/components/patterns/button';
 import { usePolling } from '@/hooks/use-polling';
 import { useRememberedDraft } from '@/hooks/use-remembered-draft';
 import { useTranslator } from '@/lib/i18n';
+import { usePanel } from '@/lib/panel-context';
+
+const NEWS = {
+    running: 'discussions.assistant.running',
+    completed: 'assistant.answered',
+    failed: 'discussions.assistant.failed',
+} as const;
 
 // In the side panel, beside the page, so that the user keeps editing while it is open.
 export function DiscussionSheet({ discussion, seenKey }: { discussion: Discussion; seenKey: string }) {
@@ -33,6 +56,13 @@ export function DiscussionSheet({ discussion, seenKey }: { discussion: Discussio
     const [replyTo, setReplyTo] = useState<string | null>(null);
     const [reply, setReply] = useState('');
     const [editing, setEditing] = useState<{ id: string; body: string } | null>(null);
+    const [assistant, setAssistant] = useState<DiscussionAssistant>();
+    // Why the server took no question, under the message that it answers or under none.
+    const [refusal, setRefusal] = useState<{ parentId: string | null; reason: string }>();
+    const { modelLabel } = usePage<{ resource?: Resource }>().props.resource ?? {};
+    const { assistant: sidePanelAssistant } = usePanel();
+    const offers = useSyncExternalStore(subscribeToContextOffers, contextOffers, contextOffers);
+    const record = sidePanelAssistant && offers.find((offer) => offer.type === 'record');
     const known = useRef(new Set<string>());
     // The oldest message shown, back to which each reload reads the discussion again.
     const oldest = useRef<string | null>(null);
@@ -45,8 +75,8 @@ export function DiscussionSheet({ discussion, seenKey }: { discussion: Discussio
             const fresh = incoming.filter((message) => !known.current.has(message.id));
             for (const message of incoming) known.current.add(message.id);
             setMessages((current) => mergeMessages(current, incoming));
-            writeLastSeen(seenKey, incoming.at(-1)?.id);
-            const others = fresh.filter((message) => !message.isOwn && !message.deleted);
+            writeLastSeen(seenKey, newestSeen(incoming));
+            const others = fresh.filter((message) => !message.isOwn && !message.deleted && !message.answer);
             if (!announceNew || others.length === 0) return;
             announce(
                 others.length === 1
@@ -61,9 +91,15 @@ export function DiscussionSheet({ discussion, seenKey }: { discussion: Discussio
     // so that an edit or a delete of one that an older page brought shows too.
     const show = useEffectEvent((thread: DiscussionThread) => {
         remember(thread.messages, loaded);
+        setMessages((current) => reloadMessages(current, thread.messages));
+        setAssistant(thread.assistant);
+        const news = loaded ? answerNews(messages, thread.messages) : undefined;
+        if (news) announce(t(NEWS[news]));
         setBefore(thread.before ?? null);
         setLoaded(true);
     });
+    // The live event of a write leaves out who made it.
+    const [writes, setWrites] = useState(0);
     useEffect(() => {
         const controller = new AbortController();
         fetchLoaded(url, oldest.current, controller.signal).then(
@@ -72,7 +108,7 @@ export function DiscussionSheet({ discussion, seenKey }: { discussion: Discussio
         );
         return () => controller.abort();
         // The prop's identity changes with each reload, live or polled.
-    }, [url, discussion]);
+    }, [url, discussion, writes]);
 
     const interval = (discussion.pollingInterval ?? 0) * 1000;
     usePolling(interval, () => ({ only: ['discussion'] }), interval > 0);
@@ -94,11 +130,18 @@ export function DiscussionSheet({ discussion, seenKey }: { discussion: Discussio
         body: string,
         mentions: Array<number | string>,
         picked: DiscussionUser[],
+        asksAssistant: boolean,
         parentId: string | null,
     ): Promise<boolean> {
         setStatus('');
+        setRefusal(undefined);
         try {
-            const posted = await postMessage(url, { body, parentId, mentions });
+            const posted = await postMessage(url, {
+                body,
+                parentId,
+                mentions,
+                ...(asksAssistant && { asksAssistant }),
+            });
             remember([posted.message], false);
             unnotified(posted.unnotified, picked);
             if (parentId) {
@@ -107,9 +150,12 @@ export function DiscussionSheet({ discussion, seenKey }: { discussion: Discussio
             } else {
                 setDraft('');
             }
+            if (asksAssistant) setWrites((count) => count + 1);
             return true;
-        } catch {
-            setStatus(t('discussions.failed'));
+        } catch (failure) {
+            const reason = asksAssistant && errorMessage(failure);
+            if (reason) setRefusal({ parentId, reason });
+            else setStatus(t('discussions.failed'));
             return false;
         }
     }
@@ -128,8 +174,29 @@ export function DiscussionSheet({ discussion, seenKey }: { discussion: Discussio
         }
     }
 
+    // The control that the user pressed goes with the answer that it was on.
+    const composer = useRef<HTMLDivElement>(null);
+    const focusComposer = () => composer.current?.querySelector('textarea')?.focus();
+
+    async function tryAgain(message: Message) {
+        setStatus('');
+        try {
+            await askAgain(url, message.id);
+            focusComposer();
+            setWrites((count) => count + 1);
+        } catch (failure) {
+            setStatus(errorMessage(failure) ?? t('discussions.failed'));
+        }
+    }
+
     async function remove(message: Message) {
         await deleteMessage(url, message.id);
+        if (isUnfinished(message)) {
+            focusComposer();
+            setMessages((current) => current.filter((each) => each.id !== message.id));
+            setWrites((count) => count + 1);
+            return;
+        }
         remember(
             [{ ...message, deleted: true, bodyHtml: '', body: undefined, canEdit: false, canDelete: false }],
             false,
@@ -158,9 +225,22 @@ export function DiscussionSheet({ discussion, seenKey }: { discussion: Discussio
                 onReply={!isReply && discussion.canPost ? () => setReplyTo(message.id) : undefined}
                 onEdit={() => setEditing({ id: message.id, body: message.body ?? '' })}
                 onDelete={() => void remove(message)}
+                onAskAgain={assistant && (() => void tryAgain(message))}
             />
         );
     }
+
+    const asking = assistant && {
+        ...assistant,
+        label: modelLabel ?? '',
+        onAskPrivately: record
+            ? (question: string) => {
+                  shareContext(record, true);
+                  askInAssistant(question);
+              }
+            : undefined,
+    };
+    const refusedUnder = (parentId: string | null) => (refusal?.parentId === parentId ? refusal.reason : undefined);
 
     return (
         <>
@@ -196,10 +276,15 @@ export function DiscussionSheet({ discussion, seenKey }: { discussion: Discussio
                                                 <DiscussionComposer
                                                     url={url}
                                                     value={reply}
-                                                    onChange={setReply}
-                                                    onSubmit={(body, mentions, picked) =>
-                                                        send(body, mentions, picked, message.id)
+                                                    onChange={(text) => {
+                                                        setReply(text);
+                                                        setRefusal(undefined);
+                                                    }}
+                                                    onSubmit={(body, mentions, picked, asks) =>
+                                                        send(body, mentions, picked, asks, message.id)
                                                     }
+                                                    assistant={asking}
+                                                    error={refusedUnder(message.id)}
                                                     onCancel={() => setReplyTo(null)}
                                                     label={t('discussions.composer.replying_to', {
                                                         name: message.author?.name ?? t('discussions.former_user'),
@@ -217,7 +302,7 @@ export function DiscussionSheet({ discussion, seenKey }: { discussion: Discussio
                     </ol>
                 )}
             </div>
-            <div className="border-t p-4">
+            <div ref={composer} className="border-t p-4">
                 <p role="status" className="mb-2 text-xs text-muted-foreground empty:hidden">
                     {status}
                 </p>
@@ -225,8 +310,13 @@ export function DiscussionSheet({ discussion, seenKey }: { discussion: Discussio
                     <DiscussionComposer
                         url={url}
                         value={draft}
-                        onChange={setDraft}
-                        onSubmit={(body, mentions, picked) => send(body, mentions, picked, null)}
+                        onChange={(text) => {
+                            setDraft(text);
+                            setRefusal(undefined);
+                        }}
+                        onSubmit={(body, mentions, picked, asks) => send(body, mentions, picked, asks, null)}
+                        assistant={asking}
+                        error={refusedUnder(null)}
                         label={t('discussions.composer.label')}
                         placeholder={t('discussions.composer.placeholder')}
                         submitLabel={t('discussions.composer.send')}
