@@ -629,6 +629,9 @@ func (pg *schemaPage) show(p *panel, r *web.Request) *web.Response {
 	if err := p.profileFactors(r, &props); err != nil {
 		return web.Fail(err)
 	}
+	if err := p.profileDevices(r, &props); err != nil {
+		return web.Fail(err)
+	}
 	if err := p.profileAccountDeletion(r, pg, &props); err != nil {
 		return web.Fail(err)
 	}

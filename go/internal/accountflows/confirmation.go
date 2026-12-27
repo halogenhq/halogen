@@ -53,7 +53,7 @@ func (a *Accounts) Scope(r *web.Request, next web.Next) *web.Response {
 	}
 	if r.HasSession() && auth.Check(r) {
 		scope.Recent = a.isRecent(r)
-		if user := a.users.Current(r); user != nil && !a.hasPassword(user) {
+		if user := a.users.Current(r); user != nil && !a.HasPassword(user) {
 			scope.Confirm = accounts.RequirePasswordConfirmation
 		}
 	}
@@ -84,7 +84,7 @@ func isFetch(r *web.Request) bool {
 // Confirmed returns ctx for a queued run of user, whose request confirmed
 // what its form asks.
 func (a *Accounts) Confirmed(ctx context.Context, user auth.Authenticatable) context.Context {
-	if a.hasPassword(user) {
+	if a.HasPassword(user) {
 		return ctx
 	}
 
@@ -99,11 +99,12 @@ func (a *Accounts) isRecent(r *web.Request) bool {
 	}
 	user := a.users.Current(r)
 
-	return user != nil && !a.hasPassword(user) && len(a.enabled(user)) == 0 && a.isWithinTimeout(r, accountsession.LoggedInKey)
+	return user != nil && !a.HasPassword(user) && len(a.enabled(user)) == 0 && a.isWithinTimeout(r, accountsession.LoggedInKey)
 }
 
-// A panel without a password login has users who have only the others.
-func (a *Accounts) hasPassword(user auth.Authenticatable) bool {
+// HasPassword reports whether user can confirm it's them with a password,
+// which nobody can on a panel without a password login.
+func (a *Accounts) HasPassword(user auth.Authenticatable) bool {
 	return !a.WithoutPasswordLogin && user.AuthPassword() != ""
 }
 
@@ -240,7 +241,7 @@ func (a *Accounts) showConfirmation(r *web.Request) *web.Response {
 	returns, _ := r.Session().Value[string](confirmationReturnKey)
 	user := a.users.Current(r)
 	props := schema.PasswordConfirmation{
-		HasPassword: a.hasPassword(user),
+		HasPassword: a.HasPassword(user),
 		URL:         urls.To(r, a.services.url("/confirm-password")), CancelURL: cmp.Or(returns, urls.To(r, a.services.Path)),
 		Providers: []schema.MultiFactorChallengeProvider{}, Provider: schema.Null[string](), ResendURL: schema.Null[string](),
 	}
@@ -353,7 +354,7 @@ func (a *Accounts) confirm(r *web.Request) *web.Response {
 		var err error
 		switch {
 		case field == "password":
-			valid = answer.Password != "" && a.hasPassword(user) && auth.CheckPassword(r, answer.Password)
+			valid = answer.Password != "" && a.HasPassword(user) && auth.CheckPassword(r, answer.Password)
 		case recovery != "":
 			valid, err = a.services.Factors.SpendRecoveryCode(r, user, recovery)
 		default:

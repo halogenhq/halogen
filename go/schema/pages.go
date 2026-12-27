@@ -459,6 +459,46 @@ type DashboardProps struct {
 	Keyed map[string]jsontext.Value `json:",embed"`
 }
 
+// Device is a session that the user is logged in with.
+type Device struct {
+	// Browser is the browser's name, such as `Firefox`, by the rules of
+	// `conformance/vectors/user-agents.json`. Absent when they name none.
+	Browser string `json:"browser,omitzero"`
+	// IPAddress is the address of the session's last request.
+	IPAddress string `json:"ipAddress,omitzero"`
+	// IsCurrent is whether the session is the one that asks.
+	IsCurrent bool `json:"isCurrent"`
+	// Kind is what the device is. Absent when its user agent doesn't say.
+	Kind DeviceKind `json:"kind,omitzero"`
+	// LastActiveAt is when the user last opened a page or saved something with it, as an RFC 3339
+	// instant. What a page loads by itself doesn't count.
+	LastActiveAt string `json:"lastActiveAt"`
+	// System is the operating system's name, such as `Windows`, by the same rules. Absent when they
+	// name none.
+	System string `json:"system,omitzero"`
+}
+
+// DeviceKind is a computer, or a phone or a tablet.
+type DeviceKind string
+
+// The values of DeviceKind.
+const (
+	DeviceKindDesktop DeviceKind = "desktop"
+	DeviceKindMobile  DeviceKind = "mobile"
+)
+
+// DevicesState is the profile's section of the devices that the user is logged in on.
+type DevicesState struct {
+	// Items is the devices, this one first and then the last active. At most 50. Absent when the panel
+	// can't tell them, such as when the sessions aren't in the database.
+	Items []Device `json:"items,omitzero"`
+	// LogoutURL is where a `DELETE` with the user's `password` logs out every device but this one.
+	// Absent for a user without a password.
+	LogoutURL string `json:"logoutUrl,omitzero"`
+	// More is how many devices `items` leaves out.
+	More int64 `json:"more,omitzero"`
+}
+
 // Discussion is what a record's View and edit pages, and a page with a discussion, tell its
 // Discussion button: where the discussion answers, and the newest message, which a new message
 // changes. In a panel that broadcasts, the prop is live on the context's channel, which carries the
@@ -795,6 +835,9 @@ type PagesShowProps struct {
 	// Breadcrumbs is a record page's breadcrumbs, its resource's list, its record and the page itself,
 	// or a cluster's page's, the cluster and the page.
 	Breadcrumbs []Breadcrumb `json:"breadcrumbs,omitzero"`
+	// Devices is the profile's section of the devices that the user is logged in on. Absent on another
+	// page, for a user who acts as another, and when the panel leaves it out.
+	Devices Nullable[DevicesState] `json:"devices,omitzero"`
 	// Discussion is the page's discussion, when it has one.
 	Discussion Nullable[Discussion] `json:"discussion,omitzero"`
 	// DownloadURLs is the signed URLs that download the files of the mounted data's `downloadable` fields,

@@ -415,6 +415,10 @@ func (e PasswordChanged) log(ctx context.Context) {
 	slog.InfoContext(ctx, "Panel password changed", "panel", e.Panel, "actor", e.Actor, "ip", e.IP)
 }
 
+func (e OtherDevicesLoggedOut) log(ctx context.Context) {
+	slog.InfoContext(ctx, "Panel other devices logged out", "panel", e.Panel, "actor", e.Actor, "ip", e.IP)
+}
+
 func (e AuthorizationDenied) log(ctx context.Context) {
 	attrs := []any{"panel", e.Panel, "actor", e.Actor, "origin", cmp.Or(string(e.Origin.Kind), "panel")}
 	if e.Origin.Client != "" {

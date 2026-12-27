@@ -251,6 +251,9 @@ func (p *panel) ownRoutes(route *routing.Router) {
 func (p *panel) passwordRoutes(route *routing.Router) {
 	if p.profile != nil && !p.accounts.WithoutPasswordLogin {
 		route.Put("/password", p.updatePassword)
+		if !p.withoutDevices {
+			route.Delete("/devices", p.logOutOtherDevices)
+		}
 	}
 }
 
@@ -263,10 +266,7 @@ type passwordUpdate struct {
 }
 
 func (p *panel) updatePassword(r *web.Request) *web.Response {
-	if _, err := rate.Attempt(r, currentPasswordKey(r), currentPasswordLimit); err != nil {
-		if tooMany, ok := errors.AsType[*rate.TooManyAttemptsError](err); ok {
-			p.throttledToast(r, tooMany)
-		}
+	if err := p.countPassword(r); err != nil {
 		return web.Fail(err)
 	}
 	var form passwordUpdate
@@ -294,6 +294,15 @@ func (p *panel) keepOtherUserTypes(r *web.Request) {
 	if registry.From(r).UserType(p.users.Type()) != "" {
 		r.Session().DestroyOtherSessions("")
 	}
+}
+
+func (p *panel) countPassword(r *web.Request) error {
+	_, err := rate.Attempt(r, currentPasswordKey(r), currentPasswordLimit)
+	if tooMany, ok := errors.AsType[*rate.TooManyAttemptsError](err); ok {
+		p.throttledToast(r, tooMany)
+	}
+
+	return err
 }
 
 func currentPasswordKey(ctx context.Context) string {

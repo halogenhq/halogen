@@ -104,6 +104,7 @@ type panel struct {
 	savedViews            SavedViewStore
 	pages                 []*schemaPage
 	profile               *schemaPage
+	withoutDevices        bool
 	accountDeletion       *accountDeletion
 	mfa                   *accounts.MultiFactorAuthentication
 	factors               *accountflows.MultiFactor

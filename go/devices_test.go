@@ -7,6 +7,7 @@ import (
 	"time"
 
 	laravel "go.laravel.com"
+	"go.laravel.com/eventtest"
 	"go.laravel.com/laraveltest"
 	"go.laravel.com/session"
 	"go.laravel.com/webtest"
@@ -114,17 +115,55 @@ func loggedInBrowser(t *testing.T, client *laraveltest.Client, panel, username s
 	return browser.WithoutRedirects()
 }
 
-func TestAPasswordChangeKeepsTheUserOfAnotherTypeWithTheID(t *testing.T) {
-	client := bootDevices(t, nil, true)
-	customer := loggedInBrowser(t, client, "shop", "bob")
+func TestEndingAUsersOtherSessionsKeepsTheUserOfAnotherTypeWithTheirID(t *testing.T) {
+	for name, end := range map[string]func(laptop *webtest.Client) *webtest.Response{
+		"the button": func(laptop *webtest.Client) *webtest.Response {
+			return laptop.From("/admin/profile").DeleteJSON("/admin/devices", map[string]any{"password": "password"})
+		},
+		"a changed password": func(laptop *webtest.Client) *webtest.Response {
+			return laptop.From("/admin/profile").PutJSON("/admin/password", map[string]any{
+				"current_password": "password", "password": "a-new-password", "password_confirmation": "a-new-password",
+			})
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			client := bootDevices(t, nil, true)
+			customer := loggedInBrowser(t, client, "shop", "bob")
+			phone := loggedInBrowser(t, client, "admin", "ada")
+			laptop := loggedInBrowser(t, client, "admin", "ada")
+
+			end(laptop).AssertRedirect("/admin/profile")
+
+			laptop.Get("/admin/profile").AssertOK()
+			phone.Get("/admin/profile").AssertRedirect("/admin/login")
+			customer.Get("/shop").AssertOK()
+		})
+	}
+}
+
+func TestADevicesLogoutTakesThePassword(t *testing.T) {
+	client := bootDevices(t, nil, false)
+	events := eventtest.New(client)
 	phone := loggedInBrowser(t, client, "admin", "ada")
 	laptop := loggedInBrowser(t, client, "admin", "ada")
 
-	laptop.From("/admin/profile").PutJSON("/admin/password", map[string]any{
-		"current_password": "password", "password": "a-new-password", "password_confirmation": "a-new-password",
-	}).AssertRedirect("/admin/profile")
+	// The store has no list of its sessions.
+	laptop.Get("/admin/profile").AssertOK().AssertProp("devices", map[string]any{"logoutUrl": "http://example.com/admin/devices"})
+	laptop.DeleteJSON("/admin/devices", nil).AssertInvalid("password")
+	laptop.DeleteJSON("/admin/devices", map[string]any{"password": "wrong"}).AssertInvalidMessage("password", "The password is incorrect.")
+	phone.Get("/admin/profile").AssertOK()
 
-	laptop.Get("/admin/profile").AssertOK()
+	laptop.From("/admin/profile").DeleteJSON("/admin/devices", map[string]any{"password": "password"}).AssertRedirect("/admin/profile")
 	phone.Get("/admin/profile").AssertRedirect("/admin/login")
-	customer.Get("/shop").AssertOK()
+	halogentest.AssertSecurityEvent(t, events, func(e halogen.OtherDevicesLoggedOut) bool {
+		return e.Panel == "/admin" && e.Actor == "1"
+	})
+}
+
+func TestAPanelLeavesOutTheDevices(t *testing.T) {
+	client := bootDevices(t, func(admin *halogen.Panel[colleague]) { admin.WithoutDevices() }, false)
+	laptop := loggedInBrowser(t, client, "admin", "ada")
+
+	laptop.Get("/admin/profile").AssertOK().AssertPropMissing("devices")
+	laptop.DeleteJSON("/admin/devices", map[string]any{"password": "password"}).AssertNotFound()
 }

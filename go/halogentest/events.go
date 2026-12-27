@@ -22,7 +22,7 @@ type SecurityEvent interface {
 	AccountEvent | AIEvent | halogen.LoginFailed | halogen.Lockout | halogen.LoggedIn | halogen.LoggedOut |
 		halogen.SecondFactorChanged | halogen.RecoveryCodesRegenerated | halogen.SecondFactorFailed |
 		halogen.PasswordResetRequested | halogen.PasswordReset | halogen.PasswordChanged |
-		halogen.AuthorizationDenied | halogen.ExportDownloaded | halogen.ImportStarted |
+		halogen.OtherDevicesLoggedOut | halogen.AuthorizationDenied | halogen.ExportDownloaded | halogen.ImportStarted |
 		halogen.ImportEnded
 }
 

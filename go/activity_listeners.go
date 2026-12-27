@@ -213,6 +213,9 @@ func (p *panel) listenForActivity(app *laravel.Registrar) {
 		laravel.Listen(func(ctx context.Context, e PasswordChanged) error {
 			return security(ctx, e.Panel, "", e.Actor, "password_changed", detail("ip", e.IP))
 		}),
+		laravel.Listen(func(ctx context.Context, e OtherDevicesLoggedOut) error {
+			return security(ctx, e.Panel, "", e.Actor, "other_devices_logged_out", detail("ip", e.IP))
+		}),
 		laravel.Listen(func(ctx context.Context, e SecondFactorChanged) error {
 			if e.Factor == passkeyFactor {
 				return security(ctx, e.Panel, "", e.Actor, turned(e.Enabled, "passkey_added", "passkey_removed"), detail("ip", e.IP))
