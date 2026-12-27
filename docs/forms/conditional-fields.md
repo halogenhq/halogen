@@ -217,6 +217,8 @@ A condition can't look something up in your database. For that, pass a function 
 
 Your function receives the form as it is on the screen. Read a field with :rust[`get`]:go[`Get`]:php[`get`] and change one with :rust[`set`]:go[`Set`]:php[`set`]. Nothing is saved until someone submits the form, and they may still change what you filled in.
 
+A function only runs when someone changes its own field. If your code sets a field that has a function too, that function doesn't run.
+
 Your function can only read the fields that the user may see, and only change those they may edit. It may also fill in a :rust[`read_only`]:go[`ReadOnly`]:php[`readOnly`] field, which shows the value and isn't saved. If someone changes the field again before the answer arrives, Halogen ignores the first answer.
 
 ### Choosing when the request is sent
@@ -322,7 +324,7 @@ Your closure runs once for each item. It receives the item, which has the method
 
 Only the fields that you set change. Everything else that your team typed stays as it is, even in the same item. If the user can't see or change a field of the items, setting it has no effect.
 
-Setting a field doesn't run the function of that field. You can't add or remove an item this way. To replace the whole list of a JSON column, use :rust[`set`]:go[`Set`]:php[`set`] with the column.
+Setting a field of an item runs neither the function of that field nor the one of the repeater. You can't add or remove an item this way. To replace the whole list of a JSON column, use :rust[`set`]:go[`Set`]:php[`set`] with the column.
 
 ### Filling a field in an action
 
