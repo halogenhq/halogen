@@ -147,7 +147,8 @@ it('keeps the files that exist', function () {
 
     ScratchTestCase::command('halogen:install', ['--renderer' => PlainRenderer::class])
         ->expectsOutputToContain('[app/Providers/AdminPanelProvider.php] exists, and stays as it is.')
-        ->expectsOutputToContain('Set [parseModelCastsMethod: true]')
+        ->expectsOutputToContain('set `parseModelCastsMethod: true`')
+        ->expectsOutputToContain('add `vendor/halogen/halogen/extension.neon` to its includes')
         ->assertSuccessful();
     expect(File::get(app_path('Providers/AdminPanelProvider.php')))->toBe('mine')
         ->and(File::exists(base_path('phpstan.neon')))->toBeFalse();
@@ -170,7 +171,7 @@ it('offers to install what PHPStan reads the columns with, and writes its settin
         ->assertSuccessful();
 
     $composer->shouldHaveReceived('requirePackages')->withArgs(fn (array $packages, bool $dev): bool => $packages === ['larastan/larastan'] && $dev)->once();
-    expect(File::get(base_path('phpstan.neon')))->toContain('parseModelCastsMethod: true');
+    expect(File::get(base_path('phpstan.neon')))->toContain('vendor/halogen/halogen/extension.neon', 'parseModelCastsMethod: true');
 });
 
 it('names the command that installs it to whoever declines, and where nobody answers', function () {
@@ -209,9 +210,14 @@ it('finds what PHPStan lacks on the machine of a developer alone', function () {
     expect($doctor(0))->not->toContain('PHPStan');
 
     app()->detectEnvironment(fn (): string => 'local');
-    expect($doctor(1))->toContain('PHPStan runs at level 4', 'parseModelCastsMethod: true', '2 problems found.')
+    expect($doctor(1))->toContain('PHPStan runs at level 4', 'parseModelCastsMethod: true', 'add `vendor/halogen/halogen/extension.neon` to its includes', '3 problems found.')
         ->and(Artisan::call('halogen:doctor'))->toBe(0);
     File::put(base_path('phpstan.neon'), "parameters:\n    level: max\n    parseModelCastsMethod: true\n");
+    expect($doctor(1))->toContain('extension.neon', '1 problem found.');
+    app(Composer::class)->modify(fn (array $composer): array => [...$composer, 'require-dev' => ['larastan/larastan' => '^3.0', 'phpstan/extension-installer' => '^1.4']]);
+    expect($doctor(0))->not->toContain('PHPStan');
+    app(Composer::class)->modify(fn (array $composer): array => [...$composer, 'require-dev' => ['larastan/larastan' => '^3.0']]);
+    File::put(base_path('phpstan.neon'), "includes:\n    - vendor/halogen/halogen/extension.neon\nparameters:\n    level: max\n    parseModelCastsMethod: true\n");
     expect($doctor(0))->not->toContain('PHPStan');
     withoutLarastan();
     expect($doctor(1))->toContain('composer require --dev larastan/larastan', '1 problem found.');

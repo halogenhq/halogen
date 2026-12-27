@@ -237,7 +237,6 @@ final class InstallCommand extends Command
         ]);
     }
 
-    // PHPStan reads the type of `$post->published` from the model's casts only with this setting.
     private function analysis(Filesystem $files, Analysis $analysis): void
     {
         if (! $analysis->isInstalled()) {
@@ -248,11 +247,10 @@ final class InstallCommand extends Command
                 return;
             }
         }
-        $configured = $analysis->configurations();
-        if ($configured === []) {
-            $this->write($files, $this->laravel->basePath('phpstan.neon'), InstalledVersions::isInstalled('phpstan/extension-installer') ? 'phpstan-installed' : 'phpstan');
-        } elseif (! array_any($configured, fn (string $path): bool => str_contains($files->get($path), 'parseModelCastsMethod'))) {
-            $this->components->warn('Set [parseModelCastsMethod: true] in PHPStan\'s parameters, so that it knows a column\'s type from the model\'s casts.');
+        if ($analysis->configurations() === []) {
+            $this->write($files, $this->laravel->basePath('phpstan.neon'), $analysis->findsExtensions() ? 'phpstan-installed' : 'phpstan');
+        } else {
+            array_map($this->components->warn(...), $analysis->problems());
         }
     }
 }
