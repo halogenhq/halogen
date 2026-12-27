@@ -1,6 +1,6 @@
 {
     "$schema": "../case.schema.json",
-    "description": "The newsletter desk sends one message to selected readers. The panel returns to the list with a background run notification.",
+    "description": "The newsletter desk sends one message to selected readers. The panel returns to the list, which follows the run.",
     "persona": "admin",
     "steps": [
         {
@@ -19,7 +19,10 @@
             "request": { "method": "GET", "path": "/admin/forge/subscribers", "inertia": true },
             "response": {
                 "status": 200, "component": "Halogen/Resources/Index",
-                "flash": { "toasts": [{ "title": "Email is running in the background", "status": "info", "$etc": true }], "$etc": true }
+                "props": {
+                    "queuedRuns": [{ "label": "Email", "records": 2, "isCancelled": false, "$etc": true }],
+                    "$etc": true
+                }
             }
         }
     ]

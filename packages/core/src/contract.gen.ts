@@ -17160,44 +17160,40 @@ export interface UserMenu {
     position?: UserMenuPosition;
 }
 /**
- * A run of a queued action or an import that the user started, as the pages show its progress.
+ * A queued action, an import or an export that the user started, as every page follows it until it ends.
  *
  * This interface was referenced by `HalogenContractV1Shared`'s JSON-Schema
  * via the `definition` "QueuedRun".
  */
 export interface QueuedRun {
     /**
-     * The URL that cancels it, with a `DELETE`.
+     * The URL that cancels it, with a `DELETE`. Absent once it ended or was cancelled, and for an export.
      */
-    cancelUrl: string;
+    cancelUrl?: string;
     /**
-     * The run's batch, or the import's ID.
+     * The run's ID, the same from its start to its end.
      */
     id: string;
     /**
-     * Whether the user cancelled it, or an import's run failed.
+     * Whether the user cancelled it. The job that runs still finishes before the run ends.
      */
     isCancelled: boolean;
     /**
-     * Whether every job of the run has run.
-     */
-    isFinished: boolean;
-    /**
-     * The action's label, such as "Unsubscribe", or the import's, such as "Import Subscribers".
+     * The action's label, such as "Unsubscribe", or the transfer's, such as "Import Subscribers".
      */
     label: string;
     /**
-     * How much of it has run, from 0 to 100.
+     * How it went, as the user's database notification says it. Absent while the run goes on.
      */
-    progress: number;
+    notification?: Notification;
+    /**
+     * How much of it has run, from 0 to 100. Absent where it has no parts to count, such as an action on no record.
+     */
+    progress?: number;
     /**
      * How many records or rows it runs on: 0 for an action on no record, whose title is its label alone.
      */
     records: number;
-    /**
-     * The URL that resumes an import whose run failed, with a `POST`, while its files are kept. Absent for any other run.
-     */
-    retryUrl?: string;
 }
 /**
  * The props that every page of the panel shares.
@@ -17241,8 +17237,8 @@ export interface SharedProps {
      */
     panel: Panel;
     /**
-     * The user's runs of queued actions that go on, with their progress, and those that finished
-     * since the last visit, once: only a user who ran one has them.
+     * The queued actions, imports and exports that the user started in this panel and tenant and that
+     * go on, and those that ended within the last minute.
      */
     queuedRuns?: QueuedRun[] | null;
     /**
