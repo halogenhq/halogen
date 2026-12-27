@@ -37,11 +37,12 @@ const KEPT = 50;
 // The runs whose toast the user closed, and those whose end this tab told, which a reload of the document keeps.
 type Told = Record<string, 'closed' | 'ended'>;
 
-function readTold(): Told {
+// Nothing in a tab that opens, which has no runs of its own to tell the end of.
+function readTold(): Told | null {
     try {
-        return (JSON.parse(sessionStorage.getItem(STORAGE) ?? '{}') as Told | null) ?? {};
+        return JSON.parse(sessionStorage.getItem(STORAGE) ?? 'null') as Told | null;
     } catch {
-        return {};
+        return null;
     }
 }
 
@@ -113,8 +114,13 @@ export function createQueuedRuns() {
 
     return {
         follow(next: QueuedRun[] | null | undefined, follower: Follower): void {
-            told ??= readTold();
             runs = next ?? [];
+            if (!told) {
+                told =
+                    readTold() ??
+                    Object.fromEntries(runs.filter((run) => !isGoing(run)).map(({ id }) => [id, 'ended']));
+                writeTold(told);
+            }
             listeners.forEach((listener) => listener());
             for (const id of going.keys()) {
                 if (runs.some((run) => run.id === id)) continue;

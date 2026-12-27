@@ -37,7 +37,7 @@ final class BackUpNow extends ResourceAction
         return $action->label(__('Back up now'))
             ->icon(Icon::DatabaseBackup)
             ->requiresConfirmation()
-            ->modalDescription(__('It backs up the databases and the files on the queue, and this page follows it.'))
+            ->modalDescription(__('The databases and the files are backed up in the background. You may leave this page.'))
             ->rateLimit(Limit::perHour(5))
             ->queue('backups')
             ->timeout($this->plugin->timeout)
@@ -55,7 +55,7 @@ final class BackUpNow extends ResourceAction
         $this->destinations->forget();
 
         return match ($code) {
-            BackupCommand::SUCCESS => ActionResult::success(__('The backup is made.')),
+            BackupCommand::SUCCESS => ActionResult::success(__('The backup finished.')),
             self::BUSY => ActionResult::notify(Notification::make(__('No backup was made: another one was running.'))->status(Status::Warning)),
             // The command reports its error, which may quote a disk's or a dump's.
             default => ActionResult::notify(Notification::make(__('The backup failed.'))->body(__('The log has the error.'))->status(Status::Danger)),

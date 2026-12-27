@@ -26,7 +26,7 @@ Call :rust[`queued`]:go[`Queued`]:php[`queued`] in the definition. For example, 
 
 ::include[../../php/examples/shop/docs/app/Queued/ArchiveSelected.php#actions/queued-actions/1]{meta='title="app/Admin/ArchiveSelected.php"'}
 
-When someone runs it, a toast says that the work has started. Its progress appears below the top bar, and a notification tells them how it ended.
+When someone runs it, a toast shows the progress. At the end, the same toast tells them how it went, and the bell keeps the message.
 
 You need two things for this:
 
@@ -137,11 +137,15 @@ A queued action sends the same [events](../reference/events.md) as one that runs
 
 ## Following and cancelling a run
 
-The person who started a run sees its progress on every page of the same panel and tenant. If you set up [broadcasting](../panels/realtime.md), the progress moves as each job ends. Otherwise the page asks every three seconds.
+The person who started a run keeps its toast on every page of the same panel and tenant. A selection that takes several jobs shows a percentage. A run with one job, such as a backup, says **Running in the background** instead.
 
-They may press **Cancel** to skip the jobs that haven't started. What has already been saved stays saved.
+The toast may be closed without stopping the run. The bell's panel lists each run that is still going, above the notifications.
 
-At the end, the page refreshes and the notification arrives. For a selection, it counts the records that went through, were refused, failed or weren't reached. If the action [handles the selection in one call](bulk-actions.md#handling-the-selection-in-one-call) and every record went through, it shows your handler's message instead.
+If you set up [broadcasting](../panels/realtime.md), the progress moves as each job ends. Otherwise the page asks every three seconds.
+
+They may press **Cancel**, in the toast or in the bell's panel, to skip the jobs that haven't started. What has already been saved stays saved.
+
+At the end, the page refreshes and the toast shows the notification. If something went wrong, it stays until they close it, even if they closed the toast before. For a selection, the notification counts the records that went through, were refused, failed or weren't reached. If the action [handles the selection in one call](bulk-actions.md#handling-the-selection-in-one-call) and every record went through, it shows your handler's message instead.
 
 ## Limiting how often an action runs [#rate-limits]
 

@@ -78,6 +78,7 @@ describe('a background run', () => {
 
     it('says how it went where it ended before a page showed it, and says it once in a tab', () => {
         const first = opened();
+        first.follow();
         first.follow(ended(finished));
         expect(first.toast).toHaveBeenCalledOnce();
         expect(reload).not.toHaveBeenCalled();
@@ -85,6 +86,13 @@ describe('a background run', () => {
         const reloaded = opened();
         reloaded.follow(ended(finished));
         expect(reloaded.toast).not.toHaveBeenCalled();
+    });
+
+    it('says nothing of one that ended before the tab opened', () => {
+        const { toast, follow } = opened();
+        follow(ended(finished));
+        follow(ended(finished), { ...ended(failed), id: 'b' });
+        expect(toast).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ id: 'run:b' }));
     });
 
     it('stays out of the way once its toast is closed, unless it fails', () => {
@@ -119,6 +127,7 @@ describe('a background run', () => {
     it('keeps an end that offers something until the user closes it, and follows an import tried again', () => {
         const { toast, follow } = opened();
         const actions = [{ name: 'retry', label: 'Try again', runUrl: '/admin/imports/retry/a' }];
+        follow();
         follow(ended({ ...failed, actions } as QueuedRun['notification']));
         expect(toast).toHaveBeenLastCalledWith(expect.objectContaining({ duration: 'persistent' }));
         follow(run());

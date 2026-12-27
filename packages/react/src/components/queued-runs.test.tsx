@@ -27,15 +27,24 @@ const run = (overrides: Partial<QueuedRun> = {}): QueuedRun => ({
 });
 const ended = run({ cancelUrl: undefined, notification: { status: 'success', title: 'Unsubscribe: done for 250' } });
 
-function App({ runs, broadcasting }: { runs: QueuedRun[]; broadcasting?: unknown }) {
-    page.props = { panel: { locale: 'en', catalogUrl: english, broadcasting }, queuedRuns: runs };
-    return (
-        <>
-            <QueuedRuns />
-            <RunningList />
-            <Toaster />
-        </>
-    );
+const App = () => (
+    <>
+        <QueuedRuns />
+        <RunningList />
+        <Toaster />
+    </>
+);
+
+function draw(runs: QueuedRun[], broadcasting?: unknown) {
+    const share = (next: QueuedRun[]) => {
+        page.props = { panel: { locale: 'en', catalogUrl: english, broadcasting }, queuedRuns: next };
+    };
+    share(runs);
+    const { rerender } = render(<App />);
+    return (next: QueuedRun[]) => {
+        share(next);
+        rerender(<App />);
+    };
 }
 
 beforeEach(() => {
@@ -61,12 +70,12 @@ const toastOf = async (title: string) => {
 
 describe('QueuedRuns', () => {
     it('follows a run in one toast to its end', async () => {
-        const { rerender } = render(<App runs={[run()]} />);
+        const reload = draw([run()]);
         const toast = await toastOf('Unsubscribe on 250 records');
         const progress = () => toast.getByRole('progressbar').getAttribute('aria-valuenow');
         expect(progress()).toBe('40');
 
-        rerender(<App runs={[run({ progress: 80 })]} />);
+        reload([run({ progress: 80 })]);
         expect(progress()).toBe('80');
 
         const remove = vi.spyOn(router, 'delete').mockImplementation(() => {});
@@ -74,7 +83,7 @@ describe('QueuedRuns', () => {
         expect(remove).toHaveBeenCalledOnce();
         expect(progress()).toBe('80');
 
-        rerender(<App runs={[ended]} />);
+        reload([ended]);
         const told = await toastOf('Unsubscribe: done for 250');
         expect(told.queryByRole('progressbar')).toBeNull();
         expect(toaster.toasts()).toHaveLength(1);
@@ -82,7 +91,7 @@ describe('QueuedRuns', () => {
 
     it('lists the runs that go on, each with its Cancel', () => {
         const remove = vi.spyOn(router, 'delete').mockImplementation(() => {});
-        render(<App runs={[run({ label: 'Back up now', records: 0, progress: undefined }), { ...ended, id: 'b' }]} />);
+        draw([run({ label: 'Back up now', records: 0, progress: undefined }), { ...ended, id: 'b' }]);
         const list = within(screen.getByRole('list', { name: 'Running in the background' }));
         expect(list.getAllByRole('listitem')).toHaveLength(1);
         expect(list.getByText('Back up now')).toBeTruthy();
@@ -93,13 +102,13 @@ describe('QueuedRuns', () => {
     });
 
     it('polls while a run goes on in a panel that does not broadcast', () => {
-        render(<App runs={[run()]} />);
+        draw([run()]);
         expect(poll.start).toHaveBeenCalled();
         cleanup();
         poll.start.mockClear();
-        render(<App runs={[run()]} broadcasting={{ key: 'app' }} />);
+        draw([run()], { key: 'app' });
         cleanup();
-        render(<App runs={[ended]} />);
+        draw([ended]);
         expect(poll.start).not.toHaveBeenCalled();
     });
 });
