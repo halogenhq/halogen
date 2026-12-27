@@ -35,7 +35,7 @@ final class DownloadFeeStatements extends BulkCollectionAction
     /** @param Collection<int, User> $records */
     public function handle(Collection $records): ActionResult
     {
-        $names = $records->pluck('name', 'id');
+        $names = $records->mapWithKeys(fn (User $writer): array => [$writer->id => $writer->name]);
         $posts = Post::query()->whereIn('user_id', $names->keys())->whereNotNull('fee')->orderBy('user_id')->latest()->latest('id');
         if ($posts->doesntExist()) {
             return ActionResult::danger(__('None of them has a post with a fee'));

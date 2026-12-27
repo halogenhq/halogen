@@ -33,7 +33,7 @@ final class Clippings extends BulkCollectionAction
             'fail' => throw new Fail('The printer is down.'),
             'none' => ActionResult::none(),
             'told' => ActionResult::danger('Nothing to print.'),
-            default => ActionResult::download(response()->streamDownload(fn () => print $records->pluck('title')->join(',').": {$input->url}", 'clippings.txt')),
+            default => ActionResult::download(response()->streamDownload(fn () => print $records->implode('title', ',').": {$input->url}", 'clippings.txt')),
         };
     }
 }

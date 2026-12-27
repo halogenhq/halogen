@@ -26,6 +26,6 @@ final class PrintIndex extends ResourceAction
     {
         return Post::query()->doesntExist()
             ? ActionResult::danger('The desk is empty.')
-            : ActionResult::download(response()->streamDownload(fn () => print Post::query()->pluck('title')->join(','), 'index.txt'));
+            : ActionResult::download(response()->streamDownload(fn () => print Post::query()->get()->implode('title', ','), 'index.txt'));
     }
 }

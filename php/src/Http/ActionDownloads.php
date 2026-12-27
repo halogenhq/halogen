@@ -41,7 +41,7 @@ final readonly class ActionDownloads
     {
         $token = Str::random(40);
         $tenant = $this->tenant->get();
-        $this->cache->put(self::key($token), $this->encrypter->encryptString(json_encode([...$pending, 'owner' => $this->owner($resource, $kind, $record)], JSON_THROW_ON_ERROR)), now()->addMinutes(self::MINUTES));
+        $this->cache->put(self::key($token), $this->encrypter->encryptString(json_encode(['owner' => $this->owner($resource, $kind, $record), 'pending' => $pending], JSON_THROW_ON_ERROR)), now()->addMinutes(self::MINUTES));
         $lens = $kind === ActionKind::Bulk ? $resource->lens() : null;
 
         return URL::temporarySignedRoute(
@@ -65,14 +65,14 @@ final readonly class ActionDownloads
         abort_unless($request->hasValidSignature(absolute: false), 403);
         $kept = $this->cache->get(self::key($token));
         abort_unless(is_string($kept), 404);
-        /** @var Pending&array{owner: string} $pending */
-        $pending = json_decode($this->encrypter->decryptString($kept), true, flags: JSON_THROW_ON_ERROR);
-        abort_unless($pending['owner'] === $this->owner($resource, $kind, $record), 404);
+        /** @var array{owner: string, pending: Pending} $download */
+        $download = json_decode($this->encrypter->decryptString($kept), true, flags: JSON_THROW_ON_ERROR);
+        abort_unless($download['owner'] === $this->owner($resource, $kind, $record), 404);
         // Of two visits at once, one alone adds it.
         abort_unless($this->cache->add(self::key($token).':claimed', true, now()->addMinutes(self::MINUTES)), 404);
         $this->cache->forget(self::key($token));
 
-        return $pending;
+        return $download['pending'];
     }
 
     /** @param \Halogen\Resource<Model> $resource */
