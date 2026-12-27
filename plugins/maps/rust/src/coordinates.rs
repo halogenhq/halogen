@@ -139,13 +139,12 @@ impl<M: 'static, V: 'static> Coordinates<M, V> {
                 center: self.center,
                 zoom: self.zoom,
                 labels: MapLabels {
-                    failed: "The map can't load. Type the coordinates instead.".into(),
                     pick: Some("Map: click to place the pin".into()),
                     keys: Some(
                         "The arrow keys move the map, plus and minus zoom it, and Enter places the pin in the middle."
                             .into(),
                     ),
-                    ..MapLabels::default()
+                    ..MapLabels::new("The map can't load. Type the coordinates instead.")
                 },
             },
         };
@@ -169,10 +168,7 @@ impl<M: 'static, V: 'static> Coordinates<M, V> {
                 tiles: PanelTiles,
                 center: self.center,
                 zoom: self.zoom,
-                labels: MapLabels {
-                    failed: "The map can't load.".into(),
-                    ..MapLabels::default()
-                },
+                labels: MapLabels::new("The map can't load."),
             },
         };
         let (latitude, longitude) = (self.latitude, self.longitude);
@@ -275,13 +271,13 @@ struct MapLabels {
     keys: Option<Label>,
 }
 
-impl Default for MapLabels {
-    fn default() -> Self {
+impl MapLabels {
+    fn new(failed: &str) -> Self {
         Self {
             map: "Map".into(),
             zoom_in: "Zoom in".into(),
             zoom_out: "Zoom out".into(),
-            failed: Label::default(),
+            failed: failed.into(),
             pick: None,
             keys: None,
         }
