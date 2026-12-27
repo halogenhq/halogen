@@ -53,13 +53,13 @@ pub trait DashboardLayoutStore<U>: Send + Sync + 'static {
 }
 
 /// A widget in a user's layout of a dashboard, in the order that the layout keeps.
-#[serde_with::skip_serializing_none]
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct PlacedWidget {
     /// The widget's name.
     pub name: String,
     /// The width that the user chose, or none for the widget's own.
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub column_span: Option<ColumnSpan>,
     /// Whether the user removed the widget.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
