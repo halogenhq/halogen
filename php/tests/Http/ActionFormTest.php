@@ -159,7 +159,7 @@ it('asks for the password of a download once, and keeps it nowhere', function ()
     $url = (string) $link->headers->get('X-Inertia-Location');
     $kept = Cache::get('halogen-download:'.hash('sha256', (string) preg_replace('~^.*/action-downloads/(\w+)\?.*$~', '$1', $url)));
     $values = json_decode(Crypt::decryptString(is_string($kept) ? $kept : ''), true);
-    expect(data_get($values, 'values'))->toBe(['url' => 'x']);
+    expect(data_get($values, 'pending.values'))->toBe(['url' => 'x']);
 
     expect(get($url)->assertOk()->streamedContent())->toBe('Rust in production: x');
 });
