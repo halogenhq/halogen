@@ -94,7 +94,7 @@
     const headsCard = $derived(embedded && isCard);
 </script>
 
-<div bind:this={element} class="@container/list flex min-w-0 flex-col gap-4" data-halogen-table="">
+<div bind:this={element} class={cn('@container/list flex min-w-0 flex-col', !isFlush && 'gap-4')} data-halogen-table="">
     {#if savedViews}
         <Suspense><SavedViewLayout views={savedViews} {url} {onLayout} /></Suspense>
     {/if}

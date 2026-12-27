@@ -124,7 +124,11 @@ export function ListFrame({
     // An embedded card's heading is in it, of a widget's size, on the line of its tabs where it has the room.
     const headsCard = embedded && isCard;
     return (
-        <div ref={ref} data-halogen-table="" className="@container/list flex min-w-0 flex-col gap-4">
+        <div
+            ref={ref}
+            data-halogen-table=""
+            className={cn('@container/list flex min-w-0 flex-col', !isFlush && 'gap-4')}
+        >
             {savedViews && (
                 <Suspense>
                     <SavedViewLayout views={savedViews} url={url} onLayout={onLayout} />
