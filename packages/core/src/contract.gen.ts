@@ -4180,6 +4180,10 @@ export type ErrorProps = SharedProps & {
      */
     denial?: ErrorDenial;
     /**
+     * What the page says in place of its status's words, which the panel writes for the user. Absent where those say enough.
+     */
+    description?: string;
+    /**
      * The failure.
      */
     error: PageError;

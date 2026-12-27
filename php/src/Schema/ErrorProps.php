@@ -13,5 +13,6 @@ final readonly class ErrorProps extends WireObject
         public SharedProps $sharedProps,
         public PageError $error,
         public ErrorDenial|Absent $denial = Absent::Property,
+        public string|Absent $description = Absent::Property,
     ) {}
 }

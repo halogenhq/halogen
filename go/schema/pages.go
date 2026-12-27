@@ -662,6 +662,9 @@ type ErrorProps struct {
 	// Denial is what a refused page of a resource asked, for the developer: only on a `403`, and only while the
 	// application runs in its framework's debug mode. Absent everywhere else.
 	Denial *ErrorDenial `json:"denial,omitzero"`
+	// Description is what the page says in place of its status's words, which the panel writes for the user. Absent
+	// where those say enough.
+	Description *string `json:"description,omitzero"`
 	// Error is the failure.
 	Error PageError `json:"error"`
 }
