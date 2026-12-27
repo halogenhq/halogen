@@ -1,0 +1,3 @@
+kind: Fixed
+body: '**Rust and Go:** The windows of `table_select` (`TableSelect` in Go) and of the Attach action show the columns that load their values for a page of records at once, such as the thumbnails of the Media library plugin.'
+time: 2026-12-27T17:24:00.000000+07:00

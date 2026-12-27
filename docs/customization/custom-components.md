@@ -135,6 +135,26 @@ You may fill in the field on the create page using the :rust[`default`]:go[`Defa
 
 ::include[../../php/examples/shop/docs/customization/custom-components.php#extending/custom-components/default]{meta='title="app/Admin/ProductResource.php"'}
 
+### Sending data that depends on the user
+
+You may choose the data for each user :rust[in a closure, using the `props_with` method. `halogen::user` returns the user who opens the form]:go[in a function, using the `PropsFunc` method. `auth.User` returns the user who opens the form]:php[in `props` itself, since Halogen builds the form on each request. The form is also built at startup, when there is no user yet]. Here one press moves more units for an admin:
+
+::include[../../rust/examples/shop/docs/extending/src/custom_components.rs#extending/custom-components/user-props]{meta='title="src/admin/resources/products.rs"'}
+
+::include[../../go/examples/shop/docs/extending/custom-components/admin/stock_user.go#extending/custom-components/user-props]{meta='title="admin/products.go"'}
+
+::include[../../php/examples/shop/docs/customization/custom-components.php#extending/custom-components/user-props]{meta='title="app/Admin/ProductResource.php"'}
+
+:::rust
+Halogen uses the data of `new` where there is no user, such as in the panel's startup check.
+:::
+
+:::go
+Halogen uses the data of `Props` where there is no user, such as in the panel's startup check.
+:::
+
+The data only changes what the browser shows. If the user must not do something, check it again on the server.
+
 ## Drawing the field [#draw]
 
 The command also creates a JSON Schema that describes the props and the value. Keep it the same as the server half:
@@ -317,7 +337,7 @@ An entry receives `props`, `component` and `value`, with the type `CustomEntryPr
 Your component may also show a value that no database column has, such as one made of two columns. Give :rust[`CustomColumn::computed` or `CustomEntry::computed`]:go[`table.NewComputedCustomColumn` or `entries.NewComputedCustomEntry`]:php[`CustomColumn::computed` or `CustomEntry::computed`] a name and a function that returns the value from the record. A list can't sort or search by such a column until you name database columns in :rust[`sortable_by` and `searchable_by`]:go[`SortableBy` and `SearchableBy`]:php[`sortableBy` and `searchableBy`].
 
 :::go
-Your component's data may depend on the request. Give `PropsFunc` a function in place of `Props`: it receives the request's context, and Halogen calls it for each page.
+Your component's data may also [depend on the user](#sending-data-that-depends-on-the-user), using the same `PropsFunc` method.
 :::
 
 ## Drawing a filter
@@ -434,10 +454,10 @@ Return the old and the new value in a `Change`. The last argument of `save` and 
 |---|---|---|---|
 | The name of the field, for an error | `field()` | `Field` | `$save->field`, `$check->field` |
 | Whether the record is new | `created()` in `save`, `creates()` in `check` | `Created` in `Save`, `Creates` in `Check` | `$save->created`, `$check->creates` |
-| The user | `user::<User>()` | `auth.User[models.User](ctx)` | `Auth::user()` |
+| The user | `user::<User>()`, in `load` and `search` too | `auth.User[models.User](ctx)` | `Auth::user()` |
 | The language of the page | `locale()`, in `load` too | `i18n.Locale(ctx)` | `app()->getLocale()` |
 
-:rust[`user` returns `None` if the panel's users have another type.]
+:rust[`user` returns `None` if the panel's users have another type. In `load`, `search` and `labels`, it also returns `None` outside a request, such as in a job.]
 
 ### Showing the value in a table
 
@@ -499,7 +519,19 @@ If there are too many options to send at once, let the component search for them
 
 ::include[../../php/examples/shop/docs/app/RelatedValues/TagSlugs.php#extending/custom-components/related-search]{meta='title="app/Admin/TagSlugs.php"'}
 
-In your component, `options.search(text)` returns the options that match. `options.labels(values)` returns the labels of the values that are already saved, for up to 50 values at a time.
+In your component, `options.search(text)` returns the options that match. `options.labels(values)` returns the options of the values that are already saved, for up to 50 values at a time.
+
+:::rust
+Each option has a value and a label. Add a line of text with `description`, and an image with `image`, which takes its URL. To know who searches, call `read.user::<User>()`.
+:::
+
+:::go
+Each option has a value and a label. Add a line of text in its `Description` field, and the URL of an image in its `Image` field.
+:::
+
+:::php
+An option is a label by its value. To add a line of text or an image, return `Option::make($value, $label)` with its `description` or `image` method. To leave out what the user may not see, ask `CurrentPanel::allows('view', $tag)`, which checks your policy as the panel does.
+:::
 
 ### Uploading files
 
@@ -578,7 +610,8 @@ A custom field, column or entry also has the methods of every [field](../forms/f
 | Layout's place | `column_span`, `column_span_full`, `column_start`, `column_order` | `ColumnSpan`, `ColumnSpanFull`, `ColumnStart`, `ColumnOrder` | `columnSpan`, `columnSpanFull`, `columnStart`, `columnOrder` | Set its width and position in the grid. |
 | Computed value | `CustomColumn::computed`, `CustomEntry::computed` | `table.NewComputedCustomColumn`, `entries.NewComputedCustomEntry` | `CustomColumn::computed`, `CustomEntry::computed` | Show what a function returns for a record. |
 | Computed column's list | `sortable_by`, `searchable_by` | `SortableBy`, `SearchableBy` | `sortableBy`, `searchableBy` | Sort and search by database columns. |
-| Data | `Props`, set in `new` | `Props`, `PropsFunc` | `props` | Send data to the component. |
+| Data | `Props`, set in `new` | `Props` | `props` | Send data to the component. |
+| Data for the user | `props_with`, on a field | `PropsFunc` | `props` | Choose the data on each request. |
 | Default | `default` | `Default` | `default` | Fill the field in on the create page. |
 | Filter query | `query_with` | `QueryFunc` | `queryUsing` | Narrow the query with the chosen value. |
 | Filter labels | `indicators_with` | `IndicatorsFunc` | `indicatorsUsing` | Show what the filter keeps. |
@@ -599,7 +632,7 @@ These belong to a value that you [store in another table](#storing-a-value-in-an
 | Load and save | `load`, `save` | `Load`, `Save` | `cast`, `load`, `save` | Read and write your table. |
 | Validation | `check` | `RelatedChecker` | `check` | Refuse a value. |
 | Version | `version` | `RelatedVersioner` | `version` | Decide when two values are the same. |
-| Search | `SEARCHES`, `search`, `labels` | `RelatedSearcher` | `SearchesOptions` | Send options to the component. |
+| Search | `SEARCHES`, `search`, `labels`, `RelatedOption` | `RelatedSearcher` | `SearchesOptions`, `Option` | Send options to the component. |
 | Uploads | `uploads`, with `FileRules` | `Uploads`, with `form.NewFileRules` | `uploads`, with `FileRules::make` | Accept files. |
 | Request | `Check`, `Save` and `Read` | `Check` and `Save` | `Check` and `Save` | Read the field, the user and the language. |
 | Change | `Change::new` | `form.Change` | `Change` | Report the old and new value to the activity log. |

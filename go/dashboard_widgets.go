@@ -61,6 +61,7 @@ func (r *resource) bootWidgets() []error {
 	r.widgets.boundHeader, problems = bindWidgets(r.widgets.header, target, "header widget")
 	footer, more := bindWidgets(r.widgets.footer, target, "footer widget")
 	r.widgets.boundFooter, problems = footer, append(problems, more...)
+	problems = append(problems, hiddenByDefaultProblems(slices.Concat(r.widgets.boundHeader, footer), "a dashboard")...)
 	for _, above := range r.widgets.boundHeader {
 		for _, below := range r.widgets.boundFooter {
 			if above.Type != below.Type {

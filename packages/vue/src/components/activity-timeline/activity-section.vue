@@ -16,7 +16,7 @@ const t = useTranslator();
 <template>
     <Section :title="t('activity.heading')">
         <template v-if="url" #actions>
-            <Button variant="link" size="sm">
+            <Button variant="link" size="sm" class="-me-1.75">
                 <template #render="{ props, children }">
                     <Link :href="url" v-bind="props"><component :is="children" /></Link>
                 </template>

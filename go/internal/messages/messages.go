@@ -400,10 +400,20 @@ func (l Labels) In(ctx context.Context) map[string]string {
 // read at boot: each i18n.Label in them as its message in en, with its
 // :name placeholders for the component to fill. When they hold a label, it
 // also returns the function that encodes them in the locale of a request.
-// What a [PropsFunc] computes is null at boot, as a render hook's is.
-func Props(props any) (jsontext.Value, func(ctx context.Context) (jsontext.Value, error), error) {
-	if compute, ok := props.(PropsFunc); ok {
-		return jsontext.Value("null"), func(ctx context.Context) (jsontext.Value, error) {
+// What compute returns, unless it is nil, takes the place of props in a
+// request. At boot, computed props without props beside them are null, as a
+// render hook's are.
+func Props(props any, compute func(ctx context.Context) (any, error)) (jsontext.Value, func(ctx context.Context) (jsontext.Value, error), error) {
+	if compute != nil {
+		encoded := jsontext.Value("null")
+		if props != nil {
+			var err error
+			if encoded, err = encodeProps(context.Background(), props, nil); err != nil {
+				return nil, nil, err
+			}
+		}
+
+		return encoded, func(ctx context.Context) (jsontext.Value, error) {
 			computed, err := compute(ctx)
 			if err != nil {
 				return nil, err
@@ -420,9 +430,6 @@ func Props(props any) (jsontext.Value, func(ctx context.Context) (jsontext.Value
 
 	return encoded, func(ctx context.Context) (jsontext.Value, error) { return encodeProps(ctx, props, nil) }, nil
 }
-
-// PropsFunc computes a host component's props for the request on ctx.
-type PropsFunc func(ctx context.Context) (any, error)
 
 // PropsIn encodes props as they read in the locale of ctx, each i18n.Label
 // in them as its message there, with its :name placeholders for the

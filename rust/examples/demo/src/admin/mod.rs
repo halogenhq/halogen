@@ -43,8 +43,8 @@ use self::pages::{EditPublicationProfilePage, PurgeCache, RegisterPublicationPag
 use self::resources::{PostResource, Shelf};
 use self::widgets::{NextMeetupData, PostsPerWeek, WriterFees};
 use crate::models::{
-    AccessToken, ActivityEntry, CollaborationDraft, Conversation, DatabaseNotification, DiscussionMessage, Issue,
-    OauthClient, PostPolicy, Publication, SavedView, Screen, User,
+    AccessToken, ActivityEntry, CollaborationDraft, Conversation, DashboardLayout, DatabaseNotification,
+    DiscussionMessage, Issue, OauthClient, PostPolicy, Publication, SavedView, Screen, User,
 };
 use crate::policies::{AdminPolicy, PortalPolicy};
 use crate::renderer::ForgeRenderer;
@@ -192,6 +192,10 @@ pub fn panel() -> Panel<User> {
         .broadcasting()
         // Moderators keep their sweeps of the comments, and editors share their slices of the posts with the newsroom.
         .saved_views::<SavedView>()
+        // Each of the staff arranges the home and the audience's desk for their own morning.
+        .dashboard_layouts::<DashboardLayout>()
+        // The posts list shows it already, so whoever wants it in the morning too adds it.
+        .widget_with::<PostsPerWeek>(|widget| widget.hidden_by_default())
         // The writer and the editor of a post in review write its article together, in a draft that reaches the post only
         // when one of them saves; a draft that nobody touched for a month goes with the schedule's `halogen:prune`.
         .collaboration_drafts::<CollaborationDraft>()

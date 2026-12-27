@@ -24,7 +24,7 @@
 <div class="flex min-h-8 items-center gap-2">
     <div class="me-auto">{@render children()}</div>
     {#if Object.keys(values).length > 0}
-        <Button class="text-destructive" variant="link" size="sm" onclick={onReset}>
+        <Button class="text-destructive last:-me-2.75" variant="link" size="sm" onclick={onReset}>
             {t('table.filters.reset')}
         </Button>
     {/if}

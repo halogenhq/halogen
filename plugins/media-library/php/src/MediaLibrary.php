@@ -36,6 +36,8 @@ final class MediaLibrary implements Plugin
 
     private bool $isAcrossTenants = false;
 
+    private bool $hasTenants = false;
+
     public static function make(): self
     {
         return new self;
@@ -80,7 +82,10 @@ final class MediaLibrary implements Plugin
         return $this;
     }
 
-    /** Lets the Media page of a panel with tenants list every tenant's media, for the application's own staff. */
+    /**
+     * Lets the Media page of a panel with tenants list every tenant's media, and a field with `existingMedia()` offer them, for
+     * the application's own staff.
+     */
     public function acrossTenants(): self
     {
         $this->isAcrossTenants = true;
@@ -110,8 +115,15 @@ final class MediaLibrary implements Plugin
         }
     }
 
+    /** @internal Whether a field may offer the media of other records, whose tenant Spatie's table doesn't say. */
+    public function sharesMedia(): bool
+    {
+        return ! $this->hasTenants || $this->isAcrossTenants;
+    }
+
     private function boot(PanelInfo $panel): void
     {
+        $this->hasTenants = $panel->tenant !== null;
         if ($panel->tenant !== null && $this->hasMediaPage && ! $this->isAcrossTenants) {
             throw new LogicException("The [media-library] plugin of the [{$panel->id}] panel: the panel has tenants, and Spatie's table says of no media whose it is, so the Media page lists every tenant's. Call acrossTenants() where whoever opens it may see them all, or withoutMediaPage().");
         }

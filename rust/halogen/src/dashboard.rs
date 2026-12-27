@@ -11,6 +11,7 @@ use crate::action::form_action::form_actions_problem;
 use crate::action::{Input, PageActions};
 use crate::activity_log::timeline::RunLabel;
 use crate::cluster::ClusterInfo;
+use crate::dashboard_layouts::{PlacedWidget, arrange};
 use crate::form::options::{
     FieldOptions, OptionsQuery, form_option_labels, form_options, related_models, related_resources, unserved_choice,
 };
@@ -25,7 +26,7 @@ use crate::page::{AnyPage, Navigation, PanelPage, navigation};
 use crate::panel::{AbilityList, AnyPanel};
 use crate::resource::BoxFuture;
 use crate::schema::{self, Columns, Version};
-use crate::widgets::{Location, WidgetConfiguration, Widgets, filters, props};
+use crate::widgets::{Location, WidgetConfiguration, Widgets, filters, hidden_by_default_problems, prop_name, props};
 use crate::{PanelId, PolicyAbility};
 
 /// A dashboard: widgets in a grid, which read the dashboard's filters, under the panel's layout, with
@@ -99,6 +100,11 @@ pub trait Dashboard: PanelPage {
     /// rather than above the widgets.
     const HAS_FILTERS_IN_MODAL: bool = false;
 
+    /// Whether the users arrange the dashboard's widgets, in a panel with
+    /// [`dashboard_layouts`](crate::Panel::dashboard_layouts). `false` shows it to everyone as it is
+    /// declared.
+    const HAS_LAYOUTS: bool = true;
+
     /// Whether `user` may open the dashboard, usually through a policy method: everyone whom the panel
     /// lets in, unless implemented. A user it denies neither sees its item nor may open it, which is
     /// a `403` with the denial's message.
@@ -147,6 +153,10 @@ pub(crate) trait AnyDashboard<U>: Send + Sync + 'static {
 
     fn panel_widget_problems(&self, widgets: &[WidgetConfiguration<U>]) -> Vec<String>;
 
+    fn layout_problems(&self, panel: &AnyPanel<U>) -> Vec<String>;
+
+    fn layout_routes(&self, route: &mut Router);
+
     fn options<'a>(
         &'a self,
         panel: &'a AnyPanel<U>,
@@ -159,6 +169,7 @@ pub(crate) trait AnyDashboard<U>: Send + Sync + 'static {
 pub(crate) struct RegisteredDashboard<D: Dashboard> {
     path: String,
     routes: fn(&Self, &mut Router),
+    layout_routes: fn(&Self, &mut Router),
     filters: FormSpec,
     widgets: Vec<WidgetConfiguration<D::User, D::Filters>>,
     without: Vec<&'static str>,
@@ -175,6 +186,7 @@ impl<D: Dashboard> RegisteredDashboard<D> {
         Self {
             path,
             routes: Self::add_routes::<I>,
+            layout_routes: Self::add_layout_routes::<I>,
             filters: D::filters(Form::new()).into(),
             widgets,
             without,
@@ -248,7 +260,59 @@ impl<D: Dashboard> RegisteredDashboard<D> {
             filters_in_modal: D::HAS_FILTERS_IN_MODAL,
             header_actions: self.actions.to_schema(),
             widgets: Vec::new(),
+            layout: None,
         }
+    }
+
+    // The path below the panel, by which a layout is kept.
+    pub(crate) fn path(&self) -> &str {
+        &self.path
+    }
+
+    fn added_widgets<'a>(
+        &'a self,
+        panel: &'a AnyPanel<D::User>,
+    ) -> impl Iterator<Item = &'a WidgetConfiguration<D::User>> {
+        panel
+            .widgets
+            .iter()
+            .filter(move |widget| Self::is_home() && self.shows_panel_widget(widget))
+    }
+
+    // Every widget that the dashboard shows or offers, whoever may see it.
+    pub(crate) fn declared_layout(&self, panel: &AnyPanel<D::User>) -> Vec<PlacedWidget> {
+        let own = self
+            .widgets
+            .iter()
+            .map(|widget| (widget.name(), widget.is_hidden_by_default()));
+        let added = self
+            .added_widgets(panel)
+            .map(|widget| (widget.name(), widget.is_hidden_by_default()));
+        own.chain(added)
+            .map(|(name, hidden)| PlacedWidget {
+                hidden,
+                ..PlacedWidget::new(name)
+            })
+            .collect()
+    }
+
+    pub(crate) async fn denied_widgets<'a>(
+        &'a self,
+        panel: &'a AnyPanel<D::User>,
+        user: &D::User,
+    ) -> laravel::Result<Vec<&'a str>> {
+        let mut denied = Vec::new();
+        for widget in &self.widgets {
+            if !widget.can_view(panel, user).await? {
+                denied.push(widget.name());
+            }
+        }
+        for widget in self.added_widgets(panel) {
+            if !widget.can_view(panel, user).await? {
+                denied.push(widget.name());
+            }
+        }
+        Ok(denied)
     }
 
     fn shows_panel_widget(&self, widget: &WidgetConfiguration<D::User>) -> bool {
@@ -290,12 +354,7 @@ impl<D: Dashboard> AnyDashboard<D::User> for RegisteredDashboard<D> {
             )
             .await?;
             if Self::is_home() {
-                let added: Vec<WidgetConfiguration<D::User>> = panel
-                    .widgets
-                    .iter()
-                    .filter(|widget| self.shows_panel_widget(widget))
-                    .cloned()
-                    .collect();
+                let added: Vec<WidgetConfiguration<D::User>> = self.added_widgets(panel).cloned().collect();
                 let (schemas, data) =
                     crate::widgets::props(panel, user, &added, Arc::new(()), (Location::Dashboard, None), request)
                         .await?;
@@ -304,6 +363,15 @@ impl<D: Dashboard> AnyDashboard<D::User> for RegisteredDashboard<D> {
             }
             let mut schema = self.schema();
             schema.url = format!("{}{}", panel.base_path(), page_path(&self.path));
+            if let Some(store) = panel.features.dashboard_layouts.as_deref().filter(|_| D::HAS_LAYOUTS) {
+                let stored = store.layout(user, &panel.user_rows_scope(), &self.path).await?;
+                let url = format!("{}/layout", schema.url);
+                let (shown, layout) = arrange(&self.declared_layout(panel), stored.as_deref(), &widgets, url);
+                let offered: Vec<String> = layout.hidden.iter().map(|widget| prop_name(&widget.name)).collect();
+                props = props.into_iter().filter(|(name, _)| !offered.contains(name)).collect();
+                widgets = shown;
+                schema.layout = Some(layout);
+            }
             if schema.title.is_empty() {
                 schema.title = panel.trans("pages.dashboard.title", &[]);
             }
@@ -367,6 +435,23 @@ impl<D: Dashboard> AnyDashboard<D::User> for RegisteredDashboard<D> {
             }
         }
         problems
+    }
+
+    fn layout_problems(&self, panel: &AnyPanel<D::User>) -> Vec<String> {
+        const PLACE: &str = "a dashboard with layouts, in a panel with `dashboard_layouts`";
+        if D::HAS_LAYOUTS && panel.features.dashboard_layouts.is_some() {
+            return Vec::new();
+        }
+        let name = crate::boot::short_name::<D>();
+        let mut problems = hidden_by_default_problems(name, &self.widgets, PLACE);
+        problems.extend(hidden_by_default_problems(name, self.added_widgets(panel), PLACE));
+        problems
+    }
+
+    fn layout_routes(&self, route: &mut Router) {
+        if D::HAS_LAYOUTS {
+            (self.layout_routes)(self, route);
+        }
     }
 
     fn options<'a>(
@@ -492,6 +577,10 @@ impl<D: Dashboard> AnyPage<D::User> for RegisteredDashboard<D> {
         D::CLUSTER
     }
 
+    fn as_dashboard(&self) -> Option<&dyn AnyDashboard<D::User>> {
+        Some(self)
+    }
+
     fn routes(&self, route: &mut Router) {
         (self.routes)(self, route);
     }
@@ -500,6 +589,10 @@ impl<D: Dashboard> AnyPage<D::User> for RegisteredDashboard<D> {
 impl<D: Dashboard> RegisteredDashboard<D> {
     fn add_routes<I: PanelId>(&self, route: &mut Router) {
         crate::http::routes::dashboard_routes::<D, I>(route, &page_path(&self.path), Self::is_home());
+    }
+
+    fn add_layout_routes<I: PanelId>(&self, route: &mut Router) {
+        crate::http::routes::dashboard_layout_routes::<D, I>(route, &page_path(&self.path));
     }
 }
 

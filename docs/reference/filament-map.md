@@ -400,5 +400,5 @@ These features of Halogen have no row above. Each has a page or a section of its
 | Notice that someone else saved first | [Stale saves](../resources/editing-records.md#stale-saves) |
 | Test every page of a resource at once | [Smoke tests](../testing/index.md#smoke-tests), with :rust[`assert_resource_smoke` and `assert_schema_snapshot`]:go[`AssertResourceSmoke` and `AssertSchemaSnapshot`]:php[`assertWorks` and `assertSchemaSnapshot`] |
 | Test that stores can't see each other | :rust[`assert_tenant_isolation`]:go[`AssertTenantIsolation`]:php[`assertTenantIsolation`], in [tests with tenants](../testing/actions-and-accounts.md#tenancy) |
-| Work together | [Saved views](../tables/tabs-and-saved-views.md#saved-views), the [activity log](../resources/activity-log.md) and [discussions](../panels/collaboration.md#discussions) |
+| Work together | [Saved views](../tables/tabs-and-saved-views.md#saved-views), [dashboards that each user arranges](../widgets/dashboards.md#layouts), the [activity log](../resources/activity-log.md) and [discussions](../panels/collaboration.md#discussions) |
 | Let AI clients and scripts in | The [MCP server](../ai-and-api/mcp-server.md) and the [HTTP API](../ai-and-api/http-api.md) |

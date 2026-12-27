@@ -52,6 +52,15 @@ impl<U> AnyPanel<U> {
         }
     }
 
+    // Where the rows of one user's saved views and dashboard layouts are, which each tenant keeps apart.
+    pub(crate) fn user_rows_scope(&self) -> String {
+        let place = self.rows_place();
+        match tenancy::current_key().filter(|_| self.tenancy.is_enabled()) {
+            Some(key) => format!("{}/{key}", place.key()),
+            None => place.key().to_owned(),
+        }
+    }
+
     pub(crate) fn loaded_modules(&self) -> impl Iterator<Item = &AssetModule> {
         let renderer = self.renderer.map(|renderer| renderer.id());
         self.assets.modules.iter().filter(move |module| {

@@ -57,6 +57,8 @@ export function TextEntryContent({
     });
     const type = cn(
         TEXT_SIZES[component.size ?? 'sm'],
+        // On the baseline of the values beside it.
+        component.size === 'xs' && 'leading-5',
         component.weight && FONT_WEIGHTS[component.weight],
         component.fontFamily && FONT_FAMILIES[component.fontFamily],
     );
@@ -156,7 +158,13 @@ export function TextEntryContent({
                 {after && icon}
             </div>
             {hidden > 0 && component.expandableLimitedList && (
-                <Button variant="link" size="xs" aria-expanded={expanded} onClick={() => setExpanded(!expanded)}>
+                <Button
+                    variant="link"
+                    size="xs"
+                    className="-mx-px px-0"
+                    aria-expanded={expanded}
+                    onClick={() => setExpanded(!expanded)}
+                >
                     {expanded ? t('table.list.show_less') : t('table.list.show_more', { count: hidden })}
                 </Button>
             )}
@@ -176,6 +184,7 @@ export function CopyButton({ label, value }: { label: string; value: unknown }) 
         <Button
             variant="ghost"
             size="icon-xs"
+            className="-my-0.5"
             aria-label={t('table.copy', { label })}
             onClick={() => copyText(text, t)}
         >

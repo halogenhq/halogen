@@ -32,7 +32,7 @@ final class AdminPanelProvider extends PanelProvider
             ->databaseNotifications()
             ->accessTokens()
             ->mcp(Mcp::make())
-            ->resources([MeetupResource::class])
+            ->resources([MeetupResource::class, TalkResource::class])
             ->plugins([MediaLibrary::make()->preview('thumb')->navigationGroup('Content')]);
     }
 }

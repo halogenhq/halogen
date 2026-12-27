@@ -99,6 +99,17 @@ it('keeps the views of a list, and writes the migration of their table once', fu
         ->and(File::glob(database_path('migrations/*_create_saved_views_table.php')))->toHaveCount(1);
 });
 
+it('keeps how each user arranges the dashboards, and writes the migration of their table once', function () {
+    ScratchTestCase::command('halogen:install', ['--renderer' => PlainRenderer::class, '--dashboard-layouts' => true])
+        ->expectsOutputToContain('The migration of the [dashboard_layouts] table created.')
+        ->expectsOutputToContain('1. php artisan migrate')
+        ->assertSuccessful();
+    ScratchTestCase::command('halogen:install', ['panel' => 'desk', '--renderer' => PlainRenderer::class, '--dashboard-layouts' => true])->expectsOutputToContain('has a migration, which stays as it is')->assertSuccessful();
+
+    expect(File::get(app_path('Providers/AdminPanelProvider.php')))->toContain("->accessFor('open-admin')\n            ->dashboardLayouts()\n            ->discover(")
+        ->and(File::glob(database_path('migrations/*_create_dashboard_layouts_table.php')))->toHaveCount(1);
+});
+
 it('publishes the tables of the activity log, the discussions and the drafts', function () {
     ScratchTestCase::command('halogen:install', ['--renderer' => PlainRenderer::class, '--activity-log' => true, '--discussions' => true, '--collaboration' => true])
         ->expectsOutputToContain('The migrations for --activity-log published.')

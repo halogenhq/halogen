@@ -28,8 +28,8 @@ import (
 // the user picks, and the test that it boots, each once, and with the storage flags each
 // store of the panel's that keeps its rows in the application's database,
 // with its table's migration: the users' notifications (--notifications),
-// their saved views of the lists (--saved-views), the activity log
-// (--activity-log), the discussions of records and pages (--discussions),
+// their saved views of the lists (--saved-views), how they arrange the
+// dashboards (--dashboard-layouts), the activity log (--activity-log), the discussions of records and pages (--discussions),
 // the collaborative fields' drafts (--collaboration), the personal access
 // tokens and the OAuth server with which AI clients act as the users (--ai),
 // the assistant's conversations (--assistant), and the tables that run the
@@ -105,6 +105,13 @@ var stores = []store{
 		doc:   "keeps the views that users save of the panel's lists in the\n// saved_views table.",
 		table: "saved_views", function: "createSavedViewsTable", migration: "saved_views_migration.go.stub",
 		setter: ".SavedViews(SavedViews)",
+	},
+	{
+		flag: "dashboard-layouts", usage: "Keep how each user arranges the dashboards in the database",
+		file: "dashboard_layouts", name: "DashboardLayouts", constructor: "dashboardlayouts.New",
+		doc:   "keeps how each user arranges the panel's dashboards in the\n// dashboard_layouts table.",
+		table: "dashboard_layouts", function: "createDashboardLayoutsTable", migration: "dashboard_layouts_migration.go.stub",
+		setter: ".DashboardLayouts(DashboardLayouts)",
 	},
 	{
 		flag: "activity-log", usage: "Keep the panel's activity log in the database",

@@ -23,11 +23,12 @@ import (
 type CustomColumn struct {
 	column[*CustomColumn]
 
-	component   string
-	hostProps   any
-	tooltip     string
-	description any
-	cells       cells
+	component     string
+	hostProps     any
+	hostPropsFunc func(ctx context.Context) (any, error)
+	tooltip       string
+	description   any
+	cells         cells
 }
 
 // NewCustomColumn returns a column of field's column, a pointer to a field
@@ -94,7 +95,7 @@ func (c *CustomColumn) Props(props any) *CustomColumn {
 // Props, such as from what [halogenhq.dev/halogen.PluginOf] gives. Its error
 // fails the request.
 func (c *CustomColumn) PropsFunc(props func(ctx context.Context) (any, error)) *CustomColumn {
-	c.hostProps = messages.PropsFunc(props)
+	c.hostPropsFunc = props
 
 	return c
 }
@@ -185,7 +186,7 @@ func (c *CustomColumn) bind(probe *bind.Probe) (bound, error) {
 	if err != nil {
 		return bound{}, err
 	}
-	encoded, requestProps, err := messages.Props(c.hostProps)
+	encoded, requestProps, err := messages.Props(c.hostProps, c.hostPropsFunc)
 	if err != nil {
 		return bound{}, fmt.Errorf("the %s column's props: %w", shown.field.Column, err)
 	}

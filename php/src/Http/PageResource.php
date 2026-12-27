@@ -82,6 +82,12 @@ final class PageResource extends Resource
         return array_values(array_filter($this->added, fn (Placement $placed): bool => ! in_array($placed->widget, $without, true) && ! in_array($placed->widget()->name(), $own, true)));
     }
 
+    /** @return list<Placement<*>> All that a dashboard shows or offers, whoever may see it. */
+    public function widgets(): array
+    {
+        return $this->page instanceof Dashboard ? [...WidgetProps::placed($this->page->widgets()), ...$this->panelWidgets()] : [];
+    }
+
     /**
      * What the host declared: the resource, or the page that this stands for.
      *

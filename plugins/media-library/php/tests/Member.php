@@ -11,7 +11,7 @@ use Illuminate\Notifications\Notifiable;
 use Illuminate\Support\Collection;
 
 /**
- * Ada looks after the meetups and the media library, and Bao reads the meetups.
+ * Ada looks after the meetups and the media library, Dan after the meetups alone, and Bao reads the meetups.
  *
  * @property int $id
  * @property string $name

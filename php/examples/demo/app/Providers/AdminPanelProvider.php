@@ -154,6 +154,7 @@ final class AdminPanelProvider extends PanelProvider
             ->screens()
             ->databaseNotifications()
             ->savedViews()
+            ->dashboardLayouts()
             // A writer's abandoned drafts keep their photos for a day.
             ->maxPendingUploadBytes(64 * 1024 * 1024)
             ->contentSecurityPolicyReportToPanel()

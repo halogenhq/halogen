@@ -124,6 +124,7 @@ func (pg *schemaPage) bootParts(form bind.Form) []error {
 	for i, place := range []string{"header widget", "footer widget"} {
 		widgets, widgetProblems := bindWidgets(pg.widgets[i], target, place)
 		pg.boundWidgets[i], problems = widgets, append(problems, widgetProblems...)
+		problems = append(problems, hiddenByDefaultProblems(widgets, "a dashboard")...)
 		for _, widget := range widgets {
 			if len(widget.Pages) > 0 {
 				problems = append(problems, fmt.Errorf("its %s %s is placed on a resource's page with On, but a page shows each of its widgets: leave On to a resource's header and footer widgets", place, widget.Name))

@@ -1,0 +1,133 @@
+{
+    "$schema": "../case.schema.json",
+    "description": "A contributor's layout names the writers' fees and the new subscribers, which they may not see, and a widget that the dashboard doesn't have. The page shows and offers none of the three, and says nothing of any.",
+    "persona": "contributor",
+    "steps": [
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge"
+            },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Dashboard",
+                "props": {
+                    "dashboard": {
+                        "widgets": [
+                            {
+                                "name": "audience-overview",
+                                "$etc": true
+                            },
+                            {
+                                "name": "posts-by-category",
+                                "$etc": true
+                            },
+                            {
+                                "name": "pending-comments",
+                                "$etc": true
+                            },
+                            {
+                                "name": "next-meetup",
+                                "$etc": true
+                            }
+                        ],
+                        "layout": {
+                            "url": "/admin/forge/layout",
+                            "hidden": [
+                                {
+                                    "name": "posts-per-week",
+                                    "$etc": true
+                                }
+                            ]
+                        },
+                        "$etc": true
+                    },
+                    "$etc": true
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "PUT",
+                "path": "/admin/forge/layout",
+                "inertia": true,
+                "from": "/admin/forge",
+                "json": {
+                    "widgets": [
+                        {
+                            "name": "writer-fees"
+                        },
+                        {
+                            "name": "next-meetup"
+                        },
+                        {
+                            "name": "no-such-widget"
+                        },
+                        {
+                            "name": "audience-overview"
+                        }
+                    ],
+                    "hidden": [
+                        "posts-by-category",
+                        "pending-comments",
+                        "posts-per-week",
+                        "new-subscribers"
+                    ]
+                }
+            },
+            "response": {
+                "status": 303,
+                "redirect": "/admin/forge"
+            }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge",
+                "partial": {
+                    "component": "Halogen/Dashboard",
+                    "only": [
+                        "dashboard"
+                    ]
+                }
+            },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Dashboard",
+                "props": {
+                    "dashboard": {
+                        "widgets": [
+                            {
+                                "name": "next-meetup",
+                                "$etc": true
+                            },
+                            {
+                                "name": "audience-overview",
+                                "$etc": true
+                            }
+                        ],
+                        "layout": {
+                            "url": "/admin/forge/layout",
+                            "hidden": [
+                                {
+                                    "name": "posts-by-category",
+                                    "$etc": true
+                                },
+                                {
+                                    "name": "pending-comments",
+                                    "$etc": true
+                                },
+                                {
+                                    "name": "posts-per-week",
+                                    "$etc": true
+                                }
+                            ],
+                            "isCustomized": true
+                        },
+                        "$etc": true
+                    }
+                }
+            }
+        }
+    ]
+}

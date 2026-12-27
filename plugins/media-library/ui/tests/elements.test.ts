@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { runPluginElements } from '@halogenhq/conformance/plugin';
-import { labels, photos, uploadField } from './fixtures';
+import { hall, labels, logo, photos, uploadField } from './fixtures';
 
 /*
  * The Media library plugin's custom elements against the element contract, hosted as every renderer hosts them, with no
@@ -40,6 +40,25 @@ runPluginElements({
             label: 'Photos',
             props: { ...uploadField(), value: null, upload: () => Promise.resolve('token') },
             expect: [{ text: labels.drop }],
+        },
+        {
+            name: 'the field that offers existing files, with a chosen one',
+            kind: 'field',
+            component: 'MediaUpload',
+            label: 'Photos',
+            props: {
+                ...uploadField({ existing: true }),
+                value: [{ existing: hall.value, name: hall.label }],
+                upload: () => Promise.resolve('token'),
+                options: {
+                    search: () => Promise.resolve([hall, logo]),
+                    labels: () => Promise.resolve([hall]),
+                },
+            },
+            expect: [
+                { role: 'button', name: labels.existing },
+                { role: 'textbox', name: 'Name of Venue hall' },
+            ],
         },
         {
             name: 'the field with an error, disabled',

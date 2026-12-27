@@ -23,7 +23,7 @@ final class MeetupPolicy
 
     public function update(Member $user, Meetup $meetup): bool
     {
-        return $user->name === 'Ada';
+        return in_array($user->name, ['Ada', 'Dan'], true);
     }
 
     public function delete(Member $user, Meetup $meetup): bool

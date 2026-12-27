@@ -84,6 +84,7 @@ const cuts = computed(() => !!(component.words || component.limit));
             v-if="hidden > 0 && component.expandableLimitedList"
             variant="link"
             size="xs"
+            class="-mx-px px-0"
             :aria-expanded="expanded"
             @click="expanded = !expanded"
         >

@@ -97,7 +97,7 @@ pub(crate) async fn store<U: PanelUser, I: PanelId>(
         is_default: input.is_default,
     };
     store
-        .create(&user, &scope(&panel), &view_slug(&*resource), view)
+        .create(&user, &panel.user_rows_scope(), &view_slug(&*resource), view)
         .await?;
     notify(&panel, "saved_views.saved")?;
     Ok(Redirect::back())
@@ -128,7 +128,7 @@ pub(crate) async fn update<U: PanelUser, I: PanelId>(
         is_default: input.is_default.present().copied(),
     };
     store
-        .update(&user, &scope(&panel), &view_slug(&*resource), &id, changes)
+        .update(&user, &panel.user_rows_scope(), &view_slug(&*resource), &id, changes)
         .await?;
     notify(&panel, "saved_views.updated")?;
     Ok(Redirect::back())
@@ -140,7 +140,9 @@ pub(crate) async fn destroy<U: PanelUser, I: PanelId>(
     Params(Segments((slug, id))): Params<Segments<(String, String)>>,
 ) -> laravel::Result<Redirect> {
     let (store, resource, _) = list(&panel, &user, &slug).await?;
-    store.delete(&user, &scope(&panel), &view_slug(&*resource), &id).await?;
+    store
+        .delete(&user, &panel.user_rows_scope(), &view_slug(&*resource), &id)
+        .await?;
     notify(&panel, "saved_views.deleted")?;
     Ok(Redirect::back())
 }
@@ -155,7 +157,7 @@ pub(crate) async fn index<U: PanelUser, I: PanelId>(
         .saved_views
         .as_deref()
         .ok_or_else(|| laravel::abort(404))?;
-    let views = store.all_views(&user, &scope(&panel)).await?;
+    let views = store.all_views(&user, &panel.user_rows_scope()).await?;
     let lists = lists_of(&panel, &user, &views).await?;
     let links: Vec<SavedViewLink> = views
         .into_iter()
@@ -233,7 +235,12 @@ pub(crate) fn prop<U: PanelUser>(
     else {
         return inertia::null();
     };
-    let (scope, user, resource, table) = (scope(panel), user.clone(), Arc::clone(resource), table.clone());
+    let (scope, user, resource, table) = (
+        panel.user_rows_scope(),
+        user.clone(),
+        Arc::clone(resource),
+        table.clone(),
+    );
     inertia::lazy(async move || -> laravel::Result<SavedViews> {
         let views = store.views(&user, &scope, &view_slug(&*resource)).await?;
         Ok(SavedViews {
@@ -262,7 +269,10 @@ pub(crate) async fn default_view<U: PanelUser>(
     if request.uri().query().is_some_and(|query| !query.is_empty()) || request.header(PARTIAL_COMPONENT).is_some() {
         return Ok(None);
     }
-    let Some(view) = store.default_view(user, &scope(panel), &view_slug(resource)).await? else {
+    let Some(view) = store
+        .default_view(user, &panel.user_rows_scope(), &view_slug(resource))
+        .await?
+    else {
         return Ok(None);
     };
     let query = applied_view(view, table).state.query;
@@ -273,14 +283,6 @@ pub(crate) async fn default_view<U: PanelUser>(
             resource.identity().list_path()
         ))
     }))
-}
-
-fn scope<U: PanelUser>(panel: &AnyPanel<U>) -> String {
-    let place = panel.rows_place();
-    match crate::tenancy::current_key().filter(|_| panel.tenancy.is_enabled()) {
-        Some(key) => format!("{}/{key}", place.key()),
-        None => place.key().to_owned(),
-    }
 }
 
 fn view_slug<U>(resource: &dyn Resource<U>) -> String {

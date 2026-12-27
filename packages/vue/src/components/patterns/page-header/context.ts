@@ -16,6 +16,13 @@ import { useIsBelow } from '@/lib/use-breakpoint';
 
 export const IN_PAGE_HEADER: InjectionKey<boolean> = Symbol('halogen-in-page-header');
 
+const IN_ACTIONS_BAR: InjectionKey<boolean> = Symbol('halogen-in-actions-bar');
+
+export const provideActionsBar = () => provide(IN_ACTIONS_BAR, true);
+
+// Whether the header's actions show in the bar that follows a phone's scroll.
+export const useIsInActionsBar = () => inject(IN_ACTIONS_BAR, false);
+
 export type Dock = {
     // Where a form's bar takes the page's actions.
     slot: ShallowRef<HTMLElement | null>;

@@ -183,6 +183,7 @@ func Panel() *halogen.Panel[models.User] {
 		// A draft that nobody touched for a month goes with halogen:prune.
 		CollaborationDrafts(Drafts).
 		SavedViews(SavedViews).
+		DashboardLayouts(DashboardLayouts).
 		AccessTokens(AccessTokens).
 		// Staff connect Claude and ChatGPT to the newsroom's MCP server, which
 		// acts as them within what they allow on the consent page, and revoke

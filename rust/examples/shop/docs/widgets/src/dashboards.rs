@@ -435,6 +435,79 @@ pub mod panel_widgets {
     //#endregion widgets/dashboards/without-panel-widget
 }
 
+pub mod let_users_arrange {
+    use halogen::Panel;
+    use halogen::widgets::Widgets;
+    use laravel::model::model;
+    use laravel::str::Ulid;
+    use laravel::time::Timestamp;
+
+    use crate::admin::dashboard::ShopDashboard;
+    use crate::admin::widgets::{OrdersByStatus, RevenuePerWeek, ShopOverview};
+    use crate::models::User;
+
+    // As `halogen:install --dashboard-layouts` writes it.
+    #[model(table = "dashboard_layouts")]
+    #[derive(halogen::DashboardLayoutStore)]
+    pub struct DashboardLayout {
+        pub id: Ulid,
+        pub user_id: i64,
+        pub panel: String,
+        pub dashboard: String,
+        pub widgets: halogen::json::Value,
+        pub created_at: Timestamp,
+        pub updated_at: Timestamp,
+    }
+
+    //#region widgets/dashboards/layouts
+    pub fn dashboards(panel: Panel<User>) -> Panel<User> {
+        panel
+            .dashboard::<ShopDashboard>()
+            .dashboard_layouts::<DashboardLayout>()
+    }
+    //#endregion widgets/dashboards/layouts
+
+    //#region widgets/dashboards/hidden-by-default
+    fn widgets(widgets: Widgets<User>) -> Widgets<User> {
+        widgets
+            .add::<ShopOverview>()
+            .add::<RevenuePerWeek>()
+            .add_with::<OrdersByStatus>(|widget| widget.hidden_by_default())
+    }
+    //#endregion widgets/dashboards/hidden-by-default
+}
+
+pub mod keep_one_layout {
+    use halogen::i18n::Label;
+    use halogen::widgets::Widgets;
+    use halogen::{Dashboard, PanelPage};
+
+    use crate::admin::widgets::RevenuePerWeek;
+    use crate::models::User;
+
+    pub struct ReportsDashboard;
+
+    impl PanelPage for ReportsDashboard {
+        type User = User;
+        const SLUG: &'static str = "reports";
+
+        fn title() -> Label {
+            "Reports".into()
+        }
+    }
+
+    //#region widgets/dashboards/without-layouts
+    impl Dashboard for ReportsDashboard {
+        type Filters = ();
+        const HAS_LAYOUTS: bool = false;
+
+        fn widgets(widgets: Widgets<User>) -> Widgets<User> {
+            widgets.add::<RevenuePerWeek>()
+        }
+    }
+    //#endregion widgets/dashboards/without-layouts
+}
+
 pub mod choose_another_home_destination {
     //#region widgets/dashboards/9
     use halogen::{Panel, ResourcePage};

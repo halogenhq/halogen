@@ -27,6 +27,7 @@ type MediaCollection[M any] struct {
 	visibility  schema.FileVisibility
 	reorderable bool
 	imageEditor bool
+	existing    bool
 }
 
 // NewMediaCollection returns the collection that collection defines.
@@ -79,6 +80,15 @@ func (c *MediaCollection[M]) Reorderable() *MediaCollection[M] {
 // manipulation of every conversion, so that the original stays whole.
 func (c *MediaCollection[M]) ImageEditor() *MediaCollection[M] {
 	c.imageEditor = true
+
+	return c
+}
+
+// ExistingMedia lets the user choose among the files of every record, and
+// copies the chosen ones to this one. Only the users who may open the Media
+// page may, as [MediaUser] answers.
+func (c *MediaCollection[M]) ExistingMedia() *MediaCollection[M] {
+	c.existing = true
 
 	return c
 }

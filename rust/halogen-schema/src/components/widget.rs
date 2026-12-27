@@ -39,6 +39,44 @@ pub struct Dashboard {
     pub header_actions: Vec<ActionItem>,
     /// The widgets, in order.
     pub widgets: Vec<Widget>,
+    /// How the user arranges the widgets, where the panel keeps a layout for each user.
+    pub layout: Option<DashboardLayout>,
+}
+
+/// How a user arranges a dashboard: the widgets that they may add to it, and where a change goes.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct DashboardLayout {
+    /// The widgets that the dashboard offers and doesn't show, in their declared order.
+    pub hidden: Vec<Widget>,
+    /// Whether the user has a layout of their own, which `DELETE {url}` drops.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub is_customized: bool,
+    /// The URL that takes a [`DashboardLayoutWrite`] by `PUT`, and `DELETE` to go back to the declared
+    /// layout. Both answer with a redirect to the page that sent them.
+    pub url: String,
+}
+
+/// The JSON body that arranges a dashboard for its user. A name that the dashboard doesn't have, or
+/// that the user may not see, is left out without a word. A name in it twice is refused.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct DashboardLayoutWrite {
+    /// The names of the widgets that it doesn't show.
+    pub hidden: Vec<String>,
+    /// The widgets that it shows, in their order.
+    pub widgets: Vec<DashboardLayoutWidget>,
+}
+
+/// A widget that a dashboard layout shows.
+#[serde_with::skip_serializing_none]
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct DashboardLayoutWidget {
+    /// The widget's `name`.
+    pub name: String,
+    /// The width that the user chose, or none to keep the one that the widget has.
+    pub column_span: Option<ColumnSpan>,
 }
 
 /// A widget of the dashboard, or of the header or footer of a resource's page. Its data is the

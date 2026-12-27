@@ -193,6 +193,11 @@
             "types": "./dist/stepper.d.ts",
             "import": "./dist/stepper.js"
         },
+        "./dashboard-layout": {
+            "@halogenhq/source": "./src/dashboard-layout.ts",
+            "types": "./dist/dashboard-layout.d.ts",
+            "import": "./dist/dashboard-layout.js"
+        },
         "./rows": {
             "@halogenhq/source": "./src/rows.ts",
             "types": "./dist/rows.d.ts",

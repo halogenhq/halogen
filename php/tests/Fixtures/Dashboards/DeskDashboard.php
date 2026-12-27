@@ -29,6 +29,11 @@ final class DeskDashboard extends Dashboard
         return true;
     }
 
+    public function hasLayouts(): bool
+    {
+        return false;
+    }
+
     public function filtersForm(Columns $filters): Form
     {
         return Form::make([Select::make($filters->section)->options(['news' => 'News', 'tutorials' => 'Tutorials'])->nullable()])->columns(2);

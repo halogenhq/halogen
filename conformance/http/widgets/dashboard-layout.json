@@ -1,0 +1,337 @@
+{
+    "$schema": "../case.schema.json",
+    "description": "An admin arranges the home dashboard: the comments first and across the grid, the posts of each week added, and the rest removed, whose data the page then has none of. A second change keeps the width that it doesn't name. The reset brings back what the application declares.",
+    "persona": "admin",
+    "steps": [
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge"
+            },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Dashboard",
+                "props": {
+                    "dashboard": {
+                        "widgets": [
+                            {
+                                "name": "audience-overview",
+                                "$etc": true
+                            },
+                            {
+                                "name": "writer-fees",
+                                "$etc": true
+                            },
+                            {
+                                "name": "new-subscribers",
+                                "$etc": true
+                            },
+                            {
+                                "name": "posts-by-category",
+                                "$etc": true
+                            },
+                            {
+                                "name": "pending-comments",
+                                "$etc": true
+                            },
+                            {
+                                "name": "next-meetup",
+                                "$etc": true
+                            }
+                        ],
+                        "layout": {
+                            "url": "/admin/forge/layout",
+                            "hidden": [
+                                {
+                                    "name": "posts-per-week",
+                                    "component": "ChartWidget",
+                                    "$etc": true
+                                }
+                            ]
+                        },
+                        "$etc": true
+                    },
+                    "$etc": true
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "PUT",
+                "path": "/admin/forge/layout",
+                "inertia": true,
+                "from": "/admin/forge",
+                "json": {
+                    "widgets": [
+                        {
+                            "name": "pending-comments",
+                            "columnSpan": "full"
+                        },
+                        {
+                            "name": "posts-per-week"
+                        },
+                        {
+                            "name": "audience-overview"
+                        }
+                    ],
+                    "hidden": [
+                        "writer-fees",
+                        "new-subscribers",
+                        "posts-by-category",
+                        "next-meetup"
+                    ]
+                }
+            },
+            "response": {
+                "status": 303,
+                "redirect": "/admin/forge"
+            }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge",
+                "partial": {
+                    "component": "Halogen/Dashboard",
+                    "only": [
+                        "dashboard"
+                    ]
+                }
+            },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Dashboard",
+                "props": {
+                    "dashboard": {
+                        "widgets": [
+                            {
+                                "name": "pending-comments",
+                                "columnSpan": {
+                                    "default": "full"
+                                },
+                                "$etc": true
+                            },
+                            {
+                                "name": "posts-per-week",
+                                "$etc": true
+                            },
+                            {
+                                "name": "audience-overview",
+                                "columnSpan": {
+                                    "default": "full"
+                                },
+                                "$etc": true
+                            }
+                        ],
+                        "layout": {
+                            "url": "/admin/forge/layout",
+                            "hidden": [
+                                {
+                                    "name": "writer-fees",
+                                    "$etc": true
+                                },
+                                {
+                                    "name": "new-subscribers",
+                                    "$etc": true
+                                },
+                                {
+                                    "name": "posts-by-category",
+                                    "$etc": true
+                                },
+                                {
+                                    "name": "next-meetup",
+                                    "$etc": true
+                                }
+                            ],
+                            "isCustomized": true
+                        },
+                        "$etc": true
+                    }
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge",
+                "partial": {
+                    "component": "Halogen/Dashboard",
+                    "only": [
+                        "widget:writer-fees"
+                    ]
+                }
+            },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Dashboard",
+                "props": {}
+            }
+        },
+        {
+            "request": {
+                "method": "PUT",
+                "path": "/admin/forge/layout",
+                "inertia": true,
+                "from": "/admin/forge",
+                "json": {
+                    "widgets": [
+                        {
+                            "name": "audience-overview",
+                            "columnSpan": 1
+                        },
+                        {
+                            "name": "pending-comments"
+                        },
+                        {
+                            "name": "writer-fees"
+                        }
+                    ],
+                    "hidden": [
+                        "new-subscribers",
+                        "posts-by-category",
+                        "next-meetup",
+                        "posts-per-week"
+                    ]
+                }
+            },
+            "response": {
+                "status": 303,
+                "redirect": "/admin/forge"
+            }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge",
+                "partial": {
+                    "component": "Halogen/Dashboard",
+                    "only": [
+                        "dashboard"
+                    ]
+                }
+            },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Dashboard",
+                "props": {
+                    "dashboard": {
+                        "widgets": [
+                            {
+                                "name": "audience-overview",
+                                "columnSpan": {
+                                    "default": 1
+                                },
+                                "$etc": true
+                            },
+                            {
+                                "name": "pending-comments",
+                                "columnSpan": {
+                                    "default": "full"
+                                },
+                                "$etc": true
+                            },
+                            {
+                                "name": "writer-fees",
+                                "columnSpan": {
+                                    "default": "full"
+                                },
+                                "$etc": true
+                            }
+                        ],
+                        "layout": {
+                            "url": "/admin/forge/layout",
+                            "hidden": [
+                                {
+                                    "name": "new-subscribers",
+                                    "$etc": true
+                                },
+                                {
+                                    "name": "posts-by-category",
+                                    "$etc": true
+                                },
+                                {
+                                    "name": "next-meetup",
+                                    "$etc": true
+                                },
+                                {
+                                    "name": "posts-per-week",
+                                    "$etc": true
+                                }
+                            ],
+                            "isCustomized": true
+                        },
+                        "$etc": true
+                    }
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "DELETE",
+                "path": "/admin/forge/layout",
+                "inertia": true,
+                "from": "/admin/forge"
+            },
+            "response": {
+                "status": 303,
+                "redirect": "/admin/forge"
+            }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge",
+                "partial": {
+                    "component": "Halogen/Dashboard",
+                    "only": [
+                        "dashboard"
+                    ]
+                }
+            },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Dashboard",
+                "props": {
+                    "dashboard": {
+                        "widgets": [
+                            {
+                                "name": "audience-overview",
+                                "$etc": true
+                            },
+                            {
+                                "name": "writer-fees",
+                                "$etc": true
+                            },
+                            {
+                                "name": "new-subscribers",
+                                "$etc": true
+                            },
+                            {
+                                "name": "posts-by-category",
+                                "$etc": true
+                            },
+                            {
+                                "name": "pending-comments",
+                                "$etc": true
+                            },
+                            {
+                                "name": "next-meetup",
+                                "$etc": true
+                            }
+                        ],
+                        "layout": {
+                            "url": "/admin/forge/layout",
+                            "hidden": [
+                                {
+                                    "name": "posts-per-week",
+                                    "$etc": true
+                                }
+                            ]
+                        },
+                        "$etc": true
+                    }
+                }
+            }
+        }
+    ]
+}

@@ -439,6 +439,34 @@ impl<M, V> HostField<M, V> {
         self
     }
 
+    /// Gives the component the props that `props` returns for each request, in place of those that
+    /// [`new`](CustomField::new) took, such as what the user may do in it. It runs on the server for the user who
+    /// opens or saves the form, whom [`user`](crate::user) returns:
+    ///
+    /// ```ignore
+    /// MapPicker::new(Venue::location, MapPickerProps { zoom: 13, movable: false }).props_with(async || {
+    ///     let user = halogen::user::<User>().await?;
+    ///     Ok(MapPickerProps { zoom: 13, movable: user.is_editor() })
+    /// })
+    /// ```
+    ///
+    /// The component's schema describes both. The browser receives them, so check again what the user may do where
+    /// the server does it.
+    pub fn props_with<F, Fut, P>(mut self, props: F) -> Self
+    where
+        F: Fn() -> Fut + Send + Sync + 'static,
+        Fut: Future<Output = laravel::Result<P>> + Send + 'static,
+        P: Serialize,
+    {
+        self.spec
+            .field
+            .set_props_with(Arc::new(move || -> BoxFuture<'static, Value> {
+                let props = props();
+                Box::pin(async move { Ok(serde_json::to_value(props.await?)?) })
+            }));
+        self
+    }
+
     /// Lets the field upload files through the panel's upload route, each checked against `rules`, such as
     /// `FileRules::new().image().max_size(10_240)`. The component gets an `upload` that sends a file and answers its
     /// token, which the value holds in the file's place, and the field's

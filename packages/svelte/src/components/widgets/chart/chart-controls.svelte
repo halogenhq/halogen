@@ -39,6 +39,7 @@
     <Button
         variant="ghost"
         size="icon-sm"
+        class="-me-1.5"
         aria-expanded={open}
         aria-label={trim(t(open ? 'widgets.chart.collapse' : 'widgets.chart.expand', { heading: heading ?? '' }))}
         onclick={() => (open = !open)}

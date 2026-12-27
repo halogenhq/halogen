@@ -138,6 +138,7 @@ pub struct Field {
     required_locales: Vec<String>,
     option_problem: Option<SchemaError>,
     disabled_options: Option<DisabledOptions>,
+    props_with: Option<PropsWith>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -231,6 +232,7 @@ impl Field {
             required_locales: Vec::new(),
             option_problem: None,
             disabled_options: None,
+            props_with: None,
         }
     }
 
@@ -1206,6 +1208,18 @@ impl Field {
         )
     }
 
+    // A custom component's props for the request, as `props_with` gives them.
+    pub(crate) fn set_props_with(&mut self, props: Arc<PropsFn>) {
+        self.props_with = Some(PropsWith(props));
+    }
+
+    pub(crate) async fn request_props(&self) -> laravel::Result<Option<Value>> {
+        match &self.props_with {
+            Some(PropsWith(props)) => props().await.map(Some),
+            None => Ok(None),
+        }
+    }
+
     pub(crate) fn search_options(&self) -> Option<&SearchOptions> {
         self.search_options.as_ref()
     }
@@ -1398,6 +1412,17 @@ impl fmt::Debug for DisabledOptions {
         f.debug_struct("DisabledOptions")
             .field("values", &self.values)
             .finish_non_exhaustive()
+    }
+}
+
+pub(crate) type PropsFn = dyn Fn() -> BoxFuture<'static, Value> + Send + Sync;
+
+#[derive(Clone)]
+struct PropsWith(Arc<PropsFn>);
+
+impl fmt::Debug for PropsWith {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str("PropsWith")
     }
 }
 

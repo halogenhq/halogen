@@ -76,9 +76,9 @@ pub trait RelatedValue<M>: Send + Sync + 'static {
     /// the user's ability to write it. None by default.
     const SEARCHES: bool = false;
 
-    /// The options whose labels match `search`, a page at a time, as `(key, label)` pairs, with `%` and `_`
-    /// taken as letters.
-    fn search(&self, search: &str, read: &Read) -> impl Future<Output = laravel::Result<Vec<(String, String)>>> + Send {
+    /// The options that match `search`, a page at a time, with `%` and `_` taken as letters. None of them is
+    /// [`disabled`](RelatedOption::disabled): leave out what the user can't choose.
+    fn search(&self, search: &str, read: &Read) -> impl Future<Output = laravel::Result<Vec<RelatedOption>>> + Send {
         let _ = (search, read);
         async { Ok(Vec::new()) }
     }
@@ -103,13 +103,8 @@ pub trait RelatedValue<M>: Send + Sync + 'static {
         async { Ok(RelatedOptions::new()) }
     }
 
-    /// The labels of `keys`, which the form holds outside the page of options that it searched, as `(key,
-    /// label)` pairs.
-    fn labels(
-        &self,
-        keys: &[String],
-        read: &Read,
-    ) -> impl Future<Output = laravel::Result<Vec<(String, String)>>> + Send {
+    /// The options of `keys`, which the form holds outside the page of options that it searched.
+    fn labels(&self, keys: &[String], read: &Read) -> impl Future<Output = laravel::Result<Vec<RelatedOption>>> + Send {
         let _ = (keys, read);
         async { Ok(Vec::new()) }
     }
@@ -144,16 +139,23 @@ pub trait RelatedValue<M>: Send + Sync + 'static {
 }
 
 /// What a [`RelatedValue`] reads its values for.
-#[derive(Debug, Clone)]
+#[derive(Clone)]
 pub struct Read {
-    pub(crate) locale: String,
+    user: Option<Arc<dyn Any + Send + Sync>>,
+    locale: String,
 }
 
 impl Read {
-    pub(crate) fn current() -> Self {
+    pub(crate) async fn current() -> Self {
         Self {
+            user: crate::panel_user::request_user().await,
             locale: crate::i18n::locale(),
         }
+    }
+
+    /// The user who reads, when the panel's users are `U`s. None outside a request, such as in a job.
+    pub fn user<U: Any>(&self) -> Option<&U> {
+        self.user.as_ref()?.downcast_ref()
     }
 
     /// The request's locale, in which a value's names show, such as a tag's.
@@ -258,8 +260,8 @@ impl RelatedOptions {
     }
 }
 
-/// One option of [`RelatedOptions`]: the value that the field holds and its label, with an optional description,
-/// shown but not to be checked when it is [`disabled`](Self::disabled).
+/// An option of a [`RelatedValue`]: the value that the field holds and its label, with an optional description and
+/// image, shown but not to be checked when it is [`disabled`](Self::disabled).
 #[derive(Debug, Clone)]
 pub struct RelatedOption {
     option: SelectOption,
@@ -278,6 +280,12 @@ impl RelatedOption {
     /// Shows `text` under the option's label.
     pub fn description(mut self, text: impl Into<String>) -> Self {
         self.option.description = Some(text.into());
+        self
+    }
+
+    /// Gives a component of your own the image at `url` to draw beside the label. A checkbox list draws none.
+    pub fn image(mut self, url: impl Into<String>) -> Self {
+        self.option.image = Some(url.into());
         self
     }
 
@@ -455,6 +463,15 @@ impl fmt::Debug for Check<'_> {
     }
 }
 
+impl fmt::Debug for Read {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        formatter
+            .debug_struct("Read")
+            .field("locale", &self.locale)
+            .finish_non_exhaustive()
+    }
+}
+
 impl fmt::Debug for Offer<'_> {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         formatter
@@ -483,19 +500,16 @@ pub(crate) fn offer_options<M, R: RelatedValue<M>>(field: &mut Field, value: &Ar
     let searching = Arc::clone(value);
     let search: Arc<SearchFn> = Arc::new(move |text: String| -> BoxFuture<'static, Vec<SelectOption>> {
         let value = Arc::clone(&searching);
-        Box::pin(async move { Ok(options(value.search(&text, &Read::current()).await?)) })
+        Box::pin(async move { Ok(options(value.search(&text, &Read::current().await).await?)) })
     });
     let labelling = Arc::clone(value);
     let labels: Arc<LabelsFn> = Arc::new(move |keys: Vec<String>| -> BoxFuture<'static, Vec<SelectOption>> {
         let value = Arc::clone(&labelling);
-        Box::pin(async move { Ok(options(value.labels(&keys, &Read::current()).await?)) })
+        Box::pin(async move { Ok(options(value.labels(&keys, &Read::current().await).await?)) })
     });
     *field.search_options_mut() = Some(SearchOptions::new(search, labels));
 }
 
-fn options(found: Vec<(String, String)>) -> Vec<SelectOption> {
-    found
-        .into_iter()
-        .map(|(key, label)| SelectOption::new(key, label))
-        .collect()
+fn options(found: Vec<RelatedOption>) -> Vec<SelectOption> {
+    found.into_iter().map(|found| found.option).collect()
 }

@@ -3,6 +3,7 @@ import { useIsBelow } from '@/lib/use-breakpoint.svelte';
 import type { Current } from '@/lib/use-snapshot.svelte';
 
 export const IN_PAGE_HEADER = Symbol('halogen-in-page-header');
+export const IN_ACTIONS_BAR = Symbol('halogen-in-actions-bar');
 export const PAGE_DOCK = Symbol('halogen-page-dock');
 
 // What the header and the page of a phone's bar share.
@@ -33,6 +34,11 @@ export type DockPlace = { to: HTMLElement; hasBar: boolean };
 // A page's own actions are a step larger than the controls of its lists and forms.
 export function useIsPageHeader(): boolean {
     return getContext<boolean | undefined>(IN_PAGE_HEADER) ?? false;
+}
+
+// Whether the header's actions show in the bar that follows a phone's scroll.
+export function useIsInActionsBar(): boolean {
+    return getContext<boolean | undefined>(IN_ACTIONS_BAR) ?? false;
 }
 
 // On a phone the header's actions sit on the title's line, where only the main one has the room for its label.

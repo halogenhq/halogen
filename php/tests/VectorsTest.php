@@ -7,6 +7,8 @@ use Halogen\Accounts\AccountThrottle;
 use Halogen\Accounts\UserAgent;
 use Halogen\ActivityLog\LoggedEvent;
 use Halogen\Appearance\BrandIcon;
+use Halogen\DashboardLayouts\Arrangement;
+use Halogen\DashboardLayouts\PlacedWidget;
 use Halogen\Files\FileType;
 use Halogen\Form\Condition;
 use Halogen\Form\FieldStates;
@@ -63,6 +65,24 @@ function condition(mixed $expr): Expr|Absent
 function moments(CarbonImmutable ...$moments): array
 {
     return array_map(fn (CarbonImmutable $moment): string => $moment->utc()->format('Y-m-d\TH:i:s\Z'), array_values($moments));
+}
+
+/**
+ * @param  list<string|array{name: string, hiddenByDefault?: bool}>  $widgets
+ * @return list<PlacedWidget>
+ */
+function declaredWidgets(array $widgets): array
+{
+    return array_map(fn (string|array $widget): PlacedWidget => is_string($widget) ? new PlacedWidget($widget) : new PlacedWidget($widget['name'], isHidden: $widget['hiddenByDefault'] ?? false), $widgets);
+}
+
+/**
+ * @param  list<array<string, mixed>>  $widgets
+ * @return list<PlacedWidget>
+ */
+function storedWidgets(array $widgets): array
+{
+    return array_values(array_filter(array_map(PlacedWidget::read(...), $widgets)));
 }
 
 it('derives a wire ID, a title, a slug and the labels', function (array $case) {
@@ -139,6 +159,25 @@ it('gives the days of a named range', function (array $case) {
 
     expect(array_map(fn (?DateTimeImmutable $day): ?string => $day?->format('Y-m-d'), $days))->toBe([$case['from'], $case['until']]);
 })->with(vectorCases('date-ranges', 'cases', 'range'));
+
+it('arranges a dashboard as the vectors do', function (array $case) {
+    /** @var array{declared: list<string|array{name: string, hiddenByDefault?: bool}>, denied?: list<string>, stored: list<array<string, mixed>>, shown: list<string|array{name: string, columnSpan: int|string}>, hidden: list<string>} $case */
+    $declared = declaredWidgets($case['declared']);
+    $arranged = array_filter(Arrangement::of($declared, storedWidgets($case['stored'])), fn (PlacedWidget $widget): bool => ! in_array($widget->name, $case['denied'] ?? [], true));
+    $shown = array_values(array_filter($arranged, fn (PlacedWidget $widget): bool => ! $widget->isHidden));
+    $hidden = array_diff(array_column($declared, 'name'), array_column($shown, 'name'), $case['denied'] ?? []);
+
+    expect(wire($shown))->toBe(array_map(fn (string|array $widget): array => is_string($widget) ? ['name' => $widget] : $widget, $case['shown']))
+        ->and(array_values($hidden))->toBe($case['hidden']);
+})->with(vectorCases('dashboard-layouts', 'arranged', 'case'));
+
+it('keeps the layout that a page writes as the vectors do', function (array $case) {
+    /** @var array{declared: list<string|array{name: string, hiddenByDefault?: bool}>, denied?: list<string>, stored: list<array<string, mixed>>, sent: array{widgets: list<array<string, mixed>>, hidden: list<string>}, kept: list<array<string, mixed>>} $case */
+    $sent = [...storedWidgets($case['sent']['widgets']), ...array_map(fn (string $name): PlacedWidget => new PlacedWidget($name, isHidden: true), $case['sent']['hidden'])];
+    $kept = Arrangement::kept(declaredWidgets($case['declared']), $case['denied'] ?? [], storedWidgets($case['stored']), $sent);
+
+    expect(wire($kept))->toBe($case['kept']);
+})->with(vectorCases('dashboard-layouts', 'written', 'case'));
 
 it('names every range of days that the vectors list', function () {
     /** @var array{cases: list<array{range: string}>} $vectors */

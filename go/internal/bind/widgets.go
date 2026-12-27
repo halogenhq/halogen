@@ -55,6 +55,9 @@ type Widget struct {
 	// Visible, when set, is the ability that lets the user on ctx see the
 	// widget.
 	Visible *users.Named
+	// HiddenByDefault leaves the widget out of a dashboard until the user
+	// adds it.
+	HiddenByDefault bool
 	// Model is the model whose records a table widget lists, whose resource
 	// in the panel must let the user list them, nil for any other widget.
 	Model reflect.Type
