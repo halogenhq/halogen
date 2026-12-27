@@ -344,7 +344,7 @@ function faintIndicators(page: Page, selectors: string[], focus = false) {
                 const [x, y] = [luminance(a), luminance(b)];
                 return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05);
             };
-            // The input group, a combobox's chips or a date's segments around `element`, which draw its boundary.
+            // The input group, a combobox's chips or a time's segments around `element`, which draw its boundary.
             const inputGroup = (element: Element) => {
                 for (
                     let node = element.parentElement, depth = 0;
@@ -353,7 +353,7 @@ function faintIndicators(page: Page, selectors: string[], focus = false) {
                 ) {
                     const frame =
                         node.matches(':is([role="group"], [role="toolbar"]):not([aria-label], [aria-labelledby])') ||
-                        node.matches('[role="group"]:has(> [role="spinbutton"])');
+                        node.matches('[data-slot="input-group"]');
                     if (frame && Number.parseFloat(getComputedStyle(node).borderTopWidth) > 0) return node;
                 }
                 return null;
@@ -474,7 +474,8 @@ async function walkControls(page: Page, check: (view: string) => Promise<void>) 
     await page.keyboard.press('Escape');
     await page.getByRole('menu').waitFor({ state: 'detached' });
     await runRowAction(draft, 'Publish');
-    await page.getByRole('dialog').waitFor();
+    // The time's control loads after its dialog opens.
+    await page.getByRole('dialog').getByRole('spinbutton').first().waitFor();
     await check('the Publish dialog');
     await page.keyboard.press('Escape');
     await page.getByRole('dialog').waitFor({ state: 'detached' });
