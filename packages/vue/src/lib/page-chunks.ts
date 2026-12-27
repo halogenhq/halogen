@@ -21,6 +21,8 @@ export const chunks = {
     headerActions: () => import('@/components/actions/page-header-actions.vue'),
     // The profile's second factors, with their code inputs.
     multiFactorAuthentication: () => import('@/components/multi-factor-authentication.vue'),
+    // The profile's section of the devices that the user is logged in on.
+    devices: () => import('@/components/devices.vue'),
     // The profile's section that deletes the account, with its confirmation.
     accountDeletion: () => import('@/components/account-deletion.vue'),
     // A record page's managers, whose tabs import the form's group, which an Edit or View page without one leaves out.

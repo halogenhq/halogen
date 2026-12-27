@@ -12,6 +12,7 @@
     const AiAccess = lazyPart(controls.AiAccess, 'AiAccess');
     const TableWidget = lazyPart(chunks.tableWidget, 'TableWidget');
     const MultiFactorAuthentication = lazyPart(chunks.multiFactorAuthentication, 'MultiFactorAuthentication');
+    const Devices = lazyPart(chunks.devices, 'Devices');
     const AccountDeletion = lazyPart(chunks.accountDeletion, 'AccountDeletion');
 
     export const layout = ({
@@ -94,6 +95,7 @@
         isProfile,
         withoutPasswordLogin,
         multiFactorAuthentication,
+        devices,
         accountDeletion,
         aiAccess,
         table,
@@ -146,6 +148,7 @@
             ...formHeadings.current,
             !withoutPasswordLogin && t('auth.profile.password.title'),
             multiFactorAuthentication && t('auth.multi_factor.title'),
+            devices && t('auth.devices.title'),
             hasAiAccess && aiAccess && t('ai.title'),
             accountDeletion && t('auth.account_deletion.title'),
         ]),
@@ -265,6 +268,7 @@
         {#if multiFactorAuthentication}
             <Suspense><MultiFactorAuthentication state={multiFactorAuthentication} aside={isProfile} /></Suspense>
         {/if}
+        {#if devices}<Suspense><Devices state={devices} /></Suspense>{/if}
         {#if hasAiAccess}<Suspense><AiAccess /></Suspense>{/if}
         {#if accountDeletion}<Suspense><AccountDeletion state={accountDeletion} /></Suspense>{/if}
         <!-- What follows the table shows with it, so that nothing moves as the table takes its placeholder. -->
