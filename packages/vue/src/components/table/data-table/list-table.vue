@@ -309,7 +309,9 @@ const narrowed = computed(() => toolbar.value && isNarrowed(props.query, schema.
 const isBlank = computed(() => !props.embedded && isBlankList(resource.value, props.records, props.query));
 const isBare = computed(() => isBareList(resource.value, props.records, props.query));
 const toolbarResource = computed(() => (isBare.value ? withoutTools(resource.value) : resource.value));
-watch(isBare, () => {
+// Its own controls give way to the loading rows.
+const isEmpty = computed(() => !loading.value && props.records?.data.length === 0);
+watch([isBare, isEmpty], () => {
     const held = document.activeElement;
     if (list.value?.contains(held)) void nextTick(() => takeBackFocus(list.value, held));
 });

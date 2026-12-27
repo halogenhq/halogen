@@ -30,7 +30,7 @@ return new class extends Migration
             $table->id();
             $table->foreignId('issue_id')->constrained();
             $table->foreignId('author_id')->constrained('users');
-            $table->string('title');
+            $table->text('title');
             $table->string('section')->default('news');
             $table->string('status')->default('draft');
             $table->unsignedInteger('position')->default(0);

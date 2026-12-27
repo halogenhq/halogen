@@ -30,6 +30,7 @@ const t = useTranslator();
                 type="button"
                 variant="ghost"
                 size="icon-sm"
+                data-file-remove=""
                 :aria-label="t('forms.fields.file_upload.remove', { label: file.name })"
                 @click="emit('dismiss', file)"
             >

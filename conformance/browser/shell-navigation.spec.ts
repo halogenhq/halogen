@@ -72,6 +72,11 @@ test('the links of a scrolled sidebar fade under its header, and the focus lands
     await comments.focus();
     const [link, view] = [await comments.boundingBox(), await scroller.boundingBox()];
     expect(link!.y - view!.y, 'the focused link shows whole').toBeGreaterThanOrEqual(39);
+
+    await toggle(page).click();
+    await expect.poll(() => width(page), 'the sidebar shows only its icons').toBeLessThan(72);
+    const faded = () => scroller.evaluate((element) => getComputedStyle(element).getPropertyValue('--scroll-fade-t'));
+    expect(await faded(), 'the first icon shows whole').toBe('0px');
 });
 
 test("a viewer's 403 renders inside the panel's layout", async ({ browser, errors }) => {

@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import type { DiscussionMessage as Message } from '@halogenhq/core';
 import { HttpResponseError } from '@inertiajs/core';
-import { fireEvent, screen, waitFor } from '@testing-library/vue';
+import { fireEvent, screen, waitFor, within } from '@testing-library/vue';
 import { h, nextTick } from 'vue';
 import { cleanup, render, showPage } from '@/test/draw';
 import axe from 'axe-core';
@@ -155,6 +155,35 @@ describe('DiscussionSheet', () => {
         expect(document.activeElement).toBe(composer);
         expect((composer as HTMLTextAreaElement).value).toBe('');
         expect(screen.getByText("9 wasn't notified, because they can't see this").getAttribute('role')).toBe('status');
+    });
+
+    it('keeps the focus on a message as its editor, its question or its text goes', async () => {
+        const own = message({ isOwn: true, body: 'Cut the intro?', canEdit: true, canDelete: true });
+        requests.fetchLoaded.mockResolvedValue({ messages: [own], unread: 0, canPost: true });
+        requests.deleteMessage.mockResolvedValue(undefined);
+        await render(() => h(DiscussionSheet, { discussion, seenKey: 'seen' }));
+        await screen.findByText('Cut the intro?');
+        const shown = screen.getByRole('article', { name: 'You' });
+        const question = () => screen.queryByRole('group', { name: 'Delete this message? Its replies stay.' });
+        const press = async (name: string) => {
+            const button = within(question() ?? shown.parentElement!).getByRole('button', { name });
+            button.focus();
+            await fireEvent.click(button);
+        };
+        const focused = () => document.activeElement;
+        for (const action of ['Reply', 'Edit', 'Delete']) {
+            await press(action);
+            if (action === 'Delete') {
+                expect(question()).toBeTruthy();
+                expect(focused()).toBe(within(question()!).getByRole('button', { name: 'Cancel' }));
+            }
+            await press('Cancel');
+            await waitFor(() => expect(focused()).toBe(within(shown).getByRole('button', { name: action })));
+        }
+        await press('Delete');
+        await press('Delete');
+        await waitFor(() => expect(focused()).toBe(shown));
+        expect(requests.announce).toHaveBeenCalledWith('This message was deleted');
     });
 
     it("reads out the others' new messages as the discussion reloads", async () => {

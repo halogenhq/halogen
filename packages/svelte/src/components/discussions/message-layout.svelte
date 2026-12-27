@@ -22,7 +22,12 @@
     );
 </script>
 
-<article class="flex scroll-m-4 gap-3" data-message={message.id} aria-label={label}>
+<article
+    class="flex scroll-m-4 gap-3 rounded-md outline-offset-4"
+    data-message={message.id}
+    tabindex="-1"
+    aria-label={label}
+>
     {@render avatar()}
     <div class="min-w-0 flex-1">
         <p class="flex flex-wrap items-baseline gap-x-2 text-sm">

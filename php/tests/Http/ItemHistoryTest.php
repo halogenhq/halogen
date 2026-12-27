@@ -76,7 +76,7 @@ it('says which items a save changed, added, removed and moved', function () {
         ->and($change)->toMatchArray(['field' => 'slots', 'label' => 'Slots', 'itemKeys' => ['slots' => 'id', 'slots.cues' => 'id']])
         ->and($change)->not->toHaveKeys(['restorable', 'optionLabels', 'masked'])
         // An item that stayed as it was is its key alone.
-        ->and($change['old'])->toBe([['id' => $one->id], ['id' => $two->id, 'title' => 'Set 2', 'minutes' => 30, 'room' => null], ['id' => $three->id]])
+        ->and($change['old'])->toBe([['id' => $one->id], ['id' => $two->id, 'title' => 'Set 2', 'minutes' => 30, 'room' => null, 'poster' => null], ['id' => $three->id]])
         ->and(data_get($change, 'new.1.minutes'))->toBe(45)
         ->and(data_get($change, 'new.0'))->toBe(['id' => $one->id])
         // The host's listeners take the list as the form sent it.
@@ -118,7 +118,7 @@ it('shows an item with its key and the fields of the reader\'s form', function (
     $entry->forceFill(['changes' => array_map(fn (array $change): array => [
         ...$change, 'old' => array_map(fn (mixed $item): array => [...(array) $item, 'fee' => 90], (array) $change['old']), 'new' => array_map(fn (mixed $item): array => [...(array) $item, 'fee' => 95], (array) $change['new']),
     ], $entry->changes)])->save();
-    expect(data_get(newest("festivals/{$festival->id}"), '0.new.0'))->toBe(['id' => $one->id, 'title' => 'Set 1', 'minutes' => 35, 'room' => null]);
+    expect(data_get(newest("festivals/{$festival->id}"), '0.new.0'))->toBe(['id' => $one->id, 'title' => 'Set 1', 'minutes' => 35, 'room' => null, 'poster' => null]);
 
     // The resource of the slots keeps it from the reader.
     $two->forceFill(['secret' => true])->save();

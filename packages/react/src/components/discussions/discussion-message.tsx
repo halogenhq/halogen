@@ -60,21 +60,26 @@ function UserMessage({ message, onReply, onEdit, onDelete, editor }: Props) {
             {!editor && !message.deleted && (onReply || onEdit || onDelete) && (
                 <MessageActions>
                     {confirming ? (
-                        <ConfirmDelete onDelete={onDelete} onCancel={() => setConfirming(false)} />
+                        <ConfirmDelete id={message.id} onDelete={onDelete} onCancel={() => setConfirming(false)} />
                     ) : (
                         <>
                             {onReply && (
-                                <Button variant="ghost" size="xs" onClick={onReply}>
+                                <Button variant="ghost" size="xs" data-message-action="reply" onClick={onReply}>
                                     {t('discussions.reply')}
                                 </Button>
                             )}
                             {onEdit && message.canEdit && (
-                                <Button variant="ghost" size="xs" onClick={onEdit}>
+                                <Button variant="ghost" size="xs" data-message-action="edit" onClick={onEdit}>
                                     {t('discussions.edit')}
                                 </Button>
                             )}
                             {onDelete && message.canDelete && (
-                                <Button variant="ghost" size="xs" onClick={() => setConfirming(true)}>
+                                <Button
+                                    variant="ghost"
+                                    size="xs"
+                                    data-message-action="delete"
+                                    onClick={() => setConfirming(true)}
+                                >
                                     {t('discussions.delete')}
                                 </Button>
                             )}

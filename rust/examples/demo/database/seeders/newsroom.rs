@@ -554,7 +554,10 @@ async fn review_thread(editor: &User, admin: &User) -> laravel::Result<()> {
 
 /// Minh asked the assistant while its provider was down, so he alone may have it try again.
 async fn unanswered_thread(editor: &User, admin: &User) -> laravel::Result<()> {
-    let post = Post::find_or_fail(7).await?;
+    let post = Post::query()
+        .filter(Post::title.eq("Supply-chain security in practice"))
+        .first_or_fail()
+        .await?;
     message(
         &post,
         admin,

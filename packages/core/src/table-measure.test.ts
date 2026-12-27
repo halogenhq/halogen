@@ -101,6 +101,7 @@ it("moves the header by what the page's bar covers, and no further than the last
     expect(offset()).toBe('150px');
     expect(cover.style.getPropertyValue('--table-head-offset')).toBe('150px');
     expect(cover.style.getPropertyValue('--table-head-height')).toBe('40px');
+    expect(box.style.getPropertyValue('--table-head-height')).toBe('40px');
     expect(cover.style.getPropertyValue('--table-head-start')).toBe('40px');
 
     bounds.top = -900;

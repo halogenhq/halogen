@@ -7,6 +7,7 @@ import {
     isOnOff,
     type FilterLabels,
 } from '@halogenhq/core/filters';
+import { focusList } from '@halogenhq/core/table';
 import { useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { AddFilterMenu } from '@/components/filters/add-filter-menu';
@@ -158,7 +159,15 @@ export function FilterIndicators({
                     }
                 />
             )}
-            <Button variant="link" size="sm" className="h-6 px-1 pointer-coarse:h-9" onClick={onReset}>
+            <Button
+                variant="link"
+                size="sm"
+                className="h-6 px-1 pointer-coarse:h-9"
+                onClick={(event) => {
+                    focusList(event.currentTarget.closest<HTMLElement>('[data-halogen-table]'));
+                    onReset();
+                }}
+            >
                 {t('table.filters.reset')}
             </Button>
         </FilterChips>

@@ -2,11 +2,17 @@
  * A table's record row, which takes the focus as one of the rows' single tab stop and draws its ring on its cells as
  * inset shadows rather than as its own outline: a pinned cell paints over what the row draws, so each cell draws its
  * share of the ring above the cells that scroll under it. Every cell draws the top and the bottom, and the first and
- * the last cells the start and the end, by the reading direction.
+ * the last cells the start and the end, by the reading direction. What takes the focus scrolls clear of the table's
+ * sticky header (WCAG 2.4.11), whose height `watchStickyHeader` gives.
  */
 
 @utility record-row {
     @apply outline-none;
+
+    &,
+    & * {
+        scroll-margin-top: var(--table-head-height, 0px);
+    }
 
     &:focus-visible > * {
         box-shadow:

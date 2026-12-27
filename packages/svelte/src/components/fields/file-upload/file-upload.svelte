@@ -24,10 +24,10 @@
     import { avatarClass, initials, type FieldProps, type FileDetails } from '@halogenhq/core';
     import { canShow, sizeProblem } from '@halogenhq/core/files';
     import { isWritableImage, prepareImage } from '@halogenhq/core/image';
-    import { createUploadQueue, storedFileName, uploadError, uploadFile } from '@halogenhq/core/upload';
+    import { createUploadQueue, holdFileFocus, storedFileName, uploadError, uploadFile } from '@halogenhq/core/upload';
     import UserIcon from '@lucide/svelte/icons/user';
     import type { ImageCrop } from '@ui-sdk/svelte/image-cropper';
-    import { untrack } from 'svelte';
+    import { tick, untrack } from 'svelte';
     import FileDropZone, { accepted } from '@/components/fields/file-drop-zone.svelte';
     import { SortableInstructions } from '@/components/fields/sortable';
     import OpenedFile from '@/components/files/opened-file.svelte';
@@ -130,9 +130,15 @@
     function dismiss(key: number) {
         pending = pending.filter((file) => file.key !== key);
     }
+    async function keepFocus(change: () => void) {
+        const giveBack = holdFileFocus(id);
+        change();
+        await tick();
+        giveBack();
+    }
     function cancel(file: Pending) {
         file.controller.abort();
-        dismiss(file.key);
+        void keepFocus(() => dismiss(file.key));
     }
 
     async function upload(file: File, crop?: ImageCrop) {
@@ -163,9 +169,11 @@
             );
             const preview = prepared.type.startsWith('image/') ? URL.createObjectURL(prepared) : undefined;
             uploaded.set(token, { name: file.name, preview });
-            dismiss(key);
-            if (!component.multiple) write([token]);
-            else write(component.appendFiles ? [...latest, token] : [token, ...latest]);
+            void keepFocus(() => {
+                dismiss(key);
+                if (!component.multiple) write([token]);
+                else write(component.appendFiles ? [...latest, token] : [token, ...latest]);
+            });
         } catch (failure) {
             if (!controller.signal.aborted) {
                 update(key, { error: uploadError(failure) ?? t('forms.fields.file_upload.failed') });
@@ -193,7 +201,7 @@
         const preview = uploaded.get(item)?.preview;
         if (preview) URL.revokeObjectURL(preview);
         uploaded.delete(item);
-        write(values.filter((candidate) => candidate !== item));
+        void keepFocus(() => write(values.filter((candidate) => candidate !== item)));
     }
 
     const hinted = $derived.by(() => {
@@ -239,7 +247,7 @@
             {ariaDescribedBy}
             pastes={!component.withoutPasting}
             class={layout === 'avatar' ? 'min-w-0 flex-1' : undefined}
-            onFiles={add}
+            onFiles={(files) => void keepFocus(() => add(files))}
             {onBlur}
             children={hinted ? hints : undefined}
         />

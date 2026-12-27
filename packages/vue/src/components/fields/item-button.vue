@@ -1,13 +1,21 @@
 <script setup lang="ts">
-import { mergeProps } from 'vue';
+import { mergeProps, nextTick } from 'vue';
 import { Button, type ButtonSize } from '@/components/patterns/button';
 import { NameTip } from '@/components/patterns/tip';
 
 defineOptions({ inheritAttrs: false });
 
-// A button of a list's item. One that can't move it further keeps the focus, which a disabled one would drop.
+// A button of a list's item. One that moves the item keeps the focus, and so does one that can't move it further, which
+// a disabled one would drop.
 const { size = 'icon-sm' } = defineProps<{ label: string; disabled?: boolean; size?: ButtonSize }>();
 const emit = defineEmits<{ click: [event: MouseEvent] }>();
+
+async function press(event: MouseEvent) {
+    const button = event.currentTarget as HTMLElement;
+    emit('click', event);
+    await nextTick();
+    if (document.activeElement === document.body) button.focus();
+}
 </script>
 
 <template>
@@ -20,7 +28,7 @@ const emit = defineEmits<{ click: [event: MouseEvent] }>();
                 :size="size"
                 :disabled="disabled"
                 focusable-when-disabled
-                @click="(event: MouseEvent) => emit('click', event)"
+                @click="press"
             >
                 <component :is="children" />
             </Button>
