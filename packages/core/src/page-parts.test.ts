@@ -74,6 +74,15 @@ describe("a page's parts", () => {
         ]);
     });
 
+    it("are the profile's own sections, of those that it has", () => {
+        const page = { form: form(), submit: true };
+        expect(start('Halogen/Pages/Show', { ...frame, page, isProfile: true })).toEqual([]);
+        const sections = { devices: {}, multiFactorAuthentication: {}, accountDeletion: {} };
+        expect(start('Halogen/Pages/Show', { ...frame, page, isProfile: true, ...sections })).toEqual(
+            Object.keys(sections).sort(),
+        );
+    });
+
     it("are a record page's managers, only when it has some", () => {
         const resource = { form: form(field('Select')) };
         const props = { ...frame, resource, relationManagers: [{ name: 'posts' }] };
