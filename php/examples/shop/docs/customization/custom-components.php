@@ -9,6 +9,7 @@ use Halogen\Form\CustomLayout;
 use Halogen\Form\Form;
 use Halogen\Form\TextInput;
 use Halogen\Schema\Operation;
+use Illuminate\Support\Facades\Auth;
 
 $product = new Columns(Product::class);
 
@@ -17,6 +18,11 @@ return [
         // #region extending/custom-components/default
         StockStepper::make($product->stock, step: 10)->default(20),
         // #endregion extending/custom-components/default
+    ]),
+    'extending/custom-components/user-props' => Form::make([
+        // #region extending/custom-components/user-props
+        StockStepper::make($product->stock, step: Auth::user()?->isAdmin() ? 50 : 10),
+        // #endregion extending/custom-components/user-props
     ]),
     'extending/custom-components/13' => Form::make([
         // #region extending/custom-components/13

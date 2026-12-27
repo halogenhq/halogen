@@ -252,6 +252,29 @@ pub mod default_value {
     //#endregion extending/custom-components/default
 }
 
+pub mod user_props {
+    //#region extending/custom-components/user-props
+    use halogen::custom::CustomField;
+    use halogen::form::{Form, TextInput};
+
+    use crate::admin::components::{StockStepper, StockStepperProps};
+    use crate::models::{Product, User};
+
+    pub fn form(form: Form<Product>) -> Form<Product> {
+        form.components((
+            TextInput::new(Product::name).required(),
+            StockStepper::new(Product::stock, StockStepperProps { step: 10 }).props_with(
+                async || {
+                    let user = halogen::user::<User>().await?;
+                    let step = if user.is_admin() { 50 } else { 10 };
+                    Ok(StockStepperProps { step })
+                },
+            ),
+        ))
+    }
+    //#endregion extending/custom-components/user-props
+}
+
 pub mod show_related_value {
     //#region extending/custom-components/related-columns
     use halogen::entries::{Infolist, TextEntry};

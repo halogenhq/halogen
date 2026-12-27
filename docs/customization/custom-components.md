@@ -135,6 +135,26 @@ You may fill in the field on the create page using the :rust[`default`]:go[`Defa
 
 ::include[../../php/examples/shop/docs/customization/custom-components.php#extending/custom-components/default]{meta='title="app/Admin/ProductResource.php"'}
 
+### Sending data that depends on the user
+
+You may choose the data for each user :rust[in a closure, using the `props_with` method. `halogen::user` returns the user who opens the form]:go[in a function, using the `PropsFunc` method. `auth.User` returns the user who opens the form]:php[in `props` itself, since Halogen builds the form on each request. The form is also built at startup, when there is no user yet]. Here one press moves more units for an admin:
+
+::include[../../rust/examples/shop/docs/extending/src/custom_components.rs#extending/custom-components/user-props]{meta='title="src/admin/resources/products.rs"'}
+
+::include[../../go/examples/shop/docs/extending/custom-components/admin/stock_user.go#extending/custom-components/user-props]{meta='title="admin/products.go"'}
+
+::include[../../php/examples/shop/docs/customization/custom-components.php#extending/custom-components/user-props]{meta='title="app/Admin/ProductResource.php"'}
+
+:::rust
+Halogen uses the data of `new` where there is no user, such as in the panel's startup check.
+:::
+
+:::go
+Halogen uses the data of `Props` where there is no user, such as in the panel's startup check.
+:::
+
+The data only changes what the browser shows. If the user must not do something, check it again on the server.
+
 ## Drawing the field [#draw]
 
 The command also creates a JSON Schema that describes the props and the value. Keep it the same as the server half:
@@ -583,6 +603,7 @@ A custom field, column or entry also has the methods of every [field](../forms/f
 | Layout | `CustomLayout`, with `schema` | `form.NewCustomLayout` | `CustomLayout::make`, with `schema` | Draw a frame around fields. |
 | Layout's place | `column_span`, `column_span_full`, `column_start`, `column_order` | `ColumnSpan`, `ColumnSpanFull`, `ColumnStart`, `ColumnOrder` | `columnSpan`, `columnSpanFull`, `columnStart`, `columnOrder` | Set its width and position in the grid. |
 | Data | `Props`, set in `new` | `Props` | `props` | Send data to the component. |
+| Data for the user | `props_with` | `PropsFunc` | `props` | Choose a field's data on each request. |
 | Default | `default` | `Default` | `default` | Fill the field in on the create page. |
 | Filter query | `query_with` | `QueryFunc` | `queryUsing` | Narrow the query with the chosen value. |
 | Filter labels | `indicators_with` | `IndicatorsFunc` | `indicatorsUsing` | Show what the filter keeps. |
