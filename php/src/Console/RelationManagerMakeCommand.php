@@ -31,7 +31,7 @@ use function Laravel\Prompts\suggest;
 
 final class RelationManagerMakeCommand extends GeneratorCommand
 {
-    use NamesModel, NamesPanel, ReadsText, ResolvesStubs;
+    use NamesModel, NamesResources, ReadsText, ResolvesStubs;
 
     private const array KINDS = [HasMany::class, MorphMany::class, BelongsToMany::class, HasManyThrough::class];
 

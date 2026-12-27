@@ -42,14 +42,15 @@ it('writes the fields, the columns and the filters of the model\'s table', funct
 
 it('takes the key of a model that the panel has no resource of, and names what gives it one', function () {
     /** @var ScratchTestCase $this */
-    ScratchTestCase::command('make:halogen-resource', ['model' => 'Article', '--no-interaction' => true])
-        ->expectsOutputToContain('Run [php artisan make:halogen-resource User], then write [Select::relationship($article->author->name)] in its place and [SelectFilter::relationship($article->author->name)] among the filters.')
+    ScratchTestCase::model('Essay', 'articles', "    /** @return \Illuminate\Database\Eloquent\Relations\BelongsTo<User, \$this> */\n    public function author(): \Illuminate\Database\Eloquent\Relations\BelongsTo\n    {\n        return \$this->belongsTo(User::class);\n    }\n");
+    ScratchTestCase::command('make:halogen-resource', ['model' => 'Essay', '--no-interaction' => true])
+        ->expectsOutputToContain('Run [php artisan make:halogen-resource User], then write [Select::relationship($essay->author->name)] in its place and [SelectFilter::relationship($essay->author->name)] among the filters.')
         ->assertSuccessful();
-    expect(ScratchTestCase::source('Admin/ArticleResource.php'))
-        ->toContain('TextInput::make($article->author_id)->integer()->required(),', 'TextColumn::relationship($article->author->name),')
-        ->not->toContain('Select::relationship', 'SelectFilter::relationship');
+    expect(ScratchTestCase::source('Admin/EssayResource.php'))
+        ->toContain('TextInput::make($essay->author_id)->integer()->required(),', 'TextColumn::relationship($essay->author->name),')
+        ->not()->toContain('Select::relationship', 'SelectFilter::relationship');
 
-    app(Panels::class)->add(Panel::make('admin')->renderer(PlainRenderer::class)->accessFor('open')->resources([ScratchTestCase::written('App\Admin\ArticleResource', Resource::class)])->definition());
+    app(Panels::class)->add(Panel::make('admin')->renderer(PlainRenderer::class)->accessFor('open')->resources([ScratchTestCase::written('App\Admin\EssayResource', Resource::class)])->definition());
     $this->assertPanelBoots();
 });
 

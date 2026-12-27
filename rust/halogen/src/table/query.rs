@@ -1,4 +1,3 @@
-use std::any::TypeId;
 use std::borrow::Borrow;
 use std::collections::BTreeMap;
 use std::sync::Arc;

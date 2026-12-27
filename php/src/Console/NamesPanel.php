@@ -6,7 +6,6 @@ namespace Halogen\Console;
 
 use Halogen\PanelDefinition;
 use Halogen\Panels;
-use Halogen\Resource;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Str;
 
@@ -34,7 +33,7 @@ trait NamesPanel
     {
         $models = [];
         foreach ($this->panel()->resources ?? [] as $class) {
-            /** @var resource<Model> $resource */
+            /** @var \Halogen\Resource<Model> $resource */
             $resource = $this->laravel->make($class);
             if ($resource->recordStore() === null) {
                 $models[] = $resource->model();
@@ -42,40 +41,6 @@ trait NamesPanel
         }
 
         return array_values(array_unique($models));
-    }
-
-    /** Whether the panel has a resource of the model, whose query and policy a field, a filter and a relation manager of it follow. */
-    private function hasResourceOf(Model $model): bool
-    {
-        if (in_array($model::class, $this->listed(), true)) {
-            return true;
-        }
-        // The panel was read before this command wrote it.
-        $class = $this->resourceClass($model);
-
-        return $this->isDiscovered($this->getPath($class)) && is_a($class, Resource::class, true) && $this->laravel->make($class)->model() === $model::class;
-    }
-
-    private function resourceClass(Model $model): string
-    {
-        return $this->inPanel(rtrim($this->rootNamespace(), '\\'), class_basename($model).'Resource');
-    }
-
-    /** What gives the panel a resource of the model. */
-    private function listing(Model $model): string
-    {
-        $class = $this->resourceClass($model);
-
-        return class_exists($class) ? "Add [{$class}::class] to the panel's resources()" : 'Run ['.MissingResource::command($model::class, $this->panelId()).']';
-    }
-
-    /** Says what the resource or the relation manager of the body leaves out, and what gives it the rest. */
-    private function report(ResourceBody $body): void
-    {
-        array_map($this->components->warn(...), $body->skipped);
-        foreach ($body->unlisted as $key => [$related, $at]) {
-            $this->components->warn('The panel has no resource of ['.$related::class."], so the form takes [{$key}] as it is typed. {$this->listing($related)}, then write [Select::relationship({$at})] in its place and [SelectFilter::relationship({$at})] among the filters.");
-        }
     }
 
     /** @return class-string<Model>|null The model of the panel's users. */

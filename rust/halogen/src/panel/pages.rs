@@ -735,7 +735,7 @@ fn unpeekable<U: PanelUser>(panel: &AnyPanel<U>, owner: &str, peeks: Vec<Related
             ));
             continue;
         };
-        let found = peek.problems(model, related.identity().slug(), infolist);
+        let found = peek.problems(model.into(), related.identity().slug(), infolist);
         problems.extend(found.into_iter().map(|problem| format!("{cannot}: {problem}")));
     }
     problems
