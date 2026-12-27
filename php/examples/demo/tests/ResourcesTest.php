@@ -28,6 +28,7 @@ use function Pest\Laravel\post;
 use function Pest\Laravel\postJson;
 
 const SCHEMAS = __DIR__.'/../../../../examples/forge/schemas';
+const MAPS_SCHEMAS = __DIR__.'/../vendor/halogen/maps/php/resources/js/halogen';
 
 it('boots with columns that its tables have', function () {
     TestCase::assertPanelBoots();
@@ -353,14 +354,13 @@ it("shows a venue's door code to the community team alone, and its coordinates o
         Session::flush();
         actingAs(persona($role));
         $page = get("/admin/forge/venues/{$venue->id}")->assertOk();
-        HalogenPage::from($page)->assertCustomProps('LocationEntry', SCHEMAS.'/location.schema.json');
+        HalogenPage::from($page)->assertCustomProps('MapsEntry', MAPS_SCHEMAS.'/maps-entry.schema.json');
         $record = (array) $page->inertiaProps('record');
-        expect(array_key_exists('details', $record))->toBe($isTeam)->and($record['location'])->toBe($venue->location);
+        expect(array_key_exists('details', $record))->toBe($isTeam)->and($record['place'])->toBe(['lat' => $venue->latitude, 'lng' => $venue->longitude]);
     }
     Session::flush();
     actingAs(persona(Role::Moderator));
-    HalogenPage::from(get("/admin/forge/venues/{$venue->id}/edit"))->assertCustomProps('MapPicker', SCHEMAS.'/map-picker.schema.json');
-    HalogenPage::from(get('/admin/forge/venues'))->assertCustomProps('LocationColumn', SCHEMAS.'/location.schema.json');
+    HalogenPage::from(get("/admin/forge/venues/{$venue->id}/edit"))->assertCustomProps('MapsPicker', MAPS_SCHEMAS.'/maps-picker.schema.json');
 });
 
 it("reads a subscriber's editions by their names", function () {

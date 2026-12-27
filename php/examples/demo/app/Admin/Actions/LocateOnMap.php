@@ -57,7 +57,8 @@ final class LocateOnMap extends FormAction
         if (! is_array($place) || ! is_numeric($place['lat'] ?? null) || ! is_numeric($place['lon'] ?? null)) {
             return ActionResult::notify(Notification::make(__("OpenStreetMap doesn't know this address. Place the pin by hand."))->status(Status::Warning));
         }
-        $state->set($columns->location, ['lat' => (float) $place['lat'], 'lng' => (float) $place['lon']]);
+        $state->set($columns->latitude, (float) $place['lat']);
+        $state->set($columns->longitude, (float) $place['lon']);
 
         return null;
     }

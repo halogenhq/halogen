@@ -39,6 +39,7 @@ use Halogen\Colors;
 use Halogen\Discussions\DiscussionReason;
 use Halogen\Form\FormDefaults;
 use Halogen\Health\Health;
+use Halogen\Maps\Maps;
 use Halogen\Mcp\Mcp;
 use Halogen\MediaLibrary\MediaLibrary;
 use Halogen\Navigation\MenuItem;
@@ -57,7 +58,6 @@ use Halogen\ResourceAdditions;
 use Halogen\Schema\Icon;
 use Halogen\Schema\IconAlias;
 use Halogen\Schema\SubNavigationPosition;
-use Halogen\Security\Directive;
 use Halogen\Table\TextColumn;
 use Halogen\Tags\TagsPlugin;
 use Halogen\ThemeColor;
@@ -154,8 +154,6 @@ final class AdminPanelProvider extends PanelProvider
             ->savedViews()
             // A writer's abandoned drafts keep their photos for a day.
             ->maxPendingUploadBytes(64 * 1024 * 1024)
-            // The venues' map draws them.
-            ->contentSecurityPolicy(Directive::ImgSrc, ['https://tile.openstreetmap.org'])
             ->contentSecurityPolicyReportToPanel()
             ->broadcasting()
             ->readinessRoute()
@@ -208,6 +206,7 @@ final class AdminPanelProvider extends PanelProvider
                 Permissions::make()->superAdmin(PersonaRoles::EDITOR_IN_CHIEF)->navigationGroup(Desk::Administration->name),
                 // Both titles share the meetups, so they share the photos and the topics too.
                 MediaLibrary::make()->navigationGroup(Desk::Events->name)->navigationLabel('Photos')->preview('thumb')->acrossTenants(),
+                Maps::make(),
                 TagsPlugin::make()->sharedTypes('topic'),
             ])
             ->resourcesUsing(fn (Resource $resource, ResourceAdditions $additions): ?ResourceAdditions => match (true) {
@@ -234,7 +233,7 @@ final class AdminPanelProvider extends PanelProvider
             ->theme($renderer->theme())
             ->themePreset(ForgeTheme::make())
             ->assetModules([
-                AssetModule::make($renderer->extensions())->components(['MapPicker', 'LocationColumn', 'LocationEntry', 'NextMeetup']),
+                AssetModule::make($renderer->extensions())->components(['NextMeetup']),
             ]);
     }
 

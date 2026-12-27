@@ -22,6 +22,7 @@
                 "versions": {
                     "halogen/backup": "dev-main",
                     "halogen/health": "dev-main",
+                    "halogen/maps": "dev-main",
                     "halogen/media-library": "dev-main",
                     "halogen/operations": "dev-main",
                     "halogen/permissions": "dev-main",
@@ -38,6 +39,7 @@
         "halogen/backup": "dev-main",
         "halogen/halogen": "dev-main",
         "halogen/health": "dev-main",
+        "halogen/maps": "dev-main",
         "halogen/media-library": "dev-main",
         "halogen/operations": "dev-main",
         "halogen/permissions": "dev-main",
