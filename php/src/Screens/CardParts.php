@@ -101,7 +101,7 @@ final readonly class CardParts
             ? new ResourceRecord(self::cut($row->attributes, $html), $row->title, $row->cells, $row->currencies, $row->locales, $row->maxValues, color: $row->color)
             : new ResourceRecord(self::cut($row->attributes, $html), $row->title, locales: $row->locales), $list->rows());
         [$count] = $list->count();
-        [$icons, $urls] = [$list->iconNodes(), self::isWhole($at) || $table->declared->recordUrl === null ? $list->urlsOutsideTheList() : null];
+        [$icons, $urls] = [self::isWhole($at) ? $list->iconNodes() : new Map, self::isWhole($at) || $table->declared->recordUrl === null ? $list->urlsOutsideTheList() : null];
 
         return [new TableWidgetData(
             can: new Map,

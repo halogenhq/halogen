@@ -247,7 +247,7 @@ final readonly class ScreenReader
         $resource = $this->resources->ofModel($offered->model);
         $related = $resource === null ? null : $this->reach->resources()[$resource->slug()] ?? null;
 
-        return $related !== null && $related->access->withheld === [] && $this->reach->can($related, ProgramOperation::View);
+        return $related !== null && $related->access->withheld === [] && $related->representation() === null && $this->reach->can($related, ProgramOperation::View);
     }
 
     /**
