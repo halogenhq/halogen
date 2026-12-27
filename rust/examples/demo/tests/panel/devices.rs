@@ -5,6 +5,7 @@ use app::models::Role;
 use halogen::testing::prelude::*;
 use laravel::db::{self, values};
 use laravel::testing::prelude::*;
+use laravel::time::ToSpan;
 
 use crate::support::staff;
 
