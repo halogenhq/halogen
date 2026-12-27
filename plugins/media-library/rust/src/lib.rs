@@ -24,12 +24,15 @@
 //! [`MediaUser`]. In a record's form, the record's own policy decides, as for any field.
 
 mod collection;
+mod existing;
 mod field;
 mod links;
 mod page;
 mod placement;
 mod policy;
 mod thumbnails;
+
+use std::sync::OnceLock;
 
 use halogen::cluster::ClusterInfo;
 use halogen::custom::{CustomEntry, CustomField};
@@ -43,7 +46,9 @@ use laravel::http::middleware::ValidateSignature;
 pub use spatie_medialibrary;
 
 pub use self::collection::MediaCollection;
-pub use self::field::{Crop, KeptMedia, MediaItem, MediaUpload, MediaUploadLabels, MediaUploadProps, NewMedia};
+pub use self::field::{
+    Crop, ExistingMedia, KeptMedia, MediaItem, MediaUpload, MediaUploadLabels, MediaUploadProps, NewMedia,
+};
 pub use self::page::{
     DownloadMedia, MediaFile, MediaFiles, MediaKind, MediaResource, RegenerateConversions, RegenerateMedia,
     RenameInput, RenameMedia,
@@ -66,6 +71,8 @@ pub struct MediaLibraryPlugin {
     navigation_label: Option<Label>,
     preview: Option<String>,
     across_tenants: bool,
+    // Whether the request's user may open the Media page, by the panel's user type, which a field doesn't know.
+    opens_media_page: OnceLock<fn() -> policy::Answer>,
 }
 
 impl MediaLibraryPlugin {
@@ -93,8 +100,9 @@ impl MediaLibraryPlugin {
         self
     }
 
-    /// Lets the Media page of a panel with tenants list every tenant's media, for a panel whose users who see the
-    /// page may see them all, such as the application's own staff. Without it, such a panel fails to boot.
+    /// Lets the Media page of a panel with tenants list every tenant's media, and a field with
+    /// [`existing_media`](MediaCollection::existing_media) offer them, for a panel whose users who see the page may see
+    /// them all, such as the application's own staff. Without it, such a panel fails to boot.
     pub fn across_tenants(mut self) -> Self {
         self.across_tenants = true;
         self
@@ -102,6 +110,13 @@ impl MediaLibraryPlugin {
 
     pub(crate) fn page_preview(&self) -> Option<&str> {
         self.preview.as_deref()
+    }
+
+    pub(crate) async fn opens_media_page(&self) -> laravel::Result<bool> {
+        match self.opens_media_page.get() {
+            Some(opens) => opens().await,
+            None => Ok(false),
+        }
     }
 
     fn placement(&self) -> Placement {
@@ -128,6 +143,7 @@ impl<U: MediaUser, P: PanelId> Plugin<U, P> for MediaLibraryPlugin {
     }
 
     fn register(&self, panel: Panel<U, P>, _config: &()) -> Panel<U, P> {
+        let _ = self.opens_media_page.set(policy::opens_media_page::<U>);
         panel
             .asset_module(
                 AssetModule::embedded(CustomElements, NAMESPACE, BUNDLE, "media-library.js")

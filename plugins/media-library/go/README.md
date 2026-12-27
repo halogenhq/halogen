@@ -100,11 +100,29 @@ The field takes every setter of a field. Whoever may edit the record may change 
 | `MaxSize(kilobytes)` | Allows files of at most `kilobytes`. `MEDIA_MAX_FILE_SIZE` applies too |
 | `Reorderable()` | Lets the user change the order |
 | `ImageEditor()` | Lets the user crop an image |
+| `ExistingMedia()` | Lets the user [choose an existing file](#choose-an-existing-file) |
 | `Visibility(schema.FileVisibility)` | Serves the files at permanent URLs, or at links that expire |
 
 The collection's own `OnlyKeepLatest` also limits the field.
 
 A save applies all the changes at once: uploads, names, order, crops and deletions. If the save fails, the uploaded files are removed. A crop changes the conversions and keeps the original, so you can crop again later.
+
+## Choose an existing file
+
+A field with `ExistingMedia()` has a **Choose existing files** button. It opens a window with the newest files of every record, which the user can search by name. The window shows the files that the collection takes, by their type and size.
+
+```go
+medialibrary.NewMediaCollection[models.Meetup](collections.Photos()).Preview("thumb").MaxFiles(12).ExistingMedia()
+```
+
+A save copies the file, so a later change of one record leaves the other alone. The copy keeps the file's custom properties and its crop.
+
+Only users with `CanViewMedia` see the button. Others find no file, and a save refuses one that they name.
+
+- A chosen file can be cropped after the save.
+- The copy lies on the collection's own disk. A file from a private disk is public in a public collection.
+
+In a panel with tenants, the window shows the files of every tenant, as the Media page does. `AcrossTenants()` accepts both.
 
 ## Show thumbnails
 
@@ -176,7 +194,7 @@ If you give abilities to roles, with [Halogen Permissions](https://halogenhq.dev
 
 | Ability | Allows | Without roles |
 |---|---|---|
-| `MediaPolicy::view_any` | Opening the page | `CanViewMedia` |
+| `MediaPolicy::view_any` | Opening the page, and choosing an existing file | `CanViewMedia` |
 | `MediaPolicy::view` | Seeing a file in the list | `CanViewMedia` |
 | `MediaPolicy::delete` | **Delete** | `CanManageMedia` |
 | `DownloadMedia::authorize` | **Download** | `CanViewMedia` |

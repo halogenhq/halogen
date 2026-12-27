@@ -7,7 +7,7 @@ Upload images and files to the records of your [Halogen](https://halogenhq.dev) 
   <img src="https://raw.githubusercontent.com/halogenhq/plugins/main/listings/media-library/cover-light.webp" alt="The Photos page: three meetup photos, each with its name, its thumbnail, its owner, its collection and its size">
 </picture>
 
-- A field to upload, reorder, rename, crop and delete files.
+- A field to upload, reorder, rename, crop and delete files, and to reuse a file of another record.
 - Thumbnails in lists and on record pages.
 - Private files behind links that expire.
 - A page to search and manage the files of every record.
