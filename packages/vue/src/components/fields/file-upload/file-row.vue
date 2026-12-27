@@ -33,7 +33,9 @@ const moves = computed(() => !!instructions && !component.withoutReorderingButto
             <template v-if="instructions" #handle>
                 <SortableHandle :value="item.value" :label="item.label" :instructions="instructions" />
             </template>
-            <SortableButtons v-if="moves" :value="item.value" :label="item.label" />
+            <template v-if="moves" #moves>
+                <SortableButtons :value="item.value" :label="item.label" :inline="layout === 'grid'" />
+            </template>
             <Button
                 v-if="removable"
                 type="button"

@@ -6,7 +6,7 @@
     import { useTranslator } from '@/lib/i18n';
     import { useIsBelow } from '@/lib/use-breakpoint.svelte';
 
-    // A row's own menu while the rows move, whose items do what a drag does for who can't drag.
+    // A row's own menu, whose items do what a drag does for who can't drag.
     let { title, children }: { title: string; children: Snippet } = $props();
     const t = useTranslator();
     const phone = useIsBelow(() => 'sm');

@@ -1,6 +1,6 @@
 <script lang="ts">
+    import { MovesMenu } from '@/components/fields/moves-menu';
     import type { RowState } from '@/components/table/data-table-cells';
-    import RowMovesMenu from '@/components/table/row-moves-menu.svelte';
     import { DropdownMenuItem } from '@/components/ui/dropdown-menu';
     import { useTranslator } from '@/lib/i18n';
     import { parts, useNesting } from './parts';
@@ -21,7 +21,7 @@
 </script>
 
 {#if !row.tree?.isParentHidden}
-    <RowMovesMenu title={row.title}>
+    <MovesMenu title={row.title}>
         {#each BESIDE as { to, label } (to)}
             <parts.Move item={row.key} {to}>
                 {#snippet render({ props, state })}
@@ -42,5 +42,5 @@
                 </parts.Move>
             {/each}
         {/if}
-    </RowMovesMenu>
+    </MovesMenu>
 {/if}

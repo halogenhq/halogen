@@ -20,10 +20,10 @@ import type { Row } from '@tanstack/react-table';
 import { createParts } from '@ui-sdk/react/primitive';
 import { GripVerticalIcon } from 'lucide-react';
 import { memo, useCallback, useMemo, type ReactNode } from 'react';
+import { MovesMenu } from '@/components/fields/moves-menu';
 import { Button } from '@/components/patterns/button';
 import { NameTip, Reason } from '@/components/patterns/tip';
 import { RowMovesContext, type RowState } from '@/components/table/data-table-cells';
-import { RowMovesMenu } from '@/components/table/row-moves-menu';
 import type { RecordNesting } from '@/components/table/use-record-tree';
 import { DropdownMenuItem } from '@/components/ui/dropdown-menu';
 import { TableBody, TableCell, TableRow } from '@/components/ui/table';
@@ -175,12 +175,12 @@ function RowMoves({ row, nests, titleOf }: RowMovesProps) {
         />
     );
     return (
-        <RowMovesMenu title={row.title}>
+        <MovesMenu title={row.title}>
             {move('up', t('table.reorder.move_up'))}
             {move('down', t('table.reorder.move_down'))}
             {nests && nest('in', 'table.tree.move_under')}
             {nests && nest('out', 'table.tree.move_out')}
-        </RowMovesMenu>
+        </MovesMenu>
     );
 }
 

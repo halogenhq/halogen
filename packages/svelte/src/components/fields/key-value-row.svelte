@@ -1,7 +1,9 @@
 <script lang="ts">
     import type { KeyValue } from '@halogenhq/core';
     import Trash2Icon from '@lucide/svelte/icons/trash-2';
+    import { MovesMenu, SortableMoves } from '@/components/fields/moves-menu';
     import { SortableButtons, SortableHandle } from '@/components/fields/sortable';
+    import { DropdownMenuItem } from '@/components/ui/dropdown-menu';
     import { Input } from '@/components/ui/input';
     import { cn } from '@/lib/cn';
     import { useTranslator } from '@/lib/i18n';
@@ -72,9 +74,18 @@
     aria-describedby={ariaDescribedBy}
     onblur={onBlur}
 />
-<div
-    class={cn('flex items-center gap-1', buttons && '@max-md:col-[2/-1] @max-md:row-start-2 @max-md:justify-self-end')}
->
+<!-- A row that has no room for the buttons folds them into a menu. -->
+{#if handle && buttons}
+    <div class="@md:hidden">
+        <MovesMenu title={name}>
+            <SortableMoves value={handle.value} />
+            {#if deletable}
+                <DropdownMenuItem onclick={onRemove}>{t('forms.fields.key_value.remove')}</DropdownMenuItem>
+            {/if}
+        </MovesMenu>
+    </div>
+{/if}
+<div class={cn('flex items-center gap-1', buttons && '@max-md:hidden')}>
     {#if handle && buttons}<SortableButtons value={handle.value} label={name} />{/if}
     {#if deletable}
         <ItemButton label={`${t('forms.fields.key_value.remove')} ${index + 1}`} size="icon" onclick={onRemove}>

@@ -1,6 +1,6 @@
 <script setup lang="ts">
+import { MovesMenu } from '@/components/fields/moves-menu';
 import type { RowState } from '@/components/table/data-table-cells';
-import RowMovesMenu from '@/components/table/row-moves-menu.vue';
 import { DropdownMenuItem } from '@/components/ui/dropdown-menu';
 import { useTranslator } from '@/lib/i18n';
 import { parts } from './parts';
@@ -25,7 +25,7 @@ const NEST = [
 </script>
 
 <template>
-    <RowMovesMenu :title="row.title">
+    <MovesMenu :title="row.title">
         <parts.Move v-for="{ to, label } in BESIDE" :key="to" :item="row.key" :to="to">
             <template #render="{ props, state }">
                 <DropdownMenuItem v-bind="props" :disabled="state.disabled">{{ t(label) }}</DropdownMenuItem>
@@ -40,5 +40,5 @@ const NEST = [
                 </template>
             </parts.Move>
         </template>
-    </RowMovesMenu>
+    </MovesMenu>
 </template>

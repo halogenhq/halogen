@@ -248,10 +248,13 @@ export function FileUploadField(props: Props) {
                                 <SortableHandle value={item.value} label={item.label} instructions={instructions} />
                             )
                         }
+                        moves={
+                            sortable &&
+                            !component.withoutReorderingButtons && (
+                                <SortableButtons value={item.value} label={item.label} inline={layout === 'grid'} />
+                            )
+                        }
                     >
-                        {sortable && !component.withoutReorderingButtons && (
-                            <SortableButtons value={item.value} label={item.label} />
-                        )}
                         {removable && (
                             <Button
                                 type="button"

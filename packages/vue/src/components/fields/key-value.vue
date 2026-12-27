@@ -21,7 +21,6 @@ import KeyValueRow from '@/components/fields/key-value-row.vue';
 import type { ControlEmits, ControlProps } from '@/components/fields/props';
 import { SortableInstructions, SortableItem, SortableList } from '@/components/fields/sortable';
 import { Button } from '@/components/patterns/button';
-import { cn } from '@/lib/cn';
 import { useTranslator } from '@/lib/i18n';
 import { useItemFocus } from '@/lib/use-item-focus';
 import { useOfferBack } from '@/lib/use-offer-back';
@@ -125,12 +124,7 @@ const HEADING = 'col-span-full grid grid-cols-subgrid text-sm text-muted-foregro
             v-if="rows.length > 0 && sortable"
             v-slot="{ order }"
             :keys="ids"
-            :class="
-                cn(
-                    'grid grid-cols-[auto_1fr_1fr_auto] gap-2',
-                    buttons && '@max-md:grid-cols-[auto_minmax(0,1fr)_minmax(0,1fr)]',
-                )
-            "
+            class="grid grid-cols-[auto_1fr_1fr_auto] gap-2"
             @reorder="(keys) => write(keys.map((key) => rows[ids.indexOf(key)]))"
         >
             <div aria-hidden="true" :class="HEADING">

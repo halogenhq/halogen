@@ -2,7 +2,9 @@
 import type { KeyValue } from '@halogenhq/core';
 import { Trash2Icon } from '@lucide/vue';
 import ItemButton from '@/components/fields/item-button.vue';
+import { MovesMenu, SortableMoves } from '@/components/fields/moves-menu';
 import { SortableButtons, SortableHandle } from '@/components/fields/sortable';
+import { DropdownMenuItem } from '@/components/ui/dropdown-menu';
 import { Input } from '@/components/ui/input';
 import { cn } from '@/lib/cn';
 import { useTranslator } from '@/lib/i18n';
@@ -59,11 +61,16 @@ const t = useTranslator();
         @value-change="(text) => emit('edit', 'value', text)"
         @blur="emit('blur')"
     />
-    <div
-        :class="
-            cn('flex items-center gap-1', buttons && '@max-md:col-[2/-1] @max-md:row-start-2 @max-md:justify-self-end')
-        "
-    >
+    <!-- A row that has no room for the buttons folds them into a menu. -->
+    <div v-if="handle && buttons" class="@md:hidden">
+        <MovesMenu :title="name">
+            <SortableMoves :value="handle.value" />
+            <DropdownMenuItem v-if="deletable" @click="emit('remove')">
+                {{ t('forms.fields.key_value.remove') }}
+            </DropdownMenuItem>
+        </MovesMenu>
+    </div>
+    <div :class="cn('flex items-center gap-1', buttons && '@max-md:hidden')">
         <SortableButtons v-if="handle && buttons" :value="handle.value" :label="name" />
         <ItemButton
             v-if="deletable"

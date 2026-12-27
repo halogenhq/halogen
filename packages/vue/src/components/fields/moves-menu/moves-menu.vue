@@ -5,7 +5,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuTrigger } from '@/compon
 import { useTranslator } from '@/lib/i18n';
 import { useIsBelow } from '@/lib/use-breakpoint';
 
-// A row's own menu while the rows move, whose items do what a drag does for who can't drag.
+// A row's own menu, whose items do what a drag does for who can't drag.
 defineProps<{ title: string }>();
 const t = useTranslator();
 const phone = useIsBelow('sm');

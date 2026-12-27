@@ -10,10 +10,9 @@ import {
 import { router } from '@inertiajs/react';
 import type { Row } from '@tanstack/react-table';
 import type { ReactNode } from 'react';
-import { SortableHandle, SortableItem, SortableList, SortableMove } from '@/components/fields/sortable';
+import { MovesMenu, SortableMoves } from '@/components/fields/moves-menu';
+import { SortableHandle, SortableItem, SortableList } from '@/components/fields/sortable';
 import { RowMovesContext, type RowState } from '@/components/table/data-table-cells';
-import { RowMovesMenu } from '@/components/table/row-moves-menu';
-import { DropdownMenuItem } from '@/components/ui/dropdown-menu';
 import { TableBody, TableCell, TableRow } from '@/components/ui/table';
 import { cn } from '@/lib/cn';
 import { useTranslator } from '@/lib/i18n';
@@ -96,25 +95,8 @@ export function DataTableReorder({ resource, base, rows, cells, tint, instructio
     );
 }
 
-const rowMoves = (row: RowState) => <RowMoves row={row} />;
-
-function RowMoves({ row }: { row: RowState }) {
-    const t = useTranslator();
-    const move = (by: number, label: string) => (
-        <SortableMove
-            item={row.key}
-            by={by}
-            render={(props, { disabled }) => (
-                <DropdownMenuItem {...props} disabled={disabled}>
-                    {label}
-                </DropdownMenuItem>
-            )}
-        />
-    );
-    return (
-        <RowMovesMenu title={row.title}>
-            {move(-1, t('table.reorder.move_up'))}
-            {move(1, t('table.reorder.move_down'))}
-        </RowMovesMenu>
-    );
-}
+const rowMoves = (row: RowState) => (
+    <MovesMenu title={row.title}>
+        <SortableMoves value={row.key} />
+    </MovesMenu>
+);

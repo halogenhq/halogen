@@ -32,11 +32,17 @@
 
 {#snippet handle()}<SortableHandle value={item.value} label={item.label} instructions={instructions!} />{/snippet}
 
+{#snippet moves()}<SortableButtons value={item.value} label={item.label} inline={layout === 'grid'} />{/snippet}
+
 {#snippet file()}
-    <FileItem {item} {layout} {component} {open} handle={instructions ? handle : undefined}>
-        {#if instructions && !component.withoutReorderingButtons}
-            <SortableButtons value={item.value} label={item.label} />
-        {/if}
+    <FileItem
+        {item}
+        {layout}
+        {component}
+        {open}
+        handle={instructions ? handle : undefined}
+        moves={instructions && !component.withoutReorderingButtons ? moves : undefined}
+    >
         {#if removable}
             <Button
                 type="button"
