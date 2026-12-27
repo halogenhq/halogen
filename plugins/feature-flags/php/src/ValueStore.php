@@ -32,9 +32,9 @@ final class ValueStore
     public function counts(array $flags): ?Collection
     {
         return $this->values()?->whereIn('name', $flags)->groupBy('name')
-            ->selectRaw("name, count(*) as stored, sum(case when value = 'true' then 1 else 0 end) as is_on, sum(case when value = 'false' then 1 else 0 end) as is_off")
+            ->selectRaw("name, count(*) as held, sum(case when value = 'true' then 1 else 0 end) as is_on, sum(case when value = 'false' then 1 else 0 end) as is_off")
             ->get()
-            ->mapWithKeys(fn (stdClass $row): array => [(string) $row->name => new Counts((int) $row->is_on, (int) $row->is_off, (int) $row->stored - (int) $row->is_on - (int) $row->is_off)]);
+            ->mapWithKeys(fn (stdClass $row): array => [(string) $row->name => new Counts((int) $row->is_on, (int) $row->is_off, (int) $row->held - (int) $row->is_on - (int) $row->is_off)]);
     }
 
     /** Whether a value outlives the request, so that a change means something. */
