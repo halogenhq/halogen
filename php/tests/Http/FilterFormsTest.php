@@ -12,10 +12,12 @@ use Halogen\Http\ListQuery;
 use Halogen\Http\ListTables;
 use Halogen\PanelDefinition;
 use Halogen\Panels;
+use Halogen\Schema\DateRange;
 use Halogen\Schema\Operation;
 use Halogen\Table\BooleanConstraint;
 use Halogen\Table\CustomFilter;
 use Halogen\Table\DateConstraint;
+use Halogen\Table\DateFilter;
 use Halogen\Table\Filter;
 use Halogen\Table\FormFilter;
 use Halogen\Table\Indicator;
@@ -41,6 +43,7 @@ use Illuminate\Testing\TestResponse;
 
 use function Pest\Laravel\actingAs;
 use function Pest\Laravel\getJson;
+use function Pest\Laravel\travelTo;
 
 uses(WorkshopTestCase::class);
 
@@ -213,6 +216,33 @@ it('reads a nested input in a form filter, and drops a value that is no number',
         ->and(titlesOf('filter[near][km]=NaN&filter[near][place][lat]=2.5&filter[near][place][lng]=1'))->toHaveCount(2);
 });
 
+it('opens a list on a range that moves with today, in the user\'s time zone', function () {
+    filtered(fn (Columns $repair): array => [DateFilter::make($repair->due_at)->default(DateRange::Last7Days)]);
+    repair(['title' => 'Seventh', 'due_at' => '2026-12-25 17:00:00']);
+    repair(['title' => 'Eighth', 'due_at' => '2026-12-25 16:59:59']);
+    repair(['title' => 'Tomorrow', 'due_at' => '2027-01-01 17:00:00']);
+    travelTo('2026-12-31 17:00:00');
+
+    expect(titlesOf(''))->toBe(['Seventh'])
+        ->and(data_get(bench(), 'query.filters'))->toBe(['due_at' => 'last_7_days'])
+        ->and(titlesOf('filter[due_at]=after_today'))->toBe(['Tomorrow'])
+        ->and(titlesOf('filter[]='))->toHaveCount(3);
+});
+
+it('starts a week on the day of the page\'s formatting locale', function () {
+    filtered(fn (Columns $repair): array => [DateFilter::make($repair->due_at)]);
+    foreach (['Saturday' => '2026-12-26', 'Sunday' => '2026-12-27', 'Monday' => '2026-12-28'] as $title => $day) {
+        repair(['title' => $title, 'due_at' => "{$day} 12:00:00"]);
+    }
+    travelTo('2026-12-30 12:00:00');
+
+    expect(titlesOf('filter[due_at]=this_week'))->toBe(['Sunday', 'Monday'])
+        ->and(titlesOf('filter[due_at]=last_week'))->toBe(['Saturday']);
+    app()->setLocale('vi');
+    expect(titlesOf('filter[due_at]=this_week'))->toBe(['Monday'])
+        ->and(titlesOf('filter[due_at]=last_week'))->toBe(['Saturday', 'Sunday']);
+});
+
 describe('the query builder', function () {
     beforeEach(function () {
         filtered(fn (Columns $repair): array => [QueryBuilder::make()->constraints([
@@ -266,6 +296,7 @@ describe('the query builder', function () {
         'no value' => [[oneRule('title', 'contains')]],
         'no number' => [[oneRule('minutes', 'is_min', 'ten')]],
         'no day' => [[oneRule('due_at', 'is_date', '2026-02-30')]],
+        'no range of days' => [[oneRule('due_at', 'is_range', 'last_9_days')]],
         'no option' => [[oneRule('stage', 'is', ['done', 'lost'])]],
         'several texts' => [[oneRule('title', 'contains', ['a', 'b'])]],
         'a long text' => [[oneRule('title', 'contains', str_repeat('a', 1001))]],
@@ -274,6 +305,17 @@ describe('the query builder', function () {
         'a name in place of a position' => [['a' => oneRule('title', 'equals', 'Radio')]],
         'too many rules' => [array_fill(0, 101, oneRule('title', 'equals', 'Radio'))],
         'too deep a tree' => [array_reduce(range(1, 5), fn (array $rules): array => [['or' => [$rules]]], [oneRule('title', 'equals', 'Radio')])],
+    ]);
+
+    it('works out the days of a named range in the user\'s time zone', function (string $now, string $operator, string $range, array $titles) {
+        travelTo($now);
+        expect(titlesOf(ruled([oneRule('due_at', $operator, $range)])))->toBe($titles);
+    })->with([
+        'the last minute of its day' => ['2026-12-31 16:59:00', 'is_range', 'today', ['Toaster']],
+        'the first of the next' => ['2026-12-31 17:00:00', 'is_range', 'today', ['Kettle']],
+        'a range before it' => ['2026-12-31 17:00:00', 'is_range', 'last_month', ['Toaster']],
+        'an open end' => ['2026-12-31 17:00:00', 'is_range', 'before_today', ['Toaster']],
+        'its inverse, without the records of no date' => ['2026-12-31 17:00:00', 'is_range.inverse', 'this_year', ['Toaster']],
     ]);
 
     it('takes as many rules and levels as it offers', function () {

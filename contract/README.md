@@ -154,8 +154,25 @@ Query keys are snake_case and nest in brackets. The table of a widget or of a re
 | `tab` | Open a list tab. The page's `TableQuery` carries the open tab as its `tab`, apart from the filters, and a filter may take the name `tab`. |
 | `locale` | Show a table's translatable columns in one of its content locales. The key is the page's, never a relation manager's, so every table and infolist of a page shows one locale. |
 | `filter[name]`, `filter[name][]`, `filter[name][key]` | Pass a single value, a list or named fields. Each filter accepts up to 1,000 values nested at most 16 levels deep. |
+| `filter[name]=from..until`, `filter[name]=last_7_days` | Pass a date filter its days, or the name of a [`DateRange`](#name-a-range-of-days) |
 | `filter[]=` | Clear all filters. Omit the filter keys to use the defaults. |
 | `filter[builder][i][constraint]` | Set `constraint`, `operator` and `value` under rule `i`. Use `filter[builder][or][g][i]` for group `g`. A builder accepts up to 100 rules nested at most five levels deep. |
+
+### Name a range of days
+
+A date filter takes the name of a `DateRange` in place of its days, and so does a query builder's rule with the operator `is_range`. The query, a saved view and a remembered list keep the name, so what they show moves with the calendar.
+
+- The server works out the days on each request, in the time zone that the page shows its dates in.
+- `this_week`, `this_month`, `this_quarter` and `this_year` cover the whole period, with the days after today.
+- A week starts on the day that the region of the page's formatting locale gives it, as in the calendars: Sunday for `en`, Monday for `vi`. `weekStarts` in `conformance/vectors/codes.json` has the regions.
+- `last_7_days` and `next_7_days` both count today.
+- A name sets no time of day, on a filter with `time` too.
+
+`conformance/vectors/date-ranges.json` has the cases, which core runs as well: a control shows the days that a name stands for.
+
+### Tell the user what a link lost
+
+A page leaves out of its `query` prop a filter that it can't read, such as a rule on a field that the table dropped. The address still sets it. A renderer names each filter of the table that the address gives a value and `query` lacks, so that nobody takes the longer list for the one that the link asked for. It says nothing of a filter that the table doesn't show the user.
 
 ### Select every match
 

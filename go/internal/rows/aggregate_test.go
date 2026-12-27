@@ -22,6 +22,7 @@ func TestARangeComparesWithTheSpanBeforeIt(t *testing.T) {
 	var vectors struct {
 		Cases []struct {
 			Now      time.Time        `json:"now"`
+			Timezone string           `json:"timezone"`
 			Range    schema.StatRange `json:"range"`
 			Previous [2]time.Time     `json:"previous"`
 			Current  [2]time.Time     `json:"current"`
@@ -35,12 +36,16 @@ func TestARangeComparesWithTheSpanBeforeIt(t *testing.T) {
 		t.Fatal("no range cases")
 	}
 	for _, c := range vectors.Cases {
-		spans, err := Spans(c.Range, c.Now)
+		zone, err := time.LoadLocation(c.Timezone)
+		if err != nil {
+			t.Fatal(err)
+		}
+		spans, err := Spans(c.Range, c.Now.In(zone))
 		if err != nil {
 			t.Fatalf("%s at %s: %v", c.Range, c.Now, err)
 		}
 		if !spans.Previous[0].Equal(c.Previous[0]) || !spans.Previous[1].Equal(c.Previous[1]) || !spans.Current[0].Equal(c.Current[0]) || !spans.Current[1].Equal(c.Current[1]) || spans.Days != c.Days {
-			t.Errorf("%s at %s covers %v after %v over %d days, want %v after %v over %d", c.Range, c.Now, spans.Current, spans.Previous, spans.Days, c.Current, c.Previous, c.Days)
+			t.Errorf("%s at %s in %s covers %v after %v over %d days, want %v after %v over %d", c.Range, c.Now, c.Timezone, spans.Current, spans.Previous, spans.Days, c.Current, c.Previous, c.Days)
 		}
 	}
 	if _, err := Spans("07d", time.Now()); err == nil {

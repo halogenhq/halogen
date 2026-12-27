@@ -15,6 +15,7 @@ import (
 
 	"halogenhq.dev/halogen/i18n"
 	"halogenhq.dev/halogen/internal/bind"
+	"halogenhq.dev/halogen/internal/localize"
 	"halogenhq.dev/halogen/internal/messages"
 	"halogenhq.dev/halogen/internal/names"
 	"halogenhq.dev/halogen/internal/rows"
@@ -82,6 +83,7 @@ type StatAggregate[M any] struct {
 
 type comparison struct {
 	date   string
+	ofDays bool
 	period schema.StatRange
 }
 
@@ -113,7 +115,7 @@ func (s *StatAggregate[M]) ComparePrevious[T Moment](date func(m *M) *T, days in
 		s.problem = fmt.Errorf("a stat compares the last %d days with the days before them: give ComparePrevious one day or more", days)
 		return s
 	}
-	s.compare = &comparison{date: column, period: schema.StatRangeDays(max(days, 1))}
+	s.compare = &comparison{date: column, ofDays: holdsDays[T](), period: schema.StatRangeDays(max(days, 1))}
 
 	return s
 }
@@ -122,7 +124,8 @@ func (s *StatAggregate[M]) ComparePrevious[T Moment](date func(m *M) *T, days in
 // the order of its picker, which reloads the widget with
 // {widget}[range]=7d. The comparison of ComparePrevious follows the pick,
 // and its days are the range until the user picks one, so they are one of
-// ranges. The stats of one overview that offer ranges share the pick.
+// ranges. The stats of one overview that offer ranges share the pick. A
+// month, a quarter and a year start in the request's time zone.
 //
 //	widgets.NewStatAggregate(subscribers).ComparePrevious(created, 30).
 //		Ranges(c, schema.StatRangeDays(7), schema.StatRangeDays(30), schema.StatRangeMonthToDate).
@@ -131,7 +134,7 @@ func (s *StatAggregate[M]) Ranges[U, F any](c *Context[U, F], ranges ...schema.S
 	s.ranges = nil
 	for _, period := range ranges {
 		if !period.IsValid() {
-			s.problem = fmt.Errorf("%q isn't a range: give Ranges schema.StatRangeDays of one day or more, schema.StatRangeMonthToDate or schema.StatRangeYearToDate", period)
+			s.problem = fmt.Errorf("%q isn't a range: give Ranges schema.StatRangeDays of one day or more, schema.StatRangeMonthToDate, schema.StatRangeQuarterToDate or schema.StatRangeYearToDate", period)
 			return s
 		}
 		if !slices.Contains(s.ranges, period) {
@@ -200,6 +203,10 @@ func (s *StatAggregate[M]) stat(ctx context.Context, a aggregate) (*Stat, error)
 		period = cmp.Or(s.picked, period)
 	}
 	value, comparison, err := rows.Compared(ctx, a.Aggregate, period, func(from, to time.Time) rows.Source {
+		if s.compare.ofDays {
+			zone := i18n.Timezone(ctx)
+			return s.query.WhereGe(s.compare.date, firstDay(from, zone)).WhereLt(s.compare.date, firstDay(to, zone))
+		}
 		return s.query.WhereGe(s.compare.date, from).WhereLt(s.compare.date, to)
 	})
 	if err != nil {
@@ -211,6 +218,25 @@ func (s *StatAggregate[M]) stat(ctx context.Context, a aggregate) (*Stat, error)
 	}
 
 	return &Stat{stat: stat}, nil
+}
+
+func holdsDays[T Moment]() bool {
+	switch any(*new(T)).(type) {
+	case date.Date, *date.Date:
+		return true
+	}
+
+	return false
+}
+
+// firstDay returns the first day of zone that starts at a moment or later.
+func firstDay(at time.Time, zone *time.Location) date.Date {
+	day := date.Of(at.In(zone))
+	if localize.At(day.In(time.UTC), zone).Before(at) {
+		return day.AddDays(1)
+	}
+
+	return day
 }
 
 // TrendValue is a bucket of a trend: its first moment, in UTC, its

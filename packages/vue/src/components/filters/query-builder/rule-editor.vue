@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import type { QueryConstraint } from '@halogenhq/core';
+import { DATE_RANGES, namedRange, RANGE_LABELS } from '@halogenhq/core/date-filter';
 import { newRule, operatorWords, operatorsOf, valueKind, type Rule } from '@halogenhq/core/query-builder';
 import { XIcon } from '@lucide/vue';
 import { computed } from 'vue';
@@ -22,6 +23,7 @@ const operatorItems = computed(() => {
     const words = operatorWords(constraint.value);
     return operatorsOf(constraint.value).map((operator) => ({ value: operator, label: t(words[operator]) }));
 });
+const rangeItems = computed(() => DATE_RANGES.map((range) => ({ value: range, label: t(RANGE_LABELS[range]) })));
 const kind = computed(() => (constraint.value ? valueKind(constraint.value, rule.operator) : 'none'));
 
 function changeConstraint(name: string | null) {
@@ -63,6 +65,13 @@ const changeValue = (value: string | string[]) => emit('change', { ...rule, valu
             :options="constraint?.options ?? []"
             :value="Array.isArray(rule.value) ? rule.value : []"
             @change="changeValue"
+        />
+        <WordSelect
+            v-else-if="kind === 'range'"
+            :label="t('table.filters.query_builder.value')"
+            :items="rangeItems"
+            :value="namedRange(rule.value)"
+            @change="(range) => range && changeValue(range)"
         />
         <Input
             v-else-if="kind !== 'none'"

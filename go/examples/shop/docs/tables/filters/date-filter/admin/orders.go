@@ -3,6 +3,7 @@
 package admin
 
 import (
+	"halogenhq.dev/halogen/schema"
 	"halogenhq.dev/halogen/table"
 
 	"shop/models"
@@ -25,3 +26,12 @@ func PlacedFilter(o *models.Order) *table.DateFilter {
 }
 
 //#endregion tables/filters/date-filter-5
+
+//#region tables/filters/date-filter-default
+
+// OpenOnLastWeek opens the list on the orders of the last seven days.
+func OpenOnLastWeek(o *models.Order) *table.DateFilter {
+	return table.NewDateFilter(&o.PlacedAt).Label("Placed").Default(schema.DateRangeLast7Days)
+}
+
+//#endregion tables/filters/date-filter-default

@@ -22,6 +22,7 @@ import (
 	"halogenhq.dev/halogen/i18n"
 	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/internal/callsite"
+	"halogenhq.dev/halogen/internal/codes"
 	"halogenhq.dev/halogen/internal/dialect"
 	"halogenhq.dev/halogen/internal/messages"
 	"halogenhq.dev/halogen/internal/rows"
@@ -582,7 +583,7 @@ func (c *DateConstraint) Operators(operators ...schema.QueryOperator) *DateConst
 func (c *DateConstraint) bindConstraint(probe *bind.Probe) (schema.QueryConstraint, boundConstraint, error) {
 	var days bool
 	field, shown, operators, err := c.resolve(probe, schema.QueryConstraintKindDate,
-		[]schema.QueryOperator{schema.QueryOperatorIsAfter, schema.QueryOperatorIsBefore, schema.QueryOperatorIsDate, schema.QueryOperatorIsMonth, schema.QueryOperatorIsYear},
+		[]schema.QueryOperator{schema.QueryOperatorIsAfter, schema.QueryOperatorIsBefore, schema.QueryOperatorIsDate, schema.QueryOperatorIsMonth, schema.QueryOperatorIsYear, schema.QueryOperatorIsRange},
 		func(t reflect.Type) bool {
 			days = t == reflect.TypeFor[date.Date]()
 			return days || t == reflect.TypeFor[time.Time]()
@@ -625,6 +626,12 @@ func (c *DateConstraint) bindConstraint(probe *bind.Probe) (schema.QueryConstrai
 			}
 			first := date.Date{Year: year, Month: time.January, Day: 1}
 			return between(first, first.AddYears(1).AddDays(-1))
+		case schema.QueryOperatorIsRange:
+			if !isDateRange(text) {
+				return bind.Constraint{}, false
+			}
+			first, last := rangeEnds(schema.DateRange(text), date.TodayIn(ctx, zone), codes.WeekStart(i18n.FormattingLocale(ctx)))
+			return betweenEnds(column, first, last, days, zone)
 		}
 		return bind.Constraint{}, false
 	}}, err

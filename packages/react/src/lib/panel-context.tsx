@@ -7,6 +7,7 @@ export const PanelContext = createContext<Panel | null>(null);
 export const AuthContext = createContext<Auth | null>(null);
 export const LocaleContext = createContext<Locale | null>(null);
 export const PlaceContext = createContext<Place | null>(null);
+export const PageUrlContext = createContext<string | null>(null);
 
 // What the pages of a panel share and most responses bring unchanged, each in a context of its own, so that a response
 // renders none of its readers until what they read changes. The layouts provide it, and so does a page without one.
@@ -21,7 +22,9 @@ export function PanelProvider({ children }: { children: ReactNode }) {
         <PanelContext value={panel}>
             <AuthContext value={auth}>
                 <LocaleContext value={locale}>
-                    <PlaceContext value={place}>{children}</PlaceContext>
+                    <PlaceContext value={place}>
+                        <PageUrlContext value={page.url}>{children}</PageUrlContext>
+                    </PlaceContext>
                 </LocaleContext>
             </AuthContext>
         </PanelContext>
@@ -53,6 +56,10 @@ export function useLocale(): Locale {
 
 export function usePlace(): Place {
     return useProvided(PlaceContext);
+}
+
+export function usePageUrl(): string {
+    return useProvided(PageUrlContext);
 }
 
 function useProvided<T>(context: Context<T | null>): T {

@@ -1,0 +1,226 @@
+{
+    "$schema": "../case.schema.json",
+    "description": "A date filter and a date rule keep a range that moves with today by its name, which the page's query holds as it came. Every one of The Forge's 500 readers joined before today, so none joined after it. A name that no language has is left out of the page's query and filters nothing.",
+    "persona": "admin",
+    "steps": [
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/subscribers"
+            },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Index",
+                "props": {
+                    "$etc": true
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/subscribers",
+                "query": {
+                    "filter[created_at]": "before_today"
+                },
+                "partial": {
+                    "component": "Halogen/Resources/Index",
+                    "only": [
+                        "records",
+                        "query"
+                    ]
+                }
+            },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Index",
+                "props": {
+                    "records": {
+                        "total": 500,
+                        "$etc": true
+                    },
+                    "query": {
+                        "filters": {
+                            "created_at": "before_today"
+                        },
+                        "$etc": true
+                    }
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/subscribers",
+                "query": {
+                    "filter[created_at]": "after_today"
+                },
+                "partial": {
+                    "component": "Halogen/Resources/Index",
+                    "only": [
+                        "records",
+                        "query"
+                    ]
+                }
+            },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Index",
+                "props": {
+                    "records": {
+                        "total": 0,
+                        "$etc": true
+                    },
+                    "query": {
+                        "filters": {
+                            "created_at": "after_today"
+                        },
+                        "$etc": true
+                    }
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/subscribers",
+                "query": {
+                    "filter[created_at]": "last_9_days"
+                },
+                "partial": {
+                    "component": "Halogen/Resources/Index",
+                    "only": [
+                        "records",
+                        "query"
+                    ]
+                }
+            },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Index",
+                "props": {
+                    "records": {
+                        "total": 500,
+                        "$etc": true
+                    },
+                    "query": {
+                        "filters": {},
+                        "$etc": true
+                    }
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/subscribers",
+                "query": {
+                    "filter[builder][0][constraint]": "created_at",
+                    "filter[builder][0][operator]": "is_range",
+                    "filter[builder][0][value]": "after_today"
+                },
+                "partial": {
+                    "component": "Halogen/Resources/Index",
+                    "only": [
+                        "records",
+                        "query"
+                    ]
+                }
+            },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Index",
+                "props": {
+                    "records": {
+                        "total": 0,
+                        "$etc": true
+                    },
+                    "query": {
+                        "filters": {
+                            "builder": {
+                                "0": {
+                                    "constraint": "created_at",
+                                    "operator": "is_range",
+                                    "value": "after_today"
+                                }
+                            }
+                        },
+                        "$etc": true
+                    }
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/subscribers",
+                "query": {
+                    "filter[builder][0][constraint]": "created_at",
+                    "filter[builder][0][operator]": "is_range.inverse",
+                    "filter[builder][0][value]": "after_today"
+                },
+                "partial": {
+                    "component": "Halogen/Resources/Index",
+                    "only": [
+                        "records",
+                        "query"
+                    ]
+                }
+            },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Index",
+                "props": {
+                    "records": {
+                        "total": 500,
+                        "$etc": true
+                    },
+                    "query": {
+                        "filters": {
+                            "builder": {
+                                "0": {
+                                    "constraint": "created_at",
+                                    "operator": "is_range.inverse",
+                                    "value": "after_today"
+                                }
+                            }
+                        },
+                        "$etc": true
+                    }
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/subscribers",
+                "query": {
+                    "filter[builder][0][constraint]": "created_at",
+                    "filter[builder][0][operator]": "is_range",
+                    "filter[builder][0][value]": "last_9_days"
+                },
+                "partial": {
+                    "component": "Halogen/Resources/Index",
+                    "only": [
+                        "records",
+                        "query"
+                    ]
+                }
+            },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Index",
+                "props": {
+                    "records": {
+                        "total": 500,
+                        "$etc": true
+                    },
+                    "query": {
+                        "filters": {},
+                        "$etc": true
+                    }
+                }
+            }
+        }
+    ]
+}

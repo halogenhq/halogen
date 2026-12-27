@@ -33,7 +33,7 @@ const confirmed: QueryConstraint = {
     name: 'confirmed_at',
     label: 'Confirmed',
     kind: 'date',
-    operators: ['is_after', 'is_month', 'is_year', 'is_filled'],
+    operators: ['is_after', 'is_month', 'is_year', 'is_range', 'is_filled'],
 };
 const builder: QueryBuilderProps = { constraints: [email, status], maxRules: 3, maxDepth: 2 };
 
@@ -108,6 +108,7 @@ describe('a rule', () => {
         expect(valueKind(confirmed, 'is_after')).toBe('date');
         expect(valueKind(confirmed, 'is_month')).toBe('month');
         expect(valueKind(confirmed, 'is_year')).toBe('year');
+        expect(valueKind(confirmed, 'is_range.inverse')).toBe('range');
         expect(valueKind(confirmed, 'is_filled.inverse')).toBe('none');
     });
 
