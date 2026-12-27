@@ -53,6 +53,7 @@ Models, migrations, queues, mail and the framework's other topics belong to Lara
 | Notify users | [Notifications](https://halogenhq.dev/llms.mdx/php/docs/0.x/panels/notifications.md) |
 | Write a component or a theme, or add a plugin | [Extend](https://halogenhq.dev/llms.mdx/php/docs/0.x/customization.md), [Plugins](https://halogenhq.dev/llms.mdx/php/docs/0.x/plugins.md) |
 | Test it | [Testing](https://halogenhq.dev/llms.mdx/php/docs/0.x/testing.md) |
+| Port Filament code | [Coming from Filament](https://halogenhq.dev/llms.mdx/php/docs/0.x/getting-started/coming-from-filament.md), [Filament map](https://halogenhq.dev/llms.mdx/php/docs/0.x/reference/filament-map.md) |
 
 ## Declare with types
 

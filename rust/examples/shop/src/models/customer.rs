@@ -8,6 +8,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::models::{Order, OrderItem, User};
 
+//#region resources/enums/descriptions
 /// An email that the shop sends to the customers who asked for it.
 #[derive(
     Clone,
@@ -35,6 +36,7 @@ pub enum Newsletter {
     #[description("A product the customer looked at is in stock again.")]
     BackInStock,
 }
+//#endregion resources/enums/descriptions
 
 /// An address that a customer ships to, one of the list on their record.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize, halogen::Input)]
@@ -51,6 +53,7 @@ pub struct Address {
     pub primary: bool,
 }
 
+//#region resources/enums/labels
 /// A way the shop may contact a customer about their orders, which the customer agreed
 /// to.
 #[derive(
@@ -75,6 +78,7 @@ pub enum ContactChannel {
     #[icon(Phone)]
     Phone,
 }
+//#endregion resources/enums/labels
 
 /// Someone who buys from the shop.
 #[model]

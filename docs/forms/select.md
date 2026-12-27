@@ -41,17 +41,7 @@ If your column is an enum, you don't need to list its cases again. The :rust[`en
 
 ::include[../../php/examples/shop/docs/forms/select.php#forms/select/4]{meta='title="app/Admin/OrderResource.php"'}
 
-:::rust
-The options appear in the order you declare the variants, and each label comes from the enum's `HasLabel` implementation.
-:::
-
-:::go
-The options appear in the order you pass the constants, and each label comes from the enum's `Label` method.
-:::
-
-:::php
-The options appear in the order you declare the cases. Each label comes from the enum's `label` method if it implements `HasLabel`. Otherwise, Halogen makes one from the case's name.
-:::
+The options appear in the order you :rust[declare the variants]:go[pass the constants]:php[declare the cases]. The [enums page](../resources/enums.md) shows how to write the labels.
 
 ### Grouping options
 
@@ -304,15 +294,15 @@ If a label isn't enough, you may show a line of text under each option using the
 ### Adding icons
 
 :::rust
-You may show an icon beside each option. If your enum implements `HasIcon`, pass its icons to the `icons` method:
+You may show an icon beside each option. If your [enum has icons](../resources/enums.md#choosing-the-icons), pass them to the `icons` method:
 :::
 
 :::go
-You may show an icon beside each option. If your enum has an `Icon` method, pass its constants to `EnumIcons`:
+You may show an icon beside each option. If your [enum has icons](../resources/enums.md#choosing-the-icons), pass its constants to `EnumIcons`:
 :::
 
 :::php
-You may show an icon beside each option by passing the icons by value to the `icons` method. An enum that implements `HasIcon` shows its icons without this call:
+You may show an icon beside each option by passing the icons by value to the `icons` method. An [enum with icons](../resources/enums.md#choosing-the-icons) shows them without this call:
 :::
 
 ::include[../../rust/examples/shop/docs/forms-fields/src/select.rs#forms/select/17]{meta='title="src/admin/resources/orders.rs" preview="An open Status select with an icon before each status."'}
