@@ -4155,6 +4155,13 @@ export type DashboardProps = SharedProps & {
  */
 export type DeviceKind = 'desktop' | 'mobile';
 /**
+ * Where an answer in a discussion is: every reader sees that one is `running`, and only the user who asked sees that theirs `failed`.
+ *
+ * This interface was referenced by `HalogenContractV1Pages`'s JSON-Schema
+ * via the `definition` "DiscussionAnswerStatus".
+ */
+export type DiscussionAnswerStatus = 'running' | 'completed' | 'failed';
+/**
  * The props of the page of a visit that failed, `Halogen/Error`.
  *
  * This interface was referenced by `HalogenContractV1Pages`'s JSON-Schema
@@ -6006,6 +6013,39 @@ export interface Discussion {
     url: string;
 }
 /**
+ * What makes a message an answer of the assistant's, whose `author` is the user who asked. The page renders its Markdown from `body` by the assistant's rules, where an image is text and only an address of the panel is a link.
+ *
+ * This interface was referenced by `HalogenContractV1Pages`'s JSON-Schema
+ * via the `definition` "DiscussionAnswer".
+ */
+export interface DiscussionAnswer {
+    /**
+     * How many messages of the discussion went to the model.
+     */
+    messages: number;
+    /**
+     * The labels of the record's fields that went with them.
+     */
+    reads: string[];
+    status: DiscussionAnswerStatus;
+}
+/**
+ * The assistant in a discussion, for a reader who may ask it.
+ *
+ * This interface was referenced by `HalogenContractV1Pages`'s JSON-Schema
+ * via the `definition` "DiscussionAssistant".
+ */
+export interface DiscussionAssistant {
+    /**
+     * Whether it answers in the discussion at the moment. It takes the next question once it is done.
+     */
+    isAnswering?: boolean;
+    /**
+     * The labels of the record's fields that it reads beside the messages, which every reader of the discussion sees.
+     */
+    reads: string[];
+}
+/**
  * A message of a discussion, as a reader sees it.
  *
  * This interface was referenced by `HalogenContractV1Pages`'s JSON-Schema
@@ -6013,24 +6053,28 @@ export interface Discussion {
  */
 export interface DiscussionMessage {
     /**
-     * Who wrote it: none once their account is gone.
+     * On an answer of the assistant's alone.
+     */
+    answer?: DiscussionAnswer;
+    /**
+     * Who wrote it, or who asked for an answer of the assistant's: none once their account is gone.
      */
     author?: DiscussionUser;
     /**
-     * The Markdown as written, which only a reader who may edit the message receives, for its editor.
+     * The Markdown as written, which only a reader who may edit the message receives, for its editor. Every reader receives that of an answer.
      */
     body?: string;
     /**
      * The Markdown rendered on the server and sanitized with the rich editor's allow-list, without raw
-     * HTML: empty once the message is deleted.
+     * HTML: empty once the message is deleted, and for an answer.
      */
     bodyHtml: string;
     /**
-     * Whether the reader may delete it: its author, or a moderator.
+     * Whether the reader may delete it: its author, or a moderator. For a running answer, that stops it.
      */
     canDelete?: boolean;
     /**
-     * Whether the reader may edit it: its author.
+     * Whether the reader may edit it: its author. Nobody edits an answer.
      */
     canEdit?: boolean;
     /**
@@ -6050,7 +6094,7 @@ export interface DiscussionMessage {
      */
     id: string;
     /**
-     * Whether the reader wrote it.
+     * Whether the reader wrote it, or asked for the answer.
      */
     isOwn?: boolean;
     /**
@@ -6087,6 +6131,10 @@ export interface DiscussionUser {
  */
 export interface DiscussionMessageWrite {
     /**
+     * Whether the message asks the assistant, which answers in its thread. A new message alone asks.
+     */
+    asksAssistant?: boolean;
+    /**
      * The message, as Markdown.
      */
     body: string;
@@ -6108,6 +6156,10 @@ export interface DiscussionMessageWrite {
  */
 export interface DiscussionThread {
     /**
+     * What the assistant would read: none for a reader who may not ask it, and where the resource names no fields for it.
+     */
+    assistant?: DiscussionAssistant;
+    /**
      * The cursor of the page of older messages, the ID of the oldest of this one: none when there are
      * no older messages.
      */
@@ -6121,7 +6173,7 @@ export interface DiscussionThread {
      */
     messages: DiscussionMessage[];
     /**
-     * How many messages of the others came after the one that the request said the reader saw last.
+     * How many messages of the others, the assistant's answers among them, came after the one that the request said the reader saw last.
      */
     unread: number;
 }

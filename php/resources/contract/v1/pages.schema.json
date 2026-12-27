@@ -1217,28 +1217,89 @@
             ],
             "type": "object"
         },
+        "DiscussionAnswer": {
+            "additionalProperties": false,
+            "description": "What makes a message an answer of the assistant's, whose `author` is the user who asked. The page renders its Markdown from `body` by the assistant's rules, where an image is text and only an address of the panel is a link.",
+            "properties": {
+                "messages": {
+                    "description": "How many messages of the discussion went to the model.",
+                    "minimum": 0,
+                    "type": "integer"
+                },
+                "reads": {
+                    "description": "The labels of the record's fields that went with them.",
+                    "items": {
+                        "type": "string"
+                    },
+                    "type": "array"
+                },
+                "status": {
+                    "$ref": "#/$defs/DiscussionAnswerStatus"
+                }
+            },
+            "required": [
+                "messages",
+                "reads",
+                "status"
+            ],
+            "type": "object"
+        },
+        "DiscussionAnswerStatus": {
+            "description": "Where an answer in a discussion is: every reader sees that one is `running`, and only the user who asked sees that theirs `failed`.",
+            "enum": [
+                "running",
+                "completed",
+                "failed"
+            ],
+            "type": "string"
+        },
+        "DiscussionAssistant": {
+            "additionalProperties": false,
+            "description": "The assistant in a discussion, for a reader who may ask it.",
+            "properties": {
+                "isAnswering": {
+                    "description": "Whether it answers in the discussion at the moment. It takes the next question once it is done.",
+                    "type": "boolean"
+                },
+                "reads": {
+                    "description": "The labels of the record's fields that it reads beside the messages, which every reader of the discussion sees.",
+                    "items": {
+                        "type": "string"
+                    },
+                    "type": "array"
+                }
+            },
+            "required": [
+                "reads"
+            ],
+            "type": "object"
+        },
         "DiscussionMessage": {
             "additionalProperties": false,
             "description": "A message of a discussion, as a reader sees it.",
             "properties": {
+                "answer": {
+                    "$ref": "#/$defs/DiscussionAnswer",
+                    "description": "On an answer of the assistant's alone."
+                },
                 "author": {
                     "$ref": "#/$defs/DiscussionUser",
-                    "description": "Who wrote it: none once their account is gone."
+                    "description": "Who wrote it, or who asked for an answer of the assistant's: none once their account is gone."
                 },
                 "body": {
-                    "description": "The Markdown as written, which only a reader who may edit the message receives, for its editor.",
+                    "description": "The Markdown as written, which only a reader who may edit the message receives, for its editor. Every reader receives that of an answer.",
                     "type": "string"
                 },
                 "bodyHtml": {
-                    "description": "The Markdown rendered on the server and sanitized with the rich editor's allow-list, without raw\nHTML: empty once the message is deleted.",
+                    "description": "The Markdown rendered on the server and sanitized with the rich editor's allow-list, without raw\nHTML: empty once the message is deleted, and for an answer.",
                     "type": "string"
                 },
                 "canDelete": {
-                    "description": "Whether the reader may delete it: its author, or a moderator.",
+                    "description": "Whether the reader may delete it: its author, or a moderator. For a running answer, that stops it.",
                     "type": "boolean"
                 },
                 "canEdit": {
-                    "description": "Whether the reader may edit it: its author.",
+                    "description": "Whether the reader may edit it: its author. Nobody edits an answer.",
                     "type": "boolean"
                 },
                 "createdAt": {
@@ -1258,7 +1319,7 @@
                     "type": "string"
                 },
                 "isOwn": {
-                    "description": "Whether the reader wrote it.",
+                    "description": "Whether the reader wrote it, or asked for the answer.",
                     "type": "boolean"
                 },
                 "parentId": {
@@ -1277,6 +1338,10 @@
             "additionalProperties": false,
             "description": "The JSON body of a message, `POST {record}/discussion`, or of its edit, `PATCH {record}/discussion/{message}`, which keeps the message's place in its thread and sends no `parentId`.",
             "properties": {
+                "asksAssistant": {
+                    "description": "Whether the message asks the assistant, which answers in its thread. A new message alone asks.",
+                    "type": "boolean"
+                },
                 "body": {
                     "description": "The message, as Markdown.",
                     "maxLength": 10000,
@@ -1308,6 +1373,10 @@
             "additionalProperties": false,
             "description": "A page of a discussion, which `GET {context}/discussion` answers: its messages, oldest first, up to\nthe newest, or up to the message before which the request asked.",
             "properties": {
+                "assistant": {
+                    "$ref": "#/$defs/DiscussionAssistant",
+                    "description": "What the assistant would read: none for a reader who may not ask it, and where the resource names no fields for it."
+                },
                 "before": {
                     "description": "The cursor of the page of older messages, the ID of the oldest of this one: none when there are\nno older messages.",
                     "type": "string"
@@ -1324,7 +1393,7 @@
                     "type": "array"
                 },
                 "unread": {
-                    "description": "How many messages of the others came after the one that the request said the reader saw last.",
+                    "description": "How many messages of the others, the assistant's answers among them, came after the one that the request said the reader saw last.",
                     "minimum": 0,
                     "type": "integer",
                     "maximum": 9007199254740991
