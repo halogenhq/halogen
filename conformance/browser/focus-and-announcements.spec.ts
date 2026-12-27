@@ -132,7 +132,7 @@ test('the focus follows visits, saves, dialogs and deletes', async ({ page, erro
     const prefix = `a11y${run}`;
     for (const suffix of ['a', 'b', 'c']) await createCategory(page, `${prefix}${suffix}`);
     await page.goto('/admin/forge/categories');
-    const categories = page.getByRole('table', { name: 'Categories', exact: true });
+    const categories = page.getByRole('treegrid', { name: 'Categories', exact: true });
     await records(categories).first().waitFor();
     const names = async () =>
         Promise.all((await records(categories).all()).map((row) => cellsOf(row).nth(1).innerText()));
@@ -164,7 +164,8 @@ test('the focus follows visits, saves, dialogs and deletes', async ({ page, erro
     await page.getByRole('button', { name: 'Delete', exact: true }).click();
     await page.getByRole('alertdialog').getByRole('button', { name: 'Delete' }).click();
     await page.getByText('No categories match').waitFor();
-    await expect(categories.getByRole('caption'), 'a delete that leaves no row focuses the caption').toBeFocused();
+    const found = page.getByRole('table', { name: 'Categories', exact: true });
+    await expect(found.getByRole('caption'), 'a delete that leaves no row focuses the caption').toBeFocused();
 });
 
 test('modals hold the focus and the page behind them is inert', async ({ page }) => {
