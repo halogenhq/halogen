@@ -1,6 +1,6 @@
 {
     "$schema": "../case.schema.json",
-    "description": "An editor moves one of The Forge's sections to the top of the website's menu. Each section whose place changed has an entry of its own, which says that it was reordered, and those of one move share a run. The position is no field of the form, so the entries tell no value of it. A reader finds them by their event.",
+    "description": "An editor moves one of The Forge's sections to the top of the website's menu. The log has one entry, which says that the section was reordered, and none for the sections that made room for it. The position is no field of the form, so the entry tells no value of it. A reader finds it by its event.",
     "persona": "editor",
     "steps": [
         {
@@ -27,38 +27,12 @@
                         "data": [
                             {
                                 "event": "reorder",
-                                "label": "Reordered on 3 records",
+                                "label": "Reordered",
                                 "record_kind": "Category",
                                 "entry": {
-                                    "kind": "bulkAction",
+                                    "kind": "action",
                                     "event": "reorder",
-                                    "batchSize": 3,
-                                    "changes": [],
-                                    "$etc": true
-                                },
-                                "$etc": true
-                            },
-                            {
-                                "event": "reorder",
-                                "label": "Reordered on 3 records",
-                                "record_kind": "Category",
-                                "entry": {
-                                    "kind": "bulkAction",
-                                    "event": "reorder",
-                                    "batchSize": 3,
-                                    "changes": [],
-                                    "$etc": true
-                                },
-                                "$etc": true
-                            },
-                            {
-                                "event": "reorder",
-                                "label": "Reordered on 3 records",
-                                "record_kind": "Category",
-                                "entry": {
-                                    "kind": "bulkAction",
-                                    "event": "reorder",
-                                    "batchSize": 3,
+                                    "batchSize": "$absent",
                                     "changes": [],
                                     "$etc": true
                                 },

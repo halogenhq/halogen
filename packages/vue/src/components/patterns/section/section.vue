@@ -55,6 +55,7 @@ const slots = defineSlots<{
 const headingId = useId();
 const inCard = useInCard();
 const onPage = computed(() => aside && !inCard.value && variant !== 'flat');
+const beside = computed(() => inCard.value === 'beside');
 const opened = ref(defaultOpen);
 const expanded = computed(() => !collapsible || (open ?? opened.value));
 const hasTitle = () => !!title || !!slots.title;
@@ -76,10 +77,10 @@ function toggle(next: boolean) {
         :class="cn('@container min-w-0', className)"
         @update:open="toggle"
     >
-        <SectionLayout :on-page="onPage" :aside="aside" :variant="variant" :secondary="secondary">
+        <SectionLayout :on-page="onPage" :beside="beside" :aside="aside" :variant="variant" :secondary="secondary">
             <CardHeader
                 v-if="hasTitle() || hasDescription() || $slots.actions || collapsible"
-                :class="cn('gap-y-0', onPage && 'px-0 @3xl:pt-4')"
+                :class="cn('gap-y-0', onPage && 'px-0 @3xl:pt-4', beside && 'px-0')"
             >
                 <div
                     :class="
@@ -129,7 +130,7 @@ function toggle(next: boolean) {
                     </CollapsibleTrigger>
                 </CardAction>
             </CardHeader>
-            <CollapsibleContent keep-mounted class="min-w-0">
+            <CollapsibleContent keep-mounted :class="cn('min-w-0', beside && '@3xl:col-start-2')">
                 <SectionCard v-if="onPage" :variant="variant" :class="secondary && 'bg-muted'">
                     <SectionBody><slot /></SectionBody>
                     <template v-if="$slots.footer && expanded" #footer><slot name="footer" /></template>

@@ -22,7 +22,10 @@ describe('sortable', () => {
             await view.keys('ArrowDown', 'ArrowDown');
             expect(onValueChange).not.toHaveBeenCalled();
             await view.keys('Space');
-            expect(onValueChange).toHaveBeenCalledExactlyOnceWith(['b', 'c', 'a'], expect.anything());
+            expect(onValueChange).toHaveBeenCalledExactlyOnceWith(
+                ['b', 'c', 'a'],
+                expect.objectContaining({ moved: 'a' }),
+            );
             expect(view.part('handle', 'a')!.getAttribute('aria-pressed')).toBe('false');
         } finally {
             view.unmount();

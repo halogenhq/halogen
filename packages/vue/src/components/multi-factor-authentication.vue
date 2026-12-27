@@ -30,9 +30,7 @@ const t = useTranslator();
 const base = computed(() => `${panel.value.path}/${BASE}`);
 const title = computed(() => t('auth.multi_factor.title'));
 const description = computed(() =>
-    [t('auth.multi_factor.description'), state.isRequired && t('auth.multi_factor.is_required')]
-        .filter(Boolean)
-        .join(' '),
+    t(state.isRequired ? 'auth.multi_factor.required_description' : 'auth.multi_factor.description'),
 );
 </script>
 

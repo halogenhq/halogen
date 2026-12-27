@@ -40,7 +40,7 @@ import {
     tabCount,
 } from '@halogenhq/core/form-layout';
 import { gridColumns, gridItem, type PerSize } from '@halogenhq/core/grid';
-import { CARD_WIDTH, pageCards, sharedZone, type PageCard } from '@halogenhq/core/page-cards';
+import { CARD_WIDTH, isSectionCard, pageCards, sharedZone, type PageCard } from '@halogenhq/core/page-cards';
 import { isBlank } from '@halogenhq/core/table';
 import { router } from '@inertiajs/react';
 import { Fragment, memo, type CSSProperties, type ReactNode, use, useEffect, useMemo, useRef } from 'react';
@@ -70,7 +70,7 @@ import { FlexLayout } from '@/components/layouts/flex';
 import * as fusedGroup from '@/components/layouts/fused-group';
 import { StaticContentView } from '@/components/layouts/static-content';
 import { TableOfContents } from '@/components/layouts/table-of-contents';
-import { InCard, SectionBody, SectionCard } from '@/components/patterns/section';
+import { ASIDE_COLUMN, CARD_COLUMN, InCard, SectionBody, SectionCard } from '@/components/patterns/section';
 import { Separator } from '@/components/ui/separator';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useFocusFirstError } from '@/hooks/use-focus-first-error';
@@ -163,6 +163,7 @@ export function FormRenderer({
         [given, store, operation, labelLinks],
     );
     const root = useRef<HTMLDivElement>(null);
+    const beside = use(InCard) === 'beside';
     useFocusFirstError(root, submitting, failed);
     useAutofocus(operation === 'view' ? undefined : (autofocus ?? focused));
     useEffect(() => void preload(components, operation), [components, operation]);
@@ -187,9 +188,11 @@ export function FormRenderer({
     // The translatable fields show one content locale at a time, which the switcher above them picks.
     const form = translates ? (
         <div className="flex flex-col gap-3 sm:gap-5">
-            <Suspense fallback={<Skeleton className="h-7 w-48" />}>
-                <LocaleSwitcher store={store} inAddress={fillsPage} />
-            </Suspense>
+            <div className={cn('empty:hidden', beside && CARD_COLUMN)}>
+                <Suspense fallback={<Skeleton className="h-7 w-48" />}>
+                    <LocaleSwitcher store={store} inAddress={fillsPage} />
+                </Suspense>
+            </div>
             {fields}
         </div>
     ) : (
@@ -496,7 +499,8 @@ function ContentItem({ component, place, context }: ItemProps<ContentComponent>)
 }
 
 // Core's `pageCards`: a component that draws its own card shows as it is, and each run of the others sits in a card of
-// its own, where a section is drawn flat. In a card that holds the whole form, a line parts them.
+// its own, where a section is drawn flat. In a card that holds the whole form, a line parts them. Where the sections have
+// their titles beside that card, what is no section stands in its column.
 function Cards({ components, context }: { components: Component[]; context: FormContext }) {
     const { store, operation, columns } = context;
     const cards = useMemo(() => pageCards(components, operation), [components, operation]);
@@ -508,7 +512,17 @@ function Cards({ components, context }: { components: Component[]; context: Form
     return cards.map((card, index) => (
         <Fragment key={index}>
             {inCard && index > first && <CardSeparator card={card} context={context} />}
-            {card.framed ? (
+            {inCard === 'beside' && isSectionCard(card) ? (
+                <Items components={card.components} columns={columns} fallback="full" context={context} />
+            ) : inCard === 'beside' && card.framed ? (
+                <div className={cn('col-span-full min-w-0', CARD_COLUMN)}>
+                    <InCard value>
+                        <GridLayout columns={columns}>
+                            <Items components={card.components} columns={columns} fallback="full" context={context} />
+                        </GridLayout>
+                    </InCard>
+                </div>
+            ) : card.framed ? (
                 <Items
                     components={card.components}
                     columns={columns}
@@ -525,15 +539,21 @@ function Cards({ components, context }: { components: Component[]; context: Form
 
 function CardSeparator({ card, context }: { card: PageCard; context: FormContext }) {
     const empty = useFormSelector(context.store, (_, shown) => isCardHidden(card, shown, context.operation));
-    return empty ? null : <Separator className="col-span-full" />;
+    const beside = use(InCard) === 'beside';
+    return empty ? null : (
+        <div className={cn('col-span-full', beside && ASIDE_COLUMN)}>
+            <Separator />
+        </div>
+    );
 }
 
 function Card({ card, context }: { card: PageCard; context: FormContext }) {
     const { components, fills } = card;
     const { store, columns } = context;
     const hidden = useFormSelector(store, (_, shown) => isCardHidden(card, shown, context.operation));
+    const beside = use(InCard) === 'beside';
     return (
-        <div hidden={hidden} className={cn('col-span-full min-w-0', !fills && CARD_WIDTH)}>
+        <div hidden={hidden} className={cn('col-span-full min-w-0', beside ? CARD_COLUMN : !fills && CARD_WIDTH)}>
             <SectionCard>
                 <SectionBody>
                     <GridLayout columns={columns}>

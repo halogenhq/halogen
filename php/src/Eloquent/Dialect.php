@@ -304,10 +304,20 @@ final class Dialect
      */
     public static function orderByValue(Builder $query, string $sql, SortDirection $direction, array $bindings = [], Ordering $ordering = new Ordering, bool $isNullable = true): void
     {
+        $value = self::collated($query, $sql, $ordering->collation);
+        // The value may be a subquery, which an order of its own for the nulls would run a second time.
+        if ($isNullable && self::namesNulls($query) && self::putsNullsFirst($query, $direction) !== ($ordering->nulls === Nulls::First)) {
+            $order = new Sql($value.($direction === SortDirection::Descending ? ' desc' : ' asc').($ordering->nulls === Nulls::First ? ' nulls first' : ' nulls last'));
+            // As orderByRaw keeps it, whose own type takes a literal alone.
+            $query->getQuery()->orders[] = ['type' => 'Raw', 'sql' => $order];
+            $query->getQuery()->addBinding($bindings, 'order');
+
+            return;
+        }
         if ($isNullable) {
             self::placeNulls($query, $sql, $direction, $ordering->nulls, $bindings);
         }
-        $query->orderBy(new Sql(self::collated($query, $sql, $ordering->collation)), $direction)->getQuery()->addBinding($bindings, 'order');
+        $query->orderBy(new Sql($value), $direction)->getQuery()->addBinding($bindings, 'order');
     }
 
     /**
@@ -461,6 +471,22 @@ final class Dialect
     private static function putsNullsFirst(Builder $query, SortDirection $direction): bool
     {
         return ($direction === SortDirection::Descending) === (self::engine($query) === 'pgsql');
+    }
+
+    /**
+     * Whether the engine takes `nulls first` and `nulls last`. Laravel runs on SQLite 3.26, which doesn't.
+     *
+     * @template TModel of Model
+     *
+     * @param  Builder<TModel>  $query
+     */
+    private static function namesNulls(Builder $query): bool
+    {
+        return match (self::engine($query)) {
+            'pgsql' => true,
+            'sqlite' => version_compare($query->getModel()->getConnection()->getServerVersion(), '3.30', '>='),
+            default => false,
+        };
     }
 
     /**

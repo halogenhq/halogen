@@ -9,14 +9,22 @@
 
     let { count, canRegenerate }: { count: number; canRegenerate: boolean } = $props();
     const t = useTranslator();
-    const remaining = $derived(t('auth.multi_factor.recovery_codes.remaining', { count }));
+    const isLow = $derived(count <= LOW_RECOVERY_CODES);
+    const text = $derived(
+        t(
+            isLow && canRegenerate
+                ? 'auth.multi_factor.recovery_codes.running_low'
+                : 'auth.multi_factor.recovery_codes.remaining',
+            { count },
+        ),
+    );
 </script>
 
-{#if count > LOW_RECOVERY_CODES}
-    <p class="text-sm text-muted-foreground">{remaining}</p>
+{#if !isLow}
+    <p class="text-sm text-muted-foreground">{text}</p>
 {:else}
     <p class="flex items-start gap-1.5 text-sm text-warning-text">
         <TriangleAlertIcon aria-hidden="true" class="mt-0.5 size-4 shrink-0" />
-        <span>{remaining}. {canRegenerate ? t('auth.multi_factor.recovery_codes.running_low') : ''}</span>
+        <span>{text}</span>
     </p>
 {/if}

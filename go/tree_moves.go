@@ -120,7 +120,7 @@ func (r *resource) move(req *web.Request, trace trace, tree *bind.Tree) (bool, e
 			return nil
 		}
 
-		return r.arrange(ctx, trace, slices.Insert(beside, at, record))
+		return r.arrange(ctx, trace, slices.Insert(beside, at, record), record)
 	})
 
 	return changed, err
@@ -132,7 +132,7 @@ func (r *resource) lockedPlace(ctx context.Context, key string) (any, error) {
 }
 
 // siblings locks the records under parent besides record, in their order, and finds the place before next there, or after
-// them all for a nil next: -1 when next isn't one of them.
+// them all for a nil next: -1 when next isn't one of them, or when they are more than the list shows as a tree.
 func (r *resource) siblings(ctx context.Context, trace trace, tree *bind.Tree, record, parent, next any) ([]any, int, error) {
 	ctx, span := trace.span(ctx, "query")
 	defer span.End()
@@ -147,12 +147,16 @@ func (r *resource) siblings(ctx context.Context, trace trace, tree *bind.Tree, r
 	if order.Descending {
 		direction = db.Desc
 	}
-	found, err := query.Reorder().OrderByDirection(order.Column, direction).OrderByDirection(r.resolved.keyColumn, direction).LockForUpdate().Get(ctx)
+	most := int(r.resolved.list.Schema.MaxSelectableRecords)
+	found, err := query.Reorder().OrderByDirection(order.Column, direction).OrderByDirection(r.resolved.keyColumn, direction).Limit(most + 1).LockForUpdate().Get(ctx)
 	if err != nil {
 		return nil, 0, err
 	}
 	moved := tree.KeyOf(record)
 	beside := slices.DeleteFunc(found, func(one any) bool { return tree.KeyOf(one) == moved })
+	if len(beside) >= most {
+		return nil, -1, nil
+	}
 	if next == nil {
 		return beside, len(beside), nil
 	}

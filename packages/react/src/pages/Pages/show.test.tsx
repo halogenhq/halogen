@@ -58,7 +58,7 @@ it("holds a one-card form's Save in the card's footer, and in the bar of a phone
     expect(saveIn('[data-sticky-action-bar]')).toBeTruthy();
 });
 
-it("lists a profile's sections, the panel's own among them, and holds each form's button in its card", async () => {
+it("lists a profile's sections, the panel's own among them, and holds each form's button in its own", async () => {
     const section = { component: 'Section', heading: 'About you', children: settings.page.form.components };
     const profile = {
         ...settings,
@@ -77,11 +77,11 @@ it("lists a profile's sections, the panel's own among them, and holds each form'
     for (const link of contents.querySelectorAll('a')) {
         expect(document.getElementById(link.hash.slice(1)), link.hash).not.toBeNull();
     }
-    const [card, passwordCard] = screen
+    const [form, passwordForm] = screen
         .getAllByRole('button', { name: 'Save changes' })
-        .map((button) => button.closest('[data-halogen-card]'));
-    expect(card?.textContent).toContain('About you');
-    expect(passwordCard).not.toBe(card);
+        .map((button) => button.closest('form'));
+    expect(form?.textContent).toContain('About you');
+    expect(passwordForm).not.toBe(form);
 });
 
 it("titles a profile's fields beside the panel's own sections, two of which need no links to them", async () => {
@@ -105,13 +105,12 @@ it("titles a profile's fields beside the panel's own sections, two of which need
     ]);
 });
 
-it("holds an aside profile's Save in a bar of its form, and shows the person's initials for a portrait", async () => {
+it("sets a profile's titles beside one card with their Save, and the person's initials for a portrait", async () => {
     const components = [
         { component: 'Section', heading: 'Account', aside: true, children: settings.page.form.components },
         {
             component: 'Section',
             heading: 'About you',
-            aside: true,
             children: [{ component: 'FileUpload', name: 'avatar', label: 'Portrait', avatar: true, image: true }],
         },
     ];
@@ -128,7 +127,14 @@ it("holds an aside profile's Save in a bar of its form, and shows the person's i
     render(<Show {...profile} />);
     expect(await screen.findByText('LT')).toBeTruthy();
     const [save, savePassword] = screen.getAllByRole('button', { name: 'Save changes' });
-    expect(save.closest('form')!.contains(save.closest('[data-sticky-action-bar]'))).toBe(true);
+    const form = save.closest('form')!;
+    expect(form.querySelectorAll('[data-halogen-card]')).toHaveLength(1);
+    expect(save.closest('[data-slot="card-footer"]')!.className).toContain('col-start-2');
+    for (const name of ['Account', 'About you']) {
+        const [section] = within(form).getAllByRole('group', { name });
+        expect(within(section).getAllByRole('heading', { name })).toHaveLength(1);
+        expect(within(section).getByRole('heading').closest('.grid[class*="48rem"]')).toBeTruthy();
+    }
     expect(save.closest('form')).not.toBe(savePassword.closest('form'));
 });
 

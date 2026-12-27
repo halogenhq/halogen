@@ -1,0 +1,3 @@
+kind: Changed
+body: 'In PHP, a sort by an average, a maximum or a minimum computes it once on PostgreSQL and SQLite.'
+time: 2026-12-28T02:03:00.000000+07:00

@@ -37,11 +37,11 @@ export function DataTableReorder({ resource, base, rows, cells, tint, instructio
     const byKey = new Map(rows.map((row) => [row.id, row]));
     const keyName = resource.recordRouteKeyName;
     // One write at a time, so two quick drops can't land out of order.
-    const reorder = (keys: string[]) =>
+    const reorder = (keys: string[], key: string) =>
         void afterVisits().then(() =>
             router.post(
                 `${base}/reorderings`,
-                { keys },
+                { keys, key },
                 {
                     preserveScroll: true,
                     preserveState: true,

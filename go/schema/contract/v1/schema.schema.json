@@ -10329,7 +10329,7 @@
                     "description": "What a click on a row does: it opens the row's URL without one."
                 },
                 "reorderable": {
-                    "description": "Whether the user may put the records in order, which the list sends to\n`POST {panel}/{resource}/reorderings` as the route keys of every record in their new order. In a\n`tree` it sends the one record that moved, as `key`, `parent`, null for the top, and `before`, the\nsibling that it goes before, null for the last place, beside the record's `version` when the page has it.",
+                    "description": "Whether the user may put the records in order, which the list sends to\n`POST {panel}/{resource}/reorderings` as `keys`, the route keys of every record in their new order, and\n`key`, that of the one that the user moved. In a `tree` it sends that one alone, as `key`, `parent`, null\nfor the top, and `before`, the sibling that it goes before, null for the last place, beside the record's\n`version` when the page has it.",
                     "type": "boolean"
                 },
                 "searchDebounce": {

@@ -48,7 +48,7 @@
 <script lang="ts">
     import { isBuiltin, type FormEndpoint, type Operation } from '@halogenhq/core';
     import { hasSections, linkedHeadings, sectionHeadings } from '@halogenhq/core/form-layout';
-    import { cardsWidth, isOneCard } from '@halogenhq/core/page-cards';
+    import { cardsWidth, hasTitlesBeside, isOneCard } from '@halogenhq/core/page-cards';
     import LockIcon from '@lucide/svelte/icons/lock';
     import { setContext } from 'svelte';
     import FileProps from '@/components/files/file-props.svelte';
@@ -128,10 +128,12 @@
     const hasAside = $derived(
         components.some((component) => isBuiltin(component) && component.component === 'Section' && component.aside),
     );
-    // A profile's form shares the page with the panel's own, so one without sections is a card that holds its button, in
-    // the column of the cards under it. So is any other form of one card, whose button a phone's bar holds instead.
+    // A profile's form shares the page with the panel's own, so it is one card that holds its button, in the column of the
+    // cards under it, with its sections' titles beside it as theirs. Any other form of one card is a card too, whose
+    // button a phone's bar holds instead.
     const phone = useIsBelow(() => 'sm');
-    const hasFormCard = $derived(!!endpoint && !wizard && (isProfile ? !hasAside : isOneCard(page.form, operation)));
+    const hasFormCard = $derived(!!endpoint && !wizard && (isProfile || isOneCard(page.form, operation)));
+    const titlesBeside = $derived(isProfile && hasTitlesBeside(components, operation));
     const hasFooter = $derived(hasFormCard && (isProfile || !phone.current));
     // Beside the panel's own sections, which have a title each.
     const details = $derived(
@@ -219,7 +221,7 @@
 {/snippet}
 
 <SubNavigation items={subNavigation}>
-    <div class="flex flex-col gap-3 sm:gap-5">
+    <div class={cn('flex flex-col', isProfile ? 'gap-5' : 'gap-3 sm:gap-5')}>
         <RenderHook hook="pageHeaderWidgetsBefore" />
         <Widgets widgets={headerWidgets} />
         <RenderHook hook="pageHeaderWidgetsAfter" />
@@ -239,8 +241,10 @@
                             <InCard value children={fields} />
                         </Section>
                     {:else if hasFormCard}
-                        <div class={isProfile ? ASIDE_COLUMN : cardsWidth(components, operation)}>
-                            <FormCard footer={hasFooter ? footer : undefined}>{@render fields()}</FormCard>
+                        <div class={cn(isProfile ? !titlesBeside && ASIDE_COLUMN : cardsWidth(components, operation))}>
+                            <FormCard footer={hasFooter ? footer : undefined} {titlesBeside}>
+                                {@render fields()}
+                            </FormCard>
                         </div>
                     {:else}
                         {@render fields()}

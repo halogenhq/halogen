@@ -15,6 +15,8 @@ const BATCH: &str = "halogen.activity.batch";
 
 const ACTION: &str = "halogen.activity.action";
 
+const UNLOGGED: &str = "halogen.activity.unlogged";
+
 tokio::task_local! {
     static WRITTEN: Written;
 }
@@ -53,7 +55,7 @@ pub(crate) fn written<U: PanelUser>() -> Option<(Arc<U>, Arc<Value>)> {
     Some((user.downcast().ok()?, record))
 }
 
-/// The event of an entry that a reordering leaves.
+/// The event of the entry that a reordering leaves.
 pub const REORDER: &str = "reorder";
 
 /// Whether the record event that the built-in `action` dispatches is its entry, so that its `ActionRan` leaves none.
@@ -80,6 +82,26 @@ pub async fn dispatch_as<E: Send + Sync + 'static>(action: &str, event: E) -> la
     let dispatched = dispatch_write(event).await;
     context::forget_hidden(ACTION);
     dispatched
+}
+
+/// Dispatches the record event of a write that the log leaves out, such as that of a record that made room for the one that
+/// the user moved.
+///
+/// # Errors
+///
+/// Fails when a listener does, as `dispatch_write` does.
+pub async fn dispatch_unlogged<E: Send + Sync + 'static>(event: E) -> laravel::Result<()> {
+    if Context::current().is_none() {
+        return dispatch_write(event).await;
+    }
+    context::add_hidden(UNLOGGED, true);
+    let dispatched = dispatch_write(event).await;
+    context::forget_hidden(UNLOGGED);
+    dispatched
+}
+
+pub(crate) fn is_unlogged() -> bool {
+    Context::current().is_some() && context::get_hidden::<bool>(UNLOGGED).is_some()
 }
 
 pub(crate) fn action() -> Option<String> {

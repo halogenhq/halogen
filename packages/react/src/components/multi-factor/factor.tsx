@@ -15,6 +15,8 @@ export function Factor(props: {
     description?: string;
     isEnabled?: boolean;
     details?: ReactNode;
+    // Under both, as wide as the row.
+    rows?: ReactNode;
     children: ReactNode;
 }) {
     const t = useTranslator();
@@ -23,20 +25,23 @@ export function Factor(props: {
             <span className="mt-0.5 text-muted-foreground" aria-hidden>
                 {props.icon}
             </span>
-            <div className="flex min-w-0 flex-1 flex-col gap-3 @lg:flex-row @lg:items-start">
-                <div className="flex min-w-0 flex-1 flex-col gap-1">
-                    <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-                        <span className="text-sm font-medium">{props.title}</span>
-                        {props.isEnabled !== undefined && (
-                            <StatusBadge color={props.isEnabled ? 'success' : 'gray'}>
-                                {t(props.isEnabled ? 'auth.multi_factor.on' : 'auth.multi_factor.off')}
-                            </StatusBadge>
-                        )}
+            <div className="flex min-w-0 flex-1 flex-col gap-3">
+                <div className="flex flex-col gap-3 @lg:flex-row @lg:items-start">
+                    <div className="flex min-w-0 flex-1 flex-col gap-1">
+                        <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                            <span className="text-sm font-medium">{props.title}</span>
+                            {props.isEnabled !== undefined && (
+                                <StatusBadge color={props.isEnabled ? 'success' : 'gray'}>
+                                    {t(props.isEnabled ? 'auth.multi_factor.on' : 'auth.multi_factor.off')}
+                                </StatusBadge>
+                            )}
+                        </div>
+                        {props.description && <p className="text-sm text-muted-foreground">{props.description}</p>}
+                        {props.details}
                     </div>
-                    {props.description && <p className="text-sm text-muted-foreground">{props.description}</p>}
-                    {props.details}
+                    <div className="flex flex-wrap gap-2">{props.children}</div>
                 </div>
-                <div className="flex flex-wrap gap-2">{props.children}</div>
+                {props.rows}
             </div>
         </div>
     );

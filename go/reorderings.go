@@ -7,10 +7,11 @@ import (
 	"fmt"
 	"net/http"
 	"reflect"
+	"slices"
+	"strings"
 
 	"go.laravel.com/auth"
 	"go.laravel.com/db"
-	"go.laravel.com/str"
 	"go.laravel.com/validation/rule"
 	"go.laravel.com/web"
 
@@ -18,7 +19,7 @@ import (
 	"halogenhq.dev/halogen/schema"
 )
 
-// The event of the entries that a reorder leaves, which share its batch.
+// The event of the entry that a reorder leaves.
 const reorderEvent = "reorder"
 
 type reorderHooks struct {
@@ -67,6 +68,7 @@ func (r *resource) reorder(req *web.Request) (bool, error) {
 	}
 	var input struct {
 		Keys []string `json:"keys"`
+		Key  string   `json:"key"`
 	}
 	limit := r.resolved.list.Schema.MaxSelectableRecords
 	if err := req.ValidateInto(&input, validate.Worded(rule.Field(&input.Keys, rule.Required, rule.Max(limit), rule.Each(rule.Distinct)))...); err != nil {
@@ -105,22 +107,39 @@ func (r *resource) reorder(req *web.Request) (bool, error) {
 			ordered[index] = record
 		}
 
-		return r.arrange(ctx, trace, ordered)
+		return r.arrange(ctx, trace, ordered, byKey[input.Key])
 	})
 
 	return changed, err
 }
 
-// arrange writes the positions of records, the locked rows in their new order, between the reorder's hooks.
-func (r *resource) arrange(ctx context.Context, trace trace, records []any) error {
+// arrange writes the positions of records, the locked rows in their new order, between the reorder's hooks. The log has
+// moved, the one that the user moved, and not those that made room for it. A nil moved stands for the first record with
+// another position.
+func (r *resource) arrange(ctx context.Context, trace trace, records []any, moved any) error {
 	if before := r.lifecycle.reorderHooks.before; before != nil {
 		if err := before(ctx, records); err != nil {
 			return err
 		}
 	}
-	placing := loggedAs(ctx, reorderEvent, str.ULID())
-	for index, record := range records {
-		if err := r.place(placing, trace, record, r.resolved.list.Reorder.Position(index, len(records))); err != nil {
+	placed, err := r.place(ctx, trace, records)
+	if err != nil {
+		return err
+	}
+	if len(placed) > 0 {
+		if moved == nil {
+			moved = placed[0].record
+		}
+		if !slices.ContainsFunc(placed, func(one placedRecord) bool { return one.record == moved }) {
+			placed = append(placed, placedRecord{record: moved})
+		}
+	}
+	for _, one := range placed {
+		telling := unlogged(ctx)
+		if one.record == moved {
+			telling = loggedAs(ctx, reorderEvent, "")
+		}
+		if err := r.tellPlaced(telling, one); err != nil {
 			return err
 		}
 	}
@@ -144,46 +163,72 @@ func (r *resource) reordered(ctx context.Context, trace trace, keys []string) ([
 	return found, count, err
 }
 
-// No model hooks run, as the order is the list's and not an edit of the record.
-func (r *resource) place(ctx context.Context, trace trace, record any, position int64) error {
+type placedRecord struct {
+	record  any
+	changes []FieldChange
+}
+
+// place writes the positions that change, in one statement. No model hooks run, as the order is the list's and not an edit
+// of the record.
+func (r *resource) place(ctx context.Context, trace trace, records []any) ([]placedRecord, error) {
 	order := r.resolved.list.Reorder
-	current := reflect.ValueOf(record).Elem().FieldByIndex(order.Index)
-	held := current
-	if held.Kind() == reflect.Pointer && !held.IsNil() {
-		held = held.Elem()
+	var placed []placedRecord
+	var keys []any
+	var cases strings.Builder
+	for index, record := range records {
+		position := order.Position(index, len(records))
+		current := reflect.ValueOf(record).Elem().FieldByIndex(order.Index)
+		held := current
+		if held.Kind() == reflect.Pointer && !held.IsNil() {
+			held = held.Elem()
+		}
+		if held.CanInt() && held.Int() == position || held.CanUint() && held.Uint() == uint64(position) {
+			continue
+		}
+		key, err := r.recordKeyOf(record)
+		if err != nil {
+			return nil, err
+		}
+		change := FieldChange{Field: order.Column}
+		if change.Old, err = json.Marshal(current.Interface()); err != nil {
+			return nil, err
+		}
+		if change.New, err = json.Marshal(position); err != nil {
+			return nil, err
+		}
+		if err := setField(current, position); err != nil {
+			return nil, err
+		}
+		// PostgreSQL would read a bound position as text.
+		fmt.Fprintf(&cases, " when ? then %d", position)
+		keys = append(keys, key)
+		placed = append(placed, placedRecord{record, []FieldChange{change}})
 	}
-	if held.CanInt() && held.Int() == position || held.CanUint() && held.Uint() == uint64(position) {
-		return nil
+	if len(placed) == 0 {
+		return nil, nil
 	}
-	key, err := r.recordKeyOf(record)
+	ctx, span := trace.span(ctx, "write")
+	defer span.End()
+	key := r.resolved.keyColumn
+	_, err := r.model.Query().WhereIn(key, keys).Update(ctx, db.Values{
+		order.Column: db.Raw("case "+db.From(ctx).Dialect().Quote(key)+cases.String()+" end", keys...),
+	})
+
+	return placed, err
+}
+
+func (r *resource) tellPlaced(ctx context.Context, placed placedRecord) error {
+	key, err := r.recordKeyOf(placed.record)
 	if err != nil {
 		return err
 	}
-	writing, span := trace.span(ctx, "write")
-	_, err = r.model.Query().Where(r.resolved.keyColumn, "=", key).Update(writing, db.Values{order.Column: position})
-	span.End()
-	if err != nil {
-		return err
-	}
-	old, err := json.Marshal(current.Interface())
-	if err != nil {
-		return err
-	}
-	if err := setField(current, position); err != nil {
-		return err
-	}
-	placed, err := json.Marshal(position)
-	if err != nil {
-		return err
-	}
-	title, err := r.reportedTitle(ctx, record)
+	title, err := r.reportedTitle(ctx, placed.record)
 	if err != nil {
 		return err
 	}
 
 	return dispatchWrite(r.logged(ctx), RecordUpdated{
-		Panel: panelOf(ctx), Resource: r.labels.Slug, Key: key, Title: title, Actor: auth.ID(ctx),
-		Changes: []FieldChange{{Field: order.Column, Old: old, New: placed}},
+		Panel: panelOf(ctx), Resource: r.labels.Slug, Key: key, Title: title, Actor: auth.ID(ctx), Changes: placed.changes,
 	})
 }
 

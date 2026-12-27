@@ -1759,10 +1759,10 @@ type Table struct {
 	// RecordClick is what a click on a row does: it opens the row's URL without one.
 	RecordClick RecordClick `json:"recordClick,omitzero"`
 	// Reorderable is whether the user may put the records in order, which the list sends to
-	// `POST {panel}/{resource}/reorderings` as the route keys of every record in their new order. In a
-	// Tree it sends the one record that moved, as `key`, `parent`, null for the top, and `before`, the
-	// sibling that it goes before, null for the last place, beside the record's `version` when the page
-	// has it.
+	// `POST {panel}/{resource}/reorderings` as `keys`, the route keys of every record in their new
+	// order, and `key`, that of the one that the user moved. In a Tree it sends that one alone, as
+	// `key`, `parent`, null for the top, and `before`, the sibling that it goes before, null for the
+	// last place, beside the record's `version` when the page has it.
 	Reorderable *bool `json:"reorderable,omitzero"`
 	// SearchDebounce is how long the search input waits after the last keystroke before it searches,
 	// in milliseconds: 500 without one.

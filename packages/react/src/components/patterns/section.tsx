@@ -13,8 +13,9 @@ import {
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible';
 import { cn } from '@/lib/cn';
 
-// Whether a card around the sections, as a form's own, already draws their surface.
-export const InCard = createContext(false);
+// Whether a card around the sections, as a form's own, already draws their surface. `beside` where the
+// sections' titles stand beside it.
+export const InCard = createContext<boolean | 'beside'>(false);
 
 // A card, a card with tighter padding, or the content alone under its title.
 export type SectionVariant = 'card' | 'compact' | 'flat';
@@ -71,11 +72,12 @@ export function Section({
     const headingId = useId();
     const inCard = use(InCard);
     const onPage = aside && !inCard && variant !== 'flat';
+    const beside = inCard === 'beside';
     const [opened, setOpened] = useState(defaultOpen);
     const expanded = !collapsible || (open ?? opened);
     const Heading = headingLevel === 3 ? 'h3' : 'h2';
     const header = (title || description || actions || collapsible) && (
-        <CardHeader className={cn('gap-y-0', onPage && 'px-0 @3xl:pt-4')}>
+        <CardHeader className={cn('gap-y-0', onPage && 'px-0 @3xl:pt-4', beside && 'px-0')}>
             <div
                 className={cn(
                     'flex min-w-0 flex-wrap justify-between gap-x-4 gap-y-2',
@@ -117,7 +119,7 @@ export function Section({
         </SectionCard>
     );
     const body = (
-        <CollapsibleContent keepMounted className="min-w-0">
+        <CollapsibleContent keepMounted className={cn('min-w-0', beside && '@3xl:col-start-2')}>
             {onPage ? card(<SectionBody>{children}</SectionBody>) : <SectionBody>{children}</SectionBody>}
         </CollapsibleContent>
     );
@@ -141,7 +143,16 @@ export function Section({
             data-halogen-state={expanded ? 'expanded' : 'collapsed'}
             className={cn('@container min-w-0', className)}
         >
-            {onPage ? (
+            {beside ? (
+                <div className="grid gap-x-6 gap-y-4 text-sm [--card-spacing:0px] @3xl:grid-cols-[minmax(12rem,1fr)_minmax(0,48rem)] @3xl:[--card-spacing:--spacing(4)]">
+                    {parts}
+                    {footer && expanded && (
+                        <div className="flex flex-wrap items-center gap-2 px-(--card-spacing) @3xl:col-start-2">
+                            {footer}
+                        </div>
+                    )}
+                </div>
+            ) : onPage ? (
                 <div className="grid gap-x-6 gap-y-3 @3xl:grid-cols-[minmax(12rem,1fr)_minmax(0,48rem)]">{parts}</div>
             ) : (
                 card(
@@ -159,6 +170,9 @@ export function Section({
 // The column of an aside section's card, for what follows one in a form's field group, such as its actions. A bar that
 // sticks needs the tall form as its parent, so it takes the column's width and place rather than a grid's.
 export const ASIDE_COLUMN = '@3xl/field-group:ms-auto @3xl/field-group:w-[min(48rem,calc(100%-13.5rem))]';
+
+// The same column of a form's card whose titles stand beside it, with the card's inset once they do.
+export const CARD_COLUMN = `${ASIDE_COLUMN} @3xl/field-group:px-(--card-spacing)`;
 
 // The registry's card, or the content alone in a `flat` section and inside a card, whose surface and inset it keeps. Its
 // overflow shows, since a rich editor's toolbar inside it sticks to the window. A footer in a card inside this one

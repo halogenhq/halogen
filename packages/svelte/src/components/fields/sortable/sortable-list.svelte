@@ -18,14 +18,14 @@
         keys: string[];
         orientation?: SortableOptions['orientation'];
         render?: DrawnItem;
-        // Runs once a move drops.
-        onReorder: (keys: string[]) => void;
+        // Runs once a move of the item `moved` drops.
+        onReorder: (keys: string[], moved: string) => void;
         children: Snippet<[order: string[]]>;
     } = $props();
     const t = useTranslator();
     const message = $derived(sortableMessage(t));
 </script>
 
-<parts.Root {...props} value={keys} {orientation} {message} onValueChange={(next) => onReorder(next)}>
+<parts.Root {...props} value={keys} {orientation} {message} onValueChange={(next, { moved }) => onReorder(next, moved)}>
     {#snippet children(state)}{@render items(state.order)}{/snippet}
 </parts.Root>

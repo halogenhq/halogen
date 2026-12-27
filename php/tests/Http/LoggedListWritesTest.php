@@ -81,20 +81,18 @@ it('writes a cell and moves a card through the save of the resource, once in the
     expect($course->refresh()->title)->toBe('Go')->and(loggedChanges())->toHaveCount(1);
 })->with(['a cell' => '', 'a card' => '?layout=board'])->with('saves of the host');
 
-it('orders the records through the save of the resource, as one batch of the log', function (Closure $save) {
+it('orders the records through the save of the resource, and logs the one that moved', function (Closure $save) {
     countedCourses($save);
     $forge = academy('chief');
     [$one, $two, $three] = [course($forge, 'One', ['position' => 1]), course($forge, 'Two', ['position' => 2]), course($forge, 'Three', ['position' => 3])];
     Event::fake([RecordUpdated::class]);
 
-    teach('courses/reorderings', ['keys' => [(string) $two->id, (string) $one->id, (string) $three->id]])->assertRedirect()->assertSessionHasNoErrors();
+    teach('courses/reorderings', ['keys' => [(string) $two->id, (string) $one->id, (string) $three->id], 'key' => (string) $one->id])->assertRedirect()->assertSessionHasNoErrors();
 
     expect(array_map(fn (Course $course): array => array_values($course->refresh()->only('position', 'revision', 'stage')), [$one, $two, $three]))
         ->toBe([[2, 1, 'edited'], [1, 1, 'edited'], [3, 0, 'draft']])
         ->and(data_get(app(CourseResource::class), 'saves'))->toBe(2)
-        ->and(array_column(writes(), 0))->toBe(['reorder', 'reorder'])
-        ->and(ActivityLogEntry::query()->distinct()->count('batch'))->toBe(1)
-        ->and(ActivityLogEntry::query()->whereNotNull('origin')->count())->toBe(0);
+        ->and(ActivityLogEntry::query()->sole()->only('event', 'record_key', 'batch', 'origin'))->toBe(['event' => 'reorder', 'record_key' => (string) $one->id, 'batch' => null, 'origin' => null]);
     Event::assertDispatchedTimes(RecordUpdated::class, 2);
 })->with('saves of the host');
 
@@ -111,11 +109,26 @@ it('orders the records past the model where the resource saves as the panel does
 
     expect([$one->refresh()->position, $two->refresh()->position])->toBe([2, 1])
         ->and($one->updated_at)->toEqual($time)
-        ->and(array_column(writes(), 0))->toBe(['reorder', 'reorder']);
+        ->and(array_column(writes(), 0))->toBe(['reorder']);
 
     $page = activity(['filter' => ['event' => 'reorder']], 'academy/forge');
-    expect(data_get($page, 'records.data.*.label'))->toBe(['Reordered on 2 records', 'Reordered on 2 records']);
+    expect(data_get($page, 'records.data.*.label'))->toBe(['Reordered']);
 });
+
+it('writes an order in one statement and logs one record, however many make room', function (int $count) {
+    $course = new Columns(Course::class);
+    CourseResource::$table = fn (): Table => Table::make([TextInputColumn::make($course->title)])->defaultSort($course->position)->withoutPagination()->reorderable($course->position);
+    $forge = academy('chief');
+    $keys = array_map(fn (int $at): string => (string) course($forge, "Course {$at}", ['position' => $at])->id, range(1, $count));
+    $last = array_pop($keys);
+    DB::enableQueryLog();
+
+    teach('courses/reorderings', ['keys' => [$last, ...$keys], 'key' => $last])->assertRedirect();
+
+    $written = array_filter(array_column(DB::getQueryLog(), 'query'), fn (string $sql): bool => preg_match('/^(insert|update)/', $sql) === 1);
+    expect(Course::query()->orderBy('position')->get()->map(fn (Course $one): string => (string) $one->id)->all())->toBe([$last, ...$keys])
+        ->and(ActivityLogEntry::query()->sole()->record_key)->toBe($last)->and($written)->toHaveCount(2);
+})->with([3, 30]);
 
 it('puts back what a cell wrote, over the version that the user saw', function () {
     countedCourses(fn (Course $course) => $course->saveOrFail());

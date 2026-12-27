@@ -1,8 +1,8 @@
 <script setup lang="ts">
 import { computed, provide } from 'vue';
-import { IN_CARD } from './context';
+import { IN_CARD, type CardAround } from './context';
 
-const { value } = defineProps<{ value: boolean }>();
+const { value } = defineProps<{ value: CardAround }>();
 provide(
     IN_CARD,
     computed(() => value),

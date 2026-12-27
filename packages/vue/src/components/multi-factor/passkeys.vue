@@ -49,12 +49,12 @@ function remove() {
         :is-enabled="passkeys.length > 0"
     >
         <template #icon><KeyRoundIcon class="size-4" /></template>
-        <template v-if="passkeys.length > 0" #details>
-            <ul class="mt-2 flex flex-col gap-2">
+        <template v-if="passkeys.length > 0" #rows>
+            <ul class="flex flex-col divide-y border-t">
                 <CredentialRow
                     v-for="passkey in passkeys"
                     :key="passkey.id"
-                    class="rounded-lg border px-3 py-2"
+                    class="py-3 last:pb-0"
                     :title="passkey.name"
                     :lines="[line(passkey)]"
                     :action="t('auth.multi_factor.passkey.remove')"

@@ -38,10 +38,10 @@
 </script>
 
 {#snippet registered()}
-    <ul class="mt-2 flex flex-col gap-2">
+    <ul class="flex flex-col divide-y border-t">
         {#each passkeys as passkey (passkey.id)}
             <CredentialRow
-                class="rounded-lg border px-3 py-2"
+                class="py-3 last:pb-0"
                 title={passkey.name}
                 lines={[line(passkey)]}
                 action={t('auth.multi_factor.passkey.remove')}
@@ -55,7 +55,7 @@
     title={t('auth.multi_factor.passkey.label')}
     description={t('auth.multi_factor.passkey.description')}
     isEnabled={passkeys.length > 0}
-    details={passkeys.length > 0 ? registered : undefined}
+    rows={passkeys.length > 0 ? registered : undefined}
 >
     {#snippet icon()}<KeyRoundIcon class="size-4" />{/snippet}
     <Button variant="outline" onclick={() => (adding = true)}>{t('auth.multi_factor.passkey.add')}</Button>
