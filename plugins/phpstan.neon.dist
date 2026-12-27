@@ -7,6 +7,8 @@ parameters:
         - feature-flags/php/tests
         - health/php/src
         - health/php/tests
+        - maps/php/src
+        - maps/php/tests
         - media-library/php/src
         - media-library/php/tests
         - operations/php/src
