@@ -905,6 +905,13 @@ pub trait ResourceReads<U>: Send + Sync + Sealed {
         keys: &'a [Value],
     ) -> BoxFuture<'a, Vec<Option<schema::SelectOption>>>;
 
+    /// The titles that the resource's write events give the records whose keys are `keys`, JSON values of the model's
+    /// key, by key: of those in the scope of `user` alone, and of none that has no title. None by default.
+    fn reported_titles<'a>(&'a self, user: &'a U, keys: &'a [Value]) -> BoxFuture<'a, Vec<schema::SelectOption>> {
+        let _ = (user, keys);
+        Box::pin(async { Ok(Vec::new()) })
+    }
+
     /// Those of `keys`, JSON values of the model's key, that no record has, whoever may reach it, as text: none by
     /// default.
     fn missing_keys<'a>(&'a self, keys: &'a [Value]) -> BoxFuture<'a, Vec<String>> {

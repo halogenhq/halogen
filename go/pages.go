@@ -36,6 +36,8 @@ type resourcePages struct {
 	resource *resource
 	// Nil for a resource's own pages.
 	manager *relationManager
+	// The record that the manager shows on.
+	managedBy managerOwner
 	// Whether the manager shows on its owner's View page, which its built-in writes leave alone.
 	readOnly bool
 	// Nil but while a page is read.

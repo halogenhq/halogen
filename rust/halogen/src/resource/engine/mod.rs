@@ -189,6 +189,12 @@ pub trait ResourceEngine: Send + Sync {
         None
     }
 
+    /// Tells the timeline of a relation manager's owner of the records whose keys are `keys`, which a run detached.
+    fn tell_detached(&self, keys: Vec<Value>) -> BoxFuture<'_, ()> {
+        let _ = keys;
+        Box::pin(async { Ok(()) })
+    }
+
     /// The version of `record` that a run keeps for its undo, by the rule of the resource whose events
     /// it dispatches.
     ///

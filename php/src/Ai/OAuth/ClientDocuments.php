@@ -54,7 +54,12 @@ final readonly class ClientDocuments
         } catch (FetchRefused $refused) {
             throw OAuthError::client("the client's metadata document: {$refused->getMessage()}");
         } catch (FetchUnavailable $unavailable) {
-            return $cached['client'] ?? throw OAuthError::make('temporarily_unavailable', "the client's metadata document: {$unavailable->getMessage()}");
+            if ($cached !== null) {
+                return $cached['client'];
+            }
+            report($unavailable);
+
+            throw OAuthError::make('temporarily_unavailable', "the client's metadata document: {$unavailable->getMessage()}");
         }
         $client = self::parse($clientId, $document);
         Cache::put($key, ['client' => $client, 'until' => Date::now()->getTimestamp() + $fresh], $fresh + self::STALE);

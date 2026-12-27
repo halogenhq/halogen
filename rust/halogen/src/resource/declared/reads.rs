@@ -13,7 +13,7 @@ use crate::resource::engine::finders::{
     find_key, page_links, peek_links, record_links, related_options, tree_takes, viewable_links, viewable_records,
 };
 use crate::resource::engine::list::{expansion, index, matching_keys, summaries, tab_counts, unread_filters};
-use crate::resource::engine::options::{can_choose, missing_keys, record_options, record_options_for};
+use crate::resource::engine::options::{can_choose, missing_keys, record_options, record_options_for, reported_titles};
 use crate::resource::engine::record_navigation::record_navigation;
 use crate::resource::{
     BoxFuture, ErasedRecord, IndexRecords, Narrowing, PageReader, RecordAbility, RecordOptions,
@@ -314,6 +314,13 @@ impl<U: PanelUser> ResourceReads<U> for DeclaredResource<'_, U> {
             return Box::pin(async move { Ok(vec![None; keys.len()]) });
         }
         record_options_for(self.engine(user), options, keys)
+    }
+
+    fn reported_titles<'a>(&'a self, user: &'a U, keys: &'a [Value]) -> BoxFuture<'a, Vec<schema::SelectOption>> {
+        if self.parts.model.is_none() {
+            return Box::pin(async { Ok(Vec::new()) });
+        }
+        reported_titles(self.engine(Some(user)), keys)
     }
 
     fn missing_keys<'a>(&'a self, keys: &'a [Value]) -> BoxFuture<'a, Vec<String>> {

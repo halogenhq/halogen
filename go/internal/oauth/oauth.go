@@ -220,6 +220,7 @@ func (s *Server) Client(ctx context.Context, clientID string) (*Client, error) {
 			return nil, InvalidClient("the client's metadata document: " + refusal.reason)
 		}
 		if unavailable, ok := errors.AsType[*unavailableFetch](err); ok {
+			laravel.Report(ctx, err)
 			return nil, &Error{"temporarily_unavailable", "the client's metadata document: " + unavailable.reason}
 		}
 		return nil, err
@@ -232,7 +233,7 @@ func (s *Server) Client(ctx context.Context, clientID string) (*Client, error) {
 		return httpsOnly(*uri)
 	}
 	client := Client{
-		ClientID: clientID, Name: hostOf(clientID), ClientURI: shown(document.ClientURI), LogoURI: shown(document.LogoURI),
+		ClientID: clientID, Name: HostOf(clientID), ClientURI: shown(document.ClientURI), LogoURI: shown(document.LogoURI),
 		RedirectURIs: document.RedirectURIs,
 	}
 	if document.ClientName != nil {
@@ -512,7 +513,8 @@ func (s *Server) SaveClient(ctx context.Context, client Client) (*Client, error)
 }
 
 // The host without its port, in lowercase, or "" for what isn't a URL.
-func hostOf(address string) string {
+// HostOf returns the host of the URL address, in lowercase.
+func HostOf(address string) string {
 	parsed, err := url.Parse(address)
 	if err != nil {
 		return ""

@@ -26,6 +26,8 @@ use Halogen\Http\SharedPanel;
 use Halogen\Icons\IconDrawings;
 use Halogen\PanelDefinition;
 use Halogen\PanelResources;
+use Halogen\Relations\RegisteredManager;
+use Halogen\Relations\RelationManagers;
 use Halogen\Resource;
 use Halogen\Schema\Absent;
 use Halogen\Schema\ActivityChange;
@@ -71,6 +73,7 @@ final readonly class ActivityReader
         private CurrentTenant $tenant,
         private Answers $answers,
         private RecordTitles $titles,
+        private RelationManagers $managers,
     ) {}
 
     /** @return Builder<ActivityLogEntry> */
@@ -219,7 +222,33 @@ final readonly class ActivityReader
             $record ?? ($resource instanceof PageResource ? new NoRecord : new ($resource->model())),
             $this->actionsOf($resource),
             $this->values,
+            function (string $prop) use ($resource, $record): ?string {
+                $registered = $this->managersOf($resource)[$prop] ?? null;
+                // Without a record, nobody can tell whether the host shows the manager on it.
+                $isVisible = $registered !== null && ($record === null ? ! $registered->overrides('isVisible') : $registered->manager->isVisible($record));
+
+                return $isVisible ? $registered->manager->shownTitle($registered->owner) : null;
+            },
         );
+    }
+
+    /**
+     * The relation managers whose related records the user lists, by their props.
+     *
+     * @param  \Halogen\Resource<Model>  $resource
+     * @return array<string, RegisteredManager>
+     */
+    private function managersOf(Resource $resource): array
+    {
+        $managers = [];
+        foreach ($this->managers->of($resource) as $registered) {
+            $related = $this->resources->ofModel($registered->related());
+            if ($related !== null && $this->access->shares($related)) {
+                $managers[$registered->prop()] = $registered;
+            }
+        }
+
+        return $managers;
     }
 
     /**
@@ -230,7 +259,14 @@ final readonly class ActivityReader
      */
     public function named(Resource $resource, array $entries): NamedRecords
     {
-        return $this->titles->named(ActivityRecorder::fields($resource), array_map(fn (ActivityLogEntry $entry): array => $entry->changes, $entries));
+        $changes = array_map(fn (ActivityLogEntry $entry): array => $entry->changes, $entries);
+        $props = array_filter(array_column(array_merge(...$changes), 'field'), RegisteredManager::isProp(...));
+        $linked = $props === [] ? [] : array_intersect_key($this->managersOf($resource), array_flip($props));
+
+        return $this->titles->named(ActivityRecorder::fields($resource), $changes, array_filter(array_map(
+            fn (RegisteredManager $registered): ?Resource => $this->resources->ofModel($registered->related()),
+            $linked,
+        )));
     }
 
     /**

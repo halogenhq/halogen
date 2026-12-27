@@ -166,6 +166,12 @@ func messageOf(conversation string, stored assistant.StoredMessage) (schema.Conv
 	}
 	if stored.Role == string(schema.MessageRoleAssistant) {
 		message.Metadata.Status = schema.MessageStatus(stored.Status)
+	} else {
+		steps, err := stepsOf(stored)
+		if err != nil {
+			return message, err
+		}
+		message.Metadata.Shared = steps.Labels
 	}
 	if len(stored.Parts) > 0 {
 		if err := json.Unmarshal(stored.Parts, &message.Parts); err != nil {

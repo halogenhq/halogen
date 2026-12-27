@@ -35,9 +35,21 @@ type refusedFetch struct{ reason string }
 func (e *refusedFetch) Error() string { return e.reason }
 
 // The URL couldn't be reached, or its server failed, which a later try may get past.
-type unavailableFetch struct{ reason string }
+type unavailableFetch struct {
+	reason string
+	// What the network said, for the log alone.
+	cause error
+}
 
-func (e *unavailableFetch) Error() string { return e.reason }
+func (e *unavailableFetch) Error() string {
+	if e.cause == nil {
+		return e.reason
+	}
+
+	return e.reason + ": " + e.cause.Error()
+}
+
+func (e *unavailableFetch) Unwrap() error { return e.cause }
 
 type specialUseError struct{ host string }
 
@@ -115,7 +127,7 @@ func fetch(ctx context.Context, address string, limit int) (*fetched, error) {
 	defer func() { _ = response.Body.Close() }()
 	switch {
 	case response.StatusCode >= 500:
-		return nil, &unavailableFetch{fmt.Sprintf("`%s` answered %d", address, response.StatusCode)}
+		return nil, &unavailableFetch{reason: fmt.Sprintf("`%s` answered %d", address, response.StatusCode)}
 	case response.StatusCode != http.StatusOK:
 		return nil, &refusedFetch{fmt.Sprintf("`%s` answered %d, not 200", address, response.StatusCode)}
 	}
@@ -144,7 +156,7 @@ func classify(ctx context.Context, address string, err error) error {
 	}
 
 	// What the network said stays out of an answer that anyone may ask for.
-	return &unavailableFetch{fmt.Sprintf("`%s` couldn't be reached", address)}
+	return &unavailableFetch{fmt.Sprintf("`%s` couldn't be reached", address), err}
 }
 
 func freshFor(header string) time.Duration {

@@ -164,7 +164,7 @@ func (pg *resourcePages) boundTo(manager *relationManager, related *resource, ow
 	}
 
 	// The manager binds a copy of the panel's resource of R, of its users.
-	return &managed{resourcePages: &resourcePages{panel: pg.panel, resource: bound, manager: manager, readOnly: viewing && !manager.withoutReadOnly}, owner: owner}, nil
+	return &managed{resourcePages: &resourcePages{panel: pg.panel, resource: bound, manager: manager, managedBy: managerOwner{pg.resource, owner}, readOnly: viewing && !manager.withoutReadOnly}, owner: owner}, nil
 }
 
 // A manager's table is an optional prop, unless it is eager or the URL opens its tab.
@@ -858,8 +858,11 @@ func (mp *managed) runBuiltin(r *web.Request, action *bind.Action, key string, r
 	if err != nil {
 		return err
 	}
+	if err := dispatchWrite(mp.resource.logged(r), ActionRan{Panel: panelOf(r), Resource: mp.resource.Labels().Slug, Key: key, Title: title, Action: action.Schema.Name, Actor: auth.ID(r)}); err != nil {
+		return err
+	}
 
-	return dispatchWrite(mp.resource.logged(r), ActionRan{Panel: panelOf(r), Resource: mp.resource.Labels().Slug, Key: key, Title: title, Action: action.Schema.Name, Actor: auth.ID(r)})
+	return mp.tellDetached(r, record)
 }
 
 func (pg *resourcePages) relationBulkAction(r *web.Request) *web.Response {
@@ -925,7 +928,7 @@ func (pg *resourcePages) relationLink(r *web.Request) *web.Response {
 				return err
 			}
 		}
-		return nil
+		return mp.tellLinks(r, keys, nil)
 	})
 	if err != nil {
 		return pg.failed(r, err)

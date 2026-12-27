@@ -25,6 +25,8 @@ use ReflectionMethod;
  */
 final readonly class RegisteredManager
 {
+    private const string PROP = 'relationManager:';
+
     /** @var string The method of the owner's model. */
     public string $relation;
 
@@ -49,7 +51,13 @@ final readonly class RegisteredManager
 
     public function prop(): string
     {
-        return "relationManager:{$this->name}";
+        return self::PROP.$this->name;
+    }
+
+    /** Whether the name is the prop of a manager, which its changes in the activity log go by too. */
+    public static function isProp(string $name): bool
+    {
+        return str_starts_with($name, self::PROP);
     }
 
     /** Whether it lists a nested resource, whose own form, table and hooks it takes. */
