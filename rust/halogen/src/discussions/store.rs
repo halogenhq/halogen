@@ -428,15 +428,15 @@ mod tests {
             .status
     }
 
-    #[test]
-    fn an_answer_that_lost_its_worker_reads_as_failed() {
+    #[laravel::test(app = crate::i18n::tests::localized)]
+    fn an_answer_that_lost_its_worker_reads_as_failed(_app: laravel::Application) {
         assert_eq!(status("running", 9), DiscussionAnswerStatus::Running);
         assert_eq!(status("running", 10), DiscussionAnswerStatus::Failed);
         assert_eq!(status("completed", 10), DiscussionAnswerStatus::Completed);
     }
 
-    #[test]
-    fn a_users_message_is_no_answer_and_an_answer_keeps_what_it_read() {
+    #[laravel::test(app = crate::i18n::tests::localized)]
+    fn a_users_message_is_no_answer_and_an_answer_keeps_what_it_read(_app: laravel::Application) {
         let now = laravel::now().timestamp();
         assert_eq!(stored_answer(None, None, None, &now), None);
         let read = json!({ "fields": ["Title"], "messages": 2 });
