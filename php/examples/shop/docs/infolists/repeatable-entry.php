@@ -3,7 +3,6 @@
 declare(strict_types=1);
 
 use App\Admin\Items\Address;
-use App\Enums\OrderStatus;
 use App\Models\Customer;
 use App\Models\Order;
 use App\Models\OrderItem;
@@ -29,8 +28,7 @@ return [
             ->schema(Order::class, fn (Columns $order): array => [
                 TextEntry::make($order->number)->prefix('#'),
                 TextEntry::enum($order->status)
-                    ->badge()
-                    ->colors(OrderStatus::colors()),
+                    ->badge(),
                 TextEntry::make($order->total)->money('USD'),
                 TextEntry::make($order->placed_at)->date(),
             ])

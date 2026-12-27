@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace Docs\Pages\Catalog;
 
 // #region tables/index/2
-use App\Enums\ProductStatus;
 use App\Models\Product;
 use Halogen\Eloquent\Column;
 use Halogen\Eloquent\Columns;
@@ -38,8 +37,7 @@ final class ProductResource extends Resource
             TextColumn::relationship($product->category->name)->label('Category'),
             TextColumn::make($product->price)->money('USD')->sortable(),
             TextColumn::enum($product->status)
-                ->badge()
-                ->colors(ProductStatus::colors()),
+                ->badge(),
         ])->filters([
             SelectFilter::enum($product->status),
         ]);

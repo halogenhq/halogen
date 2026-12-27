@@ -69,8 +69,7 @@ return [
     'tables/text-column/26' => Table::make([
         // #region tables/text-column/26
         TextColumn::enum($order->status)
-            ->badge()
-            ->colors(OrderStatus::colors()),
+            ->badge(),
         // #endregion tables/text-column/26
     ]),
     'tables/text-column/avatar' => Table::make([

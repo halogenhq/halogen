@@ -40,6 +40,8 @@ func (n Newsletter) Label() string {
 	}
 }
 
+//#region resources/enums/descriptions
+
 // NewsletterDescriptions returns what each newsletter sends, by its value,
 // as a choice's descriptions take them.
 func NewsletterDescriptions() map[string]string {
@@ -49,6 +51,8 @@ func NewsletterDescriptions() map[string]string {
 		string(NewsletterBackInStock): "A product the customer looked at is in stock again.",
 	}
 }
+
+//#endregion resources/enums/descriptions
 
 //#region infolists/repeatable-entry/3
 //#region forms/repeater/2
@@ -84,6 +88,8 @@ const (
 // them.
 var ContactChannels = []ContactChannel{ContactChannelEmail, ContactChannelSMS, ContactChannelPhone}
 
+//#region resources/enums/labels
+
 // Label returns the channel as the panel shows it.
 func (c ContactChannel) Label() string {
 	switch c {
@@ -95,6 +101,8 @@ func (c ContactChannel) Label() string {
 		return "Email"
 	}
 }
+
+//#endregion resources/enums/labels
 
 // Icon returns the icon the panel shows for the channel.
 func (c ContactChannel) Icon() schema.Icon {
