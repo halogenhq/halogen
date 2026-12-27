@@ -205,7 +205,11 @@ final readonly class RelatedItems
 
             return [[], $row !== null && $row->forceFill($columns)->isDirty() && $row->save() ? new SavedItem('', $was, $row) : null];
         }
-        $saved = $this->saveRow($this->resourceOf($field), $field, $record, $row, $columns, $lists);
+        $resource = $this->resourceOf($field);
+        if ($row === null) {
+            $this->access->authorize($resource, 'create');
+        }
+        $saved = $this->saveRow($resource, $field, $record, $row, $columns, $lists);
         $record->unsetRelation((string) $field->relation?->relation());
         $relation = $row === null ? self::relation($record, $field) : null;
 
@@ -312,6 +316,7 @@ final readonly class RelatedItems
         $rows = $this->rows($record, $list, isLocked: true);
         $left = array_combine(array_map(fn (Model $row): string => self::text($row->getKey()), $rows), $rows);
         $old = $new = [];
+        $mayCreate = false;
         foreach ($items as $index => $item) {
             $key = self::text($item[(string) $form->key] ?? null);
             // A key that isn't one of the record's own names no record at all.
@@ -320,6 +325,11 @@ final readonly class RelatedItems
             [$columns, $lists] = $this->split($form, $item);
             if ($order !== null) {
                 $columns[$order] = $index + 1;
+            }
+            // The policy's create gets the model's class alone, so it says the same of every item.
+            if ($row === null && ! $mayCreate) {
+                $this->access->authorize($resource, 'create');
+                $mayCreate = true;
             }
             $new[] = $saved = $this->saveRow($resource, $list, $record, $row, $columns, $lists);
             if ($row !== null) {
@@ -350,7 +360,6 @@ final readonly class RelatedItems
      */
     private function create(Resource $resource, Repeater|RelatedRecord $list, Model $record, array $columns): Model
     {
-        $this->access->authorize($resource, 'create');
         $relation = self::relation($record, $list);
         // The relation's own key comes last, whatever a field of the item writes.
         $row = ($relation instanceof BelongsTo ? $relation->getQuery()->make() : $relation->make())->forceFill([...$columns, ...($relation instanceof HasOneOrMany ? [$relation->getForeignKeyName() => $relation->getParentKey()] : [])]);

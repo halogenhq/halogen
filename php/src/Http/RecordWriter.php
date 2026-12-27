@@ -10,6 +10,7 @@ use Halogen\Action\ReplicateAction;
 use Halogen\ActivityLog\ActivityRecorder;
 use Halogen\ActivityLog\LoggedEvent;
 use Halogen\Eloquent\Conditions;
+use Halogen\Eloquent\Sql;
 use Halogen\Eloquent\Trash;
 use Halogen\Events\RecordCreated;
 use Halogen\Events\RecordDeleted;
@@ -42,7 +43,6 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\Auth;
-use Illuminate\Support\Str;
 use LogicException;
 use SensitiveParameter;
 use SortDirection;
@@ -532,11 +532,12 @@ final readonly class RecordWriter
      *
      * @param  \Halogen\Resource<Model>  $resource
      * @param  list<string>  $keys  Distinct route keys.
+     * @param  string|null  $moved  That of the record that the user moved.
      */
-    public function reorder(Resource $resource, string $column, array $keys, bool $isDescending): bool
+    public function reorder(Resource $resource, string $column, array $keys, ?string $moved, bool $isDescending): bool
     {
         /** @var list<array{Model, array<string, mixed>}>|null $placed */
-        $placed = $resource->scopedQuery()->getConnection()->transaction(function () use ($resource, $column, $keys, $isDescending): ?array {
+        $placed = $resource->scopedQuery()->getConnection()->transaction(function () use ($resource, $column, $keys, $moved, $isDescending): ?array {
             $this->hold($resource);
             $query = $resource->scopedQuery();
             $name = $query->getModel()->getRouteKeyName();
@@ -548,7 +549,7 @@ final readonly class RecordWriter
             }
             $records = array_map(fn (string $key): Model => $found->get($key) ?? abort(404), $keys);
 
-            return $this->arrange($resource, $column, $records, $isDescending);
+            return $this->arrange($resource, $column, $records, $found->get($moved ?? ''), $isDescending);
         });
         $this->tellPlaced($resource, $placed ?? []);
 
@@ -561,13 +562,14 @@ final readonly class RecordWriter
      *
      * @param  \Halogen\Resource<Model>  $resource
      * @param  string|null  $parent  A route key, as the other two.
+     * @param  int  $most  The most records that the list shows as a tree.
      *
      * @throws StaleRecord
      */
-    public function move(Resource $resource, Tree $tree, string $column, string $key, ?string $parent, ?string $before, mixed $version, bool $isDescending): bool
+    public function move(Resource $resource, Tree $tree, string $column, string $key, ?string $parent, ?string $before, mixed $version, bool $isDescending, int $most): bool
     {
         /** @var list<array{Model, array<string, mixed>}>|null $placed */
-        $placed = $resource->scopedQuery()->getConnection()->transaction(function () use ($resource, $tree, $column, $key, $parent, $before, $version, $isDescending): ?array {
+        $placed = $resource->scopedQuery()->getConnection()->transaction(function () use ($resource, $tree, $column, $key, $parent, $before, $version, $isDescending, $most): ?array {
             $this->hold($resource);
             $record = $this->locked($resource, $key);
             $above = $parent === null ? null : (string) RecordKey::of($this->locked($resource, $parent)->getAttribute($tree->key));
@@ -576,7 +578,10 @@ final readonly class RecordWriter
             $direction = $isDescending ? SortDirection::Descending : SortDirection::Ascending;
             /** @var list<Model> $beside */
             $beside = array_values($query->where($query->qualifyColumn($tree->parent), $above)->whereKeyNot($record->getKey())
-                ->orderBy($query->qualifyColumn($column), $direction)->orderBy($query->getModel()->getQualifiedKeyName(), $direction)->lockForUpdate()->get()->all());
+                ->orderBy($query->qualifyColumn($column), $direction)->orderBy($query->getModel()->getQualifiedKeyName(), $direction)->limit($most)->lockForUpdate()->get()->all());
+            if (count($beside) === $most) {
+                return null;
+            }
             $at = $next === null ? count($beside) : array_find_key($beside, fn (Model $one): bool => $one->is($next));
             if ($at === null) {
                 return null;
@@ -590,7 +595,7 @@ final readonly class RecordWriter
             }
             array_splice($beside, $at, 0, [$record]);
 
-            return $this->arrange($resource, $column, $beside, $isDescending);
+            return $this->arrange($resource, $column, $beside, $record, $isDescending);
         }, 3);
         $this->tellPlaced($resource, $placed ?? []);
 
@@ -604,26 +609,30 @@ final readonly class RecordWriter
     }
 
     /**
+     * The log has the record that moved, and not those that made room for it.
+     *
      * @param  \Halogen\Resource<Model>  $resource
      * @param  list<Model>  $records  The locked rows in their new order.
+     * @param  Model|null  $moved  Null where the request names none, which stands for the first one with another position.
      * @return list<array{Model, array<string, mixed>}> Those whose positions changed.
      */
-    private function arrange(Resource $resource, string $column, array $records, bool $isDescending): array
+    private function arrange(Resource $resource, string $column, array $records, ?Model $moved, bool $isDescending): array
     {
         $resource->beforeReorder($records);
-        $placed = [];
-        $batch = (string) Str::ulid();
+        $positions = $moving = [];
         foreach ($records as $at => $record) {
             $position = $isDescending ? count($records) - $at : $at + 1;
-            if ($record->getAttribute($column) === $position) {
-                continue;
+            if ($record->getAttribute($column) !== $position) {
+                $positions[$at] = $position;
+                $moving[$at] = $record;
             }
-            $before = $this->log->snapshot($resource, $record);
-            $changes = $this->place($resource, $record, $column, $position);
-            if ($changes !== []) {
-                $this->log->write($resource, 'reorder', $before, $record, $batch);
-                $placed[] = [$record, $changes];
-            }
+        }
+        $placed = [];
+        if ($moving !== []) {
+            $moved ??= array_first($moving);
+            $before = $this->log->snapshot($resource, $moved);
+            $placed = $this->place($resource, $column, $moving, $positions);
+            $this->log->write($resource, 'reorder', $before, $moved);
         }
         $resource->afterReorder($records);
 
@@ -643,29 +652,58 @@ final readonly class RecordWriter
 
     /**
      * @param  \Halogen\Resource<Model>  $resource
-     * @return array<string, mixed> What changed.
+     * @param  non-empty-array<int, Model>  $records
+     * @param  array<int, int>  $positions
+     * @return list<array{Model, array<string, mixed>}> Each with what changed.
      */
-    private function place(Resource $resource, Model $record, string $column, int $position): array
+    private function place(Resource $resource, string $column, array $records, array $positions): array
     {
-        $stored = $record->getRawOriginal();
-        $record->setAttribute($column, $position);
-        $version = $this->count($resource, $record);
-        if ($resource->replacesSave()) {
-            $resource->saveRecord($record);
-            $record->refresh();
-            $this->settle($resource, $record, $stored);
-        } else {
-            // The order is the list's, and no edit of the record: no model event runs and no time moves.
-            $written = array_intersect_key($record->getAttributes(), array_flip(array_filter([$column, $version])));
-            $record->newQueryWithoutScopes()->toBase()->where($record->getKeyName(), $record->getKey())->update($written);
-            $record->syncOriginalAttributes(array_keys($written));
+        $stored = array_map(fn (Model $record): array => $record->getRawOriginal(), $records);
+        $version = null;
+        foreach ($records as $at => $record) {
+            $record->setAttribute($column, $positions[$at]);
+            $version = $this->count($resource, $record);
+            if ($resource->replacesSave()) {
+                $resource->saveRecord($record);
+                $record->refresh();
+                $this->settle($resource, $record, $stored[$at]);
+            }
         }
-        $changes = self::changesSince($record, $stored);
-        if ($version !== null) {
-            unset($changes[$version]);
+        if (! $resource->replacesSave()) {
+            // The order is the list's, and no edit of the record: no model event runs and no time moves.
+            $written = array_filter([$column, $version]);
+            self::number($records, $written);
+            array_map(fn (Model $record): Model => $record->syncOriginalAttributes($written), $records);
+        }
+        $placed = [];
+        foreach ($records as $at => $record) {
+            $changes = array_diff_key(self::changesSince($record, $stored[$at]), [(string) $version => true]);
+            if ($changes !== []) {
+                $placed[] = [$record, $changes];
+            }
         }
 
-        return $changes;
+        return $placed;
+    }
+
+    /**
+     * Writes the whole numbers that the records hold in the columns, in one statement.
+     *
+     * @param  non-empty-array<int, Model>  $records
+     * @param  array<string>  $columns
+     */
+    private static function number(array $records, array $columns): void
+    {
+        $model = $records[array_key_first($records)];
+        $query = $model->newQueryWithoutScopes()->toBase();
+        $name = $query->getGrammar()->wrap($model->getKeyName());
+        $keys = array_map(fn (Model $record): int|string => RecordKey::of($record->getKey()), $records);
+        $values = [];
+        foreach ($columns as $column) {
+            $cases = array_map(fn (Model $record, int|string $key): string => 'when '.$model->getConnection()->escape($key).' then '.RecordVersion::count($record, $column), $records, $keys);
+            $values[$column] = new Sql("case {$name} ".implode(' ', $cases).' end');
+        }
+        $query->whereIn($model->getKeyName(), $keys)->update($values);
     }
 
     /** @param \Halogen\Resource<Model> $resource */

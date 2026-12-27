@@ -22,9 +22,11 @@ use Halogen\Tests\Fixtures\Festival\Festival;
 use Halogen\Tests\Fixtures\Festival\FestivalResource;
 use Halogen\Tests\Fixtures\Festival\Slot;
 use Halogen\Tests\Fixtures\Festival\Speaker;
+use Halogen\Tests\Fixtures\Models\User;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Storage;
 
 use function Pest\Laravel\actingAs;
@@ -476,6 +478,28 @@ describe('items of related records', function () {
         $as([$first, $second])->assertRedirect();
         expect($festival->refresh()->title)->toBe('Changed');
     });
+
+    it('asks to create the items as often for twenty as for two', function (int $count) {
+        app()->instance(FestivalResource::class, new class extends FestivalResource
+        {
+            public function table(Columns $festival): Table
+            {
+                return Table::make([TextColumn::make($festival->title)])->recordActions([ReplicateAction::make()->copiedItems([$festival->slots])]);
+            }
+        });
+        $festival = festival();
+        [$asked, $level] = [0, DB::transactionLevel()];
+        // The write asks inside its transaction, and the page outside one.
+        Gate::after(function (User $user, string $ability, mixed $answer, array $about) use (&$asked, $level): void {
+            $asked += $ability === 'create' && $about === [Slot::class] && DB::transactionLevel() > $level ? 1 : 0;
+        });
+
+        patchJson("/festival/festivals/{$festival->id}", ['title' => $festival->title, 'slots' => array_map(fn (int $at): array => ['title' => "Slot {$at}"], range(1, $count))])->assertRedirect();
+        expect($festival->slots()->count())->toBe($count)->and($asked)->toBe(1);
+        $asked = 0;
+        // Before the write, a copy asks whether it brings them.
+        expect(copied($festival)->slots()->count())->toBe($count)->and($asked)->toBe(2);
+    })->with([2, 20]);
 
     it('writes no field of an item that the user may not', function () {
         $festival = festival();

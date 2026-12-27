@@ -104,13 +104,13 @@ final readonly class ListController
         $isDescending = $table->declared->defaultSort[0]->direction === SortDirection::Descending;
         $tree = $table->tree;
         if ($tree === null) {
-            /** @var array{keys: list<string>} $sent */
-            $sent = $request->validate(['keys' => ['required', 'list', "max:{$table->declared->maxSelectableRecords}"], 'keys.*' => ['string', 'distinct:strict']]);
-            $write = fn (): bool => $writer->reorder($this->resource, $position->name(), $sent['keys'], $isDescending);
+            /** @var array{keys: list<string>, key?: string|null} $sent */
+            $sent = $request->validate(['keys' => ['required', 'list', "max:{$table->declared->maxSelectableRecords}"], 'keys.*' => ['string', 'distinct:strict'], 'key' => ['nullable', 'string']]);
+            $write = fn (): bool => $writer->reorder($this->resource, $position->name(), $sent['keys'], $sent['key'] ?? null, $isDescending);
         } else {
             /** @var array{key: string, parent: string|null, before: string|null, version?: mixed} $move */
             $move = $request->validate(['key' => ['required', 'string'], 'parent' => ['present', 'nullable', 'string'], 'before' => ['present', 'nullable', 'string'], 'version' => ['nullable']]);
-            $write = fn (): bool => $writer->move($this->resource, $tree, $position->name(), $move['key'], $move['parent'], $move['before'], $move['version'] ?? null, $isDescending);
+            $write = fn (): bool => $writer->move($this->resource, $tree, $position->name(), $move['key'], $move['parent'], $move['before'], $move['version'] ?? null, $isDescending, $table->declared->maxSelectableRecords);
         }
         try {
             if (! $announcer->gather($write)) {

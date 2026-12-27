@@ -34,6 +34,13 @@ func loggedAs(ctx context.Context, event, batch string) context.Context {
 	return context.WithValue(ctx, loggedRunKey{}, loggedRun{event, cmp.Or(batch, loggedRunOf(ctx).batch)})
 }
 
+type unloggedKey struct{}
+
+// unlogged keeps the record events that are dispatched on ctx out of the log.
+func unlogged(ctx context.Context) context.Context {
+	return context.WithValue(ctx, unloggedKey{}, true)
+}
+
 // The name in the log of the resource whose events name it by path, which for a nested one holds its parent record's key.
 type loggedResource struct {
 	path, name string
@@ -128,6 +135,9 @@ func (p *panel) listenForActivity(app *laravel.Registrar) {
 		return p.recordActivity(ctx, activity)
 	}
 	write := func(ctx context.Context, panel, slug, actor, event string, key any, title, batch string, changes []FieldChange) error {
+		if ctx.Value(unloggedKey{}) != nil {
+			return nil
+		}
 		name := loggedNameOf(ctx, slug)
 		if resource, ok := logged[name]; ok && panel == p.path && ctx.Value(panelKey{}) == p {
 			var err error

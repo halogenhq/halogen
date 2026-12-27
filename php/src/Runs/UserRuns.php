@@ -25,7 +25,7 @@ use Illuminate\Support\Facades\Cache;
  *
  * @internal
  *
- * @phpstan-type Followed array{id: string, kind: string, label: string, records: int, startedAt: int, batch: string|null, overAt: int|null, notification: array<string, mixed>|null}
+ * @phpstan-type Followed array{id: string, kind: string, label: string, records: int, startedAt: int, batch: string|null, overAt: int|null, notification: array<string, mixed>|null, isCancelled?: bool, progress?: int|null}
  */
 final readonly class UserRuns
 {
@@ -66,7 +66,8 @@ final readonly class UserRuns
         // A page that lacks one of its icons draws it with these.
         $drawings = json_decode((string) json_encode(IconDrawings::in(UserNotifications::icons($notification)), JSON_THROW_ON_ERROR), true);
         $over = ['overAt' => now()->getTimestamp(), 'notification' => [...$notification, ...($drawings === null ? [] : ['iconNodes' => $drawings])]];
-        self::change(self::keyOf($at), fn (array $runs): array => array_map(fn (array $run): array => $run['id'] === $id ? [...$run, ...$over] : $run, $runs));
+        // It keeps what its batch says at the end, so that a page asks for no batch of a run that is over.
+        self::change(self::keyOf($at), fn (array $runs): array => array_map(fn (array $run): array => $run['id'] === $id ? [...$run, ...$over, ...$this->reached($run, self::batch($run), isOver: true)] : $run, $runs));
         $this->progress->tell($at, $id);
     }
 
@@ -78,7 +79,7 @@ final readonly class UserRuns
         $now = now()->getTimestamp();
         $shown = $over = $gone = [];
         foreach ($runs as $run) {
-            $batch = $run['batch'] === null ? null : Bus::findBatch($run['batch']);
+            $batch = $run['notification'] === null ? self::batch($run) : null;
             $isOver = $run['notification'] !== null || $batch !== null && self::isOver($batch);
             $since = $run['overAt'] ?? ($isOver ? $now : null);
             $isGone = match (true) {
@@ -115,7 +116,7 @@ final readonly class UserRuns
         if ($run === null || $run['kind'] === RunKind::Export->value) {
             return false;
         }
-        $batch = $run['batch'] === null ? null : Bus::findBatch($run['batch']);
+        $batch = self::batch($run);
         if ($batch !== null && ! self::isOver($batch)) {
             $batch->cancel();
         }
@@ -129,14 +130,9 @@ final readonly class UserRuns
      */
     private function state(array $run, ?Batch $batch, bool $isOver): array
     {
-        $kind = RunKind::from($run['kind']);
-        // The first job of a transfer that fails cancels its batch, whose other jobs then end without a write.
-        $isCancelled = $batch !== null && $batch->cancelled() && ($kind === RunKind::Action || ! $batch->hasFailures());
-        $part = match (true) {
-            $kind === RunKind::Import => $isOver ? 1 : $this->receipts->count($run['id']) / max(1, $run['records']),
-            $kind === RunKind::Action && $batch !== null && $batch->totalJobs > 1 => self::progress($batch),
-            default => null,
-        };
+        ['isCancelled' => $isCancelled, 'progress' => $progress] = $run['notification'] === null
+            ? $this->reached($run, $batch, $isOver)
+            : ['isCancelled' => $run['isCancelled'] ?? false, 'progress' => $run['progress'] ?? null];
         $tenant = $this->tenant->get();
 
         $state = new QueuedRun(
@@ -144,13 +140,39 @@ final readonly class UserRuns
             $isCancelled,
             $run['label'],
             $run['records'],
-            $isOver || $isCancelled || $kind === RunKind::Export
+            $isOver || $isCancelled || $run['kind'] === RunKind::Export->value
                 ? Absent::Property
                 : route("halogen.{$this->panel->id}.queued-runs.destroy", [...($tenant === null ? [] : ['tenant' => $this->panel->tenancy->keyOf($tenant)]), 'run' => $run['id']], absolute: false),
-            progress: $part === null ? Absent::Property : (int) min(100, floor($part * 100)),
+            progress: $progress ?? Absent::Property,
         );
 
         return [...(array) $state->jsonSerialize(), ...($run['notification'] === null ? [] : ['notification' => $run['notification']])];
+    }
+
+    /**
+     * @param  Followed  $run
+     * @return array{isCancelled: bool, progress: int|null}
+     */
+    private function reached(array $run, ?Batch $batch, bool $isOver): array
+    {
+        $kind = RunKind::from($run['kind']);
+        $part = match (true) {
+            $kind === RunKind::Import => $isOver ? 1 : $this->receipts->count($run['id']) / max(1, $run['records']),
+            $kind === RunKind::Action && $batch !== null && $batch->totalJobs > 1 => self::progress($batch),
+            default => null,
+        };
+
+        return [
+            // The first job of a transfer that fails cancels its batch, whose other jobs then end without a write.
+            'isCancelled' => $batch !== null && $batch->cancelled() && ($kind === RunKind::Action || ! $batch->hasFailures()),
+            'progress' => $part === null ? null : (int) min(100, floor($part * 100)),
+        ];
+    }
+
+    /** @param Followed $run */
+    private static function batch(array $run): ?Batch
+    {
+        return $run['batch'] === null ? null : Bus::findBatch($run['batch']);
     }
 
     /** Whether each job has run. Laravel marks a batch as finished only where none of them failed. */

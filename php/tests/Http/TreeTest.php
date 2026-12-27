@@ -131,6 +131,19 @@ it('puts a record in its place among those of one parent', function () {
     expect(under(null))->toBe(['Two', 'A', 'B'])->and($two->refresh()->parent_id)->toBeNull();
 });
 
+it('takes no move among more records than the list shows as a tree', function () {
+    $forge = nests(fn (Table $table): Table => $table->maxSelectableRecords(3));
+    actingAs(editor($forge));
+    $a = placed($forge, 'A');
+    [$one, , $three] = [placed($forge, 'One', $a), placed($forge, 'Two', $a, 2), placed($forge, 'Three', $a, 3)];
+
+    moves($three, $a, $one)->assertSessionMissing('inertia.flash_data');
+    expect(under($a))->toBe(['Three', 'One', 'Two']);
+    placed($forge, 'Four', $a, 4);
+    moves($one, $a, $three)->assertRedirect()->assertSessionHas('inertia.flash_data.toasts.0.status', 'danger');
+    expect(under($a))->toBe(['Three', 'One', 'Two', 'Four']);
+});
+
 it('counts the places from the last where the list sorts them down', function () {
     $forge = nests(fn (Table $table, Columns $series): Table => $table->defaultSort($series->position, SortDirection::Descending));
     actingAs(editor($forge));

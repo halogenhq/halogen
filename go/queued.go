@@ -903,41 +903,54 @@ func (f *followedRun) hasLeft(now time.Time, state runState) bool {
 	return state.isOver && now.Sub(since) >= wait
 }
 
-// The runs are read under the lock, so that one which its user tries again meanwhile stays.
 func (p *panel) queuedRuns(ctx context.Context, tenant, user, base string) ([]schema.QueuedRun, error) {
 	key := p.queuedRunsKey(ctx, tenant, user)
 	shown := []schema.QueuedRun{}
-	if followed, err := cache.Has(ctx, key); err != nil || !followed {
+	runs, _, err := cache.Get[[]followedRun](ctx, key)
+	if err != nil {
 		return shown, err
 	}
-	err := changeRuns(ctx, key, func(ctx context.Context, runs []followedRun) ([]followedRun, error) {
+	hasLeft := false
+	for _, run := range runs {
+		state, err := run.state(ctx)
+		if err != nil {
+			return shown, err
+		}
+		if run.hasLeft(date.Now(ctx), state) {
+			hasLeft = true
+			continue
+		}
+		shows := schema.QueuedRun{
+			ID:           run.ID,
+			IsCancelled:  state.isCancelled,
+			Label:        run.Label,
+			Notification: run.Notification,
+			Progress:     state.progress,
+			Records:      run.Records,
+		}
+		if run.canCancel(state) {
+			shows.CancelURL = new(urls.To(ctx, base+"/queued-runs/"+url.PathEscape(run.ID)))
+		}
+		shown = append(shown, shows)
+	}
+	if !hasLeft {
+		return shown, nil
+	}
+
+	// Asked again under the lock, since the user may have tried an import again meanwhile.
+	return shown, changeRuns(ctx, key, func(ctx context.Context, runs []followedRun) ([]followedRun, error) {
 		var kept []followedRun
 		for _, run := range runs {
 			state, err := run.state(ctx)
 			if err != nil {
 				return nil, err
 			}
-			if run.hasLeft(date.Now(ctx), state) {
-				continue
+			if !run.hasLeft(date.Now(ctx), state) {
+				kept = append(kept, run)
 			}
-			kept = append(kept, run)
-			shows := schema.QueuedRun{
-				ID:           run.ID,
-				IsCancelled:  state.isCancelled,
-				Label:        run.Label,
-				Notification: run.Notification,
-				Progress:     state.progress,
-				Records:      run.Records,
-			}
-			if run.canCancel(state) {
-				shows.CancelURL = new(urls.To(ctx, base+"/queued-runs/"+url.PathEscape(run.ID)))
-			}
-			shown = append(shown, shows)
 		}
 		return kept, nil
 	})
-
-	return shown, err
 }
 
 // A panel with tenants cancels a run under a tenant, so a page outside them shows none.

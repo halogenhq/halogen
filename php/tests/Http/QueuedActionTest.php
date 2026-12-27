@@ -91,6 +91,21 @@ it('runs a selection in jobs of a hundred records, and says how far it is', func
     expect(runsOf())->toBe([]);
 });
 
+it('reads no batch of a run that ended', function () {
+    [$publication] = depot();
+    packing(orders($publication, 2));
+    $read = function (): int {
+        DB::flushQueryLog();
+        expect(runsOf())->toHaveCount(1);
+
+        return count(array_filter(DB::getQueryLog(), fn (array $ran): bool => str_contains($ran['query'], 'job_batches')));
+    };
+    DB::enableQueryLog();
+    expect($read())->toBe(1);
+    work();
+    expect($read())->toBe(0);
+});
+
 it('keeps what the user typed out of plain sight, and the password out of it altogether', function () {
     [$publication] = depot();
     packing(orders($publication, 1), 'Top secret note');
