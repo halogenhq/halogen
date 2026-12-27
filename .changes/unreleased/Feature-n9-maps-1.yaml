@@ -1,0 +1,5 @@
+kind: Feature
+body: The Maps plugin puts a place on a map in a form, on a record's page, in a list and in a filter. A click or the keyboard fills two number inputs, which work without the map too. The maps come from OpenStreetMap unless you name another tile server. See [Maps](https://halogenhq.dev/plugins/maps).
+time: 2026-12-27T20:00:00.000000+07:00
+custom:
+    Title: Places on a map

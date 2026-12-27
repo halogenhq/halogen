@@ -448,6 +448,37 @@ func (p deskPhotos) Load(_ context.Context, desks []*desk) ([][]string, error) {
 	return photos, nil
 }
 
+func TestAComputedCustomColumnShowsWhatItsFunctionReturns(t *testing.T) {
+	length := func(_ context.Context, d *desk) int { return len(d.Name) }
+	probe, d := bind.NewProbe[desk]()
+	bound, err := table.New(
+		table.NewComputedCustomColumn("length", "Bar", length).SortableBy(&d.Name).SearchableBy(&d.Name),
+	).BindTable(probe, "name")
+	if err != nil {
+		t.Fatal(err)
+	}
+	encoded, err := json.Marshal(bound.Schema.Columns[0])
+	if err != nil {
+		t.Fatal(err)
+	}
+	var column map[string]any
+	if err := json.Unmarshal(encoded, &column); err != nil {
+		t.Fatal(err)
+	}
+	if column["name"] != "length" || column["component"] != "Bar" || column["sortable"] != true || column["searchable"] != true || column["lazy"] != nil {
+		t.Errorf("the column is %s", encoded)
+	}
+	if len(bound.Computed) != 1 || bound.Computed[0].State(t.Context(), &desk{Name: "News"}) != 4 {
+		t.Errorf("the table computes %+v", bound.Computed)
+	}
+
+	probe, _ = bind.NewProbe[desk]()
+	_, err = table.New(table.NewComputedCustomColumn("length", "Bar", length).Sortable()).BindTable(probe, "name")
+	if err == nil || !strings.Contains(err.Error(), "SortableBy") {
+		t.Errorf("a computed column sorts by itself: %v", err)
+	}
+}
+
 func TestARelatedCustomColumnLoadsAPagesValuesAfterTheRowsInOneCall(t *testing.T) {
 	var asked [][]string
 	probe, d := bind.NewProbe[desk]()

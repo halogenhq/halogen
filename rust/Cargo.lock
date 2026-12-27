@@ -2798,6 +2798,7 @@ dependencies = [
  "halogen-backup",
  "halogen-forge-theme",
  "halogen-health",
+ "halogen-maps",
  "halogen-media-library",
  "halogen-operations",
  "halogen-permissions",
@@ -2871,6 +2872,17 @@ dependencies = [
  "serde_json",
  "syn 3.0.10",
  "trybuild",
+]
+
+[[package]]
+name = "halogen-maps"
+version = "0.9.0-dev.0"
+dependencies = [
+ "halogen",
+ "halogen-react",
+ "laravel-rust",
+ "serde",
+ "serde_json",
 ]
 
 [[package]]

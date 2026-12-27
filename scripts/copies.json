@@ -113,6 +113,33 @@
         "build": "npm run build --workspace halogen-forge"
     },
     {
+        "source": "plugins/maps/ui/dist",
+        "targets": {
+            "rust": "plugins/maps/rust/dist",
+            "go": "plugins/maps/go/dist",
+            "php": "plugins/maps/php/dist"
+        },
+        "writer": "ci"
+    },
+    {
+        "source": "plugins/maps/ui/lang",
+        "targets": {
+            "rust": "plugins/maps/rust/lang",
+            "go": "plugins/maps/go/lang",
+            "php": "plugins/maps/php/lang"
+        },
+        "writer": "ci"
+    },
+    {
+        "source": "plugins/maps/ui/resources/js",
+        "targets": {
+            "rust": "plugins/maps/rust/resources/js",
+            "go": "plugins/maps/go/resources/js",
+            "php": "plugins/maps/php/resources/js"
+        },
+        "writer": "ci"
+    },
+    {
         "source": "plugins/media-library/ui/dist",
         "targets": {
             "rust": "plugins/media-library/rust/dist",

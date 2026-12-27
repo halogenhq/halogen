@@ -75,6 +75,9 @@
             "entry": ["dist/redirects.js", "dist/redirects.css"],
             "ignoreDependencies": ["tailwindcss"]
         },
+        "plugins/maps/ui": {
+            "ignoreDependencies": ["tailwindcss"]
+        },
         "plugins/media-library/ui": {
             "ignoreDependencies": ["tailwindcss"]
         },

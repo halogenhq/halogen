@@ -71,10 +71,8 @@
                         "venues/hanoi-1.jpg",
                         "venues/hanoi-2.jpg"
                     ],
-                    "location": {
-                        "lat": 21.0245,
-                        "lng": 105.8532
-                    }
+                    "latitude": 21.0245,
+                    "longitude": 105.8532
                 }
             },
             "response": {
@@ -112,7 +110,9 @@
                     "address": "12 Hang Bai, Hoan Kiem",
                     "city": "Hanoi",
                     "country_code": "VN",
-                    "phone": "+1 415 555 2671"
+                    "phone": "+1 415 555 2671",
+                    "latitude": 21.0245,
+                    "longitude": 105.8532
                 }
             },
             "response": {

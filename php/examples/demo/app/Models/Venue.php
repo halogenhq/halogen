@@ -12,7 +12,8 @@ use Illuminate\Support\Collection;
 
 /**
  * @property Collection<int, Amenity> $amenities
- * @property array{lat: float, lng: float}|null $location
+ * @property float|null $latitude
+ * @property float|null $longitude
  */
 final class Venue extends Model
 {
@@ -29,7 +30,8 @@ final class Venue extends Model
             'amenities' => AsEnumCollection::of(Amenity::class),
             'details' => 'array',
             'photos' => 'array',
-            'location' => 'array',
+            'latitude' => 'float',
+            'longitude' => 'float',
         ];
     }
 }

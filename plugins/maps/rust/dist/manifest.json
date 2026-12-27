@@ -1,0 +1,34 @@
+{
+  "_place-map.js": {
+    "file": "place-map.js",
+    "name": "place-map"
+  },
+  "src/maps-entry.js": {
+    "file": "maps-entry.js",
+    "name": "maps-entry",
+    "src": "src/maps-entry.js",
+    "isDynamicEntry": true,
+    "imports": [
+      "_place-map.js"
+    ]
+  },
+  "src/maps-picker.js": {
+    "file": "maps-picker.js",
+    "name": "maps-picker",
+    "src": "src/maps-picker.js",
+    "isDynamicEntry": true,
+    "imports": [
+      "_place-map.js"
+    ]
+  },
+  "src/maps.js": {
+    "file": "maps.js",
+    "name": "maps",
+    "src": "src/maps.js",
+    "isEntry": true,
+    "dynamicImports": [
+      "src/maps-picker.js",
+      "src/maps-entry.js"
+    ]
+  }
+}

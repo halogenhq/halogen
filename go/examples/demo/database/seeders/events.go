@@ -29,8 +29,8 @@ type place struct {
 	amenities   []models.Amenity
 	details     [][2]string
 	// On the public disk.
-	photos   []string
-	location models.Location
+	photos              []string
+	latitude, longitude float64
 }
 
 var venues = []place{
@@ -40,7 +40,7 @@ var venues = []place{
 		amenities: []models.Amenity{models.AmenityWifi, models.AmenityProjector, models.AmenityStepFreeAccess},
 		details:   [][2]string{{"Door code", "2468#"}, {"Wi-Fi", "Forge-Guest"}, {"Contact", "Chi Vo"}},
 		photos:    []string{"venues/hanoi-1.jpg", "venues/hanoi-2.jpg"},
-		location:  models.Location{Lat: 21.0245, Lng: 105.8532},
+		latitude:  21.0245, longitude: 105.8532,
 	},
 	{
 		name: "Saigon Assembly Hall", address: "45 Le Loi, District 1", city: "Ho Chi Minh City", countryCode: "VN",
@@ -50,7 +50,7 @@ var venues = []place{
 		},
 		details:  [][2]string{{"Contact", "Front desk, ground floor"}, {"Wi-Fi", "Assembly-Events"}},
 		photos:   []string{"venues/saigon-1.jpg", "venues/saigon-2.jpg"},
-		location: models.Location{Lat: 10.7731, Lng: 106.7009},
+		latitude: 10.7731, longitude: 106.7009,
 	},
 	{
 		name: "Han River Studio", address: "88 Bach Dang, Hai Chau", city: "Da Nang", countryCode: "VN",
@@ -58,7 +58,7 @@ var venues = []place{
 		amenities: []models.Amenity{models.AmenityWifi, models.AmenityParking},
 		details:   [][2]string{{"Door code", "1357"}, {"Wi-Fi", "HanRiver"}},
 		photos:    []string{"venues/da-nang-1.jpg", "venues/da-nang-2.jpg"},
-		location:  models.Location{Lat: 16.0678, Lng: 108.2244},
+		latitude:  16.0678, longitude: 108.2244,
 	},
 	{
 		name: "Marina Commons", address: "1 Straits View", city: "Singapore", countryCode: "SG",
@@ -66,7 +66,7 @@ var venues = []place{
 		amenities: []models.Amenity{models.AmenityWifi, models.AmenityProjector, models.AmenityStepFreeAccess},
 		details:   [][2]string{{"Contact", "Level 3 reception"}, {"Wi-Fi", "Commons-Guest"}},
 		photos:    []string{"venues/singapore-1.jpg", "venues/singapore-2.jpg"},
-		location:  models.Location{Lat: 1.2789, Lng: 103.8536},
+		latitude:  1.2789, longitude: 103.8536,
 	},
 }
 
@@ -273,7 +273,8 @@ func events(ctx context.Context) error {
 			Amenities:   db.NewJSON(p.amenities),
 			Details:     db.NewJSON(p.details),
 			Photos:      db.NewJSON(p.photos),
-			Location:    new(db.NewJSON(p.location)),
+			Latitude:    &p.latitude,
+			Longitude:   &p.longitude,
 		}
 		if err := model.Create(ctx, &venue); err != nil {
 			return err

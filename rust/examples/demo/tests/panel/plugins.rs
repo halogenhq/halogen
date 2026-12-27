@@ -180,11 +180,12 @@ async fn writers_read_the_redirects_banner_on_post_edit_pages_and_guests_get_non
     assert!(
         matches!(
             listed[..],
-            [(extensions, 0), (redirects, 2), (tags, 1..), (photos, 1..)]
+            [(extensions, 0), (redirects, 2), (tags, 1..), (photos, 1..), (maps, 2)]
                 if extensions.starts_with("/build/halogen-extensions/extensions.js?id=")
                     && redirects.starts_with("http://localhost/vendor/redirects/redirects.js?id=")
                     && tags.starts_with("http://localhost/vendor/tags/halogen-tags.js?id=")
                     && photos.starts_with("http://localhost/vendor/media-library-panel/media-library.js?id=")
+                    && maps.starts_with("http://localhost/vendor/maps-panel/maps.js?id=")
         ),
         "{listed:?}"
     );

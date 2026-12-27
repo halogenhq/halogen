@@ -284,6 +284,10 @@ Your routes and pages may need the settings of the open panel. :rust[Read the pl
 
 ::include[../../php/examples/shop/docs/app/Plugins/Reading/ShowGroup.php#extending/build-a-plugin/reference-2]{meta='title="app/Admin/Plugins/ShowGroup.php"'}
 
+:::rust
+Code that can't wait, such as the data of a component as it serializes, calls `halogen::plugin_now` instead. It returns `None` where no panel is open.
+:::
+
 These functions tell you more about the request:
 
 :::rust
@@ -720,7 +724,7 @@ These help you write one:
 | Configured resource | `configured_resource`, `with_configuration` | `Placement` | The plugin in its constructor | Add a resource with a setting. |
 | Panel | `AnyPanel` | `Info` | `PanelInfo`, in `onBoot` | Read what the panel has. |
 | Records | `AnyPanel::records` | `Records` | `Resource::scopedQuery` | Read records as the user. |
-| Current plugin | `halogen::plugin` | `halogen.PluginOf` | A parameter of its class | Read the settings of the open panel. |
+| Current plugin | `halogen::plugin`, `halogen::plugin_now` | `halogen.PluginOf` | A parameter of its class | Read the settings of the open panel. |
 | Current panel | `halogen::panel` | `CurrentPanel` | `CurrentPanel::id`, `CurrentPanel::is` | Know which panel is open. |
 | Files | `AssetModule::embedded` | `NewEmbeddedAssetModule` | `AssetModule::embedded` | Load JavaScript from the plugin. |
 | Styles | `stylesheets` | `Stylesheets` | `stylesheets` | Load CSS with the JavaScript. |

@@ -400,9 +400,27 @@ func (l Labels) In(ctx context.Context) map[string]string {
 // read at boot: each i18n.Label in them as its message in en, with its
 // :name placeholders for the component to fill. When they hold a label, it
 // also returns the function that encodes them in the locale of a request.
-func Props(props any) (jsontext.Value, func(ctx context.Context) (jsontext.Value, error), error) {
-	if props == nil {
-		props = map[string]any{}
+// What compute returns, unless it is nil, takes the place of props in a
+// request. At boot, computed props without props beside them are null, as a
+// render hook's are.
+func Props(props any, compute func(ctx context.Context) (any, error)) (jsontext.Value, func(ctx context.Context) (jsontext.Value, error), error) {
+	if compute != nil {
+		encoded := jsontext.Value("null")
+		if props != nil {
+			var err error
+			if encoded, err = encodeProps(context.Background(), props, nil); err != nil {
+				return nil, nil, err
+			}
+		}
+
+		return encoded, func(ctx context.Context) (jsontext.Value, error) {
+			computed, err := compute(ctx)
+			if err != nil {
+				return nil, err
+			}
+
+			return encodeProps(ctx, computed, nil)
+		}, nil
 	}
 	labelled := false
 	encoded, err := encodeProps(context.Background(), props, &labelled)
@@ -422,6 +440,10 @@ func PropsIn(ctx context.Context, props any) (jsontext.Value, error) {
 
 // Sorted, since the request's props are part of what its schema's key hashes.
 func encodeProps(ctx context.Context, props any, labelled *bool) (jsontext.Value, error) {
+	if props == nil {
+		props = map[string]any{}
+	}
+
 	return json.Marshal(props, json.Deterministic(true), json.WithMarshalers(json.MarshalToFunc(func(encoder *jsontext.Encoder, label i18n.Label) error {
 		if labelled != nil {
 			*labelled = true

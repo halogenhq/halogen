@@ -117,16 +117,7 @@ func (c *CustomField) PropsFunc(props func(ctx context.Context) (any, error)) *C
 }
 
 func (c *CustomField) requestOwnProps() func(ctx context.Context) (map[string]any, error) {
-	if c.hostPropsFunc != nil {
-		return hostProps(func(ctx context.Context) (jsontext.Value, error) {
-			props, err := c.hostPropsFunc(ctx)
-			if err != nil {
-				return nil, err
-			}
-			return messages.PropsIn(ctx, props)
-		})
-	}
-	_, props, err := messages.Props(c.hostProps)
+	_, props, err := messages.Props(c.hostProps, c.hostPropsFunc)
 	if err != nil {
 		return nil
 	}
@@ -188,7 +179,7 @@ func (c *CustomField) bind(probe *bind.Probe) (schema.Component, []bind.Input, e
 	if err := errors.Join(problems...); err != nil {
 		return schema.Component{}, nil, err
 	}
-	encodedProps, _, err := messages.Props(c.hostProps)
+	encodedProps, _, err := messages.Props(c.hostProps, c.hostPropsFunc)
 	if err != nil {
 		return schema.Component{}, nil, fmt.Errorf("the %s field's props: %w", resolved.field.Column, err)
 	}

@@ -1,0 +1,143 @@
+{
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "title": "MapsPickerProps",
+    "description": "What the `MapsPicker` layout receives as its props. Its children are the inputs of the two columns.",
+    "type": "object",
+    "properties": {
+        "label": {
+            "description": "What the place is, such as \"Location\".",
+            "type": "string"
+        },
+        "latitude": {
+            "description": "The name of the input that holds the latitude.",
+            "type": "string"
+        },
+        "longitude": {
+            "description": "The name of the input that holds the longitude.",
+            "type": "string"
+        },
+        "map": {
+            "$ref": "#/$defs/MapSettings"
+        }
+    },
+    "required": [
+        "label",
+        "latitude",
+        "longitude",
+        "map"
+    ],
+    "additionalProperties": false,
+    "$defs": {
+        "MapSettings": {
+            "description": "What the map shows, and where from.",
+            "type": "object",
+            "properties": {
+                "tiles": {
+                    "$ref": "#/$defs/MapTiles"
+                },
+                "center": {
+                    "description": "Where a map without a place starts. Null shows the world.",
+                    "anyOf": [
+                        {
+                            "$ref": "#/$defs/MapPlace"
+                        },
+                        {
+                            "type": "null"
+                        }
+                    ]
+                },
+                "zoom": {
+                    "description": "How near the map shows a place and the center, from 0, the world, to 19, a building.",
+                    "type": "integer"
+                },
+                "labels": {
+                    "$ref": "#/$defs/MapLabels"
+                }
+            },
+            "required": [
+                "tiles",
+                "center",
+                "zoom",
+                "labels"
+            ],
+            "additionalProperties": false
+        },
+        "MapTiles": {
+            "description": "The server of the map's pictures.",
+            "type": "object",
+            "properties": {
+                "url": {
+                    "description": "The address of a tile, with `{z}`, `{x}` and `{y}` in it.",
+                    "type": "string"
+                },
+                "attribution": {
+                    "description": "The credit that the server asks for, as HTML.",
+                    "type": "string"
+                }
+            },
+            "required": [
+                "url",
+                "attribution"
+            ],
+            "additionalProperties": false
+        },
+        "MapPlace": {
+            "description": "A place in degrees, as WGS 84 counts them.",
+            "type": "object",
+            "properties": {
+                "lat": {
+                    "description": "The latitude, within 90.",
+                    "type": "number"
+                },
+                "lng": {
+                    "description": "The longitude, within 180.",
+                    "type": "number"
+                }
+            },
+            "required": [
+                "lat",
+                "lng"
+            ],
+            "additionalProperties": false
+        },
+        "MapLabels": {
+            "description": "The words of the map, in the reader's language.",
+            "type": "object",
+            "properties": {
+                "map": {
+                    "description": "The name of a map that shows a place, such as \"Map\".",
+                    "type": "string"
+                },
+                "zoomIn": {
+                    "description": "A button's name.",
+                    "type": "string"
+                },
+                "zoomOut": {
+                    "description": "A button's name.",
+                    "type": "string"
+                },
+                "failed": {
+                    "description": "What the map says when none of its tiles loads.",
+                    "type": "string"
+                },
+                "pick": {
+                    "description": "The name of a map that takes a click.",
+                    "type": "string"
+                },
+                "keys": {
+                    "description": "What a screen reader adds to the name of a map that takes a click: how the keyboard moves it and places the pin.",
+                    "type": "string"
+                }
+            },
+            "required": [
+                "map",
+                "zoomIn",
+                "zoomOut",
+                "failed",
+                "pick",
+                "keys"
+            ],
+            "additionalProperties": false
+        }
+    }
+}

@@ -1,0 +1,7 @@
+# What Packagist's archive leaves out.
+/.gitattributes export-ignore
+/.github export-ignore
+/go export-ignore
+/php/tests export-ignore
+/rust export-ignore
+/ui export-ignore

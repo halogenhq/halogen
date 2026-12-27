@@ -26,11 +26,17 @@ type NextMeetupData struct {
 	// Venue is the venue's name, or none for an online meetup.
 	Venue *string `json:"venue"`
 	// Location is the venue's place on the map.
-	Location *models.Location `json:"location"`
+	Location *Place `json:"location"`
 	// CalendarURL is the meetups' calendar at its month.
 	CalendarURL *string `json:"calendarUrl"`
 	// Words are the card's words in the reader's language.
 	Words NextMeetupWords `json:"words"`
+}
+
+// Place is where a venue is on the map, in degrees.
+type Place struct {
+	Lat float64 `json:"lat"`
+	Lng float64 `json:"lng"`
 }
 
 // NextMeetupWords are the NextMeetup card's words in the reader's language.
@@ -91,8 +97,8 @@ func (w NextMeetup) Content(ctx context.Context, _ *widgets.Context[models.User,
 	data := NextMeetupData{Title: &meetup.Title, StartsAt: &starts, CalendarURL: &month, Words: wordsOf(ctx)}
 	if meetup.Venue != nil {
 		data.Venue = &meetup.Venue.Name
-		if meetup.Venue.Location != nil {
-			data.Location = &meetup.Venue.Location.V
+		if meetup.Venue.Latitude != nil && meetup.Venue.Longitude != nil {
+			data.Location = &Place{Lat: *meetup.Venue.Latitude, Lng: *meetup.Venue.Longitude}
 		}
 	}
 
