@@ -180,7 +180,7 @@ func (m *makeResourceCommand) make(ctx context.Context, c *console.Console, base
 		managers = append(managers, manager)
 		lists = append(lists, manager.function+"()")
 	}
-	body := generate(models, model, tableOf(ctx, c, modelName, model), panel, "p")
+	body := generate(models, model, modelTable(ctx, c, modelName, model), panel, "p")
 	data["Fields"], data["Columns"], data["Filters"], data["Managers"] = body.fields, body.columns, body.filters, lists
 	resource, err := drafted(base, stem+".go", "resource.go.stub", data)
 	if err != nil {

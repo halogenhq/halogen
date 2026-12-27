@@ -139,7 +139,7 @@ func newRelationManager(models map[string]modelStruct, owner, relation string, p
 
 func (m *relationManagerStub) fill(ctx context.Context, c *console.Console, models map[string]modelStruct) {
 	related := models[m.related]
-	m.body = generate(models, related, tableOf(ctx, c, m.related, related), m.panel, "r", m.filled...)
+	m.body = generate(models, related, modelTable(ctx, c, m.related, related), m.panel, "r", m.filled...)
 }
 
 func (m *relationManagerStub) write(c *console.Console, base, module, dir string) error {

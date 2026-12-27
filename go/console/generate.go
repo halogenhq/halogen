@@ -92,8 +92,8 @@ const maxCheckboxes = 6
 // The database or the framework writes them, so a form leaves them out.
 var unwritten = map[string]bool{"created_at": true, "updated_at": true, "deleted_at": true, "remember_token": true, "email_verified_at": true, "two_factor_confirmed_at": true}
 
-// tableOf is the model's table, or the zero value once it said what the generated code goes without.
-func tableOf(ctx context.Context, c *console.Console, name string, model modelStruct) tableInfo {
+// modelTable is the model's table, or the zero value once it said what the generated code goes without.
+func modelTable(ctx context.Context, c *console.Console, name string, model modelStruct) tableInfo {
 	table, err := readTable(ctx, model.table)
 	if err != nil {
 		c.Warnf("The fields of %s go without the lengths, the unique checks and the long text that its table would give: %s.", name, err)
