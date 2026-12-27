@@ -26,7 +26,7 @@ function arrangement(string $url): array
     $dashboard = wire(propsOf(get($url), 'DashboardProps'))['dashboard'];
 
     /** @var array{array<mixed>, array<mixed>, bool|null} */
-    return [data_get($dashboard, 'widgets.*.name'), data_get($dashboard, 'layout.hidden.*.name'), data_get($dashboard, 'layout.isCustomized')];
+    return [data_get($dashboard, 'widgets.*.name'), data_get($dashboard, 'layout.hidden.*.name'), data_get($dashboard, 'layout.customized')];
 }
 
 /** @param list<string|array<string, mixed>> $widgets */

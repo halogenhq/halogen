@@ -146,7 +146,7 @@ func (l *userLayout) arrange(declared []dashboardlayouts.Widget, widgets []schem
 		layout.Hidden = append(layout.Hidden, widget)
 	}
 	if l.isCustomized {
-		layout.IsCustomized = new(true)
+		layout.Customized = new(true)
 	}
 
 	return shown, layout

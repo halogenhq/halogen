@@ -78,7 +78,7 @@ describe('a write', () => {
         expect(options!.only).toEqual(['dashboard', 'widget:writers']);
         const shown = (options!.optimistic as (props: object) => { dashboard: Dashboard })({}).dashboard;
         expect(names(shown)).toEqual(['revenue orders fees writers', '']);
-        expect(shown.layout!.isCustomized).toBe(true);
+        expect(shown.layout!.customized).toBe(true);
 
         arrangeDashboard(() => dashboard, removeWidget('fees'), {});
         await settle();

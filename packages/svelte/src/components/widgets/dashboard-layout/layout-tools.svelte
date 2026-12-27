@@ -37,7 +37,7 @@
     name={t('widgets.layout.reset')}
     variant="ghost"
     {size}
-    disabled={!layout.isCustomized}
+    disabled={!layout.customized}
     onclick={() => (asking = true)}
     {@attach hold}
 >

@@ -106,7 +106,7 @@ func assertArranged(t *testing.T, user *webtest.Client, path string, shown, offe
 	if got, hidden := names(declared.Widgets), names(declared.Layout.Hidden); !slices.Equal(got, shown) || !slices.Equal(hidden, offered) {
 		t.Errorf("%s shows %v and offers %v, not %v and %v", path, got, hidden, shown, offered)
 	}
-	if got := declared.Layout.IsCustomized != nil; got != isCustomized {
+	if got := declared.Layout.Customized != nil; got != isCustomized {
 		t.Errorf("%s is customized: %t, not %t", path, got, isCustomized)
 	}
 	if want := path + "/layout"; declared.Layout.URL != want {

@@ -184,7 +184,7 @@
                                     "$etc": true
                                 }
                             ],
-                            "isCustomized": true
+                            "customized": true
                         },
                         "$etc": true
                     }

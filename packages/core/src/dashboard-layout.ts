@@ -30,7 +30,7 @@ export function widgetLabel({ heading, name }: Widget): string {
 export type LayoutChange = (dashboard: Dashboard) => Dashboard;
 
 function arranged(dashboard: Dashboard, widgets: Widget[], hidden = dashboard.layout!.hidden): Dashboard {
-    return { ...dashboard, widgets, layout: { ...dashboard.layout!, hidden, isCustomized: true } };
+    return { ...dashboard, widgets, layout: { ...dashboard.layout!, hidden, customized: true } };
 }
 
 // A widget that `names` leaves out goes after the ones it names.
