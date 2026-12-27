@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json/v2"
 	"reflect"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -210,6 +211,12 @@ func TestThePageReachesReverbAndItsPolicyLetsItConnect(t *testing.T) {
 	count, ok := live["unreadDatabaseNotificationsCount"]
 	if !ok || count.Listeners[0].Channel.Name != "halogen-user."+strconv.FormatInt(me.ID, 10) {
 		t.Errorf("the bell's count follows %+v", count)
+	}
+	// A run that ends is among the user's notifications too.
+	for _, prop := range []string{"unreadDatabaseNotificationsCount", "queuedRuns"} {
+		if state, ok := live[prop]; !ok || !slices.Contains(state.Listeners[0].Events, "halogen.queued-run") {
+			t.Errorf("%s doesn't follow the user's runs: %+v", prop, state)
+		}
 	}
 }
 

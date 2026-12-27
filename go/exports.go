@@ -213,17 +213,25 @@ func (r *resource) storeExport(p *panel, req *web.Request) *web.Response {
 	}
 	if first {
 		run := queuedExport{ID: str.ULID(), Origin: at, Request: body, Columns: sheet.Names(), Extension: format.Extension()}
-		if _, err := queue.Dispatch(req, p.jobs.exportPlan(run, p.users.Current(req))); err != nil {
+		if err := r.startExport(req, p, run); err != nil {
 			_, released := lock.Release(req)
 			return web.Fail(errors.Join(err, released))
 		}
 	}
-	NewNotification(p.trans(req, "exports.queued.title", nil)).
-		Body(p.trans(req, "exports.queued.body", nil)).
-		Status(schema.StatusInfo).
-		send(req)
 
 	return r.backFromExport(req, at, listQuery)
+}
+
+func (r *resource) startExport(req *web.Request, p *panel, run queuedExport) error {
+	label := p.trans(req, "exports.dialog.heading", map[string]string{"label": r.labels.In(req).NavigationLabel})
+	if err := p.followRun(req, run.Origin, followedRun{ID: run.ID, Kind: followedExport, Label: label}); err != nil {
+		return err
+	}
+	if _, err := queue.Dispatch(req, p.jobs.exportPlan(run, p.users.Current(req))); err != nil {
+		return errors.Join(err, p.unfollowRun(req, run.Origin, run.ID))
+	}
+
+	return nil
 }
 
 func (r *resource) refuseLongExport(p *panel, req *web.Request, at origin, body exportRequest, listQuery string) *web.Response {
@@ -817,7 +825,7 @@ func (r *resource) finishExport(ctx context.Context, p *panel, export *queuedExp
 		Body(p.transChoice(ctx, "exports.completed.body", written)).
 		Status(schema.StatusSuccess).
 		Actions(NewNotificationAction(p.trans(ctx, "exports.completed.download", nil)).URL(link).OpenURLInNewTab().MarkAsRead())
-	if err := p.notifyQueued(ctx, notification); err != nil {
+	if err := p.tellRun(ctx, export.Origin, export.ID, notification); err != nil {
 		return err
 	}
 	if err := disk.Put(ctx, notified, nil); err != nil {
@@ -839,16 +847,7 @@ func failExport(ctx context.Context, p *panel, resource *resource, export *queue
 		Body(p.trans(ctx, "exports.failed.body", nil)).
 		Status(schema.StatusDanger)
 
-	return p.notifyQueued(ctx, notification)
-}
-
-func (p *panel) notifyQueued(ctx context.Context, notification *Notification) error {
-	user := p.users.Current(ctx)
-	if user == nil {
-		return auth.DenyAsNotFound()
-	}
-
-	return notification.SendToDatabase(ctx, p.users.Value(user))
+	return p.tellRun(ctx, export.Origin, export.ID, notification)
 }
 
 func (e *queuedExport) plan(ctx context.Context, user auth.Authenticatable) error {
@@ -864,9 +863,13 @@ func (e *queuedExport) plan(ctx context.Context, user auth.Authenticatable) erro
 		ranges[i] = p.jobs.exportRange(*e, i, user)
 	}
 	done := p.jobs.exportDone(*e, user)
-	_, err = queue.NewBatch(ranges...).Name(e.Origin.batchName("export")).Then(done).Catch(done).Dispatch(ctx)
+	batch, err := queue.NewBatch(ranges...).Name(e.Origin.batchName("export")).Then(done).Catch(done).Dispatch(ctx)
+	if err != nil {
+		return err
+	}
+	p.followBatch(ctx, e.Origin, e.ID, batch)
 
-	return err
+	return nil
 }
 
 func (e *queuedExport) writeRange(ctx context.Context, user auth.Authenticatable, index int) error {

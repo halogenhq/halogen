@@ -404,27 +404,29 @@ type PanelUser struct {
 	Name string `json:"name"`
 }
 
-// QueuedRun is a run of a queued action or an import that the user started, as the pages show its
-// progress.
+// QueuedRun is a queued action, an import or an export that the user started, as every page follows
+// it until it ends.
 type QueuedRun struct {
-	// CancelURL is the URL that cancels it, with a `DELETE`.
-	CancelURL string `json:"cancelUrl"`
-	// ID is the run's batch, or the import's ID.
+	// CancelURL is the URL that cancels it, with a `DELETE`. Absent once it ended or was cancelled, and
+	// for an export.
+	CancelURL *string `json:"cancelUrl,omitzero"`
+	// ID is the run's ID, the same from its start to its end.
 	ID string `json:"id"`
-	// IsCancelled is whether the user cancelled it, or an import's run failed.
+	// IsCancelled is whether the user cancelled it. The job that runs still finishes before the run
+	// ends.
 	IsCancelled bool `json:"isCancelled"`
-	// IsFinished is whether every job of the run has run.
-	IsFinished bool `json:"isFinished"`
-	// Label is the action's label, such as "Unsubscribe", or the import's, such as "Import Subscribers".
+	// Label is the action's label, such as "Unsubscribe", or the transfer's, such as "Import
+	// Subscribers".
 	Label string `json:"label"`
-	// Progress is how much of it has run, from 0 to 100.
-	Progress int `json:"progress"`
+	// Notification is how it went, as the user's database notification says it. Absent while the run
+	// goes on.
+	Notification *Notification `json:"notification,omitzero"`
+	// Progress is how much of it has run, from 0 to 100. Absent where it has no parts to count, such as
+	// an action on no record.
+	Progress *int `json:"progress,omitzero"`
 	// Records is how many records or rows it runs on: 0 for an action on no
 	// record, whose title is its label alone.
 	Records int64 `json:"records"`
-	// RetryURL is the URL that resumes an import whose run failed, with a `POST`, while its files are
-	// kept. Absent for any other run.
-	RetryURL *string `json:"retryUrl,omitzero"`
 }
 
 // RenderHook is a place in the panel's layout where a component of an asset module renders, as
@@ -611,8 +613,8 @@ type SharedProps struct {
 	PageHookProps map[string]jsontext.Value `json:"pageHookProps,omitzero"`
 	// Panel is the panel, with the sidebar and the user menu of a member.
 	Panel Panel `json:"panel"`
-	// QueuedRuns is the user's runs of queued actions that go on, with their progress, and those that
-	// finished since the last visit, once: only a user who ran one has them.
+	// QueuedRuns is the queued actions, imports and exports that the user started in this panel and
+	// tenant and that go on, and those that ended within the last minute.
 	QueuedRuns Nullable[[]QueuedRun] `json:"queuedRuns,omitzero"`
 	// RenderHookProps is the props of the other render hooks' components that each visit computes for
 	// the user on the page, by their `propsKey`, once a page that shows one of them asks for them. A
