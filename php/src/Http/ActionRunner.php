@@ -173,6 +173,7 @@ final readonly class ActionRunner
             return $outcome;
         }
         $end = Date::now()->addSeconds(self::SECONDS_IN_REQUEST);
+        $detached = [];
         foreach ($keys as $at => $key) {
             if ($chunk === null && Date::now()->isAfter($end)) {
                 foreach (array_slice($keys, $at) as $left) {
@@ -181,7 +182,11 @@ final readonly class ActionRunner
                 break;
             }
             $chunk?->advance($key);
-            $this->attempt($connection, $run, $key, $outcome);
+            $this->attempt($connection, $run, $key, $outcome, $detached);
+        }
+        if ($run->resource instanceof ManagedResource && $detached !== []) {
+            // The records are detached already, so a log that fails is no failure of the run.
+            rescue(fn () => $this->log->linked($run->resource, detached: $detached));
         }
 
         return $outcome;
@@ -209,12 +214,16 @@ final readonly class ActionRunner
         }
     }
 
-    /** What failed the record, where it wasn't left out on purpose. */
-    private function attempt(Connection $connection, BulkRun $run, string $key, BulkOutcome $outcome): ?Throwable
+    /**
+     * What failed the record, where it wasn't left out on purpose.
+     *
+     * @param  list<Model>  $detached  Takes the record that the run detached from its owner.
+     */
+    private function attempt(Connection $connection, BulkRun $run, string $key, BulkOutcome $outcome, array &$detached = []): ?Throwable
     {
-        $title = null;
+        $title = $unlinked = null;
         try {
-            $connection->transaction(function () use ($run, $key, &$title): void {
+            $connection->transaction(function () use ($run, $key, &$title, &$unlinked): void {
                 $this->writer->hold($run->resource);
                 $record = $this->selected($run, $key, $title);
                 $write = match ($run->action->definition::class) {
@@ -233,6 +242,7 @@ final readonly class ActionRunner
                 }
                 if ($run->resource instanceof ManagedResource && ($run->action->isBuiltin('detach') || $run->action->isBuiltin('dissociate'))) {
                     $this->links->unlink($run->resource, $run->action, $record, $run->batch);
+                    $unlinked = $run->resource->join() === null ? null : $record;
 
                     return;
                 }
@@ -243,6 +253,9 @@ final readonly class ActionRunner
                 $this->watched($run->resource, $record, fn () => $handler->handle($record, $run->input), $run->action->name, $run->batch, $run->undo, fn (array $changes, array $reported): object => $this->ran($run, $record, $changes, $reported));
             });
             $outcome->succeed($key, $title);
+            if ($unlinked !== null) {
+                $detached[] = $unlinked;
+            }
         } catch (Skip $skipped) {
             $outcome->leave(Outcome::Rejected, $key, $title, $skipped->getMessage());
         } catch (Throwable $failure) {

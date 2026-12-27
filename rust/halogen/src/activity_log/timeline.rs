@@ -10,6 +10,7 @@ use serde_json::{Map, Value};
 
 use super::PAGE_SAVED;
 use super::items::{self, holds_same_items, in_form, item_keys};
+use super::links::{self, ShownManager};
 use super::names;
 use super::page::ActivityUrl;
 use super::restore::{self, Restorer};
@@ -255,6 +256,8 @@ pub(crate) struct Narrowing<'a> {
     page_fields: Vec<(String, Arc<FieldAccess>, Shown)>,
     // The fields whose passwords an entry of an earlier release may hold.
     passwords: Passwords,
+    // The relation managers whose related records the viewer lists, by their props.
+    managers: BTreeMap<String, ShownManager>,
     // The panel's content locales, a translatable field's change showing for each.
     locales: Vec<schema::ContentLocale>,
     shows_titles: bool,
@@ -305,13 +308,14 @@ impl Shown {
     }
 }
 
-/// The slugs of the pages of `record` that `user`, whom the resource's policy lets view it, may open on it.
-pub async fn opened_pages<U>(
+/// The slugs of the pages of `record` that `user`, whom the resource's policy lets view it, may open on it, with the props
+/// of its relation managers whose `is_visible` shows them on it.
+pub async fn opened_pages<U: PanelUser>(
     resource: &dyn Resource<U>,
     user: &U,
     record: &ErasedRecord<'_>,
 ) -> laravel::Result<Vec<String>> {
-    let mut opened = Vec::new();
+    let mut opened = links::visible_managers(resource, record).await?;
     for page in resource.navigation().sub_navigation() {
         if let SubPage::Page(page) = page.kind()
             && page.allows(user, record).await?
@@ -388,6 +392,7 @@ impl<'a> Narrowing<'a> {
             actions,
             page_fields,
             passwords,
+            managers: links::shown_managers(panel, resource, user).await?,
             locales: content_locales(),
             shows_titles,
         })
@@ -426,6 +431,7 @@ impl<'a> Narrowing<'a> {
             actions: actions.into_iter().collect(),
             page_fields: Vec::new(),
             passwords: Passwords::default(),
+            managers: BTreeMap::new(),
             locales: content_locales(),
             shows_titles: false,
         }
@@ -443,7 +449,8 @@ impl<'a> Narrowing<'a> {
         user: &U,
         entries: &mut [items::Shown<'_>],
     ) -> laravel::Result<()> {
-        items::name(panel, user, &self.declared, entries).await
+        items::name(panel, user, &self.declared, entries).await?;
+        links::name(panel, user, &self.managers, entries).await
     }
 
     /// What the viewer sees of `changes`, which a write would make or an entry holds, with the titles of the records
@@ -464,7 +471,8 @@ impl<'a> Narrowing<'a> {
         Ok(shown)
     }
 
-    // `opened` names the pages of the record that the viewer may open, whose own fields show.
+    // `opened` names the pages of the record that the viewer may open, whose own fields show, and its relation managers
+    // that show by their own rule.
     pub(crate) fn changes(&self, changes: &[FieldChange], opened: &[String]) -> Vec<schema::ActivityChange> {
         let changes = &self.passwords.mask(changes.to_vec());
         let pages = self
@@ -481,6 +489,7 @@ impl<'a> Narrowing<'a> {
                 None => self.field_changes(shown, &self.access, changes),
             })
             .chain(pages)
+            .chain(links::linked(&self.managers, changes, opened))
             .chain(reported(changes))
             .collect()
     }
@@ -872,6 +881,7 @@ mod tests {
             actions: BTreeMap::new(),
             page_fields: Vec::new(),
             passwords: Passwords::default(),
+            managers: BTreeMap::new(),
             locales: Vec::new(),
             shows_titles: true,
         }

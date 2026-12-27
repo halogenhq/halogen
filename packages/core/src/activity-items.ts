@@ -26,8 +26,13 @@ type Options = { options?: SelectOption[]; optionGroups?: { options: SelectOptio
 export function changeParts(change: ActivityChange, t: Translator): ChangeParts | undefined {
     const field = change.component as FormField | undefined;
     const [old, current] = [change.old ?? [], change.new ?? []];
-    if (!field || isCustomField(field) || !Array.isArray(old) || !Array.isArray(current)) return;
-    if (!change.old && !change.new) return;
+    if (!Array.isArray(old) || !Array.isArray(current) || (!change.old && !change.new)) return;
+    // What a relation manager linked, or an action reported, has no field.
+    if (!field) {
+        const isPlain = [...old, ...current].every((item) => typeof item !== 'object');
+        return isPlain ? choiceChanges({}, change, old, current) : undefined;
+    }
+    if (isCustomField(field)) return;
     switch (field.component) {
         case 'Repeater':
         case 'Builder':

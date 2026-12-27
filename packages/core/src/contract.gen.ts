@@ -5215,7 +5215,7 @@ export interface AccountDeletionState {
     url: string;
 }
 /**
- * A field that an entry changed, as the viewer may see it now, or what an action reported that it changed beyond the record's columns.
+ * A field that an entry changed, as the viewer may see it now, what a relation manager attached and detached, or what an action reported that it changed beyond the record's columns.
  *
  * This interface was referenced by `HalogenContractV1Pages`'s JSON-Schema
  * via the `definition` "ActivityChange".
@@ -5226,7 +5226,7 @@ export interface ActivityChange {
      */
     component?: Component;
     /**
-     * The field's name, or the name of what an action reported.
+     * The field's name, the relation manager's prop, as `relationManager:tags`, whose values are the keys that it attached in `new` and those that it detached in `old`, or the name of what an action reported.
      */
     field: string;
     /**
@@ -5236,7 +5236,7 @@ export interface ActivityChange {
         [k: string]: string;
     };
     /**
-     * The field's label, or the one that the action gave what it reported.
+     * The field's label, the relation manager's title, or the label that the action gave what it reported.
      */
     label: string;
     /**
@@ -5252,7 +5252,7 @@ export interface ActivityChange {
      */
     old: unknown;
     /**
-     * The titles of the records that either value names, by the field or by the path of a select in a list's items. A record whose title the viewer may not see has none, so its key shows.
+     * The titles of the records that either value names, by `field` or by the path of a select in a list's items. A record whose title the viewer may not see has none, so its key shows.
      */
     optionLabels?: OptionLabels;
     /**

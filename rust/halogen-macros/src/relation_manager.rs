@@ -894,6 +894,48 @@ pub(crate) fn kind(args: &Args, context: &Context, manager: &Manager) -> syn::Re
             }
         }
     });
+    let tell_detached = uses.detach.map(|_| {
+        quote! {
+            fn tell_detached(&self, keys: ::std::vec::Vec<Value>) -> ::halogen::macro_support::BoxFuture<'_, ()> {
+                ::std::boxed::Box::pin(async move {
+                    let user = self.user.ok_or_else(|| ::laravel::abort(403))?;
+                    let links = ::halogen::macro_support::Links {
+                        detached: keys,
+                        ..::core::default::Default::default()
+                    };
+                    self.scope.tell_links(user, links).await
+                })
+            }
+        }
+    });
+    let tell_attached = uses.attach.map(|_| {
+        quote! {
+            if action == ::halogen::relation_manager::ManagerAction::Attach {
+                let links = ::halogen::macro_support::Links {
+                    attached: linked,
+                    ..::core::default::Default::default()
+                };
+                scope.tell_links(user, links).await?;
+            }
+        }
+    });
+    let linked = uses
+        .attach
+        .map(|_| quote!(let mut linked = ::std::vec::Vec::with_capacity(keys.len());));
+    let link_record = uses.attach.map(|_| quote!(linked.push(key_value(&record)?);));
+    let tell_links = (uses.attach.is_some() || uses.detach.is_some()).then(|| {
+        quote! {
+            impl Scope<'_> {
+                /// Tells the owner's timeline what the manager linked to it and unlinked.
+                async fn tell_links(&self, user: &#user, links: ::halogen::macro_support::Links) -> ::laravel::Result<()> {
+                    let owner = ::halogen::ErasedRecord::new(self.owner_path, self.owner);
+                    let key = ::halogen::macro_support::key_value(self.owner)?;
+                    let relation = ::halogen::macro_support::ManagesRelation::<#user>::relationship(self.manager);
+                    ::halogen::macro_support::tell_links(user, (&owner, key), relation, self.related, links).await
+                }
+            }
+        }
+    });
     let engine_methods = quote! {
         fn run_ability(&self, action: &str) -> ::core::option::Option<::halogen::RecordAbility> {
             ::halogen::macro_support::needs_update(action).then_some(::halogen::RecordAbility::Update)
@@ -901,6 +943,7 @@ pub(crate) fn kind(args: &Args, context: &Context, manager: &Manager) -> syn::Re
 
         #authorize_unlink
         #unlink
+        #tell_detached
 
         fn reported_version<'a>(
             &'a self,
@@ -956,6 +999,7 @@ pub(crate) fn kind(args: &Args, context: &Context, manager: &Manager) -> syn::Re
                     input.stop_check()?;
                 }
                 transaction(#database_transactions, async || {
+                    #linked
                     for key in keys {
                         let record = match ::halogen::macro_support::parse_key::<Key>(key) {
                             ::core::result::Result::Ok(key) => first(linkable(key)?.lock_for_update()).await?,
@@ -970,7 +1014,9 @@ pub(crate) fn kind(args: &Args, context: &Context, manager: &Manager) -> syn::Re
                             }
                         }
                         ran(scope, user, action.name(), &before, &record).await?;
+                        #link_record
                     }
+                    #tell_attached
                     ::core::result::Result::Ok(())
                 })
                 .await
@@ -1256,10 +1302,10 @@ pub(crate) fn kind(args: &Args, context: &Context, manager: &Manager) -> syn::Re
                 ::halogen::macro_support::RelatedResource { resource: related, parent }:
                     ::halogen::macro_support::RelatedResource<'a, #user>,
             ) -> ::laravel::Result<::std::boxed::Box<dyn ::halogen::macro_support::BoundRelation<#user> + 'a>> {
-                let owner: &OwnerModel = owner.downcast_ref()?;
                 let typed = ::std::sync::Arc::new(Typed {
                     manager: self,
-                    owner: ::core::clone::Clone::clone(owner),
+                    owner: ::core::clone::Clone::clone(owner.downcast_ref::<OwnerModel>()?),
+                    owner_path: ::std::string::String::from(owner.resource()),
                     related,
                     parent,
                     join_row: #join_row_value,
@@ -1283,6 +1329,8 @@ pub(crate) fn kind(args: &Args, context: &Context, manager: &Manager) -> syn::Re
         struct Typed<'a> {
             manager: &'a #resource,
             owner: OwnerModel,
+            /// The path of the owner's resource under the panel.
+            owner_path: ::std::string::String,
             related: &'a dyn ::halogen::Resource<#user>,
             /// The resource that the related one nests under.
             parent: ::core::option::Option<&'a dyn ::halogen::Resource<#user>>,
@@ -1295,6 +1343,7 @@ pub(crate) fn kind(args: &Args, context: &Context, manager: &Manager) -> syn::Re
                 Scope {
                     manager: self.manager,
                     owner: &self.owner,
+                    owner_path: &self.owner_path,
                     related: self.related,
                     parent: self.parent,
                 }
@@ -1307,6 +1356,7 @@ pub(crate) fn kind(args: &Args, context: &Context, manager: &Manager) -> syn::Re
         struct Scope<'a> {
             manager: &'a #resource,
             owner: &'a OwnerModel,
+            owner_path: &'a str,
             related: &'a dyn ::halogen::Resource<#user>,
             parent: ::core::option::Option<&'a dyn ::halogen::Resource<#user>>,
         }
@@ -1318,6 +1368,8 @@ pub(crate) fn kind(args: &Args, context: &Context, manager: &Manager) -> syn::Re
         }
 
         impl ::core::marker::Copy for Scope<'_> {}
+
+        #tell_links
 
         // The relation's query: a model query for a relation through a foreign key, and the query
         // that a `ManyToMany` derefs to for a `#[belongs_to_many]` relation, told apart by its type.

@@ -38,6 +38,8 @@ type actionRun struct {
 	withoutTitles bool
 	// keep stores what the records of a queued run on a selection came to so far, before it runs on another.
 	keep func(ended []schema.RecordOutcome, running string)
+	// The keys of the records that a run on a selection detached from the manager's owner so far.
+	detached *[]string
 	// What the run runs on.
 	on runsOn
 }

@@ -32,19 +32,23 @@ type AccountDeletionState struct {
 	URL string `json:"url"`
 }
 
-// ActivityChange is a field that an entry changed, as the viewer may see it now, or what an action
-// reported that it changed beyond the record's columns.
+// ActivityChange is a field that an entry changed, as the viewer may see it now, what a relation
+// manager attached and detached, or what an action reported that it changed beyond the record's
+// columns.
 type ActivityChange struct {
 	// Component is the form's field, which formats both values as the record's View page would.
 	Component *Component `json:"component,omitzero"`
-	// Field is the field's name, or the name of what an action reported.
+	// Field is the field's name, the relation manager's prop, as `relationManager:tags`, whose values
+	// are the keys that it attached in `new` and those that it detached in `old`, or the name of what
+	// an action reported.
 	Field string `json:"field"`
 	// ItemKeys is what the items of a list of related records hold their record's key under, by the
 	// list's path, as `slots.cues`. Two items with one key are the same item before and after the
 	// write. A related record that the write left as it was may hold its key alone. A list that a
 	// column holds has no entry here.
 	ItemKeys map[string]string `json:"itemKeys,omitzero"`
-	// Label is the field's label, or the one that the action gave what it reported.
+	// Label is the field's label, the relation manager's title, or the label that the action gave
+	// what it reported.
 	Label string `json:"label"`
 	// Masked is whether the value is secret: the activity log shows that it changed alone, and a
 	// proposal the value that it writes, with `old` null.

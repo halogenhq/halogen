@@ -8,6 +8,7 @@ use laravel::container::Registrar;
 use laravel::event::Event;
 use serde_json::{Value, json};
 
+use super::links::LinksChanged;
 use super::names::{LogNames, name_of};
 use super::runs::{self, logs_its_write};
 use super::store::{NewActivity, UserActivity, key_text};
@@ -112,6 +113,7 @@ pub(crate) fn listen<U: PanelUser>(
         RecordCreated => |event, resource| Some("created".to_owned()), None, event.changes.clone(), None;
         RecordUpdated => |event, resource| Some(runs::action().unwrap_or_else(|| "updated".to_owned())),
             runs::action().and_then(|_| runs::batch()), event.changes.clone(), restore::restoring(&resource, &event.key);
+        LinksChanged => |event, resource| Some("updated".to_owned()), None, event.changes.clone(), None;
         RecordDeleted => |event, resource| Some(runs::action().unwrap_or_else(deleted)), runs::batch(), event.changes.clone(), None;
         FilesNotDeleted => |event, resource| Some("files_not_deleted".to_owned()), None, event.changes.clone(), None;
         ActionRan => |event, resource| action(&event.action), None, ran(&event.changes, &event.action_changes), None;
