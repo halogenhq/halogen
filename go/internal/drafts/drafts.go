@@ -54,11 +54,13 @@ func Settle(ctx context.Context, store Store, panel, slug string, attached *uplo
 			}
 		}
 	}
+	var taken []upload.File
 	for token, waiting := range attached.Waiting {
 		if !unsettled[token] {
-			upload.DeleteAll(ctx, []upload.File{waiting})
+			taken = append(taken, waiting)
 		}
 	}
+	upload.DeleteAll(ctx, taken)
 
 	return settled
 }

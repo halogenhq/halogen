@@ -126,21 +126,15 @@ func (f *recordFiles) deleteAfterCommit(ctx context.Context, deleted RecordDelet
 	})
 }
 
-func (f *recordFiles) delete(ctx context.Context) (kept []upload.RecordFile) {
+func (f *recordFiles) delete(ctx context.Context) []upload.RecordFile {
 	// Without an answer from the database, another record may hold them.
 	unheld, err := f.unheld(ctx)
 	if err != nil {
 		laravel.Report(ctx, err)
 		return f.files
 	}
-	for _, file := range unheld {
-		if err := file.Storage.Use(ctx).Delete(ctx, file.Path); err != nil {
-			laravel.Report(ctx, err)
-			kept = append(kept, file)
-		}
-	}
 
-	return kept
+	return upload.DeleteRecordFiles(ctx, unheld)
 }
 
 func (f *recordFiles) unheld(ctx context.Context) ([]upload.RecordFile, error) {
