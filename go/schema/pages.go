@@ -331,6 +331,9 @@ type AuthLoginProps struct {
 	// the page sets others. Absent with URL on a panel without a password login, which shows its other
 	// buttons alone.
 	Form *Form `json:"form,omitzero"`
+	// IdleTimeout is the panel's limit in seconds, which logged the user out because they weren't
+	// active for as long. Only until the next login.
+	IdleTimeout *int64 `json:"idleTimeout,omitzero"`
 	// PasskeyLoginURL is where a passkey signs the user in, when the panel offers it: a `GET` answers
 	// the WebAuthn request options as JSON, `{"publicKey": ..}`, and a `POST` takes the assertion as
 	// `credential` with `remember`.
@@ -622,6 +625,13 @@ type HiddenResource struct {
 	// A rule of the panel may have refused before it. Absent when the policy has no such method, which lets nobody
 	// in.
 	PolicyMethod *string `json:"policyMethod,omitzero"`
+}
+
+// IdleStatus is how long the user stays logged in without doing anything, from `GET {path}/idle` on
+// a panel with an `idleTimeout`. Asking isn't an activity.
+type IdleStatus struct {
+	// SecondsLeft is the whole seconds until the limit.
+	SecondsLeft int64 `json:"secondsLeft"`
 }
 
 // HomeGuide is the first steps in an empty panel, in the words of the backend's language.

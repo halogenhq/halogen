@@ -90,7 +90,7 @@ export function confirmFirst(
         if (isOver() || failure instanceof HttpCancelledError) return;
         if (isUnauthenticated(failure)) {
             dismiss();
-            endSession();
+            endSession(failure);
             return;
         }
         const status = failure instanceof HttpResponseError ? failure.response.status : 0;
@@ -148,7 +148,7 @@ export function confirmFirst(
             if (!isUnauthenticated(failure)) return end(true);
             if (isOver()) return;
             dismiss();
-            endSession();
+            endSession(failure);
         }
     };
 

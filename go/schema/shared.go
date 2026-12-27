@@ -299,6 +299,9 @@ type Panel struct {
 	IconNodes IconNodes `json:"iconNodes,omitzero"`
 	// Icons is the icons that replace the panel's own, by the place they show in.
 	Icons map[IconAlias]Icon `json:"icons,omitzero"`
+	// IdleTimeout is after how many seconds without an activity the panel logs a member out. The
+	// renderer warns them a minute before. Absent on a panel without a limit.
+	IdleTimeout *int64 `json:"idleTimeout,omitzero"`
 	// Locale is the BCP 47 tag of the locale whose messages the page shows, such as `en` or `pt-BR`.
 	Locale string `json:"locale"`
 	// Locales is the BCP 47 tags of the locales that the user menu's language switcher offers, in the
@@ -328,6 +331,10 @@ type Panel struct {
 	// RenderHooks is the components of the asset modules that render in the layout's [RenderHook]s, in
 	// order.
 	RenderHooks []RenderHookComponent `json:"renderHooks,omitzero"`
+	// ReportsActivity is whether the renderer tells the server that the member is active, with
+	// `POST {path}/idle` at most once a minute: a panel of the application has an `idleTimeout`, this
+	// one or another that the same login opens.
+	ReportsActivity *bool `json:"reportsActivity,omitzero"`
 	// Sidebar is how the sidebar collapses, and whether it is collapsed.
 	Sidebar Sidebar `json:"sidebar"`
 	// SimplePageMaxContentWidth is how wide the login pages' content is at most, or the renderer's

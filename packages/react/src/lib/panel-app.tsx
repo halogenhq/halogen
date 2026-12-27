@@ -1,5 +1,6 @@
 import { hasToasts, subscribeToToasts, visitOptions } from '@halogenhq/core';
 import { useSyncExternalStore, type ComponentType, type ReactElement } from 'react';
+import { IdlePrompt } from '@/components/idle-prompt';
 import { LeavePrompt } from '@/components/leave-prompt';
 import { PasswordConfirmationPrompt } from '@/components/password-confirmation-prompt';
 import { Suspense } from '@/components/suspense';
@@ -64,6 +65,7 @@ export const appOptions = {
             {app}
             <Toasts />
             <LeavePrompt />
+            <IdlePrompt />
             <PasswordConfirmationPrompt />
         </>
     ),

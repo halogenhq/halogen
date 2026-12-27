@@ -52,6 +52,7 @@
 //! | [`PasswordResetRequested`] | A request for a reset link, whether or not the address has an account | `info` |
 //! | [`PasswordReset`] | A new password set through a reset link | `info` |
 //! | [`PasswordChanged`] | A user changed their password on the profile | `info` |
+//! | [`LoggedOutForInactivity`] | A user who did nothing for as long as the panel allows, once their browser asks for a page again | `info` |
 //! | [`OtherDevicesLoggedOut`] | A user logged out their other devices on the profile | `info` |
 //! | [`AuthorizationDenied`] | A `403` to a logged-in user, or a denied save that goes back to its form | `warn` |
 //! | [`ExportDownloaded`] | The download of a streamed export or of a queued export's file | `info` |
@@ -699,6 +700,25 @@ pub struct OtherDevicesLoggedOut {
 impl SecurityEvent for OtherDevicesLoggedOut {
     fn log(&self) {
         tracing::info!(panel = %self.panel, actor = %self.actor, ip = %self.ip, "Panel other devices logged out");
+    }
+}
+
+/// The panel logged a user out because they did nothing for as long as its
+/// [`idle_timeout`](crate::Panel::idle_timeout) allows. It is dispatched as their browser next asks for
+/// a page or saves, so a browser that never comes back dispatches none. Logged at `info`.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Event, Queueable)]
+pub struct LoggedOutForInactivity {
+    /// The path of the panel, such as `/admin`.
+    pub panel: String,
+    /// The user's key, or the key of the one who acted as them.
+    pub actor: Value,
+    /// The client's IP address.
+    pub ip: String,
+}
+
+impl SecurityEvent for LoggedOutForInactivity {
+    fn log(&self) {
+        tracing::info!(panel = %self.panel, actor = %self.actor, ip = %self.ip, "Panel logout for inactivity");
     }
 }
 

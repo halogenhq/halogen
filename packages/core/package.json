@@ -298,6 +298,11 @@
             "types": "./dist/multi-factor-authentication.d.ts",
             "import": "./dist/multi-factor-authentication.js"
         },
+        "./idle": {
+            "@halogenhq/source": "./src/idle.ts",
+            "types": "./dist/idle.d.ts",
+            "import": "./dist/idle.js"
+        },
         "./password-confirmation": {
             "@halogenhq/source": "./src/password-confirmation.ts",
             "types": "./dist/password-confirmation.d.ts",

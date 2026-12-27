@@ -87,7 +87,7 @@ func Categories() *Resource[models.Category] {
 			return table.New(
 				table.NewIconColumn(&c.Icon),
 				table.NewTextColumn(&c.Name).Sortable().Searchable(),
-				table.NewTextColumn(&c.Slug).SearchableIndividually(),
+				table.NewTextColumn(&c.Slug),
 				table.NewColorColumn(&c.Color).Label("Accent").Copyable(),
 				table.NewCountTextColumn(&c.Posts).Label("Posts").Sortable(),
 				table.NewSparklineColumn(&c.Posts, func(p *models.Post) **time.Time { return &p.PublishedAt }).Per(schema.IntervalWeek).Last(12).Label("Posts per week"),

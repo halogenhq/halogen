@@ -27,6 +27,7 @@ final readonly class RecentLogin
         $guard = $this->auth->guard($event->guard);
         if ($guard instanceof SessionGuard && ! $guard->viaRemember()) {
             PasswordConfirmation::recordLogin($this->request, $event->guard, $event->user->getAuthIdentifier());
+            IdleLogin::forgetEnd($this->request);
         }
     }
 }
