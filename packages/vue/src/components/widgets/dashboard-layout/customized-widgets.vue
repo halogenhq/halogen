@@ -2,6 +2,7 @@
 import type { Dashboard, Widget } from '@halogenhq/core';
 import {
     customizedSpans,
+    glide,
     moveWidget,
     orderWidgets,
     showLastWidget,
@@ -45,12 +46,20 @@ function move(widget: Widget, by: 1 | -1) {
     announce(t('forms.fields.sortable.drop', { label: widgetLabel(widget), position, total }));
 }
 
+function step(commit: () => void) {
+    const play = glide(root.value);
+    commit();
+    void nextTick(play);
+}
+
 // An element that moves in the document loses the focus.
 watch(
     () => dashboard.widgets,
     () => {
+        const play = glide(root.value);
         const focused = document.activeElement;
         void nextTick(() => {
+            play();
             if (document.activeElement === document.body && focused?.isConnected) (focused as HTMLElement).focus();
         });
     },
@@ -71,6 +80,7 @@ watch(
             :keys="dashboard.widgets.map(({ name }) => name)"
             orientation="grid"
             preview
+            :step="step"
             @reorder="(names) => arrange(orderWidgets(names))"
         >
             <GridLayout :columns="tracks" class="gap-4">

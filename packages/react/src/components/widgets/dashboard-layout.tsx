@@ -3,6 +3,7 @@ import {
     addWidget,
     arrangeDashboard,
     customizedSpans,
+    glide,
     gridWidth,
     menuBeside,
     moveWidget,
@@ -18,7 +19,19 @@ import {
 import { gridColumns, gridItem } from '@halogenhq/core/grid';
 import { announce } from '@ui-sdk/core';
 import { MoreHorizontalIcon, PlusIcon, RotateCcwIcon } from 'lucide-react';
-import { useEffect, useId, useRef, useState, type ComponentProps, type CSSProperties, type ReactElement } from 'react';
+import {
+    Component,
+    useEffect,
+    useId,
+    useRef,
+    useState,
+    type ComponentProps,
+    type CSSProperties,
+    type ReactElement,
+    type ReactNode,
+    type RefObject,
+} from 'react';
+import { flushSync } from 'react-dom';
 import { ConfirmDialog } from '@/components/confirm-dialog';
 import { GridLayout } from '@/components/fields/grid';
 import { SortableHandle, SortableInstructions, SortableItem, SortableList } from '@/components/fields/sortable';
@@ -76,12 +89,18 @@ export function CustomizedWidgets({ dashboard }: { dashboard: Dashboard }) {
     };
     return (
         <div ref={root}>
+            <Gliding root={root} widgets={widgets} />
             <SortableInstructions id={instructions} />
             <SortableList
                 keys={widgets.map(({ name }) => name)}
                 onReorder={(names) => arrange(orderWidgets(names))}
                 orientation="grid"
                 preview
+                step={(commit) => {
+                    const play = glide(root.current);
+                    flushSync(commit);
+                    play();
+                }}
             >
                 {(order) => (
                     <GridLayout columns={tracks} className="gap-4">
@@ -134,6 +153,24 @@ export function CustomizedWidgets({ dashboard }: { dashboard: Dashboard }) {
             </SortableList>
         </div>
     );
+}
+
+type GlidingProps = { root: RefObject<HTMLElement | null>; widgets: Widget[] };
+
+// The widgets glide to their places as the layout changes other than by a drag. React hands what the page was before a
+// change to a class alone.
+class Gliding extends Component<GlidingProps> {
+    override getSnapshotBeforeUpdate({ widgets }: GlidingProps) {
+        return widgets === this.props.widgets ? null : glide(this.props.root.current);
+    }
+
+    override componentDidUpdate(_props: GlidingProps, _state: unknown, play: (() => void) | null) {
+        play?.();
+    }
+
+    override render(): ReactNode {
+        return null;
+    }
 }
 
 function useShowAdded(root: { current: HTMLElement | null }, widgets: Widget[]) {
