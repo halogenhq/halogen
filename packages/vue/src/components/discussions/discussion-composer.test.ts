@@ -2,6 +2,7 @@
 import { screen, waitFor } from '@testing-library/vue';
 import { defineComponent, h, ref } from 'vue';
 import { cleanup, render } from '@/test/draw';
+import type { DiscussionAssistant } from '@halogenhq/core';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import DiscussionComposer from '@/components/discussions/discussion-composer.vue';
@@ -43,23 +44,29 @@ beforeEach(() => {
 });
 
 type Send = (body: string, mentions: Array<number | string>) => Promise<boolean>;
+type Props = {
+    send: Send;
+    assistant?: DiscussionAssistant & { label: string; onAskPrivately?: (question: string) => void };
+};
 
 const Composer = defineComponent(
-    ({ send }: { send: Send }) => {
+    (props: Props) => {
         const value = ref('');
         return () =>
             h(DiscussionComposer, {
                 url: '/admin/posts/1/discussion',
                 modelValue: value.value,
                 'onUpdate:modelValue': (next: string) => (value.value = next),
-                send,
+                ...props,
                 label: 'Message',
                 placeholder: 'Write a message',
                 submitLabel: 'Send',
             });
     },
-    { props: ['send'] },
+    { props: ['send', 'assistant'] },
 );
+
+const assistant = { reads: ['Title', 'Stage'], label: 'post' };
 
 describe('DiscussionComposer', () => {
     it('mentions a user the server finds after @, inserts the name, and sends whom it mentions', async () => {
@@ -82,7 +89,7 @@ describe('DiscussionComposer', () => {
         expect(document.activeElement).toBe(box);
         await user.keyboard('{Control>}{Enter}{/Control}');
         await waitFor(() =>
-            expect(send).toHaveBeenCalledWith('Ask @Minh Nguyen', [2], [{ id: 2, name: 'Minh Nguyen' }]),
+            expect(send).toHaveBeenCalledWith('Ask @Minh Nguyen', [2], [{ id: 2, name: 'Minh Nguyen' }], false),
         );
     });
 
@@ -108,5 +115,76 @@ describe('DiscussionComposer', () => {
         await user.click(screen.getByRole('textbox', { name: 'Message' }));
         await user.keyboard('@zz');
         expect(await screen.findByText('No match among people who can see this')).toBeTruthy();
+    });
+
+    it('offers the assistant first after @, and says what it reads and who sees the answer before it posts', async () => {
+        const user = userEvent.setup();
+        const send = vi.fn(async () => true);
+        await render(() => h(Composer, { send, assistant }));
+        const box = screen.getByRole('textbox', { name: 'Message' });
+        await user.click(box);
+        await user.keyboard('@');
+        await screen.findByRole('option', { name: 'Assistant' });
+        expect(screen.getAllByRole('option').map((option) => option.textContent?.trim())).toEqual([
+            'Assistant',
+            'Minh Nguyen',
+            'Mia Lund',
+        ]);
+        await user.keyboard('{Enter}');
+        await waitFor(() => expect((box as HTMLTextAreaElement).value).toBe('@Assistant '));
+        const lines = document.getElementById(box.getAttribute('aria-describedby')!)!;
+        expect(lines.textContent).toBe(
+            'It reads this discussion, Title, and Stage.Everyone who can open this post sees the answer.',
+        );
+        await user.keyboard('is it ready?{Control>}{Enter}{/Control}');
+        await waitFor(() => expect(send).toHaveBeenCalledWith('@Assistant is it ready?', [], [], true));
+    });
+
+    it('asks with the button too, takes the question back, and hands it to the side panel', async () => {
+        const user = userEvent.setup();
+        const onAskPrivately = vi.fn();
+        await render(() => h(Composer, { send: vi.fn(), assistant: { ...assistant, onAskPrivately } }));
+        const box = screen.getByRole<HTMLTextAreaElement>('textbox', { name: 'Message' });
+        await user.type(box, 'Is it ready?');
+        expect(screen.queryByRole('button', { name: 'Ask privately' })).toBeNull();
+        const ask = screen.getByRole('button', { name: 'Ask the assistant' });
+        await user.click(ask);
+        expect(box.value).toBe('@Assistant Is it ready?');
+        expect(ask.getAttribute('aria-pressed')).toBe('true');
+        expect(document.activeElement).toBe(box);
+        await user.click(screen.getByRole('button', { name: 'Ask privately' }));
+        expect(onAskPrivately).toHaveBeenCalledExactlyOnceWith('Is it ready?');
+        await user.click(ask);
+        expect(box.value).toBe('Is it ready?');
+        expect(screen.queryByText(/It reads/)).toBeNull();
+    });
+
+    it('holds a question while the assistant answers, and a plain message goes', async () => {
+        const user = userEvent.setup();
+        const send = vi.fn(async () => true);
+        await render(() => h(Composer, { send, assistant: { ...assistant, isAnswering: true } }));
+        const box = screen.getByRole('textbox', { name: 'Message' });
+        await user.type(box, 'And the cover?');
+        const ask = screen.getByRole('button', { name: 'Ask the assistant' });
+        await user.click(ask);
+        expect(screen.getByText("The assistant is still answering here. Ask when it's done.")).toBeTruthy();
+        await user.keyboard('{Control>}{Enter}{/Control}');
+        expect(send).not.toHaveBeenCalled();
+        await user.click(ask);
+        await user.keyboard('{Control>}{Enter}{/Control}');
+        await waitFor(() => expect(send).toHaveBeenCalledWith('And the cover?', [], [], false));
+    });
+
+    it('offers nothing of the assistant to a reader who may not ask', async () => {
+        const user = userEvent.setup();
+        const send = vi.fn(async () => true);
+        await render(() => h(Composer, { send }));
+        expect(screen.queryByRole('button', { name: 'Ask the assistant' })).toBeNull();
+        await user.click(screen.getByRole('textbox', { name: 'Message' }));
+        await user.keyboard('@Assis');
+        await screen.findByText('No match among people who can see this');
+        expect(screen.queryByRole('option')).toBeNull();
+        await user.keyboard('{Escape}tant?{Control>}{Enter}{/Control}');
+        await waitFor(() => expect(send).toHaveBeenCalledWith('@Assistant?', [], [], false));
     });
 });

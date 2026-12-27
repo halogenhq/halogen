@@ -1,4 +1,5 @@
 import type { AssistantPanel } from '@halogenhq/core';
+import { draftQuestion } from '@halogenhq/core/assistant-context';
 import { MessageSquareTextIcon } from 'lucide-react';
 import { useCallback, useEffect, useRef } from 'react';
 import { usePageOffer } from '@/components/assistant/page-offer';
@@ -16,7 +17,7 @@ import { usePanel } from '@/lib/panel-context';
 const load = () => import('@/components/assistant/assistant');
 const Assistant = lazyExport(load, 'Assistant');
 
-type Owner = { toggle: () => void; reach: () => void };
+type Owner = { toggle: () => void; reach: () => void; ask: () => void };
 
 const owners = new Set<Owner>();
 
@@ -31,6 +32,13 @@ export function toggleAssistant(): void {
 export function reachAssistant(): void {
     void load();
     owners.forEach((owner) => owner.reach());
+}
+
+// Opens the assistant with the question in its composer, for the user to send.
+export function askInAssistant(question: string): void {
+    void load();
+    draftQuestion(question);
+    owners.forEach((owner) => owner.ask());
 }
 
 const keysOf = (assistant: AssistantPanel) => assistant.keyBindings ?? 'mod+j';
@@ -66,6 +74,11 @@ function Owner({ keys, description }: { keys: string; description?: string }) {
                 else if (hasFocus()) close();
                 else if (composer.current) composer.current.focus();
                 else focusOnShow.current = true;
+            },
+            ask: () => {
+                focusOnShow.current = !isOpen;
+                if (isOpen) composer.current?.focus();
+                else open();
             },
         };
         owners.add(owner);

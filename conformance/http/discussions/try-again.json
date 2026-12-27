@@ -1,0 +1,190 @@
+{
+    "$schema": "../case.schema.json",
+    "description": "The answer that failed in the thread of post 7 shows to Minh alone, who asked. Linh, an admin, reads the thread without it, has it not counted as unread, and can neither delete it nor try again. Minh tries again: the answer comes under an ID of its own in place of the failed one.",
+    "persona": "editor",
+    "steps": [
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/posts/7/discussion",
+                "headers": {
+                    "Accept": "application/json"
+                }
+            },
+            "response": {
+                "status": 200,
+                "json": {
+                    "messages": [
+                        {
+                            "$etc": true
+                        },
+                        {
+                            "id": {
+                                "$capture": "question"
+                            },
+                            "author": {
+                                "id": 2,
+                                "$etc": true
+                            },
+                            "$etc": true
+                        },
+                        {
+                            "answer": {
+                                "status": "failed"
+                            },
+                            "bodyHtml": "",
+                            "author": {
+                                "id": 2,
+                                "$etc": true
+                            },
+                            "parentId": "$any",
+                            "$etc": true,
+                            "id": {
+                                "$capture": "failed"
+                            },
+                            "body": "$absent",
+                            "isOwn": true,
+                            "canDelete": true
+                        }
+                    ],
+                    "unread": 1,
+                    "$etc": true
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/posts/7/discussion",
+                "persona": "admin",
+                "headers": {
+                    "Accept": "application/json"
+                }
+            },
+            "response": {
+                "status": 200,
+                "json": {
+                    "messages": [
+                        {
+                            "$etc": true
+                        },
+                        {
+                            "author": {
+                                "id": 2,
+                                "$etc": true
+                            },
+                            "$etc": true
+                        }
+                    ],
+                    "unread": 1,
+                    "$etc": true
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/posts/7/discussion/{failed}/answer",
+                "persona": "admin",
+                "json": {}
+            },
+            "response": {
+                "status": 404
+            }
+        },
+        {
+            "request": {
+                "method": "DELETE",
+                "path": "/admin/forge/posts/7/discussion/{failed}",
+                "persona": "admin",
+                "headers": {
+                    "Accept": "application/json"
+                }
+            },
+            "response": {
+                "status": 404
+            }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/posts/7/discussion/{failed}/answer",
+                "json": {}
+            },
+            "response": {
+                "status": 201,
+                "headers": {
+                    "Cache-Control": "no-store"
+                },
+                "json": {
+                    "message": {
+                        "isOwn": true,
+                        "answer": "$any",
+                        "$etc": true
+                    },
+                    "$etc": true
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/posts/7/discussion",
+                "persona": "admin",
+                "headers": {
+                    "Accept": "application/json"
+                }
+            },
+            "response": {
+                "status": 200,
+                "json": {
+                    "messages": [
+                        {
+                            "$etc": true
+                        },
+                        {
+                            "author": {
+                                "id": 2,
+                                "$etc": true
+                            },
+                            "$etc": true
+                        },
+                        {
+                            "answer": {
+                                "status": "completed",
+                                "read": {
+                                    "messages": 2,
+                                    "fields": [
+                                        "Tiêu đề",
+                                        "Giai đoạn",
+                                        "Đoạn trích"
+                                    ]
+                                }
+                            },
+                            "bodyHtml": "",
+                            "author": {
+                                "id": 2,
+                                "$etc": true
+                            },
+                            "parentId": "$any",
+                            "$etc": true,
+                            "body": "Các tin nhắn này đang hỏi:\n\n- **Linh Tran (Quản trị viên)**: The intro repeats the headline. Can you cut it before Friday?"
+                        }
+                    ],
+                    "unread": 2,
+                    "$etc": true
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/posts/7/discussion/{failed}/answer",
+                "json": {}
+            },
+            "response": {
+                "status": 404
+            }
+        }
+    ]
+}

@@ -156,6 +156,42 @@ pub(crate) fn sanitize_html_with(html: &str, rules: &Rules) -> String {
     settle_nodes(&html_builder(rules).clean(html).to_string(), rules)
 }
 
+/// The words of `html` as a page shows it, with a line for each block and without the addresses of its links and
+/// images.
+pub(crate) fn text_of(html: &str) -> String {
+    const BLOCKS: [&str; 13] = [
+        "p",
+        "h1",
+        "h2",
+        "h3",
+        "h4",
+        "h5",
+        "h6",
+        "li",
+        "tr",
+        "blockquote",
+        "pre",
+        "summary",
+        "div",
+    ];
+    let mut text = String::new();
+    for piece in pieces(&sanitize_html(html)) {
+        match piece {
+            Piece::Text(words) => text.push_str(&unescape(words)),
+            Piece::Tag(tag) => {
+                let closed = tag.strip_prefix("</").and_then(|name| name.strip_suffix('>'));
+                if closed.is_some_and(|name| BLOCKS.contains(&name)) || is_tag(tag, "br") {
+                    text.push('\n');
+                }
+            }
+        }
+    }
+    while text.contains("\n\n\n") {
+        text = text.replace("\n\n\n", "\n\n");
+    }
+    text.trim().to_owned()
+}
+
 fn html_builder(rules: &Rules) -> Builder<'_> {
     static GRID_COLUMNS: LazyLock<Vec<String>> =
         LazyLock::new(|| (1..=MAX_GRID_COLUMNS).map(|columns| columns.to_string()).collect());

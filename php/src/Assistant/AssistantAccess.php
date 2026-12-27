@@ -41,12 +41,22 @@ final readonly class AssistantAccess
         return $ability !== null && $this->answers->inspect($ability)->allowed();
     }
 
+    /** The model for a job of the user's, which carries no request to ask whether they act as another. */
+    public function modelOfJob(Authenticatable $user): ?Model
+    {
+        return $this->isOpen() ? $this->model($user) : null;
+    }
+
     private function opens(Request $request): bool
+    {
+        return ! $this->impersonation->isActive($request) && $this->isOpen();
+    }
+
+    private function isOpen(): bool
     {
         $assistant = $this->panel->assistant;
 
         return $assistant !== null
-            && ! $this->impersonation->isActive($request)
             && ($this->panel->tenant === null || $this->tenant->get() !== null)
             && ($assistant->ability === null || $this->answers->inspect($assistant->ability)->allowed());
     }

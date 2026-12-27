@@ -48,6 +48,8 @@ type discussedRecord struct {
 	// CanModerate is whether the user may edit or delete the others'
 	// messages: the policy's ModerateDiscussion, which nobody has unless set.
 	CanModerate bool
+	// record is a pointer to the record.
+	record any
 }
 
 // Discussions gives each record a discussion on its View and edit pages,
@@ -122,7 +124,7 @@ func (r *resource) discussionOn(ctx context.Context, record any, may func(schema
 		title = routeKey
 	}
 
-	return &discussedRecord{Key: fmt.Sprint(primary), RouteKey: routeKey, Title: title, CanView: canView, CanPost: canPost, CanModerate: canModerate}, nil
+	return &discussedRecord{Key: fmt.Sprint(primary), RouteKey: routeKey, Title: title, CanView: canView, CanPost: canPost, CanModerate: canModerate, record: record}, nil
 }
 
 // The prune runs for no user, so no scope narrows the keys.
@@ -161,6 +163,18 @@ type discussionContext struct {
 	channel     string
 	canPost     bool
 	canModerate bool
+	// Nil for a page's.
+	resource *resource
+	record   any
+}
+
+// The labels of the fields that the assistant reads here, or nil where it takes no question.
+func (c *discussionContext) reads(ctx context.Context, p *panel) []string {
+	if c.resource == nil {
+		return nil
+	}
+
+	return c.resource.discussionReads(ctx, p)
 }
 
 func (c *discussionContext) ref(panel string) discussions.ContextRef {
@@ -210,6 +224,8 @@ func (p *panel) recordContext(ctx context.Context, resource *resource, record *d
 		channel:     channel,
 		canPost:     record.CanPost,
 		canModerate: record.CanModerate,
+		resource:    resource,
+		record:      record.record,
 	}, nil
 }
 
@@ -271,28 +287,35 @@ func (p *panel) storedDiscussion(ctx context.Context, contextType, key string) (
 	return nil, nil
 }
 
-// ctx may carry another user, whose request asks; a panel with tenants reaches nobody without a tenant.
 func (p *panel) reach(ctx context.Context, user auth.Authenticatable, contextType, key, tenant string) (*discussionContext, error) {
+	_, found, err := p.enterDiscussion(ctx, user, contextType, key, tenant)
+
+	return found, err
+}
+
+// ctx may carry another user, whose request asks; a panel with tenants reaches nobody without a tenant. The context
+// that it returns has the user and their tenant.
+func (p *panel) enterDiscussion(ctx context.Context, user auth.Authenticatable, contextType, key, tenant string) (context.Context, *discussionContext, error) {
 	ctx = p.users.With(ctx, user)
 	if allowed, err := p.access.Allows(ctx); !allowed || err != nil {
-		return nil, err
+		return ctx, nil, err
 	}
 	if p.tenancy != nil {
 		if tenant == "" {
-			return nil, nil
+			return ctx, nil, nil
 		}
 		current, member, err := p.tenancy.membership(ctx, user, tenant)
 		if !member || err != nil {
-			return nil, err
+			return ctx, nil, err
 		}
 		ctx = p.withTenant(ctx, current)
 	}
 	found, err := p.storedDiscussion(ctx, contextType, key)
 	if isPermanent(err) {
-		return nil, nil
+		return ctx, nil, nil
 	}
 
-	return found, err
+	return ctx, found, err
 }
 
 func (p *panel) mayFollowPageDiscussion(ctx context.Context, segment string) (bool, error) {
@@ -382,11 +405,14 @@ func (p *panel) liveDiscussion(prop *inertia.Prop, discussion *discussionContext
 
 // A broadcast that fails is reported, and the write, which committed, stands.
 func (p *panel) announceMessage(ctx context.Context, discussion *discussionContext, id string) {
-	if !p.broadcasting.enabled || discussion.channel == "" {
+	p.announceOn(broadcast.ToOthers(ctx), discussion.channel, id)
+}
+
+func (p *panel) announceOn(ctx context.Context, channel, id string) {
+	if !p.broadcasting.enabled || channel == "" {
 		return
 	}
-	changed := DiscussionChanged{Message: id, channel: discussion.channel}
-	if err := broadcast.From(ctx).Event(broadcast.ToOthers(ctx), changed); err != nil {
+	if err := broadcast.From(ctx).Event(ctx, DiscussionChanged{Message: id, channel: channel}); err != nil {
 		laravel.Report(ctx, err)
 	}
 }

@@ -6,6 +6,7 @@ mod calls;
 pub(crate) mod conversation;
 pub(crate) mod provider;
 mod providers;
+pub(crate) mod question;
 mod run;
 mod settings;
 mod steps;

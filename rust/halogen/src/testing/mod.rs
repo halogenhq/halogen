@@ -127,7 +127,8 @@ pub use self::database_notifications::AssertsDatabaseNotifications;
 #[cfg(feature = "dev-mcp")]
 pub use self::dev_mcp::DevMcp;
 pub use self::discussions::{
-    AssertsDiscussionBroadcasts, AssertsDiscussionMail, AssertsDiscussionNotifications, MessageInput,
+    AssertsDiscussionAnswers, AssertsDiscussionBroadcasts, AssertsDiscussionMail, AssertsDiscussionNotifications,
+    MessageInput,
 };
 pub use self::email_change::ReadsEmailChangeLinks;
 pub use self::events::{assert_security_event, assert_write_event};
@@ -176,12 +177,12 @@ pub use crate::form::{FormData, IntoInput};
 pub mod prelude {
     pub use super::FormData;
     pub use super::{
-        AssertsApi, AssertsCollaboration, AssertsDatabaseNotifications, AssertsDiscussionBroadcasts,
-        AssertsDiscussionMail, AssertsDiscussionNotifications, AssertsGlobalSearch, AssertsHalogenBroadcasts,
-        AssertsHalogenJson, AssertsHalogenPages, AssertsImpersonation, AssertsPrecognition, AssertsQueuedActions,
-        AssertsQueuedExports, ConfirmsPasswords, FakesAssistant, ImpersonatesUsers, InteractsWithHalogen,
-        MakesPrecognitiveRequests, PassesMultiFactorChallenges, ReadsEmailAuthenticationCodes, ReadsEmailChangeLinks,
-        RunsImportWorkflows, SubmitsHalogenForms,
+        AssertsApi, AssertsCollaboration, AssertsDatabaseNotifications, AssertsDiscussionAnswers,
+        AssertsDiscussionBroadcasts, AssertsDiscussionMail, AssertsDiscussionNotifications, AssertsGlobalSearch,
+        AssertsHalogenBroadcasts, AssertsHalogenJson, AssertsHalogenPages, AssertsImpersonation, AssertsPrecognition,
+        AssertsQueuedActions, AssertsQueuedExports, ConfirmsPasswords, FakesAssistant, ImpersonatesUsers,
+        InteractsWithHalogen, MakesPrecognitiveRequests, PassesMultiFactorChallenges, ReadsEmailAuthenticationCodes,
+        ReadsEmailChangeLinks, RunsImportWorkflows, SubmitsHalogenForms,
     };
 }
 

@@ -1,0 +1,167 @@
+{
+    "$schema": "../case.schema.json",
+    "description": "Bao, a contributor, reaches his post 6 through its form alone, and the board reads it without writing. Both read the answer that Minh, an editor, asked for: the words, who asked and what the assistant read, which each of them sees too. Neither may delete it, and the board, which may not post, isn't offered the assistant.",
+    "persona": "editor",
+    "steps": [
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/posts/6/discussion",
+                "json": {
+                    "body": "@Assistant What is still open here?",
+                    "asksAssistant": true
+                }
+            },
+            "response": {
+                "status": 201,
+                "json": {
+                    "message": {
+                        "id": {
+                            "$capture": "question"
+                        },
+                        "$etc": true
+                    },
+                    "$etc": true
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/posts/6/discussion",
+                "persona": "contributor",
+                "headers": {
+                    "Accept": "application/json"
+                }
+            },
+            "response": {
+                "status": 200,
+                "json": {
+                    "assistant": {
+                        "reads": [
+                            "Tiêu đề",
+                            "Giai đoạn",
+                            "Đoạn trích"
+                        ]
+                    },
+                    "messages": [
+                        {
+                            "$etc": true
+                        },
+                        {
+                            "$etc": true
+                        },
+                        {
+                            "$etc": true
+                        },
+                        {
+                            "author": {
+                                "id": 2,
+                                "$etc": true
+                            },
+                            "$etc": true
+                        },
+                        {
+                            "answer": {
+                                "status": "completed",
+                                "read": {
+                                    "messages": 4,
+                                    "fields": [
+                                        "Tiêu đề",
+                                        "Giai đoạn",
+                                        "Đoạn trích"
+                                    ]
+                                }
+                            },
+                            "bodyHtml": "",
+                            "author": {
+                                "id": 2,
+                                "$etc": true
+                            },
+                            "parentId": "$any",
+                            "$etc": true,
+                            "body": "Các tin nhắn này đang hỏi:\n\n- **Bao Le (Cộng tác viên)**: @Minh Nguyen, the benchmarks run long. Can I cut the cold-start numbers and keep the table?\n- **Minh Nguyen (Biên tập viên)**: Keep the cold starts, readers ask for them every time. @Linh Tran, shall we cut the intro instead?",
+                            "isOwn": "$absent",
+                            "canDelete": "$absent",
+                            "canEdit": "$absent"
+                        }
+                    ],
+                    "$etc": true
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/posts/6/discussion",
+                "persona": "viewer",
+                "headers": {
+                    "Accept": "application/json"
+                }
+            },
+            "response": {
+                "status": 200,
+                "json": {
+                    "assistant": "$absent",
+                    "canPost": "$absent",
+                    "messages": [
+                        {
+                            "$etc": true
+                        },
+                        {
+                            "$etc": true
+                        },
+                        {
+                            "$etc": true
+                        },
+                        {
+                            "author": {
+                                "id": 2,
+                                "$etc": true
+                            },
+                            "$etc": true
+                        },
+                        {
+                            "answer": {
+                                "status": "completed",
+                                "read": {
+                                    "messages": 4,
+                                    "fields": [
+                                        "Tiêu đề",
+                                        "Giai đoạn",
+                                        "Đoạn trích"
+                                    ]
+                                }
+                            },
+                            "bodyHtml": "",
+                            "author": {
+                                "id": 2,
+                                "$etc": true
+                            },
+                            "parentId": "$any",
+                            "$etc": true,
+                            "body": "Các tin nhắn này đang hỏi:\n\n- **Bao Le (Cộng tác viên)**: @Minh Nguyen, the benchmarks run long. Can I cut the cold-start numbers and keep the table?\n- **Minh Nguyen (Biên tập viên)**: Keep the cold starts, readers ask for them every time. @Linh Tran, shall we cut the intro instead?",
+                            "isOwn": "$absent",
+                            "canDelete": "$absent",
+                            "canEdit": "$absent"
+                        }
+                    ],
+                    "$etc": true
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/posts/6/discussion",
+                "persona": "author",
+                "headers": {
+                    "Accept": "application/json"
+                }
+            },
+            "response": {
+                "status": 404
+            }
+        }
+    ]
+}

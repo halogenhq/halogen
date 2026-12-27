@@ -5,6 +5,7 @@ mod access;
 mod actions;
 mod activity;
 mod added;
+mod discussed;
 mod identity;
 mod parts;
 mod policy;
@@ -83,6 +84,7 @@ impl<'a, U: PanelUser> DeclaredResource<'a, U> {
         problems.extend(page_problems(&parts));
         problems.extend(delete_problem(&parts));
         problems.extend(move_problem(&parts));
+        problems.extend(discussed::problems(&parts, typed.has_own_title()));
         parts.problems.extend(problems);
         Self {
             parts: Arc::new(parts),

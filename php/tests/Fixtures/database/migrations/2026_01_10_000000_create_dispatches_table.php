@@ -16,7 +16,8 @@ return new class extends Migration
             $table->string('headline');
             $table->text('body')->nullable();
             $table->text('memo')->nullable();
-            $table->string('status')->default('draft');
+            // Room for the field that a discussion's prompt cuts.
+            $table->string('status', 10_001)->default('draft');
             $table->boolean('is_secret')->default(false);
             $table->timestamps();
             $table->softDeletes();

@@ -3,25 +3,23 @@ use laravel::http::header;
 use laravel::prelude::*;
 use laravel::rate_limit::{self, Limit};
 use laravel::routing::Router;
+use laravel::session::Session;
 use laravel::validation::{Rule, Rules};
 use serde_json::Value;
 
+use crate::accounts::impersonation;
+use crate::assistant::conversation::Assisted;
 use crate::discussions::context::{self, Context, DiscussionKey};
-use crate::discussions::{
-    DiscussionDelivery, DiscussionReason, NewMessage, StoredMessage, markdown, mentions, notifications,
-};
+use crate::discussions::{DiscussionReason, NewMessage, StoredMessage, answers, markdown, mentions, notifications};
 use crate::form::Wording;
 use crate::page::Page;
 use crate::panel::AnyPanel;
 use crate::tenancy::Segments;
-use crate::{Notification, NotificationAction, Panel, schema};
-use crate::{PanelId, PanelUser};
+use crate::{Panel, PanelId, PanelUser, schema};
 
 const PER_PAGE: u64 = 50;
 
 const LIMIT: Limit = Limit::per_minute(30);
-
-const EXCERPT: usize = 140;
 
 #[laravel::query]
 pub(crate) struct ThreadQuery {
@@ -46,6 +44,8 @@ pub(crate) struct StoreMessage {
     parent_id: Option<String>,
     #[serde(default)]
     mentions: Vec<Value>,
+    #[serde(default)]
+    asks_assistant: bool,
 }
 
 impl StoreMessage {
@@ -88,21 +88,37 @@ impl UpdateMessage {
 pub(crate) async fn index<U: PanelUser, I: PanelId>(
     panel: Inject<Panel<U, I>>,
     Authenticated(user): Authenticated<U>,
+    session: Session,
     Params(Segments((slug, key))): Params<Segments<(String, String)>>,
     Query(query): Query<ThreadQuery>,
 ) -> laravel::Result<Response> {
     let context = record(&panel, &user, &slug, &key).await?;
-    thread(&panel, &user, &context, query).await
+    let assisted = assisted(&panel, &user, &session, &context).await?;
+    thread(&panel, &user, &context, query, assisted).await
 }
 
 pub(crate) async fn store<U: PanelUser, I: PanelId>(
     panel: Inject<Panel<U, I>>,
     Authenticated(user): Authenticated<U>,
+    session: Session,
     Params(Segments((slug, key))): Params<Segments<(String, String)>>,
     Valid(input): Valid<StoreMessage>,
 ) -> laravel::Result<Response> {
     let context = record(&panel, &user, &slug, &key).await?;
-    post(&panel, &user, &context, input).await
+    let assisted = assisted(&panel, &user, &session, &context).await?;
+    post(&panel, &user, &context, input, assisted).await
+}
+
+/// Has the assistant answer again a question of the user's that it failed to answer.
+pub(crate) async fn answer<U: PanelUser, I: PanelId>(
+    panel: Inject<Panel<U, I>>,
+    Authenticated(user): Authenticated<U>,
+    session: Session,
+    Params(Segments((slug, key, id))): Params<Segments<(String, String, String)>>,
+) -> laravel::Result<Response> {
+    let context = record(&panel, &user, &slug, &key).await?;
+    let assisted = assisted(&panel, &user, &session, &context).await?;
+    ask_again(&panel, &user, &context, &id, assisted).await
 }
 
 pub(crate) async fn mentions<U: PanelUser, I: PanelId>(
@@ -148,7 +164,7 @@ pub(crate) async fn page_index<P: Page, I: PanelId>(
     Query(query): Query<ThreadQuery>,
 ) -> laravel::Result<Response> {
     let context = page::<P>(&panel, &user).await?;
-    thread(&panel, &user, &context, query).await
+    thread(&panel, &user, &context, query, None).await
 }
 
 pub(crate) async fn page_store<P: Page, I: PanelId>(
@@ -157,7 +173,7 @@ pub(crate) async fn page_store<P: Page, I: PanelId>(
     Valid(input): Valid<StoreMessage>,
 ) -> laravel::Result<Response> {
     let context = page::<P>(&panel, &user).await?;
-    post(&panel, &user, &context, input).await
+    post(&panel, &user, &context, input, None).await
 }
 
 pub(crate) async fn page_mentions<P: Page, I: PanelId>(
@@ -202,11 +218,21 @@ async fn page<P: Page>(panel: &AnyPanel<P::User>, user: &P::User) -> laravel::Re
         .ok_or_else(|| laravel::abort(404))
 }
 
+async fn assisted<U: PanelUser, I: PanelId>(
+    panel: &Panel<U, I>,
+    user: &U,
+    session: &Session,
+    context: &Context,
+) -> laravel::Result<Option<Assisted<U>>> {
+    answers::asked_by(&panel.erased(), user, context, impersonation::is_impersonating(session)).await
+}
+
 async fn thread<U: PanelUser>(
     panel: &AnyPanel<U>,
     user: &U,
     context: &Context,
     query: ThreadQuery,
+    assisted: Option<Assisted<U>>,
 ) -> laravel::Result<Response> {
     let store = &discussions(panel)?.store;
     let place = panel.rows_place();
@@ -218,16 +244,25 @@ async fn thread<U: PanelUser>(
     });
     let unread = store.unread(reference, user, query.seen.as_deref()).await?;
     let reader = mentions::key_of(user)?;
-    let messages = page
-        .into_iter()
-        .rev()
-        .map(|stored| message(panel, &reader, context, stored))
-        .collect::<laravel::Result<_>>()?;
+    let mut messages = Vec::with_capacity(page.len());
+    for stored in page.into_iter().rev() {
+        if stored.is_seen_by(&reader)? {
+            messages.push(message(panel, &reader, context, stored)?);
+        }
+    }
+    let assistant = match (assisted, &context.reads) {
+        (Some(_), Some(reads)) => Some(schema::DiscussionAssistant {
+            is_answering: store.is_answering(reference).await?,
+            reads: reads.clone(),
+        }),
+        _ => None,
+    };
     json(schema::DiscussionThread {
         messages,
         before: before.flatten(),
         unread,
         can_post: context.can_post,
+        assistant,
     })
 }
 
@@ -236,11 +271,18 @@ async fn post<U: PanelUser>(
     user: &U,
     context: &Context,
     input: StoreMessage,
+    assisted: Option<Assisted<U>>,
 ) -> laravel::Result<Response> {
-    if !context.can_post {
+    if !context.can_post || input.asks_assistant && assisted.is_none() {
         return Err(laravel::abort(403));
     }
     throttle(user, context).await?;
+    if input.asks_assistant
+        && let Some(assisted) = &assisted
+        && let Some(over) = admit(panel, context, assisted).await?
+    {
+        return Ok(over);
+    }
     let discussions = discussions(panel)?;
     let place = panel.rows_place();
     let reference = context.as_ref(place.key());
@@ -263,19 +305,25 @@ async fn post<U: PanelUser>(
         .iter()
         .map(mentions::key_of)
         .collect::<laravel::Result<Vec<_>>>()?;
-    let id = discussions
-        .store
-        .post(NewMessage {
-            author: author.clone(),
-            panel: place.key().to_owned(),
-            context_type: context.context_type.clone(),
-            context_key: context.key.clone(),
-            parent: parent.clone(),
-            body: input.body.clone(),
-            mentions: notified.clone(),
-        })
-        .await?;
-    notify(panel, user, context, mentioned, DiscussionReason::Mention, &input.body).await?;
+    let written = NewMessage {
+        author: author.clone(),
+        panel: place.key().to_owned(),
+        context_type: context.context_type.clone(),
+        context_key: context.key.clone(),
+        parent: parent.clone(),
+        body: input.body.clone(),
+        mentions: notified.clone(),
+    };
+    let (id, answer) = if input.asks_assistant {
+        let (id, answer) = answers::post_question(panel, user, context, written).await?;
+        (id, Some(answer))
+    } else {
+        (discussions.store.post(written).await?, None)
+    };
+    let name = mentions::shown(panel, user)?.name;
+    let notify =
+        async |users, reason| notifications::notify(panel, name.clone(), context, users, reason, &input.body).await;
+    notify(mentioned, DiscussionReason::Mention).await?;
     if let Some(thread) = &parent {
         let participants = discussions.store.participants(reference, thread).await?;
         let mut replied = Vec::new();
@@ -288,10 +336,45 @@ async fn post<U: PanelUser>(
                 replied.push(participant);
             }
         }
-        notify(panel, user, context, replied, DiscussionReason::Reply, &input.body).await?;
+        notify(replied, DiscussionReason::Reply).await?;
     }
     crate::discussions::announce(panel, context.channel.as_deref(), &id).await;
+    if let Some(answer) = answer {
+        answers::dispatch(panel, context, &author, answer).await?;
+    }
     let posted = posted(panel, context, &id, &author, &input.mentions, &notified).await?;
+    Ok((StatusCode::CREATED, [(header::CACHE_CONTROL, "no-store")], Json(posted)).into_response())
+}
+
+// A question that waits for a running answer takes nothing of the user's limits.
+async fn admit<U: PanelUser>(
+    panel: &AnyPanel<U>,
+    context: &Context,
+    assisted: &Assisted<U>,
+) -> laravel::Result<Option<Response>> {
+    answers::refuse_while_answering(panel, context).await?;
+    let over = assisted.count_question().await?;
+    Ok(over.map(|over| over.into_response().with_header("cache-control", "no-store")))
+}
+
+async fn ask_again<U: PanelUser>(
+    panel: &AnyPanel<U>,
+    user: &U,
+    context: &Context,
+    id: &str,
+    assisted: Option<Assisted<U>>,
+) -> laravel::Result<Response> {
+    let assisted = assisted.ok_or_else(|| laravel::abort(403))?;
+    let asker = mentions::key_of(user)?;
+    answers::failed_answer(panel, context, id, &asker).await?;
+    throttle(user, context).await?;
+    if let Some(over) = admit(panel, context, &assisted).await? {
+        return Ok(over);
+    }
+    let answer = answers::ask_again(panel, user, context, id, asker.clone()).await?;
+    crate::discussions::announce(panel, context.channel.as_deref(), &answer).await;
+    answers::dispatch(panel, context, &asker, answer.clone()).await?;
+    let posted = posted(panel, context, &answer, &asker, &[], &[]).await?;
     Ok((StatusCode::CREATED, [(header::CACHE_CONTROL, "no-store")], Json(posted)).into_response())
 }
 
@@ -305,6 +388,9 @@ async fn edit<U: PanelUser>(
     let discussions = discussions(panel)?;
     let author = mentions::key_of(user)?;
     let stored = writable(panel, context, id, &author).await?;
+    if stored.answer.is_some() {
+        return Err(laravel::abort(403));
+    }
     throttle(user, context).await?;
     let mentioned = mentions::readers(panel, user, context, &input.mentions).await?;
     let notified = mentioned
@@ -319,7 +405,8 @@ async fn edit<U: PanelUser>(
             added.push(user);
         }
     }
-    notify(panel, user, context, added, DiscussionReason::Mention, &input.body).await?;
+    let name = mentions::shown(panel, user)?.name;
+    notifications::notify(panel, name, context, added, DiscussionReason::Mention, &input.body).await?;
     crate::discussions::announce(panel, context.channel.as_deref(), id).await;
     let posted = posted(panel, context, id, &author, &input.mentions, &notified).await?;
     json(posted)
@@ -327,8 +414,14 @@ async fn edit<U: PanelUser>(
 
 async fn delete<U: PanelUser>(panel: &AnyPanel<U>, user: &U, context: &Context, id: &str) -> laravel::Result<Response> {
     let author = mentions::key_of(user)?;
-    writable(panel, context, id, &author).await?;
-    discussions(panel)?.store.delete(id).await?;
+    let stored = writable(panel, context, id, &author).await?;
+    let store = &discussions(panel)?.store;
+    // An answer that never came leaves nothing.
+    if stored.is_unfinished() {
+        store.forget_message(id).await?;
+    } else {
+        store.delete(id).await?;
+    }
     crate::discussions::announce(panel, context.channel.as_deref(), id).await;
     Ok(StatusCode::NO_CONTENT.into_response())
 }
@@ -357,7 +450,10 @@ async fn writable<U: PanelUser>(
         .await?
         .filter(|stored| stored.deleted_at.is_none())
         .ok_or_else(|| laravel::abort(404))?;
-    if !is_author(&stored, author)? && !context.can_moderate {
+    if !stored.is_seen_by(author)? {
+        return Err(laravel::abort(404));
+    }
+    if !stored.is_by(author)? && !context.can_moderate {
         return Err(laravel::abort(403));
     }
     Ok(stored)
@@ -388,9 +484,12 @@ fn message<U: PanelUser>(
     context: &Context,
     stored: StoredMessage<U>,
 ) -> laravel::Result<schema::DiscussionMessage> {
-    let is_own = is_author(&stored, reader)?;
+    let is_own = stored.is_by(reader)?;
     let deleted = stored.deleted_at.is_some();
-    let can_edit = !deleted && (is_own || context.can_moderate);
+    let can_delete = !deleted && (is_own || context.can_moderate);
+    let can_edit = can_delete && stored.answer.is_none();
+    // The browser draws the assistant's Markdown, without its images and its links out of the panel.
+    let shows_source = can_edit || stored.answer.is_some() && !deleted && !stored.is_unfinished();
     let author = stored
         .author
         .as_ref()
@@ -401,63 +500,22 @@ fn message<U: PanelUser>(
         parent_id: stored.parent,
         author,
         is_own,
-        body_html: if deleted {
+        body_html: if deleted || stored.answer.is_some() {
             String::new()
         } else {
             markdown::render(&stored.body)
         },
-        body: can_edit.then_some(stored.body),
+        body: shows_source.then_some(stored.body),
         created_at: stored.created_at,
         edited_at: stored.edited_at,
         deleted,
         can_edit,
-        can_delete: can_edit,
+        can_delete,
+        answer: stored.answer.map(|answer| schema::DiscussionAnswer {
+            status: answer.status,
+            read: answer.read,
+        }),
     })
-}
-
-fn is_author<U: PanelUser>(stored: &StoredMessage<U>, user: &Value) -> laravel::Result<bool> {
-    match &stored.author {
-        Some(author) => Ok(&mentions::key_of(author)? == user),
-        None => Ok(false),
-    }
-}
-
-async fn notify<U: PanelUser>(
-    panel: &AnyPanel<U>,
-    author: &U,
-    context: &Context,
-    users: Vec<U>,
-    reason: DiscussionReason,
-    body: &str,
-) -> laravel::Result<()> {
-    if users.is_empty() {
-        return Ok(());
-    }
-    let name = mentions::shown(panel, author)?.name;
-    let notification = Notification::new(notifications::title(panel, reason, &name, &context.title))
-        .body(excerpt(body))
-        .icon(schema::Icon::MessageCircle)
-        .actions([
-            NotificationAction::new(panel.trans("discussions.notifications.open", &[])).url(context.link(panel)),
-        ]);
-    let delivery = DiscussionDelivery {
-        panel: panel.name(),
-        context_type: context.context_type.clone(),
-        context_key: context.key.clone(),
-        tenant: context.tenant.clone(),
-        reason,
-        author: name,
-        notification: notification.into(),
-    };
-    (discussions(panel)?.notify)(users, delivery).await
-}
-
-fn excerpt(body: &str) -> String {
-    let line = body.split_whitespace().collect::<Vec<_>>().join(" ");
-    match line.char_indices().nth(EXCERPT) {
-        Some((end, _)) => format!("{}…", line[..end].trim_end()),
-        None => line,
-    }
 }
 
 async fn throttle<U: PanelUser>(user: &U, context: &Context) -> laravel::Result<()> {
@@ -491,6 +549,7 @@ mod tests {
             body: "Ready, @Ada?".into(),
             parent_id: Some(Some("01JF6Z3Q8M5W7X9Y2A4B6C8D0E".into())),
             mentions: vec![json!(3)],
+            asks_assistant: true,
         };
         let message: StoreMessage = serde_json::from_value(serde_json::to_value(&write).unwrap()).unwrap();
         assert_eq!(
@@ -498,20 +557,12 @@ mod tests {
             ("Ready, @Ada?", Some("01JF6Z3Q8M5W7X9Y2A4B6C8D0E"))
         );
         assert_eq!(message.mentions, [json!(3)]);
+        assert!(message.asks_assistant);
         let edit = DiscussionMessageWrite {
             parent_id: None,
             ..write
         };
         let edited: UpdateMessage = serde_json::from_value(serde_json::to_value(&edit).unwrap()).unwrap();
         assert_eq!((edited.body.as_str(), edited.mentions.len()), ("Ready, @Ada?", 1));
-    }
-
-    #[test]
-    fn an_excerpt_is_one_line_cut_at_its_length() {
-        assert_eq!(excerpt("Cut the\n\nintro?"), "Cut the intro?");
-        let long = "word ".repeat(60);
-        let cut = excerpt(&long);
-        assert!(cut.ends_with('…'));
-        assert!(cut.chars().count() <= EXCERPT + 1);
     }
 }

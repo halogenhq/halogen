@@ -6,18 +6,13 @@ namespace Halogen\Assistant;
 
 use Closure;
 use Halogen\Ai\ProgramOperation;
-use Halogen\Http\Catalog;
 use Halogen\PanelDefinition;
 use Halogen\PanelResources;
 use Halogen\Resource;
 use Halogen\Schema\ApprovalAnswer;
 use Halogen\Schema\MessageChunk;
 use Halogen\Screens\ScreenTool;
-use Illuminate\Cache\RateLimiter;
 use Illuminate\Contracts\Auth\Authenticatable;
-use Illuminate\Contracts\Cache\LockTimeoutException;
-use Illuminate\Http\Exceptions\HttpResponseException;
-use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Date;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
@@ -28,12 +23,6 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
  */
 final readonly class Answering
 {
-    // When to ask again for a slot, which comes free as an answer ends.
-    private const int BUSY_SECONDS = 10;
-
-    // Long past one count, for the lock of a worker that died.
-    private const int COUNT_SECONDS = 5;
-
     public function __construct(
         private Toolboxes $toolboxes,
         private PanelDefinition $panel,
@@ -41,14 +30,14 @@ final readonly class Answering
         private AssistantAccess $access,
         private Conversations $conversations,
         private TokenBudget $budget,
-        private RateLimiter $limiter,
+        private AnswerLimits $limits,
         private AnswerSlots $slots,
     ) {}
 
     /** @param list<SharedItem> $shared */
     public function ask(?Conversation $conversation, Authenticatable $user, string $text, array $shared): StreamedResponse
     {
-        $this->limit($user);
+        $this->limits->count($user);
         $shared = $this->opened($shared);
 
         return $this->slots->hold($user, 'runs', function () use ($conversation, $user, $text, $shared): StreamedResponse {
@@ -56,7 +45,7 @@ final readonly class Answering
             [$question, $answer] = $this->conversations->ask($conversation, $user, $text, self::prompt($text, $shared), $shared, array_map($calls->label(...), $shared));
 
             return $this->run($user, $question, $answer, $shared);
-        }) ?? $this->refuseBusy();
+        }) ?? $this->limits->refuseBusy();
     }
 
     /** @param non-empty-list<ApprovalAnswer> $answers */
@@ -77,7 +66,7 @@ final readonly class Answering
             $shared = $this->opened(array_map(fn (array $sent): SharedItem => new SharedItem($sent), Steps::read($question->steps)->shared));
 
             return $this->run($user, $question, $answer, $shared, $answers);
-        }) ?? $this->refuseBusy();
+        }) ?? $this->limits->refuseBusy();
     }
 
     /** The answer that another request runs, or null when none does. */
@@ -87,7 +76,7 @@ final readonly class Answering
 
         return $answer === null || Conversations::statusOf($answer) !== AnswerStatus::Running
             ? null
-            : $this->slots->hold($user, 'followers', fn (): StreamedResponse => MessageStream::follow($answer)) ?? $this->refuseBusy();
+            : $this->slots->hold($user, 'followers', fn (): StreamedResponse => MessageStream::follow($answer)) ?? $this->limits->refuseBusy();
     }
 
     /**
@@ -134,33 +123,6 @@ final readonly class Answering
         $path = trim("{$this->panel->path}/assistant/conversations/{$id}", '/');
 
         return new Calls($toolbox, $this->panel, $this->resources, new ScreenTool($toolbox->screens(), $this->resources, $id), $path, $shared);
-    }
-
-    private function limit(Authenticatable $user): void
-    {
-        $key = "halogen.{$this->panel->id}.assistant:".json_encode($user->getAuthIdentifier());
-        try {
-            // The limiter's first counts of a minute reset one another when they come at once.
-            $sent = Cache::lock("{$key}:count", self::COUNT_SECONDS)->block(self::COUNT_SECONDS, fn (): int => $this->limiter->increment($key));
-        } catch (LockTimeoutException) {
-            $this->refuseBusy();
-        }
-        if ($sent > ($this->panel->assistant->rateLimit ?? 0)) {
-            $this->refuse(max(1, $this->limiter->availableIn($key)), 'errors.descriptions.too_many_requests');
-        }
-        if ($this->budget->isSpent()) {
-            $this->refuse($this->budget->secondsLeft(), 'assistant.errors.budget');
-        }
-    }
-
-    private function refuseBusy(): never
-    {
-        $this->refuse(self::BUSY_SECONDS, 'errors.descriptions.too_many_requests');
-    }
-
-    private function refuse(int $seconds, string $message): never
-    {
-        throw new HttpResponseException(response()->json(['message' => Catalog::current()->message($message)], 429, ['Retry-After' => $seconds]));
     }
 
     /**

@@ -451,7 +451,7 @@ func (e *entry[Self]) bind(probe *bind.Probe, place bind.EntryPlace) (bound, err
 			b.entry.HiddenOn = append(b.entry.HiddenOn, operation)
 		}
 	}
-	b.entry.Lazy = place.Lazy
+	b.entry.Lazy, b.entry.Conditional = place.Lazy, place.Conditional
 	if !place.Infolist && (e.visibleFor != nil || e.visible != nil || e.suffixAction != nil || e.suffixURLAction != nil) {
 		problems = append(problems, fmt.Errorf("the %s entry's VisibleFor, VisibleFunc and suffix action apply on the View page: put it in the resource's Infolist, or hide it from the form with a layout's VisibleFor", name))
 	}
@@ -518,6 +518,10 @@ func (e *entry[Self]) bind(probe *bind.Probe, place bind.EntryPlace) (bound, err
 	e.attribute = ""
 	if b.base.Label == "" {
 		b.base.Label, e.attribute = localize.ColumnWords(name), name
+	}
+	b.entry.Label, b.entry.LabelKey = b.base.Label, e.labelKey
+	if b.entry.LabelKey == nil && e.attribute != "" {
+		b.entry.LabelKey = new(i18n.AttributeLabel(e.attribute))
 	}
 
 	return b, errors.Join(problems...)

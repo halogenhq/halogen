@@ -93,7 +93,7 @@ Each event has a name and a small payload:
 | Event | Payload | What to do |
 |---|---|---|
 | `RecordsChanged` | Which records changed | Reload the list or the record. |
-| `DiscussionChanged` | The ID of a `message` | Reload the discussion. |
+| `DiscussionChanged` | The ID of a `message` | Reload the discussion. It is also sent when an answer of the assistant starts, ends, fails or is stopped. |
 | `halogen.notification` | A notification | Show it as a toast. |
 | `halogen.queued-run` | The `id` of a queued action | Reload its progress. |
 | `halogen.navigation-badges` | An empty object | Reload the counts in the menu. |

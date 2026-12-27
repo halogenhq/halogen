@@ -219,16 +219,36 @@ func (p *panel) providerFor(r *web.Request) (assistant.TextProvider, error) {
 	return p.ai.provider, nil
 }
 
-// admitMessage refuses a message over the user's rate limit or their day's
-// budget, with a 429 that says when to come back, and admits it with nil.
+// admitMessage refuses a message over the user's limits, with a 429 that says
+// when to come back, and admits it with nil.
 func (p *panel) admitMessage(r *web.Request) (*web.Response, error) {
-	settings := p.ai.assistant
-	tooMany := func(wait time.Duration) *web.Response {
-		return web.Abort(http.StatusTooManyRequests).WithHeader("Retry-After", strconv.Itoa(max(1, int(wait.Round(time.Second).Seconds()))))
+	over, err := p.countQuestion(r)
+	if err != nil || over == nil {
+		return nil, err
 	}
+
+	return over.on(web.Abort(http.StatusTooManyRequests)), nil
+}
+
+// overLimit is why the user asks nothing for now.
+type overLimit struct {
+	wait time.Duration
+	// words is the key of what the user reads.
+	words string
+}
+
+func (o *overLimit) on(response *web.Response) *web.Response {
+	return response.WithHeader("Retry-After", strconv.Itoa(max(1, int(o.wait.Round(time.Second).Seconds()))))
+}
+
+// countQuestion counts a question to the assistant, in a conversation or in
+// a discussion, by the user's rate limit, and returns nil within it and
+// their day's budget.
+func (p *panel) countQuestion(r *web.Request) (*overLimit, error) {
+	settings := p.ai.assistant
 	err := p.countCall(r, &caller{user: p.users.Current(r), credential: "assistant"}, false, settings.RateLimit, settings.RateLimit, "halogen.assistant")
 	if refused, over := errors.AsType[*rate.TooManyAttemptsError](err); over {
-		return tooMany(refused.RetryAfter), nil
+		return &overLimit{refused.RetryAfter, "errors.descriptions.too_many_requests"}, nil
 	}
 	if err != nil {
 		return nil, err
@@ -242,7 +262,7 @@ func (p *panel) admitMessage(r *web.Request) (*web.Response, error) {
 		return nil, err
 	}
 
-	return tooMany(midnight.Add(24 * time.Hour).Sub(now)), nil
+	return &overLimit{midnight.Add(24 * time.Hour).Sub(now), "assistant.errors.budget"}, nil
 }
 
 // budgetDay is now and the day's start in the panel's own time zone, which
@@ -750,6 +770,18 @@ func (x *run) fail(ctx context.Context, err error) error {
 	return err
 }
 
+// A step that failed, or that the user stopped, spent what its provider counted so far, and once the provider answered,
+// no less than a token of each byte that it sent and wrote, which no tokenizer's count exceeds: a provider may count a
+// step's tokens at its end alone, so that stopping each answer would spare the budget.
+func usageOfCut(request assistant.StepRequest, written int64, counted assistant.Usage) assistant.Usage {
+	sent, _ := json.Marshal(request)
+	if int64(len(sent))+written <= counted.InputTokens+counted.OutputTokens {
+		return counted
+	}
+
+	return assistant.Usage{InputTokens: int64(len(sent)), OutputTokens: written}
+}
+
 // step calls the model once, then the tools that it called. It reports
 // whether the model called nothing, and whether a write waits for the user.
 func (x *run) step(ctx context.Context, tools []assistant.ToolDefinition) (done, proposed bool, err error) {
@@ -757,14 +789,8 @@ func (x *run) step(ctx context.Context, tools []assistant.ToolDefinition) (done,
 	request := assistant.StepRequest{Instructions: x.instructions, Messages: append(slices.Clone(x.history), x.steps.sent()...), Tools: tools}
 	reached, finished, written := false, false, int64(0)
 	defer func() {
-		// A step that failed, or that the user stopped, spent what its provider counted so far, and once the provider
-		// answered, no less than a token of each byte that it sent and wrote, which no tokenizer's count exceeds: a
-		// provider may count a step's tokens at its end alone, so that stopping each answer would spare the budget.
 		if reached && !finished {
-			sent, _ := json.Marshal(request)
-			if estimate := int64(len(sent)) + written; estimate > x.going.InputTokens+x.going.OutputTokens {
-				x.going = assistant.Usage{InputTokens: int64(len(sent)), OutputTokens: written}
-			}
+			x.going = usageOfCut(request, written, x.going)
 		}
 		if tokens := x.going.InputTokens + x.going.OutputTokens; tokens > 0 {
 			err = cmp.Or(err, x.panel.ai.conversations.Spend(context.WithoutCancel(ctx), auth.ID(x.r), tokens))

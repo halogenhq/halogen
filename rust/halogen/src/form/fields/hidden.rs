@@ -40,6 +40,7 @@ impl<M, V: FormValue> Hidden<M, V> {
     {
         let mut field = Field::of(&column, V::NULLABLE);
         field.set_json_schema(V::json_schema);
+        field.set_unseen();
         Self {
             spec: HiddenSpec { field },
             model: PhantomData,

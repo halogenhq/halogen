@@ -183,7 +183,7 @@ func (e *ImageEntry) bindEntry(probe *bind.Probe, place bind.EntryPlace) (schema
 		return schema.Component{}, nil, err
 	}
 	opens := e.image.Openable != nil
-	b.entry.OpensFiles = opens
+	b.entry.OpensFiles, b.entry.File = opens, true
 	if e.storage != nil && b.entry.State != nil {
 		b.entry.State = urls(*e.storage, e.checksFiles, opens, b.entry.State)
 	}

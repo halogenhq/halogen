@@ -3,7 +3,7 @@ use proc_macro2::TokenStream;
 use quote::quote;
 use syn::{DeriveInput, Expr, ExprArray, ExprPath, Fields, GenericArgument, ItemStruct, Path, PathArguments, Type};
 
-const COLUMNS: [&str; 11] = [
+const COLUMNS: [&str; 14] = [
     "id",
     "user_id",
     "panel",
@@ -12,6 +12,9 @@ const COLUMNS: [&str; 11] = [
     "parent_id",
     "body",
     "mentions",
+    "answers_id",
+    "answer_status",
+    "answer_read",
     "edited_at",
     "deleted_at",
     "created_at",
@@ -19,8 +22,9 @@ const COLUMNS: [&str; 11] = [
 
 const FIELDS: &str = "`id: Ulid`, `user_id: Option<..>` of the user's key type, `panel: String`, \
                       `context_type: String`, `context_key: String`, `parent_id: Option<Ulid>`, `body: String`, \
-                      `mentions: Json<Vec<serde_json::Value>>`, `edited_at: Option<Timestamp>`, \
-                      `deleted_at: Option<Timestamp>` and `created_at: Timestamp`";
+                      `mentions: Json<Vec<serde_json::Value>>`, `answers_id: Option<Ulid>`, \
+                      `answer_status: Option<String>`, `answer_read: Option<Json<serde_json::Value>>`, \
+                      `edited_at: Option<Timestamp>`, `deleted_at: Option<Timestamp>` and `created_at: Timestamp`";
 
 #[derive(FromDeriveInput)]
 #[darling(attributes(discussion), supports(struct_named))]
@@ -51,6 +55,12 @@ pub(crate) fn expand(item: TokenStream) -> syn::Result<TokenStream> {
             .filter(#ident::panel.eq(context.panel))
             .filter(#ident::context_type.eq(context.context_type))
             .filter(#ident::context_key.eq(context.key))
+    };
+    // An answer counts once it came.
+    let finished = quote! {
+        #in_context
+            .filter(#ident::deleted_at.is_null())
+            .filter(#ident::answer_status.is_null() | #ident::answer_status.eq("completed"))
     };
 
     Ok(quote! {
@@ -115,11 +125,63 @@ pub(crate) fn expand(item: TokenStream) -> syn::Result<TokenStream> {
                 ::core::result::Result::Ok(())
             }
 
+            async fn forget_message(id: &str) -> ::laravel::Result<()> {
+                let id: #model_key = ::halogen::macro_support::parse_key(id)?;
+                #ident::query().filter(#ident::id.eq(id)).delete().await?;
+                ::core::result::Result::Ok(())
+            }
+
+            async fn start_answer(answer: #store::NewAnswer) -> ::laravel::Result<::std::string::String> {
+                let #store::NewAnswer { asker, panel, context_type, context_key, question, thread } = answer;
+                let user_id: ::core::option::Option<#user_key> = ::halogen::json::from_value(asker)?;
+                let question: #model_key = ::halogen::macro_support::parse_key(&question)?;
+                let parent_id: ::core::option::Option<#model_key> =
+                    ::core::option::Option::Some(::halogen::macro_support::parse_key(&thread)?);
+                let id = ::halogen::macro_support::ulid_after(&question);
+                let answers_id = ::core::option::Option::Some(question);
+                let answer_status = ::core::option::Option::Some(::std::string::String::from("running"));
+                let body = ::std::string::String::new();
+                let mentions = ::laravel::db::Json(::std::vec::Vec::new());
+                let answer = ::laravel::model::create!(#ident {
+                    id, user_id, panel, context_type, context_key, parent_id, body, mentions, answers_id, answer_status
+                })
+                .await?;
+                ::core::result::Result::Ok(::std::string::ToString::to_string(&answer.id))
+            }
+
+            async fn complete_answer(
+                id: &str,
+                body: ::std::string::String,
+                read: ::halogen::schema::DiscussionAnswerRead,
+            ) -> ::laravel::Result<bool> {
+                let id: #model_key = ::halogen::macro_support::parse_key(id)?;
+                let answer_status = ::core::option::Option::Some(::std::string::String::from("completed"));
+                let answer_read = ::core::option::Option::Some(::laravel::db::Json(::halogen::json::to_value(read)?));
+                let running = #ident::query().filter(#ident::id.eq(id)).filter(#ident::answer_status.eq("running"));
+                let count = ::laravel::model::update!(running { body, answer_status, answer_read }).await?;
+                ::core::result::Result::Ok(count > 0)
+            }
+
+            async fn fail_answer(id: &str) -> ::laravel::Result<bool> {
+                let id: #model_key = ::halogen::macro_support::parse_key(id)?;
+                let answer_status = ::core::option::Option::Some(::std::string::String::from("failed"));
+                let running = #ident::query().filter(#ident::id.eq(id)).filter(#ident::answer_status.eq("running"));
+                let count = ::laravel::model::update!(running { answer_status }).await?;
+                ::core::result::Result::Ok(count > 0)
+            }
+
+            async fn is_answering(context: #store::ContextRef<'_>) -> ::laravel::Result<bool> {
+                #in_context
+                    .filter(#ident::answer_status.eq("running"))
+                    .filter(#ident::created_at.gt(::halogen::macro_support::lost_answers_until()))
+                    .exists()
+                    .await
+            }
+
             async fn latest(
                 context: #store::ContextRef<'_>,
             ) -> ::laravel::Result<::core::option::Option<::std::string::String>> {
-                let latest = #in_context
-                    .filter(#ident::deleted_at.is_null())
+                let latest = #finished
                     .order_by(#ident::id.desc())
                     .first()
                     .await?;
@@ -132,9 +194,11 @@ pub(crate) fn expand(item: TokenStream) -> syn::Result<TokenStream> {
                 seen: ::core::option::Option<&str>,
             ) -> ::laravel::Result<u64> {
                 let reader = #user_meta.key.get(reader);
-                let mut unread = #in_context
-                    .filter(#ident::deleted_at.is_null())
-                    .filter(#ident::user_id.ne(::core::clone::Clone::clone(reader)) | #ident::user_id.is_null());
+                let mut unread = #finished.filter(
+                    #ident::user_id.ne(::core::clone::Clone::clone(reader))
+                        | #ident::user_id.is_null()
+                        | #ident::answer_status.is_not_null(),
+                );
                 if let ::core::option::Option::Some(seen) = seen {
                     if let ::core::result::Result::Ok(seen) = ::halogen::macro_support::parse_key::<#model_key>(seen) {
                         unread = unread.filter(#ident::id.gt(seen));
@@ -223,6 +287,12 @@ pub(crate) fn expand(item: TokenStream) -> syn::Result<TokenStream> {
                                 ::core::option::Option::Some(#user_meta.key.get(user)) == message.user_id.as_ref()
                             })
                             .cloned(),
+                        answer: ::halogen::macro_support::stored_answer(
+                            message.answers_id.as_ref().map(::std::string::ToString::to_string),
+                            message.answer_status.as_deref(),
+                            message.answer_read.map(|read| read.0),
+                            &message.created_at,
+                        ),
                         body: message.body,
                         mentions: message.mentions.0,
                         created_at: ::std::string::ToString::to_string(&message.created_at),
@@ -386,6 +456,9 @@ mod tests {
                 pub parent_id: Option<Ulid>,
                 pub body: String,
                 pub mentions: Json<Vec<serde_json::Value>>,
+                pub answers_id: Option<Ulid>,
+                pub answer_status: Option<String>,
+                pub answer_read: Option<Json<serde_json::Value>>,
                 pub edited_at: Option<Timestamp>,
                 pub deleted_at: Option<Timestamp>,
                 pub created_at: Timestamp,

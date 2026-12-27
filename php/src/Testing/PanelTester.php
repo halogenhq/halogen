@@ -303,6 +303,16 @@ final readonly class PanelTester
     }
 
     /**
+     * @internal
+     *
+     * @return TestResponse<Response>
+     */
+    public function delete(string $path): TestResponse
+    {
+        return ($this->send)('DELETE', $this->url($path), [], ['Accept' => 'application/json']);
+    }
+
+    /**
      * The file of a link that a write answered.
      *
      * @internal

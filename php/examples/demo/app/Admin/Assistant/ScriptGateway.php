@@ -53,7 +53,7 @@ final readonly class ScriptGateway implements StepTextGateway
     public function generateStreamStep(string $invocationId, TextProvider $provider, string $model, ?string $instructions, array $messages, array $tools, ?array $schema, ?TextGenerationOptions $options, ?int $timeout, StepContext $stepContext): Generator
     {
         /** @var list<Message> $messages */
-        [$text, $calls] = $this->answer($messages);
+        [$text, $calls] = $tools === [] ? [$this->discuss((string) array_last($messages)?->content), []] : $this->answer($messages);
         $words = $text === '' ? [] : explode(' ', $text);
         $half = intdiv(count($words) + 1, 2);
         foreach (array_filter([implode(' ', array_slice($words, 0, $half)), count($words) > $half ? ' '.implode(' ', array_slice($words, $half)) : '']) as $delta) {
@@ -62,6 +62,25 @@ final readonly class ScriptGateway implements StepTextGateway
 
         // The run estimates a step that counts no token, and scripted answers would spend the day's budget.
         return new StepResponse($text, $calls, $calls === [] ? FinishReason::Stop : FinishReason::ToolCalls, new TextUsage(1, 0), new Meta('script', 'script'));
+    }
+
+    /** Lists what a record's discussion asks, by its question marks. */
+    private function discuss(string $prompt): string
+    {
+        $script = $this->script->discussion;
+        $question = (string) preg_replace('/^\s*@('.preg_quote(__('Assistant'), '/').'|Assistant)[\s,:]*/iu', '', Str::before($prompt, "\n\n<context>"));
+        if (! Script::isAsked($script['ask'], $question)) {
+            return __($script['otherwise']);
+        }
+        $lines = [];
+        foreach (explode("\n", Str::after($prompt, "\n\n<context>\n")) as $line) {
+            $message = json_decode($line, associative: true);
+            if (is_array($message) && is_string($text = $message['text'] ?? null) && str_contains($text, '?')) {
+                $lines[] = '- **'.(is_string($message['author']) ? $message['author'] : __('Former user')).'**: '.$text;
+            }
+        }
+
+        return $lines === [] ? __($script['none']) : __($script['say'], ['messages' => implode("\n", $lines)]);
     }
 
     /**

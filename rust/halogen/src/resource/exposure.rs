@@ -29,6 +29,7 @@ pub struct Exposure {
     pub(crate) bulk_actions: Vec<&'static str>,
     pub(crate) relation_managers: Vec<&'static str>,
     pub(crate) excluded_fields: Vec<&'static str>,
+    pub(crate) discussion_fields: Option<Vec<&'static str>>,
     pub(crate) description: Option<String>,
     pub(crate) representation: Option<Representation>,
     pub(crate) input: Option<InputMapping>,
@@ -56,6 +57,7 @@ impl Exposure {
             bulk_actions: Vec::new(),
             relation_managers: Vec::new(),
             excluded_fields: Vec::new(),
+            discussion_fields: None,
             description: None,
             representation: None,
             input: None,
@@ -147,6 +149,12 @@ impl Exposure {
         &self.excluded_fields
     }
 
+    /// The columns that the assistant reads in a record's discussion, or none where nobody asks it
+    /// there.
+    pub fn discussion_fields(&self) -> Option<&[&'static str]> {
+        self.discussion_fields.as_deref()
+    }
+
     /// What the resource is for, in the words that a client reads.
     pub fn description(&self) -> Option<&str> {
         self.description.as_deref()
@@ -234,6 +242,7 @@ impl fmt::Debug for Exposure {
             .field("bulk_actions", &self.bulk_actions)
             .field("relation_managers", &self.relation_managers)
             .field("excluded_fields", &self.excluded_fields)
+            .field("discussion_fields", &self.discussion_fields)
             .field("description", &self.description)
             .field("has_representation", &self.representation.is_some())
             .field("has_input", &self.input.is_some())

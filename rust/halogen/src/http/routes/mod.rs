@@ -1382,6 +1382,10 @@ fn record_routes<U: PanelUser, I: PanelId>(route: &mut Router, import_uploads: L
         route.get("/{resource}/{key}/discussion/mentions", discussions::mentions::<U, I>);
         route.patch("/{resource}/{key}/discussion/{message}", discussions::update::<U, I>);
         route.delete("/{resource}/{key}/discussion/{message}", discussions::destroy::<U, I>);
+        route.post(
+            "/{resource}/{key}/discussion/{message}/answer",
+            discussions::answer::<U, I>,
+        );
     });
 }
 

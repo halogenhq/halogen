@@ -358,6 +358,8 @@ pub struct EntryBase {
     state: Option<RecordFn<Value>>,
     suffix: Option<ShownAction>,
     translatable: bool,
+    // Whether an expression over a form's values shows or hides a layout that holds it.
+    conditional: bool,
 }
 
 impl fmt::Debug for EntryBase {
@@ -393,6 +395,7 @@ impl EntryBase {
             state: None,
             suffix: None,
             translatable: false,
+            conditional: false,
         }
     }
 
@@ -421,6 +424,12 @@ impl EntryBase {
 
     pub(crate) fn name(&self) -> &'static str {
         self.name
+    }
+
+    pub(crate) fn label(&self) -> String {
+        self.label
+            .as_ref()
+            .map_or_else(|| Label::attribute(self.name).text(), Label::text)
     }
 
     pub(crate) fn set_label(&mut self, label: Label) {
@@ -521,6 +530,12 @@ impl EntryBase {
 
     pub(crate) fn hide_with(&mut self, layout: &Visibility) {
         hide_within(&mut self.hidden_on, &mut None, &mut None, layout);
+        self.conditional |= layout.visible_when.is_some() || layout.hidden_when.is_some();
+    }
+
+    /// Whether a rule of its own, or in a form of its layouts, keeps it from some users or on some records.
+    pub(crate) fn is_conditional(&self) -> bool {
+        self.conditional || self.visible_for.is_some() || self.visible.is_some()
     }
 
     pub(crate) async fn is_visible_for(&self, user: Option<&(dyn Any + Send + Sync)>) -> laravel::Result<bool> {
@@ -585,10 +600,7 @@ impl EntryBase {
     pub(crate) fn to_schema(&self) -> schema::EntryBase {
         schema::EntryBase {
             name: self.name.into(),
-            label: self
-                .label
-                .as_ref()
-                .map_or_else(|| Label::attribute(self.name).text(), Label::text),
+            label: self.label(),
             hidden_label: self.hidden_label,
             inline_label: self.inline_label,
             hidden_on: OPERATIONS

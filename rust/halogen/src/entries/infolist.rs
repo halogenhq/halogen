@@ -1010,6 +1010,14 @@ impl InfolistSpec {
         icon_nodes::of_names(names)
     }
 
+    /// Whether a layout of the entry `name` keeps it from some users or on some records.
+    pub(crate) fn is_conditional(&self, name: &str) -> bool {
+        self.all_layouts().any(|layout| {
+            (layout.shown.visible_for.is_some() || layout.shown.visible_with.is_some())
+                && layout.entries.contains(&name)
+        })
+    }
+
     pub(crate) fn all_entries(&self) -> impl Iterator<Item = InfolistEntry<'_>> {
         entries_of(&self.components)
     }

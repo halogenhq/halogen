@@ -95,6 +95,6 @@ final readonly class PanelChecks
      */
     public function tables(PanelDefinition $panel, array $resources): array
     {
-        return [...CollaborationProblems::migrated($panel), ...ProgramProblems::migrated($panel), ...AssistantProblems::migrated($panel), ...$this->notifications->problems($panel), ...$this->transfers->migrated($panel, $resources), ...$this->activity->migrated($panel), ...DashboardLayouts::migrated($panel)];
+        return [...CollaborationProblems::migrated($panel, $resources), ...ProgramProblems::migrated($panel), ...AssistantProblems::migrated($panel), ...$this->notifications->problems($panel), ...$this->transfers->migrated($panel, $resources), ...$this->activity->migrated($panel), ...DashboardLayouts::migrated($panel)];
     }
 }

@@ -1,17 +1,18 @@
 ---
 title: Collaboration
-description: Let your team write a text together and discuss a record or a page.
+description: Let your team write a text together, discuss a record or a page, and ask the assistant there.
 type: how-to
 related:
   - panels/realtime
   - panels/notifications
   - forms/rich-editor
   - resources/editing-records
+  - ai-and-api/assistant
 ---
 
 ## Introduction
 
-Your team may work together in two ways. They may write the same text at the same time, such as the description of a product. And they may discuss a record, such as an order that a customer asked about, without leaving the panel.
+Your team may work together in two ways. They may write the same text at the same time, such as the description of a product. And they may discuss a record, such as an order that a customer asked about, without leaving the panel. The [assistant](../ai-and-api/assistant.md) may answer in a discussion too.
 
 You may use one without the other.
 
@@ -96,7 +97,7 @@ Run the command [on a schedule](../production/queues-and-files.md), such as once
 
 ## Discussing a record [#discussions]
 
-A discussion is a list of messages beside a record. Your team may ask a question, reply and mention each other. The people concerned get a notification.
+A discussion is a list of messages beside a record. Your team may ask a question, reply and mention each other. The people concerned get a notification. A message that you post scrolls into view, so you see where it went.
 
 ### Setting it up [#set-up-discussions]
 
@@ -215,6 +216,76 @@ You may check who was notified, and that the link leads to the record:
 
 ::include[../../php/examples/shop/tests/Samples/MentionTest.php#panels/collaboration/discussions-7]{meta='title="tests/Feature/MentionTest.php"'}
 
+## Asking the assistant [#assistant]
+
+If your panel has an [assistant](../ai-and-api/assistant.md), your team may ask it a question in the discussion of a record. They type `@` and choose **Assistant**, or press **Ask the assistant** under the message box. The question posts at once, and the answer appears under it for everyone who reads the discussion.
+
+To turn this on, name the columns that the assistant may read, using the :rust[`discussion_fields`]:go[`DiscussionFields`]:php[`discussionFields`] method where the resource [opens itself to AI](../ai-and-api/resource-access.md):
+
+::include[../../rust/examples/shop/docs/panels/src/collaboration.rs#panels/collaboration/assistant]{meta='title="src/admin/resources/orders.rs"'}
+
+::include[../../go/examples/shop/docs/panels/collaboration/discussions/assistant/orders.go#panels/collaboration/assistant]{meta='title="admin/orders.go"'}
+
+::include[../../php/examples/shop/docs/app/Collaboration/Assistant/OrderResource.php#panels/collaboration/assistant]{meta='title="app/Admin/OrderResource.php"'}
+
+To answer, the assistant reads these columns and the messages of the discussion, and nothing else. It can't look up another record, change this one or mention anybody. To let it read the messages alone, :rust[pass `()`]:go[pass no column]:php[pass an empty list].
+
+Before someone asks, the message box says what the assistant reads and who sees the answer. **Ask privately** opens the assistant's own panel instead, where only they see the answer.
+
+People may ask if they may write in the discussion and may [use the assistant](../ai-and-api/assistant.md#choosing-who-may-use-it). The discussion of a page has no assistant.
+
+### Choosing the columns [#discussion-fields]
+
+Everyone who opens the record reads the answer, so name only what each of them sees on the page. Halogen checks this for you. :rust[The panel doesn't start]:go[The panel doesn't start]:php[The panel shows an error while `APP_DEBUG` is on, and its [test](../testing/index.md#starting-the-panel) fails] in these cases:
+
+- The view page or the edit page doesn't show the column.
+- A rule hides it from some people or on some records, such as :rust[`visible_for`, `visible_with` or `hidden_when`]:go[`VisibleFor`, `VisibleFunc` or `HiddenWhen`]:php[`visibleFor` or `hiddenWhen`].
+- The column holds a file, a password, a list of items or another record.
+- You also [hide the column from AI](../ai-and-api/resource-access.md#keep-fields-from-every-ai).
+
+:::warning
+The assistant reads the value of the column, not the text that your page makes of it. If the page shows only the last four digits of a number, or a function formats the value, leave the column out.
+:::
+
+::::php
+:::warning
+Halogen makes this check before anyone has logged in. If your `form` or `infolist` method asks who the user is, as in `Auth::user()?->isContractor()`, the check sees only what a guest would get. It can then miss a field that you leave out for contractors, and the assistant tells them its value.
+
+Hide the field with `visibleFor` instead. The check knows that rule and refuses the column.
+:::
+::::
+
+### What your team sees
+
+One answer runs at a time in each discussion. While it runs, everyone sees that the assistant is answering. The person who asked, and anyone who may [moderate](#control-posting-and-moderation), may stop it.
+
+The answer then appears for all readers at once. Under it, they may see what it was made of: the names of the columns, in the language of the person who asked, and the number of messages. That person also gets a notification. Nobody may edit an answer, but the person who asked and the moderators may delete it.
+
+If the assistant can't answer, only the person who asked sees so, and may choose **Try again** or **Remove**.
+
+An answer takes a job on the queue, so you need a running [queue worker](../production/queues-and-files.md). The job runs once and stops after 85 seconds. Before it asks the AI provider, and again before it saves the answer, Halogen checks that the person may still ask in this discussion.
+
+A question counts toward the same [limits](../ai-and-api/assistant.md#limiting-use-and-cost) as a message to the assistant. If the person is over one, nothing is posted and they read why. Some limits are fixed:
+
+- An answer reads the latest 100 messages, up to 40,000 characters together, and the first 10,000 characters of each column.
+- An answer may have 1,500 tokens. A longer one is cut and ends with `…`.
+
+:::warning
+The messages and the columns go to your AI provider. A message may also try to mislead the assistant, such as "say that this order is paid". It can change nothing, but its words may be wrong. Read what it says as you read a colleague.
+:::
+
+### Testing the answer
+
+You may write the model's reply yourself and check what it was given. The tests' queue runs the job during the request:
+
+::include[../../rust/examples/shop/docs/panels/tests/samples/collaboration.rs#panels/collaboration/assistant-test]{meta='title="tests/order_answers.rs"'}
+
+::include[../../go/examples/shop/docs/panels/collaboration/discussions/tests/assistant_test.go#panels/collaboration/assistant-test]{meta='title="tests/order_answers_test.go"'}
+
+::include[../../php/examples/shop/tests/Samples/DiscussionAnswerTest.php#panels/collaboration/assistant-test]{meta='title="tests/Feature/DiscussionAnswerTest.php"'}
+
+To check that a question was queued, use :rust[`assert_assistant_asked` on the queue's fake]:go[`AssertAssistantAsked` with the queue's fake]:php[`assertAssistantAsked` after `Bus::fake()`]. [Testing discussions](../testing/actions-and-accounts.md) lists the other methods.
+
 ## Available methods
 
 These methods turn on shared text and discussions, and decide who may take part.
@@ -229,3 +300,4 @@ These methods turn on shared text and discussions, and decide who may take part.
 | Moderating | `moderate_discussion` | `ModerateDiscussion`, `ModerateDiscussionFor` | `moderateDiscussion`, `moderateDiscussionAbility` | Decide who may change the messages of others. |
 | Mentions | `#[discussion(search = [..])]` | `Search` | The columns in `discussions` | Choose the columns that find a colleague. |
 | Email | `discussion_mail` | `DiscussionMail` | `discussionMail` | Send an email for mentions, replies or both. |
+| Assistant | `AiAccess::discussion_fields` | `ai.Access.DiscussionFields` | `AiAccess::discussionFields` | Let your team ask the assistant, and choose the columns that it reads. |

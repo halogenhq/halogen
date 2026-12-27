@@ -41,7 +41,7 @@ Most of these features are off until you turn them on:
 | [Saved views](../tables/tabs-and-saved-views.md#saved-views) | The filters and searches a user kept, which may contain a name. | Until they or their account are deleted. |
 | [Dashboard layouts](../widgets/dashboards.md#layouts) | Which widgets a user shows, in which order and how wide. | Until they reset the dashboard or their account is deleted. |
 | [Notifications](../panels/notifications.md) | The text of each message and who received it. | Forever, unless you [delete old ones](../panels/notifications.md#removing-old-messages). |
-| [Discussions](../panels/collaboration.md#discussions) | The messages, their authors and the people they mention. A message that somebody deletes is hidden, but its text stays. | Until the record is gone. The discussion of a page has no record, so it stays forever. |
+| [Discussions](../panels/collaboration.md#discussions) | The messages, their authors and the people they mention, and the [assistant's answers](../panels/collaboration.md#assistant) with the names of the columns that it read. A message that somebody deletes is hidden, but its text stays. | Until the record is gone. The discussion of a page has no record, so it stays forever. |
 | [Shared drafts](../panels/collaboration.md) | Text that people write together and haven't saved. | 30 days after the last edit, or :rust[`collaboration_draft_retention`]:go[`CollaborationDraftRetention`]:php[`collaborationDraftRetention`]. |
 | [Exports](../resources/exporting.md) and [imports](../resources/importing.md) | Files with copies of your records. | A week, or :rust[`exports_retention`]:go[`ExportsRetention`]:php[`exportsRetention`]. |
 | Unsaved uploads | Files that a user chose in a form and never saved. | A day. |
@@ -67,7 +67,7 @@ Three more places aren't in these tables:
 | `halogen_conversation_messages` | The conversation of `conversation_id` |
 | `halogen_conversation_tokens`, `halogen_screens`, `saved_views`, `dashboard_layouts` | `user_id` |
 | `notifications` | :rust[`user_id`]:go[`user_id`]:php[`notifiable_id`, with the model in `notifiable_type`] |
-| `halogen_discussion_messages` | `user_id` for the author, `mentions` for the people it mentions, and `body` |
+| `halogen_discussion_messages` | `user_id` for the author, or for the person who asked if the row is an answer, `mentions` for the people it mentions, and `body` |
 | `halogen_collaboration_drafts` | No column names a writer. `resource` and `record_key` name the record. |
 | `halogen_access_tokens` | :rust[`user_id`]:go[`user_id`]:php[`tokenable_id`, with the model in `tokenable_type`] |
 | `halogen_oauth_consents`, `halogen_oauth_tokens`, :rust[`halogen_oauth_authorization_codes`]:go[`halogen_oauth_authorization_codes`]:php[`halogen_oauth_codes`], `halogen_oauth_identities` | `user_id`:php[, with the model in `user_type`] |
@@ -274,5 +274,5 @@ Deleting a row in the database doesn't reach these places:
 
 - **Backups.** A backup keeps everyone who was in the database when it was made. Decide how long you keep backups, and write down who you removed. If you restore one, remove them again.
 - **Downloaded files.** An export that somebody downloaded is on their computer. The `ExportDownloaded` [event](health-checks.md#watching-for-security-events) tells you who did.
-- **The AI provider.** The assistant sends it the questions and the records it reads. How long it keeps them is in your contract with the provider. You may [keep a field from the assistant](../ai-and-api/resource-access.md#keep-fields-from-every-ai).
+- **The AI provider.** The assistant sends it the questions and the records it reads. A question in a discussion sends the messages there too, with the names of their authors. How long it keeps them is in your contract with the provider. You may [keep a field from the assistant](../ai-and-api/resource-access.md#keep-fields-from-every-ai).
 - **Your mail service.** Password resets and notifications that you send by email have the person's address.

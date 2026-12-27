@@ -212,6 +212,12 @@ abstract class Entry implements FormComponent
     }
 
     /** @internal */
+    final public function resolvedLabel(): string
+    {
+        return $this->label ?? Words::column($this->column instanceof RelatedColumn ? $this->column->relation() : $this->column->name());
+    }
+
+    /** @internal */
     final public function fields(): array
     {
         return [];
@@ -233,7 +239,7 @@ abstract class Entry implements FormComponent
     final public function toSchema(ShownForm $form): ?Component
     {
         return $this->isSeen($form) ? $this->draw(new EntryBase(
-            label: $this->label ?? Words::column($this->column instanceof RelatedColumn ? $this->column->relation() : $this->column->name()),
+            label: $this->resolvedLabel(),
             name: $this->name(),
             alignment: $this->alignment ?? Absent::Property,
             columnOrder: $this->columnOrder,

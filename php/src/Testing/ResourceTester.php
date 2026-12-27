@@ -419,13 +419,35 @@ final class ResourceTester
     /**
      * @param  list<Model|int|string>  $mentions
      * @param  string|null  $replyTo  The ID of the message that this one replies to.
+     * @param  bool  $asksAssistant  Whether the assistant answers it, as after a mention of it.
      * @return TestResponse<Response>
      */
-    public function postMessage(Model|int|string $record, string $body, array $mentions = [], ?string $replyTo = null): TestResponse
+    public function postMessage(Model|int|string $record, string $body, array $mentions = [], ?string $replyTo = null, bool $asksAssistant = false): TestResponse
     {
         $keys = array_map(fn (Model|int|string $user): mixed => $user instanceof Model ? $user->getKey() : $user, $mentions);
 
-        return $this->panel->post($this->path(WireNames::key($record).'/discussion'), ['body' => $body, 'mentions' => $keys, 'parentId' => $replyTo]);
+        return $this->panel->post($this->path(WireNames::key($record).'/discussion'), ['body' => $body, 'mentions' => $keys, 'parentId' => $replyTo, ...$asksAssistant ? ['asksAssistant' => true] : []]);
+    }
+
+    /**
+     * Has the assistant try again, as the user whom it failed to answer.
+     *
+     * @param  string  $answer  The ID of the answer that failed.
+     * @return TestResponse<Response>
+     */
+    public function askAgain(Model|int|string $record, string $answer): TestResponse
+    {
+        return $this->panel->post($this->path(WireNames::key($record)."/discussion/{$answer}/answer"), []);
+    }
+
+    /**
+     * Deletes a message, or stops an answer that runs.
+     *
+     * @return TestResponse<Response>
+     */
+    public function deleteMessage(Model|int|string $record, string $message): TestResponse
+    {
+        return $this->panel->delete($this->path(WireNames::key($record)."/discussion/{$message}"));
     }
 
     /**

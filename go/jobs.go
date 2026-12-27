@@ -22,7 +22,7 @@ import (
 type panelJobs interface {
 	register(app *laravel.Registrar)
 	registerTransfers(app *laravel.Registrar)
-	registerDiscussionEmail(app *laravel.Registrar)
+	registerDiscussions(app *laravel.Registrar)
 	// user returns the user with the key id, or the error of a missing record.
 	user(ctx context.Context, id string) (auth.Authenticatable, error)
 
@@ -34,6 +34,7 @@ type panelJobs interface {
 	importWorkflow(run queuedImport) any
 	importChunk(run queuedImport, chunk int, id workflow.RunID, user auth.Authenticatable) any
 	discussionEmail(user string, delivery discussion.Delivery) any
+	answerDiscussion(user string, question askedQuestion) any
 }
 
 type jobsOf[U auth.Authenticatable] struct{}
@@ -47,8 +48,8 @@ func (jobsOf[U]) registerTransfers(app *laravel.Registrar) {
 	app.Workflows(importWorkflow[U]{})
 }
 
-func (jobsOf[U]) registerDiscussionEmail(app *laravel.Registrar) {
-	app.Jobs(SendDiscussionEmail[U]{})
+func (jobsOf[U]) registerDiscussions(app *laravel.Registrar) {
+	app.Jobs(SendDiscussionEmail[U]{}, AnswerDiscussion[U]{})
 }
 
 func (jobsOf[U]) user(ctx context.Context, id string) (auth.Authenticatable, error) {
@@ -90,6 +91,10 @@ func (jobsOf[U]) importChunk(run queuedImport, chunk int, id workflow.RunID, use
 
 func (jobsOf[U]) discussionEmail(user string, delivery discussion.Delivery) any {
 	return SendDiscussionEmail[U]{User: user, delivery: delivery}
+}
+
+func (jobsOf[U]) answerDiscussion(user string, question askedQuestion) any {
+	return AnswerDiscussion[U]{User: user, question: question}
 }
 
 // Panels of different user types need jobs of their own.

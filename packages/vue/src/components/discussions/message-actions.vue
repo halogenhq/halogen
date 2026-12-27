@@ -3,6 +3,7 @@ import type { DiscussionMessage } from '@halogenhq/core';
 import { ref } from 'vue';
 import { Button } from '@/components/patterns/button';
 import { useTranslator } from '@/lib/i18n';
+import ConfirmDelete from './confirm-delete.vue';
 
 // A message's actions, those that the server says the reader may take. A delete asks first, in their place.
 const { message, canReply } = defineProps<{ message: DiscussionMessage; canReply: boolean }>();
@@ -13,15 +14,7 @@ const confirming = ref(false);
 
 <template>
     <div class="-ms-2 mt-1 flex flex-wrap gap-1">
-        <template v-if="confirming">
-            <span class="self-center text-xs text-muted-foreground">{{ t('discussions.delete_confirm') }}</span>
-            <Button variant="destructive" size="xs" @click="() => emit('delete')">
-                {{ t('discussions.delete') }}
-            </Button>
-            <Button variant="ghost" size="xs" @click="confirming = false">
-                {{ t('discussions.composer.cancel') }}
-            </Button>
-        </template>
+        <ConfirmDelete v-if="confirming" @delete="emit('delete')" @cancel="confirming = false" />
         <template v-else>
             <Button v-if="canReply" variant="ghost" size="xs" @click="() => emit('reply')">
                 {{ t('discussions.reply') }}

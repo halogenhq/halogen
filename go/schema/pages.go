@@ -521,19 +521,62 @@ type Discussion struct {
 	URL string `json:"url"`
 }
 
+// DiscussionAnswer is what makes a message an answer of the assistant's, whose author is the user
+// who asked. The page renders its Markdown from the message's body by the assistant's rules, where an
+// image is text and only an address of the panel is a link.
+type DiscussionAnswer struct {
+	// Read is what it was made of, once it completed.
+	Read   *DiscussionAnswerRead  `json:"read,omitzero"`
+	Status DiscussionAnswerStatus `json:"status"`
+}
+
+// DiscussionAnswerRead is what the model read for an answer in a discussion, as it was then: a field
+// that is renamed or named later changes no earlier answer.
+type DiscussionAnswerRead struct {
+	// Fields is the labels of the record's fields, in the language of the user who asked.
+	Fields []string `json:"fields"`
+	// Messages is how many messages of the discussion, the question included.
+	Messages int64 `json:"messages"`
+}
+
+// DiscussionAnswerStatus is where an answer in a discussion is: every reader sees that one is
+// running, and only the user who asked sees that theirs failed.
+type DiscussionAnswerStatus string
+
+// The statuses of an answer in a discussion.
+const (
+	DiscussionAnswerStatusRunning   DiscussionAnswerStatus = "running"
+	DiscussionAnswerStatusCompleted DiscussionAnswerStatus = "completed"
+	DiscussionAnswerStatusFailed    DiscussionAnswerStatus = "failed"
+)
+
+// DiscussionAssistant is the assistant in a discussion, for a reader who may ask it.
+type DiscussionAssistant struct {
+	// IsAnswering is whether it answers in the discussion at the moment. It takes the next question
+	// once it is done.
+	IsAnswering *bool `json:"isAnswering,omitzero"`
+	// Reads is the labels of the record's fields that it reads beside the messages, which every
+	// reader of the discussion sees.
+	Reads []string `json:"reads"`
+}
+
 // DiscussionMessage is a message of a discussion, as a reader sees it.
 type DiscussionMessage struct {
-	// Author is who wrote it: none once their account is gone.
+	// Answer is on an answer of the assistant's alone.
+	Answer *DiscussionAnswer `json:"answer,omitzero"`
+	// Author is who wrote it, or who asked for an answer of the assistant's: none once their account
+	// is gone.
 	Author *DiscussionUser `json:"author,omitzero"`
 	// Body is the Markdown as written, which only a reader who may edit the message receives, for its
-	// editor.
+	// editor. Every reader receives that of an answer.
 	Body *string `json:"body,omitzero"`
 	// BodyHTML is the Markdown rendered on the server and sanitized with the rich editor's
-	// allow-list, without raw HTML: empty once the message is deleted.
+	// allow-list, without raw HTML: empty once the message is deleted, and for an answer.
 	BodyHTML string `json:"bodyHtml"`
-	// CanDelete is whether the reader may delete it: its author, or a moderator.
+	// CanDelete is whether the reader may delete it: its author, or a moderator. For a running
+	// answer, that stops it.
 	CanDelete *bool `json:"canDelete,omitzero"`
-	// CanEdit is whether the reader may edit it: its author.
+	// CanEdit is whether the reader may edit it: its author. Nobody edits an answer.
 	CanEdit *bool `json:"canEdit,omitzero"`
 	// CreatedAt is when it was posted, in RFC 3339.
 	CreatedAt string `json:"createdAt"`
@@ -543,7 +586,7 @@ type DiscussionMessage struct {
 	EditedAt *string `json:"editedAt,omitzero"`
 	// ID is the message's ID, a ULID.
 	ID string `json:"id"`
-	// IsOwn is whether the reader wrote it.
+	// IsOwn is whether the reader wrote it, or asked for the answer.
 	IsOwn *bool `json:"isOwn,omitzero"`
 	// ParentID is the message that this one replies to, which is never a reply itself.
 	ParentID *string `json:"parentId,omitzero"`
@@ -553,6 +596,9 @@ type DiscussionMessage struct {
 // `PATCH {record}/discussion/{message}`, which keeps the message's place in its thread and sends no
 // ParentID.
 type DiscussionMessageWrite struct {
+	// AsksAssistant is whether the message asks the assistant, which answers in its thread. A new
+	// message alone asks.
+	AsksAssistant *bool `json:"asksAssistant,omitzero"`
 	// Body is the message, as Markdown.
 	Body string `json:"body"`
 	// Mentions is the keys of the users whom the message mentions.
@@ -564,6 +610,9 @@ type DiscussionMessageWrite struct {
 // DiscussionThread is a page of a discussion, which `GET {context}/discussion` answers: its
 // messages, oldest first, up to the newest, or up to the message before which the request asked.
 type DiscussionThread struct {
+	// Assistant is what the assistant would read: none for a reader who may not ask it, and where the
+	// resource names no fields for it.
+	Assistant *DiscussionAssistant `json:"assistant,omitzero"`
 	// Before is the cursor of the page of older messages, the ID of the oldest of this one: none when
 	// there are no older messages.
 	Before *string `json:"before,omitzero"`
@@ -571,8 +620,8 @@ type DiscussionThread struct {
 	CanPost *bool `json:"canPost,omitzero"`
 	// Messages is the page's messages, oldest first.
 	Messages []DiscussionMessage `json:"messages"`
-	// Unread is how many messages of the others came after the one that the request said the reader
-	// saw last.
+	// Unread is how many messages of the others, the assistant's answers among them, came after the
+	// one that the request said the reader saw last.
 	Unread int64 `json:"unread"`
 }
 

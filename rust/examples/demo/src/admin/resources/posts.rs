@@ -971,6 +971,8 @@ impl halogen::ResourceHooks for PostResource {
             .bulk_action::<PublishSelected>()
             .relation_manager::<TagsRelationManager>()
             .without_fields([Post::fee])
+            // Bao reads the answers too, and nobody but an admin sees what a writer earns.
+            .discussion_fields((Post::title, Post::stage, Post::excerpt))
     }
 
     /// The newsroom's weekly digest script lists the week's published posts by category, and its

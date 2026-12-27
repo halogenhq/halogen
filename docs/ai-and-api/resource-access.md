@@ -114,6 +114,10 @@ Your own closures still see every column. If a filter, a tab or an action reads 
 The assistant sends what it reads to your AI provider, and an AI app sends it to the company that makes it. Hide every column that must not leave your application.
 :::
 
+### Naming what a discussion's answer reads
+
+If the resource has a discussion, your team may ask the assistant there. Everyone who opens the record reads the answer, so it reads only the columns that you name with :rust[`discussion_fields`]:go[`DiscussionFields`]:php[`discussionFields`]. The page about collaboration explains [how to choose them](../panels/collaboration.md#discussion-fields).
+
 ## Opening actions
 
 ### Actions on a record or a selection
@@ -208,6 +212,7 @@ Each action must be in one place, either one page or the :rust[panel. If you add
 | Writes | `create`, `update`, `delete` | `Create`, `Update`, `Delete` | `create`, `update`, `delete` | Opens each operation separately. |
 | Description | `description` | `Description` | `description` | Tells the model what the resource holds. |
 | Hidden fields | `without_fields` | `WithoutFields` | `withoutFields` | Keeps columns out of everything AI reads and writes. |
+| Discussions | `discussion_fields` | `DiscussionFields` | `discussionFields` | Lets the assistant answer in a record's discussion, from the columns that you name. |
 | Actions | `action`, `bulk_action` | `Action`, `BulkAction` | `action`, `bulkAction` | Opens an action on a record, on a selection or on no record. |
 | Action tool | `action_with`, with `description` and `input` | `ActionWith`, with `ai.NewActionTool`, `Description` and `Input` | `actionTool`, with `ActionTool::make`, `description` and `input` | Explains an action, or gives it a simpler input. |
 | Relationships | `relation_manager` | `RelationManager` | `relationManager` | Opens linking and unlinking related records. |
