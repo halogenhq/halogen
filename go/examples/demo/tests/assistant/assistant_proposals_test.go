@@ -5,6 +5,7 @@ import (
 	"encoding/json/jsontext"
 	"encoding/json/v2"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -182,6 +183,32 @@ func TestAnApprovedAttachAndDetachChangeTheSectionThatTheCardNames(t *testing.T)
 	conversation.Approve(asked)
 	if links, err := beat().Count(ctx); err != nil || links != 0 {
 		t.Errorf("the approval left %d links: %v", links, err)
+	}
+}
+
+func TestAnAttachAnswersThePageOfTheRecordThatItsKeyNames(t *testing.T) {
+	client := desk(t, deskPosts(), deskStaff())
+	ctx := client.Context()
+	owner, manager := tests.Staff(t, ctx, models.RoleAuthor), tests.Staff(t, ctx, models.RoleAdmin)
+	category := client.Find[models.Category](1)
+	if _, err := db.Table("category_user").WhereEq("user_id", owner.ID).WhereEq("category_id", category.ID).Delete(ctx); err != nil {
+		t.Fatal(err)
+	}
+
+	// The attach takes the section's id, and its page's URL names its slug.
+	ran := halogentest.NewMCP(t, client, "desk", "/desk/mcp", manager).Scopes(ai.ScopeRead, ai.ScopeWrite).Tool("run-action", map[string]any{
+		"resource": "staff", "relationship": "categories", "record": owner.ID, "action": "attach", "keys": []int64{category.ID},
+	}).AssertOK().Structured[struct {
+		Outcomes []struct {
+			Key string  `json:"key"`
+			URL *string `json:"url"`
+		} `json:"outcomes"`
+	}]()
+	if len(ran.Outcomes) != 1 || ran.Outcomes[0].Key != strconv.FormatInt(category.ID, 10) {
+		t.Fatalf("the attach answers %+v", ran.Outcomes)
+	}
+	if location := ran.Outcomes[0].URL; location == nil || !strings.HasSuffix(*location, "/categories/"+category.Slug+"/edit") {
+		t.Errorf("the attach answers no page of %q: %v", category.Slug, location)
 	}
 }
 
