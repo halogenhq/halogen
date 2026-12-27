@@ -90,62 +90,66 @@
 {:else if isEmpty}
     <div class={isOnCard ? 'border-t' : 'rounded-md border'}>{@render empty?.()}</div>
 {:else}
-    {#snippet body()}
-        <Suspense>
-            {#each runs as run, index (run.group ? groupId(run.group) : `rows-${index}`)}
-                {#if run.group}
-                    {#snippet summary()}
-                        <Suspense>
-                            <GroupSummary columns={summarized} values={run.group?.summaries as ColumnSummaries} />
-                        </Suspense>
-                    {/snippet}
-                    <DataTableGroupHeading
-                        level={groupLevel}
-                        isBand={isLines}
-                        {...groupProps(run.group)}
-                        summary={isSummed(run.group) && isInHeading(run.group) ? summary : undefined}
-                    />
-                {/if}
-                {#if !isCollapsed(run.group)}
-                    <DataTableCards
-                        label={run.group
-                            ? groupProps(run.group).title
-                            : (resource.table.heading ?? resource.navigationLabel)}
-                        cards={run.rows.map(stateOf)}
-                        {columns}
-                        layout={resource.table.columnsLayout}
-                        grid={resource.table.contentGrid}
-                        {linkColumn}
-                        {selectable}
-                        {loading}
-                        {isLines}
-                        {isBrief}
-                    />
-                {/if}
-                {#if run.group && isSummed(run.group) && !isInHeading(run.group)}
+    {#snippet groups()}
+        {#each runs as run, index (run.group ? groupId(run.group) : `rows-${index}`)}
+            {#if run.group}
+                {#snippet summary()}
                     <Suspense>
-                        <CardsSummary
-                            {columns}
-                            heading={groupProps(run.group).title}
-                            withoutHeading
-                            values={run.group.summaries as ColumnSummaries}
-                        />
+                        <GroupSummary columns={summarized} values={run.group?.summaries as ColumnSummaries} />
                     </Suspense>
-                {/if}
-            {/each}
-            {#if summarized.length > 0 && footer}
+                {/snippet}
+                <DataTableGroupHeading
+                    level={groupLevel}
+                    isBand={isLines}
+                    {...groupProps(run.group)}
+                    summary={isSummed(run.group) && isInHeading(run.group) ? summary : undefined}
+                />
+            {/if}
+            {#if !isCollapsed(run.group)}
+                <DataTableCards
+                    label={run.group
+                        ? groupProps(run.group).title
+                        : (resource.table.heading ?? resource.navigationLabel)}
+                    cards={run.rows.map(stateOf)}
+                    {columns}
+                    layout={resource.table.columnsLayout}
+                    grid={resource.table.contentGrid}
+                    {linkColumn}
+                    {selectable}
+                    {loading}
+                    {isLines}
+                    {isBrief}
+                />
+            {/if}
+            {#if run.group && isSummed(run.group) && !isInHeading(run.group)}
                 <Suspense>
-                    <CardsFooterSummary {columns} label={resource.pluralModelLabel} summaries={footer} />
+                    <CardsSummary
+                        {columns}
+                        heading={groupProps(run.group).title}
+                        withoutHeading
+                        isBand={isLines}
+                        values={run.group.summaries as ColumnSummaries}
+                    />
                 </Suspense>
             {/if}
-            {#snippet fallback()}
-                <CardsLoading label={loadingLabel} />
-            {/snippet}
-        </Suspense>
+        {/each}
     {/snippet}
-    {#if isOnCard}
-        <div class={cn('flex flex-col border-t', !isLines && 'gap-4 p-4')}>{@render body()}</div>
-    {:else}
-        {@render body()}
-    {/if}
+    <Suspense>
+        {#if isOnCard}
+            <!-- Empty beside the fallback until the cards' code is here. -->
+            <div class={cn('flex flex-col border-t not-has-[*]:hidden', !isLines && 'gap-4 p-4')}>
+                {@render groups()}
+            </div>
+        {:else}
+            {@render groups()}
+        {/if}
+        {#if summarized.length > 0 && footer}
+            <Suspense>
+                <CardsFooterSummary {columns} label={resource.pluralModelLabel} summaries={footer} />
+            </Suspense>
+        {/if}
+        {#snippet fallback()}
+            <CardsLoading label={loadingLabel} />
+        {/snippet}
+    </Suspense>
 {/if}

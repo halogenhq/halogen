@@ -35,6 +35,7 @@ import { AUTH_LINK, AuthLink, ON_CARD, WRAPS } from '@/components/auth-link';
 import FormRenderer from '@/components/form/form-renderer.vue';
 import Icon from '@/components/icon.vue';
 import PasskeyLogin from '@/components/passkey-login.vue';
+import Banner from '@/components/patterns/banner.vue';
 import { Button } from '@/components/patterns/button';
 import { RenderHook } from '@/components/render-hook';
 import SubmitButton from '@/components/submit-button.vue';
@@ -54,6 +55,7 @@ defineOptions({
 const {
     form,
     url,
+    idleTimeout,
     requestPasswordResetUrl,
     registrationUrl,
     passkeyLoginUrl,
@@ -109,6 +111,7 @@ onMounted(() => {
 </script>
 
 <template>
+    <Banner v-if="idleTimeout">{{ t('auth.login.idle', { count: Math.floor(idleTimeout / 60) }) }}</Banner>
     <RenderHook hook="loginFormBefore" />
     <form v-if="form && url" novalidate @submit.prevent="submit">
         <FieldGroup>

@@ -19,6 +19,10 @@ pub struct AuthLoginProps {
     /// Where the form posts. Absent without `form`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub url: Option<String>,
+    /// The panel's limit in seconds, which logged the user out because they weren't active for as long.
+    /// Only until the next login.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub idle_timeout: Option<u64>,
     /// The page that asks for a link to reset a forgotten password, when the panel has one.
     #[serde(
         default,
@@ -256,6 +260,15 @@ pub struct PasswordConfirmation {
 pub struct PasswordConfirmationStatus {
     /// Whether an action that requires a confirmation runs without another.
     pub confirmed: bool,
+}
+
+/// How long the user stays logged in without doing anything, from `GET {path}/idle` on a panel with an
+/// `idleTimeout`. Asking isn't an activity.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct IdleStatus {
+    /// The whole seconds until the limit.
+    pub seconds_left: u64,
 }
 
 /// A provider of a multi-factor challenge, as the page offers it.

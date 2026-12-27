@@ -34,6 +34,7 @@ final readonly class AccountSettings
         public bool $verifiesEmail = false,
         public ?string $profile = null,
         public ?int $confirmationSeconds = null,
+        public ?int $idleSeconds = null,
         public bool $deletesAccounts = false,
         public ?string $deletionAbility = null,
         public ?Closure $onDeletion = null,

@@ -163,7 +163,7 @@ func (p *panel) passkeyLogin(r *web.Request) *web.Response {
 	}
 
 	// The passkey proved the device and its biometric or PIN, which the second factor asks for.
-	return p.finishLogin(r, user, input.Remember)
+	return p.finishLogin(r, user, p.remembers(input.Remember))
 }
 
 // Where a password manager sends its user to add a passkey and to manage theirs. A tenant's profile is under the

@@ -15,11 +15,16 @@ final class LoungePanelProvider extends PanelProvider
 
     public static ?string $guard = null;
 
+    public static ?int $idle = null;
+
     public function panel(): Panel
     {
         $panel = Panel::make('lounge');
         if (self::$guard !== null) {
             $panel->guard(self::$guard);
+        }
+        if (self::$idle !== null) {
+            $panel->idleTimeout(self::$idle);
         }
 
         return $panel->renderer(PlainRenderer::class)->accessFor('open-lounge')

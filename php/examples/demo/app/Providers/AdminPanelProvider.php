@@ -114,6 +114,8 @@ final class AdminPanelProvider extends PanelProvider
                 ->passkeys()
                 ->requiredFor('requires-multi-factor-authentication'))
             ->passkeyLogin()
+            // Staff work in shared newsrooms, and leave their desks for interviews.
+            ->idleTimeout(1800)
             ->formDefaults(FormDefaults::make()->withoutSeconds())
             // The newsroom's zone. A colleague elsewhere reads their own.
             ->timezone('Asia/Ho_Chi_Minh')

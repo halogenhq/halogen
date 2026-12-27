@@ -38,7 +38,7 @@ export async function uploadFile({ panelPath, target, field, file, signal, onPro
         signal,
         onUploadProgress: (event) => onProgress?.(event.total ? Math.round((event.loaded / event.total) * 100) : 0),
     }).catch((failure: unknown) => {
-        if (isUnauthenticated(failure)) endSession();
+        if (isUnauthenticated(failure)) endSession(failure);
         throw failure;
     });
     return token;

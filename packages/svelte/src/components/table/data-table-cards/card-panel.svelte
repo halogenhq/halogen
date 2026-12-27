@@ -1,4 +1,5 @@
 <script lang="ts">
+    import ChevronDownIcon from '@lucide/svelte/icons/chevron-down';
     import type { Snippet } from 'svelte';
     import { Button } from '@/components/patterns/button';
     import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible';
@@ -20,8 +21,13 @@
     <Collapsible class="flex flex-col items-start gap-2" bind:open>
         <CollapsibleTrigger>
             {#snippet render({ props })}
-                <Button class="-ms-2" type="button" variant="ghost" size="sm" {...props}>
+                <Button class="-ms-2.75" type="button" variant="ghost" size="sm" {...props}>
                     {t(open ? 'table.panel.hide' : 'table.panel.show')}
+                    <ChevronDownIcon
+                        class={open ? 'rotate-180' : undefined}
+                        aria-hidden="true"
+                        data-icon="inline-end"
+                    />
                 </Button>
             {/snippet}
         </CollapsibleTrigger>

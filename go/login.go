@@ -17,6 +17,7 @@ import (
 	"go.laravel.com/web"
 
 	"halogenhq.dev/halogen/internal/accountflows"
+	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/internal/icons"
 	"halogenhq.dev/halogen/internal/messages"
 	"halogenhq.dev/halogen/internal/pages"
@@ -61,11 +62,19 @@ func (p *panel) showLogin(r *web.Request) *web.Response {
 		RequestPasswordResetURL: p.requestPasswordResetURL(r),
 		RegistrationURL:         p.accounts.RegistrationURL(r),
 		SocialProviders:         p.accounts.SocialButtons(r),
+		IdleTimeout:             idleLogout(r),
+	}
+	if page.IdleTimeout != nil {
+		// Each tab keeps a history of its own.
+		inertia.ClearHistory(r)
 	}
 	if !p.accounts.WithoutPasswordLogin {
 		form, err := p.account.pages.login.Form(r)
 		if err != nil {
 			return web.Fail(err)
+		}
+		if !p.remembers(true) {
+			form = bind.Access{}.Without("remember").Form(form)
 		}
 		page.Form, page.URL = &form, new(p.loginURL(r))
 	}
@@ -89,6 +98,7 @@ func (p *panel) login(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
+	remember := p.remembers(input.Remember)
 
 	// One bucket for the login from the network, and one for the network
 	// whatever the login, so that a network can't try one password on many
@@ -117,7 +127,7 @@ func (p *panel) login(r *web.Request) *web.Response {
 				return err
 			}
 		}
-		dispatch(r, auth.AttemptingLogin{Login: input.Login, Remember: input.Remember})
+		dispatch(r, auth.AttemptingLogin{Login: input.Login, Remember: remember})
 		// The page's own check runs before the password, and its refusal
 		// counts as a failed attempt.
 		if err := authenticate(); err != nil {
@@ -173,7 +183,7 @@ func (p *panel) login(r *web.Request) *web.Response {
 	if err := rate.Clear(r, buckets[0].key); err != nil {
 		return web.Fail(err)
 	}
-	return p.afterPassword(r, user, input.Remember)
+	return p.afterPassword(r, user, remember)
 }
 
 // Laravel's guard dispatches its events for a login of its own, and the panel checks the credentials apart from it.

@@ -42,7 +42,7 @@ final readonly class AccountForm
         $resource = self::resource($page);
         $form = $page->resolveForm();
 
-        return $form->toSchema($this->access->form($resource, $this->form->fields($resource, null), null));
+        return $form->toSchema($this->access->form($resource, $this->fields($page), null));
     }
 
     /**
@@ -56,11 +56,23 @@ final readonly class AccountForm
     public function data(AccountPage $page, #[SensitiveParameter] array $sent, #[SensitiveParameter] array $checked = []): Input
     {
         $resource = self::resource($page);
-        $fields = array_values(array_filter($this->form->fields($resource, null), fn (Field $field): bool => ! array_key_exists($field->name(), $checked)));
+        $fields = array_values(array_filter($this->fields($page), fn (Field $field): bool => ! array_key_exists($field->name(), $checked)));
 
         $values = [...$this->form->input($resource, $fields, $sent), ...$checked];
 
         return InputClass::make($page->data(), $page instanceof Login ? [...$values, 'login' => $values[$this->panel->accounts->loginField] ?? null] : $values);
+    }
+
+    /**
+     * @param  AccountPage<*>  $page
+     * @return list<Field>
+     */
+    private function fields(AccountPage $page): array
+    {
+        // A remembered login would outlast the panel's limit.
+        $remembers = ! $page instanceof Login || $this->panel->accounts->idleSeconds === null;
+
+        return array_values(array_filter($this->form->fields(self::resource($page), null), fn (Field $field): bool => $remembers || $field->name() !== 'remember'));
     }
 
     /** @param AccountPage<*> $page */

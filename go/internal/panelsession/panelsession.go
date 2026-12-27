@@ -209,12 +209,26 @@ func (m Ended) Handle(r *web.Request, next web.Next) *web.Response {
 		return next(r)
 	}
 
-	return Unauthenticated()
+	return Unauthenticated(r)
 }
 
-// Unauthenticated is the 401 of a request whose page stays.
-func Unauthenticated() *web.Response {
-	return web.JSON(map[string]string{"message": "Unauthenticated."}).WithStatus(http.StatusUnauthorized)
+type idleLogoutKey struct{}
+
+// WithIdleLogout marks ctx as that of a request which came too late for its
+// idle login.
+func WithIdleLogout(ctx context.Context) context.Context {
+	return context.WithValue(ctx, idleLogoutKey{}, true)
+}
+
+// Unauthenticated is the 401 of a request whose page stays, with the reason
+// where the login was idle for too long.
+func Unauthenticated(ctx context.Context) *web.Response {
+	message := map[string]string{"message": "Unauthenticated."}
+	if ctx.Value(idleLogoutKey{}) != nil {
+		message["reason"] = "idle"
+	}
+
+	return web.JSON(message).WithStatus(http.StatusUnauthorized)
 }
 
 // A prefetched page may never show, so what it would flash waits for the

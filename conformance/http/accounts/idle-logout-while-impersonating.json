@@ -1,0 +1,56 @@
+{
+    "$schema": "../case.schema.json",
+    "description": "An admin who acts as a writer and leaves the browser is logged out with the writer, whose panel stays open only while the admin works in it.",
+    "steps": [
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/login",
+                "json": { "email": "test@example.com", "password": "password" }
+            },
+            "response": { "status": 302, "redirect": "/admin/multi-factor-authentication/challenge" }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/multi-factor-authentication/challenge",
+                "json": { "recovery_code": "forgeadmin-singlecode" }
+            },
+            "response": { "status": 302, "redirect": "/admin" }
+        },
+        {
+            "request": { "method": "GET", "path": "/admin/forge/staff", "travel": 1200 },
+            "response": { "status": 200, "component": "Halogen/Resources/Index" }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/staff/3/actions/impersonate",
+                "travel": 1200,
+                "json": {},
+                "followRedirects": true
+            },
+            "response": { "status": 200, "component": "Halogen/Dashboard", "props": { "$etc": true } }
+        },
+        {
+            "request": { "method": "GET", "path": "/admin/forge/tags", "travel": 1500 },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Index",
+                "props": { "auth": { "impersonation": "$any", "$etc": true }, "$etc": true }
+            }
+        },
+        {
+            "request": { "method": "GET", "path": "/admin/forge/tags", "travel": 1800 },
+            "response": { "status": 302, "redirect": "/admin/login" }
+        },
+        {
+            "request": { "method": "GET", "path": "/admin/login" },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Auth/Login",
+                "props": { "idleTimeout": 1800, "auth": { "user": null }, "$etc": true }
+            }
+        }
+    ]
+}
