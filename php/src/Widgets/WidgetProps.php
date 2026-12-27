@@ -18,6 +18,7 @@ use Halogen\PanelDefinition;
 use Halogen\PanelResources;
 use Halogen\Resource;
 use Halogen\Schema\Absent;
+use Halogen\Schema\Map;
 use Halogen\Schema\Widget as Schema;
 use Halogen\Support\StoredName;
 use Halogen\Tenancy\CurrentTenant;
@@ -86,9 +87,10 @@ final readonly class WidgetProps
      * @param  array<Placement<TFilters>>  $widgets
      * @param  Context<TFilters>  $context
      * @param  class-string<Model>|null  $model  Whose policy decides where a widget names none.
+     * @param  array<int|string|null>  $spans  The widths that the user chose, by the widget's name.
      * @return array{list<Schema>, array<string, mixed>}
      */
-    public function of(Request $request, array $widgets, Context $context, ?string $model = null): array
+    public function of(Request $request, array $widgets, Context $context, ?string $model = null, array $spans = []): array
     {
         $schemas = $props = [];
 
@@ -103,7 +105,7 @@ final readonly class WidgetProps
             $own = is_array($own) ? $own : [];
             $asked = $context->picking(self::filter($widget, $own['filter'] ?? null), is_string($own['range'] ?? null) ? $own['range'] : null);
             $listeners = $this->live->ofWidget($placed, $widget);
-            $schemas[] = self::schema($placed, $widget, $asked, isLive: $listeners !== []);
+            $schemas[] = self::schema($placed, $widget, $asked, isLive: $listeners !== [], span: $spans[$widget->name()] ?? null);
             $props["widget:{$widget->name()}"] = LivePages::live(self::prop($placed, $widget, fn (): mixed => $this->data($request, $placed, $widget, $asked)), $listeners);
         }
 
@@ -177,13 +179,14 @@ final readonly class WidgetProps
      * @param  Widget<TFilters>  $widget
      * @param  Context<TFilters>  $context
      * @param  bool  $isLive  Whether it follows changes, and so needs no timer.
+     * @param  'full'|int|null  $span  The width that the user chose.
      */
-    public static function schema(Placement $placed, Widget $widget, Context $context, bool $isLive = false): Schema
+    public static function schema(Placement $placed, Widget $widget, Context $context, bool $isLive = false, string|int|null $span = null): Schema
     {
         return new Schema(
             component: $widget->component(),
             name: $widget->name(),
-            columnSpan: $placed->columnSpan ?? $widget->defaultColumnSpan() ?? Absent::Property,
+            columnSpan: $span !== null ? new Map(['default' => $span]) : $placed->columnSpan ?? $widget->defaultColumnSpan() ?? Absent::Property,
             description: $widget->description($context) ?? Absent::Property,
             eager: $placed->isEager ?: Absent::Property,
             heading: $widget->heading($context) ?? Absent::Property,

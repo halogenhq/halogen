@@ -144,6 +144,8 @@ final class Panel
 
     private bool $savesViews = false;
 
+    private bool $keepsDashboardLayouts = false;
+
     private readonly GlobalSearchSettings $globalSearch;
 
     private readonly PanelPlugins $plugins;
@@ -1203,6 +1205,17 @@ final class Panel
     }
 
     /**
+     * Lets each user move, add, remove and widen the widgets of a dashboard, and keeps their layout in the table of
+     * `php artisan vendor:publish --tag=halogen-dashboard-layouts-migrations`.
+     */
+    public function dashboardLayouts(): self
+    {
+        $this->keepsDashboardLayouts = true;
+
+        return $this;
+    }
+
+    /**
      * Shows a bell with the messages that `Notification::sendToDatabase()` keeps for the user in the table of
      * `php artisan make:notifications-table`.
      */
@@ -1626,6 +1639,7 @@ final class Panel
             widgets: $this->widgets,
             needsHome: $this->needsHome,
             savesViews: $this->savesViews,
+            keepsDashboardLayouts: $this->keepsDashboardLayouts,
             plugins: $this->plugins,
             look: $this->look,
             isBroadcasting: $this->isBroadcasting,

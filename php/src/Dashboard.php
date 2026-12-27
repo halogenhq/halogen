@@ -63,6 +63,12 @@ abstract class Dashboard extends PanelPage
         return false;
     }
 
+    /** Whether each user may arrange its widgets, on a panel with `dashboardLayouts()`. */
+    public function hasLayouts(): bool
+    {
+        return true;
+    }
+
     /** @return list<class-string<Widget<*>>> Those of the panel's `widgets()` that the home leaves out. */
     public function withoutPanelWidgets(): array
     {
