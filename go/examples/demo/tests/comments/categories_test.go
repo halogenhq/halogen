@@ -8,6 +8,7 @@ import (
 	"go.laravel.com/model"
 
 	"halogenhq.dev/halogen/halogentest"
+	"halogenhq.dev/halogen/table"
 
 	"demo/models"
 	"demo/tests"
@@ -134,10 +135,25 @@ func TestTheSectionsListSendsEverySectionForTheBrowserToSortAndSearch(t *testing
 		t.Fatal(err)
 	}
 
-	list := editor.Get("/admin/forge/categories?per_page=10&search=Opinion&search_columns%5Bslug%5D=opinion").AssertOK().
+	list := editor.Get("/admin/forge/categories?per_page=10&search=Opinion").AssertOK().
 		AssertProp("resource.table.clientSide", true).
 		AssertProp("query.perPage", float64(1000))
 	halogentest.ReadList(t, list).AssertCountTableRecords(sections)
+}
+
+func TestAColumnsOwnSearchOfAClientSideTableIsTheBrowsers(t *testing.T) {
+	client := fixture(t, forgeSections(panels.NewResource[models.Category]()).WithoutCreatePage().
+		Table(func(c *models.Category) *table.Table {
+			return table.New(table.NewTextColumn(&c.Name).SearchableIndividually()).ClientSide()
+		}))
+	editor := tests.As(t, client, models.RoleEditor)
+
+	all := editor.Get("/fixture/categories").AssertOK().Prop[[]map[string]any]("records.data")
+	searched := editor.Get("/fixture/categories?search_columns[name]=Opinion").AssertOK().
+		AssertProp("query.searchColumns.name", "Opinion").Prop[[]map[string]any]("records.data")
+	if len(searched) < 2 || len(searched) != len(all) {
+		t.Errorf("the page brings %d of the %d sections", len(searched), len(all))
+	}
 }
 
 func TestTheSectionsAccentIsASwatchThatADesignerCopies(t *testing.T) {
