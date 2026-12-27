@@ -97,21 +97,17 @@ impl halogen::ResourceHooks for TagResource {
     }
 }
 
-fn product(form: Form<Product>) -> Form<Product> {
-    form.components((
-        TextInput::new(Product::name).required(),
-        TextInput::new(Product::slug).required(),
-        TextInput::new(Product::sku).required(),
-        TextInput::new(Product::price).required(),
-        Select::relationship(Product::category_id, Category::name).required(),
-        Select::belongs_to_many(Product::tags, Tag::name),
-    ))
-}
-
 #[halogen::resource(model = Product, policy = ProductPolicy, user = User, record_title_attribute = Product::name)]
 impl halogen::ResourceHooks for ProductResource {
     fn form(form: Form<Product>) -> Form<Product> {
-        product(form)
+        form.components((
+            TextInput::new(Product::name).required(),
+            TextInput::new(Product::slug).required(),
+            TextInput::new(Product::sku).required(),
+            TextInput::new(Product::price).required(),
+            Select::relationship(Product::category_id, Category::name).required(),
+            Select::belongs_to_many(Product::tags, Tag::name),
+        ))
     }
 
     fn table(table: Table<Product>) -> Table<Product> {
@@ -134,7 +130,14 @@ impl halogen::ResourceHooks for ProductResource {
 #[halogen::resource(model = Product, policy = ProductPolicy, user = User, slug = "bare-products")]
 impl halogen::ResourceHooks for BareProductResource {
     fn form(form: Form<Product>) -> Form<Product> {
-        product(form)
+        form.components((
+            TextInput::new(Product::name).required(),
+            TextInput::new(Product::slug).required(),
+            TextInput::new(Product::sku).required(),
+            TextInput::new(Product::price).required(),
+            Select::relationship(Product::category_id, Category::name).required(),
+            Select::belongs_to_many(Product::tags, Tag::name),
+        ))
     }
 
     fn table(table: Table<Product>) -> Table<Product> {
