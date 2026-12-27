@@ -215,7 +215,7 @@ export function createConversation(initial: ConversationOptions): ConversationSe
         const message = isGone
             ? options.t('assistant.history.gone')
             : (errorMessage(failure) ?? describeError(options.t, status).title);
-        if (isUnauthenticated(failure)) endSession();
+        if (isUnauthenticated(failure)) endSession(failure);
         show({ failure: { status, message, ...(Number.isFinite(retryAfter) && { retryAfter }) } });
         if (isGone) options.onGone?.();
     };

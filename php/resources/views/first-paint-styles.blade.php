@@ -31,6 +31,7 @@
     [data-halogen-shell="auth"] .check { display: flex; align-items: center; gap: 0.5rem; font-size: 0.875rem; line-height: 1.25rem; }
     [data-halogen-shell="auth"] .check input { position: relative; }
     [data-halogen-shell="auth"] .check input::after { content: ""; position: absolute; inset: min(0px, calc((100% - 1.5rem) / 2)); }
+    [data-halogen-shell="auth"] .notice { margin: 0; padding: 0.5625rem 0.625rem; padding-inline-start: 2.125rem; border: 1px solid var(--border); border-radius: var(--radius); font-size: 0.875rem; line-height: 1.25rem; }
     [data-halogen-shell="auth"] .error { margin: 0; color: var(--destructive); font-weight: 400; }
     [data-halogen-shell="auth"] button { height: 2.5rem; border: 0; border-radius: var(--radius); background: var(--primary); color: var(--primary-foreground); font: inherit; font-weight: 500; cursor: pointer; }
     @@media (min-width: 40rem) { [data-breakpoint="sm"] { --shell-docked: flex; --shell-inset: 0.5rem; --shell-radius: calc(var(--radius) * 1.4); } }

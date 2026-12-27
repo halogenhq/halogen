@@ -39,6 +39,16 @@ func impersonation(r *web.Request) (accountsession.Impersonation, bool) {
 	return state, ok && state.Target == auth.ID(r)
 }
 
+// AtTheKeyboard returns the ID of the one who acts as another, or of the
+// user themselves.
+func AtTheKeyboard(r *web.Request) string {
+	if state, ok := impersonation(r); ok {
+		return state.Actor
+	}
+
+	return auth.ID(r)
+}
+
 // IsImpersonated reports whether the session holds an impersonation.
 func IsImpersonated(r *web.Request) bool {
 	return r.HasSession() && r.Session().Has(accountsession.ImpersonatorKey)

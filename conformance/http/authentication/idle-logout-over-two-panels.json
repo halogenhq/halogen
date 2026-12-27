@@ -1,0 +1,41 @@
+{
+    "$schema": "../case.schema.json",
+    "description": "The staff panel logs a writer out after half an hour without an activity, and the writers' portal, which the same login opens, has no limit. The portal tells the server of the writer's activity too, so work there keeps the staff panel open. It has no time to ask for. A login that asks the staff panel to be remembered isn't: once its session has ended, the portal asks for another.",
+    "env": { "SESSION_LIFETIME": "120" },
+    "steps": [
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/login",
+                "inertia": true,
+                "from": "/admin/login",
+                "json": { "email": "author@example.com", "password": "password", "remember": true }
+            },
+            "response": { "status": 302, "redirect": "/admin" }
+        },
+        {
+            "request": { "method": "GET", "path": "/write/forge/drafts", "travel": 1200 },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Index",
+                "props": { "panel": { "idleTimeout": "$absent", "reportsActivity": true, "$etc": true }, "$etc": true }
+            }
+        },
+        {
+            "request": { "method": "GET", "path": "/write/forge/idle", "headers": { "Accept": "application/json" } },
+            "response": { "status": 404 }
+        },
+        {
+            "request": { "method": "POST", "path": "/write/forge/idle", "travel": 1200, "json": {} },
+            "response": { "status": 204 }
+        },
+        {
+            "request": { "method": "GET", "path": "/admin/forge/tags", "travel": 1200 },
+            "response": { "status": 200, "component": "Halogen/Resources/Index" }
+        },
+        {
+            "request": { "method": "GET", "path": "/write/forge/drafts", "travel": 7260 },
+            "response": { "status": 302, "redirect": "/login" }
+        }
+    ]
+}

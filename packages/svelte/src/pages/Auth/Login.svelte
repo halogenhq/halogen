@@ -36,6 +36,7 @@
     import PasskeyLogin from '@/components/auth/passkey-login.svelte';
     import FormRenderer from '@/components/form/form-renderer.svelte';
     import Icon from '@/components/icon.svelte';
+    import Banner from '@/components/patterns/banner.svelte';
     import { Button } from '@/components/patterns/button';
     import { RenderHook } from '@/components/render-hook';
     import SubmitButton from '@/components/submit-button.svelte';
@@ -49,6 +50,7 @@
     let {
         form,
         url,
+        idleTimeout,
         requestPasswordResetUrl,
         registrationUrl,
         passkeyLoginUrl,
@@ -103,6 +105,7 @@
     {/if}
 {/snippet}
 
+{#if idleTimeout}<Banner>{t('auth.login.idle', { count: Math.floor(idleTimeout / 60) })}</Banner>{/if}
 <RenderHook hook="loginFormBefore" />
 {#if form && url}
     <form novalidate onsubmit={submit}>

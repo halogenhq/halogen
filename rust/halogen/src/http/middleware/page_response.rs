@@ -6,6 +6,7 @@ use super::authenticate::rendered;
 use super::maintenance::maintenance_page;
 use super::page_expired::check_forgery;
 use super::share_navigation::{Viewer, takes_navigation};
+use crate::accounts::idle;
 use crate::macro_support::boxed;
 use crate::{Admin, Panel, PanelId, PanelUser, navigation};
 
@@ -22,6 +23,9 @@ impl<U: PanelUser, P: PanelId> Middleware for PageResponse<U, P> {
             } else {
                 None
             };
+            if idle::has_ended(&request) {
+                laravel::inertia::clear_history()?;
+            }
             let impersonated = request
                 .session()
                 .is_ok_and(crate::accounts::impersonation::is_impersonating);

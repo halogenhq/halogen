@@ -533,6 +533,7 @@ func (p *panel) rootViewData(r *web.Request) {
 	inertia.ViewData(r, "assets", namespace)
 	inertia.ViewData(r, "class", class)
 	inertia.ViewData(r, "words", func(key string) string { return p.trans(r, key, nil) })
+	inertia.ViewData(r, "idleLogout", p.idleLogoutReason(r))
 	inertia.ViewData(r, "appearance", string(choice))
 	inertia.ViewData(r, "head", func(component string, props map[string]any) rootHead {
 		modules, stylesheets, hasOnDemand := p.assets.head(r, p.rendererBundle, shownOn(component, props))

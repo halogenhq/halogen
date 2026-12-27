@@ -199,6 +199,11 @@ export function isUnauthenticated(failure: unknown): boolean {
     return failure instanceof HttpResponseError && failure.response.status === 401;
 }
 
+// Whether the `403` is for a missing or stale CSRF token, which refuses nobody.
+export function isTokenMismatch(failure: unknown): boolean {
+    return failure instanceof HttpResponseError && failure.response.headers['x-csrf-error'] === 'token-mismatch';
+}
+
 // Whether the request waits for the user to confirm it's them, on the panel's confirm page, which returns to the page
 // that sent it. The session's lock answers 423 too, with `Retry-After`.
 export function isConfirmationRequired(failure: unknown): boolean {
@@ -228,7 +233,7 @@ export function isVisitingConfirmation(): boolean {
 }
 
 // The JSON body of an error answer: a failed request's text, or the body that Precognition parsed already.
-function errorBody(failure: unknown): unknown {
+export function errorBody(failure: unknown): unknown {
     const data = failure instanceof HttpResponseError ? failure.response.data : failure;
     if (typeof data !== 'string') return data instanceof Error ? undefined : data;
     try {

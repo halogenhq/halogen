@@ -99,7 +99,7 @@ If an address passes from one colleague to the next, the login of the second one
 
 ## Removing someone
 
-When you disable an account at the provider, or take it out of its groups, the person can't log in again. If they are logged in at that moment, their session stays until it ends. By default, that is after 120 minutes without use, which you change with [`SESSION_LIFETIME`](../reference/configuration.md).
+When you disable an account at the provider, or take it out of its groups, the person can't log in again. If they are logged in at that moment, their session stays until it ends. By default, that is after 120 minutes without use, which you change with [`SESSION_LIFETIME`](../reference/configuration.md). A panel may also [log out idle users](login.md#idle-timeout) sooner.
 
 To end it at once, change the role or a column such as `is_active` on the user, and check it in your [access rule](index.md#panel-access). Halogen asks the rule on every request.
 

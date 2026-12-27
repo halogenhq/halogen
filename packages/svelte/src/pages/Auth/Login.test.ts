@@ -5,6 +5,7 @@ import { cleanup, fireEvent, screen } from '@testing-library/svelte';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import Login from '@/pages/Auth/Login.svelte';
 import { english } from '@/test/catalog';
+import { textOf } from '@/test/events';
 import { page } from '@/test/page.svelte';
 import { render } from '@/test/render';
 
@@ -45,6 +46,16 @@ describe('the login page', () => {
         await expect.poll(() => password.value).toBe('secret');
         expect(screen.getByLabelText<HTMLInputElement>(/^Email address/).value).toBe('ada@example.com');
         expect(document.activeElement).toBe(password);
+    });
+
+    it('says why the panel logged the user out', () => {
+        Object.assign(page.props, {
+            panel: { path: '/admin', locale: 'en', catalogUrl: english, loginField: 'email' },
+        });
+        render(Login, { ...props, idleTimeout: 900 });
+        expect(textOf(screen.getByRole('status'))).toBe(
+            "You were logged out because you weren't active for 15 minutes.",
+        );
     });
 
     it('takes the error of wrong details away as the user types the password again', async () => {

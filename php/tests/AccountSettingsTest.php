@@ -113,8 +113,16 @@ it('refuses settings that need another', function (Closure $panel) {
     [fn (): Panel => lounge()->accountDeletion()],
     [fn (): Panel => lounge()->profile(ProfilePage::class)->onAccountDeletion(fn (Patron $patron) => null)],
     [fn (): Panel => lounge()->passwordConfirmation(0)],
+    [fn (): Panel => lounge()->idleTimeout(119)],
     [fn (): Panel => lounge()->socialLogin([SocialProvider::make('github')])->withoutLogin()],
 ])->throws(LogicException::class);
+
+it('refuses an idle timeout that the session would not live to', function () {
+    config(['session.lifetime' => 15]);
+
+    expect(AccountProblems::of(lounge()->idleTimeout(900)->definition()))->toBe([])
+        ->and(AccountProblems::of(lounge()->idleTimeout(901)->definition()))->toBe(['idleTimeout(): the session ends after 15 minutes, before the limit. Raise SESSION_LIFETIME or lower the limit.']);
+});
 
 it('refuses a panel without a password login beside what needs one, and says what to leave out', function (Closure $panel, string $setter) {
     $built = $panel(lounge()->socialLogin([SocialProvider::make('github')])->withoutPasswordLogin());

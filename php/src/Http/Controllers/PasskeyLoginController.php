@@ -11,6 +11,7 @@ use Halogen\FormPage;
 use Halogen\Http\Catalog;
 use Halogen\Http\LoginThrottle;
 use Halogen\Http\PanelGuard;
+use Halogen\PanelDefinition;
 use Halogen\Panels;
 use Illuminate\Auth\Events\Lockout;
 use Illuminate\Contracts\Auth\UserProvider;
@@ -30,7 +31,7 @@ final readonly class PasskeyLoginController
         return response()->json($passkeys->startLogin(SecondFactorSession::name($request)))->header('Cache-Control', 'no-store');
     }
 
-    public function store(Request $request, PasskeyFactor $passkeys, PanelGuard $guard, LoginThrottle $throttle, LoginFlow $flow): RedirectResponse
+    public function store(Request $request, PasskeyFactor $passkeys, PanelGuard $guard, LoginThrottle $throttle, LoginFlow $flow, PanelDefinition $panel): RedirectResponse
     {
         $wait = $throttle->attempt($request, null);
         if ($wait !== null) {
@@ -38,7 +39,7 @@ final readonly class PasskeyLoginController
             throw ValidationException::withMessages(['credential' => Catalog::current()->choice('auth.throttled', $wait)]);
         }
         $credential = $request->input('credential');
-        $isRemembered = $request->boolean('remember');
+        $isRemembered = $request->boolean('remember') && $panel->accounts->idleSeconds === null;
         $user = $guard->checkFound(
             fn (UserProvider $users) => is_string($credential) ? $passkeys->login(SecondFactorSession::name($request), $credential, $users) : null,
             $isRemembered,

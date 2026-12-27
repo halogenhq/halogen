@@ -51,6 +51,16 @@ final class Snippets
         // #endregion users-and-access/login/2
     }
 
+    public static function idleTimeout(): Panel
+    {
+        return Panel::make('admin')
+            ->renderer(React::class)
+            ->accessFor('open-admin')
+            // #region users-and-access/login/idle-timeout
+            ->idleTimeout(15 * 60);
+        // #endregion users-and-access/login/idle-timeout
+    }
+
     public static function username(): Panel
     {
         return Panel::make('admin')

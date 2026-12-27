@@ -13,6 +13,7 @@ final readonly class AuthLoginProps extends WireObject
     public function __construct(
         public SharedProps $sharedProps,
         public Form|Absent $form = Absent::Property,
+        public int|Absent $idleTimeout = Absent::Property,
         public string|Absent|null $passkeyLoginUrl = Absent::Property,
         public string|Absent|null $registrationUrl = Absent::Property,
         public string|Absent|null $requestPasswordResetUrl = Absent::Property,
