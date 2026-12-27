@@ -9,8 +9,8 @@ import {
     withPinned,
     withVisibility,
     withWidth,
+    writeLayout,
 } from './table-layout';
-import { writeJson } from './user-storage';
 import type { Column, TextColumn } from './contract.gen';
 
 const column = (name: string, props: Partial<TextColumn> = {}): Column => ({
@@ -48,6 +48,14 @@ describe('the stored table layout', () => {
         expect(readLayout(KEY, columns, 'comfortable').density).toBe('comfortable');
     });
 
+    it('keeps what the viewer chose alone, so that a table that names a hidden column shows it', () => {
+        const named = [column('title'), column('status')];
+        writeLayout(KEY, columns, defaultLayout(columns));
+        expect(readLayout(KEY, named).columnVisibility).toEqual({});
+        writeLayout(KEY, named, withVisibility(defaultLayout(named), 'status', false));
+        expect(readLayout(KEY, named).columnVisibility).toEqual({ status: false });
+    });
+
     it('survives a reload', () => {
         const layout = {
             columnVisibility: { title: false, status: true },
@@ -56,7 +64,7 @@ describe('the stored table layout', () => {
             columnSizing: { title: 320 },
             density: 'comfortable' as const,
         };
-        writeJson(KEY, layout);
+        writeLayout(KEY, columns, layout);
         expect(readLayout(KEY, columns)).toEqual(layout);
     });
 
