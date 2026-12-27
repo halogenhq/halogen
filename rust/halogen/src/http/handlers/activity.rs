@@ -81,13 +81,12 @@ pub(crate) async fn index<U: PanelUser, I: PanelId>(
         "next_page_url": full.then(|| format!("?page={}", asked.page + 1)),
         "prev_page_url": (asked.page > 1).then(|| format!("?page={}", asked.page - 1)),
     });
-    let title = panel.trans("activity.title", &[]);
     let mut resource = schema::Resource {
         v: Version,
         slug: "activity".to_owned(),
         model_label: panel.trans("activity.entry", &[]),
-        plural_model_label: title.clone(),
-        navigation_label: title,
+        plural_model_label: panel.trans("activity.entries", &[]),
+        navigation_label: panel.trans("activity.title", &[]),
         record_route_key_name: "id".to_owned(),
         table: schema_table,
         ..schema::Resource::default()
