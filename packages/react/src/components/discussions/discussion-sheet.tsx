@@ -10,12 +10,15 @@ import {
 import { contextOffers, shareContext, subscribeToContextOffers } from '@halogenhq/core/assistant-context';
 import {
     answerNews,
+    answerToShow,
     askAgain,
+    bringIntoView,
     deleteMessage,
     discussionDraftKey,
     editMessage,
     fetchLoaded,
     fetchThread,
+    isInView,
     isUnfinished,
     mergeMessages,
     newestSeen,
@@ -69,6 +72,14 @@ export function DiscussionSheet({ discussion, seenKey }: { discussion: Discussio
     useEffect(() => {
         oldest.current = messages[0]?.id ?? null;
     }, [messages]);
+    const list = useRef<HTMLDivElement>(null);
+    // The message to bring into view once it is drawn.
+    const wanted = useRef<string>(undefined);
+    useEffect(() => {
+        if (wanted.current) bringIntoView(list.current, wanted.current);
+        wanted.current = undefined;
+    }, [messages]);
+    const hasAsked = useRef(false);
 
     const remember = useCallback(
         (incoming: Message[], announceNew: boolean) => {
@@ -94,6 +105,8 @@ export function DiscussionSheet({ discussion, seenKey }: { discussion: Discussio
         setMessages((current) => reloadMessages(current, thread.messages));
         setAssistant(thread.assistant);
         const news = loaded ? answerNews(messages, thread.messages) : undefined;
+        wanted.current = answerToShow(messages, thread.messages, hasAsked.current, (id) => isInView(list.current, id));
+        hasAsked.current = false;
         if (news) announce(t(NEWS[news]));
         setBefore(thread.before ?? null);
         setLoaded(true);
@@ -142,6 +155,7 @@ export function DiscussionSheet({ discussion, seenKey }: { discussion: Discussio
                 mentions,
                 ...(asksAssistant && { asksAssistant }),
             });
+            wanted.current = posted.message.id;
             remember([posted.message], false);
             unnotified(posted.unnotified, picked);
             if (parentId) {
@@ -150,7 +164,10 @@ export function DiscussionSheet({ discussion, seenKey }: { discussion: Discussio
             } else {
                 setDraft('');
             }
-            if (asksAssistant) setWrites((count) => count + 1);
+            if (asksAssistant) {
+                hasAsked.current = true;
+                setWrites((count) => count + 1);
+            }
             return true;
         } catch (failure) {
             const reason = asksAssistant && errorMessage(failure);
@@ -183,6 +200,7 @@ export function DiscussionSheet({ discussion, seenKey }: { discussion: Discussio
         try {
             await askAgain(url, message.id);
             focusComposer();
+            hasAsked.current = true;
             setWrites((count) => count + 1);
         } catch (failure) {
             setStatus(errorMessage(failure) ?? t('discussions.failed'));
@@ -244,7 +262,7 @@ export function DiscussionSheet({ discussion, seenKey }: { discussion: Discussio
 
     return (
         <>
-            <div className="flex-1 overflow-y-auto p-4">
+            <div ref={list} className="flex-1 overflow-y-auto p-4 motion-safe:scroll-smooth">
                 {before && (
                     <Button variant="outline" size="sm" className="mb-4 w-full" onClick={() => void older()}>
                         {t('discussions.load_older')}

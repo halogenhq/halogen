@@ -26,7 +26,7 @@ export function MessageLayout({
         timeZone: useTimeZone(),
     });
     return (
-        <article className="flex gap-3" aria-label={label}>
+        <article data-message={message.id} className="flex scroll-m-4 gap-3" aria-label={label}>
             {avatar}
             <div className="min-w-0 flex-1">
                 <p className="flex flex-wrap items-baseline gap-x-2 text-sm">

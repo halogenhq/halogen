@@ -18,7 +18,7 @@ const date = computed(() =>
 </script>
 
 <template>
-    <article class="flex gap-3" :aria-label="label">
+    <article :data-message="message.id" class="flex scroll-m-4 gap-3" :aria-label="label">
         <slot name="avatar" />
         <div class="min-w-0 flex-1">
             <p class="flex flex-wrap items-baseline gap-x-2 text-sm">

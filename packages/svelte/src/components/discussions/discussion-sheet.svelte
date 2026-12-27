@@ -10,12 +10,15 @@
     import { contextOffers, shareContext, subscribeToContextOffers } from '@halogenhq/core/assistant-context';
     import {
         answerNews,
+        answerToShow,
         askAgain,
+        bringIntoView,
         deleteMessage,
         discussionDraftKey,
         editMessage,
         fetchLoaded,
         fetchThread,
+        isInView,
         isUnfinished,
         mergeMessages,
         newestSeen,
@@ -27,7 +30,7 @@
     import { usePage } from '@inertiajs/svelte';
     import MessageCircleIcon from '@lucide/svelte/icons/message-circle';
     import { announce } from '@ui-sdk/core';
-    import { untrack } from 'svelte';
+    import { tick, untrack } from 'svelte';
     import { askInAssistant } from '@/components/assistant/assistant-button';
     import DiscussionComposer from '@/components/discussions/discussion-composer.svelte';
     import MessageView from '@/components/discussions/discussion-message.svelte';
@@ -67,6 +70,13 @@
     );
     const known = new Set<string>();
     const drawn = $derived(threads(messages));
+    let list: HTMLElement;
+    let hasAsked = false;
+
+    async function show(id: string) {
+        await tick();
+        bringIntoView(list, id);
+    }
 
     function remember(incoming: Message[], announceNew: boolean) {
         const fresh = incoming.filter((message) => !known.has(message.id));
@@ -93,12 +103,15 @@
         untrack(() => fetchLoaded(url, messages[0]?.id ?? null, controller.signal)).then(
             (thread) => {
                 const news = loaded ? answerNews(messages, thread.messages) : undefined;
+                const answer = answerToShow(messages, thread.messages, hasAsked, (id) => isInView(list, id));
+                hasAsked = false;
                 messages = reloadMessages(messages, thread.messages);
                 remember(thread.messages, loaded);
                 assistant = thread.assistant;
                 if (news) announce(t(NEWS[news]));
                 before = thread.before ?? null;
                 loaded = true;
+                if (answer) void show(answer);
             },
             () => {},
         );
@@ -150,7 +163,11 @@
                 } else {
                     draft.current = '';
                 }
-                if (asksAssistant) writes += 1;
+                void show(posted.message.id);
+                if (asksAssistant) {
+                    hasAsked = true;
+                    writes += 1;
+                }
                 return true;
             } catch (failure) {
                 const reason = asksAssistant && errorMessage(failure);
@@ -185,6 +202,7 @@
         try {
             await askAgain(discussion.url, message.id);
             focusComposer();
+            hasAsked = true;
             writes += 1;
         } catch (failure) {
             status = errorMessage(failure) ?? t('discussions.failed');
@@ -249,7 +267,7 @@
     {/snippet}
 {/snippet}
 
-<div class="flex-1 overflow-y-auto p-4">
+<div class="flex-1 overflow-y-auto p-4 motion-safe:scroll-smooth" bind:this={list}>
     {#if before}
         <Button class="mb-4 w-full" variant="outline" size="sm" onclick={() => void older()}>
             {t('discussions.load_older')}

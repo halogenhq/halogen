@@ -44,7 +44,14 @@ vi.mock('@ui-sdk/core', async (original) => ({
 }));
 
 afterEach(cleanup);
+const scrolledTo: Array<string | undefined> = [];
 beforeEach(() => {
+    scrolledTo.length = 0;
+    // jsdom lays nothing out, so everything is in view and nothing scrolls.
+    vi.spyOn(Element.prototype, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 0, 100, 100));
+    Element.prototype.scrollIntoView = function () {
+        scrolledTo.push((this as HTMLElement).dataset.message);
+    };
     vi.clearAllMocks();
     showPage('/admin/posts/1', {
         panel: { path: '/admin', locale: 'en', catalogUrl: english, timezone: 'UTC' },
@@ -252,7 +259,7 @@ describe("the assistant's answers", () => {
         expect(onDelete).toHaveBeenCalledOnce();
     });
 
-    it('asks, shows the answer running, and announces it as it comes', async () => {
+    it('asks, shows the answer running, and announces it as it comes, each in view', async () => {
         requests.fetchLoaded.mockResolvedValueOnce({ messages: [], canPost: true, assistant });
         requests.postMessage.mockResolvedValue({
             message: message({ isOwn: true, bodyHtml: '<p>@Assistant ready?</p>' }),
@@ -278,6 +285,7 @@ describe("the assistant's answers", () => {
         });
         expect(await screen.findByText('The assistant is answering you')).toBeTruthy();
         expect(requests.announce).toHaveBeenLastCalledWith('The assistant is answering');
+        await waitFor(() => expect(scrolledTo).toEqual([message().id, answer('running').id]));
 
         requests.fetchLoaded.mockResolvedValueOnce({
             messages: [asked, answer('completed', { isOwn: true, body: 'Almost.' })],
@@ -287,6 +295,7 @@ describe("the assistant's answers", () => {
         await rerender(() => h(DiscussionSheet, { discussion: { ...discussion }, seenKey: 'seen' }));
         expect(await screen.findByText('Almost.')).toBeTruthy();
         expect(requests.announce).toHaveBeenLastCalledWith('The assistant answered');
+        await waitFor(() => expect(scrolledTo).toHaveLength(3));
     });
 
     it("keeps the question over a limit, under the server's words", async () => {

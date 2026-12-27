@@ -10,12 +10,15 @@ import {
 import { contextOffers, shareContext, subscribeToContextOffers } from '@halogenhq/core/assistant-context';
 import {
     answerNews,
+    answerToShow,
     askAgain,
+    bringIntoView,
     deleteMessage,
     discussionDraftKey,
     editMessage,
     fetchLoaded,
     fetchThread,
+    isInView,
     isUnfinished,
     mergeMessages,
     newestSeen,
@@ -27,7 +30,7 @@ import {
 import { usePage } from '@inertiajs/vue3';
 import { MessageCircleIcon } from '@lucide/vue';
 import { announce } from '@ui-sdk/core';
-import { computed, ref, shallowRef, useTemplateRef, watch } from 'vue';
+import { computed, nextTick, ref, shallowRef, useTemplateRef, watch } from 'vue';
 import { askInAssistant } from '@/components/assistant/assistant-button';
 import DiscussionComposer from '@/components/discussions/discussion-composer.vue';
 import DiscussionMessage from '@/components/discussions/discussion-message.vue';
@@ -67,6 +70,13 @@ const record = useSnapshot({ subscribe: subscribeToContextOffers, getSnapshot: c
 );
 const known = new Set<string>();
 const drawn = computed(() => threads(messages.value));
+const list = useTemplateRef('list');
+let hasAsked = false;
+
+async function show(id: string) {
+    await nextTick();
+    bringIntoView(list.value, id);
+}
 
 function remember(incoming: Message[], announceNew: boolean) {
     const fresh = incoming.filter((message) => !known.has(message.id));
@@ -93,12 +103,17 @@ watch(
         fetchLoaded(url, messages.value[0]?.id ?? null, controller.signal).then(
             (thread) => {
                 const news = loaded.value ? answerNews(messages.value, thread.messages) : undefined;
+                const answer = answerToShow(messages.value, thread.messages, hasAsked, (id) =>
+                    isInView(list.value, id),
+                );
+                hasAsked = false;
                 messages.value = reloadMessages(messages.value, thread.messages);
                 remember(thread.messages, loaded.value);
                 assistant.value = thread.assistant;
                 if (news) announce(t(NEWS[news]));
                 before.value = thread.before ?? null;
                 loaded.value = true;
+                if (answer) void show(answer);
             },
             () => {},
         );
@@ -148,7 +163,11 @@ const send =
             } else {
                 draft.value = '';
             }
-            if (asksAssistant) writes.value += 1;
+            void show(posted.message.id);
+            if (asksAssistant) {
+                hasAsked = true;
+                writes.value += 1;
+            }
             return true;
         } catch (failure) {
             const reason = asksAssistant && errorMessage(failure);
@@ -183,6 +202,7 @@ async function tryAgain(message: Message) {
     try {
         await askAgain(discussion.url, message.id);
         focusComposer();
+        hasAsked = true;
         writes.value += 1;
     } catch (failure) {
         status.value = errorMessage(failure) ?? t('discussions.failed');
@@ -243,7 +263,7 @@ const editorOf = (message: Message) => ({
 </script>
 
 <template>
-    <div class="flex-1 overflow-y-auto p-4">
+    <div ref="list" class="flex-1 overflow-y-auto p-4 motion-safe:scroll-smooth">
         <Button v-if="before" variant="outline" size="sm" class="mb-4 w-full" @click="() => void older()">
             {{ t('discussions.load_older') }}
         </Button>

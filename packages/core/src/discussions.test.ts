@@ -7,6 +7,7 @@ import type { DiscussionMessage } from './contract.gen';
 import {
     answerNews,
     answerReads,
+    answerToShow,
     assistantReads,
     discussionDraftKey,
     fetchLoaded,
@@ -143,6 +144,18 @@ describe("the assistant's answers", () => {
         expect(answerNews(running, [message('01A'), answer('01B', 'completed')])).toBe('completed');
         expect(answerNews(running, [message('01A'), answer('01B', 'failed')])).toBe('failed');
         expect(answerNews(running, [message('01A'), answer('01B', 'completed', { deleted: true })])).toBeUndefined();
+    });
+
+    it('comes into view for the user who just asked, and for one who had its running line in view', () => {
+        const [asked, theirs] = [[message('01A')], answer('01B', 'running')];
+        const own = answer('01B', 'running', { isOwn: true });
+        expect(answerToShow(asked, [...asked, own], true, () => false)).toBe('01B');
+        expect(answerToShow(asked, [...asked, own], false, () => true)).toBeUndefined();
+        expect(answerToShow(asked, [...asked, theirs], true, () => true)).toBeUndefined();
+        const came = [...asked, answer('01B', 'completed')];
+        expect(answerToShow([...asked, theirs], came, false, () => true)).toBe('01B');
+        expect(answerToShow([...asked, theirs], came, false, () => false)).toBeUndefined();
+        expect(answerToShow(came, came, true, () => true)).toBeUndefined();
     });
 
     it('leaves one that runs unread until it comes, and skips one that failed', () => {

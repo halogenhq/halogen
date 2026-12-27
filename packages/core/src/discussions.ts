@@ -144,6 +144,39 @@ export function answerNews(
         ?.answer?.status;
 }
 
+// The answer that a reload brings into view: one that the user just asked for here, or one that takes the place of a
+// line that they had in view.
+export function answerToShow(
+    current: readonly DiscussionMessage[],
+    incoming: readonly DiscussionMessage[],
+    hasAsked: boolean,
+    isShown: (id: string) => boolean,
+): string | undefined {
+    const before = new Map(current.map((message) => [message.id, message.answer?.status]));
+    return incoming
+        .filter(({ id, answer, isOwn }) => {
+            if (!answer) return false;
+            if (!before.has(id)) return hasAsked && isOwn;
+            return before.get(id) === 'running' && answer.status !== 'running' && isShown(id);
+        })
+        .at(-1)?.id;
+}
+
+function messageIn(list: Element | null | undefined, id: string): Element | null | undefined {
+    return list?.querySelector(`[data-message="${id}"]`);
+}
+
+export function isInView(list: Element | null | undefined, id: string): boolean {
+    const message = messageIn(list, id)?.getBoundingClientRect();
+    const view = list?.getBoundingClientRect();
+    return message !== undefined && view !== undefined && message.bottom > view.top && message.top < view.bottom;
+}
+
+// A message that shows whole stays where it is. The list's CSS says whether it moves smoothly.
+export function bringIntoView(list: Element | null | undefined, id: string): void {
+    messageIn(list, id)?.scrollIntoView({ block: 'nearest' });
+}
+
 // The newest message that the user has seen whole. An answer that still runs counts as unread once it comes.
 export function newestSeen(messages: readonly DiscussionMessage[]): string | undefined {
     const running = messages.findIndex(({ answer }) => answer?.status === 'running');
