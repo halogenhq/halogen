@@ -6,18 +6,18 @@ use serde_json::{Map, Value, json};
 use super::query::ListQuery;
 use super::shape::{column_labels, entry_labels, labelled, text};
 use super::{Asked, ExposedSchema, ResourceError, UserRecords};
+use crate::PanelUser;
 use crate::form::Operation;
 use crate::form::fields::rich_editor::{Piece, escape, is_tag, pieces, unescape};
 use crate::icon_nodes;
 use crate::resource::pages::summarizes;
 use crate::resource::{Narrowing, PageForm, option_labels};
-use crate::schema::props::{RecordView, ResourceRecord};
+use crate::schema::props::{RecordUrls, RecordView, ResourceRecord};
 use crate::schema::{
     self, CELL_STATES, CURRENCIES, Component, ContainerSize, DateFormat, EntryBase, EntryStates, IconEntry, MAX_VALUES,
     RECORD_COLOR, RECORD_LOCALES, RECORD_TITLE, Responsive, TableWidgetData, TextEntry,
 };
 use crate::widgets::urls_outside_the_list;
-use crate::{PanelUser, Resource};
 
 /// The most records that a card holds, since a client cuts a long answer.
 pub(crate) const CARD_ROWS: u32 = 10;
@@ -113,7 +113,7 @@ impl<U: PanelUser> UserRecords<'_, U> {
         let (lens, Asked { schema, mut query }) = self.asked(request).await?;
         let mut invalid = InvalidInput::new();
         for (index, name) in names.iter().enumerate() {
-            if !schema.columns.contains(name) {
+            if !schema.columns.contains(&name.as_str()) {
                 invalid.add(
                     format!("columns[{index}]"),
                     format!("These records have no column `{name}` that you may read."),
@@ -128,7 +128,9 @@ impl<U: PanelUser> UserRecords<'_, U> {
         let answer = resource.schema().schema_answer(Some(self.user)).await?;
         let mut declared = resource.schema().schema_for(&answer);
         let mut columns = std::mem::take(&mut declared.table.columns);
-        columns.retain(|column| schema.columns.contains(&column.name) && COLUMNS.contains(&column.component.as_str()));
+        columns.retain(|column| {
+            schema.columns.contains(&column.name.as_str()) && COLUMNS.contains(&column.component.as_str())
+        });
         if !names.is_empty() {
             columns.retain(|column| names.contains(&column.name));
             columns.sort_by_key(|column| names.iter().position(|name| *name == column.name));
@@ -169,7 +171,7 @@ impl<U: PanelUser> UserRecords<'_, U> {
             } else {
                 schema::IconNodes::default()
             },
-            record_urls: (!urls.is_empty()).then_some(urls),
+            record_urls: (!urls.is_empty()).then_some(RecordUrls(urls)),
             query: serde_json::from_value(serde_json::to_value(query)?)?,
             summaries,
             ..TableWidgetData::default()

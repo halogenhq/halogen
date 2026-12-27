@@ -31,7 +31,7 @@ use laravel::validation::InvalidInput;
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 
-pub(crate) use self::card::{CARD_ROWS, CardTable, told_record};
+pub(crate) use self::card::{CARD_ROWS, told_record};
 pub use self::error::{ResourceError, StaleRecord};
 pub use self::query::ListQuery;
 use self::query::{is_blank, refuse_value, table_query};
@@ -436,6 +436,7 @@ impl<'a, U: PanelUser> UserRecords<'a, U> {
             .reads()
             .index(Some(self.user), query.clone(), narrowing)
             .await?;
+        let (count, is_count_capped) = index.matching(schema.count_limit);
         let summaries = if summaries {
             self.summaries(query.clone(), index.page_summaries).await?
         } else {
@@ -473,7 +474,6 @@ impl<'a, U: PanelUser> UserRecords<'a, U> {
             })
             .collect();
         let records = self.represented_rows(records).await?;
-        let (count, is_count_capped) = index.matching(schema.count_limit);
         let next = self
             .next_query(&index.records, query)
             .map(|query| self.cursor(query))
