@@ -151,11 +151,12 @@ const wizard = computed(() => hasWizard(components.value));
 const hasAside = computed(() =>
     components.value.some((component) => isBuiltin(component) && component.component === 'Section' && component.aside),
 );
-// A profile's form shares the page with the panel's own, so one without sections is a card that holds its button, in
-// the column of the cards under it. So is any other form of one card, whose button a phone's bar holds instead.
+// A profile's form shares the page with the panel's own, so it is one card that holds its button, however many
+// sections it has: in the column of the cards under it, or across both where its sections sit beside their headings.
+// So is any other form of one card, whose button a phone's bar holds instead.
 const phone = useIsBelow('sm');
 const hasFormCard = computed(
-    () => !!endpoint.value && !wizard.value && (isProfile ? !hasAside.value : isOneCard(page.form, operation.value)),
+    () => !!endpoint.value && !wizard.value && (isProfile || isOneCard(page.form, operation.value)),
 );
 const hasFooter = computed(() => hasFormCard.value && (isProfile || !phone.value));
 // Beside the panel's own sections, which have a title each.
@@ -235,7 +236,7 @@ function submit() {
 
 <template>
     <SubNavigation :items="subNavigation">
-        <div class="flex flex-col gap-3 sm:gap-5">
+        <div :class="cn('flex flex-col', isProfile ? 'gap-5' : 'gap-3 sm:gap-5')">
             <RenderHook hook="pageHeaderWidgetsBefore" />
             <Widgets :widgets="headerWidgets" />
             <RenderHook hook="pageHeaderWidgetsAfter" />
@@ -254,7 +255,10 @@ function submit() {
                             <Status />
                         </template>
                     </Section>
-                    <div v-else-if="hasFormCard" :class="isProfile ? ASIDE_COLUMN : cardsWidth(components, operation)">
+                    <div
+                        v-else-if="hasFormCard"
+                        :class="isProfile && !hasAside ? ASIDE_COLUMN : cardsWidth(components, operation)"
+                    >
                         <FormCard>
                             <Fields />
                             <template v-if="hasFooter" #footer>

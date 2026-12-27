@@ -15,7 +15,9 @@ defineSlots<{ default?: () => unknown; footer?: () => unknown }>();
 <template>
     <div v-if="onPage" class="grid gap-x-6 gap-y-3 @3xl:grid-cols-[minmax(12rem,1fr)_minmax(0,48rem)]"><slot /></div>
     <SectionCard v-else :variant="variant" :class="secondary && 'bg-muted'">
-        <div v-if="aside" class="grid gap-4 @3xl:grid-cols-[minmax(12rem,1fr)_minmax(0,2fr)]"><slot /></div>
+        <div v-if="aside" class="grid gap-x-6 gap-y-4 @min-[46rem]:grid-cols-[minmax(12rem,1fr)_minmax(0,46rem)]">
+            <slot />
+        </div>
         <slot v-else />
         <template v-if="$slots.footer" #footer><slot name="footer" /></template>
     </SectionCard>

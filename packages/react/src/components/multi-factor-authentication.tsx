@@ -43,9 +43,7 @@ export function MultiFactorAuthentication({
             description={
                 variant === 'flat'
                     ? undefined
-                    : state.isRequired
-                      ? `${t('auth.multi_factor.description')} ${t('auth.multi_factor.is_required')}`
-                      : t('auth.multi_factor.description')
+                    : t(state.isRequired ? 'auth.multi_factor.required_description' : 'auth.multi_factor.description')
             }
         >
             <div className="-mx-(--card-spacing) flex flex-col divide-y">

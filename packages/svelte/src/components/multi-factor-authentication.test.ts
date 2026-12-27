@@ -46,7 +46,7 @@ describe('MultiFactorAuthentication', () => {
                 isRequired: true,
             }),
         });
-        expect(screen.getByText('Turn on at least one', { exact: false })).toBeTruthy();
+        expect(screen.getByText('Asks for a second step when you log in. Turn on at least one.')).toBeTruthy();
         const left = screen.getByText(/^1 recovery code left\. Make new ones\./);
         expect(left.closest('p')!.className, 'the last codes are a warning').toContain('text-warning-text');
         expect(screen.getByRole('button', { name: 'New recovery codes' })).toBeTruthy();
@@ -78,7 +78,9 @@ describe('MultiFactorAuthentication', () => {
         expect(row.className.split(' ')).not.toContain('flex-col');
         const [mark, body] = [...row.children];
         expect(mark.getAttribute('aria-hidden')).toBe('true');
-        expect(body.className.split(' ')).toEqual(expect.arrayContaining(['flex-col', '@lg:flex-row']));
+        expect(body.firstElementChild!.className.split(' ')).toEqual(
+            expect.arrayContaining(['flex-col', '@lg:flex-row']),
+        );
         expect(body.contains(screen.getByRole('button', { name: 'Set up' }))).toBe(true);
     });
 

@@ -135,7 +135,9 @@
 
 {#snippet inside()}
     {#if aside}
-        <div class="grid gap-4 @3xl:grid-cols-[minmax(12rem,1fr)_minmax(0,2fr)]">{@render parts()}</div>
+        <div class="grid gap-x-6 gap-y-4 @min-[46rem]:grid-cols-[minmax(12rem,1fr)_minmax(0,46rem)]">
+            {@render parts()}
+        </div>
     {:else}
         {@render parts()}
     {/if}

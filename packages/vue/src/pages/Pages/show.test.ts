@@ -110,7 +110,7 @@ it("titles a profile's fields beside the panel's own sections, two of which need
     ]);
 });
 
-it("holds an aside profile's Save in a bar of its form, and shows the person's initials for a portrait", async () => {
+it("holds a profile's sections beside their headings and their Save in one card, and the person's initials for a portrait", async () => {
     const components = [
         { component: 'Section', heading: 'Account', aside: true, children: settings.page.form.components },
         {
@@ -129,7 +129,8 @@ it("holds an aside profile's Save in a bar of its form, and shows the person's i
     await render(() => h(Show, profile));
     expect(await screen.findByText('LT')).toBeTruthy();
     const [save, savePassword] = screen.getAllByRole('button', { name: 'Save changes' });
-    expect(save.closest('form')!.contains(save.closest('[data-sticky-action-bar]'))).toBe(true);
+    const card = save.closest('[data-slot="card-footer"]')!.closest('[data-slot="card"]')!;
+    for (const name of ['Account', 'About you']) expect(card.contains(screen.getByRole('group', { name }))).toBe(true);
     expect(save.closest('form')).not.toBe(savePassword.closest('form'));
 });
 

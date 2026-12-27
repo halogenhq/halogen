@@ -45,7 +45,7 @@ function DeviceRow({ device }: { device: Device }) {
     const active = formatDate(device.lastActiveAt, { format: 'since', locale, timeZone });
 
     return (
-        <Item role="listitem" className="items-start border-0 p-0">
+        <Item role="listitem" className="items-start gap-3 border-0 p-0">
             <ItemMedia variant="icon" className="text-muted-foreground">
                 {device.kind === 'mobile' ? <SmartphoneIcon aria-hidden /> : <MonitorIcon aria-hidden />}
             </ItemMedia>

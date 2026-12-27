@@ -46,6 +46,22 @@ it("titles a profile's fields beside the panel's own sections, two of which need
     ]);
 });
 
+it("holds a profile's sections beside their headings and their Save in one card", async () => {
+    showPage('/admin/profile', { panel: { path: '/admin' } });
+    const components = ['Account', 'About you'].map((heading) => ({
+        component: 'Section',
+        heading,
+        aside: true,
+        children: profile.page.form.components,
+    }));
+    const page = { ...profile.page, form: { columns: {}, components } };
+    await render(() => part(Show, { ...profile, page } as unknown as PagesShowProps));
+    const [save, savePassword] = screen.getAllByRole('button', { name: 'Save changes' });
+    const card = save.closest('[data-slot="card-footer"]')!.closest('[data-slot="card"]')!;
+    for (const name of ['Account', 'About you']) expect(card.contains(screen.getByRole('group', { name }))).toBe(true);
+    expect(save.closest('form')).not.toBe(savePassword.closest('form'));
+});
+
 it("leaves the password's form and its link out of the profile on a panel without a password login", async () => {
     showPage('/admin/profile', { panel: { path: '/admin' } });
     const components = ['Account', 'About you'].map((heading) => ({

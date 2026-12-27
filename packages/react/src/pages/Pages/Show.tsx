@@ -101,11 +101,11 @@ export default function Show({
     const hasAside = components.some(
         (component) => isBuiltin(component) && component.component === 'Section' && component.aside,
     );
-    // A profile's form shares the page with the panel's own, so one without sections is a card that holds its button, in
-    // the column of the cards under it. So is any other form of one card, whose button a phone's bar holds instead.
+    // A profile's form shares the page with the panel's own, so it is one card that holds its button, however many
+    // sections it has: in the column of the cards under it, or across both where its sections sit beside their headings.
+    // So is any other form of one card, whose button a phone's bar holds instead.
     const phone = useIsBelow('sm');
-    const hasFormCard =
-        !!endpoint && !hasWizard(components) && (isProfile ? !hasAside : isOneCard(page.form, operation));
+    const hasFormCard = !!endpoint && !hasWizard(components) && (isProfile || isOneCard(page.form, operation));
     const hasFooter = hasFormCard && (isProfile || !phone);
     // Beside the panel's own sections, which have a title each.
     const details =
@@ -180,7 +180,7 @@ export default function Show({
                             <InCard value>{fields}</InCard>
                         </Section>
                     ) : hasFormCard ? (
-                        <div className={isProfile ? ASIDE_COLUMN : cardsWidth(components, operation)}>
+                        <div className={isProfile && !hasAside ? ASIDE_COLUMN : cardsWidth(components, operation)}>
                             <FormCard footer={footer}>{fields}</FormCard>
                         </div>
                     ) : (
@@ -209,7 +209,7 @@ export default function Show({
 
     return (
         <SubNavigation items={subNavigation}>
-            <div className="flex flex-col gap-3 sm:gap-5">
+            <div className={cn('flex flex-col', isProfile ? 'gap-5' : 'gap-3 sm:gap-5')}>
                 <RenderHook hook="pageHeaderWidgetsBefore" />
                 <Widgets widgets={headerWidgets} />
                 <RenderHook hook="pageHeaderWidgetsAfter" />

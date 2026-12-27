@@ -25,7 +25,7 @@
     });
 </script>
 
-<Item role="listitem" class="items-start border-0 p-0">
+<Item role="listitem" class="items-start gap-3 border-0 p-0">
     <ItemMedia variant="icon" class="text-muted-foreground">
         {#if device.kind === 'mobile'}<SmartphoneIcon aria-hidden="true" />{:else}<MonitorIcon
                 aria-hidden="true"

@@ -146,7 +146,9 @@ export function Section({
             ) : (
                 card(
                     aside ? (
-                        <div className="grid gap-4 @3xl:grid-cols-[minmax(12rem,1fr)_minmax(0,2fr)]">{parts}</div>
+                        <div className="grid gap-x-6 gap-y-4 @min-[46rem]:grid-cols-[minmax(12rem,1fr)_minmax(0,46rem)]">
+                            {parts}
+                        </div>
                     ) : (
                         parts
                     ),

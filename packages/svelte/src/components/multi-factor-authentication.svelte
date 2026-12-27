@@ -33,9 +33,7 @@
     const base = $derived(`${panel.current.path}/${BASE}`);
     const title = $derived(t('auth.multi_factor.title'));
     const description = $derived(
-        [t('auth.multi_factor.description'), factors.isRequired && t('auth.multi_factor.is_required')]
-            .filter(Boolean)
-            .join(' '),
+        t(factors.isRequired ? 'auth.multi_factor.required_description' : 'auth.multi_factor.description'),
     );
 </script>
 
