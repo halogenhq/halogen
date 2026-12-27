@@ -2,6 +2,7 @@
     import type { Dashboard, Widget } from '@halogenhq/core';
     import {
         customizedSpans,
+        glide,
         moveWidget,
         orderWidgets,
         showLastWidget,
@@ -9,7 +10,7 @@
     } from '@halogenhq/core/dashboard-layout';
     import { gridColumns, gridItem } from '@halogenhq/core/grid';
     import { announce } from '@ui-sdk/core';
-    import { tick, untrack } from 'svelte';
+    import { flushSync, tick, untrack } from 'svelte';
     import { GridLayout } from '@/components/fields/grid';
     import { SortableHandle, SortableInstructions, SortableItem, SortableList } from '@/components/fields/sortable';
     import { WidgetCard } from '@/components/widgets/widget';
@@ -47,11 +48,19 @@
         announce(t('forms.fields.sortable.drop', { label: widgetLabel(widget), position, total }));
     }
 
+    function step(commit: () => void) {
+        const play = glide(root ?? null);
+        flushSync(commit);
+        play();
+    }
+
     // An element that moves in the document loses the focus.
     $effect.pre(() => {
         void widgets;
+        const play = glide(untrack(() => root) ?? null);
         const focused = document.activeElement;
         void tick().then(() => {
+            play();
             if (document.activeElement === document.body && focused?.isConnected) (focused as HTMLElement).focus();
         });
     });
@@ -73,6 +82,7 @@
             onReorder={(names) => arrange(orderWidgets(names))}
             orientation="grid"
             preview
+            {step}
         >
             {#snippet children(order)}
                 <GridLayout class="gap-4" columns={tracks}>

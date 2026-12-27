@@ -4,6 +4,8 @@ import { fillingSpans, spanAt, type PerSize } from './grid';
 import type { Translator } from './i18n';
 import { afterVisits } from './writes';
 
+export { glide } from './glide';
+
 // The address of the dashboard that the user customizes, which the header's buttons share with the grid.
 let customized: string | undefined;
 const listeners = new Set<() => void>();
