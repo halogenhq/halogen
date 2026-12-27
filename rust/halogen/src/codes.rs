@@ -25,6 +25,8 @@ struct Lists {
     languages: Vec<String>,
     // Those of three letters, the last two of each under its first, with a space between two languages.
     longer_languages: HashMap<String, String>,
+    // The digits of each currency's that aren't two.
+    minor_units: HashMap<String, u8>,
     time_zones: Vec<String>,
     time_zone_links: Vec<String>,
 }
@@ -38,6 +40,11 @@ impl Lists {
         };
         self.languages.iter().any(|known| known == code) || is_longer()
     }
+}
+
+// The digits of the minor unit that ISO 4217 gives `currency`.
+pub(crate) fn minor_units(currency: &str) -> u8 {
+    LISTS.minor_units.get(currency).copied().unwrap_or(2)
 }
 
 /// The codes of a standard that a select offers: all of them, or those that the host names.

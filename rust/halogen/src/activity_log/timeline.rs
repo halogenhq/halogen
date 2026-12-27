@@ -10,6 +10,7 @@ use serde_json::{Map, Value};
 
 use super::PAGE_SAVED;
 use super::items::{self, holds_same_items, in_form, item_keys};
+use super::names;
 use super::page::ActivityUrl;
 use super::restore::{self, Restorer};
 use super::store::{ActivityRecord, StoredActivity, UserActivity};
@@ -135,11 +136,10 @@ pub(crate) async fn record_props<U: PanelUser>(
     let opened = owner
         .reading(Some(user), opened_pages(&**resource, user, owner.record()))
         .await?;
+    let name = names::name_of(panel, &**resource);
     let url = match &log.page {
         Some(ability) if ability.check(user).await?.allowed() => {
-            let query = ActivityUrl::<U>::new()
-                .record(resource.identity().slug(), &key)
-                .query()?;
+            let query = ActivityUrl::<U>::new().record(&name, &key).query()?;
             Some(panel.url(&format!("/activity?{query}")))
         }
         _ => None,
@@ -160,7 +160,7 @@ pub(crate) async fn record_props<U: PanelUser>(
         let place = panel.rows_place();
         let record = ActivityRecord {
             panel: place.key(),
-            resource: resource.identity().slug(),
+            resource: &name,
             key: &key,
         };
         let page = store.timeline(record, PER_PAGE, CURSOR).await?;

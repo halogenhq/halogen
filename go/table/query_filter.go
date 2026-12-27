@@ -107,7 +107,8 @@ func (f *QueryFilter) Scope[M any](scope func(query *model.Builder[M]) *model.Bu
 //		return query.WhereEq("user_id", user.ID), nil
 //	})
 //
-// The resource checks M and U against its own when the panel registers.
+// The filter keeps no record for a guest. The resource checks M and U
+// against its own when the panel registers.
 func (f *QueryFilter) QueryFunc[M any, U any](narrow func(ctx context.Context, query *model.Builder[M], user *U) (*model.Builder[M], error)) *QueryFilter {
 	f.narrowed.Query = bind.QueryOf(narrow)
 
@@ -119,8 +120,8 @@ func (f *QueryFilter) bind(*bind.Probe) (schema.Filter, bind.Filter, error) {
 	shown := f.shown
 	shown.FilterBase = f.base(f.name, cmp.Or(f.label, bind.Field{Column: f.name}.Label()))
 	filter, err := schema.FilterOf(schema.BuiltinFilter{QueryFilter: &shown})
-	problems = append(problems, err)
 	narrowed := f.narrowed
+	problems = append(problems, err, narrowed.Problem("the "+f.name+" filter's"))
 	result := bind.Filter{
 		Name:         f.name,
 		Default:      defaultOf(shown.Default),
@@ -204,7 +205,8 @@ func (f *FormQueryFilter[I]) Label[T i18n.Words](label T) *FormQueryFilter[I] {
 //		return query, nil
 //	})
 //
-// The resource checks M and U against its own when the panel registers.
+// The filter keeps no record for a guest. The resource checks M and U
+// against its own when the panel registers.
 func (f *FormQueryFilter[I]) QueryFunc[M any, U any](narrow func(ctx context.Context, query *model.Builder[M], user *U, input *I) (*model.Builder[M], error)) *FormQueryFilter[I] {
 	f.query = bind.ValuedQueryOf(narrow)
 

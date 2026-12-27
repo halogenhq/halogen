@@ -338,11 +338,11 @@ func TestPublishingRecordsOnlyTheSuccessfulMembersOfTheBatch(t *testing.T) {
 func TestActivityFollowsLiveSharedRecordsAcrossTitles(t *testing.T) {
 	c := tests.New(t)
 	chief := tests.As(t, c, models.RoleAdmin)
-	chief.Get("/admin/forge/activity?filter[resource][]=agenda-items").AssertOK().AssertProp("records.data", []any{})
+	chief.Get("/admin/forge/activity?filter[resource][]=meetups/agenda-items").AssertOK().AssertProp("records.data", []any{})
 	chief.WithoutRedirects().PatchJSON("/admin/forge/meetups/1/agenda-items/3", map[string]any{
 		"title": "Production observability", "starts_at": "20:30:00", "minutes": 20,
 	}).AssertFound()
-	chief.Get("/admin/anvil/activity?filter[resource][]=agenda-items&search=3").AssertOK().
+	chief.Get("/admin/anvil/activity?filter[resource][]=meetups/agenda-items&search=3").AssertOK().
 		AssertProp("records.data.0.entry.changes.0.new", "Production observability").
 		AssertPropMissing("records.data.0.entry.recordUrl")
 }

@@ -38,6 +38,35 @@ func (e *toolError) with(name string, value any) *toolError {
 
 func (e *toolError) Error() string { return e.message }
 
+func (e *toolError) saying(more string) *toolError {
+	return &toolError{code: e.code, message: e.message + more, details: e.details}
+}
+
+// namesValue reports whether the error is about a value that the resource's description tells the schema of, which a
+// cursor's and a version's isn't.
+func (e *toolError) namesValue() bool {
+	fields, _ := e.details["fields"].(map[string][]string)
+	for name := range fields {
+		if name != "cursor" && name != "version" {
+			return true
+		}
+	}
+
+	return false
+}
+
+// The values that a refusal names, over which a program reads them in the resource's description.
+const mostOfferedValues = 20
+
+// offered is what a refusal says that it takes instead.
+func offered(kind string, names []string) string {
+	if len(names) == 0 {
+		return " There are no " + kind + "."
+	}
+
+	return " The " + kind + " are `" + strings.Join(names, "`, `") + "`."
+}
+
 // json is the error as a program reads it: its code, its message and its details beside them.
 func (e *toolError) json() (jsontext.Value, error) {
 	return json.Marshal(struct {

@@ -141,6 +141,9 @@ func (p *panel) renderHookProblems() []error {
 		if !hook.has {
 			problems = append(problems, hook.site.At(fmt.Errorf("%s's %s has no props: give them with Props or PropsFunc", owner, hook.item.Component)))
 		}
+		if err := hook.visible.Problem(owner + "'s VisibleFor"); err != nil {
+			problems = append(problems, err)
+		}
 		for _, problem := range hook.problems {
 			problems = append(problems, hook.site.At(callsite.Within(owner, problem)))
 		}

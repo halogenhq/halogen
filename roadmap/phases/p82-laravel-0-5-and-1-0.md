@@ -1,4 +1,4 @@
-# P82: Laravel 0.5, 0.6 and 1.0
+# P82: Laravel 0.5, 0.7 and 1.0
 
 - **Status:** in progress
 - **Source:** Laravel 0.5.0's changelogs and upgrade guides, `roadmap/research/roadmap-2026-12-22.md`
@@ -18,8 +18,8 @@
 | T82.6 | **Go's queue carries the language.** `Locale` in `go/origin.go` goes once an empty language no longer stands for something else. | `go/origin.go` | dropped: Laravel's queue fake runs a job without its payload, and an empty `Locale` says that no request started the work |
 | T82.7 | **The 0.6 upgrade guide as one account,** in the order in which a reader meets each change. | `docs/prologue/upgrade/0-6.md` | done |
 | T82.8 | **0.6.0, then the eight plugins on it.** | the release workflow, the plugins' repositories | done: 0.6.0 and a 0.2.0 of each plugin shipped on 2026-12-23 |
-| T82.9 | **What Laravel merges next.** Each replaces Halogen's own only where it covers what a host uses. The table below has the verdicts. | the API, `ai`, accounts | in progress: the verdicts on 0.6.0 are below. API resources (rust#1267), the OAuth server (rust#1502) and MCP (rust#1142) aren't in it |
-| T82.10 | **0.8.0 on Laravel 0.6,** in Rust and Go, with the plugins. | both implementations and `plugins/` | in progress: `main` builds on 0.6.0, and the release is left |
+| T82.9 | **What Laravel merges next.** Each replaces Halogen's own only where it covers what a host uses. The table below has the verdicts. | the API, `ai`, accounts | in progress: the verdicts on 0.7.0 are below. API resources (rust#1267), the OAuth server (rust#1502) and MCP (rust#1142) aren't in it |
+| T82.10 | **0.8.0 on Laravel 0.7,** in Rust and Go, with the plugins. | both implementations and `plugins/` | in progress: the release branch builds on 0.7.0, and the release is left |
 | T82.11 | **Sort a list by a sum, an average, a maximum or a minimum of related records,** in Rust, Go and PHP together. Rust orders by the relation aggregates of Laravel 0.6 (rust#1416). A sum of nothing sorts as 0. An empty average, maximum or minimum comes last in both directions unless `sort_nulls` says otherwise (D41). A related resource with soft deletes keeps its trash out of the order as it does out of the value, for which Rust needs those aggregates with a condition. A user can't sort by a column that they don't see. | the order of each engine, `conformance/http/lists` | after T82.10 |
 | T82.12 | **The next minor on Laravel 1.0,** in Rust and Go, with the plugins. | both implementations and `plugins/` | on the day of the tag |
 
@@ -27,8 +27,8 @@
 
 | Framework | Version | Where |
 |---|---|---|
-| Laravel Rust | 0.6.0 | `rust/Cargo.toml`, each `plugins/*/rust/Cargo.toml`, and The Forge's theme and Redirects |
-| Laravel Go | 0.6.0 | the twelve `go.mod` files: the module, The Forge, Redirects, Shop and the eight plugins |
+| Laravel Rust | 0.7.0 | `rust/Cargo.toml`, each `plugins/*/rust/Cargo.toml`, and The Forge's theme and Redirects |
+| Laravel Go | 0.7.0 | the twelve `go.mod` files: the module, The Forge, Redirects, Shop and the eight plugins |
 | Laravel PHP | 13.47 or later | `php/composer.json` |
 
 **What breaks Halogen.**
@@ -40,8 +40,9 @@
 | `auth.validate` counts failures and refuses with a `429` (rust#1472, go#929) | The refusal shows under the login field, with the panel's `Lockout` |
 | Plurals follow Doctrine in Rust and Go | Slugs and labels use Laravel's helpers. `pluralizer` and `go-pluralize` are gone. The 0.8 upgrade guide lists the names that change |
 | `m.Proxies` is `m.TrustedProxies` (go#818) | Shop's deployment sample |
+| `numeric.Decimal` has no `==` in Go 0.7, and two `any` that hold one panic | Nothing: records, stores and targets are compared by key or after `Comparable()`, and values with `reflect.DeepEqual` |
 
-These change nothing in Halogen: a route's constraint decides whether the route matches (go#819), a rollback puts a model's fields back (go#823), a value changed in place is written (go#820), a multipart body has the body limit unless a form reads it (go#688), and responses sort their JSON keys (go#821).
+These change nothing in Halogen: a route's constraint decides whether the route matches (go#819), a rollback puts a model's fields back (go#823), a value changed in place is written (go#820), a multipart body has the body limit unless a form reads it (go#688), and responses sort their JSON keys (go#821). Neither does 0.7's `ASSET_URL`, since a panel serves its own files.
 
 **What Laravel covers.**
 
@@ -54,11 +55,11 @@ These change nothing in Halogen: a route's constraint decides whether the route 
 | Password confirmation | `Auth::confirm_password`, `auth.ConfirmPassword` | stays. Halogen's takes a passkey, a code or a recent login, has a timeout for each panel and resumes the action |
 | Second factors | `TwoFactor`, `auth.LoginWithTwoFactor` | stays. Halogen's has email codes, passkeys and required factors |
 | Access tokens | rust#1435, go#867 | stays. Laravel's have no panel, resource, tenant or OAuth |
-| AI clients | the AI SDKs | stay until both SDKs name a refusal and Go's reports a stream that was cut off (go#896, go#903) |
+| AI clients | the AI SDKs | stay in 0.8. 0.7.0 of both SDKs names a refusal and reports a stream that was cut off, so the minor after 0.8 runs them through `conformance/assistant` |
 
 ## The day of 1.0's tag
 
-1. Read the changelog and the upgrade guide of 1.0.0, and each framework's log from 0.6.0 to the tag. Look for silent renames, as `isolated_for` was.
+1. Read the changelog and the upgrade guide of 1.0.0, and each framework's log from 0.7.0 to the tag. Look for silent renames, as `isolated_for` was.
 2. Go: `go.laravel.com v1.0.0` in the twelve `go.mod` files, `go mod tidy`, the suites. Go waits for nobody, since Spatie's modules set a minimum.
 3. Rust: `laravel-rust = "1.0"` in the manifests that the port's table names.
 4. Spatie's eight crates, `laravel-package-tools` first. Each requires `laravel-rust <1.0`, so Cargo resolves a second Laravel for them. Seven of the eight plugins and The Forge don't compile until they release. Halogen's own crates, Shop and the Settings plugin do.

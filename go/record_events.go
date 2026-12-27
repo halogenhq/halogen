@@ -139,9 +139,9 @@ func (s actionSnapshot) dispatch(ctx context.Context, record any, slug, key, nam
 	reported := s.actionChanges()
 	ctx = withWritten(ctx, record)
 	if batch != "" {
-		return dispatchWrite(ctx, BulkActionRan{Panel: panelOf(ctx), Resource: slug, Key: key, Title: title, Action: name, Actor: auth.ID(ctx), Changes: changes, ActionChanges: reported, Batch: batch})
+		return dispatchWrite(s.res.logged(ctx), BulkActionRan{Panel: panelOf(ctx), Resource: slug, Key: key, Title: title, Action: name, Actor: auth.ID(ctx), Changes: changes, ActionChanges: reported, Batch: batch})
 	}
-	return dispatchWrite(ctx, ActionRan{Panel: panelOf(ctx), Resource: slug, Key: key, Title: title, Action: name, Actor: auth.ID(ctx), Changes: changes, ActionChanges: reported})
+	return dispatchWrite(s.res.logged(ctx), ActionRan{Panel: panelOf(ctx), Resource: slug, Key: key, Title: title, Action: name, Actor: auth.ID(ctx), Changes: changes, ActionChanges: reported})
 }
 
 func (pg *resourcePages) deleteWithEvent(ctx context.Context, writes *resource, action *bind.Action, record any, name, batch string) error {

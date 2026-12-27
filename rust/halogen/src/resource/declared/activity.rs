@@ -16,8 +16,13 @@ impl<U: PanelUser> ResourceActivityLog<U> for DeclaredResource<'_, U> {
         })
     }
 
-    fn activity_reach<'a>(&'a self, user: &'a U, keys: &'a [String]) -> BoxFuture<'a, Vec<ActivityReach>> {
-        self.typed.activity_reach(self, user, keys)
+    fn activity_reach<'a>(
+        &'a self,
+        user: &'a U,
+        keys: &'a [String],
+        parent: Option<&'a dyn Resource<U>>,
+    ) -> BoxFuture<'a, Vec<ActivityReach>> {
+        self.typed.activity_reach(self, user, keys, parent)
     }
 
     fn is_restorable(&self) -> bool {

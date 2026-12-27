@@ -2,6 +2,7 @@ package users
 
 import (
 	"context"
+	"fmt"
 
 	"go.laravel.com/auth"
 
@@ -42,6 +43,9 @@ type Named struct {
 	Declared *ability.Declaration
 	// check asks it of the user on ctx, nil for one that takes a record.
 	check Check
+	// missing is whether a setter was given a nil function, which Problem
+	// refuses as the panel boots.
+	missing bool
 }
 
 type declares interface {
@@ -58,11 +62,11 @@ func DeclarationOf(check any) *ability.Declaration {
 }
 
 // NamedOf returns check, a policy's function without a record, as the panel
-// asks it, nil without one: under the name that an ability.Ability declares,
-// and with none for a plain function.
+// asks it: under the name that an ability.Ability declares, and with none
+// for a plain function. A nil check allows nobody, and is a Problem.
 func NamedOf[U any, C ~func() auth.Ability[U]](check C) *Named {
 	if check == nil {
-		return nil
+		return &Named{check: func(context.Context) error { return auth.Allow(false) }, missing: true}
 	}
 	n := &Named{Declared: DeclarationOf(check)}
 	if n.Declared != nil {
@@ -82,12 +86,13 @@ func NamedOf[U any, C ~func() auth.Ability[U]](check C) *Named {
 
 // RestrictionOf returns check, a policy's function without a record whose
 // allowing restricts the user, such as a second factor's requirement, as the
-// panel asks it, nil without one: under no name, even when package ability
-// declares one, so that no grant answers it and the panel lists it nowhere,
-// since a grant that denies what a role lacks would lift the restriction.
+// panel asks it: under no name, even when package ability declares one, so
+// that no grant answers it and the panel lists it nowhere, since a grant
+// that denies what a role lacks would lift the restriction. A nil check
+// restricts everyone, and is a Problem.
 func RestrictionOf[U any, C ~func() auth.Ability[U]](check C) *Named {
 	if check == nil {
-		return nil
+		return &Named{check: func(context.Context) error { return nil }, missing: true}
 	}
 
 	return NamedCheck("", func(ctx context.Context) error {
@@ -123,6 +128,22 @@ func NamedRecord(name string, declared *ability.Declaration) *Named {
 // the panel's grants, under name.
 func NamedCheck(name string, check Check) *Named {
 	return &Named{Name: name, check: check}
+}
+
+// Missing returns the ability of a setter that was given a nil function over
+// a record.
+func Missing() *Named {
+	return &Named{TakesRecord: true, missing: true}
+}
+
+// Problem refuses an ability that what, such as a field's VisibleFor, was
+// given as a nil function, and returns nil for any other and for none.
+func (n *Named) Problem(what string) error {
+	if n == nil || !n.missing {
+		return nil
+	}
+
+	return fmt.Errorf("%s has a nil ability: give it a policy's function, or remove it", what)
 }
 
 // Check asks the ability of the user on ctx, after the panel's grants.

@@ -822,7 +822,7 @@ Why: each slow path has one root cause in how Halogen declares its data, cuts it
 ### D75: Each Halogen minor names the Laravel minor it requires
 
 The maintainer tied Halogen's minor to Laravel's on 2026-12-16, the day Laravel announced 0.4.0 for both editions, and untied the numbers on 2026-12-20 (D83):
-- **Each Halogen minor names one Laravel minor,** which its upgrade guide and the compatibility pages state: Halogen 0.4 and 0.5 run on Laravel 0.4, Halogen 0.6 and 0.7 on Laravel 0.5 (D98), and Halogen 0.8 on Laravel 0.6. Halogen's number doesn't follow Laravel's.
+- **Each Halogen minor names one Laravel minor,** which its upgrade guide and the compatibility pages state: Halogen 0.4 and 0.5 run on Laravel 0.4, Halogen 0.6 and 0.7 on Laravel 0.5 (D98), and Halogen 0.8 on Laravel 0.7. Halogen's number doesn't follow Laravel's.
 - **Each Laravel minor starts a Halogen minor,** since it can break a host. The commit that moves `main` onto it writes the next minor's development version (D81).
 - **Between two minors, patches.** Halogen's own work ships without breaks. A change that breaks a host waits for the next minor, and no feature reserves a number.
 - **One Laravel minor per Halogen minor:** `laravel-rust = "0.4.0"` and `go.laravel.com v0.4.0` for 0.5. A range over two minors can resolve two copies of Laravel whose types don't match, and one source can't compile on both.
@@ -1134,7 +1134,7 @@ Amends:
 
 ### D100: 0.8.0 takes the breaking changes that a review of every language found
 
-On 2026-12-26 the maintainer had all of Halogen reviewed against each language's own conventions, and decided that what breaks a host lands together in 0.8.0, beside Laravel 0.6:
+On 2026-12-26 the maintainer had all of Halogen reviewed against each language's own conventions, and decided that what breaks a host lands together in 0.8.0, beside the next Laravel minor:
 - **A related column in Go is a pointer,** `&o.Customer.Name`, and a function where the relationship leads to several records. The compiler checks both. A string checked nothing.
 - **A function that narrows a query has two forms** in Rust and Go. `scope` and `Scope` take the query alone, so a model's scope fits as it is. `query_with` and `QueryFunc` also take the user, and Go's returns an error. A builder that has both applies both, since a narrowing must not go missing. PHP's `queryUsing` takes the parameters that the closure names.
 - **A Rust action names its model and its user,** and not a resource, so every resource of the model may use it.

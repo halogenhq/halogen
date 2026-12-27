@@ -22,8 +22,8 @@ use Illuminate\Database\Eloquent\Model;
 /** A select in each row. */
 final class SelectColumn extends EditableColumn
 {
-    /** @var array<string> */
-    private array $options = [];
+    /** @var array<string>|null */
+    private ?array $options = null;
 
     private bool $isOfEnum = false;
 
@@ -58,7 +58,7 @@ final class SelectColumn extends EditableColumn
     {
         $select = new self($column);
         $select->isOfEnum = true;
-        $select->options = EnumLabels::ofColumn($column) ?? [];
+        $select->options = EnumLabels::ofColumn($column);
 
         return $select;
     }
@@ -80,7 +80,7 @@ final class SelectColumn extends EditableColumn
     /** @param array<string> $options The labels, by the value that the column holds. */
     public function options(array $options): self
     {
-        $this->options = array_replace($this->options, $options);
+        $this->options = array_replace($this->options ?? [], $options);
 
         return $this;
     }
@@ -163,7 +163,7 @@ final class SelectColumn extends EditableColumn
             return $this->isNullable && $this->clearsChoice;
         }
 
-        return $this->title !== null || is_scalar($value) && array_key_exists((string) $value, $this->options) && ! in_array((string) $value, $this->disabledValues(), true);
+        return $this->title !== null || is_scalar($value) && array_key_exists((string) $value, $this->options ?? []) && ! in_array((string) $value, $this->disabledValues(), true);
     }
 
     public function accepts(): array
@@ -173,13 +173,13 @@ final class SelectColumn extends EditableColumn
 
     public function problems(): array
     {
-        $unknown = array_diff($this->disabledOptions, array_map(strval(...), array_keys($this->options)));
+        $unknown = array_diff($this->disabledOptions, array_map(strval(...), array_keys($this->options ?? [])));
 
         return [...parent::problems(), ...array_keys(array_filter([
-            'needs a column that the model casts to a backed enum.' => $this->isOfEnum && $this->options === [],
-            'offers nothing: call options().' => ! $this->isOfEnum && $this->title === null && $this->options === [],
+            'needs a column that the model casts to a backed enum.' => $this->isOfEnum && $this->options === null,
+            'offers nothing: call options().' => ! $this->isOfEnum && $this->title === null && $this->options === null,
             'chooses a related record, which needs a belongs-to relation.' => $this->title !== null && ! $this->title->isBelongsTo(),
-            'offers the related records: drop options() and disabledOptions().' => $this->title !== null && ($this->options !== [] || $this->disabledOptions !== [] || $this->disabledOptionsUsing !== null),
+            'offers the related records: drop options() and disabledOptions().' => $this->title !== null && ($this->options !== null || $this->disabledOptions !== [] || $this->disabledOptionsUsing !== null),
             'disables ['.implode('], [', $unknown)."], which it doesn't offer." => $unknown !== [],
         ]))];
     }
@@ -190,7 +190,7 @@ final class SelectColumn extends EditableColumn
             $this->base($card),
             disabledOptions: $this->disabledValues() ?: Absent::Property,
             nullable: $this->isNullable ?: Absent::Property,
-            options: $this->title !== null ? Absent::Property : array_map(fn (string $label, int|string $value): SelectOption => new SelectOption($label, (string) $value), array_values($this->options), array_keys($this->options)),
+            options: $this->title !== null ? Absent::Property : array_map(fn (string $label, int|string $value): SelectOption => new SelectOption($label, (string) $value), array_values($this->options ?? []), array_keys($this->options ?? [])),
             placeholder: $this->placeholder ?? Absent::Property,
             relationship: $this->title === null ? Absent::Property : new Relationship($this->title->name()),
             searchableOptions: $this->searchesOptions ?: Absent::Property,
@@ -203,7 +203,7 @@ final class SelectColumn extends EditableColumn
     private function disabledValues(): array
     {
         return array_values(array_filter(
-            array_map(strval(...), array_keys($this->options)),
+            array_map(strval(...), array_keys($this->options ?? [])),
             fn (string $value): bool => in_array($value, $this->disabledOptions, true) || $this->disabledOptionsUsing !== null && ($this->disabledOptionsUsing)($value),
         ));
     }

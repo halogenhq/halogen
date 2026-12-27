@@ -25,6 +25,7 @@ struct Hit {
     resource: String,
     key: String,
     title: String,
+    url: Option<String>,
     details: Map<String, Value>,
 }
 
@@ -40,25 +41,27 @@ pub(super) async fn call<U: PanelUser>(toolbox: &Toolbox<'_, U>, arguments: Argu
         }
     }
     let found = search(toolbox.panel, toolbox.user, &resources, Interface::Ai, &query).await?;
-    let results: Vec<Hit> = found
-        .into_iter()
-        .flat_map(|found| {
-            let resource = found.resource;
-            found.records.into_iter().map(move |record| {
-                let details: Map<String, Value> = record
-                    .details
-                    .into_iter()
-                    .map(|(label, value)| (label, Value::String(value)))
-                    .collect();
-                Hit {
-                    resource: resource.clone(),
-                    key: record.key,
-                    title: record.title,
-                    details,
-                }
-            })
-        })
-        .collect();
+    let mut results = Vec::new();
+    for found in found {
+        let keys: Vec<String> = found.records.iter().map(|record| record.key.clone()).collect();
+        let pages = match resources
+            .iter()
+            .find(|resource| resource.identity().slug() == found.resource)
+        {
+            Some(resource) => toolbox.pages(*resource, &keys).await?,
+            None => vec![None; keys.len()],
+        };
+        for (record, url) in found.records.into_iter().zip(pages) {
+            let details = record.details.into_iter();
+            results.push(Hit {
+                resource: found.resource.clone(),
+                key: record.key,
+                title: record.title,
+                url,
+                details: details.map(|(label, value)| (label, Value::String(value))).collect(),
+            });
+        }
+    }
     Ok(Answer {
         about: "the records that the search found".to_owned(),
         value: super::payload(Output { results }),

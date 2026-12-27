@@ -133,7 +133,8 @@ func NewQueryTernaryFilter(name string) *TernaryFilter {
 // what narrow returns from the list's query for the user and the choice,
 // true for yes and false for no.
 //
-// The resource checks M and U against its own when the panel registers.
+// Either choice keeps no record for a guest. The resource checks M and U
+// against its own when the panel registers.
 func (f *TernaryFilter) QueryFunc[M any, U any](narrow func(ctx context.Context, query *model.Builder[M], user *U, value bool) (*model.Builder[M], error)) *TernaryFilter {
 	f.query = bind.ValuedQueryOf(narrow)
 
@@ -354,7 +355,7 @@ func NewRelationshipSelectFilter[R, V any](relation **R, title *V) *SelectFilter
 			return relationshipFilter{}, fmt.Errorf("the %s relationship's kind is %s, which a select filter can't keep yet: it keeps a belongs_to", found.Name, found.Kind)
 		}
 		choices := bind.Choices{Model: rows.ModelOf[R](), Title: titleColumn, Label: f.optionLabel}
-		if err := f.narrowed.CheckRelated("the filter", "the "+found.Name+" relationship's", found.Related); err != nil {
+		if err := f.narrowed.CheckRelated("the filter's", "the "+found.Name+" relationship's", found.Related); err != nil {
 			return relationshipFilter{}, err
 		}
 		if f.narrowed.IsSet() {
@@ -395,7 +396,7 @@ func (f *SelectFilter) Scope[R any](scope func(query *model.Builder[R]) *model.B
 // ctx and its user. A guest is offered none, and the filter keeps no record
 // for one.
 func (f *SelectFilter) QueryFunc[R, U any](narrow func(ctx context.Context, query *model.Builder[R], user *U) (*model.Builder[R], error)) *SelectFilter {
-	f.narrowed.Query = bind.QueryOf(narrow).ForUsersAlone[U](func(query rows.Rows) rows.Rows { return query.WhereRaw("1 = 0") })
+	f.narrowed.Query = bind.QueryOf(narrow)
 
 	return f
 }

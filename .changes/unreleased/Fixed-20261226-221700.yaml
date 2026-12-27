@@ -1,3 +1,0 @@
-kind: Fixed
-body: 'A View page marks nothing as required, such as the columns of a repeater''s table, since it takes no input.'
-time: 2026-12-26T22:17:00.000000+07:00

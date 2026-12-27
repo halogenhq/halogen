@@ -1,3 +1,4 @@
+use std::any::TypeId;
 use std::collections::BTreeMap;
 use std::fmt;
 
@@ -27,6 +28,10 @@ use crate::form::{
 use crate::model_database::is_null;
 use crate::resource::{BoxFuture, ErasedRecord};
 use crate::tenancy::ownership::owner_of;
+
+/// The condition that keeps the records of a model out of the trash of its resource in the panel, or
+/// `None` where that keeps none.
+pub type Untrashed = fn(TypeId) -> BoxFuture<'static, Option<Condition>>;
 
 /// A has-many repeater of a resource's form, or of the items of another, whose items are the
 /// related records of its relation, or a layout of the form over the one record of a relation.
@@ -94,16 +99,44 @@ impl ChildFact {
         &self,
         parent: &ErasedRecord<'_>,
         field: &HasMany,
+        untrashed: Untrashed,
         lock: bool,
     ) -> laravel::Result<Option<(ErasedRecord<'static>, Value)>> {
-        Ok(self.records.load(parent, field, lock).await?.into_iter().next())
+        Ok(self.kept(parent, field, untrashed, lock).await?.into_iter().next())
+    }
+
+    // The related records of `parent` outside the trash, each with its JSON, locked for the update when `lock`.
+    async fn kept(
+        &self,
+        parent: &ErasedRecord<'_>,
+        field: &HasMany,
+        untrashed: Untrashed,
+        lock: bool,
+    ) -> laravel::Result<Vec<(ErasedRecord<'static>, Value)>> {
+        let untrashed = untrashed(field.related_model()).await?;
+        self.records.load(parent, field, untrashed, lock).await
+    }
+
+    // Whether the related record that `parent` has is in the trash, once `load_one` found none.
+    pub(super) async fn is_in_trash(
+        &self,
+        parent: &ErasedRecord<'_>,
+        field: &HasMany,
+        untrashed: Untrashed,
+    ) -> laravel::Result<bool> {
+        Ok(untrashed(field.related_model()).await?.is_some() && self.records.any(parent).await?)
     }
 
     // `child`, a related record, as the field's item, with those of the repeaters in it and what they leave out.
-    async fn item(&self, child: &ErasedRecord<'_>, field: &HasMany) -> laravel::Result<(Value, LeftOut)> {
+    async fn item(
+        &self,
+        child: &ErasedRecord<'_>,
+        field: &HasMany,
+        untrashed: Untrashed,
+    ) -> laravel::Result<(Value, LeftOut)> {
         let mut left_out = LeftOut::default();
         let json = self.records.json(child)?;
-        let item = item_of(self, child, json, field, false, &mut left_out, "").await?;
+        let item = item_of(self, (child, json), field, untrashed, false, &mut left_out, "").await?;
         Ok((item, left_out))
     }
 
@@ -203,10 +236,17 @@ trait ChildRecords: Send + Sync {
         &'a self,
         parent: &'a ErasedRecord<'a>,
         field: &'a HasMany,
+        untrashed: Option<Condition>,
         lock: bool,
     ) -> BoxFuture<'a, Vec<(ErasedRecord<'static>, Value)>>;
 
-    fn all<'a>(&'a self, parent: &'a ErasedRecord<'a>) -> BoxFuture<'a, Vec<ErasedRecord<'static>>>;
+    fn all<'a>(
+        &'a self,
+        parent: &'a ErasedRecord<'a>,
+        untrashed: Option<Condition>,
+    ) -> BoxFuture<'a, Vec<ErasedRecord<'static>>>;
+
+    fn any<'a>(&'a self, parent: &'a ErasedRecord<'a>) -> BoxFuture<'a, bool>;
 
     // Without a `parent`, as a `#[belongs_to]` relation's record, the related model's own query creates it.
     fn create<'a>(
@@ -253,10 +293,12 @@ impl<P: Model, N: Model + Serialize> ChildRecords for ChildOf<P, N> {
         &'a self,
         parent: &'a ErasedRecord<'a>,
         field: &'a HasMany,
+        untrashed: Option<Condition>,
         lock: bool,
     ) -> BoxFuture<'a, Vec<(ErasedRecord<'static>, Value)>> {
         Box::pin(async move {
-            let records = related_records((self.relation)(parent.downcast_ref()?), field, lock).await?;
+            let related = outside((self.relation)(parent.downcast_ref()?), untrashed);
+            let records = related_records(related, field, lock).await?;
             Ok(records
                 .into_iter()
                 .map(|(record, json)| (ErasedRecord::owned(self.path, record), json))
@@ -264,14 +306,24 @@ impl<P: Model, N: Model + Serialize> ChildRecords for ChildOf<P, N> {
         })
     }
 
-    fn all<'a>(&'a self, parent: &'a ErasedRecord<'a>) -> BoxFuture<'a, Vec<ErasedRecord<'static>>> {
+    fn all<'a>(
+        &'a self,
+        parent: &'a ErasedRecord<'a>,
+        untrashed: Option<Condition>,
+    ) -> BoxFuture<'a, Vec<ErasedRecord<'static>>> {
         Box::pin(async move {
-            let records = (self.relation)(parent.downcast_ref()?).get().await?;
+            let records = outside((self.relation)(parent.downcast_ref()?), untrashed)
+                .get()
+                .await?;
             Ok(records
                 .into_iter()
                 .map(|record| ErasedRecord::owned(self.path, record))
                 .collect())
         })
+    }
+
+    fn any<'a>(&'a self, parent: &'a ErasedRecord<'a>) -> BoxFuture<'a, bool> {
+        Box::pin(async move { (self.relation)(parent.downcast_ref()?).exists().await })
     }
 
     fn create<'a>(
@@ -367,6 +419,13 @@ pub fn tenant_create<N: Model>(query: Builder<N>) -> laravel::Result<N::Create> 
     }
 }
 
+fn outside<N: Model>(query: Builder<N>, untrashed: Option<Condition>) -> Builder<N> {
+    match untrashed {
+        Some(untrashed) => query.filter(untrashed),
+        None => query,
+    }
+}
+
 // The related records that `query` finds, with their JSON, in the order of the repeater's order column, else of their
 // keys, as many as the repeater reads, locked for the update when `lock`.
 async fn related_records<N: Model + Serialize>(
@@ -412,7 +471,7 @@ impl RelatedValue for ChildFact {
     ) -> BoxFuture<'a, Option<Value>> {
         Box::pin(async move {
             match edit.form.has_many(self.name) {
-                Some(field) => Ok(Some(load_children(self, record, field, lock).await?.0)),
+                Some(field) => Ok(Some(load_children(self, record, field, edit.untrashed, lock).await?.0)),
                 None => Ok(None),
             }
         })
@@ -444,7 +503,7 @@ impl RelatedValue for ChildFact {
     fn check<'a>(
         &'a self,
         form: &'a FormSpec,
-        _: &'a dyn Writer,
+        writer: &'a dyn Writer,
         input: &'a FormInput,
         record: Option<&'a ErasedRecord<'a>>,
         _: Option<&'a Map<String, Value>>,
@@ -452,7 +511,7 @@ impl RelatedValue for ChildFact {
     ) -> BoxFuture<'a, ()> {
         Box::pin(async move {
             match self.layout(form) {
-                Some(field) => self.check_unique(form, field, input, record).await,
+                Some(field) => self.check_unique(form, field, writer, input, record).await,
                 None => Ok(()),
             }
         })
@@ -476,16 +535,17 @@ impl RelatedValue for ChildFact {
             let Some(field) = write.edit.form.has_many(self.name) else {
                 return Ok(None);
             };
+            let untrashed = write.edit.untrashed;
             let (old, before) = if write.created {
                 (Value::Null, LeftOut::default())
             } else {
-                load_children(self, write.record, field, false).await?
+                load_children(self, write.record, field, untrashed, false).await?
             };
             let checked = write.checked.map(|checked| checked.list(self.name));
             if !write_items(write.writer, self, write.record, items, field, write.created, checked).await? {
                 return Ok(None);
             }
-            let (new, after) = load_children(self, write.record, field, false).await?;
+            let (new, after) = load_children(self, write.record, field, untrashed, false).await?;
             let mut change = FieldChange {
                 field: self.name.to_owned(),
                 label: None,
@@ -516,10 +576,11 @@ impl RelatedValue for ChildFact {
             let Some(field) = write.edit.form.has_many(self.name) else {
                 return Ok(None);
             };
+            let untrashed = write.edit.untrashed;
             let (stored, (old, before)) = match write.record {
                 Some(record) => (
-                    self.load_one(record, field, false).await?,
-                    load_children(self, record, field, false).await?,
+                    self.load_one(record, field, untrashed, false).await?,
+                    load_children(self, record, field, untrashed, false).await?,
                 ),
                 None => (None, (Value::Null, LeftOut::default())),
             };
@@ -531,7 +592,7 @@ impl RelatedValue for ChildFact {
             let mut policy = write.writer.child_policy(self.path)?;
             let (related, wrote) = write_item(write.writer, self, None, item, field, &mut *policy, checked).await?;
             let change = if wrote {
-                let (new, after) = self.item(&related, field).await?;
+                let (new, after) = self.item(&related, field, untrashed).await?;
                 let mut change = FieldChange {
                     field: self.name.to_owned(),
                     label: None,
@@ -619,10 +680,11 @@ async fn load_children(
     fact: &ChildFact,
     parent: &ErasedRecord<'_>,
     field: &HasMany,
+    untrashed: Untrashed,
     lock: bool,
 ) -> laravel::Result<(Value, LeftOut)> {
     let mut left_out = LeftOut::default();
-    let items = load_items(fact, parent, field, lock, &mut left_out, "").await?;
+    let items = load_items(fact, parent, field, untrashed, lock, &mut left_out, "").await?;
     Ok((items, left_out))
 }
 
@@ -630,19 +692,20 @@ fn load_items<'a>(
     fact: &'a ChildFact,
     parent: &'a ErasedRecord<'a>,
     field: &'a HasMany,
+    untrashed: Untrashed,
     lock: bool,
     left_out: &'a mut LeftOut,
     path: &'a str,
 ) -> BoxFuture<'a, Value> {
     Box::pin(async move {
         let mut items = Vec::new();
-        for (record, json) in fact.records.load(parent, field, lock).await? {
+        for (record, json) in fact.kept(parent, field, untrashed, lock).await? {
             let path = if field.is_one() {
                 path.to_owned()
             } else {
                 format!("{path}{}/", json[field.key()])
             };
-            items.push(item_of(fact, &record, json, field, lock, left_out, &path).await?);
+            items.push(item_of(fact, (&record, json), field, untrashed, lock, left_out, &path).await?);
         }
         Ok(if field.is_one() {
             items.pop().unwrap_or_default()
@@ -654,9 +717,9 @@ fn load_items<'a>(
 
 async fn item_of(
     fact: &ChildFact,
-    record: &ErasedRecord<'_>,
-    json: Value,
+    (record, json): (&ErasedRecord<'_>, Value),
     field: &HasMany,
+    untrashed: Untrashed,
     lock: bool,
     left_out: &mut LeftOut,
     path: &str,
@@ -669,7 +732,7 @@ async fn item_of(
     for nested in &fact.nested {
         if let (Value::Object(values), Some(nested_field)) = (&mut item, field.has_many(nested.name)) {
             let path = format!("{path}{}/", nested.name);
-            let loaded = load_items(nested, record, nested_field, lock, left_out, &path).await?;
+            let loaded = load_items(nested, record, nested_field, untrashed, lock, left_out, &path).await?;
             values.insert(nested.name.to_owned(), loaded);
         }
     }
@@ -699,7 +762,7 @@ fn write_items<'a>(
         let mut stored = if created {
             Vec::new()
         } else {
-            fact.records.load(parent, field, false).await?
+            fact.kept(parent, field, writer.untrashed(), false).await?
         };
         if let Some(checked) = checked {
             Children::retain_checked(&mut stored, key, checked);
@@ -814,13 +877,17 @@ fn delete_child<'a>(
             }
         }
         let deleted = fact.records.copy(&child)?;
-        in_use(fact.records.delete(child).await).await?;
+        let written = match policy.trash(child).await {
+            Ok(Some(child)) => fact.records.delete(child).await,
+            written => written.map(drop),
+        };
+        in_use(written).await?;
         field.run_hook(ChildMoment::AfterDelete, deleted.as_any(), user).await
     })
 }
 
-// Deletes the related records of the repeater that `field` describes, which `parent` has, as the save deletes `parent`:
-// a `403` when the repeater keeps its records.
+// Deletes the related records of the repeater that `field` describes, which `parent` has outside the trash, as the save
+// deletes `parent`: a `403` when the repeater keeps its records.
 fn delete_all<'a>(
     writer: &'a dyn Writer,
     fact: &'a ChildFact,
@@ -828,7 +895,8 @@ fn delete_all<'a>(
     field: &'a HasMany,
 ) -> BoxFuture<'a, ()> {
     Box::pin(async move {
-        let children = fact.records.all(parent).await?;
+        let untrashed = writer.untrashed()(field.related_model()).await?;
+        let children = fact.records.all(parent, untrashed).await?;
         if !children.is_empty() && !field.is_deletable() {
             return Err(kept_children_error(fact.path));
         }

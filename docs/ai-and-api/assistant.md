@@ -87,7 +87,7 @@ You may name one of these providers:
 | `openai` | `OPENAI_API_KEY` | `OPENAI_MODEL`, `OPENAI_BASE_URL` | `gpt-6.2-sol` |
 | `ollama` | `OLLAMA_MODEL` | `OLLAMA_API_KEY`, `OLLAMA_URL` | None |
 
-Ollama runs a model on your own server. By default, its address is `http://localhost:11434/v1`.
+Ollama runs a model on your own server. By default, its address is `http://localhost:11434/v1`. With less than 24 GB of video memory, Ollama gives a model a context of 4,000 tokens, and the assistant's instructions and tools fill more than half of it, so set `OLLAMA_CONTEXT_LENGTH` to `64000`, or to as much as your server can hold.
 
 Until you set up a provider, the assistant doesn't appear in the panel. If you can't see why, check first that `AI_PROVIDER` is set. Without it, the assistant is off on purpose. If it is set, run `laravel halogen:doctor`, which names the setting that is missing.
 
@@ -110,7 +110,7 @@ You may name one of these providers:
 | `openai` | `OPENAI_API_KEY` | `OPENAI_MODEL`, `OPENAI_BASE_URL` | `gpt-6.2-sol` |
 | `ollama` | `OLLAMA_MODEL` | `OLLAMA_API_KEY`, `OLLAMA_URL` | None |
 
-Ollama runs a model on your own server. By default, its address is `http://localhost:11434/v1`.
+Ollama runs a model on your own server. By default, its address is `http://localhost:11434/v1`. With less than 24 GB of video memory, Ollama gives a model a context of 4,000 tokens, and the assistant's instructions and tools fill more than half of it, so set `OLLAMA_CONTEXT_LENGTH` to `64000`, or to as much as your server can hold.
 
 Until you set up a provider, the assistant doesn't appear in the panel. If you can't see why, check first that `AI_PROVIDER` is set. Without it, the assistant is off on purpose. If it is set, run `laravel halogen:doctor`, which names the setting that is missing.
 
@@ -132,7 +132,7 @@ The assistant works with these drivers:
 | `openai` | `OPENAI_API_KEY` | `gpt-6.2-sol` |
 | `openai-compatible` | An address and a model in `config/ai.php` | None |
 
-To use another model, pass its name as the second argument, as in `provider('anthropic', 'claude-haiku-5-5')`. For Ollama, add an `openai-compatible` provider with the address `http://localhost:11434/v1`.
+To use another model, pass its name as the second argument, as in `provider('anthropic', 'claude-haiku-5-5')`. For Ollama, add an `openai-compatible` provider with the address `http://localhost:11434/v1`. With less than 24 GB of video memory, Ollama gives a model a context of 4,000 tokens, and the assistant's instructions and tools fill more than half of it, so set `OLLAMA_CONTEXT_LENGTH` to `64000`, or to as much as your server can hold.
 
 Until the provider has a key, the assistant doesn't appear in the panel. If you can't see why, run `php artisan halogen:doctor`, which names what is missing. If `config/ai.php` doesn't have the provider, or if the provider has another driver of Laravel's, such as `gemini`, the panel's [test](../testing/index.md#starting-the-panel) fails, and the panel shows an error while `APP_DEBUG` is on.
 

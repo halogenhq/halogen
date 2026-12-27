@@ -19,7 +19,19 @@ use Illuminate\Database\Eloquent\Builder;
 /** @extends \Halogen\Resource<Post> */
 final class PostResource extends Resource
 {
+    public static bool $hasPages = true;
+
     protected string $model = Post::class;
+
+    public function hasEditPage(): bool
+    {
+        return self::$hasPages;
+    }
+
+    public function hasViewPage(): bool
+    {
+        return self::$hasPages;
+    }
 
     public function query(Builder $query): Builder
     {

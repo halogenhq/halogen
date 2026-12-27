@@ -56,13 +56,24 @@ func roster() *halogen.Resource[models.User, models.User] {
 		Form(func(u *models.User) *form.Form {
 			return form.New(form.NewTextInput(&u.Name).Required().MaxLength(255).Unique())
 		}).
-		Table(func(u *models.User) *table.Table { return table.New(table.NewTextColumn(&u.Name).Searchable()) })
+		Table(func(u *models.User) *table.Table {
+			return table.New(table.NewTextColumn(&u.Name).Searchable(), table.NewCountTextColumn(&u.Posts).Sortable())
+		})
+}
+
+func titlePosts() *halogen.Resource[models.Post, models.User] {
+	anyPost := func(*models.Post) auth.Ability[models.User] { return anyone() }
+
+	return halogen.For[models.User]().NewResource[models.Post]().WithoutCreatePage().
+		TenantOwnershipRelationship(func(p *models.Post) *int64 { return &p.PublicationID }).
+		Policy(halogen.Policy[models.Post, models.User]{ViewAny: anyone, Create: anyone, Update: anyPost, Delete: anyPost}).
+		Table(func(p *models.Post) *table.Table { return table.New(table.NewTextColumn(&p.Title)) })
 }
 
 func rosterDesk() *halogen.Panel[models.User] {
 	return halogen.NewPanel("press", policies.ViewPanel).Renderer(react.New()).
 		Tenant[models.Publication]().
-		Resources(roster())
+		Resources(roster(), titlePosts())
 }
 
 func TestANameIsUniqueWithinTheTitleThatTheJoinTableLinks(t *testing.T) {
@@ -95,6 +106,25 @@ func TestAWriterWhomAServicePutsOnTheTitleIsOnItOnce(t *testing.T) {
 	}
 	if len(writer.Publications) != 1 || writer.Publications[0].Slug != "forge" {
 		t.Errorf("the writer is on the titles %v", writer.Publications)
+	}
+}
+
+func TestAWriterOfTwoTitlesCountsThePostsOfTheOpenOne(t *testing.T) {
+	client := tests.New(t, withPanel(rosterDesk()))
+	ctx := client.Context()
+	editor := tests.Staff(t, ctx, models.RoleEditor)
+	admin := tests.As(t, client, models.RoleAdmin)
+	for _, slug := range []string{"forge", "anvil"} {
+		publication := title(t, ctx, slug)
+		written, err := model.Query[models.Post]().WhereEq("publication_id", publication.ID).WhereEq("user_id", editor.ID).Count(ctx)
+		if err != nil || written == 0 {
+			t.Fatalf("the editor wrote %d posts of %s, %v", written, slug, err)
+		}
+		for _, row := range admin.Get("/press/" + slug + "/roster?sort=-posts_count").AssertOK().Prop[[]map[string]any]("records.data") {
+			if row["id"] == float64(editor.ID) && row["posts_count"] != float64(written) {
+				t.Errorf("%s counts %v posts of the editor, not %d", slug, row["posts_count"], written)
+			}
+		}
 	}
 }
 

@@ -10,6 +10,7 @@ use Illuminate\Cache\RateLimiter;
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
+use Normalizer;
 use Symfony\Component\HttpFoundation\IpUtils;
 
 /** @internal */
@@ -24,10 +25,23 @@ final readonly class AccountThrottle
         return IpUtils::anonymize($request->ip() ?? '::', 0);
     }
 
-    /** A database's collation takes `É` for `e`. */
+    /**
+     * A database's collation takes `É` for `e`, and passes over the characters that don't show. A letter without an
+     * ASCII form stays, so that the logins of other scripts keep limits of their own.
+     */
     public static function login(string $login): string
     {
-        return Str::lower(Str::transliterate(trim($login)));
+        $login = mb_scrub($login);
+        $spelled = Normalizer::normalize($login, Normalizer::FORM_KD);
+        $letters = (string) preg_replace('/[\p{M}\p{C}]+/u', '', is_string($spelled) ? $spelled : $login);
+
+        return Str::lower(trim((string) preg_replace_callback('/[^\x00-\x7F]/u', self::ascii(...), $letters)));
+    }
+
+    /** @param array<string> $letter */
+    private static function ascii(array $letter): string
+    {
+        return Str::ascii($letter[0]) ?: $letter[0];
     }
 
     /**

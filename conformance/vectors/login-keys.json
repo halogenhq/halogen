@@ -1,0 +1,78 @@
+{
+    "description": "What a throttle counts a login by. Each of `spellings` counts as its `login`: another case, accents, the compatibility forms of a letter and the characters that don't show, with the spaces around it left out. No two of `apart` count alike, nor as an empty login. The key itself is each backend's own.",
+    "same": [
+        {
+            "login": "ana@example.com",
+            "spellings": [
+                " Ana@Example.com ",
+                "ána@example.com",
+                "a\u0301na@example.com",
+                "a\u0301\u0301\u20ddna@example.com",
+                "a\u064ena@example.com",
+                "a\u0903na@example.com",
+                "a\u200bna@example.com",
+                "\ufeffa\u200d\u2060na@example.com",
+                "a\u00ad\ufe0f\udb40\udd00na@example.com",
+                "a\udb40\udc61na@example.com",
+                "a\u0001\u0080na@example.com",
+                "ana@example.com \u200b",
+                "ａｎａ＠ｅｘａｍｐｌｅ．ｃｏｍ",
+                "ⓐ𝐧𝖆@example.com"
+            ]
+        },
+        {
+            "login": "李伟",
+            "spellings": [
+                "李\u200b伟",
+                "李\u0301伟"
+            ]
+        },
+        {
+            "login": "ヒロ",
+            "spellings": [
+                "ﾋﾛ"
+            ]
+        },
+        {
+            "login": "김민준",
+            "spellings": [
+                "\u1100\u1175\u11b7\u1106\u1175\u11ab\u110c\u116e\u11ab"
+            ]
+        },
+        {
+            "login": "артем",
+            "spellings": [
+                "Артём",
+                "арте\u0308м"
+            ]
+        },
+        {
+            "login": "đạt",
+            "spellings": [
+                "ĐẠT",
+                "đa\u0323t",
+                "dat"
+            ]
+        }
+    ],
+    "apart": [
+        "ana",
+        "李伟",
+        "王芳",
+        "ひろ",
+        "さくら",
+        "김민준",
+        "이서연",
+        "र\u093eम",
+        "ग\u0940त\u093e",
+        "สมชาย",
+        "มาล\u0e35",
+        "محمد",
+        "فاطمة",
+        "דוד",
+        "שרה",
+        "አበበ",
+        "გიორგი",
+        "🍣"
+    ]
+}

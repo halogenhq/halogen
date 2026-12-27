@@ -1,6 +1,6 @@
 # P78: Halogen for Laravel PHP
 
-- **Status:** in progress. PHP came out in 0.7.0 on 2026-12-25: the package, its docs, and The Forge and Shop in PHP. No builder is on the known-missing list. The Permissions plugin has no place in the PHP Forge yet (T78.45). Also left is what T78.1, T78.40 and T78.42 name.
+- **Status:** in progress. PHP came out in 0.7.0 on 2026-12-25: the package, its docs, and The Forge and Shop in PHP. No builder is on the known-missing list. Left is what T78.1, T78.40 and T78.42 name.
 - **Effort:** about 178 lane-days (estimate): PH0 8, PH1 16, PH2 14, PH3 12, PH4 14, PH5 13, PH6 13, PH7 13, PH8 12, PH9 12, PH10 14, PH11 12, PH12 18, PH13 4, PH14 3. P70 estimates 203 for the same scope in Go. PHP saves where Laravel PHP has the facility (Precognition, session blocking, maintenance mode, Passport, Socialite, the AI SDK, MCP, Spatie's packages) and pays for its declarations' checks (T78.3) and its per-request boot (T78.27).
 - **Source:** D85, D86 and D62; `roadmap/research/php-2026-12-21.md`; P69's suites; P70's spec, whose notes record each place where a port departs from Rust; the spec of each Rust phase that a wave ports; Laravel PHP's docs (`https://laravel.com/php/docs/<page>/full.md`) and the source in `vendor/` at the versions that `php/composer.json` resolves.
 - **Milestone:** Halogen for Laravel PHP
@@ -292,7 +292,7 @@ Libraries outside Laravel, chosen on evidence by the wave that needs them: `leag
 | T78.42 | **The later waves' server work:** what P72 to P77 and the competitor gaps' tasks added on the server, ported as G10 ported W to Z. With them, what the docs of T78.24 found and no other task names: widgets and tables on a custom page, custom filters, a value kept in another table, `stripCharacters()` on tags, the test kit's helpers for exports, imports and a format of one's own, `Form::disabledWhen()`, a hidden top bar, a change of several lists at once, the list of the abilities that a panel checks, and a resource or an action outside the panel's transactions. See the notes below. | `php/src/**` | done |
 | T78.43 | **The Forge whole and the browser suite.** Every row of the coverage map placed in PHP, and the browser suite with `HALOGEN_LANGUAGE=php`. | `php/examples/demo/**`, `conformance/browser/forge.ts`, `.github/workflows/browser.yml` | done but for what the notes leave to other tasks |
 | T78.44 | **The last pages:** getting started, the tutorial over PHP Shop, the reference, the prologue, custom elements and coming from Filament. See the notes below. | `docs/**`'s PHP text, `php/examples/shop/**` | done |
-| T78.45 | **The official plugins (P66).** See the notes below. | each plugin's `php/`, `php/examples/demo` | in progress: the Permissions plugin has no place in the PHP Forge yet |
+| T78.45 | **The official plugins (P66).** See the notes below. | each plugin's `php/`, `php/examples/demo` | done |
 | T78.46 | **The development server (P57)** on `laravel/mcp`'s `Mcp::local`, with the tools, inputs and outputs of `conformance/dev-mcp/server.json`, and the Boost skill. | `php/src/DevMcp/**`, `php/resources/boost/**` | done |
 | T78.47 | **PH11's pages.** | `docs/**`'s PHP text, `php/src/Testing/Fake*`, `php/stubs/package/compatibility.yml.stub`, `php/examples/shop/app/Admin/Plugins` | done, see the notes |
 | T78.48 | **AI access (P54).** See the notes below. | `php/src/Ai/**` | done |
@@ -911,8 +911,8 @@ Libraries outside Laravel, chosen on evidence by the wave that needs them: `leag
 **T78.45 notes**
 - **Each plugin** gains its PHP package over Spatie's own: Health, Media library, Roles and permissions, Settings (`laravel-settings`), Translatable, Backup and Tags.
 - **Operations** reads failed jobs and batches through Laravel's queue APIs. It has no workflow runs in PHP, recorded in its cases.
-- **The Forge in PHP** takes the plugins where the coverage map places them, on the same seed. Composer installs them from their paths.
-- **Left:** the Permissions plugin has no place in the PHP Forge yet. `lists/lens`, `mcp/tools-run-under-a-title`, `pages/sidebar-order`, `resources/access` and `roles.spec.ts` need it.
+- **The Forge in PHP** takes each plugin where the coverage map places it, on the same seed. Composer installs them from their paths.
+- **A role's names** are PHP's: `Gate::view_activity` where Rust has `AdminPolicy::view_activity`. `resources/access` records them.
 - **The sidebar's order** is the rule of the others: the resources outside a cluster, then each page and each cluster where the panel added its first member. `Panel` keeps the order of both lists.
 - **The plugins' first releases with PHP** came out on 2026-12-26.
 

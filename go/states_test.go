@@ -5,6 +5,7 @@ import (
 	"encoding/json/jsontext"
 	"encoding/json/v2"
 	"errors"
+	"maps"
 	"net/http"
 	"testing"
 
@@ -112,6 +113,44 @@ func TestALiveFieldOfABlockRunsOverItsItemByItsPath(t *testing.T) {
 		_, err := updateState(t.Context(), []bind.Input{sections}, schema.OperationCreate, field, state)
 		if status, ok := errors.AsType[*web.Error](err); !ok || status.Status != http.StatusNotFound {
 			t.Errorf("%s answers %v, not a 404", field, err)
+		}
+	}
+}
+
+func TestAHookAnswersNoFieldOfAnItemThatTheUserMayNotSee(t *testing.T) {
+	set := func(state map[string]jsontext.Value) func(context.Context, schema.Operation, map[string]jsontext.Value) (schema.FormStatePatch, error) {
+		return func(context.Context, schema.Operation, map[string]jsontext.Value) (schema.FormStatePatch, error) {
+			return schema.FormStatePatch{State: maps.Clone(state), Fields: map[string]schema.FieldPatch{"cost": {Hidden: new(true)}}}, nil
+		}
+	}
+	inputs := []bind.Input{
+		{Field: bind.Field{Column: "title"}, StateUpdated: set(map[string]jsontext.Value{
+			"items": jsontext.Value(`[{"price":10,"cost":5}]`), "cost": jsontext.Value(`5`),
+		})},
+		{Field: bind.Field{Column: "cost"}, VisibleFor: deny, ReadOnlyOn: []schema.Operation{schema.OperationCreate}},
+		{Field: bind.Field{Column: "items"}, Items: &bind.Items{Kinds: []bind.ItemKind{{Inputs: []bind.Input{
+			{Field: bind.Field{Column: "product"}, StateUpdated: set(map[string]jsontext.Value{
+				"price": jsontext.Value(`10`), "cost": jsontext.Value(`5`),
+			})},
+			{Field: bind.Field{Column: "price"}},
+			{Field: bind.Field{Column: "cost"}, VisibleFor: deny},
+		}}}}},
+	}
+	state := map[string]jsontext.Value{"items": jsontext.Value(`[{"product":1}]`)}
+	for field, want := range map[string]string{
+		"title":           `{"state":{"items":[{"price":10}]}}`,
+		"items.0.product": `{"state":{"items.0.price":10}}`,
+	} {
+		patch, err := updateState(t.Context(), inputs, schema.OperationCreate, field, state)
+		if err != nil {
+			t.Fatal(err)
+		}
+		got, err := json.Marshal(patch, json.Deterministic(true))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if string(got) != want {
+			t.Errorf("the patch of %s is %s, not %s", field, got, want)
 		}
 	}
 }

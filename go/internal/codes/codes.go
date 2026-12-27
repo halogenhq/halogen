@@ -26,8 +26,10 @@ type lists struct {
 	// LongerLanguages is the languages of three letters, the last two of each
 	// under its first, with a space between two languages.
 	LongerLanguages map[string]string `json:"longerLanguages"`
-	TimeZones       []string          `json:"timeZones"`
-	TimeZoneLinks   []string          `json:"timeZoneLinks"`
+	// MinorUnits is the digits of each currency's minor unit that aren't two.
+	MinorUnits    map[string]int `json:"minorUnits"`
+	TimeZones     []string       `json:"timeZones"`
+	TimeZoneLinks []string       `json:"timeZoneLinks"`
 }
 
 var standard = sync.OnceValue(func() lists {
@@ -45,6 +47,16 @@ var standard = sync.OnceValue(func() lists {
 
 	return all
 })
+
+// MinorUnits returns the digits of the minor unit that ISO 4217 gives
+// currency: 2 for USD, 0 for JPY.
+func MinorUnits(currency string) int {
+	if digits, ok := standard().MinorUnits[currency]; ok {
+		return digits
+	}
+
+	return 2
+}
 
 // Options is the codes of a standard that a select offers: all of them, or
 // those that the host names.

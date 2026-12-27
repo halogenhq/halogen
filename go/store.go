@@ -372,7 +372,7 @@ func (s *recordStore) createRecord(ctx context.Context, r *resource, w write) (_
 		return nil, err
 	}
 
-	return record, dispatchWrite(withWritten(ctx, record), RecordCreated{Panel: panelOf(ctx), Resource: r.labels.Slug, Key: key, Title: title, Actor: auth.ID(ctx), Changes: changes})
+	return record, dispatchWrite(withWritten(r.logged(ctx), record), RecordCreated{Panel: panelOf(ctx), Resource: r.labels.Slug, Key: key, Title: title, Actor: auth.ID(ctx), Changes: changes})
 }
 
 // A store without versions is compared by a hash of the record as the edit page shows it.
@@ -459,7 +459,7 @@ func (s *recordStore) updateRecord(ctx context.Context, r *resource, stored any,
 		return err
 	}
 
-	return dispatchWrite(withWritten(ctx, stored), RecordUpdated{Panel: panelOf(ctx), Resource: r.labels.Slug, Key: key, Title: title, Actor: auth.ID(ctx), Changes: changes})
+	return dispatchWrite(withWritten(r.logged(ctx), stored), RecordUpdated{Panel: panelOf(ctx), Resource: r.labels.Slug, Key: key, Title: title, Actor: auth.ID(ctx), Changes: changes})
 }
 
 func (r *resource) checkStoredVersion(ctx context.Context, stored any, sent string) error {

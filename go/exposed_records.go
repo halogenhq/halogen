@@ -15,6 +15,7 @@ import (
 	"go.laravel.com/auth"
 	"go.laravel.com/crypt"
 	"go.laravel.com/date"
+	"go.laravel.com/db"
 	"go.laravel.com/web"
 
 	"halogenhq.dev/halogen/internal/bind"
@@ -23,14 +24,16 @@ import (
 
 // listPage answers the page of the list that query asks for, or that cursor goes on with, each record as the list shows it
 // or as the exposure's representation builds it. A model reads a value best beside its label, where code compares it alone.
-func (e exposed) listPage(r *web.Request, query url.Values, cursor *string, summaries bool) (*RecordList, error) {
+// It answers each one's model beside it, nil for a row of a store that has none, and counts every record that matches, as
+// far as the list's limit or else mostCounted, however the list pages.
+func (e exposed) listPage(r *web.Request, query url.Values, cursor *string, summaries bool) (*RecordList, []any, error) {
 	if cursor != nil {
 		if len(query) > 0 {
-			return nil, invalidAt("cursor", "A cursor reads on the list it came from: send it alone.")
+			return nil, nil, invalidAt("cursor", "A cursor reads on the list it came from: send it alone.")
 		}
 		var err error
 		if query, err = e.readCursor(r, *cursor); err != nil {
-			return nil, err
+			return nil, nil, err
 		}
 	}
 	reads := maps.Clone(query)
@@ -40,41 +43,47 @@ func (e exposed) listPage(r *web.Request, query url.Values, cursor *string, summ
 	request := e.within(listRequest(r, reads))
 	listed, err := e.list(request)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	answer := &RecordList{Records: []ListedRecord{}, Groups: listed.page.Groups, Summaries: listed.page.Summaries}
 	list, _ := e.listFor(reads)
 	if err := answer.count(listed.page.Page, list.resource.resolved.list.CountLimit); err != nil {
-		return nil, err
+		return nil, nil, err
+	}
+	if answer.Count == nil && !list.resource.isStored() {
+		if answer.Count, answer.IsCountCapped, err = list.resource.countMatching(request, listed.query); err != nil {
+			return nil, nil, err
+		}
 	}
 	following, ok, err := followingPage(listed.page.Page, query)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	if ok {
 		if answer.Next, err = e.cursor(r, following); err != nil {
-			return nil, err
+			return nil, nil, err
 		}
 	}
 	declared, err := list.resource.declaredFor(request)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	var labels valueLabels
 	if e.at == bind.InterfaceAI {
 		if labels, err = labelsIn(declared.Table.Columns, "labels"); err != nil {
-			return nil, err
+			return nil, nil, err
 		}
 	}
 	represents := e.exposure().Represent != nil
 	var represented []schema.ResourceRecord
 	if represents {
 		if represented, err = e.representedRows(request, listed.records); err != nil {
-			return nil, err
+			return nil, nil, err
 		}
 	}
 	versioned := !e.resource.withoutVersionCheck &&
 		(hasEditableCells(declared.Table) || slices.ContainsFunc(bind.Actions(e.pages().placed(placeToolbar)), requiresVersion))
+	var models []any
 	for i, row := range listed.rows {
 		key, _ := textIn(row[e.resource.resolved.routeKey])
 		record := ListedRecord{Key: key, Title: e.rowTitle(row), Attributes: row}
@@ -86,18 +95,44 @@ func (e exposed) listPage(r *web.Request, query url.Values, cursor *string, summ
 		record.Attributes = e.shaped(record.Attributes)
 		if e.at == bind.InterfaceAI {
 			if record.Attributes, err = labels.attributes(record.Attributes); err != nil {
-				return nil, err
+				return nil, nil, err
 			}
 		}
 		if versioned && i < len(listed.records) && listed.records[i] != nil {
 			if record.Version, err = e.resource.formVersion(request, listed.records[i]); err != nil {
-				return nil, err
+				return nil, nil, err
 			}
 		}
 		answer.Records = append(answer.Records, record)
+		var model any
+		if i < len(listed.records) {
+			model = listed.records[i]
+		}
+		models = append(models, model)
 	}
 
-	return answer, nil
+	return answer, models, nil
+}
+
+// The most records that a program's list counts where its own pages count none.
+const mostCounted = 10_000
+
+// countMatching counts the records of the list that query asks for, and tells whether more match than it counts.
+func (r *resource) countMatching(ctx context.Context, query schema.TableQuery) (*int64, bool, error) {
+	matching, err := r.matching(ctx, query)
+	if err != nil {
+		return nil, false, err
+	}
+	limit := mostCounted
+	if own := r.resolved.list.CountLimit; own > 0 {
+		limit = min(own, limit)
+	}
+	counts, err := bind.Counts(ctx, []*db.Query{matching.Reorder().Select(bind.TableOf(r.model.Type()) + "." + r.resolved.keyColumn)}, limit)
+	if err != nil {
+		return nil, false, err
+	}
+
+	return new(min(counts[0], int64(limit))), counts[0] > int64(limit), nil
 }
 
 // count reads how many records match. Past its limit, the count tells only that more match than the limit (D42), and a

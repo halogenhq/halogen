@@ -209,6 +209,9 @@ func (t *Table) bindExpansion(probe *bind.Probe, table *bind.Table) error {
 	if err != nil {
 		return fmt.Errorf("the table's expansion: %w", err)
 	}
+	if err := expansion.ConditionProblem("the table's expansion"); err != nil {
+		return err
+	}
 	for _, entry := range expansion.Entries {
 		if entry.OpensFiles {
 			return fmt.Errorf("the table's expansion opens the files of its %s entry: open them on the View page", entry.Name)

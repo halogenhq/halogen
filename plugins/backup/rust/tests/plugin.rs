@@ -20,6 +20,7 @@ use halogen_backup::{
     BackUpNow, Backup, BackupResource, BackupUser, CheckUser, DestinationCards, DownloadArchive, LastRun,
 };
 use halogen_react::React;
+use hmac::{Hmac, KeyInit, Mac};
 use laravel::Application;
 use laravel::auth::Authenticatable;
 use laravel::axum::body::Body;
@@ -36,6 +37,7 @@ use laravel::testing::prelude::*;
 use laravel::time::{Timestamp, ToSpan};
 use laravel::{cache, event, notification, queue};
 use serde::Serialize;
+use sha2::Sha256;
 use spatie_package_tools::Package;
 use tokio::sync::Mutex;
 
@@ -127,6 +129,7 @@ fn builder<U: BackupUser>(panel: Panel<U>) -> ApplicationBuilder {
     archive(&root, OLD, 1024);
     archive(&root, NEW, 1 << 40);
     let app = plugin_app(env!("CARGO_MANIFEST_DIR"), panel)
+        .with_env("APP_KEY", APP_KEY)
         .with_migrations(migrations())
         .with_config(move |config, _| {
             config
@@ -284,11 +287,13 @@ fn eve() -> Member {
     Member::new(3, "Eve")
 }
 
+const APP_KEY: &str = "base64:aGFsb2dlbi1iYWNrdXAtdGVzdC1rZXktMzItYnl0ZXM=";
+
+/// The ID of the archive `name` of the disk `backups`.
 fn key(name: &str) -> String {
-    format!("backups:shop/{name}")
-        .bytes()
-        .map(|byte| format!("{byte:02x}"))
-        .collect()
+    let mut mac = Hmac::<Sha256>::new_from_slice(APP_KEY.as_bytes()).unwrap();
+    mac.update(format!("backups:shop/{name}").as_bytes());
+    hex::encode(mac.finalize().into_bytes())
 }
 
 async fn assert_last_run(app: &Application, description: &str) {

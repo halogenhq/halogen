@@ -18,6 +18,7 @@ use crate::http::middleware::request_user;
 use crate::page::{AnyPage, Page, PanelPage, Registered};
 use crate::plugin::{AssetModule, Stylesheet};
 use crate::records::{ResourceError, UserRecords};
+use crate::resource::engine::managers::RelatedResource;
 use crate::resource::engine::writes::EditForm;
 use crate::resource::{Resource, ResourceIdentity};
 use crate::theme::Preset;
@@ -613,6 +614,7 @@ impl<U: PanelUser> AnyPanel<U> {
         nested: &Arc<dyn Resource<U>>,
         owner: crate::ErasedRecord<'static>,
     ) -> laravel::Result<Arc<dyn Resource<U>>> {
+        let owner = crate::resource::outside_trash(parent, owner)?;
         let path = format!("{}/{}", parent.identity().slug(), crate::resource::key_segment(key));
         crate::resource::bind_parent(
             nested.identity().slug(),
@@ -640,6 +642,14 @@ impl<U: PanelUser> AnyPanel<U> {
 
     pub(crate) fn parent_of(&self, nested: &dyn Resource<U>) -> Option<&Arc<dyn Resource<U>>> {
         self.unnested_resource_of(nested.identity().parent_model()?)
+    }
+
+    pub(crate) fn managed_resource_of(&self, model: TypeId) -> Option<RelatedResource<'_, U>> {
+        let resource = &**self.resource_of(model)?;
+        Some(RelatedResource {
+            resource,
+            parent: self.parent_of(resource).map(|parent| &**parent),
+        })
     }
 
     // Its URLs name no parent record.

@@ -7,8 +7,10 @@ namespace Halogen\Ai\Tools;
 use Halogen\Action\ResourceAction;
 use Halogen\Ai\Program;
 use Halogen\Records\Exposed;
+use Halogen\Records\InsufficientScope;
 use Halogen\Screens\ScreenReader;
 use Illuminate\Contracts\Container\Container;
+use Throwable;
 
 /**
  * The panel's tools for AI, each a door into the panel's own reads, writes and actions for the user of the program.
@@ -57,7 +59,47 @@ final readonly class Toolbox
     /** @param array<mixed> $sent */
     public function call(Tool $tool, array $sent, Approval $approval): ToolReply
     {
-        $asked = Arguments::of($tool, $sent);
+        try {
+            return $this->answer($tool, Arguments::of($tool, $sent), $approval);
+        } catch (Throwable $failure) {
+            throw $this->advised($tool, $sent, $failure);
+        }
+    }
+
+    /**
+     * An error with what the model corrects the call by, from the tools that the program is offered alone.
+     *
+     * @param  array<mixed>  $sent
+     */
+    private function advised(Tool $tool, array $sent, Throwable $failure): Throwable
+    {
+        $error = $failure instanceof InsufficientScope ? null : ToolError::of($failure);
+        $slug = $sent['resource'] ?? null;
+        if ($error === null || ! is_string($slug)) {
+            return $failure;
+        }
+        $at = $this->resource($slug);
+        $tools = $at === null ? [] : $this->reach->tools($at);
+        if ($error->error === 'not_found' && ! in_array($tool, $tools, true)) {
+            $open = array_keys(array_filter($this->reach->resources(), fn (Exposed $one): bool => in_array($tool, $this->reach->tools($one), true)));
+
+            return $open === [] ? $failure : $error->saying(" {$tool->value} takes `".implode('`, `', $open).'`.');
+        }
+        if ($error->error === 'not_found' && ! $failure instanceof ToolError) {
+            $finds = array_filter([
+                in_array(Tool::SearchRecords, $tools, true) ? 'search-records finds a record by its words' : null,
+                in_array(Tool::ListRecords, $tools, true) ? "list-records lists those of `{$slug}`" : null,
+            ]);
+
+            return $finds === [] ? $failure : $error->saying(' '.implode(', and ', $finds).'.');
+        }
+        $isOfSchema = is_array($error->details['fields'] ?? null) && array_diff(array_keys($error->details['fields']), ['cursor', 'version']) !== [];
+
+        return $isOfSchema && in_array(Tool::DescribeResources, $tools, true) ? $error->saying(" describe-resources says what `{$slug}` takes.") : $failure;
+    }
+
+    private function answer(Tool $tool, Arguments $asked, Approval $approval): ToolReply
+    {
         $with = ['reach' => $this->reach, 'seals' => $this->seals];
 
         return match ($tool) {

@@ -192,6 +192,28 @@ export function runTable({ mount }: TableOptions): void {
                 expect(screen.queryByRole('link', { name: 'Async traits' })).toBeNull();
             });
 
+            it("show their related resource's infolist in the View of a relation manager", async () => {
+                answers(() => ({
+                    resource: {
+                        ...posts,
+                        infolist: {
+                            columns: { default: 1 },
+                            components: [{ component: 'TextEntry', name: 'body', label: 'Article' }],
+                        },
+                    },
+                    record: { id: 2, title: 'Async traits', body: 'The whole draft' },
+                    entryUrls: {},
+                }));
+                const recordActions = [{ ...edit, name: 'view', label: 'View' }];
+                const headerActions = [{ type: 'action', name: 'create', label: 'New', isBuiltin: true }];
+                const resource = { ...posts, table: { ...posts.table, recordActions, headerActions } };
+                await scene.show({ resource: resource as unknown as Resource, records, props: {} });
+                await click(within(await row('Async traits')).getByText('draft'));
+                const dialog = await get('dialog', 'View Async traits');
+                await find({ text: 'The whole draft' });
+                expect(within(dialog).queryByRole('textbox')).toBeNull();
+            });
+
             it("run a column's action from its value, which holds no link", async () => {
                 const approve = { type: 'action', name: 'approve', label: 'Approve', requiresConfirmation: false };
                 await show(

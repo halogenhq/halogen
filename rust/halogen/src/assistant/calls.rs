@@ -14,6 +14,7 @@ use crate::ai::{Grant, Scope};
 use crate::events::{AuthorizationDenied, Origin, dispatch_security};
 use crate::icon_nodes;
 use crate::macro_support::pinned;
+use crate::offered;
 use crate::panel::AnyPanel;
 use laravel::time::ToSpan;
 
@@ -102,11 +103,12 @@ impl<U: PanelUser> Calls<'_, U> {
                 parameters: Value::Object(definition.input),
             })
             .collect();
-        let (name, description, parameters) = crate::screens::show::definition();
+        let assistant = self.panel.ai.assistant.as_ref();
+        let widgets = assistant.map(|assistant| assistant.widget_names()).unwrap_or_default();
         definitions.push(ToolDefinition::Function {
-            name: name.to_owned(),
-            description: description.to_owned(),
-            parameters,
+            name: crate::screens::show::NAME.to_owned(),
+            description: crate::screens::show::DESCRIPTION.to_owned(),
+            parameters: crate::screens::show::parameters(&widgets),
         });
         if !self.shared.is_empty() {
             definitions.push(ToolDefinition::Function {
@@ -146,6 +148,12 @@ impl<U: PanelUser> Calls<'_, U> {
             });
         }
         Ok(definitions)
+    }
+
+    /// Whether one of the tools changes something.
+    pub(crate) async fn writes(&self) -> laravel::Result<bool> {
+        let offered = self.toolbox().definitions().await?;
+        Ok(self.form().is_some() || offered.iter().any(|offered| offered.tool.writes()))
     }
 
     /// The resources that the user reaches, one line each, for the instructions.
@@ -255,21 +263,29 @@ impl<U: PanelUser> Calls<'_, U> {
             };
         }
         let Some(tool) = Tool::named(&call.name) else {
+            let offered = self.definitions().await.unwrap_or_else(|error| {
+                laravel::report(error);
+                Vec::new()
+            });
+            let tools = offered::names(
+                "tools",
+                offered.iter().map(|ToolDefinition::Function { name, .. }| name),
+            );
             return self.refused(
                 call,
-                ToolError::new("not_found", format!("No tool `{}` is open to you.", call.name)),
+                ToolError::new("not_found", format!("No tool `{}` is open to you.{tools}", call.name)),
             );
         };
         let answered = Answered(given);
         let toolbox = self.toolbox();
         match pinned(|| toolbox.call(tool, arguments.clone(), &answered)).await {
             Ok(Reply::Answer(answer) | Reply::Queued { answer, .. }) => {
-                let records = self.records(&answer).await;
+                let records = self.records(&answer);
                 let summary = self.summary(tool, &arguments, &answer, records.len());
                 self.ran(call, answer.value, summary, records, None, None)
             }
             Ok(Reply::Ran { answer, toast, undo }) => {
-                let records = self.records(&answer).await;
+                let records = self.records(&answer);
                 let summary = self.summary(tool, &arguments, &answer, records.len());
                 self.ran(call, answer.value, summary, records, Some(toast), undo)
             }
@@ -409,44 +425,25 @@ impl<U: PanelUser> Calls<'_, U> {
     }
 
     // The records that an answer names, up to ten, with the page of each that the user may open.
-    async fn records(&self, answer: &Answer) -> Vec<ProposalRecord> {
+    fn records(&self, answer: &Answer) -> Vec<ProposalRecord> {
         let value = &answer.value;
-        let resource = value.get("resource").and_then(Value::as_str);
-        let named: Vec<(Option<&str>, &Value)> = match (value.get("records"), value.get("results")) {
-            (Some(Value::Array(records)), _) => records.iter().map(|record| (resource, record)).collect(),
-            (_, Some(Value::Array(results))) => results
-                .iter()
-                .map(|hit| (hit.get("resource").and_then(Value::as_str), hit))
-                .collect(),
-            _ => match value.get("outcomes") {
-                Some(Value::Array(outcomes)) => outcomes.iter().map(|outcome| (resource, outcome)).collect(),
-                _ if value.get("key").is_some() => vec![(resource, value)],
-                _ => Vec::new(),
-            },
-        };
-        let mut records = Vec::new();
-        for (resource, record) in named.into_iter().take(crate::ai::tools::PROPOSED_RECORDS) {
-            let Some(key) = record.get("key").map(key_text) else {
-                continue;
-            };
-            let title = record
-                .get("title")
-                .and_then(Value::as_str)
-                .map_or_else(|| key.clone(), str::to_owned);
-            let url = match resource {
-                Some(slug) => self.toolbox().record_link(slug, &key).await.unwrap_or_else(|error| {
-                    laravel::report(error);
-                    None
-                }),
-                None => None,
-            };
-            records.push(ProposalRecord {
-                title,
-                url,
-                ..ProposalRecord::default()
-            });
-        }
-        records
+        let listed = ["records", "results", "outcomes"]
+            .iter()
+            .find_map(|name| value.get(name)?.as_array());
+        let named = listed.map_or_else(|| std::slice::from_ref(value), Vec::as_slice);
+        let text = |record: &Value, name: &str| record.get(name).and_then(Value::as_str).map(str::to_owned);
+        named
+            .iter()
+            .take(crate::ai::tools::PROPOSED_RECORDS)
+            .filter_map(|record| {
+                let key = record.get("key").map(key_text)?;
+                Some(ProposalRecord {
+                    title: text(record, "title").unwrap_or(key),
+                    url: text(record, "url"),
+                    ..ProposalRecord::default()
+                })
+            })
+            .collect()
     }
 
     // A line on what a call read or did.

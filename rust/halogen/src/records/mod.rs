@@ -32,8 +32,7 @@ use serde_json::{Map, Value};
 
 pub use self::error::{ResourceError, StaleRecord};
 pub use self::query::ListQuery;
-pub(crate) use self::query::page_size;
-use self::query::table_query;
+use self::query::{is_blank, refuse_value, table_query};
 pub use self::schema::{ActionTarget, ExposedAction, ExposedField, ExposedSchema};
 pub(crate) use self::schema::{DescribedRecords, ExposedActions, exposed_schema};
 use self::shape::{
@@ -49,6 +48,7 @@ use crate::entries::infolist::InfolistSpec;
 use crate::events::FieldChange;
 use crate::form::item_passwords::ItemPasswords;
 use crate::http::precognition::{self, Precognition};
+use crate::offered;
 use crate::panel::AnyPanel;
 use crate::resource::decisions::ReadRecord;
 use crate::resource::engine::aggregates::{Aggregated, Aggregation};
@@ -61,7 +61,6 @@ use crate::resource::{
 use crate::schema::props::{ColumnSummaries, RecordGroup, TableSummaries};
 use crate::schema::{CardRole, EditSuggestion, EditSuggestions, PEEKS, ProposalInput, RECORD_TITLE};
 use crate::table::spec::TableSpec;
-use crate::table::{FilterValue, PaginationMode};
 use crate::{PanelUser, Resource, ResourcePage};
 
 /// The most records that one page of [`UserRecords::list`] holds, whatever the table's page sizes.
@@ -135,9 +134,10 @@ impl<U: PanelUser> fmt::Debug for UserRecords<'_, U> {
 pub struct RecordList {
     /// The page's records, in the list's order.
     pub records: Vec<ListedRecord>,
-    /// How many records match, of a list that counts them.
+    /// How many records match, however the list pages them. None for a store that doesn't count its records.
     pub count: Option<u64>,
-    /// Whether more records match than `count`, the most that the list counts up to.
+    /// Whether more records match than `count`: the most that the list counts up to, or 10,000 where its pages
+    /// count none.
     pub is_count_capped: bool,
     /// The [`cursor`](ListQuery::cursor) of the next page, which lasts an hour, or none on the last.
     pub next: Option<String>,
@@ -271,9 +271,13 @@ pub(crate) struct PaginatedRecords {
     pub(crate) summaries: Option<TableSummaries>,
 }
 
+// What a list offers, with the query that a client asks of it.
+struct Asked {
+    schema: ExposedSchema,
+    query: TableQuery,
+}
+
 pub(crate) struct DescribedRecord {
-    // The model's, in JSON.
-    pub(crate) key: Value,
     pub(crate) title: String,
     pub(crate) description: Option<String>,
 }
@@ -347,6 +351,26 @@ impl<'a, U: PanelUser> UserRecords<'a, U> {
         Ok(described)
     }
 
+    // The lens that `request` reads, if any, what its list or else the resource's offers, and the query. What that list
+    // doesn't offer is invalid.
+    async fn asked(&self, mut request: ListQuery) -> laravel::Result<(Option<Arc<dyn Resource<U>>>, Asked)> {
+        let lens = self.lens(&mut request);
+        let list = self.over(lens.as_ref());
+        let schema = list.described().await?;
+        let resource = list.resource();
+        let lenses: Vec<&str> = resource.navigation().lenses().iter().map(|lens| lens.name()).collect();
+        let (query, mut invalid) = table_query(&schema, &resource.schema().declared().table.tabs, &lenses, request);
+        if !query.filters.is_empty() {
+            for name in resource.reads().unread_filters(self.user, &query).await? {
+                refuse_value(&mut invalid, &schema, &name);
+            }
+        }
+        if !invalid.is_empty() {
+            return Err(invalid.into());
+        }
+        Ok((lens, Asked { schema, query }))
+    }
+
     // The lens that `request` names, taken out of it. One that the resource lacks, or that comes with a tab, stays for
     // `table_query` to refuse.
     fn lens(&self, request: &mut ListQuery) -> Option<Arc<dyn Resource<U>>> {
@@ -373,11 +397,9 @@ impl<'a, U: PanelUser> UserRecords<'a, U> {
 
     async fn listed(&self, mut request: ListQuery) -> laravel::Result<RecordList> {
         let Some(cursor) = request.cursor.take() else {
-            let lens = self.lens(&mut request);
-            let list = self.over(lens.as_ref());
-            let (schema, summaries) = (list.described().await?, request.summaries);
-            let query = table_query(&schema, &list.resource().schema().declared().table, request)?;
-            return list.read_page(schema, query, summaries).await;
+            let summaries = request.summaries;
+            let (lens, asked) = self.asked(request).await?;
+            return self.over(lens.as_ref()).read_page(asked, summaries).await;
         };
         let asks = request.search.is_some()
             || request.tab.is_some()
@@ -394,18 +416,18 @@ impl<'a, U: PanelUser> UserRecords<'a, U> {
         let cursor = self.read_cursor(&cursor)?;
         let lens = cursor.lens.as_deref().and_then(|name| self.resource().lens(name));
         let list = self.over(lens.as_ref());
-        list.read_page(list.described().await?, cursor.query, request.summaries)
-            .await
+        let asked = Asked {
+            schema: list.described().await?,
+            query: cursor.query,
+        };
+        list.read_page(asked, request.summaries).await
     }
 
-    async fn read_page(
-        &self,
-        schema: ExposedSchema,
-        query: TableQuery,
-        summaries: bool,
-    ) -> laravel::Result<RecordList> {
+    async fn read_page(&self, asked: Asked, summaries: bool) -> laravel::Result<RecordList> {
+        let Asked { schema, query } = asked;
         let kept_out = self.kept_out();
-        let narrowing = Narrowing::of_client(self.interface, self.exposure().excluded_fields().to_vec(), MAX_PER_PAGE);
+        let withheld = self.exposure().excluded_fields().to_vec();
+        let narrowing = Narrowing::of_client(self.interface, withheld, MAX_PER_PAGE).counting();
         let narrowing = if summaries { narrowing.summarizing() } else { narrowing };
         let index = self
             .resource()
@@ -450,11 +472,11 @@ impl<'a, U: PanelUser> UserRecords<'a, U> {
             .collect();
         let records = self.represented_rows(records).await?;
         let total = index.records.get("total").and_then(Value::as_u64);
-        let (count, is_count_capped) = match (schema.pagination, total, schema.count_limit) {
+        let (count, is_count_capped) = match (index.count, total, schema.count_limit) {
+            (Some((count, is_capped)), ..) => (Some(count), is_capped),
             // Past its limit, the count tells only that more records match than the limit (D42).
-            (PaginationMode::Default, Some(total), Some(limit)) if total > limit => (Some(limit), true),
-            (PaginationMode::Default, total, _) => (total, false),
-            _ => (None, false),
+            (None, Some(total), Some(limit)) if total > limit => (Some(limit), true),
+            (None, total, _) => (total, false),
         };
         let next = self
             .next_query(&index.records, query)
@@ -474,13 +496,10 @@ impl<'a, U: PanelUser> UserRecords<'a, U> {
     // doesn't offer is invalid, as in `list`.
     pub(crate) async fn checked(
         &self,
-        mut request: ListQuery,
+        request: ListQuery,
     ) -> Result<(Option<Arc<dyn Resource<U>>>, ExposedSchema), ResourceError> {
-        let lens = self.lens(&mut request);
-        let list = self.over(lens.as_ref());
-        let schema = list.described().await?;
-        table_query(&schema, &list.resource().schema().declared().table, request)?;
-        Ok((lens, schema))
+        let (lens, asked) = self.asked(request).await?;
+        Ok((lens, asked.schema))
     }
 
     // What `aggregation` computes over the records that `request` matches, by the names of the columns that the list
@@ -488,32 +507,28 @@ impl<'a, U: PanelUser> UserRecords<'a, U> {
     // invalid, as in `list`.
     pub(crate) async fn aggregate(
         &self,
-        mut request: ListQuery,
+        request: ListQuery,
         aggregation: Aggregation,
     ) -> Result<Aggregated, ResourceError> {
-        let lens = self.lens(&mut request);
+        let (lens, asked) = self.asked(request).await?;
         let list = self.over(lens.as_ref());
-        let schema = list.described().await?;
-        let query = table_query(&schema, &list.resource().schema().declared().table, request)?;
         let withheld = self.exposure().excluded_fields().to_vec();
         Ok(list
             .resource()
             .reads()
-            .aggregate(self.user, query, aggregation, withheld)
+            .aggregate(self.user, asked.query, aggregation, withheld)
             .await?)
     }
 
     pub(crate) async fn paginated(
         &self,
-        mut request: ListQuery,
+        request: ListQuery,
         page: Option<u64>,
     ) -> Result<PaginatedRecords, ResourceError> {
-        let lens = self.lens(&mut request);
-        let list = self.over(lens.as_ref());
-        let schema = list.described().await?;
         let (summaries, cursor) = (request.summaries, request.cursor.clone());
+        let (lens, Asked { mut query, .. }) = self.asked(request).await?;
+        let list = self.over(lens.as_ref());
         let declared = list.resource().schema().declared();
-        let mut query = table_query(&schema, &declared.table, request)?;
         (query.page, query.cursor) = (page, cursor);
         let kept_out = self.kept_out();
         let narrowing = Narrowing::of_client(self.interface, self.exposure().excluded_fields().to_vec(), MAX_PER_PAGE);
@@ -939,6 +954,17 @@ impl<'a, U: PanelUser> UserRecords<'a, U> {
         Ok(WrittenRecord { key: saved.key, title })
     }
 
+    /// The version of the record of `key` that a write sends back. None for a resource without a version check, and for a
+    /// record that left what the user may read.
+    pub(crate) async fn version(&self, key: &str) -> Result<Option<Value>, ResourceError> {
+        let authorization = self.resource().authorization();
+        match authorization.owner(self.user, ResourcePage::View(key)).await {
+            Ok(record) => Ok(self.resource().reads().page_version(&record).await?),
+            Err(error) if matches!(error.status().as_u16(), 403 | 404) => Ok(None),
+            Err(error) => Err(error.into()),
+        }
+    }
+
     /// What [`create`](Self::create) answers of `values`, without creating the record: the policy, the
     /// form's rules and the records that its relationships choose.
     ///
@@ -1297,26 +1323,22 @@ impl<'a, U: PanelUser> UserRecords<'a, U> {
                 filters,
                 except,
             } => {
-                let mut request = ListQuery {
+                // A page reads a blank filter as none, which would widen the selection.
+                let blank = filters.iter().filter(|(_, value)| is_blank(value));
+                let names: Vec<String> = blank.map(|(name, _)| format!("filters.{name}")).collect();
+                if !names.is_empty() {
+                    return Err(unread_selection(&UnreadQuery { names }).into());
+                }
+                let request = ListQuery {
                     tab: tab.clone(),
                     lens: named.clone(),
                     search: search.clone(),
                     filters: filters.clone(),
                     ..ListQuery::default()
                 };
-                lens = self.lens(&mut request);
-                let list = self.over(lens.as_ref());
-                let query = table_query(
-                    &list.described().await?,
-                    &list.resource().schema().declared().table,
-                    request,
-                )?;
-                let unread = filters.iter().filter(|(_, value)| !FilterValue::holds_json(value));
-                let names: Vec<String> = unread.map(|(name, _)| format!("filters.{name}")).collect();
-                if !names.is_empty() {
-                    return Err(unread_selection(&UnreadQuery { names }).into());
-                }
-                (Selection::All { except: except.clone() }, query)
+                let (read, asked) = self.asked(request).await?;
+                lens = read;
+                (Selection::All { except: except.clone() }, asked.query)
             }
         };
         let list = self.over(lens.as_ref());
@@ -1385,7 +1407,6 @@ impl<'a, U: PanelUser> UserRecords<'a, U> {
                 None => None,
             };
             described.push(DescribedRecord {
-                key: self.resource().identity().record_key(&owner)?,
                 title: self.title_of(&owner)?,
                 description,
             });
@@ -1630,7 +1651,11 @@ impl<'a, U: PanelUser> UserRecords<'a, U> {
         let mut invalid = InvalidInput::new();
         for name in values.keys() {
             if !properties.is_some_and(|properties| properties.contains_key(name)) {
-                invalid.add(name.clone(), format!("`{name}` isn't a field that this write takes."));
+                let fields = offered::names("fields", properties.into_iter().flat_map(Map::keys));
+                invalid.add(
+                    name.clone(),
+                    format!("`{name}` isn't a field that this write takes.{fields}"),
+                );
             }
         }
         if invalid.is_empty() {

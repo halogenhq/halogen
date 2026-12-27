@@ -47,7 +47,7 @@ trait TakesVisibility
         return $this;
     }
 
-    /** Shows it, with its fields, while the condition holds. While it's hidden, its fields submit nothing. */
+    /** Shows it, with its fields, while the condition holds, over the form's values or an infolist's record. While it's hidden, its fields submit nothing. */
     public function visibleWhen(Expr $condition): static
     {
         $this->shown->showWhen($condition);
@@ -55,7 +55,7 @@ trait TakesVisibility
         return $this;
     }
 
-    /** Hides it, with its fields, while the condition holds. While it's hidden, its fields submit nothing. */
+    /** Hides it, with its fields, while the condition holds, over the form's values or an infolist's record. While it's hidden, its fields submit nothing. */
     public function hiddenWhen(Expr $condition): static
     {
         $this->shown->hideWhen($condition);

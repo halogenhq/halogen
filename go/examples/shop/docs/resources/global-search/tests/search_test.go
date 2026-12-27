@@ -13,6 +13,7 @@ import (
 
 	"shop/database/factories"
 	"shop/docs/resources/global-search/admin"
+	titles "shop/docs/resources/global-search/titles"
 	"shop/models"
 	"shop/tests"
 )
@@ -42,3 +43,15 @@ func TestTheTeamFindsAnOrderByItsCustomer(t *testing.T) {
 }
 
 //#endregion resources/global-search/13
+
+func TestAnOrderWithoutAPageOpensTheURLOfItsOwn(t *testing.T) {
+	orders := titles.Orders().WithoutViewPage().WithoutEditPage().RecordActions()
+	client := tests.New(t, laraveltest.OptionFunc(func(_ testing.TB, o *laravel.Options) {
+		o.Packages[len(o.Packages)-1] = admin.Panel().Resources(orders)
+	}))
+	staff := client.Create(factories.User.State(factories.Staff))
+	order := client.Create(factories.Order)
+
+	groups := halogentest.AssertGlobalSearch(t, halogentest.GlobalSearch(client.ActingAs(&staff).Client, "/admin", order.Number))
+	halogentest.AssertGlobalSearchResultURL(t, groups, "orders", "/admin/orders?search="+order.Number)
+}

@@ -33,8 +33,8 @@ pub(super) fn capabilities(declaration: &Declaration, exchange: &Exchange) -> sy
         methods: export_method,
     } = export_code(declaration, exchange);
     let development_methods = (is_resource && cfg!(feature = "dev-mcp")).then(|| super::development::find_user(user));
-    let activity_methods =
-        (is_resource && !args.without_activity_log).then(|| crate::activity_log::activity_reach(user));
+    let activity_methods = (is_resource && !args.without_activity_log)
+        .then(|| crate::activity_log::activity_reach(user, args.parent_relationship.as_ref()));
     let discussion_methods = (is_resource && args.discussions).then(|| crate::discussion::typed_methods(user));
     let ImportCode {
         items: import_items,

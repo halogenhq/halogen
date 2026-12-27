@@ -326,9 +326,10 @@ func withWritten(ctx context.Context, record any) context.Context {
 	return context.WithValue(ctx, writtenRecordKey{}, record)
 }
 
-// logged returns changes, those of a write of a record of r, as the log keeps them: each related record that the write
-// left as it was as its key alone, and with the titles of the records that they name, as the writer's form shows them.
-func (r *resource) logged(ctx context.Context, changes []FieldChange) ([]FieldChange, error) {
+// loggedChanges returns changes, those of a write of a record of r, as the log keeps them: each related record that the
+// write left as it was as its key alone, and with the titles of the records that they name, as the writer's form shows
+// them.
+func (r *resource) loggedChanges(ctx context.Context, changes []FieldChange) ([]FieldChange, error) {
 	inputs, kept := r.loggedInputs(), slices.Clone(changes)
 	was, is := schema.ResourceRecord{}, schema.ResourceRecord{}
 	for _, side := range []schema.ResourceRecord{was, is} {

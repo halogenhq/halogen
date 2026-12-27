@@ -6365,14 +6365,14 @@
             "additionalProperties": false
         },
         "Infolist": {
-            "description": "What the View page shows of a record: entries, and layouts that hold them.",
+            "description": "What the View page shows of a record: entries, the layouts that hold them, and content between them.",
             "properties": {
                 "columns": {
                     "$ref": "#/$defs/ResponsiveCount",
                     "description": "The columns that the infolist lays its components out in, its sections and tabs without columns of\ntheir own included. Unless it sets its `columnSpan`, a `TextEntry`, an `IconEntry`, a `ColorEntry`,\nan `ImageEntry`, a `ProgressEntry` and a `SparklineEntry` span one of them, and every other component\nall of them. So does a `TextEntry` with `html`, `list`, `bulleted` or `lineClamp`, whose text is long."
                 },
                 "components": {
-                    "description": "The infolist's entries and layouts, in order.",
+                    "description": "The infolist's entries, layouts and content, such as a callout, in order. A condition of theirs reads the\nrecord, so the backend answers it and leaves out what it hides.",
                     "items": {
                         "$ref": "#/$defs/Component"
                     },
@@ -6887,6 +6887,10 @@
                 "locale": {
                     "description": "The BCP 47 locale that writes the number, as in `\"vi-VN\"`, rather than the panel's.",
                     "type": "string"
+                },
+                "minorUnits": {
+                    "description": "Whether the value counts the minor unit of its currency, as an amount stored in cents: it is divided by what ISO 4217 gives that currency, 100 for `USD`, 1 for `JPY` and 1000 for `KWD`, and shows with as many digits unless `decimalPlaces` says otherwise. A value without a currency shows as it is. It takes no `divideBy`.",
+                    "type": "boolean"
                 }
             },
             "type": "object",

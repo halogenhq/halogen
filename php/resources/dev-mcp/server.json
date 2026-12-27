@@ -553,6 +553,11 @@
                                         "additionalProperties": false
                                     }
                                 },
+                                "unnamed": {
+                                    "type": "array",
+                                    "description": "The checks without a name, which the panel's `authorize_with` hooks don't answer. They are advice, and no problem.",
+                                    "items": { "type": "string" }
+                                },
                                 "untranslated": {
                                     "type": "array",
                                     "description": "The words that have no translation, by the locale that they lack it in. They are advice, and no problem.",

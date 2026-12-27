@@ -170,7 +170,7 @@
                     "type": "string"
                 },
                 "resource": {
-                    "description": "The slug of the resource or of the page that the entry happened on, when it has one: a record's resource, a saved page, or the resource or page whose action ran on no record.",
+                    "description": "The slug of the resource or of the page that the entry happened on, when it has one, a nested resource's under its parent's, as `meetups/agenda-items`: a record's resource, a saved page, or the resource or page whose action ran on no record.",
                     "type": "string"
                 },
                 "resourceLabel": {
@@ -2565,7 +2565,7 @@
         },
         "RecordView": {
             "additionalProperties": false,
-            "description": "What a record's View page shows of it in a modal, `GET {resource}/{key}/record-view`, which a `ViewAction` that opens in one and a row that previews its record read, under the policy's `view`: the record's infolist with every lazy section's entries, or else its form read-only with the labels and URLs that the form shows.",
+            "description": "What a record's View page shows of it in a modal, `GET {resource}/{key}/record-view`, which a `ViewAction` that opens in one and a row that previews its record read, under the policy's `view`: the record's infolist with every lazy section's entries, or else its form read-only with the labels and URLs that the form shows. The View of a relation manager's row, `GET {owner}/{key}/relations/{relation}/{related}?operation=view`, reads it too where the related resource has an infolist or the manager has no form, and else the manager's form's `record` and `optionLabels`.",
             "properties": {
                 "downloadUrls": {
                     "$ref": "./records.schema.json#/$defs/FileUrls",

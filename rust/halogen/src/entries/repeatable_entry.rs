@@ -6,7 +6,7 @@ use serde::Serialize;
 use serde::de::DeserializeOwned;
 use serde_json::{Map, Value};
 
-use super::infolist::{leave_out_rejectable, leave_out_rejected};
+use super::infolist::{layouts_of, leave_out_rejectable, leave_out_rejected};
 use super::relation::{Items, RelatedItems, related_items};
 use super::{
     EntryBase, EntryRelationSpec, EntrySpec, InfolistAccess, InfolistComponent, InfolistComponentSpec, entry,
@@ -402,6 +402,13 @@ impl EntrySpec for RepeatableEntrySpec {
             ));
         }
         problems.extend(self.item_entries().into_iter().flat_map(EntrySpec::problems));
+        if layouts_of(&self.components).any(|layout| layout.asks_record || layout.has_form_actions) {
+            problems.push(format!(
+                "the `{}` entry's items hold a component with `visible_when`, `hidden_when` or form actions, which an \
+                 item doesn't answer: put it beside the entry",
+                self.entry.name(),
+            ));
+        }
         problems
     }
 

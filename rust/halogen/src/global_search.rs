@@ -44,7 +44,7 @@
 //! | `fn modify_global_search_query(query: Builder<Post>, search: &str) -> Builder<Post>` | The query as it is, after the scope and the terms, which the highest key orders last |
 //! | `fn global_search_result_title(record: &Post) -> String` | The record's title, as its pages show it |
 //! | `fn global_search_result_details(record: &Post) -> Vec<(Label, String)>` | None, each label |
-//! | `fn global_search_result_url(record: &Post) -> Option<String>` | The Edit page when the policy's `update` allows it, else the View page |
+//! | `fn global_search_result_url(record: &Post) -> Option<String>` | The Edit page when the policy's `update` allows it, else the View page. A record without either is no result |
 //! | `fn global_search_result_actions() -> Vec<UrlAction<Post>>` | None |
 //!
 //! A custom URL replaces the page's for a record that the policy already admits, and must be
@@ -335,20 +335,20 @@ impl GlobalSearch {
         Ok(visible)
     }
 
-    /// The result of `record` titled `title`, at `page`, the URL of the page that the policy lets the
-    /// user open, or at `custom`, the resource's own URL for it, with the `details` and the URL
-    /// `actions` the resource gives it. None when the custom URL has a scheme that the panel doesn't
-    /// link to, which is reported, as the record's resource has a bug.
+    /// The result of `record` titled `title`, at `custom`, the resource's own URL for it, or else at
+    /// `page`, the URL of the page that the policy lets the user open, with the `details` and the URL
+    /// `actions` the resource gives it. None without either URL, or when the custom one has a scheme
+    /// that the panel doesn't link to, which is reported, as the record's resource has a bug.
     pub fn result(
         &self,
         record: &ErasedRecord<'_>,
         title: String,
-        (page, custom): (String, Option<String>),
+        (page, custom): (Option<String>, Option<String>),
         details: Vec<(Label, String)>,
         actions: &[UrlActionSpec],
     ) -> Option<schema::GlobalSearchResult> {
         let url = match custom {
-            None => page,
+            None => page?,
             Some(url) if is_safe_url(&url) => url,
             Some(_) => {
                 laravel::report(laravel::Error::msg(format!(
@@ -642,7 +642,7 @@ mod tests {
             search().result(
                 &ErasedRecord::new("posts", &Post),
                 "Hello".into(),
-                ("/admin/posts/1/edit".into(), custom.map(str::to_owned)),
+                (Some("/admin/posts/1/edit".into()), custom.map(str::to_owned)),
                 vec![("Author".into(), "Ann".into())],
                 &[],
             )
@@ -655,6 +655,18 @@ mod tests {
             "https://forge.example/hello"
         );
         assert_eq!(result(Some("javascript:alert(1)")), None);
+        let without_a_page = |custom: Option<&str>| {
+            let urls = (None, custom.map(str::to_owned));
+            search().result(
+                &ErasedRecord::new("posts", &Post),
+                "Hello".into(),
+                urls,
+                Vec::new(),
+                &[],
+            )
+        };
+        assert_eq!(without_a_page(None), None);
+        assert_eq!(without_a_page(Some("/blog/hello")).unwrap().url, "/blog/hello");
     }
 
     #[test]
@@ -673,7 +685,7 @@ mod tests {
             .result(
                 &ErasedRecord::new("posts", &Post),
                 "Hello".into(),
-                ("/p".into(), None),
+                (Some("/p".into()), None),
                 Vec::new(),
                 &actions,
             )

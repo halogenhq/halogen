@@ -1,3 +1,0 @@
-kind: Changed
-body: 'The health checks ask for an index on a column that a list sorts by once its table reaches 100,000 rows. They still ask for one on a foreign key at any size.'
-time: 2026-12-26T19:36:00.000000+07:00

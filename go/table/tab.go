@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 
 	"go.laravel.com/model"
 
@@ -148,7 +149,8 @@ func (t *Tab) Scope[M any](scope func(query *model.Builder[M]) *model.Builder[M]
 //		return query.WhereEq("author_id", user.ID), nil
 //	})
 //
-// The resource checks M and U against its own when the panel registers.
+// The tab keeps no record for a guest. The resource checks M and U against
+// its own when the panel registers.
 func (t *Tab) QueryFunc[M any, U any](narrow func(ctx context.Context, query *model.Builder[M], user *U) (*model.Builder[M], error)) *Tab {
 	t.narrowed.Query = bind.QueryOf(narrow)
 
@@ -158,7 +160,7 @@ func (t *Tab) QueryFunc[M any, U any](narrow func(ctx context.Context, query *mo
 func (t *Tab) declaredAt() callsite.Site { return t.site }
 
 func (t *Tab) bind(probe *bind.Probe) (schema.TableTab, bind.Tab, error) {
-	problems := t.problems
+	problems := append(slices.Clone(t.problems), t.narrowed.Problem("the "+t.name+" tab's"))
 	tab := bind.Tab{Name: t.name, BadgeCount: t.badgeCount, Callbacks: t.narrowed.Callbacks()}
 	for _, constraint := range t.constraints {
 		field, err := probe.Resolve(constraint.ptr)

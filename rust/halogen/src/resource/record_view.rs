@@ -1,5 +1,4 @@
 use std::collections::BTreeMap;
-use std::sync::Arc;
 
 use serde_json::Value;
 
@@ -12,40 +11,37 @@ use crate::{PanelUser, Resource};
 pub(crate) async fn member_record_view<U: PanelUser>(
     panel: &AnyPanel<U>,
     user: &U,
-    resource: &Arc<dyn Resource<U>>,
+    resource: &dyn Resource<U>,
     key: &str,
 ) -> laravel::Result<schema::props::RecordView> {
     if !resource.authorization().has_view_page() {
         return Err(laravel::abort(404));
     }
-    let related = panel.entry_resources(&**resource);
-    let seen = resource.reads().view_record(Some(user), key, &related).await?;
-    record_view_of(panel, Some(user), resource, key, &related, seen).await
+    record_view(panel, Some(user), resource, key).await
 }
 
 // A guest reads the infolist, or else the form read-only, without the fields that a guest may not see.
 pub(crate) async fn guest_record_view<U: PanelUser>(
     panel: &AnyPanel<U>,
-    resource: &Arc<dyn Resource<U>>,
+    resource: &dyn Resource<U>,
     key: &str,
 ) -> laravel::Result<schema::props::RecordView> {
     if !resource.authorization().has_view_page() {
         return Err(laravel::abort(404));
     }
-    let related = panel.entry_resources(&**resource);
-    let seen = resource.reads().view_record(None, key, &related).await?;
-    record_view_of(panel, None, resource, key, &related, seen).await
+    record_view(panel, None, resource, key).await
 }
 
-// The View page's record as JSON: the infolist with its lazy sections, or else the form read-only.
-async fn record_view_of<U: PanelUser>(
+// The View page's record as JSON, whether or not the resource has the page: the infolist with its lazy sections, or else
+// the form read-only.
+pub(crate) async fn record_view<U: PanelUser>(
     panel: &AnyPanel<U>,
     user: Option<&U>,
-    resource: &Arc<dyn Resource<U>>,
+    resource: &dyn Resource<U>,
     key: &str,
-    related: &[(&str, &dyn Resource<U>)],
-    mut seen: Seen<PageReader>,
 ) -> laravel::Result<schema::props::RecordView> {
+    let related = panel.entry_resources(resource);
+    let mut seen = resource.reads().view_record(user, key, &related).await?;
     let (mut record, entry_urls) = (seen.take_values(), seen.take_entry_urls());
     if user.is_some() {
         hydrate_extra_inputs(&resource.schema().form_fields(), &mut record)?;
@@ -56,20 +52,20 @@ async fn record_view_of<U: PanelUser>(
     };
     if seen.infolist().is_some() {
         let sections = seen.lazy_sections().to_vec();
-        view.lazy_entries = all_lazy_entries(resource, user, key, sections, related).await?;
+        view.lazy_entries = all_lazy_entries(resource, user, key, sections, &related).await?;
     } else {
-        let labels = option_labels(panel, user, &**resource, &record, Operation::View).await?;
+        let labels = option_labels(panel, user, resource, &record, Operation::View).await?;
         let fields = resource.schema().form_fields();
         view.option_labels = Some(serde_json::from_value(Value::Object(labels))?);
         view.file_urls = Some(file_urls(fields.iter().copied(), &record, seen.can_view()).await?);
         view.download_urls = Some(download_urls(fields.iter().copied(), &record, seen.can_view()).await?);
         view.file_details = file_details(fields, &record, seen.can_view()).await?;
     }
-    let nodes = value_icons(&**resource, &seen, &record);
+    let nodes = value_icons(resource, &seen, &record);
     view.record = serde_json::from_value(record)?;
-    let form = schema_form(&**resource, user, &seen).await?;
-    let answer = PageAnswer::of(&**resource, user, form, seen.infolist().cloned()).await?;
-    view.resource = answer.drawn_schema(&**resource);
+    let form = schema_form(resource, user, &seen).await?;
+    let answer = PageAnswer::of(resource, user, form, seen.infolist().cloned()).await?;
+    view.resource = answer.drawn_schema(resource);
     view.resource.icon_nodes.extend(nodes);
     Ok(view)
 }
@@ -105,7 +101,7 @@ pub(crate) async fn schema_form<U: PanelUser>(
 }
 
 async fn all_lazy_entries<U: PanelUser>(
-    resource: &Arc<dyn Resource<U>>,
+    resource: &dyn Resource<U>,
     user: Option<&U>,
     key: &str,
     sections: Vec<String>,

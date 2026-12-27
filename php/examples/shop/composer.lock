@@ -1223,7 +1223,7 @@
             },
             "require": {
                 "brick/math": "^1.0",
-                "doctrine/inflector": "^2.0.5",
+                "doctrine/inflector": "^2.0.11",
                 "inertiajs/inertia-laravel": "^3.8",
                 "laravel/framework": "^13.47",
                 "league/commonmark": "^2.8.1",
@@ -1277,7 +1277,7 @@
             "type": "library",
             "extra": {
                 "branch-alias": {
-                    "dev-main": "0.8.x-dev"
+                    "dev-main": "0.9.x-dev"
                 },
                 "laravel": {
                     "providers": [

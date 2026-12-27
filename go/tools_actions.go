@@ -19,17 +19,17 @@ import (
 )
 
 type runArguments struct {
-	Resource  *string                   `json:"resource,omitzero" jsonschema:"The resource slug from describe-resources."`
+	Resource  *string                   `json:"resource,omitzero" jsonschema:"The resource that has the action. Leave it out for an action of the admin panel alone."`
 	Parent    *recordKey                `json:"parent,omitzero" jsonschema:"For a nested resource, the key of the parent record."`
-	Action    string                    `json:"action" jsonschema:"The action name from describe-resources."`
-	Keys      []recordKey               `json:"keys,omitzero" jsonschema:"Record keys for a record or bulk action."`
-	Selection *selectionArgument        `json:"selection,omitzero" jsonschema:"Choose keys or set all to select matching records, excluding the keys in except."`
-	Input     map[string]jsontext.Value `json:"input,omitzero" jsonschema:"Action input following the schema in describe-resources."`
-	Version   jsontext.Value            `json:"version,omitzero" jsonschema:"The version from get-record."`
+	Action    string                    `json:"action" jsonschema:"The action's name from describe-resources."`
+	Keys      []recordKey               `json:"keys,omitzero" jsonschema:"The keys of the records."`
+	Selection *selectionArgument        `json:"selection,omitzero" jsonschema:"Records by their keys, or all that match but those in except."`
+	Input     map[string]jsontext.Value `json:"input,omitzero" jsonschema:"Values as the action's schema in describe-resources gives them."`
+	Version   jsontext.Value            `json:"version,omitzero" jsonschema:"The record's version, as it was read."`
 	Versions  map[string]jsontext.Value `json:"versions,omitzero" jsonschema:"Record versions by key."`
 	// The arguments of a relationship's action.
-	Relationship *string    `json:"relationship,omitzero" jsonschema:"A relationship from describe-resources, whose related records in keys the action links to the record or unlinks from it: attach, associate, detach or dissociate."`
-	Record       *recordKey `json:"record,omitzero" jsonschema:"With relationship, the key of the resource's record whose relation changes."`
+	Relationship *string    `json:"relationship,omitzero" jsonschema:"A relationship from describe-resources, whose action is attach, associate, detach or dissociate."`
+	Record       *recordKey `json:"record,omitzero" jsonschema:"With relationship, the key of the record whose relation changes."`
 }
 
 // namesNothing is whether the call names the records of a run and names none, where one that leaves them out asks for a
@@ -41,10 +41,10 @@ func (a runArguments) namesNothing() bool {
 type selectionArgument struct {
 	Keys    []recordKey               `json:"keys,omitzero"`
 	All     bool                      `json:"all,omitzero"`
-	Tab     *string                   `json:"tab,omitzero" jsonschema:"A tab from describe-resources, by name."`
-	Lens    *string                   `json:"lens,omitzero" jsonschema:"A lens from describe-resources, by name, in place of a tab."`
-	Search  *string                   `json:"search,omitzero" jsonschema:"Words that each record matches."`
-	Filters map[string]jsontext.Value `json:"filters,omitzero" jsonschema:"Values by filter name, following the schemas in describe-resources."`
+	Tab     *string                   `json:"tab,omitzero"`
+	Lens    *string                   `json:"lens,omitzero"`
+	Search  *string                   `json:"search,omitzero"`
+	Filters map[string]jsontext.Value `json:"filters,omitzero"`
 	Except  []recordKey               `json:"except,omitzero"`
 }
 
@@ -86,6 +86,8 @@ type reachedAction struct {
 	action *bind.Action
 	target runTarget
 }
+
+func (reached reachedAction) name() string { return reached.action.Schema.Name }
 
 // The user confirms a program's run of an action that destroys what it runs on, and of one that the panel asks about.
 func confirmsRun(action *bind.Action) bool {
@@ -194,7 +196,7 @@ func (b *toolbox) actionOf(r *web.Request, slug string, asked runArguments, targ
 	}
 	action, err := e.action(asked.Action, target)
 	if err != nil {
-		return exposed{}, nil, b.misdirected(r, slug, asked, target, unknownAction(slug, asked.Action, target))
+		return exposed{}, nil, b.misdirected(r, slug, asked, target, unknownResource(slug))
 	}
 
 	return e, action, nil
@@ -215,6 +217,9 @@ func (b *toolbox) misdirected(r *web.Request, slug string, asked runArguments, t
 	if err != nil {
 		return err
 	}
+	if len(reached.actions) == 0 {
+		return refusal
+	}
 	var runsOn *runTarget
 	for _, reached := range reached.actions {
 		if reached.action.Schema.Name == asked.Action && reached.target != target {
@@ -222,10 +227,8 @@ func (b *toolbox) misdirected(r *web.Request, slug string, asked runArguments, t
 		}
 	}
 	switch {
-	case runsOn == nil && len(reached.tools) > 0:
-		return unknownAction(slug, asked.Action, target)
 	case runsOn == nil:
-		return refusal
+		return newToolError("not_found", "No action `%s` of `%s` is open to you.%s", asked.Action, slug, offered("actions", namesOf(reached.actions, reachedAction.name)))
 	case *runsOn == runsOnResource:
 		return invalidArguments(fmt.Sprintf("`%s` runs on no record: send it without `keys` or `selection`.", asked.Action))
 	case asked.namesNothing():
@@ -237,12 +240,6 @@ func (b *toolbox) misdirected(r *web.Request, slug string, asked runArguments, t
 	return invalidArguments(fmt.Sprintf("`%s` runs on a selection of records: send their keys in `keys`, or a `selection`.", asked.Action))
 }
 
-func unknownAction(slug, name string, target runTarget) error {
-	where := map[runTarget]string{runsOnRecord: "on a record", runsOnResource: "on no record", runsOnRecords: "on a selection of records"}[target]
-
-	return newToolError("not_found", "No action `%s` of `%s` that runs %s is open to you: describe-resources lists those that are.", name, slug, where)
-}
-
 // runRefused names what a refused run lacks by the arguments of the tool, which hold the action's input in a member of
 // its own.
 func runRefused(target runTarget, err error) error {
@@ -250,7 +247,7 @@ func runRefused(target runTarget, err error) error {
 		if target == runsOnRecord {
 			return invalidArguments("This action requires the record's `version`, as get-record gave it.")
 		}
-		return invalidArguments(fmt.Sprintf("This action requires the `versions` of its records, as get-record gave them, and has none for %s.", strings.Join(missing.keys, ", ")))
+		return invalidArguments(fmt.Sprintf("This action requires the `versions` of its records, as list-records and get-record give them, and has none for %s.", strings.Join(missing.keys, ", ")))
 	}
 	invalid, ok := errors.AsType[*web.InputError](err)
 	if !ok {
@@ -348,7 +345,7 @@ func (b *toolbox) runAction(r *web.Request, asked runArguments, approved approva
 		}
 	}
 
-	return ranReply(&slug, asked.Action, ran)
+	return ranReply(r, &e, &slug, asked.Action, ran)
 }
 
 // toolInput is the modal's input of a run, as JSON and by field: what the call sent, or what the action's own tool turns
@@ -412,14 +409,14 @@ func (e exposed) runnable(r *web.Request, action *bind.Action, keys []string) ([
 }
 
 func (b *toolbox) runPanelAction(r *web.Request, asked runArguments, approved approval) (toolReply, error) {
-	_, sendsVersion := keyIn(asked.Version)
-	if asked.Parent != nil || len(asked.Keys) > 0 || asked.Selection != nil || sendsVersion || len(asked.Versions) > 0 {
-		return toolReply{}, invalidArguments("An action of the admin panel runs on no record: send it without `parent`, `keys`, `selection` or versions.")
-	}
 	opens := slices.ContainsFunc(b.actions, func(ref bind.ActionRef) bool { return ref.Name == asked.Action })
 	opened, ok := b.panel.panelRun(asked.Action)
 	if !opens || !ok {
-		return toolReply{}, newToolError("not_found", "No action `%s` of the admin panel is open to you: describe-resources lists those that are.", asked.Action)
+		return toolReply{}, b.unknownPanelAction(r, asked.Action)
+	}
+	_, sendsVersion := keyIn(asked.Version)
+	if asked.Parent != nil || len(asked.Keys) > 0 || asked.Selection != nil || sendsVersion || len(asked.Versions) > 0 {
+		return toolReply{}, invalidArguments(fmt.Sprintf("`%s` is an action of the admin panel, which runs on no record: send it without `parent`, `keys`, `selection` or versions.", asked.Action))
 	}
 	if !b.caller.grant.Allows(ai.ScopeActions, "") {
 		return toolReply{}, &missingScope{ai.ResourceScope{Scope: ai.ScopeActions}}
@@ -460,7 +457,30 @@ func (b *toolbox) runPanelAction(r *web.Request, asked runArguments, approved ap
 		return toolReply{}, runRefused(runsOnResource, err)
 	}
 
-	return ranReply(nil, asked.Action, ran)
+	return ranReply(r, nil, nil, asked.Action, ran)
+}
+
+// unknownPanelAction tells a call that leaves the resource out which one has the action.
+func (b *toolbox) unknownPanelAction(r *web.Request, name string) error {
+	var slugs []string
+	for _, res := range b.panel.reachable(r) {
+		actions, err := b.actionsOf(r, res)
+		if err != nil {
+			return err
+		}
+		if slices.Contains(namesOf(actions, reachedAction.name), name) && !slices.Contains(slugs, res.labels.Slug) {
+			slugs = append(slugs, res.labels.Slug)
+		}
+	}
+	if len(slugs) > 0 {
+		return invalidArguments(fmt.Sprintf("`%s` is an action of `%s`: name the resource in `resource`.", name, strings.Join(slugs, "`, `")))
+	}
+	opened, err := b.panelActions(r)
+	if err != nil {
+		return err
+	}
+
+	return newToolError("not_found", "No action `%s` of the admin panel is open to you.%s", name, offered("actions", namesOf(opened, func(run panelRun) string { return run.action.Schema.Name })))
 }
 
 // proposedInput is what a run's card shows of its input: each field of the modal that the call fills, in the modal's
@@ -545,7 +565,9 @@ func (b *toolbox) runQuestion(r *web.Request, e exposed, action *bind.Action, ta
 	}), nil
 }
 
-func ranReply(slug *string, name string, ran ranAction) (toolReply, error) {
+// ranReply answers a run with each record's outcome and page, of is the resource of the records that it ran on, nil for
+// a run of the panel.
+func ranReply(r *web.Request, of *exposed, slug *string, name string, ran ranAction) (toolReply, error) {
 	if ran.batch != "" {
 		reply, err := answered(fmt.Sprintf("the queued run of `%s`", name), queuedOutput{Resource: slug, Action: name, Queued: true, Run: ran.batch, Label: ran.label, Records: ran.records})
 		reply.queued = &ran
@@ -561,6 +583,13 @@ func ranReply(slug *string, name string, ran ranAction) (toolReply, error) {
 	}
 	if err == nil {
 		answer.Data, err = truncated(ran.data)
+	}
+	if err == nil && of != nil {
+		keys := ran.routeKeys
+		if keys == nil {
+			keys = namesOf(ran.outcomes, func(outcome schema.RecordOutcome) string { return outcome.Key })
+		}
+		err = of.withPages(r, keys, answer.Outcomes)
 	}
 	if err != nil {
 		return toolReply{}, err

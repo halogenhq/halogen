@@ -4,13 +4,10 @@ What Halogen needs from each framework, and how each need is met ([D38](decision
 
 ## Open
 
-Checked on 2026-12-26 against Laravel 0.6.0.
+Checked on 2026-12-27 against Laravel 0.7.0.
 
 | Ask | What it is | What waits |
 |---|---|---|
-| [go#896](https://github.com/laravel/go-framework/issues/896) | Go's AI SDK returns a provider's refusal as an empty answer | P70 T70.60. Halogen's own clients stand in |
-| [go#903](https://github.com/laravel/go-framework/issues/903) | Go's AI SDK ends a stream that was cut off as if it had finished | P70 T70.60 |
-| The same refusal in Rust's AI SDK, read in its source, with no open issue | To reproduce, then file | P82 T82.4's clients |
 | [rust#1267](https://github.com/laravel/rust-framework/pull/1267) | API resources and OpenAPI, Laravel's own | P82 T82.9 |
 | [rust#1502](https://github.com/laravel/rust-framework/pull/1502) | An OAuth server, Laravel's own, which #1142 needs | P82 T82.9 |
 | [rust#1142](https://github.com/laravel/rust-framework/pull/1142) (U33) | MCP servers, Laravel's own | P82 T82.9 |
@@ -20,10 +17,11 @@ Checked on 2026-12-26 against Laravel 0.6.0.
 
 ## Closed since 0.5.0
 
-The fixes are on `0.x`, and no release has them.
+What each release has is in its row.
 
 | Ask | How it closed | What follows |
 |---|---|---|
+| [go#896](https://github.com/laravel/go-framework/issues/896), [go#903](https://github.com/laravel/go-framework/issues/903) | 0.7.0 of both frameworks: an AI provider's refusal is an answer of its own ([go#980](https://github.com/laravel/go-framework/pull/980), [rust#1591](https://github.com/laravel/rust-framework/pull/1591)), and a stream that was cut off fails ([go#967](https://github.com/laravel/go-framework/pull/967), [rust#1584](https://github.com/laravel/rust-framework/pull/1584)) | After 0.8.0, each SDK runs the cases of `conformance/assistant`, and Halogen's clients go where it passes (P70 T70.60, P82 T82.4) |
 | [rust#1304](https://github.com/laravel/rust-framework/issues/1304), [rust#1320](https://github.com/laravel/rust-framework/issues/1320), [rust#1339](https://github.com/laravel/rust-framework/issues/1339), [go#781](https://github.com/laravel/go-framework/issues/781), [go#782](https://github.com/laravel/go-framework/issues/782) (U41) | fixed on 2026-12-22 | The refusal still keeps the assistant on Halogen's clients |
 | [rust#1235](https://github.com/laravel/rust-framework/issues/1235) (U10) | `queue::retry(id)`, by [#1451](https://github.com/laravel/rust-framework/pull/1451) | The Operations plugin retries a failed job in Rust, on the port's branch (P82 T82.10) |
 | [rust#1223](https://github.com/laravel/rust-framework/issues/1223) (U31) | fixed by [#1456](https://github.com/laravel/rust-framework/pull/1456) | P45 T45.7 runs SQLite's file tests in parallel, on Laravel 0.6 |

@@ -1,5 +1,5 @@
 {
-    " KB": " KB",
+    " kB": " kB",
     ":name moved to place :position of :count.": "Đã chuyển :name đến vị trí :position trong :count.",
     ":name removed.": "Đã bỏ :name.",
     ":name uploaded.": "Đã tải lên :name.",

@@ -80,6 +80,8 @@ export {
     entrySpan,
     isEntry,
     isContent,
+    type StaticContent,
+    isStaticContent,
     isCustomField,
     isCustomEntry,
     isCustomLayout,
