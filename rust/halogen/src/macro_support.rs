@@ -41,6 +41,7 @@ pub use crate::model_column::{HasExistsRule, HasKey, HasQuery, HasUniqueInRule, 
 #[cfg(feature = "passkeys")]
 pub use crate::model_database::holds_passkey;
 pub use crate::model_database::{connection, is_null, lost_race, positions, tokens_table, transaction};
+pub use crate::model_type::ModelType;
 pub use crate::page::nested_problems;
 pub use crate::panel::AbilityList;
 pub use crate::records::search::FoundRecord;

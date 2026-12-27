@@ -79,7 +79,7 @@ The categories need a resource in the panel, and the user sees the ones that it 
 
 ## Styling the headings
 
-To tell the columns apart, you may give each heading a colored dot using :rust[`colors`]:go[`EnumColors`]:php[`colors`]:
+To tell the columns apart, you may give each heading a colored dot. :rust[The `colors` method takes a color for each value]:go[The `EnumColors` method reads the colors of the enum]:php[`Board::enum` reads the colors of the enum]:
 
 ::include[../../rust/examples/shop/docs/tables/src/board.rs#tables/board/colors]{meta='title="src/admin/resources/orders.rs" preview="Five columns with a colored dot before each heading, from amber for Pending to red for Cancelled."'}
 
@@ -88,18 +88,18 @@ To tell the columns apart, you may give each heading a colored dot using :rust[`
 ::include[../../php/examples/shop/docs/tables/board.php#tables/board/colors]{meta='title="app/Admin/OrderResource.php"'}
 
 :::rust
-Here `OrderStatus::colors()` returns the color that each variant has in its `HasColor` implementation.
+Here `OrderStatus::colors()` returns [the colors of the enum](../resources/enums.md#choosing-the-colors).
 :::
 
 :::php
-Here `OrderStatus::colors()` returns a color for each value, as in `['pending' => Color::Warning]`. If the enum implements `HasColor`, `Board::enum` reads its colors and you don't need this method. It reads the icons of `HasIcon` too.
+The [enums page](../resources/enums.md#choosing-the-colors) shows how to give each case a color. For other columns, or to change a color, pass the colors by value to the `colors` method, as in `['pending' => Color::Warning]`.
 :::
 
 :::go
-`EnumColors` reads the color from the `Color` method of each status. To color some values only, pass pairs such as `table.ValueColor(models.OrderStatusPending, schema.ColorWarning)` to `Colors`.
+The [enums page](../resources/enums.md#choosing-the-colors) shows how to give each status a color. To color some values only, pass pairs such as `table.ValueColor(models.OrderStatusPending, schema.ColorWarning)` to `Colors`.
 :::
 
-If you prefer icons, use :rust[`icons`]:go[`EnumIcons`]:php[`icons`]:
+If you prefer icons, use :rust[`icons`]:go[`EnumIcons`]:php[`icons`, unless your enum [has its own](../resources/enums.md#choosing-the-icons)]:
 
 ::include[../../rust/examples/shop/docs/tables/src/board.rs#tables/board/icons]{meta='title="src/admin/resources/orders.rs" preview="Five columns with a gray icon before each heading, such as a clock for Pending and a truck for Shipped."'}
 

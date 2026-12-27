@@ -242,7 +242,7 @@ fn related(model: &ModelFacts, table: &TableSpec, by: &str) -> Option<NamedSplit
     });
     is_shown.then(|| NamedSplit::Related {
         foreign_key: foreign_key.name,
-        related: relation.related,
+        related: relation.related.into(),
         key: relation.row_key(),
     })
 }

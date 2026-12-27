@@ -8,6 +8,9 @@ use Closure;
 use Composer\InstalledVersions;
 use Halogen\Ai\ServerAddress;
 use Halogen\Doctor\Analysis;
+use Halogen\HalogenServiceProvider;
+use Halogen\PanelDefinition;
+use Halogen\Panels;
 use Halogen\Renderer;
 use Illuminate\Console\Command;
 use Illuminate\Database\Eloquent\Model;
@@ -92,20 +95,11 @@ final class InstallCommand extends Command
                 ? $this->components->info('The migration of the [notifications] table created.')
                 : $this->components->warn('The [notifications] table has a migration, which stays as it is.');
         }
-        foreach (array_filter(['saved-views', 'dashboard-layouts'], fn (string $kept): bool => $this->option($kept) === true) as $kept) {
-            $table = str_replace('-', '_', $kept);
-            // Published again it takes another date, and creates the table twice.
-            if ($files->glob($this->laravel->databasePath("migrations/*_create_{$table}_table.php")) !== []) {
-                $this->components->warn("The [{$table}] table has a migration, which stays as it is.");
-            } else {
-                $this->callSilently('vendor:publish', ['--tag' => "halogen-{$kept}-migrations"]);
-                $this->components->info("The migration of the [{$table}] table created.");
-            }
+        foreach (array_filter(['saved-views', 'dashboard-layouts', 'activity-log', 'discussions', 'collaboration', 'ai', 'assistant'], fn (string $kept): bool => $this->option($kept) === true) as $kept) {
+            $this->publish($files, $kept);
         }
-
-        foreach (array_filter(['activity-log', 'discussions', 'collaboration', 'ai', 'assistant'], fn (string $kept): bool => $this->option($kept) === true) as $kept) {
-            $this->callSilently('vendor:publish', ['--tag' => "halogen-{$kept}-migrations"]);
-            $this->components->info("The migrations for --{$kept} published.");
+        if (($hasNotifications || $this->option('ai')) && $this->hasTextKeys($id)) {
+            $this->components->warn('The keys of your users are text: write `uuidMorphs` or `ulidMorphs` in place of `morphs` in the migrations of '.implode(' and ', array_filter([$hasNotifications ? 'the notifications' : null, $this->option('ai') ? 'the access tokens' : null])).'.');
         }
 
         if ($isInstalled) {
@@ -129,6 +123,33 @@ final class InstallCommand extends Command
         $this->newLine();
 
         return self::SUCCESS;
+    }
+
+    private function publish(Filesystem $files, string $kept): void
+    {
+        $tag = "halogen-{$kept}-migrations";
+        foreach (ServiceProvider::pathsToPublish(HalogenServiceProvider::class, $tag) as $from => $to) {
+            /** @var list<string> $migrations */
+            $migrations = $files->isDirectory($from) ? $files->glob("{$from}/*.php") : [$from];
+            foreach ($migrations as $migration) {
+                // Published again it takes another date, and creates the table twice.
+                if ($files->glob($this->laravel->databasePath('migrations/*_'.preg_replace('/^[\d_]+_/', '', basename($migration)))) !== []) {
+                    $this->components->warn("The migrations for --{$kept} exist, and stay as they are.");
+
+                    return;
+                }
+            }
+        }
+        $this->callSilently('vendor:publish', ['--tag' => $tag]);
+        $this->components->info("The migrations for --{$kept} published.");
+    }
+
+    private function hasTextKeys(string $id): bool
+    {
+        $panel = array_find(app(Panels::class)->all(), fn (PanelDefinition $panel): bool => $panel->id === $id);
+        $user = $panel?->userModel() ?? $this->user();
+
+        return is_a($user, Model::class, true) && (new $user)->getKeyType() === 'string';
     }
 
     private function hasUsersTable(): bool
@@ -237,7 +258,6 @@ final class InstallCommand extends Command
         ]);
     }
 
-    // PHPStan reads the type of `$post->published` from the model's casts only with this setting.
     private function analysis(Filesystem $files, Analysis $analysis): void
     {
         if (! $analysis->isInstalled()) {
@@ -248,11 +268,10 @@ final class InstallCommand extends Command
                 return;
             }
         }
-        $configured = $analysis->configurations();
-        if ($configured === []) {
-            $this->write($files, $this->laravel->basePath('phpstan.neon'), InstalledVersions::isInstalled('phpstan/extension-installer') ? 'phpstan-installed' : 'phpstan');
-        } elseif (! array_any($configured, fn (string $path): bool => str_contains($files->get($path), 'parseModelCastsMethod'))) {
-            $this->components->warn('Set [parseModelCastsMethod: true] in PHPStan\'s parameters, so that it knows a column\'s type from the model\'s casts.');
+        if ($analysis->configurations() === []) {
+            $this->write($files, $this->laravel->basePath('phpstan.neon'), $analysis->findsExtensions() ? 'phpstan-installed' : 'phpstan');
+        } else {
+            array_map($this->components->warn(...), $analysis->problems());
         }
     }
 }

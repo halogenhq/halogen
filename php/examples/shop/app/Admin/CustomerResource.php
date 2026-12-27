@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace App\Admin;
 
 use App\Enums\Newsletter;
-use App\Enums\OrderStatus;
 use App\Models\Customer;
 use App\Models\Order;
 use Halogen\Eloquent\Column;
@@ -65,7 +64,7 @@ final class CustomerResource extends Resource
                 ->placeholder('No orders yet')
                 ->schema(Order::class, fn (Columns $order): array => [
                     TextEntry::make($order->number)->prefix('#'),
-                    TextEntry::enum($order->status)->badge()->colors(OrderStatus::colors()),
+                    TextEntry::enum($order->status)->badge(),
                     TextEntry::make($order->total)->money('USD'),
                     TextEntry::make($order->placed_at)->date(),
                 ])

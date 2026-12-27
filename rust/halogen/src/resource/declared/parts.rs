@@ -14,6 +14,7 @@ use crate::export::ExportSpec;
 use crate::form::FormSpec;
 use crate::i18n::Label;
 use crate::import::Importer;
+use crate::model_type::ModelType;
 use crate::navigation::NavigationParent;
 use crate::page::SubNavigationPage;
 use crate::panel::AbilityList;
@@ -177,9 +178,9 @@ pub struct ResourceFacts {
     /// The columns that a create must fill, which a form that creates records must have.
     pub required: Vec<&'static str>,
     /// The relationships of the form's selects, its links and its children, each with its related model.
-    pub relationships: Vec<(&'static str, TypeId)>,
+    pub relationships: Vec<(&'static str, ModelType)>,
     /// The relations that the infolist's entries read, each with its related model.
-    pub entry_relations: Vec<(&'static str, TypeId)>,
+    pub entry_relations: Vec<(&'static str, ModelType)>,
     /// The table's relationship filters.
     pub relation_filters: Vec<&'static str>,
     /// Its place in the navigation.

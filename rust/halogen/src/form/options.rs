@@ -1,4 +1,3 @@
-use std::any::TypeId;
 use std::collections::BTreeMap;
 
 use laravel::http::Request;
@@ -11,6 +10,7 @@ use crate::form::{
     search_results, shown_item_fields,
 };
 use crate::icon_nodes;
+use crate::model_type::ModelType;
 use crate::panel::AnyPanel;
 use crate::resource::RecordOptions;
 use crate::schema::props::{OptionLabel, OptionLabels};
@@ -325,7 +325,7 @@ async fn viewable<'p, U: Send + Sync + 'static>(
         .then_some(&**related))
 }
 
-pub(crate) fn related_models(form: &FormSpec) -> Vec<(&'static str, TypeId)> {
+pub(crate) fn related_models(form: &FormSpec) -> Vec<(&'static str, ModelType)> {
     let items = item_form_fields(form.fields());
     form.fields()
         .chain(items.into_iter().map(|(_, field)| field))

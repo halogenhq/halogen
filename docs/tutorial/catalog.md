@@ -364,7 +364,7 @@ A product has a price, a stock count and a status:
 
 ### Writing the models
 
-The product's status is an enum with a label, a color and an icon for each case. The form uses all three, and the list uses the label and :rust[the color:]:go[the color:]:php[the color. Create it with `php artisan make:enum ProductStatus --string`:]
+The product's status is an enum with a label, a color and an icon for each case. The form uses all three, and the list uses the label and the color:rust[:]:go[:]:php[. Create it with `php artisan make:enum ProductStatus --string`:]
 
 ::include[../../rust/examples/shop/docs/getting-started/src/tutorial.rs#getting-started/tutorial/products-5]{meta='title="src/models/product.rs"'}
 
@@ -486,7 +486,7 @@ The command writes a form and a table from the columns of the product. Replace t
 
 These parts of the file may be unfamiliar:
 
-- The status tells its own label, color and icon. :rust[`enum_options`, `enum_colors` and `enum_icons` read them.]:go[`EnumOptions`, `EnumColors` and `EnumIcons` read them.]:php[`ToggleButtons::enum` and `TextColumn::enum` label its cases, and `colors` and `icons` take what the enum's own methods return.]
+- The status tells its own label, color and icon. :rust[`enum_options`, `enum_colors` and `enum_icons` read them.]:go[`EnumOptions`, `EnumColors` and `EnumIcons` read them.]:php[`ToggleButtons::enum` and `TextColumn::enum` read the label and the color, and `icons` puts the icons on the buttons alone.] The [enums page](../resources/enums.md) says what else reads them.
 - :rust[`derive_from`]:go[`DeriveFrom`]:php[`deriveFrom`] writes the slug while Olivia types the name, until she changes the slug herself.
 - The [file upload](../forms/file-upload.md) takes up to eight photos, which she may drag into order. They are stored on the `public` disk.:php[ Run `php artisan storage:link` once, so that the browser can open them.]
 - The [tree select](../forms/relationship-select.md#tree-selects) shows the categories under their parents.

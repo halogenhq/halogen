@@ -124,12 +124,13 @@ final class WidgetMakeCommand extends GeneratorCommand
     protected function buildClass($name): string
     {
         $class = class_basename($name);
-        [$parent, $signature, $imports] = match (true) {
-            $this->isOf('chart') => [ChartWidget::class, 'Context $context): Chart', [Chart::class, ...($this->models === [] ? [EmptyState::class] : [Columns::class, Trend::class])]],
-            $this->isOf('table') => [TableWidget::class, 'Context $context, WidgetTable $table, Columns $columns): WidgetTable', [Columns::class, WidgetTable::class, ...($this->newest($this->models[0]) === null ? [] : [SortDirection::class])]],
-            $this->isOf('element') => [CustomWidget::class, 'Context $context): array', []],
-            default => [StatsOverviewWidget::class, 'Context $context): StatsOverview', [StatsOverview::class, $this->models === [] ? EmptyState::class : Stat::class, ...(array_any($this->models, $this->isListed(...)) ? [Gate::class] : [])]],
+        [$parent, $content, $imports] = match (true) {
+            $this->isOf('chart') => [ChartWidget::class, $this->named(Chart::class), [Chart::class, ...($this->models === [] ? [EmptyState::class] : [Columns::class, Trend::class])]],
+            $this->isOf('table') => [TableWidget::class, $this->named(WidgetTable::class), [Columns::class, WidgetTable::class, ...($this->newest($this->models[0]) === null ? [] : [SortDirection::class])]],
+            $this->isOf('element') => [CustomWidget::class, 'array', []],
+            default => [StatsOverviewWidget::class, $this->named(StatsOverview::class), [StatsOverview::class, $this->models === [] ? EmptyState::class : Stat::class, ...(array_any($this->models, $this->isListed(...)) ? [Gate::class] : [])]],
         };
+        $parameters = "{$this->named(Context::class)} \$context".($this->isOf('table') ? ", {$content} \$table, {$this->named(Columns::class)} \$columns" : '');
         $imports = [Context::class, $parent, ...$imports, ...($this->resource === null ? [] : [$this->resource::class])];
         $types = [];
         foreach ($this->models as $model) {
@@ -148,14 +149,14 @@ final class WidgetMakeCommand extends GeneratorCommand
         $method = fn (string $signature, string $lines): string => "    public function {$signature}\n    {\n        {$lines}\n    }";
 
         return strtr(parent::buildClass($name), [
-            '{{ imports }}' => implode("\n", array_map(fn (string $import): string => "use {$import};", $imports)),
-            '{{ parent }}' => class_basename($parent),
-            '{{ generic }}' => $this->resource === null ? '' : "/** @extends TableWidget<{$types[0]}> */\n",
+            '{{ imports }}' => implode("\n", array_map(fn (string $import): string => "use {$import};", array_filter($imports, fn (string $import): bool => ! str_starts_with($this->named($import), '\\')))),
+            '{{ parent }}' => $this->named($parent),
+            '{{ generic }}' => $this->resource === null ? '' : "/** @extends {$this->named(TableWidget::class)}<{$types[0]}> */\n",
             '{{ body }}' => implode("\n\n", array_filter([
-                $this->resource === null ? null : '    protected string $resource = '.class_basename($this->resource).'::class;',
-                $this->isOf('chart', 'table') ? $method('heading(Context $context): string', "return __('{$this->heading($class)}');") : null,
+                $this->resource === null ? null : '    protected string $resource = '.$this->named($this->resource::class).'::class;',
+                $this->isOf('chart', 'table') ? $method("heading({$this->named(Context::class)} \$context): string", "return __('{$this->heading($class)}');") : null,
                 $this->isOf('element') ? $method('component(): string', "return '{$class}';") : null,
-                $method("content({$signature}", $lines),
+                $method("content({$parameters}): {$content}", $lines),
             ])),
         ]);
     }
@@ -171,37 +172,49 @@ final class WidgetMakeCommand extends GeneratorCommand
         return array_any($kinds, fn (string $kind): bool => (bool) $this->option($kind));
     }
 
+    /** What the widget calls a class that it uses: the full name of one that shares the widget's own. */
+    private function named(string $class): string
+    {
+        return strcasecmp(class_basename($class), class_basename($this->getNameInput())) === 0 ? "\\{$class}" : class_basename($class);
+    }
+
+    private function blank(): string
+    {
+        return "->emptyState({$this->named(EmptyState::class)}::make(__('No data yet')))";
+    }
+
     /** @param list<string> $types */
     private function stats(array $types): string
     {
+        $overview = $this->named(StatsOverview::class);
         if ($types === []) {
-            return "return StatsOverview::make([\n            //\n        ])->emptyState(EmptyState::make(__('No data yet')));";
+            return "return {$overview}::make([\n            //\n        ]){$this->blank()};";
         }
         $stats = array_map(function (Model $model, string $type): string {
-            $stat = "Stat::count(__('{$this->counted($model)}'), \$context->scope({$type}::query()))";
+            $stat = "{$this->named(Stat::class)}::count(__('{$this->counted($model)}'), \$context->scope({$type}::query()))";
 
-            return "\n            ".($this->isListed($model) ? "...(Gate::allows('viewAny', {$type}::class) ? [{$stat}] : [])," : "{$stat},");
+            return "\n            ".($this->isListed($model) ? "...({$this->named(Gate::class)}::allows('viewAny', {$type}::class) ? [{$stat}] : [])," : "{$stat},");
         }, $this->models, $types);
 
-        return 'return StatsOverview::make(['.implode('', $stats)."\n        ]);";
+        return "return {$overview}::make([".implode('', $stats)."\n        ]);";
     }
 
     private function chart(string $type): string
     {
         if ($this->models === []) {
-            return "return Chart::line()->emptyState(EmptyState::make(__('No data yet')));";
+            return "return {$this->named(Chart::class)}::line(){$this->blank()};";
         }
 
-        return "\$columns = new Columns({$type}::class);\n"
-            ."        \$days = Trend::of(\$context->scope({$type}::query()), {$this->newest($this->models[0])})->last(30)->count();\n\n"
-            ."        return Chart::line()->trend(__('{$this->counted($this->models[0])}'), \$days);";
+        return "\$columns = new {$this->named(Columns::class)}({$type}::class);\n"
+            ."        \$days = {$this->named(Trend::class)}::of(\$context->scope({$type}::query()), {$this->newest($this->models[0])})->last(30)->count();\n\n"
+            ."        return {$this->named(Chart::class)}::line()->trend(__('{$this->counted($this->models[0])}'), \$days);";
     }
 
     private function records(): string
     {
         $newest = $this->newest($this->models[0]);
 
-        return 'return $table'.($newest === null ? '' : "->defaultSort({$newest}, SortDirection::Descending)").'->withoutSearch()->limit(5);';
+        return 'return $table'.($newest === null ? '' : "->defaultSort({$newest}, {$this->named(SortDirection::class)}::Descending)").'->withoutSearch()->limit(5);';
     }
 
     private function heading(string $class): string

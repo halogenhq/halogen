@@ -23,17 +23,7 @@ Toggle buttons show each option as a button, so your team chooses one with a sin
 
 ::include[../../php/examples/shop/docs/app/Forms/ToggleButtons/OrderResource.php#forms/checkbox-list/toggle-buttons-3]{meta='title="app/Admin/OrderResource.php"'}
 
-:::rust
-The variants come from the `HasOptions` trait, and each label comes from `HasLabel`. Derive both on your enum. If your column isn't an enum, pass value and label pairs to the `options` method instead, such as `[("draft", "Draft"), ("active", "Active")]`.
-:::
-
-:::go
-Each label comes from the enum's `Label` method. If your column isn't an enum, pass value and label pairs to the `Options` method instead, such as `form.Option("draft", "Draft")`.
-:::
-
-:::php
-By default, each label is the case's name in words, so `InReview` reads "In review". For other words, implement the `HasLabel` interface on your enum. If your column isn't an enum, use `ToggleButtons::make` and pass the labels by value to the `options` method, such as `['draft' => 'Draft', 'active' => 'Active']`.
-:::
+The [enums page](../resources/enums.md) shows how to write the labels. If your column isn't an enum, :rust[pass value and label pairs to the `options` method instead, such as `[("draft", "Draft"), ("active", "Active")]`]:go[pass value and label pairs to the `Options` method instead, such as `form.Option("draft", "Draft")`]:php[use `ToggleButtons::make` and pass the labels by value to the `options` method, such as `['draft' => 'Draft', 'active' => 'Active']`].
 
 Only the option's value is saved. When the form is submitted, the server checks that the value is one of the options.
 
@@ -126,15 +116,15 @@ By default, the chosen button has your panel's primary color. You may give each 
 ::include[../../php/examples/shop/docs/forms/toggle-buttons.php#forms/checkbox-list/toggle-buttons-6]{meta='title="app/Admin/ProductResource.php"'}
 
 :::rust
-The enum must derive `HasColor`, which holds the color of each variant. To choose the colors in the form instead, pass pairs to `colors`, such as `(ProductStatus::Active, Color::Success)`.
+The [enums page](../resources/enums.md#choosing-the-colors) shows how to give each variant a color. To choose the colors in the form instead, pass pairs to `colors`, such as `(ProductStatus::Active, Color::Success)`.
 :::
 
 :::go
-If your enum has a `Color` method, pass its constants to `EnumColors` instead, as in `EnumColors(models.ProductStatuses...)`. For icons, `EnumIcons` reads the enum's `Icon` method in the same way.
+If your [enum has colors](../resources/enums.md#choosing-the-colors), pass its constants to `EnumColors` instead, as in `EnumColors(models.ProductStatuses...)`. `EnumIcons` does the same for the icons.
 :::
 
 :::php
-If your enum implements the `HasColor` interface, the buttons already have its colors. If it implements `HasIcon`, they already have its icons.
+If your [enum has colors](../resources/enums.md#choosing-the-colors) or icons, the buttons show them without a call to `colors` or `icons`.
 :::
 
 A button only shows its color while it is chosen.
@@ -150,7 +140,7 @@ You may show an icon before each label using the :rust[`enum_icons`]:go[`Icons`]
 ::include[../../php/examples/shop/docs/forms/toggle-buttons.php#forms/checkbox-list/toggle-buttons-7]{meta='title="app/Admin/ProductResource.php"'}
 
 :::rust
-The enum must derive `HasIcon`. The `icons` method takes pairs, as `colors` does.
+The enum gives each variant [its icon](../resources/enums.md#choosing-the-icons). The `icons` method takes pairs, as `colors` does.
 :::
 
 ### Showing only the icons

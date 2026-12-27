@@ -80,7 +80,6 @@ class OrderResource extends Resource
                 ]),
                 Section::make('Status')->withoutGrow()->schema([
                     ToggleButtons::enum($order->status)
-                        ->colors(OrderStatus::colors())
                         ->icons(OrderStatus::icons())
                         ->default(OrderStatus::Pending)
                         ->columns(1),
@@ -101,7 +100,6 @@ class OrderResource extends Resource
                 ->searchable(),
             TextColumn::enum($order->status)
                 ->badge()
-                ->colors(OrderStatus::colors())
                 ->sortable(),
             TextColumn::count($order->items)->label('Items'),
             TextColumn::make($order->total)->money('USD')->sortable()->summarize(Sum::make(), Average::make()),
@@ -156,7 +154,7 @@ class OrderResource extends Resource
                     TextEntry::make($order->notes)->placeholder('No notes')->columnSpanFull(),
                 ]),
                 Section::make('Status')->withoutGrow()->schema([
-                    TextEntry::enum($order->status)->badge()->colors(OrderStatus::colors()),
+                    TextEntry::enum($order->status)->badge(),
                     TextEntry::make($order->shipped_at)->label('Shipped')->since()->placeholder('Not shipped'),
                 ]),
             ]),

@@ -4,7 +4,7 @@ pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
     tx.schema()
         .create("halogen_conversations", |table| {
             table.ulid("id").primary();
-            table.{{ user_key_column }}("user_id").constrained().cascade_on_delete();
+            table.{{ user_key_column }}("user_id").{{ user_reference }}.cascade_on_delete();
             table.string("panel");
             table.text("title");
             table.ulid("running_message_id").nullable();
@@ -37,7 +37,7 @@ pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
     tx.schema()
         .create("halogen_conversation_tokens", |table| {
             table.id();
-            table.{{ user_key_column }}("user_id").constrained().cascade_on_delete();
+            table.{{ user_key_column }}("user_id").{{ user_reference }}.cascade_on_delete();
             table.integer("tokens");
             table.timestamp("created_at");
 
@@ -47,7 +47,7 @@ pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
     tx.schema()
         .create("halogen_screens", |table| {
             table.ulid("id").primary();
-            table.{{ user_key_column }}("user_id").constrained().cascade_on_delete();
+            table.{{ user_key_column }}("user_id").{{ user_reference }}.cascade_on_delete();
             table.string("panel");
             table.text("title");
             table.medium_text("screen");

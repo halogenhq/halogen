@@ -61,7 +61,7 @@ func (p *panel) peekProblems(owner string, peeks []bind.RelatedPeek) []error {
 	for _, peek := range peeks {
 		related, ok := p.linkedResourceOf(peek.Model)
 		if !ok || related.resolved.entries.infolist == nil || related.pages.withoutView {
-			problems = append(problems, fmt.Errorf("halogen: %s can't peek at the related record of %s: the panel has no resource of %s with an infolist, or only one nested under a parent record. Add an Infolist to the model's resource, whose entries the peek shows, or drop Peek", owner, peek.Name, peek.Model))
+			problems = append(problems, fmt.Errorf("halogen: %s can't peek at the related record of %s: the panel has no resource of %s with an infolist, or only one nested under a parent record. Add an Infolist to the model's resource, whose entries the peek shows, or drop Peek. `%s` writes the resource, once Peek is out", owner, peek.Name, peek.Model, p.resourceCommand(peek.Model)))
 			continue
 		}
 		for _, name := range peek.Entries {

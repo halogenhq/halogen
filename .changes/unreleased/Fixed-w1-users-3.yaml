@@ -1,0 +1,3 @@
+kind: Fixed
+body: '**Laravel PHP:** `halogen:install` publishes the migrations of a feature once, however often it runs.'
+time: 2026-12-28T05:22:00.000000+07:00

@@ -85,7 +85,6 @@ class ProductResource extends Resource
                 Group::make()->withoutGrow()->schema([
                     Section::make('Status')->schema([
                         ToggleButtons::enum($product->status)
-                            ->colors(ProductStatus::colors())
                             ->icons(ProductStatus::icons())
                             ->default(ProductStatus::Draft)
                             ->grouped()
@@ -111,7 +110,6 @@ class ProductResource extends Resource
             TextColumn::make($product->stock)->numeric(0)->sortable(),
             TextColumn::enum($product->status)
                 ->badge()
-                ->colors(ProductStatus::colors())
                 ->sortable(),
         ])->filters([
             SelectFilter::enum($product->status),

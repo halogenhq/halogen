@@ -50,7 +50,6 @@ class OrderResource extends Resource
                 ]),
                 Section::make('Status')->withoutGrow()->schema([
                     ToggleButtons::enum($order->status)
-                        ->colors(OrderStatus::colors())
                         ->icons(OrderStatus::icons())
                         ->default(OrderStatus::Pending)
                         ->columns(1),
@@ -71,7 +70,6 @@ class OrderResource extends Resource
                 ->searchable(),
             TextColumn::enum($order->status)
                 ->badge()
-                ->colors(OrderStatus::colors())
                 ->icons(OrderStatus::icons())
                 ->sortable(),
             TextColumn::count($order->items)->label('Items'),
