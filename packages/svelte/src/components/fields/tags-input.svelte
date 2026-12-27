@@ -1,5 +1,6 @@
 <script module lang="ts">
-    import type { ComboboxQueryChangeReason } from '@ui-sdk/svelte/combobox';
+    import { announce } from '@ui-sdk/core';
+    import type { ComboboxQueryChangeReason, ListAnnouncement } from '@ui-sdk/svelte/combobox';
 
     // The list closes as the person moves on from the input, which keeps the text they typed.
     const LEAVING = new Set<ComboboxQueryChangeReason>(['focus-out', 'outside-press', 'window-blur']);
@@ -38,7 +39,7 @@
         ariaDescribedBy,
     }: FieldProps<TagsInput> & { optionsUrl: string; path: string; recordKey?: string } = $props();
     const t = useTranslator();
-    const announcement = useListAnnouncement();
+    const results = useListAnnouncement();
     const anchor = useComboboxAnchor();
 
     const tags = $derived(Array.isArray(value) ? value.map(String) : []);
@@ -68,10 +69,23 @@
         query = text;
     }
 
+    // A list without a match refuses nothing where the user may add a tag of their own.
+    const announcement = (change: ListAnnouncement) => {
+        const isHeard = component.withoutNewTags || change.type === 'removed' || change.loading || change.count > 0;
+        return isHeard ? results(change) : '';
+    };
+
+    // Says which tags came, since the list has nothing to say about a tag that it doesn't offer.
+    function take(next: string[]) {
+        const added = next.filter((tag) => !tags.includes(tag));
+        if (added.length > 0) announce(t('controls.added', { label: added.join(', ') }));
+        onChange(next);
+    }
+
     // Returns what the input takes no tag of, which stays in it until the person moves on.
     function add(typed: string) {
         const { added, unknown } = typedTags(component, typed, tags, suggested);
-        if (added.length > 0) onChange([...tags, ...added]);
+        if (added.length > 0) take([...tags, ...added]);
         return unknown;
     }
 
@@ -97,7 +111,7 @@
     }
 
     function choose(next: string[]) {
-        if (component.maxItems == null || next.length <= component.maxItems) onChange(next);
+        if (component.maxItems == null || next.length <= component.maxItems) take(next);
     }
 </script>
 
