@@ -21,6 +21,7 @@ import (
 	"go.laravel.com/model"
 	"go.laravel.com/numeric"
 	"go.laravel.com/schema"
+	"go.laravel.com/webtest"
 
 	"halogenhq.dev/halogen"
 	"halogenhq.dev/halogen/entries"
@@ -93,12 +94,12 @@ func venues() *halogen.Resource[venue, user] {
 		}).
 		Table(func(v *venue) *table.Table {
 			return table.New(table.NewTextColumn(&v.Name), placeOf().Column("place"), gateOf().Column("gate")).
-				Filters(table.NewFormFilter("near", func(n *near) []form.Component {
-					return []form.Component{
+				Filters(table.NewFormQueryFilter("near", func(n *near) *form.Form {
+					return form.New(
 						maps.NewCoordinates(func(n *near) (latitude, longitude *float64) { return &n.Latitude, &n.Longitude }).Required().Picker(n),
-					}
+					)
 				}).QueryFunc(func(_ context.Context, query *model.Builder[venue], _ *user, n *near) (*model.Builder[venue], error) {
-					return query.Where("latitude", ">", n.Latitude-1).Where("latitude", "<", n.Latitude+1), nil
+					return query.WhereGe("latitude", n.Latitude-1).WhereLe("latitude", n.Latitude+1), nil
 				}))
 		}).
 		Infolist(func(*venue) *entries.Infolist { return entries.New(placeOf().Entry("place")) })
@@ -174,7 +175,7 @@ func TestASaveWritesBothColumnsAndRefusesHalfAPlace(t *testing.T) {
 	client := newApp(t, panel(maps.New[user]()))
 	ctx := client.Context()
 	loft := newVenue(t, ctx, venue{Name: "Loft", Latitude: new(21.0245), Longitude: new(105.8532)})
-	save := func(latitude, longitude any) *laraveltest.Response {
+	save := func(latitude, longitude any) *webtest.Response {
 		return client.ActingAs(&ada).WithoutRedirects().PatchJSON("/admin/venues/"+key(loft.ID), map[string]any{
 			"name": "Loft", "latitude": latitude, "longitude": longitude, "gate_latitude": nil, "gate_longitude": nil,
 		})
@@ -249,7 +250,7 @@ func TestThePanelReadsItsOwnTilesAndAllowsTheirHostAlone(t *testing.T) {
 		"own":   {"https://tiles.example.com:8443", "openstreetmap", "https://maps.example.com/?q={lat},{lng}"},
 	} {
 		page := client.ActingAs(&ada).Get("/" + name + "/venues/" + key(loft.ID)).AssertOK()
-		allowed := images.FindString(page.Header().Get("Content-Security-Policy"))
+		allowed := images.FindString(page.Header.Get("Content-Security-Policy"))
 		if !strings.Contains(allowed, test.host) || strings.Contains(allowed, test.other) {
 			t.Errorf("the %s panel allows %q", name, allowed)
 		}
@@ -264,7 +265,7 @@ func TestThePanelRefusesWhatNoMapCanShow(t *testing.T) {
 	tiles := func(url, attribution string) *halogen.Panel[user] {
 		return panel(maps.New[user]().Tiles(url, attribution))
 	}
-	form := func(place *maps.Coordinates[venue, *float64]) *halogen.Panel[user] {
+	picker := func(place *maps.Coordinates[venue, *float64]) *halogen.Panel[user] {
 		return halogen.NewPanel("admin", everyone).Renderer(react.New()).Plugins(maps.New[user]()).
 			Resources(venues().Form(func(v *venue) *form.Form { return form.New(place.Picker(v)) }))
 	}
@@ -278,8 +279,8 @@ func TestThePanelRefusesWhatNoMapCanShow(t *testing.T) {
 		"tiles without a credit":   {tiles("https://a.example.com/{z}/{x}/{y}.png", " "), "name whom the map credits"},
 		"a link without longitude": {panel(maps.New[user]().Link("https://a.example.com/{lat}")), "needs http or https, {lat} and {lng}"},
 		"a link of a script":       {panel(maps.New[user]().Link("javascript:alert('{lat}{lng}')")), "needs http or https"},
-		"a center off the world":   {form(placeOf().Center(105.8542, 21.0285)), "is no place"},
-		"a zoom past the tiles":    {form(placeOf().Zoom(20)), "isn't between 0 and 19"},
+		"a center off the world":   {picker(placeOf().Center(105.8542, 21.0285)), "is no place"},
+		"a zoom past the tiles":    {picker(placeOf().Zoom(20)), "isn't between 0 and 19"},
 		"a place in text": {halogen.NewPanel("admin", everyone).Renderer(react.New()).Plugins(maps.New[user]()).
 			Resources(venues().Form(func(v *venue) *form.Form {
 				return form.New(maps.NewCoordinates(func(v *venue) (latitude, longitude *string) { return &v.Name, &v.Name }).Picker(v))
