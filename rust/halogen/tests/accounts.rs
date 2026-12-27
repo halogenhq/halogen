@@ -1027,7 +1027,8 @@ async fn a_panel_without_a_password_login_takes_no_password(app: Application) {
         .with_cookies_from(&logged_in)
         .await
         .assert_halogen()
-        .equals("withoutPasswordLogin", true);
+        .equals("withoutPasswordLogin", true)
+        .missing("devices");
     let unrouted = login(&app, "ada", "password").with_cookies_from(&logged_in).await;
     assert!(
         [404, 405].contains(&unrouted.status().as_u16()),

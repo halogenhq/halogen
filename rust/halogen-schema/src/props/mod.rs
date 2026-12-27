@@ -30,10 +30,10 @@ pub use ai_access::{
 pub use auth::{
     AccountDeletionState, AppAuthenticationSecret, AppAuthenticationState, AuthConfirmPasswordProps,
     AuthEmailVerificationPromptProps, AuthLoginProps, AuthMultiFactorChallengeProps, AuthRegisterProps,
-    AuthRequestPasswordResetProps, AuthResetPasswordProps, AuthSetUpRequiredMultiFactorAuthenticationProps,
-    EmailAuthenticationState, MultiFactorAuthenticationProviderState, MultiFactorAuthenticationState,
-    MultiFactorChallengeInput, MultiFactorChallengeProvider, PasswordConfirmation, PasswordConfirmationStatus,
-    RegisteredPasskey, SocialLoginProvider,
+    AuthRequestPasswordResetProps, AuthResetPasswordProps, AuthSetUpRequiredMultiFactorAuthenticationProps, Device,
+    DeviceKind, DevicesState, EmailAuthenticationState, MultiFactorAuthenticationProviderState,
+    MultiFactorAuthenticationState, MultiFactorChallengeInput, MultiFactorChallengeProvider, PasswordConfirmation,
+    PasswordConfirmationStatus, RegisteredPasskey, SocialLoginProvider,
 };
 pub use pages::{DashboardProps, ErrorDenial, ErrorProps, HiddenResource, HomeGuide, PageError, PagesShowProps};
 pub use resources::{

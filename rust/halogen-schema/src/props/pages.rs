@@ -199,6 +199,14 @@ pub struct PagesShowProps {
         with = "serde_with::rust::double_option"
     )]
     pub multi_factor_authentication: Option<Option<super::MultiFactorAuthenticationState>>,
+    /// The profile's section of the devices that the user is logged in on. Absent on another page, for a
+    /// user who acts as another, and when the panel leaves it out.
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        with = "serde_with::rust::double_option"
+    )]
+    pub devices: Option<Option<super::DevicesState>>,
     /// The profile's section that deletes the user's account, when the panel has it.
     #[serde(
         default,
