@@ -69,6 +69,19 @@ pub struct IndexRecords {
     pub options: Vec<schema::SelectOption>,
 }
 
+impl IndexRecords {
+    // How many records match, and whether more do than that, for a table that counts them up to `limit`.
+    pub(crate) fn matching(&self, limit: Option<u64>) -> (Option<u64>, bool) {
+        let total = self.records.get("total").and_then(Value::as_u64);
+        match (self.count, total, limit) {
+            (Some((count, is_capped)), ..) => (Some(count), is_capped),
+            // Past its limit, the count tells only that more records match than the limit (D42).
+            (None, Some(total), Some(limit)) if total > limit => (Some(limit), true),
+            (None, total, _) => (total, false),
+        }
+    }
+}
+
 /// Records with what the View page loads for one, which [`ResourceReads::viewed_records`] returns.
 #[derive(Debug)]
 pub struct ViewedRecords {

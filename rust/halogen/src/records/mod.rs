@@ -14,6 +14,7 @@
 //!
 //! A refusal is a [`ResourceError`], which `?` turns into the response that a page gives.
 
+mod card;
 mod error;
 mod query;
 pub(crate) mod schema;
@@ -30,6 +31,7 @@ use laravel::validation::InvalidInput;
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 
+pub(crate) use self::card::{CARD_ROWS, CardTable, told_record};
 pub use self::error::{ResourceError, StaleRecord};
 pub use self::query::ListQuery;
 use self::query::{is_blank, refuse_value, table_query};
@@ -55,8 +57,8 @@ use crate::resource::engine::aggregates::{Aggregated, Aggregation};
 use crate::resource::pages::refuse_read_only;
 use crate::resource::unseen::{Unseen, shows_relation};
 use crate::resource::{
-    Exposure, Narrowing, Preview, ProgramReader, RecordAbility, RunsOn, SavedRecord, SchemaAnswer, Seen, TableQuery,
-    UnreadQuery, Update, Write, WriteKind,
+    Exposure, Narrowing, PageReader, Preview, ProgramReader, RecordAbility, RunsOn, SavedRecord, SchemaAnswer, Seen,
+    TableQuery, UnreadQuery, Update, Write, WriteKind,
 };
 use crate::schema::props::{ColumnSummaries, RecordGroup, TableSummaries};
 use crate::schema::{CardRole, EditSuggestion, EditSuggestions, PEEKS, ProposalInput, RECORD_TITLE};
@@ -471,13 +473,7 @@ impl<'a, U: PanelUser> UserRecords<'a, U> {
             })
             .collect();
         let records = self.represented_rows(records).await?;
-        let total = index.records.get("total").and_then(Value::as_u64);
-        let (count, is_count_capped) = match (index.count, total, schema.count_limit) {
-            (Some((count, is_capped)), ..) => (Some(count), is_capped),
-            // Past its limit, the count tells only that more records match than the limit (D42).
-            (None, Some(total), Some(limit)) if total > limit => (Some(limit), true),
-            (None, total, _) => (total, false),
-        };
+        let (count, is_count_capped) = index.matching(schema.count_limit);
         let next = self
             .next_query(&index.records, query)
             .map(|query| self.cursor(query))
@@ -737,7 +733,7 @@ impl<'a, U: PanelUser> UserRecords<'a, U> {
             return self.read_represented(key).await;
         }
         let entries = self.panel.entry_resources(self.resource());
-        let mut seen = self
+        let seen = self
             .resource()
             .reads()
             .view_record(Some(self.user), key, &entries)
@@ -757,14 +753,22 @@ impl<'a, U: PanelUser> UserRecords<'a, U> {
             }
             (true, None) => field_labels(&self.described().await?.fields),
         };
-        // The View page left out what its infolist, or else its form on the record, hides from the user.
+        let read = self.for_program(seen).await?;
+        self.answer(key, read, &labels).await
+    }
+
+    // The View page left out what its infolist, or else its form on the record, hides from the user.
+    async fn for_program(&self, mut seen: Seen<PageReader>) -> laravel::Result<Seen<ProgramReader>> {
         let drawn = match seen.take_values() {
             Value::Object(attributes) => attributes,
             _ => Map::new(),
         };
         let attributes = self.uncomputed(seen.record(), drawn).await?;
-        let read = Seen::program(seen.into_read(), Value::Object(attributes), &self.kept_out());
-        self.answer(key, read, &labels).await
+        Ok(Seen::program(
+            seen.into_read(),
+            Value::Object(attributes),
+            &self.kept_out(),
+        ))
     }
 
     // The host's type reads the record with what the View page loads for it. The page itself isn't drawn, since it fails
