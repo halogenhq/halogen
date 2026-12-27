@@ -2,7 +2,7 @@
 //! Categories list, and that of a list without a tree: every section of the title takes a place, and a
 //! list that changed since it loaded writes nothing.
 
-use std::sync::Mutex;
+use std::sync::{Arc, Mutex};
 
 use app::admin::resources::CategoryResource;
 use app::models::{Category, CategoryPolicy, Publication, Role, User};
@@ -53,6 +53,46 @@ async fn a_move_tells_the_open_lists_of_every_section_it_placed_in_one_event(app
     keys.sort_unstable();
     sections.sort_unstable();
     assert_eq!(keys, sections);
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_move_writes_one_statement_and_logs_the_section_that_moved_alone(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
+    let editor = staff(Role::Editor).await?;
+    let ran = Arc::new(Mutex::new(Vec::new()));
+    let seen = Arc::clone(&ran);
+    laravel::db::listen(move |query| {
+        let sql = query.sql.to_lowercase().replace(['"', '`'], "");
+        seen.lock().unwrap().push(sql);
+    });
+    let mut position = 0;
+    for more in [3, 20] {
+        for _ in 0..more {
+            position += 1;
+            let slug = format!("section-{position}");
+            create!(Category::factory() { name: &slug, slug: &slug, position })
+                .recycle(&forge)
+                .await?;
+        }
+        let last = format!("section-{position}");
+        let first = Category::query()
+            .filter(Category::publication_id.eq(forge.id))
+            .order_by(Category::position)
+            .first_or_fail()
+            .await?;
+        ran.lock().unwrap().clear();
+        app.halogen()
+            .tenant(&forge)
+            .move_record::<CategoryResource>(last.as_str(), None, Some(first.slug.as_str()))
+            .acting_as_past_challenge(&editor)
+            .await
+            .assert_redirect();
+        let ran = ran.lock().unwrap();
+        let writes = |start: &str| ran.iter().filter(|sql| sql.starts_with(start)).count();
+        assert_eq!(writes("update categories"), 1, "{ran:#?}");
+        assert_eq!(writes("insert into activity_log"), 1, "{ran:#?}");
+    }
     Ok(())
 }
 

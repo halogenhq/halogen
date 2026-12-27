@@ -1,11 +1,17 @@
 package comments
 
 import (
+	"context"
+	"fmt"
 	"strings"
+	"sync/atomic"
 	"testing"
 
+	laravel "go.laravel.com"
 	"go.laravel.com/broadcasttest"
+	"go.laravel.com/db"
 	"go.laravel.com/eventtest"
+	"go.laravel.com/laraveltest"
 	"go.laravel.com/model"
 
 	"halogenhq.dev/halogen"
@@ -43,6 +49,38 @@ func TestAnEditorMovesASectionUpTheMenu(t *testing.T) {
 	for _, update := range moved {
 		if update.Resource != "categories" || len(update.Changes) != 1 || update.Changes[0].Field != "position" {
 			t.Errorf("the move dispatched %+v", update)
+		}
+	}
+}
+
+func TestAMoveWritesOneStatementAndLogsTheSectionThatMovedAlone(t *testing.T) {
+	for _, more := range []int{0, 20} {
+		var updates, entries atomic.Int32
+		client := tests.New(t, laraveltest.OptionFunc(func(_ testing.TB, options *laravel.Options) {
+			options.QueryListener = func(_ context.Context, query db.ExecutedQuery) {
+				sql := strings.ToLower(query.SQL)
+				if strings.HasPrefix(sql, "update") && strings.Contains(sql, "categories") {
+					updates.Add(1)
+				}
+				if strings.HasPrefix(sql, "insert") && strings.Contains(sql, "activity_log") {
+					entries.Add(1)
+				}
+			}
+		}))
+		for n := range more {
+			section := models.Category{PublicationID: 1, Name: fmt.Sprintf("Section %d", n), Slug: fmt.Sprintf("section-%d", n), Position: int32(n + 4)}
+			if err := model.Create(client.Context(), &section); err != nil {
+				t.Fatal(err)
+			}
+		}
+		editor := tests.As(t, client, models.RoleEditor).WithoutRedirects()
+		updates.Store(0)
+		entries.Store(0)
+
+		halogentest.Move(editor.From("/admin/forge/categories"), "/admin/forge/categories", "opinion", nil, "news").AssertFound()
+
+		if got, logged := updates.Load(), entries.Load(); got != 1 || logged != 1 {
+			t.Errorf("among %d more sections, the move ran %d updates and logged %d entries, not one of each", more, got, logged)
 		}
 	}
 }

@@ -13,8 +13,8 @@ const { keys, orientation, preview } = defineProps<{
     orientation?: SortableOptions['orientation'];
     preview?: boolean;
 }>();
-// Runs once a move drops.
-const emit = defineEmits<{ reorder: [keys: string[]] }>();
+// Runs once a move of the item `moved` drops.
+const emit = defineEmits<{ reorder: [keys: string[], moved: string] }>();
 defineSlots<{
     default: (scope: { order: string[] }) => unknown;
     render?: (scope: { props: Record<string, unknown>; children: unknown }) => unknown;
@@ -29,7 +29,7 @@ const message = computed(() => sortableMessage(t));
         :orientation="orientation"
         :preview="preview"
         :message="message"
-        @value-change="(next) => emit('reorder', next)"
+        @value-change="(next, { moved }) => emit('reorder', next, moved)"
     >
         <template v-if="$slots.render" #render="scope">
             <slot name="render" v-bind="scope" />

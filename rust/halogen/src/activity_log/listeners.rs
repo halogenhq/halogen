@@ -110,7 +110,7 @@ pub(crate) fn listen<U: PanelUser>(
     }
     writes! {
         RecordCreated => |event, resource| Some("created".to_owned()), None, event.changes.clone(), None;
-        RecordUpdated => |event, resource| Some(runs::action().unwrap_or_else(|| "updated".to_owned())),
+        RecordUpdated => |event, resource| (!runs::is_unlogged()).then(|| runs::action().unwrap_or_else(|| "updated".to_owned())),
             runs::action().and_then(|_| runs::batch()), event.changes.clone(), restore::restoring(&resource, &event.key);
         RecordDeleted => |event, resource| Some(runs::action().unwrap_or_else(deleted)), runs::batch(), event.changes.clone(), None;
         FilesNotDeleted => |event, resource| Some("files_not_deleted".to_owned()), None, event.changes.clone(), None;

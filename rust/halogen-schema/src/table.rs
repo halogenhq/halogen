@@ -197,9 +197,10 @@ pub struct Table {
     #[serde(default, skip_serializing_if = "components::is_false")]
     pub read_only: bool,
     /// Whether the user may put the records in order, which the list sends to
-    /// `POST {panel}/{resource}/reorderings` as the route keys of every record in their new order. In a
-    /// `tree` it sends the one record that moved, as `key`, `parent`, null for the top, and `before`, the
-    /// sibling that it goes before, null for the last place, beside the record's `version` when the page has it.
+    /// `POST {panel}/{resource}/reorderings` as `keys`, the route keys of every record in their new order, and
+    /// `key`, that of the one that the user moved. In a `tree` it sends that one alone, as `key`, `parent`, null
+    /// for the top, and `before`, the sibling that it goes before, null for the last place, beside the record's
+    /// `version` when the page has it.
     #[serde(default, skip_serializing_if = "components::is_false")]
     pub reorderable: bool,
     /// Shows each record under its parent, a record of the same list, while the list is in its own order

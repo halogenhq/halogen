@@ -17,8 +17,8 @@ import type { MessageKey, Translator } from './i18n';
 export type SortableOptions = {
     // The keys of the items, in order.
     value?: string[];
-    // Runs once per move, as the item drops.
-    onValueChange?: (value: string[]) => void;
+    // Runs once per move, as the item drops. `moved` is its key.
+    onValueChange?: (value: string[], details: { moved: string }) => void;
     // `vertical` by default.
     orientation?: ReorderOrientation;
     // Whether a copy of the item follows the pointer, and the page scrolls near its edges, while the item itself moves
@@ -49,7 +49,7 @@ export const sortable = definePrimitive({
                 slot: 'item',
                 key: 'value',
                 draft: 'moving',
-                set: (value, details) => change('value', value, details),
+                set: (value, details) => change('value', value, { ...details, moved: context.store.get().moving?.key }),
                 orientation: () => context.options().orientation ?? 'vertical',
                 // Read as a drag starts.
                 get preview() {

@@ -15308,9 +15308,10 @@ export interface Table {
     recordClick?: RecordClick;
     /**
      * Whether the user may put the records in order, which the list sends to
-     * `POST {panel}/{resource}/reorderings` as the route keys of every record in their new order. In a
-     * `tree` it sends the one record that moved, as `key`, `parent`, null for the top, and `before`, the
-     * sibling that it goes before, null for the last place, beside the record's `version` when the page has it.
+     * `POST {panel}/{resource}/reorderings` as `keys`, the route keys of every record in their new order, and
+     * `key`, that of the one that the user moved. In a `tree` it sends that one alone, as `key`, `parent`, null
+     * for the top, and `before`, the sibling that it goes before, null for the last place, beside the record's
+     * `version` when the page has it.
      */
     reorderable?: boolean;
     /**

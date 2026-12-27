@@ -15,8 +15,9 @@ use crate::resource::{BoxFuture, ErasedRecord, Reordering, ResourceSchema as _, 
 use crate::table::ReorderColumn;
 use crate::table::tree::Tree;
 
-// The route keys of a list's records in their new order.
-async fn sent_keys(mut input: Map<String, Value>, limit: u64) -> laravel::Result<Vec<String>> {
+// The route keys of a list's records in their new order, and where the one that the user moved is among them, if the
+// browser says.
+async fn sent_keys(mut input: Map<String, Value>, limit: u64) -> laravel::Result<(Vec<String>, Option<usize>)> {
     let limit = usize::try_from(limit).unwrap_or(usize::MAX);
     Rules::new()
         .field(
@@ -24,9 +25,14 @@ async fn sent_keys(mut input: Map<String, Value>, limit: u64) -> laravel::Result
             [Rule::required(), Rule::list(), Rule::distinct(), Rule::max_items(limit)],
         )
         .each_value("keys", [Rule::required(), Rule::string()])
+        .field("key", [Rule::string()])
+        .nullable("key")
         .validate(&input)
         .await?;
-    Ok(serde_json::from_value(input.remove("keys").unwrap_or_default())?)
+    let keys: Vec<String> = serde_json::from_value(input.remove("keys").unwrap_or_default())?;
+    let moved = input.get("key").and_then(Value::as_str);
+    let moved = moved.and_then(|moved| keys.iter().position(|key| key == moved));
+    Ok((keys, moved))
 }
 
 // The place in a tree that a record moves to, by route keys: under `parent`, or at the top for none, and before
@@ -96,14 +102,15 @@ impl<U: PanelUser> DeclaredResource<'_, U> {
             let engine = &*engine;
             let connection = engine.query()?.model().connection()?;
             let Some(tree) = table.shown_tree() else {
-                let keys = sent_keys(input, table.selection_limit()).await?;
-                return transaction_on(&connection, self.reorder_all(user, engine, order, keys)).await;
+                let (keys, moved) = sent_keys(input, table.selection_limit()).await?;
+                return transaction_on(&connection, self.reorder_all(user, engine, order, keys, moved)).await;
             };
+            let most = table.selection_limit();
             let place = Move::sent(input).await?;
             let place = &place;
             let moved = connection
                 .transaction_with_attempts(3, async |_| {
-                    self.move_in_tree(user, engine, order, tree, place, related).await
+                    self.move_in_tree(user, engine, order, tree, place, most, related).await
                 })
                 .await;
             match moved {
@@ -123,6 +130,7 @@ impl<U: PanelUser> DeclaredResource<'_, U> {
         engine: &'a dyn ResourceEngine,
         order: ReorderColumn,
         keys: Vec<String>,
+        moved: Option<usize>,
     ) -> BoxFuture<'a, Reordering> {
         Box::pin(async move {
             let trace = Trace::new(self.slug(), "reorder");
@@ -157,7 +165,7 @@ impl<U: PanelUser> DeclaredResource<'_, U> {
                 .iter()
                 .map(|key| found.remove(key).ok_or_else(|| laravel::abort(404)))
                 .collect::<laravel::Result<Vec<_>>>()?;
-            self.typed.arrange(self, user, records, order).await?;
+            self.typed.arrange(self, user, records, order, moved).await?;
             Ok(Reordering::Reordered)
         })
     }
@@ -169,6 +177,7 @@ impl<U: PanelUser> DeclaredResource<'_, U> {
         order: ReorderColumn,
         tree: Tree,
         place: &'a Move,
+        most: u64,
         related: Related<'a, U>,
     ) -> BoxFuture<'a, Reordering> {
         Box::pin(async move {
@@ -202,6 +211,7 @@ impl<U: PanelUser> DeclaredResource<'_, U> {
                 .unordered()
                 .order_by(model.column(order.column).order(direction))
                 .order_by(model.key_column().order(direction))
+                .limit(most.saturating_add(1))
                 .lock_for_update();
             let moved = facts.key_of(&record)?;
             let mut beside = Vec::new();
@@ -215,6 +225,10 @@ impl<U: PanelUser> DeclaredResource<'_, U> {
                     at = Some(beside.len());
                 }
                 beside.push(sibling);
+            }
+            // More than the list shows as a tree.
+            if beside.len() as u64 >= most {
+                return Ok(Reordering::Changed);
             }
             let at = match (&before, at) {
                 (None, _) => beside.len(),
@@ -238,7 +252,7 @@ impl<U: PanelUser> DeclaredResource<'_, U> {
                 };
             }
             beside.insert(at, record);
-            self.typed.arrange(self, user, beside, order).await?;
+            self.typed.arrange(self, user, beside, order, Some(at)).await?;
             Ok(Reordering::Reordered)
         })
     }
@@ -258,7 +272,11 @@ mod tests {
     #[tokio::test]
     async fn a_reorder_takes_each_key_once_up_to_the_selection() {
         let keys = sent_keys(body(json!({ "keys": ["news", "events"] })), 1000).await;
-        assert_eq!(keys.unwrap(), ["news", "events"]);
+        assert_eq!(keys.unwrap(), (vec!["news".to_owned(), "events".to_owned()], None));
+        for (key, moved) in [("events", Some(1)), ("opinion", None)] {
+            let sent = sent_keys(body(json!({ "keys": ["news", "events"], "key": key })), 1000).await;
+            assert_eq!(sent.unwrap().1, moved, "{key}");
+        }
         for (sent, limit) in [
             (json!({}), 1000),
             (json!({ "keys": [] }), 1000),

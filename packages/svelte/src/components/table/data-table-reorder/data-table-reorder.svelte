@@ -41,11 +41,11 @@
     const byKey = $derived(new Map(rows.map((row) => [row.id, row])));
 
     // One write at a time, so two quick drops can't land out of order.
-    const reorder = (keys: string[]) =>
+    const reorder = (keys: string[], key: string) =>
         void afterVisits().then(() =>
             router.post(
                 `${base}/reorderings`,
-                { keys },
+                { keys, key },
                 {
                     preserveScroll: true,
                     preserveState: true,

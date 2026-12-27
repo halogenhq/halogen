@@ -155,16 +155,18 @@ pub trait TypedResource<U>: Send + Sync {
         Box::pin(async move { Ok(keys.to_vec()) })
     }
 
-    /// Writes the positions of `records`, the locked rows in their new order, that change, between the resource's
-    /// `before_reorder` and `after_reorder`.
+    /// Writes the positions of `records`, the locked rows in their new order, that change, in one statement between the
+    /// resource's `before_reorder` and `after_reorder`. The log has the record at `moved`, the one that the user moved,
+    /// or the first with another position for none, and not those that made room for it.
     fn arrange<'a>(
         &'a self,
         resource: Declared<'a, U>,
         user: &'a U,
         records: Vec<ErasedRecord<'static>>,
         order: ReorderColumn,
+        moved: Option<usize>,
     ) -> BoxFuture<'a, ()> {
-        let _ = (resource, user, records, order);
+        let _ = (resource, user, records, order, moved);
         Box::pin(async { Err(laravel::abort(404)) })
     }
 

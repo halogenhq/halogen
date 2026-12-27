@@ -82,7 +82,7 @@ describe('DataTableReorder', () => {
         await waitFor(() =>
             expect(post).toHaveBeenCalledWith(
                 '/admin/forge/categories/reorderings',
-                { keys: ['events', 'news', 'opinion'] },
+                { keys: ['events', 'news', 'opinion'], key: 'events' },
                 expect.objectContaining({ invalidateCacheTags: 'halogen:categories', preserveScroll: true }),
             ),
         );

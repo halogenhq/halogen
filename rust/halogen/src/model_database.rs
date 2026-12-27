@@ -1,5 +1,7 @@
+use std::fmt::Write as _;
+
 use laravel::db::{
-    self, AfterCommitError, AssertSqlSafe, Condition, Connection, DatabaseError, Driver, Expr, Value, col, raw,
+    self, AfterCommitError, AssertSqlSafe, Condition, Connection, DatabaseError, Driver, Expr, Value, Values, col, raw,
 };
 use laravel::model::Model;
 
@@ -77,6 +79,28 @@ pub(crate) fn text_matches(
         expr: col(column),
     };
     text.matches(connection, term, folded, mode, place)
+}
+
+/// `column` at each record's own position, by its key, for a mass update of those records.
+///
+/// # Errors
+///
+/// Fails when `M`'s connection isn't configured.
+pub fn positions<M: Model>(
+    column: &str,
+    positions: &[(serde_json::Value, serde_json::Value)],
+) -> laravel::Result<Values> {
+    let connection = connection::<M>()?;
+    let mut cases = format!("case {}", quote_column(connection.driver(), M::META.key.name()));
+    for (key, position) in positions {
+        let key = match key {
+            serde_json::Value::String(key) => connection.escape(key.as_str())?.as_str().to_owned(),
+            // A number's text is its literal.
+            key => key.to_string(),
+        };
+        write!(cases, " when {key} then {position}")?;
+    }
+    Ok(Values::new().set(column, raw!(AssertSqlSafe(format!("{cases} end")))))
 }
 
 // The condition that `column`, which holds text or JSON, has `word` anywhere, whatever its case.
