@@ -9,8 +9,12 @@ import (
 	"errors"
 	"log/slog"
 	"net/http"
+	"slices"
+	"strings"
+	"sync/atomic"
 	"time"
 
+	"github.com/google/uuid"
 	"github.com/modelcontextprotocol/go-sdk/jsonrpc"
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
@@ -19,13 +23,22 @@ import (
 
 const (
 	tasksExtension = "io.modelcontextprotocol/tasks"
+	uiExtension    = "io.modelcontextprotocol/ui"
+	documentType   = "text/html;profile=mcp-app"
 	// The first protocol whose results ask the user something.
 	statelessProtocol = "2026-07-28"
+	sessionHeader     = "Mcp-Session-Id"
+	// How the session's ID of a client that draws starts. It opens nothing
+	// that a client couldn't declare itself, so it is neither signed nor
+	// stored.
+	drawingSession = "screens."
 )
 
-// Serve answers the request of r with panel, as JSON.
+// Serve answers the request of r with panel, as JSON, into w, which holds the
+// whole answer.
 func Serve(w http.ResponseWriter, r *http.Request, panel mcpwire.Server) {
-	server := newServer(panel)
+	client := &drawing{kept: strings.HasPrefix(r.Header.Get(sessionHeader), drawingSession)}
+	server := newServer(panel, client)
 	mcp.NewStreamableHTTPHandler(func(*http.Request) *mcp.Server { return server }, &mcp.StreamableHTTPOptions{
 		Stateless:    true,
 		JSONResponse: true,
@@ -34,9 +47,37 @@ func Serve(w http.ResponseWriter, r *http.Request, panel mcpwire.Server) {
 		// Origin, and its credential is a bearer token, which a browser never sends on its own.
 		DisableLocalhostProtection: true,
 	}).ServeHTTP(w, r)
+	if client.declared.Load() {
+		w.Header().Set(sessionHeader, drawingSession+uuid.NewString())
+	}
 }
 
-func newServer(panel mcpwire.Server) *mcp.Server {
+// drawing is what a request says of whether its client draws the server's
+// documents. A client older than statelessProtocol says so once, at
+// initialize, and sends the session's ID back with each later request.
+type drawing struct {
+	kept     bool
+	declared atomic.Bool
+}
+
+func (d *drawing) by(request interface {
+	ProtocolVersion() string
+	ClientCapabilities() *mcp.ClientCapabilities
+}) bool {
+	return request.ProtocolVersion() < statelessProtocol && d.kept || drawsDocuments(request.ClientCapabilities())
+}
+
+func drawsDocuments(capabilities *mcp.ClientCapabilities) bool {
+	if capabilities == nil {
+		return false
+	}
+	declared, _ := capabilities.Extensions[uiExtension].(map[string]any)
+	types, _ := declared["mimeTypes"].([]any)
+
+	return slices.Contains(types, any(documentType))
+}
+
+func newServer(panel mcpwire.Server, client *drawing) *mcp.Server {
 	info := panel.Info()
 	implementation := &mcp.Implementation{Name: info.Name, Title: info.Title, Version: info.Version, WebsiteURL: info.Website}
 	if info.Icon != "" {
@@ -49,7 +90,7 @@ func newServer(panel mcpwire.Server) *mcp.Server {
 		Capabilities: capabilities,
 		Logger:       slog.New(slog.DiscardHandler),
 	})
-	server.AddReceivingMiddleware(answering(panel))
+	server.AddReceivingMiddleware(answering(panel, client))
 	for method, answer := range map[string]func(ctx context.Context, session *mcp.ServerSession, params *taskParams) (mcp.Result, error){
 		"tasks/get": func(_ context.Context, _ *mcp.ServerSession, params *taskParams) (mcp.Result, error) {
 			task, err := panel.Task(params.TaskID)
@@ -76,26 +117,55 @@ func newServer(panel mcpwire.Server) *mcp.Server {
 // answering answers the methods of tools itself. The SDK's own list is sorted by name and refuses the call of a tool
 // that it doesn't hold, where a panel's has an order, and a call of a tool outside the client's reach says what it
 // lacks.
-func answering(panel mcpwire.Server) mcp.Middleware {
+func answering(panel mcpwire.Server, client *drawing) mcp.Middleware {
 	return func(next mcp.MethodHandler) mcp.MethodHandler {
 		return func(ctx context.Context, method string, request mcp.Request) (mcp.Result, error) {
 			switch request := request.(type) {
 			case *mcp.ListToolsRequest:
-				return list(panel, request)
+				return list(panel, request, client.by(request))
 			case *mcp.CallToolRequest:
-				return call(panel, request)
+				return call(panel, request, client.by(request))
+			case *mcp.ListResourcesRequest:
+				if client.by(request) {
+					return documents(panel)
+				}
+			case *mcp.ReadResourceRequest:
+				if mcp.HasParams(request) && client.by(request) {
+					return document(panel, request.Params.URI)
+				}
 			}
-			return next(ctx, method, request)
+			result, err := next(ctx, method, request)
+			switch result := result.(type) {
+			case *mcp.InitializeResult:
+				declared := request.(*mcp.ServerRequest[*mcp.InitializeParams]).Params.Capabilities
+				if err == nil && drawsDocuments(declared) && panel.ShowsScreens() {
+					client.declared.Store(true)
+					offerDocuments(result.Capabilities)
+				}
+			case *mcp.DiscoverResult:
+				if err == nil && drawsDocuments(request.(*mcp.ServerRequest[*mcp.DiscoverParams]).ClientCapabilities()) && panel.ShowsScreens() {
+					offerDocuments(result.Capabilities)
+				}
+			}
+
+			return result, err
 		}
 	}
 }
 
+// offerDocuments says what the server has for a client that draws, to such a
+// client alone.
+func offerDocuments(capabilities *mcp.ServerCapabilities) {
+	capabilities.AddExtension(uiExtension, nil)
+	capabilities.Resources = &mcp.ResourceCapabilities{}
+}
+
 // A listing differs by user and credential, so no client or proxy reuses one.
-func list(panel mcpwire.Server, request *mcp.ListToolsRequest) (mcp.Result, error) {
+func list(panel mcpwire.Server, request *mcp.ListToolsRequest, draws bool) (mcp.Result, error) {
 	if mcp.HasParams(request) && request.Params.Cursor != "" {
 		return nil, &jsonrpc.Error{Code: jsonrpc.CodeInvalidParams, Message: "The tools are on one page: send no cursor."}
 	}
-	tools, err := panel.Tools()
+	tools, err := panel.Tools(draws)
 	if err != nil {
 		return nil, wireError(err)
 	}
@@ -105,16 +175,50 @@ func list(panel mcpwire.Server, request *mcp.ListToolsRequest) (mcp.Result, erro
 		if !tool.ReadOnly {
 			hints.DestructiveHint = new(tool.Destructive)
 		}
-		listed.Tools = append(listed.Tools, &mcp.Tool{
-			Name: tool.Name, Title: tool.Title, Description: tool.Description,
-			InputSchema: tool.Input, OutputSchema: tool.Output, Annotations: hints,
+		definition := &mcp.Tool{Name: tool.Name, Title: tool.Title, Description: tool.Description, InputSchema: tool.Input, Annotations: hints}
+		if tool.Output != nil {
+			definition.OutputSchema = tool.Output
+		}
+		if tool.Document != "" {
+			definition.Meta = mcp.Meta{"ui": map[string]any{"resourceUri": tool.Document}}
+		}
+		listed.Tools = append(listed.Tools, definition)
+	}
+
+	return listed, nil
+}
+
+// The document is the same for everybody, and its address changes with it.
+func documents(panel mcpwire.Server) (mcp.Result, error) {
+	listed := &mcp.ListResourcesResult{Resources: []*mcp.Resource{}, Cacheable: mcp.Cacheable{CacheScope: "private"}}
+	document, err := panel.Document("")
+	if err != nil {
+		return nil, wireError(err)
+	}
+	if document != nil {
+		listed.Resources = append(listed.Resources, &mcp.Resource{
+			URI: document.URI, Name: document.Name, Title: document.Title, Description: document.Description, MIMEType: documentType,
 		})
 	}
 
 	return listed, nil
 }
 
-func call(panel mcpwire.Server, request *mcp.CallToolRequest) (mcp.Result, error) {
+func document(panel mcpwire.Server, uri string) (mcp.Result, error) {
+	document, err := panel.Document(uri)
+	if err != nil {
+		return nil, wireError(err)
+	}
+	if document == nil {
+		return nil, mcp.ResourceNotFoundError(uri)
+	}
+
+	return &mcp.ReadResourceResult{Contents: []*mcp.ResourceContents{{
+		URI: uri, MIMEType: documentType, Text: document.HTML, Meta: mcp.Meta{"ui": map[string]any{"prefersBorder": true}},
+	}}}, nil
+}
+
+func call(panel mcpwire.Server, request *mcp.CallToolRequest, draws bool) (mcp.Result, error) {
 	if !mcp.HasParams(request) {
 		return nil, &jsonrpc.Error{Code: jsonrpc.CodeInvalidParams, Message: "Name the tool that the call runs."}
 	}
@@ -125,6 +229,7 @@ func call(panel mcpwire.Server, request *mcp.CallToolRequest) (mcp.Result, error
 		State:          params.RequestState,
 		Answers:        map[string]mcpwire.Answer{},
 		TakesQuestions: request.ProtocolVersion() >= statelessProtocol,
+		Draws:          draws,
 	}
 	for id, response := range params.InputResponses {
 		if elicited, ok := response.(*mcp.ElicitResult); ok {
@@ -184,6 +289,7 @@ func toolResult(result mcpwire.Result) *mcp.CallToolResult {
 		Content:           []mcp.Content{&mcp.TextContent{Text: result.Text}},
 		StructuredContent: json.RawMessage(result.Structured),
 		IsError:           result.IsError,
+		Meta:              result.Meta,
 	}
 }
 

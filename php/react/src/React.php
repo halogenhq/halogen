@@ -26,6 +26,7 @@ final class React implements Renderer
                 '@halogenhq/react' => 'runtime/halogen-react.js',
             ],
             serverModule: dirname(__DIR__).'/ssr/ssr.js',
+            screenDocument: dirname(__DIR__).'/mcp/screen.html',
         );
     }
 }

@@ -87,6 +87,15 @@ final class Colors
         return array_values(array_map(fn (string $name): string => substr($name, strlen('custom-')), array_filter(array_keys($this->colors), fn (string $name): bool => str_starts_with($name, 'custom-'))));
     }
 
+    /** @internal */
+    public function onlyRegistered(): self
+    {
+        $colors = clone $this;
+        $colors->colors = array_filter($this->colors, fn (string $name): bool => str_starts_with($name, 'custom-'), ARRAY_FILTER_USE_KEY);
+
+        return $colors;
+    }
+
     /**
      * @internal
      *

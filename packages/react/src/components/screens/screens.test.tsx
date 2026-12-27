@@ -1,9 +1,17 @@
 // @vitest-environment jsdom
-import type { SavedScreen, ScreenPartData, ScreenView as View, SelectOption, TableWidgetData } from '@halogenhq/core';
+import type {
+    McpScreen,
+    SavedScreen,
+    ScreenPartData,
+    ScreenView as View,
+    SelectOption,
+    TableWidgetData,
+} from '@halogenhq/core';
 import { http, router, usePage } from '@inertiajs/react';
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import axe from 'axe-core';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { McpScreenCard } from '@/components/screens/mcp-screen';
 import { ScreenActions } from '@/components/screens/screen-actions';
 import { ScreenOutput } from '@/components/screens/screen-output';
 import { ScreenView } from '@/components/screens/screen-view';
@@ -177,6 +185,27 @@ describe('a screen', () => {
             '/admin/screens/s1/0',
             '/admin/screens/s1/2',
         ]);
+    });
+
+    it('names the record of a part under its heading, or in place of one', async () => {
+        const { resource } = table({});
+        const record = { id: 58, $title: 'Rust in production', title: 'Rust' };
+        const infolist = { columns: {}, components: [] };
+        answers['/admin/screens/s1/6'] = () =>
+            ({
+                type: 'record',
+                record: { resource: { ...resource, infolist }, record, entryUrls: {} },
+            }) as unknown as ScreenPartData;
+        const shown = { type: 'record' as const, dataUrl: '/admin/screens/s1/6' };
+        const parts = [shown, { ...shown, heading: 'In review' }];
+        render(<ScreenView view={{ ...view, parts }} place="page" />);
+        const [named, headed] = [
+            await screen.findByRole('region', { name: 'Rust in production' }),
+            screen.getByRole('region', { name: 'In review' }),
+        ];
+        expect(within(named).getByRole('heading', { level: 2, name: 'Rust in production' })).toBeTruthy();
+        expect(within(headed).getByRole('heading', { level: 2, name: 'In review' })).toBeTruthy();
+        expect(await within(headed).findByText('Rust in production')).toBeTruthy();
     });
 
     it('pages a table in place, by its own URL, and opens the list with its query', async () => {
@@ -407,5 +436,50 @@ describe('a screen in a conversation', () => {
             { source: { conversationId: 'c1', toolCallId: 't2' } },
             expect.objectContaining({ preserveScroll: true }),
         );
+    });
+});
+
+describe('a card in an AI client', () => {
+    const still = table({});
+    still.resource.table.columns = [
+        {
+            component: 'TextColumn',
+            name: 'title',
+            label: 'Title',
+            sortable: false,
+            searchable: false,
+            toggleable: false,
+        },
+    ];
+    still.paginated = false;
+    const answer: McpScreen = {
+        v: 'a1',
+        readAt: '2026-12-17T08:00:00Z',
+        panel: { brandName: 'Forge', url: '/admin', locale: 'en', formattingLocale: 'en', timezone: 'UTC' },
+        screen: {
+            title: 'To review',
+            url: 'https://forge.test/admin/posts?tab=needs_review',
+            parts: [{ type: 'table', dataUrl: '0' }],
+        },
+        data: { '0': { type: 'table', table: still } },
+    };
+
+    it('shows the records, how many there are, when they were read and one way to the panel', async () => {
+        answers['0'] = () => ({ type: 'table', table: still });
+        const { container } = render(<McpScreenCard answer={answer} isStale={false} />);
+        expect(await screen.findByText('Rust in production')).toBeTruthy();
+        expect(
+            screen.getByRole('heading', { name: 'To review' }).closest('[data-slot="card-header"]')!.textContent,
+        ).toBe('To review1 to 2 of 3');
+        expect(screen.getByText(/^As of Dec 17, 2026/)).toBeTruthy();
+        expect(screen.queryAllByRole('button')).toEqual([]);
+        expect(screen.getByRole('link', { name: 'Open in the panel' }).getAttribute('href')).toBe(answer.screen.url);
+        expect((await axe.run(container, { rules: { region: { enabled: false } } })).violations).toEqual([]);
+    });
+
+    it('of another build shows the way to the panel alone', () => {
+        render(<McpScreenCard answer={answer} isStale />);
+        expect(screen.queryByText('Rust in production')).toBeNull();
+        expect(screen.getByText('Open in the panel')).toBeTruthy();
     });
 });

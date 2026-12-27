@@ -5,7 +5,7 @@ const ChartTools = lazyPart(() => import('@/components/widgets/chart/chart-tools
 </script>
 
 <script setup lang="ts">
-import { trim, type ScreenPartView } from '@halogenhq/core';
+import { recordTitle, trim, type ScreenPartView } from '@halogenhq/core';
 import type { ListParams } from '@halogenhq/core/table';
 import { computed, h, ref, shallowRef, type FunctionalComponent } from 'vue';
 import { Button } from '@/components/patterns/button';
@@ -21,7 +21,7 @@ import { usePartData } from './use-part-data';
 const { part, index, place } = defineProps<{ part: ScreenPartView; index: number; place: 'page' | 'answer' }>();
 
 const t = useTranslator();
-const heading = computed(() => (place === 'page' ? 'h2' : 'h5'));
+const headingAs = computed(() => (place === 'page' ? 'h2' : 'h5'));
 const params = shallowRef<ListParams>();
 const withData = ref(false);
 const { state, retry } = usePartData(
@@ -29,6 +29,12 @@ const { state, retry } = usePartData(
     () => params.value,
 );
 const chart = computed(() => (state.value.data?.type === 'chart' ? state.value.data.chart : undefined));
+// A record's title stands where the program gives the part no heading, and under the one that it gives.
+const title = computed(() => {
+    const { data } = state.value;
+    return data?.type === 'record' ? recordTitle(data.record.resource, data.record.record) : undefined;
+});
+const heading = computed(() => part.heading || title.value);
 
 const Placeholder: FunctionalComponent = () =>
     h(
@@ -79,13 +85,13 @@ const Body: FunctionalComponent = () => {
     </section>
     <section v-else-if="part.type === 'stats'" :aria-label="part.heading">
         <Body v-if="state.data" />
-        <StatsCard v-else-if="state.failed" :heading="part.heading" :heading-as="heading">
+        <StatsCard v-else-if="state.failed" :heading="part.heading" :heading-as="headingAs">
             <div class="p-4"><Body /></div>
         </StatsCard>
-        <StatsLoading v-else :heading="part.heading" :heading-as="heading" />
+        <StatsLoading v-else :heading="part.heading" :heading-as="headingAs" />
     </section>
-    <section v-else :aria-label="part.heading" class="h-full">
-        <WidgetFrame :heading="part.heading" :heading-as="heading">
+    <section v-else :aria-label="heading" class="h-full">
+        <WidgetFrame :heading="heading" :heading-as="headingAs" :description="title !== heading ? title : undefined">
             <template v-if="chart" #tools>
                 <PartSuspense>
                     <ChartTools v-model:with-data="withData" :data="chart" :heading="part.heading" colors-groups />

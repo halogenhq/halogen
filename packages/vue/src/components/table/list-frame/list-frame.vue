@@ -74,7 +74,7 @@ const headsCard = computed(() => embedded && isCard);
 </script>
 
 <template>
-    <div data-halogen-table="" class="@container/list flex min-w-0 flex-col gap-4">
+    <div data-halogen-table="" :class="cn('@container/list flex min-w-0 flex-col', !isFlush && 'gap-4')">
         <PartSuspense v-if="savedViews">
             <SavedViewLayout :views="savedViews" :url="url" @layout="(layout) => emit('layout', layout)" />
         </PartSuspense>

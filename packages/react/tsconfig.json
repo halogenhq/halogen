@@ -27,9 +27,11 @@
         "src",
         "samples",
         "preview",
+        "mcp",
         "vite.preview.config.ts",
         "vite.config.ts",
         "vite.lib.config.ts",
+        "vite.mcp.config.ts",
         "vite.ssr.config.ts",
         "vitest.config.ts",
         "vitest.setup.ts"

@@ -65,6 +65,13 @@ final class Snippets
         // #endregion integrations/mcp-server/4
     }
 
+    public static function mcpWithoutScreens(Panel $panel): Panel
+    {
+        // #region integrations/mcp-server/without-screens
+        return $panel->mcp(Mcp::make()->withoutScreens());
+        // #endregion integrations/mcp-server/without-screens
+    }
+
     public static function mcpOrigins(Panel $panel): Panel
     {
         // #region integrations/mcp-server/origins

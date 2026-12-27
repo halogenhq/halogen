@@ -15675,6 +15675,189 @@ export interface HalogenContractV1Screens {
     [k: string]: unknown;
 }
 /**
+ * A screen in an AI client: what the `show-screen` tool of a panel's MCP server answers under `_meta["halogenhq.dev/screen"]`, for the card that the client draws. It holds only what its reader may see, though a client keeps it from the model.
+ *
+ * This interface was referenced by `HalogenContractV1Screens`'s JSON-Schema
+ * via the `definition` "McpScreen".
+ */
+export interface McpScreen {
+    /**
+     * The data of each part, by the part's `dataUrl`, so that the card asks the server for nothing.
+     */
+    data: {
+        [k: string]: ScreenPartData;
+    };
+    /**
+     * The panel that it comes from.
+     */
+    panel: McpScreenPanel;
+    /**
+     * When it was read, in RFC 3339.
+     */
+    readAt: string;
+    /**
+     * The screen. Its `url` is the page of the panel that shows the same.
+     */
+    screen: ScreenView;
+    /**
+     * The build of the document that draws it, which the document's `ui://` address names. A card of another build shows only the way to the panel.
+     */
+    v: string;
+}
+/**
+ * A table's page of records.
+ *
+ * This interface was referenced by `HalogenContractV1Screens`'s JSON-Schema
+ * via the `definition` "ScreenTableData".
+ */
+export interface ScreenTableData {
+    /**
+     * The table, as a table widget's.
+     */
+    table: TableWidgetData;
+    type: 'table';
+}
+/**
+ * The figures.
+ *
+ * This interface was referenced by `HalogenContractV1Screens`'s JSON-Schema
+ * via the `definition` "ScreenStatsData".
+ */
+export interface ScreenStatsData {
+    /**
+     * The figures, as a stats widget's.
+     */
+    stats: StatsOverview;
+    type: 'stats';
+}
+/**
+ * The chart's values.
+ *
+ * This interface was referenced by `HalogenContractV1Screens`'s JSON-Schema
+ * via the `definition` "ScreenChartData".
+ */
+export interface ScreenChartData {
+    /**
+     * The chart, as a chart widget's.
+     */
+    chart: Chart;
+    type: 'chart';
+}
+/**
+ * The record.
+ *
+ * This interface was referenced by `HalogenContractV1Screens`'s JSON-Schema
+ * via the `definition` "ScreenRecordData".
+ */
+export interface ScreenRecordData {
+    /**
+     * The record, as its View page shows it in a modal.
+     */
+    record: RecordView;
+    type: 'record';
+}
+/**
+ * A host's widget's data.
+ *
+ * This interface was referenced by `HalogenContractV1Screens`'s JSON-Schema
+ * via the `definition` "ScreenWidgetData".
+ */
+export interface ScreenWidgetData {
+    /**
+     * The data, which its component reads.
+     */
+    data: unknown;
+    type: 'widget';
+}
+/**
+ * What a card reads of the panel: its address, and how it writes words, numbers and dates for the user.
+ *
+ * This interface was referenced by `HalogenContractV1Screens`'s JSON-Schema
+ * via the `definition` "McpScreenPanel".
+ */
+export interface McpScreenPanel {
+    /**
+     * The panel's name.
+     */
+    brandName: string;
+    /**
+     * The locale that numbers and dates are written in, as a BCP 47 tag.
+     */
+    formattingLocale: string;
+    /**
+     * The language of its words, as a BCP 47 tag.
+     */
+    locale: string;
+    /**
+     * The IANA time zone that dates and times are written in.
+     */
+    timezone: string;
+    /**
+     * The panel's address, with its origin.
+     */
+    url: string;
+}
+/**
+ * A screen as a viewer sees it, resolved for them. The data of each part loads apart from it.
+ *
+ * This interface was referenced by `HalogenContractV1Screens`'s JSON-Schema
+ * via the `definition` "ScreenView".
+ */
+export interface ScreenView {
+    /**
+     * The line under the title.
+     */
+    description?: string;
+    /**
+     * Its parts, in order.
+     */
+    parts: ScreenPartView[];
+    /**
+     * Its title.
+     */
+    title: string;
+    /**
+     * The screen as a page.
+     */
+    url?: string;
+}
+/**
+ * A part of a screen as a viewer sees it.
+ *
+ * This interface was referenced by `HalogenContractV1Screens`'s JSON-Schema
+ * via the `definition` "ScreenPartView".
+ */
+export interface ScreenPartView {
+    /**
+     * The component that draws a host's widget.
+     */
+    component?: string;
+    /**
+     * Where its data answers, a `ScreenPartData`. Text and a notice have none.
+     */
+    dataUrl?: string;
+    /**
+     * The heading over it.
+     */
+    heading?: string;
+    /**
+     * The resource's list with the table's query, which **Open the list** leads to.
+     */
+    listUrl?: string;
+    /**
+     * The Markdown of a text, or a notice's words.
+     */
+    text?: string;
+    /**
+     * What it shows.
+     */
+    type: ScreenPartKind;
+    /**
+     * How much of the screen's width it takes, all of it unless set.
+     */
+    width?: ScreenPartWidth;
+}
+/**
  * A screen that a user keeps.
  *
  * This interface was referenced by `HalogenContractV1Screens`'s JSON-Schema
@@ -16113,131 +16296,6 @@ export interface ScreenText {
      * How much of the screen's width it takes, all of it unless set.
      */
     width?: ScreenPartWidth;
-}
-/**
- * The chart's values.
- *
- * This interface was referenced by `HalogenContractV1Screens`'s JSON-Schema
- * via the `definition` "ScreenChartData".
- */
-export interface ScreenChartData {
-    /**
-     * The chart, as a chart widget's.
-     */
-    chart: Chart;
-    type: 'chart';
-}
-/**
- * A table's page of records.
- *
- * This interface was referenced by `HalogenContractV1Screens`'s JSON-Schema
- * via the `definition` "ScreenTableData".
- */
-export interface ScreenTableData {
-    /**
-     * The table, as a table widget's.
-     */
-    table: TableWidgetData;
-    type: 'table';
-}
-/**
- * The figures.
- *
- * This interface was referenced by `HalogenContractV1Screens`'s JSON-Schema
- * via the `definition` "ScreenStatsData".
- */
-export interface ScreenStatsData {
-    /**
-     * The figures, as a stats widget's.
-     */
-    stats: StatsOverview;
-    type: 'stats';
-}
-/**
- * The record.
- *
- * This interface was referenced by `HalogenContractV1Screens`'s JSON-Schema
- * via the `definition` "ScreenRecordData".
- */
-export interface ScreenRecordData {
-    /**
-     * The record, as its View page shows it in a modal.
-     */
-    record: RecordView;
-    type: 'record';
-}
-/**
- * A host's widget's data.
- *
- * This interface was referenced by `HalogenContractV1Screens`'s JSON-Schema
- * via the `definition` "ScreenWidgetData".
- */
-export interface ScreenWidgetData {
-    /**
-     * The data, which its component reads.
-     */
-    data: unknown;
-    type: 'widget';
-}
-/**
- * A part of a screen as a viewer sees it.
- *
- * This interface was referenced by `HalogenContractV1Screens`'s JSON-Schema
- * via the `definition` "ScreenPartView".
- */
-export interface ScreenPartView {
-    /**
-     * The component that draws a host's widget.
-     */
-    component?: string;
-    /**
-     * Where its data answers, a `ScreenPartData`. Text and a notice have none.
-     */
-    dataUrl?: string;
-    /**
-     * The heading over it.
-     */
-    heading?: string;
-    /**
-     * The resource's list with the table's query, which **Open the list** leads to.
-     */
-    listUrl?: string;
-    /**
-     * The Markdown of a text, or a notice's words.
-     */
-    text?: string;
-    /**
-     * What it shows.
-     */
-    type: ScreenPartKind;
-    /**
-     * How much of the screen's width it takes, all of it unless set.
-     */
-    width?: ScreenPartWidth;
-}
-/**
- * A screen as a viewer sees it, resolved for them. The data of each part loads apart from it.
- *
- * This interface was referenced by `HalogenContractV1Screens`'s JSON-Schema
- * via the `definition` "ScreenView".
- */
-export interface ScreenView {
-    /**
-     * The line under the title.
-     */
-    description?: string;
-    /**
-     * Its parts, in order.
-     */
-    parts: ScreenPartView[];
-    /**
-     * Its title.
-     */
-    title: string;
-    /**
-     * The screen as a page.
-     */
-    url?: string;
 }
 /**
  * Where the bell that opens the users' notifications sits: in the header, or in the sidebar.

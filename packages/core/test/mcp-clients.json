@@ -1,0 +1,11 @@
+{
+    "description": "The variables that a card takes from the client that frames it, as Claude's design guidelines for MCP Apps list them. ChatGPT documents none, so a card keeps Halogen's tokens there. tokens.test.ts holds the pairs that they make with Halogen's colors to contrast.json, and the browser suite draws a card under them.",
+    "claude": {
+        "--color-background-primary": "light-dark(#FFFFFF, #30302E)",
+        "--color-background-secondary": "light-dark(#F5F4ED, #262624)",
+        "--color-text-primary": "light-dark(#141413, #FAF9F5)",
+        "--color-text-secondary": "light-dark(#3D3D3A, #C2C0B6)",
+        "--color-border-tertiary": "light-dark(#1F1E1D26, #DEDCD126)",
+        "--color-ring-primary": "light-dark(#141413B2, #FAF9F5B2)"
+    }
+}

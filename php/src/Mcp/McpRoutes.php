@@ -14,6 +14,7 @@ use Halogen\Api\Middleware\RefuseOtherHosts;
 use Halogen\Http\Middleware\ServePanel;
 use Halogen\Http\Middleware\UseLocale;
 use Halogen\Mcp\Middleware\ChallengeScope;
+use Halogen\Mcp\Middleware\KeepScreens;
 use Halogen\Mcp\Middleware\RefuseForeignOrigins;
 use Halogen\PanelDefinition;
 use Illuminate\Routing\Middleware\ThrottleRequests;
@@ -60,7 +61,7 @@ final readonly class McpRoutes
                 LimitBody::class,
             ])->withoutMiddleware([ValidateOrigin::class, AddWwwAuthenticateHeader::class])->group(function () use ($panel, $path, $name): void {
                 McpFacade::web($path, McpServer::class)
-                    ->middleware([AuthenticateProgram::class, UseLocale::class, ChallengeScope::class])
+                    ->middleware([AuthenticateProgram::class, UseLocale::class, ChallengeScope::class, KeepScreens::class])
                     ->setDefaults(['root' => $path, 'server' => 'mcp'])
                     ->name("halogen.{$panel->id}.{$name}");
             });

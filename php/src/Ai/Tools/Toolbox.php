@@ -119,6 +119,12 @@ final readonly class Toolbox
         return $this->container->make(ScreenReader::class, ['reach' => $this->reach]);
     }
 
+    /** What a screen in the program's own chat reads. */
+    public function cards(): ScreenReader
+    {
+        return $this->container->make(ScreenReader::class, ['reach' => $this->reach, 'isCard' => true]);
+    }
+
     /**
      * The resources that the program reads or writes.
      *

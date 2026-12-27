@@ -3,6 +3,7 @@
 //! [`Panel::screens`](crate::Panel::screens) keeps the saved ones.
 
 mod bounds;
+pub(crate) mod card;
 mod resolve;
 pub(crate) mod show;
 mod store;
