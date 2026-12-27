@@ -74,6 +74,8 @@ test.describe('on a phone', () => {
         await page.getByRole('button', { name: 'Done', exact: true }).tap();
         await expect(handles(page)).toHaveCount(0);
 
+        // The bar at the bottom leaves Customize to the header.
+        await page.getByRole('heading', { name: 'Dashboard', level: 1 }).scrollIntoViewIfNeeded();
         await page.getByRole('button', { name: 'Customize', exact: true }).tap();
         await page.getByRole('button', { name: 'Reset', exact: true }).tap();
         const reset = saved(page, 'DELETE');
