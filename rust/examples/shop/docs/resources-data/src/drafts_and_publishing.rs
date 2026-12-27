@@ -70,10 +70,10 @@ pub mod options {
         .save_buttons([
             SaveButton::new("publish")
                 .set(Product::status, ProductStatus::Active)
-                .visible_when(field(Product::status).eq(ProductStatus::Draft)),
+                .visible_when(field(Product::status).eq("draft")),
             SaveButton::new("take-off-sale")
                 .set(Product::status, ProductStatus::Archived)
-                .hidden_when(field(Product::status).eq(ProductStatus::Draft))
+                .hidden_when(field(Product::status).eq("draft"))
                 .hidden_on(Operation::Create),
         ])
         //#endregion resources/drafts-and-publishing/conditions
