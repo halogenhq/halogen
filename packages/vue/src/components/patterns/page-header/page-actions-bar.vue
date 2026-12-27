@@ -1,11 +1,13 @@
 <script setup lang="ts">
 import { cn } from '@/lib/cn';
+import { provideActionsBar } from './context';
 import InPageHeader from './in-page-header.vue';
 
 // The same actions in a bar at the bottom of a phone's window, within the thumb's reach: at their own width once the
 // title has scrolled away, or as a dock that is always there, whose main action fills it. A form's own bar, which holds
 // the page's save, takes its place.
 const { isDock = false } = defineProps<{ isDock?: boolean }>();
+provideActionsBar();
 </script>
 
 <template>

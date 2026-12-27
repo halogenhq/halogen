@@ -18,6 +18,9 @@ export const chunks = {
     screenTable: () => import('@/components/screens/screen-table.vue'),
     // A phone number, which brings every country's numbering plan.
     phoneNumber: () => import('@/components/phone-number.vue'),
+    // A dashboard's widgets as the user arranges them, and what the header shows then.
+    customizedWidgets: () => import('@/components/widgets/dashboard-layout/customized-widgets.vue'),
+    layoutTools: () => import('@/components/widgets/dashboard-layout/layout-tools.vue'),
     headerActions: () => import('@/components/actions/page-header-actions.vue'),
     // The profile's second factors, with their code inputs.
     multiFactorAuthentication: () => import('@/components/multi-factor-authentication.vue'),
