@@ -271,6 +271,7 @@ func (p *panel) resetPassword(r *web.Request) *web.Response {
 		}
 		return web.Fail(err)
 	}
+	p.keepOtherUserTypes(r)
 	dispatch(r, PasswordReset{Panel: p.path, Actor: user.AuthIdentifier(), IP: r.IP()})
 	// In no transaction, since a token issued before its commit would still find the client's consent.
 	ended := false
