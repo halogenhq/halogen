@@ -929,7 +929,8 @@ pub(crate) fn kind(args: &Args, context: &Context, manager: &Manager) -> syn::Re
                 /// Tells the owner's timeline what the manager linked to it and unlinked.
                 async fn tell_links(&self, user: &#user, links: ::halogen::macro_support::Links) -> ::laravel::Result<()> {
                     let owner = ::halogen::ErasedRecord::new(self.owner_path, self.owner);
-                    let key = ::halogen::macro_support::key_value(self.owner)?;
+                    let key = <OwnerModel as ::laravel::model::Model>::META.key.name();
+                    let key = ::halogen::macro_support::attribute_of(self.owner, key)?;
                     let relation = ::halogen::macro_support::ManagesRelation::<#user>::relationship(self.manager);
                     ::halogen::macro_support::tell_links(user, (&owner, key), relation, self.related, links).await
                 }
@@ -1302,10 +1303,12 @@ pub(crate) fn kind(args: &Args, context: &Context, manager: &Manager) -> syn::Re
                 ::halogen::macro_support::RelatedResource { resource: related, parent }:
                     ::halogen::macro_support::RelatedResource<'a, #user>,
             ) -> ::laravel::Result<::std::boxed::Box<dyn ::halogen::macro_support::BoundRelation<#user> + 'a>> {
+                let owner_path = ::std::string::String::from(owner.resource());
+                let owner: &OwnerModel = owner.downcast_ref()?;
                 let typed = ::std::sync::Arc::new(Typed {
                     manager: self,
-                    owner: ::core::clone::Clone::clone(owner.downcast_ref::<OwnerModel>()?),
-                    owner_path: ::std::string::String::from(owner.resource()),
+                    owner: ::core::clone::Clone::clone(owner),
+                    owner_path,
                     related,
                     parent,
                     join_row: #join_row_value,

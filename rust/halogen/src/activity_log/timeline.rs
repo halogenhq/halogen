@@ -1089,6 +1089,7 @@ mod tests {
             actions: BTreeMap::new(),
             page_fields: Vec::new(),
             passwords: Passwords::default(),
+            managers: BTreeMap::new(),
             locales: Vec::new(),
             shows_titles: true,
         };
