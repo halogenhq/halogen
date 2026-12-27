@@ -145,7 +145,8 @@ test('an AI client draws the posts that are ready as a card', async ({ baseURL, 
     });
     expect(answer.isError ?? false, JSON.stringify(answer.content)).toBe(false);
 
-    const chat = await browser.newPage();
+    const context = await browser.newContext();
+    const chat = await context.newPage();
     const requested: string[] = [];
     chat.on('request', (request) => requested.push(request.url()));
     const { bridge, card, opened } = await draw(chat, document.text, answer as CallToolResult);

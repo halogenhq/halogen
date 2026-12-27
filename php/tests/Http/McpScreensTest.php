@@ -14,7 +14,7 @@ uses(WireTestCase::class);
 const DRAWS = ['extensions' => ['io.modelcontextprotocol/ui' => ['mimeTypes' => ['text/html;profile=mcp-app']]]];
 
 /** @param list<array<string, mixed>> $parts */
-function screenOf(string $token, array $parts): mixed
+function drawnScreen(string $token, array $parts): mixed
 {
     return tool($token, 'show-screen', ['title' => 'The desk', 'parts' => $parts], client: DRAWS)->assertOk()->json('result');
 }
@@ -31,7 +31,7 @@ it('says which part it refuses', function () {
         'parts[0].columns[0]' => ['type' => 'table', 'resource' => 'articles', 'columns' => ['nope']],
     ];
     foreach ($refused as $path => $part) {
-        $answer = screenOf($token, [$part]);
+        $answer = drawnScreen($token, [$part]);
 
         expect(partOf($answer, 'isError'))->toBeTrue()
             ->and(partOf($answer, '_meta', 'halogenhq.dev/screen'))->toBeNull()
@@ -43,14 +43,14 @@ it('refuses a fourth part, and a token that reads nothing', function () {
     $desk = new Desk;
     $figures = ['type' => 'stats', 'stats' => [['label' => 'All', 'resource' => 'articles', 'aggregate' => 'count']]];
 
-    expect(partOf(screenOf(WireTestCase::token($desk->ada), [$figures, $figures, $figures, $figures]), 'structuredContent', 'faults', 0, 'path'))->toBe('parts')
+    expect(partOf(drawnScreen(WireTestCase::token($desk->ada), [$figures, $figures, $figures, $figures]), 'structuredContent', 'faults', 0, 'path'))->toBe('parts')
         ->and(mcp(WireTestCase::token($desk->ada, grant: Grant::make(AiScope::Actions)), 'tools/list', client: DRAWS)->json('result.tools.*.name'))->not->toContain('show-screen');
 });
 
 it('cuts a long text', function () {
     $desk = new Desk;
     $desk->article->forceFill(['title' => str_repeat('é', 3000)])->saveQuietly();
-    $answer = screenOf(WireTestCase::token($desk->ada), [['type' => 'table', 'resource' => 'articles', 'columns' => ['title']]]);
+    $answer = drawnScreen(WireTestCase::token($desk->ada), [['type' => 'table', 'resource' => 'articles', 'columns' => ['title']]]);
 
     expect(partOf($answer, '_meta', 'halogenhq.dev/screen', 'data', 0, 'table', 'records', 'data', 0, 'title'))->toBe(str_repeat('é', 500).'…');
 });
