@@ -107,9 +107,12 @@ The plugin doesn't measure distances. Your query decides what is near.
 
 ## Without a mouse or a map
 
-- Tab to the map, then move it with the arrow keys and zoom with `+` and `-`. The button in the middle of the arrows puts the pin at the center of the map.
+- Tab to the map, then move it with the arrow keys and zoom with `+` and `-`. Enter puts the pin in the middle.
 - One finger scrolls the page and two move the map. The mouse wheel zooms once the map has the focus.
+- The zoom buttons keep the pin in the middle, so a far place needs no dragging: zoom out, tap it, zoom in.
 - When the tiles don't load, the map says so. The inputs go on working.
+
+A map asks for its tiles once it is on the screen. A list never draws one.
 
 ## Use another tile server
 
@@ -144,7 +147,7 @@ The plugin speaks English and Vietnamese. To add a language or change a wording,
 
 ```json
 {
-    "Put the pin at the center": "Poner el pin en el centro"
+    "No location": "Sin ubicación"
 }
 ```
 

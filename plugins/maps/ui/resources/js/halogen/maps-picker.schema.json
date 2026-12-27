@@ -116,22 +116,6 @@
                     "description": "A button's name.",
                     "type": "string"
                 },
-                "up": {
-                    "description": "The name of the button that moves the map up.",
-                    "type": "string"
-                },
-                "down": {
-                    "description": "The name of the button that moves the map down.",
-                    "type": "string"
-                },
-                "left": {
-                    "description": "The name of the button that moves the map left.",
-                    "type": "string"
-                },
-                "right": {
-                    "description": "The name of the button that moves the map right.",
-                    "type": "string"
-                },
                 "failed": {
                     "description": "What the map says when none of its tiles loads.",
                     "type": "string"
@@ -140,8 +124,8 @@
                     "description": "The name of a map that takes a click.",
                     "type": "string"
                 },
-                "pin": {
-                    "description": "The name of the button that puts the pin at the map's center.",
+                "keys": {
+                    "description": "What a screen reader adds to the name of a map that takes a click: how the keyboard moves it and places the pin.",
                     "type": "string"
                 }
             },
@@ -149,13 +133,9 @@
                 "map",
                 "zoomIn",
                 "zoomOut",
-                "up",
-                "down",
-                "left",
-                "right",
                 "failed",
                 "pick",
-                "pin"
+                "keys"
             ],
             "additionalProperties": false
         }

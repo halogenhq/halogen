@@ -27,8 +27,7 @@ runPluginElements({
             expect: [
                 { role: 'region', name: 'Map: click to place the pin' },
                 { role: 'button', name: 'Zoom in' },
-                { role: 'button', name: 'Move left' },
-                { role: 'button', name: 'Put the pin at the center' },
+                { role: 'button', name: 'Zoom out' },
             ],
         },
         {

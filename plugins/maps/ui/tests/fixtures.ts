@@ -8,6 +8,24 @@ vi.stubGlobal(
         disconnect() {}
     },
 );
+// Each map waits for its turn on the screen, which `scrollToMaps()` gives them all.
+const waiting = new Set<() => void>();
+vi.stubGlobal(
+    'IntersectionObserver',
+    class {
+        #show: () => void;
+        constructor(callback: (entries: { isIntersecting: boolean }[]) => void) {
+            this.#show = () => callback([{ isIntersecting: true }]);
+        }
+        observe() {
+            waiting.add(this.#show);
+        }
+        disconnect() {
+            waiting.delete(this.#show);
+        }
+    },
+);
+export const scrollToMaps = () => [...waiting].forEach((show) => show());
 vi.stubGlobal('matchMedia', () => ({ matches: false }));
 
 const labels = {
@@ -39,11 +57,7 @@ export const pickerProps = {
         labels: {
             ...labels,
             pick: 'Map: click to place the pin',
-            pin: 'Put the pin at the center',
-            up: 'Move up',
-            down: 'Move down',
-            left: 'Move left',
-            right: 'Move right',
+            keys: 'Enter places the pin in the middle.',
         },
     },
 };

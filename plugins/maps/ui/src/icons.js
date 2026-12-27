@@ -1,13 +1,5 @@
 // Lucide's drawings (ISC), as `lucide-static` names them, since a plugin's element has no icon of the panel to draw.
 const PATHS = {
-    'chevron-down': ['m6 9 6 6 6-6'],
-    'chevron-left': ['m15 18-6-6 6-6'],
-    'chevron-right': ['m9 18 6-6-6-6'],
-    'chevron-up': ['m18 15-6-6-6 6'],
-    'map-pin': [
-        'M20 10c0 4.993-5.539 10.193-7.399 11.799a1 1 0 0 1-1.202 0C9.539 20.193 4 14.993 4 10a8 8 0 0 1 16 0',
-        'M9 10a3 3 0 1 0 6 0a3 3 0 1 0-6 0',
-    ],
     minus: ['M5 12h14'],
     plus: ['M5 12h14', 'M12 5v14'],
 };

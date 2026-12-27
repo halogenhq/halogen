@@ -12,6 +12,9 @@ const BUTTON =
 // Without a center, a map that has no place shows the world.
 const WORLD = { center: [20, 0], zoom: 1 };
 
+// Where OpenStreetMap's tiles end.
+const MAX_ZOOM = 19;
+
 // A typed coordinate passes through other places on its way, whose tiles nobody asked for.
 const TYPING = 400;
 
@@ -41,6 +44,9 @@ export class PlaceMap {
     #place = null;
     #typing;
     #resize;
+    #sight;
+    // The container outlives the map.
+    #listening = new AbortController();
     #pin = circleMarker([0, 0], { className: 'halogen-maps-pin', radius: 8, weight: 2, interactive: false });
 
     /**
@@ -63,16 +69,18 @@ export class PlaceMap {
             dragging: !matchMedia('(pointer: coarse)').matches,
             // The wheel scrolls the page too, until the user works in the map.
             scrollWheelZoom: false,
+            maxZoom: MAX_ZOOM,
         });
         this.#map = map;
         this.#place = place;
-        container.addEventListener('focusin', () => map.scrollWheelZoom.enable());
-        container.addEventListener('focusout', () => map.scrollWheelZoom.disable());
+        const { signal } = this.#listening;
+        container.addEventListener('focusin', () => map.scrollWheelZoom.enable(), { signal });
+        container.addEventListener('focusout', () => map.scrollWheelZoom.disable(), { signal });
 
         const credit = new Control.Attribution({ prefix: false }).addTo(map);
         const layer = tileLayer(tiles.url, {
             attribution: tiles.attribution,
-            maxZoom: 19,
+            maxZoom: MAX_ZOOM,
             // OpenStreetMap refuses a page that doesn't say where it is, whatever the panel's own policy.
             referrerPolicy: 'strict-origin-when-cross-origin',
         });
@@ -85,14 +93,24 @@ export class PlaceMap {
         layer.on('tileerror', () => {
             if (!isDrawn) notice.textContent = labels.failed;
         });
-        layer.addTo(map);
-        // A credit's link would leave an unsaved form.
-        for (const link of credit.getContainer().querySelectorAll('a')) link.target = '_blank';
+        // A page that nobody scrolls to its map asks for no tile.
+        this.#sight = new IntersectionObserver((entries) => {
+            if (!entries.some((entry) => entry.isIntersecting)) return;
+            this.#sight.disconnect();
+            layer.addTo(map);
+            // A credit's link would leave an unsaved form.
+            for (const link of credit.getContainer().querySelectorAll('a')) link.target = '_blank';
+        });
+        this.#sight.observe(container);
 
-        this.#addControls(isStill, onPick);
+        this.#addZoom(!isStill);
+        container.classList.toggle('halogen-maps-picks', !!onPick);
         if (onPick) {
-            container.classList.add('halogen-maps-picks');
             map.on('click', ({ latlng }) => this.#pick(latlng, onPick));
+            const pickMiddle = ({ key, target }) => {
+                if (key === 'Enter' && target === container) this.#pick(map.getCenter(), onPick);
+            };
+            container.addEventListener('keydown', pickMiddle, { signal });
         }
 
         if (place) this.#pin.setLatLng(place).addTo(map);
@@ -121,7 +139,9 @@ export class PlaceMap {
 
     remove() {
         clearTimeout(this.#typing);
+        this.#listening.abort();
         this.#resize.disconnect();
+        this.#sight.disconnect();
         this.#map.remove();
     }
 
@@ -144,41 +164,17 @@ export class PlaceMap {
         return notice;
     }
 
-    #addControls(isStill, onPick) {
+    #addZoom(animate) {
         const map = this.#map;
         const { labels } = this.#settings;
-        const animate = !isStill;
-        const move = (x, y) => () => {
-            const size = map.getSize();
-            map.panBy([(x * size.x) / 4, (y * size.y) / 4], { animate });
-        };
-        const zoom = this.#group('topleft', 'flex flex-col gap-1');
-        zoom.append(
-            this.#button('plus', labels.zoomIn, () => map.zoomIn(1, { animate })),
-            this.#button('minus', labels.zoomOut, () => map.zoomOut(1, { animate })),
-        );
-        if (!onPick) return;
-        // For whoever can neither drag the map nor use its arrow keys.
-        const pad = this.#group('topright', 'grid grid-cols-3 gap-1');
-        for (const [button, place] of [
-            [this.#button('chevron-up', labels.up, move(0, -1)), 'col-start-2'],
-            [this.#button('chevron-left', labels.left, move(-1, 0)), 'col-start-1 row-start-2'],
-            [this.#button('map-pin', labels.pin, () => this.#pick(map.getCenter(), onPick)), 'col-start-2 row-start-2'],
-            [this.#button('chevron-right', labels.right, move(1, 0)), 'col-start-3 row-start-2'],
-            [this.#button('chevron-down', labels.down, move(0, 1)), 'col-start-2 row-start-3'],
-        ]) {
-            button.classList.add(...place.split(' '));
-            pad.append(button);
-        }
-    }
-
-    #group(position, className) {
         const element = document.createElement('div');
-        element.className = className;
+        element.className = 'flex flex-col gap-1';
         DomEvent.disableClickPropagation(element);
-        const Group = Control.extend({ onAdd: () => element });
-        new Group({ position }).addTo(this.#map);
-        return element;
+        // Around the pin, so that zooming out, a click and zooming in reach every place without a drag.
+        const by = (levels) => () => map.setView(this.#place ?? map.getCenter(), map.getZoom() + levels, { animate });
+        element.append(this.#button('plus', labels.zoomIn, by(1)), this.#button('minus', labels.zoomOut, by(-1)));
+        const Zoom = Control.extend({ onAdd: () => element });
+        new Zoom({ position: 'topleft' }).addTo(map);
     }
 
     #button(drawing, label, onClick) {

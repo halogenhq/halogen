@@ -68,6 +68,21 @@ maps-picker {
 
 .halogen-maps-picks.leaflet-container {
     cursor: crosshair;
+
+    /* The middle, where Enter places the pin. */
+    &:focus-visible::after {
+        content: '';
+        position: absolute;
+        inset: 0;
+        z-index: 1000;
+        width: 1rem;
+        height: 1rem;
+        margin: auto;
+        pointer-events: none;
+        background:
+            linear-gradient(var(--foreground), var(--foreground)) center / 2px 100% no-repeat,
+            linear-gradient(var(--foreground), var(--foreground)) center / 100% 2px no-repeat;
+    }
 }
 
 .halogen-maps-pin {

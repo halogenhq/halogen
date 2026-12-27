@@ -111,11 +111,7 @@ final class Coordinates
                 'longitude' => $this->longitude->name(),
                 'map' => $this->map([
                     'pick' => __('Map: click to place the pin'),
-                    'pin' => __('Put the pin at the center'),
-                    'up' => __('Move up'),
-                    'down' => __('Move down'),
-                    'left' => __('Move left'),
-                    'right' => __('Move right'),
+                    'keys' => __('The arrow keys move the map, plus and minus zoom it, and Enter places the pin in the middle.'),
                     'failed' => __("The map can't load. Type the coordinates instead."),
                 ]),
             ])

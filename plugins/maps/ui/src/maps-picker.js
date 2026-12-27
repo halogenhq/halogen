@@ -2,6 +2,8 @@
 // rules, their errors and what the user may change stay the form's, and a user who can't see the map types the place.
 import { PlaceMap, placeOf } from './place-map.js';
 
+let count = 0;
+
 /**
  * @typedef {import('../resources/js/halogen/maps-picker.schema').MapsPickerProps} Props
  * @typedef {import('@halogenhq/core').HalogenLayoutElement<Props>} Layout
@@ -10,6 +12,7 @@ class MapsPicker extends HTMLElement {
     #root = this.attachShadow({ mode: 'open' });
     // In the light DOM, beside the inputs that the renderer owns, where Leaflet's stylesheet reaches it.
     #canvas = document.createElement('div');
+    #keys = document.createElement('p');
     /** @type {Props | undefined} */
     #props;
     #component;
@@ -21,6 +24,8 @@ class MapsPicker extends HTMLElement {
         super();
         this.#canvas.className = 'halogen-maps-canvas';
         this.#canvas.setAttribute('role', 'region');
+        this.#keys.id = `halogen-maps-keys-${++count}`;
+        this.#keys.hidden = true;
         const group = this.#root.appendChild(document.createElement('div'));
         group.setAttribute('role', 'group');
         group.setAttribute('aria-labelledby', 'label');
@@ -53,7 +58,7 @@ class MapsPicker extends HTMLElement {
     }
 
     connectedCallback() {
-        if (!this.contains(this.#canvas)) this.append(this.#canvas);
+        if (!this.contains(this.#canvas)) this.append(this.#canvas, this.#keys);
         this.#draw();
     }
 
@@ -100,6 +105,9 @@ class MapsPicker extends HTMLElement {
         const canPick = this.#canPick();
         this.#root.querySelector('[part=label]').textContent = label;
         this.#canvas.setAttribute('aria-label', canPick ? map.labels.pick : map.labels.map);
+        this.#keys.textContent = map.labels.keys;
+        if (canPick) this.#canvas.setAttribute('aria-describedby', this.#keys.id);
+        else this.#canvas.removeAttribute('aria-describedby');
         this.#map = new PlaceMap(
             this.#canvas,
             map,
