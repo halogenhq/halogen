@@ -29,6 +29,7 @@ use crate::ai::oauth::servers::Server;
 use crate::events::{ACTOR, PANEL};
 use crate::http::middleware::panel_access;
 use crate::panel::AnyPanel;
+use crate::panel_user::enter_user;
 use crate::tenancy::Identified;
 
 /// Who calls the panel's MCP server: a user of the panel, through a credential whose grant narrows
@@ -148,6 +149,7 @@ pub(crate) async fn authenticate<U: PanelUser>(
             .into_response()));
     }
     laravel::context::add_hidden(ACTOR, caller.user.auth_id());
+    enter_user(&caller.user).await;
     laravel::context::add_hidden(PANEL, panel.path.clone());
     Ok(Ok(caller))
 }

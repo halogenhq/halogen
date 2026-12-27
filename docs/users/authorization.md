@@ -116,6 +116,12 @@ If you count or report on records yourself, start from the resource's :rust[`sco
 
 ::include[../../php/examples/shop/docs/app/Authorization/Stock.php#users-and-access/authorization/scoping-2]{meta='title="app/Reports/Stock.php"'}
 
+:::rust
+Some functions receive no user, such as the one that searches a select on the server. In a request of the panel, `halogen::user::<User>().await?` returns the user who made it.
+
+If your code is generic and knows the model alone, call `scoped_query::<Product>(&user)?` on the panel that `halogen::panel` returns.
+:::
+
 If the resource belongs to a [tenant](tenancy.md), call this method inside the tenant's pages. It then only returns that tenant's records.
 
 This query ignores what the user searched or filtered on the list. In a widget, you may use :rust[`Context::scope`]:go[`Context.Scope`]:php[`Context::scope`] for the scope and :rust[`table_query`]:go[`TableQuery`]:php[`tableQuery`] for the list's filters, as the [widgets page](../widgets/index.md) shows.

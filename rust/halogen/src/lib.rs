@@ -151,7 +151,7 @@ pub use panel::{
     panel, panel_url_for, user_name,
 };
 pub use panel_id::{Admin, PanelId, is_panel};
-pub use panel_user::PanelUser;
+pub use panel_user::{PanelUser, user};
 pub use placement::Placement;
 pub use plugin::{AssetModule, ModuleTarget, Plugin, RendererId, plugin};
 pub use record_links::{RecordLink, record_links};

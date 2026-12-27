@@ -1,6 +1,8 @@
 use laravel::auth::Authenticatable;
 use serde::Serialize;
 
+use crate::http::memo;
+
 /// A user of a panel: the host's authenticatable model, which the panel shares with its pages. Every
 /// type that is `Authenticatable` and `Serialize` is one, so that a plugin or a helper generic over
 /// the panel's users bounds its user type with `U: PanelUser`.
@@ -13,3 +15,39 @@ pub trait PanelUser: Authenticatable + Serialize {}
 
 #[diagnostic::do_not_recommend]
 impl<U: Authenticatable + Serialize> PanelUser for U {}
+
+#[derive(Hash)]
+struct RequestUser;
+
+pub(crate) async fn enter_user<U: PanelUser>(user: &U) {
+    memo::keep(RequestUser, user.clone()).await;
+}
+
+/// The user of the panel's request, for a closure that the panel calls without one, such as a select's
+/// [`search_results_with`](crate::form::Select::search_results_with):
+///
+/// ```ignore
+/// async fn search(text: String) -> laravel::Result<Vec<(i64, String)>> {
+///     let user = halogen::user::<User>().await?;
+///     let panel = halogen::panel::<User>().await?;
+///     let found = panel
+///         .scoped_query::<Customer>(&user)?
+///         .filter(Customer::name.contains(&text))
+///         .limit(50)
+///         .get()
+///         .await?;
+///     Ok(found.into_iter().map(|customer| (customer.id, customer.name)).collect())
+/// }
+/// ```
+///
+/// # Errors
+///
+/// Fails where no request of a panel of the users `U` admitted one: on a guest's page, in a command and in a job.
+pub async fn user<U: PanelUser>() -> laravel::Result<U> {
+    memo::kept(RequestUser).await.ok_or_else(|| {
+        laravel::Error::msg(format!(
+            "no request of a panel admitted a `{}`: call `halogen::user` in a request that a user makes",
+            std::any::type_name::<U>()
+        ))
+    })
+}

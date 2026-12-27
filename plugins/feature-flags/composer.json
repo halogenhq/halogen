@@ -1,0 +1,26 @@
+{
+    "name": "halogen/feature-flags",
+    "description": "The application's feature flags in a Halogen panel, over Laravel Pennant.",
+    "license": "MIT",
+    "type": "library",
+    "keywords": ["laravel", "halogen", "halogen-plugin", "feature-flags", "pennant"],
+    "support": {
+        "issues": "https://github.com/halogenhq/halogen/issues",
+        "source": "https://github.com/halogenhq/halogen-feature-flags"
+    },
+    "require": {
+        "php": "^8.4",
+        "halogen/halogen": "^0.9",
+        "laravel/pennant": "^1.28"
+    },
+    "autoload": {
+        "psr-4": {
+            "Halogen\\FeatureFlags\\": "php/src/"
+        }
+    },
+    "extra": {
+        "laravel": {
+            "providers": ["Halogen\\FeatureFlags\\FeatureFlagsServiceProvider"]
+        }
+    }
+}
