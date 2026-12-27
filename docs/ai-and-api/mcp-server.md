@@ -49,6 +49,8 @@ https://shop.example.com/admin/mcp
 
 If the panel has [OAuth](oauth.md), the app opens a page where the user logs in and chooses what to allow. If the app only accepts a key, the user creates an [access token](access-tokens.md), and the app sends it in the `Authorization` header. Being logged in to the panel in the browser isn't enough.
 
+Most apps publish their details in a document on their own site, and your server reads it over HTTPS when a user connects the app. If your server can't reach the internet, allow it to reach the app's host, such as `claude.ai`. Until then the page answers with a `503` that names the host, and your log has the reason.
+
 Start small. Allow only reading, ask for the latest orders, and compare the answer with the list in the panel.
 
 An app that runs on the internet can't use `localhost`. It needs an address that the internet can reach.

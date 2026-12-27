@@ -7,11 +7,12 @@ import { parts } from './parts';
 // Core's `sortable` primitive, whose keys `SortableInstructions` describe to screen readers. The `render` slot draws the
 // list as another element, such as a table's body, and the default one its items in the `order` that a move shows while
 // an item is up.
-const { keys, orientation, preview } = defineProps<{
+const { keys, orientation, preview, step } = defineProps<{
     // The keys of the items, in order.
     keys: string[];
     orientation?: SortableOptions['orientation'];
     preview?: boolean;
+    step?: SortableOptions['step'];
 }>();
 // Runs once a move of the item `moved` drops.
 const emit = defineEmits<{ reorder: [keys: string[], moved: string] }>();
@@ -28,6 +29,7 @@ const message = computed(() => sortableMessage(t));
         :value="keys"
         :orientation="orientation"
         :preview="preview"
+        :step="step"
         :message="message"
         @value-change="(next, { moved }) => emit('reorder', next, moved)"
     >

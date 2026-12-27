@@ -72,7 +72,7 @@ func TestAnItemShowsItsKeyAndTheFieldsOfTheReadersForm(t *testing.T) {
 		Old:   jsontext.Value(`[{"id":1,"title":"Doors","minutes":30,"fee":5},{"id":2,"title":"Set","minutes":30,"fee":5}]`),
 		New:   jsontext.Value(`[{"id":1,"title":"Doors","minutes":45,"fee":9},{"id":2,"title":"Headliner","minutes":30,"fee":5}]`),
 	}}
-	changes := pr.changes(entry, nil)
+	changes := pr.changes(entry, openPages{})
 	if len(changes) != 1 {
 		t.Fatalf("the entry shows %d changes", len(changes))
 	}
@@ -84,7 +84,7 @@ func TestAnItemShowsItsKeyAndTheFieldsOfTheReadersForm(t *testing.T) {
 	}
 
 	entry[0].New = jsontext.Value(`[{"id":1,"title":"Doors","minutes":45,"fee":9},{"id":2,"title":"Set","minutes":30,"fee":5}]`)
-	if changes := pr.changes(entry, nil); len(changes) != 0 {
+	if changes := pr.changes(entry, openPages{}); len(changes) != 0 {
 		t.Errorf("a change of what the reader's form lacks shows as %+v", changes)
 	}
 }

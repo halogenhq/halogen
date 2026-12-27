@@ -6,6 +6,7 @@ namespace Halogen\ActivityLog;
 
 use Halogen\Form\Field;
 use Halogen\Http\RelatedItems;
+use Halogen\Http\RelatedRecords;
 use Halogen\Schema\SelectOption;
 use Illuminate\Database\Eloquent\Model;
 
@@ -75,8 +76,7 @@ final readonly class NamedRecords
                 $kept = array_filter($change['labels'][$place] ?? [], fn (array $option): bool => ($option['parent'] ?? null) === $parent);
                 $kept = array_column($kept, 'label', 'value');
                 foreach (array_map(strval(...), array_keys($keys)) as $key) {
-                    $isGone = isset($this->gone[$place][$type][$key]) && $tenant === $this->tenant;
-                    $title = $this->titles[$place][$type][$key] ?? ($isGone ? $kept[$key] ?? null : null);
+                    $title = $this->title($place, (string) $type, $key, $kept, $tenant);
                     if ($title !== null) {
                         $labels[$place][] = $parent === null ? new SelectOption($title, $key) : new SelectOption($title, $key, parent: $parent);
                     }
@@ -85,5 +85,33 @@ final readonly class NamedRecords
         }
 
         return $labels;
+    }
+
+    /**
+     * The titles of the records that a relation manager linked or unlinked.
+     *
+     * @param  Change  $change
+     * @param  string|null  $tenant  The tenant of the entry.
+     * @return list<SelectOption>
+     */
+    public function linked(array $change, ?string $tenant): array
+    {
+        $place = $change['field'];
+        $kept = array_column($change['labels'][$place] ?? [], 'label', 'value');
+        $labels = [];
+        foreach ([...RelatedRecords::keys($change['old']) ?? [], ...RelatedRecords::keys($change['new']) ?? []] as $key) {
+            $title = $this->title($place, '', $key, $kept, $tenant);
+            $title === null || $labels[] = new SelectOption($title, $key);
+        }
+
+        return $labels;
+    }
+
+    /** @param array<array-key, string> $kept The titles that the entry holds, which show for a record that is gone. */
+    private function title(string $place, string $type, string $key, array $kept, ?string $tenant): ?string
+    {
+        $isGone = isset($this->gone[$place][$type][$key]) && $tenant === $this->tenant;
+
+        return $this->titles[$place][$type][$key] ?? ($isGone ? $kept[$key] ?? null : null);
     }
 }

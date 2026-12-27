@@ -406,7 +406,7 @@ func (mp *managed) linkAll(r *web.Request, action *bind.Action, keys []string, j
 				return err
 			}
 		}
-		return nil
+		return mp.tellLinks(tx, keys, nil)
 	})
 	if invalid, ok := errors.AsType[*web.InputError](err); ok {
 		for i := range invalid.Fields {

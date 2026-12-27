@@ -422,7 +422,9 @@ func (pr *activityProjection) name(ctx context.Context, changes []shownChange) e
 	named, all := make([]choices, len(changes)), choices{}
 	for i, change := range changes {
 		_, input, ok := bind.Find(pr.inputs, change.Field)
-		if !ok || change.Component == nil {
+		if manager, linked := pr.managers[change.Field]; linked {
+			input = manager.input
+		} else if !ok || change.Component == nil {
 			continue
 		}
 		was, is := change.beside(input)

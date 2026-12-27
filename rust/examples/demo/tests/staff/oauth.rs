@@ -820,6 +820,30 @@ async fn a_metadata_document_sends_users_back_only_over_https_or_the_loopback_ad
 }
 
 #[laravel::test]
+async fn a_document_that_can_t_be_reached_is_logged_with_what_the_network_said(
+    app: Application,
+) -> laravel::Result<()> {
+    const DOCUMENT: &str = "https://claude.example/oauth/client.json";
+    let _http = client::fake().with(DOCUMENT, client::failed_connection());
+    let linh = staff(Role::Admin).await?;
+    let page = app
+        .get(authorize_url(&encoded(DOCUMENT), "read"))
+        .acting_as_past_challenge(&linh)
+        .await;
+    page.assert_status(503).assert_reported::<client::Error>();
+    page.assert_halogen()
+        .equals(
+            "description",
+            "The panel couldn't read the app's details at claude.example. Try again in a few minutes.",
+        )
+        .equals(
+            "error.message",
+            format!("the client's metadata document: `{DOCUMENT}` couldn't be reached"),
+        );
+    Ok(())
+}
+
+#[laravel::test]
 async fn the_token_endpoint_counts_a_client_s_budget_once_it_knows_the_client(app: Application) -> laravel::Result<()> {
     app.freeze_time();
     let client_id = register(&app).await;

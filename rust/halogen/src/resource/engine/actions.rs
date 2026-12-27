@@ -323,6 +323,10 @@ async fn run_on_related(
             None => return Err(laravel::abort(404)),
         }
         ran(engine, run, &before, &record).await?;
+        if is_one_of(&[BuiltinActionName::Detach]) {
+            let key = engine.source().record().key_of(&record)?;
+            engine.tell_detached(vec![key]).await?;
+        }
         Ok(ActionResult::none())
     })
     .await
@@ -858,7 +862,8 @@ fn run_on_keys<'a>(
         // once the selection is read.
         let together = run.is_atomic() || run.is_all_records();
         let database_transactions = database_transactions && !run.leaves_transactions();
-        let mut allowed = Vec::new();
+        let (mut allowed, mut detached) = (Vec::new(), Vec::new());
+        let detaches = run.name() == BuiltinActionName::Detach.as_str();
         let budget = run.time_budget().await?;
         let written_by = &run.written_by()?;
         let running = Running {
@@ -924,12 +929,23 @@ fn run_on_keys<'a>(
                         allowed.push(key.clone());
                     }
                     Ok(Attempt::NotAttempted) => outcome.set(&key, title, budget.not_attempted()),
-                    Ok(Attempt::Ran(ran)) => outcome.record(&key, title, ran),
+                    Ok(Attempt::Ran(ran)) => {
+                        if detaches && matches!(ran, Ok(true)) {
+                            detached.push(source.record().key_of(&record)?);
+                        }
+                        outcome.record(&key, title, ran);
+                    }
                 }
                 if !together {
                     queued::record_ended(&outcome, &key);
                 }
             }
+        }
+        if !detached.is_empty()
+            && let Err(error) = engine.tell_detached(detached).await
+        {
+            // The records are detached already, so a log that fails is no failure of the run.
+            laravel::report(error);
         }
         if allowed.is_empty() {
             return Ok(outcome);

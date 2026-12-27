@@ -34,11 +34,11 @@ type Client struct {
 // send its user to, since the consent doesn't keep which one it was for.
 func (c Client) Host() string {
 	if !c.IsRegistered {
-		return hostOf(c.ClientID)
+		return HostOf(c.ClientID)
 	}
 	var hosts []string
 	for _, uri := range c.RedirectURIs {
-		if host := hostOf(uri); host != "" && !slices.Contains(hosts, host) {
+		if host := HostOf(uri); host != "" && !slices.Contains(hosts, host) {
 			hosts = append(hosts, host)
 		}
 	}
@@ -50,10 +50,10 @@ func (c Client) Host() string {
 // registered client is known by.
 func (c Client) HostAt(redirectURI string) string {
 	if c.IsRegistered {
-		return hostOf(redirectURI)
+		return HostOf(redirectURI)
 	}
 
-	return hostOf(c.ClientID)
+	return HostOf(c.ClientID)
 }
 
 // Connection is a client that may act as a user at one of the panel's

@@ -64,6 +64,7 @@ final readonly class RelationLinks
                 $this->writer->hold($resource);
                 $this->access->authorizeAction($resource, $action, null);
                 $offered = $resource->linkable($picker);
+                $attached = [];
                 foreach ($keys as $key) {
                     $record = RecordQuery::whereKeyIs($this->related->offered($offered, null), $offered->key, $key)->lockForUpdate()->first();
                     if ($record === null || ! $this->access->relinks($resource, $record)) {
@@ -71,6 +72,10 @@ final readonly class RelationLinks
                     }
                     $this->access->authorize($resource, 'update', $record);
                     $this->add($resource, $action, $record, $row);
+                    $attached[] = $record;
+                }
+                if ($resource->join() !== null) {
+                    $this->log->linked($resource, attached: $attached);
                 }
             }));
         } catch (UniqueConstraintViolationException $taken) {
@@ -81,7 +86,7 @@ final readonly class RelationLinks
 
     /**
      * @param  Model  $record  The locked row.
-     * @param  string|null  $batch  The run that unlinks it among others.
+     * @param  string|null  $batch  The run that unlinks it among others, which tells the owner's timeline of them together.
      */
     public function unlink(ManagedResource $resource, BoundAction $action, Model $record, ?string $batch = null): void
     {
@@ -93,6 +98,9 @@ final readonly class RelationLinks
             abort(404);
         }
         $this->tell($resource, $action, $before, $record, $batch);
+        if ($join !== null && $batch === null) {
+            $this->log->linked($resource, detached: [$record]);
+        }
     }
 
     /** @param array<string, mixed> $row */

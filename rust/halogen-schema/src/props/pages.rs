@@ -117,6 +117,10 @@ pub struct ErrorProps {
     /// runs in its framework's debug mode. Absent everywhere else.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub denial: Option<ErrorDenial>,
+    /// What the page says in place of its status's words, which the panel writes for the user. Absent where those say
+    /// enough.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub description: Option<String>,
     /// The failure.
     #[serde(default)]
     pub error: PageError,

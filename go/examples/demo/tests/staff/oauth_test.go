@@ -16,6 +16,7 @@ import (
 	"go.laravel.com/auth"
 	"go.laravel.com/db"
 	"go.laravel.com/eventtest"
+	"go.laravel.com/httpclient"
 	"go.laravel.com/httpclienttest"
 	"go.laravel.com/laraveltest"
 	"go.laravel.com/mailtest"
@@ -504,6 +505,18 @@ func TestAMetadataDocumentSendsUsersBackOnlyOverHTTPSOrTheLoopbackAddress(t *tes
 		AssertProp("redirectUri", website).
 		AssertPropMissing("client.clientUri").
 		AssertPropMissing("client.logoUri")
+}
+
+func TestADocumentThatCantBeReachedIsLoggedWithWhatTheNetworkSaid(t *testing.T) {
+	const document = "https://claude.example/oauth/client.json"
+	client := tests.New(t)
+	httpclienttest.New(client).Respond(document, httpclienttest.FailedConnection())
+
+	tests.As(t, client, models.RoleAdmin).Get(authorize+"?"+url.Values{"response_type": {"code"}, "client_id": {document}}.Encode()).
+		AssertStatus(http.StatusServiceUnavailable).
+		AssertProp("description", "The panel couldn't read the app's details at claude.example. Try again in a few minutes.").
+		AssertProp("error.message", "the client's metadata document: `"+document+"` couldn't be reached").
+		AssertReportedWhere(func(*httpclient.ConnectionError) bool { return true })
 }
 
 func TestADeniedOrUntrustedRequestIssuesNoCode(t *testing.T) {

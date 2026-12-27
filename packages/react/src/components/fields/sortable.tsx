@@ -16,13 +16,14 @@ type ListProps = Omit<PartProps<'div', { order: string[] }>, 'children' | 'onCha
     onReorder: (keys: string[], moved: string) => void;
     orientation?: SortableOptions['orientation'];
     preview?: SortableOptions['preview'];
+    step?: SortableOptions['step'];
     // `order` is the one that a move shows while an item is up.
     children: (order: string[]) => ReactNode;
 };
 
 // Core's `sortable` primitive, whose keys `SortableInstructions` describe to screen readers. `render` draws the list as
 // another element, such as a table's body.
-export function SortableList({ keys, onReorder, orientation, preview, children, ...props }: ListProps) {
+export function SortableList({ keys, onReorder, orientation, preview, step, children, ...props }: ListProps) {
     const t = useTranslator();
     return (
         <parts.Root
@@ -31,6 +32,7 @@ export function SortableList({ keys, onReorder, orientation, preview, children, 
             onValueChange={(next, { moved }) => onReorder(next, moved)}
             orientation={orientation}
             preview={preview}
+            step={step}
             message={sortableMessage(t)}
         >
             {({ order }: { order: string[] }) => children(order)}

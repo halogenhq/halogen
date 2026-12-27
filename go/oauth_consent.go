@@ -60,7 +60,7 @@ func (p *panel) showConsent(r *web.Request) *web.Response {
 	}
 	client, err := p.ai.oauth.Client(r, asked["client_id"])
 	if err != nil {
-		return refusedClient(err)
+		return p.refusedClient(r, asked["client_id"], err)
 	}
 	redirectURI, err := asked.RedirectURI(client)
 	if err != nil {
@@ -138,9 +138,13 @@ func (p *panel) storeConsent(r *web.Request) *web.Response {
 			return web.Fail(err)
 		}
 	}
-	pending, err := p.takePending(r, answer.Request)
+	pending, found, err := p.takePending(r, answer.Request)
 	if err != nil {
 		return web.Fail(err)
+	}
+	if !found {
+		expired := p.trans(r, "oauth.consent.expired", nil)
+		return consentErrorPage(http.StatusBadRequest, expired, expired)
 	}
 	// The user may have left the tenant since the page showed.
 	target, err := p.door(r, p.users.Current(r), pending.Resource)
@@ -170,7 +174,7 @@ func (p *panel) storeConsent(r *web.Request) *web.Response {
 	}
 	client, err := p.ai.oauth.KnownClient(r, pending.ClientID)
 	if err != nil {
-		return refusedClient(err)
+		return p.refusedClient(r, pending.ClientID, err)
 	}
 	allowed, err := p.ai.oauth.Allow(r, auth.ID(r), client, p.serverURL(r, target.server), grant)
 	if err != nil {
@@ -180,7 +184,7 @@ func (p *panel) storeConsent(r *web.Request) *web.Response {
 		p.dispatchAI(r, allowed)
 	}
 
-	return p.authorized(r, pending, target.narrow(grant))
+	return p.authorized(r, &pending, target.narrow(grant))
 }
 
 func (p *panel) authorized(r *web.Request, pending *oauth.Authorization, grant ai.Grant) *web.Response {
@@ -192,12 +196,30 @@ func (p *panel) authorized(r *web.Request, pending *oauth.Authorization, grant a
 	return sendBack(r, oauth.Answer(pending.RedirectURI, pending.State, p.rootURL(r), "code", code))
 }
 
-func refusedClient(err error) *web.Response {
-	if refusal, ok := errors.AsType[*oauth.Error](err); ok {
-		return web.Fail(web.Errorf(http.StatusBadRequest, "%s", refusal.Description))
+// The page names the host of a client whose ID is its document's URL.
+func (p *panel) refusedClient(r *web.Request, clientID string, err error) *web.Response {
+	refusal, ok := errors.AsType[*oauth.Error](err)
+	if !ok {
+		return web.Fail(err)
+	}
+	var host string
+	if strings.HasPrefix(clientID, "https://") {
+		host = oauth.HostOf(clientID)
+	}
+	status, key := http.StatusBadRequest, "oauth.consent.unknown"
+	switch {
+	case refusal.Status() == http.StatusServiceUnavailable:
+		status, key = http.StatusServiceUnavailable, "oauth.consent.unreachable"
+	case host != "":
+		key = "oauth.consent.unreadable"
 	}
 
-	return web.Fail(err)
+	return consentErrorPage(status, refusal.Description, p.trans(r, key, map[string]string{"host": host}))
+}
+
+func consentErrorPage(status int, message, description string) *web.Response {
+	return inertia.RenderPage(pages.Error{Error: schema.PageError{Status: status, Message: message}, Description: &description}).
+		WithStatus(status)
 }
 
 // The pending request is in the cache, not the session, which each request writes whole as it ends: one that overlapped
@@ -210,22 +232,17 @@ func (p *panel) pendingKey(r *web.Request, id string) string {
 }
 
 // A cache's read and its removal are two steps, so the mark that only one request can add decides who answers.
-func (p *panel) takePending(r *web.Request, id string) (*oauth.Authorization, error) {
+func (p *panel) takePending(r *web.Request, id string) (pending oauth.Authorization, found bool, err error) {
 	key := p.pendingKey(r, id)
-	pending, found, err := cache.Get[oauth.Authorization](r, key)
-	if err != nil {
-		return nil, err
+	pending, found, err = cache.Get[oauth.Authorization](r, key)
+	if err != nil || !found {
+		return pending, false, err
 	}
-	if found {
-		if found, err = cache.Add(r, key+":answered", true, pendingConsent); err != nil {
-			return nil, err
-		}
-	}
-	if !found {
-		return nil, web.Errorf(http.StatusBadRequest, "%s", p.trans(r, "oauth.consent.expired", nil))
+	if found, err = cache.Add(r, key+":answered", true, pendingConsent); err != nil || !found {
+		return pending, false, err
 	}
 
-	return &pending, cache.Forget(r, key)
+	return pending, true, cache.Forget(r, key)
 }
 
 // An Inertia visit can't follow a redirect to another site, so it gets a full page load. The client's registration or
