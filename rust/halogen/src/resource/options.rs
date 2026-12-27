@@ -9,6 +9,7 @@ use super::engine::query::{AnyQuery, ModelQuery};
 use super::engine::viewer::ErasedUser;
 use super::{ErasedRecord, RecordFn};
 use crate::form::FormSpec;
+use crate::model_type::ModelType;
 use crate::schema;
 
 // A relationship's closure over its records' query, with the types that it takes: no user for a scope.
@@ -49,7 +50,7 @@ pub struct RecordOptions {
     except: Option<String>,
     limit: u64,
     page: u64,
-    model: Option<TypeId>,
+    model: Option<ModelType>,
 }
 
 impl RecordOptions {
@@ -289,11 +290,11 @@ impl RecordOptions {
     }
 
     pub(crate) fn of_model<R: 'static>(mut self) -> Self {
-        self.model = Some(TypeId::of::<R>());
+        self.model = Some(ModelType::of::<R>());
         self
     }
 
-    pub(crate) fn model(&self) -> Option<TypeId> {
+    pub(crate) fn model(&self) -> Option<ModelType> {
         self.model
     }
 }

@@ -7,6 +7,7 @@ use App\Models\Form;
 use App\Models\User;
 use Halogen\Panel;
 use Halogen\PanelProvider;
+use Halogen\Panels;
 use Halogen\Resource;
 use Halogen\Tests\Console\ScratchTestCase;
 use Halogen\Tests\Fixtures\Admin\PlainRenderer;
@@ -23,6 +24,7 @@ use function Pest\Laravel\postJson;
 uses(ScratchTestCase::class);
 
 it('writes the fields, the columns and the filters of the model\'s table', function () {
+    ScratchTestCase::panelOf('admin', User::class);
     ScratchTestCase::command('make:halogen-resource', ['model' => 'Article', '--no-interaction' => true])
         ->expectsOutputToContain('[pinned] is left out: cast it to \'boolean\' in the model.')
         ->expectsOutputToContain('[tags] is left out')
@@ -36,6 +38,19 @@ it('writes the fields, the columns and the filters of the model\'s table', funct
 
     expect(ScratchTestCase::source('Admin/ArticleResource.php'))->toBe(File::get(dirname(__DIR__).'/Fixtures/Scratch/ArticleResource.stub'))
         ->and(File::exists(app_path('Policies/ArticlePolicy.php')))->toBeTrue();
+});
+
+it('takes the key of a model that the panel has no resource of, and names what gives it one', function () {
+    /** @var ScratchTestCase $this */
+    ScratchTestCase::command('make:halogen-resource', ['model' => 'Article', '--no-interaction' => true])
+        ->expectsOutputToContain('Run [php artisan make:halogen-resource User], then write [Select::relationship($article->author->name)] in its place and [SelectFilter::relationship($article->author->name)] among the filters.')
+        ->assertSuccessful();
+    expect(ScratchTestCase::source('Admin/ArticleResource.php'))
+        ->toContain('TextInput::make($article->author_id)->integer()->required(),', 'TextColumn::relationship($article->author->name),')
+        ->not->toContain('Select::relationship', 'SelectFilter::relationship');
+
+    app(Panels::class)->add(Panel::make('admin')->renderer(PlainRenderer::class)->accessFor('open')->resources([ScratchTestCase::written('App\Admin\ArticleResource', Resource::class)])->definition());
+    $this->assertPanelBoots();
 });
 
 it('leaves the panel to find what it discovers, and opens a policy to whoever opens the panel once asked', function () {
@@ -85,7 +100,8 @@ it('sets a password that the model hashes, and offers the cases of an enum', fun
 
 it('writes code that analysis accepts', function () {
     ScratchTestCase::command('halogen:install', ['--renderer' => PlainRenderer::class])->assertSuccessful();
-    foreach (['Article', 'User', 'Form'] as $model) {
+    app()->register(ScratchTestCase::written('App\Providers\AdminPanelProvider', ServiceProvider::class));
+    foreach (['User', 'Article', 'Form'] as $model) {
         ScratchTestCase::command('make:halogen-resource', ['model' => $model, '--no-interaction' => true])->assertSuccessful();
         ScratchTestCase::command('make:halogen-exporter', ['model' => $model, '--generate' => true, '--xlsx' => true])->assertSuccessful();
         ScratchTestCase::command('make:halogen-importer', ['model' => $model])->assertSuccessful();
@@ -113,16 +129,16 @@ it('writes code that analysis accepts', function () {
 
 it('writes a resource that the panel serves', function () {
     /** @var ScratchTestCase $this */
-    ScratchTestCase::command('make:halogen-resource', ['model' => 'Article', '--no-interaction' => true])->assertSuccessful();
-    ScratchTestCase::command('make:halogen-resource', ['model' => 'User', '--no-interaction' => true])->assertSuccessful();
+    ScratchTestCase::panelOf('back-office', User::class);
+    ScratchTestCase::command('make:halogen-resource', ['model' => 'Article', '--panel' => 'back-office', '--no-interaction' => true])->assertSuccessful();
     Gate::before(fn (): Response => Response::allow());
     app()->register(new class(app()) extends PanelProvider
     {
         public function panel(): Panel
         {
             return Panel::make('admin')->renderer(PlainRenderer::class)->accessFor('open-admin')->resources([
-                ScratchTestCase::written('App\Admin\ArticleResource', Resource::class),
-                ScratchTestCase::written('App\Admin\UserResource', Resource::class),
+                ScratchTestCase::written('App\BackOffice\ArticleResource', Resource::class),
+                ScratchTestCase::written('App\BackOffice\UserResource', Resource::class),
             ]);
         }
     });

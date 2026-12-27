@@ -21,6 +21,7 @@ use crate::form::{FileRules, Form, FormSpec, Operation};
 use crate::http::user_decisions::decided_once;
 use crate::icon_nodes;
 use crate::macro_support::hooked;
+use crate::model_type::ModelType;
 use crate::navigation::Badge;
 use crate::page::{AnyPage, Navigation, PanelPage, navigation};
 use crate::panel::{AbilityList, AnyPanel};
@@ -565,7 +566,7 @@ impl<D: Dashboard> AnyPage<D::User> for RegisteredDashboard<D> {
         })
     }
 
-    fn related_models(&self) -> Vec<(&'static str, TypeId)> {
+    fn related_models(&self) -> Vec<(&'static str, ModelType)> {
         related_models(&self.filters)
     }
 

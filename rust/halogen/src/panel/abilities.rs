@@ -370,7 +370,7 @@ impl<'p, U: Send + Sync + 'static> AbilityList<'p, U> {
         let resources = self.resources;
         let Some(related) = resources
             .iter()
-            .find(|resource| resource.identity().model() == manager.related_model())
+            .find(|resource| manager.related_model() == resource.identity().model())
         else {
             return;
         };

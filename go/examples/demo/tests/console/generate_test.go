@@ -59,7 +59,7 @@ func TestMakeResourceWritesItsOptionsAndTheManagersOfItsRelations(t *testing.T) 
 	write("go.mod", "module app\n\ngo 1.27\n")
 	write("models/models.go", "package models\n\ntype Author struct {\n\tID int64\n\tName string\n\tEmail string\n\tPosts []Post `model:\"has_many\"`\n}\n\n"+
 		"type Post struct {\n\tID int64\n\tTitle string\n\tAuthorID int64\n}\n\ntype Tag struct {\n\tID int64\n\tName string\n}\n\ntype Draft struct {\n\tID int64\n\tAuthors []Author `model:\"has_many\"`\n\tTags []Tag `model:\"belongs_to_many\"`\n}\n\ntype Settings struct {\n\tTheme string\n}\n")
-	write("admin/posts.go", "package admin\n\nfunc Posts() {}\n")
+	write("admin/posts.go", "package admin\n\nfunc Posts() { panels.NewResource[models.Post]() }\n\nfunc Labels() { panels.NewResource[models.Tag]() }\n")
 	migration := func(ctx context.Context) error {
 		if err := schema.Create(ctx, "authors", func(table *schema.Blueprint) {
 			table.ID()
@@ -99,6 +99,14 @@ func TestMakeResourceWritesItsOptionsAndTheManagersOfItsRelations(t *testing.T) 
 	assertHolds(t, posts, "func AuthorPosts() *halogen.RelationManager[models.Author, models.Post, models.User] {", "form.NewTextInput(&r.Title)")
 	if strings.Contains(posts, "AuthorID") {
 		t.Errorf("the manager writes the key that its relation fills in:\n%s", posts)
+	}
+
+	client.Command("make:halogen-relation-manager Author Posts --dir desk").AssertFailed().
+		AssertErrorOutputContains("the panel has no resource of Post, whose policy and scope bound the manager's records: run `laravel make:halogen-resource Post --dir desk` first")
+	client.Command("make:halogen-resource Author -G --dir desk").AssertSuccessful().
+		AssertErrorOutputContains("The panel has no resource of Post, so the resource has no manager of Posts. Run `laravel make:halogen-resource Post --dir desk`, then `laravel make:halogen-relation-manager Author Posts --dir desk`.")
+	if source := read(t, base, "desk/authors.go"); strings.Contains(source, "RelationManagers(") {
+		t.Errorf("the resource lists a manager that the panel can't boot with:\n%s", source)
 	}
 
 	// The tags have no table, so the command stops before it writes the manager of the authors.

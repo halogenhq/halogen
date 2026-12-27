@@ -152,7 +152,7 @@ it('lists what keeps a dashboard from its place, its filters or its widgets', fu
         'Faulty\BrokenDashboard::filtersForm(): [author_id] opens a form or a table of its options, which only the form of a resource does. Drop createOptionForm(), editOptionForm() and tableSelect().',
         'Faulty\BrokenDashboard::filtersForm(): [limit] runs afterStateUpdated(), and filters are in the page\'s URL alone.',
         'Faulty\BrokenDashboard::filtersForm(): [cover] uploads a file, and filters are in the page\'s URL alone.',
-        'Faulty\BrokenDashboard::filtersForm(): Select [author_id]: the panel has no resource of Halogen\Tests\Fixtures\Models\User, whose query and policy say which records it offers.',
+        'Faulty\BrokenDashboard::filtersForm(): Select [author_id]: the panel has no resource of Halogen\Tests\Fixtures\Models\User, whose query and policy say which records it offers. Create one with `php artisan make:halogen-resource Halogen/Tests/Fixtures/Models/User --panel=faulty`.',
         'Faulty\BrokenDashboard::filtersForm(): Faulty\BrokenFilters takes a value that its field has no default for, and the page opens without one. Let it be null, or give it a default.',
         'Faulty\BrokenDashboard::widgets(): PendingComments and PendingComments are both [pending-comments] on one page, which keeps their state by it. Drop one, or give it a `name()` of its own.',
         'Faulty\BrokenDashboard::widgets(): PendingComments asks for the ability [see-comments], which no gate has. Name the model whose policy to ask.',

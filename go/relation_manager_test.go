@@ -91,7 +91,7 @@ func TestAPanelRefusesAManagerWithoutTheResourceOfItsRecords(t *testing.T) {
 	pins := panels.NewRelationManager(func(s *shelf) *[]pin { return &s.Pins })
 
 	message := boot(t, halogen.NewPanel("admin", everyone).Resources(shelves(pins), books()))
-	if want := "the admin panel's shelves resource's pins relation manager: the panel has no resource of pin"; !strings.Contains(message, want) {
+	if want := "the admin panel's shelves resource's pins relation manager: the panel has no resource of pin: take it out, run `laravel make:halogen-resource pin` and put it back"; !strings.Contains(message, want) {
 		t.Errorf("the boot error doesn't say %q:\n%s", want, message)
 	}
 }

@@ -35,6 +35,7 @@ use crate::dashboard::AnyDashboard;
 use crate::form::{FileRules, FormSpec};
 use crate::i18n::Label;
 use crate::model_database::transaction_on;
+use crate::model_type::ModelType;
 use crate::navigation::{Badge, NavigationParent};
 use crate::panel::AbilityList;
 use crate::resource::BoxFuture;
@@ -229,7 +230,7 @@ pub(crate) trait AnyPage<U>: Send + Sync + 'static {
     // The user must be allowed to open the page, run the action and change the field: a `403` otherwise.
     fn upload_rules<'a>(&'a self, user: &'a U, action: Option<&'a str>, path: &'a str) -> BoxFuture<'a, FileRules>;
 
-    fn related_models(&self) -> Vec<(&'static str, TypeId)> {
+    fn related_models(&self) -> Vec<(&'static str, ModelType)> {
         Vec::new()
     }
 

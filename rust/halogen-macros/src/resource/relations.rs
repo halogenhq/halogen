@@ -136,8 +136,8 @@ pub(super) fn load_entry_relations(user: &syn::Path, entries: &[EntryRelation]) 
     });
     let related_model = (!named.is_empty()).then(|| {
         quote! {
-            fn related_model<R: ::laravel::model::Relation<ResourceModel>>(_: R) -> ::core::any::TypeId {
-                ::core::any::TypeId::of::<R::Related>()
+            fn related_model<R: ::laravel::model::Relation<ResourceModel>>(_: R) -> ::halogen::macro_support::ModelType {
+                ::halogen::macro_support::ModelType::of::<R::Related>()
             }
         }
     });
@@ -161,7 +161,7 @@ pub(super) fn load_entry_relations(user: &syn::Path, entries: &[EntryRelation]) 
 
         /// The relations of the infolist's relationship and aggregate entries, with their related
         /// models.
-        fn entry_relations() -> ::std::vec::Vec<(&'static str, ::core::any::TypeId)> {
+        fn entry_relations() -> ::std::vec::Vec<(&'static str, ::halogen::macro_support::ModelType)> {
             #related_model
             ::std::vec![#(#types),*]
         }

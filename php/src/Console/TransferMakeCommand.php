@@ -29,7 +29,7 @@ abstract class TransferMakeCommand extends GeneratorCommand
         if ($model === null) {
             return false;
         }
-        $class = $this->inPanel(rtrim($this->rootNamespace(), '\\'), class_basename($model).'Resource');
+        $class = $this->resourceClass($model);
         if (! is_a($class, Resource::class, true)) {
             $this->components->error("[{$class}] is no resource: create it with make:halogen-resource.");
 

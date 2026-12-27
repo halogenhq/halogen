@@ -2,6 +2,8 @@ use std::any::TypeId;
 use std::borrow::Cow;
 use std::sync::Arc;
 
+use laravel::str::Str;
+
 use super::any_panel::morph_models;
 use super::auth::Profile;
 use super::{AnyPanel, HomeUrl, Panel};
@@ -13,6 +15,7 @@ use crate::custom::{CustomPage, RegisteredPage};
 use crate::dashboard::{AnyDashboard, Dashboard, RegisteredDashboard};
 use crate::form::options::related_models;
 use crate::form::{FormSpec, item_form_fields};
+use crate::model_type::ModelType;
 use crate::page::{AnyPage, Page, PageOptions, PanelPage, Registered, SubPage};
 use crate::panel_id::PanelId;
 use crate::records::ExposedAction;
@@ -501,9 +504,11 @@ pub(crate) fn problems<U: PanelUser>(panel: &AnyPanel<U>) -> Vec<String> {
         for (field, model) in page.related_models() {
             if panel.resource_of(model).is_none() {
                 problems.push(format!(
-                    "the `{}` page's `{field}` relates to a model that the panel has no resource for: add that \
-                     model's resource, whose query scope and policy bound the records it offers",
+                    "the `{}` page's `{field}` relates to `{}`, which the panel has no resource for: {}, whose query \
+                     scope and policy bound the records it offers",
                     page.slug(),
+                    model.name(),
+                    with_resource_of(panel, model),
                 ));
             }
         }
@@ -531,11 +536,12 @@ pub(crate) fn problems<U: PanelUser>(panel: &AnyPanel<U>) -> Vec<String> {
             for (field, model) in page.related_models() {
                 if panel.resource_of(model).is_none() {
                     problems.push(format!(
-                        "the `{}` resource's record page `{}`'s `{field}` relates to a model that the panel has \
-                         no resource for: add that model's resource, whose query scope and policy bound the \
-                         records it offers",
+                        "the `{}` resource's record page `{}`'s `{field}` relates to `{}`, which the panel has no \
+                         resource for: {}, whose query scope and policy bound the records it offers",
                         resource.identity().slug(),
                         page.slug(),
+                        model.name(),
+                        with_resource_of(panel, model),
                     ));
                 }
             }
@@ -570,9 +576,11 @@ pub(crate) fn problems<U: PanelUser>(panel: &AnyPanel<U>) -> Vec<String> {
         {
             if panel.resource_of(model).is_none() {
                 problems.push(format!(
-                    "the `{}` resource's `{field}` relates to a model that the panel has no resource for: add \
-                         that model's resource, whose query scope and policy bound the records it offers and writes",
+                    "the `{}` resource's `{field}` relates to `{}`, which the panel has no resource for: {}, whose \
+                     query scope and policy bound the records it offers and writes",
                     resource.identity().slug(),
+                    model.name(),
+                    with_resource_of(panel, model),
                 ));
             }
         }
@@ -603,11 +611,12 @@ pub(crate) fn problems<U: PanelUser>(panel: &AnyPanel<U>) -> Vec<String> {
             problems.extend_from_slice(manager.problems());
             match panel.resource_of(manager.related_model()) {
                 None => problems.push(format!(
-                    "the `{}` resource's relation manager of `{}` manages records of a model that the panel has \
-                         no resource for: add that model's resource, whose query scope and policy the manager's \
-                         records keep to",
+                    "the `{}` resource's relation manager of `{}` manages records of `{}`, which the panel has no \
+                     resource for: {}, whose query scope and policy the manager's records keep to",
                     resource.identity().slug(),
                     manager.relationship(),
+                    manager.related_model().name(),
+                    with_resource_of(panel, manager.related_model()),
                 )),
                 Some(related)
                     if manager.lists_nested_resource()
@@ -634,6 +643,22 @@ pub(crate) fn problems<U: PanelUser>(panel: &AnyPanel<U>) -> Vec<String> {
     problems
 }
 
+// The command boots the panel too, which the declaration that needs the resource stops.
+fn with_resource_of<U>(panel: &AnyPanel<U>, model: ModelType) -> String {
+    format!(
+        "take it out, run `{}` and put it back beside that resource",
+        command(panel, model)
+    )
+}
+
+fn command<U>(panel: &AnyPanel<U>, model: ModelType) -> String {
+    let command = format!("laravel make:halogen-resource {}", model.name());
+    match panel.id() {
+        "admin" => command,
+        id => format!("{command} --panel {}", id.studly()),
+    }
+}
+
 fn unrelated_panel_modals<'a, U: PanelUser>(
     panel: &AnyPanel<U>,
     owner: &str,
@@ -651,8 +676,10 @@ fn unrelated_modals<U: PanelUser>(panel: &AnyPanel<U>, owner: &str, forms: &[(&s
                 continue;
             }
             let problem = format!(
-                "{owner}'s action `{action}` relates its `{field}` to a model that the panel has no resource for: add \
-                 that model's resource, whose query scope and policy bound the records it offers"
+                "{owner}'s action `{action}` relates its `{field}` to `{}`, which the panel has no resource for: {}, \
+                 whose query scope and policy bound the records it offers",
+                model.name(),
+                with_resource_of(panel, model),
             );
             // An action in several places is one problem.
             if !problems.contains(&problem) {
@@ -669,8 +696,10 @@ fn unrelated_filters<U: PanelUser>(panel: &AnyPanel<U>, owner: &str, forms: &[(&
         for (field, model) in related_models(form) {
             if panel.resource_of(model).is_none() {
                 problems.push(format!(
-                    "{owner}'s filter `{filter}` relates its `{field}` to a model that the panel has no resource for: \
-                     add that model's resource, whose query scope and policy bound the records it offers"
+                    "{owner}'s filter `{filter}` relates its `{field}` to `{}`, which the panel has no resource for: {}, \
+                     whose query scope and policy bound the records it offers",
+                    model.name(),
+                    with_resource_of(panel, model),
                 ));
             }
         }
@@ -698,8 +727,11 @@ fn unpeekable<U: PanelUser>(panel: &AnyPanel<U>, owner: &str, peeks: Vec<Related
         let shown = related.and_then(|related| Some((related, related.schema().infolist()?)));
         let Some((related, infolist)) = shown.filter(|(related, _)| related.authorization().has_view_page()) else {
             problems.push(format!(
-                "{cannot}: the panel has no resource of its model with an infolist, or only one nested under a parent \
-                 record. Add an `infolist()` to the model's resource, whose entries the peek shows, or drop the peek"
+                "{cannot}: the panel has no resource for `{}` with an infolist, or only one nested under a parent record. \
+                 Add an `infolist()` to the model's resource, whose entries the peek shows, or drop the peek. `{}` \
+                 writes the resource, once the peek is out",
+                model.name(),
+                command(panel, model),
             ));
             continue;
         };
@@ -709,15 +741,17 @@ fn unpeekable<U: PanelUser>(panel: &AnyPanel<U>, owner: &str, peeks: Vec<Related
     problems
 }
 
-fn unlinked<U: PanelUser>(panel: &AnyPanel<U>, owner: &str, links: Vec<(&'static str, TypeId)>) -> Vec<String> {
+fn unlinked<U: PanelUser>(panel: &AnyPanel<U>, owner: &str, links: Vec<(&'static str, ModelType)>) -> Vec<String> {
     links
         .into_iter()
         .filter(|(_, model)| panel.unnested_resource_of(*model).is_none())
-        .map(|(column, _)| {
+        .map(|(column, model)| {
             format!(
-                "{owner} can't link `{column}` to its related record: the panel has no resource for its model, or only \
-                 one nested under a parent record. Add the model's resource, whose policy decides the page that the cell \
-                 opens, or drop `url_to_related()`"
+                "{owner} can't link `{column}` to its related record: the panel has no resource for `{}`, or only one \
+                 nested under a parent record. Drop `url_to_related()`, and add it back once `{}` wrote the resource, \
+                 whose policy decides the page that the cell opens",
+                model.name(),
+                command(panel, model),
             )
         })
         .collect()

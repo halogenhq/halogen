@@ -13,6 +13,7 @@ use serde_json::Value;
 
 use super::ManagerAction;
 use crate::action::run::RunInput;
+use crate::model_type::ModelType;
 use crate::page::NestedResource;
 use crate::resource::engine::finders::route_key_of;
 use crate::resource::engine::managers::{BoundRelation, ManagesRelation, RelatedResource, exchange_actions};
@@ -50,8 +51,8 @@ where
         TypeId::of::<<N::Parent as ModelResource>::Model>()
     }
 
-    fn related_model(&self) -> TypeId {
-        TypeId::of::<N::Model>()
+    fn related_model(&self) -> ModelType {
+        ModelType::of::<N::Model>()
     }
 
     fn problems(&self) -> &[String] {

@@ -4,6 +4,7 @@ import (
 	"context"
 	"flag"
 	"fmt"
+	"path/filepath"
 	"regexp"
 	"slices"
 	"strconv"
@@ -27,6 +28,43 @@ type generated struct {
 	columns []string
 	filters []string
 	skipped []skippedColumn
+	// The keys that no select writes, since the panel has no resource of the model that they name.
+	unlisted []unlistedKey
+}
+
+type unlistedKey struct {
+	column, model, field, filter string
+}
+
+// resources says of which models the panel has a resource, whose policy and query scope a select, its filter
+// and a relation manager follow. The panel doesn't boot with one of another model.
+type resources struct {
+	dir    string
+	models []string
+}
+
+// The panel gets a resource of each model of adding too.
+func readResources(base, dir string, adding ...string) (resources, error) {
+	lists, err := listedModels(filepath.Join(base, dir))
+	if err != nil {
+		return resources{}, err
+	}
+	for _, list := range lists {
+		adding = append(adding, list.model)
+	}
+
+	return resources{dir, adding}, nil
+}
+
+func (r resources) have(model string) bool { return slices.Contains(r.models, model) }
+
+func (r resources) command(name string, arguments ...string) string {
+	command := "laravel make:" + name + " " + strings.Join(arguments, " ")
+	if r.dir != panelDir {
+		command += " --dir " + r.dir
+	}
+
+	return command
 }
 
 type skippedColumn struct {
@@ -57,7 +95,7 @@ var (
 const maxCheckboxes = 6
 
 // The database or the framework writes them, so a form leaves them out.
-var unwritten = map[string]bool{"created_at": true, "updated_at": true, "deleted_at": true, "remember_token": true, "email_verified_at": true}
+var unwritten = map[string]bool{"created_at": true, "updated_at": true, "deleted_at": true, "remember_token": true, "email_verified_at": true, "two_factor_confirmed_at": true}
 
 func readTable(ctx context.Context, table string) (tableInfo, error) {
 	infos, err := schema.Columns(ctx, table)
@@ -86,7 +124,7 @@ func readTable(ctx context.Context, table string) (tableInfo, error) {
 
 // The relation that a manager shows fills its filled columns in, its foreign key or its morph's type and
 // key, so its form and its list leave them out.
-func generate(models map[string]modelStruct, model modelStruct, table tableInfo, p probe, filled ...string) generated {
+func generate(models map[string]modelStruct, model modelStruct, table tableInfo, panel resources, p probe, filled ...string) generated {
 	relations := map[string]modelField{}
 	for _, field := range model.fields {
 		if field.relation == "belongs_to" {
@@ -128,6 +166,10 @@ func generate(models map[string]modelStruct, model modelStruct, table tableInfo,
 				input = fmt.Sprintf("form.NewSelect(%s).Relationship(%s, %s.%s).Searchable()", ptr, related, related, title.name)
 				column = fmt.Sprintf("table.NewTextColumn(%s.%s).Label(%q)", related, title.name, str.UpperFirst(strings.Join(names.Words(relation.name), " ")))
 				filter = fmt.Sprintf("table.NewRelationshipSelectFilter(%s, %s.%s).Searchable()", related, related, title.name)
+				if !panel.have(relation.goType) {
+					out.unlisted = append(out.unlisted, unlistedKey{field.column, relation.goType, input, filter})
+					input, filter = fmt.Sprintf("form.NewTextInput(%s)", ptr), ""
+				}
 			} else {
 				input = fmt.Sprintf("form.NewTextInput(%s)", ptr)
 				column = fmt.Sprintf("table.NewTextColumn(%s).Sortable()", ptr)
@@ -209,9 +251,12 @@ func generate(models map[string]modelStruct, model modelStruct, table tableInfo,
 	return out
 }
 
-func (g *generated) report(c *console.Console, model string) {
+func (g *generated) report(c *console.Console, model string, panel resources) {
 	for _, skipped := range g.skipped {
 		c.Warnf("The %s column of %s is left out: %s.", skipped.column, model, skipped.reason)
+	}
+	for _, key := range g.unlisted {
+		c.Warnf("The panel has no resource of %s, so the form takes %s as it is typed. Run `%s`, then write `%s` in its place and `%s` among the filters.", key.model, key.column, panel.command("halogen-resource", key.model), key.field, key.filter)
 	}
 }
 
