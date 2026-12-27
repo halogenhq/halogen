@@ -19,7 +19,7 @@ const notDrawn = [
     'components/relation-managers/.+',
     'components/shell/shortcut-sheet',
     'components/table/(?:client-data-table|saved-views-menu|tab-counts)',
-    'components/table/data-table-(?:board|bulk-bar|calendar|display|expansion|live|polling|reorder|tabs)',
+    'components/table/data-table-(?:board|bulk-bar|calendar|display|expansion|live|polling|reorder|tabs|tree-reorder)',
     'components/widgets/(?:chart|chart-drawing|table|widget-select)',
 ];
 

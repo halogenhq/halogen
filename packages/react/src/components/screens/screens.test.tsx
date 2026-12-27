@@ -7,7 +7,6 @@ import type {
     SelectOption,
     TableWidgetData,
 } from '@halogenhq/core';
-import { mcpHttpClient } from '@halogenhq/core/mcp-screen';
 import { http, router, usePage } from '@inertiajs/react';
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import axe from 'axe-core';
@@ -445,7 +444,7 @@ describe('a card in an AI client', () => {
     };
 
     it('shows the records, how many there are, when they were read and one way to the panel', async () => {
-        vi.spyOn(http, 'getClient').mockReturnValue(mcpHttpClient(answer));
+        answers['0'] = () => ({ type: 'table', table: still });
         const { container } = render(<McpScreenCard answer={answer} isStale={false} />);
         expect(await screen.findByText('Rust in production')).toBeTruthy();
         expect(
