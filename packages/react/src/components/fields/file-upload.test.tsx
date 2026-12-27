@@ -98,13 +98,7 @@ describe('FileUploadField', () => {
     it('keeps the focus on the button that moves a file, at the end of the list too', () => {
         const { onChange } = controlled(['a.pdf', 'b.pdf'], (props) => (
             <FileUploadField
-                component={{
-                    ...base,
-                    name: 'slides',
-                    multiple: true,
-                    reorderable: true,
-                    reorderableWithButtons: true,
-                }}
+                component={{ ...base, name: 'slides', multiple: true, reorderable: true }}
                 target={{ resource: 'meetups' }}
                 {...props}
             />

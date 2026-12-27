@@ -24,11 +24,13 @@ type ItemProps = {
     // For a file that the viewer shows.
     open?: ReturnType<FileOpeners['opener']>;
     handle?: ReactNode;
+    // The buttons that move it.
+    moves?: ReactNode;
     children: ReactNode;
 };
 
 // With a `handle`, an item of the field's sortable list.
-export function FileItem({ item, layout, component, open, handle, children }: ItemProps) {
+export function FileItem({ item, layout, component, open, handle, moves, children }: ItemProps) {
     const t = useTranslator();
     // An openable file that no viewer shows downloads.
     const download =
@@ -92,8 +94,14 @@ export function FileItem({ item, layout, component, open, handle, children }: It
         return inList(
             <Item variant="outline" size="xs" render={<li />} />,
             <>
-                <ItemHeader>
+                <ItemHeader className="relative">
                     <Thumbnail preview={item.preview} className="aspect-square size-auto w-full" />
+                    {/* The card's line has no room for them. */}
+                    {moves && (
+                        <div className="absolute end-1 bottom-1 flex items-center rounded-lg border bg-card p-0.5 shadow-xs in-data-halogen-modal:bg-popover in-data-halogen-sheet:bg-popover">
+                            {moves}
+                        </div>
+                    )}
                 </ItemHeader>
                 {handle}
                 <ItemContent className="min-w-20">
@@ -116,13 +124,14 @@ export function FileItem({ item, layout, component, open, handle, children }: It
                 <Thumbnail preview={item.preview} />
             </ItemMedia>
             {/* The buttons go under a name that they would leave too little room. */}
-            <ItemContent className="min-w-40">
+            <ItemContent className={moves ? 'min-w-24' : 'min-w-40'}>
                 <ItemTitle className="max-w-full">
                     <span className="truncate">{item.label}</span>
                 </ItemTitle>
             </ItemContent>
             <ItemActions className="ms-auto empty:hidden">
                 {links}
+                {moves}
                 {children}
             </ItemActions>
         </>,

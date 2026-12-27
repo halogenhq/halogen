@@ -7,7 +7,7 @@ import {
 } from '@halogenhq/core';
 import type { RowSlots, RecordRunOptions } from '@halogenhq/core/action-items';
 import { isRowClick, type CellEdit, type RowTarget, type Selection, type TreePlace } from '@halogenhq/core/table';
-import { getContext, type Snippet } from 'svelte';
+import { getContext, type Component, type Snippet } from 'svelte';
 
 // The cells of a list's rows and cards: a schema column's, which holds its row's link, the selection's checkboxes and
 // the row's actions, which read their record through `ROW` and what the rows share through `ROWS`.
@@ -89,6 +89,10 @@ export type RowsContext = {
     click: (event: MouseEvent, row: RowState) => void;
 };
 export const ROWS = Symbol('halogen-rows');
+
+// The menu that moves a row in place of its actions, from the chunk of the rows that move.
+export const ROW_MOVES = Symbol('halogen-row-moves');
+export type RowMoves = Component<{ row: RowState }>;
 
 export const useRows = () => getContext<RowsContext>(ROWS);
 export const useRow = () => getContext<() => RowState>(ROW);

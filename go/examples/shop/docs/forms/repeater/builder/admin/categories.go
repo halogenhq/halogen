@@ -111,15 +111,14 @@ func AddBlockForm(c *models.Category) *form.Form {
 	)
 }
 
-// MovableBlocksForm copies and moves a block with buttons, and asks before one goes.
-func MovableBlocksForm(c *models.Category) *form.Form {
+// CopiedBlocksForm copies a block with a button, and asks before one goes.
+func CopiedBlocksForm(c *models.Category) *form.Form {
 	return form.New(
 		//#region forms/repeater/builder-actions
 		form.NewBuilder(&c.Page).
 			Block(form.NewBuilderBlock(models.PageBlockText, textFields)).
 			Block(form.NewBuilderBlock(models.PageBlockProduct, productFields)).
 			Cloneable().
-			ReorderableWithButtons().
 			RequiresDeleteConfirmation(),
 		//#endregion forms/repeater/builder-actions
 	)

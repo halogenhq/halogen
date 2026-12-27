@@ -12,7 +12,7 @@ import { isWritableImage, prepareImage } from '@halogenhq/core/image';
 import { createUploadQueue, holdFileFocus, storedFileName, uploadError, uploadFile } from '@halogenhq/core/upload';
 import type { FormDataConvertible } from '@inertiajs/core';
 import type { ImageCrop } from '@ui-sdk/react/image-cropper';
-import { ArrowDownIcon, ArrowUpIcon, UserIcon, XIcon } from 'lucide-react';
+import { UserIcon, XIcon } from 'lucide-react';
 import { Fragment, useId, useLayoutEffect, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { Suspense } from '@/components/suspense';
@@ -20,8 +20,7 @@ import { accepted, FileDropZone } from '@/components/fields/file-drop-zone';
 import { FileItem, type FileItemValue, PendingItem } from '@/components/fields/file-items';
 import { useFileViewer } from '@/components/files/use-file-viewer';
 import { ProgressBar } from '@/components/patterns/progress-bar';
-import { ItemButton } from '@/components/fields/item-button';
-import { SortableHandle, SortableInstructions, SortableList } from '@/components/fields/sortable';
+import { SortableButtons, SortableHandle, SortableInstructions, SortableList } from '@/components/fields/sortable';
 import { Button } from '@/components/patterns/button';
 import { cn } from '@/lib/cn';
 import { useFormattingLocale } from '@/lib/format';
@@ -189,11 +188,6 @@ export function FileUploadField(props: Props) {
         uploaded.delete(item);
         keepFocus(() => write(values.filter((candidate) => candidate !== item)));
     };
-    const move = (from: number, to: number) => {
-        const next = [...values];
-        next.splice(to, 0, ...next.splice(from, 1));
-        write(next);
-    };
 
     const { imageDimensions: bounds, imageAspectRatio: ratio } = component;
     const hints = [
@@ -257,25 +251,13 @@ export function FileUploadField(props: Props) {
                                 <SortableHandle value={item.value} label={item.label} instructions={instructions} />
                             )
                         }
+                        moves={
+                            sortable &&
+                            !component.withoutReorderingButtons && (
+                                <SortableButtons value={item.value} label={item.label} inline={layout === 'grid'} />
+                            )
+                        }
                     >
-                        {sortable && component.reorderableWithButtons && (
-                            <>
-                                <ItemButton
-                                    label={t('forms.fields.file_upload.move_up', { label: item.label })}
-                                    disabled={index === 0}
-                                    onClick={() => move(index, index - 1)}
-                                >
-                                    <ArrowUpIcon aria-hidden="true" />
-                                </ItemButton>
-                                <ItemButton
-                                    label={t('forms.fields.file_upload.move_down', { label: item.label })}
-                                    disabled={index === items.length - 1}
-                                    onClick={() => move(index, index + 1)}
-                                >
-                                    <ArrowDownIcon aria-hidden="true" />
-                                </ItemButton>
-                            </>
-                        )}
                         {removable && (
                             <Button
                                 type="button"

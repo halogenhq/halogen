@@ -127,7 +127,7 @@ function onValueChange(next: string[]) {
                 :name-of="(tag) => tag"
                 :remove-label="editable ? (label) => t('forms.fields.tags.remove', { label }) : undefined"
                 :reorderable="editable && !!component.reorderable"
-                :buttons="!!component.reorderableWithButtons"
+                :buttons="!component.withoutReorderingButtons"
                 :class="component.color ? colorClass(component.color, 'subtle') : undefined"
                 @reorder="(keys) => emit('change', keys)"
                 >{{ component.tagPrefix }}{{ tag }}{{ component.tagSuffix }}</ValueChips

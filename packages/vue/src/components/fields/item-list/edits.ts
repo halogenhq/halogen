@@ -15,7 +15,6 @@ export type ListFieldProps<Name extends ListComponent['component']> = {
 };
 
 export type ListEdits<T> = {
-    move: (index: number, to: number) => void;
     // Answers the item's key.
     insert: (index: number, item: T) => string;
     // `heading` names the item in the toast that offers it back.
@@ -50,7 +49,6 @@ export function useListEdits<T extends FormDataConvertible>(
     };
     const offerBack = useOfferBack<T>((index, item) => add(Math.min(index, keys.value.length), item));
     return {
-        move: (index, to) => write(swap(items(), index, to), swap(keys.value, index, to)),
         insert: add,
         remove: (index, heading) => {
             const item = items()[index];
@@ -85,12 +83,6 @@ export function useItemKeys(count: () => number) {
         if (keys.value.length !== next) keys.value = newKeys(next);
     });
     return { keys, initial };
-}
-
-function swap<T>(list: T[], index: number, to: number) {
-    const next = [...list];
-    [next[index], next[to]] = [next[to], next[index]];
-    return next;
 }
 
 function insert<T>(list: T[], index: number, value: T) {
