@@ -73,6 +73,34 @@ pub fn record_options_for<'a>(
     })
 }
 
+/// The titles that the resource's write events give the records whose keys are `keys`, by key, in the viewer's scope.
+pub fn reported_titles<'a>(
+    engine: Box<dyn ResourceEngine + 'a>,
+    keys: &'a [Value],
+) -> BoxFuture<'a, Vec<SelectOption>> {
+    Box::pin(async move {
+        let query = engine.query()?;
+        let model = query.model();
+        let facts = model.record();
+        let wanted: Vec<_> = keys.iter().filter_map(|key| model.decode_key(key)).collect();
+        if wanted.is_empty() {
+            return Ok(Vec::new());
+        }
+        let records = trashed_scope(model, query.scoped(), None)
+            .filter(model.key_column().is_in(wanted))
+            .get()
+            .await?;
+        let mut titles = Vec::new();
+        for record in records.iter(engine.slug()) {
+            let key = facts.key_text(&facts.json(&record)?[facts.key]);
+            if let (Some(key), Some(title)) = (key, engine.reported_title(&record)?) {
+                titles.push(SelectOption::new(key, title));
+            }
+        }
+        Ok(titles)
+    })
+}
+
 /// Those of `keys`, as text, that no record of the model has, whatever the resource's query scope.
 pub fn missing_keys<'a>(engine: Box<dyn ResourceEngine + 'a>, keys: &'a [Value]) -> BoxFuture<'a, Vec<String>> {
     Box::pin(async move {

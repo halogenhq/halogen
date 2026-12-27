@@ -51,15 +51,16 @@ pub struct ActivityOrigin {
     pub conversation: Option<String>,
 }
 
-/// A field that an entry changed, as the viewer may see it now, or what an action reported that it changed beyond
-/// the record's columns.
+/// A field that an entry changed, as the viewer may see it now, what a relation manager attached and detached, or what
+/// an action reported that it changed beyond the record's columns.
 #[serde_with::skip_serializing_none]
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct ActivityChange {
-    /// The field's name, or the name of what an action reported.
+    /// The field's name, the relation manager's prop, as `relationManager:tags`, whose values are the keys that it
+    /// attached in `new` and those that it detached in `old`, or the name of what an action reported.
     pub field: String,
-    /// The field's label, or the one that the action gave what it reported.
+    /// The field's label, the relation manager's title, or the label that the action gave what it reported.
     pub label: String,
     /// The value before the write, `null` for a create.
     pub old: Value,

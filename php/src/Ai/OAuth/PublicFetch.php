@@ -56,7 +56,7 @@ final readonly class PublicFetch
         }
         $addresses = $isLiteral ? [$host] : $this->dns->addresses($host);
         if ($addresses === []) {
-            throw new FetchUnavailable("`{$url}` couldn't be reached");
+            throw new FetchUnavailable("`{$url}` couldn't be reached", previous: new RuntimeException("No address of [{$host}] was found."));
         }
         // A host with a public and a private address is refused whole.
         if (array_any($addresses, fn (string $address): bool => IpUtils::checkIp($address, self::SPECIAL))) {
@@ -78,9 +78,9 @@ final readonly class PublicFetch
                 ->timeout(self::SECONDS)
                 ->acceptJson()
                 ->get($url);
-        } catch (ConnectionException) {
+        } catch (ConnectionException $failure) {
             // What the network said stays out of an answer that anyone may ask for.
-            throw $kept->getSize() > $limit ? new FetchRefused("`{$url}` served more than {$limit} bytes") : new FetchUnavailable("`{$url}` couldn't be reached");
+            throw $kept->getSize() > $limit ? new FetchRefused("`{$url}` served more than {$limit} bytes") : new FetchUnavailable("`{$url}` couldn't be reached", previous: $failure);
         }
         if ($response->status() !== 200) {
             throw $response->serverError() ? new FetchUnavailable("`{$url}` answered {$response->status()}") : new FetchRefused("`{$url}` answered {$response->status()}, not 200");

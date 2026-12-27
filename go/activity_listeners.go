@@ -124,12 +124,8 @@ func (p *panel) listenForActivity(app *laravel.Registrar) {
 		if activity.Panel != p.path || ctx.Value(panelKey{}) != p || unlogged[activity.Resource] || activity.Actor == "" && activity.RecordKey == "" {
 			return nil
 		}
-		activity.Panel, activity.Origin = p.rowsPath(), OriginOf(ctx)
-		if tenant, ok := tenancy.Key[any](ctx); ok {
-			activity.Tenant = fmt.Sprint(tenant)
-		}
 
-		return p.activity.log.Record(ctx, activity)
+		return p.recordActivity(ctx, activity)
 	}
 	write := func(ctx context.Context, panel, slug, actor, event string, key any, title, batch string, changes []FieldChange) error {
 		name := loggedNameOf(ctx, slug)
@@ -276,6 +272,15 @@ func (p *panel) listenForActivity(app *laravel.Registrar) {
 			return security(ctx, e.Panel, e.Resource, e.Actor, "import_"+string(e.End), detail("written", e.Written), detail("refused", e.Refused))
 		}),
 	)
+}
+
+func (p *panel) recordActivity(ctx context.Context, activity Activity) error {
+	activity.Panel, activity.Origin = p.rowsPath(), OriginOf(ctx)
+	if tenant, ok := tenancy.Key[any](ctx); ok {
+		activity.Tenant = fmt.Sprint(tenant)
+	}
+
+	return p.activity.log.Record(ctx, activity)
 }
 
 func turned(on bool, enabled, disabled string) string {

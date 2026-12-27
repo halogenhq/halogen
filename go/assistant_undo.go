@@ -203,14 +203,14 @@ type undoneCall struct {
 const undoneNote = "The user undid these calls after they ran: %s. Each `restored` record has the values that it had before the call, " +
 	"a `kept` one changed since and a `refused` one couldn't be put back, so both keep what the call left. Read a record again before you say what it holds."
 
-// noteUndone keeps with the message that opened starts what the user undid since the messages before it, which the
+// noteUndone notes, for the message that opened starts, what the user undid since the messages before it, which the
 // provider reads with it from then on. An earlier call keeps the result that the model read.
-func (p *panel) noteUndone(ctx context.Context, opened assistant.Opened) error {
+func (p *panel) noteUndone(ctx context.Context, opened assistant.Opened) (runSteps, error) {
+	var steps runSteps
 	stored, err := p.ai.conversations.Messages(ctx, opened.ConversationID, sentMessages)
 	if err != nil {
-		return err
+		return steps, err
 	}
-	var steps runSteps
 	told := map[string]bool{}
 	undone := map[string]schema.UndoneRun{}
 	var calls []undoneCall
@@ -219,7 +219,7 @@ func (p *panel) noteUndone(ctx context.Context, opened assistant.Opened) error {
 		case string(schema.MessageRoleUser):
 			asked, err := stepsOf(message)
 			if err != nil {
-				return err
+				return steps, err
 			}
 			undone = asked.Undone
 			for _, call := range asked.Told {
@@ -231,7 +231,7 @@ func (p *panel) noteUndone(ctx context.Context, opened assistant.Opened) error {
 			}
 			var parts []schema.ConversationPart
 			if err := json.Unmarshal(message.Parts, &parts); err != nil {
-				return err
+				return steps, err
 			}
 			for _, part := range parts {
 				if part.Tool == nil {
@@ -252,19 +252,15 @@ func (p *panel) noteUndone(ctx context.Context, opened assistant.Opened) error {
 		}
 	}
 	if len(calls) == 0 {
-		return nil
+		return steps, nil
 	}
 	encoded, err := json.Marshal(calls, jsontext.EscapeForHTML(true))
 	if err != nil {
-		return err
+		return steps, err
 	}
 	steps.Note = fmt.Sprintf(undoneNote, encoded)
-	kept, err := json.Marshal(steps)
-	if err != nil {
-		return err
-	}
 
-	return p.ai.conversations.ReplaceSteps(ctx, opened.MessageID, string(schema.MessageStatusCompleted), kept)
+	return steps, nil
 }
 
 func readUndone(call schema.ToolMessagePart, run schema.UndoneRun) undoneCall {

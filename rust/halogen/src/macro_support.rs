@@ -16,6 +16,7 @@ pub use crate::action::input::{InputOf, Normalize, input_json_schema, normalize_
 pub use crate::action::queued::{RUN_TIMEOUT as QUEUED_RUN_TIMEOUT, finish_run, queued_actions, run_chunk};
 pub use crate::action::run::RunInput;
 pub use crate::action::undo::keep_version as keep_undo_version;
+pub use crate::activity_log::links::{Links, tell_links};
 pub use crate::activity_log::page::ActivityReach;
 pub use crate::activity_log::runs::{Batch, REORDER, dispatch_as};
 pub use crate::activity_log::store::key_text;
@@ -78,7 +79,7 @@ pub use crate::resource::engine::managers::{
 };
 pub use crate::resource::engine::model::ModelFacts;
 pub use crate::resource::engine::options::{
-    can_choose, link_options, linkable, offer_related, record_options, record_options_for,
+    can_choose, link_options, linkable, offer_related, record_options, record_options_for, reported_titles,
 };
 pub use crate::resource::engine::records::Records;
 pub use crate::resource::engine::related::related_problems;

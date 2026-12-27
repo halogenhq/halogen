@@ -16,6 +16,7 @@ The activity log keeps a history of what your team does in the panel. Each entry
 The log covers these events:
 
 - creating, updating, deleting and restoring a record
+- attaching and detaching records in a [relation manager](managing-relationships.md)
 - [reordering](../tables/reordering.md) the records of a list
 - saving a [page with a form](../panels/custom-pages.md)
 - running an action, on a record or on a whole page
@@ -45,6 +46,10 @@ Many forms edit more than the record itself. An order has items, and a post has 
 An item goes by its label in the form, or else by its place in the list. An entry shows up to ten changed items, and a button shows the others.
 
 A field that chooses related records shows their titles: "Added Rust, Go" for tags, and "Lan Phan → Minh Nguyen" for a reviewer. The entry keeps the titles, so you can still read what a deleted tag was called.
+
+A [relation manager](managing-relationships.md) works the same way. When someone attaches two tags to a post, the post's history says "Added Rust, Go" under the manager's title, "Tags". Detaching them says "Removed Rust, Go". Each attach is one entry, however many records it adds, and so is detaching several selected records. The tags' own histories don't change.
+
+The history covers relationships with a join table. If the related records hold the key of their owner, as an order's payments do, associating one changes that record, so the entry is in its own history. The history doesn't tell the values of the join table's other columns.
 
 ### Changes to an account [#changes-to-an-account]
 
@@ -143,6 +148,7 @@ The history shows each reader what the form shows them:
 - If a field is hidden from the reader, the history hides its changes too. This also covers entries from before you hid the field.
 - An item shows the fields that the reader's form has. If a save only changed other fields of an item, the reader doesn't see that change.
 - A related record shows its title if the reader can list its resource and the resource's query includes that record. Otherwise, they see its ID.
+- What a relation manager attached or detached shows if the reader can list its resource and the manager is visible on the record.
 - A deleted record shows the title that the entry keeps, if the reader can list its resource. If the resource or the field narrows its query with :rust[`query`, `scope` or `query_with`]:go[`Scope` or `QueryFunc`]:php[`query`], they see its ID, because Halogen can't tell whether they could see the record.
 
 The title of the entry's own record follows the form too. If it is a column that the reader can't see, they see the record's ID instead, and the search doesn't find the title for them. If you compose the title yourself with :rust[`record_title`]:go[`RecordTitleFunc`]:php[`recordTitleUsing`], Halogen can't tell which columns you read. A reader from whom any field is hidden then sees the ID.
@@ -232,6 +238,7 @@ Some values can't be restored:
 - a field that isn't on the Edit form, or that the user can't edit
 - a masked value
 - a file, a link to another record or the items of a relationship
+- what a relation manager attached or detached
 - a change that an action reported, since it isn't a form field
 
 :::php

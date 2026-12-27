@@ -1,0 +1,293 @@
+{
+  "$schema": "../case.schema.json",
+  "description": "The editor-in-chief attaches two tags to a post in its relation manager, detaches the tag that it had, and then the two together. The post's timeline tells each write once, with the tags' titles under the manager's title, and offers no restore. A tag that was deleted since keeps the title that the log holds.",
+  "persona": "admin",
+  "steps": [
+    {
+      "request": {
+        "method": "GET",
+        "path": "/admin/forge/posts/1"
+      },
+      "response": {
+        "status": 200,
+        "component": "Halogen/Resources/View",
+        "props": {
+          "hasActivity": true,
+          "$etc": true
+        }
+      }
+    },
+    {
+      "request": {
+        "method": "POST",
+        "path": "/admin/forge/posts/1/relations/tags/actions/attach",
+        "inertia": true,
+        "from": "/admin/forge/posts/1/edit?relation=tags",
+        "json": {
+          "records": ["2", "7"]
+        }
+      },
+      "response": {
+        "status": 302,
+        "redirect": "/admin/forge/posts/1/edit?relation=tags"
+      }
+    },
+    {
+      "request": {
+        "method": "POST",
+        "path": "/admin/forge/posts/1/relations/tags/1/actions/detach",
+        "inertia": true,
+        "from": "/admin/forge/posts/1/edit?relation=tags",
+        "json": {}
+      },
+      "response": {
+        "status": 302,
+        "redirect": "/admin/forge/posts/1/edit?relation=tags"
+      }
+    },
+    {
+      "request": {
+        "method": "POST",
+        "path": "/admin/forge/posts/1/relations/tags/bulk-actions/detach",
+        "inertia": true,
+        "from": "/admin/forge/posts/1/edit?relation=tags",
+        "json": {
+          "keys": ["2", "7"]
+        }
+      },
+      "response": {
+        "status": 302,
+        "redirect": "/admin/forge/posts/1/edit?relation=tags"
+      }
+    },
+    {
+      "request": {
+        "method": "GET",
+        "path": "/admin/forge/posts/1",
+        "partial": {
+          "component": "Halogen/Resources/View",
+          "only": ["activity"]
+        }
+      },
+      "response": {
+        "status": 200,
+        "component": "Halogen/Resources/View",
+        "props": {
+          "activity": {
+            "data": {
+              "$contains": [
+                {
+                  "event": "updated",
+                  "kind": "updated",
+                  "changes": [
+                    {
+                      "field": "relationManager:tags",
+                      "label": "Tags",
+                      "old": ["2", "7"],
+                      "new": [],
+                      "optionLabels": {
+                        "relationManager:tags": [
+                          {
+                            "value": "2",
+                            "label": "Laravel"
+                          },
+                          {
+                            "value": "7",
+                            "label": "Security"
+                          }
+                        ]
+                      },
+                      "component": "$absent",
+                      "itemKeys": "$absent",
+                      "restorable": "$absent"
+                    }
+                  ],
+                  "batchSize": "$absent",
+                  "$etc": true
+                },
+                {
+                  "event": "updated",
+                  "kind": "updated",
+                  "changes": [
+                    {
+                      "field": "relationManager:tags",
+                      "label": "Tags",
+                      "old": ["1"],
+                      "new": [],
+                      "optionLabels": {
+                        "relationManager:tags": [
+                          {
+                            "value": "1",
+                            "label": "Rust"
+                          }
+                        ]
+                      },
+                      "component": "$absent",
+                      "itemKeys": "$absent",
+                      "restorable": "$absent"
+                    }
+                  ],
+                  "batchSize": "$absent",
+                  "$etc": true
+                },
+                {
+                  "event": "updated",
+                  "kind": "updated",
+                  "changes": [
+                    {
+                      "field": "relationManager:tags",
+                      "label": "Tags",
+                      "old": [],
+                      "new": ["2", "7"],
+                      "optionLabels": {
+                        "relationManager:tags": [
+                          {
+                            "value": "2",
+                            "label": "Laravel"
+                          },
+                          {
+                            "value": "7",
+                            "label": "Security"
+                          }
+                        ]
+                      },
+                      "component": "$absent",
+                      "itemKeys": "$absent",
+                      "restorable": "$absent"
+                    }
+                  ],
+                  "batchSize": "$absent",
+                  "$etc": true
+                }
+              ]
+            },
+            "$etc": true
+          },
+          "$etc": true
+        }
+      }
+    },
+    {
+      "request": {
+        "method": "POST",
+        "path": "/admin/forge/tags/bulk-actions/delete",
+        "from": "/admin/forge/tags",
+        "json": {
+          "keys": ["7"],
+          "input": {}
+        }
+      },
+      "response": {
+        "status": 302,
+        "redirect": "/admin/forge/tags"
+      }
+    },
+    {
+      "request": {
+        "method": "GET",
+        "path": "/admin/forge/posts/1",
+        "partial": {
+          "component": "Halogen/Resources/View",
+          "only": ["activity"]
+        }
+      },
+      "response": {
+        "status": 200,
+        "component": "Halogen/Resources/View",
+        "props": {
+          "activity": {
+            "data": {
+              "$contains": [
+                {
+                  "event": "updated",
+                  "kind": "updated",
+                  "changes": [
+                    {
+                      "field": "relationManager:tags",
+                      "label": "Tags",
+                      "old": ["2", "7"],
+                      "new": [],
+                      "optionLabels": {
+                        "relationManager:tags": [
+                          {
+                            "value": "2",
+                            "label": "Laravel"
+                          },
+                          {
+                            "value": "7",
+                            "label": "Security"
+                          }
+                        ]
+                      },
+                      "component": "$absent",
+                      "itemKeys": "$absent",
+                      "restorable": "$absent"
+                    }
+                  ],
+                  "batchSize": "$absent",
+                  "$etc": true
+                },
+                {
+                  "event": "updated",
+                  "kind": "updated",
+                  "changes": [
+                    {
+                      "field": "relationManager:tags",
+                      "label": "Tags",
+                      "old": ["1"],
+                      "new": [],
+                      "optionLabels": {
+                        "relationManager:tags": [
+                          {
+                            "value": "1",
+                            "label": "Rust"
+                          }
+                        ]
+                      },
+                      "component": "$absent",
+                      "itemKeys": "$absent",
+                      "restorable": "$absent"
+                    }
+                  ],
+                  "batchSize": "$absent",
+                  "$etc": true
+                },
+                {
+                  "event": "updated",
+                  "kind": "updated",
+                  "changes": [
+                    {
+                      "field": "relationManager:tags",
+                      "label": "Tags",
+                      "old": [],
+                      "new": ["2", "7"],
+                      "optionLabels": {
+                        "relationManager:tags": [
+                          {
+                            "value": "2",
+                            "label": "Laravel"
+                          },
+                          {
+                            "value": "7",
+                            "label": "Security"
+                          }
+                        ]
+                      },
+                      "component": "$absent",
+                      "itemKeys": "$absent",
+                      "restorable": "$absent"
+                    }
+                  ],
+                  "batchSize": "$absent",
+                  "$etc": true
+                }
+              ]
+            },
+            "$etc": true
+          },
+          "$etc": true
+        }
+      }
+    }
+  ]
+}

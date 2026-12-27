@@ -134,6 +134,8 @@ type activityProjection struct {
 	actions     map[string]runLabel
 	// The fields that a record page alone shows, each with its page.
 	pageFields []pageField
+	// The relation managers whose related records the reader lists, by their props.
+	managers map[string]shownManager
 	// The panel's content locales, a translatable field's change showing for each.
 	locales []schema.ContentLocale
 }
@@ -165,8 +167,15 @@ type pageField struct {
 	page  *recordPage
 }
 
-// What a reader may open of a record's pages: none when the record is gone.
-type openPages func(page *recordPage) bool
+// What a reader may open of a record's pages: none when the record is gone, which leaves record nil.
+type openPages struct {
+	record any
+	opens  func(page *recordPage) bool
+}
+
+func (o openPages) has(page *recordPage) bool {
+	return o.opens != nil && o.opens(page)
+}
 
 func (r *resource) activityProjection(ctx context.Context) (*activityProjection, error) {
 	declared, access, err := r.activitySchema(ctx)
@@ -188,6 +197,9 @@ func (r *resource) activityProjection(ctx context.Context) (*activityProjection,
 	}
 	pr.formLabels(ctx, r.boundFormActions())
 	if err := pr.collectPages(ctx, r.recordPages()); err != nil {
+		return nil, err
+	}
+	if pr.managers, err = r.shownManagers(ctx); err != nil {
 		return nil, err
 	}
 	// A title that the resource words may read any field, so one that is hidden hides it.
@@ -355,12 +367,18 @@ func isHiddenOnEdit(c schema.Component) bool {
 	return json.Unmarshal(c.Props["hiddenOn"], &operations) == nil && slices.Contains(operations, schema.OperationEdit)
 }
 
-// What an action changed beyond the form's fields follows the form's changes under its own label, which no field's
+// What the relation managers linked and what an action changed beyond the form's fields follows the form's changes under its own label, which no field's
 // access hides.
 func (pr *activityProjection) changes(changes []FieldChange, opens openPages) []schema.ActivityChange {
 	old, current := schema.ResourceRecord{}, schema.ResourceRecord{}
-	var reported []schema.ActivityChange
+	var linked, reported []schema.ActivityChange
 	for _, change := range recordedChanges(pr.inputs, changes) {
+		if isLinked(change) {
+			if manager, ok := pr.managers[change.Field]; ok && manager.isVisibleOn(opens.record) {
+				linked = append(linked, schema.ActivityChange{Field: change.Field, Label: manager.label, Old: change.Old, New: change.New})
+			}
+			continue
+		}
 		if change.Label != "" {
 			reported = append(reported, masking(schema.ActivityChange{Field: change.Field, Label: change.Label, Old: change.Old, New: change.New}))
 			continue
@@ -372,7 +390,7 @@ func (pr *activityProjection) changes(changes []FieldChange, opens openPages) []
 	pr.access.Hide(current)
 	fields := pr.fields
 	for _, field := range pr.pageFields {
-		if opens != nil && opens(field.page) {
+		if opens.has(field.page) {
 			fields = append(slices.Clip(fields), field.field)
 		}
 	}
@@ -390,20 +408,20 @@ func (pr *activityProjection) changes(changes []FieldChange, opens openPages) []
 		}
 	}
 
-	return append(shown, reported...)
+	return slices.Concat(shown, linked, reported)
 }
 
 // The pages of record that the reader may open, which their policy lets them view.
 func (r *resource) openPages(ctx context.Context, record any) (openPages, error) {
 	if record == nil || len(r.recordPages()) == 0 {
-		return nil, nil
+		return openPages{record: record}, nil
 	}
 	allowed, err := isAllowed(r.authorize(ctx, schema.RecordAbilityView, record))
 	if err != nil || !allowed {
-		return nil, err
+		return openPages{record: record}, err
 	}
 
-	return func(page *recordPage) bool { return page.opens(ctx, record) }, nil
+	return openPages{record, func(page *recordPage) bool { return page.opens(ctx, record) }}, nil
 }
 
 func (r *resource) activitySchema(ctx context.Context) (schema.Resource, bind.Access, error) {

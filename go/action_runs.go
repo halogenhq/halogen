@@ -989,6 +989,7 @@ func (pg *resourcePages) bulkAction(r *web.Request) *web.Response {
 
 func (pg *resourcePages) runEach(r *web.Request, trace trace, run actionRun, keys []string) []schema.RecordOutcome {
 	outcomes := make([]schema.RecordOutcome, 0, len(keys))
+	run.detached = &[]string{}
 	deadline := time.Now().Add(inRequestBudget)
 	for at, key := range keys {
 		if run.queued && isTimedOut(r) || !run.queued && time.Now().After(deadline) {
@@ -1002,17 +1003,26 @@ func (pg *resourcePages) runEach(r *web.Request, trace trace, run actionRun, key
 			run.keep(outcomes, key)
 		}
 		var title *string
+		detached := *run.detached
 		err := trace.write(r, func(r *web.Request) error {
 			return pg.runTransaction(r, run.action, pg.lockForRun(run.action), func(r *web.Request) (err error) {
+				*run.detached = detached
 				title, err = pg.runOn(r, run, key)
 				return err
 			})
 		})
+		if err != nil {
+			*run.detached = detached
+		}
 		if err != nil && run.queued && isTimedOut(r) {
 			outcomes = append(outcomes, pg.panel.outOfTime(r, key))
 			continue
 		}
 		outcomes = append(outcomes, pg.outcomeOf(r, key, title, err))
+	}
+	// The records are detached already, so a log that fails is no failure of the run.
+	if err := pg.tellLinks(r, nil, *run.detached); err != nil {
+		r.Report(err)
 	}
 
 	return outcomes
@@ -1200,6 +1210,13 @@ func (pg *resourcePages) runOnRecord(r *web.Request, run actionRun, key string, 
 		}
 		if err := pg.resource.unlink(r, action.Builtin, record); err != nil {
 			return err
+		}
+		if run.detached != nil {
+			detached, err := pg.resource.recordKeyOf(record)
+			if err != nil {
+				return err
+			}
+			*run.detached = append(*run.detached, fmt.Sprint(detached))
 		}
 	default:
 		if _, err := action.Handle(before.reporting(r), record, run.input); err != nil {
