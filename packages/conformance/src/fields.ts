@@ -723,8 +723,12 @@ export function runFields({ mount }: FieldsOptions): void {
                 expect(form.requests.map(({ url }) => url)).toContain('/admin/posts/fields/title/options?record=1');
             });
 
-            it('moves a tag by the keys on its handle, and by its buttons once it has them', async () => {
-                await form.field({ ...tags, reorderable: true }, ['rust', 'laravel', 'inertia']);
+            it('moves a tag by the keys on its handle and by its buttons, unless the handle alone does', async () => {
+                await form.field({ ...tags, reorderable: true, withoutReorderingButtons: true }, [
+                    'rust',
+                    'laravel',
+                    'inertia',
+                ]);
                 const handle = await get('button', 'Reorder inertia');
                 expect(screen.queryByRole('button', { name: 'Move laravel back' })).toBeNull();
                 await carry(handle, 'Home');
@@ -732,12 +736,17 @@ export function runFields({ mount }: FieldsOptions): void {
                 expect(await form.written()).toEqual(['inertia', 'rust', 'laravel']);
                 await form.clear();
 
-                await form.field({ ...tags, reorderable: true, reorderableWithButtons: true }, ['rust', 'laravel']);
+                await form.field({ ...tags, reorderable: true }, ['rust', 'laravel']);
                 const back = await get('button', 'Move rust back');
                 expect(back.getAttribute('aria-disabled')).toBe('true');
                 await click(back);
-                await click(await get('button', 'Move rust forward'));
+                focus(await get('button', 'Move rust forward'));
+                await click(document.activeElement!);
+                await find({ text: 'Dropped rust at position 2 of 2' });
                 expect(await form.written()).toEqual(['laravel', 'rust']);
+                await waitFor(() =>
+                    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Move rust forward' })),
+                );
                 await form.audit();
             });
 
@@ -795,7 +804,7 @@ export function runFields({ mount }: FieldsOptions): void {
                     ['wifi', 'forge-guest'],
                     ['call', 'Linh'],
                 ];
-                await form.field({ ...pairs, reorderable: true }, doors);
+                await form.field({ ...pairs, reorderable: true, withoutReorderingButtons: true }, doors);
                 const handle = await get('button', 'Reorder call');
                 expect(screen.queryByRole('button', { name: 'Move door down' })).toBeNull();
                 await carry(handle, 'Home');
@@ -811,7 +820,7 @@ export function runFields({ mount }: FieldsOptions): void {
             });
 
             it('names a row without a key by its place, and moves a row with buttons', async () => {
-                await form.field({ ...pairs, reorderable: true, reorderableWithButtons: true }, [['door', '2468#']]);
+                await form.field({ ...pairs, reorderable: true }, [['door', '2468#']]);
                 await click(await get('button', 'Add row'));
                 await get('button', 'Reorder Row 2');
                 expect((await get('button', 'Move door up')).getAttribute('aria-disabled')).toBe('true');

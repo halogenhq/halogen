@@ -60,6 +60,11 @@ const table = () => get('table');
 const headers = async () => within(await table()).queryAllByRole('columnheader');
 const labels = async () => (await headers()).map(said);
 const push = async (name: string | RegExp) => click(await get('button', name));
+const choose = async (record: string, action: string) => {
+    await push(`Open actions for ${record}`);
+    await click(await get('menuitem', action));
+};
+const warned = (text: string) => waitFor(() => expect(said(screen.getByRole('alert'))).toBe(text));
 const select = async (record: string) => click(within(await row(record)).getByRole('checkbox'));
 const selected = () =>
     screen
@@ -897,6 +902,19 @@ export function runTable({ mount }: TableOptions): void {
                 await get('checkbox', 'Select page');
             });
 
+            it('moves a row by its menu alone, which stops at the ends', async () => {
+                await show(reorderable);
+                await click(await start());
+                await choose('Rust in production', 'Move down');
+                await warned('Dropped Rust in production at position 2 of 3');
+                await waitFor(() => expect(visits).toHaveLength(1));
+                expect([visits[0].method, visits[0].path]).toEqual(['post', '/admin/posts/reorderings']);
+                expect(visits[0].data).toMatchObject({ keys: ['2', '1', '3'] });
+                await push('Open actions for Async traits');
+                expect((await get('menuitem', 'Move up')).getAttribute('aria-disabled')).toBe('true');
+                await scene.audit();
+            });
+
             it('waits for the list to show every record', async () => {
                 await show(reorderable, queried({ search: 'rust' }));
                 expect((await start()).getAttribute('aria-disabled')).toBe('true');
@@ -982,11 +1000,40 @@ export function runTable({ mount }: TableOptions): void {
                 expect(options.optimistic?.(page as never)).toMatchObject({ recordParents: { '3': null } });
             });
 
+            it('moves a row under the one before it, and out of its parent, by its menu alone', async () => {
+                await nest({ page: { recordVersions: { '2': 7 } } });
+                await push('Reorder records');
+                await push('Open actions for Async traits');
+                expect(screen.queryByRole('menuitem', { name: /^Move under/ })).toBeNull();
+                await click(await get('menuitem', 'Move out of Rust in production'));
+                await warned('Dropped Async traits, at the top level, position 2 of 3');
+                await waitFor(() => expect(visits).toHaveLength(1));
+                expect(visits[0].data).toEqual({ key: '2', parent: null, before: null, version: 7 });
+                await scene.clear();
+
+                await show(tree, { recordParents: { '3': '2' } });
+                await push('Reorder records');
+                await push('Open actions for Async traits');
+                // What is under it would go too deep.
+                expect(screen.queryByRole('menuitem', { name: /^Move under/ })).toBeNull();
+                await press(document.activeElement!, 'Escape');
+                await scene.clear();
+
+                await show(tree, { recordParents: {} });
+                await push('Reorder records');
+                await choose('Async traits', 'Move under Rust in production');
+                await waitFor(() => expect(visits).toHaveLength(2));
+                expect(visits[1].data).toEqual({ key: '2', parent: '1', before: null });
+            });
+
             it('keeps a row that the user may not update under its parent', async () => {
                 await nest({ page: { can: { '1': ['view', 'update'], '2': ['view'], '3': ['view'] } } });
                 await push('Reorder records');
                 await move('Async traits', 'ArrowLeft');
                 await find({ text: "You can't move Async traits to another parent." });
+                await push('Open actions for Async traits');
+                await get('menuitem', 'Move up');
+                expect(screen.queryByRole('menuitem', { name: /^Move (under|out)/ })).toBeNull();
                 expect(visits).toEqual([]);
             });
 
@@ -995,6 +1042,7 @@ export function runTable({ mount }: TableOptions): void {
                 await push('Reorder records');
                 const handle = await get('button', 'Reorder Zero-cost futures');
                 expect(handle.getAttribute('aria-disabled')).toBe('true');
+                expect(screen.queryByRole('button', { name: 'Open actions for Zero-cost futures' })).toBeNull();
                 await click(handle);
                 await find({
                     text: "The parent of Zero-cost futures isn't in this list. Change it in the record's form.",

@@ -42,6 +42,27 @@ describe('sortable', () => {
         }
     });
 
+    it('moves an item by a press alone, one place each, and stops at the ends', async () => {
+        const onValueChange = vi.fn();
+        const buttons = `<root>
+            <item value="a"><handle value="a" label="Doors">=</handle><move value="a" by="1">Down</move></item>
+            <item value="b"><handle value="b" label="Keynote">=</handle><move value="b" by="-1">Up</move></item>
+        </root>`;
+        const view = mount(sortable, { value: ['a', 'b'], onValueChange }, buttons);
+        try {
+            view.part('move', 'a')!.click();
+            expect(onValueChange).toHaveBeenLastCalledWith(['b', 'a'], expect.anything());
+            await vi.waitFor(() =>
+                expect(document.querySelector('[role=alert]')?.textContent).toBe('Dropped Doors at position 2 of 2.'),
+            );
+            view.part('move', 'a')!.click();
+            view.part('move', 'b')!.click();
+            expect(onValueChange).toHaveBeenCalledTimes(1);
+        } finally {
+            view.unmount();
+        }
+    });
+
     it('declares its handle a button, with no style of its own, and renders on the server', () => {
         const html = checkServer(sortable, { value: ['a', 'b', 'c'] }, markup);
         expect(html).toContain('type="button"');
