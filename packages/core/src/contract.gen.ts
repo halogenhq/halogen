@@ -1328,7 +1328,7 @@ export interface NavigationBadgesChanged {}
  */
 export interface QueuedRunProgress {
     /**
-     * The run's batch.
+     * The run's ID, as in `queuedRuns`.
      */
     id: string;
 }

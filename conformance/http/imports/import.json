@@ -25,7 +25,7 @@
                 "component": "Halogen/Resources/Index",
                 "props": {
                     "queuedRuns": [
-                        { "label": "Import Subscribers", "records": 1, "progress": 0, "isCancelled": false, "$etc": true }
+                        { "label": "Import Subscribers", "records": 1, "isCancelled": false, "$etc": true }
                     ],
                     "$etc": true
                 }
