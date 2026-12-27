@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use Halogen\Declarations;
 use Halogen\Eloquent\Columns;
+use Halogen\Form\CustomField;
 use Halogen\Form\DateTimePicker;
 use Halogen\Form\Field;
 use Halogen\Form\Form;
@@ -175,6 +176,18 @@ it('compares a date with another, with today and with now', function (Closure $r
     [fn (DateTimePicker $field) => $field->withoutTimezone()->afterDate(RelativeDate::Now), '2026-03-10T22:59:59', 'The starts at field must be a date after now.'],
     [fn (DateTimePicker $field) => $field->withoutTime()->afterDate(RelativeDate::Now), '2026-03-10', 'The starts at field must be a date after now.'],
     [fn (DateTimePicker $field) => $field->withoutTime()->beforeDate(RelativeDate::Now), '2026-03-10', null],
+]);
+
+it('names the field for a member of its value', function (array $place) use ($booking) {
+    $field = CustomField::make($booking->tags, 'MapPicker')->rules([
+        'required_array_keys:lat,lng',
+        fn (string $attribute, mixed $value, Closure $fail) => is_array($value) && in_array(null, $value, true) ? $fail('A coordinate is missing.') : null,
+    ]);
+
+    expect(array_keys(errorsOf([$field], ['tags' => $place])))->toBe(['tags']);
+})->with([
+    'missing' => [['lat' => 21.0245]],
+    'null' => [['lat' => null, 'lng' => 105.8532]],
 ]);
 
 it('gives the browser every pattern, and Laravel each with its own message', function () use ($booking) {
