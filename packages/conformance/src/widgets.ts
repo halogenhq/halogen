@@ -1,7 +1,7 @@
-import type { Chart, Widget } from '@halogenhq/core';
+import type { Chart, Dashboard, Widget } from '@halogenhq/core';
 import { screen, waitFor, within } from '@testing-library/dom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { choose, click, find, get, recordVisits, said, settle, stage } from './harness';
+import { announced, choose, click, find, get, press, recordVisits, said, settle, stage, type Visit } from './harness';
 import { posts, records } from './posts';
 import type { Mount } from './scene';
 
@@ -19,9 +19,9 @@ export type WidgetsOptions = {
     mount: Mount;
 };
 
-// Registers a Vitest test for what a dashboard's figures and charts say, and how the user narrows, folds and hides
-// them. The suite reads the reloads that the panel asks Inertia's router for, and fails as `runCorpus` does, on a
-// console error or an axe violation.
+// Registers a Vitest test for what a dashboard's figures and charts say, how the user narrows, folds and hides them, and
+// how they arrange the dashboard. The suite reads the reloads that the panel asks Inertia's router for, and fails as
+// `runCorpus` does, on a console error or an axe violation.
 export function runWidgets({ mount }: WidgetsOptions): void {
     describe('a widget', { timeout: 20_000 }, () => {
         const scene = stage(mount);
@@ -249,6 +249,133 @@ export function runWidgets({ mount }: WidgetsOptions): void {
                 const button = await get('button', 'Show Published per week and Readers');
                 expect(button.getAttribute('aria-expanded')).toBe('false');
             });
+        });
+    });
+
+    describe('a dashboard that keeps layouts', { timeout: 20_000 }, () => {
+        const scene = stage(mount);
+        const visits = recordVisits();
+        const table = (name: string, more: object = {}): Widget => ({
+            name,
+            component: 'StatsOverviewWidget',
+            heading: `The ${name}`,
+            ...more,
+        });
+        const figures = { stats: [{ label: 'Total', value: 3 }] };
+        const show = async (hidden: Widget[] = [table('fees')], layout: object = {}, more: object = {}) => {
+            const dashboard = {
+                title: 'Home',
+                url: '/admin',
+                columns: { default: 2 },
+                widgets: [table('revenue'), table('orders', { pollingInterval: 5000 }), table('writers')],
+                layout: { url: '/admin/layout', hidden, ...layout },
+                ...more,
+            } as Dashboard;
+            const data = Object.fromEntries([...dashboard.widgets, ...hidden].map(({ name }) => [name, figures]));
+            await scene.show({ dashboard, data });
+        };
+        const customize = async () => click(await get('button', 'Customize'));
+        const open = async (heading: string) => click(await get('button', `Options for ${heading}`));
+        const pick = async (name: string, role = 'menuitem') => {
+            await click(await get(role, name));
+            await waitFor(() => expect(visits).toHaveLength(1));
+            return visits[0];
+        };
+        const shown = (visit: Visit) => (visit.data as { widgets: { name: string }[] }).widgets.map(({ name }) => name);
+
+        it('gives each widget a handle and a menu while the user customizes it, and keeps what they show still', async () => {
+            await show();
+            await find({ text: 'The revenue' });
+            expect(screen.queryByRole('button', { name: 'Options for The revenue' })).toBeNull();
+            const button = await get('button', 'Customize');
+            button.focus();
+            await click(button);
+            await get('button', 'Reorder The revenue');
+            await get('button', 'Options for The revenue');
+            expect(document.activeElement).toBe(await get('button', 'Done'));
+            expect((await find({ text: 'The revenue' }))[0].closest('[inert]')).not.toBeNull();
+            await scene.audit();
+            await click(await get('button', 'Done'));
+            expect(screen.queryByRole('button', { name: 'Options for The revenue' })).toBeNull();
+        });
+
+        it('moves a widget from the keyboard, and saves it once it drops', async () => {
+            await show();
+            await customize();
+            const handle = await get('button', 'Reorder The revenue');
+            handle.focus();
+            await press(handle, ' ');
+            await press(handle, 'ArrowRight');
+            expect(visits).toHaveLength(0);
+            await press(handle, ' ');
+            await waitFor(() => expect(visits).toHaveLength(1));
+            expect([visits[0].method, visits[0].path]).toEqual(['put', '/admin/layout']);
+            expect(shown(visits[0])).toEqual(['orders', 'revenue', 'writers']);
+        });
+
+        it('moves, widens and removes a widget from its menu', async () => {
+            await show();
+            await customize();
+            await open('The writers');
+            expect((await get('menuitem', 'Move later')).getAttribute('aria-disabled')).toBe('true');
+            await scene.audit();
+            expect(shown(await pick('Move earlier'))).toEqual(['revenue', 'writers', 'orders']);
+
+            visits.length = 0;
+            await open('The orders');
+            expect((await get('menuitemradio', 'Half')).getAttribute('aria-checked')).toBe('true');
+            expect((await pick('Full width', 'menuitemradio')).data).toEqual({
+                widgets: [{ name: 'revenue' }, { name: 'orders', columnSpan: 'full' }, { name: 'writers' }],
+                hidden: ['fees'],
+            });
+
+            visits.length = 0;
+            await open('The revenue');
+            const removed = await pick('Remove');
+            expect(shown(removed)).toEqual(['orders', 'writers']);
+            expect(removed.options.only).toEqual(['dashboard']);
+            await waitFor(() => expect(announced()).toContain('Removed The revenue'));
+            const beside = await get('button', 'Options for The orders');
+            await waitFor(() => expect(document.activeElement).toBe(beside));
+        });
+
+        it('offers what it hides, and asks for its data alone', async () => {
+            await show();
+            await customize();
+            await click(await get('button', 'Add'));
+            const added = await pick('The fees');
+            expect(shown(added)).toEqual(['revenue', 'orders', 'writers', 'fees']);
+            expect(added.options.only).toEqual(['dashboard', 'widget:fees']);
+        });
+
+        it('resets once the user confirms it, and only a layout of their own', async () => {
+            await show([]);
+            await customize();
+            expect((await get('button', 'Reset')).getAttribute('aria-disabled')).toBe('true');
+            expect((await get('button', 'Add')).getAttribute('aria-disabled')).toBe('true');
+
+            await scene.clear();
+            await show([table('fees')], { isCustomized: true });
+            await customize();
+            await click(await get('button', 'Reset'));
+            const dialog = await get('alertdialog', 'Reset this dashboard?');
+            expect(visits).toHaveLength(0);
+            await click(within(dialog).getByRole('button', { name: 'Reset' }));
+            await waitFor(() => expect(visits).toHaveLength(1));
+            expect([visits[0].method, visits[0].path]).toEqual(['delete', '/admin/layout']);
+            expect(visits[0].options.only).toEqual(['dashboard', 'widget:fees']);
+        });
+
+        it('says so where the user has removed every widget, and has no button without layouts', async () => {
+            await show([table('fees')], { isCustomized: true }, { widgets: [] });
+            await find({ text: 'No widgets here' });
+            await customize();
+            await get('button', 'Add');
+
+            await scene.clear();
+            await show([], {}, { layout: undefined });
+            await find({ text: 'The revenue' });
+            expect(screen.queryByRole('button', { name: 'Customize' })).toBeNull();
         });
     });
 }

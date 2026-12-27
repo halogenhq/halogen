@@ -49,6 +49,8 @@ func dashboards(comments *Resource[models.Comment], meetups *Resource[models.Mee
 			halogenwidgets.New(widgets.PostsByCategory{}),
 			halogenwidgets.New(widgets.PendingComments{}).Poll(30*time.Second).PlaceholderHeight(320),
 			halogenwidgets.New(widgets.NextMeetup{Meetups: meetups.IndexURL}),
+			// The posts list shows it already, so whoever wants it in the morning too adds it.
+			halogenwidgets.New(widgets.PostsPerWeek{}).HiddenByDefault(),
 		).
 		// The home page is the editor-in-chief's morning. The sidebar's
 		// Health item tells the admins what fails.

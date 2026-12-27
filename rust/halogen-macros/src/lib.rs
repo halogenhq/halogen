@@ -35,6 +35,7 @@ mod cluster;
 mod collaboration_draft;
 mod columns;
 mod conversation;
+mod dashboard_layout;
 mod database_notification;
 mod discussion;
 mod import;
@@ -441,6 +442,21 @@ pub fn conversation_store(item: TokenStream) -> TokenStream {
 #[proc_macro_derive(SavedViewStore, attributes(saved_view))]
 pub fn saved_view_store(item: TokenStream) -> TokenStream {
     saved_view::expand(item.into())
+        .unwrap_or_else(syn::Error::into_compile_error)
+        .into()
+}
+
+/// Implements `halogen::store::DashboardLayoutStore` on the `#[model]` of the users' layouts of the
+/// dashboards, which `halogen:install --dashboard-layouts` writes with its migration, with typed
+/// queries of one dashboard that each filter by the user's key:
+/// `#[derive(halogen::DashboardLayoutStore)]` with `#[dashboard_layout(user = User)]`, after
+/// `#[model(table = "dashboard_layouts")]`.
+///
+/// `user` is the panel's user model, `crate::models::User` by default. Read
+/// [Dashboards](https://halogenhq.dev/rust/docs/0.x/widgets/dashboards).
+#[proc_macro_derive(DashboardLayoutStore, attributes(dashboard_layout))]
+pub fn dashboard_layout_store(item: TokenStream) -> TokenStream {
+    dashboard_layout::expand(item.into())
         .unwrap_or_else(syn::Error::into_compile_error)
         .into()
 }

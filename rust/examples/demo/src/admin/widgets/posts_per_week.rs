@@ -3,8 +3,8 @@ use laravel::lang;
 
 use crate::models::{Category, Post, User};
 
-/// The posts published in each of the last eight weeks, stacked by section, above the posts: those
-/// the user may list, or their own while the list's "My posts" toggle is on.
+/// The posts published in each of the last eight weeks, stacked by section, above the posts, and on the
+/// home of those who add it: those the user may list, or their own while the list's "My posts" toggle is on.
 #[derive(Widget)]
 pub struct PostsPerWeek;
 

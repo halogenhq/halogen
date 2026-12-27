@@ -12,6 +12,7 @@ pub(crate) mod bulk_action_runs;
 pub(crate) mod column_updates;
 pub(crate) mod conversations;
 pub(crate) mod dashboard;
+pub(crate) mod dashboard_layouts;
 pub(crate) mod database_notifications;
 pub(crate) mod devices;
 pub(crate) mod discussions;

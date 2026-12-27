@@ -9,6 +9,7 @@ use App\Admin\Widgets\NewSubscribers;
 use App\Admin\Widgets\NextMeetup;
 use App\Admin\Widgets\PendingComments;
 use App\Admin\Widgets\PostsByCategory;
+use App\Admin\Widgets\PostsPerWeek;
 use App\Admin\Widgets\WriterFees;
 use App\Models\Comment;
 use App\Models\Post;
@@ -61,6 +62,8 @@ final class AdminDashboard extends Dashboard
             PostsByCategory::class,
             PendingComments::make()->poll(30)->placeholderHeight(320),
             NextMeetup::class,
+            // The posts list shows it already, so whoever wants it in the morning too adds it.
+            PostsPerWeek::make()->hiddenByDefault(),
         ];
     }
 

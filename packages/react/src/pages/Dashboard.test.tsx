@@ -1,10 +1,12 @@
 // @vitest-environment jsdom
 import type { DashboardProps, SharedProps } from '@halogenhq/core';
+import { customizeDashboard } from '@halogenhq/core/dashboard-layout';
 import { router, usePage } from '@inertiajs/react';
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi, type MockInstance } from 'vitest';
 import Dashboard from '@/pages/Dashboard';
+import { PageActionsBar } from '@/components/patterns/page-header';
 import { english } from '@/test/catalog';
 
 vi.mock('@inertiajs/react', async (original) => ({
@@ -252,5 +254,27 @@ describe("a dashboard's filters", () => {
         const toolbar = await screen.findByRole('group', { name: 'Page actions' });
         expect(within(toolbar).getByRole('button', { name: /^Filters/ })).not.toBeNull();
         expect(within(toolbar).getByRole('button', { name: 'Remove bounced readers' })).not.toBeNull();
+    });
+});
+
+describe("a dashboard that keeps layouts, in a phone's bar", () => {
+    it('leaves Customize to the header, and has Done once the user customizes it', async () => {
+        const dashboard = {
+            title: 'Home',
+            url: '/admin',
+            widgets: [],
+            layout: { url: '/admin/layout', hidden: [{ name: 'fees', component: 'StatsOverviewWidget' }] },
+        };
+        const props = { dashboard, panel: { catalogUrl: english } } as unknown as DashboardProps & SharedProps;
+        vi.mocked(usePage).mockReturnValue({
+            url: '/admin',
+            props: { panel: { path: '/admin', locale: 'en', catalogUrl: english } },
+        } as unknown as ReturnType<typeof usePage>);
+        render(<PageActionsBar>{layoutOf(props).actions}</PageActionsBar>);
+        expect(document.querySelector('[data-page-actions-bar]')!.childElementCount).toBe(0);
+        await act(async () => customizeDashboard('/admin'));
+        expect(screen.getByRole('button', { name: 'Done' })).toBeTruthy();
+        act(() => customizeDashboard(undefined));
+        expect(screen.queryByRole('button')).toBeNull();
     });
 });

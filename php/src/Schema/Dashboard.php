@@ -22,6 +22,7 @@ final readonly class Dashboard extends WireObject
         public Form|Absent $filters = Absent::Property,
         public bool|Absent $filtersInModal = Absent::Property,
         public array|Absent $headerActions = Absent::Property,
+        public DashboardLayout|Absent $layout = Absent::Property,
         public bool|Absent $persistFilters = Absent::Property,
     ) {}
 }

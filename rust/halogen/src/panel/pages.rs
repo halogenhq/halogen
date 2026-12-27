@@ -442,6 +442,15 @@ fn run<'a, P: PanelPage>(
     })
 }
 
+fn dashboard_layout_problems<U: PanelUser>(panel: &AnyPanel<U>) -> Vec<String> {
+    panel
+        .pages
+        .iter()
+        .filter_map(|page| page.as_dashboard())
+        .flat_map(|dashboard| dashboard.layout_problems(panel))
+        .collect()
+}
+
 pub(crate) fn problems<U: PanelUser>(panel: &AnyPanel<U>) -> Vec<String> {
     let mut problems = Vec::new();
     // The Activity page's route, which the panel registers before its resources'.
@@ -459,6 +468,7 @@ pub(crate) fn problems<U: PanelUser>(panel: &AnyPanel<U>) -> Vec<String> {
     if let Some(dashboard) = &panel.dashboard {
         problems.extend(dashboard.panel_widget_problems(&panel.widgets));
     }
+    problems.extend(dashboard_layout_problems(panel));
     if panel.dashboard.is_some() && panel.home_url.is_some() {
         problems.push(
             "it has a home dashboard and a `home_url`, which both claim the panel's own path: give the dashboard \

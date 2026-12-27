@@ -555,8 +555,8 @@ fn icon_sets<U>(panel: &AnyPanel<U>) -> Vec<IconSetReport> {
 }
 
 /// The panel's defaults that are unsafe outside development, `local` and `testing`, the tables of
-/// notifications, saved views and imports that the database lacks, the personal access tokens that
-/// no panel accepts, and the files disk that the panel can't write to.
+/// notifications, saved views, dashboard layouts and imports that the database lacks, the personal
+/// access tokens that no panel accepts, and the files disk that the panel can't write to.
 async fn panel_findings<U: PanelUser>(panel: &AnyPanel<U>, depth: Depth) -> Vec<Finding> {
     let config = laravel::config();
     let mut findings = Vec::new();
@@ -668,6 +668,16 @@ async fn panel_findings<U: PanelUser>(panel: &AnyPanel<U>, depth: Depth) -> Vec<
                     .to_owned(),
             )),
             Err(error) => findings.push(failed("The table of saved views can't be read", &error)),
+        }
+    }
+    if let Some(store) = &panel.features.dashboard_layouts {
+        match store.has_table().await {
+            Ok(true) => {}
+            Ok(false) => findings.push(Finding::Blocker(
+                "The database has no table of dashboard layouts, which the dashboards read: run its migration."
+                    .to_owned(),
+            )),
+            Err(error) => findings.push(failed("The table of dashboard layouts can't be read", &error)),
         }
     }
     if let Some(log) = &panel.features.activity_log {

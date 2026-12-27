@@ -22,13 +22,13 @@ use crate::file_details::{PDF_PATH, show_pdf};
 use crate::http::handlers::modal_forms::transfer_options::{self, Exports, Imports};
 use crate::http::handlers::{
     access_tokens, action_runs, activity, activity_restores, ai_clients, app_authentication, assets, auth,
-    authorization_server, bulk_action_runs, column_updates, dashboard, database_notifications, devices, discussions,
-    email_authentication, email_authentication_codes, exports, field_options, filter_options, form_action_runs,
-    form_states, global_search, idle, imports, locales, manifest, modal_forms, multi_factor_challenge,
-    multi_factor_provider_actions, multi_factor_set_up, oauth_clients, oauth_consents, oauth_tokens, page_action_runs,
-    pages, password_confirmations, passwords, protected_resource, recovery_codes, relation_managers, relation_pages,
-    reorderings, resource_action_runs, resources, saved_views, select_tables, tenant_menu_actions, undo, uploads,
-    user_menu_actions,
+    authorization_server, bulk_action_runs, column_updates, dashboard, dashboard_layouts, database_notifications,
+    devices, discussions, email_authentication, email_authentication_codes, exports, field_options, filter_options,
+    form_action_runs, form_states, global_search, idle, imports, locales, manifest, modal_forms,
+    multi_factor_challenge, multi_factor_provider_actions, multi_factor_set_up, oauth_clients, oauth_consents,
+    oauth_tokens, page_action_runs, pages, password_confirmations, passwords, protected_resource, recovery_codes,
+    relation_managers, relation_pages, reorderings, resource_action_runs, resources, saved_views, select_tables,
+    tenant_menu_actions, undo, uploads, user_menu_actions,
 };
 use crate::http::middleware::{
     AccountGates, AllowGuests, AllowRequiredSetUp, Authenticate, COOKIE, HandleInertiaRequests, IdentifyTenant,
@@ -48,9 +48,9 @@ use crate::{Panel, Renderer, csp};
 use crate::{PanelId, PanelUser};
 
 // A fixed segment beats a resource's or a page's `/{slug}` for the methods that it takes, so a slug among them would
-// lose those pages to the panel's route. `assistant` and `screens` are the assistant's, whose routes come in a patch,
-// which can't take a slug that a resource may have.
-pub(crate) const PANEL_SEGMENTS: [&str; 29] = [
+// lose those pages to the panel's route. `layout` is the home dashboard's. `assistant` and `screens` are the
+// assistant's, whose routes come in a patch, which can't take a slug that a resource may have.
+pub(crate) const PANEL_SEGMENTS: [&str; 30] = [
     "api",
     "logout",
     "auth",
@@ -80,6 +80,7 @@ pub(crate) const PANEL_SEGMENTS: [&str; 29] = [
     "assistant",
     "screens",
     "saved-views",
+    "layout",
 ];
 
 // No page of a record may take one of them.
@@ -149,6 +150,11 @@ pub(crate) fn dashboard_routes<D: Dashboard, I: PanelId>(route: &mut Router, pat
         .middleware(HandlePrecognitiveRequests);
     page_download_route::<D, I>(route, path);
     page_modal_routes::<D, I>(route, path);
+}
+
+pub(crate) fn dashboard_layout_routes<D: Dashboard, I: PanelId>(route: &mut Router, path: &str) {
+    route.put(&format!("{path}/layout"), dashboard_layouts::update::<D, I>);
+    route.delete(&format!("{path}/layout"), dashboard_layouts::destroy::<D, I>);
 }
 
 fn page_download_route<P: PanelPage, I: PanelId>(route: &mut Router, path: &str) {
@@ -359,6 +365,7 @@ fn mount<U: PanelUser, I: PanelId>(route: &mut Router, panel: &Panel<U, I>) {
         has_registration: has_oauth && panel.ai.has_registration,
     };
     let has_saved_views = panel.features.saved_views.is_some();
+    let has_dashboard_layouts = panel.features.dashboard_layouts.is_some();
     let has_assistant = panel.ai.assistant.is_some();
     let has_screens = has_assistant && panel.ai.screens.is_some();
     let has_locales = !panel.localization.translator.offered().is_empty();
@@ -633,7 +640,12 @@ fn mount<U: PanelUser, I: PanelId>(route: &mut Router, panel: &Panel<U, I>) {
                         let gate = subscription
                             .as_ref()
                             .and_then(|subscription| subscription.page(&**page));
-                        guarded(route, gate, |route| page.routes(route));
+                        guarded(route, gate, |route| {
+                            page.routes(route);
+                            if let Some(dashboard) = page.as_dashboard().filter(|_| has_dashboard_layouts) {
+                                dashboard.layout_routes(route);
+                            }
+                        });
                         if let Some((routes, profile)) = account_deletion
                             && profile == page.page_type()
                         {

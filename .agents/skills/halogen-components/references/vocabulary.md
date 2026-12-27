@@ -62,6 +62,7 @@ Retire `edition`. A Rust reader takes it for the `edition` of `Cargo.toml`, and 
 | filter | A table control that narrows the matching records | condition |
 | tab | A preset restriction of the table's records, with its badge | view, filter |
 | saved view | A list query and column layout a user keeps under a name | preset, tab |
+| dashboard layout | The order, the widths and the choice of a dashboard's widgets that one user keeps. Always both words, since a layout alone is the panel's or a form's | arrangement, customization, layout |
 | layout | How a list draws its records: rows, cards, a board or a calendar | view, mode, display |
 | board | A layout with a column of cards for each value of an enum or each related record | kanban, pipeline |
 | tree | A table whose rows stand under their parents, records of the same list | hierarchy, nested set, outline |

@@ -74,6 +74,9 @@ final class Placement
     /** @internal */
     public private(set) ?int $placeholderHeight = null;
 
+    /** @internal */
+    public private(set) bool $isHiddenByDefault = false;
+
     /** @param class-string<Widget<TFilters>> $widget */
     public function __construct(
         /** @internal */
@@ -205,6 +208,18 @@ final class Placement
     public function placeholderHeight(int $pixels): self
     {
         $this->placeholderHeight = $pixels > 0 ? $pixels : throw new InvalidArgumentException("{$this->widget} keeps a height of {$pixels} pixels. Give `placeholderHeight()` one or more.");
+
+        return $this;
+    }
+
+    /**
+     * Leaves it out of a dashboard until the user adds it, on a panel with `dashboardLayouts()`.
+     *
+     * @return $this
+     */
+    public function hiddenByDefault(): self
+    {
+        $this->isHiddenByDefault = true;
 
         return $this;
     }

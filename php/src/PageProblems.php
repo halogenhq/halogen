@@ -18,6 +18,7 @@ use Halogen\Eloquent\RelatedColumn;
 use Halogen\Form\Field;
 use Halogen\Form\FileUpload;
 use Halogen\Http\DashboardFilters;
+use Halogen\Http\DashboardLayouts;
 use Halogen\Http\FieldOptions;
 use Halogen\Http\PageResource;
 use Halogen\Http\Pages\OfRecord;
@@ -174,6 +175,9 @@ final readonly class PageProblems
         }
         $this->check->widgets->widgets("{$at}::widgets()", [...$widgets, ...$resource->panelWidgets()], null);
         $this->check->widgets->placedAnywhere("{$at}::widgets()", $widgets);
+        if ($this->check->panel !== null && ! DashboardLayouts::has($this->check->panel, $page)) {
+            $this->check->widgets->shownByDefault("{$at}::widgets()", $resource->widgets(), 'a dashboard with layouts, on a panel with `dashboardLayouts()`');
+        }
         $added = array_map(fn (Placement $placed): string => $placed->widget, $resource->added);
         foreach (array_diff($page->withoutPanelWidgets(), $added) as $unknown) {
             $this->check->problems[] = "{$at}::withoutPanelWidgets() leaves out ".class_basename($unknown).", which the panel's widgets() don't add to this page.";
@@ -193,6 +197,7 @@ final readonly class PageProblems
         }
         $this->check->widgets->widgets($at, $widgets, $takesRecord ? $resource->parentResource()?->model() : null, isOfRecord: $takesRecord);
         $this->check->widgets->placedAnywhere($at, $widgets);
+        $this->check->widgets->shownByDefault($at, $widgets, 'a dashboard');
     }
 
     /** @param Page<*> $page */

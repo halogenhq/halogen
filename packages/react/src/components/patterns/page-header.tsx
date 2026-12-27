@@ -14,6 +14,13 @@ import { cn } from '@/lib/cn';
 
 const InPageHeader = createContext(false);
 
+const InActionsBar = createContext(false);
+
+// Whether the header's actions show in the bar that follows a phone's scroll.
+export function useIsInActionsBar(): boolean {
+    return use(InActionsBar);
+}
+
 // A page's own actions are a step larger than the controls of its lists and forms.
 export function useIsPageHeader(): boolean {
     return use(InPageHeader);
@@ -102,7 +109,9 @@ export function PageActionsBar({ isDock = false, children }: { isDock?: boolean;
                     : '[&>[role=group]]:justify-end',
             )}
         >
-            <InPageHeader value>{children}</InPageHeader>
+            <InPageHeader value>
+                <InActionsBar value>{children}</InActionsBar>
+            </InPageHeader>
         </div>
     );
 }

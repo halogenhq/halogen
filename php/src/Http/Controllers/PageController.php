@@ -30,6 +30,7 @@ use Halogen\Http\ActionSchema;
 use Halogen\Http\ActionStates;
 use Halogen\Http\Catalog;
 use Halogen\Http\DashboardFilters;
+use Halogen\Http\DashboardLayouts;
 use Halogen\Http\NoRecord;
 use Halogen\Http\PageForm;
 use Halogen\Http\PageResource;
@@ -66,6 +67,7 @@ use Halogen\Schema\Page as Schema;
 use Halogen\Schema\PageComponent;
 use Halogen\Schema\RecordActionState;
 use Halogen\Schema\Status;
+use Halogen\Schema\Widget as WidgetSchema;
 use Halogen\Support\Dispatch;
 use Halogen\Support\Responsive;
 use Halogen\Tenancy\CurrentTenant;
@@ -177,7 +179,7 @@ final readonly class PageController
         ]);
     }
 
-    public function dashboard(Request $request, RecordForm $form, DashboardFilters $filters, WidgetProps $widgets): Response
+    public function dashboard(Request $request, RecordForm $form, DashboardFilters $filters, WidgetProps $widgets, DashboardLayouts $layouts, PanelDefinition $panel): Response
     {
         $page = $this->resource->page;
         if (! $page instanceof Dashboard) {
@@ -188,9 +190,17 @@ final readonly class PageController
         }
         $fields = $form->fields($this->resource, null);
         [$input, $values, $errors] = $filters->read($request, $this->resource, $page, $fields);
-        [$shown, $data] = $widgets->of($request, WidgetProps::placed($page->widgets()), new Context($input));
-        [$added, $addedData] = $widgets->of($request, $this->resource->panelWidgets(), new Context);
-        $shown = [...$shown, ...$added];
+        $keepsLayouts = DashboardLayouts::has($panel, $page) && Auth::check();
+        $stored = $keepsLayouts ? $layouts->stored($this->resource) : null;
+        $spans = array_column($stored ?? [], 'columnSpan', 'name');
+        [$shown, $data] = $widgets->of($request, WidgetProps::placed($page->widgets()), new Context($input), spans: $spans);
+        [$added, $addedData] = $widgets->of($request, $this->resource->panelWidgets(), new Context, spans: $spans);
+        [$shown, $data] = [[...$shown, ...$added], [...$data, ...$addedData]];
+        $layout = null;
+        if ($keepsLayouts) {
+            [$shown, $layout] = $layouts->arrange($this->resource, $stored, $shown);
+            $data = array_intersect_key($data, array_flip(array_map(fn (WidgetSchema $widget): string => "widget:{$widget->name}", $shown)));
+        }
         $header = $this->header();
         $schema = $fields === [] ? null : $this->resource->resolveForm()->toSchema($this->actionSchema->form($this->resource, $fields, null));
         $columns = $page->columns();
@@ -202,6 +212,7 @@ final readonly class PageController
             filters: $schema ?? Absent::Property,
             filtersInModal: $page->hasFiltersInModal() ?: Absent::Property,
             headerActions: $header['headerActions'] ?: Absent::Property,
+            layout: $layout ?? Absent::Property,
             persistFilters: $page->shouldPersistFilters() ?: Absent::Property,
         );
         unset($header['headerActions']);
@@ -214,7 +225,6 @@ final readonly class PageController
             'optionLabels' => fn (): Map => $form->labels(array_values(array_filter($fields, fn (Field $field): bool => ! isset($errors[$field->name()]))), $values, Operation::Create),
             ...$header,
             ...$data,
-            ...$addedData,
             ...$navigation,
             ...self::icons($schema, $dashboard->headerActions, $header['actionStates'], $shown, $navigation),
         ]);

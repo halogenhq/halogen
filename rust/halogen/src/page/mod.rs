@@ -31,6 +31,7 @@ pub(crate) use self::table::TABLE;
 use crate::PanelUser;
 use crate::activity_log::timeline::{Narrowing, RunLabel};
 use crate::cluster::ClusterInfo;
+use crate::dashboard::AnyDashboard;
 use crate::form::{FileRules, FormSpec};
 use crate::i18n::Label;
 use crate::model_database::transaction_on;
@@ -246,6 +247,10 @@ pub(crate) trait AnyPage<U>: Send + Sync + 'static {
     }
 
     fn as_cluster(&self) -> Option<ClusterInfo> {
+        None
+    }
+
+    fn as_dashboard(&self) -> Option<&dyn AnyDashboard<U>> {
         None
     }
 

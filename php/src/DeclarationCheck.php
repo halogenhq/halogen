@@ -149,7 +149,7 @@ final class DeclarationCheck
         public readonly RelationManagers $relationManagers,
         public readonly TransferProblems $transferProblems,
         array $resources,
-        ?PanelDefinition $panel,
+        public readonly ?PanelDefinition $panel,
         public array $problems,
         public bool $readsTables,
     ) {

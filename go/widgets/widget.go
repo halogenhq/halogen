@@ -269,6 +269,14 @@ func (i *Item) VisibleFor[U any, A ~func() auth.Ability[U]](ability A) *Item {
 	return i
 }
 
+// HiddenByDefault leaves the widget out of a dashboard until the user adds
+// it, in a panel with DashboardLayouts.
+func (i *Item) HiddenByDefault() *Item {
+	i.bound.HiddenByDefault = true
+
+	return i
+}
+
 // Poll reloads the widget's data every interval while its page is open.
 func (i *Item) Poll(interval time.Duration) *Item {
 	i.bound.Poll = interval

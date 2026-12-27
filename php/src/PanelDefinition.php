@@ -80,6 +80,7 @@ final readonly class PanelDefinition
         public array $widgets,
         public bool $needsHome,
         public bool $savesViews,
+        public bool $keepsDashboardLayouts,
         public PanelPlugins $plugins,
         public Look $look,
         public bool $isBroadcasting,

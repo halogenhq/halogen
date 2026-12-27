@@ -457,6 +457,38 @@ fn writes_the_saved_views_model_and_migration_once() {
 }
 
 #[test]
+fn writes_the_dashboard_layouts_model_and_migration_once() {
+    let project = skeleton();
+    let options = || Options {
+        dashboard_layouts: true,
+        ..Options::default()
+    };
+
+    let notes = install(&project, options());
+    let model = project.read("src/models/dashboard_layout.rs");
+    assert!(
+        model.contains("#[derive(halogen::DashboardLayoutStore)]\npub struct DashboardLayout {"),
+        "{model}"
+    );
+    assert!(model.contains("    pub user_id: i64,\n"), "{model}");
+    let [migration] = &migrations(&project)[..] else {
+        panic!("expected one migration");
+    };
+    assert!(migration.ends_with("_create_dashboard_layouts_table.rs"), "{migration}");
+    let migration = project.read(&format!("{MIGRATIONS}/{migration}"));
+    assert!(migration.contains("table.unique([\"user_id\", \"panel\", \"dashboard\"]);"));
+    assert!(
+        has_snippet(&notes, ".dashboard_layouts::<DashboardLayout>()"),
+        "{notes:?}"
+    );
+
+    let installed = migrations(&project);
+    install(&project, options());
+    assert_eq!(migrations(&project), installed);
+    assert_eq!(project.read("src/models/dashboard_layout.rs"), model);
+}
+
+#[test]
 fn writes_the_access_tokens_model_and_migration_once() {
     let project = skeleton();
     project.write(USER_MODEL, "pub struct User {\n    pub id: Uuid,\n}\n");

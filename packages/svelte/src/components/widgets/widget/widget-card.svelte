@@ -6,7 +6,11 @@
     import WidgetBody from './widget-body.svelte';
     import { showsTable } from './widget-prop';
 
-    let { widget, chartSize }: { widget: Widget; chartSize: ChartSize } = $props();
+    let {
+        widget,
+        chartSize = 'regular',
+        still = false,
+    }: { widget: Widget; chartSize?: ChartSize; still?: boolean } = $props();
 
     let open = $state(true);
     let withData = $state(false);
@@ -24,10 +28,10 @@
             tools={widget.component === 'ChartWidget' ? tools : undefined}
         >
             {#if open}
-                <WidgetBody {widget} {chartSize} {withData} framed />
+                <WidgetBody {widget} {chartSize} {withData} {still} framed />
             {/if}
         </WidgetFrame>
     {:else}
-        <WidgetBody {widget} {chartSize} {withData} />
+        <WidgetBody {widget} {chartSize} {withData} {still} />
     {/if}
 </section>
