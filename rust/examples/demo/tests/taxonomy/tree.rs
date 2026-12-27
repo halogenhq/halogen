@@ -45,30 +45,23 @@ impl MenuPolicy {
     }
 }
 
-fn section_form(form: Form<Category>) -> Form<Category> {
-    form.components((
-        TextInput::new(Category::name).required(),
-        Select::tree(Category::parent_id, Category::name, Category::parent_id).ignore_record(),
-    ))
-}
-
-fn section_tree(table: Table<Category>) -> Table<Category> {
-    table
-        .columns((TextColumn::new(Category::name).searchable(),))
-        .without_pagination()
-        .default_sort(Category::position, SortDirection::Asc)
-        .tree(Category::parent_id)
-}
-
 #[halogen::resource(model = Category, policy = MenuPolicy, user = User, tenant = Publication,
     tenant_ownership_relationship = Category::publication_id, slug = "sections")]
 impl halogen::ResourceHooks for AnyDepthResource {
     fn form(form: Form<Category>) -> Form<Category> {
-        section_form(form)
+        form.components((
+            TextInput::new(Category::name).required(),
+            Select::tree(Category::parent_id, Category::name, Category::parent_id).ignore_record(),
+        ))
     }
 
     fn table(table: Table<Category>) -> Table<Category> {
-        section_tree(table).reorderable(Category::position)
+        table
+            .columns((TextColumn::new(Category::name).searchable(),))
+            .without_pagination()
+            .default_sort(Category::position, SortDirection::Asc)
+            .tree(Category::parent_id)
+            .reorderable(Category::position)
     }
 
     async fn form_locked(section: &Category, _user: &User) -> Option<String> {
@@ -94,13 +87,19 @@ impl halogen::ResourceHooks for AnyDepthResource {
     tenant_ownership_relationship = Category::publication_id, slug = "sections")]
 impl halogen::ResourceHooks for ThreeLevelsResource {
     fn form(form: Form<Category>) -> Form<Category> {
-        section_form(form)
+        form.components((
+            TextInput::new(Category::name).required(),
+            Select::tree(Category::parent_id, Category::name, Category::parent_id).ignore_record(),
+        ))
     }
 
     fn table(table: Table<Category>) -> Table<Category> {
-        section_tree(table)
-            .reorderable(Category::position)
+        table
+            .columns((TextColumn::new(Category::name).searchable(),))
+            .without_pagination()
             .default_sort(Category::position, SortDirection::Desc)
+            .tree(Category::parent_id)
+            .reorderable(Category::position)
             .reorder_direction(SortDirection::Desc)
             .max_depth(3)
     }
@@ -110,11 +109,21 @@ impl halogen::ResourceHooks for ThreeLevelsResource {
     tenant_ownership_relationship = Category::publication_id, slug = "sections")]
 impl halogen::ResourceHooks for ShortPageResource {
     fn form(form: Form<Category>) -> Form<Category> {
-        section_form(form)
+        form.components((
+            TextInput::new(Category::name).required(),
+            Select::tree(Category::parent_id, Category::name, Category::parent_id).ignore_record(),
+        ))
     }
 
     fn table(table: Table<Category>) -> Table<Category> {
-        section_tree(table.paginated([2]).max_selectable_records(2)).reorderable(Category::position)
+        table
+            .paginated([2])
+            .max_selectable_records(2)
+            .columns((TextColumn::new(Category::name).searchable(),))
+            .without_pagination()
+            .default_sort(Category::position, SortDirection::Asc)
+            .tree(Category::parent_id)
+            .reorderable(Category::position)
     }
 }
 
@@ -129,7 +138,12 @@ impl halogen::ResourceHooks for LooseFormResource {
     }
 
     fn table(table: Table<Category>) -> Table<Category> {
-        section_tree(table).reorderable(Category::position)
+        table
+            .columns((TextColumn::new(Category::name).searchable(),))
+            .without_pagination()
+            .default_sort(Category::position, SortDirection::Asc)
+            .tree(Category::parent_id)
+            .reorderable(Category::position)
     }
 }
 
