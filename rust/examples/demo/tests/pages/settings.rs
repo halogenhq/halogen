@@ -288,6 +288,9 @@ async fn the_search_index_is_rebuilt_on_the_queue_for_the_titles_posts(app: Appl
         app.job(job).await.assert_succeeded();
     }
     app.callback(finished).finally().await?;
+    app.job(queue.queued_run_finish::<DatabaseNotification>())
+        .await
+        .assert_succeeded();
     let panel = app.halogen().tenant(&forge);
     for post in &posts {
         panel
@@ -378,6 +381,9 @@ async fn a_mail_and_a_job_read_in_the_language_of_the_editor_who_sends_them(app:
         app.job(job).await.assert_succeeded();
     }
     app.callback(finished).finally().await?;
+    app.job(queue.queued_run_finish::<DatabaseNotification>())
+        .await
+        .assert_succeeded();
     notifications.assert_database_notification_sent::<Notification>(&minh, |notification| {
         notification.title == "Chỉ mục tìm kiếm có 1 bài viết của ấn phẩm"
     });

@@ -65,6 +65,9 @@ async fn the_scheduler_follows_the_send_it_started_at_its_run_url(app: Applicati
     }
     let _notifications = notification::fake();
     app.callback(finished).finally().await?;
+    app.job(queue.queued_run_finish::<DatabaseNotification>())
+        .await
+        .assert_succeeded();
     assert_eq!(Issue::find_or_fail(ready.id).await?.status, IssueStatus::Sent);
 
     let ended = scheduler.run(&location).await;
