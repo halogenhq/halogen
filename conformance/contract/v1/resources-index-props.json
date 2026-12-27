@@ -232,6 +232,22 @@
             }
         },
         {
+            "field": "recordParents",
+            "state": "absent"
+        },
+        {
+            "field": "recordParents",
+            "state": "null"
+        },
+        {
+            "field": "recordParents",
+            "state": "value",
+            "value": {
+                "2": "1",
+                "3": null
+            }
+        },
+        {
             "field": "recordUrls",
             "state": "absent"
         },
