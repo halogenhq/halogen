@@ -21,7 +21,7 @@ return [
     ]),
     'extending/custom-components/user-props' => Form::make([
         // #region extending/custom-components/user-props
-        StockStepper::make($product->stock, step: Auth::user()?->isAdmin() ? 50 : 10),
+        StockStepper::make($product->stock, step: Auth::user()?->isAdmin() ? 50 : 10)->required(),
         // #endregion extending/custom-components/user-props
     ]),
     'extending/custom-components/13' => Form::make([
