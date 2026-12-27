@@ -3,6 +3,7 @@
 
     // The rows that move, with the drag and drop, load once the user turns reordering on.
     const DataTableReorder = lazyPart(reorderChunk, 'DataTableReorder');
+    const DataTableTreeReorder = lazyPart(treeReorderChunk, 'DataTableTreeReorder');
     const SortableInstructions = lazyPart(
         () => import('@/components/fields/sortable/sortable-instructions.svelte'),
         'SortableInstructions',
@@ -10,18 +11,29 @@
 </script>
 
 <script lang="ts">
-    import type { Column, RecordGroup, Resource, TableLayout } from '@halogenhq/core';
-    import { groupClass, groupSpans, summarizers, type GroupedRows, CELL, HEAD_SURFACE } from '@halogenhq/core/table';
+    import type { Column, RecordGroup, RecordVersions, Resource, TableLayout } from '@halogenhq/core';
+    import {
+        groupClass,
+        groupSpans,
+        summarizers,
+        type GroupedRows,
+        CELL,
+        HEAD_SURFACE,
+        SELECT,
+        type RowRules,
+    } from '@halogenhq/core/table';
     import { getContext, type Snippet } from 'svelte';
     import Suspense from '@/components/suspense.svelte';
     import { useRows } from '@/components/table/data-table-cells';
     import { useIsOnCard } from '@/components/table/list-frame';
-    import { ReorderHead, reorderChunk } from '@/components/table/reorder-controls';
+    import { ReorderHead, reorderChunk, treeReorderChunk } from '@/components/table/reorder-controls';
     import { SELECTION_PLACE, type SelectionPlace } from '@/components/table/selection-place';
     import type { GroupProps, ListTableInstance } from '@/components/table/use-list-table.svelte';
+    import type { RecordNesting } from '@/components/table/use-record-tree.svelte';
     import type { ListRow, RowStateOf } from '@/components/table/use-rows-context.svelte';
     import { Table, TableHead, TableHeader, TableRow } from '@/components/ui/table';
     import { cn } from '@/lib/cn';
+    import { useTranslator } from '@/lib/i18n';
     import { usePinnedOffsets, useScrollEdges, useStickyHeader, useTableFit } from '@/lib/use-table-scrolling.svelte';
     import { cellStyles, type CellLayout } from './cell-styles';
     import HeadCell from './head-cell.svelte';
@@ -66,6 +78,7 @@
         groupProps,
         isCollapsed,
         keepsHeader = false,
+        nesting,
         reordering,
         onTable,
         empty,
@@ -88,13 +101,16 @@
         isCollapsed: (group: RecordGroup | null) => boolean;
         // Whether the header stays over an empty table, whose records a search, a filter or a tab leaves out.
         keepsHeader?: boolean;
-        // Where the rows send their order as they move: `{panel}/{resource}`.
-        reordering?: { base: string };
+        // How the rows of a tree stand.
+        nesting?: RecordNesting;
+        // Where the rows send their order as they move, `{panel}/{resource}`, and what a move to another parent asks for.
+        reordering?: { base: string; rules: RowRules; versions: RecordVersions };
         onTable: (element: HTMLTableElement | null) => void;
         empty?: Snippet;
     } = $props();
 
     const rows = useRows();
+    const t = useTranslator();
     const instructions = $props.id();
     const isOnCard = useIsOnCard();
     const bar = getContext<SelectionPlace | undefined>(SELECTION_PLACE);
@@ -212,7 +228,17 @@
         isCollapsed,
         summaryCells,
         summarized,
+        onBranchToggle: nesting?.toggle,
     });
+    const name = $derived(resource.table.heading ?? resource.navigationLabel);
+    const grid = $derived(
+        nesting && {
+            role: 'treegrid',
+            'aria-label': name,
+            tabindex: -1,
+            'aria-multiselectable': columns.some((column) => column.id === SELECT) || undefined,
+        },
+    );
     const pinnedTint = (row: ListRow) => rows.tint(row.original, rowIndexes.get(row.id) ?? 0, 'pinned');
 </script>
 
@@ -240,12 +266,15 @@
         </div>
     {/if}
     <Table
-        class={cn(CELL_PADDING, ROW_LINES, resource.table.columnBorders && COLUMN_BORDERS)}
+        class={cn(CELL_PADDING, ROW_LINES, resource.table.columnBorders && COLUMN_BORDERS, nesting && 'outline-none')}
         {@attach setTable}
         aria-busy={loading}
+        {...grid}
     >
         <!-- Named for assistive technology, and where the focus lands when no row is left to take it. -->
-        <caption class="sr-only" tabindex="-1">{resource.table.heading ?? resource.navigationLabel}</caption>
+        {#if !nesting}
+            <caption class="sr-only" tabindex="-1">{name}</caption>
+        {/if}
         <!-- Without a record yet, the empty state stands alone. Each header cell carries the header's offset, layer and
                  surface: WebKit stacks no table section of its own, so a row's pinned or positioned cells would draw over a
                  header that moved as one. -->
@@ -293,19 +322,33 @@
         <!-- The rows stay as they are while the code that moves them loads, on the first reorder. -->
         {#if reordering}
             <Suspense>
-                <DataTableReorder
-                    class={cn(loading && 'opacity-60 transition-opacity duration-100')}
-                    {resource}
-                    base={reordering.base}
-                    rows={modelRows}
-                    tint={pinnedTint}
-                    {stateOf}
-                    {instructions}
-                >
-                    {#snippet cells(row: ListRow)}
-                        <RowCells {row} layout={cellLayout} tint={pinnedTint(row)} />
-                    {/snippet}
-                </DataTableReorder>
+                {#if nesting}
+                    <DataTableTreeReorder
+                        class={cn(loading && 'opacity-60 transition-opacity duration-100')}
+                        {...reordering}
+                        {resource}
+                        rows={modelRows}
+                        {nesting}
+                        layout={cellLayout}
+                        tint={pinnedTint}
+                        {stateOf}
+                        {instructions}
+                    />
+                {:else}
+                    <DataTableReorder
+                        class={cn(loading && 'opacity-60 transition-opacity duration-100')}
+                        {resource}
+                        base={reordering.base}
+                        rows={modelRows}
+                        tint={pinnedTint}
+                        {stateOf}
+                        {instructions}
+                    >
+                        {#snippet cells(row: ListRow)}
+                            <RowCells {row} layout={cellLayout} tint={pinnedTint(row)} />
+                        {/snippet}
+                    </DataTableReorder>
+                {/if}
                 {#snippet fallback()}
                     <RecordBody {...body} {empty} />
                 {/snippet}
@@ -320,7 +363,9 @@
             <TableSummary cells={summaryCells} {schemaColumns} label={resource.pluralModelLabel} />
         {/if}
     </Table>
-    {#if reordering}
+    {#if reordering && nesting}
+        <span id={instructions} hidden>{t('table.tree.instructions')}</span>
+    {:else if reordering}
         <Suspense><SortableInstructions id={instructions} /></Suspense>
     {/if}
 </div>

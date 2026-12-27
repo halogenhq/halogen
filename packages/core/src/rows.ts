@@ -2,7 +2,7 @@
 // `createFocusRecovery`, with the keys that a board's cards share. Only the table's chunks and the shortcut sheet import
 // it, so the shell leaves it out.
 
-import { createFocusRecovery, createRovingFocus, definePrimitive } from '@ui-sdk/core';
+import { createFocusRecovery, createRovingFocus, definePrimitive, isRTL } from '@ui-sdk/core';
 import { matchesShortcut } from '@ui-sdk/core/shortcuts';
 
 // In UI SDK's shortcut syntax, several apart by spaces, as the shortcut sheet lists them.
@@ -14,6 +14,9 @@ export const ROW_KEYS = {
     open: 'enter',
     select: 'space x',
 } as const;
+
+// The keys of a tree's rows beside `ROW_KEYS`, which swap right to left.
+export const TREE_KEYS = { open: 'right', close: 'left' } as const;
 
 // The arrows follow the screen, so a column to the left is on the left in every language.
 export const CARD_KEYS = { ...ROW_KEYS, left: 'left', right: 'right' } as const;
@@ -45,6 +48,8 @@ export function recordKeydown(event: KeyboardEvent, el: HTMLElement, arrows: str
 export type RowsOptions = {
     // Selects or deselects the row, when it can be selected.
     onRowToggle?: (key: string) => void;
+    // Opens or closes the branch that a tree's row holds.
+    onBranchToggle?: (key: string, open: boolean) => void;
 };
 
 type RowsState = { focused: string | null };
@@ -59,7 +64,7 @@ type RowProps = {
 // The rows are one tab stop, the row that last held the focus.
 export const rows = definePrimitive({
     name: 'rows',
-    options: { onRowToggle: 'callback' },
+    options: { onRowToggle: 'callback', onBranchToggle: 'callback' },
     state: (_options: RowsOptions): RowsState => ({ focused: null }),
     api: (context) => {
         const roving = createRovingFocus<RowsState, RowProps>(context, { slot: 'row', key: 'focused' });
@@ -73,6 +78,20 @@ export const rows = definePrimitive({
             }),
             keydown: (event: KeyboardEvent, row: HTMLElement, key: string) => {
                 const arrows = `${ROW_KEYS.previous} ${ROW_KEYS.next}`;
+                const { onBranchToggle } = context.options();
+                const [open, close] = isRTL(row)
+                    ? [TREE_KEYS.close, TREE_KEYS.open]
+                    : [TREE_KEYS.open, TREE_KEYS.close];
+                if (
+                    onBranchToggle &&
+                    event.target === row &&
+                    row.hasAttribute('aria-expanded') &&
+                    matchesShortcut(event, `${open} ${close}`)
+                ) {
+                    event.preventDefault();
+                    onBranchToggle(key, matchesShortcut(event, open));
+                    return;
+                }
                 if (recordKeydown(event, row, arrows, () => context.options().onRowToggle?.(key)))
                     roving.keydown(event, row);
             },

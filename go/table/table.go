@@ -155,6 +155,7 @@ type Table struct {
 	defaultGroup   *Group
 	problems       []error
 	reorder        reorder
+	nesting        nesting
 	board          *Board
 	calendar       *Calendar
 	countLimit     int
@@ -888,7 +889,7 @@ func (t *Table) bindTable(probe *bind.Probe, title string) (bind.Table, error) {
 			Options: options, DisabledOptions: disabled, Labels: labels, Summaries: summaries, HostProps: props,
 		})
 	}
-	problems = append(problems, t.reorder.bind(probe, &table, t.defaultSort), t.bindBoard(probe, &table), t.bindCalendar(probe, &table), settled(&table), t.searchProblem(), t.cursorProblem(&table))
+	problems = append(problems, t.reorder.bind(probe, &table, t.defaultSort), t.bindBoard(probe, &table), t.nesting.bind(probe, &table), t.bindCalendar(probe, &table), settled(&table), t.searchProblem(), t.cursorProblem(&table))
 	problems = append(problems, t.searching(&table, slices.DeleteFunc(hidden, func(name string) bool { return slices.Contains(named, name) })))
 
 	return table, errors.Join(problems...)

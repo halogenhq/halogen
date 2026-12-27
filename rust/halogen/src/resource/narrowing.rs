@@ -21,6 +21,7 @@ pub struct Narrowing {
     interface: Option<crate::records::Interface>,
     client_summaries: bool,
     is_counted: bool,
+    moves_in_tree: bool,
     choices: Option<Choices>,
 }
 
@@ -43,6 +44,7 @@ impl Narrowing {
             interface: None,
             client_summaries: false,
             is_counted: false,
+            moves_in_tree: false,
             choices: None,
         }
     }
@@ -167,6 +169,16 @@ impl Narrowing {
         self
     }
 
+    /// Tells the version of each record, which a move in the table's tree sends.
+    pub(crate) fn moving_in_tree(mut self) -> Self {
+        self.moves_in_tree = true;
+        self
+    }
+
+    pub(crate) fn moves_in_tree(&self) -> bool {
+        self.moves_in_tree
+    }
+
     pub(crate) fn is_counted(&self) -> bool {
         self.is_counted
     }
@@ -207,6 +219,7 @@ impl fmt::Debug for Narrowing {
             .field("interface", &self.interface)
             .field("client_summaries", &self.client_summaries)
             .field("is_counted", &self.is_counted)
+            .field("moves_in_tree", &self.moves_in_tree)
             .field("choices", &self.choices.as_ref().map(|choices| &choices.options))
             .finish()
     }

@@ -6,15 +6,22 @@
 
     let {
         onRowToggle,
+        onBranchToggle,
         class: className,
         children: rows,
-    }: { onRowToggle: (key: string) => void; class?: string; children: Snippet } = $props();
+    }: {
+        onRowToggle: (key: string) => void;
+        onBranchToggle?: (key: string, open: boolean) => void;
+        class?: string;
+        children: Snippet;
+    } = $props();
 
     // Core's `rows` moves the keyboard along the rows. The shortcut sheet lists its keys while the table shows.
     useNavigation('rows');
+    useNavigation('branches', () => !!onBranchToggle);
 </script>
 
-<Root class={className} {onRowToggle}>
+<Root class={className} {onRowToggle} {onBranchToggle}>
     {#snippet render({ props, state, children })}
         <TableBody {...props}>{@render children?.(state)}</TableBody>
     {/snippet}

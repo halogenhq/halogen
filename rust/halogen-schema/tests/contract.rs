@@ -98,7 +98,9 @@ fn scene_prop(key: &str) -> Option<(&'static str, ReadProp)> {
         "entryUrls" => ("ResourcesViewProps", prop_round_trip::<ResourcesViewProps>),
         "optionLabels" | "formActions" => ("ResourcesEditProps", prop_round_trip::<ResourcesEditProps>),
         "query" | "groups" | "boardColumns" | "pageSummaries" | "allSummaries" | "lazyStates" | "tabCounts"
-        | "searchCapped" | "savedViews" => ("ResourcesIndexProps", prop_round_trip::<ResourcesIndexProps>),
+        | "searchCapped" | "savedViews" | "recordParents" => {
+            ("ResourcesIndexProps", prop_round_trip::<ResourcesIndexProps>)
+        }
         _ => return None,
     })
 }

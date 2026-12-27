@@ -3,6 +3,7 @@ package halogen
 import (
 	"context"
 	"encoding/json/v2"
+	"errors"
 	"fmt"
 	"net/http"
 	"reflect"
@@ -26,9 +27,9 @@ type reorderHooks struct {
 }
 
 // BeforeReorder sets the hook that runs before a reorder writes any
-// position, with every record of the scope in its new order, once the keys
-// name them all, inside the reorder's transaction. An error halts the
-// reorder, and nothing is written.
+// position, with every record of the scope in its new order, or in a
+// [table.Table.Tree] those under the one parent, inside the reorder's
+// transaction. An error halts the reorder, and nothing is written.
 func (r *Resource[M, U]) BeforeReorder(hook func(ctx context.Context, records []*M) error) *Resource[M, U] {
 	r.engine.lifecycle.reorderHooks.before = listHookOver(hook)
 
@@ -45,22 +46,24 @@ func (r *Resource[M, U]) AfterReorder(hook func(ctx context.Context, records []*
 	return r
 }
 
-// It writes nothing when the scope holds other records than the keys, as when one was added since the list loaded.
+// It writes nothing when the scope holds other records than the browser saw, as when one was added since the list loaded.
 func (r *resource) reorder(req *web.Request) (bool, error) {
 	trace := newTrace(r, "reorder")
 	if err := trace.authorize(req, func(req *web.Request) error { return r.asks(req, "reorder", r.policy.reorder, nil) }); err != nil {
 		return false, err
 	}
-	readOnly, err := r.isTableReadOnly(req)
+	seen, err := r.tableFor(req)
 	if err != nil {
 		return false, err
 	}
-	if readOnly {
+	if seen.readOnly {
 		return false, web.Errorf(http.StatusForbidden, "Forbidden")
 	}
-	order := r.resolved.list.Reorder
-	if order == nil {
+	if seen.list.Reorder == nil {
 		return false, auth.DenyAsNotFound()
+	}
+	if tree := seen.list.Tree; tree != nil {
+		return r.move(req, trace, tree)
 	}
 	var input struct {
 		Keys []string `json:"keys"`
@@ -101,24 +104,31 @@ func (r *resource) reorder(req *web.Request) (bool, error) {
 			}
 			ordered[index] = record
 		}
-		if before := r.lifecycle.reorderHooks.before; before != nil {
-			if err := before(ctx, ordered); err != nil {
-				return err
-			}
-		}
-		placing := loggedAs(ctx, reorderEvent, str.ULID())
-		for index, record := range ordered {
-			if err := r.place(placing, trace, record, order.Position(index, len(keys))); err != nil {
-				return err
-			}
-		}
-		if after := r.lifecycle.reorderHooks.after; after != nil {
-			return after(ctx, ordered)
-		}
-		return nil
+
+		return r.arrange(ctx, trace, ordered)
 	})
 
 	return changed, err
+}
+
+// arrange writes the positions of records, the locked rows in their new order, between the reorder's hooks.
+func (r *resource) arrange(ctx context.Context, trace trace, records []any) error {
+	if before := r.lifecycle.reorderHooks.before; before != nil {
+		if err := before(ctx, records); err != nil {
+			return err
+		}
+	}
+	placing := loggedAs(ctx, reorderEvent, str.ULID())
+	for index, record := range records {
+		if err := r.place(placing, trace, record, r.resolved.list.Reorder.Position(index, len(records))); err != nil {
+			return err
+		}
+	}
+	if after := r.lifecycle.reorderHooks.after; after != nil {
+		return after(ctx, records)
+	}
+
+	return nil
 }
 
 // reordered locks the records of keys and counts those of the scope.
@@ -181,11 +191,14 @@ func (pg *resourcePages) reorderings(r *web.Request) *web.Response {
 	ctx, tell := gather(r)
 	defer tell()
 	changed, err := pg.resource.reorder(r.WithContext(ctx))
-	if err != nil {
+	told := pg.panel.trans(r, "table.reorder.changed", nil)
+	if _, conflict := errors.AsType[*conflictError](err); conflict {
+		changed, told = true, pg.panel.trans(r, "actions.changed_since_opened", map[string]string{"label": pg.resource.Labels().In(r).ModelLabel})
+	} else if err != nil {
 		return web.Fail(err)
 	}
 	if changed {
-		if err := NewNotification(pg.panel.trans(r, "table.reorder.changed", nil)).Status(schema.StatusDanger).Send(r); err != nil {
+		if err := NewNotification(told).Status(schema.StatusDanger).Send(r); err != nil {
 			return web.Fail(fmt.Errorf("halogen: the reorder's toast: %w", err))
 		}
 	}

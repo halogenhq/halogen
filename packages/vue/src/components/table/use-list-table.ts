@@ -3,6 +3,7 @@ import {
     MAX_COLUMN_WIDTH,
     MIN_COLUMN_WIDTH,
     type RecordGroup,
+    type Records,
     type Resource,
     type ResourceRecord,
     type TableLayout,
@@ -49,6 +50,7 @@ type Options = {
     // The one that the headers show: the query's, or that of the visit on its way.
     sort: () => TableQuery['sort'];
     client?: ClientTable;
+    records: ComputedRef<Records>;
     infinite: ComputedRef<boolean>;
     rules: ComputedRef<RowRules>;
     expands: ComputedRef<boolean>;
@@ -57,6 +59,8 @@ type Options = {
     columnPinning: ComputedRef<{ start: string[]; end: string[] }>;
     // The rows set their selection, expansion and actions aside while they move.
     reordering: ComputedRef<boolean>;
+    // The rows of a tree that no closed branch holds.
+    open: ComputedRef<ReadonlySet<string> | undefined>;
     // The actions' column stays out while no row of the page has anything to put in it.
     showsActions: ComputedRef<boolean>;
     sortBy: (sort: string | undefined) => void;
@@ -65,11 +69,12 @@ type Options = {
 // A list's TanStack table over the server's records, whose server sorts, searches and pages them, and its rows as the
 // page shows them: under their groups, a collapsed group's hidden.
 export function useListTable(
-    props: Pick<ListProps, 'records' | 'query' | 'groups'>,
+    props: Pick<ListProps, 'query' | 'groups'>,
     {
         resource,
         sort,
         client,
+        records,
         infinite,
         rules,
         expands,
@@ -77,6 +82,7 @@ export function useListTable(
         setLayout,
         columnPinning,
         reordering,
+        open,
         showsActions,
         sortBy,
     }: Options,
@@ -150,9 +156,12 @@ export function useListTable(
         ...client?.options(() => resource.value.table.columns),
         features: client?.features ?? listFeatures,
         columns,
-        data: computed(() => props.records.data),
+        data: computed(() => records.value.data),
         getRowId: (record: ResourceRecord) => rules.value.key(record),
-        manualSorting: !client,
+        // A tree comes in its own order.
+        get manualSorting() {
+            return !client || !!open.value;
+        },
         // A shift-click on a header adds its column to the sort, as the next level.
         enableMultiSort: true,
         maxMultiSortColCount: MAX_SORT_LEVELS,
@@ -186,18 +195,19 @@ export function useListTable(
     const paged = computed(() =>
         client
             ? shownRecords(
-                  props.records,
+                  records.value,
                   rows.value.map((row) => row.original),
               )
-            : props.records,
+            : records.value,
     );
     const toggled = shallowRef<Record<string, boolean>>({});
-    const runs = computed(() =>
-        groupRows(
-            settled.value ? rows.value : rows.value.slice(0, EAGER_ROWS),
+    const runs = computed(() => {
+        const drawn = open.value ? rows.value.filter((row) => open.value?.has(row.id)) : rows.value;
+        return groupRows(
+            settled.value ? drawn : drawn.slice(0, EAGER_ROWS),
             props.query.group ? (infinite.value ? joinGroups(props.groups) : props.groups) : null,
-        ),
-    );
+        );
+    });
     const groupSpec = computed(() =>
         (resource.value.table.groups ?? []).find((group) => group.name === props.query.group?.name),
     );

@@ -305,7 +305,8 @@ pub trait ResourceHooks: ModelResource + Sized {
         async { Ok(()) }
     }
 
-    /// Runs before the user puts `records` in a reorderable table's order.
+    /// Runs before the user puts `records` in a reorderable table's order: every record of the resource's
+    /// scope, or in a tree those under the one parent, which already has the record that moved there.
     fn before_reorder(records: &[Self::Model], user: &Self::User) -> impl Future<Output = laravel::Result<()>> + Send {
         let _ = (records, user);
         async { Ok(()) }

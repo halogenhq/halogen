@@ -170,6 +170,7 @@ final readonly class ResourceController
             ...(array_any($table->filters, fn (Filter $filter): bool => $filter instanceof FormFilter) ? ['filterForms' => $read($list->filterForms(...))] : []),
             ...(array_any($table->filters, fn (Filter $filter): bool => $filter instanceof FieldsFilter) ? ['filterIndicators' => $list->filterIndicators(...)] : []),
             ...($table->board === null ? [] : ['boardColumns' => $read($list->boardColumns(...))]),
+            ...($table->tree === null ? [] : ['recordParents' => $read($list->parents(...))]),
             'query' => $read($list->query(...)),
             'can' => $ofRows($list->can(...)),
             'recordActions' => $ofRows($list->actions(...)),

@@ -27,6 +27,11 @@ final class SeriesPolicy
         return true;
     }
 
+    public function reorder(Editor $user): bool
+    {
+        return $user->role !== 'intern';
+    }
+
     public function choose(Editor $user): bool
     {
         return $user->role !== 'intern';

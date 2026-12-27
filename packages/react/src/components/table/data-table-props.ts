@@ -8,6 +8,7 @@ import type {
     RecordActionState,
     RecordActionStates,
     RecordGroup,
+    RecordParents,
     Records,
     RecordUrls,
     RecordVersions,
@@ -83,6 +84,7 @@ export type DataTableProps = {
     query: TableQuery;
     groups?: RecordGroup[] | null;
     boardColumns?: BoardColumnRecords[] | null;
+    recordParents?: RecordParents | null;
     summaries?: FooterSummaries | null;
     filterForms?: Record<string, FilterForm> | null;
     filterIndicators?: Record<string, FilterIndicator[]> | null;

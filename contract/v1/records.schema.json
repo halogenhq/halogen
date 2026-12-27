@@ -463,6 +463,16 @@
             "type": "object",
             "additionalProperties": false
         },
+        "RecordParents": {
+            "additionalProperties": {
+                "type": [
+                    "string",
+                    "null"
+                ]
+            },
+            "description": "The route key of each record's parent in a list that shows as a tree, by the record's own route key. A\nrecord without a parent isn't here. One whose parent the list doesn't hold, such as one in the\ntrash, is null.",
+            "type": "object"
+        },
         "RecordUrls": {
             "additionalProperties": {
                 "type": [

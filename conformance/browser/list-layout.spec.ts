@@ -44,7 +44,7 @@ test("a list's headers and rows", async ({ page }) => {
     await page.goto('/admin/forge/categories');
     // The list settles first, so that nothing redraws a header while it is measured.
     await page.waitForLoadState('networkidle');
-    const table = page.getByRole('table');
+    const table = page.getByRole('treegrid');
     const [sorted, plain] = [
         table.getByRole('columnheader', { name: /^Name/ }),
         table.getByRole('columnheader', { name: 'Slug' }),
@@ -214,8 +214,8 @@ test.describe('on a phone', () => {
         );
         expect(hit, 'the time’s target reaches above its line').toBe(true);
 
-        await page.goto('/admin/forge/categories');
-        const pairs = page.getByRole('list', { name: 'Categories' }).getByRole('listitem').first().getByRole('term');
+        await page.goto('/admin/forge/tags');
+        const pairs = page.getByRole('list', { name: 'Tags' }).getByRole('listitem').first().getByRole('term');
         await pairs.first().waitFor();
         const bottoms = await pairs.evaluateAll((terms) =>
             terms.map((term) => Math.round(term.getBoundingClientRect().bottom)),

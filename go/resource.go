@@ -1166,6 +1166,11 @@ func (r *resource) bootProblems() []error {
 	if table.Reorder != nil && r.policy.reorder == nil {
 		problems = append(problems, fmt.Errorf("its table is reorderable, which its policy's Reorder decides who may do: set Reorder to the application's ability"))
 	}
+	if tree := table.Tree; tree != nil && table.Reorder != nil && !slices.ContainsFunc(r.resolved.inputs, func(input bind.Input) bool {
+		return input.Field.Column == tree.Parent.Column && input.Tree != nil && input.Writes(schema.OperationEdit)
+	}) {
+		problems = append(problems, fmt.Errorf("its table's Tree writes %s through the form's field of the same column, which the form must have and its edit page write: add a TreeSelect with IgnoreRecord, or drop Reorderable for a tree to read", tree.Parent.Column))
+	}
 	if tableBound && table.Reorder == nil && (r.lifecycle.reorderHooks.before != nil || r.lifecycle.reorderHooks.after != nil) {
 		problems = append(problems, fmt.Errorf("it has a reorder hook, but its table isn't reorderable: make it Reorderable, or drop BeforeReorder and AfterReorder"))
 	}
@@ -1595,6 +1600,8 @@ func (r *resource) index(req *web.Request, scoped rows.Rows, query schema.TableQ
 	var items []any
 	var scroll pagination.ScrollMetadata
 	var boardColumns []schema.BoardColumnRecords
+	// Whether the page holds every record of the query.
+	whole := false
 	switch {
 	case query.Layout == schema.ListLayoutBoard:
 		if items, boardColumns, err = r.boardRecords(req, list, listing, query); err != nil {
@@ -1631,13 +1638,21 @@ func (r *resource) index(req *web.Request, scoped rows.Rows, query schema.TableQ
 			return recordList{}, err
 		}
 		simple := pagination.NewSimple(found, page)
+		whole = page.Number <= 1 && !simple.HasMorePages()
 		paginator, items = simple.WithQueryString().Map(bind.BlankRow), simple.Items()
 	default:
 		counted, err := r.paginate(req, listing, page, query.Total)
 		if err != nil {
 			return recordList{}, err
 		}
+		whole = page.Number <= 1 && !counted.HasMorePages()
 		paginator, items = counted.WithQueryString().Map(bind.BlankRow), counted.Items()
+	}
+	var parents schema.RecordParents
+	if whole && list.Tree != nil && list.IsUntouched(query) {
+		if parents, err = r.recordParents(list.Tree, items); err != nil {
+			return recordList{}, err
+		}
 	}
 	if err := r.loadAggregates(req, items, list.Aggregates, totals.Values); err != nil {
 		return recordList{}, err
@@ -1666,7 +1681,7 @@ func (r *resource) index(req *web.Request, scoped rows.Rows, query schema.TableQ
 		}
 	}
 
-	return recordList{Records: records, scroll: scroll, BoardColumns: boardColumns, Rows: items, FilterForms: forms, FilterIndicators: indicators, SearchCapped: listing.Capped, CellIcons: list.CellIcons(recordRows(records))}, err
+	return recordList{Records: records, scroll: scroll, BoardColumns: boardColumns, Parents: parents, Rows: items, FilterForms: forms, FilterIndicators: indicators, SearchCapped: listing.Capped, CellIcons: list.CellIcons(recordRows(records))}, err
 }
 
 func (r *resource) paginate(ctx context.Context, listing bind.Listing, page pagination.Page, counted *int64) (*pagination.Paginator[any], error) {

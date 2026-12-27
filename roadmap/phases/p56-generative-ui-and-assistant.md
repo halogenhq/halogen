@@ -5,7 +5,7 @@
 - **Source:** D46, D47, D49 to D51, D53, D55, D60, D62, D68, D75 and D80; `roadmap/research/ai-and-mcp-2026-12-05.md`, section 3.8 of `roadmap/research/filament-spec-2026-12-05.md`, and the sources that the [design notes](#design-notes) cite, read on 2026-12-17
 - **Milestone:** M6, wave Y6, before P66 and P71 (D80)
 - **Depends on:** nothing open. It builds on P55's tools in both implementations, P54's grants, P53's log, P11's widgets and aggregates, P49's selection and table sources, P38's merge of a record into a form, P42's palette and P64's container-first layout.
-- **Upstream:** U41, Laravel's own AI SDK: Rust's ([laravel/rust-framework#909](https://github.com/laravel/rust-framework/pull/909)) is on its `0.x` branch since `7b2ec14`, and in laravel-rust 0.5.0; Go's ([laravel/go-framework#741](https://github.com/laravel/go-framework/pull/741)) merged on 2026-12-21. Both lose a provider's refusal, so both implementations keep their own wires (P82 T82.4, P70 T70.60). [Upstream](../upstream.md#open) has the state of each ask.
+- **Upstream:** U41, Laravel's own AI SDK: Rust's ([laravel/rust-framework#909](https://github.com/laravel/rust-framework/pull/909)) is on its `0.x` branch since `7b2ec14`, and in laravel-rust 0.5.0; Go's ([laravel/go-framework#741](https://github.com/laravel/go-framework/pull/741)) merged on 2026-12-21. Neither passes every provider case at 0.7.0, so both implementations keep their own wires (P82 T82.4, P70 T70.60). [Upstream](../upstream.md#open) has the state of each ask.
 - **Priority:** must-v1. It is on `main` whole since #762, in Rust and Go at once, and ships in 0.5.0, where Rust's assistant calls its providers through Halogen's own AI clients on laravel-rust 0.4.0 (D83).
 - **Goal:** a person asks the panel in their own words. The assistant reads what they may read, proposes what they may change and waits for their yes, and answers with the panel's own tables, stats and charts, which they can keep as a screen.
 
@@ -185,7 +185,7 @@ One owner for each concern:
 
 ## The provider layer
 
-**Both implementations keep Halogen's own small interface, with an adapter for each of three wires, while the AI SDK of their Laravel is missing or has bugs that reach a user.** Both wait for a release that shows a refusal: Rust in P82 T82.4, Go in P70 T70.60. D51 holds the comparison with rig-core, the official SDKs and the framework's own. A host's `.env` reads the same in both languages.
+**Both implementations keep Halogen's own small interface, with an adapter for each of three wires, while the AI SDK of their Laravel is missing or has bugs that reach a user.** Each waits for a release that passes every case: Rust's lacks a refusal on Chat Completions (P82 T82.4), and Go's OpenAI's reasoning items (P70 T70.60). D51 holds the comparison with rig-core, the official SDKs and the framework's own. A host's `.env` reads the same in both languages.
 
 ```rust
 pub trait TextProvider: Send + Sync + 'static {
@@ -210,13 +210,27 @@ type TextProvider interface {
 - **A refusal** shows its text, and its step ends with `content_filter`.
 - **A step that ends before its response,** as one that the user stopped, counts the tokens that the provider reported of it, and no less than a token for each byte that it sent and wrote, so that stopping each answer spares nothing.
 
-**What the SDK gets wrong.** `conformance/assistant/providers` has a case for each, and the swap waits until they pass on a release.
+**What each SDK lacks.** `conformance/assistant/providers` has a case for each, and the swap waits until every case passes on a release. The 45 cases ran against both SDKs at 0.7.0 on 2026-12-27, through an adapter over the public API and faked answers.
 
-| What the user meets | In 0.5.0 | On `0.x`, read on 2026-12-24 |
+| What 0.7.0 lacks | Rust | Go |
 |---|---|---|
-| Calls of Chat Completions without an index, or two under one, joined into one | both languages | fixed (rust#1304, go#782) |
-| A stream that is cut off or fails, kept as a whole answer | both languages | fixed (rust#1339, go#781). [go#903](https://github.com/laravel/go-framework/issues/903) reports streams that still end silently |
-| A refusal as an empty answer | both languages | open: reproduced in Go ([go#896](https://github.com/laravel/go-framework/issues/896)). In Rust read in the source alone, with no open issue |
+| A refusal on Chat Completions | an empty answer that ends with `stop` | has it |
+| OpenAI's reasoning items, back within a run | has them | neither returned nor sent back |
+| A tool that isn't strict on the Responses API | has it | every closed schema goes strict, with its optional arguments required and nullable |
+| One step of a built-in provider | an agent of one step alone, since the providers are private | `ai.Registry`, which only godoc describes |
+| Tokens before the step's end | held until the end | held until the end |
+| Two calls of Chat Completions with neither an index nor an ID | joined into one | joined into one |
+| An event of more than 1 MiB | read whole | refused by the line, not by the event |
+| A limit on silence | has it | a limit on the whole answer alone |
+| Requests that the framework's HTTP fakes see | has them | an HTTP client of its own |
+
+An adapter makes up for the rest: the retries, a request that names no model, a zero count, and the instructions, which the SDKs send as `instructions`.
+
+**What goes the day an SDK lacks none of it.** An adapter over the SDK takes the place of the wires, and `Assistant::provider`, the `.env` and the test kit's fake stay. Halogen still reads `AI_PROVIDER` itself, since unset the SDKs answer through Laravel Cloud.
+
+- **Rust:** `anthropic.rs`, `openai.rs` and `openai_compatible.rs` in `assistant/providers`, with the event reader of its `mod.rs`.
+- **Go:** `anthropic.go`, `openai.go` and `openai_compatible.go` in `go/assistant`, with the wire of `provider.go`.
+- **Not one wire at a time.** A swap in part keeps both ways of calling a provider.
 
 **What Halogen keeps** once it's on the SDK: the run, the approvals, the stream, the storage and the tools. The SDK asks for an approval through a synchronous predicate over the arguments, sends one tool output to the model and the browser alike, ends the provider's request when the browser disconnects, and keeps conversations in two tables of its own. The assistant checks a write against the database before it asks, shows the browser less than the model reads, survives a lost connection, and keeps its rows by panel and tenant.
 

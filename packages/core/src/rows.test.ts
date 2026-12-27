@@ -43,6 +43,28 @@ describe('rows', () => {
         }
     });
 
+    it('opens and closes a branch with Right and Left, which swap right to left and leave a leaf as it is', async () => {
+        const onBranchToggle = vi.fn();
+        const view = mount(rows, { onBranchToggle }, markup);
+        try {
+            view.part('row', '3')!.setAttribute('aria-expanded', 'true');
+            view.part('row', '3')!.focus();
+            await view.keys('ArrowRight', 'ArrowLeft');
+            view.part('row', '9')!.focus();
+            await view.keys('ArrowRight');
+            view.part('row', '3')!.focus();
+            view.root.dir = 'rtl';
+            await view.keys('ArrowRight');
+            expect(onBranchToggle.mock.calls).toEqual([
+                ['3', true],
+                ['3', false],
+                ['3', false],
+            ]);
+        } finally {
+            view.unmount();
+        }
+    });
+
     // A column of rows has no reading direction, so checkDirection, which needs Left and Right to move, doesn't apply.
     it('renders one tab stop on the server, and leaves Left and Right to the page', async () => {
         const html = checkServer(rows, {}, markup);

@@ -107,7 +107,7 @@ func (p *panel) selectTable(r *web.Request, related *resource, base rows.Rows, r
 // record in the trash can't be chosen, so the filter that shows them goes too.
 func onlyChoosing(table schema.Table) schema.Table {
 	table.RecordActions, table.ToolbarActions, table.HeaderActions, table.EmptyStateActions = nil, nil, nil, nil
-	table.Board, table.Calendar, table.Groups, table.DefaultGroup, table.Expansion = nil, nil, nil, nil, nil
+	table.Board, table.Calendar, table.Tree, table.Groups, table.DefaultGroup, table.Expansion = nil, nil, nil, nil, nil, nil
 	table.Importer, table.Exporter = nil, nil
 	table.Live, table.PollingInterval, table.PollingToggle, table.Reorderable = nil, nil, nil, nil
 	table.Filters = withoutTrashedFilters(table.Filters)
