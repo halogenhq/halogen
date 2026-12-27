@@ -291,7 +291,7 @@ If you don't want one of them, you may leave it out of your dashboard using the 
 
 ## Letting users arrange the dashboard [#layouts]
 
-You may let each user arrange a dashboard for themselves. The header then has a **Customize** button. In it, the user drags the widgets into another order, changes how wide each one is, removes the ones they don't need and adds them back. Each change is saved at once. **Reset** brings back the dashboard that you declared.
+You may let each user arrange a dashboard for themselves. The header then has a **Customize** button, which lets the user drag the widgets into another order, change how wide each one is, remove the ones they don't need and add them back. Each change is saved at once. **Reset** brings back the dashboard that you declared.
 
 With a keyboard or on a phone, the menu of each widget has the same choices.
 
@@ -346,7 +346,7 @@ Some widgets matter to a few people only. Use the :rust[`hidden_by_default`]:go[
 
 ::include[../../php/examples/shop/docs/app/Widgets/Arranged/ShopDashboard.php#widgets/dashboards/hidden-by-default]{meta='title="app/Admin/Dashboards/ShopDashboard.php"'}
 
-The page doesn't load the data of a widget that it leaves out. :rust[The panel doesn't start]:go[The panel doesn't start]:php[The panel reports an error] if nobody could add the widget, such as on a resource's page.
+The page loads no data for a widget that it leaves out. :rust[The panel doesn't start]:go[The panel doesn't start]:php[The panel reports an error] if nobody could add the widget, such as on a resource's page.
 
 ### Keeping a dashboard the same for everyone [#one-layout]
 

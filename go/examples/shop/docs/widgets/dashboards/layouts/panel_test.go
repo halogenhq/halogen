@@ -12,7 +12,7 @@ import (
 )
 
 func TestUsersArrangeTheHomeAndNotTheReports(t *testing.T) {
-	halogentest.AssertPanelBoots(t, Dashboards(halogen.NewPanel("admin", policies.ViewPanel)).Renderer(react.New()).
+	halogentest.AssertPanelBoots(t, Dashboards(shop.ForProducts(halogen.NewPanel("admin", policies.ViewPanel))).Renderer(react.New()).
 		Dashboards(ReportsDashboard()).
 		DatabaseNotifications(shop.Notifications).
 		Resources(shop.Orders(), shop.Customers(), shop.OrderItems(), shop.Products(), shop.Categories(), shop.Tags()))
