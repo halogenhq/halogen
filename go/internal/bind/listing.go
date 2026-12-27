@@ -60,17 +60,23 @@ func List(ctx context.Context, q rows.Rows, table *Table, query schema.TableQuer
 }
 
 // Found returns limit of the records of q that search finds in searched's
-// columns and that narrow keeps, in narrow's order, if any, then those with
-// a column equal to search, then those with one that starts with it, then
-// the most relevant to a full-text search, and then the highest key first.
-func Found(ctx context.Context, q rows.Rows, searched Searched, search, key string, narrow func(rows.Rows) rows.Rows, limit int) ([]any, error) {
+// columns and that narrow keeps, the most relevant to a full-text search
+// first, then in narrow's order, if any, and then the highest key first.
+// With ranks, narrow's order comes first, then those with a column equal to
+// search, then those with one that starts with it, then the most relevant.
+func Found(ctx context.Context, q rows.Rows, searched Searched, search, key string, narrow func(rows.Rows) rows.Rows, ranks bool, limit int) ([]any, error) {
 	matching, _, err := Search(ctx, q, searched, search)
 	if err != nil {
 		return nil, err
 	}
-	order := append(searched.closest(ctx, search), searched.relevance(db.From(ctx).Dialect(), search)...)
-	order = append(order, orderTerm{column: key, descending: true})
-	matching = ordered(narrow(matching), order)
+	order := searched.relevance(db.From(ctx).Dialect(), search)
+	if ranks {
+		order = append(searched.closest(ctx, search), order...)
+		matching = ordered(narrow(matching), order)
+	} else {
+		matching = narrow(ordered(matching, order))
+	}
+	matching = ordered(matching, []orderTerm{{column: key, descending: true}})
 
 	return page(ctx, narrow(q), matching, order, key, 0, limit)
 }

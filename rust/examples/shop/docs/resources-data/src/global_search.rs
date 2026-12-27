@@ -216,6 +216,32 @@ pub mod limit_order_results {
     }
 }
 
+pub mod rank_order_results {
+    use halogen::form::{Form, TextInput};
+    use halogen::table::{Table, TextColumn};
+
+    use crate::models::{Customer, Order, OrderPolicy};
+
+    //#region resources/global-search/ranking
+    #[halogen::resource(
+        model = Order,
+        policy = OrderPolicy,
+        record_title_attribute = Order::number,
+        globally_searchable_attributes = [Order::number, (Order::customer, Customer::name)],
+        rank_global_search_results
+    )]
+    //#endregion resources/global-search/ranking
+    impl halogen::ResourceHooks for OrderResource {
+        fn form(form: Form<Order>) -> Form<Order> {
+            form.components([TextInput::new(Order::number).required().max_length(20)])
+        }
+
+        fn table(table: Table<Order>) -> Table<Order> {
+            table.columns([TextColumn::new(Order::number).searchable()])
+        }
+    }
+}
+
 pub mod search_own_sources_2 {
     use halogen::Panel;
     use halogen_react::React;

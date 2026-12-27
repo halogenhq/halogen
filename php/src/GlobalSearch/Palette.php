@@ -147,7 +147,7 @@ final readonly class Palette
         $sources = [];
         foreach ($searched as [$resource, $declared]) {
             $sources[$resource->slug()] = function () use ($resource, $declared, $search): GlobalSearchResultGroup {
-                $records = $this->closest($resource, $declared, $search, $declared->limit + 1);
+                $records = $this->matches($resource, $declared, $search, $declared->limit + 1);
 
                 return new GlobalSearchResultGroup(
                     Words::text($resource->navigationLabel()),
@@ -197,14 +197,14 @@ final readonly class Palette
      */
     public function records(Resource $resource, GlobalSearch $declared, string $search): array
     {
-        return $this->closest($resource, $declared, $search, $declared->limit);
+        return $this->matches($resource, $declared, $search, $declared->limit);
     }
 
     /**
      * @param  \Halogen\Resource<Model>  $resource
      * @return list<Model>
      */
-    private function closest(Resource $resource, GlobalSearch $declared, string $search, int $limit): array
+    private function matches(Resource $resource, GlobalSearch $declared, string $search, int $limit): array
     {
         if (! $this->access->allows($resource, 'viewAny')) {
             return [];
@@ -223,7 +223,9 @@ final readonly class Palette
 
         $inTrigrams = ListSearch::inTrigrams($resource->resolveTable());
         ListSearch::within($resource, $query, $columns, $terms, $inTrigrams);
-        SearchRanking::order($resource, $query, $columns, trim(str_replace('"', '', $search)), $inTrigrams);
+        if ($declared->ranksResults) {
+            SearchRanking::order($resource, $query, $columns, trim(str_replace('"', '', $search)), $inTrigrams);
+        }
 
         return array_values($query->orderByDesc($query->getModel()->getQualifiedKeyName())->limit($limit)->get()->all());
     }

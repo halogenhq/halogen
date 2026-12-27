@@ -62,6 +62,7 @@ pub(crate) struct GlobalSearchArgs {
     pub results_limit: Option<LitInt>,
     pub sort: Option<LitInt>,
     pub split_terms: Option<bool>,
+    pub is_ranked: bool,
 }
 
 pub(crate) enum GlobalColumn {
@@ -92,6 +93,7 @@ struct ResourceArgs {
     global_search_results_limit: Option<LitInt>,
     global_search_sort: Option<LitInt>,
     split_global_search_terms: Option<bool>,
+    rank_global_search_results: Flag,
     without_projection: Flag,
     without_version_check: Flag,
     without_activity_log: Flag,
@@ -135,6 +137,7 @@ impl Args {
             global_search_results_limit,
             global_search_sort,
             split_global_search_terms,
+            rank_global_search_results,
             without_projection,
             without_version_check,
             without_activity_log,
@@ -223,7 +226,7 @@ impl Args {
             &model,
             expr(globally_searchable_attributes),
             (global_search_results_limit, global_search_sort),
-            split_global_search_terms,
+            (split_global_search_terms, rank_global_search_results),
         )?;
         let Tenancy {
             tenant,
@@ -348,7 +351,7 @@ fn global_search(
     model: &Path,
     columns: Option<Expr>,
     (results_limit, sort): (Option<LitInt>, Option<LitInt>),
-    split_terms: Option<bool>,
+    (split_terms, rank_results): (Option<bool>, Flag),
 ) -> syn::Result<Option<GlobalSearchArgs>> {
     let model_name = &model.segments.last().expect("a path has a segment").ident;
     let example = format!("`globally_searchable_attributes = [{model_name}::title, ({model_name}::user, User::name)]`");
@@ -359,6 +362,9 @@ fn global_search(
                 .map(|limit| (limit.span(), "global_search_results_limit")),
             sort.as_ref().map(|sort| (sort.span(), "global_search_sort")),
             split_terms.map(|_| (Span::call_site(), "split_global_search_terms")),
+            rank_results
+                .is_present()
+                .then(|| (rank_results.span(), "rank_global_search_results")),
         ];
         return match tuning.into_iter().flatten().next() {
             Some((span, name)) => Err(syn::Error::new(
@@ -432,6 +438,7 @@ fn global_search(
         results_limit,
         sort,
         split_terms,
+        is_ranked: rank_results.is_present(),
     }))
 }
 

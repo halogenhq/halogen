@@ -198,7 +198,7 @@ async fn lists_of<U: PanelUser>(
             .navigation()
             .lenses()
             .iter()
-            .filter_map(|lens| resource.lens(lens.name));
+            .filter_map(|lens| resource.lens(lens.name()));
         for list in std::iter::once(Arc::clone(resource)).chain(lenses) {
             let path = view_slug(&*list);
             if !views.iter().any(|(of, _)| *of == path) || !list.authorization().can_view_any(Some(user)).await? {

@@ -12,9 +12,9 @@ use crate::table::{SearchMode, TableSpec};
 
 /// Those of `records` outside the trash that match each term of `search` in one of `columns`, the
 /// columns of `global` that the user may search, in the search mode of `table`: a full-text table's
-/// index when `columns` hold the text columns that it covers, and the engine's
-/// records for a table that searches its model's search engine, when every field that the engine
-/// matches is one of `columns`.
+/// index, ordered by relevance unless `global` ranks its results, when `columns` hold the text columns
+/// that it covers, and the engine's records for a table that searches its model's search engine, when
+/// every field that the engine matches is one of `columns`.
 pub fn global_searched<'a>(
     model: &'a ModelFacts,
     records: ModelQuery,
@@ -67,26 +67,37 @@ pub fn global_searched<'a>(
                 .fold(records, |records, conditions| records.filter(db::any(conditions))));
         };
         let indexed = full_text_match(model, table, &index, &terms)?;
-        Ok(records.filter(found(model, indexed, elsewhere).await?))
+        let records = records.filter(found(model, indexed, elsewhere).await?);
+        if global.is_ranked() {
+            return Ok(records);
+        }
+        Ok(match relevance(model, table, &index, search)? {
+            Some(relevance) => ranked(model, records, &relevance, relevance.direction),
+            None => records,
+        })
     })
 }
 
-/// `records`, which [`global_searched`] found and the resource's hook may have ordered, then those that
-/// hold the whole `search` in one of `columns`, then those with a column that starts with it, then the
-/// most relevant to a full-text search, then those of the highest keys.
+/// `records`, which [`global_searched`] found and the resource's hook may have ordered, with those of the
+/// highest keys first. When `global` ranks its results, those that hold the whole `search` in one of
+/// `columns` come before them, then those with a column that starts with it, then the most relevant to a
+/// full-text search.
 ///
 /// # Errors
 ///
 /// Fails when the model's connection isn't configured.
-pub fn closest_first(
+pub fn order_found(
     model: &ModelFacts,
-    records: ModelQuery,
+    mut records: ModelQuery,
     table: &TableSpec,
     global: &GlobalSearch,
     columns: &[GlobalSearchColumn],
     search: &str,
 ) -> laravel::Result<ModelQuery> {
-    let mut records = records;
+    let last = model.key_column().order(Direction::Desc);
+    if !global.is_ranked() {
+        return Ok(records.order_by(last));
+    }
     let phrase = search.replace('"', "");
     let phrase = phrase.trim();
     if !phrase.is_empty() {
@@ -101,7 +112,7 @@ pub fn closest_first(
     {
         records = ranked(model, records, &relevance, relevance.direction);
     }
-    Ok(records.order_by(model.key_column().order(Direction::Desc)))
+    Ok(records.order_by(last))
 }
 
 /// The query string that opens the resource's `list` on every record that its global search finds in

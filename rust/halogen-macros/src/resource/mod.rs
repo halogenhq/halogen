@@ -884,6 +884,7 @@ mod tests {
             .contains("twice")
         );
         assert!(error(quote!(global_search_sort = 1), TokenStream::new()).contains("needs the columns"));
+        assert!(error(quote!(rank_global_search_results), TokenStream::new()).contains("needs the columns"));
         assert!(
             error(
                 quote!(

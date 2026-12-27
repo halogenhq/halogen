@@ -32,7 +32,7 @@ final class PersonResource extends Resource
 
     public function globalSearch(Columns $user): GlobalSearch
     {
-        return GlobalSearch::make([$user->name])->withoutSplitTerms()->queryUsing(fn (Builder $query): Builder => $query->orderByDesc('name'));
+        return GlobalSearch::make([$user->name])->withoutSplitTerms()->rankResults()->queryUsing(fn (Builder $query): Builder => $query->orderByDesc('name'));
     }
 
     public function form(Columns $user): Form

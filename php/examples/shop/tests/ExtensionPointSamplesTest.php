@@ -99,6 +99,15 @@ it('matches a whole phrase, and limits what it shows', function () {
         ->and($this->panel()->globalSearch('100')[1]->results)->toHaveCount(5);
 });
 
+it('puts the order of exactly that number first', function () {
+    /** @var TestCase $this */
+    Order::query()->oldest('id')->firstOrFail()->update(['number' => '10']);
+    ServesPanel::serve(ServesPanel::panel()->resources([GlobalSearch\Ranking\OrderResource::class]));
+    ServesPanel::signIn(Role::Staff);
+
+    expect($this->panel()->globalSearch('10')[0]->results[0]->title)->toBe('10');
+});
+
 it('searches the handbook', function () {
     /** @var TestCase $this */
     ServesPanel::serve(GlobalSearch\Snippets::handbook());

@@ -95,6 +95,7 @@ pub(super) fn global_search(
             quote!(.without_split_search_terms())
         }
     });
+    let rank = global.is_ranked.then(|| quote!(.rank_results()));
     let modify = call(
         "modify_global_search_query",
         quote!(builder, search),
@@ -138,7 +139,7 @@ pub(super) fn global_search(
             /// The resource's global search, as its arguments declare it.
             fn global_search_of() -> ::halogen::global_search::GlobalSearch {
                 #belongs_to
-                ::halogen::global_search::GlobalSearch::new([#(#columns),*]) #limit #sort #split
+                ::halogen::global_search::GlobalSearch::new([#(#columns),*]) #limit #sort #split #rank
             }
         }
     };
@@ -177,7 +178,7 @@ pub(super) fn global_search(
             );
             let builder = records.await?.downcast::<ResourceModel>();
             let records = ::halogen::ModelQuery::new(#modify);
-            let records = ::halogen::macro_support::closest_first(
+            let records = ::halogen::macro_support::order_found(
                 model_facts(),
                 records,
                 &table,

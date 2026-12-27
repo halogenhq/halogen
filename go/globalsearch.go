@@ -68,6 +68,7 @@ type globalSearch struct {
 	limit   *int
 	order   int
 	split   *bool
+	ranks   bool
 	modify  func(ctx context.Context, query rows.Rows, text string) rows.Rows
 	details func(ctx context.Context, record any) []GlobalSearchDetail
 	title   func(ctx context.Context, record any) string
@@ -115,7 +116,7 @@ func searchedRelation(probe *bind.Probe, ptr any) (bind.RelatedColumn, bool, err
 }
 
 // GlobalSearchResultsLimit sets the maximum number of matches, ten by
-// default: the closest to the search, then the highest keys.
+// default: the most relevant to a full-text search, then the highest keys.
 func (r *Resource[M, U]) GlobalSearchResultsLimit(limit int) *Resource[M, U] {
 	r.engine.search.limit = &limit
 	return r
@@ -136,6 +137,14 @@ func (r *Resource[M, U]) SplitGlobalSearchTerms() *Resource[M, U] {
 // WithoutSplitGlobalSearchTerms looks for the whole phrase in one column.
 func (r *Resource[M, U]) WithoutSplitGlobalSearchTerms() *Resource[M, U] {
 	r.engine.search.split = new(false)
+	return r
+}
+
+// RankGlobalSearchResults puts a record that has exactly the search in one of
+// the columns first, then one with a column that starts with it. The database
+// reads every match to compare them.
+func (r *Resource[M, U]) RankGlobalSearchResults() *Resource[M, U] {
+	r.engine.search.ranks = true
 	return r
 }
 
@@ -188,7 +197,7 @@ func (r *resource) bootSearch(probe *bind.Probe) []error {
 		s.parent, _ = r.nested.relationship(probe)
 	}
 	if s.fields == nil {
-		if s.limit != nil || s.order != 0 || s.details != nil || s.title != nil || s.modify != nil || s.url != nil || s.actions != nil || s.split != nil {
+		if s.limit != nil || s.order != 0 || s.details != nil || s.title != nil || s.modify != nil || s.url != nil || s.actions != nil || s.split != nil || s.ranks {
 			return []error{fmt.Errorf("set GloballySearchableAttributes before configuring the global search")}
 		}
 		return nil
@@ -289,7 +298,7 @@ func (r *resource) searchRecords(ctx context.Context, text string) ([]foundRecor
 		limit = *s.limit
 	}
 	reading, span := newTrace(r, "global_search").span(ctx, "query")
-	records, err := bind.Found(reading, r.scoped(ctx), searched.Searched(), terms, r.resolved.keyColumn, narrow, limit+1)
+	records, err := bind.Found(reading, r.scoped(ctx), searched.Searched(), terms, r.resolved.keyColumn, narrow, s.ranks, limit+1)
 	span.End()
 	if err != nil {
 		return nil, "", err
