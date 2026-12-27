@@ -18,8 +18,7 @@
     }
 
     &[data-presentation='popover'] {
-        @apply overflow-y-auto;
-        max-height: var(--available-height);
+        @apply max-h-(--available-height) overflow-y-auto;
     }
 
     &[data-presentation='sheet'] {
@@ -28,9 +27,8 @@
         translate: revert-layer;
         transform: revert-layer;
         animation: revert-layer;
-        @apply flex w-full max-w-none flex-col overflow-y-auto;
+        @apply flex w-full max-w-none flex-col overflow-y-auto rounded-t-2xl rounded-b-none;
         max-height: 88dvh;
-        border-radius: var(--radius-2xl) var(--radius-2xl) 0 0;
         padding-bottom: calc(--spacing(4) + env(safe-area-inset-bottom));
 
         & > [data-slot='combobox-header'] {

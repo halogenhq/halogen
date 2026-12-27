@@ -25,15 +25,14 @@
     [data-halogen-tab][data-halogen-state='inactive'],
     /* What lies over the page: a menu, a tooltip, a dialog, a toast. */
     body > [data-slot] {
-        display: none;
+        @apply hidden;
     }
 
     /* The page's own ground is the paper. */
     body,
     [data-slot='sidebar-wrapper'],
     [data-slot='sidebar-inset'] {
-        min-height: 0;
-        margin: 0;
+        @apply min-h-0 m-0;
         background: none;
         box-shadow: none;
     }
@@ -53,7 +52,7 @@
     [data-slot='sidebar-inset'] > * > *,
     [data-halogen-table],
     [data-halogen-table] :is([data-slot='card'], [data-halogen-density], [data-slot='table-container']) {
-        overflow: visible;
+        @apply overflow-visible;
     }
 
     [data-halogen-table] [data-slot='card'] {
@@ -68,8 +67,7 @@
 
     /* A flex or grid item keeps the height it had before its table repeated the names of the columns on a sheet. */
     :is([data-halogen-widget], [data-halogen-widget] > *, [data-halogen-table], [data-halogen-table] *):has(table) {
-        display: block;
-        height: auto;
+        @apply block h-auto;
     }
 
     [data-halogen-table] table {
@@ -78,40 +76,36 @@
         font-size: var(--text-xs);
 
         & :is(th, td) {
-            position: static;
-            width: auto !important;
-            translate: none;
-            white-space: normal;
+            @apply static w-auto! translate-none whitespace-normal;
         }
 
         & [scope='row'] {
-            min-width: calc(var(--spacing) * 40);
+            @apply min-w-40;
         }
 
         /* A sheet repeats the names of the columns, but in Chromium not what is positioned or a button's box in them. */
         & thead * {
-            position: static;
+            @apply static;
         }
 
         & thead button {
-            display: contents !important;
+            @apply contents!;
         }
 
         & thead button > svg {
-            display: inline;
-            margin-inline: var(--spacing);
+            @apply inline mx-1;
         }
 
         & :is(thead .opacity-0, td button > svg) {
-            display: none;
+            @apply hidden;
         }
 
         & thead {
-            break-after: avoid;
+            @apply break-after-avoid;
         }
 
         & tbody > tr:first-child {
-            break-before: avoid;
+            @apply break-before-avoid;
         }
 
         /* Its ground would cover the rule above it. */
@@ -121,34 +115,31 @@
 
         /* The sums end the last sheet alone. */
         & tfoot {
-            display: table-row-group;
+            @apply table-row-group;
         }
 
         & [data-pinned]::after {
-            display: none;
+            @apply hidden;
         }
 
         /* The columns of checkboxes, handles and actions close up. The cells stay, for the rows that span them. */
         & :is([data-halogen-table-cell=''], thead th:not([data-column], [colspan]), td:empty) {
-            min-width: 0;
-            padding: 0;
+            @apply min-w-0 p-0;
 
             & > * {
-                display: none;
+                @apply hidden;
             }
         }
     }
 
     :is(.truncate, [class*='line-clamp-']):not([data-halogen-badge], [data-halogen-badge] *) {
-        overflow: visible;
-        max-width: none !important;
-        white-space: normal;
+        @apply overflow-visible max-w-none! whitespace-normal;
         -webkit-line-clamp: none;
     }
 
     /* A chart keeps the size that it was drawn in, which its `viewBox` scales to the sheet. */
     [data-slot='chart'] :is(div:has(svg), svg[viewBox]) {
-        width: 100% !important;
+        @apply w-full!;
     }
 
     /* A colour that says something prints, where the browser would save the ink. */
@@ -165,7 +156,7 @@
     [data-slot='chart'],
     [data-slot='field']:not(:has([data-slot='field'])),
     [data-halogen-stat] {
-        break-inside: avoid;
+        @apply break-inside-avoid;
     }
 
     h1,
@@ -174,6 +165,6 @@
     h4,
     [data-slot='card-header'],
     [data-halogen-tabs] {
-        break-after: avoid;
+        @apply break-after-avoid;
     }
 }

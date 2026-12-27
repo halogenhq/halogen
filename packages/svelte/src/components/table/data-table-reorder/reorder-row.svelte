@@ -21,7 +21,7 @@
             data-halogen-table-row=""
             data-halogen-state="unselected"
             {...props}
-            class={cn('h-10 bg-card', tint, props.class as string)}
+            class={cn('h-10 bg-card transition-none', tint, props.class as string)}
         >
             {@render cells?.(state)}
         </TableRow>

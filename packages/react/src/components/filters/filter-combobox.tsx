@@ -127,7 +127,10 @@ export function FilterCombobox({
             )}
             <ComboboxContent
                 anchor={button}
-                className={cn('responsive-dialog data-[presentation=sheet]:h-dvh', popup && 'w-72')}
+                className={cn(
+                    'responsive-dialog data-[presentation=sheet]:h-dvh data-[presentation=popover]:max-h-[max(var(--available-height),12rem)]',
+                    popup && 'w-72',
+                )}
             >
                 <PopupSearch
                     autoFocus={!sheet}

@@ -95,7 +95,7 @@
         </ComboboxTrigger>
         <ComboboxContent
             {anchor}
-            class="responsive-dialog min-w-64! data-[presentation=sheet]:h-dvh"
+            class="responsive-dialog min-w-64! data-[presentation=sheet]:h-dvh data-[presentation=popover]:max-h-[max(var(--available-height),12rem)]"
             aria-label={t('forms.fields.phone.pick')}
         >
             <PopupSearch

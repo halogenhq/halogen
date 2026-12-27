@@ -167,7 +167,7 @@ function Country({ countries, country, withCallingCode, locked, anchor, onChange
             </ComboboxTrigger>
             <ComboboxContent
                 anchor={anchor}
-                className="responsive-dialog min-w-64! data-[presentation=sheet]:h-dvh"
+                className="responsive-dialog min-w-64! data-[presentation=sheet]:h-dvh data-[presentation=popover]:max-h-[max(var(--available-height),12rem)]"
                 aria-label={t('forms.fields.phone.pick')}
             >
                 <PopupSearch

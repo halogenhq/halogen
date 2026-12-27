@@ -41,7 +41,7 @@
             aria-level={level}
             {...props}
             class={cn(
-                'tree-row relative h-10 bg-card hover:bg-card group-data-[halogen-density=comfortable]/table:h-12',
+                'tree-row relative h-10 transition-none bg-card hover:bg-card group-data-[halogen-density=comfortable]/table:h-12',
                 tint,
             )}
         >

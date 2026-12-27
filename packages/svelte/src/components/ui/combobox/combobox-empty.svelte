@@ -7,9 +7,6 @@
 </script>
 
 <ComboboxEmptyPrimitive
-    class={cn(
-        'hidden w-full justify-center py-2 text-center text-sm text-muted-foreground group-data-empty/combobox-content:flex',
-        className,
-    )}
+    class={cn('hidden w-full justify-center py-2 text-center text-sm text-muted-foreground data-empty:flex', className)}
     {...props}
 />

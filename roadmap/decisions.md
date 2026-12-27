@@ -1223,7 +1223,7 @@ On 2026-12-08 the maintainer found the panel's UI, UX and responsive behaviour n
 It replaces the Precision direction (P44 T44.1–T44.2, chosen on 2026-12-04). D96 replaces this entry's own tokens, its patterns in core's CSS, its type sizes and the look of a list, a page and the shell. What stands below is what D96 keeps.
 
 **The layers.**
-- **Primitives:** shadcn's `ui-sdk-nova` components on UI SDK (D54), exactly as the pinned shadcn CLI writes them. `components/ui/**` is never edited.
+- **Primitives:** shadcn's `ui-sdk-nova` components on UI SDK (D54), as the pinned shadcn CLI writes them. A state that is wrong wherever a primitive stands is a class on the primitive, in the three renderers at once; its structure and its props stay the registry's.
 - **Tokens:** shadcn's names, in `packages/core/css` (D96).
 - **Patterns:** one of each in the renderer, composed of the primitives: page header, section, toolbar with priority-plus overflow, filter trigger with chips, selection bar, empty state, banner, description list, sticky action bar, status badge. Core has the one colour map.
 - **Page templates:** list, form, View, dashboard, auth, error and custom pages, each made of the patterns.

@@ -6,7 +6,7 @@
  */
 
 @utility record-row {
-    outline: none;
+    @apply outline-none;
 
     &:focus-visible > * {
         box-shadow:
