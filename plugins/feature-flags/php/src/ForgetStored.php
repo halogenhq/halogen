@@ -12,7 +12,7 @@ final class ForgetStored extends SwitchStored
 {
     public function definition(Definition $action): Definition
     {
-        return parent::definition($action)->pastLabel(__('Forgotten'))->icon(Icon::Eraser)->color(Color::Danger)->destructive();
+        return parent::definition($action)->label(__('Forget for all stored'))->pastLabel(__('Forgotten'))->icon(Icon::Eraser)->color(Color::Danger)->destructive();
     }
 
     protected function state(): ?FlagState

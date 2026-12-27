@@ -12,7 +12,7 @@ final class TurnOffApplication extends SwitchApplication
 {
     public function definition(Definition $action): Definition
     {
-        return parent::definition($action)->label(__(':action for the whole application', ['action' => $this->verb()]))->pastLabel(__('Turned off'))->icon(Icon::ToggleLeft);
+        return parent::definition($action)->label(__('Turn off for the whole application'))->pastLabel(__('Turned off'))->icon(Icon::ToggleLeft);
     }
 
     protected function state(): FlagState

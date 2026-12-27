@@ -13,7 +13,7 @@ final class ForgetApplication extends SwitchApplication
 {
     public function definition(Definition $action): Definition
     {
-        return parent::definition($action)->label(__(':action for the whole application', ['action' => $this->verb()]))->pastLabel(__('Forgotten'))->icon(Icon::Eraser)->color(Color::Danger)->destructive();
+        return parent::definition($action)->label(__('Forget for the whole application'))->pastLabel(__('Forgotten'))->icon(Icon::Eraser)->color(Color::Danger)->destructive();
     }
 
     protected function state(): ?FlagState

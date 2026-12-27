@@ -11,6 +11,7 @@ use Halogen\PanelInfo;
 use Halogen\Plugin;
 use Halogen\Resource;
 use Illuminate\Database\Eloquent\Model;
+use LogicException;
 
 /**
  * Shows the feature flags that the application defines with Laravel Pennant, whom each is on for, and turns them on and off.
@@ -78,6 +79,9 @@ final class FeatureFlags implements Plugin
         $panel->resources([FlagResource::class, StoredValueResource::class])
             ->onBoot(function (PanelInfo $info): void {
                 $this->resources = $info->resources;
+                foreach ($this->scopes as $column) {
+                    $this->resourceOf($column->model());
+                }
             });
     }
 
@@ -85,9 +89,9 @@ final class FeatureFlags implements Plugin
      * @internal
      *
      * @param  class-string<Model>  $model
-     * @return \Halogen\Resource<Model>|null
+     * @return \Halogen\Resource<Model>
      */
-    public function resourceOf(string $model): ?Resource
+    public function resourceOf(string $model): Resource
     {
         foreach ($this->resources as $class) {
             /** @var \Halogen\Resource<Model> $resource */
@@ -97,6 +101,6 @@ final class FeatureFlags implements Plugin
             }
         }
 
-        return null;
+        throw new LogicException("featureScope() of the [feature-flags] plugin names {$model}, which no resource of the panel lists. Add one, whose policy says whom the user may find.");
     }
 }

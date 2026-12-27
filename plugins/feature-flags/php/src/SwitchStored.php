@@ -30,7 +30,6 @@ abstract class SwitchStored extends Action
     public function definition(Definition $action): Definition
     {
         return $action
-            ->label(__(':action for all stored', ['action' => $this->verb()]))
             ->requiresConfirmation()
             ->modalHeadingUsing(fn (Flag $flag): string => "{$this->verb()} {$flag->name}")
             ->modalDescriptionUsing(fn (Flag $flag): string => implode(' ', array_filter([

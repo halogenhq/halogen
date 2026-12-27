@@ -11,7 +11,7 @@ final class TurnOnStored extends SwitchStored
 {
     public function definition(Definition $action): Definition
     {
-        return parent::definition($action)->pastLabel(__('Turned on'))->icon(Icon::ToggleRight);
+        return parent::definition($action)->label(__('Turn on for all stored'))->pastLabel(__('Turned on'))->icon(Icon::ToggleRight);
     }
 
     protected function state(): FlagState

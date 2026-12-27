@@ -32,6 +32,7 @@ abstract class TestCase extends Testbench
             PennantServiceProvider::class,
             FeatureFlagsServiceProvider::class,
             AdminPanelProvider::class,
+            DeskPanelProvider::class,
         ];
     }
 
@@ -39,6 +40,7 @@ abstract class TestCase extends Testbench
     {
         $this->loadMigrationsFrom(__DIR__.'/../../../vendor/halogen/halogen/database/migrations');
         $this->loadMigrationsFrom(__DIR__.'/../../../vendor/laravel/pennant/database/migrations');
+        $this->loadMigrationsFrom(__DIR__.'/migrations');
     }
 
     /** @param Application $app */

@@ -16,7 +16,6 @@ use Laravel\Pennant\Contracts\FeatureScopeable;
 use Laravel\Pennant\Contracts\FeatureScopeSerializeable;
 use Laravel\Pennant\Feature;
 use Laravel\Pennant\GlobalScope;
-use LogicException;
 
 /** The records that flags are on or off for, of the models that the plugin's `featureScope()` names. */
 final readonly class Holders
@@ -201,7 +200,6 @@ final readonly class Holders
      */
     private function resource(string $model): Resource
     {
-        return $this->plugin->resourceOf($model)
-            ?? throw new LogicException("featureScope() of the [feature-flags] plugin names {$model}, which no resource of the panel lists. Add one, whose policy says whom the user may find.");
+        return $this->plugin->resourceOf($model);
     }
 }

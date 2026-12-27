@@ -4,7 +4,11 @@ declare(strict_types=1);
 
 namespace Halogen\FeatureFlags\Tests;
 
+use Closure;
 use Halogen\ActivityLog\ActivityLogEntry;
+use Halogen\Eloquent\Columns;
+use Halogen\FeatureFlags\CheckFeatureFlags;
+use Halogen\FeatureFlags\FeatureFlags;
 use Halogen\FeatureFlags\Flag;
 use Halogen\FeatureFlags\FlagResource;
 use Halogen\FeatureFlags\Flags;
@@ -23,6 +27,9 @@ use Halogen\FeatureFlags\TurnOnStored;
 use Halogen\FeatureFlags\TurnValueOff;
 use Halogen\FeatureFlags\TurnValueOn;
 use Halogen\FeatureFlags\ValuesOfFlag;
+use Halogen\Panel;
+use Halogen\PanelProvider;
+use Halogen\React\React;
 use Halogen\Testing\ResourceTester;
 use Halogen\Testing\StoreFixtures;
 use Illuminate\Database\Events\QueryExecuted;
@@ -32,6 +39,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use Laravel\Pennant\Feature;
 use Laravel\Pennant\FeatureManager;
+use LogicException;
 use Orchestra\Testbench\Attributes\DefineEnvironment;
 
 final class FeatureFlagsTest extends TestCase
@@ -52,6 +60,7 @@ final class FeatureFlagsTest extends TestCase
     {
         $this->assertPluginConforms('feature-flags');
         $this->assertPanelBoots();
+        $this->assertPanelBoots('desk');
     }
 
     public function test_the_stores_conform(): void
@@ -237,6 +246,41 @@ final class FeatureFlagsTest extends TestCase
         $this->assertCount(8, $read);
     }
 
+    public function test_a_panel_with_tenants_names_only_the_tenants_own_and_changes_every_tenants_values(): void
+    {
+        [$north, $south] = [Team::query()->create(['name' => 'North']), Team::query()->create(['name' => 'South'])];
+        [$here, $elsewhere] = [Member::named('Mira North', team: $north), Member::named('Jonas South', team: $south)];
+        Feature::for($here)->activate('beta');
+        Feature::for($elsewhere)->activate('beta');
+        $desk = $this->panel('desk', $north);
+
+        $rows = $desk->widgetData(ValuesOfFlag::class, 'feature-flags/beta')['records']['data'];
+        $this->assertEqualsCanonicalizing(['Mira North', Member::class."|{$elsewhere->id}"], array_column($rows, 'holder'));
+        $flags = $desk->resource(FlagResource::class);
+        $flags->callAction(TurnOffFor::class, 'beta', ['holder' => "0|{$elsewhere->id}"])->assertInvalid(['holder']);
+        $flags->callAction(TurnOffStored::class, 'beta')->assertRedirect();
+
+        $this->assertSame(['Off'], $this->statesOf('beta'));
+    }
+
+    public function test_a_panel_without_a_resource_of_the_scope_refuses_to_boot(): void
+    {
+        $this->expectException(LogicException::class);
+        $this->expectExceptionMessage('names '.Team::class.', which no resource of the panel lists.');
+
+        $this->boot(fn (): FeatureFlags => FeatureFlags::make()->featureScope((new Columns(Team::class))->name));
+    }
+
+    public function test_what_the_plugin_directory_checks_boots_and_opens(): void
+    {
+        $this->boot(CheckFeatureFlags::make(...));
+
+        $this->assertPanelBoots('print');
+        $this->actingAs(Member::named('Board Reader', 'board.example'));
+        $this->panel('print')->resource(FlagResource::class)->index()->assertCountTableRecords(6)->assertTableColumnState('scopes', ['The whole application'], 'beta');
+        $this->panel('print')->resource(FlagResource::class)->show('read-only')->assertHeaderActionVisible(TurnOn::class);
+    }
+
     #[DefineEnvironment('keepsValuesElsewhere')]
     public function test_a_store_that_lists_no_values_still_turns_a_flag_on(): void
     {
@@ -309,6 +353,24 @@ final class FeatureFlagsTest extends TestCase
     protected function keepsValuesInMemory(Application $app): void
     {
         $app->make('config')->set('pennant.default', 'array');
+    }
+
+    /** @param Closure(): FeatureFlags $plugin */
+    private function boot(Closure $plugin): void
+    {
+        app()->register(new class(app(), $plugin) extends PanelProvider
+        {
+            /** @param Closure(): FeatureFlags $plugin */
+            public function __construct(Application $app, private readonly Closure $plugin)
+            {
+                parent::__construct($app);
+            }
+
+            public function panel(): Panel
+            {
+                return Panel::make('print')->renderer(React::class)->accessFor('open-admin')->plugins([($this->plugin)()]);
+            }
+        });
     }
 
     private function flags(): ResourceTester
