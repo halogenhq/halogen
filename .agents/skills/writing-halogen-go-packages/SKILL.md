@@ -342,6 +342,8 @@ A `toolbox` serves a `caller` with a user and an `ai.Grant`. The assistant and M
 
 Check resource exposure, credential scope, policy, tenant and record scope. Neither `AI` nor `API` exposes anything by default. `bindAdditions` applies the host's `OpenToAI` for each panel in `p.ai.exposures`, and `resource.exposure` reads the result. A closed resource and an out-of-scope record both appear missing. Respect hidden fields when filtering, aggregating or sharing a form too.
 
+`mcp_screens.go` offers `show-screen` to a client that declares MCP Apps, or whose session's ID says that it did at `initialize`. That ID opens nothing that a client couldn't declare. `screens_card.go` sends only what a program reads, and leaves out what the host's functions compute of a record where the resource withholds a field. The document comes from the renderer's `Screen`, holds nobody's data, and has its hash in its address.
+
 Ask for confirmation after access checks. MCP confirms destructive calls and actions requiring confirmation. The assistant sets `asksEveryWrite` to propose every write. Include only authorized records in a bulk proposal. At approval check the frozen call again.
 
 ### Assistant conversations and screens
