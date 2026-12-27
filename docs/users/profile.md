@@ -1,6 +1,6 @@
 ---
 title: Profile
-description: Let users edit their own details, change their password or email address, and delete their account.
+description: Let users edit their own details, change their password or email address, log out other devices, and delete their account.
 type: how-to
 related:
   - users/login
@@ -66,6 +66,53 @@ In the "Update password" section, a user types their current password once and t
 Changing the password logs the user out of their other devices.:php[ Pages outside the panel do the same if they use Laravel's `AuthenticateSession` middleware.] Their access tokens and connected apps keep working. Only a [password reset](password-reset.md#access-tokens-and-connected-apps) ends those.
 
 A user may try five times a minute, so nobody can guess the password at an unlocked computer.
+
+## Logging out other devices [#devices]
+
+A user who lost a phone, or stayed logged in on a colleague's computer, may log it out from their profile. The "Devices" section lists where they are logged in. This device comes first, then the ones they used last. Each has its browser, its system, its IP address and the time it was last active. The section shows up to 50 devices and counts the rest.
+
+The list reads Laravel's `sessions` table, so it needs the `database` session driver:
+
+```ini {title=".env"}
+SESSION_DRIVER=database
+```
+
+With another driver, the section has its button alone.
+
+:::rust
+A user who comes in through a request guard of your own has no session in that table, so they see no list.
+:::
+
+:::go
+A session holds its user's ID without their type. If your panels or your other pages log in several types of user, the section has its button alone.
+:::
+
+:::php
+A session holds the ID of the user of your default guard. The list appears if the panel uses that guard and your other session guards have the same provider. Otherwise the section has its button alone.
+:::
+
+**Log out other devices** asks for the user's password, then ends every session but this one. The tries count toward the five a minute of the password section.:php[ Pages outside the panel log the user out too if they use Laravel's `AuthenticateSession` middleware.] Access tokens and connected apps keep working. A user without a password sees the list alone, and so does everyone if the panel is [without a password login](login.md#logging-in-without-a-password).
+
+A few things about the list may surprise a user:
+
+- A page that refreshes itself doesn't count as activity, so a device with an open tab may look idle.
+- A device leaves the list when its session ends. If the user checked "Remember me" there, the browser logs them back in on the next visit. The button ends that too.
+- Behind a load balancer, every device may have the same address. [Tell Laravel which proxies you trust](../production/deployment.md#trusting-your-proxy-and-hosts).
+- A colleague who is [impersonating](impersonation.md) the user is one of the devices. They don't see the section themselves.
+
+If a user finds a device that they don't know, they should change their password, which also logs out the other devices.
+
+Halogen dispatches `OtherDevicesLoggedOut` when a user presses the button. It is in :rust[`halogen::events`]:go[the `halogen` package]:php[`Halogen\Events`].
+
+### Hiding the devices
+
+If several people share an account, each of them would see the others' addresses and could log them out. You may leave the section out using :rust[`without_devices`]:go[`WithoutDevices`]:php[`withoutDevices`]:
+
+::include[../../rust/examples/shop/docs/users-and-access/src/profile.rs#users-and-access/profile/without-devices]{meta='title="src/admin/mod.rs"'}
+
+::include[../../go/examples/shop/docs/users-and-access/profile/devices/panel.go#users-and-access/profile/without-devices]{meta='title="admin/panel.go"'}
+
+::include[../../php/examples/shop/docs/app/Users/Snippets.php#users-and-access/profile/without-devices]{meta='title="app/Providers/AdminPanelProvider.php"'}
 
 ## Asking for the current password
 
@@ -267,6 +314,7 @@ These are the methods of the panel:
 | Profile page | `profile` | `Profile` | `profile` | Choose the page where users edit their account. |
 | Email change | `email_change_verification` | `EmailChangeVerification` | `emailChangeVerification` | Keep the old address until the other one is confirmed. |
 | Confirmation time | `password_confirmation` | `PasswordConfirmation` | `passwordConfirmation` | Set how long a confirmation lasts. |
+| Devices | `without_devices` | `WithoutDevices` | `withoutDevices` | Leave out the devices that the user is logged in on. |
 | Account deletion | `account_deletion`, `account_deletion_for` | `AccountDeletion`, `AccountDeletionFor` | `accountDeletion`, `accountDeletionFor` | Let users delete their account, or let a policy decide. |
 | Cleanup | `HasAccountDeletion::delete_account` | `OnAccountDeletion` | `onAccountDeletion` | Run your code before the user is deleted. |
 
