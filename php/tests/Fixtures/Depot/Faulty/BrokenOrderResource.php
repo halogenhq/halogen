@@ -53,7 +53,7 @@ final class BrokenOrderResource extends Resource
             ExportColumn::make($order->reference),
             ExportColumn::relationship($order->packer->password),
             ExportColumn::make($elsewhere->title),
-        ])->formats(new Csv, new Csv)->fileDisk('public')->queued();
+        ])->formats(new Csv, new Csv)->fileDisk('public')->queued()->timeout(90);
     }
 
     public function import(Columns $order): Importer

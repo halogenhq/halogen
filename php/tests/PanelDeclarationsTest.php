@@ -6,6 +6,7 @@ use Halogen\Action\Definition;
 use Halogen\AssetModule;
 use Halogen\Dashboard;
 use Halogen\Declarations;
+use Halogen\Export\Exporter;
 use Halogen\Http\AssetModules;
 use Halogen\InvalidDeclarations;
 use Halogen\Navigation\MenuItem;
@@ -234,6 +235,17 @@ it('lists what queued actions lack around them', function () {
         ->and(implode(panelProblems($panel()->databaseNotifications())))->not->toContain('recount');
     config(['queue.connections.database.retry_after' => 60]);
     expect(implode(panelProblems($panel()->databaseNotifications())))->toContain("[recount] may run for 60 seconds, and the queue [database] takes its job for lost after 60: raise the connection's `retry_after`.");
+});
+
+it('keeps the jobs of an export within what their connection waits', function () {
+    config(['queue.default' => 'database', 'queue.connections.database.retry_after' => 90]);
+    $panel = fn (): Panel => Panel::make('faulty')->renderer(PlainRenderer::class)->accessFor('open-admin')->tenant(Publication::class)->resources([BrokenOrderResource::class]);
+    expect(Exporter::make()->jobTimeout())->toBe(85)
+        ->and(Exporter::make()->timeout(80)->jobTimeout())->toBe(80)
+        ->and(panelProblems($panel()->databaseNotifications()))->toContain(BrokenOrderResource::class."::export() may run for 90 seconds, and the queue [database] takes its job for lost after 90: raise the connection's `retry_after`.")
+        ->and(implode(panelProblems($panel())))->not->toContain('takes its job for lost');
+    config(['queue.connections.database.retry_after' => 3_600]);
+    expect(Exporter::make()->jobTimeout())->toBe(300);
 });
 
 it('lists what keeps a list or a widget from following a change', function () {
