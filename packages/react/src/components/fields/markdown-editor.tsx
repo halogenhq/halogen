@@ -36,6 +36,9 @@ import { useFormattingLocale } from '@/lib/format';
 import { useTranslator } from '@/lib/i18n';
 import { usePanel } from '@/lib/panel-context';
 
+// As high as its row, so that the selected tab's bar lies on the row's rule.
+const TAB = 'h-full focus-visible:ring-inset group-data-horizontal/tabs:after:-bottom-px';
+
 type Tool = { icon: LucideIcon; label: MessageKey; keys?: string };
 
 const tools: Record<MarkdownEditorTool, Tool> = {
@@ -155,10 +158,14 @@ export function MarkdownEditorField(props: Props) {
         <>
             <InputGroup className="h-auto">
                 <Tabs value={tab} onValueChange={(next) => next !== null && setTab(next)} className="w-full gap-0">
-                    <InputGroupAddon align="block-start" className="border-b">
-                        <TabsList variant="line">
-                            <TabsTrigger value="write">{t('forms.fields.editor.write')}</TabsTrigger>
-                            <TabsTrigger value="preview">{t('forms.fields.editor.preview')}</TabsTrigger>
+                    <InputGroupAddon align="block-start" className="border-b py-0!">
+                        <TabsList variant="line" className="p-0 group-data-horizontal/tabs:h-12">
+                            <TabsTrigger value="write" className={TAB}>
+                                {t('forms.fields.editor.write')}
+                            </TabsTrigger>
+                            <TabsTrigger value="preview" className={TAB}>
+                                {t('forms.fields.editor.preview')}
+                            </TabsTrigger>
                         </TabsList>
                     </InputGroupAddon>
                     <TabsContent value="write" keepMounted>
