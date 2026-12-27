@@ -79,7 +79,7 @@
         <!-- A space inside would keep `empty:` from matching. -->
         <div
             class={cn(
-                'float-end ms-2 -me-1.5 -mt-1 -mb-1.5 flex items-center gap-1 empty:hidden *:empty:hidden pointer-coarse:mb-1 pointer-coarse:gap-2.5',
+                'float-end ms-2 -me-1.5 -mt-1 -mb-1.5 flex items-center has-[:is(a,button)]:min-h-7 gap-1 empty:hidden *:empty:hidden pointer-coarse:mb-1 pointer-coarse:gap-2.5',
                 startsWithControl && 'mt-0 pointer-coarse:mt-2',
                 actsOnTitleLine(places) && 'pointer-coarse:group-has-[dl_:is(a,button)]/card:mb-2',
             )}

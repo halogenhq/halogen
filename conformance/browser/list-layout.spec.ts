@@ -2,7 +2,8 @@
 // their cells (UX-043); a cut title ends in an ellipsis (UX-015); a striped row and the row under the pointer differ
 // (UX-044); the filters beside a list stay in view as it scrolls; a date filter shows its whole dates in a narrow
 // column; a phone's cards keep their actions on the first line, their meta on one baseline and their targets whole
-// (UX-037 to UX-040); a short phone's sheet of filters keeps Close and Apply in reach; and the import's selects line up
+// (UX-037 to UX-040); the selected tab's bar lies on its divider, and a
+// list of cards keeps its total, its menus and its details to the cards' edges and lines; a short phone's sheet of filters keeps Close and Apply in reach; and the import's selects line up
 // under a formatted row limit (UX-074). It changes no data.
 import type { Locator } from '@playwright/test';
 
@@ -12,6 +13,31 @@ test.use({ storageState: staff('admin') });
 
 function style(locator: Locator, property: string) {
     return locator.evaluate((element, name) => getComputedStyle(element).getPropertyValue(name), property);
+}
+
+// Where the text of `locator` starts, inside its padding.
+function textStart(locator: Locator) {
+    return locator.evaluate((element) => {
+        const text = document.createRange();
+        text.selectNodeContents(element);
+        return text.getBoundingClientRect().left;
+    });
+}
+
+// How far the selected tab's bar ends above the rule that its list stands on, and how far the list scrolls up and down.
+function underTab(tabs: Locator) {
+    return tabs.evaluate((list) => {
+        const tab = list.querySelector('[role="tab"][aria-selected="true"]')!;
+        const bar = getComputedStyle(tab, '::after');
+        const edge = tab.getBoundingClientRect().bottom - parseFloat(getComputedStyle(tab).borderBottomWidth);
+        let row = list;
+        while (parseFloat(getComputedStyle(row).borderBottomWidth) === 0) row = row.parentElement!;
+        const rule = row.getBoundingClientRect().bottom - parseFloat(getComputedStyle(row).borderBottomWidth);
+        return {
+            gap: rule - edge + parseFloat(bar.bottom),
+            scroll: list.scrollHeight - list.clientHeight,
+        };
+    });
 }
 
 test("a list's headers and rows", async ({ page }) => {
@@ -55,6 +81,53 @@ test("a list's headers and rows", async ({ page }) => {
     await expect
         .poll(() => style(even, 'background-color'), { message: 'the pointer’s row differs from a stripe' })
         .not.toBe(stripe);
+});
+
+test("the selected tab's bar lies on its divider", async ({ page }) => {
+    await page.goto('/admin/forge/comments');
+    const tabs = page.getByRole('tablist', { name: 'Comments tabs' });
+    await tabs.waitFor();
+    expect(await underTab(tabs)).toEqual({ gap: 0, scroll: 0 });
+
+    await page.goto('/admin/forge/comments/1/edit');
+    const write = page.getByRole('tablist').filter({ has: page.getByRole('tab', { name: 'Write' }) });
+    await write.waitFor();
+    expect((await underTab(write)).gap, 'the Markdown editor’s too').toBe(0);
+});
+
+test("a list of cards keeps its total, its menus and its details to the cards' edges and lines", async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto('/admin/forge/venues');
+    const cards = page.getByRole('list', { name: 'Venues' }).getByRole('listitem');
+    const total = page.getByRole('region', { name: 'All venues' });
+    await total.waitFor();
+    const box = async (locator: Locator) => (await locator.boundingBox())!;
+    const middle = async (locator: Locator) => {
+        const { y, height } = await box(locator);
+        return y + height / 2;
+    };
+
+    const [first, third, line] = [await box(cards.first()), await box(cards.nth(2)), await box(total)];
+    const frame = await box(page.locator('[data-halogen-card]').filter({ has: total }));
+    expect([line.x, line.width], 'its rule crosses the list’s card').toEqual([frame.x, frame.width]);
+    expect(await textStart(total.getByText('All venues')), 'its words start with the cards').toBeCloseTo(first.x, 0);
+    const sum = await box(total.getByRole('definition'));
+    expect(sum.x + sum.width, 'its figures end with them').toBeCloseTo(third.x + third.width, 0);
+
+    const details = cards.first().getByRole('button', { name: 'Show details' });
+    const name = cards.first().locator('[data-column="name"]');
+    expect(await textStart(details), 'the label starts with the card’s text').toBeCloseTo((await box(name)).x, 0);
+
+    // Its neighbour grows with an open card, and keeps its content at the top.
+    const height = (await box(cards.nth(1))).height;
+    await details.click();
+    await expect.poll(async () => (await box(cards.nth(1))).height).toBeGreaterThan(height);
+    for (const card of [cards.first(), cards.nth(1)]) {
+        const checkbox = await middle(card.getByRole('checkbox'));
+        expect(await middle(card.getByRole('button', { name: 'Open actions' })), 'the menu').toBeCloseTo(checkbox, 0);
+        const image = await box(card.locator('[data-column="photos"]'));
+        expect(checkbox - image.y, 'the checkbox stands beside the image’s top').toBeCloseTo(10, 0);
+    }
 });
 
 test('a cut title', async ({ page }) => {
@@ -148,6 +221,13 @@ test.describe('on a phone', () => {
             terms.map((term) => Math.round(term.getBoundingClientRect().bottom)),
         );
         expect(new Set(bottoms).size, 'the meta’s pairs share a baseline').toBe(1);
+    });
+
+    test("a finger's tabs lie on their divider too", async ({ page }) => {
+        await page.goto('/admin/forge/comments');
+        const tabs = page.getByRole('tablist', { name: 'Comments tabs' });
+        await tabs.waitFor();
+        expect(await underTab(tabs)).toEqual({ gap: 0, scroll: 0 });
     });
 
     test("a card's facts take the whole line under its action, and its date shows whole", async ({ page }) => {

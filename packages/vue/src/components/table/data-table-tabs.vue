@@ -37,7 +37,7 @@ const colorOf = (tab: TableTab) => (counts?.[tab.name] ? (tab.badgeColor ?? unde
         variant="line"
         data-halogen-tabs=""
         :aria-label="t('table.tabs', { label })"
-        class="h-12! max-w-full justify-start gap-4 overflow-x-auto p-0 py-[5px] pointer-coarse:h-auto! pointer-coarse:pt-px"
+        class="h-12! max-w-full justify-start gap-4 overflow-x-auto p-0"
     >
         <TabsTrigger
             v-for="tab in tabs"
@@ -45,6 +45,7 @@ const colorOf = (tab: TableTab) => (counts?.[tab.name] ? (tab.badgeColor ?? unde
             :value="tab.name"
             :data-halogen-tab="tab.name"
             :data-halogen-state="tab.name === active ? 'active' : 'inactive'"
+            class="h-full focus-visible:ring-inset group-data-horizontal/tabs:after:-bottom-px"
         >
             <Icon v-if="tab.icon" :name="tab.icon" aria-hidden="true" />{{ tab.label
             }}<StatusBadge v-if="tab.badgeCount && counts?.[tab.name] !== undefined" :color="colorOf(tab)">{{

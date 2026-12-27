@@ -70,7 +70,12 @@ func (pg *resourcePages) index(r *web.Request) *web.Response {
 	pg.panel.enterPage(r, schema.PageComponentResourcesIndex)
 	query = pg.panel.accounts.GuestQuery(r, query, table)
 	lazyLoaded := optional.Value(table.LazyLoaded)
-	rows := sync.OnceValues(func() (indexRows, error) { return pg.rows(r, query) })
+	read := query
+	if optional.Value(table.ClientSide) {
+		// The browser searches the records of a client-side table's page itself.
+		read.Search, read.SearchColumns = nil, nil
+	}
+	rows := sync.OnceValues(func() (indexRows, error) { return pg.rows(r, read) })
 	// The list's states hold its toolbar's too, which run on no record. A read-only table has no toolbar.
 	shown := []actionPlace{placeIndexHeader, placeToolbar}
 	if seen.readOnly {
@@ -99,7 +104,7 @@ func (pg *resourcePages) index(r *web.Request) *web.Response {
 	if page.Heading, err = pg.heading(r, RecordLessPageIndex); err != nil {
 		return web.Fail(err)
 	}
-	if page.LazyStates, err = pg.lazyStatesProp(r, query, table.MaxSelectableRecords); err != nil {
+	if page.LazyStates, err = pg.lazyStatesProp(r, read, table.MaxSelectableRecords); err != nil {
 		return web.Fail(err)
 	}
 	page.Records = loadedAfterPage(lazyLoaded, func(context.Context) (schema.Records, error) {
