@@ -20,6 +20,25 @@ use function Pest\Laravel\postJson;
 
 uses(NewsroomTestCase::class);
 
+/** @param bool $isOwned Whether a join table says which tenants an editor belongs to, or all of them share the staff. */
+function shareStaff(bool $isOwned): void
+{
+    if ($isOwned) {
+        app()->bind(StaffResource::class, fn () => new class extends StaffResource
+        {
+            public function isScopedToTenant(): bool
+            {
+                return true;
+            }
+
+            public function tenantOwnershipRelationship(Columns $editor): Relation
+            {
+                return $editor->publications;
+            }
+        });
+    }
+}
+
 it("lists the open tenant's records alone, whatever the query asks", function (string $slug, string $query) {
     [$forge, $anvil] = [publication('forge'), publication('anvil')];
     actingAs($editor = editor($forge, $anvil));
@@ -135,20 +154,7 @@ it("answers a list's routes under the tenant's URL alone", function (string $slu
 })->with([['articles', 'issue_id', 'issue'], ['tags', 'parent_id', 'parent']]);
 
 it("shows, counts and searches the open tenant's records alone in a list of records that several tenants reach", function (bool $isOwned) {
-    if ($isOwned) {
-        app()->bind(StaffResource::class, fn () => new class extends StaffResource
-        {
-            public function isScopedToTenant(): bool
-            {
-                return true;
-            }
-
-            public function tenantOwnershipRelationship(Columns $editor): Relation
-            {
-                return $editor->publications;
-            }
-        });
-    }
+    shareStaff($isOwned);
     [$forge, $anvil] = [publication('forge'), publication('anvil')];
     actingAs($editor = editor($forge, $anvil));
     written('articles', $forge, $editor);
@@ -160,4 +166,19 @@ it("shows, counts and searches the open tenant's records alone in a list of reco
     }
     expect(listed('/newsroom/forge/staff?search=embargoed'))->toBe([])
         ->and(listed('/newsroom/anvil/staff?search=embargoed'))->toBe([$editor->id]);
+})->with(['the staff that all share' => [false], 'the staff of a join table' => [true]]);
+
+it("sorts by the totals of the open tenant's records alone", function (bool $isOwned) {
+    shareStaff($isOwned);
+    [$forge, $anvil] = [publication('forge'), publication('anvil')];
+    [$ada, $grace] = [editor($forge, $anvil), editor($forge, $anvil)];
+    actingAs($ada);
+    foreach ([[$forge, $ada, 10], [$forge, $grace, 20], [$anvil, $ada, 90], [$anvil, $grace, 30]] as [$tenant, $editor, $position]) {
+        Article::query()->create(['issue_id' => issue($tenant, 'Spring')->id, 'author_id' => $editor->id, 'title' => 'Rust', 'position' => $position]);
+    }
+
+    foreach (['forge' => [[$grace->id, 20], [$ada->id, 10]], 'anvil' => [[$ada->id, 90], [$grace->id, 30]]] as $tenant => $totals) {
+        $rows = (array) data_get(wire(propsOf(get("/newsroom/{$tenant}/staff?sort=-articles_sum_position"), 'ResourcesIndexProps')), 'records.data');
+        expect(array_map(fn (mixed $row): array => [data_get($row, 'id'), data_get($row, 'articles_sum_position')], $rows))->toBe($totals);
+    }
 })->with(['the staff that all share' => [false], 'the staff of a join table' => [true]]);

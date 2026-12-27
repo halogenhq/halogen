@@ -68,7 +68,7 @@ impl halogen::ResourceHooks for RosterResource {
         table.columns((
             TextColumn::new(User::name),
             TextColumn::count(User::posts).sortable(),
-            TextColumn::sum(User::posts, Post::reading_time),
+            TextColumn::sum(User::posts, Post::reading_time).sortable(),
         ))
     }
 }
@@ -173,6 +173,39 @@ async fn a_writer_of_two_titles_counts_the_posts_of_the_open_one(app: Applicatio
             .equals("records.data.0.id", writer.id)
             .equals("records.data.0.posts_count", count)
             .equals("records.data.0.posts_sum_reading_time", minutes);
+    }
+    Ok(())
+}
+
+#[laravel::test(app = with_press)]
+async fn a_writer_of_two_titles_sorts_by_what_they_wrote_for_the_open_one(app: Application) -> laravel::Result<()> {
+    let (forge, anvil) = (forge().await?, anvil().await?);
+    let admin = staff(Role::Admin).await?;
+    let short = User::factory().author().create().await?;
+    let long = User::factory().author().create().await?;
+    for writer in [&short, &long] {
+        writer.publications().attach([forge.id, anvil.id]).await?;
+    }
+    for (title, writer, reading_time) in [
+        (&forge, &short, 1_000),
+        (&forge, &long, 2_000),
+        (&anvil, &short, 9_000),
+        (&anvil, &long, 3_000),
+    ] {
+        create!(Post::factory() { publication: title, user: writer, reading_time: reading_time }).await?;
+    }
+
+    for (title, first, second) in [(&forge, &long, &short), (&anvil, &short, &long)] {
+        app.halogen()
+            .panel::<Press>()
+            .tenant(title)
+            .query([("sort", "-posts_sum_reading_time")])
+            .index::<RosterResource>()
+            .acting_as(&admin)
+            .await
+            .assert_halogen()
+            .equals("records.data.0.id", first.id)
+            .equals("records.data.1.id", second.id);
     }
     Ok(())
 }

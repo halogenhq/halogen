@@ -141,7 +141,7 @@ Here, the model needs a field tagged `model:"sum=orders.total"`.
 :::
 
 :::warning
-A count or a sum includes every related record that isn't in the trash, even those the user may not view.:rust[ In a panel with tenants, it also includes related records of other tenants.]:go[ In a panel with tenants, it also includes related records of other tenants.] If the number is private, [restrict the column](columns.md#restricting-access-to-a-column).
+A count or a sum includes every related record that isn't in the trash, even those the user may not view. In a list of records that several tenants share, it includes those of the current tenant alone. If the number is private, [restrict the column](columns.md#restricting-access-to-a-column).
 :::
 
 Your team may [sort by a count or a sum](relationship-columns.md#sorting-by-a-total) once you make the column sortable.

@@ -57,7 +57,8 @@ func roster() *halogen.Resource[models.User, models.User] {
 			return form.New(form.NewTextInput(&u.Name).Required().MaxLength(255).Unique())
 		}).
 		Table(func(u *models.User) *table.Table {
-			return table.New(table.NewTextColumn(&u.Name).Searchable(), table.NewCountTextColumn(&u.Posts).Sortable())
+			return table.New(table.NewTextColumn(&u.Name).Searchable(), table.NewCountTextColumn(&u.Posts).Sortable(),
+				table.NewAvgTextColumn(&u.Posts, func(p *models.Post) **int32 { return &p.ReadingTime }).Sortable())
 		})
 }
 
@@ -124,6 +125,34 @@ func TestAWriterOfTwoTitlesCountsThePostsOfTheOpenOne(t *testing.T) {
 			if row["id"] == float64(editor.ID) && row["posts_count"] != float64(written) {
 				t.Errorf("%s counts %v posts of the editor, not %d", slug, row["posts_count"], written)
 			}
+		}
+	}
+}
+
+func TestAWriterOfTwoTitlesSortsByWhatTheyWroteForTheOpenOne(t *testing.T) {
+	client := tests.New(t, withPanel(rosterDesk()))
+	ctx := client.Context()
+	forge, anvil := title(t, ctx, "forge"), title(t, ctx, "anvil")
+	short := member(t, ctx, "Mai Tran", "mai.tran@forge.example.test", forge)
+	long := member(t, ctx, "Lan Pham", "lan.pham@forge.example.test", forge)
+	for _, writer := range []*models.User{short, long} {
+		if err := model.Attach(ctx, anvil, writer); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for i, post := range []struct {
+		title   *models.Publication
+		writer  *models.User
+		minutes int32
+	}{{forge, short, 100}, {forge, long, 200}, {anvil, short, 900}, {anvil, long, 300}} {
+		create(t, ctx, &models.Post{PublicationID: post.title.ID, UserID: post.writer.ID, Title: "A long read", Slug: "a-long-read-" + strconv.Itoa(i), ReadingTime: &post.minutes})
+	}
+	admin := tests.As(t, client, models.RoleAdmin)
+
+	for slug, want := range map[string][2]float64{"forge": {200, 100}, "anvil": {900, 300}} {
+		rows := admin.Get("/press/" + slug + "/roster?sort=-posts_avg_reading_time").AssertOK().Prop[[]map[string]any]("records.data")
+		if got := [2]any{rows[0]["posts_avg_reading_time"], rows[1]["posts_avg_reading_time"]}; got != [2]any{want[0], want[1]} {
+			t.Errorf("%s sorts by %v, not %v", slug, got, want)
 		}
 	}
 }

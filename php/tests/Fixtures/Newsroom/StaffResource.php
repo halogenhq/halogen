@@ -45,6 +45,7 @@ class StaffResource extends Resource
             TextColumn::make($editor->name),
             TextColumn::relationship($editor->articles->title)->searchable(),
             TextColumn::count($editor->articles)->sortable(),
+            TextColumn::sum($editor->articles->position)->sortable(),
         ]);
     }
 }

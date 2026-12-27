@@ -114,7 +114,7 @@ To count related records, use :rust[`TextColumn::count`]:go[`table.NewCountTextC
 Your team may [sort by the count](#sorting-by-a-total), as in this example.
 
 :::warning
-In a list, the columns of this section and the next include every related record that isn't in the trash, even those the user may not view.:rust[ In a panel with tenants, it also includes related records of other tenants.]:go[ In a panel with tenants, it also includes related records of other tenants.] If the value is private, [restrict the column](columns.md#restricting-access-to-a-column).
+In a list, the columns of this section and the next include every related record that isn't in the trash, even those the user may not view. In a list of records that several tenants share, they include the related records of the current tenant alone. If the value is private, [restrict the column](columns.md#restricting-access-to-a-column).
 :::
 
 :::go
