@@ -197,9 +197,14 @@ pub struct Table {
     #[serde(default, skip_serializing_if = "components::is_false")]
     pub read_only: bool,
     /// Whether the user may put the records in order, which the list sends to
-    /// `POST {panel}/{resource}/reorderings` as the route keys of every record in their new order.
+    /// `POST {panel}/{resource}/reorderings` as the route keys of every record in their new order. In a
+    /// `tree` it sends the one record that moved, as `key`, `parent`, null for the top, and `before`, the
+    /// sibling that it goes before, null for the last place, beside the record's `version` when the page has it.
     #[serde(default, skip_serializing_if = "components::is_false")]
     pub reorderable: bool,
+    /// Shows each record under its parent, a record of the same list, while the list is in its own order
+    /// with no search, filter or tab, as `recordParents` then tells of the page.
+    pub tree: Option<TableTree>,
     /// The board that the list offers beside its rows, which `?layout=board` shows.
     pub board: Option<Board>,
     /// The calendar that the list offers beside its rows, which `?layout=calendar` shows.
@@ -375,6 +380,16 @@ pub struct Board {
     /// related records, which the page's `boardColumns` labels.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub columns: Vec<BoardColumn>,
+}
+
+/// A table whose records nest under one another, by a column that holds the key of each record's parent.
+#[serde_with::skip_serializing_none]
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct TableTree {
+    /// The most levels that a move may make, counted from 1 for the records without a parent. Records
+    /// that are deeper already still show.
+    pub max_depth: Option<u64>,
 }
 
 /// A column of a board: a value of the board's column.

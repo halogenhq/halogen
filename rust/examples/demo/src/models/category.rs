@@ -21,7 +21,7 @@ pub struct Category {
     pub color: Option<String>,
     /// The section's icon in the website's menu, by its name.
     pub icon: Option<String>,
-    /// Where the section stands in its title's menu, from 1, as the editors order the sections.
+    /// Where the section stands in its title's menu, from 1, as the staff order the sections.
     #[default]
     pub position: i32,
     pub created_at: Timestamp,
@@ -79,8 +79,13 @@ impl CategoryPolicy {
         edits_taxonomy(user)
     }
 
+    /// The community team hears what the readers look for, and puts the website's menu in that order.
     pub fn reorder(user: &User) -> Access {
-        edits_taxonomy(user)
+        if user.role.can_moderate() {
+            Access::allow()
+        } else {
+            Access::deny(lang::get!("The editors keep the sections"))
+        }
     }
 }
 

@@ -25,6 +25,7 @@ mod tab;
 #[cfg(test)]
 mod tests;
 mod to_schema;
+pub(crate) mod tree;
 
 pub use crate::sparkline::{RelatedRows, Trended};
 pub use board::Board;

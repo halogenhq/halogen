@@ -958,12 +958,15 @@ pub trait ResourceReads<U>: Send + Sync + Sealed {
         Box::pin(async move { Ok(keys.iter().map(|_| None).collect()) })
     }
 
-    /// The record whose key is `key`, a JSON value of the model's key, in a tree whose records nest
-    /// under the one whose key their column `parent` holds: its route key and its parent's key, read
-    /// with the row locked until the write's transaction ends, so that no other save moves it while a
-    /// write checks the tree. Every record of the model counts, whatever the query scope. None when
-    /// no record has the key.
-    fn tree_node<'a>(&'a self, parent: &'a str, key: &'a Value) -> BoxFuture<'a, Option<(String, Value)>>;
+    /// Whether a record may sit under the one whose key is `above`, a JSON value of the model's key, in a
+    /// tree whose records nest under the one whose key their column `parent` holds: the record whose
+    /// route key is `record`, or for none, one that isn't created yet. It may not sit under itself or a
+    /// record of its own, nor make more levels than the `max_depth` of the table's
+    /// [`tree`](crate::table::Table::tree). Every record of the model counts, whatever the query scope,
+    /// with the rows locked until the write's transaction ends, so that no other save moves one while
+    /// a write checks the tree.
+    fn tree_takes<'a>(&'a self, parent: &'static str, record: Option<&'a str>, above: &'a Value)
+    -> BoxFuture<'a, bool>;
 }
 
 /// A resource's writes of its records.
@@ -1102,18 +1105,30 @@ pub trait ResourceWrites<U>: Send + Sync + Sealed {
         Box::pin(async { Err(laravel::abort(404)) })
     }
 
-    /// Puts the records of the user's query scope in the order of `keys`, their route keys, as a
+    /// Puts the records of the user's query scope in order from `input`, as a
     /// [`reorderable`](crate::table::Table::reorderable) table keeps it: each record whose position
     /// changes is written through the model's mass update of its position column, which runs no
     /// model hooks, and dispatches [`RecordUpdated`](crate::events::RecordUpdated), between the
     /// resource's `before_reorder` and `after_reorder`, in one transaction that locks the records.
     ///
-    /// The policy's `reorder` and the table's `read_only_for` decide first, with a `403`. Keys that are
-    /// empty, repeated, or more than the table's selection holds are a `422`, and a key that names no
-    /// record of the scope a `404`. Keys that aren't every record of the scope write nothing and are
-    /// [`Reordering::Changed`]. A resource whose table isn't reorderable is a `404`.
-    fn reorder<'a>(&'a self, user: &'a U, keys: Vec<String>) -> BoxFuture<'a, Reordering> {
-        let _ = (user, keys);
+    /// `input` holds `keys`, the route keys of every record of the scope in their new order. In a
+    /// [`tree`](crate::table::Table::tree) it holds `key`, the one record that moves, `parent`, the one
+    /// that it moves under or null, and `before`, the one there that it moves before or null. Another
+    /// parent is [`update`](Self::update)d as a cell's value is, with `related` and the `version` of
+    /// `input`, and the positions are those of the records under that parent.
+    ///
+    /// The policy's `reorder` and the table's `read_only_for` decide first, with a `403`. An `input` that
+    /// isn't so, as with keys that repeat or are more than the table's selection holds, is a `422`, and
+    /// a key that names no record of the scope a `404`. Keys that aren't every record of the scope, and
+    /// a place that the tree doesn't have, write nothing and are [`Reordering::Changed`]. A resource
+    /// whose table isn't reorderable is a `404`.
+    fn reorder<'a>(
+        &'a self,
+        user: &'a U,
+        input: Map<String, Value>,
+        related: &'a [(&'a str, &'a dyn Resource<U>)],
+    ) -> BoxFuture<'a, Reordering> {
+        let _ = (user, input, related);
         Box::pin(async { Err(laravel::abort(404)) })
     }
 }

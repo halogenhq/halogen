@@ -9,6 +9,7 @@ mod identity;
 mod parts;
 mod policy;
 mod reads;
+mod reorder;
 mod schema;
 mod scopes;
 mod typed;
@@ -80,6 +81,7 @@ impl<'a, U: PanelUser> DeclaredResource<'a, U> {
         problems.extend(infolist_problems(&parts));
         problems.extend(page_problems(&parts));
         problems.extend(delete_problem(&parts));
+        problems.extend(move_problem(&parts));
         parts.problems.extend(problems);
         Self {
             parts: Arc::new(parts),
@@ -425,6 +427,25 @@ fn page_problems<U: Send + Sync + 'static>(parts: &ResourceParts<U>) -> Vec<Stri
         )
     })
     .collect()
+}
+
+// A move in the table's tree saves the parent as the edit page's field does, with its rules and its lock.
+fn move_problem<U>(parts: &ResourceParts<U>) -> Option<String> {
+    let tree = parts.table.shown_tree().filter(|_| parts.table.is_reorderable())?;
+    let writes_parent = parts.form.fields().any(|field| {
+        field.name() == tree.parent
+            && field
+                .relationship()
+                .is_some_and(|options| options.parent().is_some() && options.is_ignoring_record())
+    });
+    (!writes_parent).then(|| {
+        format!(
+            "the resource `{}`: its table's `tree(..)` writes `{}` through the form's field of the same column, which \
+             the form doesn't have: add a `Select::tree(..)` with `ignore_record()`, or drop `reorderable(..)` for a \
+             tree to read",
+            parts.labels.slug, tree.parent
+        )
+    })
 }
 
 // `POST {resource}/{record}/actions/delete` names no button, so it can't tell two writes apart. The macro gives a
