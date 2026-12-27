@@ -372,6 +372,12 @@
                         },
                         "$etc": true
                     }
+                },
+                "rust": {
+                    "replace": {
+                        "/json/result/_meta": "$absent"
+                    },
+                    "note": "Rust's SDK names the server in the answer to `server/discover` alone, so a refusal has no `_meta`."
                 }
             }
         },

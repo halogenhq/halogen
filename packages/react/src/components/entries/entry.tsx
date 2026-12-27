@@ -133,20 +133,15 @@ export function EntryView({
         );
     }
     return (
-        // An inline label keeps its column, which the registry's horizontal field would grow, level with the value's
-        // first line.
-        <Field
-            role="group"
-            aria-labelledby={labelId}
-            orientation={inlineLabel ? 'horizontal' : 'vertical'}
-            className={inlineLabel ? 'items-start' : 'gap-1'}
-        >
+        // An inline label sits beside the value once their grid is `sm` wide, as one of a form does. It keeps its column,
+        // level with the value's first line.
+        <Field role="group" aria-labelledby={labelId} className={cn('gap-1', inlineLabel && '@sm:flex-row @sm:gap-2')}>
             <FieldTitle
                 id={labelId}
                 className={cn(
                     ENTRY_LABEL,
                     hiddenLabel && 'sr-only',
-                    inlineLabel && 'w-1/3 max-w-32 flex-none! pt-0.5 sm:max-w-40',
+                    inlineLabel && '@sm:w-1/3! @sm:max-w-40 @sm:flex-none @sm:pt-0.5',
                 )}
             >
                 {label}
