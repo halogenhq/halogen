@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Halogen\MediaLibrary;
 
+use Halogen\CurrentPanel;
 use Halogen\Eloquent\Column;
 use Halogen\Entries\CustomEntry;
 use Halogen\Files\FileVisibility;
@@ -12,15 +13,20 @@ use Halogen\Form\RuleKind;
 use Halogen\RelatedValues\Change;
 use Halogen\RelatedValues\Check;
 use Halogen\RelatedValues\FileRules;
+use Halogen\RelatedValues\Option;
 use Halogen\RelatedValues\RelatedValue;
 use Halogen\RelatedValues\Save;
+use Halogen\RelatedValues\SearchesOptions;
 use Halogen\Table\CustomColumn;
 use Illuminate\Contracts\JsonSchema\JsonSchema;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\Relation;
 use Illuminate\JsonSchema\Types\Type;
 use Illuminate\Support\Collection as Records;
+use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Number;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use LogicException;
@@ -28,6 +34,7 @@ use Spatie\MediaLibrary\HasMedia;
 use Spatie\MediaLibrary\MediaCollections\Exceptions\FileIsTooBig;
 use Spatie\MediaLibrary\MediaCollections\Exceptions\FileNameNotAllowed;
 use Spatie\MediaLibrary\MediaCollections\Exceptions\FileUnacceptableForCollection;
+use Spatie\MediaLibrary\MediaCollections\FileAdder;
 use Spatie\MediaLibrary\MediaCollections\MediaCollection as Definition;
 use Spatie\MediaLibrary\MediaCollections\Models\Media;
 use Throwable;
@@ -41,8 +48,10 @@ use Throwable;
  *
  * @extends RelatedValue<Model, array<array<string, mixed>>>
  */
-final class MediaCollection extends RelatedValue
+final class MediaCollection extends RelatedValue implements SearchesOptions
 {
+    private const int MOST_FOUND = 50;
+
     private ?string $preview = null;
 
     private ?int $maxFiles = null;
@@ -54,6 +63,8 @@ final class MediaCollection extends RelatedValue
     private bool $isReorderable = false;
 
     private bool $hasImageEditor = false;
+
+    private bool $offersExisting = false;
 
     /** @var class-string|null The model of the field's record. */
     private ?string $owner = null;
@@ -113,6 +124,17 @@ final class MediaCollection extends RelatedValue
     }
 
     /**
+     * Lets the user choose among the files of every record, and copies the chosen ones to this one. Only those whom the policy
+     * of Spatie's `Media` lets open the Media page may.
+     */
+    public function existingMedia(): self
+    {
+        $this->offersExisting = true;
+
+        return $this;
+    }
+
+    /**
      * The field that uploads, orders, renames, crops and deletes the media.
      *
      * @param  Column<Model, mixed>  $column  An `input()`, since no column of the record holds them.
@@ -166,15 +188,20 @@ final class MediaCollection extends RelatedValue
     public function check(?Model $record, mixed $value, Check $check): void
     {
         $held = $record === null ? new Records : $this->of($record);
+        $items = array_map(MediaItem::from(...), array_values($value));
+        $sources = $this->sources($items);
         $kept = [];
+        $chosen = [];
         $refused = [];
-        foreach (array_map(MediaItem::from(...), array_values($value)) as $at => $item) {
+        foreach ($items as $at => $item) {
             $refusal = $item->problem() ?? match (true) {
                 $item->upload !== null => $check->upload($item->upload) === null ? __('The file\'s upload is gone. Upload it again.') : null,
+                $item->existing !== null => in_array($item->existing, $chosen, true) ? __('The file is chosen twice.') : $this->refusal($sources->get($item->existing)),
                 ! $held->has((string) $item->uuid) || in_array($item->uuid, $kept, true) => __('The media isn\'t one of this record\'s collection.'),
                 default => null,
             };
             $kept[] = $item->uuid;
+            $chosen[] = $item->existing;
             if ($refusal !== null) {
                 $refused["{$check->field}.{$at}"] = $refusal;
             }
@@ -195,14 +222,16 @@ final class MediaCollection extends RelatedValue
                 throw ValidationException::withMessages(["{$save->field}.{$at}" => __('The media isn\'t one of this record\'s collection.')]);
             }
         }
+        // Before the deletions, since a chosen file may be one that this save takes out of the collection.
+        $sources = $this->sources($items);
         $isChanged = false;
         // Before the new files, which Spatie's own limit of the collection counts beside these.
         foreach ($held->except(array_filter(array_column($items, 'uuid'))) as $media) {
             $isChanged = Files::delete($media) || $isChanged;
         }
         foreach ($items as $at => $item) {
-            if ($item->upload !== null) {
-                $this->add($record, $item, $at, $save);
+            if ($item->uuid === null) {
+                $item->upload === null ? $this->copy($record, $sources->get((string) $item->existing), $item, $at, $save) : $this->add($record, $item, $at, $save);
                 $isChanged = true;
 
                 continue;
@@ -225,7 +254,7 @@ final class MediaCollection extends RelatedValue
     public function replicate(Model $source, Model $copy, Save $save): void
     {
         foreach ($this->of($source) as $media) {
-            $this->undoing($copy, $save, fn (string $uuid): Media => $media->copy(self::owner($copy), $this->name, $media->disk, fileAdderCallback: fn ($file) => $file->withProperties(['uuid' => $uuid])));
+            $this->removing($save, fn (string $uuid): Media => $media->copy(self::owner($copy), $this->name, $media->disk, fileAdderCallback: fn ($file) => $file->withProperties(['uuid' => $uuid])));
         }
     }
 
@@ -240,6 +269,7 @@ final class MediaCollection extends RelatedValue
         return $schema->array()->items($schema->object([
             'uuid' => $schema->string()->description('A media that the collection keeps. One that a write leaves out is deleted.'),
             'upload' => $schema->string()->description('The token of a file that the panel\'s form uploaded.'),
+            ...($this->offersExisting ? ['existing' => $schema->string()->description('The UUID of a media of any record, whose file is copied.')] : []),
             'name' => $schema->string()->required(),
             'fileName' => $schema->string(),
             'mimeType' => $schema->string(),
@@ -260,21 +290,148 @@ final class MediaCollection extends RelatedValue
             "keeps media of {$this->owner}, which has none. Implement Spatie's HasMedia, with its InteractsWithMedia trait." => ! is_a($this->owner, HasMedia::class, true),
             "keeps the media collection [{$this->name}], which {$this->owner} doesn't add in registerMediaCollections()." => is_a($this->owner, HasMedia::class, true) && $this->definition() === null,
             'has maxFiles() below one.' => $this->maxFiles !== null && $this->maxFiles < 1,
+            'has existingMedia() in a panel with tenants, and Spatie\'s table says of no media whose it is, so the field offers every tenant\'s. Call acrossTenants() of the MediaLibrary plugin where whoever may see the media may see them all.' => $this->offersExisting && self::plugin()?->sharesMedia() === false,
         ]));
+    }
+
+    public function abilities(): array
+    {
+        return $this->offersExisting ? [['viewAny', Files::model()], ['view', Files::model()]] : [];
+    }
+
+    public function search(string $search): array
+    {
+        $like = '%'.strtr(Str::lower($search), ['!' => '!!', '%' => '!%', '_' => '!_']).'%';
+
+        return $this->options(fn (Builder $media) => $media->whereRaw("(lower(name) like ? escape '!' or lower(file_name) like ? escape '!')", [$like, $like]));
+    }
+
+    public function labels(array $values): array
+    {
+        return $this->options(fn (Builder $media) => $media->whereIn('uuid', array_filter(array_map(strtolower(...), $values), Str::isUuid(...))));
+    }
+
+    /**
+     * The newest of the files that the collection takes, and that the user may copy.
+     *
+     * @param  callable(Builder<Media>): mixed  $narrow
+     * @return list<Option>
+     */
+    private function options(callable $narrow): array
+    {
+        if (! $this->mayChoose()) {
+            return [];
+        }
+        $types = $this->types();
+        $found = Files::model()::query()->whereNotNull('uuid')
+            ->when($types !== [], fn (Builder $media): Builder => $media->whereIn('mime_type', $types))
+            ->when($this->maxSize !== null, fn (Builder $media): Builder => $media->where('size', '<=', $this->maxSize * 1024));
+        $narrow($found);
+        // Not the field's own visibility, since these are the files of other collections.
+        $links = new Links;
+
+        return array_values($found->latest((new (Files::model()))->getKeyName())->limit(self::MOST_FOUND)->get()
+            ->filter(fn (Media $media): bool => CurrentPanel::allows('view', $media))
+            ->map(function (Media $media) use ($links): Option {
+                $option = Option::make($media->uuid, $media->name)->description($media->file_name.', '.self::size($media->size));
+                $preview = $links->preview($media, $this->preview);
+
+                return $preview === null ? $option : $option->image($preview);
+            })->all());
+    }
+
+    /** Whether the user may choose among the files of every record, as on the Media page. */
+    private function mayChoose(): bool
+    {
+        return $this->offersExisting && self::plugin()?->sharesMedia() === true && CurrentPanel::allows('viewAny', Files::model());
+    }
+
+    /**
+     * The media that the items copy, by their UUIDs, of those that the user may.
+     *
+     * @param  list<MediaItem>  $items
+     * @return Records<string, Media>
+     */
+    private function sources(array $items): Records
+    {
+        $uuids = array_values(array_filter(array_column($items, 'existing'), Str::isUuid(...)));
+        if ($uuids === [] || ! $this->mayChoose()) {
+            return new Records;
+        }
+
+        return Files::model()::query()->whereIn('uuid', $uuids)->get()->toBase()
+            ->filter(fn (Media $media): bool => CurrentPanel::allows('view', $media))
+            ->keyBy(fn (Media $media): string => strtolower($media->uuid));
+    }
+
+    private function refusal(?Media $source): ?string
+    {
+        $types = $this->types();
+
+        return match (true) {
+            $source === null => trans()->string('The file is gone, or isn\'t one that you may choose.'),
+            $types !== [] && ! in_array($source->mime_type, $types, true) => trans()->string('The collection doesn\'t take this type of file.'),
+            $this->maxSize !== null && $source->size > $this->maxSize * 1024 => trans()->string('The file is larger than the media library takes.'),
+            default => null,
+        };
+    }
+
+    // In 1,024s, as `maxSize()` counts, and as the field shows an upload's.
+    private static function size(int $bytes): string
+    {
+        $units = ['B', 'kB', 'MB', 'GB'];
+        $unit = $bytes < 1024 ? 0 : min(intdiv((int) floor(log($bytes, 2)), 10), 3);
+
+        return Number::format($bytes / 1024 ** $unit, maxPrecision: $unit < 2 ? 0 : 1, locale: app()->getLocale()).' '.$units[$unit];
+    }
+
+    private static function plugin(): ?MediaLibrary
+    {
+        return app()->bound(MediaLibrary::class) ? app(MediaLibrary::class) : null;
     }
 
     private function add(Model $record, MediaItem $item, int $at, Save $save): void
     {
         $upload = $save->upload((string) $item->upload);
         $file = $upload->file();
-        try {
-            $this->undoing($record, $save, fn (string $uuid): Media => self::owner($record)->addMedia($file->getPathname())->preservingOriginal()
+        $this->adding($at, $save, fn (string $uuid): Media => self::owner($record)->addMedia($file->getPathname())->preservingOriginal()
+            ->usingName($item->name)
+            ->usingFileName(Files::nameOf($upload->name, $file->getMimeType()))
+            ->setOrder($at + 1)
+            ->withManipulations(Crop::into([], $item->crop))
+            ->withProperties(['uuid' => $uuid])
+            ->toMediaCollection($this->name));
+    }
+
+    /** Copies the file with its custom properties. Its conversions are this collection's, so they are made again. */
+    private function copy(Model $record, ?Media $source, MediaItem $item, int $at, Save $save): void
+    {
+        $refusal = $this->refusal($source);
+        // Another request may have deleted it since the check, and Spatie would copy a file that is gone as an empty one.
+        if ($source === null || $refusal !== null || ! Storage::disk($source->disk)->exists($source->getPathRelativeToRoot())) {
+            throw ValidationException::withMessages(["{$save->field}.{$at}" => $refusal ?? __('The file is gone, or isn\'t one that you may choose.')]);
+        }
+        $this->adding($at, $save, fn (string $uuid): Media => $source->copy(
+            self::owner($record),
+            $this->name,
+            fileName: Files::nameOf($source->file_name, $source->mime_type),
+            fileAdderCallback: fn (FileAdder $file): FileAdder => $file
                 ->usingName($item->name)
-                ->usingFileName(Files::nameOf($upload->name, $file))
                 ->setOrder($at + 1)
-                ->withManipulations(Crop::into([], $item->crop))
-                ->withProperties(['uuid' => $uuid])
-                ->toMediaCollection($this->name));
+                ->withManipulations($item->crop === null ? $source->manipulations : Crop::into($source->manipulations, $item->crop))
+                ->withProperties(['uuid' => $uuid]),
+        ));
+    }
+
+    /**
+     * Adds the item at the place, whose files go where the save fails. What the collection refuses of it is the field's error.
+     *
+     * @param  callable(string): Media  $add
+     */
+    private function adding(int $at, Save $save, callable $add): void
+    {
+        try {
+            $this->removing($save, $add);
         } catch (FileUnacceptableForCollection|FileIsTooBig|FileNameNotAllowed $refusal) {
             throw ValidationException::withMessages(["{$save->field}.{$at}" => match ($refusal::class) {
                 FileIsTooBig::class => __('The file is larger than the media library takes.'),
@@ -289,7 +446,7 @@ final class MediaCollection extends RelatedValue
      *
      * @param  callable(string): Media  $add
      */
-    private function undoing(Model $record, Save $save, callable $add): void
+    private function removing(Save $save, callable $add): void
     {
         $uuid = (string) Str::uuid();
         try {
@@ -378,6 +535,7 @@ final class MediaCollection extends RelatedValue
             'preview' => $this->preview,
             'reorderable' => $this->isReorderable,
             'editable' => $this->hasImageEditor && $isOfImages,
+            'existing' => $this->mayChoose(),
             'labels' => [
                 'drop' => $limit === 1 ? __('Drop a file here, or choose one.') : __('Drop files here, or choose them.'),
                 'maxSize' => __('Up to :size each.'),
@@ -405,6 +563,15 @@ final class MediaCollection extends RelatedValue
                 'uploaded' => __(':name uploaded.'),
                 'removed' => __(':name removed.'),
                 'moved' => __(':name moved to place :position of :count.'),
+                'existing' => $limit === 1 ? __('Choose an existing file') : __('Choose existing files'),
+                'existingSearch' => __('Search by name'),
+                'existingFound' => __('Files found: :count'),
+                'existingNone' => __('No files match.'),
+                'existingFailed' => __('The files couldn\'t be loaded.'),
+                'existingChosen' => __('Chosen: :count'),
+                'existingAdd' => __('Add'),
+                'existingCancel' => __('Cancel'),
+                'existingAdded' => __(':name added.'),
             ],
         ];
     }

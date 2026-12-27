@@ -3,13 +3,15 @@ import { HALOGEN_CHANGE, type HalogenFieldElement } from '@halogenhq/core';
 import { fireEvent, screen, waitFor, within } from '@testing-library/dom';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { MediaUploadProps, MediaUploadValue } from '../resources/js/halogen/media-upload.schema';
-import { photos, programme, stage, uploadField } from './fixtures';
+import axe from 'axe-core';
+import { hall, logo, photos, programme, stage, uploadField } from './fixtures';
 
 type Upload = (
     file: File,
     options?: { signal?: AbortSignal; onProgress?: (progress: number) => void },
 ) => Promise<string>;
 type Field = HalogenFieldElement<MediaUploadProps, MediaUploadValue> & { upload: Upload };
+type Options = Field['options'];
 
 let changes: MediaUploadValue[];
 
@@ -39,12 +41,18 @@ function mount({
     value = photos,
     props = {},
     upload = vi.fn<Upload>(() => Promise.resolve('token-1')),
-}: { value?: MediaUploadValue | null; props?: Partial<MediaUploadProps>; upload?: Upload } = {}) {
+    options = { search: () => Promise.resolve([]), labels: () => Promise.resolve([]) },
+}: {
+    value?: MediaUploadValue | null;
+    props?: Partial<MediaUploadProps>;
+    upload?: Upload;
+    options?: Options;
+} = {}) {
     const label = document.body.appendChild(document.createElement('label'));
     label.htmlFor = 'photos';
     label.textContent = 'Photos';
     const field = document.createElement('media-library-upload') as Field;
-    Object.assign(field, { ...uploadField(props), value, upload, controlId: 'photos', disabled: false });
+    Object.assign(field, { ...uploadField(props), value, upload, options, controlId: 'photos', disabled: false });
     document.body.append(field);
     return { field, upload, picker: screen.getByLabelText<HTMLInputElement>('Photos') };
 }
@@ -67,9 +75,7 @@ describe('MediaUpload', () => {
 
         choose(picker, photo());
 
-        await waitFor(() =>
-            expect(changes.at(-1)).toEqual([stage, programme, { upload: 'token-1', name: 'crowd' }]),
-        );
+        await waitFor(() => expect(changes.at(-1)).toEqual([stage, programme, { upload: 'token-1', name: 'crowd' }]));
         expect(upload).toHaveBeenCalledWith(expect.any(File), {
             signal: expect.any(AbortSignal),
             onProgress: expect.any(Function),
@@ -368,3 +374,134 @@ function loadImage(editor: HTMLElement, width: number, height: number) {
     Object.defineProperties(image, { naturalWidth: { value: width }, naturalHeight: { value: height } });
     fireEvent.load(image);
 }
+
+describe('the window of existing files', () => {
+    const search = vi.fn<Options['search']>();
+    const labels = vi.fn<Options['labels']>();
+    const options = { search, labels };
+
+    beforeEach(() => {
+        search.mockReset().mockResolvedValue([hall, logo]);
+        labels.mockReset().mockResolvedValue([]);
+        // jsdom opens no modal dialog.
+        HTMLDialogElement.prototype.showModal ??= function (this: HTMLDialogElement) {
+            this.open = true;
+        };
+        HTMLDialogElement.prototype.close ??= function (this: HTMLDialogElement) {
+            this.open = false;
+            this.dispatchEvent(new Event('close'));
+        };
+    });
+
+    async function open(name = 'Choose existing files') {
+        fireEvent.click(screen.getByRole('button', { name }));
+        const dialog = await screen.findByRole('dialog', { name });
+        await waitFor(() => expect(dialog.querySelector('fieldset')?.hasAttribute('aria-busy')).toBe(false));
+        return within(dialog);
+    }
+
+    it('adds the chosen files, whose copies a save makes', async () => {
+        mount({ props: { existing: true }, options });
+        const dialog = await open();
+        expect(dialog.getByRole('status').textContent).toBe('Files found: 2');
+        expect(dialog.getByRole<HTMLButtonElement>('button', { name: 'Add' }).disabled).toBe(true);
+
+        fireEvent.click(dialog.getByRole('checkbox', { name: 'Venue hall hall.jpg, 1.2 MB' }));
+        fireEvent.click(dialog.getByRole('checkbox', { name: 'Logo logo.pdf, 24 kB' }));
+        expect(dialog.getByRole('status').textContent).toBe('Files found: 2 · Chosen: 2');
+        fireEvent.click(dialog.getByRole('button', { name: 'Add' }));
+
+        expect(screen.queryByRole('dialog')).toBeNull();
+        expect(changes).toEqual([
+            [stage, programme, { existing: hall.value, name: 'Venue hall' }, { existing: logo.value, name: 'Logo' }],
+        ]);
+        expect(screen.getByRole('status').textContent).toBe('Venue hall added. Logo added.');
+        const item = screen.getByRole('textbox', { name: 'Name of Venue hall' }).closest('li')!;
+        expect(item.querySelector('img')?.src).toBe(hall.image);
+        expect(item.textContent).toContain('hall.jpg, 1.2 MB');
+    });
+
+    it('searches as the user types, and keeps what they chose', async () => {
+        mount({ props: { existing: true }, options });
+        const dialog = await open();
+        fireEvent.click(dialog.getByRole('checkbox', { name: /^Venue hall/ }));
+        search.mockResolvedValue([logo]);
+        fireEvent.input(dialog.getByRole('textbox', { name: 'Search by name' }), {
+            target: { value: ' lo ' },
+        });
+        await waitFor(() => expect(dialog.queryByRole('checkbox', { name: /^Venue hall/ })).toBeNull());
+        expect(search.mock.calls).toEqual([[''], ['lo']]);
+        expect(dialog.getByRole('status').textContent).toBe('Files found: 1 · Chosen: 1');
+
+        fireEvent.click(dialog.getByRole('button', { name: 'Add' }));
+        expect(changes.at(-1)).toEqual([stage, programme, { existing: hall.value, name: 'Venue hall' }]);
+    });
+
+    it('says that none match, and that a search failed', async () => {
+        mount({ props: { existing: true }, options });
+        const dialog = await open();
+        search.mockResolvedValue([]);
+        const input = dialog.getByRole('textbox', { name: 'Search by name' });
+        fireEvent.input(input, { target: { value: 'x' } });
+        await dialog.findByText('No files match.');
+        search.mockRejectedValue(new Error('500'));
+        fireEvent.input(input, { target: { value: 'xy' } });
+        await waitFor(() => expect(dialog.getAllByText("The files couldn't be loaded.")).toHaveLength(2));
+    });
+
+    it('adds no more than the collection holds', async () => {
+        mount({ props: { existing: true, maxFiles: 3 }, options });
+        const dialog = await open();
+        const add = dialog.getByRole<HTMLButtonElement>('button', { name: 'Add' });
+        fireEvent.click(dialog.getByRole('checkbox', { name: /^Venue hall/ }));
+        expect(add.disabled).toBe(false);
+        fireEvent.click(dialog.getByRole('checkbox', { name: /^Logo/ }));
+        expect(add.disabled).toBe(true);
+        expect(dialog.getByRole('status').textContent).toBe('The collection holds no more files.');
+    });
+
+    it('takes one file in place of the one of a single file collection', async () => {
+        mount({ value: [stage], props: { existing: true, maxFiles: 1 }, options });
+        const dialog = await open();
+        fireEvent.click(dialog.getByRole('radio', { name: /^Venue hall/ }));
+        fireEvent.click(dialog.getByRole('radio', { name: /^Logo/ }));
+        fireEvent.click(dialog.getByRole('button', { name: 'Add' }));
+        expect(changes).toEqual([[{ existing: logo.value, name: 'Logo' }]]);
+    });
+
+    it('offers no file that the collection holds already', async () => {
+        mount({
+            value: [{ existing: hall.value, name: 'The hall' }],
+            props: { existing: true },
+            options: { search, labels: () => Promise.resolve([hall]) },
+        });
+        const dialog = await open();
+        expect(dialog.getAllByRole('checkbox')).toHaveLength(1);
+        expect(screen.getByText('hall.jpg, 1.2 MB')).toBeTruthy();
+    });
+
+    it("leaves the form its Enter, and the panel's dialog its Escape", async () => {
+        const keys = vi.fn();
+        mount({ props: { existing: true }, options });
+        document.addEventListener('keydown', keys);
+        const dialog = await open();
+        expect(fireEvent.keyDown(dialog.getByRole('textbox'), { key: 'Enter' })).toBe(false);
+        fireEvent.keyDown(dialog.getByRole('textbox'), { key: 'Escape' });
+        document.removeEventListener('keydown', keys);
+        expect(keys).not.toHaveBeenCalled();
+    });
+
+    it('is accessible', async () => {
+        mount({ props: { existing: true }, options });
+        await open();
+        const { violations } = await axe.run(document.body, {
+            rules: { 'color-contrast': { enabled: false }, region: { enabled: false } },
+        });
+        expect(violations).toEqual([]);
+    });
+
+    it('is there for those who may choose alone', () => {
+        mount({ options });
+        expect(screen.queryByRole('button', { name: 'Choose existing files' })).toBeNull();
+    });
+});

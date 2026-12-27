@@ -15,7 +15,7 @@ final class MediaPolicy
 
     public function view(Member $user, Media $media): bool
     {
-        return in_array($user->name, ['Ada', 'Chi'], true);
+        return in_array($user->name, ['Ada', 'Chi'], true) && ! str_starts_with($media->name, 'Sealed');
     }
 
     public function update(Member $user, Media $media): bool

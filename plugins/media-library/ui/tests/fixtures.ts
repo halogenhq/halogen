@@ -28,6 +28,15 @@ export const labels: MediaUploadProps['labels'] = {
     uploaded: ':name uploaded.',
     removed: ':name removed.',
     moved: ':name moved to place :position of :count.',
+    existing: 'Choose existing files',
+    existingSearch: 'Search by name',
+    existingFound: 'Files found: :count',
+    existingNone: 'No files match.',
+    existingFailed: "The files couldn't be loaded.",
+    existingChosen: 'Chosen: :count',
+    existingAdd: 'Add',
+    existingCancel: 'Cancel',
+    existingAdded: ':name added.',
 };
 
 export const stage = {
@@ -47,6 +56,19 @@ export const programme = {
     mimeType: 'application/pdf',
     size: 120000,
     url: null,
+};
+
+export const hall = {
+    value: '5f0e6c2a-1c55-4a0e-9d1b-6f7e0d3b8c33',
+    label: 'Venue hall',
+    description: 'hall.jpg, 1.2 MB',
+    image: 'https://media.example.com/hall-thumb.jpg',
+};
+
+export const logo = {
+    value: '7a1d2b9c-3e44-4f7b-8c2d-1a9b8e7f6d44',
+    label: 'Logo',
+    description: 'logo.pdf, 24 kB',
 };
 
 export const photos: MediaUploadValue = [stage, programme];
@@ -69,6 +91,7 @@ export function uploadField(props: Partial<MediaUploadProps> = {}) {
             preview: null,
             reorderable: true,
             editable: true,
+            existing: false,
             labels,
             ...props,
         },
