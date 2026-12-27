@@ -43,6 +43,7 @@ func (r *Resource[M, U]) FormWithExtra[I any, F FormSchema](build func(p *M, in 
 		probe.AllowStepHooks()
 		probe.AllowChildren()
 		probe.AllowRelated()
+		probe.AllowSaveButtons()
 		beside, in := bind.NewProbe[I]()
 		probe.WithExtra(beside)
 		return build(p, in).BindForm(probe)

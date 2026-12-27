@@ -133,9 +133,15 @@ func merged(patch, over schema.FormStatePatch) schema.FormStatePatch {
 
 // Keeps what the user may see and change of patch, and adds the drawings of the icons that it names.
 func (r reach) patch(patch schema.FormStatePatch) schema.FormStatePatch {
-	maps.DeleteFunc(patch.State, func(name string, _ jsontext.Value) bool { return !r.isSettable(name) })
-	r.access.Hide(patch.State)
-	maps.DeleteFunc(patch.Fields, func(name string, _ schema.FieldPatch) bool { return !r.isShown(name) })
+	maps.DeleteFunc(patch.State, func(path string, _ jsontext.Value) bool { return !r.isSettable(path) })
+	for path, value := range patch.State {
+		// An item's own list is set whole as the form's are.
+		of, name := r.holding(path)
+		set := map[string]jsontext.Value{name: value}
+		of.access.Hide(set)
+		patch.State[path] = set[name]
+	}
+	maps.DeleteFunc(patch.Fields, func(path string, _ schema.FieldPatch) bool { return !r.isShown(path) })
 	// An empty map would tell that the hook changed what the user may not see.
 	if len(patch.State) == 0 {
 		patch.State = nil
@@ -225,9 +231,39 @@ type reach struct {
 	operation schema.Operation
 }
 
-func (r reach) isShown(column string) bool {
-	return !r.access.IsHidden(column) && slices.ContainsFunc(r.inputs, func(input bind.Input) bool {
-		return input.Field.Column == column && !slices.Contains(input.HiddenOn, r.operation)
+// The items that hold the field at path, as items.1.price, if a repeater's do.
+func (r reach) items(path string) (list string, items reach, name string, nested bool) {
+	list, rest, nested := strings.Cut(path, ".")
+	if !nested {
+		return "", r, path, false
+	}
+	at := slices.IndexFunc(r.inputs, func(input bind.Input) bool {
+		return input.Field.Column == list && input.Items != nil && !input.Items.One && !input.Items.Blocks
+	})
+	if at < 0 {
+		return "", r, path, false
+	}
+	_, name, _ = strings.Cut(rest, ".")
+
+	return list, reach{inputs: r.inputs[at].Items.Kinds[0].Inputs, access: r.access.Items(list, ""), operation: r.operation}, name, true
+}
+
+// The reach of the innermost items that hold the field at path, or the form's own, with the field's name there.
+func (r reach) holding(path string) (reach, string) {
+	if _, items, name, nested := r.items(path); nested {
+		return items.holding(name)
+	}
+
+	return r, path
+}
+
+func (r reach) isShown(path string) bool {
+	if list, items, name, nested := r.items(path); nested {
+		return r.isShown(list) && items.isShown(name)
+	}
+
+	return !r.access.IsHidden(path) && slices.ContainsFunc(r.inputs, func(input bind.Input) bool {
+		return input.Field.Column == path && !slices.Contains(input.HiddenOn, r.operation)
 	})
 }
 
@@ -238,9 +274,13 @@ func (r reach) isWritable(column string) bool {
 }
 
 // A read-only field shows what a hook sets, though no save writes it.
-func (r reach) isSettable(column string) bool {
-	return r.isWritable(column) || r.isShown(column) && !r.access.IsLocked(column) && slices.ContainsFunc(r.inputs, func(input bind.Input) bool {
-		return input.Field.Column == column && slices.Contains(input.ReadOnlyOn, r.operation)
+func (r reach) isSettable(path string) bool {
+	if list, items, name, nested := r.items(path); nested {
+		return r.isSettable(list) && items.isSettable(name)
+	}
+
+	return r.isWritable(path) || r.isShown(path) && !r.access.IsLocked(path) && slices.ContainsFunc(r.inputs, func(input bind.Input) bool {
+		return input.Field.Column == path && slices.Contains(input.ReadOnlyOn, r.operation)
 	})
 }
 

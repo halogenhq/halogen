@@ -208,7 +208,7 @@ func (a *fieldActions) props(component *schema.Component) (func(ctx context.Cont
 
 // A form action and a live field's AfterStateUpdated run on the state.
 func runState(ctx context.Context, probe *bind.Probe, operation schema.Operation, values map[string]jsontext.Value, hook func(ctx context.Context, state *State) error) (schema.FormStatePatch, error) {
-	state := &State{operation: operation, values: values, probe: probe}
+	state := newState(operation, probe, values)
 	if err := hook(ctx, state); err != nil {
 		return schema.FormStatePatch{}, err
 	}

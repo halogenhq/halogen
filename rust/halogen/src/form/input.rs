@@ -1,4 +1,4 @@
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, HashSet};
 use std::net::{IpAddr, Ipv4Addr, Ipv6Addr};
 
 use laravel::db::Json;
@@ -766,6 +766,9 @@ impl FormInput {
     /// input holds. An edit of a record over which the form's
     /// [`disabled_when`](crate::form::Form::disabled_when) holds writes no field.
     ///
+    /// A write that a [`SaveButton`](crate::form::SaveButton) sends has the button's values in place of
+    /// its own. An unknown button is a `404`, and one that the page doesn't offer `user` a `403`.
+    ///
     /// Each valid value then goes through its field's `mutate_dehydrated_state`, and on a Precognition
     /// request only those of the fields it validates. The values of the
     /// resource's extra inputs are kept apart, for [`take_input`](Self::take_input).
@@ -788,8 +791,13 @@ impl FormInput {
         let Write {
             values: mut input,
             check,
+            button,
             ..
         } = write;
+        let button = match &button {
+            Some(name) => Some(form.save_button(name).ok_or_else(|| laravel::abort(404))?),
+            None => None,
+        };
         if operation == Operation::Edit {
             form.fill_translations(&mut input, record);
         }
@@ -802,8 +810,13 @@ impl FormInput {
             (Some(stored), Some(passwords)) => passwords.keep(&mut input, stored, &access, &wording),
             _ => InvalidInput::new(),
         };
-        let confirms = check.is_none() && form.requires_confirmation(operation, &input, record, &access);
-        let (states, mut input) = form.resolve(operation, input, record, &access, &imported, &wording)?;
+        let open = match button {
+            Some(button) => form.press(button, operation, &mut input, record, &access, &wording)?,
+            None => HashSet::new(),
+        };
+        let confirms = check.is_none() && form.requires_confirmation(operation, &input, record, &access, &open);
+        let (states, mut input) =
+            form.resolve_with_open(operation, input, record, &access, &imported, &open, &wording)?;
         let rules = form
             .fields()
             .filter(|field| {

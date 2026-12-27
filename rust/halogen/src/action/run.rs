@@ -1,4 +1,5 @@
 use std::any::TypeId;
+use std::collections::HashSet;
 use std::marker::PhantomData;
 use std::sync::Arc;
 
@@ -18,7 +19,8 @@ use crate::events::{ActionRan, BulkActionRan, PageActionRan, PanelActionRan, Res
 use crate::form::input::{check_relationships, stop_precognition_after_step};
 use crate::form::options::{form_option_labels, related_models, related_resources};
 use crate::form::{
-    Field, FieldAccess, FormSpec, ItemKeys, Operation, StoredFiles, UploadTarget, has_uploads, store_files,
+    Field, FieldAccess, FormSpec, ItemKeys, Operation, StoredFiles, UploadTarget, has_uploads, save_buttons_problem,
+    store_files,
 };
 use crate::http::precognition::Precognition;
 use crate::macro_support::{dispatch_write, hooked, written_by};
@@ -162,6 +164,9 @@ pub(crate) fn check_modal(name: &str, form: Option<&FormSpec>) {
     if let Some(problem) = super::form_action::form_actions_problem(form, &format!("the action `{name}`'s modal")) {
         panic!("{problem}");
     }
+    if let Some(problem) = save_buttons_problem(form, &format!("the action `{name}`'s modal")) {
+        panic!("{problem}");
+    }
     if let Some(field) = form.fields().find(|field| field.is_unique() && !field.has_unique_in()) {
         panic!(
             "the action `{name}` can't check that `{}` is unique: an action's input has no table, so name the column \
@@ -258,7 +263,8 @@ pub(crate) async fn validated<U: Send + Sync + 'static>(
     };
     let access = form.access(user).await?;
     let wording = crate::form::Wording::current().await;
-    let confirms = check.is_none() && form.requires_confirmation(Operation::Create, &input, None, &access);
+    let confirms =
+        check.is_none() && form.requires_confirmation(Operation::Create, &input, None, &access, &HashSet::new());
     let (states, mut values) = form.resolve(Operation::Create, input, None, &access, &[], &wording)?;
     let rules = laravel::validation::Rules::new();
     // The input is no record, so a `unique_in` check ignores none.

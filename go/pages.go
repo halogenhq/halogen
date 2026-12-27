@@ -636,9 +636,9 @@ func (pg *resourcePages) store(r *web.Request) *web.Response {
 	if err != nil {
 		return pg.failed(r, err)
 	}
-	sent, err := sentWrite(r, writeForm)
+	sent, err := writes.sentForm(r, writeForm)
 	if err != nil {
-		return web.Fail(err)
+		return pg.failed(r, err)
 	}
 	if sent.check != nil {
 		_, err := writes.store(r, sent)
@@ -907,9 +907,9 @@ func (pg *resourcePages) update(r *web.Request) *web.Response {
 	if section {
 		kind = writeSection
 	}
-	sent, err := sentWrite(r, kind)
+	sent, err := writes.sentForm(r, kind)
 	if err != nil {
-		return web.Fail(err)
+		return pg.failed(r, err)
 	}
 	if sent.check != nil {
 		return precognitionResponse(writes.update(r, record, sent))

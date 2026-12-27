@@ -11486,6 +11486,33 @@ export type RichEditorTool =
  */
 export type RichEditorToolbarItem = RichEditorTool | ToolbarButtonGroup;
 /**
+ * A button that saves a form with some of its fields set, such as Publish. The renderer sends the
+ * form's own save with `_button={name}` in the query, and the server puts `values` over what the
+ * form submits, under the fields' own rules. Its conditions read the form as it stands. None of its
+ * fields may be hidden or disabled once `values` are in place: the renderer leaves such a button
+ * out, and the server refuses it with a `403`, as one whose conditions hide it. The renderer also
+ * leaves out a button whose values the form holds already.
+ *
+ * This interface was referenced by `HalogenContractV1Schema`'s JSON-Schema
+ * via the `definition` "SaveButton".
+ */
+export type SaveButton = Visibility & {
+    /**
+     * What the button says.
+     */
+    label: string;
+    /**
+     * What the save's query calls the button.
+     */
+    name: string;
+    /**
+     * What the button sets, by field, as the fields submit it.
+     */
+    values: {
+        [k: string]: unknown;
+    };
+};
+/**
  * A built-in action in a form section's footer.
  *
  * This interface was referenced by `HalogenContractV1Schema`'s JSON-Schema
@@ -13453,6 +13480,10 @@ export interface Form {
      * How wide the form is at most. Without it, the form fills the page's content width.
      */
     maxWidth?: Width;
+    /**
+     * The buttons beside the form's own save that the user may use, in order. Absent without one.
+     */
+    saveButtons?: SaveButton[];
     /**
      * Whether the form lists the headings of its sections that show above them, as links that
      * jump to each one.

@@ -1,7 +1,8 @@
 // @vitest-environment jsdom
 import type { Component, Form, Resource, ResourceRecord } from '@halogenhq/core';
-import { http, usePage } from '@inertiajs/react';
+import { http, router, usePage } from '@inertiajs/react';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { RelationManagerForm } from '@/components/relation-managers/relation-manager-form';
 import { english } from '@/test/catalog';
@@ -200,5 +201,50 @@ describe('RelationManagerForm', () => {
         expect(names()).toEqual(['Cancel', 'Next']);
         expect(next.closest('form')).toBe((await screen.findByLabelText(/Title/)).closest('form'));
         expect(next).toHaveProperty('type', 'submit');
+    });
+
+    it('closes once a save button saved the record with its values', async () => {
+        const patch = vi.spyOn(router, 'patch').mockImplementation((_, __, options) => {
+            void options?.onSuccess?.({ props: {}, flash: {} } as never);
+        });
+        const onClosed = vi.fn();
+        const field = { component: 'Toggle', name: 'published', label: 'Published', required: false } as Component;
+        const saveButtons = [{ name: 'publish', label: 'Publish', values: { published: true } }];
+        const props = {
+            resource: { ...resource, form: { components: [title, field], saveButtons } } as unknown as Resource,
+            managerUrl: '/admin/staff/1/relations/posts',
+            record: { ...record, published: false },
+            only: ['relationManagers.posts'],
+            onClosed,
+        };
+        render(<RelationManagerForm {...props} />);
+        fireEvent.click(screen.getByRole('button', { name: 'Publish' }));
+        await waitFor(() => expect(onClosed).toHaveBeenCalled());
+        expect(patch.mock.calls[0][0]).toBe('/admin/staff/1/relations/posts/7?_button=publish');
+        patch.mockRestore();
+    });
+
+    it('creates the record at the Enter key, and starts over for the next at the button alone', async () => {
+        const post = vi.spyOn(router, 'post').mockImplementation((_, __, options) => {
+            void options?.onSuccess?.({ props: {}, flash: {} } as never);
+        });
+        const onClosed = vi.fn();
+        const props = {
+            resource,
+            managerUrl: '/admin/staff/1/relations/posts',
+            only: ['relationManagers.posts'],
+            onClosed,
+        };
+        const user = userEvent.setup();
+        render(<RelationManagerForm {...props} />);
+        await user.type(screen.getByLabelText('Title'), 'Borrowing');
+        await user.click(screen.getByRole('button', { name: 'Create and add another' }));
+        await waitFor(() => expect(screen.getByLabelText('Title')).toHaveProperty('value', ''));
+        expect(onClosed).not.toHaveBeenCalled();
+
+        await user.type(screen.getByLabelText('Title'), 'Lifetimes{Enter}');
+        await waitFor(() => expect(onClosed).toHaveBeenCalled());
+        expect(post).toHaveBeenCalledTimes(2);
+        post.mockRestore();
     });
 });

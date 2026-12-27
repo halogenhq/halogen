@@ -35,6 +35,7 @@ pub(crate) fn resource() -> Resource {
             table_of_contents: false,
             locked: false,
             locales: None,
+            save_buttons: Vec::new(),
             components: vec![Component {
                 component: "TextInput".into(),
                 props: props(json!({

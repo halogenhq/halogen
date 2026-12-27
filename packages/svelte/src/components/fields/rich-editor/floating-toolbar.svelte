@@ -7,6 +7,7 @@
     import { SharedTips } from '@/components/patterns/tip';
     import { body } from '@/lib/body';
     import { useTranslator } from '@/lib/i18n';
+    import AltTextTool from './alt-text-tool.svelte';
     import ToolbarTool from './toolbar-tool.svelte';
 
     let {
@@ -58,6 +59,7 @@
             class="flex items-center gap-0.5 rounded-lg border border-border bg-popover p-1 shadow-md"
         >
             {#each tools as tool (tool)}<ToolbarTool {tool} />{/each}
+            {#if node === 'image'}<AltTextTool />{/if}
         </Toolbar>
     </SharedTips>
 </div>

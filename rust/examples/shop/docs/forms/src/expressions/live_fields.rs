@@ -208,6 +208,45 @@ pub mod add_up_a_repeater {
     //#endregion forms/expressions/running-total
 }
 
+pub mod set_the_items_of_a_repeater {
+    //#region forms/expressions/fill-items
+    use halogen::form::{Form, FormState, Repeater, TextInput};
+
+    use crate::models::{Address, Customer, User};
+
+    pub fn form(form: Form<Customer>) -> Form<Customer> {
+        form.components((
+            TextInput::new(Customer::country)
+                .required()
+                .live_on_blur()
+                .after_state_updated(fill_addresses),
+            Repeater::new(Customer::addresses).schema(|address: Form<Address>| {
+                address.components((
+                    TextInput::new(Address::label).required(),
+                    TextInput::new(Address::street).required(),
+                    TextInput::new(Address::city).required(),
+                    TextInput::new(Address::country).required(),
+                ))
+            }),
+        ))
+    }
+
+    async fn fill_addresses(
+        state: &mut FormState<Customer>,
+        _user: &User,
+    ) -> laravel::Result<()> {
+        if let Some(country) = state.get(Customer::country) {
+            for address in state.items_mut(Customer::addresses).iter_mut() {
+                if address.get(Address::country).is_none() {
+                    address.set(Address::country, country.clone());
+                }
+            }
+        }
+        Ok(())
+    }
+    //#endregion forms/expressions/fill-items
+}
+
 pub mod use_live_fields_in_a_modal {
     //#region forms/expressions/live-fields-4
     use halogen::form::{FormState, Select, TextInput};

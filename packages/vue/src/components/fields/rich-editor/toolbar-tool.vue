@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { RichEditorTool } from '@halogenhq/core';
-import { RICH_TEXT_TOOLS } from '@halogenhq/core/rich-editor';
+import { LINK_PROMPT, RICH_TEXT_TOOLS } from '@halogenhq/core/rich-editor';
 import { ToolbarButton } from '@ui-sdk/vue/toolbar';
 import { computed } from 'vue';
 import ToolButton, { toolClass } from '@/components/fields/tool-button.vue';
@@ -47,7 +47,7 @@ function run() {
                 aria-haspopup="dialog"
                 :class="toolClass"
                 @mousedown.prevent
-                @click="(event: MouseEvent) => tools.openLink(event.currentTarget as HTMLElement)"
+                @click="(event: MouseEvent) => tools.ask(LINK_PROMPT, event.currentTarget as HTMLElement)"
             >
                 <component :is="children" />
             </ToolbarButton>

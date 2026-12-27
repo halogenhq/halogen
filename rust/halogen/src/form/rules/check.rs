@@ -24,6 +24,8 @@ impl FormSpec {
     ///   states that a `creating` hook gives the column a value.
     /// - No field is [`distinct`](crate::form::TextInput::distinct), which only a list checks across
     ///   its items.
+    /// - A [`SaveButton`](crate::form::SaveButton) has a name of its own, and sets fields that a save
+    ///   writes: no password, file, list of items or translatable field.
     /// - A [`translatable`](crate::form::TextInput::translatable) field writes a JSON column, a text
     ///   field writes a JSON column only when translatable, and no translatable field is unique.
     pub fn check(&self, required: &[&str]) -> Result<(), SchemaError> {
@@ -101,6 +103,7 @@ impl FormSpec {
                 });
             }
         }
+        self.check_save_buttons()?;
         // A column that one of its fields gives a value without the user, such as a
         // `Hidden::fill_on_create` beside a select that the create page hides, needs no other.
         let given: Vec<&str> = fields
@@ -249,6 +252,13 @@ pub enum SchemaError {
         /// The setters that give it options, as "`options` or `enum_options`".
         sources: &'static str,
     },
+    /// A save button of the form can't save what it says.
+    SaveButton {
+        /// The button's name.
+        button: String,
+        /// What is wrong with it.
+        problem: String,
+    },
 }
 
 impl SchemaError {
@@ -256,6 +266,7 @@ impl SchemaError {
     pub fn fields(&self) -> &[&'static str] {
         match self {
             Self::RequiredColumns(fields) | Self::ExpressionCycle(fields) => fields,
+            Self::SaveButton { .. } => &[],
             Self::InvalidRegex { field, .. }
             | Self::MissingFileNames { field, .. }
             | Self::UnlabelledSearchResults(field)
@@ -287,6 +298,7 @@ impl fmt::Display for SchemaError {
                 .join(separator)
         };
         match self {
+            Self::SaveButton { button, problem } => write!(f, "the save button `{button}` {problem}"),
             Self::RequiredColumns(fields) => write!(
                 f,
                 "a create could leave out {}, whose column the model requires: show the field on create, with no \

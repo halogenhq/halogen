@@ -73,6 +73,7 @@ type Probe struct {
 	stepHooksAllowed bool
 	childrenAllowed  bool
 	relatedAllowed   bool
+	buttonsAllowed   bool
 }
 
 // StepHook is a wizard step's AfterValidation: the step's label, the
@@ -108,6 +109,18 @@ func (p *Probe) AllowChildren() {
 // hold the model's related records.
 func (p *Probe) AllowsChildren() bool {
 	return p.childrenAllowed
+}
+
+// AllowSaveButtons lets the form that binds over the probe have save
+// buttons, as one that saves a record does.
+func (p *Probe) AllowSaveButtons() {
+	p.buttonsAllowed = true
+}
+
+// AllowsSaveButtons reports whether the form that binds over the probe may
+// have save buttons.
+func (p *Probe) AllowsSaveButtons() bool {
+	return p.buttonsAllowed
 }
 
 // AllowRelated lets a layout that binds over the probe edit one of the

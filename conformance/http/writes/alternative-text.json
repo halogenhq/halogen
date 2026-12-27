@@ -1,0 +1,60 @@
+{
+    "$schema": "../case.schema.json",
+    "description": "An editor saves a draft with a picture that they describe and one that is decorative: the save keeps the alternative text of the first, and the empty one of the second, which tells a screen reader to skip it.",
+    "persona": "editor",
+    "steps": [
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/posts/2/edit"
+            },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Edit",
+                "props": {
+                    "record": {
+                        "id": 2,
+                        "title": "Laravel for Rust in practice",
+                        "$etc": true
+                    },
+                    "$etc": true
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "PATCH",
+                "path": "/admin/forge/posts/2",
+                "inertia": true,
+                "from": "/admin/forge/posts/2/edit",
+                "json": {
+                    "title": "Laravel for Rust in practice",
+                    "content": "<p>The room</p><img src=\"https://forge.test/room.png\" alt=\"The room from the door\"><img src=\"https://forge.test/rule.png\" alt=\"\">"
+                }
+            },
+            "response": {
+                "status": 303,
+                "redirect": "/admin/forge/posts/2/edit"
+            }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/posts/2/edit",
+                "inertia": true
+            },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Edit",
+                "props": {
+                    "record": {
+                        "id": 2,
+                        "content": "<p>The room</p><img src=\"https://forge.test/room.png\" alt=\"The room from the door\"><img src=\"https://forge.test/rule.png\" alt=\"\">",
+                        "$etc": true
+                    },
+                    "$etc": true
+                }
+            }
+        }
+    ]
+}

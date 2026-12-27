@@ -11,6 +11,7 @@
 use app::{models, stores};
 
 mod activity_log;
+mod drafts_and_publishing;
 mod global_search;
 mod lenses;
 mod lifecycle_hooks;

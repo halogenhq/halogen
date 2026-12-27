@@ -238,7 +238,7 @@ final readonly class ResourceController
 
     public function store(Request $request, RecordSave $save): Response
     {
-        $record = $this->writer->create($this->resource, $this->form->validate($request->all(), $this->resource, $save->record));
+        $record = $this->writer->create($this->resource, $this->form->validate($request->all(), $this->resource, $save->record, button: $save->button));
         $this->saved->created($this->resource, $record);
         if ($this->resource->isSimple()) {
             // The list's modal sent it, and creates another itself.
@@ -295,7 +295,7 @@ final readonly class ResourceController
     {
         try {
             $edit = $this->resource->isSimple() ? ActionGroup::within($this->resource->resolveTable()->recordActions, EditAction::class)[0] ?? null : null;
-            $saved = $this->writer->update($this->resource, $save->updated(), $request->all(), write: $edit?->write, isWhole: RecordForm::isWhole($request));
+            $saved = $this->writer->update($this->resource, $save->updated(), $request->all(), write: $edit?->write, isWhole: RecordForm::isWhole($request), button: $save->button);
         } catch (StaleRecord $stale) {
             Inertia::flash('conflict', json_decode((string) json_encode($stale->conflict, JSON_THROW_ON_ERROR), true));
 

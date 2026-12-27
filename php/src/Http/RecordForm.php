@@ -26,6 +26,7 @@ use Halogen\Form\Layout;
 use Halogen\Form\ListField;
 use Halogen\Form\RelatedRecord;
 use Halogen\Form\RuleKind;
+use Halogen\Form\SaveButton;
 use Halogen\Form\Select;
 use Halogen\Form\Step;
 use Halogen\Form\SubmittedForm;
@@ -38,6 +39,7 @@ use Halogen\Schema\IconElement;
 use Halogen\Schema\Map;
 use Halogen\Schema\Operation;
 use Halogen\Schema\SelectOption;
+use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Container\Attributes\Scoped;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\Exceptions\HttpResponseException;
@@ -132,14 +134,15 @@ final readonly class RecordForm
      * @param  Resource<*>  $resource
      * @param  list<string>  $imported
      * @param  bool  $isWhole  Whether the update sends a whole form, which leaves no required field out.
+     * @param  SaveButton|null  $button  The one that sent the form.
      * @return array<string, mixed>
      */
-    public function validate(array $sent, Resource $resource, ?Model $record, ?Form $form = null, array $imported = [], bool $isWhole = false): array
+    public function validate(array $sent, Resource $resource, ?Model $record, ?Form $form = null, array $imported = [], bool $isWhole = false, ?SaveButton $button = null): array
     {
         $seen = $this->fields($resource, $record, $form, $imported);
         $this->confirmInstead($resource, ($form ?? $resource->resolveForm())->fields, $seen, $sent, $record);
 
-        return array_diff_key($this->validated($resource, $seen, $sent, $record, isWhole: $isWhole), self::passwords([...$resource->resolveForm()->fields, ...$seen]));
+        return array_diff_key($this->validated($resource, $seen, $sent, $record, isWhole: $isWhole, button: $button), self::passwords([...$resource->resolveForm()->fields, ...$seen]));
     }
 
     /**
@@ -149,19 +152,19 @@ final readonly class RecordForm
      *
      * @throws ValidationException
      */
-    public function submit(Request $request, Resource $resource, ?Model $record, ?Form $form = null): void
+    public function submit(Request $request, Resource $resource, ?Model $record, ?Form $form = null, ?SaveButton $button = null): void
     {
         $seen = $this->fields($resource, $record, $form);
         $isWhole = self::isWhole($request);
         if ($request->isAttemptingPrecognition()) {
-            $this->check($request, $resource, $seen, $request->all(), ($form ?? $resource->resolveForm())->layouts(), $record, isWhole: $isWhole);
+            $this->check($request, $resource, $seen, $request->all(), ($form ?? $resource->resolveForm())->layouts(), $record, isWhole: $isWhole, button: $button);
 
             return;
         }
         $this->confirmInstead($resource, ($form ?? $resource->resolveForm())->fields, $seen, $request->all(), $record);
         $asked = self::passwords([...$resource->resolveForm()->fields, ...$seen]);
         if ($asked !== []) {
-            $this->confirm($asked, $this->validated($resource, $seen, $request->all(), $record, isWhole: $isWhole));
+            $this->confirm($asked, $this->validated($resource, $seen, $request->all(), $record, isWhole: $isWhole, button: $button));
         }
     }
 
@@ -209,12 +212,12 @@ final readonly class RecordForm
      *
      * @throws ValidationException
      */
-    public function check(Request $request, Resource $resource, array $seen, #[SensitiveParameter] array $sent, array $layouts, ?Model $record = null, ?array $stored = null, ?BoundAction $action = null, bool $isWhole = true): void
+    public function check(Request $request, Resource $resource, array $seen, #[SensitiveParameter] array $sent, array $layouts, ?Model $record = null, ?array $stored = null, ?BoundAction $action = null, bool $isWhole = true, ?SaveButton $button = null): void
     {
         $only = $request->headers->get('Precognition-Validate-Only');
         $only = $only === null ? null : array_map(trim(...), explode(',', $only));
         try {
-            $this->validated($resource, $seen, $sent, $record, $only, $stored, $action, $isWhole);
+            $this->validated($resource, $seen, $sent, $record, $only, $stored, $action, $isWhole, $button);
         } catch (ValidationException $invalid) {
             $errors = array_filter($invalid->errors(), fn (string $path): bool => CheckedForm::covers($only, $path), ARRAY_FILTER_USE_KEY);
             if ($errors !== []) {
@@ -242,14 +245,14 @@ final readonly class RecordForm
         $fields = array_combine(self::names($seen), $seen);
         /** @var array<string, mixed> $values */
         $values = array_intersect_key($sent, $fields);
-        $states = FieldStates::resolve(array_map(fn (Field $field): FieldBase => $field->base(), $seen), new FormValues($values, self::names(array_filter($seen, fn (Field $field): bool => $field->isTranslatable())), Translations::current()->first()));
+        $states = self::states($seen, $values);
         $shown = array_diff_key($fields, array_flip($states->excluded));
         foreach ($steps as $step) {
             $names = self::names($step->fields());
             if ($step->afterValidation === null || array_intersect($names, array_keys($shown)) === [] || array_diff($only, $names) !== [] || array_diff(array_intersect($names, array_keys($shown)), $only) !== []) {
                 continue;
             }
-            $state = new FormState($operation, $this, $resource, [new FormLevel($fields, $values)]);
+            $state = new FormState($operation, $this, $resource, new FormLevel($fields, $values));
             ($step->afterValidation)($state);
 
             // A 204 has no body.
@@ -410,7 +413,7 @@ final readonly class RecordForm
      * @param  BoundAction|null  $action  The one whose modal the fields are of.
      * @return array<string, mixed>
      */
-    private function validated(Resource $resource, array $seen, #[SensitiveParameter] array $sent, ?Model $record, ?array $only = null, ?array $stored = null, ?BoundAction $action = null, bool $isWhole = false): array
+    private function validated(Resource $resource, array $seen, #[SensitiveParameter] array $sent, ?Model $record, ?array $only = null, ?array $stored = null, ?BoundAction $action = null, bool $isWhole = false, ?SaveButton $button = null): array
     {
         $isNew = $record === null && $stored === null;
         $holder = $record ?? ($stored === null ? null : NoRecord::holding($stored));
@@ -430,6 +433,9 @@ final readonly class RecordForm
             }
         }
         $sent = array_combine(array_keys($sent), array_map(fn (mixed $value, string $name): mixed => $fields[$name]->receive($value), $sent, array_keys($sent)));
+        if ($button !== null) {
+            [$fields, $sent] = $this->press($button, $resource, $record, $fields, $sent, $stored);
+        }
         $written = [];
         foreach ($fields as $name => $field) {
             // A language that the browser leaves out keeps its value, which the rules read.
@@ -453,6 +459,55 @@ final readonly class RecordForm
         }
 
         return $values;
+    }
+
+    /**
+     * The form with what the button sets in place. A field that these values disable still saves what the user gave it while
+     * it was open.
+     *
+     * @param  Resource<*>  $resource
+     * @param  array<string, Field>  $fields  Those that the write takes.
+     * @param  array<string, mixed>  $sent
+     * @param  array<string, mixed>  $stored
+     * @return array{array<string, Field>, array<string, mixed>}
+     *
+     * @throws AuthorizationException Where the page offers no such button.
+     */
+    private function press(SaveButton $button, Resource $resource, ?Model $record, array $fields, array $sent, array $stored): array
+    {
+        $set = Form::set($button, $fields);
+        $closed = self::states($fields, $sent + $stored)->excluded;
+        if ($set === null || ! $this->access->offers($resource, $button, $record) || ! $button->showsOn(self::operation($record), self::formValues($fields, $sent + $stored)->without($closed))) {
+            throw new AuthorizationException;
+        }
+        $fields = array_map(fn (Field $field): Field => in_array($field->name(), $closed, true) ? $field : $field->enabled(), $fields);
+        foreach ($button->values($set) as $name => $value) {
+            $fields[$name] = $set[$name];
+            $sent[$name] = $set[$name]->receive($value);
+        }
+        if (array_intersect($button->names(), self::states($fields, $sent + $stored)->excluded) !== []) {
+            throw new AuthorizationException;
+        }
+
+        return [$fields, $sent];
+    }
+
+    /**
+     * @param  array<Field>  $fields
+     * @param  array<string, mixed>  $values
+     */
+    private static function states(array $fields, array $values): FieldStates
+    {
+        return FieldStates::resolve(array_map(fn (Field $field): FieldBase => $field->base(), array_values($fields)), self::formValues($fields, $values));
+    }
+
+    /**
+     * @param  array<Field>  $fields
+     * @param  array<string, mixed>  $values
+     */
+    private static function formValues(array $fields, array $values): FormValues
+    {
+        return new FormValues($values, self::names(array_filter($fields, fn (Field $field): bool => $field->isTranslatable())), Translations::current()->first());
     }
 
     /**

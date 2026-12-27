@@ -1,0 +1,78 @@
+{
+    "form": {
+        "columns": {
+            "default": 1,
+            "md": 2
+        },
+        "components": [
+            {
+                "component": "TextInput",
+                "name": "name",
+                "label": "Name",
+                "required": true,
+                "maxLength": 255
+            },
+            {
+                "component": "ToggleButtons",
+                "name": "status",
+                "label": "Status",
+                "required": true,
+                "grouped": true,
+                "options": [
+                    {
+                        "value": "draft",
+                        "label": "Draft"
+                    },
+                    {
+                        "value": "active",
+                        "label": "Active"
+                    },
+                    {
+                        "value": "archived",
+                        "label": "Archived"
+                    }
+                ]
+            }
+        ],
+        "saveButtons": [
+            {
+                "name": "publish",
+                "label": "Publish",
+                "values": {
+                    "status": "active"
+                },
+                "visibleWhen": {
+                    "op": "eq",
+                    "field": "status",
+                    "value": "draft"
+                }
+            },
+            {
+                "name": "take-off-sale",
+                "label": "Take off sale",
+                "values": {
+                    "status": "archived"
+                },
+                "hiddenOn": [
+                    "create"
+                ],
+                "hiddenWhen": {
+                    "op": "eq",
+                    "field": "status",
+                    "value": "draft"
+                }
+            }
+        ]
+    },
+    "operation": "edit",
+    "record": {
+        "id": 2,
+        "name": "Pulse Sport Earbuds",
+        "slug": "pulse-sport-earbuds",
+        "status": "active"
+    },
+    "props": {
+        "optionLabels": {}
+    },
+    "options": {}
+}

@@ -3,9 +3,6 @@
 
     // Loaded with the first save that another overtook.
     const ConflictDialog = lazyPart(() => import('@/components/form/conflict-dialog.svelte'), 'ConflictDialog');
-
-    // The submit button that saves the record and starts the form over for the next.
-    const ANOTHER = 'another';
 </script>
 
 <script lang="ts">
@@ -16,12 +13,15 @@
         resourceCacheTag,
         type FormEndpoint,
         type LiveEndpoint,
+        type SaveButton,
     } from '@halogenhq/core';
+    import type { Page } from '@inertiajs/core';
     import { usePage } from '@inertiajs/svelte';
     import { setContext, type Component, type Snippet } from 'svelte';
     import FormSkeleton from '@/components/actions/form-skeleton.svelte';
     import FileProps from '@/components/files/file-props.svelte';
     import FormRenderer from '@/components/form/form-renderer.svelte';
+    import SaveButtons from '@/components/form/save-buttons.svelte';
     import { hasWizard, MODAL_FOOTER, WIZARD_ACTIONS, type WizardActions } from '@/components/layouts/wizard-actions';
     import { Button } from '@/components/patterns/button';
     import SubmitButton from '@/components/submit-button.svelte';
@@ -93,9 +93,11 @@
         endpoint: readOnly ? undefined : endpoint,
         live: readOnly ? undefined : live,
         locales: form.locales,
+        saveButtons: form.saveButtons,
         address: page.url,
     }));
     const processing = useFormSelector(store, (form) => form.processing);
+    const offered = useFormSelector(store, (form) => form.saveButtons);
     const conflicts = useFormSelector(store, (form) => form.conflicts);
     const changed = useFormSelector(store, (form) => form.isDirty);
     useUnsavedChanges(() => changed.current && !readOnly);
@@ -111,18 +113,26 @@
         details: fileDetails,
     });
 
-    function send(event: SubmitEvent) {
-        event.preventDefault();
+    // The save button that sent the last save, or none for the form's own.
+    let pressed = $state<string>();
+    const visit = (again = false) => ({
+        only,
+        preserveScroll: true,
+        invalidateCacheTags: resourceCacheTag(resource.slug),
+        onSuccess: (page: Page) => {
+            if (!failed(page)) onSaved(again);
+        },
+    });
+
+    function save(again = false) {
         if (readOnly || loading) return;
-        const again = event.submitter?.getAttribute('name') === ANOTHER;
-        store.submit(endpoint.method, endpoint.url, {
-            only,
-            preserveScroll: true,
-            invalidateCacheTags: resourceCacheTag(resource.slug),
-            onSuccess: (page) => {
-                if (!failed(page)) onSaved(again);
-            },
-        });
+        pressed = undefined;
+        store.submit(endpoint.method, endpoint.url, visit(again));
+    }
+
+    function saveWith(button: SaveButton) {
+        pressed = button.name;
+        store.saveWith(button, visit());
     }
 
     // A wizard draws the footer's buttons itself, in the modal's footer.
@@ -146,18 +156,32 @@
 
 {#snippet submitControls(label: string | undefined = submit)}
     {#if !readOnly}
+        <!-- The form has one submit button, the last, for the Enter key presses the first. -->
         {#if !record && resource.table.createAnother === true}
-            <Button type="submit" name={ANOTHER} variant="outline" disabled={processing.current}>
+            <Button type="button" variant="outline" disabled={processing.current || loading} onclick={() => save(true)}>
                 {t('resources.form.create_another')}
             </Button>
         {/if}
-        <SubmitButton pending={processing.current} disabled={loading}>
+        <SaveButtons
+            buttons={offered.current}
+            sent={processing.current ? pressed : undefined}
+            disabled={processing.current || loading}
+            onPress={saveWith}
+        />
+        <SubmitButton pending={processing.current && pressed === undefined} disabled={processing.current || loading}>
             {label ?? t(record ? 'resources.form.save' : 'resources.form.create')}
         </SubmitButton>
     {/if}
 {/snippet}
 
-<form class="contents" novalidate onsubmit={send}>
+<form
+    class="contents"
+    novalidate
+    onsubmit={(event) => {
+        event.preventDefault();
+        save();
+    }}
+>
     <FieldGroup class={body} aria-busy={loading || undefined}>
         {#if loading}
             <span class="sr-only">{t('actions.modal.loading', { label: title })}</span>

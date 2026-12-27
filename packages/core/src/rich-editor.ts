@@ -22,19 +22,24 @@ export {
 } from './rich-editor-extensions';
 export { editorAdapter, editorTriggers } from './rich-editor-mentions';
 export {
+    ALT_TEXT_PROMPT,
+    LINK_PROMPT,
     RICH_TEXT_TOOLS,
     colorLabel,
     floatingAnchor,
     floatingNode,
     floatingOptions,
+    floatingToolbars,
     groupKey,
     insertMergeTag,
     isToolGroup,
     itemKey,
     nodeLabel,
+    setAltText,
     setLink,
     toolStates,
     toolsOf,
     visibleGroups,
+    type EditorPrompt,
     type RichTextToolStates,
 } from './rich-editor-tools';

@@ -89,7 +89,7 @@ describe('the form', function () {
         getJson('/festival/gigs/fields/hall.band_id/options?search=mu')->assertOk()->assertJsonPath('0.label', 'Muse');
     });
 
-    it('answers a live field of the related record', function () {
+    it('answers a live field of the related record, which has the form around it too', function () {
         $answer = postJson('/festival/gigs/form-state', ['field' => 'hall.name', 'action' => 'create', 'state' => ['title' => 'Gig', 'hall' => ['name' => 'Fabric']]])->assertOk();
 
         expect($answer->json('state'))->toBe(['hall.email' => 'fabric@halls.test', 'title' => 'Gig at Fabric']);

@@ -380,7 +380,7 @@ When an order is removed, its items are deleted first. If the inner repeater has
 
 ### Showing a total
 
-A function on the repeater runs each time someone changes, adds or removes an item. Use it to [add up the items](conditional-fields.md#adding-up-a-repeater) while someone fills in the form.
+A function on the repeater runs each time someone changes, adds or removes an item. Use it to [add up the items](conditional-fields.md#adding-up-a-repeater) while someone fills in the form, or to [change their fields](conditional-fields.md#filling-the-items-of-a-repeater).
 
 ### Uploading files
 

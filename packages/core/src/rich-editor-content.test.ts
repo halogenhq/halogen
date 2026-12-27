@@ -86,7 +86,7 @@ describe('insertUpload', () => {
     it("shows the image from the page's preview, and leaves the cursor after it", () => {
         vi.stubGlobal('URL', Object.assign(URL, { createObjectURL: () => 'blob:a' }));
         insertUpload(open('<p>One</p><p>Two</p>'), 'token', new File([''], 'a.png'));
-        expect(toValue(editor, false, false)).toContain('<img alt="a.png" data-id="token">');
+        expect(toValue(editor, false, false)).toContain('<img alt="" data-id="token">');
         expect(imageSource('token', undefined)).toBe('blob:a');
         expect(imageSource('token', { token: '/stored.png' })).toBe('/stored.png');
         expect(editor.state.selection.empty).toBe(true);

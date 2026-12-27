@@ -52,6 +52,7 @@ type Form struct {
 	maxWidth        schema.Width
 	tableOfContents bool
 	disabledWhen    *Expression
+	saveButtons     []*SaveButton
 }
 
 // Component is a part of a form: a field, such as a [TextInput], a layout
@@ -145,6 +146,9 @@ func (f *Form) bindForm(probe *bind.Probe) (bind.Form, error) {
 		StepHooks:   probe.TakeStepHooks(),
 	}
 	problems := []error{err, placeErr}
+	if bound.SaveButtons, err = f.bindSaveButtons(probe, inputs); err != nil {
+		problems = append(problems, err)
+	}
 	if f.disabledWhen != nil {
 		expr, err := f.disabledWhen.resolve(probe)
 		if err != nil {
