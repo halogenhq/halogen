@@ -1,0 +1,180 @@
+{
+    "$schema": "../case.schema.json",
+    "description": "Who may not ask gets a 403 and posts nothing: the board, which only reads the thread, whoever asks in an issue's thread, whose resource names no fields for the assistant, and an admin who acts as An, whose own post it is. A message that doesn't ask posts in each, but the board's.",
+    "steps": [
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/posts/6/discussion",
+                "persona": "viewer",
+                "json": {
+                    "body": "@Assistant What is still open here?",
+                    "asksAssistant": true
+                }
+            },
+            "response": {
+                "status": 403
+            }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/issues/5/discussion",
+                "headers": {
+                    "Accept": "application/json"
+                },
+                "persona": "admin"
+            },
+            "response": {
+                "status": 200,
+                "json": {
+                    "assistant": "$absent",
+                    "canPost": true,
+                    "$etc": true
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/issues/5/discussion",
+                "json": {
+                    "body": "@Assistant What is still open here?",
+                    "asksAssistant": true
+                },
+                "persona": "admin"
+            },
+            "response": {
+                "status": 403
+            }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/issues/5/discussion",
+                "json": {
+                    "body": "Send it on Friday."
+                },
+                "persona": "admin"
+            },
+            "response": {
+                "status": 201
+            }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/login",
+                "json": {
+                    "email": "test@example.com",
+                    "password": "password"
+                }
+            },
+            "response": {
+                "status": 302,
+                "redirect": "/admin/multi-factor-authentication/challenge"
+            }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/multi-factor-authentication/challenge",
+                "json": {
+                    "recovery_code": "forgeadmin-singlecode"
+                }
+            },
+            "response": {
+                "status": 302,
+                "redirect": "/admin"
+            }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/staff/3/actions/impersonate",
+                "json": {},
+                "followRedirects": true
+            },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Dashboard",
+                "props": {
+                    "auth": {
+                        "user": {
+                            "name": "An Pham (Author)",
+                            "$etc": true
+                        },
+                        "impersonation": {
+                            "stopUrl": "http://localhost/admin/impersonation"
+                        }
+                    },
+                    "$etc": true
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/posts/1/discussion",
+                "headers": {
+                    "Accept": "application/json"
+                }
+            },
+            "response": {
+                "status": 200,
+                "json": {
+                    "assistant": "$absent",
+                    "canPost": true,
+                    "messages": [],
+                    "$etc": true
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/posts/1/discussion",
+                "json": {
+                    "body": "@Assistant What is still open here?",
+                    "asksAssistant": true
+                }
+            },
+            "response": {
+                "status": 403
+            }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/posts/1/discussion",
+                "json": {
+                    "body": "Looks fine."
+                }
+            },
+            "response": {
+                "status": 201
+            }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/posts/1/discussion",
+                "headers": {
+                    "Accept": "application/json"
+                }
+            },
+            "response": {
+                "status": 200,
+                "json": {
+                    "messages": [
+                        {
+                            "answer": "$absent",
+                            "$etc": true
+                        }
+                    ],
+                    "$etc": true
+                }
+            }
+        }
+    ]
+}

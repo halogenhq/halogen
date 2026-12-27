@@ -2,6 +2,8 @@ package tenancy
 
 import (
 	"context"
+	"slices"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -9,7 +11,9 @@ import (
 	"go.laravel.com/auth"
 	"go.laravel.com/db"
 	"go.laravel.com/laraveltest"
+	"go.laravel.com/model"
 	"go.laravel.com/notificationtest"
+	"go.laravel.com/queuetest"
 
 	"halogenhq.dev/halogen"
 	"halogenhq.dev/halogen/form"
@@ -107,4 +111,38 @@ func TestAPanelNotifiesUnderItsOwnAccessRule(t *testing.T) {
 			halogentest.AssertDiscussionNotNotified(t, notifications, writer)
 		}
 	}
+}
+
+// The queue's worker has no request: the job finds the title, the language of the asker and the provider of the panel,
+// whose words the demo's script says, by itself.
+func TestTheAssistantAnswersUnderTheTitleAndInTheLanguageOfItsQuestion(t *testing.T) {
+	client := tests.New(t)
+	ctx := client.Context()
+	// Minh reads Vietnamese.
+	editor := tests.Staff(t, ctx, models.RoleEditor)
+	anvil, err := model.Query[models.Publication]().WhereEq("slug", "anvil").First(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	post, err := model.Query[models.Post]().WhereEq("publication_id", anvil.ID).OrderBy("id").First(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	queued, notifications := queuetest.New(client, queuetest.Only(halogen.AnswerDiscussion[models.User]{})), notificationtest.New(client)
+	minh := tests.AsUser(client, editor)
+	page := "/admin/anvil/posts/" + strconv.FormatInt(post.ID, 10)
+	halogentest.PostMessage(minh, strings.Replace(page, "anvil", "forge", 1), halogentest.NewMessageInput("@Assistant?").AsksAssistant()).AssertNotFound()
+	halogentest.PostMessage(minh, page, halogentest.NewMessageInput("@Trợ lý Ở đây còn gì chưa xong?").AsksAssistant()).AssertCreated()
+	halogentest.AssertAssistantAsked(t, queued, "posts", post.ID, editor)
+
+	client.Attempt(queued.Pushed[halogen.AnswerDiscussion[models.User]]()[0].Job).AssertSucceeded()
+
+	thread := halogentest.ReadDiscussionThread(t, halogentest.Discussion(minh, page).AssertOK())
+	answer := thread.Messages[1]
+	if answer.Body == nil || *answer.Body != "Không có tin nhắn nào ở đây đang hỏi." || answer.Answer.Read == nil || !slices.Contains(answer.Answer.Read.Fields, "Tiêu đề") {
+		t.Errorf("the answer reads %+v", answer)
+	}
+	halogentest.AssertDiscussionNotifiedWhere(t, notifications, *editor, func(n schema.Notification) bool {
+		return strings.Contains(n.Title, "Trợ lý") && strings.HasSuffix(*n.Actions[0].URL, page)
+	})
 }

@@ -4,6 +4,7 @@ import (
 	"cmp"
 	"context"
 	"encoding/json/jsontext"
+	"errors"
 	"fmt"
 	"slices"
 	"strconv"
@@ -24,6 +25,7 @@ import (
 	"halogenhq.dev/halogen/discussions"
 	"halogenhq.dev/halogen/form"
 	"halogenhq.dev/halogen/halogentest"
+	"halogenhq.dev/halogen/schema"
 )
 
 // A store that keeps its messages elsewhere than in a table, over the staffers 1 to 9.
@@ -157,6 +159,27 @@ func (m *memoryDiscussions) Keys(context.Context, string, string) ([]string, err
 
 func (m *memoryDiscussions) Forget(context.Context, string, string, []string) (int64, error) {
 	return 0, nil
+}
+
+// Nobody asks the assistant in a page's discussion.
+func (m *memoryDiscussions) ForgetMessage(context.Context, string) error {
+	return errors.ErrUnsupported
+}
+
+func (m *memoryDiscussions) StartAnswer(context.Context, discussions.Answer) (string, error) {
+	return "", errors.ErrUnsupported
+}
+
+func (m *memoryDiscussions) CompleteAnswer(context.Context, string, string, schema.DiscussionAnswerRead) (bool, error) {
+	return false, errors.ErrUnsupported
+}
+
+func (m *memoryDiscussions) FailAnswer(context.Context, string) (bool, error) {
+	return false, errors.ErrUnsupported
+}
+
+func (m *memoryDiscussions) IsAnswering(context.Context, discussions.ContextRef) (bool, error) {
+	return false, nil
 }
 
 func (m *memoryDiscussions) HasTable(context.Context) (bool, error) { return true, nil }

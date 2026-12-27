@@ -1733,6 +1733,30 @@ pub trait ResourceDiscussions<U>: Send + Sync + Sealed {
         user: &'a U,
         record: &'a ErasedRecord<'a>,
     ) -> BoxFuture<'a, Option<RecordDiscussion>>;
+
+    /// The labels of the fields that the assistant reads in the discussion of a record, or none where
+    /// nobody asks it there, as the resource's `ai` says.
+    fn discussion_reads(&self) -> Option<Vec<String>>;
+
+    /// Runs `write` in a transaction that holds the record of `user`'s scope whose route key is `key`.
+    ///
+    /// # Errors
+    ///
+    /// A `404` when the user's scope has no such record, and what `write` fails with.
+    fn while_held<'a>(
+        &'a self,
+        user: &'a U,
+        key: &'a str,
+        write: BoxFuture<'a, (String, String)>,
+    ) -> BoxFuture<'a, (String, String)>;
+
+    /// What those fields hold on the record of `user`'s scope whose primary key is `key`: the label of
+    /// each and its value in words, none for a blank one.
+    ///
+    /// # Errors
+    ///
+    /// A `404` when the user's scope has no such record.
+    fn discussion_values<'a>(&'a self, user: &'a U, key: &'a str) -> BoxFuture<'a, Vec<(String, Option<String>)>>;
 }
 
 mod sealed {

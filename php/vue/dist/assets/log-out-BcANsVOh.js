@@ -1,0 +1,1 @@
+import{Us as e}from"./app-C-U5eOwL.js";function t(t){e.post(`${t}/logout`,{},{onSuccess:()=>e.flushAll()})}export{t};

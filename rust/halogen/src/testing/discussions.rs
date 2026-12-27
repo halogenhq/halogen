@@ -5,15 +5,16 @@ use laravel::auth::Authenticatable;
 use laravel::broadcast::{BroadcastFake, Broadcasted};
 use laravel::mail::{Address, MailFake};
 use laravel::notification::{Channel, NotificationFake, NotifiedBy, Receives};
+use laravel::queue::QueueFake;
 use laravel::testing::{MakesHttpRequests, TestRequest};
 use serde::Serialize;
 use serde_json::{Value, json};
 
 use super::TestPanel;
 use crate::broadcast::{key_text, segment};
-use crate::discussions::{DiscussionChanged, DiscussionDelivery, DiscussionNotification};
+use crate::discussions::{AnswerDiscussion, DiscussionChanged, DiscussionDelivery, DiscussionNotification};
 use crate::mail::DiscussionEmail;
-use crate::{DiscussionChannel, PanelPage, Resource, schema};
+use crate::{DiscussionChannel, NotifiableKey, PanelPage, Resource, schema};
 
 /// A message that [`TestPanel::post_message`] posts, as the discussion's composer sends it:
 /// `MessageInput::new("Can we cut the intro?").mention(&reviewer)`.
@@ -22,6 +23,7 @@ pub struct MessageInput {
     body: String,
     parent_id: Option<String>,
     mentions: Vec<Value>,
+    asks_assistant: bool,
 }
 
 impl MessageInput {
@@ -53,8 +55,20 @@ impl MessageInput {
         self
     }
 
+    /// Has the assistant answer the message, as the picker's Assistant does. The tests' `sync` queue runs the
+    /// job that answers during the request, with the provider of
+    /// [`fake_assistant`](super::FakesAssistant::fake_assistant).
+    pub fn asks_assistant(mut self) -> Self {
+        self.asks_assistant = true;
+        self
+    }
+
     fn body(&self) -> Value {
-        json!({ "body": self.body, "parentId": self.parent_id, "mentions": self.mentions })
+        let mut body = json!({ "body": self.body, "parentId": self.parent_id, "mentions": self.mentions });
+        if self.asks_assistant {
+            body["asksAssistant"] = json!(true);
+        }
+        body
     }
 }
 
@@ -77,6 +91,15 @@ impl<'a, U, T> TestPanel<'a, U, T> {
             .post(self.record_url::<R>(key, "/discussion"))
             .header("accept", "application/json")
             .json(message.body())
+    }
+
+    /// Has the assistant try again in the discussion of the record of `R` whose route key is `key`, where its
+    /// answer whose ID is `answer` failed, which answers a [`DiscussionPosted`](schema::DiscussionPosted).
+    #[track_caller]
+    pub fn ask_again<R: Resource<U> + Default>(&self, key: impl Display, answer: &str) -> TestRequest {
+        self.app()
+            .post(self.record_url::<R>(key, &format!("/discussion/{answer}/answer")))
+            .header("accept", "application/json")
     }
 
     /// Reads the newest page of the discussion of the page `P`, as its sheet does, which answers a
@@ -216,6 +239,76 @@ impl AssertsDiscussionNotifications for NotificationFake {
             ));
         };
         <DiscussionChannel as Channel>::send(route, delivery).await
+    }
+}
+
+/// Assertions on the [`AnswerDiscussion`] that a question to the assistant queues in a record's
+/// discussion, which laravel-rust's queue fake recorded:
+///
+/// ```ignore
+/// use halogen::testing::prelude::*;
+/// use laravel::queue;
+///
+/// let queue = queue::fake();
+/// app.halogen()
+///     .post_message::<PostResource>(post.id, MessageInput::new("@Assistant what is still open?").asks_assistant())
+///     .acting_as(&minh)
+///     .await
+///     .assert_status(201);
+/// queue.assert_assistant_asked::<PostResource, _>(post.id, &minh);
+/// ```
+pub trait AssertsDiscussionAnswers {
+    /// Assert that `user` asked the assistant in the discussion of the record of `R` whose primary key is
+    /// `key`.
+    ///
+    /// # Panics
+    ///
+    /// Panics when they didn't, listing the questions that the fake recorded.
+    fn assert_assistant_asked<R: Resource<U> + Default, U: Authenticatable>(
+        &self,
+        key: impl Display,
+        user: &U,
+    ) -> &Self;
+
+    /// Assert that nobody asked the assistant in a discussion.
+    ///
+    /// # Panics
+    ///
+    /// Panics when somebody did.
+    fn assert_assistant_not_asked(&self) -> &Self;
+}
+
+impl AssertsDiscussionAnswers for QueueFake {
+    #[track_caller]
+    fn assert_assistant_asked<R: Resource<U> + Default, U: Authenticatable>(
+        &self,
+        key: impl Display,
+        user: &U,
+    ) -> &Self {
+        let resource = R::default();
+        let (slug, key, asker) = (
+            resource.identity().slug(),
+            key.to_string(),
+            NotifiableKey::new(user.auth_id()),
+        );
+        let asked = self.pushed::<AnswerDiscussion>();
+        assert!(
+            asked
+                .iter()
+                .any(|pushed| pushed.record() == (slug, key.as_str()) && pushed.user == asker),
+            "expected a question to the assistant on the `{slug}` record {key} by the user {asker:?}; recorded: {:#?}",
+            asked
+                .iter()
+                .map(|pushed| (pushed.record(), &pushed.user))
+                .collect::<Vec<_>>(),
+        );
+        self
+    }
+
+    #[track_caller]
+    fn assert_assistant_not_asked(&self) -> &Self {
+        self.assert_not_pushed::<AnswerDiscussion>();
+        self
     }
 }
 

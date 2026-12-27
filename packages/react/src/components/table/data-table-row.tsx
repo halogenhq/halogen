@@ -22,7 +22,7 @@ export function RecordRow({ value, index, className, ...props }: { value: string
             {...props}
             value={value}
             index={index}
-            className={cn('record-row', typeof className === 'string' ? className : undefined)}
+            className={cn('record-row transition-none', typeof className === 'string' ? className : undefined)}
         />
     );
 }

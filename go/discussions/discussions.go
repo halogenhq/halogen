@@ -15,7 +15,10 @@
 // parent_id, a ULID or null, user_id, the author's key, which a deleted
 // account nulls, body, the Markdown, mentions, the JSON array of the keys of
 // the users it mentions, edited_at and deleted_at, which are null until the
-// message is edited or deleted, and created_at:
+// message is edited or deleted, and created_at. An answer of the assistant's
+// has the ID of its question in answers_id, its status in answer_status and
+// what the model read for it in answer_read, all null for a user's message,
+// and the user who asked in user_id:
 //
 //	schema.Create(ctx, "halogen_discussion_messages", func(table *schema.Blueprint) {
 //		table.ULID("id").Primary()
@@ -26,6 +29,9 @@
 //		table.ForeignID("user_id").Nullable().Constrained().NullOnDelete()
 //		table.Text("body")
 //		table.JSON("mentions")
+//		table.ULID("answers_id").Nullable()
+//		table.String("answer_status").Length(16).Nullable()
+//		table.JSON("answer_read").Nullable()
 //		table.Timestamp("edited_at").Nullable()
 //		table.Timestamp("deleted_at").Nullable()
 //		table.Timestamp("created_at")
@@ -55,6 +61,7 @@ import (
 	"halogenhq.dev/halogen/internal/dialect"
 	"halogenhq.dev/halogen/internal/discussion"
 	"halogenhq.dev/halogen/internal/registry"
+	"halogenhq.dev/halogen/schema"
 )
 
 // ContextRef is the context of a discussion as the table keys it: the
@@ -83,6 +90,19 @@ type Message struct {
 	Mentions []jsontext.Value
 }
 
+// Answer is an answer of the assistant's to start.
+type Answer struct {
+	// Asker is the key of the user who asked.
+	Asker string
+	// Context is the discussion that it is in.
+	Context ContextRef
+	// Question is the ID of the message that asked.
+	Question string
+	// Thread is the ID of the message that opened the question's thread, or
+	// the question's own.
+	Thread string
+}
+
 // StoredMessage is a message as the store reads it, with its author while
 // their account exists.
 type StoredMessage[U any] struct {
@@ -94,6 +114,14 @@ type StoredMessage[U any] struct {
 	CreatedAt time.Time
 	EditedAt  *time.Time
 	DeletedAt *time.Time
+	// Answers is the ID of the question that it answers, or "" for a user's
+	// message. The author of an answer is the user who asked.
+	Answers string
+	// AnswerStatus is where an answer is. One that ran for ten minutes lost
+	// its worker, so it reads as failed.
+	AnswerStatus schema.DiscussionAnswerStatus
+	// AnswerRead is what the model read for an answer that completed.
+	AnswerRead *schema.DiscussionAnswerRead
 }
 
 // Discussions keeps the discussions of the panels whose users are U in a
@@ -154,6 +182,10 @@ type row struct {
 	CreatedAt time.Time
 	EditedAt  *time.Time
 	DeletedAt *time.Time
+
+	AnswersID    *string
+	AnswerStatus *schema.DiscussionAnswerStatus
+	AnswerRead   *db.JSON[schema.DiscussionAnswerRead]
 }
 
 // To the connection's precision.
@@ -238,10 +270,79 @@ func (d *Discussions[U]) Delete(ctx context.Context, id string) error {
 	return err
 }
 
+// ForgetMessage deletes the message's row.
+func (d *Discussions[U]) ForgetMessage(ctx context.Context, id string) error {
+	_, err := db.Table(d.table).WhereEq("id", id).Delete(ctx)
+
+	return err
+}
+
+// An answer that takes longer has lost its worker.
+const longestAnswer = 10 * time.Minute
+
+// StartAnswer writes an answer that runs and returns its ID.
+func (d *Discussions[U]) StartAnswer(ctx context.Context, answer Answer) (string, error) {
+	asker, err := userKey[U](answer.Asker)
+	if err != nil {
+		return "", err
+	}
+	id := str.ULID()
+	// Two of one millisecond sort at random, and an answer comes after its question.
+	for id <= answer.Question {
+		id = str.ULID()
+	}
+
+	return id, db.Table(d.table).Insert(ctx, db.Values{
+		"id":            id,
+		"panel":         answer.Context.Panel,
+		"context_type":  answer.Context.ContextType,
+		"context_key":   answer.Context.Key,
+		"parent_id":     answer.Thread,
+		"user_id":       asker,
+		"body":          "",
+		"mentions":      db.NewJSON([]jsontext.Value{}),
+		"created_at":    now(ctx),
+		"answers_id":    answer.Question,
+		"answer_status": schema.DiscussionAnswerStatusRunning,
+	})
+}
+
+func (d *Discussions[U]) running() *db.Query {
+	return db.Table(d.table).WhereEq("answer_status", schema.DiscussionAnswerStatusRunning)
+}
+
+// CompleteAnswer writes the answer id, and reports false where it no longer
+// ran, as once the user stopped it.
+func (d *Discussions[U]) CompleteAnswer(ctx context.Context, id, body string, read schema.DiscussionAnswerRead) (bool, error) {
+	count, err := d.running().WhereEq("id", id).Update(ctx, db.Values{"body": body, "answer_status": schema.DiscussionAnswerStatusCompleted, "answer_read": db.NewJSON(read)})
+
+	return count > 0, err
+}
+
+// FailAnswer marks the answer id failed, and reports false where it no
+// longer ran.
+func (d *Discussions[U]) FailAnswer(ctx context.Context, id string) (bool, error) {
+	count, err := d.running().WhereEq("id", id).Update(ctx, db.Values{"answer_status": schema.DiscussionAnswerStatusFailed})
+
+	return count > 0, err
+}
+
+// IsAnswering reports whether an answer runs in the context.
+func (d *Discussions[U]) IsAnswering(ctx context.Context, context ContextRef) (bool, error) {
+	return d.in(context).WhereEq("answer_status", schema.DiscussionAnswerStatusRunning).WhereGt("created_at", now(ctx).Add(-longestAnswer)).Exists(ctx)
+}
+
+// An answer counts once it came.
+func (d *Discussions[U]) finished(context ContextRef) *db.Query {
+	return d.in(context).WhereNull("deleted_at").WhereGroup(func(q *db.Query) *db.Query {
+		return q.WhereNull("answer_status").OrWhereEq("answer_status", schema.DiscussionAnswerStatusCompleted)
+	})
+}
+
 // Latest returns the ID of the context's newest message that isn't
-// deleted.
+// deleted, an answer that runs or failed left out.
 func (d *Discussions[U]) Latest(ctx context.Context, context ContextRef) (string, error) {
-	ids, err := d.in(context).WhereNull("deleted_at").OrderByDesc("id").Limit(1).Pluck[string](ctx, "id")
+	ids, err := d.finished(context).OrderByDesc("id").Limit(1).Pluck[string](ctx, "id")
 	if err != nil || len(ids) == 0 {
 		return "", err
 	}
@@ -249,15 +350,17 @@ func (d *Discussions[U]) Latest(ctx context.Context, context ContextRef) (string
 	return ids[0], nil
 }
 
-// Unread returns how many of the others' messages that aren't deleted came
-// after the message seen.
+// Unread returns how many of the others' messages and of the assistant's
+// answers that aren't deleted came after the message seen.
 func (d *Discussions[U]) Unread(ctx context.Context, context ContextRef, reader *U, seen string) (int64, error) {
 	key, err := userKey[U]((*reader).AuthIdentifier())
 	if err != nil {
 		return 0, err
 	}
-	query := d.in(context).WhereNull("deleted_at").WhereGroup(func(q *db.Query) *db.Query {
-		return q.WhereNull("user_id").OrWhere("user_id", "!=", key)
+	query := d.finished(context).WhereGroup(func(q *db.Query) *db.Query {
+		answers := func(q *db.Query) *db.Query { return q.WhereNotNull("answer_status") }
+
+		return q.WhereNull("user_id").OrWhereNe("user_id", key).OrWhereGroup(answers)
 	})
 	if seen != "" {
 		query = query.WhereGt("id", seen)
@@ -339,6 +442,12 @@ func (d *Discussions[U]) HasTable(ctx context.Context) (bool, error) {
 	return db.From(ctx).Schema().HasTable(ctx, d.table)
 }
 
+// HasAnswerColumns reports whether the table has the columns of the
+// assistant's answers.
+func (d *Discussions[U]) HasAnswerColumns(ctx context.Context) (bool, error) {
+	return db.From(ctx).Schema().HasColumns(ctx, d.table, "answers_id", "answer_status", "answer_read")
+}
+
 func (d *Discussions[U]) stored(ctx context.Context, rows []row) ([]StoredMessage[U], error) {
 	var keys []string
 	for _, message := range rows {
@@ -350,6 +459,7 @@ func (d *Discussions[U]) stored(ctx context.Context, rows []row) ([]StoredMessag
 	if err != nil {
 		return nil, err
 	}
+	lost := now(ctx).Add(-longestAnswer)
 	stored := make([]StoredMessage[U], len(rows))
 	for i, message := range rows {
 		stored[i] = StoredMessage[U]{
@@ -362,6 +472,15 @@ func (d *Discussions[U]) stored(ctx context.Context, rows []row) ([]StoredMessag
 		}
 		if message.ParentID != nil {
 			stored[i].Parent = *message.ParentID
+		}
+		if message.AnswersID != nil && message.AnswerStatus != nil {
+			stored[i].Answers, stored[i].AnswerStatus = *message.AnswersID, *message.AnswerStatus
+			if stored[i].AnswerStatus == schema.DiscussionAnswerStatusRunning && !message.CreatedAt.After(lost) {
+				stored[i].AnswerStatus = schema.DiscussionAnswerStatusFailed
+			}
+		}
+		if message.AnswerRead != nil {
+			stored[i].AnswerRead = &message.AnswerRead.V
 		}
 		if message.UserID == nil {
 			continue

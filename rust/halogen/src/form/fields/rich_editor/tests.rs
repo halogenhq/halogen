@@ -2,7 +2,7 @@ use laravel::view::Html;
 use serde::{Deserialize, Serialize};
 use serde_json::json;
 
-use super::sanitize::{DEFAULT_RULES, attachment_ids, detach, sanitize};
+use super::sanitize::{DEFAULT_RULES, attachment_ids, detach, sanitize, text_of};
 use super::*;
 use crate::action::Input;
 use crate::form::Form;
@@ -581,6 +581,16 @@ impl CustomBlock for Agenda {
     async fn render(&self) -> laravel::Result<Html> {
         Ok(Html::raw(escape(&self.day)))
     }
+}
+
+#[test]
+fn the_words_of_html_have_a_line_for_each_block_and_no_address() {
+    let html = concat!(
+        r#"<h2>Night train</h2><p>Ask <a href="https://desk.example.com/x">the desk</a> &amp; wait.<br>Then go.</p>"#,
+        r#"<ul><li><p>One</p></li></ul><img src="https://x.example.com/a.png">"#,
+    );
+    assert_eq!(text_of(html), "Night train\nAsk the desk & wait.\nThen go.\nOne");
+    assert_eq!(text_of("&lt;b&gt; is bold"), "<b> is bold");
 }
 
 #[laravel::test(app = application)]

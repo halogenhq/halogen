@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Halogen\Tests;
 
+use Halogen\Assistant\Assistant;
 use Halogen\HalogenServiceProvider;
 use Halogen\Tests\Fixtures\Bureau\BureauPanelProvider;
 use Halogen\Tests\Fixtures\Models\User;
@@ -25,6 +26,13 @@ abstract class BureauTestCase extends RadioTestCase
 
     protected function getPackageProviders($app): array
     {
+        BureauPanelProvider::$assistant = $this->assistant();
+
         return [ServiceProvider::class, HalogenServiceProvider::class, AppServiceProvider::class, BureauPanelProvider::class];
+    }
+
+    protected function assistant(): ?Assistant
+    {
+        return null;
     }
 }

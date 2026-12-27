@@ -21,6 +21,7 @@ const { error, save, disabled } = useCellWrite(() => write);
             :disabled="disabled"
             :aria-label="column.label"
             :aria-invalid="!!error"
+            class="transition-none"
             @checked-change="(checked) => save(checked === true)"
         />
     </CellControl>

@@ -8,6 +8,7 @@ import (
 	"reflect"
 	"slices"
 
+	"halogenhq.dev/halogen/i18n"
 	"halogenhq.dev/halogen/internal/icons"
 	"halogenhq.dev/halogen/schema"
 )
@@ -17,6 +18,10 @@ import (
 type Entry struct {
 	// Name is the entry's key in the record.
 	Name string
+	// Label is the entry's label, and LabelKey reads it in each request's
+	// language.
+	Label    string
+	LabelKey *i18n.Label
 	// Type is the Go type of its state, or nil for one that a function
 	// computes and for a relationship's records themselves.
 	Type reflect.Type
@@ -29,6 +34,12 @@ type Entry struct {
 	VisibleFor *Ability
 	// VisibleOn, when set, reports whether it shows on record.
 	VisibleOn func(record any) bool
+	// Conditional is whether an expression over a form's values shows or
+	// hides one of its layouts.
+	Conditional bool
+	// HTML is whether it shows its value as HTML, and File whether its value
+	// is the paths of files.
+	HTML, File bool
 	// Relations is the relationships whose records its state reads, which
 	// the page loads with the record through their related models'
 	// resources.
@@ -106,13 +117,14 @@ func (e Entry) IsHiddenOn(operation schema.Operation) bool {
 // EntryPlace is where an entry binds: the pages that its layouts leave out,
 // the users whom they show to, the records that they show on, the lazy
 // section that holds it and whether it is an infolist's rather than a
-// form's.
+// form's, whose layouts an expression over its values may hide.
 type EntryPlace struct {
-	HiddenOn   []schema.Operation
-	VisibleFor []*Ability
-	VisibleOn  []func(record any) bool
-	Lazy       string
-	Infolist   bool
+	HiddenOn    []schema.Operation
+	VisibleFor  []*Ability
+	VisibleOn   []func(record any) bool
+	Conditional bool
+	Lazy        string
+	Infolist    bool
 }
 
 // Infolist is a bound infolist: its schema, its entries, and what its

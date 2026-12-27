@@ -25,7 +25,7 @@ use laravel::{mail, notification, queue, storage};
 use crate::support::{draft, forge, staff};
 
 /// A contributor's post in review, with the editor who reviews it.
-async fn in_review() -> laravel::Result<(User, User, Post)> {
+pub(super) async fn in_review() -> laravel::Result<(User, User, Post)> {
     let forge = forge().await?;
     let (writer, reviewer) = (staff(Role::Contributor).await?, staff(Role::Editor).await?);
     let post = create!(Post::factory() { user: &writer, reviewer_id: Some(reviewer.id), title: "WebAssembly components in practice" })

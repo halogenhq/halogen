@@ -1,0 +1,167 @@
+{
+    "$schema": "../case.schema.json",
+    "description": "One answer runs at a time for a record. While Minh's waits for the queue, everybody reads that it runs, and Bao's question is a 409 that posts nothing. His message without a question posts, and so does his question about another post.",
+    "persona": "editor",
+    "env": {
+        "QUEUE_CONNECTION": "database"
+    },
+    "steps": [
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/posts/6/discussion",
+                "json": {
+                    "body": "@Assistant What is still open here?",
+                    "asksAssistant": true
+                }
+            },
+            "response": {
+                "status": 201,
+                "json": {
+                    "message": {
+                        "id": {
+                            "$capture": "question"
+                        },
+                        "$etc": true
+                    },
+                    "$etc": true
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/posts/6/discussion",
+                "persona": "contributor",
+                "headers": {
+                    "Accept": "application/json"
+                }
+            },
+            "response": {
+                "status": 200,
+                "json": {
+                    "assistant": {
+                        "reads": [
+                            "Tiêu đề",
+                            "Giai đoạn",
+                            "Đoạn trích"
+                        ],
+                        "isAnswering": true
+                    },
+                    "messages": [
+                        {
+                            "$etc": true
+                        },
+                        {
+                            "$etc": true
+                        },
+                        {
+                            "$etc": true
+                        },
+                        {
+                            "author": {
+                                "id": 2,
+                                "$etc": true
+                            },
+                            "$etc": true
+                        },
+                        {
+                            "answer": {
+                                "status": "running"
+                            },
+                            "bodyHtml": "",
+                            "author": {
+                                "id": 2,
+                                "$etc": true
+                            },
+                            "parentId": "$any",
+                            "$etc": true,
+                            "body": "$absent",
+                            "isOwn": "$absent",
+                            "canDelete": "$absent"
+                        }
+                    ],
+                    "$etc": true
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/posts/6/discussion",
+                "persona": "contributor",
+                "json": {
+                    "body": "@Assistant What is still open here?",
+                    "asksAssistant": true
+                }
+            },
+            "response": {
+                "status": 409,
+                "json": {
+                    "message": "Trợ lý đang trả lời ở đây. Hãy hỏi khi trợ lý trả lời xong.",
+                    "$etc": true
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/posts/6/discussion",
+                "persona": "contributor",
+                "headers": {
+                    "Accept": "application/json"
+                }
+            },
+            "response": {
+                "status": 200,
+                "json": {
+                    "messages": [
+                        {
+                            "$etc": true
+                        },
+                        {
+                            "$etc": true
+                        },
+                        {
+                            "$etc": true
+                        },
+                        {
+                            "$etc": true
+                        },
+                        {
+                            "$etc": true
+                        }
+                    ],
+                    "$etc": true
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/posts/6/discussion",
+                "persona": "contributor",
+                "json": {
+                    "body": "Then I wait."
+                }
+            },
+            "response": {
+                "status": 201
+            }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/posts/2/discussion",
+                "persona": "contributor",
+                "json": {
+                    "body": "@Assistant What is still open here?",
+                    "asksAssistant": true
+                }
+            },
+            "response": {
+                "status": 201
+            }
+        }
+    ]
+}

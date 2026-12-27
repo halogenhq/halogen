@@ -456,6 +456,7 @@ const selectsPage = computed(
         :is-flush="embedded?.isOnCard"
         :narrow="narrow"
         :heading-level="embedded?.headingLevel"
+        :range="embedded?.range"
         :saved-views="views"
         :url="url"
         :tab="pending.tab ?? shown"

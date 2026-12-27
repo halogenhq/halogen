@@ -16,6 +16,7 @@ use Halogen\AssetModule;
 use Halogen\Assistant\ProviderSource;
 use Halogen\Broadcasting\Channels;
 use Halogen\Declarations;
+use Halogen\Discussions\AnswerQuestion;
 use Halogen\Discussions\DeliverMessage;
 use Halogen\Discussions\DiscussionReason;
 use Halogen\Discussions\DiscussionUsers;
@@ -220,6 +221,17 @@ trait InteractsWithPanels
     public static function assertDiscussionNotDelivered(Model&Authenticatable $user): void
     {
         Bus::assertNotDispatched(DeliverMessage::class, fn (DeliverMessage $job): bool => (string) $job->delivery->user === DiscussionUsers::keyOf($user));
+    }
+
+    /** Asserts that `Bus::fake()` kept a question to the assistant in the record's discussion, of the user's. */
+    public static function assertAssistantAsked(Model $record, Model&Authenticatable $asker): void
+    {
+        Bus::assertDispatched(AnswerQuestion::class, fn (AnswerQuestion $job): bool => $job->question->key === WireNames::key($record) && (string) $job->question->user === DiscussionUsers::keyOf($asker));
+    }
+
+    public static function assertAssistantNotAsked(): void
+    {
+        Bus::assertNotDispatched(AnswerQuestion::class);
     }
 
     /**

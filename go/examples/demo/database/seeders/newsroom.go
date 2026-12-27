@@ -337,6 +337,9 @@ func newsroom(ctx context.Context) error {
 	if err := reviewThread(ctx, &editor, &admin); err != nil {
 		return err
 	}
+	if err := unansweredThread(ctx, &editor, &admin); err != nil {
+		return err
+	}
 	if err := quarterScreen(ctx, panel, &admin); err != nil {
 		return err
 	}
@@ -595,6 +598,25 @@ func reviewThread(ctx context.Context, editor, admin *models.User) error {
 	}
 	_, err = message(ctx, "posts", key, admin.ID, "Cut the intro. The table carries the piece.",
 		[]int64{}, ask, at(ctx, -111, 9, 0))
+
+	return err
+}
+
+// Minh asked the assistant while its provider was down, so he alone may have it try again.
+func unansweredThread(ctx context.Context, editor, admin *models.User) error {
+	const post = "7"
+	if _, err := message(ctx, "posts", post, admin.ID, "The intro repeats the headline. Can you cut it before Friday?", []int64{}, "", at(ctx, -3, 6, 0)); err != nil {
+		return err
+	}
+	question, err := message(ctx, "posts", post, editor.ID, "@Assistant What is still open here?", []int64{}, "", at(ctx, -3, 8, 0))
+	if err != nil {
+		return err
+	}
+	answer, err := message(ctx, "posts", post, editor.ID, "", []int64{}, question, at(ctx, -3, 8, 0).Add(time.Second))
+	if err != nil {
+		return err
+	}
+	_, err = db.Table("halogen_discussion_messages").WhereEq("id", answer).Update(ctx, db.Values{"answers_id": question, "answer_status": "failed"})
 
 	return err
 }

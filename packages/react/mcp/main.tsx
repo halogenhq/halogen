@@ -8,10 +8,11 @@ import {
     readMcpDocument,
 } from '@halogenhq/core/mcp-screen';
 import { createInertiaApp } from '@inertiajs/react';
+import { App } from '@modelcontextprotocol/ext-apps';
 import { McpScreenCard } from '@/components/screens/mcp-screen';
 
 const served = readMcpDocument();
-const client = connectToMcpClient(served);
+const client = connectToMcpClient(App, served);
 const answer = await client.answer;
 
 if (answer.status === 'failed') {

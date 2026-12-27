@@ -56,14 +56,8 @@ final class Run implements StepListener
 
     private float $savedAt;
 
-    // Of the step that streams: whether the provider answered, the bytes that it wrote and the tokens that it counted.
-    private bool $isAnswered = false;
-
-    private int $written = 0;
-
-    private int $input = 0;
-
-    private int $output = 0;
+    // Of the step that streams.
+    private StepTokens $tokens;
 
     /**
      * @param  ConversationMessage  $answer  A row that this request made or claimed, which is `running`.
@@ -86,6 +80,7 @@ final class Run implements StepListener
         $this->steps = Steps::read($answer->steps);
         $this->deadline = Carbon::instance(Date::now())->addMinutes(self::MINUTES);
         $this->savedAt = microtime(true);
+        $this->tokens = new StepTokens(0);
     }
 
     /** @param list<ApprovalAnswer> $answers One to each proposal, for an answer that waited for them. */
@@ -105,7 +100,7 @@ final class Run implements StepListener
     {
         $this->checkTime();
         $this->answers();
-        $this->written += strlen($delta);
+        $this->tokens->wrote($delta);
         ($this->emit)($this->transcript->text($delta));
         $this->saveSometimes();
     }
@@ -113,7 +108,7 @@ final class Run implements StepListener
     public function used(int $input, int $output): void
     {
         $this->answers();
-        [$this->input, $this->output] = [$input, $output];
+        $this->tokens->counted($input, $output);
     }
 
     public function waits(float $seconds): void
@@ -166,16 +161,16 @@ final class Run implements StepListener
         }
         $this->steps->steps++;
         $tools = $this->calls->tools();
-        [$this->isAnswered, $this->written, $this->input, $this->output] = [false, 0, 0, 0];
         $sent = strlen($instructions) + strlen((string) json_encode([array_map(fn (Steps $steps): array => $steps->toArray(), [...$this->before, $this->steps]), array_map(fn ($tool): array => [$tool->description(), $tool->input], $tools)]));
+        $this->tokens = new StepTokens($sent);
         try {
             $answer = $this->model->step($instructions, Steps::history([...$this->before, $this->steps]), $tools, $this);
         } catch (Throwable $cut) {
-            $this->spendCut($sent);
+            $this->spend(...$this->tokens->ofCut());
             throw $cut;
         }
         $this->answers();
-        $this->spendWhole($sent);
+        $this->spend(...$this->tokens->ofWhole());
         $calls = array_map($this->named(...), $answer->calls);
         $this->steps->turns[] = Turn::ofModel(
             $answer->text,
@@ -326,24 +321,9 @@ final class Run implements StepListener
 
     private function answers(): void
     {
-        if (! $this->isAnswered) {
-            $this->isAnswered = true;
+        if ($this->tokens->answers()) {
             $this->tell($this->transcript->stepStart());
         }
-    }
-
-    // A provider may count a step at its end alone. No token is shorter than a byte.
-    private function spendCut(int $sent): void
-    {
-        if ($this->isAnswered) {
-            $this->input + $this->output > $sent + $this->written ? $this->spend($this->input, $this->output) : $this->spend($sent, $this->written);
-        }
-    }
-
-    // One that counts none is taken at four bytes a token.
-    private function spendWhole(int $sent): void
-    {
-        $this->input + $this->output > 0 ? $this->spend($this->input, $this->output) : $this->spend(intdiv($sent, 4), intdiv($this->written, 4));
     }
 
     private function spend(int $input, int $output): void

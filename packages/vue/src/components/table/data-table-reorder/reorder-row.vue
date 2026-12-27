@@ -17,7 +17,7 @@ provide(ROW, () => state);
                 data-halogen-table-row=""
                 data-halogen-state="unselected"
                 v-bind="props"
-                :class="cn('h-10 bg-card', tint, props.class as string)"
+                :class="cn('h-10 bg-card transition-none', tint, props.class as string)"
             >
                 <component :is="children" />
             </TableRow>

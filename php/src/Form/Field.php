@@ -650,6 +650,12 @@ abstract class Field
         }
     }
 
+    /** @internal Whether some users or some records don't show the field. */
+    public function isConditional(): bool
+    {
+        return $this->abilitiesToSee() !== [] || $this->visibleWhen !== null || $this->hiddenWhen !== null;
+    }
+
     /** @internal */
     public function writesOn(Operation $operation): bool
     {

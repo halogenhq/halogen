@@ -13,6 +13,7 @@ export function CheckboxColumnCell({ column, value, write }: ColumnCellProps<Che
                 disabled={disabled}
                 aria-label={column.label}
                 aria-invalid={!!error}
+                className="transition-none"
             />
         </CellControl>
     );

@@ -25,6 +25,7 @@ pub use crate::dashboard_layouts::store::placed_widgets;
 #[cfg(feature = "dev-mcp")]
 pub use crate::dev_mcp::{ModelUsers, OtherUsers, ResourceDeclaration, Users, policy_methods, resource_declaration};
 pub use crate::discussions::context::{DiscussionKey, RecordDiscussion};
+pub use crate::discussions::store::{lost_answers_until, stored_answer, ulid_after};
 pub use crate::entries::infolist::InfolistSpec;
 pub use crate::export::queued::PLAN_TIMEOUT;
 pub use crate::export::spec::{Export, ExportRequest, ExportSpec};

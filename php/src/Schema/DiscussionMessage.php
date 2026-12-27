@@ -11,6 +11,7 @@ final readonly class DiscussionMessage extends WireObject
         public string $bodyHtml,
         public string $createdAt,
         public string $id,
+        public DiscussionAnswer|Absent $answer = Absent::Property,
         public DiscussionUser|Absent $author = Absent::Property,
         public string|Absent $body = Absent::Property,
         public bool|Absent $canDelete = Absent::Property,

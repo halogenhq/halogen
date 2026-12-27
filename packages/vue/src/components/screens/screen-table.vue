@@ -27,6 +27,7 @@ function useNarrow(measured: () => HTMLElement | null) {
 
 <script setup lang="ts">
 import { listUrl as listAddress, recordUrl, type ResourceRecord, type TableWidgetData } from '@halogenhq/core';
+import { tableRange } from '@halogenhq/core/screens';
 import type { ListParams } from '@halogenhq/core/table';
 import { Link } from '@inertiajs/vue3';
 import { Button } from '@/components/patterns/button';
@@ -63,6 +64,7 @@ const embedded = computed((): EmbeddedTable => ({
     namespace,
     prop: '',
     withoutPagination: !data.paginated || hasOnePage(data.records),
+    range: inAnswer && !data.paginated ? tableRange(data, t) : undefined,
     withoutToolbar: inAnswer,
     isOnCard: inAnswer,
     isNarrow: inAnswer && isNarrow.value,

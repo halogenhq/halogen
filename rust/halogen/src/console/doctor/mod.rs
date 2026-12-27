@@ -700,7 +700,15 @@ async fn panel_findings<U: PanelUser>(panel: &AnyPanel<U>, depth: Depth) -> Vec<
     }
     if let Some(discussions) = &panel.features.discussions {
         match discussions.store.has_table().await {
-            Ok(true) => {}
+            Ok(true) => match discussions.store.has_answer_columns().await {
+                Ok(true) => {}
+                Ok(false) => findings.push(Finding::Blocker(
+                    "The table of discussion messages lacks `answers_id`, `answer_status` or `answer_read`, so no \
+                     discussion opens: add them with a migration, as the upgrade guide to 0.9 shows, and run it."
+                        .to_owned(),
+                )),
+                Err(error) => findings.push(failed("The discussions' columns can't be read", &error)),
+            },
             Ok(false) => findings.push(Finding::Blocker(
                 "The database has no table of discussion messages, which the discussions keep: run its migration."
                     .to_owned(),

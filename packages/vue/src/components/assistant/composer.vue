@@ -7,9 +7,10 @@ import {
     isShared,
     shareContext,
     subscribeToContextOffers,
+    takeQuestions,
 } from '@halogenhq/core/assistant-context';
 import { ArrowUpIcon, CheckIcon, SquareIcon } from '@lucide/vue';
-import { computed, ref, useId, useTemplateRef } from 'vue';
+import { computed, onMounted, onUnmounted, ref, useId, useTemplateRef } from 'vue';
 import { Button } from '@/components/patterns/button';
 import { FieldError } from '@/components/ui/field';
 import { InputGroup, InputGroupAddon, InputGroupTextarea } from '@/components/ui/input-group';
@@ -30,6 +31,9 @@ const focus = () => elementOf(box.value)?.focus();
 defineExpose({ focus });
 
 const text = ref('');
+let stopTaking: (() => void) | undefined;
+onMounted(() => (stopTaking = takeQuestions((question) => (text.value = question))));
+onUnmounted(() => stopTaking?.());
 const tooLong = useId();
 const offers = useSnapshot({ subscribe: subscribeToContextOffers, getSnapshot: contextOffers }, (all) =>
     all.map((offer) => ({ offer, id: contextOfferId(offer), isOn: isShared(offer) })),

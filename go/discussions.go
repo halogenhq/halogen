@@ -20,6 +20,7 @@ import (
 	"halogenhq.dev/halogen/databasenotifications"
 	"halogenhq.dev/halogen/discussions"
 	"halogenhq.dev/halogen/i18n"
+	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/internal/discussion"
 	"halogenhq.dev/halogen/internal/doctor"
 	"halogenhq.dev/halogen/internal/localize"
@@ -50,12 +51,28 @@ type DiscussionStore[U auth.Authenticatable] interface {
 	// Delete marks the message deleted, which keeps its row, so that its
 	// replies keep their thread.
 	Delete(ctx context.Context, id string) error
+	// ForgetMessage deletes the message's row, that of an answer that never
+	// came.
+	ForgetMessage(ctx context.Context, id string) error
+	// StartAnswer writes an answer of the assistant's that runs, without a
+	// body, and returns its ID, a ULID.
+	StartAnswer(ctx context.Context, answer discussions.Answer) (string, error)
+	// CompleteAnswer writes the Markdown and what the model read of the
+	// running answer whose ID is id, and reports false where it no longer
+	// runs.
+	CompleteAnswer(ctx context.Context, id, body string, read schema.DiscussionAnswerRead) (bool, error)
+	// FailAnswer marks the running answer whose ID is id failed, and reports
+	// false where it no longer runs.
+	FailAnswer(ctx context.Context, id string) (bool, error)
+	// IsAnswering reports whether an answer runs in the context.
+	IsAnswering(ctx context.Context, context discussions.ContextRef) (bool, error)
 	// Latest returns the ID of the context's newest message that isn't
-	// deleted, or "".
+	// deleted, or "". An answer counts once it completed.
 	Latest(ctx context.Context, context discussions.ContextRef) (string, error)
 	// Unread returns how many of the context's messages that reader didn't
 	// write, and that aren't deleted, came after the message seen, or all of
-	// them when seen is empty.
+	// them when seen is empty. An answer counts once it completed, for the
+	// user who asked too.
 	Unread(ctx context.Context, context discussions.ContextRef, reader *U, seen string) (int64, error)
 	// Participants returns the authors of the thread of the message thread,
 	// its own and its replies', whose accounts still exist.
@@ -153,7 +170,14 @@ func (p *panel) discussionProblems(booted map[*resource]bool) []error {
 		problems = append(problems, fmt.Errorf("halogen: the %s panel: %w", p.id, p.discussions.mailProblem))
 	}
 	for _, resource := range p.resources {
-		if !booted[resource] || !resource.hasDiscussions() {
+		if !booted[resource] {
+			continue
+		}
+		asks := resource.exposure(p, bind.InterfaceAI).DiscussionFields != nil
+		if !resource.hasDiscussions() {
+			if asks {
+				problems = append(problems, fmt.Errorf("halogen: the %s panel's %s resource lets people ask the assistant in a discussion that no record has: add Discussions to the resource, or drop DiscussionFields", p.id, resource.Labels().Slug))
+			}
 			continue
 		}
 		switch {
@@ -161,6 +185,8 @@ func (p *panel) discussionProblems(booted map[*resource]bool) []error {
 			problems = append(problems, fmt.Errorf("halogen: the %s panel's %s resource has discussions, which the panel keeps nowhere: add Discussions to the panel", p.id, resource.Labels().Slug))
 		case resource.isNested():
 			problems = append(problems, fmt.Errorf("halogen: the %s panel's %s resource is nested, and a discussion is a top-level resource's: move Discussions to its parent", p.id, resource.Labels().Slug))
+		case asks && p.ai.assistant == nil:
+			problems = append(problems, fmt.Errorf("halogen: the %s panel's %s resource lets people ask the assistant in a discussion, an assistant that the panel lacks: add Assistant to the panel, or drop DiscussionFields", p.id, resource.Labels().Slug))
 		}
 	}
 	for _, page := range p.pages {
@@ -175,13 +201,35 @@ func (p *panel) discussionProblems(booted map[*resource]bool) []error {
 func (p *panel) discussionFindings(ctx context.Context) []doctor.Finding {
 	var findings []doctor.Finding
 	if store := p.discussions.store; store != nil {
-		findings = append(findings, tableFinding(ctx, store.HasTable, "discussion messages", "the discussions keep")...)
+		missing := tableFinding(ctx, store.HasTable, "discussion messages", "the discussions keep")
+		if len(missing) == 0 {
+			missing = p.answerColumnFinding(ctx)
+		}
+		findings = append(findings, missing...)
 	}
 	if drafts := p.collaboration.drafts; drafts != nil {
 		findings = append(findings, tableFinding(ctx, drafts.HasTable, "collaborative drafts", "the collaborative editors sync")...)
 	}
 
 	return findings
+}
+
+func (p *panel) answerColumnFinding(ctx context.Context) []doctor.Finding {
+	store, ok := p.discussions.given.(interface {
+		HasAnswerColumns(ctx context.Context) (bool, error)
+	})
+	if !ok {
+		return nil
+	}
+	exists, err := store.HasAnswerColumns(ctx)
+	if err != nil {
+		return []doctor.Finding{failedFinding(ctx, "The table of discussion messages can't be read", err)}
+	}
+	if !exists {
+		return []doctor.Finding{doctor.Blocker("The table of discussion messages has no columns for the assistant's answers: add `table.ULID(\"answers_id\").Nullable()`, `table.String(\"answer_status\").Length(16).Nullable()` and `table.JSON(\"answer_read\").Nullable()` in a migration.")}
+	}
+
+	return nil
 }
 
 func tableFinding(ctx context.Context, hasTable func(context.Context) (bool, error), rows, use string) []doctor.Finding {

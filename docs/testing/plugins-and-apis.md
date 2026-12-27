@@ -361,6 +361,7 @@ Some other cases have a helper too:
 - To refuse with an HTTP status, use `Reply::refusal`.
 - To set the tokens that count for the user's budget, use `usage`.
 - To keep an answer open, use `held`. Then stop it with `stop`, or let it go on with `release`.
+- To run code while the model answers, such as a delete, use `during`. To have the model run out of tokens in the middle, use `cut_short`.
 - To read an answer that goes on after a lost connection, use `follow`.
 - To check the message of a failed answer, use `assert_failed`.
 - To check how many seconds the assistant waits for the provider, use `assert_waited`.
@@ -374,6 +375,7 @@ You may also read an answer yourself. Its text is in `text`, and the changes tha
 - To refuse with an HTTP status, use `RefusalReply`.
 - To set the tokens that count for the user's budget, use `Usage`.
 - To keep an answer open, use `Held`. Then stop it with `Stop`, or let it go on with `Release`.
+- To run code while the model answers, such as a delete, use `During`. To have the model run out of tokens in the middle, use `CutShort`.
 - To read an answer that goes on after a lost connection, use `Follow`.
 - To check the message of a failed answer, use `AssertFailed`.
 - To make the assistant wait for the provider, use `Waited`. Check the seconds with `AssertWaited`.

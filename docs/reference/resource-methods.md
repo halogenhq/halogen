@@ -111,6 +111,7 @@ These options decide what each page shows:
 | [Next and previous](../resources/viewing-records.md#hiding-the-navigation-buttons) | `without_record_navigation` | `WithoutRecordNavigation` | `hasRecordNavigation` | Hide the buttons that move through the list. |
 | [Save buttons](../forms/drafts-and-autosave.md#keeping-the-buttons-at-the-end-of-the-form) | `without_sticky_form_actions` | `WithoutStickyFormActions` | `hasStickyFormActions` | Keep the buttons at the end of the form. |
 | [Discussions](../panels/collaboration.md#turning-it-on-for-a-resource) | `discussions` | `Discussions` | `hasDiscussions` | Let your team comment on a record. |
+| [Answers in a discussion](../panels/collaboration.md#assistant) | `AiAccess::discussion_fields` | `ai.Access.DiscussionFields` | `AiAccess::discussionFields` | Let the assistant answer there. |
 
 A resource with a form needs a table too. :rust[Only a resource with a `store` may leave out its Create, Edit or View page.] If you leave out a page, also remove the actions that open it. :rust[Your application won't start while an action leads to a missing page.]:go[Your application won't start while an action leads to a missing page.]:php[The panel doesn't start while an action leads to a missing page.]
 

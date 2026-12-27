@@ -10,7 +10,7 @@ const { class: className } = defineProps<{ value: string; index: number; class?:
 </script>
 
 <template>
-    <Row :value="value" :index="index" :class="cn('record-row', className)">
+    <Row :value="value" :index="index" :class="cn('record-row transition-none', className)">
         <template #render="{ props, children }">
             <TableRow v-bind="props"><component :is="children" /></TableRow>
         </template>

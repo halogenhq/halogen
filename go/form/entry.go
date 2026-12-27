@@ -24,11 +24,12 @@ func (e Entry) declaredAt() callsite.Site { return callsite.Site{} }
 // A form's expressions run over its state, which an entry doesn't write, so only its layouts' pages hide it.
 func (e Entry) bindWithin(probe *bind.Probe, outer visibility) (schema.Component, []bind.Input, error) {
 	component, props, err := e.BindEntry(probe, bind.EntryPlace{
-		HiddenOn:   outer.hiddenOn,
-		VisibleFor: outer.visibleFor,
-		VisibleOn:  outer.visibleOn,
-		Lazy:       outer.lazy,
-		Infolist:   outer.infolist,
+		HiddenOn:    outer.hiddenOn,
+		VisibleFor:  outer.visibleFor,
+		VisibleOn:   outer.visibleOn,
+		Conditional: outer.visibleWhen != nil || outer.hiddenWhen != nil,
+		Lazy:        outer.lazy,
+		Infolist:    outer.infolist,
 	})
 	if err == nil && props != nil {
 		outer.adjusting.mark(&component, bind.Adjustment{Props: props})
