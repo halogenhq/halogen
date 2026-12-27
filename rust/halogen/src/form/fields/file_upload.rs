@@ -9,7 +9,7 @@ use std::sync::Arc;
 use laravel::context;
 use laravel::db::{self, AfterCommitError, TransactionObserver, TransactionOutcome};
 use laravel::http::UploadedFile;
-use laravel::storage::{self, Disk};
+use laravel::storage::{self, DeleteFailed, Disk};
 use laravel::stream::TryStreamExt;
 use laravel::time::ToSpan;
 use laravel::validation::{self, InputValue, InvalidInput, Message, Rule, RuleError, ValidationRule};
@@ -1144,7 +1144,8 @@ impl StoredFiles {
                 delete_replaced(&self.replaced, self.holders).await;
             }
             TransactionOutcome::RolledBack => {
-                delete_all(self.stored).await;
+                let stored = self.stored.iter();
+                delete_files(stored.map(|(storage, path)| (storage.named(), path.as_str())).collect()).await;
                 for rollback in self.rollbacks {
                     rollback.await;
                 }
@@ -1169,27 +1170,69 @@ async fn attach(attached: Vec<Attached>) {
 }
 
 pub(crate) async fn delete_uploads(uploads: Vec<WaitingUpload>) {
-    for (files, path) in uploads {
-        let deleted = match disk(files.as_deref()) {
-            Ok(disk) => disk.delete(&path).await,
-            Err(error) => Err(error),
-        };
-        if let Err(error) = deleted {
-            laravel::report(error);
-        }
-    }
+    delete_files(
+        uploads
+            .iter()
+            .map(|(files, path)| (files.as_deref(), path.as_str()))
+            .collect(),
+    )
+    .await;
 }
 
-async fn delete_all(files: Vec<(FileStorage, String)>) {
-    for (storage, path) in files {
-        let deleted = match storage.disk() {
-            Ok(disk) => disk.delete(&path).await,
-            Err(error) => Err(error),
-        };
-        if let Err(error) = deleted {
-            laravel::report(error);
+/// Deletes the files, each named by its disk and its path, and reports and returns those that it can't delete.
+async fn delete_files<'f>(files: Vec<(Option<&'f str>, &'f str)>) -> BTreeSet<(Option<&'f str>, String)> {
+    let mut disks: BTreeMap<Option<&str>, Vec<&str>> = BTreeMap::new();
+    for (name, path) in files {
+        disks.entry(name).or_default().push(path);
+    }
+    let mut kept = BTreeSet::new();
+    for (name, paths) in disks {
+        match disk(name) {
+            Ok(disk) => {
+                for (path, error) in delete_paths(&disk, &paths).await {
+                    laravel::report(error);
+                    kept.insert((name, path));
+                }
+            }
+            Err(error) => {
+                laravel::report(error);
+                kept.extend(paths.into_iter().map(|path| (name, path.to_owned())));
+            }
         }
     }
+    kept
+}
+
+/// Deletes the files of `disk` at `paths`, and returns those that are left, each as `paths` names it.
+pub(crate) async fn delete_paths(disk: &Disk, paths: &[&str]) -> Vec<(String, laravel::Error)> {
+    let Err(error) = disk.delete_many(paths).await else {
+        return Vec::new();
+    };
+    let mut left = Vec::new();
+    if let Some(failed) = error.downcast_ref::<DeleteFailed>() {
+        let given: BTreeMap<String, &str> = paths.iter().map(|path| (normalized(path), *path)).collect();
+        for (path, error) in failed.failures() {
+            let path = given.get(path).copied().unwrap_or(path);
+            left.push((path.to_owned(), error.clone()));
+        }
+    } else {
+        // The disk refuses every path when one is invalid.
+        for path in paths {
+            if let Err(error) = disk.delete(path).await {
+                left.push(((*path).to_owned(), error));
+            }
+        }
+    }
+    left
+}
+
+/// `path` as a disk's errors name it.
+fn normalized(path: &str) -> String {
+    let segments: Vec<&str> = path
+        .split('/')
+        .filter(|segment| !matches!(*segment, "" | "."))
+        .collect();
+    segments.join("/")
 }
 
 async fn delete_replaced(replaced: &[RecordFile], holders: Option<FileHolders>) {
@@ -1198,13 +1241,7 @@ async fn delete_replaced(replaced: &[RecordFile], holders: Option<FileHolders>) 
         None => Ok(replaced.iter().collect()),
     };
     match unheld {
-        Ok(unheld) => {
-            for file in unheld {
-                if let Err(error) = file.delete().await {
-                    laravel::report(error);
-                }
-            }
-        }
+        Ok(unheld) => _ = delete_record_files(unheld).await,
         // Without an answer from the database, another record may hold them.
         Err(error) => laravel::report(error),
     }
@@ -1690,10 +1727,19 @@ pub(crate) struct RecordFile {
     pub(crate) stays: bool,
 }
 
-impl RecordFile {
-    pub(crate) async fn delete(&self) -> laravel::Result<()> {
-        self.storage.disk()?.delete(&self.path).await
-    }
+/// Deletes the files, and reports and returns those that it can't delete.
+pub(crate) async fn delete_record_files(files: Vec<&RecordFile>) -> Vec<&RecordFile> {
+    let kept = delete_files(
+        files
+            .iter()
+            .map(|file| (file.storage.named(), file.path.as_str()))
+            .collect(),
+    )
+    .await;
+    files
+        .into_iter()
+        .filter(|file| kept.contains(&(file.storage.named(), file.path.clone())))
+        .collect()
 }
 
 /// The files that a save of `form` stored, which `record` holds in its file fields, in the items of its lists and as
@@ -1889,6 +1935,29 @@ mod tests {
 
     fn schema<V: 'static>(field: FileUpload<Post, V>) -> Value {
         serde_json::to_value(field.spec.to_schema()).unwrap()
+    }
+
+    fn application() -> laravel::Application {
+        laravel::Application::configure()
+            .for_testing(env!("CARGO_MANIFEST_DIR"))
+            .create()
+    }
+
+    #[laravel::test(app = application)]
+    async fn a_file_that_the_disk_keeps_leaves_the_others_to_go(_app: laravel::Application) -> laravel::Result<()> {
+        let covers = storage::fake("local")?;
+        // The disk deletes no directory as a file.
+        covers.put("covers/stuck.png/in-the-way", "").await?;
+        let left = async |kept: &str| -> laravel::Result<Vec<String>> {
+            covers.put("covers/gone.png", "png").await?;
+            let left = delete_paths(&storage::disk("local")?, &[kept, "covers/gone.png"]).await;
+            covers.assert_missing("covers/gone.png").await;
+            Ok(left.into_iter().map(|(path, _)| path).collect())
+        };
+
+        assert_eq!(left("covers//stuck.png").await?, ["covers//stuck.png"]);
+        assert_eq!(left("../secret.png").await?, ["../secret.png"]);
+        Ok(())
     }
 
     #[test]
