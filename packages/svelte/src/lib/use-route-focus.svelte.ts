@@ -1,10 +1,11 @@
-import { router } from '@inertiajs/svelte';
+import { watchLandings } from '@halogenhq/core';
 import { announce } from '@ui-sdk/core';
 import { onMount, tick } from 'svelte';
 
 // A visit to another page, or back or forward through the history, moves the focus to the heading and announces the
 // title, as a full page load would: the focus would otherwise stay on the link that was followed, or fall to the body
-// when that link is gone. A visit that stays on its URL leaves the focus where it is.
+// when that link is gone. A visit that stays on its URL leaves the focus where it is, unless the page drew again without
+// what had it.
 export function useRouteFocus(
     heading: () => HTMLElement | null | undefined,
     title: () => string,
@@ -19,8 +20,7 @@ export function useRouteFocus(
     });
 
     onMount(() =>
-        router.on('navigate', (event) => {
-            if (event.detail.type === 'initial') return;
+        watchLandings(() => {
             // Inertia sets the new page before it fires `navigate`, which Svelte draws once the flush ends.
             void tick().then(() => {
                 // A slow visit keeps the heading hidden until Inertia fires finish after navigate.
@@ -28,6 +28,6 @@ export function useRouteFocus(
                 if (!pending) heading()?.focus({ preventScroll: true });
                 announce(title());
             });
-        }),
+        }, tick),
     );
 }
