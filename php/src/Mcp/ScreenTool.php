@@ -105,7 +105,7 @@ final readonly class ScreenTool
             [$drawn, $figures] = ($part->data)(new Request);
             if ($drawn instanceof ScreenPartData) {
                 $data[$at] = $drawn;
-                $read[$at] = ['path' => "parts[{$at}]", 'type' => $part->kind->value, ...self::told($drawn, $figures)];
+                $read[$at] = ['path' => "parts[{$at}]", 'type' => $part->kind->value, ...($part->notDrawn === [] ? [] : ['notDrawn' => $part->notDrawn]), ...self::told($drawn, $figures)];
             }
         }
 

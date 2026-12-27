@@ -71,7 +71,7 @@ A button at the bottom opens the same list or record in the panel. The words, da
 
 A card follows the same rules as the other tools. The user sees the records that their policies allow, without the fields that you [keep from AI](resource-access.md). If you keep a field from a resource, the card also leaves out what your own functions make of its records, such as a color or a tooltip, because they may read that field.
 
-A card can't load anything from your panel, so it shows no images, files or components of your own. A resource [without pages](http-api.md#serve-a-resource-without-pages) has no columns to draw, so the app answers in words.
+A card can't load anything from your panel, so it shows no images, files or components of your own. If the model asks for such a column, the answer names it under `notDrawn`, so the model can tell the user. A resource [without pages](http-api.md#serve-a-resource-without-pages) has no columns to draw, so the app answers in words.
 
 The app keeps the card in the chat with the values it had when it was drawn, and the card says when that was. If you change a policy later, an old card stays as it is. The button asks the policy again.
 
