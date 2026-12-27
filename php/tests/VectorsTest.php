@@ -140,7 +140,10 @@ it('gives the days of a named range', function (array $case) {
 })->with(vectorCases('date-ranges', 'cases', 'range'));
 
 it('names every range of days that the vectors list', function () {
-    expect(array_column(DateRange::cases(), 'value'))->toBe(array_values(array_unique(array_column(vectors('date-ranges')['cases'], 'range'))));
+    /** @var array{cases: list<array{range: string}>} $vectors */
+    $vectors = vectors('date-ranges');
+
+    expect(array_column(DateRange::cases(), 'value'))->toBe(array_values(array_unique(array_column($vectors['cases'], 'range'))));
 });
 
 it('refuses a range that the contract lacks', function (string $range) {

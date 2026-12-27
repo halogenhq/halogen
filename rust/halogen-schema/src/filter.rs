@@ -695,8 +695,10 @@ mod tests {
         let published = round_trip(BuiltinFilter::DateFilter(DateFilter {
             filter: base("published_at", "Published at"),
             time: true,
+            default: Some(DateRange::Last7Days),
         }));
         assert_eq!(published["time"], json!(true));
+        assert_eq!(published["default"], json!("last_7_days"));
     }
 
     #[test]
@@ -714,6 +716,7 @@ mod tests {
         let filter: Filter = DateFilter {
             filter: base("created_at", "Created"),
             time: true,
+            default: None,
         }
         .into();
         assert_eq!(filter.props["time"], json!(true));
