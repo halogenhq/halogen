@@ -82,7 +82,7 @@ onBeforeUnmount(() => stops.forEach((stop) => stop()));
     <div data-network-status="" role="status" class="sticky top-(--header-height) z-10">
         <p
             v-if="!online"
-            class="flex items-center gap-2 border-b border-warning/40 bg-warning/10 px-4 py-2 text-sm text-warning-text sm:px-6 xl:px-8"
+            class="flex items-center gap-2 border-b border-warning/40 bg-warning/10 px-4 py-2 text-sm text-warning-text sm:px-6"
         >
             <WifiOffIcon aria-hidden="true" class="size-4 shrink-0" />
             {{ t('network.offline') }}
