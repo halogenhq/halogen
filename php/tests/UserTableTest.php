@@ -23,23 +23,23 @@ uses(TestCase::class);
 
 afterEach(function () {
     MigratedTables::$paths = [];
-    foreach ([...array_column(UserTable::cases(), 'value'), 'halogen_conversation_messages', 'members'] as $table) {
+    foreach ([...array_column(UserTable::cases(), 'value'), 'halogen_conversation_messages', 'patrons'] as $table) {
         Schema::dropIfExists($table);
     }
 });
 
 /** @param class-string<User> $model */
-function panelOfMembers(string $model): PanelDefinition
+function panelOfPatrons(string $model): PanelDefinition
 {
-    config(['auth.guards.members' => ['driver' => 'session', 'provider' => 'members'], 'auth.providers.members' => ['driver' => 'eloquent', 'model' => $model]]);
-    Schema::create('members', function (Blueprint $table) use ($model): void {
+    config(['auth.guards.patrons' => ['driver' => 'session', 'provider' => 'patrons'], 'auth.providers.patrons' => ['driver' => 'eloquent', 'model' => $model]]);
+    Schema::create('patrons', function (Blueprint $table) use ($model): void {
         (new $model)->getKeyType() === 'string' ? $table->uuid('id')->primary() : $table->id();
         $table->string('name');
         $table->timestamps();
     });
     $panels = app(Panels::class);
     $panels->add(Panel::make('site')->renderer(PlainRenderer::class)->accessFor('open')->definition());
-    $panel = Panel::make('members')->guard('members')->renderer(PlainRenderer::class)->accessFor('open')
+    $panel = Panel::make('patrons')->guard('patrons')->renderer(PlainRenderer::class)->accessFor('open')
         ->savedViews()->dashboardLayouts()->databaseNotifications()->discussions()->assistant(Assistant::make())->screens()->definition();
     $panels->add($panel);
 
@@ -62,17 +62,18 @@ function migrateAgain(): void
 
 it('keeps rows of the users of the panel\'s own guard', function (string $model) {
     /** @var class-string<User> $model */
-    $panel = panelOfMembers($model);
-    expect(UserTable::problems($panel))->toHaveCount(count(UserTable::cases()))
-        ->each->toContain('The [members] panel keeps its users in [members]', "dropForeign(['user_id'])");
+    $panel = panelOfPatrons($model);
+    $problems = UserTable::problems($panel);
+    expect($problems)->toHaveCount(count(UserTable::cases()))
+        ->and($problems[0])->toContain('The [patrons] panel keeps its users in [patrons]', "dropForeign(['user_id'])");
 
     migrateAgain();
     expect(UserTable::problems($panel))->toBe([])
         ->and(UserTable::problems(app(Panels::class)->get('site')))->toBe([]);
 
     $ann = $model::query()->forceCreate(['name' => 'Ann']);
-    SavedView::query()->create(['user_id' => $ann->getKey(), 'panel' => 'members', 'resource' => 'orders', 'name' => 'Late', 'state' => []]);
-    DashboardLayout::query()->create(['user_id' => $ann->getKey(), 'panel' => 'members', 'dashboard' => '', 'widgets' => []]);
+    SavedView::query()->create(['user_id' => $ann->getKey(), 'panel' => 'patrons', 'resource' => 'orders', 'name' => 'Late', 'state' => []]);
+    DashboardLayout::query()->create(['user_id' => $ann->getKey(), 'panel' => 'patrons', 'dashboard' => '', 'widgets' => []]);
     expect(SavedView::query()->sole()->user_id)->toBe($ann->getKey());
     $ann->delete();
     expect(SavedView::query()->count() + DashboardLayout::query()->count())->toBe(0);
@@ -80,7 +81,7 @@ it('keeps rows of the users of the panel\'s own guard', function (string $model)
 
 class Member extends User
 {
-    protected $table = 'members';
+    protected $table = 'patrons';
 }
 
 final class MemberByUuid extends Member

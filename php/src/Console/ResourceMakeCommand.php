@@ -20,6 +20,7 @@ use Illuminate\Database\Eloquent\Relations\Pivot;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Str;
+use Opis\JsonSchema\Validator;
 use ReflectionClass;
 
 use function Laravel\Prompts\select;
@@ -27,7 +28,7 @@ use function Laravel\Prompts\suggest;
 
 final class ResourceMakeCommand extends GeneratorCommand
 {
-    use NamesModel, NamesPanel, NamesRelations, ReadsText, ResolvesStubs;
+    use NamesModel, NamesRelations, NamesResources, ReadsText, ResolvesStubs;
 
     protected $signature = 'make:halogen-resource
     {model? : The model, such as Post}
@@ -81,6 +82,7 @@ final class ResourceMakeCommand extends GeneratorCommand
         }
         $this->finish($model);
         $this->writeManagers($model);
+        $this->nameValidator();
 
         return null;
     }
@@ -111,8 +113,16 @@ final class ResourceMakeCommand extends GeneratorCommand
         // Once each resource is there, since a relation manager needs the one of its related model.
         $this->adding = [];
         array_map($this->writeManagers(...), $models);
+        $this->nameValidator();
 
         return null;
+    }
+
+    private function nameValidator(): void
+    {
+        if (! class_exists(Validator::class)) {
+            $this->components->bulletList(['Run [composer require --dev opis/json-schema], with which the tests check each page against Halogen\'s contract']);
+        }
     }
 
     /** @return array<string, Model> By the name that the argument would give. */
@@ -226,7 +236,9 @@ final class ResourceMakeCommand extends GeneratorCommand
         $user = $this->user() ?? $this->rootNamespace().'Models\\User';
         $guard = $this->panel()->guard ?? null;
         $name = new Name(class_basename($model));
-        [$type, $uses] = $this->importing($class, $model, [$resource, InteractsWithPanels::class, RefreshDatabase::class, 'Tests\\TestCase', ...($model::class === $user ? [] : [$user])]);
+        /** @var list<class-string> $imports */
+        $imports = [$resource, InteractsWithPanels::class, RefreshDatabase::class, 'Tests\\TestCase', ...($model::class === $user ? [] : [$user])];
+        [$type, $uses] = $this->importing($class, $model, $imports);
         $this->makeDirectory($path);
         $this->files->put($path, $this->sortImports(strtr($this->files->get($this->stubPath('resource-test')), [
             '{{ namespace }}' => $this->getNamespace($class),

@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\Models\User;
 use Halogen\Tests\Console\ScratchTestCase;
 use Illuminate\Support\Facades\File;
 
@@ -23,11 +24,11 @@ it('gives a resource its export', function () {
 });
 
 it('gives a resource the import of what its form writes', function () {
-    ScratchTestCase::command('make:halogen-resource', ['model' => 'User', '--no-interaction' => true])->assertSuccessful();
-    ScratchTestCase::command('make:halogen-importer', ['model' => 'User'])->expectsOutputToContain('--tag=halogen-migrations')->assertSuccessful();
-    ScratchTestCase::command('make:halogen-resource', ['model' => 'Article', '--no-interaction' => true])->assertSuccessful();
-    ScratchTestCase::command('make:halogen-importer', ['model' => 'Article'])->assertSuccessful();
+    ScratchTestCase::panelOf('press', User::class);
+    ScratchTestCase::command('make:halogen-importer', ['model' => 'User', '--panel' => 'press'])->expectsOutputToContain('--tag=halogen-migrations')->assertSuccessful();
+    ScratchTestCase::command('make:halogen-resource', ['model' => 'Article', '--panel' => 'press', '--no-interaction' => true])->assertSuccessful();
+    ScratchTestCase::command('make:halogen-importer', ['model' => 'Article', '--panel' => 'press'])->assertSuccessful();
 
-    expect(File::get(app_path('Admin/UserResource.php')))->toContain('ImportColumn::make($user->email)->requiredMapping(),')->not()->toContain('ImportColumn::make($user->password)')
-        ->and(File::get(app_path('Admin/ArticleResource.php')))->toContain('ImportColumn::relationship($article->author->name)->requiredMapping(),', 'ImportColumn::make($article->subtitle),');
+    expect(File::get(app_path('Press/UserResource.php')))->toContain('ImportColumn::make($user->email)->requiredMapping(),')->not()->toContain('ImportColumn::make($user->password)')
+        ->and(File::get(app_path('Press/ArticleResource.php')))->toContain('ImportColumn::relationship($article->author->name)->requiredMapping(),', 'ImportColumn::make($article->subtitle),');
 });

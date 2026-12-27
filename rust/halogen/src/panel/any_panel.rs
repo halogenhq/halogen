@@ -729,7 +729,7 @@ impl<U: PanelUser> AnyPanel<U> {
             .entry_relations()
             .into_iter()
             .filter_map(|(relation, model)| {
-                let related = self.resources.iter().find(|r| r.identity().model() == model)?;
+                let related = self.resources.iter().find(|r| model == r.identity().model())?;
                 Some((relation, &**related))
             })
             .collect()

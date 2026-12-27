@@ -77,9 +77,9 @@ abstract class ScratchTestCase extends TestCase
     }
 
     /** Gives the application a model of its own, whose classes no other test has loaded. */
-    public static function model(string $name, string $table): void
+    public static function model(string $name, string $table, string $methods = ''): void
     {
-        (new Filesystem)->put(app_path("Models/{$name}.php"), "<?php\n\nnamespace App\Models;\n\nclass {$name} extends \Illuminate\Database\Eloquent\Model\n{\n    public \$timestamps = false;\n\n    protected \$table = '{$table}';\n}\n");
+        (new Filesystem)->put(app_path("Models/{$name}.php"), "<?php\n\nnamespace App\Models;\n\nclass {$name} extends \Illuminate\Database\Eloquent\Model\n{\n    public \$timestamps = false;\n\n    protected \$table = '{$table}';\n\n{$methods}}\n");
     }
 
     /**

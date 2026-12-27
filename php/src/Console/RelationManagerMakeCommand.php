@@ -27,7 +27,7 @@ use function Laravel\Prompts\suggest;
 
 final class RelationManagerMakeCommand extends GeneratorCommand
 {
-    use EditsResource, NamesModel, NamesPanel, NamesRelations, ReadsText, ResolvesStubs;
+    use EditsResource, NamesModel, NamesRelations, NamesResources, ReadsText, ResolvesStubs;
 
     protected $signature = 'make:halogen-relation-manager
     {model : The model that has the relation, such as User}

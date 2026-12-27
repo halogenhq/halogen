@@ -20,7 +20,7 @@ use function Laravel\Prompts\suggest;
  */
 abstract class TransferMakeCommand extends GeneratorCommand
 {
-    use EditsResource, NamesModel, NamesPanel, ReadsText, ResolvesStubs;
+    use EditsResource, NamesModel, NamesResources, ReadsText, ResolvesStubs;
 
     public function handle(): ?bool
     {

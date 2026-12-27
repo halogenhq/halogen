@@ -229,18 +229,20 @@ it('finds what PHPStan lacks on the machine of a developer alone', function () {
         return Artisan::output();
     };
     File::put(base_path('phpstan.neon'), "parameters:\n    level: 4\n");
-    expect($doctor(0))->not->toContain('PHPStan');
+    expect($doctor(0))->not()->toContain('PHPStan');
+    $composer = app('composer');
+    assert($composer instanceof Composer);
 
     app()->detectEnvironment(fn (): string => 'local');
     expect($doctor(1))->toContain('PHPStan runs at level 4', 'parseModelCastsMethod: true', 'add `vendor/halogen/halogen/extension.neon` to its includes', '3 problems found.')
         ->and(Artisan::call('halogen:doctor'))->toBe(0);
     File::put(base_path('phpstan.neon'), "parameters:\n    level: max\n    parseModelCastsMethod: true\n");
     expect($doctor(1))->toContain('extension.neon', '1 problem found.');
-    app(Composer::class)->modify(fn (array $composer): array => [...$composer, 'require-dev' => ['larastan/larastan' => '^3.0', 'phpstan/extension-installer' => '^1.4']]);
-    expect($doctor(0))->not->toContain('PHPStan');
-    app(Composer::class)->modify(fn (array $composer): array => [...$composer, 'require-dev' => ['larastan/larastan' => '^3.0']]);
+    $composer->modify(fn (array $composer): array => [...$composer, 'require-dev' => ['larastan/larastan' => '^3.0', 'phpstan/extension-installer' => '^1.4']]);
+    expect($doctor(0))->not()->toContain('PHPStan');
+    $composer->modify(fn (array $composer): array => [...$composer, 'require-dev' => ['larastan/larastan' => '^3.0']]);
     File::put(base_path('phpstan.neon'), "includes:\n    - vendor/halogen/halogen/extension.neon\nparameters:\n    level: max\n    parseModelCastsMethod: true\n");
-    expect($doctor(0))->not->toContain('PHPStan');
+    expect($doctor(0))->not()->toContain('PHPStan');
     withoutLarastan();
     expect($doctor(1))->toContain('composer require --dev larastan/larastan', '1 problem found.');
     Artisan::call('halogen:doctor', ['--json' => true]);
