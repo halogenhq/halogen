@@ -30,8 +30,8 @@ async function open(page: Page) {
 /** Moves the section named `name` with `keys`, and waits for the page that the server answers a move that it took with. */
 async function move(page: Page, name: string, ...keys: string[]) {
     // A refusal goes back to the list too, with an error or a toast.
-    const answered = page.waitForResponse((response) =>
-        response.request().redirectedFrom()?.url().endsWith('/categories/reorderings'),
+    const answered = page.waitForResponse(
+        (response) => response.request().redirectedFrom()?.url().endsWith('/categories/reorderings') ?? false,
     );
     await handle(page, name).focus();
     for (const key of ['Space', ...keys, 'Space']) await page.keyboard.press(key);
