@@ -45,8 +45,8 @@ func Venues(meetups *Resource[models.Meetup]) *Resource[models.Venue] {
 			// The address beside the capacity, and the city beside its
 			// country: an entry spans both columns unless it takes one.
 			return entries.New(
-				entries.NewTextEntry(&v.Address).InlineLabel().Icon(schema.IconMapPin),
-				entries.NewTextEntry(&v.Capacity).InlineLabel().Numeric(0).Suffix(" seats").Alignment(schema.AlignmentEnd),
+				entries.NewTextEntry(&v.Address).Icon(schema.IconMapPin),
+				entries.NewTextEntry(&v.Capacity).Numeric(0).Suffix(" seats"),
 				entries.NewTextEntry(&v.City),
 				entries.NewTextEntry(&v.CountryCode).Label("Country").CountryName(),
 				// Organisers call the venue from their phones on the night, or

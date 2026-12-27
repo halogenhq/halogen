@@ -55,7 +55,7 @@ By default, the label sits above the value. You may put both on one line using :
 
 ::include[../../php/examples/shop/docs/infolists/entries.php#infolists/entries/inline-label]{meta='title="app/Admin/ProductResource.php"'}
 
-Inline labels all have the same width, so the values line up.
+Inline labels all have the same width, so the values line up. On a narrow page, the label moves back above.
 
 ## Explaining a value
 

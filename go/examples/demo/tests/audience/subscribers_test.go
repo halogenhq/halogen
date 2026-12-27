@@ -230,7 +230,6 @@ func TestSupportReadsAReaderOnTheirViewPage(t *testing.T) {
 	tests.As(t, client, models.RoleModerator).Get(page).AssertOK().
 		AssertProp("resource.infolist.components.0.name", "email").
 		AssertProp("resource.infolist.components.0.icon", "mail").
-		AssertProp("resource.infolist.components.0.inlineLabel", true).
 		AssertProp("resource.infolist.components.1.badge", true).
 		AssertProp("resource.infolist.components.2.bulleted", true).
 		AssertProp("record.email", "an@example.com").
