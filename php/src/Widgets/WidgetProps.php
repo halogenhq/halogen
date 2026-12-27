@@ -112,11 +112,7 @@ final readonly class WidgetProps
         return [$schemas, $props];
     }
 
-    /**
-     * @template TFilters of Input
-     *
-     * @param  Placement<TFilters>  $placed
-     */
+    /** @param Placement<*> $placed */
     public function isOpen(Placement $placed): bool
     {
         return $this->isVisible($placed, $placed->widget(), null, null);
@@ -151,10 +147,8 @@ final readonly class WidgetProps
     }
 
     /**
-     * @template TFilters of Input
-     *
-     * @param  Placement<TFilters>  $placed
-     * @param  Widget<TFilters>  $widget
+     * @param  Placement<*>  $placed
+     * @param  Widget<*>  $widget
      * @param  class-string<Model>|null  $model
      */
     private function isVisible(Placement $placed, Widget $widget, ?Model $subject, ?string $model): bool

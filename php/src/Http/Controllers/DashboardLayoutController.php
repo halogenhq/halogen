@@ -35,7 +35,8 @@ final readonly class DashboardLayoutController
         $sent = $request->validate([
             'widgets' => ['present', 'list', 'max:'.self::MOST],
             'widgets.*.name' => ['required', 'string', 'distinct:strict'],
-            'widgets.*.columnSpan' => ['nullable', /** @param Closure(string): PotentiallyTranslatedString $fail */ function (string $attribute, mixed $value, Closure $fail): void {
+            'widgets.*.columnSpan' => ['nullable', function (string $attribute, mixed $value, Closure $fail): void {
+                /** @var Closure(string): PotentiallyTranslatedString $fail */
                 if (PlacedWidget::width($value) === null) {
                     $fail('validation.in')->translate();
                 }
