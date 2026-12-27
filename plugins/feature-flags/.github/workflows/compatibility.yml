@@ -19,7 +19,7 @@ jobs:
     with:
       language: rust
       package: halogen-feature-flags
-      plugin: halogen_feature_flags::FeatureFlags
+      plugin: halogen_feature_flags::FeatureFlags[halogen_feature_flags::CheckUser]
       version: ${{ inputs.version }}
 
   go:
