@@ -242,6 +242,16 @@ final class Notification
     }
 
     /**
+     * @internal
+     *
+     * @return array<string, mixed> What `sendToDatabase()` keeps for the user.
+     */
+    public function storedFor(Model&Authenticatable $user): array
+    {
+        return $this->worded($user, $this->toArray(...));
+    }
+
+    /**
      * @param  Closure(): array<string, mixed>  $message
      * @return array<string, mixed> In the user's language.
      */
@@ -274,7 +284,7 @@ final class Notification
             if (! method_exists($user, 'routeNotificationFor') || ! method_exists($user, 'notifications')) {
                 throw new LogicException($user::class.' keeps no notifications: use '.Notifiable::class.' on it.');
             }
-            $stored[] = [$user, new StoredNotification($this->worded($user, $this->toArray(...)))];
+            $stored[] = [$user, new StoredNotification($this->storedFor($user))];
         }
 
         return $stored;

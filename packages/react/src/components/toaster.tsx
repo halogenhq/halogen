@@ -1,13 +1,16 @@
 import {
     colorClass,
     isWindowBottomCovered,
+    queuedRuns,
     subscribeToWindowBottom,
     toastPlacement,
     toastTranslator,
     type Status,
+    type Translator,
 } from '@halogenhq/core';
-import { CircleCheckIcon, InfoIcon, OctagonXIcon, TriangleAlertIcon } from 'lucide-react';
+import { CircleCheckIcon, InfoIcon, LoaderCircleIcon, OctagonXIcon, TriangleAlertIcon } from 'lucide-react';
 import { useSyncExternalStore, type ReactNode } from 'react';
+import { RunProgress } from '@/components/queued-runs';
 import {
     Toast,
     ToastAction,
@@ -19,6 +22,7 @@ import {
     createToaster,
 } from '@/components/ui/toast';
 import { useIsBelow } from '@/hooks/use-breakpoint';
+import { useSnapshot } from '@/hooks/use-snapshot';
 import { cn } from '@/lib/cn';
 import type { ToastData } from '@/lib/toast';
 
@@ -58,7 +62,7 @@ export function Toaster() {
             pendingAnnouncement={t('controls.pending')}
         >
             {(item) => {
-                const { status, icon, iconColor, color, actions } = item.data as ToastData;
+                const { status, icon, iconColor, color, actions, run } = item.data as ToastData;
                 const StatusIcon = statuses[status];
                 return (
                     <Toast
@@ -71,15 +75,25 @@ export function Toaster() {
                                 data-slot="toast-icon"
                                 className={cn(
                                     'mt-0.5 shrink-0 [&_svg]:size-4',
-                                    colorClass(iconColor ?? status, iconColor ? 'text' : 'solidText'),
+                                    run
+                                        ? 'text-muted-foreground'
+                                        : colorClass(iconColor ?? status, iconColor ? 'text' : 'solidText'),
                                 )}
                             >
-                                {icon ?? <StatusIcon aria-hidden="true" />}
+                                {run ? (
+                                    <LoaderCircleIcon aria-hidden="true" className="animate-spin" />
+                                ) : (
+                                    (icon ?? <StatusIcon aria-hidden="true" />)
+                                )}
                             </span>
                             <div className="flex min-w-0 flex-1 flex-col gap-1">
                                 <ToastTitle className="font-semibold" />
                                 {/* The muted gray loses 4.5:1 against a tinted background. */}
-                                <ToastDescription className={cn(color && 'text-foreground/80')} />
+                                {run ? (
+                                    <FollowedRun id={run} t={t} />
+                                ) : (
+                                    <ToastDescription className={cn(color && 'text-foreground/80')} />
+                                )}
                                 <div className="mt-1 flex flex-wrap items-center gap-x-4 gap-y-1 empty:hidden">
                                     {actions}
                                     <ToastAction />
@@ -93,4 +107,10 @@ export function Toaster() {
             }}
         </ToastRegion>
     );
+}
+
+// It reads the run by itself, as a toast that changes is announced again.
+function FollowedRun({ id, t }: { id: string; t: Translator }) {
+    const run = useSnapshot(queuedRuns, (runs) => runs.find((run) => run.id === id));
+    return run && <RunProgress run={run} t={t} />;
 }

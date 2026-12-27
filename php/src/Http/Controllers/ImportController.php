@@ -78,7 +78,6 @@ final readonly class ImportController
             $chosen,
             $importer->fileDisk,
         ), $file->rows, $this->resource->navigationLabel());
-        Notification::make(Catalog::current()->message('imports.queued.title'))->body(Catalog::current()->choice('imports.queued.body', count($file->rows)))->send();
 
         return $answer->back($this->resource);
     }
@@ -90,9 +89,9 @@ final readonly class ImportController
         $importer = $this->importer();
         abort_unless(Str::isUlid($import), 404);
         $throttle->attempt('import', self::PER_MINUTE);
-        $isResumed = $queue->retry(Origin::of($this->panel, $this->resource, $this->tenant), $import, $importer->fileDisk, $this->resource->navigationLabel());
-        $message = $isResumed ? 'imports.retried' : 'imports.not_resumed';
-        Notification::make(Catalog::current()->message("{$message}.title"))->body(Catalog::current()->message("{$message}.body"))->status($isResumed ? Status::Info : Status::Warning)->send();
+        if (! $queue->retry(Origin::of($this->panel, $this->resource, $this->tenant), $import, $importer->fileDisk, $this->resource->navigationLabel())) {
+            Notification::make(Catalog::current()->message('imports.not_resumed.title'))->body(Catalog::current()->message('imports.not_resumed.body'))->status(Status::Warning)->send();
+        }
 
         return $answer->back($this->resource);
     }

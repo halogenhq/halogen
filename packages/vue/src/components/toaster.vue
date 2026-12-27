@@ -15,8 +15,9 @@ import {
     toastTranslator,
     type Status,
 } from '@halogenhq/core';
-import { CircleCheckIcon, InfoIcon, OctagonXIcon, TriangleAlertIcon } from '@lucide/vue';
+import { CircleCheckIcon, InfoIcon, LoaderCircleIcon, OctagonXIcon, TriangleAlertIcon } from '@lucide/vue';
 import { computed } from 'vue';
+import { FollowedRun } from '@/components/queued-runs';
 import {
     Toast,
     ToastAction,
@@ -78,19 +79,23 @@ const dataOf = (item: { data?: unknown }) => item.data as ToastData;
                         :class="
                             cn(
                                 'mt-0.5 shrink-0 [&_svg]:size-4',
-                                colorClass(
-                                    dataOf(item).iconColor ?? dataOf(item).status,
-                                    dataOf(item).iconColor ? 'text' : 'solidText',
-                                ),
+                                dataOf(item).run
+                                    ? 'text-muted-foreground'
+                                    : colorClass(
+                                          dataOf(item).iconColor ?? dataOf(item).status,
+                                          dataOf(item).iconColor ? 'text' : 'solidText',
+                                      ),
                             )
                         "
                     >
-                        <component :is="dataOf(item).icon ?? statuses[dataOf(item).status]" aria-hidden="true" />
+                        <LoaderCircleIcon v-if="dataOf(item).run" aria-hidden="true" class="animate-spin" />
+                        <component :is="dataOf(item).icon ?? statuses[dataOf(item).status]" v-else aria-hidden="true" />
                     </span>
                     <div class="flex min-w-0 flex-1 flex-col gap-1">
                         <ToastTitle class="font-semibold" />
+                        <FollowedRun v-if="dataOf(item).run" :id="dataOf(item).run!" :t="t" />
                         <!-- The muted gray loses 4.5:1 against a tinted background. -->
-                        <ToastDescription :class="cn(dataOf(item).color && 'text-foreground/80')" />
+                        <ToastDescription v-else :class="cn(dataOf(item).color && 'text-foreground/80')" />
                         <div class="mt-1 flex flex-wrap items-center gap-x-4 gap-y-1 empty:hidden">
                             <component :is="dataOf(item).actions" v-if="dataOf(item).actions" />
                             <ToastAction />

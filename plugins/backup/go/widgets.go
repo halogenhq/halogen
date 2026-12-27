@@ -96,10 +96,10 @@ func destinationCard(ctx context.Context, status spatie.Status, failed *time.Tim
 		for _, backup := range status.Backups {
 			size += backup.Size
 		}
-		lines = append(lines, lang.Get(ctx, "The newest archive was made :newest, and the archives take :size."))
+		lines = append(lines, lang.Get(ctx, "Last backup :newest, :size in total."))
 		values["newest"], values["size"] = widgets.Since(status.Backups[0].Date), widgets.Bytes(size)
 	}
-	label := lang.Get(ctx, ":backup on :disk", "backup", status.Name, "disk", status.Disk)
+	label := lang.Get(ctx, ":backup on the :disk disk", "backup", status.Name, "disk", status.Disk)
 	var card *widgets.Stat
 	switch {
 	case !status.Reachable:

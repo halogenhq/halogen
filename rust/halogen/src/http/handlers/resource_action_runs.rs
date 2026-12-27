@@ -31,7 +31,7 @@ pub(crate) async fn store<U: PanelUser, I: PanelId>(
         let run =
             QueuedRun::record_less(&user, (&slug, &action, &pending.label), pending.input).options(pending.options);
         let queued = resource.actions().queue_run(&user, run).await;
-        return queued_response(&panel, &pending.label, None, queued);
+        return queued_response(&panel, None, queued);
     }
     if !checks
         && let Ok(result) = &mut ran

@@ -369,7 +369,7 @@ async fn the_list_has_the_archives_newest_first_and_each_card_says_what_is_wrong
     assert_eq!(cards.stats[0].value, "Unhealthy");
     let too_old = cards.stats[0].description.as_deref().unwrap_or_default();
     assert!(too_old.contains("older than the monitor allows"), "{too_old}");
-    assert!(too_old.contains("the archives take :size"), "{too_old}");
+    assert!(too_old.contains(":size in total"), "{too_old}");
     let size = &cards.stats[0].description_values["size"].value;
     assert_eq!(*size, serde_json::json!(1024 + (1_u64 << 40)));
     assert_eq!(cards.stats[1].value, "Unreachable");
@@ -393,8 +393,8 @@ async fn a_card_counts_the_applications_own_checks_that_fail(app: Application) -
         cards.stats[0].description.as_deref(),
         Some(
             "The newest archive is older than the monitor allows. The archives take more room than the monitor allows. \
-             The destination fails one of the application's own checks. The log has the details. The newest archive \
-             was made :newest, and the archives take :size."
+             The destination fails one of the application's own checks. The log has the details. Last backup \
+             :newest, :size in total."
         )
     );
     Ok(())
@@ -520,7 +520,9 @@ async fn back_up_now_makes_a_backup_on_its_queue_one_at_a_time(app: Application)
     back_up()
         .await
         .assert_halogen()
-        .assert_notified(Status::Info, "Back up now is running in the background");
+        .assert_not_notified()
+        .equals("queuedRuns.0.label", "Back up now")
+        .missing("queuedRuns.0.notification");
     back_up()
         .await
         .assert_halogen()
@@ -534,7 +536,7 @@ async fn back_up_now_makes_a_backup_on_its_queue_one_at_a_time(app: Application)
     }
     app.callback(finished).finally().await?;
     notifications.assert_database_notification_sent::<Notification>(&ada, |notification| {
-        notification.title == "The backup is made." && notification.status == Status::Success
+        notification.title == "The backup finished." && notification.status == Status::Success
     });
     app.get("/admin/backups")
         .acting_as(&ada)

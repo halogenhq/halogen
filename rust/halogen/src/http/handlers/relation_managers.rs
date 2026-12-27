@@ -461,7 +461,7 @@ pub(crate) mod actions {
                     .managed(key, relation)
                     .options(pending.options);
                 let queued = manager.actions().queue_run(&user, queued).await;
-                return queued_response(&panel, &label, request.header("referer"), queued);
+                return queued_response(&panel, request.header("referer"), queued);
             }
             ran => ran,
         };
@@ -594,7 +594,7 @@ pub(crate) mod bulk_actions {
             let queued = QueuedRun::bulk(&user, (&slug, &action, &definition.label), keys, versions, run.input)
                 .managed(key, relation);
             let queued = manager.actions().queue_run(&user, queued).await;
-            return queued_response(&panel, &definition.label, request.header("referer"), queued);
+            return queued_response(&panel, request.header("referer"), queued);
         }
         let actions = manager.actions();
         let outcome =

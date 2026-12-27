@@ -12,6 +12,8 @@ use Halogen\NotificationAction;
 use Halogen\PanelDefinition;
 use Halogen\Panels;
 use Halogen\Resource;
+use Halogen\Runs\RunKind;
+use Halogen\Runs\UserRuns;
 use Halogen\Schema\Status;
 use Halogen\Transfers\PanelSession;
 use Halogen\Transfers\TransferFiles;
@@ -38,15 +40,19 @@ final readonly class ExportQueue
 
     public function __construct(private Application $app, private PanelSession $session, private Panels $panels) {}
 
-    public static function start(ExportRun $run): void
+    /** @param string $label The list's. */
+    public function start(ExportRun $run, string $label): void
     {
-        Bus::batch([new PlanExport($run)])
+        $users = $this->app->make(UserRuns::class);
+        $users->follow($run->origin, RunKind::Export, $run->id, Catalog::current()->message('exports.dialog.heading', ['label' => $label]));
+        $batch = Bus::batch([new PlanExport($run)])
             ->name("halogen: export {$run->slug}")
             ->then(static function () use ($run): void {
                 FinishExport::dispatch($run);
             })
             ->catch(static fn (Batch $batch) => app(self::class)->fail($run))
             ->dispatch();
+        $users->batched($run->origin, $run->id, $batch->id);
     }
 
     /** Adds one job for each part of the records, whose keys it takes along, while it reads the keys. */
@@ -100,7 +106,7 @@ final readonly class ExportQueue
             [$name, $parameters] = $run->origin->route($run->slug, 'exports.show', ['file' => basename($run->file())]);
             // The bell shows it on the host of each tenant.
             $isAbsolute = $this->app->make(PanelDefinition::class)->host() !== null;
-            $this->tell($user, Notification::make(fn (): string => Catalog::current()->message('exports.completed.title'))
+            $this->tell($run, $user, Notification::make(fn (): string => Catalog::current()->message('exports.completed.title'))
                 ->status(Status::Success)
                 ->body(fn (): string => Catalog::current()->choice('exports.completed.body', $written))
                 ->actions([NotificationAction::make(fn (): string => Catalog::current()->message('exports.completed.download'))->url(route($name, $parameters, absolute: $isAbsolute))->openUrlInNewTab()->markAsRead()]));
@@ -115,7 +121,7 @@ final readonly class ExportQueue
         $files->deleteDirectory($run->parts());
         $files->delete($run->file());
         try {
-            $this->session->asUser($run->origin, fn (Authenticatable $user) => $this->tell($user, Notification::make(fn (): string => Catalog::current()->message('exports.failed.title'))
+            $this->session->asUser($run->origin, fn (Authenticatable $user) => $this->tell($run, $user, Notification::make(fn (): string => Catalog::current()->message('exports.failed.title'))
                 ->status(Status::Danger)
                 ->body(fn (): string => Catalog::current()->message('exports.failed.body'))));
         } catch (AuthorizationException) {
@@ -166,9 +172,10 @@ final readonly class ExportQueue
         return new TransferFiles($this->panels->get($run->origin->panel), $run->disk);
     }
 
-    private function tell(Authenticatable $user, Notification $message): void
+    private function tell(ExportRun $run, Authenticatable $user, Notification $message): void
     {
         assert($user instanceof Model);
         $message->sendToDatabase($user);
+        $this->app->make(UserRuns::class)->end($run->origin, $run->id, $message->storedFor($user));
     }
 }

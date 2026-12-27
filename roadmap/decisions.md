@@ -1170,6 +1170,17 @@ On 2026-12-18 Filament announced [Neo](https://filamentphp.com/neo), its next ge
 - **No race with Neo.** A feature goes in because the people who run a panel need it, never because Filament has it or lacks it.
 - **Filament is credited.** Many names and ideas come from it, and the README says so. Halogen claims neither to be first nor to have thought of them alone, and doesn't compare itself to an unfinished Neo.
 
+### D103: A background run has one toast
+
+On 2026-12-28 the maintainer replaced the bar under the top bar, which moved the page, with one toast for each queued action, import and export:
+
+- **One message from start to end.** The toast shows the run and then its notification, the one that the bell stores. No message says that the work has started.
+- **A run is over when it has its notification,** never when its jobs have run, so a run that failed never reads as done. It stays on the wire for a minute, for every page that asks.
+- **A percentage is measured or absent.** A run of one job says that it is running.
+- **Closing the toast leaves the run going.** The bell's panel lists it with its Cancel, and its end is told in a toast again.
+
+Why: a user who starts long work wants to go on, and to hear once how it went. A page that moves twice for it, and a "0%" that nothing measures, get in the way.
+
 ## Frontend and tooling
 
 ### D4: Lint and format with Oxc

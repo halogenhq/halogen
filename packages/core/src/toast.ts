@@ -27,8 +27,9 @@ export function followPage(): () => void {
     return stop;
 }
 
-// A button that the renderer itself puts on a toast, such as Retry, which closes the toast as it runs.
-export type ToastButton = { label: string; onClick: () => void };
+// A button that the renderer itself puts on a toast, such as Retry, which closes the toast as it runs unless the toast
+// `staysOpen`.
+export type ToastButton = { label: string; onClick: () => void; staysOpen?: boolean };
 
 export function requestToaster(): void {
     if (requested) return;

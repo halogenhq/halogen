@@ -68,10 +68,9 @@ final readonly class ActionQueue
     public function start(Resource $resource, BoundAction $action, array $keys, #[SensitiveParameter] array $sent, array $versions = []): void
     {
         $catalog = Catalog::current();
-        $label = ['label' => $action->label()];
-        ($this->dispatch($resource, $action, $keys, $sent, $versions) === null
-            ? Notification::make($catalog->message('actions.queued.overlapping', $label))->status(Status::Warning)
-            : Notification::make($catalog->message('actions.queued.started', $label))->body($catalog->message('actions.queued.started_body')))->send();
+        if ($this->dispatch($resource, $action, $keys, $sent, $versions) === null) {
+            Notification::make($catalog->message('actions.queued.overlapping', ['label' => $action->label()]))->status(Status::Warning)->send();
+        }
     }
 
     /**
@@ -123,6 +122,8 @@ final readonly class ActionQueue
             $sent,
             $own->timeout ?? self::TIMEOUT,
         ), $chunks, array_keys($chunks));
+        $users = $this->app->make(UserRuns::class);
+        $users->follow($run->origin, RunKind::Action, $run->id, $run->label, $run->records);
         try {
             $batch = Bus::batch($jobs)->name($run->name())->allowFailures()
                 ->progress(static fn () => app(RunProgress::class)->tell($run->origin, $run->id))
@@ -132,11 +133,12 @@ final readonly class ActionQueue
             $dispatched = ($own?->queue === null ? $batch : $batch->onQueue($own->queue))->dispatch();
         } catch (Throwable $failure) {
             $this->release($run);
+            $users->forget($run->origin, $run->id);
 
             throw $failure;
         }
         $programs->follow($run, $dispatched->id);
-        $this->app->make(UserRuns::class)->follow($run->id, $dispatched->id, $run->label, $run->records);
+        $users->batched($run->origin, $run->id, $dispatched->id);
 
         return $run;
     }
@@ -177,7 +179,9 @@ final readonly class ActionQueue
             $this->session->asUser($run->origin, function (Authenticatable $user) use ($run, $isCancelled): void {
                 $gathered = $this->gathered($run, $isCancelled);
                 $this->app->make(ProgramRuns::class)->finish($run, $gathered, $isCancelled);
-                Notifications::sendNow($user, new StoredNotification($this->outcome($run, $gathered, $isCancelled)));
+                $outcome = $this->outcome($run, $gathered, $isCancelled);
+                Notifications::sendNow($user, new StoredNotification($outcome));
+                $this->app->make(UserRuns::class)->end($run->origin, $run->id, $outcome);
             });
         } catch (AuthorizationException) {
             // The user is gone.

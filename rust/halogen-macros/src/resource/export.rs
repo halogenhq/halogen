@@ -88,7 +88,7 @@ pub(super) fn export_code(declaration: &Declaration, exchange: &Exchange) -> Exp
                     let _ = error;
                     let cleaned = self.export.clean_up().await;
                     let notification = self.export.fail::<#user>().await?;
-                    (&Notifies(&self.user)).send(notification).await?;
+                    (&Notifies(&self.user)).send(self.export.followed(), notification).await?;
                     cleaned
                 }
             }
@@ -126,13 +126,13 @@ pub(super) fn export_code(declaration: &Declaration, exchange: &Exchange) -> Exp
                         .as_ref()
                         .ok_or_else(|| ::laravel::Error::msg("the resource no longer has an export"))?;
                     let notification = self.export.finish::<#user>(action).await?;
-                    (&Notifies(&self.user)).send(notification).await
+                    (&Notifies(&self.user)).send(self.export.followed(), notification).await
                 }
 
                 async fn catch(self, error: &::laravel::Error) -> ::laravel::Result<()> {
                     let _ = error;
                     let notification = self.export.fail::<#user>().await?;
-                    (&Notifies(&self.user)).send(notification).await
+                    (&Notifies(&self.user)).send(self.export.followed(), notification).await
                 }
 
                 async fn finally(self) -> ::laravel::Result<()> {
@@ -175,13 +175,13 @@ pub(super) fn export_code(declaration: &Declaration, exchange: &Exchange) -> Exp
                         user: ::core::clone::Clone::clone(user),
                         export: ::core::clone::Clone::clone(&export),
                     };
-                    ::laravel::queue::batch(jobs)
+                    let batch = ::laravel::queue::batch(jobs)
                         .name(export.batch_name())
                         .then(finished())
                         .catch(finished())
                         .finally(finished())
                         .await?;
-                    ::core::result::Result::Ok(())
+                    export.follow_batch::<#user>(batch).await
                 })
             }
         }

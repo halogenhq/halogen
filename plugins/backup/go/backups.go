@@ -29,7 +29,7 @@ func (BackUpNow[U]) Definition(d *action.Definition[struct{}, struct{}]) *action
 		Icon(schema.IconDatabaseBackup).
 		RateLimit(rate.PerHour(5)).
 		RequiresConfirmation().
-		ModalDescription("It backs up the databases and the files on the queue, and this page follows it.").
+		ModalDescription("The databases and the files are backed up in the background. You may leave this page.").
 		Queue("backups").
 		Timeout(6 * time.Hour).
 		WithoutOverlapping()
@@ -52,7 +52,7 @@ func (BackUpNow[U]) Handle(ctx context.Context, _ *U, _ struct{}) (*action.Resul
 		return action.Notify(halogen.NewNotification(lang.Get(ctx, "No backup was made: another one was running.")).Status(schema.StatusWarning)), nil
 	}
 
-	return action.Success(lang.Get(ctx, "The backup is made.")), nil
+	return action.Success(lang.Get(ctx, "The backup finished.")), nil
 }
 
 // DownloadArchive streams an archive from its disk, once the user has
@@ -109,13 +109,13 @@ func backupsResource[U User]() *halogen.StoreResource[Archive, U] {
 				table.NewTextColumn(&a.Name).Label("Archive").Searchable().Sortable(),
 				table.NewTextColumn(&a.Disk).Label("Disk").Badge().Searchable().Sortable(),
 				table.NewTextColumn(&a.Size).Label("Size").
-					DivideBy(1<<20).Numeric(2).Suffix(" MB").Sortable(),
+					DivideBy(1_000_000).Numeric(2).Suffix(" MB").Sortable(),
 				table.NewTextColumn(&a.MadeAt).Label("Made").Since().DateTimeTooltip().Sortable(),
 			).
 				DefaultSort(&a.MadeAt, table.SortDirectionDesc).
 				Poll(10*time.Second).
 				EmptyStateHeading("No archives").
-				EmptyStateDescription("Back up now, or schedule backup:run.").
+				EmptyStateDescription("Back up now to make the first one.").
 				EmptyStateIcon(schema.IconDatabaseBackup).
 				Paginated(25, 50, 100)
 		}).

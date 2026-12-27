@@ -8,13 +8,12 @@ namespace Halogen\Schema;
 final readonly class QueuedRun extends WireObject
 {
     public function __construct(
-        public string $cancelUrl,
         public string $id,
         public bool $isCancelled,
-        public bool $isFinished,
         public string $label,
-        public int $progress,
         public int $records,
-        public string|Absent $retryUrl = Absent::Property,
+        public string|Absent $cancelUrl = Absent::Property,
+        public Notification|Absent $notification = Absent::Property,
+        public int|Absent $progress = Absent::Property,
     ) {}
 }

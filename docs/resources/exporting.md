@@ -267,7 +267,7 @@ Then add it to the resource's `Policy` as `Export: policies.ExportCustomers`. Th
 
 ## Exporting in the background
 
-A short CSV downloads at once. A larger export runs on your [queue](../production/queues-and-files.md), and a notification brings the link when the file is ready.
+A short CSV downloads at once. A larger export runs on your [queue](../production/queues-and-files.md). A toast says that it's running, and turns into the link when the file is ready. The bell keeps the link too.
 
 This needs [database notifications](../panels/notifications.md) on the panel. Without them, your team has to narrow a long list until it fits the limit. :rust[An export that always runs in the background, such as an Excel workbook, can't do without them. The panel then doesn't start.]:go[An export that always runs in the background, such as an Excel workbook, can't do without them. The panel then doesn't start.]:php[A workbook then downloads directly too, within the same limit.]
 

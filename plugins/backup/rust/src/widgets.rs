@@ -91,13 +91,13 @@ fn card(status: &BackupDestinationStatus, failed: Option<Timestamp>) -> laravel:
     let healthy = status.is_healthy() && failed.is_none();
     if let Some(newest) = status.backups.newest() {
         lines.push(lang::get!(
-            "The newest archive was made :newest, and the archives take :size."
+            "Last backup :newest, :size in total."
         ));
         let made_at = Timestamp::from_millisecond(newest.date.timestamp_millis())?;
         values.push(("newest", Formatted::since(made_at)));
         values.push(("size", Formatted::bytes(status.backups.size())));
     }
-    let label = lang::get!(":backup on :disk", backup = status.backup_name, disk = status.disk_name);
+    let label = lang::get!(":backup on the :disk disk", backup = status.backup_name, disk = status.disk_name);
     let card = match (status.reachable, healthy) {
         (true, true) => Stat::new(label, lang::get!("Healthy"))
             .icon(Icon::CircleCheck)

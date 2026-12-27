@@ -4,10 +4,10 @@ use laravel::http::{Middleware, Next, UploadedFile};
 use laravel::prelude::*;
 use laravel::rate_limit::Limit;
 use laravel::validation::{InvalidInput, Rule, Rules};
-use laravel::workflow::Status as RunStatus;
+use laravel::workflow::{RunId, Status as RunStatus};
 use serde_json::{Map, Value};
 
-use crate::action::queued::follow_import;
+use crate::action::followed::{self, FollowedRun, State};
 use crate::dialog_options::choose;
 use crate::events::{ImportStarted, dispatch_security};
 use crate::export::{owner, place};
@@ -15,7 +15,7 @@ use crate::form::Wording;
 use crate::http::handlers::exports::files::is_id;
 use crate::http::middleware::request_user;
 use crate::http::throttle;
-use crate::import::{MAX_COLUMNS, QueuedImport, Refused, import_run, in_turn, is_kept, list_key, retry_path, work_of};
+use crate::import::{MAX_COLUMNS, QueuedImport, Refused, import_run, in_turn, is_kept, list_key, work_of};
 use crate::macro_support::enqueue;
 use crate::panel::AnyPanel;
 use crate::relation_manager::{Managed, bind_for, reach};
@@ -194,19 +194,18 @@ async fn start<U: PanelUser>(
         .choosing(options)
         .keep(rows)
         .await?;
-    let id = import.id().to_owned();
-    let run = in_turn(&import.unique_key(), |going| async move {
+    let label = resource.schema().declared().navigation_label;
+    let label = panel.trans("imports.progress", &[("label", &label)]);
+    in_turn(&import.unique_key(), |going| async move {
         if going.is_some() {
             import.discard().await?;
             return Err(QueuedImport::already_running::<U>().await?);
         }
-        imports.queue_import(user, import).await
+        let run = import.followed().await?;
+        let state = |run: &RunId| Some(State::Import { run: *run });
+        followed::start::<U, _>(&run, label, count as u64, imports.queue_import(user, import), state).await
     })
     .await?;
-    let label = resource.schema().declared().navigation_label;
-    let label = panel.trans("imports.progress", &[("label", &label)]);
-    let retry = panel.url(&retry_path(&resource_place, &id));
-    follow_import(user, &id, run, label, count as u64, retry).await?;
     dispatch_security(ImportStarted {
         panel: panel.path.to_string(),
         resource: resource_place,
@@ -214,10 +213,6 @@ async fn start<U: PanelUser>(
         rows: count as u64,
     })
     .await;
-    Notification::new(panel.trans("imports.queued.title", &[]))
-        .body(panel.trans_choice("imports.queued.body", count))
-        .status(Status::Info)
-        .send()?;
     Ok(Redirect::back())
 }
 
@@ -249,7 +244,7 @@ pub(crate) async fn retry_related<U: PanelUser, I: PanelId>(
 }
 
 // A run of another user's, panel's, tenant's or resource's is a `404`. Of two clicks at once, the store retries the
-// run once, and a run that waits for another import into its list stays among the user's runs.
+// run once.
 async fn resume<U: PanelUser>(
     panel: &AnyPanel<U>,
     user: &U,
@@ -279,34 +274,41 @@ async fn resume<U: PanelUser>(
     }
     let is_resumed = match run.status {
         RunStatus::Failed => {
-            let (is_resumed, waits) = in_turn(&list, |going| async move {
-                let is_resumed = match going {
-                    Some(going) => going == run.id,
-                    None => enqueue(laravel::workflow::retry(run.id)).await?,
-                };
-                Ok((is_resumed, going.is_some() && !is_resumed))
+            let label = resource.schema().declared().navigation_label;
+            let label = panel.trans("imports.progress", &[("label", &label)]);
+            let followed = FollowedRun {
+                id: import.to_owned(),
+                progress: None,
+                is_cancelled: false,
+                owner: owner(user),
+                workplace: Workplace::current(),
+            };
+            in_turn(&list, |going| async move {
+                if let Some(going) = going {
+                    return if going == run.id {
+                        Ok(true)
+                    } else {
+                        Err(QueuedImport::already_running::<U>().await?)
+                    };
+                }
+                // Another click may have resumed it, and it may have ended since.
+                if import_run(import)
+                    .await?
+                    .is_none_or(|run| run.status != RunStatus::Failed)
+                {
+                    return Ok(false);
+                }
+                let retried = enqueue(laravel::workflow::retry(run.id));
+                let state = |_: &bool| Some(State::Import { run: run.id });
+                followed::start::<U, _>(&followed, label, run.rows, retried, state).await
             })
-            .await?;
-            if is_resumed || waits {
-                let label = resource.schema().declared().navigation_label;
-                let label = panel.trans("imports.progress", &[("label", &label)]);
-                let retry = panel.url(&retry_path(place, import));
-                follow_import(user, import, run.id, label, run.rows, retry).await?;
-            }
-            if waits {
-                return Err(QueuedImport::already_running::<U>().await?);
-            }
-            is_resumed
+            .await?
         }
         status => !status.has_ended(),
     };
     if !is_resumed {
         return not_resumed(panel);
     }
-    Notification::new(panel.trans("imports.retried.title", &[]))
-        .body(panel.trans("imports.retried.body", &[]))
-        .status(Status::Info)
-        .send()?;
     Ok(Redirect::back())
 }
 

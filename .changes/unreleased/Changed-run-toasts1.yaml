@@ -1,0 +1,3 @@
+kind: Changed
+body: A background run, such as a bulk action, an import, an export or a backup, has one toast that shows its progress and then how it went, in place of a bar that pushed the page down. The bell's panel lists the runs that are still going, each with its Cancel.
+time: 2026-12-28T00:51:00+07:00

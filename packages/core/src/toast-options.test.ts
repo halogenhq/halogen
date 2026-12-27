@@ -56,3 +56,20 @@ it('forgets an undo that the user leaves, and not the one that they pick', async
 it('has nothing to forget without an undo', () => {
     expect(toastOptions({ status: 'success', title: 'Saved' }).onDismiss).toBeUndefined();
 });
+
+it("keeps a run's toast open, whose own button leaves it there, and tells when the user closes it", () => {
+    const onClose = vi.fn();
+    const { type, action, onDismiss } = toastOptions({
+        status: 'info',
+        title: 'Back up now',
+        run: 'a',
+        button: { label: 'Cancel', onClick: vi.fn(), staysOpen: true },
+        onClose,
+    });
+    expect(type).toBe('loading');
+    expect(action?.dismiss).toBe(false);
+    onDismiss?.({ reason: 'imperative' });
+    expect(onClose).not.toHaveBeenCalled();
+    onDismiss?.({ reason: 'close-press' });
+    expect(onClose).toHaveBeenCalledOnce();
+});

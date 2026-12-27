@@ -7,19 +7,18 @@ use std::time::Duration;
 
 use laravel::auth::Authenticatable;
 use laravel::cache;
-use laravel::inertia::{LiveChannel, LiveListener};
+use laravel::notification::Receives;
 use laravel::queue::{self, Batch, BatchId};
 use laravel::task;
-use laravel::workflow::RunId;
 use serde::{Deserialize, Serialize};
-use serde_json::{Map, Value, json};
+use serde_json::{Map, Value};
 use tokio::time::Instant;
 
 use super::definition::ActionSpec;
+use super::followed::{self, FollowedRun, State, progressed};
 use super::run::RunInput;
 use super::{BulkOutcome, BulkRecord, RecordOutcome};
 use crate::broadcast::gathered;
-use crate::cache_lock::locked;
 use crate::form::has_uploads;
 use crate::hash::cache_key;
 use crate::i18n::Label;
@@ -27,7 +26,7 @@ use crate::panel::AnyPanel;
 use crate::relation_manager::{Managed, reach};
 use crate::schema::{self, RunState, RunStatus, Status};
 use crate::workplace::Workplace;
-use crate::{ActionResult, Notification, PanelUser, Resource};
+use crate::{ActionResult, Database, Notification, PanelUser, Resource};
 
 /// How long an in-request bulk run goes on before it stops between two records, well within the
 /// timeout that a proxy commonly gives a request. The records that it didn't get to are counted as
@@ -38,8 +37,6 @@ pub const IN_REQUEST_BUDGET: Duration = Duration::from_secs(20);
 /// [`max_selectable_records`](crate::table::Table::max_selectable_records), which caps a run during
 /// the request: each job runs one chunk of them, and the batch's callback keeps their keys.
 pub const MAX_QUEUED_RECORDS: u64 = 100_000;
-
-const PROGRESS_EVENT: &str = "halogen.queued-run";
 
 const RUNNING: &str = "halogen.queued";
 
@@ -84,14 +81,30 @@ pub(crate) async fn dispatch<U: PanelUser>(user: &U, run: QueuedRun) -> laravel:
             .as_ref()
             .ok_or_else(|| laravel::Error::msg(NO_STORE))?;
         let run = run.claim(&panel).await?;
-        let batch = match store.queue_run(&user, run.clone()).await {
+        let queued = store.queue_run(&user, run.clone());
+        let is_counted = run.chunks() > 1;
+        let state = |batch: &BatchId| {
+            Some(State::Action {
+                batch: *batch,
+                is_counted,
+            })
+        };
+        let (label, records) = (run.label.clone(), run.keys.len() as u64);
+        let batch = match followed::start::<U, _>(&run.followed(), label, records, queued, state).await {
             Ok(batch) => batch,
             Err(error) => {
                 run.release().await?;
                 return Err(error);
             }
         };
-        follow_run(&user, &run, batch).await?;
+        let started = Started {
+            batch,
+            run: run.id.clone(),
+            owner: run.owner,
+            workplace: run.workplace.key(),
+            action: run.action,
+        };
+        cache::put(&started_key(&batch.to_string()), started, LIFETIME).await?;
         Ok(batch)
     })
     .await?
@@ -198,6 +211,16 @@ impl QueuedRun {
     /// The queue that the action names for its runs, such as `backups`, or none for the default.
     pub fn queue(&self) -> Option<&str> {
         self.options.queue.as_deref()
+    }
+
+    fn followed(&self) -> FollowedRun {
+        FollowedRun {
+            id: self.id.clone(),
+            progress: None,
+            is_cancelled: false,
+            owner: self.owner.clone(),
+            workplace: self.workplace.clone(),
+        }
     }
 
     fn lock_name(&self) -> String {
@@ -590,7 +613,7 @@ pub async fn run_chunk<U: PanelUser>(user: &U, run: &QueuedRun, chunk: u64) -> l
         Err(_) => Outcomes::out_of_time(&panel, run, &ended.state()),
     };
     cache::put(&run.outcome_key(chunk), outcomes, LIFETIME).await?;
-    progressed(&panel, user, &run.id).await;
+    progressed(&panel, &run.owner, &run.id).await;
     if timed_out {
         return Err(laravel::Error::msg(format!(
             "the queued run of `{}` ran longer than its timeout of {timeout:?}",
@@ -743,17 +766,22 @@ fn ran_once<U: PanelUser>(
     }
 }
 
-/// The notification that sums up `run` once `batch`'s jobs have run, or it was cancelled: the
-/// toast of an action on one record or on none, the one that a collection action's `handle` returned,
-/// and otherwise a bulk action's count of what it did with the selected records, grouped by reason, as
-/// the toast of a run during the request words it. The
-/// records of a job that didn't run, because the user cancelled the run or the job failed, weren't
+/// Tells `user` how `run` went once `batch`'s jobs have run, or it was cancelled, in a notification
+/// that also ends the run on their pages: the toast of an action on one record or on none, the one
+/// that a collection action's `handle` returned, and otherwise a bulk action's count of what it did
+/// with the selected records, grouped by reason, as the toast of a run during the request words it.
+/// The records of a job that didn't run, because the user cancelled the run or the job failed, weren't
 /// attempted. It lets the next run of an action without overlapping start.
 ///
 /// # Errors
 ///
-/// Fails when the panel isn't registered or the cache can't be read or written.
-pub async fn finish_run<U: PanelUser>(user: &U, run: &QueuedRun, batch: &Batch) -> laravel::Result<Notification> {
+/// Fails when the panel isn't registered, the cache can't be read or written, or the notification can't
+/// be stored.
+pub async fn finish_run<U: PanelUser + Receives<Database> + Sync>(
+    user: &U,
+    run: &QueuedRun,
+    batch: &Batch,
+) -> laravel::Result<()> {
     run.workplace.enter();
     let panel = crate::panel::current::<U>().await?;
     let mut outcome = BulkOutcome::new(&run.keys);
@@ -792,7 +820,6 @@ pub async fn finish_run<U: PanelUser>(user: &U, run: &QueuedRun, batch: &Batch) 
         }
         toast = toast.or(outcomes.toast);
     }
-    progressed(&panel, user, &run.id).await;
     let mut ended = outcome.to_schema();
     if run.withholds_titles {
         for record in &mut ended {
@@ -818,7 +845,12 @@ pub async fn finish_run<U: PanelUser>(user: &U, run: &QueuedRun, batch: &Batch) 
         }
     };
     run.release().await?;
-    Ok(notification)
+    let followed = FollowedRun {
+        progress: (run.chunks() > 1).then(|| batch.progress()),
+        is_cancelled: batch.is_cancelled(),
+        ..run.followed()
+    };
+    followed::end_run(user, followed, notification).await
 }
 
 fn record_outcome(outcome: schema::Outcome, reason: Option<String>) -> RecordOutcome {
@@ -835,22 +867,6 @@ fn notification_of(toast: schema::Notification) -> Notification {
     match toast.body {
         Some(body) => notification.body(body),
         None => notification,
-    }
-}
-
-// Progress is a hint: the run's notification tells its outcome, so a failed broadcast doesn't fail the job.
-pub(crate) async fn progressed<U: PanelUser>(panel: &AnyPanel<U>, user: &U, id: &str) {
-    if !crate::broadcast::is_connected(panel) {
-        return;
-    }
-    let Ok(key) = serde_json::to_value(user.auth_id()) else {
-        return;
-    };
-    let sent = laravel::broadcast::private(crate::broadcast::user_channel::<U>(&key).await)
-        .send(PROGRESS_EVENT, json!({ "id": id }))
-        .await;
-    if let Err(error) = sent {
-        tracing::warn!(%error, "a queued run's progress wasn't broadcast");
     }
 }
 
@@ -887,200 +903,6 @@ pub(crate) async fn find_run<U: Authenticatable>(user: &U, id: &str) -> laravel:
         progress,
         records,
     }))
-}
-
-#[derive(Debug, Clone, Serialize, Deserialize)]
-struct Followed {
-    #[serde(flatten)]
-    source: Source,
-    label: String,
-    records: u64,
-    // An import's "Try again", under the panel and the tenant it started in.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    retry: Option<String>,
-}
-
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-#[serde(untagged)]
-enum Source {
-    Batch { batch: BatchId },
-    Import { import: String, run: RunId },
-}
-
-impl Followed {
-    fn id(&self) -> String {
-        match &self.source {
-            Source::Batch { batch } => batch.to_string(),
-            Source::Import { import, .. } => import.clone(),
-        }
-    }
-}
-
-async fn runs_key<U: Authenticatable>(user: &U) -> String {
-    let owner = crate::export::owner(user);
-    let key = crate::export::owner_key(&owner);
-    match crate::panel::user_type::<U>().await {
-        Some(user_type) => cache_key("halogen.queued-runs", &[&user_type, &key]),
-        None => cache_key("halogen.queued-runs", &[&key]),
-    }
-}
-
-const RUNS_LOCK_SECONDS: i64 = 5;
-
-// Behind a lock, so that the runs that two tabs change at once are all kept.
-async fn change_runs<T, F, Fut>(key: &str, change: F) -> laravel::Result<T>
-where
-    F: FnOnce(Vec<Followed>) -> Fut,
-    Fut: Future<Output = laravel::Result<(Vec<Followed>, T)>>,
-{
-    locked(&format!("{key}:lock"), RUNS_LOCK_SECONDS, || async move {
-        let (runs, changed) = change(cache::get(key).await?.unwrap_or_default()).await?;
-        if runs.is_empty() {
-            cache::forget(key).await?;
-        } else {
-            cache::put(key, runs, LIFETIME).await?;
-        }
-        Ok(changed)
-    })
-    .await
-}
-
-// An import that its user tries again before a page showed that it stopped is followed already.
-async fn follow<U: Authenticatable>(user: &U, followed: Followed) -> laravel::Result<()> {
-    change_runs(&runs_key(user).await, |mut runs| async move {
-        runs.retain(|run| run.source != followed.source);
-        runs.push(followed);
-        Ok((runs, ()))
-    })
-    .await
-}
-
-// Among the runs of `user` that the panel's pages show.
-pub(crate) async fn follow_run<U: Authenticatable>(user: &U, run: &QueuedRun, batch: BatchId) -> laravel::Result<()> {
-    let started = Started {
-        batch,
-        run: run.id.clone(),
-        owner: crate::export::owner(user),
-        workplace: run.workplace.key(),
-        action: run.action.clone(),
-    };
-    cache::put(&started_key(&batch.to_string()), started, LIFETIME).await?;
-    let followed = Followed {
-        source: Source::Batch { batch },
-        label: run.label.clone(),
-        records: run.keys.len() as u64,
-        retry: None,
-    };
-    follow(user, followed).await
-}
-
-pub(crate) async fn follow_import<U: Authenticatable>(
-    user: &U,
-    import: &str,
-    run: RunId,
-    label: String,
-    rows: u64,
-    retry: String,
-) -> laravel::Result<()> {
-    let followed = Followed {
-        source: Source::Import {
-            import: import.to_owned(),
-            run,
-        },
-        label,
-        records: rows,
-        retry: Some(retry),
-    };
-    follow(user, followed).await
-}
-
-struct Progress {
-    progress: u8,
-    is_finished: bool,
-    is_cancelled: bool,
-    is_failed: bool,
-}
-
-impl Followed {
-    async fn progress(&self) -> laravel::Result<Option<Progress>> {
-        Ok(match &self.source {
-            Source::Batch { batch } => queue::find_batch(*batch).await?.map(|batch| Progress {
-                progress: batch.progress(),
-                is_finished: batch.is_finished(),
-                is_cancelled: batch.is_cancelled(),
-                is_failed: false,
-            }),
-            Source::Import { import, run } => {
-                crate::import::progress(import, *run, self.records)
-                    .await?
-                    .map(|(progress, status)| Progress {
-                        progress,
-                        is_finished: status == laravel::workflow::Status::Completed,
-                        // A run that failed stopped as a cancelled one did, which its notification says.
-                        is_cancelled: matches!(
-                            status,
-                            laravel::workflow::Status::Cancelled | laravel::workflow::Status::Failed
-                        ),
-                        is_failed: status == laravel::workflow::Status::Failed,
-                    })
-            }
-        })
-    }
-}
-
-pub(crate) async fn runs<U: PanelUser>(
-    panel: &AnyPanel<U>,
-    user: &U,
-) -> laravel::Result<Vec<schema::props::QueuedRun>> {
-    let key = runs_key(user).await;
-    if !cache::has(&key).await? {
-        return Ok(Vec::new());
-    }
-    // Read under the lock, so that a run which ended and which its user tries again meanwhile stays.
-    change_runs(&key, |runs| async move {
-        let mut shown = Vec::with_capacity(runs.len());
-        let mut going = Vec::with_capacity(runs.len());
-        for run in runs {
-            let Some(progress) = run.progress().await? else {
-                continue;
-            };
-            let id = run.id();
-            shown.push(schema::props::QueuedRun {
-                cancel_url: panel.url(&format!("/queued-runs/{id}")),
-                id,
-                label: run.label.clone(),
-                records: run.records,
-                progress: progress.progress,
-                is_finished: progress.is_finished,
-                is_cancelled: progress.is_cancelled,
-                retry_url: run.retry.clone().filter(|_| progress.is_failed),
-            });
-            if !progress.is_finished && !progress.is_cancelled {
-                going.push(run);
-            }
-        }
-        Ok((going, shown))
-    })
-    .await
-}
-
-pub(crate) async fn runs_listener<U: 'static>(user: &Value) -> LiveListener {
-    LiveListener::new(
-        LiveChannel::private(crate::broadcast::user_channel::<U>(user).await),
-        [PROGRESS_EVENT],
-    )
-}
-
-pub(crate) async fn cancel<U: PanelUser>(user: &U, id: &str) -> laravel::Result<()> {
-    let followed: Vec<Followed> = cache::get(&runs_key(user).await).await?.unwrap_or_default();
-    let run = followed
-        .into_iter()
-        .find(|run| run.id() == id)
-        .ok_or_else(|| laravel::abort(404))?;
-    match run.source {
-        Source::Batch { batch } => queue::cancel_batch(batch).await,
-        Source::Import { import, run } => crate::import::cancel::<U>(&import, run).await,
-    }
 }
 
 #[cfg(test)]
@@ -1218,40 +1040,6 @@ mod tests {
             RecordOutcome::NotAttempted(Some("out of time".into()))
         );
         assert!(!TimeBudget(None).is_spent(), "a queued run's job has no budget");
-    }
-
-    #[test]
-    fn a_followed_run_reads_back_as_a_batch_or_an_import() {
-        let uuid = "0198c3a0-7d6e-7c41-9a55-2f1f6f2f7a10";
-        let batch: Followed =
-            serde_json::from_value(json!({ "batch": uuid, "label": "Unsubscribe", "records": 3 })).unwrap();
-        assert!(matches!(batch.source, Source::Batch { .. }));
-        assert_eq!(batch.id(), uuid);
-        let import = json!({ "import": "01JQ", "run": uuid, "label": "Import Subscribers", "records": 250 });
-        let import: Followed = serde_json::from_value(import).unwrap();
-        assert!(matches!(import.source, Source::Import { .. }));
-        assert_eq!(import.id(), "01JQ", "an import is cancelled by its own ID");
-    }
-
-    fn application() -> laravel::Application {
-        laravel::Application::configure()
-            .for_testing(env!("CARGO_MANIFEST_DIR"))
-            .create()
-    }
-
-    #[laravel::test(app = application)]
-    async fn an_import_that_is_tried_again_is_followed_once(_app: laravel::Application) -> laravel::Result<()> {
-        let user = FixtureUser::new(31, "Linh");
-        let first: RunId = "0198c3a0-7d6e-7c41-9a55-2f1f6f2f7a10".parse()?;
-        let second: RunId = "0198c3a0-7d6e-7c41-9a55-2f1f6f2f7a11".parse()?;
-        for (import, run) in [("01JA", first), ("01JB", second), ("01JA", first)] {
-            follow_import(&user, import, run, "Import Subscribers".into(), 150, "/retry".into()).await?;
-        }
-
-        let followed: Vec<Followed> = cache::get(&runs_key(&user).await).await?.unwrap_or_default();
-        let ids: Vec<String> = followed.iter().map(Followed::id).collect();
-        assert_eq!(ids, ["01JB", "01JA"]);
-        Ok(())
     }
 
     static REACHED: Notify = Notify::const_new();

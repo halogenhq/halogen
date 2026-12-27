@@ -1,0 +1,3 @@
+kind: Changed
+body: The `queuedRuns` prop gives a run that ended its `notification`, which replaces `isFinished` and `retryUrl`, and leaves `progress` out where nothing measures it.
+time: 2026-12-28T00:52:00+07:00

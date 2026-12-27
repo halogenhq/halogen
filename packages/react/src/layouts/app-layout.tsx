@@ -23,7 +23,6 @@ import {
 import { Suspense } from '@/components/suspense';
 import { ErrorBoundary, PartFailed } from '@/components/error-boundary';
 import { PageFailed } from '@/components/page-failed';
-import { ActionProgress } from '@/components/action-progress';
 import { AppSidebar, SidebarToggle } from '@/components/shell/app-sidebar';
 import { AppSidebarHeader, PageBreadcrumbs, paletteKeys } from '@/components/shell/app-sidebar-header';
 import { CommandPalette } from '@/components/shell/command-palette';
@@ -31,6 +30,7 @@ import { ShellSidebarProvider } from '@/components/shell/shell-sidebar-provider'
 import { EnvironmentBadge, EnvironmentLine } from '@/components/environment-indicator';
 import { ImpersonationBanner } from '@/components/impersonation-banner';
 import { NetworkStatus } from '@/components/network-status';
+import { QueuedRuns } from '@/components/queued-runs';
 import { AssistantOwner } from '@/components/assistant/assistant-button';
 import {
     PageActionsBar,
@@ -231,7 +231,7 @@ function Shell({
                     )}
                     <ImpersonationBanner />
                     <NetworkStatus />
-                    <ActionProgress />
+                    <QueuedRuns />
                     <SidePanelDock>
                         <PageContent
                             className={cn(

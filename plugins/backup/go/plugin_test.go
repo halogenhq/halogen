@@ -251,7 +251,7 @@ func TestTheListHasTheArchivesNewestFirstAndEachCardSaysWhatIsWrong(t *testing.T
 	if len(destinations) != 2 || destinations[0].Label != "shop on backups" {
 		t.Fatalf("the cards are %+v", destinations)
 	}
-	assertCard(t, destinations[0], "Unhealthy", "older than the monitor allows", "the archives take :size")
+	assertCard(t, destinations[0], "Unhealthy", "older than the monitor allows", ":size in total")
 	var size int64
 	if err := json.Unmarshal(destinations[0].DescriptionValues["size"].Value, &size); err != nil || size != 1024+large {
 		t.Errorf("the archives take %d bytes: %v", size, err)
@@ -269,7 +269,7 @@ func TestACardCountsTheApplicationsOwnChecksThatFail(t *testing.T) {
 	})
 	assertCard(t, cards[backup.DestinationCards[user]](t, client)[0], "Unhealthy",
 		"The newest archive is older than the monitor allows. The destination fails one of the application's own checks. "+
-			"The log has the details. The newest archive was made :newest, and the archives take :size.")
+			"The log has the details. Last backup :newest, :size in total.")
 }
 
 func TestAUserWhoCantSeeTheBackupsGetsNoneOfThem(t *testing.T) {
@@ -369,7 +369,7 @@ func TestBackUpNowMakesABackupOnItsQueueOneAtATime(t *testing.T) {
 	press := func() *webtest.Response {
 		return halogentest.CallResourceAction(client.ActingAs(&ada).From("/admin/backups").Client, "/admin/backups", "back-up-now", nil)
 	}
-	halogentest.AssertNotified(t, press(), halogenschema.StatusInfo, "Back up now is running in the background")
+	press().AssertProp("queuedRuns.0.label", "Back up now")
 	halogentest.AssertNotified(t, press(), halogenschema.StatusWarning, "Back up now is running already")
 	if batches := fake.Batches(); len(batches) != 1 || batches[0].Queue != "backups" {
 		t.Fatalf("the presses queued %+v", batches)
@@ -377,7 +377,7 @@ func TestBackUpNowMakesABackupOnItsQueueOneAtATime(t *testing.T) {
 
 	finish(t, client, fake)
 	halogentest.AssertDatabaseNotificationSent[*halogen.Notification](t, notifications, &ada, func(n halogenschema.Notification) bool {
-		return n.Title == "The backup is made." && n.Status == halogenschema.StatusSuccess
+		return n.Title == "The backup finished." && n.Status == halogenschema.StatusSuccess
 	})
 	client.ActingAs(&bao).Get("/admin/backups").AssertOK().AssertProp("records.total", 3)
 }

@@ -178,7 +178,8 @@ func (n *panelNotifications) share(r *web.Request, props inertia.Props, kind ref
 		return &unread, nil
 	})
 	if connected {
-		count.LiveOn(userChannel(r, kind, user), notificationBroadcast{})
+		// A run that ends tells of itself alone, and its notification is among the unread ones.
+		count.LiveOn(userChannel(r, kind, user), notificationBroadcast{}, queuedRunBroadcast{})
 	}
 	props["unreadDatabaseNotificationsCount"] = count
 	page := r.PageNamed(notificationsCursor, notificationsPerPage)

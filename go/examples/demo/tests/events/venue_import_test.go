@@ -168,12 +168,12 @@ func TestAVenuesSeasonThatStoppedGoesOnIntoItsVenue(t *testing.T) {
 	retry = meetupsOf(loft) + "/imports/retry/" + id
 	organiser.PostJSON(meetupsOf(hall)+"/imports/retry/"+id, map[string]any{}).AssertNotFound()
 	tryAgain := func() {
-		organiser.From(edit).PostJSON(retry, map[string]any{}).AssertRedirect(edit).AssertFlash("toasts.0.title", "Import resumed")
+		organiser.From(edit).PostJSON(retry, map[string]any{}).AssertRedirect(edit)
 	}
 	tryAgain()
 
 	stop()
-	if again := organiser.Get(edit).AssertOK().Prop[string]("queuedRuns.0.retryUrl"); !strings.HasSuffix(again, retry) {
+	if again := organiser.Get(edit).AssertOK().Prop[string]("queuedRuns.0.notification.actions.0.runUrl"); !strings.HasSuffix(again, retry) {
 		t.Errorf("the organiser's runs try the import again at %q, not %q", again, retry)
 	}
 	tryAgain()

@@ -40,7 +40,7 @@ impl<U: BackupUser> halogen::StoreHooks for BackupResource<U> {
                     .sortable(),
                 TextColumn::new(Archive::size)
                     .label("Size")
-                    .divide_by(1024 * 1024)
+                    .divide_by(1_000_000)
                     .numeric(2)
                     .suffix(" MB")
                     .sortable(),
@@ -53,7 +53,7 @@ impl<U: BackupUser> halogen::StoreHooks for BackupResource<U> {
             .default_sort(Archive::made_at, SortDirection::Desc)
             .poll(10.seconds())
             .empty_state_heading("No archives")
-            .empty_state_description("Back up now, or schedule backup:run.")
+            .empty_state_description("Back up now to make the first one.")
             .empty_state_icon(Icon::DatabaseBackup)
             .paginated([25, 50, 100])
     }
@@ -97,7 +97,7 @@ impl<U: BackupUser> ResourceAction<BackupResource<U>> for BackUpNow {
             .icon(Icon::DatabaseBackup)
             .rate_limit(Limit::per_hour(5))
             .requires_confirmation()
-            .modal_description("It backs up the databases and the files on the queue, and this page follows it.")
+            .modal_description("The databases and the files are backed up in the background. You may leave this page.")
             .queue("backups")
             .timeout(6.hours())
             .without_overlapping()
@@ -109,7 +109,7 @@ impl<U: BackupUser> ResourceAction<BackupResource<U>> for BackUpNow {
 
     async fn handle(_user: &U, _input: ()) -> laravel::Result<ActionResult> {
         Ok(match runs::make().await {
-            Ok(true) => ActionResult::success(lang::get!("The backup is made.")),
+            Ok(true) => ActionResult::success(lang::get!("The backup finished.")),
             Ok(false) => ActionResult::notify(
                 Notification::new(lang::get!("No backup was made: another one was running.")).status(Status::Warning),
             ),

@@ -20,12 +20,12 @@ import {
 import { Head, usePage } from '@inertiajs/vue3';
 import { prepareAnnouncements } from '@ui-sdk/core';
 import { computed, onBeforeUnmount, onMounted, reactive, ref, shallowRef, watch, type VNode } from 'vue';
-import { ActionProgress } from '@/components/action-progress';
 import { AssistantOwner } from '@/components/assistant/assistant-button';
 import { EnvironmentLine } from '@/components/environment-indicator';
 import ErrorBoundary from '@/components/error-boundary.vue';
 import ImpersonationBanner from '@/components/impersonation-banner.vue';
 import NetworkStatus from '@/components/network-status.vue';
+import { QueuedRuns } from '@/components/queued-runs';
 import PageFailed from '@/components/page-failed.vue';
 import { PageActionsBar, PageActionsRegion, providePageDock } from '@/components/patterns/page-header';
 import { SidePanelDock, SidePanelProvider } from '@/components/patterns/side-panel';
@@ -202,7 +202,7 @@ const widths = computed(() => {
                 />
                 <ImpersonationBanner />
                 <NetworkStatus />
-                <ActionProgress />
+                <QueuedRuns />
                 <SidePanelDock>
                     <div
                         :class="
