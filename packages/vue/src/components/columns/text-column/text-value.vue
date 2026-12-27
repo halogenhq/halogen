@@ -23,7 +23,10 @@ const textClass = computed(() => {
         </template>
         {{ format.prefix }}<FormattedText :format="format" :item="item" />{{ format.suffix }}
     </StatusBadge>
-    <span v-else :class="textClass">
-        {{ format.prefix }}<FormattedText :format="format" :item="item" />{{ format.suffix }}{{ last ? '' : ', ' }}
-    </span>
+    <!-- A value keeps its own direction on a page that reads the other way. -->
+    <template v-else>
+        <bdi :class="textClass"
+            >{{ format.prefix }}<FormattedText :format="format" :item="item" />{{ format.suffix }}</bdi
+        >{{ last ? '' : ', ' }}
+    </template>
 </template>

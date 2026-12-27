@@ -234,7 +234,7 @@ export function TextColumnCell({
                         truncate ? 'truncate' : CELL_DESCRIPTION,
                     )}
                 >
-                    {description}
+                    <bdi>{description}</bdi>
                 </span>
             )}
             {hidden > 0 && column.expandableLimitedList && (
@@ -379,11 +379,14 @@ function TextValue({ format, item, last }: ItemProps) {
             </StatusBadge>
         );
     const isZero = !!format.numeric && Number(item) === 0;
+    // A value keeps its own direction on a page that reads the other way.
     return (
-        <span className={tone ? colorClass(tone, 'text') : isZero ? 'text-muted-foreground' : undefined}>
-            {content}
+        <>
+            <bdi className={tone ? colorClass(tone, 'text') : isZero ? 'text-muted-foreground' : undefined}>
+                {content}
+            </bdi>
             {!last && ', '}
-        </span>
+        </>
     );
 }
 

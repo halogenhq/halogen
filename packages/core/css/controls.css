@@ -46,6 +46,16 @@
     }
 }
 
+/* On a page that reads from right to left, a value keeps its own direction and stays at the start of its box. */
+@layer base {
+    [dir='rtl'] :is(input, textarea),
+    [dir='rtl'] :is(input, textarea)::placeholder {
+        unicode-bidi: plaintext;
+        text-align: -webkit-match-parent;
+        text-align: match-parent;
+    }
+}
+
 /* The few controls of an account page, such as the login's, are 40 px high, and 44 px on a coarse pointer as below. */
 @layer components {
     :where([data-halogen-auth-page])
