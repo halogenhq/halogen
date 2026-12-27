@@ -160,6 +160,10 @@ test('an AI client draws the posts that are ready as a card', async ({ baseURL, 
     await audit(chat, "a card in Claude's light colors");
     bridge.setHostContext({ theme: 'dark', styles: { variables: claude } });
     await expect(card.locator('html')).toHaveClass(/\bdark\b/);
+    // A badge fades to its dark colors, and the audit waits for the page's own animations alone.
+    await screen.evaluate(({ ownerDocument }) =>
+        Promise.all(ownerDocument.getAnimations().map((animation) => animation.finished)),
+    );
     await audit(chat, "a card in Claude's dark colors");
     for (const width of [375, 760]) {
         await chat.setViewportSize({ width, height: 900 });
