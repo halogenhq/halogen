@@ -191,10 +191,18 @@ impl SearchedText {
             (Driver::MySql, true) => collated("utf8mb4_0900_ai_ci").like(pattern),
             (Driver::MariaDb, true) => collated("utf8mb4_uca1400_ai_ci").like(pattern),
             // SQLite's `like` folds the case of ASCII letters only, until it folds Unicode (U23).
-            (Driver::Sqlite, true) => {
-                let text = raw!(AssertSqlSafe(sql));
-                raw!("{text} like {pattern} escape '\\'").into()
-            }
+            (Driver::Sqlite, true) => match place {
+                Place::Within => expr.contains(term),
+                Place::AtStart => expr.starts_with(term),
+                Place::Entirely => {
+                    let term = connection.escape(term)?;
+                    raw!(AssertSqlSafe(format!(
+                        "cast({sql} as text) = {} collate nocase",
+                        term.as_str()
+                    )))
+                    .into()
+                }
+            },
             // SQLite's case-sensitive `like` is a `glob`, whose pattern can't hold a literal `%` or `_`,
             // so the term is a literal there, which the connection escapes.
             (Driver::Sqlite, false) => {
