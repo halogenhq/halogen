@@ -127,11 +127,14 @@ export function DateFilter({ filter, value, onChange, labelId }: FilterProps<Fil
                     })}
                 </div>
             </div>
-            <DatePickerContent anchor={row} className={cn(POPUP, 'flex flex-col gap-2 p-2 sm:flex-row')}>
+            <DatePickerContent
+                anchor={row}
+                className={cn(POPUP, 'flex max-h-(--available-height) flex-col gap-2 overflow-y-auto p-2 sm:flex-row')}
+            >
                 <div
                     role="group"
                     aria-label={t('table.filters.date.presets')}
-                    className="flex flex-wrap gap-1 sm:w-40 sm:flex-col sm:flex-nowrap sm:border-e sm:pe-2"
+                    className="flex flex-wrap gap-1 sm:grid sm:w-72 sm:grid-flow-col sm:grid-cols-2 sm:grid-rows-8 sm:border-e sm:pe-2"
                 >
                     {DATE_RANGES.map((range) => (
                         <Button

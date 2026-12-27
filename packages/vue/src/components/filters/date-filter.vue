@@ -151,11 +151,14 @@ function changeTime(isEnd: boolean, time: string | null) {
                 </Field>
             </div>
         </div>
-        <DatePickerContent :anchor="row" :class="cn(POPUP, 'flex flex-col gap-2 p-2 sm:flex-row')">
+        <DatePickerContent
+            :anchor="row"
+            :class="cn(POPUP, 'flex max-h-(--available-height) flex-col gap-2 overflow-y-auto p-2 sm:flex-row')"
+        >
             <div
                 role="group"
                 :aria-label="t('table.filters.date.presets')"
-                class="flex flex-wrap gap-1 sm:w-40 sm:flex-col sm:flex-nowrap sm:border-e sm:pe-2"
+                class="flex flex-wrap gap-1 sm:grid sm:w-72 sm:grid-flow-col sm:grid-cols-2 sm:grid-rows-8 sm:border-e sm:pe-2"
             >
                 <Button
                     v-for="option in DATE_RANGES"

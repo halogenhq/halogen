@@ -140,9 +140,12 @@
             {/each}
         </div>
     </div>
-    <DatePickerContent class={cn(POPUP, 'flex flex-col gap-2 p-2 sm:flex-row')} anchor={row}>
+    <DatePickerContent
+        class={cn(POPUP, 'flex max-h-(--available-height) flex-col gap-2 overflow-y-auto p-2 sm:flex-row')}
+        anchor={row}
+    >
         <div
-            class="flex flex-wrap gap-1 sm:w-40 sm:flex-col sm:flex-nowrap sm:border-e sm:pe-2"
+            class="flex flex-wrap gap-1 sm:grid sm:w-72 sm:grid-flow-col sm:grid-cols-2 sm:grid-rows-8 sm:border-e sm:pe-2"
             role="group"
             aria-label={t('table.filters.date.presets')}
         >
