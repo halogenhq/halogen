@@ -10,6 +10,7 @@ pub struct ModelType {
 }
 
 impl ModelType {
+    /// The type of the model `M`.
     pub fn of<M: 'static>() -> Self {
         Self {
             id: TypeId::of::<M>(),
