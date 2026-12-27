@@ -1,24 +1,25 @@
 <script lang="ts">
-import { PRESET_LABELS } from '@halogenhq/core/date-filter';
+import { RANGE_LABELS } from '@halogenhq/core/date-filter';
 </script>
 
 <script setup lang="ts">
 import {
-    DATE_PRESETS,
+    DATE_RANGES,
     dateRange,
     joinEnd,
-    presetRange,
+    namedRange,
     splitEnd,
     toDateRange,
     todayIn,
 } from '@halogenhq/core/date-filter';
+import type { DateRange } from '@halogenhq/core';
 import type { FilterOf } from '@halogenhq/core/filters';
 import { CalendarIcon, CheckIcon } from '@lucide/vue';
+import { firstDayOfWeek } from '@ui-sdk/core/date';
 import {
     createDatePickerController,
     DatePicker,
     DatePickerContent,
-    DatePickerPreset,
     DatePickerTrigger,
     type DatePickerValue,
 } from '@ui-sdk/vue/date-picker';
@@ -46,13 +47,14 @@ const row = useTemplateRef('row');
 const id = useId();
 const today = computed(() => todayIn(timeZone.value));
 const range = computed(() => {
-    const [from, until] = dateRange(value).map(splitEnd);
+    const [from, until] = dateRange(value, today.value, firstDayOfWeek(locale.value)).map(splitEnd);
     return { from, until };
 });
 const picked = computed<DatePickerValue>(() => {
     const { from, until } = range.value;
     return from.date && until.date ? [from.date, until.date] : null;
 });
+const named = computed(() => namedRange(value));
 const hasTime = computed(() => filter.time === true);
 // Each end is named by a label of its own, as a form's From and To are, not by its placeholder.
 const ends = computed(() => [
@@ -76,6 +78,11 @@ function changeDates(next: DatePickerValue) {
     const [start, last] = Array.isArray(next) ? next : [null, null];
     const { from, until } = range.value;
     emit('change', toDateRange(joinEnd(start, from.time), joinEnd(last, until.time)));
+}
+
+function chooseRange(next: DateRange) {
+    emit('change', next);
+    controller.close();
 }
 
 function changeTime(isEnd: boolean, time: string | null) {
@@ -144,26 +151,27 @@ function changeTime(isEnd: boolean, time: string | null) {
                 </Field>
             </div>
         </div>
-        <DatePickerContent :anchor="row" :class="cn(POPUP, 'flex flex-col gap-2 p-2 sm:flex-row')">
+        <DatePickerContent
+            :anchor="row"
+            :class="cn(POPUP, 'flex max-h-(--available-height) flex-col gap-2 overflow-y-auto p-2 sm:flex-row')"
+        >
             <div
                 role="group"
                 :aria-label="t('table.filters.date.presets')"
-                class="flex flex-wrap gap-1 sm:w-40 sm:flex-col sm:flex-nowrap sm:border-e sm:pe-2"
+                class="flex flex-wrap gap-1 sm:grid sm:w-72 sm:grid-flow-col sm:grid-cols-2 sm:grid-rows-8 sm:border-e sm:pe-2"
             >
-                <DatePickerPreset v-for="preset in DATE_PRESETS" :key="preset" :value="presetRange(preset, today)">
-                    <template #render="{ props, children }">
-                        <Button
-                            variant="ghost"
-                            size="sm"
-                            class="group/preset justify-between data-[selected]:font-medium"
-                            v-bind="props"
-                        >
-                            <component :is="children" />
-                        </Button>
-                    </template>
-                    {{ t(PRESET_LABELS[preset]) }}
-                    <CheckIcon aria-hidden="true" class="invisible group-data-[selected]/preset:visible" />
-                </DatePickerPreset>
+                <Button
+                    v-for="option in DATE_RANGES"
+                    :key="option"
+                    variant="ghost"
+                    size="sm"
+                    :aria-pressed="option === named"
+                    class="group/range justify-between aria-pressed:font-medium"
+                    @click="chooseRange(option)"
+                >
+                    {{ t(RANGE_LABELS[option]) }}
+                    <CheckIcon aria-hidden="true" class="invisible group-aria-pressed/range:visible" />
+                </Button>
             </div>
             <CalendarMonths />
         </DatePickerContent>

@@ -197,6 +197,7 @@ type PagesShow struct {
 	SubNavigation             []schema.SubNavigationItem                             `json:"subNavigation,omitzero"`
 	SubNavigationBadges       *inertia.Prop                                          `json:"subNavigationBadges,omitzero"`
 	Table                     *inertia.Prop                                          `json:"table,omitzero"`
+	WithoutPasswordLogin      bool                                                   `json:"withoutPasswordLogin,omitzero"`
 }
 
 // Component returns the page's Inertia component.

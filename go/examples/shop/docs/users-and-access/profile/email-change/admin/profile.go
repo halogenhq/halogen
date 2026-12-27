@@ -44,10 +44,8 @@ func ProfilePage() *halogen.Page[Profile, models.User] {
 
 func saveProfile(ctx context.Context, user *models.User, profile Profile) (*halogen.Notification, error) {
 	if profile.Email != user.Email {
-		if profile.CurrentPassword == nil || *profile.CurrentPassword == "" {
-			return nil, &web.InputError{Fields: validation.Errors{
-				{Field: "current_password", Messages: []string{"Enter your current password."}},
-			}}
+		if err := accounts.RequirePasswordConfirmation(ctx); err != nil {
+			return nil, err
 		}
 		taken, err := model.Query[models.User]().WhereEq("email", profile.Email).Exists(ctx)
 		if err != nil {

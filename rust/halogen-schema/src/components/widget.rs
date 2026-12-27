@@ -199,14 +199,17 @@ pub struct Stat {
     pub ranges: Vec<StatRange>,
 }
 
-/// A range that a stat covers, up to the current moment, in UTC, which the wire and the query
-/// string carry as `30d`, `mtd` or `ytd`.
+/// A range that a stat covers, up to the current moment, which the wire and the query string carry
+/// as `30d`, `mtd`, `qtd` or `ytd`. The month, the quarter and the year start at midnight in the
+/// panel's time zone.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, serde_with::SerializeDisplay, serde_with::DeserializeFromStr)]
 pub enum StatRange {
-    /// The last days, which [`StatRange::days`] gives.
+    /// The last days, of 24 hours each, which [`StatRange::days`] gives.
     Days(NonZeroU32),
     /// The month so far, from its first day.
     MonthToDate,
+    /// The quarter so far, from the first day of January, April, July or October.
+    QuarterToDate,
     /// The year so far, from its first day.
     YearToDate,
 }
@@ -231,6 +234,7 @@ impl fmt::Display for StatRange {
         match self {
             Self::Days(days) => write!(f, "{days}d"),
             Self::MonthToDate => f.write_str("mtd"),
+            Self::QuarterToDate => f.write_str("qtd"),
             Self::YearToDate => f.write_str("ytd"),
         }
     }
@@ -242,7 +246,11 @@ pub struct StatRangeError(String);
 
 impl fmt::Display for StatRangeError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(f, "`{}` isn't a stat's range, such as `30d`, `mtd` or `ytd`", self.0)
+        write!(
+            f,
+            "`{}` isn't a stat's range, such as `30d`, `mtd`, `qtd` or `ytd`",
+            self.0
+        )
     }
 }
 
@@ -254,6 +262,7 @@ impl FromStr for StatRange {
     fn from_str(range: &str) -> Result<Self, Self::Err> {
         match range {
             "mtd" => Ok(Self::MonthToDate),
+            "qtd" => Ok(Self::QuarterToDate),
             "ytd" => Ok(Self::YearToDate),
             _ => range
                 .strip_suffix('d')
@@ -661,6 +670,7 @@ mod tests {
                 StatRange::days(7),
                 StatRange::days(30),
                 StatRange::MonthToDate,
+                StatRange::QuarterToDate,
                 StatRange::YearToDate,
             ],
             comparison: Some(StatComparison { change: None, days: 21 }),
@@ -673,14 +683,14 @@ mod tests {
                 "value": 42,
                 "comparison": { "change": null, "days": 21 },
                 "range": "mtd",
-                "ranges": ["7d", "30d", "mtd", "ytd"],
+                "ranges": ["7d", "30d", "mtd", "qtd", "ytd"],
             })
         );
     }
 
     #[test]
     fn a_stat_range_reads_only_what_the_contract_writes() {
-        for range in ["0d", "07d", "+7d", "d", "7", "7D", "mtd ", "qtd"] {
+        for range in ["0d", "07d", "+7d", "d", "7", "7D", "mtd ", "wtd"] {
             assert!(range.parse::<StatRange>().is_err(), "{range}");
         }
         assert_eq!("90d".parse(), Ok(StatRange::days(90)));

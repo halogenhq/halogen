@@ -29,6 +29,7 @@ const LOGIN_RATE_LIMIT: Limit = Limit::per_minute(5);
 
 pub(crate) struct Auth<U> {
     pub(crate) login: Option<AuthRoutes>,
+    pub(crate) password_login: bool,
     pub(crate) password_reset: Option<AuthRoutes>,
     pub(crate) registration: Option<AuthRoutes>,
     // Of the pages of the host's own, which can leave out what the panel reads.
@@ -65,6 +66,7 @@ impl<U: PanelUser> Default for Auth<U> {
     fn default() -> Self {
         Self {
             login: Some(routes::login::<PanelLogin<U>, Admin>),
+            password_login: true,
             password_reset: None,
             registration: None,
             login_form: None,
@@ -93,6 +95,7 @@ impl<U> Clone for Auth<U> {
     fn clone(&self) -> Self {
         Self {
             login: self.login,
+            password_login: self.password_login,
             password_reset: self.password_reset,
             registration: self.registration,
             login_form: self.login_form,
@@ -135,6 +138,21 @@ impl<U: PanelUser, I: PanelId> Panel<U, I> {
         self.auth.login = Some(routes::login::<P, I>);
         self.auth.login_form = Some(login_form::<P>);
         self.bind(LOGIN_PAGE);
+        self
+    }
+
+    /// Takes no password: the login page shows the buttons of [`social_login`](Self::social_login) and
+    /// `passkey_login` alone, and the [`profile`](Self::profile) has no form that changes the password. A
+    /// user confirms it's them with their second factor, or else by logging in again.
+    ///
+    /// Only the host sets it. The panel fails to boot beside [`password_reset`](Self::password_reset),
+    /// [`registration`](Self::registration), [`login`](Self::login) and
+    /// [`without_login`](Self::without_login), and without a social or a passkey login. A panel shares its
+    /// session with the application, so a user whom another login page of the same users lets in is let in
+    /// here.
+    pub fn without_password_login(mut self) -> Self {
+        self.checks.host_only("without_password_login");
+        self.auth.password_login = false;
         self
     }
 
@@ -530,6 +548,9 @@ pub(crate) fn problems<U: PanelUser>(panel: &AnyPanel<U>) -> Vec<String> {
     if panel.auth.passkey_login.is_some() {
         problems.extend(passkey_login_problems(panel));
     }
+    if !panel.auth.password_login {
+        problems.extend(passwordless_problems(&panel.auth));
+    }
     if panel.auth.account_deletion.is_some() && panel.auth.profile.is_none() {
         problems.push(
             "it has account deletion but no profile, where its section shows: add one with \
@@ -547,6 +568,34 @@ pub(crate) fn problems<U: PanelUser>(panel: &AnyPanel<U>) -> Vec<String> {
         }
     }
     problems
+}
+
+fn passwordless_problems<U>(auth: &Auth<U>) -> impl Iterator<Item = String> {
+    [
+        (
+            auth.login.is_none(),
+            "has no login page of its own: drop `without_password_login()` or `without_login()`",
+        ),
+        (
+            auth.login_form.is_some(),
+            "never shows the form of its login page: drop `.login::<P>()`",
+        ),
+        (
+            auth.password_reset.is_some(),
+            "resets a password that it never asks for: drop `password_reset()`",
+        ),
+        (
+            auth.registration.is_some(),
+            "asks for a password at the sign-up: drop `.registration::<P>()`",
+        ),
+        (
+            auth.social_login.is_none() && auth.passkey_login.is_none(),
+            "has no way to log in: add `social_login([..])` or `passkey_login()`",
+        ),
+    ]
+    .into_iter()
+    .filter(|(conflicts, _)| *conflicts)
+    .map(|(_, problem)| format!("it has `without_password_login()` and {problem}"))
 }
 
 fn form_problems<U: PanelUser>(panel: &AnyPanel<U>) -> Vec<String> {

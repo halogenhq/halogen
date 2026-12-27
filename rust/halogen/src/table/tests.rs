@@ -642,7 +642,7 @@ async fn a_run_on_every_match_names_what_the_table_doesnt_read() {
         ("filter[unknown]=1", "filters.unknown"),
         ("filter[published]=maybe", "filters.published"),
         ("filter[rating][]=1&filter[rating][]=9", "filters.rating"),
-        ("filter[published_at]=yesterday", "filters.published_at"),
+        ("filter[published_at]=last_9_days", "filters.published_at"),
         ("filter[published_at]=..", "filters.published_at"),
         ("filter[mine]=x", "filters.mine"),
     ] {

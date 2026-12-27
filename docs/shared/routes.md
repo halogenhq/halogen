@@ -52,7 +52,7 @@ A panel only has the endpoints of the features that it turns on:
 
 | Request | Does |
 |---|---|
-| `GET`, `POST login` | Shows the login page, and logs in. |
+| `GET`, `POST login` | Shows the login page, and logs in. A panel without a password login has no `POST`. |
 | `GET`, `POST login/passkey` | Answers what the browser needs for a passkey, and logs in with it. |
 | `POST logout` | Logs out. |
 | `GET`, `POST register` | Creates an account. |

@@ -19,6 +19,7 @@ func init() {
 	maps.Copy(declarations, conformance.Declarations{
 		"v1/filter-layouts.json": filterLayouts,
 		"v1/filter-forms.json":   filterForms,
+		"v1/date-ranges.json":    dateRanges,
 		"v1/table-layout.json":   tableLayout,
 		"v1/table-chrome.json":   tableChrome,
 		"v1/table-cards.json":    tableCards,
@@ -56,6 +57,19 @@ func filterLayouts(t testing.TB) []conformance.Parts {
 type readingTime struct {
 	Min *int64 `json:"min"`
 	Max *int64 `json:"max"`
+}
+
+func dateRanges(t testing.TB) []conformance.Parts {
+	return []conformance.Parts{
+		{Resource: new(listOf(t, func(p *post) *table.Table {
+			return table.New(table.NewTextColumn(&p.Title)).
+				Filters(
+					table.NewDateFilter(&p.PublishedAt).Default(schema.DateRangeLast7Days),
+					table.NewQueryBuilder().Label("Segment").Constraints(table.NewDateConstraint(&p.PublishedAt)),
+				).
+				FiltersLayout(schema.FiltersLayoutAboveContent)
+		}))},
+	}
 }
 
 func filterForms(t testing.TB) []conformance.Parts {

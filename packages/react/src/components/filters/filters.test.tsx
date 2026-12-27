@@ -5,7 +5,6 @@ import { registerHalogenComponent } from '@halogenhq/core/registry';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { useState, type ComponentType } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { DateFilter } from '@/components/filters/date-filter';
 import { FilterSelect, type FilterProps } from '@/components/filters/filter-select';
 import { FormFilter, type FormQueryFilter } from '@/components/filters/form-filter';
 import { PromotedFilters } from '@/components/filters/promoted-filters';
@@ -39,25 +38,6 @@ function Filtered<F extends Filter>({
         </>
     );
 }
-
-describe('DateFilter', () => {
-    const received: FilterOf<'DateFilter'> = {
-        component: 'DateFilter',
-        name: 'received',
-        label: 'Received',
-        time: true,
-    };
-
-    it('marks the preset that holds the range as UI SDK writes it (U1)', async () => {
-        render(<Filtered filter={{ ...received, time: false }} control={DateFilter} />);
-        fireEvent.click(screen.getByRole('button', { name: 'Choose a date for From' }));
-        fireEvent.click(await screen.findByRole('button', { name: 'Today' }));
-        fireEvent.click(screen.getByRole('button', { name: 'Choose a date for From' }));
-        const today = await screen.findByRole('button', { name: 'Today' });
-        expect(today.getAttribute('data-selected')).toBe('');
-        expect(today.querySelector('svg')?.classList).toContain('group-data-[selected]/preset:visible');
-    });
-});
 
 describe('FilterSelect, multiple', () => {
     const stage: FilterOf<'SelectFilter'> = {

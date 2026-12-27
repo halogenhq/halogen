@@ -14,9 +14,11 @@ use Halogen\Icons\IconSearch;
 use Halogen\Icons\IconSet;
 use Halogen\Schema\Absent;
 use Halogen\Schema\ActivityKind;
+use Halogen\Schema\DateRange;
 use Halogen\Schema\Expr;
 use Halogen\Schema\FieldBase;
 use Halogen\Support\AbilityName;
+use Halogen\Support\Codes;
 use Halogen\Support\Name;
 use Halogen\Support\PhoneNumbers;
 use Halogen\Support\StoredName;
@@ -59,7 +61,7 @@ function condition(mixed $expr): Expr|Absent
 /** @return list<string> */
 function moments(CarbonImmutable ...$moments): array
 {
-    return array_map(fn (CarbonImmutable $moment): string => $moment->format('Y-m-d\TH:i:s\Z'), array_values($moments));
+    return array_map(fn (CarbonImmutable $moment): string => $moment->utc()->format('Y-m-d\TH:i:s\Z'), array_values($moments));
 }
 
 it('derives a wire ID, a title, a slug and the labels', function (array $case) {
@@ -117,17 +119,32 @@ it('averages a decimal column', function (array $case) {
 })->with(vectorCases('averages', 'cases', 'sum'));
 
 it('compares the periods of a range', function (array $case) {
-    /** @var array{now: string, range: string} $case */
-    [$range, $now] = [StatRange::of($case['range']), CarbonImmutable::parse($case['now'])];
+    /** @var array{now: string, timezone: string, range: string} $case */
+    [$range, $now] = [StatRange::of($case['range']), CarbonImmutable::parse($case['now'])->setTimezone($case['timezone'])];
 
     expect([
         'now' => $case['now'],
+        'timezone' => $case['timezone'],
         'range' => $case['range'],
         'previous' => moments(...$range->previous($now)),
         'current' => moments(...$range->current($now)),
         'days' => $range->length($now),
     ])->toBe($case);
 })->with(vectorCases('stat-ranges', 'cases', 'range'));
+
+it('gives the days of a named range', function (array $case) {
+    /** @var array{now: string, timezone: string, locale: string, range: string, from: ?string, until: ?string} $case */
+    $days = DateRange::from($case['range'])->days(CarbonImmutable::parse($case['now'])->setTimezone($case['timezone']), Codes::weekStart($case['locale']));
+
+    expect(array_map(fn (?DateTimeImmutable $day): ?string => $day?->format('Y-m-d'), $days))->toBe([$case['from'], $case['until']]);
+})->with(vectorCases('date-ranges', 'cases', 'range'));
+
+it('names every range of days that the vectors list', function () {
+    /** @var array{cases: list<array{range: string}>} $vectors */
+    $vectors = vectors('date-ranges');
+
+    expect(array_column(DateRange::cases(), 'value'))->toBe(array_values(array_unique(array_column($vectors['cases'], 'range'))));
+});
 
 it('refuses a range that the contract lacks', function (string $range) {
     StatRange::of($range);

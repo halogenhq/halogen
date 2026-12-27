@@ -409,19 +409,18 @@ type emailChange struct {
 }
 
 func TestAPageChecksNoCurrentPasswordThatItsFormDoesntSubmit(t *testing.T) {
-	everyone := func() auth.Ability[staffer] { return func(context.Context, *staffer) error { return nil } }
-	page := halogen.NewPage[emailChange]("Email", everyone).
+	page := halogen.NewPage[emailChange]("Email", letIn[colleague]).
 		Form(func(c *emailChange) *form.Form {
 			return form.New(
 				form.NewTextInput(&c.Email),
 				form.NewTextInput(&c.CurrentPassword).Password().CurrentPassword().VisibleWhen(form.Field(&c.Email).Filled()),
 			)
 		}).
-		SubmitFunc(func(context.Context, *staffer, emailChange) (*halogen.Notification, error) { return nil, nil })
-	client := laraveltest.New(t, laravel.Options{Packages: []laravel.Package{halogen.NewPanel("admin", everyone).Renderer(halogentest.NewFixtureRenderer()).Pages(page)}})
+		SubmitFunc(func(context.Context, *colleague, emailChange) (*halogen.Notification, error) { return nil, nil })
+	client := laraveltest.New(t, laravel.Options{Packages: []laravel.Package{halogen.NewPanel("admin", letIn[colleague]).Renderer(halogentest.NewFixtureRenderer()).Pages(page)}})
 	save := func(email string) *webtest.Response {
 		return client.Client.NewBrowser().
-			WithContext(func(ctx context.Context) context.Context { return auth.WithUser(ctx, &staffer{ID: 7}) }).
+			WithContext(func(ctx context.Context) context.Context { return auth.WithUser(ctx, newColleague(7, "ana")) }).
 			WithoutRedirects().PatchJSON("/admin/email", map[string]any{"email": email, "current_password": "wrong"})
 	}
 

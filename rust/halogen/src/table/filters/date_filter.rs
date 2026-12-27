@@ -1,27 +1,30 @@
 use std::marker::PhantomData;
 
-use laravel::time::ToSpan;
 use laravel::time::civil::{Date, DateTime, Time};
 use laravel::time::tz::TimeZone;
+use laravel::time::{ToSpan, Weekday};
 use schemars::Schema;
-use serde_json::Value;
+use serde_json::{Value, json};
 
-use crate::form::json_schema::string_matching;
+use crate::codes::week_start;
+use crate::form::json_schema::{self, string_matching};
 use crate::i18n;
 use crate::model_column::{DateTime as DateTimeValue, ModelColumn};
 use crate::schema;
-use crate::table::{Constraint, Filter, FilterSpec, FilterValue, TableFilter, filter};
+use crate::table::calendar::today;
+use crate::table::{Constraint, DateRange, Filter, FilterSpec, FilterValue, TableFilter, filter};
 
 /// Filters a date, date and time, or timestamp column on a range: the records from one day, until
 /// another, or both, inclusive. The query string holds the range as `from..until`, either of which
 /// may be left out, as in `filter[created_at]=2026-01-01..2026-01-31` or
 /// `filter[created_at]=..2026-01-31`. With [`time`](Self::time), either end may name a minute too,
 /// as in `filter[created_at]=2026-01-01T09:00..2026-01-01T17:30`, which keeps the records from the
-/// start of the first minute to the end of the last. The days and times of a timestamp column are
-/// those of the panel's [time zone](crate::Panel::timezone), and those of a `civil::DateTime`
-/// column are its own wall days and times.
+/// start of the first minute to the end of the last. It may hold the name of a [`DateRange`] instead,
+/// as in `filter[created_at]=last_7_days`, whose days move with today. The days and times of a
+/// timestamp column are those of the panel's [time zone](crate::Panel::timezone), and those of a
+/// `civil::DateTime` column are its own wall days and times.
 ///
-/// The renderer draws the range on a calendar with presets, such as the last seven days, with a
+/// The renderer draws the range on a calendar beside the named ranges, with a
 /// time beside each end once the filter takes times.
 ///
 /// ```ignore
@@ -36,6 +39,7 @@ struct DateFilterSpec {
     filter: Filter,
     moments: Moments,
     time: bool,
+    default: Option<DateRange>,
 }
 
 impl<M> std::fmt::Debug for DateFilter<M> {
@@ -59,6 +63,7 @@ impl<M> DateFilter<M> {
                 filter: Filter::new(column.name()),
                 moments: Moments::of::<C::Value>(),
                 time: false,
+                default: None,
             },
             model: PhantomData,
         }
@@ -77,6 +82,13 @@ impl<M> DateFilter<M> {
             self.spec.filter.name()
         );
         self.spec.time = true;
+        self
+    }
+
+    /// Keeps the records in `range` when the list first opens, until the query string sets one of the
+    /// table's filters.
+    pub fn default(mut self, range: DateRange) -> Self {
+        self.spec.default = Some(range);
         self
     }
 }
@@ -116,6 +128,29 @@ impl Moments {
         } else {
             self.at(end.last()?)
         }
+    }
+
+    // `None` for two open ends.
+    pub(crate) fn within(self, column: &'static str, from: Option<End>, until: Option<End>) -> Option<Constraint> {
+        let from = match from {
+            Some(end) => Some(self.first(end)?),
+            None => None,
+        };
+        let until = match until {
+            Some(end) => Some(self.last(end)?),
+            None => None,
+        };
+        match (from, until) {
+            (Some(from), Some(until)) => Some(Constraint::Between(column, from, until)),
+            (Some(from), None) => Some(Constraint::Gte(column, from)),
+            (None, Some(until)) => Some(Constraint::Lte(column, until)),
+            (None, None) => None,
+        }
+    }
+
+    pub(crate) fn in_range(self, column: &'static str, range: DateRange) -> Option<Constraint> {
+        let (from, until) = days_of(range, today(), week_start(&i18n::formatting_locale())).ok()?;
+        self.within(column, from.map(End::Day), until.map(End::Day))
     }
 
     fn at(self, moment: DateTime) -> Option<Value> {
@@ -174,6 +209,7 @@ impl FilterSpec for DateFilterSpec {
         schema::DateFilter {
             filter: self.filter.base(),
             time: self.time,
+            default: self.default,
         }
         .into()
     }
@@ -184,40 +220,38 @@ impl FilterSpec for DateFilterSpec {
 
     /// A range of valid ends keeps the records between them. A range with an invalid end, with a
     /// time on a filter that takes none, or without any end, is ignored.
-    /// `from..until`, either of which may be left out, each a day such as `2026-01-31`, with a
-    /// filter that takes [`time`](DateFilter::time)s, or a minute such as `2026-01-31T17:30`.
+    /// The name of a [`DateRange`], or `from..until`, either of which may be left out, each a day such as
+    /// `2026-01-31`, with a filter that takes [`time`](DateFilter::time)s, or a minute such as
+    /// `2026-01-31T17:30`.
     fn json_schema(&self) -> Schema {
         let end = if self.time {
             "[0-9]{4}-[0-9]{2}-[0-9]{2}(?:T[0-9]{2}:[0-9]{2})?"
         } else {
             "[0-9]{4}-[0-9]{2}-[0-9]{2}"
         };
-        let mut range = string_matching(&format!("(?:{end})?\\.\\.(?:{end})?"));
+        let mut range = json_schema::schema(json!({
+            "anyOf": [
+                { "type": "string", "enum": DateRange::ALL },
+                string_matching(&format!("(?:{end})?\\.\\.(?:{end})?")),
+            ],
+        }));
         range.insert(
             "description".into(),
-            "The range `from..until`, inclusive, either end of which may be left out.".into(),
+            "A range that moves with today, or the range `from..until`, inclusive, either end of which may be left out."
+                .into(),
         );
         range
     }
 
     fn constraint(&self, value: &FilterValue) -> Option<Constraint> {
         let column = self.filter.column()?;
-        let (from, until) = value.as_str()?.split_once("..")?;
-        let (from, until) = (End::parse(from, self.time).ok()?, End::parse(until, self.time).ok()?);
-        let from = match from {
-            Some(end) => Some(self.moments.first(end)?),
-            None => None,
-        };
-        let until = match until {
-            Some(end) => Some(self.moments.last(end)?),
-            None => None,
-        };
-        match (from, until) {
-            (Some(from), Some(until)) => Some(Constraint::Between(column, from, until)),
-            (Some(from), None) => Some(Constraint::Gte(column, from)),
-            (None, Some(until)) => Some(Constraint::Lte(column, until)),
-            (None, None) => None,
+        let value = value.as_str()?;
+        if let Ok(range) = value.parse() {
+            return self.moments.in_range(column, range);
         }
+        let (from, until) = value.split_once("..")?;
+        let (from, until) = (End::parse(from, self.time).ok()?, End::parse(until, self.time).ok()?);
+        self.moments.within(column, from, until)
     }
 }
 
@@ -225,6 +259,35 @@ impl<M: 'static> TableFilter<M> for DateFilter<M> {
     fn into_spec(self: Box<Self>) -> Box<dyn FilterSpec> {
         Box::new(self.spec)
     }
+}
+
+// The first day of a named range and its last, as `conformance/vectors/date-ranges.json` has them.
+fn days_of(
+    range: DateRange,
+    today: Date,
+    week_start: Weekday,
+) -> Result<(Option<Date>, Option<Date>), laravel::time::Error> {
+    let week = today.checked_sub(today.weekday().since(week_start).days())?;
+    let month = today.first_of_month();
+    let quarter = month.checked_sub(((month.month() - 1) % 3).months())?;
+    let (from, until) = match range {
+        DateRange::Today => (today, today),
+        DateRange::Yesterday => (today.yesterday()?, today.yesterday()?),
+        DateRange::Last7Days => (today.checked_sub(6.days())?, today),
+        DateRange::Last30Days => (today.checked_sub(29.days())?, today),
+        DateRange::Next7Days => (today, today.checked_add(6.days())?),
+        DateRange::Next30Days => (today, today.checked_add(29.days())?),
+        DateRange::ThisWeek => (week, week.checked_add(6.days())?),
+        DateRange::LastWeek => (week.checked_sub(7.days())?, week.yesterday()?),
+        DateRange::ThisMonth => (month, today.last_of_month()),
+        DateRange::LastMonth => (month.checked_sub(1.month())?, month.yesterday()?),
+        DateRange::ThisQuarter => (quarter, quarter.checked_add(3.months())?.yesterday()?),
+        DateRange::LastQuarter => (quarter.checked_sub(3.months())?, quarter.yesterday()?),
+        DateRange::ThisYear => (today.first_of_year(), today.last_of_year()),
+        DateRange::BeforeToday => return Ok((None, Some(today.yesterday()?))),
+        DateRange::AfterToday => return Ok((Some(today.tomorrow()?), None)),
+    };
+    Ok((Some(from), Some(until)))
 }
 
 fn instant(moment: DateTime, zone: &TimeZone) -> Option<String> {
@@ -236,7 +299,7 @@ fn instant(moment: DateTime, zone: &TimeZone) -> Option<String> {
 
 #[cfg(test)]
 mod tests {
-    use laravel::time::civil;
+    use laravel::time::{Timestamp, civil};
     use serde_json::json;
 
     use super::*;
@@ -354,6 +417,34 @@ mod tests {
             filter.spec.constraint(&"..2026-01-31T08:45".into()),
             Some(Constraint::Lte("remind_at", json!("2026-01-31T08:45:59.999999")))
         );
+    }
+
+    // `conformance/vectors/date-ranges.json` holds the days that every language gives a named range.
+    #[test]
+    fn a_named_range_stands_for_its_days() {
+        let vectors: Value = serde_json::from_str(include_str!("../../../../../conformance/vectors/date-ranges.json"))
+            .expect("the range vectors are JSON");
+        let cases = vectors["cases"].as_array().expect("the range cases");
+        assert!(!cases.is_empty());
+        for case in cases {
+            let text = |key: &str| case[key].as_str().expect("the moment, the zone and the range are text");
+            let zone = TimeZone::get(text("timezone")).unwrap();
+            let today = text("now").parse::<Timestamp>().unwrap().to_zoned_datetime(zone).date();
+            let (from, until) = days_of(text("range").parse().unwrap(), today, week_start(text("locale"))).unwrap();
+            assert_eq!(json!([from, until]), json!([case["from"], case["until"]]), "{case}");
+        }
+    }
+
+    #[test]
+    fn a_filter_opens_on_a_named_range_and_describes_them_all() {
+        let filter = DateFilter::<Post>::new(Post::CREATED_AT).default(DateRange::Last7Days);
+        assert_eq!(
+            serde_json::to_value(filter.spec.to_schema()).unwrap()["default"],
+            json!("last_7_days")
+        );
+        let schema = filter.spec.json_schema().to_value();
+        assert_eq!(schema["anyOf"][0]["enum"][2], json!("last_7_days"));
+        assert_eq!(filter.spec.constraint(&"last_9_days".into()), None);
     }
 
     #[test]

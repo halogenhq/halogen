@@ -92,6 +92,7 @@
         optionLabels,
         formActions,
         isProfile,
+        withoutPasswordLogin,
         multiFactorAuthentication,
         accountDeletion,
         aiAccess,
@@ -143,7 +144,7 @@
         linkedHeadings([
             details,
             ...formHeadings.current,
-            t('auth.profile.password.title'),
+            !withoutPasswordLogin && t('auth.profile.password.title'),
             multiFactorAuthentication && t('auth.multi_factor.title'),
             hasAiAccess && aiAccess && t('ai.title'),
             accountDeletion && t('auth.account_deletion.title'),
@@ -260,7 +261,7 @@
                 {/if}
             </form>
         {/if}
-        {#if isProfile}<UpdatePasswordForm />{/if}
+        {#if isProfile && !withoutPasswordLogin}<UpdatePasswordForm />{/if}
         {#if multiFactorAuthentication}
             <Suspense><MultiFactorAuthentication state={multiFactorAuthentication} aside={isProfile} /></Suspense>
         {/if}

@@ -6,12 +6,14 @@ use Halogen\Action\DeleteAction;
 use Halogen\Action\DeleteBulkAction;
 use Halogen\Action\UrlAction;
 use Halogen\Eloquent\Columns;
+use Halogen\Schema\Color;
 use Halogen\Schema\PageComponent;
 use Halogen\Schema\RecordAbility;
 use Halogen\Schema\Status as ToastStatus;
 use Halogen\Tests\DeskTestCase;
 use Halogen\Tests\Fixtures\Desk\Assign;
 use Halogen\Tests\Fixtures\Desk\Publish;
+use Halogen\Tests\Fixtures\Desk\Retitle;
 use Halogen\Tests\Fixtures\Desk\StoryFigures;
 use Halogen\Tests\Fixtures\Desk\StoryResource;
 use Halogen\Tests\Fixtures\Desk\SyncFeed;
@@ -85,6 +87,34 @@ it('runs the actions of a record, of the list and of a selection', function () {
     expect(Post::query()->whereKey($other)->exists())->toBeFalse()->and(Post::query()->count())->toBe(1);
     $stories->callBulkAction(DeleteBulkAction::class, [$post])->assertSaved();
     expect(Post::query()->count())->toBe(0);
+});
+
+it('opens the modals of a record, and runs the action in their footer', function () {
+    /** @var DeskTestCase $this */
+    $post = article(['title' => 'Rust']);
+    actingAs(user('admin'));
+    $stories = $this->panel('desk')->resource(StoryResource::class);
+
+    $stories->actionModal(Publish::class, $post)->assertOk()->assertJsonPath('fill.title', 'Rust');
+    $stories->footerActionModal(Publish::class, 'schedule', $post, ['title' => 'Soon', 'published_at' => null])->assertOk()->assertJsonPath('fill.title', 'Soon (soon)');
+    $stories->callFooterAction(Publish::class, 'schedule', $post, ['title' => 'Soon', 'published_at' => '2031-01-01T09:00:00Z'])->assertSaved();
+    expect($post->refresh()->published_at?->year)->toBe(2031);
+});
+
+it('reads the look of a button, and an action that stopped', function () {
+    /** @var DeskTestCase $this */
+    $post = article(['title' => 'Rust']);
+    actingAs(user('admin'));
+    $stories = $this->panel('desk')->resource(StoryResource::class);
+
+    $page = $stories->index()->assertActionHasLabel(DeleteAction::class, 'Delete')->assertActionHasColor(DeleteAction::class, Color::Danger);
+    expect(fn () => $page->assertActionHasLabel(DeleteAction::class, 'Remove'))->toThrow(ExpectationFailedException::class, 'shows another label of the action [delete]')
+        ->and(fn () => $page->assertActionHasColor('nope', Color::Danger))->toThrow(AssertionFailedError::class, 'should have the action [nope] and has');
+
+    $stories->callAction('visit', $post, ['url' => 'refuse|Closed for the night.'])->assertActionHalted();
+    $version = $stories->index()->prop("recordActions.{$post->id}.retitle.version");
+    $post->forceFill(['title' => 'Go'])->save();
+    $stories->callAction(Retitle::class, $post, version: is_string($version) ? $version : null)->assertActionHalted();
 });
 
 it('says what the page has where an assertion fails', function () {

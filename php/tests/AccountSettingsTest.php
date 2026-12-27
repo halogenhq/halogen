@@ -116,6 +116,23 @@ it('refuses settings that need another', function (Closure $panel) {
     [fn (): Panel => lounge()->socialLogin([SocialProvider::make('github')])->withoutLogin()],
 ])->throws(LogicException::class);
 
+it('refuses a panel without a password login beside what needs one, and says what to leave out', function (Closure $panel, string $setter) {
+    $built = $panel(lounge()->socialLogin([SocialProvider::make('github')])->withoutPasswordLogin());
+    assert($built instanceof Panel);
+    expect(fn () => $built->definition())
+        ->toThrow(LogicException::class, "leave out `{$setter}`");
+})->with([
+    [fn (Panel $panel): Panel => $panel->passwordReset(), 'passwordReset()'],
+    [fn (Panel $panel): Panel => $panel->registration(SignUp::class), 'registration()'],
+    [fn (Panel $panel): Panel => $panel->login((new class extends Login {})::class), 'login()'],
+]);
+
+it('refuses a panel without a password login that nobody could log in to', function () {
+    expect(fn () => lounge()->withoutPasswordLogin()->definition())->toThrow(LogicException::class, 'add `socialLogin()` or `passkeyLogin()`')
+        ->and(fn () => lounge()->withoutPasswordLogin()->withoutLogin()->definition())->toThrow(LogicException::class, 'leave out `withoutPasswordLogin()` or `withoutLogin()`')
+        ->and(lounge()->socialLogin([SocialProvider::make('github')])->withoutPasswordLogin()->definition()->accounts->pages())->toBe([]);
+});
+
 it('refuses a form that asks more of a guest than its page answers', function () {
     $page = new /** @extends Registration<ProfileData> */ class extends Registration
     {

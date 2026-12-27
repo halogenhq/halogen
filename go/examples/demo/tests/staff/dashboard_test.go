@@ -108,7 +108,7 @@ func TestTheNewSubscribersCoverTheRangeThatTheEditorPicks(t *testing.T) {
 	newSubscribers := func(picked string) schema.Stat {
 		t.Helper()
 		stat := halogentest.StatsOverviewData[widgets.AudienceOverview](t, editor.Get("/admin/forge?audience-overview[range]="+picked).AssertOK()).Stats[0]
-		if want := []schema.StatRange{"7d", "30d", "90d", "mtd"}; !slices.Equal(stat.Ranges, want) {
+		if want := []schema.StatRange{"7d", "30d", "90d", "mtd", "qtd"}; !slices.Equal(stat.Ranges, want) {
 			t.Errorf("the new subscribers offer %v", stat.Ranges)
 		}
 		return stat

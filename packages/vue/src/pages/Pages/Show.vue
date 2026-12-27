@@ -113,6 +113,7 @@ const {
     optionLabels,
     formActions,
     isProfile,
+    withoutPasswordLogin,
     multiFactorAuthentication,
     accountDeletion,
     aiAccess,
@@ -216,7 +217,7 @@ const headings = computed(() =>
     linkedHeadings([
         details.value,
         ...formHeadings.value,
-        t('auth.profile.password.title'),
+        !withoutPasswordLogin && t('auth.profile.password.title'),
         multiFactorAuthentication && t('auth.multi_factor.title'),
         hasAiAccess.value && aiAccess && t('ai.title'),
         accountDeletion && t('auth.account_deletion.title'),
@@ -278,7 +279,7 @@ function submit() {
                     />
                 </PartSuspense>
             </form>
-            <UpdatePasswordForm v-if="isProfile" />
+            <UpdatePasswordForm v-if="isProfile && !withoutPasswordLogin" />
             <PartSuspense v-if="multiFactorAuthentication">
                 <MultiFactorAuthentication :state="multiFactorAuthentication" :aside="isProfile" />
             </PartSuspense>

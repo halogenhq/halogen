@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Halogen\Testing;
 
+use Halogen\Notification;
 use Halogen\Schema\Status;
 use PHPUnit\Framework\Assert;
 
@@ -16,6 +17,14 @@ final class Toasts
         $toasts = self::of($flash);
         $found = array_any($toasts, fn (array $toast): bool => $toast[0] === $status->value && ($title === null || $toast[1] === $title));
         Assert::assertTrue($found, "No toast [{$status->value}".($title === null ? '' : ": {$title}").'] among '.json_encode($toasts, JSON_UNESCAPED_UNICODE).'.'.$cause);
+    }
+
+    /** @param array<mixed> $flash */
+    public static function assertHolds(array $flash, Notification $notification, string $cause = ''): void
+    {
+        $toasts = is_array($flash['toasts'] ?? null) ? $flash['toasts'] : [];
+        $isShown = in_array($notification->toArray(), $toasts);
+        Assert::assertTrue($isShown, 'No toast '.json_encode($notification->toArray(), JSON_UNESCAPED_UNICODE).' among '.json_encode(array_values($toasts), JSON_UNESCAPED_UNICODE).'.'.$cause);
     }
 
     /** @param array<mixed> $flash */

@@ -103,6 +103,14 @@ describe('the error page', () => {
         expect(container.querySelector('main')?.classList).toContain('text-center');
     });
 
+    it("shows a guest the panel's brand, on a page that a theme finds as it finds the login", async () => {
+        const { container } = await renderError({}, null);
+        expect(container.querySelector('main[data-halogen-auth-page]')?.textContent).toContain('The Forge');
+        cleanup();
+        await renderError({ brandLogo: '/logo.svg' }, null);
+        expect(screen.getByRole('img', { name: 'The Forge' }).getAttribute('src')).toBe('/logo.svg');
+    });
+
     it('sets the policy to check as code in the header, which the server names in debug', async () => {
         const error = { status: 403, message: 'This action is unauthorized.' };
         const denial = { label: 'Products', policyMethod: 'ProductPolicy::view_any' };

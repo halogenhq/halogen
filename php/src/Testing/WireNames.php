@@ -37,6 +37,11 @@ final class WireNames
         return ($handler instanceof HasDefinition ? $handler->definition(new Definition)->name : null) ?? (new Name(class_basename($action)))->id();
     }
 
+    public static function footer(string $parent, string $action): string
+    {
+        return self::action($parent).'.'.self::action($action);
+    }
+
     /** @param Column<*, mixed>|RelatedColumn<*, mixed>|string $column */
     public static function column(Column|RelatedColumn|string $column): string
     {

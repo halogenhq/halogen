@@ -55,7 +55,7 @@ Pass it to the panel's :rust[`profile`]:go[`Profile`]:php[`profile`] method:
 
 The page becomes the first link of the user menu, and stays out of the sidebar.
 
-Below your form, Halogen adds the sections that you don't have to write. Every profile has one to change the password. [Second factors](multi-factor-authentication.md) and [account deletion](#delete-the-account) add theirs when you turn them on. A form of plain fields stands under the title "Your details". From three sections on, links at the top of the page lead to each one.
+Below your form, Halogen adds the sections that you don't have to write. Every profile has one to change the password, unless the panel is [without a password login](login.md#logging-in-without-a-password). [Second factors](multi-factor-authentication.md) and [account deletion](#delete-the-account) add theirs when you turn them on. A form of plain fields stands under the title "Your details". From three sections on, links at the top of the page lead to each one.
 
 If your users connect scripts or AI clients, you may also add :rust[`AiAccess`]:go[`form.NewAIAccess`]:php[`AiAccess::make`] to the form. It lists their [access tokens](../ai-and-api/access-tokens.md).
 
@@ -79,14 +79,16 @@ You may ask for the password before some fields of your form change, such as the
 
 ::include[../../php/examples/shop/docs/app/Users/Profile/Email/ProfileData.php#users-and-access/profile/2]{meta='title="app/Admin/Pages/ProfileData.php"'}
 
-Halogen doesn't check an empty field. The sample asks for the password :rust[itself]:go[itself]:php[with `requiredWhen`] when the address changes, so a user who only edits their name can leave it empty. These checks share the five tries a minute with the password section.
+A user who only edits their name can leave the field empty. When the address changes, :rust[`require_password_confirmation` asks for the password]:go[`accounts.RequirePasswordConfirmation` asks for the password]:php[`requiredWhen` requires it]. These checks share the five tries a minute with the password section.
+
+Someone without a password doesn't see this field, and neither does anyone if the panel is [without a password login](login.md#logging-in-without-a-password). They [confirm it's them](#what-counts-as-a-confirmation) in another way: Halogen sends them to `/admin/confirm-password`, which leads back to the form.
 
 :::php
 To check a password in your own code, use Laravel's `current_password` validation rule.
 :::
 
 :::rust
-To check a password in your own code, call `check_current_password`. A wrong password comes back as an error for the `current_password` field, and the order in this example isn't changed:
+To check a password in your own code, call `check_current_password`. A wrong password comes back as an error for the `current_password` field, and the order in this example isn't changed. Someone without a password confirms it's them instead:
 
 ::include[../../rust/examples/shop/docs/users-and-access/src/profile.rs#users-and-access/profile/own-code]{meta='title="src/orders.rs"'}
 :::
@@ -106,10 +108,12 @@ Halogen sends two emails from the queue, so [run a worker](../production/queues-
 - The address that the user asked for gets a link that confirms the change. It works for one hour, and only for the user who asked.
 - The old address gets a link that cancels the change, or undoes it. It works for 24 hours, without logging in. If someone else asked for the change, the owner of the account can take the old address back.
 
-A user may ask for two changes a minute. The links may be opened six times a minute for one user, and six times from one network. :rust[Check that nobody else has the address before you ask, as the sample does, and keep a unique index on the column.]:go[Check that nobody else has the address before you ask, as the sample does, and keep a unique index on the column.]:php[Keep a unique index on the column. If a colleague already has the address, the request gets the same answer and the link then says that it has expired, so nobody learns who has an account.]
+A user may ask for two changes a minute. The links may be opened six times a minute for one user, and six times from one network. :rust[Once the user has confirmed it's them, check that nobody else has the address, as the sample does. Keep a unique index on the column.]:go[Once the user has confirmed it's them, check that nobody else has the address, as the sample does. Keep a unique index on the column.]:php[Keep a unique index on the column. If a colleague already has the address, the request gets the same answer and the link then says that it has expired, so nobody learns who has an account.]
+
+The request needs the password that the user has just typed in the form, as in the sample, or a [recent confirmation](#password-confirmation).
 
 :::php
-`EmailChange::request` needs the password that the user has just typed in the form, as in the sample. If it isn't there, Halogen asks for a [recent confirmation](#password-confirmation). Once the user opens the link, Halogen saves the address and the time it was verified, so your user model needs no method for it.
+Once the user opens the link, Halogen saves the address and the time it was verified, so your user model needs no method for it.
 
 The emails are the `EmailChangeLink` and `EmailChangeNotice` notifications in `Halogen\Accounts`. To write your own, pass a closure to their `toMailUsing` method.
 :::
@@ -154,6 +158,10 @@ When the user presses **Cancel order**, a dialog asks for their password where t
 
 The server checks the confirmation again on every run, after the action's policy. If the confirmation ran out before the action arrived, it sends the user to the page at `/admin/confirm-password`, which leads back to the action.:rust[ A store with [its own domain](tenant-domains-and-billing.md#domains) always uses this page.]:go[ A store with [its own domain](tenant-domains-and-billing.md#domains) always uses this page.] Changing a second factor, [connecting an AI client](../ai-and-api/oauth.md) and an action in a [notification](../panels/notifications.md) use this page too. A JSON request gets a `423`.
 
+:::rust
+To protect your own code, call `halogen::accounts::require_password_confirmation::<User>()` and return its error. The user goes to the same page. Outside a panel, the answer is a `423`.
+:::
+
 :::go
 To protect your own code, call `accounts.RequirePasswordConfirmation` and return its error. The user goes to the same page:
 
@@ -168,7 +176,7 @@ Halogen asks each user for the strongest proof they have:
 
 - A user with a [second factor](multi-factor-authentication.md) uses it.
 - A user without one enters their password.
-- A user with neither, such as one who came through [social login](social-login.md), needs a recent login.
+- A user with neither, such as one who came through [social login](social-login.md), needs a recent login. So does everyone without a second factor if the panel is [without a password login](login.md#logging-in-without-a-password).
 
 "Remember me" doesn't count as a login here. Neither does [impersonating](impersonation.md) the user.
 
@@ -271,5 +279,5 @@ You use these on the form, on an action, on your user model or in your own code:
 | Address request | `halogen::accounts::request_email_change` | `accounts.RequestEmailChange` | `EmailChange::request` | Send the two links. |
 | Address change | `change_email`, `find_for_email_change` | `ChangeEmail` | | Save the confirmed address. |
 | Action | `requires_password_confirmation` | `RequiresPasswordConfirmation` | `requiresPasswordConfirmation` | Ask for the password before an action. |
-| Own code | | `accounts.RequirePasswordConfirmation` | | Ask for the password in a page or a handler. |
+| Own code | `halogen::accounts::require_password_confirmation` | `accounts.RequirePasswordConfirmation` | | Ask for the password in a page or a handler. |
 | Access tokens | `AiAccess` | `form.NewAIAccess` | `AiAccess` | List the user's tokens and AI clients. |

@@ -163,10 +163,63 @@ final class ResourceTester
     /**
      * @param  class-string<HasDefinition<*, *>|BuiltinAction>|string  $action
      * @param  array<string, mixed>  $input  What the user enters in its modal.
+     * @param  string|null  $version  The version of the record that the user saw, which the action's state in `recordActions` holds.
      */
-    public function callAction(string $action, Model|int|string $record, array $input = []): PanelResponse
+    public function callAction(string $action, Model|int|string $record, array $input = [], ?string $version = null): PanelResponse
     {
-        return $this->panel->write('POST', $this->path(WireNames::key($record).'/actions/'.WireNames::action($action)), $input, $this->list());
+        $path = WireNames::key($record).'/actions/'.WireNames::action($action);
+
+        return $this->panel->write('POST', $this->path($version === null ? $path : "{$path}?".http_build_query(['version' => $version])), $input, $this->list());
+    }
+
+    /**
+     * What the modal of an action shows of the record as it opens, such as the `fill` of its form.
+     *
+     * @param  class-string<HasDefinition<*, *>|BuiltinAction>|string  $action
+     * @return TestResponse<Response>
+     */
+    public function actionModal(string $action, Model|int|string $record): TestResponse
+    {
+        return $this->panel->fetch($this->path(WireNames::key($record).'/action-modal?'.http_build_query(['action' => WireNames::action($action)])));
+    }
+
+    /**
+     * What the modal of an action in the footer of another's modal shows as it opens.
+     *
+     * @param  class-string<HasDefinition<*, *>>|string  $parent
+     * @param  class-string<HasDefinition<*, *>>|string  $action
+     * @param  array<string, mixed>  $input  What the user entered in the modal of the parent.
+     * @return TestResponse<Response>
+     */
+    public function footerActionModal(string $parent, string $action, Model|int|string $record, array $input = []): TestResponse
+    {
+        $query = ['action' => WireNames::footer($parent, $action), 'input' => json_encode((object) $input, JSON_THROW_ON_ERROR)];
+
+        return $this->panel->fetch($this->path(WireNames::key($record).'/action-modal?'.http_build_query($query)));
+    }
+
+    /**
+     * @param  class-string<HasDefinition<*, *>>|string  $parent
+     * @param  class-string<HasDefinition<*, *>>|string  $action
+     * @param  array<string, mixed>  $input  What the user enters in the action's own modal.
+     */
+    public function callFooterAction(string $parent, string $action, Model|int|string $record, array $input = []): PanelResponse
+    {
+        return $this->callAction(WireNames::footer($parent, $action), $record, $input);
+    }
+
+    /**
+     * Runs an action beside a field, which changes the open form and saves nothing. The answer holds the fields that it set in
+     * `state`, and its message in `notification`.
+     *
+     * @param  class-string<HasDefinition<*, *>>|string  $action
+     * @param  array<string, mixed>  $state  The form's.
+     * @param  Model|int|string|null  $record  The record that the form edits, or none for the create form.
+     * @return TestResponse<Response>
+     */
+    public function callFormAction(string $action, array $state = [], Model|int|string|null $record = null): TestResponse
+    {
+        return $this->panel->post($this->path('form-actions/'.WireNames::action($action)), ['action' => $record === null ? 'create' : 'update', 'state' => (object) $state, ...($record === null ? [] : ['key' => WireNames::key($record)])]);
     }
 
     /**

@@ -27,14 +27,12 @@ final class User extends Authenticatable implements HasImpersonation, HasSocialL
         return $this->role === Role::Admin;
     }
 
-    // #region users-and-access/social-login/3
     public static function findForSocialLogin(SocialAccount $account): ?self
     {
         return $account->verifiedEmail === null
             ? null
             : self::query()->where('email', $account->verifiedEmail)->first();
     }
-    // #endregion users-and-access/social-login/3
 
     // #region users-and-access/impersonation/1
     public function canImpersonate(): bool

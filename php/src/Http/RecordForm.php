@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Halogen\Http;
 
+use Halogen\Accounts\PasswordConfirmation;
+use Halogen\Accounts\PasswordConfirmationRequired;
 use Halogen\Action\BoundAction;
 use Halogen\Action\Input;
 use Halogen\Action\InputClass;
@@ -60,6 +62,7 @@ final readonly class RecordForm
         private RecordValues $values,
         private CurrentPassword $passwords,
         private FileSaves $files,
+        private PasswordConfirmation $confirmation,
     ) {}
 
     /**
@@ -134,6 +137,7 @@ final readonly class RecordForm
     public function validate(array $sent, Resource $resource, ?Model $record, ?Form $form = null, array $imported = [], bool $isWhole = false): array
     {
         $seen = $this->fields($resource, $record, $form, $imported);
+        $this->confirmInstead($resource, ($form ?? $resource->resolveForm())->fields, $seen, $sent, $record);
 
         return array_diff_key($this->validated($resource, $seen, $sent, $record, isWhole: $isWhole), self::passwords([...$resource->resolveForm()->fields, ...$seen]));
     }
@@ -154,6 +158,7 @@ final readonly class RecordForm
 
             return;
         }
+        $this->confirmInstead($resource, ($form ?? $resource->resolveForm())->fields, $seen, $request->all(), $record);
         $asked = self::passwords([...$resource->resolveForm()->fields, ...$seen]);
         if ($asked !== []) {
             $this->confirm($asked, $this->validated($resource, $seen, $request->all(), $record, isWhole: $isWhole));
@@ -174,13 +179,18 @@ final readonly class RecordForm
      * @param  array<mixed>  $sent
      * @param  array<string, mixed>|null  $stored  What a page's form started with, or null for one that starts from its defaults.
      * @param  BoundAction|null  $action  The one whose modal the fields are of.
+     * @param  bool  $isConfirmed  Whether another request asked for the password.
      * @return array<string, mixed>
      *
      * @throws ValidationException
+     * @throws PasswordConfirmationRequired
      */
-    public function input(Resource $resource, array $seen, #[SensitiveParameter] array $sent, ?array $stored = null, ?BoundAction $action = null): array
+    public function input(Resource $resource, array $seen, #[SensitiveParameter] array $sent, ?array $stored = null, ?BoundAction $action = null, bool $isConfirmed = false): array
     {
         $values = $this->validated($resource, $seen, $sent, null, stored: $stored, action: $action, isWhole: true);
+        if (! $isConfirmed) {
+            $this->confirmInstead($resource, $action === null ? $resource->resolveForm()->fields : $action->fields, $seen, $sent, stored: $stored);
+        }
         $asked = self::passwords($seen);
         $this->confirm($asked, $values);
 
@@ -265,6 +275,37 @@ final readonly class RecordForm
             if (is_string($password) && ! $this->passwords->isCurrent($password)) {
                 throw ValidationException::withMessages([$name => $asked[$name]->messages()["{$name}.".RuleKind::CurrentPassword->value] ?? Catalog::current()->message('validation.current_password')]);
             }
+        }
+    }
+
+    /**
+     * Asks for a confirmation where the form requires the current password of a user whom the panel takes none of.
+     *
+     * @param  Resource<*>  $resource
+     * @param  array<Field>  $declared
+     * @param  list<Field>  $seen
+     * @param  array<mixed>  $sent
+     * @param  array<string, mixed>|null  $stored
+     *
+     * @throws PasswordConfirmationRequired
+     */
+    private function confirmInstead(Resource $resource, array $declared, array $seen, #[SensitiveParameter] array $sent, ?Model $record = null, ?array $stored = null): void
+    {
+        $confirmed = $this->access->confirmed($resource, $declared, $record);
+        if ($confirmed === []) {
+            return;
+        }
+        $operation = $record === null && $stored === null ? Operation::Create : Operation::Edit;
+        $stored ??= $record === null ? array_merge([], ...array_map(fn (Field $field): array => $field->defaults(), $seen)) : $this->values->fields($record, $seen);
+        $fields = [...$seen, ...$confirmed];
+        /** @var array<string, mixed> $values */
+        $values = array_intersect_key($sent, array_flip(self::names($seen))) + $stored;
+        $translatable = self::names(array_filter($seen, fn (Field $field): bool => $field->isTranslatable()));
+        $states = FieldStates::resolve(array_map(fn (Field $field): FieldBase => $field->base(), $fields), new FormValues($values, $translatable, Translations::current()->first()));
+        $isRequired = fn (Field $field): bool => $field->writesOn($operation) && ! in_array($field->name(), $states->excluded, true)
+            && ($field->requiresOn($operation) || in_array($field->name(), $states->required, true));
+        if (array_any($confirmed, $isRequired)) {
+            $this->confirmation->check(request());
         }
     }
 

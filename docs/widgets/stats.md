@@ -221,11 +221,12 @@ A period may be one of these:
 
 - :rust[`StatRange::days`]:go[`schema.StatRangeDays`]:php[`StatRange::days`] covers a number of days.
 - :rust[`StatRange::MonthToDate`]:go[`schema.StatRangeMonthToDate`]:php[`StatRange::monthToDate`] covers the month so far.
+- :rust[`StatRange::QuarterToDate`]:go[`schema.StatRangeQuarterToDate`]:php[`StatRange::quarterToDate`] covers the quarter so far.
 - :rust[`StatRange::YearToDate`]:go[`schema.StatRangeYearToDate`]:php[`StatRange::yearToDate`] covers the year so far.
 
 The ranges need :rust[`compare_previous`]:go[`ComparePrevious`]:php[`comparePrevious`], and its number of days must be one of them. That one is chosen at first.
 
-The month and the year start at midnight UTC, and Halogen compares them with the same part of the last month or year.
+The month, the quarter and the year start at midnight in the [user's time zone](../panels/languages.md#time-zones). Halogen compares each with the same part of the one before. A number of days counts back from the current time, 24 hours for each day.
 
 The choice goes into the address, such as `shop-overview[range]=mtd`, and only this widget reloads. If several stats of an overview have ranges, they share the choice. A stat that doesn't offer the chosen range keeps its own.
 
@@ -348,7 +349,7 @@ These methods read a figure from your records.
 | Label | `label` | `Label` | First argument of `Stat::count` | Replaces the label of the model or column. |
 | Comparison | `compare_previous` | `ComparePrevious` | `comparePrevious` | Compares with the same number of days before. |
 | Ranges | `ranges` | `Ranges` | `ranges` | Lets the user choose the period. |
-| Range choices | `StatRange::days`, `MonthToDate`, `YearToDate` | `schema.StatRangeDays`, `StatRangeMonthToDate`, `StatRangeYearToDate` | `StatRange::days`, `monthToDate`, `yearToDate` | Name a period. |
+| Range choices | `StatRange::days`, `MonthToDate`, `QuarterToDate`, `YearToDate` | `schema.StatRangeDays`, `StatRangeMonthToDate`, `StatRangeQuarterToDate`, `StatRangeYearToDate` | `StatRange::days`, `monthToDate`, `quarterToDate`, `yearToDate` | Name a period. |
 | Count | `count` | `Count` | `Stat::count` | Counts the records. |
 | Aggregates | `sum`, `avg`, `min`, `max` | `Sum`, `Avg`, `Min`, `Max` | `Stat::sum`, `avg`, `min`, `max` | Calculate over a numeric column. |
 

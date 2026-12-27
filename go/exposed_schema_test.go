@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"reflect"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 
@@ -231,6 +232,26 @@ func TestAnItemsFieldIsDescribedToThoseWhoSeeItAlone(t *testing.T) {
 		fields, _ := item["properties"].(map[string]any)
 		if _, email := fields["email"]; email != seen.email || fields["name"] == nil {
 			t.Errorf("a speaker is described as %v", fields)
+		}
+	}
+}
+
+func TestADateFilterIsDescribedWithItsRangesAndDays(t *testing.T) {
+	shown, err := schema.FilterOf(schema.BuiltinFilter{DateFilter: &schema.DateFilter{FilterBase: schema.FilterBase{Name: "created_at"}}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	described, err := exposed{}.filterSchema(bind.Filter{}, shown, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	encoded, err := json.Marshal(described["anyOf"])
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{`"last_7_days"`, `"this_quarter"`, `\\.\\.`} {
+		if !strings.Contains(string(encoded), want) {
+			t.Errorf("the filter's schema lacks %s: %s", want, encoded)
 		}
 	}
 }

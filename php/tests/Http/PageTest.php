@@ -13,6 +13,7 @@ use Halogen\FormPage;
 use Halogen\Notification;
 use Halogen\Schema\Operation;
 use Halogen\Testing\HalogenPage;
+use Halogen\Tests\Fixtures\Lounge\DoorPage;
 use Halogen\Tests\Fixtures\Models\Status;
 use Halogen\Tests\Fixtures\Studio\CalendarPage;
 use Halogen\Tests\Fixtures\Studio\PurgeCache;
@@ -165,6 +166,17 @@ it('reads the actions of a page through the test kit', function () {
     actingAs(user('editor', 'editor@example.com'));
     $page = $this->panel('studio')->get('site/settings')->assertPageActionDisabled(PurgeCache::class, 'Only admins change the settings.');
     expect(fn () => $page->assertPageActionEnabled(PurgeCache::class))->toThrow(ExpectationFailedException::class, 'should enable the page action [purge-cache]');
+});
+
+it('runs the actions of a page through the test kit', function () {
+    /** @var StudioTestCase $this */
+    actingAs(user('admin'));
+    $studio = $this->panel('studio');
+    $studio->callPageFormAction(SettingsPage::class, 'shout', ['name' => 'Anvil'])->assertOk()->assertJsonPath('state.name', 'ANVIL');
+    $ran = $studio->callPageAction(SettingsPage::class, PurgeCache::class, ['store' => 'images'])->assertSaved()
+        ->assertNotification(Notification::make('Purged images'));
+    expect(fn () => $ran->assertNotification(Notification::make('Purged images')->body('All of them.')))->toThrow(ExpectationFailedException::class, 'All of them.')
+        ->and(fn () => $studio->callPageAction(DoorPage::class, PurgeCache::class))->toThrow(LogicException::class, 'has no page');
 });
 
 it('saves what the user changed of a page, and keeps the rest', function () {

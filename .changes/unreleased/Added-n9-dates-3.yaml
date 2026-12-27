@@ -1,0 +1,3 @@
+kind: Added
+body: 'A list names the filters of its link that it couldn''t read, such as a rule on a column that no longer exists, in place of leaving them out in silence.'
+time: 2026-12-27T01:02:00.000000+07:00

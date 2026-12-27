@@ -180,13 +180,56 @@ type QueryBuilder struct {
 }
 
 // DateFilter is a filter of the records whose date or instant column falls in a range of days,
-// `filter[name]=from..until`, either end of which may be open, or with Time, of minutes.
+// `filter[name]=from..until`, either end of which may be open, or with Time, of minutes, or the
+// name of a DateRange, `filter[name]=last_7_days`.
 type DateFilter struct {
 	FilterBase
 
+	// Default is the range that the list keeps while its query string sets none of the table's
+	// filters.
+	Default DateRange `json:"default,omitzero"`
 	// Time is whether either end takes a time of day, to the minute, beside its day.
 	Time *bool `json:"time,omitzero"`
 }
+
+// DateRange is a range of days by its name, which moves with the calendar: the server works out its
+// days on each request, in the time zone that the page shows its dates in.
+type DateRange string
+
+// The values of DateRange.
+const (
+	// Today.
+	DateRangeToday DateRange = "today"
+	// Yesterday.
+	DateRangeYesterday DateRange = "yesterday"
+	// Seven days, of which today is the last.
+	DateRangeLast7Days DateRange = "last_7_days"
+	// Thirty days, of which today is the last.
+	DateRangeLast30Days DateRange = "last_30_days"
+	// Seven days, of which today is the first.
+	DateRangeNext7Days DateRange = "next_7_days"
+	// Thirty days, of which today is the first.
+	DateRangeNext30Days DateRange = "next_30_days"
+	// The whole week that holds today, which starts on the day that the panel's calendars start it on, by its
+	// formatting locale.
+	DateRangeThisWeek DateRange = "this_week"
+	// The whole week before this one.
+	DateRangeLastWeek DateRange = "last_week"
+	// The whole month that holds today.
+	DateRangeThisMonth DateRange = "this_month"
+	// The whole month before this one.
+	DateRangeLastMonth DateRange = "last_month"
+	// The whole quarter that holds today, the first of which starts in January.
+	DateRangeThisQuarter DateRange = "this_quarter"
+	// The whole quarter before this one.
+	DateRangeLastQuarter DateRange = "last_quarter"
+	// The whole year that holds today.
+	DateRangeThisYear DateRange = "this_year"
+	// Every day before today.
+	DateRangeBeforeToday DateRange = "before_today"
+	// Every day after today.
+	DateRangeAfterToday DateRange = "after_today"
+)
 
 // BuiltinFilter is a filter that Halogen ships, with typed props, which the renderer tells apart
 // by its "component". It holds one of its fields.

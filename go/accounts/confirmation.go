@@ -19,15 +19,20 @@ type PasswordConfirmationFailed struct{ Panel, Actor, IP string }
 
 // RequirePasswordConfirmation protects a page or an action until the user
 // confirms their password, within the panel's PasswordConfirmation window:
-// the panel sends them to confirm, then back. Outside a panel request it
-// refuses with a 423.
+// the panel sends them to confirm, then back. A form that took their
+// current password in the same request confirms it too, and one whose field
+// they left blank fails on that field. Outside a panel request it refuses
+// with a 423.
 func RequirePasswordConfirmation(ctx context.Context) error {
 	scope := accountsession.From(ctx)
 	if scope == nil {
 		return web.Errorf(http.StatusLocked, "Password confirmation required")
 	}
-	if scope.Recent {
+	if scope.Recent || scope.Given {
 		return nil
+	}
+	if scope.Blank != nil {
+		return scope.Blank
 	}
 
 	return scope.Require(scope.Request.WithContext(ctx), "")

@@ -132,29 +132,25 @@ export function comparisonChange(
     return { text, direction };
 }
 
-// A stat's range as the contract writes it: the last days, as `30d`, the month so far, `mtd`, or the year so far, `ytd`.
-function rangeOf(range: StatRange): { days: number } | 'month' | 'year' | null {
-    if (range === 'mtd') return 'month';
-    if (range === 'ytd') return 'year';
-    const days = /^([1-9]\d*)d$/.exec(range);
-    return days ? { days: Number(days[1]) } : null;
-}
+// A stat's range as the contract writes it: the last days, as `30d`, or the month, the quarter or the year so far.
+const TO_DATE: Record<string, { range: MessageKey; compared: MessageKey }> = {
+    mtd: { range: 'widgets.stats.ranges.month_to_date', compared: 'widgets.stats.compared_month' },
+    qtd: { range: 'widgets.stats.ranges.quarter_to_date', compared: 'widgets.stats.compared_quarter' },
+    ytd: { range: 'widgets.stats.ranges.year_to_date', compared: 'widgets.stats.compared_year' },
+};
 
 type Message = { key: MessageKey; replacements: Replacements };
 
 // What a stat's range reads as in its picker. Null for text that isn't a range.
 export function statRangeMessage(range: StatRange): Message | null {
-    const of = rangeOf(range);
-    if (of === 'month') return { key: 'widgets.stats.ranges.month_to_date', replacements: {} };
-    if (of === 'year') return { key: 'widgets.stats.ranges.year_to_date', replacements: {} };
-    return of && { key: 'widgets.stats.ranges.days', replacements: { count: of.days } };
+    if (range in TO_DATE) return { key: TO_DATE[range].range, replacements: {} };
+    const days = /^([1-9]\d*)d$/.exec(range);
+    return days && { key: 'widgets.stats.ranges.days', replacements: { count: Number(days[1]) } };
 }
 
-// How a stat's comparison reads: against as many days before its own, or under a range of the month or the year so far,
-// against the same stretch of the month or the year before.
+// How a stat's comparison reads: against as many days before its own, or under a range of the month, the quarter or the
+// year so far, against the same stretch of the one before.
 export function comparisonMessage(comparison: StatComparison, range?: StatRange): Message {
-    const of = range ? rangeOf(range) : null;
-    if (of === 'month') return { key: 'widgets.stats.compared_month', replacements: {} };
-    if (of === 'year') return { key: 'widgets.stats.compared_year', replacements: {} };
+    if (range && range in TO_DATE) return { key: TO_DATE[range].compared, replacements: {} };
     return { key: 'widgets.stats.compared', replacements: { count: comparison.days } };
 }

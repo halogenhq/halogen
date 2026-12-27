@@ -21,11 +21,56 @@ type Access struct {
 	readOnly map[string]bool
 	// A JSON list is written whole, so one with an item's field that the user may not see or change is read-only.
 	items map[string]Access
+	// confirmed are the columns hidden because they ask for a password that the panel doesn't take of the user.
+	confirmed map[string]bool
+}
+
+type confirmationKey struct{}
+
+// WithoutPassword returns ctx for a user whose password the panel doesn't
+// take: a form leaves out the field that asks for it, and confirm refuses
+// the save that required it until the user confirms that it's them. Without
+// a confirm, the panel takes the password.
+func WithoutPassword(ctx context.Context, confirm func(context.Context) error) context.Context {
+	return context.WithValue(ctx, confirmationKey{}, confirm)
+}
+
+// Confirm is the confirm of [WithoutPassword].
+func Confirm(ctx context.Context) error {
+	if confirm := confirmOf(ctx); confirm != nil {
+		return confirm(ctx)
+	}
+
+	return nil
+}
+
+func confirmOf(ctx context.Context) func(context.Context) error {
+	confirm, _ := ctx.Value(confirmationKey{}).(func(context.Context) error)
+
+	return confirm
 }
 
 // ResolveAccess asks the abilities of inputs, and of their lists' items'
-// fields, about the user on ctx.
+// fields, about the user on ctx, and leaves out the fields that ask for a
+// password that they don't have.
 func ResolveAccess(ctx context.Context, inputs []Input) (Access, error) {
+	access, err := fieldAccess(ctx, inputs)
+	if err != nil || confirmOf(ctx) == nil {
+		return access, err
+	}
+	for _, input := range inputs {
+		if column := input.Field.Column; input.CurrentPassword && !access.hidden[column] {
+			if access.confirmed == nil {
+				access.confirmed = map[string]bool{}
+			}
+			access.hidden[column], access.confirmed[column] = true, true
+		}
+	}
+
+	return access, nil
+}
+
+func fieldAccess(ctx context.Context, inputs []Input) (Access, error) {
 	access := Access{hidden: map[string]bool{}, readOnly: map[string]bool{}}
 	for _, input := range inputs {
 		column := input.Field.Column
@@ -52,7 +97,7 @@ func ResolveAccess(ctx context.Context, inputs []Input) (Access, error) {
 			continue
 		}
 		for _, kind := range input.Items.Kinds {
-			items, err := ResolveAccess(ctx, kind.Inputs)
+			items, err := fieldAccess(ctx, kind.Inputs)
 			if err != nil {
 				return Access{}, err
 			}
@@ -183,6 +228,19 @@ func (a Access) isRestricted() bool {
 // IsHidden reports whether the pages leave out the field of column.
 func (a Access) IsHidden(column string) bool {
 	return a.hidden[column]
+}
+
+// Confirmed returns the access that shows the fields that a confirmation
+// stands for, and their columns, without those that the user may not write.
+func (a Access) Confirmed() (Access, []string) {
+	columns := slices.DeleteFunc(slices.Collect(maps.Keys(a.confirmed)), func(column string) bool { return a.readOnly[column] })
+	shown := maps.Clone(a.hidden)
+	for _, column := range columns {
+		delete(shown, column)
+	}
+	a.hidden = shown
+
+	return a, columns
 }
 
 // IsLocked reports whether the user may not write the field of column: it

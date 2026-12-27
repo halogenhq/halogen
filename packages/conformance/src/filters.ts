@@ -40,7 +40,12 @@ const segment = {
             operators: ['is'],
             options: [{ value: 'pending', label: 'Pending' }],
         },
-        { name: 'confirmed_at', label: 'Confirmed', kind: 'date', operators: ['is_filled'] },
+        {
+            name: 'confirmed_at',
+            label: 'Confirmed',
+            kind: 'date',
+            operators: ['is_filled', 'is_date', 'is_range'],
+        },
     ],
 };
 
@@ -87,6 +92,23 @@ export function runFilters({ mount }: FiltersOptions): void {
                 await scene.audit();
                 await push('Choose a date for To');
                 await get('grid');
+            });
+
+            it('keeps the name of a range that moves with today, and shows the days that it stands for', async () => {
+                await show([received]);
+                await push('Choose a date for From');
+                await push('Today');
+                expect(applied()).toEqual(['filter[received]=today']);
+                await scene.clear();
+                await show([received], { received: 'this_year' });
+                const year = new Date().getUTCFullYear();
+                expect((await get<HTMLInputElement>('textbox', 'From')).value).toBe(`01/01/${year}`);
+                expect((await get<HTMLInputElement>('textbox', 'To')).value).toBe(`12/31/${year}`);
+                await find({ role: 'button', name: 'Remove Received: This year' });
+                await push('Choose a date for From');
+                expect((await get('button', 'This year')).getAttribute('aria-pressed')).toBe('true');
+                expect((await get('button', 'Today')).getAttribute('aria-pressed')).toBe('false');
+                await scene.audit();
             });
         });
 
@@ -230,6 +252,17 @@ export function runFilters({ mount }: FiltersOptions): void {
                 expect(screen.queryByRole('button', { name: 'Add “or” groups' })).toBeNull();
             });
 
+            it('keeps the days of a named range', async () => {
+                const rules = { '0': { constraint: 'confirmed_at', operator: 'is_range' } };
+                await show([segment], { segment: rules as unknown as FilterValue });
+                const confirmed = within(await rule('Confirmed'));
+                await click(confirmed.getByRole('combobox', { name: 'Value' }));
+                await click(await get('option', 'Last 7 days'));
+                await waitFor(() => expect(applied()).toContain('filter[segment][0][value]=last_7_days'));
+                expect(said(confirmed.getByRole('combobox', { name: 'Condition' }))).toBe('is in the range');
+                expect(said(confirmed.getByRole('combobox', { name: 'Value' }))).toBe('Last 7 days');
+            });
+
             it('offers its “or” groups once, each of which starts with a rule', async () => {
                 await show([segment]);
                 await push('Add “or” groups');
@@ -265,6 +298,15 @@ export function runFilters({ mount }: FiltersOptions): void {
                 await remove(await rule('Email'));
                 expect(fieldOf(await rule('Confirmed'))).toBe(confirmed);
                 expect(document.activeElement).toBe(confirmed);
+            });
+        });
+
+        describe('of a link', () => {
+            it('is named once the server left it out', async () => {
+                const url = '/admin/posts?filter[segment][0][constraint]=gone&filter[stage]=draft';
+                await show([segment, stages], { stage: 'draft' }, { url });
+                await find({ text: "This filter couldn't be read, so it isn't applied: Segment" });
+                await scene.audit();
             });
         });
 

@@ -46,6 +46,7 @@ final readonly class AccountSettings
         public bool $impersonates = false,
         public bool $admitsGuests = false,
         public array $socialProviders = [],
+        public bool $hasPasswordLogin = true,
         // Longer than a password's hash takes to check.
         public int $timeboxMilliseconds = 500,
     ) {}
@@ -58,6 +59,6 @@ final readonly class AccountSettings
     /** @return list<class-string<AccountPage<*>>> */
     public function pages(): array
     {
-        return array_values(array_filter([$this->login, $this->requestPasswordReset, $this->resetPassword, $this->registration]));
+        return array_values(array_filter([$this->hasPasswordLogin ? $this->login : null, $this->requestPasswordReset, $this->resetPassword, $this->registration]));
     }
 }

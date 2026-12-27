@@ -37,6 +37,7 @@ final readonly class ProfileController
 
     public function updatePassword(Request $request, PanelValidator $validator, CurrentPassword $current, Hasher $hasher): RedirectResponse
     {
+        abort_unless($this->panel->accounts->hasPasswordLogin, 404);
         $catalog = Catalog::current();
         $names = ['current_password', 'password'];
         /** @var array{current_password: string, password: string} $passwords */

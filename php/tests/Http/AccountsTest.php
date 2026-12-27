@@ -325,6 +325,24 @@ describe('the profile', function () {
         get('/lounge/profile')->assertRedirect('/lounge/verify-email');
     });
 
+    it('has a user without a password confirm a new address instead', function () {
+        $ada = Patron::join();
+        $ada->newQuery()->toBase()->where('id', $ada->id)->update(['password' => '']);
+        actingAs($ada->refresh());
+        $props = (string) json_encode(get('/lounge/profile')->assertOk()->inertiaProps());
+        expect($props)->toContain('"name":"email"')
+            ->and($props)->not->toContain('current_password');
+        travel(4)->hours();
+
+        patchJson('/lounge/profile', ['name' => 'Ada L.', 'email' => 'new@example.com'], ['Precognition' => 'true'])->assertNoContent();
+        foreach ([[], ['current_password' => ''], ['current_password' => 'any']] as $given) {
+            patch('/lounge/profile', ['name' => 'Ada L.', 'email' => 'new@example.com', ...$given])->assertRedirect('/lounge/confirm-password');
+        }
+        expect($ada->refresh()->only('name', 'email'))->toBe(['name' => 'Ada Lovelace', 'email' => 'ada@example.com']);
+        patch('/lounge/profile', ['name' => 'Ada L.', 'email' => 'ada@example.com'])->assertRedirect('/lounge/profile');
+        expect($ada->refresh()->name)->toBe('Ada L.');
+    });
+
     it('keeps the files that the form uploads', function () {
         $ada = Patron::join();
         actingAs($ada);

@@ -704,7 +704,7 @@
                     "properties": {
                         "form": {
                             "$ref": "./schema.schema.json#/$defs/Form",
-                            "description": "The login form: the panel's login page's, its login, password and \"Remember me\" unless the page\nsets others."
+                            "description": "The login form: the panel's login page's, its login, password and \"Remember me\" unless the page\nsets others. Absent with `url` on a panel without a password login, which shows its other buttons alone."
                         },
                         "passkeyLoginUrl": {
                             "description": "Where a passkey signs the user in, when the panel offers it: a `GET` answers the WebAuthn request\noptions as JSON, `{\"publicKey\": ..}`, and a `POST` takes the assertion as `credential` with\n`remember`.",
@@ -735,14 +735,18 @@
                             "type": "array"
                         },
                         "url": {
-                            "description": "Where the form posts.",
+                            "description": "Where the form posts. Absent without `form`.",
                             "type": "string"
                         }
                     },
-                    "required": [
-                        "form",
-                        "url"
-                    ]
+                    "dependentRequired": {
+                        "form": [
+                            "url"
+                        ],
+                        "url": [
+                            "form"
+                        ]
+                    }
                 }
             ],
             "unevaluatedProperties": false
@@ -2445,6 +2449,10 @@
                                 }
                             ],
                             "description": "The page's table, under its form, whose state lives under `table` in the query string: none\nwhen the page has no table."
+                        },
+                        "withoutPasswordLogin": {
+                            "description": "Leaves the form that changes the user's password out of the profile, on a panel without a password login.",
+                            "type": "boolean"
                         }
                     },
                     "patternProperties": {
@@ -2473,7 +2481,7 @@
                     "type": "string"
                 },
                 "hasPassword": {
-                    "description": "Whether the user has a password, which the page asks for without a second factor. With neither, the\npage offers to log in again, since a recent login then confirms it's them.",
+                    "description": "Whether the user has a password, which the page asks for without a second factor. False for every user\nof a panel without a password login. With neither, the page offers to log in again, since a recent login\nthen confirms it's them.",
                     "type": "boolean"
                 },
                 "hasRecovery": {

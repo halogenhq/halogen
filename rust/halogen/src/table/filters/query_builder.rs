@@ -443,6 +443,8 @@ operators!(
         IsMonth,
         /// The date is in the rule's year, `YYYY`.
         IsYear,
+        /// The date is in the days of the rule's [`DateRange`](crate::table::DateRange), such as `last_7_days`.
+        IsRange,
         /// The column holds a date, on a nullable column.
         IsFilled,
     }
@@ -701,7 +703,8 @@ impl<M: 'static> BuilderConstraint<M> for NumberConstraint<M> {
 }
 
 /// Date constraints on a timestamp, date, or date and time column, by days: after, before, on a
-/// day, in a month and in a year, and on a nullable column, is filled.
+/// day, in a month, in a year and in a range that moves with today, and on a nullable column, is
+/// filled.
 pub struct DateConstraint<M> {
     spec: DateConstraintSpec,
     model: PhantomData<fn() -> M>,
@@ -725,11 +728,11 @@ impl<M> DateConstraint<M> {
         C: ModelColumn<M>,
         C::Value: DateTimeValue,
     {
-        use QueryOperator::{IsAfter, IsBefore, IsDate, IsMonth, IsYear};
+        use QueryOperator::{IsAfter, IsBefore, IsDate, IsMonth, IsRange, IsYear};
         let mut base = Base::new(
             column.name(),
             QueryConstraintKind::Date,
-            &[IsAfter, IsBefore, IsDate, IsMonth, IsYear],
+            &[IsAfter, IsBefore, IsDate, IsMonth, IsYear, IsRange],
         );
         if <C::Value as DateTimeValue>::NULLABLE {
             base.nullable();
@@ -746,11 +749,8 @@ impl<M> DateConstraint<M> {
 
 impl DateConstraintSpec {
     fn days(&self, from: Date, until: Date) -> Option<Constraint> {
-        Some(Constraint::Between(
-            self.base.column,
-            self.moments.first(End::Day(from))?,
-            self.moments.last(End::Day(until))?,
-        ))
+        self.moments
+            .within(self.base.column, Some(End::Day(from)), Some(End::Day(until)))
     }
 }
 
@@ -791,6 +791,7 @@ impl ConstraintSpec for DateConstraintSpec {
                 let year = value?.as_str()?.trim().parse().ok()?;
                 self.days(Date::new(year, 1, 1).ok()?, Date::new(year, 12, 31).ok()?)
             }
+            QueryOperator::IsRange => self.moments.in_range(column, value?.as_str()?.trim().parse().ok()?),
             QueryOperator::IsFilled => Some(Constraint::IsNotNull(column)),
             _ => None,
         }
@@ -1173,7 +1174,15 @@ mod tests {
         assert_eq!(constraints[1]["operators"], json!(["contains", "is_filled"]));
         assert_eq!(
             constraints[3]["operators"],
-            json!(["is_after", "is_before", "is_date", "is_month", "is_year", "is_filled"])
+            json!([
+                "is_after",
+                "is_before",
+                "is_date",
+                "is_month",
+                "is_year",
+                "is_range",
+                "is_filled"
+            ])
         );
         assert_eq!(
             constraints[5]["options"],
@@ -1244,6 +1253,7 @@ mod tests {
             ))
         );
         assert_eq!(one("expires_on", "is_month", "2026-13"), None);
+        assert_eq!(one("expires_on", "is_range", "soon"), None);
         assert_eq!(
             builder().spec.constraint(&rules(
                 "filter[builder][0][constraint]=id&filter[builder][0][operator]=is&filter[builder][0][value][]=1&filter[builder][0][value][]=2"

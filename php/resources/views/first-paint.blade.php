@@ -42,7 +42,7 @@
         </div>
     </div>
 @elseif ($login !== null)
-    <div data-halogen-shell="auth">
+    <div data-halogen-shell="auth" data-halogen-auth-page>
         <form class="card" method="post" action="{{ $login['url'] }}" data-halogen-login>
             @csrf
             <h1>{{ $login['title'] }}</h1>
@@ -65,7 +65,7 @@
         </form>
     </div>
 @elseif ($paint->kind === 'auth')
-    <div data-halogen-shell="auth" aria-hidden="true">
+    <div data-halogen-shell="auth" data-halogen-auth-page aria-hidden="true">
         <div class="card">
             <div class="bar" style="height: 2rem; width: 60%"></div>
             <div class="bar" style="height: 2.5rem"></div>

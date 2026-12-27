@@ -23,3 +23,17 @@ pub mod time {
         ])
     }
 }
+
+pub mod opens_on_a_range {
+    use crate::models::*;
+    use halogen::table::{DateFilter, DateRange, Table, TextColumn};
+    pub fn table(table: Table<Order>) -> Table<Order> {
+        table.columns([TextColumn::new(Order::number)]).filters([
+            //#region tables/filters/date-filter-default
+            DateFilter::new(Order::placed_at)
+                .label("Placed")
+                .default(DateRange::Last7Days),
+            //#endregion tables/filters/date-filter-default
+        ])
+    }
+}

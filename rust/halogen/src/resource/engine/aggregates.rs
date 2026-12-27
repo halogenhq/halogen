@@ -1,5 +1,6 @@
 use std::any::TypeId;
 
+use laravel::time::Timestamp;
 use laravel::validation::InvalidInput;
 use serde_json::Value;
 
@@ -15,7 +16,7 @@ use crate::schema::{Interval, StatComparison, StatRange};
 use crate::table::TableSpec;
 use crate::trace::Trace;
 use crate::widgets::{
-    Aggregate, Function, GroupRow, Groups, OTHER, PartitionValue, TrendValue, arranged, compared, last_buckets,
+    Aggregate, Function, GroupRow, Groups, Moment, OTHER, PartitionValue, TrendValue, arranged, compared, last_buckets,
     zero_for_no_sum,
 };
 
@@ -259,9 +260,13 @@ async fn run(engine: &dyn ResourceEngine, matching: ModelQuery, named: Named) ->
             comparison: None,
         },
         NamedSplit::Recent { date, days } => {
-            let (value, comparison) = compared(aggregate, date, StatRange::days(days), |within| {
-                model.aggregate(matching.clone(), aggregate, Some(within))
-            })
+            let (value, comparison) = compared(
+                aggregate,
+                date,
+                Moment::of::<Timestamp>,
+                StatRange::days(days),
+                |within| model.aggregate(matching.clone(), aggregate, Some(within)),
+            )
             .await?;
             Aggregated::Figure {
                 value,

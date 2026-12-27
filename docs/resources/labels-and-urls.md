@@ -233,7 +233,7 @@ These methods link within the panel of the request. To link from elsewhere, such
 ::include[../../php/examples/shop/docs/app/Labels/WarehouseLinks.php#resources/labels-and-urls/linking-3]{meta='title="app/Admin/WarehouseLinks.php"'}
 
 :::rust
-A [tenant](../users/tenancy.md) may change the path or the host. A [nested resource](nested-resources.md#linking-from-elsewhere) also needs its parent: pass the parent's route key as the first argument of `url`.
+A [tenant](../users/tenancy.md) may change the path or the host. Outside a request, call `url` inside the panel's `in_tenant`. A [nested resource](nested-resources.md#linking-from-elsewhere) also needs its parent: pass the parent's route key as the first argument of `url`.
 :::
 
 :::go

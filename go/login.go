@@ -55,17 +55,18 @@ func (p *Panel[U]) LoginRateLimit(limit rate.Limit) *Panel[U] {
 }
 
 func (p *panel) showLogin(r *web.Request) *web.Response {
-	form, err := p.account.pages.login.Form(r)
-	if err != nil {
-		return web.Fail(err)
-	}
 	page := pages.AuthLogin{
-		Form:                    form,
-		URL:                     p.loginURL(r),
 		PasskeyLoginURL:         p.passkeyLoginURL(r),
 		RequestPasswordResetURL: p.requestPasswordResetURL(r),
 		RegistrationURL:         p.accounts.RegistrationURL(r),
 		SocialProviders:         p.accounts.SocialButtons(r),
+	}
+	if !p.accounts.WithoutPasswordLogin {
+		form, err := p.account.pages.login.Form(r)
+		if err != nil {
+			return web.Fail(err)
+		}
+		page.Form, page.URL = &form, new(p.loginURL(r))
 	}
 	page.IconNodes = icons.Prop(page.Form, page.SocialProviders)
 
@@ -247,7 +248,7 @@ func (p *panel) ownRoutes(route *routing.Router) {
 }
 
 func (p *panel) passwordRoutes(route *routing.Router) {
-	if p.profile != nil {
+	if p.profile != nil && !p.accounts.WithoutPasswordLogin {
 		route.Put("/password", p.updatePassword)
 	}
 }
