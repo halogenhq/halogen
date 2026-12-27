@@ -9,14 +9,18 @@ use Halogen\Action\Page as HeaderPage;
 use Halogen\Authorization\AbilityProblems;
 use Halogen\DeclarationCheck;
 use Halogen\Eloquent\MisplacedColumn;
+use Halogen\Form\RelatedRecord;
+use Halogen\Form\Repeater;
 use Halogen\Http\NoRecord;
 use Halogen\Http\PageResource;
 use Halogen\Http\PanelActionsPage;
+use Halogen\Http\RelatedItems;
 use Halogen\Http\ResourceActions;
 use Halogen\Relations\ManagedResource;
 use Halogen\Resource;
 use Halogen\ResourceProblems;
 use Halogen\Runs\ActionQueue;
+use Halogen\Schema\Operation;
 use Halogen\Stores\StoreProblems;
 use Halogen\Table\TextColumn;
 use Illuminate\Contracts\Container\BindingResolutionException;
@@ -216,6 +220,16 @@ final readonly class ActionProblems
         }
         if ($action instanceof EditAction && $action->write !== null && ! $resource->isSimple()) {
             $this->check->problems[] = "{$at} opens the edit page, whose form saves through the resource. Move saveUsing() to ".DeclarationCheck::at($resource).'::saveRecord().';
+        }
+        if ($action instanceof ReplicateAction && $action->copied !== []) {
+            $repeaters = array_filter(RelatedItems::of($resource->resolveForm()->fields), fn (Repeater|RelatedRecord $list): bool => $list instanceof Repeater && $list->writesOn(Operation::Create));
+            foreach ($action->copied as $name) {
+                if (! isset($repeaters[$name])) {
+                    $this->check->problems[] = "{$at} copies the items of [{$name}], which the create form has no repeater of. Add one, or leave it out of copiedItems().";
+                } elseif (in_array($name, $action->excluded, true)) {
+                    $this->check->problems[] = "{$at} both copies [{$name}] and leaves it out. Name it in copiedItems() or in excludedAttributes().";
+                }
+            }
         }
         if ($resource instanceof ManagedResource) {
             $action instanceof ReplicateAction && ! $isNestedList

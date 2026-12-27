@@ -700,6 +700,13 @@
             "requiresConfirmation": false
           },
           {
+            "name": "replicate",
+            "label": "Duplicate as a variant",
+            "icon": "copy",
+            "requiresConfirmation": true,
+            "modalWidth": "md"
+          },
+          {
             "name": "delete",
             "label": "Delete",
             "icon": "trash",

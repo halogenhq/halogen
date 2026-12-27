@@ -122,6 +122,8 @@ To let AI run an [action](../actions/index.md), pass it to the :rust[`action`]:g
 
 The resource must also show the action to your team. An action goes on the rows, in the header of a page or in the toolbar, and a bulk action goes in the toolbar. If you open one that the resource doesn't have, :rust[the panel doesn't start]:go[the panel doesn't start]:php[the panel's [test](../testing/index.md#starting-the-panel) fails, and the panel shows an error while `APP_DEBUG` is on]. The message says which.
 
+AI can't run the action that [copies a record](../actions/built-in-actions.md#copying-a-record), and the panel says so if you open it. Open :rust[`create`]:go[`Create`]:php[`create`] instead, so AI can read a record and create another one like it.
+
 ### Explaining an action to the model
 
 The model knows an action only by its label. If that isn't clear, use :rust[`action_with`]:go[`ActionWith`]:php[`actionTool`] instead of :rust[`action`]:go[`Action`]:php[`action`]. It :rust[passes you a tool, whose `description` method]:go[takes a tool from `ai.NewActionTool`, whose `Description` method]:php[takes a tool from `ActionTool::make`, whose `description` method] tells the model what the action does and when to run it:

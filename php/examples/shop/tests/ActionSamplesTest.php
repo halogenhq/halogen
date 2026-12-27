@@ -83,7 +83,7 @@ function actionSample(string $file, string $id): ActionSampleResource
         'actions/reference/built-in-actions-2' => Product::class,
     ];
 
-    return new ActionSampleResource($models[$id] ?? Order::class, $samples[$id], isOfList: $id === 'actions/placing-actions/url-actions-5');
+    return new ActionSampleResource($models[$id] ?? Order::class, $samples[$id], isOfList: $id === 'actions/placing-actions/url-actions-5', hasItems: $id === 'actions/built-in-actions/copied-items');
 }
 
 /** @param \Halogen\Resource<*> $resource */

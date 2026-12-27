@@ -27,6 +27,7 @@ use Halogen\Http\ActionStates;
 use Halogen\Http\ActionThrottle;
 use Halogen\Http\BulkActionRequest;
 use Halogen\Http\Catalog;
+use Halogen\Http\CopiedRecord;
 use Halogen\Http\FieldOptions;
 use Halogen\Http\FormChoices;
 use Halogen\Http\LiveForm;
@@ -275,10 +276,10 @@ final readonly class ActionController
 
     private function replicate(RecordWriter $writer, SavedRecord $saved, BoundAction $bound, ReplicateAction $action, Model $found): Response
     {
-        $copy = $this->runner->onLocked($this->resource, $bound, $found, fn (Model $record): Model => $writer->replicate($this->resource, $record, $action));
-        $saved->created($this->resource, $copy);
+        $copy = $this->runner->onLocked($this->resource, $bound, $found, fn (Model $record): CopiedRecord => $writer->replicate($this->resource, $record, $action));
+        $saved->created($this->resource, $copy->record, $copy->left);
 
-        return $this->resource->isSimple() ? $this->answer->back($this->resource) : redirect($saved->url($this->resource, $copy));
+        return $this->resource->isSimple() ? $this->answer->back($this->resource) : redirect($saved->url($this->resource, $copy->record));
     }
 
     /**

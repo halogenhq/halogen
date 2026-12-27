@@ -27,10 +27,21 @@ final readonly class SavedRecord
 {
     public function __construct(private PanelResources $resources, private ResourceAccess $access, private RecordValues $values, private Undos $undos, private PanelDefinition $panel) {}
 
-    /** @param \Halogen\Resource<Model> $resource */
-    public function created(Resource $resource, Model $record): void
+    /**
+     * @param  \Halogen\Resource<Model>  $resource
+     * @param  list<string>  $left  The labels of the items that a copy goes without.
+     */
+    public function created(Resource $resource, Model $record, array $left = []): void
     {
-        $resource->createdNotification($record, $this->linked($resource, 'resources.notifications.created', $record))?->send();
+        $toast = $this->linked($resource, 'resources.notifications.created', $record);
+        if ($left !== []) {
+            $title = $this->values->title($resource, $record);
+            $items = implode(', ', $left);
+            $toast->body($title === null
+                ? Catalog::current()->message('resources.notifications.not_copied', ['items' => $items])
+                : Catalog::current()->message('resources.notifications.copied_without', ['record' => $title, 'items' => $items]));
+        }
+        $resource->createdNotification($record, $toast)?->send();
     }
 
     /** @param \Halogen\Resource<Model> $resource */

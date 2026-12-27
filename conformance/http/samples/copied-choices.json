@@ -1,0 +1,71 @@
+{
+    "$schema": "../case.schema.json",
+    "description": "A copy of a product keeps its tags, which the form chooses among many, with the values that the closure sets in place of the original's: an admin creates a tag, a product with it, and a variant of the product, whose edit page holds the same tag.",
+    "persona": "admin",
+    "steps": [
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/tags",
+                "inertia": true,
+                "from": "/admin/tags",
+                "json": { "name": "Gift", "slug": "gift" }
+            },
+            "response": { "status": 302, "redirect": "/admin/tags" }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/products/fields/tags/options",
+                "query": { "search": "Gift" },
+                "headers": { "Accept": "application/json" }
+            },
+            "response": { "status": 200, "json": [{ "value": { "$capture": "tag" }, "label": "Gift" }] }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/products",
+                "inertia": true,
+                "from": "/admin/products/create",
+                "json": {
+                    "name": "Bamboo Cutting Board",
+                    "slug": "bamboo-cutting-board",
+                    "sku": "KIT-2004",
+                    "price": "35.00",
+                    "category_id": 8,
+                    "tags": ["{tag}"]
+                }
+            },
+            "response": { "status": 302, "redirect": "/admin/products/bamboo-cutting-board/edit" }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/products/bamboo-cutting-board/actions/replicate",
+                "inertia": true,
+                "from": "/admin/products",
+                "json": {}
+            },
+            "response": { "status": 302, "redirect": "/admin/products/bamboo-cutting-board-variant/edit" }
+        },
+        {
+            "request": { "method": "GET", "path": "/admin/products/bamboo-cutting-board-variant/edit" },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Edit",
+                "props": {
+                    "record": {
+                        "name": "Bamboo Cutting Board",
+                        "slug": "bamboo-cutting-board-variant",
+                        "sku": "KIT-2004-V",
+                        "status": "draft",
+                        "tags": ["$any"],
+                        "$etc": true
+                    },
+                    "$etc": true
+                }
+            }
+        }
+    ]
+}

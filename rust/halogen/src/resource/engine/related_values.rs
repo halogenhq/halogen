@@ -9,12 +9,14 @@ use std::sync::{Arc, Mutex};
 use laravel::db::{self, TransactionObserver};
 use serde_json::{Map, Value};
 
+use super::children::field_of;
 use super::model::ModelFacts;
 use super::writer::Writer;
-use super::writes::EditForm;
+use super::writes::{EditForm, record_object};
 use crate::action::Replica;
 use crate::events::FieldChange;
 use crate::form::input::FormInput;
+use crate::form::item_passwords::leave_item_passwords_out;
 use crate::form::passwords::Passwords;
 use crate::form::spec::FormSpec;
 use crate::form::{FieldAccess, FileRules, ItemKeys, KeptUpload, Rollback, StoredFiles, UploadTarget, kept_upload};
@@ -300,6 +302,62 @@ pub(crate) struct Copied<'a> {
     pub record: &'a ErasedRecord<'a>,
     pub replica: &'a Replica,
     pub access: Arc<FieldAccess>,
+}
+
+/// The values that a copy of `record` starts from, as its edit page shows them to a user who has `access` to the form's
+/// fields, with the related values that `replica` takes, and the labels of the lists that it goes without, since the user
+/// may not create their items.
+pub(crate) async fn copied_values(
+    edit: &EditForm<'_>,
+    writer: &dyn Writer,
+    access: &FieldAccess,
+    replica: &Replica,
+    record: &ErasedRecord<'_>,
+) -> laravel::Result<(Map<String, Value>, Vec<String>)> {
+    let copies = |name: &str| replica.copied_items().contains(&name);
+    let mut left = Vec::new();
+    let mut related = Map::new();
+    let mut children = Vec::new();
+    for link in &edit.writes.links {
+        let Some(field) = field_of(edit.form, link.name()) else {
+            continue;
+        };
+        let is_repeater = field.items().is_some();
+        let taken = if is_repeater {
+            copies(link.name())
+        } else {
+            !replica.excludes(link.name())
+        };
+        if !taken || access.is_hidden(link.name()) {
+            continue;
+        }
+        let Some(loaded) = link.load(edit, record, false).await? else {
+            continue;
+        };
+        if !access.is_read_only(link.name()) {
+            related.insert(link.name().to_owned(), loaded);
+        } else if is_repeater && loaded.as_array().is_some_and(|items| !items.is_empty()) {
+            left.push(field.label());
+        }
+    }
+    for fact in edit.writes.children.iter().filter(|fact| copies(fact.name())) {
+        if let Some(field) = field_of(edit.form, fact.name())
+            && let Some(loaded) = fact.load(edit, record, false).await?
+        {
+            related.insert(fact.name().to_owned(), loaded);
+            children.push((fact, field));
+        }
+    }
+    let mut related = record_object(edit.record, edit.form.format_states(Value::Object(related))?)?;
+    for (fact, field) in children {
+        if let Some(items) = related.get_mut(fact.name()) {
+            fact.renew(writer, field, access, items, &mut left).await?;
+        }
+    }
+    let mut values = record_object(edit.record, edit.edit_record(record)?)?;
+    values.extend(related);
+    leave_item_passwords_out(edit.form.fields(), &mut values);
+    Ok((values, left))
 }
 
 /// Gives `write.record`, the copy that a replicate created, the related values of `source` that copy themselves and

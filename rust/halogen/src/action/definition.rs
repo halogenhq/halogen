@@ -11,7 +11,7 @@ use laravel::time::{ExactDuration, ZonedDateTimeArithmetic};
 use serde::Serialize;
 use serde_json::{Map, Value};
 
-use super::builtin::{IntoAttributes, Replica};
+use super::builtin::{IntoAttributes, IntoRelations, Replica};
 use super::bulk::Titles;
 use super::modal::{Modal, RecordModal};
 use super::trigger::{Trigger, trigger_methods, trigger_style_methods};
@@ -713,12 +713,27 @@ impl<M: 'static, I: 'static> ActionDefinition<M, I> {
 
     /// Leaves `attributes` out of the copy that the built-in [`ReplicateAction`](super::ReplicateAction) makes: a
     /// column's value, which the form's defaults, or [`mutate_record_data_with`](Self::mutate_record_data_with), fill,
-    /// and a related value that copies itself, such as a media collection's files, which the copy goes without, as in
-    /// `excluded_attributes([Attribute::related_value("photos")])`.
+    /// the records that a `#[belongs_to_many]` field chooses, and a related value that copies itself, such as a media
+    /// collection's files, which the copy goes without, as in
+    /// `excluded_attributes([Attribute::relationship(Post::tags), Attribute::related_value("photos")])`.
     pub fn excluded_attributes(mut self, attributes: impl IntoAttributes<M>) -> Self {
         for attribute in attributes.into_attributes() {
             self.spec.replica.exclude(attribute);
         }
+        self
+    }
+
+    /// Gives the copy that the built-in [`ReplicateAction`](super::ReplicateAction) makes the items of the create form's
+    /// repeaters over `relations`, as in `copied_items(Invoice::lines)`, or a tuple of them: those of a
+    /// [`Repeater::has_many`](crate::form::Repeater::has_many) as new records, with the items of the repeaters in them,
+    /// and the links of a [`Repeater::belongs_to_many`](crate::form::Repeater::belongs_to_many) with their join rows'
+    /// values.
+    ///
+    /// The items keep their order, and go through the rules, the hooks and the related resource's policy as those of a
+    /// new record do. A policy whose `create` refuses the user leaves the repeater's items behind, and the toast names
+    /// them.
+    pub fn copied_items<By>(mut self, relations: impl IntoRelations<M, By>) -> Self {
+        self.spec.replica.copy_items(relations.into_relations());
         self
     }
 
@@ -731,6 +746,9 @@ impl<M: 'static, I: 'static> ActionDefinition<M, I> {
     ///     data.insert(Meetup::starts_at, meetup.starts_at.add_months(1));
     /// })
     /// ```
+    ///
+    /// The items that [`copied_items`](Self::copied_items) takes are [`FormData::items`] and
+    /// [`FormData::insert_items`].
     pub fn mutate_record_data_with(mut self, mutate: impl Fn(&mut FormData<M>, &M) + Send + Sync + 'static) -> Self {
         self.spec.replica.mutate = Some(Box::new(move |values, record| {
             let mut data = FormData::from_values(values);

@@ -233,6 +233,33 @@ func TestAPanelRefusesARepeaterOfRecordsThatItHasNoResourceOf(t *testing.T) {
 	}
 }
 
+func TestAPanelRefusesACopyOfItemsThatNoRepeaterHoldsOrThatItLeavesOut(t *testing.T) {
+	stocked := func(replicate *action.ReplicateAction, fields func(s *shelf) []form.Component) string {
+		return boot(t, halogen.NewPanel("admin", everyone).Resources(books(), shelves().
+			Form(func(s *shelf) *form.Form { return form.New(fields(s)...) }).
+			RecordActions(replicate)))
+	}
+	named := func(s *shelf) []form.Component { return []form.Component{form.NewTextInput(&s.Name)} }
+	held := func(s *shelf) []form.Component {
+		return append(named(s), form.NewHasManyRepeater(&s.Books).Schema(func(b *book) []form.Component {
+			return []form.Component{form.NewTextInput(&b.Title).Required()}
+		}))
+	}
+	of := func(s *shelf) []any { return []any{&s.Books} }
+
+	message := stocked(action.NewReplicateAction().CopiedItems(of), named)
+	if want := "whose CopiedItems copies the items of books, which the create form has no repeater of: add one, or leave it out"; !strings.Contains(message, want) {
+		t.Errorf("the boot error doesn't say %q:\n%s", want, message)
+	}
+	message = stocked(action.NewReplicateAction().CopiedItems(of).ExcludedAttributes(of), held)
+	if want := "which both copies books and leaves it out: name it in CopiedItems or in ExcludedAttributes"; !strings.Contains(message, want) {
+		t.Errorf("the boot error doesn't say %q:\n%s", want, message)
+	}
+	if message := stocked(action.NewReplicateAction().CopiedItems(of), held); strings.Contains(message, "books") {
+		t.Errorf("a copy of a repeater's items fails:\n%s", message)
+	}
+}
+
 func TestAPanelRefusesASelectNarrowedForAnotherUserType(t *testing.T) {
 	hung := func(p *plaque) *form.Form {
 		return form.New(form.NewSelect(&p.ShelfID).Relationship(&p.Shelf, &p.Shelf.Name).

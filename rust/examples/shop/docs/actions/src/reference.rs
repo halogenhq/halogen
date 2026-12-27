@@ -121,3 +121,24 @@ pub mod copy_record {
     }
     //#endregion actions/reference/built-in-actions-2
 }
+
+pub mod copy_items {
+    //#region actions/built-in-actions/copied-items
+    use halogen::action::{Actions, ReplicateAction};
+
+    use crate::admin::resources::OrderResource;
+    use crate::models::{Order, OrderStatus};
+
+    pub fn record_actions(actions: Actions<OrderResource>) -> Actions<OrderResource> {
+        actions.add_with::<ReplicateAction>(|definition| {
+            definition
+                .label("Order again")
+                .copied_items(Order::items)
+                .mutate_record_data_with(|data, order: &Order| {
+                    data.insert(Order::number, format!("{}-2", order.number));
+                    data.insert(Order::status, OrderStatus::Pending);
+                })
+        })
+    }
+    //#endregion actions/built-in-actions/copied-items
+}

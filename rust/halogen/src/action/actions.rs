@@ -12,7 +12,7 @@ use super::record::{Kind, RecordAction};
 use super::record_less::{RecordLessAction, ResourceAction};
 use super::run::ActionsAccess;
 use super::url::{ResourceUrlAction, UrlAction};
-use super::{ActionDefinition, ActionOf, Definition};
+use super::{ActionDefinition, ActionOf, Definition, Replica};
 use crate::form::FormSpec;
 use crate::panel::AbilityList;
 use crate::panel_id::PanelKey;
@@ -521,19 +521,11 @@ impl<U: Send + Sync + 'static> ActionsSpec<U> {
         self.actions().map(RecordAction::name).collect()
     }
 
-    /// The related values that its `ReplicateAction`s leave out of their copies, in every panel, each with the
-    /// action's name.
-    pub(crate) fn excluded_related_values(&self) -> Vec<(&str, &'static str)> {
+    /// What its `ReplicateAction`s leave out of their copies and take for them, in every panel, each with the action's
+    /// name.
+    pub(crate) fn replicas(&self) -> impl Iterator<Item = (&str, &Replica)> {
         let actions = self.entries.iter().flat_map(|(_, entry)| entry.actions());
-        actions
-            .filter_map(|action| Some((action.name(), action.replica()?)))
-            .flat_map(|(name, replica)| {
-                replica
-                    .excluded_related_values()
-                    .iter()
-                    .map(move |value| (name, *value))
-            })
-            .collect()
+        actions.filter_map(|action| Some((action.name(), action.replica()?)))
     }
 
     /// The names of the actions that run on no record, which a row can't show.

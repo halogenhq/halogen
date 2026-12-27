@@ -4,7 +4,7 @@ import { finalFocus, NOWHERE, originOf, restoreFocus } from './action-focus';
 import type { ActionLink } from './action-link';
 import { resourceCacheTag } from './cache-tags';
 import type { Action, ActionItem, BulkSelection, Notification, RecordActionState } from './contract.gen';
-import { keepPageOnRefusal } from './errors';
+import { errorToasts, keepPageOnRefusal } from './errors';
 import type { Translator } from './i18n';
 import { resetFailedParts } from './part-load-error';
 import { confirmFirst, type ConfirmedAction } from './password-confirmation';
@@ -47,7 +47,8 @@ type Runs = {
     // The resource, or the page, whose actions run, which a run invalidates the cached pages of.
     slug: string;
     t: Translator;
-    // Shows the refusal of an optimistic run, whose page stays. The server's own toasts come with the page.
+    // Shows the refusal of an optimistic run, whose page stays, and the errors of a run without a form. The server's own
+    // toasts come with the page.
     notify: (notification: Notification) => void;
 };
 
@@ -190,6 +191,9 @@ export function postRun(
             preserveScroll: true,
             invalidateCacheTags: resourceCacheTag(slug),
             onSuccess: (page) => !failed(page) && onSuccess?.(),
+            onError: (errors) => {
+                for (const notification of errorToasts(errors, t)) notify(notification);
+            },
         });
     };
     let waited = false;

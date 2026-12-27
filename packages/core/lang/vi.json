@@ -553,6 +553,8 @@
     "resources.form.not_saved": "Chưa lưu",
     "resources.created": "Đã tạo",
     "resources.notifications.created": "Đã tạo :label",
+    "resources.notifications.copied_without": ":record (không chép: :items)",
+    "resources.notifications.not_copied": "Không chép: :items",
     "resources.notifications.saved": "Đã lưu :label",
     "resources.notifications.deleted": "Đã xóa :label",
     "resources.notifications.restored": "Đã khôi phục :label",

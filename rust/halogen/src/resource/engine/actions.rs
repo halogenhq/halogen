@@ -7,9 +7,9 @@ use serde_json::Value;
 use super::ResourceEngine;
 use super::deletes::{DeleteWrite, delete_in};
 use super::finders::{find, find_locked};
-use super::related_values::Copied;
+use super::related_values::{Copied, copied_values};
 use super::writer::{Writer, Writing};
-use super::writes::{lock_reason, record_object, refuse_locked, store_copy, transaction};
+use super::writes::{lock_reason, refuse_locked, store_copy, transaction};
 use crate::action::bulk::{BULK_CHUNK, BulkRecordAction, BulkRun};
 use crate::action::changes;
 use crate::action::queued::{self, TimeBudget};
@@ -90,8 +90,8 @@ trait RecordRun: Send + Sync {
 
     fn form_access(&self) -> BoxFuture<'_, Arc<FieldAccess>>;
 
-    // The result of a `ReplicateAction`'s run, once the create wrote `copy`.
-    fn replicated(&self, copy: SavedRecord) -> BoxFuture<'_, ActionResult>;
+    // The result of a `ReplicateAction`'s run, once the create wrote `copy` without the items that `left` names.
+    fn replicated<'a>(&'a self, copy: SavedRecord, left: &'a [String]) -> BoxFuture<'a, ActionResult>;
 
     fn writer(&self) -> Box<dyn Writer + '_>;
 
@@ -143,8 +143,8 @@ impl<U: PanelUser> RecordRun for ActionRun<'_, U> {
         self.resource.schema().form_access(self.user)
     }
 
-    fn replicated(&self, copy: SavedRecord) -> BoxFuture<'_, ActionResult> {
-        Box::pin(replicated(self.resource, copy))
+    fn replicated<'a>(&'a self, copy: SavedRecord, left: &'a [String]) -> BoxFuture<'a, ActionResult> {
+        Box::pin(replicated(self.resource, copy, left))
     }
 
     fn writer(&self) -> Box<dyn Writer + '_> {
@@ -246,12 +246,13 @@ async fn run_on_key(
     // The copy is created as the create page creates a record, from the values of the record's edit page, with the
     // create's own transaction and `RecordCreated`.
     let edit = engine.edit_form();
-    let mut values = record_object(edit.record, edit.edit_record(&record)?)?;
+    let writer = run.writer();
+    let access = run.form_access().await?;
+    let (mut values, left) = boxed(|| copied_values(&edit, &*writer, &access, replica, &record)).await?;
     // The save takes a path only from the record that holds it, which the copy isn't.
     detach_files(edit.form, &mut values).await?;
     let check = input.check;
     let input = replica.input(values, &record);
-    let writer = run.writer();
     let write = Write {
         check,
         ..Write::new(WriteKind::Replica, input, None)
@@ -259,10 +260,10 @@ async fn run_on_key(
     let source = Copied {
         record: &record,
         replica,
-        access: run.form_access().await?,
+        access,
     };
     let copy = boxed(|| store_copy(engine, &*writer, edit.form, write, Some(source))).await?;
-    run.replicated(copy).await
+    run.replicated(copy, &left).await
 }
 
 async fn run_on_related(

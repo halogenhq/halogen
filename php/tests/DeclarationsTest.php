@@ -10,6 +10,7 @@ use Halogen\Action\EditAction;
 use Halogen\Action\Key;
 use Halogen\Action\KeyBinding;
 use Halogen\Action\Page;
+use Halogen\Action\ReplicateAction;
 use Halogen\Action\RowPatch;
 use Halogen\Action\SaveSectionAction;
 use Halogen\Action\UrlAction;
@@ -1162,6 +1163,26 @@ it('refuses a write that a button could not run, and a pause of no poll', functi
         'It::table(): pollingToggle() needs a poll() to pause.',
         'It::table() recordActions: [edit] opens the edit page, whose form saves through the resource. Move saveUsing() to It::saveRecord().',
         'It: its Delete buttons share one URL, and deleteUsing() differs between them. Give each the same closure, or the resource a deleteRecord().',
+    ]);
+});
+
+it('refuses a copy of items that no repeater holds, or that it leaves out', function () {
+    $festivals = new class extends Festival\FestivalResource
+    {
+        public function table(Columns $festival): Table
+        {
+            return Table::make([TextColumn::make($festival->title)])->recordActions([
+                ReplicateAction::make()
+                    ->copiedItems([$festival->slots, $festival->bands, (new Columns(Festival\Slot::class))->cues])
+                    ->excludedAttributes([$festival->input('bands')]),
+            ]);
+        }
+    };
+    $problems = problems(fn (Declarations $declarations) => $declarations->checkWithSchema([$festivals, new Festival\SlotResource, new Festival\CueResource, new Festival\BandResource], Panel::make('desk')->renderer(PlainRenderer::class)->accessFor('open-desk')->filesDisk('local')->definition()));
+
+    expect(array_map(fn (string $problem): string => str_replace($festivals::class, 'It', $problem), $problems))->toBe([
+        'It::table() recordActions: [replicate] both copies [bands] and leaves it out. Name it in copiedItems() or in excludedAttributes().',
+        'It::table() recordActions: [replicate] copies the items of [cues], which the create form has no repeater of. Add one, or leave it out of copiedItems().',
     ]);
 });
 
