@@ -129,9 +129,11 @@ final class InstallCommand extends Command
     {
         $tag = "halogen-{$kept}-migrations";
         foreach (ServiceProvider::pathsToPublish(HalogenServiceProvider::class, $tag) as $from => $to) {
-            foreach ($files->isDirectory($from) ? $files->glob("{$from}/*.php") : [$from] as $migration) {
+            /** @var list<string> $migrations */
+            $migrations = $files->isDirectory($from) ? $files->glob("{$from}/*.php") : [$from];
+            foreach ($migrations as $migration) {
                 // Published again it takes another date, and creates the table twice.
-                if ($files->glob($this->laravel->databasePath('migrations/*_'.Str::after(basename($migration), '_000000_'))) !== []) {
+                if ($files->glob($this->laravel->databasePath('migrations/*_'.preg_replace('/^[\d_]+_/', '', basename($migration)))) !== []) {
                     $this->components->warn("The migrations for --{$kept} exist, and stay as they are.");
 
                     return;
