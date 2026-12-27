@@ -17,6 +17,7 @@ use Halogen\Schema\ConsentScope;
 use Halogen\Schema\OauthClientInfo;
 use Halogen\Schema\OauthServer;
 use Halogen\Schema\PageComponent;
+use Halogen\Schema\PageError;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -45,9 +46,15 @@ final readonly class ConsentController
     {
         try {
             $asked = Parameters::parse($request->server->getString('QUERY_STRING'));
-            $client = $asked->get('client_id') === '' ? throw OAuthError::request('the request has no `client_id`') : $this->server->client($asked->get('client_id'));
         } catch (OAuthError $error) {
             abort(400, $error->getMessage());
+        }
+        $clientId = $asked->get('client_id');
+        abort_if($clientId === '', 400, 'the request has no `client_id`');
+        try {
+            $client = $this->server->client($clientId);
+        } catch (OAuthError $error) {
+            return $this->refuseClient($request, $clientId, $error);
         }
         $redirectUri = $asked->get('redirect_uri');
         abort_unless(RedirectUri::isAmong($redirectUri, $client->redirect_uris), 400, 'The `redirect_uri` isn\'t one that the client registered.');
@@ -98,6 +105,11 @@ final readonly class ConsentController
             $confirmation->check($request);
         }
         $pending = $this->take($request, $answer['request']);
+        if ($pending === null) {
+            $expired = Catalog::current()->message('oauth.consent.expired');
+
+            return $this->errorPage($request, Response::HTTP_BAD_REQUEST, $expired, $expired);
+        }
         $user = $this->user();
         // The user may have left the tenant since the page showed.
         $door = $this->doors->at($user, $pending->resource);
@@ -109,7 +121,7 @@ final readonly class ConsentController
         try {
             $client = $this->server->knownClient($pending->clientId);
         } catch (OAuthError $error) {
-            abort(400, $error->getMessage());
+            return $this->refuseClient($request, $pending->clientId, $error);
         }
         $key = UserKey::of($user);
         $this->server->allow($key, $client, $door->server, $grant);
@@ -187,6 +199,25 @@ final readonly class ConsentController
         return $response;
     }
 
+    // The page names the host of a client whose ID is its document's URL.
+    private function refuseClient(Request $request, string $clientId, OAuthError $error): Response
+    {
+        $host = str_starts_with($clientId, 'https://') ? Client::hostOf($clientId) : '';
+        [$status, $key] = match (true) {
+            $error->error === 'temporarily_unavailable' => [Response::HTTP_SERVICE_UNAVAILABLE, 'oauth.consent.unreachable'],
+            $host !== '' => [Response::HTTP_BAD_REQUEST, 'oauth.consent.unreadable'],
+            default => [Response::HTTP_BAD_REQUEST, 'oauth.consent.unknown'],
+        };
+
+        return $this->errorPage($request, $status, $error->getMessage(), Catalog::current()->message($key, ['host' => $host]));
+    }
+
+    private function errorPage(Request $request, int $status, string $message, string $description): Response
+    {
+        return Inertia::render(PageComponent::Error->value, ['error' => new PageError($message, $status), 'description' => $description])
+            ->toResponse($request)->setStatusCode($status);
+    }
+
     // In the cache and not the session, which another request that ends later would write without it. No other user, session
     // or panel answers it, and the hash keeps the session's ID out of the cache.
     private function pendingKey(Request $request, string $id): string
@@ -194,13 +225,15 @@ final readonly class ConsentController
         return 'halogen.oauth.request:'.hash('sha256', serialize([$this->panel->id, Auth::id(), $request->session()->getId(), $id]));
     }
 
-    private function take(Request $request, string $id): AuthorizationRequest
+    private function take(Request $request, string $id): ?AuthorizationRequest
     {
         $key = $this->pendingKey($request, $id);
         /** @var array{clientId: string, redirectUri: string, codeChallenge: string, grant: list<string>, resource: string, state: string}|null $kept */
         $kept = Cache::get($key);
         // The read and the removal are two steps, so the mark that one request alone can add decides who answers.
-        abort_unless($kept !== null && Cache::add("{$key}:answered", true, self::SECONDS), 400, Catalog::current()->message('oauth.consent.expired'));
+        if ($kept === null || ! Cache::add("{$key}:answered", true, self::SECONDS)) {
+            return null;
+        }
         Cache::forget($key);
 
         return AuthorizationRequest::fromArray($kept);

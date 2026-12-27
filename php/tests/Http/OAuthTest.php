@@ -12,6 +12,7 @@ use Halogen\Ai\OAuth\Code;
 use Halogen\Ai\OAuth\Consent;
 use Halogen\Ai\OAuth\Dns;
 use Halogen\Ai\OAuth\FetchRefused;
+use Halogen\Ai\OAuth\FetchUnavailable;
 use Halogen\Ai\OAuth\PublicFetch;
 use Halogen\Ai\OAuth\Token;
 use Halogen\Events\AccessTokenCreated;
@@ -26,6 +27,7 @@ use Halogen\Tests\Fixtures\Wire\Desk;
 use Halogen\Tests\WireTestCase;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Event;
+use Illuminate\Support\Facades\Exceptions;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Str;
 use Illuminate\Testing\TestResponse;
@@ -462,6 +464,21 @@ it('sends an app on the user\'s machine back to whichever port it listens on', f
     foreach (['http://127.0.0.1:51234/other', 'http://127.0.0.1:51234@evil.example/callback', 'http://127.0.0.1.evil.example/callback', 'http://localhost:51234/callback', 'https://app.example:8443/callback'] as $uri) {
         get(authorizeUrl($id, ['redirect_uri' => $uri]))->assertStatus(400);
     }
+});
+
+it('logs why a document could not be reached, and tells the user without it', function () {
+    $desk = new Desk;
+    signIn($desk->ada);
+    $dns = Mockery::mock(Dns::class);
+    $dns->allows('isPinned')->andReturnTrue();
+    $dns->allows('addresses')->andReturn(['93.184.215.14']);
+    app()->instance(Dns::class, $dns);
+    Http::fake(['https://app.example/*' => Http::failedConnection('Connection refused by 93.184.215.14')]);
+    Exceptions::fake();
+
+    $page = get(authorizeUrl('https://app.example/client.json'))->assertStatus(503)->assertDontSee('Connection refused');
+    expect(data_get(HalogenPage::from($page)->props, 'description'))->toBe("The panel couldn't read the app's details at app.example. Try again in a few minutes.");
+    Exceptions::assertReported(fn (FetchUnavailable $error): bool => $error->getPrevious()?->getMessage() === 'Connection refused by 93.184.215.14');
 });
 
 it('reads a document at a plain host name alone', function (string $url) {

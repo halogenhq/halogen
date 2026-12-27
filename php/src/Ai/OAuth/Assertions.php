@@ -200,6 +200,8 @@ final readonly class Assertions
         try {
             ['body' => $document, 'fresh' => $fresh] = $this->fetch->json($provider->jwksUri, self::MOST_OF_KEYS);
         } catch (FetchUnavailable $unavailable) {
+            report($unavailable);
+
             throw OAuthError::make('temporarily_unavailable', "the identity provider's keys can't be fetched: {$unavailable->getMessage()}");
         } catch (FetchRefused $refused) {
             throw new RuntimeException("The identity provider serves no JWK set: {$refused->getMessage()}.", previous: $refused);

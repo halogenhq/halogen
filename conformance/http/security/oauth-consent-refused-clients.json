@@ -1,0 +1,88 @@
+{
+  "$schema": "../case.schema.json",
+  "description": "The page of an app that can't connect says why, and never what the network said. An app whose document can't be reached may be tried again, so its answer is a 503. The host `app.invalid` has no address anywhere, and a loopback address is never read.",
+  "persona": "admin",
+  "steps": [
+    {
+      "request": {
+        "method": "GET",
+        "path": "/admin/oauth/authorize?response_type=code&client_id=https%3A%2F%2Fapp.invalid%2Fclient.json&redirect_uri=http%3A%2F%2F127.0.0.1%3A3000%2Fcallback&state=xyz&scope=read&code_challenge=E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM&code_challenge_method=S256&resource=http%3A%2F%2Flocalhost%2Fadmin%2Fmcp"
+      },
+      "response": {
+        "status": 503,
+        "component": "Halogen/Error",
+        "props": {
+          "error": {
+            "status": 503,
+            "message": "$any"
+          },
+          "description": "The panel couldn't read the app's details at app.invalid. Try again in a few minutes.",
+          "$etc": true
+        }
+      }
+    },
+    {
+      "request": {
+        "method": "GET",
+        "path": "/admin/oauth/authorize?response_type=code&client_id=https%3A%2F%2F127.0.0.1%2Fclient.json&redirect_uri=http%3A%2F%2F127.0.0.1%3A3000%2Fcallback&state=xyz&scope=read&code_challenge=E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM&code_challenge_method=S256&resource=http%3A%2F%2Flocalhost%2Fadmin%2Fmcp"
+      },
+      "response": {
+        "status": 400,
+        "component": "Halogen/Error",
+        "props": {
+          "error": {
+            "status": 400,
+            "message": "$any"
+          },
+          "description": "The panel couldn't read the app's details at 127.0.0.1. Ask the people who make the app.",
+          "$etc": true
+        }
+      }
+    },
+    {
+      "request": {
+        "method": "GET",
+        "path": "/admin/oauth/authorize?response_type=code&client_id=halogen-client-gone&redirect_uri=http%3A%2F%2F127.0.0.1%3A3000%2Fcallback&state=xyz&scope=read&code_challenge=E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM&code_challenge_method=S256&resource=http%3A%2F%2Flocalhost%2Fadmin%2Fmcp"
+      },
+      "response": {
+        "status": 400,
+        "component": "Halogen/Error",
+        "props": {
+          "error": {
+            "status": 400,
+            "message": "$any"
+          },
+          "description": "The panel doesn't know this app. Connect it again from the app.",
+          "$etc": true
+        }
+      }
+    },
+    {
+      "request": {
+        "method": "POST",
+        "path": "/admin/oauth/authorize",
+        "from": "/admin/oauth/authorize?response_type=code&client_id=halogen-client-gone&redirect_uri=http%3A%2F%2F127.0.0.1%3A3000%2Fcallback&state=xyz&scope=read&code_challenge=E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM&code_challenge_method=S256&resource=http%3A%2F%2Flocalhost%2Fadmin%2Fmcp",
+        "inertia": true,
+        "json": {
+          "request": "gone",
+          "allow": false,
+          "scopes": ["read"],
+          "resources": [],
+          "tenants": []
+        }
+      },
+      "response": {
+        "status": 400,
+        "component": "Halogen/Error",
+        "props": {
+          "error": {
+            "status": 400,
+            "message": "$any"
+          },
+          "description": "This request expired. Start again from the app that asked to connect.",
+          "$etc": true
+        }
+      }
+    }
+  ]
+}

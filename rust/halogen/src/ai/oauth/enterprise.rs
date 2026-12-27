@@ -534,10 +534,13 @@ async fn jwks(trusted: &TrustedIssuer, refresh: bool) -> laravel::Result<Result<
             cache::put(&key, &fetched.body, fetched.fresh_seconds().seconds()).await?;
             Ok(Ok(fetched.body))
         }
-        Err(FetchError::Unavailable(reason)) => Ok(Err(Refusal::new(
-            RefusalError::TemporarilyUnavailable,
-            format!("the identity provider's keys can't be fetched: {reason}"),
-        ))),
+        Err(FetchError::Unavailable { reason, error }) => {
+            laravel::report(error);
+            Ok(Err(Refusal::new(
+                RefusalError::TemporarilyUnavailable,
+                format!("the identity provider's keys can't be fetched: {reason}"),
+            )))
+        }
         Err(FetchError::Refused(reason)) => Err(laravel::Error::msg(format!(
             "HALOGEN_MCP_IDP_JWKS_URI doesn't serve a JWK set: {reason}"
         ))),
