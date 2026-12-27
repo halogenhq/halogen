@@ -328,6 +328,7 @@ export function runWidgets({ mount }: WidgetsOptions): void {
                 widgets: [{ name: 'revenue' }, { name: 'orders', columnSpan: 'full' }, { name: 'writers' }],
                 hidden: ['fees'],
             });
+            await waitFor(() => expect(announced()).toContain('Width of The orders: Full width'));
 
             visits.length = 0;
             await open('The revenue');
@@ -364,6 +365,7 @@ export function runWidgets({ mount }: WidgetsOptions): void {
             await waitFor(() => expect(visits).toHaveLength(1));
             expect([visits[0].method, visits[0].path]).toEqual(['delete', '/admin/layout']);
             expect(visits[0].options.only).toEqual(['dashboard', 'widget:fees']);
+            await waitFor(() => expect(announced()).toContain('Dashboard reset'));
         });
 
         it('says so where the user has removed every widget, and has no button without layouts', async () => {

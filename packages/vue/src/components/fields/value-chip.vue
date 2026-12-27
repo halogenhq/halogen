@@ -43,7 +43,9 @@ function move(by: number) {
             <SortableItem v-bind="props" :value="value"><component :is="children" /></SortableItem>
         </template>
         <SortableHandle v-if="instructions" :value="value" :label="name" :instructions="instructions" size="xs" />
-        <span class="min-w-0 truncate"><slot /></span>
+        <span class="min-w-0 truncate"
+            ><bdi><slot /></bdi
+        ></span>
         <template v-if="instructions && buttons">
             <ItemButton
                 size="icon-xs"

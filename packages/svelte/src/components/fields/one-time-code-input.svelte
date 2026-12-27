@@ -18,6 +18,7 @@
 </script>
 
 <InputOTP
+    dir="ltr"
     {id}
     name={component.name}
     required={component.required}
@@ -30,7 +31,7 @@
     value={code}
     aria-invalid={!!error}
     aria-describedby={ariaDescribedBy}
-    class="w-full"
+    class="w-full rtl:justify-end"
     onValueChange={(next: string) => onChange(textValue(component, next))}
     onValueCommit={() => (completed = !!component.submitOnCompletion)}
     onblur={onBlur}

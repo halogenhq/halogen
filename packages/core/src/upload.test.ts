@@ -147,3 +147,14 @@ it("gives the focus that a field's files take away to the next Remove, the one b
     document.querySelector('[data-slot=field]')!.insertAdjacentHTML('beforeend', '<button id="cover"></button>');
     expect(without('a')).toBe('cover');
 });
+
+it('gives the focus that the image editor takes away to the field that opened it', () => {
+    document.body.innerHTML = `
+        <div data-slot="field"><label data-field-control="cover"></label><button id="cover"></button></div>
+        <div role="dialog"><button id="crop"></button></div>`;
+    document.getElementById('crop')!.focus();
+    const giveBack = holdFileFocus('cover');
+    document.querySelector('[role=dialog]')!.remove();
+    giveBack();
+    expect(document.activeElement!.id).toBe('cover');
+});

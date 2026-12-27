@@ -60,7 +60,7 @@
     <div class={cn('flex items-center gap-1 pe-1.5', compact ? 'py-1 ps-1.5' : 'py-1.5', !handle && 'ps-3')}>
         {@render handle?.()}
         {@render icon?.()}
-        <span id={headingId} class="min-w-0 flex-1 truncate text-sm font-medium">{heading}</span>
+        <span id={headingId} class="min-w-0 flex-1 truncate text-sm font-medium"><bdi>{heading}</bdi></span>
         {@render actions?.()}
         {#if collapsible}
             <CollapsibleTrigger aria-label={heading}>

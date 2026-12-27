@@ -36,7 +36,7 @@ export function CodeEntryContent({ component, value }: { component: CodeEntry; v
     }, [code, component.language, component.label]);
 
     if (!code) return <p className="text-sm text-muted-foreground">{component.placeholder ?? '—'}</p>;
-    return <div ref={host} className="min-w-0 overflow-hidden rounded-lg border bg-muted/40 text-sm" />;
+    return <div ref={host} dir="ltr" className="min-w-0 overflow-hidden rounded-lg border bg-muted/40 text-sm" />;
 }
 
 const theme = EditorView.theme({
