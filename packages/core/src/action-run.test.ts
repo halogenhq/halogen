@@ -61,7 +61,9 @@ describe('createActionRun', () => {
         const onSuccess = vi.fn();
         const leave = (versionChange: boolean) =>
             document.dispatchEvent(
-                new CustomEvent('inertia:location', { detail: { url: new URL('http://localhost/file'), versionChange } }),
+                new CustomEvent('inertia:location', {
+                    detail: { url: new URL('http://localhost/file'), versionChange },
+                }),
             );
         page().run(action('statements'), '/admin/posts/bulk-actions/statements', null, { onSuccess });
         leave(true);
