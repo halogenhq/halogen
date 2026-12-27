@@ -78,7 +78,7 @@ final readonly class IdleLogin
     {
         $id = $request->session()->get($this->guard->guard()->getName());
 
-        return $id !== null && (string) $id === (string) $this->guard->guard()->id();
+        return $id !== null && (string) RecordKey::of($id) === (string) $this->guard->guard()->id();
     }
 
     /** Of a login that `check()` let through. */
