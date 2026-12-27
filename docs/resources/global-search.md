@@ -139,7 +139,7 @@ For the search "INV-10", the group then has this order:
 If you sort the query yourself in :rust[`modify_global_search_query`]:go[`ModifyGlobalSearchQueryFunc`]:php[`queryUsing`], your order comes before the closest match.
 
 :::warning
-To compare the matches, the database reads all of them. Without this option, it stops once the group is full. In a table with hundreds of thousands of records, a search for a single letter may take seconds. On PostgreSQL, add a [trigram index](../tables/searching.md#trigram) to each searched column. It helps most with longer searches.
+To compare the matches, the database reads all of them. Without this option, it stops once the group is full. The larger the table and the shorter the search, the longer it takes: a single letter matches almost every record. On PostgreSQL, add a [trigram index](../tables/searching.md#trigram) to each searched column. It helps most with longer searches.
 :::
 
 ### Opening every match in the list
