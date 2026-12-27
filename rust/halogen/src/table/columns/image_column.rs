@@ -388,7 +388,7 @@ pub(crate) mod tests {
     use crate::model_column::fixtures::Post;
     use crate::ready::ready;
 
-    #[derive(Serialize, Deserialize, JsonSchema)]
+    #[derive(Debug, Serialize, Deserialize, JsonSchema)]
     pub struct Photo {
         file: String,
         media: u32,
