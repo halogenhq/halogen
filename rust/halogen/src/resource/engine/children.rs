@@ -22,7 +22,7 @@ use crate::form::input::{FormInput, to_wire};
 use crate::form::passwords::{put_redacted, redact};
 use crate::form::spec::FormSpec;
 use crate::form::{
-    Child, ChildMoment, ChildWrite, ChildWrites, Children, Field, FieldAccess, HasMany, ItemKeys, Items,
+    Child, ChildMoment, ChildWrite, ChildWrites, Children, Field, FieldAccess, HasMany, ItemKeys, Items, Operation,
     kept_children_error,
 };
 use crate::model_database::is_null;
@@ -142,6 +142,57 @@ impl ChildFact {
 
     pub(super) fn key_of(&self, child: &ErasedRecord<'_>, field: &HasMany) -> laravel::Result<Value> {
         Ok(self.records.json(child)?[field.key()].take())
+    }
+
+    // Makes `value`, the items of the repeater `field`, those of a new record, for a writer with `access` to the fields
+    // beside it: without their keys, and without the lists that the user may not write or whose records they may not
+    // create, whose labels `left` takes unless the user doesn't see them.
+    pub(super) fn renew<'a>(
+        &'a self,
+        writer: &'a dyn Writer,
+        field: &'a Field,
+        access: &'a FieldAccess,
+        value: &'a mut Value,
+        left: &'a mut Vec<String>,
+    ) -> BoxFuture<'a, ()> {
+        Box::pin(async move {
+            let Some(items) = value.as_array_mut().filter(|items| !items.is_empty()) else {
+                return Ok(());
+            };
+            if access.is_hidden(self.name) {
+                items.clear();
+                return Ok(());
+            }
+            let mut writes = field.is_writable_on(Operation::Create) && !access.is_read_only(self.name);
+            if writes {
+                writes = writer.child_policy(self.path)?.can_create().await?;
+            }
+            if !writes {
+                items.clear();
+                let label = field.label();
+                if !left.contains(&label) {
+                    left.push(label);
+                }
+                return Ok(());
+            }
+            let key = field.items().and_then(Items::key);
+            let fields = item_fields(field);
+            for item in items.iter_mut().filter_map(Value::as_object_mut) {
+                if let Some(key) = key {
+                    item.remove(key);
+                }
+                for nested in &self.nested {
+                    if let Some(field) = fields.iter().copied().find(|field| field.name() == nested.name)
+                        && let Some(value) = item.get_mut(nested.name)
+                    {
+                        nested
+                            .renew(writer, field, access.items(self.name), value, left)
+                            .await?;
+                    }
+                }
+            }
+            Ok(())
+        })
     }
 
     /// The repeater at `path`, the field `name` of its form, whose items are the records that
@@ -664,7 +715,7 @@ impl LeftOut {
     }
 }
 
-fn field_of<'a>(form: &'a FormSpec, name: &str) -> Option<&'a Field> {
+pub(super) fn field_of<'a>(form: &'a FormSpec, name: &str) -> Option<&'a Field> {
     form.fields().find(|field| field.name() == name)
 }
 

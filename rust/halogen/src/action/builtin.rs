@@ -9,6 +9,7 @@ use serde_json::{Map, Value};
 
 use super::definition::{ActionSpec, ForUser, default_label};
 use super::{ActionDefinition, ActionName, ActionOf, ActionResult, BulkActionOf};
+use crate::form::{ByRelation, relation_name};
 use crate::relation_manager::{
     CreateAction, DetachAction, DetachBulkAction, DissociateAction, DissociateBulkAction, ManagerModal,
 };
@@ -17,7 +18,7 @@ use crate::resource::{
     SaveWrite,
 };
 use crate::schema::BuiltinActionName;
-use crate::{Color, Icon, PanelUser, PolicyAbility, ResourcePage};
+use crate::{Color, HasRelation, Icon, PanelUser, PolicyAbility, ResourcePage};
 
 /// Opens a record's edit page, for the users whom the policy's `update` allows.
 #[derive(Debug)]
@@ -50,14 +51,16 @@ pub struct DeleteBulkAction;
 /// takes what [`mutate_record_data_with`](ActionDefinition::mutate_record_data_with) changes. The
 /// create's validation, hooks and [`RecordCreated`](crate::events::RecordCreated) follow, as for the
 /// create page's save, so an invalid copy, such as one whose unique slug the record holds, is a
-/// `422` that writes nothing. A has-many repeater's records stay the record's own, and a related value that copies
-/// itself, such as a media collection's files, goes to the copy unless `excluded_attributes` names it or the user may
-/// not see or change its field. A relation manager's rows can't show it.
+/// `422` that writes nothing. The items of a repeater over a relation stay the record's own unless
+/// [`copied_items`](ActionDefinition::copied_items) names it. The records that a `#[belongs_to_many]` field chooses, and
+/// a related value that copies itself, such as a media collection's files, go to the copy unless `excluded_attributes`
+/// names them or the user may not see or change the field. A relation manager's rows can't show it.
 ///
 /// ```ignore
 /// actions.add_with::<ReplicateAction>(|definition| {
 ///     definition
 ///         .label("Duplicate as next month's meetup")
+///         .copied_items(Meetup::agenda_items)
 ///         .excluded_attributes([Attribute::related_value("photos")])
 ///         .mutate_record_data_with(|data, meetup: &Meetup| data.insert(Meetup::starts_at, next_month(meetup.starts_at)))
 /// })
@@ -66,8 +69,9 @@ pub struct DeleteBulkAction;
 pub struct ReplicateAction;
 
 /// An attribute of `M`'s records that a [`ReplicateAction`]'s copy goes without, which
-/// [`excluded_attributes`](ActionDefinition::excluded_attributes) takes: a column of `M`, or the field of a related
-/// value, which [`related_value`](Self::related_value) names.
+/// [`excluded_attributes`](ActionDefinition::excluded_attributes) takes: a column of `M`, the field of a
+/// `#[belongs_to_many]` relation, which [`relationship`](Self::relationship) names, or that of a related value, which
+/// [`related_value`](Self::related_value) names.
 pub struct Attribute<M> {
     name: &'static str,
     is_related_value: bool,
@@ -75,6 +79,20 @@ pub struct Attribute<M> {
 }
 
 impl<M> Attribute<M> {
+    /// The field that chooses the records of `relation`, a `#[belongs_to_many]` relation, as in
+    /// `relationship(Post::tags)`.
+    pub fn relationship<R, Q>(_relation: R) -> Self
+    where
+        R: Fn(&M) -> Q + 'static,
+        M: HasRelation<R>,
+    {
+        Self {
+            name: relation_name::<R>(),
+            is_related_value: false,
+            model: PhantomData,
+        }
+    }
+
     /// The field that [`CustomField::related`](crate::custom::CustomField::related) declares under `name`, whose
     /// related value no column of `M` holds: `related_value("photos")`.
     pub fn related_value(name: &'static str) -> Self {
@@ -96,7 +114,8 @@ impl<M> fmt::Debug for Attribute<M> {
 #[diagnostic::on_unimplemented(
     message = "`{Self}` isn't an attribute of `{M}`",
     label = "expected a column of `{M}` or an `Attribute<{M}>`",
-    note = "a related value's field is `Attribute::related_value(\"photos\")`"
+    note = "a relation's field is `Attribute::relationship(Post::tags)`, and a related value's \
+            `Attribute::related_value(\"photos\")`"
 )]
 pub trait IntoAttribute<M> {
     /// The attribute.
@@ -156,11 +175,63 @@ macro_rules! tuple_attributes {
 
 crate::form::tuples!(tuple_attributes);
 
-// What a `ReplicateAction` leaves out of a copy, and changes in it.
+/// Relations of `M`: one, such as `Order::lines`, or a tuple of up to eight.
+#[diagnostic::on_unimplemented(
+    message = "`{Self}` isn't a relation of `{M}`",
+    label = "expected a relation of `{M}`, or a tuple of them"
+)]
+pub trait IntoRelations<M, By> {
+    /// The relations' names.
+    fn into_relations(self) -> Vec<&'static str>;
+}
+
+impl<M, R, Q> IntoRelations<M, ByRelation<Q>> for R
+where
+    R: Fn(&M) -> Q + 'static,
+    M: HasRelation<R>,
+{
+    fn into_relations(self) -> Vec<&'static str> {
+        vec![relation_name::<R>()]
+    }
+}
+
+macro_rules! tuple_relations {
+    ($(($r:ident, $q:ident)),+) => {
+        impl<M, $($r, $q),+> IntoRelations<M, ($(ByRelation<$q>,)+)> for ($($r,)+)
+        where
+            $($r: Fn(&M) -> $q + 'static, M: HasRelation<$r>,)+
+        {
+            fn into_relations(self) -> Vec<&'static str> {
+                vec![$(relation_name::<$r>()),+]
+            }
+        }
+    };
+}
+
+tuple_relations!((R1, Q1));
+tuple_relations!((R1, Q1), (R2, Q2));
+tuple_relations!((R1, Q1), (R2, Q2), (R3, Q3));
+tuple_relations!((R1, Q1), (R2, Q2), (R3, Q3), (R4, Q4));
+tuple_relations!((R1, Q1), (R2, Q2), (R3, Q3), (R4, Q4), (R5, Q5));
+tuple_relations!((R1, Q1), (R2, Q2), (R3, Q3), (R4, Q4), (R5, Q5), (R6, Q6));
+tuple_relations!((R1, Q1), (R2, Q2), (R3, Q3), (R4, Q4), (R5, Q5), (R6, Q6), (R7, Q7));
+tuple_relations!(
+    (R1, Q1),
+    (R2, Q2),
+    (R3, Q3),
+    (R4, Q4),
+    (R5, Q5),
+    (R6, Q6),
+    (R7, Q7),
+    (R8, Q8)
+);
+
+// What a `ReplicateAction` leaves out of a copy, takes beside the record's own values, and changes in it.
 #[derive(Default)]
 pub(crate) struct Replica {
     excluded: Vec<&'static str>,
     excluded_related_values: Vec<&'static str>,
+    copied_items: Vec<&'static str>,
     pub(super) mutate: Option<Box<Mutation>>,
 }
 
@@ -168,7 +239,10 @@ type Mutation = dyn Fn(Map<String, Value>, &ErasedRecord<'_>) -> Map<String, Val
 
 impl Replica {
     pub(super) fn is_set(&self) -> bool {
-        !self.excluded.is_empty() || !self.excluded_related_values.is_empty() || self.mutate.is_some()
+        !self.excluded.is_empty()
+            || !self.excluded_related_values.is_empty()
+            || !self.copied_items.is_empty()
+            || self.mutate.is_some()
     }
 
     pub(super) fn exclude<M>(&mut self, attribute: Attribute<M>) {
@@ -177,6 +251,19 @@ impl Replica {
         } else {
             self.excluded.push(attribute.name);
         }
+    }
+
+    pub(super) fn copy_items(&mut self, relations: Vec<&'static str>) {
+        self.copied_items.extend(relations);
+    }
+
+    pub(crate) fn excludes(&self, name: &str) -> bool {
+        self.excluded.contains(&name)
+    }
+
+    // The relations whose repeaters' items the copy takes.
+    pub(crate) fn copied_items(&self) -> &[&'static str] {
+        &self.copied_items
     }
 
     // The fields of the related values that the copy goes without.

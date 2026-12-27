@@ -247,10 +247,26 @@ fn saved_path(slug: &str, saved: &SavedRecord, (has_edit, has_view): (bool, bool
 
 /// The result of a [`ReplicateAction`](crate::action::ReplicateAction)'s run that created `saved`, a copy
 /// of a record of `resource`: the create's toast, then the copy's edit page, or else the page of it
-/// that the user may open.
-pub async fn replicated<U: PanelUser>(resource: &dyn Resource<U>, saved: SavedRecord) -> laravel::Result<ActionResult> {
+/// that the user may open. The toast names `left`, the items that the copy goes without.
+pub(crate) async fn replicated<U: PanelUser>(
+    resource: &dyn Resource<U>,
+    saved: SavedRecord,
+    left: &[String],
+) -> laravel::Result<ActionResult> {
     let panel = crate::panel::current::<U>().await?;
     let result = match saved_toast(&panel, resource, &saved, "resources.notifications.created") {
+        Some(toast) if saved.notification.is_none() && !left.is_empty() => {
+            let items = left.join(", ");
+            ActionResult::notify(
+                toast.body(match saved.title.as_deref().filter(|title| !title.is_empty()) {
+                    Some(title) => panel.trans(
+                        "resources.notifications.copied_without",
+                        &[("record", &title), ("items", &items)],
+                    ),
+                    None => panel.trans("resources.notifications.not_copied", &[("items", &items)]),
+                }),
+            )
+        }
         Some(toast) => ActionResult::notify(toast),
         None => ActionResult::none(),
     };
