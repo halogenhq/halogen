@@ -208,7 +208,9 @@ func TestTheSearchIndexIsRebuiltOnTheQueueForTheTitlesPosts(t *testing.T) {
 		return halogentest.CallResourceAction(editor, "/admin/forge/website/settings", "rebuild-search-index", nil)
 	}
 
-	halogentest.AssertNotified(t, rebuild(), schema.StatusInfo, "Xây dựng lại chỉ mục tìm kiếm đang chạy nền")
+	rebuild().
+		AssertRedirect("/admin/forge/website/settings").
+		AssertProp("queuedRuns.0.label", "Xây dựng lại chỉ mục tìm kiếm")
 	halogentest.AssertNotified(t, rebuild(), schema.StatusWarning, "Xây dựng lại chỉ mục tìm kiếm đang chạy rồi")
 	if batches := queue.Batches(); len(batches) != 1 || batches[0].Queue != "search" {
 		t.Fatalf("the rebuilds queued %d batches", len(batches))
