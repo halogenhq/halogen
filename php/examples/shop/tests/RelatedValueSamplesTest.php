@@ -8,6 +8,7 @@ use App\Admin\TagResource;
 use App\Enums\Role;
 use App\Models\Product;
 use App\Models\Tag;
+use Docs\Forms\TagsInput\ProductResource as NamedTags;
 use Docs\RelatedValues\Options\ProductResource as ChosenTags;
 use Docs\RelatedValues\ProductResource;
 use Docs\RelatedValues\ReorderedProductResource;
@@ -101,4 +102,13 @@ it('lets an admin alone add the sale tag', function () {
     expect(slugs($product))->toBe(['sale']);
     ServesPanel::signIn(Role::Staff);
     getJson('/admin/products/fields/tag_slugs/options')->assertOk()->assertJsonPath('disabledOptions', ['sale']);
+});
+
+it('creates the tag that the store lacks', function () {
+    $product = tagged(NamedTags::class);
+    $url = "/admin/products/{$product->slug}";
+    expect(get("{$url}/edit")->assertOk()->inertiaProps('record.tag_names'))->toBe(['New']);
+    getJson('/admin/products/fields/tag_names/options?search=SAL')->assertExactJson([['label' => 'On sale', 'value' => 'On sale']]);
+    patchJson($url, ['name' => $product->name, 'tag_names' => ['New', 'Gift idea']])->assertRedirect();
+    expect(slugs($product))->toBe(['gift-idea', 'new']);
 });

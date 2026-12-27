@@ -1,7 +1,10 @@
-import { isBlankText, trim, colorClass, type FieldProps, type SplitKey, type TagsInput } from '@halogenhq/core';
+import { isBlankText, colorClass, fieldUrl, type FieldProps, type SplitKey, type TagsInput } from '@halogenhq/core';
+import { suggestedTags, typedTags } from '@halogenhq/core/tags';
 import type { ComboboxQueryChangeReason } from '@ui-sdk/react/combobox';
 import { useState, type KeyboardEvent } from 'react';
+import { useRelatedSearch } from '@/components/fields/select-relationship';
 import { CHIPS_BOX, ValueChips } from '@/components/fields/value-chips';
+import { ComboboxEmpty } from '@/components/patterns/combobox-empty';
 import {
     Combobox,
     ComboboxChips,
@@ -18,38 +21,64 @@ import { useTranslator } from '@/lib/i18n';
 // The list closes as the person moves on from the input, which keeps the text they typed.
 const LEAVING = new Set<ComboboxQueryChangeReason>(['focus-out', 'outside-press', 'window-blur']);
 
-export function TagsInputField(props: FieldProps<TagsInput>) {
+type Props = FieldProps<TagsInput> & { optionsUrl: string; path: string; recordKey?: string };
+
+export function TagsInputField(props: Props) {
     const { component, value, onChange, onBlur, id, ariaDescribedBy, error, disabled } = props;
-    const { name, placeholder, separator, suggestions, readOnly, tagPrefix, tagSuffix, splitKeys, maxItems } =
+    const { name, placeholder, separator, readOnly, tagPrefix, tagSuffix, splitKeys, maxItems, withoutNewTags } =
         component;
+    const { searchResults } = component;
     const t = useTranslator();
     const announcement = useListAnnouncement();
     const anchor = useComboboxAnchor();
     const tags = Array.isArray(value) ? value.map(String) : [];
     const [query, setQuery] = useState('');
     const editable = !disabled && !readOnly;
+    const found = useRelatedSearch(
+        {
+            url: fieldUrl(props.optionsUrl, props.path, 'options', props.recordKey),
+            preload: false,
+            params: {},
+            debounce: component.searchDebounce ?? undefined,
+        },
+        [],
+    );
+    const suggested = suggestedTags(
+        component,
+        query,
+        found.options.map((option) => option.value),
+    );
+    const write = (text: string, composing?: boolean) => {
+        setQuery(text);
+        if (searchResults && text !== query) found.search(text, { composing });
+    };
 
-    // Splits `typed` at the separator, and keeps `rest` in the input.
-    const add = (typed: string, rest = '') => {
-        const added = (separator ? typed.split(separator) : [typed])
-            .map(trim)
-            .filter((tag, index, all) => tag !== '' && !tags.includes(tag) && all.indexOf(tag) === index)
-            .slice(0, maxItems == null ? undefined : Math.max(0, maxItems - tags.length));
-        setQuery(rest);
+    // Returns what the input takes no tag of, which stays in it until the person moves on.
+    const add = (typed: string) => {
+        const { added, unknown } = typedTags(component, typed, tags, suggested);
         if (added.length > 0) onChange([...tags, ...added]);
+        return unknown;
     };
     const split = (event: KeyboardEvent<HTMLInputElement>) => {
         if (event.nativeEvent.isComposing || !splitKeys?.includes(event.key as SplitKey)) return;
-        if (event.key === 'Tab' && isBlankText(query)) return;
+        const isTab = event.key === 'Tab';
+        if (isTab && isBlankText(query)) return;
+        const unknown = add(query);
+        if (isTab && unknown.length > 0) return;
         event.preventDefault();
-        add(query);
+        write(unknown.join(separator ?? ''));
     };
 
     return (
         <>
             <Combobox
                 multiple
-                allowCustomValue
+                allowCustomValue={!withoutNewTags}
+                {...(searchResults && {
+                    filter: false,
+                    status: found.props.status,
+                    onOpenChange: found.props.onOpenChange,
+                })}
                 announcement={announcement}
                 name={name}
                 value={tags}
@@ -58,10 +87,13 @@ export function TagsInputField(props: FieldProps<TagsInput>) {
                 }}
                 query={query}
                 onQueryChange={(typed, details) => {
-                    if (LEAVING.has(details.reason)) return add(query);
+                    if (LEAVING.has(details.reason)) {
+                        add(query);
+                        return write('');
+                    }
                     const end = separator && !details.composing ? typed.lastIndexOf(separator) : -1;
-                    if (!separator || end < 0) return setQuery(typed);
-                    add(typed.slice(0, end), typed.slice(end + separator.length));
+                    if (!separator || end < 0) return write(typed, details.composing);
+                    write([...add(typed.slice(0, end)), typed.slice(end + separator.length)].join(separator));
                 }}
                 disabled={disabled}
                 readOnly={readOnly ?? undefined}
@@ -93,9 +125,23 @@ export function TagsInputField(props: FieldProps<TagsInput>) {
                         aria-describedby={ariaDescribedBy}
                     />
                 </ComboboxChips>
-                <ComboboxContent anchor={anchor}>
+                <ComboboxContent
+                    anchor={anchor}
+                    className={withoutNewTags ? undefined : 'not-has-[[role=option]:not([hidden])]:hidden'}
+                >
+                    {withoutNewTags && (
+                        <ComboboxEmpty>
+                            {(state) =>
+                                state.loading
+                                    ? t('forms.fields.select.searching')
+                                    : found.failed
+                                      ? t('forms.fields.select.failed')
+                                      : (component.emptyMessage ?? t('forms.fields.select.empty'))
+                            }
+                        </ComboboxEmpty>
+                    )}
                     <ComboboxList>
-                        {(suggestions ?? []).map((suggestion) => (
+                        {suggested.map((suggestion) => (
                             <ComboboxItem key={suggestion} value={suggestion}>
                                 {suggestion}
                             </ComboboxItem>

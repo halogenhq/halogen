@@ -5,7 +5,7 @@
 use halogen_tags::{Tags, TagsPage, TagsPlugin, TagsUser};
 
 use crate::admin::navigation::Desk;
-use crate::models::{Meetup, MeetupPolicy, User};
+use crate::models::{Meetup, User};
 
 /// The editors keep the topics, as they keep the posts' taxonomy.
 impl TagsUser for User {
@@ -14,9 +14,9 @@ impl TagsUser for User {
     }
 }
 
-/// A meetup's topics, among which the community team chooses, and which an editor names as they type.
+/// A meetup's topics, among which the community team chooses, and which an editor names.
 pub fn topics() -> Tags<Meetup> {
-    Tags::of_type("topic").creates_tags_for(MeetupPolicy::create_topics)
+    Tags::of_type("topic")
 }
 
 /// The Topics page at the Events desk, after the venues, over one set of topics that both titles share, as they

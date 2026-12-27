@@ -56,6 +56,47 @@
                     "text": "async"
                 }
             ]
+        },
+        {
+            "name": "tags that the input suggests alone",
+            "operation": "edit",
+            "form": {
+                "columns": {
+                    "default": 1,
+                    "md": 2
+                },
+                "components": [
+                    {
+                        "component": "TagsInput",
+                        "suggestions": [
+                            "rust",
+                            "ops",
+                            "web"
+                        ],
+                        "withoutNewTags": true,
+                        "emptyMessage": "No topic matches.",
+                        "name": "tags",
+                        "label": "Tags",
+                        "required": false,
+                        "default": []
+                    }
+                ]
+            },
+            "record": {
+                "tags": [
+                    "rust",
+                    "cobol"
+                ]
+            },
+            "expect": [
+                {
+                    "role": "combobox",
+                    "name": "Tags"
+                },
+                {
+                    "text": "cobol"
+                }
+            ]
         }
     ]
 }

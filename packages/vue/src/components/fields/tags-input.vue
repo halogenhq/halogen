@@ -1,9 +1,12 @@
 <script setup lang="ts">
-import { colorClass, isBlankText, trim, type SplitKey, type TagsInput } from '@halogenhq/core';
+import { colorClass, fieldUrl, isBlankText, type SplitKey, type TagsInput } from '@halogenhq/core';
+import { suggestedTags, typedTags } from '@halogenhq/core/tags';
 import type { ComboboxQueryChangeReason } from '@ui-sdk/vue/combobox';
 import { computed, ref } from 'vue';
 import type { ControlEmits, ControlProps } from '@/components/fields/props';
+import { useRelatedSearch } from '@/components/fields/select-relationship';
 import ValueChips, { CHIPS_BOX } from '@/components/fields/value-chips.vue';
+import { ComboboxEmpty } from '@/components/patterns/combobox-empty';
 import {
     Combobox,
     ComboboxChips,
@@ -17,7 +20,9 @@ import { cn } from '@/lib/cn';
 import { useTranslator } from '@/lib/i18n';
 import { useListAnnouncement } from '@/lib/use-list-announcement';
 
-const { component, value, disabled } = defineProps<ControlProps<TagsInput>>();
+const { component, value, disabled, optionsUrl, path, recordKey } = defineProps<
+    ControlProps<TagsInput> & { optionsUrl: string; path: string; recordKey?: string }
+>();
 const emit = defineEmits<ControlEmits>();
 const t = useTranslator();
 const announcement = useListAnnouncement();
@@ -29,31 +34,58 @@ const LEAVING = new Set<ComboboxQueryChangeReason>(['focus-out', 'outside-press'
 const tags = computed(() => (Array.isArray(value) ? value.map(String) : []));
 const query = ref('');
 const editable = computed(() => !disabled && !component.readOnly);
+const found = useRelatedSearch(
+    () => ({
+        url: fieldUrl(optionsUrl, path, 'options', recordKey),
+        preload: false,
+        params: {},
+        debounce: component.searchDebounce ?? undefined,
+    }),
+    () => [],
+);
+const suggested = computed(() =>
+    suggestedTags(
+        component,
+        query.value,
+        found.options.value.map((option) => option.value),
+    ),
+);
+const search = computed(() => {
+    const { status, onOpenChange } = found.props.value;
+    return component.searchResults ? { filter: false as const, status, onOpenChange } : {};
+});
 
-// Splits `typed` at the separator, and keeps `rest` in the input.
-function add(typed: string, rest = '') {
-    const { separator, maxItems } = component;
-    const added = (separator ? typed.split(separator) : [typed])
-        .map(trim)
-        .filter((tag, index, all) => tag !== '' && !tags.value.includes(tag) && all.indexOf(tag) === index)
-        .slice(0, maxItems == null ? undefined : Math.max(0, maxItems - tags.value.length));
-    query.value = rest;
+function write(text: string, composing?: boolean) {
+    if (component.searchResults && text !== query.value) found.search(text, { composing });
+    query.value = text;
+}
+
+// Returns what the input takes no tag of, which stays in it until the person moves on.
+function add(typed: string) {
+    const { added, unknown } = typedTags(component, typed, tags.value, suggested.value);
     if (added.length > 0) emit('change', [...tags.value, ...added]);
+    return unknown;
 }
 
 function split(event: KeyboardEvent) {
     if (!editable.value || event.isComposing || !component.splitKeys?.includes(event.key as SplitKey)) return;
-    if (event.key === 'Tab' && isBlankText(query.value)) return;
+    const isTab = event.key === 'Tab';
+    if (isTab && isBlankText(query.value)) return;
+    const unknown = add(query.value);
+    if (isTab && unknown.length > 0) return;
     event.preventDefault();
-    add(query.value);
+    write(unknown.join(component.separator ?? ''));
 }
 
 function onQueryChange(typed: string, details: { reason: ComboboxQueryChangeReason; composing?: boolean }) {
-    if (LEAVING.has(details.reason)) return add(query.value);
+    if (LEAVING.has(details.reason)) {
+        add(query.value);
+        return write('');
+    }
     const { separator } = component;
     const end = separator && !details.composing ? typed.lastIndexOf(separator) : -1;
-    if (!separator || end < 0) return (query.value = typed);
-    add(typed.slice(0, end), typed.slice(end + separator.length));
+    if (!separator || end < 0) return write(typed, details.composing);
+    write([...add(typed.slice(0, end)), typed.slice(end + separator.length)].join(separator));
 }
 
 function onValueChange(next: string[]) {
@@ -64,7 +96,8 @@ function onValueChange(next: string[]) {
 <template>
     <Combobox
         multiple
-        allow-custom-value
+        :allow-custom-value="!component.withoutNewTags"
+        v-bind="search"
         :announcement="announcement"
         :name="component.name"
         :value="tags"
@@ -96,9 +129,19 @@ function onValueChange(next: string[]) {
                 @blur="emit('blur')"
             />
         </ComboboxChips>
-        <ComboboxContent :anchor="anchor">
+        <ComboboxContent
+            :anchor="anchor"
+            :class="component.withoutNewTags ? undefined : 'not-has-[[role=option]:not([hidden])]:hidden'"
+        >
+            <ComboboxEmpty v-if="component.withoutNewTags" v-slot="{ state }">{{
+                state.loading
+                    ? t('forms.fields.select.searching')
+                    : found.failed.value
+                      ? t('forms.fields.select.failed')
+                      : (component.emptyMessage ?? t('forms.fields.select.empty'))
+            }}</ComboboxEmpty>
             <ComboboxList>
-                <ComboboxItem v-for="suggestion in component.suggestions" :key="suggestion" :value="suggestion">
+                <ComboboxItem v-for="suggestion in suggested" :key="suggestion" :value="suggestion">
                     {{ suggestion }}
                 </ComboboxItem>
             </ComboboxList>

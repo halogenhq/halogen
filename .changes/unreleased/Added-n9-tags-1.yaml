@@ -1,0 +1,3 @@
+kind: Added
+body: 'A tags input may take only the tags that it suggests: `without_new_tags` in Rust, `WithoutNewTags` in Go and `withoutNewTags` in PHP. `new_tags_for`, `NewTagsFor` and `newTagsFor` let those with an ability add others. The input says so while the user types, and the server checks each tag.'
+time: 2026-12-27T23:52:20.000000+07:00

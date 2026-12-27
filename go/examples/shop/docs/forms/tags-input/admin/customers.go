@@ -8,6 +8,7 @@ import (
 	"halogenhq.dev/halogen/schema"
 
 	"shop/models"
+	"shop/policies"
 )
 
 //#region forms/tags-input/3
@@ -32,6 +33,42 @@ func SuggestedTagsForm(c *models.Customer) *form.Form {
 }
 
 //#endregion forms/tags-input/suggestions
+
+//#region forms/tags-input/without-new-tags
+
+// KnownTagsForm takes no tag but the three that it suggests.
+func KnownTagsForm(c *models.Customer) *form.Form {
+	return form.New(
+		form.NewTagsInput(&c.Tags).Suggestions("wholesale", "vip", "press").WithoutNewTags(),
+	)
+}
+
+//#endregion forms/tags-input/without-new-tags
+
+//#region forms/tags-input/new-tags-for
+
+// AdminTagsForm takes other tags from an admin alone.
+func AdminTagsForm(c *models.Customer) *form.Form {
+	return form.New(
+		form.NewTagsInput(&c.Tags).Suggestions("wholesale", "vip", "press").NewTagsFor(policies.CreateTag),
+	)
+}
+
+//#endregion forms/tags-input/new-tags-for
+
+//#region forms/tags-input/empty-message
+
+// ExplainedTagsForm says whom to ask for another tag.
+func ExplainedTagsForm(c *models.Customer) *form.Form {
+	return form.New(
+		form.NewTagsInput(&c.Tags).
+			Suggestions("wholesale", "vip", "press").
+			WithoutNewTags().
+			EmptyMessage("No such tag. Ask an admin to add it."),
+	)
+}
+
+//#endregion forms/tags-input/empty-message
 
 //#region forms/tags-input/default
 

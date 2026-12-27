@@ -213,7 +213,7 @@ func Meetups() *Resource[models.Meetup] {
 						form.NewSection("Discovery").Schema(
 							// The editors' topics in the reader's language, which
 							// the list filters by.
-							topics().Input(&m.Topics).Label("Topics"),
+							topics().Input(&m.Topics).NewTagsFor(policies.CreateTopics).EmptyMessage("No topics match."),
 							// The announcements' hashtags: one word each, split as
 							// they're typed.
 							form.NewTagsInput(&m.Hashtags).

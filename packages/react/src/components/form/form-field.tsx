@@ -323,7 +323,15 @@ function Control({ component, field, context }: BuiltinFieldProps) {
         case 'ToggleButtons':
             return <ToggleButtonsField component={component} {...props} />;
         case 'TagsInput':
-            return <TagsInputField component={component} {...props} />;
+            return (
+                <TagsInputField
+                    component={component}
+                    {...props}
+                    optionsUrl={optionsUrl}
+                    path={path}
+                    recordKey={recordKey}
+                />
+            );
         case 'KeyValue':
             return <KeyValueField component={component} {...props} />;
         case 'ColorPicker':

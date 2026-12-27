@@ -223,6 +223,22 @@ it('offers a list of its own for each record and user', function () {
     getJson($url)->assertOk()->assertJsonMissingPath('disabledOptions');
 });
 
+it('takes a tag that nobody suggested from those who may add one alone', function () {
+    [$publication, , $article] = gazette();
+    $field = fn (): mixed => array_last((array) data_get(page($article), 'resource.form.components'));
+    expect($field())->toMatchArray(['suggestions' => ['Harbour'], 'searchResults' => true, 'searchDebounce' => 500, 'emptyMessage' => 'No keyword matches.'])
+        ->and((array) $field())->not->toHaveKey('withoutNewTags');
+    change($article, ['keywords' => ['Tides', 'Bridges']])->assertSessionHasNoErrors();
+    expect(extras($article, 'keyword'))->toBe(['Tides', 'Bridges']);
+
+    switchTo(editor($publication));
+    expect($field())->toMatchArray(['withoutNewTags' => true]);
+    getJson(GAZETTE.'/fields/keywords/options?search=b')->assertOk()->assertJsonPath('*.value', ['Bridges', 'Boats']);
+    change($article, ['keywords' => ['Tides', 'Harbour', 'Boats']])->assertSessionHasNoErrors();
+    change($article, ['keywords' => ['Tides', 'boats', 'Storms']])->assertSessionHasErrors(['keywords.1' => 'The selected keywords is invalid.', 'keywords.2']);
+    expect(extras($article, 'keyword'))->toBe(['Tides', 'Harbour', 'Boats']);
+});
+
 describe('a file that a component uploads', function () {
     it('goes to the class as the record saves', function () {
         [, , $article] = gazette();

@@ -141,6 +141,7 @@ pub struct Field {
     option_problem: Option<SchemaError>,
     disabled_options: Option<DisabledOptions>,
     props_with: Option<PropsWith>,
+    tags: Option<SuggestedTags>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -236,6 +237,7 @@ impl Field {
             option_problem: None,
             disabled_options: None,
             props_with: None,
+            tags: None,
         }
     }
 
@@ -1181,7 +1183,35 @@ impl Field {
     }
 
     pub(crate) fn own_abilities(&self) -> impl Iterator<Item = &FieldAbility> {
-        self.visible_for.iter().chain(&self.editable_for)
+        self.visible_for
+            .iter()
+            .chain(&self.editable_for)
+            .chain(self.new_tags_ability())
+    }
+
+    // The tags that a tags input suggests, which no other field has.
+    pub(crate) fn suggested_tags(&self) -> Option<&SuggestedTags> {
+        self.tags.as_ref()
+    }
+
+    pub(crate) fn suggested_tags_mut(&mut self) -> &mut SuggestedTags {
+        self.tags.get_or_insert_default()
+    }
+
+    fn new_tags_ability(&self) -> Option<&FieldAbility> {
+        match &self.tags.as_ref()?.new_tags {
+            NewTags::AddedBy(ability) => Some(ability),
+            NewTags::Added | NewTags::Refused => None,
+        }
+    }
+
+    /// Whether `user` may add a tag that the field doesn't suggest.
+    pub(crate) async fn takes_new_tags_of(&self, user: Option<&(dyn Any + Send + Sync)>) -> laravel::Result<bool> {
+        match self.tags.as_ref().map(|tags| &tags.new_tags) {
+            None | Some(NewTags::Added) => Ok(true),
+            Some(NewTags::Refused) => Ok(false),
+            Some(NewTags::AddedBy(ability)) => ability.allows(user).await,
+        }
     }
 
     #[cfg(feature = "dev-mcp")]
@@ -1410,7 +1440,7 @@ impl Field {
     }
 
     pub(crate) fn has_policy(&self) -> bool {
-        self.visible_for.is_some() || self.editable_for.is_some()
+        self.own_abilities().next().is_some()
     }
 }
 
@@ -1546,6 +1576,22 @@ impl fmt::Debug for UserDefault {
 }
 
 type CheckFn = dyn for<'a> Fn(Option<&'a (dyn Any + Send + Sync)>) -> BoxFuture<'a, Access> + Send + Sync;
+
+/// What a tags input suggests, and who adds other tags.
+#[derive(Debug, Clone, Default)]
+pub(crate) struct SuggestedTags {
+    pub(crate) tags: Vec<String>,
+    pub(crate) new_tags: NewTags,
+}
+
+/// Who adds a tag that a tags input doesn't suggest.
+#[derive(Debug, Clone, Default)]
+pub(crate) enum NewTags {
+    #[default]
+    Added,
+    Refused,
+    AddedBy(FieldAbility),
+}
 
 // A form doesn't name the panel's user type, so the method is boxed over any user: another type than the one it checks
 // is a server error. A named method runs after the panel's hooks.

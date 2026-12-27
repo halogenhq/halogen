@@ -62,10 +62,10 @@ func (publication) RouteKeyName() string { return "slug" }
 func (p publication) TenantName() string { return p.Name }
 
 type meetup struct {
-	ID        int64         `json:"id"`
-	Title     string        `json:"title"`
-	Topics    []tags.Choice `json:"topics" db:"-"`
-	Languages []tags.Choice `json:"languages" db:"-"`
+	ID        int64    `json:"id"`
+	Title     string   `json:"title"`
+	Topics    []string `json:"topics" db:"-"`
+	Languages []string `json:"languages" db:"-"`
 }
 
 func (meetup) MorphName() string { return "meetup" }
@@ -84,11 +84,11 @@ func createTopics() auth.Ability[user] {
 }
 
 func topics() *tags.Tags[meetup] {
-	return tags.OfType[meetup]("topic").CreatesTagsFor(createTopics)
+	return tags.OfType[meetup]("topic")
 }
 
 func languages() *tags.Tags[meetup] {
-	return tags.OfType[meetup]("language").CreatesTagsFor(createTopics)
+	return tags.OfType[meetup]("language")
 }
 
 var panels = halogen.For[user]()
@@ -187,7 +187,7 @@ func newMeetup(t *testing.T, ctx context.Context, title string, carried ...spati
 func key(id int64) string { return strconv.FormatInt(id, 10) }
 
 func TestThePluginConforms(t *testing.T) {
-	schemas := os.DirFS("resources/js/halogen")
+	schemas := os.DirFS(t.TempDir())
 	conforms := func(plugin *tags.Plugin[user]) {
 		t.Helper()
 		panel := halogen.NewPanel("admin", everyone).Renderer(react.New()).Plugins(plugin).Resources(meetupsResource())
@@ -208,12 +208,11 @@ func TestThePluginConforms(t *testing.T) {
 func TestAFieldWritesItsOwnTypeAndCreatesATagForWhomItLets(t *testing.T) {
 	client := newApp(t, panel())
 	ctx := client.Context()
-	role, err := spatie.From(ctx).Create(ctx, map[string]string{"en": "admin"}, new("role"))
-	if err != nil {
+	if _, err := spatie.From(ctx).Create(ctx, map[string]string{"en": "admin"}, new("role")); err != nil {
 		t.Fatal(err)
 	}
 	client.ActingAs(&ada).WithoutRedirects().
-		PostJSON("/admin/meetups", map[string]any{"title": "Rust Hanoi", "topics": []map[string]any{{"name": "Rust"}}}).AssertFound()
+		PostJSON("/admin/meetups", map[string]any{"title": "Rust Hanoi", "topics": []string{" Rust "}}).AssertFound()
 	saved, err := model.Query[meetup]().First(ctx)
 	if err != nil {
 		t.Fatal(err)
@@ -225,11 +224,11 @@ func TestAFieldWritesItsOwnTypeAndCreatesATagForWhomItLets(t *testing.T) {
 
 	url := "/admin/meetups/" + key(saved.ID)
 	client.ActingAs(&bao).Get(url+"/edit").AssertOK().
-		AssertProp("record.topics", []map[string]any{{"id": attached[0].ID, "name": "Rust"}})
+		AssertProp("record.topics", []string{"Rust"})
 	// Bao chooses among the topics that exist, and no field attaches a tag of another type.
-	for _, topics := range [][]map[string]any{{{"name": "Go"}}, {{"id": role.ID, "name": "admin"}}} {
+	for _, topics := range [][]string{{"Rust", "Go"}, {"Rust", "admin"}} {
 		client.ActingAs(&bao).PatchJSON(url, map[string]any{"title": "Rust Hanoi", "topics": topics}).
-			AssertInvalid("topics.0")
+			AssertInvalid("topics.1")
 	}
 	held, err := spatie.For(ctx, &saved)
 	if err != nil {
@@ -254,7 +253,7 @@ func TestTheFieldFindsItsTypesTagsAndTheListAndViewPageShowTheirNames(t *testing
 
 	option := []map[string]any{{"value": key(rust.ID), "label": "Rust"}}
 	client.ActingAs(&bao).GetJSON("/admin/meetups/fields/topics/options?search=Rus").AssertOK().AssertJSON(option)
-	client.ActingAs(&bao).GetJSON("/admin/meetups/fields/topics/options?values[]=" + key(rust.ID)).AssertOK().AssertJSON(option)
+	client.ActingAs(&bao).GetJSON("/admin/meetups/fields/topics/options?values[]=Rust&values[]=Rusty+admin").AssertOK().AssertJSON(option)
 	client.ActingAs(&bao).Get("/admin/meetups/"+key(held.ID)).AssertOK().AssertProp("record.topic_names", []any{"Rust"})
 }
 
@@ -361,8 +360,8 @@ func TestEachPublicationKeepsItsOwnTopicsAndSharesTheLanguages(t *testing.T) {
 	}
 	client.ActingAs(&ada).WithoutRedirects().PostJSON("/admin/forge/meetups", map[string]any{
 		"title":     "Rust Hanoi",
-		"topics":    []map[string]any{{"name": "Rust"}},
-		"languages": []map[string]any{{"name": "Vietnamese"}},
+		"topics":    []string{"Rust"},
+		"languages": []string{"Vietnamese"},
 	}).AssertFound()
 	rust, err := spatie.From(ctx).Query(spatie.Selection{Type: new("topic:publication:" + key(forge.ID))}).Get(ctx)
 	if err != nil || len(rust) != 1 {

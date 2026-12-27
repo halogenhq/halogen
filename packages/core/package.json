@@ -338,6 +338,11 @@
             "types": "./dist/codes.d.ts",
             "import": "./dist/codes.js"
         },
+        "./tags": {
+            "@halogenhq/source": "./src/tags.ts",
+            "types": "./dist/tags.d.ts",
+            "import": "./dist/tags.js"
+        },
         "./phone": {
             "@halogenhq/source": "./src/phone.ts",
             "types": "./dist/phone.d.ts",

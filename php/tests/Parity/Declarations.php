@@ -431,6 +431,9 @@ final class Declarations
                     TagsInput::make($post->tags)->suggestions('rust', 'ops', 'web'),
                     TagsInput::separated($post->keywords, ','),
                 ]),
+                Form::make([
+                    TagsInput::make($post->tags)->suggestions('rust', 'ops', 'web')->withoutNewTags()->emptyMessage('No topic matches.'),
+                ]),
             ],
             'key-value' => [
                 Form::make([

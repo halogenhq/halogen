@@ -215,6 +215,9 @@ func (l *abilityList) inputs(inputs []bind.Input) {
 	for _, input := range inputs {
 		l.ability(input.VisibleFor)
 		l.ability(input.EditableFor)
+		if input.Tags != nil {
+			l.ability(input.Tags.NewFor)
+		}
 		if input.Items != nil {
 			for _, kind := range input.Items.Kinds {
 				l.inputs(kind.Inputs)

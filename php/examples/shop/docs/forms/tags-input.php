@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 use App\Models\Customer;
 use App\Models\Product;
+use App\Models\Tag;
 use Docs\Forms\TagsInput\CustomerResource;
+use Docs\Forms\TagsInput\TagNames;
 use Halogen\Eloquent\Columns;
 use Halogen\Form\Form;
 use Halogen\Form\TagsInput;
@@ -27,6 +29,34 @@ return [
         // #region forms/tags-input/suggestions
         TagsInput::make($customer->tags)->suggestions('wholesale', 'vip', 'press'),
         // #endregion forms/tags-input/suggestions
+    ]),
+    'forms/tags-input/without-new-tags' => Form::make([
+        // #region forms/tags-input/without-new-tags
+        TagsInput::make($customer->tags)->suggestions('wholesale', 'vip', 'press')->withoutNewTags(),
+        // #endregion forms/tags-input/without-new-tags
+    ]),
+    'forms/tags-input/new-tags-for' => Form::make([
+        // #region forms/tags-input/new-tags-for
+        TagsInput::make($customer->tags)->suggestions('wholesale', 'vip', 'press')->newTagsFor('create', Tag::class),
+        // #endregion forms/tags-input/new-tags-for
+    ]),
+    'forms/tags-input/empty-message' => Form::make([
+        // #region forms/tags-input/empty-message
+        TagsInput::make($customer->tags)
+            ->suggestions('wholesale', 'vip', 'press')
+            ->withoutNewTags()
+            ->emptyMessage('No such tag. Ask an admin to add it.'),
+        // #endregion forms/tags-input/empty-message
+    ]),
+    'forms/tags-input/related' => Form::make([
+        // #region forms/tags-input/related
+        TagsInput::related($product->input('tag_names'), new TagNames),
+        // #endregion forms/tags-input/related
+    ]),
+    'forms/tags-input/search-debounce' => Form::make([
+        // #region forms/tags-input/search-debounce
+        TagsInput::related($product->input('tag_names'), new TagNames)->searchDebounce(500),
+        // #endregion forms/tags-input/search-debounce
     ]),
     'forms/tags-input/default' => Form::make([
         // #region forms/tags-input/default

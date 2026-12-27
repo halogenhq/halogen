@@ -81,6 +81,7 @@
             case 'CheckboxList':
                 return { optionsUrl, recordKey };
             case 'IconPicker':
+            case 'TagsInput':
                 return { optionsUrl, path, recordKey };
             case 'RichEditor':
                 return {

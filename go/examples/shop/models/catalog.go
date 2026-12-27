@@ -199,6 +199,9 @@ type Product struct {
 	// rows hold: a checkbox list over a related value reads and writes them
 	// there, beside the Tags relationship.
 	TagSlugs []string `json:"tag_slugs,omitzero" db:"-"`
+	// TagNames are the names of the product's tags, which a tags input over a
+	// related value reads from the product_tag rows and writes there.
+	TagNames []string `json:"tag_names,omitzero" db:"-"`
 	// Certificates are the uploads that a product's form adds to its safety
 	// certificates, which a related value stores on a disk.
 	Certificates []string `json:"certificates,omitzero" db:"-"`

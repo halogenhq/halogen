@@ -109,7 +109,7 @@ async fn the_report_lists_each_plugin(app: Application) -> laravel::Result<()> {
                 "name": "TagsPlugin",
                 "version": <TagsPlugin as Plugin<User>>::VERSION,
                 "schema": 1,
-                "assetModules": [{ "module": "tags/halogen-tags.js", "renderer": null }],
+                "assetModules": [],
                 "configSection": "none",
             },
             {

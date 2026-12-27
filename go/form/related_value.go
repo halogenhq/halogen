@@ -11,6 +11,7 @@ import (
 	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/internal/files"
 	"halogenhq.dev/halogen/internal/messages"
+	"halogenhq.dev/halogen/internal/rows"
 	"halogenhq.dev/halogen/schema"
 )
 
@@ -225,9 +226,9 @@ type Change struct {
 // NewRelatedCustomField returns a field that the component registered as
 // component draws, over field, a pointer to a field of the probe that no
 // column holds, tagged db:"-", whose value value loads and saves in rows of
-// its own: the field of a plugin's media collection or type of tags.
+// its own: the field of a plugin's media collection.
 //
-//	form.NewRelatedCustomField[models.Meetup](&m.Topics, "SpatieTagsInput", topics)
+//	form.NewRelatedCustomField[models.Meetup](&m.Photos, "PhotoAlbum", photos)
 func NewRelatedCustomField[M, V any](field *V, component string, value RelatedValue[M, V]) *CustomField {
 	c := NewCustomField(field, component)
 	c.column = func(probe *bind.Probe) (bind.Field, error) { return probe.ResolveRelated(field) }
@@ -240,6 +241,18 @@ func NewRelatedCustomField[M, V any](field *V, component string, value RelatedVa
 	}
 
 	return c
+}
+
+// searchedBy returns what finds the options of a field over searcher, and what names those of the values that it holds.
+func searchedBy(searcher RelatedSearcher) (func(ctx context.Context, query bind.OptionsQuery) ([]schema.SelectOption, error), func(ctx context.Context, base rows.Rows, values []string) ([]schema.SelectOption, error)) {
+	find := func(ctx context.Context, query bind.OptionsQuery) ([]schema.SelectOption, error) {
+		return searcher.Search(ctx, query.Search)
+	}
+	name := func(ctx context.Context, _ rows.Rows, values []string) ([]schema.SelectOption, error) {
+		return searcher.Labels(ctx, values)
+	}
+
+	return find, name
 }
 
 // relatedOf erases a RelatedValue over the model M for the engine.

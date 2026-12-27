@@ -1,0 +1,3 @@
+kind: Added
+body: 'A tags input may keep its tags in a table of their own and search them as the user types: `TagsInput::related` in Rust and PHP, and `form.NewRelatedTagsInput` in Go.'
+time: 2026-12-27T23:52:20.000000+07:00
