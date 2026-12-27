@@ -46,10 +46,27 @@ it("titles a profile's fields beside the panel's own sections, two of which need
     ]);
 });
 
-it("leaves the password's form out of the profile on a panel without a password login", async () => {
+it("leaves the password's form and its link out of the profile on a panel without a password login", async () => {
     showPage('/admin/profile', { panel: { path: '/admin' } });
-    await render(() => part(Show, { ...profile, withoutPasswordLogin: true }));
-    expect(screen.getByRole('textbox', { name: 'Name' })).toBeTruthy();
+    const components = ['Account', 'About you'].map((heading) => ({
+        component: 'Section',
+        heading,
+        children: profile.page.form.components,
+    }));
+    const passwordless = {
+        ...profile,
+        page: { ...profile.page, slug: 'profile', form: { columns: {}, components } },
+        isProfile: true,
+        withoutPasswordLogin: true,
+        accountDeletion: { url: '/admin/profile' },
+    } as unknown as PagesShowProps;
+    await render(() => part(Show, passwordless));
+    const contents = await screen.findByRole('navigation', { name: 'Contents' });
+    expect([...contents.querySelectorAll('a')].map((link) => link.textContent)).toEqual([
+        'Account',
+        'About you',
+        'Delete account',
+    ]);
     expect(screen.queryByRole('group', { name: 'Update password' })).toBeNull();
 });
 

@@ -217,7 +217,7 @@ const headings = computed(() =>
     linkedHeadings([
         details.value,
         ...formHeadings.value,
-        t('auth.profile.password.title'),
+        !withoutPasswordLogin && t('auth.profile.password.title'),
         multiFactorAuthentication && t('auth.multi_factor.title'),
         hasAiAccess.value && aiAccess && t('ai.title'),
         accountDeletion && t('auth.account_deletion.title'),

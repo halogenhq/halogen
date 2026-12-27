@@ -216,7 +216,7 @@ export default function Show({
                         store={store}
                         details={details}
                         sections={[
-                            t('auth.profile.password.title'),
+                            !withoutPasswordLogin && t('auth.profile.password.title'),
                             multiFactorAuthentication && t('auth.multi_factor.title'),
                             hasAiAccess && aiAccess && t('ai.title'),
                             accountDeletion && t('auth.account_deletion.title'),
