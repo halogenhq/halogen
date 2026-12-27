@@ -4,7 +4,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [0.8.0] - 2026-12-27
 
-Upgrade to 0.8 in [PHP](https://halogenhq.dev/php/docs/0.x/prologue/upgrade/0-8), [Rust](https://halogenhq.dev/rust/docs/0.x/prologue/upgrade/0-8) and [Go](https://halogenhq.dev/go/docs/0.x/prologue/upgrade/0-8). It runs on Laravel 0.6 in Rust and Go, and on Laravel 13.47 or later in PHP.
+Upgrade to 0.8 in [PHP](https://halogenhq.dev/php/docs/0.x/prologue/upgrade/0-8), [Rust](https://halogenhq.dev/rust/docs/0.x/prologue/upgrade/0-8) and [Go](https://halogenhq.dev/go/docs/0.x/prologue/upgrade/0-8). It runs on Laravel 0.7 in Rust and Go, and on Laravel 13.47 or later in PHP.
 
 ### AI reads what you open
 
@@ -59,7 +59,7 @@ The form of a relation manager takes files, in a `FileUpload` or an editor's att
 - In Rust and Go, `make:halogen-dashboard` writes a dashboard and adds it to your panel. With `--home` it is the panel's first page.
 - `make:halogen-widget --model` may be repeated, as in `--model Order --model Customer`, to count each model side by side. A count is for the users who may list the records.
 - In Rust, `halogen::panel_url_for(&user)` returns the address of the first panel that lets the user in.
-- The activity log names the record that each entry is about, and the search finds that name. It stays readable after the record is deleted. The Activity page also hides logins until you ask for them. Run [one migration](https://halogenhq.dev/docs/prologue/upgrade/0-8#adding-the-title-to-the-activity-log) before you deploy.
+- The activity log names the record that each entry is about, and the search finds that name. It stays readable after the record is deleted. The Activity page also hides logins until you ask for them. Run [one migration](https://halogenhq.dev/rust/docs/0.x/prologue/upgrade/0-8#adding-the-title-to-the-activity-log) before you deploy.
 - An action that requires a password confirmation asks for it in a dialog over the page, with every way that the confirm page offers, and then runs once with what the user had typed, attached and selected. A new access token and the deletion of the account ask the same way. The confirm page answers JSON requests: its `GET` with its props, a right answer with `201`, and `GET confirm-password/status` says whether the user confirmed lately.
 - A table widget leaves out its search with `without_search`, `WithoutSearch` or `withoutSearch`.
 - While `APP_DEBUG` is on, the error page of a resource names the policy method to check.
@@ -87,13 +87,13 @@ The form of a relation manager takes files, in a `FileUpload` or an editor's att
 - In Rust, an `Action`, a `BulkAction` and a `BulkCollectionAction` name their model and user with `type Model` and `type User` instead of a resource, so `impl Action<OrderResource> for Ship` becomes `impl Action for Ship`. Any resource over the same model and user can add the action, and one whose definition changes nothing leaves `definition` out. A `FooterAction` has no `type Resource`. See the [0.8 upgrade guide](https://halogenhq.dev/rust/docs/0.x/prologue/upgrade/0-8).
 - In Rust, `scope` takes a function over the query alone, so a scope of your model fits as it is, as in `Tab::new("trending").scope(Post::trending)`. Tabs, lenses, query filters, relationship selects and filters, mentions and the modals of a relation manager have it beside `query_with`, which also passes the user. `TableWidget` and `CalendarWidget` have `scope` in place of `query_with`, and a named sort has `order_with`.
 - In Rust, `make:halogen-resource` and `make:halogen-relation-manager` always read the model and its table and fill in the fields, the columns and the filters, and the resource always comes with its test. The `--generate` option is gone from every command. `make:halogen-exporter` exports the columns of the table.
-- **Breaking:** In Rust and Go, a delete, a restore and a delete for good each leave one entry in the activity log, and not two. The entries of a reorder say "Reordered" and share a batch. Read about [the names of the events](https://halogenhq.dev/docs/prologue/upgrade/0-8#reading-the-activity-log).
+- **Breaking:** In Rust and Go, a delete, a restore and a delete for good each leave one entry in the activity log, and not two. The entries of a reorder say "Reordered" and share a batch. Read about [the names of the events](https://halogenhq.dev/rust/docs/0.x/prologue/upgrade/0-8#reading-the-activity-log).
 - **Breaking:** In PHP, a save of the edit page that leaves out a required field is refused with that field's error. The API, AI apps, an editable cell and a section that saves alone still take only the fields that change.
 - PHP: if a form, a table or an infolist gets a relation, a string or a column of the wrong kind, the panel's check names it and says what to write. A resource without a `$model` says so by its class.
 - The minor before the latest gets security fixes for 30 days after the latest came out.
 - PHP: a field takes Laravel's rules as one list, with `rules([...])` in place of `rule(...)`. `tagRules` takes a list too.
 - PHP: an action's `handle` names your own model and input, as in `handle(Order $order, ShipInput $input)`, and leaves out what it doesn't use. An action needs no `$model`. The panel's check names a `handle` that can't take what a run gives.
-- A relation manager shows your own actions and its export on the owner's View page, each under its own permission. The built-in actions that write stay on the Edit page. [Check your actions](https://halogenhq.dev/docs/prologue/upgrade/0-8#checking-the-actions-on-a-view-page) before you upgrade.
+- A relation manager shows your own actions and its export on the owner's View page, each under its own permission. The built-in actions that write stay on the Edit page. [Check your actions](https://halogenhq.dev/rust/docs/0.x/prologue/upgrade/0-8#checking-the-actions-on-a-view-page) before you upgrade.
 - PHP: with `APP_ENV=local`, `halogen:doctor --strict` fails while PHPStan can't check a resource's columns, and `--json` lists why in `analysis`.
 - PHP: the classes of the wire in `Halogen\Schema` are `@internal`, so a field's `TextInput` isn't mistaken for the builder in `Halogen\Form`. The enums, `Expr` and the values that you make, such as `NavigationBadge`, stay public.
 - A relative time, such as "3 days ago", becomes the day once it is more than 30 days away, such as "Nov 11", with the year when it isn't this one. Two comments of the same day read "last month" and "2 months ago".
@@ -141,7 +141,7 @@ The form of a relation manager takes files, in a `FileUpload` or an editor's att
 - A row of a list and its checkbox take their colours at once when you select them, without a fade
 - The official plugins, such as Tags, have Halogen's version and changelog, and their issues are in Halogen's repository. The release of a plugin after 0.3 has Halogen's number, so move both together. The names of the packages stay the same.
 - A search result, a cell's link to its related record, the owner's link on the media page and the record's link on the assistant's card open the page that the record's own list opens for the user: the Edit page, or the View page for a record that they may only view.
-- **Breaking:** A resource opens nothing to the assistant and to MCP clients until its `ai` says so. To keep a panel open, call `open_to_ai` in `resources_with` (`OpenToAI` in `ResourcesFunc` in Go, `openToAi` in `resourcesUsing` in PHP). See the [upgrade guide](docs/prologue/upgrade/0-8.md#opening-your-resources-to-ai).
+- **Breaking:** A resource opens nothing to the assistant and to MCP clients until its `ai` says so. To keep a panel open, call `open_to_ai` in `resources_with` (`OpenToAI` in `ResourcesFunc` in Go, `openToAi` in `resourcesUsing` in PHP). See the [upgrade guide](https://halogenhq.dev/rust/docs/0.x/prologue/upgrade/0-8#opening-your-resources-to-ai).
 - **Breaking:** A plugin's resource stays closed to AI until the application opens it, with all that the plugin's `ai` offers.
 - The pages of a resource that isn't open to AI share nothing with the assistant: no record, list, selection or form.
 - A list of the HTTP API answers with a `422` for a query parameter that it doesn't know. It ignored one before and could answer with more records than the script asked for.
@@ -213,7 +213,7 @@ The form of a relation manager takes files, in a `FileUpload` or an editor's att
 - In PHP, a save that is both out of date and invalid shows what the other person changed first, and the errors with the next save. In Go, a page with a version does so too.
 - A filter with a form shows its own words above a relation manager's table, such as "From $50". It showed its label alone.
 - In Rust and Go, a filter that searches related records finds them in a relation manager. In PHP, it finds them on the View page too, for a user who may not edit the record.
-- In Rust and Go, the activity log names a nested resource and a resource in a cluster by the whole slug, as in `orders/order-items`. Each has its own entries on the Activity page, and leaving one out of the log works for it alone. Read about [the old entries](https://halogenhq.dev/docs/prologue/upgrade/0-8#renaming-old-entries).
+- In Rust and Go, the activity log names a nested resource and a resource in a cluster by the whole slug, as in `orders/order-items`. Each has its own entries on the Activity page, and leaving one out of the log works for it alone. Read about [the old entries](https://halogenhq.dev/rust/docs/0.x/prologue/upgrade/0-8#renaming-old-entries).
 - In PHP, the ability that you give `createsTagsFor` is among the abilities of the panel, so a role can hold it.
 - When a form has one field for the create page and another for the edit page on the same column, each page searches the options, the table and the mentions of its own field.
 - The HTML of a rich text field is always well nested.
