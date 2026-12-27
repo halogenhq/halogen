@@ -178,7 +178,7 @@ function Shell({
             beforeHeading={
                 <>
                     {record && !title.includes(record.title) && (
-                        <p className="line-clamp-2 text-sm wrap-break-word text-muted-foreground sm:hidden">
+                        <p className="line-clamp-2 text-sm wrap-break-word text-muted-foreground sm:hidden print:block">
                             {record.title}
                         </p>
                     )}

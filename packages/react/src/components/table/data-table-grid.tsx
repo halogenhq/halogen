@@ -248,10 +248,11 @@ export function DataTableGrid({
                     // The button's margin takes back its padding and border, so its label lines up with the cells below, and
                     // the two stay within the cell's own padding, so that neighbours never overlap.
                     // An end-aligned label ends the button, its arrows before it, so it lines up with the values' end
-                    // whether the arrows show or not.
+                    // whether the arrows show or not. A tooltip's button after it ends the cell instead.
                     className={cn(
                         'px-1.5',
-                        column?.alignment === 'end' ? '-me-1.75 flex-row-reverse text-end' : '-ms-1.75 text-start',
+                        column?.alignment === 'end' ? 'flex-row-reverse text-end' : '-ms-1.75 text-start',
+                        column?.alignment === 'end' && !column.headerTooltip && '-me-1.75',
                         column?.wrapHeader && 'h-auto min-h-8 whitespace-normal',
                         direction && 'text-foreground',
                     )}
@@ -391,7 +392,11 @@ export function DataTableGrid({
             {bar && (
                 <div
                     ref={cover}
-                    className={cn('flex border-b px-3 has-[>:empty]:hidden', HEAD_SURFACE, headless ? 'h-10' : COVER)}
+                    className={cn(
+                        'flex border-b px-3 has-[>:empty]:hidden print:hidden',
+                        HEAD_SURFACE,
+                        headless ? 'h-10' : COVER,
+                    )}
                 >
                     <div ref={bar.ref} className="flex min-w-0 flex-1" />
                 </div>
@@ -605,7 +610,7 @@ function ScrollShadow({ side }: { side: 'start' | 'end' }) {
         <div
             aria-hidden
             className={cn(
-                'pointer-events-none absolute inset-y-0 z-4 w-3 opacity-0 transition-opacity duration-100',
+                'pointer-events-none absolute inset-y-0 z-4 w-3 opacity-0 transition-opacity duration-100 print:hidden',
                 side === 'start'
                     ? 'start-0 bg-linear-to-r from-black/10 rtl:bg-linear-to-l group-data-[scrolled-start]/table:opacity-100'
                     : 'end-0 bg-linear-to-l from-black/10 rtl:bg-linear-to-r group-data-[scrolled-end]/table:opacity-100',
