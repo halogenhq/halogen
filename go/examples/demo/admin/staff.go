@@ -138,9 +138,10 @@ func Staff(posts *Resource[models.Post]) *Resource[models.User] {
 				table.NewCountTextColumn(&u.Posts).Label("Posts").Numeric(0).Sortable(),
 				table.NewSumTextColumn(&u.Posts, func(p *models.Post) **int64 { return &p.Fee }).Label("Fees").Money("VND").
 					HeaderTooltip("What the magazine paid for their posts").
+					Sortable().
 					VisibleFor(policies.ViewFee),
 				table.NewAvgTextColumn(&u.Posts, func(p *models.Post) **int32 { return &p.ReadingTime }).Label("Average reading time").
-					WrapHeader().Numeric(1).Suffix(" min").Toggleable(),
+					WrapHeader().Numeric(1).Suffix(" min").Sortable().Toggleable(),
 			).
 				Filters(
 					table.NewTernaryFilter(&u.EmailVerifiedAt).Name("verified").Label("Email verified"),

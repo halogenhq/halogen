@@ -377,7 +377,7 @@ Cursor pagination and infinite scroll have [rules of their own](../tables/sortin
 | `by relevance` | Use numbered pages, since a full-text search sorts by the best match. |
 | `can't sort by a column that holds NULL` | Sort by a column that is never empty. |
 | `can't sort through a closure` | Use numbered pages with an order of your own. |
-| `can't sort by a count` | Don't make a count sortable. |
+| `can't sort by a total of related records` | Use numbered pages, or don't make the count or the sum sortable. |
 | `can't group by` … `holds NULL` | Group by a column that is never empty. |
 | `groups by their labels` | Remove the labels of the group. |
 | `search vector in a full-text search alone` | Choose `SearchMode::FullText`, or remove the search vector. |

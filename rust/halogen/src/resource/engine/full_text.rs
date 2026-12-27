@@ -5,7 +5,7 @@ use laravel::db::{
 use super::model::ModelFacts;
 use super::query::ModelQuery;
 use crate::model_database::quote_column;
-use crate::table::search::{fts_table, fts5_query, mysql_full_text, postgres_full_text_query};
+use crate::table::search::{Place, fts_table, fts5_query, mysql_full_text, postgres_full_text_query};
 use crate::table::{SearchMode, TableSpec};
 
 // The condition that the model's text `columns` hold every one of `terms` in their full-text index: `db::search` on
@@ -33,7 +33,9 @@ pub(crate) fn full_text_match(
             for term in mysql_full_text(terms).unindexed {
                 let contains = columns
                     .iter()
-                    .map(|name| model.text_matches(&model.qualified(name), &term, true, SearchMode::Contains))
+                    .map(|name| {
+                        model.text_matches(&model.qualified(name), &term, true, SearchMode::Contains, Place::Within)
+                    })
                     .collect::<laravel::Result<Vec<_>>>()?;
                 conditions.push(db::any(contains));
             }

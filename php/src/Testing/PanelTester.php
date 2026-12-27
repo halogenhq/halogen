@@ -154,7 +154,7 @@ final readonly class PanelTester
      */
     public function globalSearch(string $search): array
     {
-        /** @var list<array{label: string, resource?: string, provider?: string, results: list<array{title: string, url: string, details?: list<array{label: string, value: string}>, actions?: list<array{label: string, name: string, url: string, openUrlInNewTab?: bool}>}>}> $groups */
+        /** @var list<array{label: string, resource?: string, provider?: string, allResultsUrl?: string, results: list<array{title: string, url: string, details?: list<array{label: string, value: string}>, actions?: list<array{label: string, name: string, url: string, openUrlInNewTab?: bool}>}>}> $groups */
         $groups = $this->fetch('global-search?'.Arr::query(['search' => $search]))->assertOk()->json();
 
         return array_map(fn (array $group): GlobalSearchResultGroup => new GlobalSearchResultGroup(
@@ -165,6 +165,7 @@ final readonly class PanelTester
                 isset($result['actions']) ? array_map(fn (array $action): GlobalSearchResultAction => new GlobalSearchResultAction($action['label'], $action['name'], $action['url'], $action['openUrlInNewTab'] ?? Absent::Property), $result['actions']) : Absent::Property,
                 isset($result['details']) ? array_map(fn (array $detail): GlobalSearchResultDetail => new GlobalSearchResultDetail($detail['label'], $detail['value']), $result['details']) : Absent::Property,
             ), $group['results']),
+            $group['allResultsUrl'] ?? Absent::Property,
             $group['provider'] ?? Absent::Property,
             $group['resource'] ?? Absent::Property,
         ), $groups);

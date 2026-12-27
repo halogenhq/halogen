@@ -101,6 +101,12 @@ final class Tab
     }
 
     /** @internal */
+    public function keepsAll(): bool
+    {
+        return $this->filters === [] && $this->query === null;
+    }
+
+    /** @internal */
     public function toSchema(): TableTab
     {
         return new TableTab(

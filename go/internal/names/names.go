@@ -147,7 +147,7 @@ var reserved = []string{
 	"api", "logout", "auth", "email-change", "impersonation", "uploads", "verify-email", "password",
 	"confirm-password", "database-notifications", "multi-factor-authentication", "queued-runs",
 	"global-search", "mcp", "oauth", "access-tokens", "ai-clients", "locale", "lang",
-	"broadcasting", "user-menu", "tenant-menu", "csp-reports", "ready", "assistant", "screens",
+	"broadcasting", "user-menu", "tenant-menu", "csp-reports", "ready", "assistant", "screens", "saved-views",
 }
 
 // What a panel with tenants takes at its root beside them, where a tenant's slug would stand: the page that registers

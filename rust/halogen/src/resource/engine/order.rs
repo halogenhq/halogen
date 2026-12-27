@@ -351,17 +351,31 @@ impl<'m> Sort<'m> {
         )
     }
 
-    // What a sort by the column `name` orders by: a relationship's joined column, a count's subquery, or the model's
+    // What a sort by the column `name` orders by: a relationship's joined column, a total's subquery, or the model's
     // column.
     fn target(&self, name: &str, ordering: Option<Ordering>) -> Expr {
         if let Some((shown, _, column)) = self.model.related_column(name) {
             return self.collated(&format!("{}.{}", shown.key(), column.name()), name, ordering);
         }
         if let Some(shown) = self.model.table_column(name)
-            && matches!(shown.value, RelationValue::Count)
             && let Some(relation) = self.model.relation(shown.relation())
         {
-            return relation.count(self.trash.counted(relation.name()));
+            let counted = self.trash.counted(relation.name());
+            if matches!(shown.value, RelationValue::Count) {
+                return relation.count(counted);
+            }
+            if let Some(total) = shown.total(relation, counted) {
+                return match ordering.map(|ordering| (ordering.collation, ordering.driver)) {
+                    Some((collation, driver)) if shown.is_total_text() => match collation_name(driver, collation) {
+                        Some(collation) => {
+                            let collation = raw!(AssertSqlSafe(collation.to_owned()));
+                            db::expr(raw!("{total} collate {collation}"))
+                        }
+                        None => total,
+                    },
+                    _ => total,
+                };
+            }
         }
         if let Some(locale) = self.translation(name) {
             let text = json_text(self.driver, &self.model.qualified(name), locale);

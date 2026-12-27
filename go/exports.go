@@ -349,7 +349,7 @@ func (r *resource) exportListing(ctx context.Context, body exportRequest) (bind.
 		scoped = scoped.WhereNotIn(r.resolved.routeKey, body.Except)
 	}
 
-	return bind.List(ctx, scoped, list, query, r.resolved.keyColumn, r.aggregateQueries(ctx, list.Aggregates))
+	return bind.List(ctx, scoped, list, query, r.resolved.keyColumn, r.totals(ctx, list.Aggregates))
 }
 
 // A record that left the list since its key was read, as one deleted or out of the export's filters, is left out.
@@ -367,8 +367,8 @@ func (r *resource) exportRows(ctx context.Context, sheet bind.Sheet, body export
 		}
 		list := table.list
 		aggregates := slices.Concat(list.Aggregates, r.resolved.export.Aggregates)
-		filtered := r.aggregateQueries(ctx, aggregates)
-		matching := bind.WithAggregates(listing.Matching(), r.resolved.export.Aggregates, filtered)
+		totals := r.totals(ctx, aggregates)
+		matching := bind.WithAggregates(listing.Matching(), r.resolved.export.Aggregates, totals)
 		loaded := list.Relations()
 		for _, relation := range r.resolved.export.Relations {
 			if !slices.Contains(loaded, relation) {
@@ -385,7 +385,7 @@ func (r *resource) exportRows(ctx context.Context, sheet bind.Sheet, body export
 				yield(nil, err)
 				return
 			}
-			if err := r.loadAggregates(ctx, records, aggregates, filtered); err != nil {
+			if err := r.loadAggregates(ctx, records, aggregates, totals.Values); err != nil {
 				yield(nil, err)
 				return
 			}

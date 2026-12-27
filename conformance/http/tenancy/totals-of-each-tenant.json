@@ -1,6 +1,6 @@
 {
     "$schema": "../case.schema.json",
-    "description": "The magazines share the staff, and the list of one counts its own posts alone: the section editor and the admin write for both, and a sort by the count orders by what it shows.",
+    "description": "The magazines share the staff, and the list of one counts its own posts alone: the section editor and the admin write for both, and a sort by the count, the fees or the average reading time orders by what the column shows.",
     "persona": "admin",
     "steps": [
         {
@@ -40,6 +40,50 @@
                             { "id": 7, "posts_count": 0, "$etc": true },
                             { "id": 6, "posts_count": 0, "$etc": true },
                             { "id": 5, "posts_count": 0, "$etc": true }
+                        ],
+                        "$etc": true
+                    },
+                    "$etc": true
+                }
+            }
+        },
+        {
+            "request": { "method": "GET", "path": "/admin/anvil/staff", "query": { "sort": "-posts_sum_fee" } },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Index",
+                "props": {
+                    "records": {
+                        "data": [
+                            { "id": 7, "posts_sum_fee": 0, "$etc": true },
+                            { "id": 6, "posts_sum_fee": 0, "$etc": true },
+                            { "id": 5, "posts_sum_fee": 0, "$etc": true },
+                            { "id": 4, "posts_sum_fee": 0, "$etc": true },
+                            { "id": 3, "posts_sum_fee": 0, "$etc": true },
+                            { "id": 2, "posts_sum_fee": 0, "$etc": true },
+                            { "id": 1, "posts_sum_fee": 0, "$etc": true }
+                        ],
+                        "$etc": true
+                    },
+                    "$etc": true
+                }
+            }
+        },
+        {
+            "request": { "method": "GET", "path": "/admin/anvil/staff", "query": { "sort": "-posts_avg_reading_time" } },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Index",
+                "props": {
+                    "records": {
+                        "data": [
+                            { "id": 2, "posts_avg_reading_time": 6, "$etc": true },
+                            { "id": 1, "posts_avg_reading_time": 6, "$etc": true },
+                            { "id": 7, "posts_avg_reading_time": null, "$etc": true },
+                            { "id": 6, "posts_avg_reading_time": null, "$etc": true },
+                            { "id": 5, "posts_avg_reading_time": null, "$etc": true },
+                            { "id": 4, "posts_avg_reading_time": null, "$etc": true },
+                            { "id": 3, "posts_avg_reading_time": null, "$etc": true }
                         ],
                         "$etc": true
                     },

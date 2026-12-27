@@ -10,6 +10,7 @@ use Halogen\Tests\FinderTestCase;
 use Halogen\Tests\Fixtures\Admin\PlainRenderer;
 use Halogen\Tests\Fixtures\Finder\HelpCenter;
 use Halogen\Tests\Fixtures\Finder\PostResource;
+use Halogen\Tests\Fixtures\Models\User;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Exceptions;
 use Illuminate\Support\Facades\Session;
@@ -114,6 +115,44 @@ it('shows the last records, up to the limit', function () {
     }
     actingAs(user());
     expect(found('part'))->toBe(['Part four', 'Part three', 'Part two']);
+});
+
+it('ranks a whole match first, then a text that starts with the search, and folds both, where the resource asks for it', function () {
+    foreach (['Đa Nang', 'Da Nang on foot', 'Eating in Da Nang'] as $title) {
+        article(['title' => $title]);
+    }
+    actingAs(user());
+    expect(found('da nang'))->toBe(['Eating in Da Nang', 'Da Nang on foot', 'Đa Nang']);
+
+    PostResource::$ranksResults = true;
+    expect(found('da nang'))->toBe(['Đa Nang', 'Da Nang on foot', 'Eating in Da Nang'])
+        ->and(found('  "da nang" '))->toBe(['Đa Nang', 'Da Nang on foot', 'Eating in Da Nang'])
+        // No text holds the words in this order.
+        ->and(found('nang da'))->toBe(['Eating in Da Nang', 'Da Nang on foot', 'Đa Nang']);
+
+    article(['title' => 'By her', 'author_id' => user(email: 'nang@example.com', name: 'Da Nang')->id]);
+    article(['title' => 'Da Nang by night']);
+    expect(found('da nang'))->toBe(['By her', 'Đa Nang', 'Da Nang by night']);
+})->after(fn () => PostResource::$ranksResults = false);
+
+it('keeps the order that a query of the host asks for', function () {
+    [$byron, $ada, $zed] = array_map(fn (string $name): User => user(email: "{$name}@example.com", name: $name), ['Ada Byron', 'Ada', 'Zed Ada']);
+    actingAs(user('admin', 'reader@example.com', 'Reader'));
+
+    expect(found('ada'))->toBe(["user {$zed->id}", "user {$byron->id}", "user {$ada->id}"]);
+});
+
+it('leads to every match on a tab that keeps them all, where the list finds the same records', function () {
+    foreach (range(1, 11) as $at) {
+        user(email: "ada{$at}@example.com", name: "Ada Ng {$at}");
+    }
+    actingAs(user('admin', 'reader@example.com', 'Reader'));
+
+    expect(data_get(palette('ada'), '0.allResultsUrl'))->toBe('http://localhost/finder/people?search=ada&tab=all')
+        ->and(data_get(palette('ada ng 1'), '0'))->not->toHaveKey('allResultsUrl')
+        // The list looks for each word.
+        ->and(data_get(palette('ada ng'), '0.results'))->toHaveCount(10)
+        ->and(data_get(palette('ada ng'), '0'))->not->toHaveKey('allResultsUrl');
 });
 
 it('asks nothing of the database for an empty search, and cuts a long one', function () {

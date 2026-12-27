@@ -216,7 +216,7 @@ func (t *Table) groupTerms(d db.Dialect, group Group, descending bool) []orderTe
 }
 
 // A translatable column orders by its value in locale, the request's content locale, with the records without one apart.
-func (t *Table) sortTerms(d db.Dialect, level schema.SortLevel, locale string, filtered map[string]*db.Query) []orderTerm {
+func (t *Table) sortTerms(d db.Dialect, level schema.SortLevel, locale string, totals Totals) []orderTerm {
 	if named, ok := t.NamedSorts[level.Name]; ok {
 		return []orderTerm{{named: named.Order, descending: level.Descending}}
 	}
@@ -228,7 +228,10 @@ func (t *Table) sortTerms(d db.Dialect, level schema.SortLevel, locale string, f
 		return sqlTerms(d, text, o, level.Descending)
 	}
 	if relation, ok := t.Counts[level.Name]; ok {
-		return []orderTerm{{sub: filtered[level.Name], count: relation, descending: level.Descending}}
+		return []orderTerm{{sub: totals.Values[level.Name], count: relation, descending: level.Descending}}
+	}
+	if total, ok := t.total(level.Name); ok {
+		return t.totalTerms(d, total, totals.Related[level.Name], level.Descending)
 	}
 	if related, ok := t.Related[level.Name]; ok {
 		if t.Cursor {

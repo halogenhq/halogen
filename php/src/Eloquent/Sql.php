@@ -14,8 +14,7 @@ use Illuminate\Database\Grammar;
  */
 final readonly class Sql implements Expression
 {
-    /** @param bool $hasDirection Whether it orders one way whatever direction the builder writes after it. */
-    public function __construct(private string $sql, public bool $hasDirection = false) {}
+    public function __construct(private string $sql) {}
 
     public function getValue(Grammar $grammar): string
     {

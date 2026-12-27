@@ -50,7 +50,7 @@ use crate::{PanelId, PanelUser};
 // A fixed segment beats a resource's or a page's `/{slug}` for the methods that it takes, so a slug among them would
 // lose those pages to the panel's route. `assistant` and `screens` are the assistant's, whose routes come in a patch,
 // which can't take a slug that a resource may have.
-pub(crate) const PANEL_SEGMENTS: [&str; 26] = [
+pub(crate) const PANEL_SEGMENTS: [&str; 27] = [
     "api",
     "logout",
     "auth",
@@ -77,6 +77,7 @@ pub(crate) const PANEL_SEGMENTS: [&str; 26] = [
     "ready",
     "assistant",
     "screens",
+    "saved-views",
 ];
 
 // No page of a record may take one of them.
@@ -592,6 +593,11 @@ fn mount<U: PanelUser, I: PanelId>(route: &mut Router, panel: &Panel<U, I>) {
                         if has_activity_page {
                             route.get("/activity", activity::index::<U, I>);
                             route.get("/activity/filters/user_id/options", activity::actor_options::<U, I>);
+                        }
+                        if has_saved_views {
+                            route
+                                .get("/saved-views", saved_views::index::<U, I>)
+                                .without_middleware::<WriteSession>();
                         }
                         if has_global_search {
                             route

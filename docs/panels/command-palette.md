@@ -31,7 +31,8 @@ If a resource does, or if you add a [provider](#searching-somewhere-else), you m
 
 Type the name of a page or of its group in the sidebar, and press `Enter` to open it. The palette also offers:
 
-- **Records** that match, from each resource that allows global search.
+- **Records** that match, from each resource that allows global search. The closest match comes first. If there are more than the palette shows, a link opens [all of them in the list](../resources/global-search.md#opening-every-match-in-the-list).
+- **Saved views**, once the user types: the [views](../tables/tabs-and-saved-views.md#saved-views) that they saved, and those that the team shares. The palette finds a view by its name or by the name of its list, and opens the list as the view keeps it.
 - **Recent records**, the last five that the user opened in this panel and tenant. The browser remembers them, and choosing one opens it again. A panel [without a dashboard](../widgets/dashboards.md#the-page-you-get-without-a-dashboard) also lists them on its first page, if their resources are in the menu.
 - **Create**, for each resource where the user may create a record. This includes resources that aren't in the sidebar. A resource that [creates in a modal](../resources/listing-records.md#simple-resources) needs the user to be able to open its list too.
 - **The user menu**: your links and actions, light or dark, the language and logging out. The palette finds these once the user types, such as "dark" or "log out".

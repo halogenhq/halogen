@@ -367,17 +367,29 @@ impl TableSpec {
 }
 
 // Postgres, MySQL and MariaDB escape with `\` unless told otherwise.
-pub(crate) fn contains_pattern(term: &str) -> String {
+pub(crate) fn text_pattern(term: &str, place: Place) -> String {
     let mut pattern = String::with_capacity(term.len() + 2);
-    pattern.push('%');
+    if place == Place::Within {
+        pattern.push('%');
+    }
     for character in term.chars() {
         if matches!(character, '\\' | '%' | '_') {
             pattern.push('\\');
         }
         pattern.push(character);
     }
-    pattern.push('%');
+    if place != Place::Entirely {
+        pattern.push('%');
+    }
     pattern
+}
+
+// Where a text holds the term that it matches.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Place {
+    Within,
+    AtStart,
+    Entirely,
 }
 
 pub(crate) fn quote_identifier(column: &str, mark: char) -> String {
@@ -527,10 +539,11 @@ mod tests {
 
     #[test]
     fn a_pattern_contains_the_term_with_its_wildcards_escaped() {
-        assert_eq!(contains_pattern("phở"), "%phở%");
-        assert_eq!(contains_pattern("100%_off"), r"%100\%\_off%");
-        assert_eq!(contains_pattern(r"C:\docs"), r"%C:\\docs%");
-        assert_eq!(contains_pattern(""), "%%");
+        assert_eq!(text_pattern("phở", Place::Within), "%phở%");
+        assert_eq!(text_pattern("100%_off", Place::Within), r"%100\%\_off%");
+        assert_eq!(text_pattern(r"C:\docs", Place::AtStart), r"C:\\docs%");
+        assert_eq!(text_pattern("50%", Place::Entirely), r"50\%");
+        assert_eq!(text_pattern("", Place::Within), "%%");
     }
 
     #[test]

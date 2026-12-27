@@ -92,6 +92,10 @@ pub struct Panel {
     /// `navigationBadges`.
     #[serde(default, skip_serializing_if = "components::is_false")]
     pub has_navigation_badges: bool,
+    /// Whether the panel keeps views of its lists, which the command palette then asks
+    /// `GET {panel}/saved-views` for as it opens. Absent for a guest.
+    #[serde(default, skip_serializing_if = "components::is_false")]
+    pub has_saved_views: bool,
     /// The host's and the plugins' ES modules, which the renderer loads with the pages that need them.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub asset_modules: Vec<AssetModule>,

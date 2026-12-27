@@ -42,8 +42,8 @@ pub use resources::{
     OptionLabels, RecordAbilities, RecordAbility, RecordActionStates, RecordGroup, RecordKeyedProps, RecordModal,
     RecordNavigation, RecordPeek, RecordUrls, RecordVersions, RecordView, RelationManagerTab, RelationManagerTable,
     RelationManagerTables, ResourcesCreateProps, ResourcesEditProps, ResourcesIndexProps, ResourcesRelatedProps,
-    ResourcesViewProps, SavedView, SavedViewWrite, SavedViews, SortLevel, TableLayout, TableQuery, TableState,
-    TableSummaries,
+    ResourcesViewProps, SavedView, SavedViewLink, SavedViewWrite, SavedViews, SortLevel, TableLayout, TableQuery,
+    TableState, TableSummaries,
 };
 pub use screens::{ScreensIndexProps, ScreensShowProps};
 

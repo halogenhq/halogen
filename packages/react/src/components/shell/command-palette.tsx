@@ -1,10 +1,12 @@
 import {
+    openSavedView,
     recentRecords,
     recentRecordUrl,
     rememberedUrl,
     startsWords,
     trim,
     type NavigationItem,
+    type SavedViewLink,
     type Translator,
     isPanelUrl,
 } from '@halogenhq/core';
@@ -15,6 +17,7 @@ import { fuzzyScore } from '@ui-sdk/react/text-match';
 import {
     ArrowDownIcon,
     ArrowUpIcon,
+    BookmarkIcon,
     CornerDownLeftIcon,
     FileTextIcon,
     HistoryIcon,
@@ -47,6 +50,7 @@ import { useGlobalSearch, type GlobalSearchState } from '@/hooks/use-global-sear
 import { availableKeys, pageKeyBindings, useRegisteredKeyBindings } from '@/hooks/use-key-bindings';
 import { useListAnnouncement } from '@/hooks/use-list-announcement';
 import { cn } from '@/lib/cn';
+import { useJson } from '@/lib/http';
 import { useTranslator } from '@/lib/i18n';
 import { useAuth, usePanel } from '@/lib/panel-context';
 
@@ -137,11 +141,17 @@ export function CommandPalette({ open, onOpenChange, onShowShortcuts }: Props) {
     );
     const [isSearching, setSearching] = useState(false);
     const menus = useMenuCommands(isSearching, go);
+    const { data: views = [] } = useJson<SavedViewLink[]>(
+        isSearching && panel.hasSavedViews ? `${panel.path}/saved-views` : null,
+    );
     const creatable = panel.creatableResources ?? [];
-    // The records' commands, each result's and its actions', which the status leaves out of the other commands' count.
+    // The records' commands, each result's with its actions' and a group's link to the rest, which the status leaves out of
+    // the other commands' count.
     const recordCommands = search.groups.reduce(
         (count, group) =>
-            count + group.results.reduce((commands, result) => commands + 1 + (result.actions?.length ?? 0), 0),
+            count +
+            group.results.reduce((commands, result) => commands + 1 + (result.actions?.length ?? 0), 0) +
+            (group.allResultsUrl ? 1 : 0),
         0,
     );
 
@@ -224,6 +234,23 @@ export function CommandPalette({ open, onOpenChange, onShowShortcuts }: Props) {
                                 ]),
                             )}
                         </CommandGroup>
+                        {views.length > 0 && (
+                            <CommandGroup heading={t('command_palette.views')}>
+                                {views.map((view) => (
+                                    <CommandRow
+                                        key={view.id}
+                                        value={`view:${view.id}`}
+                                        label={view.name}
+                                        keywords={[view.listLabel]}
+                                        onSelect={() => select(() => openSavedView({ auth, panel }, view))}
+                                    >
+                                        <BookmarkIcon />
+                                        <Title>{view.name}</Title>
+                                        <Detail>{view.listLabel}</Detail>
+                                    </CommandRow>
+                                ))}
+                            </CommandGroup>
+                        )}
                         <GlobalSearchResults groups={search.groups} visit={visit} />
                         {(creatable.length > 0 || actions.length > 0) && (
                             <CommandGroup heading={t('command_palette.actions')}>

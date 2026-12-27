@@ -1,0 +1,57 @@
+{
+    "$schema": "../case.schema.json",
+    "description": "The readers called Anh come before those called Khanh, whose name only holds the search. Then those whose name starts with the search come before those called Phuc. Each sort of match keeps the highest IDs first.",
+    "persona": "admin",
+    "steps": [
+        {
+            "request": { "method": "GET", "path": "/admin/forge/global-search", "query": { "search": " ANH " } },
+            "response": {
+                "status": 200,
+                "json": [
+                    {
+                        "resource": "subscribers",
+                        "label": "Subscribers",
+                        "allResultsUrl": "http://localhost/admin/forge/subscribers?filter%5B%5D=&search=ANH",
+                        "results": [
+                            { "title": "anh.smith@example.net", "url": "http://localhost/admin/forge/subscribers/481/edit" },
+                            { "title": "anh.muller@example.net", "url": "http://localhost/admin/forge/subscribers/461/edit" },
+                            { "title": "anh.garcia@example.net", "url": "http://localhost/admin/forge/subscribers/441/edit" },
+                            { "title": "anh.silva@example.net", "url": "http://localhost/admin/forge/subscribers/421/edit" },
+                            { "title": "anh.kumar@example.net", "url": "http://localhost/admin/forge/subscribers/401/edit" },
+                            { "title": "anh.singh@example.net", "url": "http://localhost/admin/forge/subscribers/381/edit" },
+                            { "title": "anh.wong@example.net", "url": "http://localhost/admin/forge/subscribers/361/edit" },
+                            { "title": "anh.lim@example.net", "url": "http://localhost/admin/forge/subscribers/341/edit" },
+                            { "title": "anh.tan@example.net", "url": "http://localhost/admin/forge/subscribers/321/edit" },
+                            { "title": "anh.ly@example.net", "url": "http://localhost/admin/forge/subscribers/301/edit" }
+                        ]
+                    }
+                ]
+            }
+        },
+        {
+            "request": { "method": "GET", "path": "/admin/forge/global-search", "query": { "search": "hu" } },
+            "response": {
+                "status": 200,
+                "json": [
+                    {
+                        "resource": "subscribers",
+                        "label": "Subscribers",
+                        "allResultsUrl": "http://localhost/admin/forge/subscribers?filter%5B%5D=&search=hu",
+                        "results": [
+                            { "title": "huong.smith@example.net", "url": "http://localhost/admin/forge/subscribers/487/edit" },
+                            { "title": "huong.muller@example.net", "url": "http://localhost/admin/forge/subscribers/467/edit" },
+                            { "title": "huong.garcia@example.net", "url": "http://localhost/admin/forge/subscribers/447/edit" },
+                            { "title": "huong.silva@example.net", "url": "http://localhost/admin/forge/subscribers/427/edit" },
+                            { "title": "huong.kumar@example.net", "url": "http://localhost/admin/forge/subscribers/407/edit" },
+                            { "title": "huong.singh@example.net", "url": "http://localhost/admin/forge/subscribers/387/edit" },
+                            { "title": "huong.wong@example.net", "url": "http://localhost/admin/forge/subscribers/367/edit" },
+                            { "title": "huong.lim@example.net", "url": "http://localhost/admin/forge/subscribers/347/edit" },
+                            { "title": "huong.tan@example.net", "url": "http://localhost/admin/forge/subscribers/327/edit" },
+                            { "title": "huong.ly@example.net", "url": "http://localhost/admin/forge/subscribers/307/edit" }
+                        ]
+                    }
+                ]
+            }
+        }
+    ]
+}

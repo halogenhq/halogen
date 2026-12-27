@@ -284,6 +284,9 @@ type Panel struct {
 	// HasNavigationBadges is whether an item has a badge, which the page then asks for as the optional
 	// prop `navigationBadges`.
 	HasNavigationBadges *bool `json:"hasNavigationBadges,omitzero"`
+	// HasSavedViews is whether the panel keeps views of its lists, which the command palette then asks
+	// `GET {panel}/saved-views` for as it opens. Absent for a guest.
+	HasSavedViews *bool `json:"hasSavedViews,omitzero"`
 	// HomeLabel is what the sidebar, the command palette and a link back to the home dashboard call
 	// it, when it has a `title` or a `navigation_label` of its own. Absent for a guest, and for a
 	// dashboard named by the catalog's `pages.dashboard.title`.

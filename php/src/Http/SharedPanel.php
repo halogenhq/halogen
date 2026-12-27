@@ -129,6 +129,7 @@ final readonly class SharedPanel implements ProvidesInertiaProperties
             databaseNotifications: $isMember && $settings->isStored ? $settings->toSchema($this->panel->shell) : Absent::Property,
             globalSearch: $isMember ? $this->palette->toSchema() ?? Absent::Property : Absent::Property,
             hasNavigationBadges: $isMember && $this->navigation->hasBadges($user) ?: Absent::Property,
+            hasSavedViews: $isMember && $this->panel->savesViews ?: Absent::Property,
             notificationsPosition: $settings->toasts ?? Absent::Property,
             passwordConfirmationUrl: $isMember ? $this->confirmation->url() : Absent::Property,
             renderHooks: $this->hooks->shown($request, $isMember) ?: Absent::Property,

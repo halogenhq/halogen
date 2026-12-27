@@ -6158,6 +6158,11 @@ export interface GlobalSearchResultDetail {
  */
 export interface GlobalSearchResultGroup {
     /**
+     * The URL of the resource's list with the same search, on a tab and with filters that hide none of its records.
+     * Absent when `results` has every match, and for a list that searches other columns or in another way.
+     */
+    allResultsUrl?: string;
+    /**
      * The resource's navigation label, as its sidebar item names it, as "Blog Posts", or the
      * provider's label.
      */
@@ -6754,6 +6759,40 @@ export interface TableLayout {
      * The columns pinned at the start, in order.
      */
     pinned: string[];
+}
+/**
+ * A view that the command palette opens, of any list that the user may open.
+ * `GET {panel}/saved-views` answers them all: the user's own, then those that others share, each in
+ * name order. A list under one record, such as a relation manager's, has none here.
+ *
+ * This interface was referenced by `HalogenContractV1Query`'s JSON-Schema
+ * via the `definition` "SavedViewLink".
+ */
+export interface SavedViewLink {
+    /**
+     * The view's key, a ULID.
+     */
+    id: string;
+    /**
+     * Whether the view is the user's own.
+     */
+    isOwn: boolean;
+    /**
+     * What the menu calls the list.
+     */
+    listLabel: string;
+    /**
+     * The path of the list, without a query.
+     */
+    listUrl: string;
+    /**
+     * The view's name.
+     */
+    name: string;
+    /**
+     * What the view applies, through the table's whitelist as it stands.
+     */
+    state: TableState;
 }
 /**
  * The JSON body that saves a list's state as a view, `POST {resource}/saved-views`, which needs a `name`, or changes one of the user's views, `PATCH {resource}/saved-views/{id}`, which keeps what it leaves out. Sharing a view takes the policy's `share_views`.
@@ -16574,6 +16613,11 @@ export interface Panel {
      * `navigationBadges`.
      */
     hasNavigationBadges?: boolean;
+    /**
+     * Whether the panel keeps views of its lists, which the command palette then asks
+     * `GET {panel}/saved-views` for as it opens. Absent for a guest.
+     */
+    hasSavedViews?: boolean;
     /**
      * What the sidebar, the command palette and a link back to the home dashboard call it, when it has a
      * `title` or a `navigation_label` of its own. Absent for a guest, and for a dashboard named by the catalog's

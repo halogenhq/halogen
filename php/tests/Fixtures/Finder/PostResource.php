@@ -21,6 +21,8 @@ final class PostResource extends Resource
 {
     public static bool $hasPages = true;
 
+    public static bool $ranksResults = false;
+
     protected string $model = Post::class;
 
     public function hasEditPage(): bool
@@ -45,7 +47,7 @@ final class PostResource extends Resource
 
     public function globalSearch(Columns $post): GlobalSearch
     {
-        return GlobalSearch::make([$post->title, $post->author->name, $post->fee])
+        $search = GlobalSearch::make([$post->title, $post->author->name, $post->fee])
             ->limit(3)
             ->sort(1)
             ->queryUsing(fn (Builder $query): Builder => $query->with('author'))
@@ -60,6 +62,8 @@ final class PostResource extends Resource
                 UrlAction::make('Feature')->url('/finder/feature')->visibleFor('feature'),
                 UrlAction::make('Broken')->url('javascript:alert(1)'),
             ]);
+
+        return self::$ranksResults ? $search->rankResults() : $search;
     }
 
     public function form(Columns $post): Form

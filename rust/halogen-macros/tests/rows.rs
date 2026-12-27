@@ -275,25 +275,30 @@ fn relation_columns_are_named_after_their_relations_and_reach_the_list() {
 }
 
 #[halogen::resource(model = Article, policy = ArticlePolicy)]
-impl halogen::ResourceHooks for CursorCountResource {
+impl halogen::ResourceHooks for CursorTotalResource {
     fn form(form: Form<Article>) -> Form<Article> {
         form
     }
 
     fn table(table: Table<Article>) -> Table<Article> {
         table
-            .columns((TextColumn::count(Article::replies).sortable(),))
+            .columns((
+                TextColumn::count(Article::replies).sortable(),
+                TextColumn::sum(Article::replies, Reply::votes).sortable(),
+            ))
             .cursor_paginate()
     }
 }
 
 #[test]
-fn a_cursor_paginated_table_cant_sort_by_a_count() {
+fn a_cursor_paginated_table_cant_sort_by_a_total() {
     assert_eq!(
-        CursorCountResource::new().schema().problems(),
+        CursorTotalResource::new().schema().problems(),
         [
-            "CursorCountResource can't sort by `replies_count`: a cursor-paginated table can't sort by a count. Remove \
-          `sortable()` or `cursor_paginate()`"
+            "CursorTotalResource can't sort by `replies_count`: a cursor-paginated table can't sort by a total of \
+          related records. Remove `sortable()` or `cursor_paginate()`",
+            "CursorTotalResource can't sort by `replies_sum_votes`: a cursor-paginated table can't sort by a total of \
+          related records. Remove `sortable()` or `cursor_paginate()`"
         ]
     );
 }

@@ -68,6 +68,32 @@ final readonly class Aggregate
     }
 
     /**
+     * What it computes over the related records, which a query of them selects. Of no value, a sum is zero as in `read()`.
+     *
+     * @param  Builder<*>  $related
+     */
+    public function over(Builder $related): Sql
+    {
+        $column = $this->column();
+        $value = $column === null ? '*' : $related->getQuery()->getGrammar()->wrap($related->qualifyColumn($column->name()));
+
+        return new Sql($this->function === AggregateFunction::Sum ? "coalesce(sum({$value}), 0)" : "{$this->function->value}({$value})");
+    }
+
+    /** Whether a record may have none, as of an average of no records. */
+    public function isNullable(): bool
+    {
+        return in_array($this->function, [AggregateFunction::Avg, AggregateFunction::Max, AggregateFunction::Min], true);
+    }
+
+    public function isText(): bool
+    {
+        $column = $this->picked();
+
+        return $column !== null && TableColumns::isText($column->holder(), $column->name());
+    }
+
+    /**
      * The related column whose own value it is, as of a maximum. Null for one that the database works out.
      *
      * @return RelatedColumn<*, mixed>|null

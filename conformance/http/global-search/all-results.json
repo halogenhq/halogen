@@ -1,0 +1,89 @@
+{
+    "$schema": "../case.schema.json",
+    "description": "The address that the palette gives for the rest of the readers opens their list on every match, past its default filters. More posts hold the search than the palette shows, but their list also searches their content, so the palette gives no address for them.",
+    "persona": "admin",
+    "steps": [
+        {
+            "request": { "method": "GET", "path": "/admin/forge/subscribers", "query": { "filter[]": "", "search": ".nguyen@example.net" } },
+            "response": { "status": 200, "component": "Halogen/Resources/Index" }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/subscribers",
+                "query": { "filter[]": "", "search": ".nguyen@example.net" },
+                "inertia": true,
+                "partial": { "component": "Halogen/Resources/Index", "only": ["records"] }
+            },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Index",
+                "props": { "records": { "total": 20, "$etc": true }, "$etc": true }
+            }
+        },
+        {
+            "request": { "method": "GET", "path": "/admin/forge/global-search", "query": { "search": "\"The case for\"" } },
+            "response": {
+                "status": 200,
+                "json": [
+                    {
+                        "resource": "posts",
+                        "label": "Posts",
+                        "results": [
+                            {
+                                "title": "The case for open-source funding",
+                                "url": "http://localhost/admin/forge/posts/60/edit",
+                                "details": [{ "label": "Author", "value": "Linh Tran" }, { "label": "Category", "value": "Opinion" }]
+                            },
+                            {
+                                "title": "The case for query planning",
+                                "url": "http://localhost/admin/forge/posts/59/edit",
+                                "details": [{ "label": "Author", "value": "Minh Nguyen" }, { "label": "Category", "value": "Tutorials" }]
+                            },
+                            {
+                                "title": "The case for zero-downtime deploys",
+                                "url": "http://localhost/admin/forge/posts/58/edit",
+                                "details": [{ "label": "Author", "value": "Bao Le" }, { "label": "Category", "value": "Opinion" }]
+                            },
+                            {
+                                "title": "The case for property-based testing",
+                                "url": "http://localhost/admin/forge/posts/57/edit",
+                                "details": [{ "label": "Author", "value": "An Pham" }, { "label": "Category", "value": "Tutorials" }]
+                            },
+                            {
+                                "title": "The case for accessible forms",
+                                "url": "http://localhost/admin/forge/posts/56/edit",
+                                "details": [{ "label": "Author", "value": "Linh Tran" }, { "label": "Category", "value": "Tutorials" }]
+                            },
+                            {
+                                "title": "The case for supply-chain security",
+                                "url": "http://localhost/admin/forge/posts/55/edit",
+                                "details": [{ "label": "Author", "value": "Minh Nguyen" }, { "label": "Category", "value": "News" }]
+                            },
+                            {
+                                "title": "The case for WebAssembly components",
+                                "url": "http://localhost/admin/forge/posts/54/edit",
+                                "details": [{ "label": "Author", "value": "Bao Le" }, { "label": "Category", "value": "Tutorials" }]
+                            },
+                            {
+                                "title": "The case for TypeScript 6",
+                                "url": "http://localhost/admin/forge/posts/53/edit",
+                                "details": [{ "label": "Author", "value": "An Pham" }, { "label": "Category", "value": "News" }]
+                            },
+                            {
+                                "title": "The case for PostgreSQL 18",
+                                "url": "http://localhost/admin/forge/posts/52/edit",
+                                "details": [{ "label": "Author", "value": "Linh Tran" }, { "label": "Category", "value": "Tutorials" }]
+                            },
+                            {
+                                "title": "The case for React 19",
+                                "url": "http://localhost/admin/forge/posts/51/edit",
+                                "details": [{ "label": "Author", "value": "Minh Nguyen" }, { "label": "Category", "value": "Tutorials" }]
+                            }
+                        ]
+                    }
+                ]
+            }
+        }
+    ]
+}

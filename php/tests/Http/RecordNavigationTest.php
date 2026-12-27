@@ -29,6 +29,25 @@ function beside(Course $course, string $list, string $page = '/edit'): ?array
     ])->assertOk()->json('props.recordNavigation');
 }
 
+/** Each record of the list, opened from it, leads to the ones that the list shows beside it. */
+function expectEachBeside(string $list, int $total): void
+{
+    parse_str($list, $query);
+    $url = '/academy/forge/courses'.(isset($query['lens']) ? '/lenses/open-courses' : '')."?{$list}";
+    /** @var list<int> $ids */
+    $ids = data_get(wire(propsOf(get($url), 'ResourcesIndexProps')), 'records.data.*.id');
+
+    expect($ids)->toHaveCount($total);
+    foreach ($ids as $at => $id) {
+        expect(beside(Course::query()->findOrFail($id), $list))->toBe([
+            'next' => isset($ids[$at + 1]) ? (string) $ids[$at + 1] : null,
+            'position' => $at + 1,
+            'previous' => $at === 0 ? null : (string) $ids[$at - 1],
+            'total' => $total,
+        ]);
+    }
+}
+
 it('follows the order of the list, its ties, its case and its missing values', function (string $list) {
     $forge = academy('chief');
     foreach ([['b', 'x'], ['A', null], ['a', 'y'], ['B', 'X'], ['c', null], ['a', null]] as [$title, $cover]) {
@@ -37,21 +56,24 @@ it('follows the order of the list, its ties, its case and its missing values', f
             lesson($course, "lesson-{$number}");
         }
     }
-    parse_str($list, $query);
-    $url = '/academy/forge/courses'.(isset($query['lens']) ? '/lenses/open-courses' : '')."?{$list}";
-    /** @var list<int> $ids */
-    $ids = data_get(wire(propsOf(get($url), 'ResourcesIndexProps')), 'records.data.*.id');
-
-    expect($ids)->toHaveCount(6);
-    foreach ($ids as $at => $id) {
-        expect(beside(Course::query()->findOrFail($id), $list))->toBe([
-            'next' => isset($ids[$at + 1]) ? (string) $ids[$at + 1] : null,
-            'position' => $at + 1,
-            'previous' => $at === 0 ? null : (string) $ids[$at - 1],
-            'total' => 6,
-        ]);
-    }
+    expectEachBeside($list, 6);
 })->with(['', 'sort=title', 'sort=-title', 'sort=cover', 'sort=-cover', 'sort=cover,-title', 'lens=open-courses']);
+
+it('follows the order of a total, and of the courses without one', function (string $list) {
+    tableOfCourses(fn (Columns $course): Table => Table::make([
+        TextColumn::make($course->title),
+        TextColumn::sum($course->lessons->id)->sortable(),
+        TextColumn::avg($course->lessons->id)->sortable(),
+        TextColumn::max($course->lessons->slug)->sortable(),
+    ]));
+    $forge = academy('chief');
+    foreach (['Go' => ['b'], 'Rust' => [], 'C' => ['a', 'c'], 'Zig' => [], 'Ada' => ['C']] as $title => $slugs) {
+        $course = course($forge, $title);
+        array_map(fn (string $slug) => lesson($course, $slug), $slugs);
+    }
+
+    expectEachBeside($list, 5);
+})->with(['sort=lessons_sum_id', 'sort=-lessons_sum_id', 'sort=lessons_avg_id', 'sort=-lessons_avg_id', 'sort=lessons_max_slug', 'sort=-lessons_max_slug,lessons_avg_id']);
 
 it('keeps the place of a record that left the list', function () {
     $forge = academy('chief');

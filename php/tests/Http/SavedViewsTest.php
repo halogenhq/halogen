@@ -18,11 +18,13 @@ use Halogen\Table\TextColumn;
 use Halogen\Tests\Fixtures\Models\User;
 use Halogen\Tests\Fixtures\Workshop\RepairResource;
 use Halogen\Tests\WorkshopTestCase;
+use Illuminate\Support\Arr;
 use PHPUnit\Framework\AssertionFailedError;
 
 use function Pest\Laravel\actingAs;
 use function Pest\Laravel\deleteJson;
 use function Pest\Laravel\get;
+use function Pest\Laravel\getJson;
 use function Pest\Laravel\patchJson;
 use function Pest\Laravel\postJson;
 
@@ -141,6 +143,40 @@ it('keeps none for a table without them', function () {
 
     postJson('/workshop/repairs/saved-views', ['name' => 'A'])->assertNotFound();
     expect(bench())->toMatchArray(['savedViews' => null]);
+});
+
+it('answers the palette with the views of every list that the user opens', function () {
+    postJson('/workshop/repairs/saved-views', ['name' => 'Settled', 'query' => 'tab=paid'])->assertRedirect();
+    postJson('/workshop/repairs/saved-views', ['name' => 'Coded', 'query' => 'sort=code'])->assertRedirect();
+    $other = user('admin', 'admin@example.com')->id;
+    $coded = SavedView::query()->firstWhere('name', 'Coded') ?? throw new LogicException;
+    foreach ([['user_id' => $other, 'shared' => true, 'name' => 'Again'], ['user_id' => $other, 'name' => 'Hidden'], ['resource' => 'mechanics', 'shared' => true, 'name' => 'Mechanics'], ['resource' => 'gone', 'name' => 'Gone']] as $values) {
+        $coded->replicate()->fill($values)->save();
+    }
+
+    $links = getJson('/workshop/saved-views')->assertOk()->assertHeader('Cache-Control', 'no-store, private');
+    expect($links->json('*.name'))->toBe(['Coded', 'Mechanics', 'Settled', 'Again'])
+        ->and($links->json('0.state'))->toBe(['layout' => null, 'query' => ''])
+        ->and(Arr::except((array) $links->json('2'), 'id'))->toBe(['isOwn' => true, 'listLabel' => 'Repairs', 'listUrl' => '/workshop/repairs', 'name' => 'Settled', 'state' => ['layout' => null, 'query' => 'tab=paid']])
+        ->and($links->json('3.isOwn'))->toBeFalse()
+        ->and(data_get(bench('page=1'), 'panel.hasSavedViews'))->toBeTrue();
+
+    switchTo(user('writer', 'writer@example.com'));
+    expect(getJson('/workshop/saved-views')->json('*.name'))->toBe(['Again']);
+});
+
+it('leaves a view out of the palette whose list has become a page', function () {
+    postJson('/workshop/repairs/saved-views', ['name' => 'A'])->assertRedirect();
+    SavedView::query()->sole()->update(['resource' => 'overview']);
+
+    getJson('/workshop/saved-views')->assertExactJson([]);
+});
+
+it('leaves the views of a table without them out of the palette', function () {
+    postJson('/workshop/repairs/saved-views', ['name' => 'A'])->assertRedirect();
+    repairs(fn (Columns $repair): Table => Table::make([TextColumn::make($repair->title)])->withoutSavedViews());
+
+    getJson('/workshop/saved-views')->assertExactJson([]);
 });
 
 it('is saved, read, changed and deleted with the test kit', function () {

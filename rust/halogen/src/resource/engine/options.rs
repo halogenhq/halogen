@@ -16,6 +16,7 @@ use crate::macro_support::table_for;
 use crate::resource::{BoxFuture, Choices, RecordOptions, Resource};
 use crate::schema::{self, SelectOption};
 use crate::table::TableSpec;
+use crate::table::search::Place;
 
 /// The page of the records that a relationship offers the viewer, as `options` asks for it.
 pub fn record_options<'a>(
@@ -233,7 +234,15 @@ fn searched(engine: &dyn ResourceEngine, records: ModelQuery, options: &RecordOp
     let conditions = options
         .search_columns()
         .iter()
-        .map(|name| model.text_matches(&model.qualified(name), term, true, table.column_search_mode(name)))
+        .map(|name| {
+            model.text_matches(
+                &model.qualified(name),
+                term,
+                true,
+                table.column_search_mode(name),
+                Place::Within,
+            )
+        })
         .collect::<laravel::Result<Vec<_>>>()?;
     Ok(records.filter(db::any(conditions)))
 }

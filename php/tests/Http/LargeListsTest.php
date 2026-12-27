@@ -8,8 +8,11 @@ use Halogen\Eloquent\Columns;
 use Halogen\Http\ListSearch;
 use Halogen\Schema\SearchMode;
 use Halogen\Table\Board;
+use Halogen\Table\Column;
 use Halogen\Table\CustomSummary;
 use Halogen\Table\Group;
+use Halogen\Table\Nulls;
+use Halogen\Table\ProgressColumn;
 use Halogen\Table\Sort;
 use Halogen\Table\Sum;
 use Halogen\Table\Table;
@@ -101,6 +104,58 @@ it('reads the far pages of a list in the order of a count', function () {
         ->and($names('sort=-repairs_count&page=2'))->toBe(['M3', 'M2'])
         ->and($names('sort=-repairs_count&page=3'))->toBe(['M1'])
         ->and($names('sort=repairs_count&page=3'))->toBe(['M5']);
+});
+
+/**
+ * @param  Closure(Columns<Mechanic>): list<Column>  $columns
+ * @param  list<string>  $sorts
+ * @return array<string, list<string>>
+ */
+function mechanicsBy(Closure $columns, array $sorts): array
+{
+    mechanics(fn (Columns $mechanic): Table => Table::make([TextColumn::make($mechanic->name), ...$columns($mechanic)])->paginated([10]));
+
+    return array_combine($sorts, array_map(function (string $sort): array {
+        /** @var list<string> $names */
+        $names = data_get(wire(propsOf(get("/workshop/mechanics?sort={$sort}"), 'ResourcesIndexProps')), 'records.data.*.name');
+
+        return $names;
+    }, $sorts));
+}
+
+it('sorts a list by a total of related records', function () {
+    foreach (['Ann' => [[30, 'b'], [10, 'd']], 'Bob' => [[25, 'C']], 'Cyn' => [], 'Dee' => [[5, 'a'], [5, 'e'], [5, 'f']]] as $name => $repairs) {
+        $mechanic = mechanic($name);
+        foreach ($repairs as [$minutes, $title]) {
+            repair(['mechanic_id' => $mechanic->id, 'minutes' => $minutes, 'title' => $title]);
+        }
+    }
+
+    expect(mechanicsBy(fn (Columns $mechanic): array => [
+        TextColumn::sum($mechanic->repairs->minutes)->sortable(),
+        TextColumn::avg($mechanic->repairs->minutes)->sortable(),
+        TextColumn::min($mechanic->repairs->title)->sortable(),
+        ProgressColumn::sum($mechanic->repairs->position)->maxValue(100)->sortable(),
+    ], ['repairs_sum_minutes', '-repairs_sum_minutes', 'repairs_avg_minutes', '-repairs_avg_minutes', 'repairs_min_title', '-repairs_min_title']))->toBe([
+        'repairs_sum_minutes' => ['Cyn', 'Dee', 'Bob', 'Ann'],
+        '-repairs_sum_minutes' => ['Ann', 'Bob', 'Dee', 'Cyn'],
+        'repairs_avg_minutes' => ['Dee', 'Ann', 'Bob', 'Cyn'],
+        '-repairs_avg_minutes' => ['Bob', 'Ann', 'Dee', 'Cyn'],
+        'repairs_min_title' => ['Dee', 'Ann', 'Bob', 'Cyn'],
+        '-repairs_min_title' => ['Bob', 'Ann', 'Dee', 'Cyn'],
+    ])->and(mechanicsBy(fn (Columns $mechanic): array => [TextColumn::max($mechanic->repairs->minutes)->sortable()->sortNulls(Nulls::First)], ['repairs_max_minutes', '-repairs_max_minutes']))->toBe([
+        'repairs_max_minutes' => ['Cyn', 'Dee', 'Bob', 'Ann'],
+        '-repairs_max_minutes' => ['Cyn', 'Ann', 'Bob', 'Dee'],
+    ]);
+});
+
+it('opens a list in the order of a total', function () {
+    mechanics(fn (Columns $mechanic): Table => Table::make([TextColumn::make($mechanic->name), TextColumn::sum($mechanic->repairs->minutes)])->defaultSortBy([Sort::sum($mechanic->repairs->minutes)]));
+    foreach (['Ann' => 5, 'Bob' => 20] as $name => $minutes) {
+        repair(['mechanic_id' => mechanic($name)->id, 'minutes' => $minutes]);
+    }
+
+    expect(data_get(wire(propsOf(get('/workshop/mechanics'), 'ResourcesIndexProps')), 'records.data.*.name'))->toBe(['Bob', 'Ann']);
 });
 
 /** @param Columns<Mechanic> $mechanic */

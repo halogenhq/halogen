@@ -5,7 +5,7 @@ use laravel::model::Model;
 
 use crate::macro_support::pinned;
 use crate::table::SearchMode;
-use crate::table::search::{contains_pattern, quote_identifier};
+use crate::table::search::{Place, quote_identifier, text_pattern};
 
 /// Whether `value` is a NULL of its type.
 pub fn is_null(value: &Value<'_>) -> bool {
@@ -60,22 +60,23 @@ pub fn quote_column(driver: Driver, column: &str) -> String {
     quote_identifier(column, mark)
 }
 
-// The condition that the text `column`, as a query on `connection` names it, contains `term`: ignoring case and accents
-// when `folded`, so that "pho" finds "Phở", or else the exact text (D41). Each driver gets there its own way, and a `%`,
-// `_` or `\` of the term matches only itself. In `Trigram` mode, Postgres folds accents through `immutable_unaccent`,
-// which a trigram index of the column can hold.
+// The condition that the text `column`, as a query on `connection` names it, holds `term` at `place`: ignoring case and
+// accents when `folded`, so that "pho" finds "Phở", or else the exact text (D41). Each driver gets there its own way,
+// and a `%`, `_` or `\` of the term matches only itself. In `Trigram` mode, Postgres folds accents through
+// `immutable_unaccent`, which a trigram index of the column can hold.
 pub(crate) fn text_matches(
     connection: &Connection,
     column: &str,
     term: &str,
     folded: bool,
     mode: SearchMode,
+    place: Place,
 ) -> laravel::Result<Condition> {
     let text = SearchedText {
         sql: quote_column(connection.driver(), column),
         expr: col(column),
     };
-    text.matches(connection, term, folded, mode)
+    text.matches(connection, term, folded, mode, place)
 }
 
 // The condition that `column`, which holds text or JSON, has `word` anywhere, whatever its case.
@@ -102,7 +103,7 @@ pub(crate) fn translation_matches(
         expr: Expr::from(raw!(AssertSqlSafe(sql.clone()))),
         sql,
     };
-    text.matches(connection, term, folded, SearchMode::Contains)
+    text.matches(connection, term, folded, SearchMode::Contains, Place::Within)
 }
 
 /// The condition that `M`'s JSON column `passkeys` holds the passkey whose credential ID is `id`, in
@@ -174,10 +175,11 @@ impl SearchedText {
         term: &str,
         folded: bool,
         mode: SearchMode,
+        place: Place,
     ) -> laravel::Result<Condition> {
         let Self { sql, expr } = self;
         let collated = |collation: &str| Expr::from(raw!(AssertSqlSafe(format!("{sql} collate {collation}"))));
-        let pattern = contains_pattern(term);
+        let pattern = text_pattern(term, place);
         Ok(match (connection.driver(), folded) {
             (Driver::Postgres, true) if mode == SearchMode::Trigram => {
                 Expr::from(raw!(AssertSqlSafe(format!("immutable_unaccent({sql})"))))
@@ -189,12 +191,29 @@ impl SearchedText {
             (Driver::MySql, true) => collated("utf8mb4_0900_ai_ci").like(pattern),
             (Driver::MariaDb, true) => collated("utf8mb4_uca1400_ai_ci").like(pattern),
             // SQLite's `like` folds the case of ASCII letters only, until it folds Unicode (U23).
-            (Driver::Sqlite, true) => expr.contains(term),
+            (Driver::Sqlite, true) => match place {
+                Place::Within => expr.contains(term),
+                Place::AtStart => expr.starts_with(term),
+                Place::Entirely => {
+                    let term = connection.escape(term)?;
+                    raw!(AssertSqlSafe(format!(
+                        "cast({sql} as text) = {} collate nocase",
+                        term.as_str()
+                    )))
+                    .into()
+                }
+            },
             // SQLite's case-sensitive `like` is a `glob`, whose pattern can't hold a literal `%` or `_`,
             // so the term is a literal there, which the connection escapes.
             (Driver::Sqlite, false) => {
                 let term = connection.escape(term)?;
-                raw!(AssertSqlSafe(format!("instr({sql}, {}) > 0", term.as_str()))).into()
+                let term = term.as_str();
+                raw!(AssertSqlSafe(match place {
+                    Place::Within => format!("instr({sql}, {term}) > 0"),
+                    Place::AtStart => format!("instr({sql}, {term}) = 1"),
+                    Place::Entirely => format!("cast({sql} as text) = {term} collate binary"),
+                }))
+                .into()
             }
             (Driver::Postgres | Driver::MySql | Driver::MariaDb, false) => expr.like_case_sensitive(pattern),
         })

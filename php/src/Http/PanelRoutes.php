@@ -68,6 +68,7 @@ use Halogen\Http\Controllers\RelationManagerController;
 use Halogen\Http\Controllers\RelationPageController;
 use Halogen\Http\Controllers\ResourceController;
 use Halogen\Http\Controllers\SavedViewController;
+use Halogen\Http\Controllers\SavedViewLinkController;
 use Halogen\Http\Controllers\ScreenController;
 use Halogen\Http\Controllers\SelectTableController;
 use Halogen\Http\Controllers\SocialLoginController;
@@ -456,6 +457,9 @@ final readonly class PanelRoutes
         if (! $panel->globalSearch->isDisabled) {
             $router->get('global-search', GlobalSearchController::class)->name('global-search')
                 ->middleware(ThrottleRequests::with(GlobalSearchController::PER_MINUTE, prefix: "halogen.{$panel->id}.global-search"));
+        }
+        if ($panel->savesViews) {
+            $router->get('saved-views', SavedViewLinkController::class)->name('saved-views');
         }
         if ($panel->activityLog?->ability !== null) {
             $router->get('activity', ActivityController::class)->name('activity.index');

@@ -36,11 +36,12 @@ use laravel::model::Ordered;
 ///   database can't search;
 /// - [`Related`]: a column of the record that a relation relates, as in
 ///   [`relationship`](TextColumn::relationship);
-/// - [`Counted`]: how many records a relation relates, as in [`count`](TextColumn::count);
-/// - [`Aggregated`]: whether a relation relates any record, or the sum, average, largest or smallest
-///   value of a column of those it relates, as in [`exists`](TextColumn::exists),
+/// - [`Aggregated`]: how many records a relation relates, or the sum, average, largest or smallest
+///   value of a column of those it relates, as in [`count`](TextColumn::count),
 ///   [`sum`](TextColumn::sum), [`avg`](TextColumn::avg), [`max`](TextColumn::max) and
-///   [`min`](TextColumn::min), which the table can neither sort nor search;
+///   [`min`](TextColumn::min), which the table can sort but not search;
+/// - [`Existence`]: whether a relation relates any record, as in [`exists`](TextColumn::exists),
+///   which the table can neither sort nor search;
 /// - [`Joined`]: a column of the join row that links each record to a relation manager's owner, as
 ///   in [`join_row`](TextColumn::join_row), which the table can neither sort nor search.
 ///
@@ -52,7 +53,7 @@ use laravel::model::Ordered;
 ///     .sortable_by([User::last_name, User::first_name])
 /// TextColumn::relationship(Post::user, User::name).label("Author").sortable().searchable()
 /// TextColumn::count(Post::comments).sortable()
-/// TextColumn::sum(Post::comments, Comment::votes)
+/// TextColumn::sum(Post::comments, Comment::votes).sortable()
 /// TextColumn::max(Post::comments, Comment::created_at).date()
 /// TextColumn::join_row(Beat::since).date()
 /// ```
@@ -114,14 +115,15 @@ pub enum Loaded {}
 #[derive(Debug)]
 pub enum Related {}
 
-/// A [`TextColumn`] of the number of related records.
-#[derive(Debug)]
-pub enum Counted {}
-
-/// A [`TextColumn`] or an [`IconColumn`](crate::table::IconColumn) of whether there are related
-/// records, or a [`TextColumn`] of the sum, average, largest or smallest value of their column.
+/// A [`TextColumn`] of the number of related records, or of the sum, average, largest or smallest
+/// value of their column.
 #[derive(Debug)]
 pub enum Aggregated {}
+
+/// A [`TextColumn`] or an [`IconColumn`](crate::table::IconColumn) of whether there are related
+/// records.
+#[derive(Debug)]
+pub enum Existence {}
 
 /// A [`TextColumn`] or an [`IconColumn`](crate::table::IconColumn) of a column of the join row that
 /// links each record to a relation manager's owner.
@@ -475,7 +477,7 @@ impl<M, V> TextColumn<M, V, Related> {
     }
 }
 
-impl<M> TextColumn<M, i64, Counted> {
+impl<M> TextColumn<M, i64, Aggregated> {
     /// Shows how many records `relation` relates to each record, as in
     /// `TextColumn::count(Post::comments)`.
     pub fn count<R, Q>(_relation: R) -> Self
@@ -485,16 +487,9 @@ impl<M> TextColumn<M, i64, Counted> {
     {
         Self::of_relation::<R>(RelationValue::Count)
     }
-
-    /// Lets users sort the table by this column. A cursor-paginated table can't sort by a count,
-    /// which the panel checks at boot.
-    pub fn sortable(mut self) -> Self {
-        self.spec.column.set_sortable();
-        self
-    }
 }
 
-impl<M> TextColumn<M, bool, Aggregated> {
+impl<M> TextColumn<M, bool, Existence> {
     /// Shows whether `relation` relates any record to each record, as Yes or No in the viewer's
     /// language, as in `TextColumn::exists(Post::comments)`.
     /// [`IconColumn::exists`](crate::table::IconColumn::exists) shows it as a check or a cross.
@@ -508,6 +503,13 @@ impl<M> TextColumn<M, bool, Aggregated> {
 }
 
 impl<M, V> TextColumn<M, V, Aggregated> {
+    /// Lets users sort the table by this column. The records without a value come last. A
+    /// cursor-paginated table can't sort by it, which the panel checks at boot.
+    pub fn sortable(mut self) -> Self {
+        self.spec.column.set_sortable();
+        self
+    }
+
     /// Shows the sum of `column` over the records that `relation` relates to each record, as in
     /// `TextColumn::sum(Post::comments, Comment::votes)`, which is 0 when there are none.
     pub fn sum<R, Q, C>(_relation: R, column: C) -> Self

@@ -61,6 +61,7 @@ func matching(table *bind.Table, column bound, options columnOptions) error {
 		return fmt.Errorf("the %s column shows a column of a join row, which the list neither sorts nor searches by: leave it off", name)
 	case column.translatable:
 		columns = []string{name}
+	case shown.aggregate != nil && !options.exact && isText(shown.field.Type):
 	case shown.aggregate != nil || !isText(shown.field.Type):
 		return fmt.Errorf("the %s column holds %s, but %s text alone: leave it off", name, shown.field.Type, setter)
 	default:

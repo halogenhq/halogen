@@ -10,6 +10,7 @@ import (
 	"go.laravel.com/db"
 
 	"halogenhq.dev/halogen/internal/callsite"
+	"halogenhq.dev/halogen/internal/rows"
 )
 
 // ProbeOfNew returns the probe that NewProbe returns, over record, a pointer
@@ -126,6 +127,7 @@ func ColumnsBy[R any](fields func(record *R) []any) ([]string, error) {
 // host's function names, or the problem of that function.
 type RelatedColumns struct {
 	Model   reflect.Type
+	Rows    rows.Model
 	Names   []string
 	Problem error
 }
@@ -139,7 +141,7 @@ func RelatedBy[R, V any](field func(record *R) *V) RelatedColumns {
 func RelatedAllBy[R any](fields func(record *R) []any) RelatedColumns {
 	names, err := ColumnsBy(fields)
 
-	return RelatedColumns{Model: reflect.TypeFor[R](), Names: names, Problem: err}
+	return RelatedColumns{Model: reflect.TypeFor[R](), Rows: rows.ModelOf[R](), Names: names, Problem: err}
 }
 
 // Name returns the first column's name, or "" without one.

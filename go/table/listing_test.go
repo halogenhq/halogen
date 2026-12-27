@@ -106,8 +106,9 @@ type mark struct{}
 func TestRelationshipColumnsRefuseWhatTheListCantDo(t *testing.T) {
 	probe, n := bind.NewProbe[newsroom]()
 	for name, build := range map[string]*table.Table{
-		"a sorted sum":            table.New(table.NewSumTextColumn(&n.Stories, func(s *story) *int { return &s.Words }).Sortable()),
-		"a sorted maximum":        table.New(table.NewMaxTextColumn(&n.Stories, func(s *story) *int { return &s.Words }).Sortable()),
+		"a sorted existence":      table.New(table.NewExistsIconColumn(&n.Stories).Sortable()),
+		"a searched sum":          table.New(table.NewSumTextColumn(&n.Stories, func(s *story) *int { return &s.Words }).Searchable()),
+		"a total under cursors":   table.New(table.NewSumTextColumn(&n.Stories, func(s *story) *int { return &s.Words }).Sortable()).CursorPaginate(),
 		"a searched existence":    table.New(table.NewExistsIconColumn(&n.Stories).Searchable()),
 		"a missing column":        table.New(table.NewRelationshipTextColumn(&n.Stories, func(*story) *string { return new(string) })),
 		"an unsortable computed":  table.New(table.NewComputedTextColumn("shout", func(context.Context, *newsroom) any { return "" }).Sortable()),
@@ -121,6 +122,32 @@ func TestRelationshipColumnsRefuseWhatTheListCantDo(t *testing.T) {
 	if _, err := table.New(table.NewAvgTextColumn(&n.Stories, func(s *story) *string { return &s.Title })).BindTable(probe, ""); err == nil ||
 		!strings.Contains(err.Error(), "model:\"avg=stories.title\"") {
 		t.Errorf("an average with no field fails with %v", err)
+	}
+}
+
+type (
+	anthology struct {
+		ID         int64            `json:"id"`
+		Stories    []collectedStory `json:"stories,omitzero" model:"belongs_to_many,scope=Kept"`
+		StoriesSum *int64           `json:"stories_sum_words,omitzero" model:"sum=stories.words"`
+	}
+	collectedStory struct {
+		story
+
+		Join struct {
+			Position int `json:"position"`
+		} `json:"join" model:"join"`
+	}
+)
+
+func TestATotalThroughScopedJoinRowsShowsButDoesntSort(t *testing.T) {
+	probe, s := bind.NewProbe[anthology]()
+	words := func(s *collectedStory) *int { return &s.Words }
+	if _, err := table.New(table.NewSumTextColumn(&s.Stories, words)).BindTable(probe, ""); err != nil {
+		t.Errorf("the total fails with %v", err)
+	}
+	if _, err := table.New(table.NewSumTextColumn(&s.Stories, words).Sortable()).BindTable(probe, ""); err == nil || !strings.Contains(err.Error(), "leave Sortable off the stories_sum_words column") {
+		t.Errorf("the sorted total fails with %v", err)
 	}
 }
 

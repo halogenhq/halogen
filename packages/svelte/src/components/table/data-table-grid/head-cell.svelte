@@ -88,7 +88,12 @@
                  the button, its arrows before it, so it lines up with the values' end whether the arrows show or not. -->
         {#if !header.isPlaceholder && sorts}
             <Button
-                class={cn('px-1.5', isEnd ? '-me-1.75 flex-row-reverse' : '-ms-1.75', direction && 'text-foreground')}
+                class={cn(
+                    'px-1.5',
+                    isEnd ? '-me-1.75 flex-row-reverse text-end' : '-ms-1.75 text-start',
+                    column?.wrapHeader && 'h-auto min-h-8 whitespace-normal',
+                    direction && 'text-foreground',
+                )}
                 tabindex={tabIndex}
                 variant="ghost"
                 onclick={(event: MouseEvent) => header.column.getToggleSortingHandler()?.(event)}

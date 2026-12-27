@@ -708,6 +708,14 @@ describe('the table’s query', () => {
         );
         expect(within(title).getByRole('button').className.split(' ')).not.toContain('flex-row-reverse');
     });
+
+    it('wraps a long heading in the button that sorts by its column', () => {
+        const columns = [{ ...column('title', 'Title'), sortable: true, wrapHeader: true }];
+        const table = renderTable(undefined, { columns } as Partial<Resource['table']>);
+        const head = within(table).getByRole('columnheader', { name: 'Title' });
+        expect(within(head).getByRole('button').classList).toContain('whitespace-normal');
+        expect(within(head).getByRole('button').classList).not.toContain('whitespace-nowrap');
+    });
 });
 
 describe('pages and selection', () => {

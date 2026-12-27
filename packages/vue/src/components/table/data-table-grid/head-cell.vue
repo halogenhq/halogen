@@ -86,7 +86,14 @@ const tabIndex = computed(() => (bar?.shows() && isSelecting(rows.selected) ? -1
                 v-if="!header.isPlaceholder && sorts"
                 :tabindex="tabIndex"
                 variant="ghost"
-                :class="cn('px-1.5', isEnd ? '-me-1.75 flex-row-reverse' : '-ms-1.75', direction && 'text-foreground')"
+                :class="
+                    cn(
+                        'px-1.5',
+                        isEnd ? '-me-1.75 flex-row-reverse text-end' : '-ms-1.75 text-start',
+                        column?.wrapHeader && 'h-auto min-h-8 whitespace-normal',
+                        direction && 'text-foreground',
+                    )
+                "
                 @click="(event: MouseEvent) => header.column.getToggleSortingHandler()?.(event)"
             >
                 <FlexRender :header="header" />

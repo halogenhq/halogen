@@ -49,8 +49,8 @@ func (r *resource) lazyStates(req *web.Request, query schema.TableQuery, keys []
 		records = listing.Rows
 	} else {
 		query = table.sorted(query)
-		filtered := r.aggregateQueries(req, list.Aggregates)
-		listing, err := bind.List(req, r.listScope(req, query).WhereIn(r.resolved.routeKey, keys), list, query, r.resolved.keyColumn, filtered)
+		totals := r.totals(req, list.Aggregates)
+		listing, err := bind.List(req, r.listScope(req, query).WhereIn(r.resolved.routeKey, keys), list, query, r.resolved.keyColumn, totals)
 		if err != nil {
 			return nil, err
 		}
@@ -58,7 +58,7 @@ func (r *resource) lazyStates(req *web.Request, query schema.TableQuery, keys []
 		if err != nil {
 			return nil, err
 		}
-		if err := r.loadAggregates(req, found, list.Aggregates, filtered); err != nil {
+		if err := r.loadAggregates(req, found, list.Aggregates, totals.Values); err != nil {
 			return nil, err
 		}
 		if err := r.leaveOutRelatedTrash(req, found, list.Relations()); err != nil {

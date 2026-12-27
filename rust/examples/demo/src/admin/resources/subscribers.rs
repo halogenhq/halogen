@@ -80,7 +80,8 @@ pub fn confirmation_email(subscriber: &Subscriber) -> laravel::Result<Message> {
     navigation_group = Desk::Audience,
     navigation_sort = 1,
     record_title_attribute = Subscriber::email,
-    globally_searchable_attributes = [Subscriber::email, Subscriber::first_name, Subscriber::last_name]
+    globally_searchable_attributes = [Subscriber::email, Subscriber::first_name, Subscriber::last_name],
+    rank_global_search_results
 )]
 impl halogen::ResourceHooks for SubscriberResource {
     fn form(form: Form<Subscriber>) -> Form<Subscriber> {

@@ -8,8 +8,11 @@ use Closure;
 use Halogen\Action\BoundActions;
 use Halogen\Action\KeyBinding;
 use Halogen\Action\UrlAction;
+use Halogen\Eloquent\Column;
 use Halogen\Eloquent\Conditions;
+use Halogen\Eloquent\RelatedColumn;
 use Halogen\Http\ActionStates;
+use Halogen\Http\ListQuery;
 use Halogen\Http\ListSearch;
 use Halogen\Http\ListTable;
 use Halogen\Http\ListTables;
@@ -17,6 +20,7 @@ use Halogen\Http\RecordValues;
 use Halogen\Http\RelatedCells;
 use Halogen\Http\ResourceAccess;
 use Halogen\Http\SafeUrl;
+use Halogen\Http\SearchRanking;
 use Halogen\I18n\Words;
 use Halogen\PanelDefinition;
 use Halogen\PanelResources;
@@ -27,12 +31,15 @@ use Halogen\Schema\GlobalSearchResult;
 use Halogen\Schema\GlobalSearchResultAction;
 use Halogen\Schema\GlobalSearchResultDetail;
 use Halogen\Schema\GlobalSearchResultGroup;
+use Halogen\Schema\SearchMode;
 use Halogen\Support\RecordKey;
+use Halogen\Table\Tab;
 use Halogen\Tenancy\Subscription;
 use Halogen\Tenancy\TenantOwnership;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Contracts\Container\Container;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Log;
 use LogicException;
 use ReflectionMethod;
@@ -139,11 +146,16 @@ final readonly class Palette
     {
         $sources = [];
         foreach ($searched as [$resource, $declared]) {
-            $sources[$resource->slug()] = fn (): GlobalSearchResultGroup => new GlobalSearchResultGroup(
-                Words::text($resource->navigationLabel()),
-                array_values(array_filter(array_map(fn (Model $record): ?GlobalSearchResult => $this->result($resource, $declared, $record), $this->records($resource, $declared, $search)))),
-                resource: $resource->slug(),
-            );
+            $sources[$resource->slug()] = function () use ($resource, $declared, $search): GlobalSearchResultGroup {
+                $records = $this->matches($resource, $declared, $search, $declared->limit + 1);
+
+                return new GlobalSearchResultGroup(
+                    Words::text($resource->navigationLabel()),
+                    array_values(array_filter(array_map(fn (Model $record): ?GlobalSearchResult => $this->result($resource, $declared, $record), array_slice($records, 0, $declared->limit)))),
+                    (count($records) > $declared->limit ? $this->allResultsUrl($resource, $declared, $search) : null) ?? Absent::Property,
+                    resource: $resource->slug(),
+                );
+            };
         }
 
         return $sources;
@@ -185,12 +197,21 @@ final readonly class Palette
      */
     public function records(Resource $resource, GlobalSearch $declared, string $search): array
     {
+        return $this->matches($resource, $declared, $search, $declared->limit);
+    }
+
+    /**
+     * @param  \Halogen\Resource<Model>  $resource
+     * @return list<Model>
+     */
+    private function matches(Resource $resource, GlobalSearch $declared, string $search, int $limit): array
+    {
         if (! $this->access->allows($resource, 'viewAny')) {
             return [];
         }
         // That a search finds a record tells what the column holds.
         $columns = ListTable::inLanguages($this->tables->open($resource, $declared->columns), $resource);
-        $terms = $declared->splitsTerms ?? $this->panel->globalSearch->splitsTerms ? ListSearch::terms($search) : array_filter([trim(str_replace('"', '', $search))]);
+        $terms = $this->terms($declared, $search);
         if ($columns === [] || $terms === []) {
             return [];
         }
@@ -200,8 +221,58 @@ final readonly class Palette
             $query = $this->tenants->scope($resource, Conditions::grouped(($declared->query)($query, $search)));
         }
 
-        return array_values(ListSearch::within($resource, $query, $columns, $terms, ListSearch::inTrigrams($resource->resolveTable()))
-            ->orderByDesc($query->getModel()->getQualifiedKeyName())->limit($declared->limit)->get()->all());
+        $inTrigrams = ListSearch::inTrigrams($resource->resolveTable());
+        ListSearch::within($resource, $query, $columns, $terms, $inTrigrams);
+        if ($declared->ranksResults) {
+            SearchRanking::order($resource, $query, $columns, trim(str_replace('"', '', $search)), $inTrigrams);
+        }
+
+        return array_values($query->orderByDesc($query->getModel()->getQualifiedKeyName())->limit($limit)->get()->all());
+    }
+
+    /** @return list<string> */
+    private function terms(GlobalSearch $declared, string $search): array
+    {
+        return $declared->splitsTerms ?? $this->panel->globalSearch->splitsTerms
+            ? ListSearch::terms($search)
+            : array_filter([trim(str_replace('"', '', $search))], fn (string $term): bool => $term !== '');
+    }
+
+    /**
+     * The list with the same search, or null for one that would find other records.
+     *
+     * @param  \Halogen\Resource<Model>  $resource
+     */
+    private function allResultsUrl(Resource $resource, GlobalSearch $declared, string $search): ?string
+    {
+        if ($resource->parentResource() !== null) {
+            return null;
+        }
+        $table = $this->tables->of($resource);
+        $names = function (array $columns): array {
+            /** @var list<Column<Model, mixed>|RelatedColumn<*, mixed>> $columns */
+            $names = array_unique(array_map(fn (Column|RelatedColumn $column): string => $column instanceof RelatedColumn ? "{$column->relation()}.{$column->name()}" : $column->name(), $columns));
+            sort($names);
+
+            return $names;
+        };
+        if ($table->isSearchedUsing || $table->searchMode === SearchMode::Engine
+            || $names($table->searched) !== $names($this->tables->open($resource, $declared->columns))
+            || ListSearch::wordsOf($table->declared, $search) !== $this->terms($declared, $search)) {
+            return null;
+        }
+        $opened = ListQuery::read(Request::create('/'), $table);
+        $tab = $opened->tab === null || $opened->tab->keepsAll() ? null : array_find($table->tabs, fn (Tab $tab): bool => $tab->keepsAll());
+        if ($tab === null && $opened->tab?->keepsAll() === false) {
+            return null;
+        }
+        $query = array_filter([
+            'filter[]' => $opened->filters === [] && $opened->fields === [] ? null : '',
+            'search' => $search,
+            'tab' => $tab?->name,
+        ], is_string(...));
+
+        return $this->resources->url($resource, 'index', isAbsolute: true).'?'.http_build_query($query);
     }
 
     /** @param \Halogen\Resource<Model> $resource */

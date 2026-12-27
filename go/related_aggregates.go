@@ -13,23 +13,26 @@ import (
 	"halogenhq.dev/halogen/internal/rows"
 )
 
-// Only WithCountWhere accepts a constraint. Use the same subquery for a count's value and order.
-func (r *resource) aggregateQueries(ctx context.Context, aggregates []bind.Aggregate) map[string]*db.Query {
+// Only WithCountWhere accepts a constraint. Use the same rows for a total's value and order.
+func (r *resource) totals(ctx context.Context, aggregates []bind.Aggregate) bind.Totals {
 	panel, _ := ctx.Value(panelKey{}).(*panel)
-	if panel == nil || len(aggregates) == 0 {
-		return nil
-	}
-	filtered := map[string]*db.Query{}
+	totals := bind.Totals{Values: map[string]*db.Query{}, Related: map[string]*db.Query{}}
 	for _, a := range aggregates {
-		rel := a.Relation
-		related, ok := panel.resourceOf(modelOf(rel.Related))
-		if !ok || !related.hasSoftDeletes() && !r.countsTenants(related) {
-			continue
+		name := a.Field.Column
+		if panel != nil {
+			related, ok := panel.resourceOf(bind.RecordOf(a.Relation.Related))
+			if ok && (related.hasSoftDeletes() || r.countsTenants(related)) {
+				counted := r.countedRows(ctx, related, related.model.Scoped(related.model.Query(), a.Relation.Scope)).Select().Reorder()
+				totals.Values[name], totals.Related[name] = a.Of(db.From(ctx).Dialect(), counted), counted
+				continue
+			}
 		}
-		counted := r.countedRows(ctx, related, related.model.Scoped(related.model.Query(), rel.Scope))
-		filtered[a.Field.Column] = r.aggregateOf(ctx, a, counted.Select().Reorder(), related.resolved.keyColumn)
+		if rows := a.Rows(); rows != nil {
+			totals.Related[name] = rows
+		}
 	}
-	return filtered
+
+	return totals
 }
 
 // A record that several tenants reach may relate records of each of them. A tenant's own relates no other's.
@@ -52,34 +55,8 @@ func (r *resource) countedRows(ctx context.Context, related *resource, query row
 	return related.tenantScope(query, current.Key)
 }
 
-func (r *resource) aggregateOf(ctx context.Context, a bind.Aggregate, rows *db.Query, key string) *db.Query {
-	rel := a.Relation
-	q := db.TableSub(rows, "halogen_related")
-	local, remote := rel.LocalKey, "halogen_related."+rel.ForeignKey
-	switch rel.Kind {
-	case "belongs_to":
-		local, remote = rel.ForeignKey, "halogen_related."+rel.OwnerKey
-	case "belongs_to_many":
-		q = q.Join(rel.JoinTable, rel.JoinTable+"."+rel.RelatedColumn, "=", "halogen_related."+key)
-		local, remote = r.resolved.keyColumn, rel.JoinTable+"."+rel.ParentColumn
-	}
-	q = q.WhereColumn(remote, "=", bind.TableOf(r.model.Type())+"."+local)
-	switch a.Fn {
-	case "sum":
-		q = q.SelectRaw("coalesce(sum(" + db.From(ctx).Dialect().Quote("halogen_related."+a.Column) + "), 0)")
-	case "avg", "max", "min":
-		q = q.SelectRaw(a.Fn + "(" + db.From(ctx).Dialect().Quote("halogen_related."+a.Column) + ")")
-	case "exists":
-		q = q.SelectRaw("count(*) > 0")
-	case "count":
-		q = q.SelectRaw("count(*)")
-	}
-
-	return q
-}
-
-func (r *resource) scopedRows(ctx context.Context, scope string) (*db.Query, string) {
-	return r.model.Scoped(r.scoped(ctx), scope).Select().Reorder(), r.resolved.keyColumn
+func (r *resource) scopedRows(ctx context.Context, scope string) *db.Query {
+	return r.model.Scoped(r.scoped(ctx), scope).Select().Reorder()
 }
 
 // A user whom the related resource doesn't let list its records sees no aggregate of them.
@@ -94,7 +71,7 @@ func (r *resource) entryAggregates(ctx context.Context, records []any, aggregate
 		var related *resource
 		ok := false
 		if panel != nil {
-			related, ok = panel.resourceOf(modelOf(a.Relation.Related))
+			related, ok = panel.resourceOf(bind.RecordOf(a.Relation.Related))
 		}
 		if !ok {
 			whole = append(whole, a)
@@ -105,8 +82,7 @@ func (r *resource) entryAggregates(ctx context.Context, records []any, aggregate
 			return err
 		}
 		if allowed {
-			rows, key := related.scopedRows(ctx, a.Relation.Scope)
-			filtered[a.Field.Column] = r.aggregateOf(ctx, a, rows, key)
+			filtered[a.Field.Column] = a.Of(db.From(ctx).Dialect(), related.scopedRows(ctx, a.Relation.Scope))
 		}
 	}
 	if err := r.loadAggregates(ctx, records, aggregates, filtered); err != nil {
@@ -124,7 +100,7 @@ func (r *resource) entryAggregates(ctx context.Context, records []any, aggregate
 		}
 		keys[i], byKey[fmt.Sprint(key)] = key, record
 	}
-	loaded, err := bind.WithAggregates(r.model.Query().WhereIn(r.resolved.keyColumn, keys), whole, nil).Get(ctx)
+	loaded, err := bind.WithAggregates(r.model.Query().WhereIn(r.resolved.keyColumn, keys), whole, bind.Totals{}).Get(ctx)
 	if err != nil {
 		return err
 	}
