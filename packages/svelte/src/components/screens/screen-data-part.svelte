@@ -5,7 +5,7 @@
 </script>
 
 <script lang="ts">
-    import { trim, type ScreenPartView } from '@halogenhq/core';
+    import { recordTitle, trim, type ScreenPartView } from '@halogenhq/core';
     import type { ListParams } from '@halogenhq/core/table';
     import { Button } from '@/components/patterns/button';
     import Suspense from '@/components/suspense.svelte';
@@ -20,7 +20,7 @@
     let { part, index, place }: { part: ScreenPartView; index: number; place: 'page' | 'answer' } = $props();
 
     const t = useTranslator();
-    const heading = $derived(place === 'page' ? 'h2' : 'h5');
+    const headingAs = $derived(place === 'page' ? 'h2' : 'h5');
     let params = $state.raw<ListParams>();
     let withData = $state(false);
     const read = usePartData(
@@ -29,6 +29,9 @@
     );
     const { data, loading, failed } = $derived(read.current);
     const chart = $derived(data?.type === 'chart' ? data.chart : undefined);
+    // A record's title stands where the program gives the part no heading, and under the one that it gives.
+    const title = $derived(data?.type === 'record' ? recordTitle(data.record.resource, data.record.record) : undefined);
+    const heading = $derived(part.heading || title);
 </script>
 
 {#snippet placeholder()}
@@ -79,14 +82,19 @@
         {#if data}
             {@render body()}
         {:else if failed}
-            <StatsCard heading={part.heading} headingAs={heading}><div class="p-4">{@render body()}</div></StatsCard>
+            <StatsCard heading={part.heading} {headingAs}><div class="p-4">{@render body()}</div></StatsCard>
         {:else}
-            <StatsLoading heading={part.heading} headingAs={heading} />
+            <StatsLoading heading={part.heading} {headingAs} />
         {/if}
     </section>
 {:else}
-    <section class="h-full" aria-label={part.heading}>
-        <WidgetFrame heading={part.heading} headingAs={heading} tools={chart ? chartTools : undefined}>
+    <section class="h-full" aria-label={heading}>
+        <WidgetFrame
+            {heading}
+            {headingAs}
+            description={title !== heading ? title : undefined}
+            tools={chart ? chartTools : undefined}
+        >
             {@render body()}
         </WidgetFrame>
     </section>

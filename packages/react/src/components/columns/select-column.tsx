@@ -1,14 +1,8 @@
-import {
-    cellState,
-    chartColor,
-    type Color,
-    type ResourceRecord,
-    type SelectColumn,
-    type SelectOption,
-} from '@halogenhq/core';
+import { cellState, type Color, type SelectColumn, type SelectOption } from '@halogenhq/core';
 import { SelectTrigger } from '@ui-sdk/react/select';
 import { ChevronDownIcon } from 'lucide-react';
 import { useId, useState, type Ref } from 'react';
+import { ReadOnlyChoice, Swatch, useSwatch } from '@/components/columns/choice';
 import { CellControl, useCellWrite } from '@/components/columns/cell-write';
 import type { ColumnCellProps } from '@/components/columns/column-cell';
 import { useRelatedSearch } from '@/components/fields/select-relationship';
@@ -132,16 +126,6 @@ function OptionsCell({ column, value, record, write }: ColumnCellProps<SelectCol
     );
 }
 
-// A cell that the user can't change reads as its choice, not as a select that does nothing.
-function ReadOnlyChoice({ label, swatch }: { label: string; swatch: Color | undefined }) {
-    return (
-        <span className="flex min-w-0 items-center gap-1.5">
-            <Swatch color={swatch} />
-            <span className="truncate">{label}</span>
-        </span>
-    );
-}
-
 // Loads the options as it opens, and searches them on the server. The chosen record shows by the label that its row
 // carries.
 function RelationshipCell({
@@ -253,25 +237,6 @@ function RelationshipCell({
                 </ComboboxContent>
             </Combobox>
         </CellControl>
-    );
-}
-
-// A choice that the user makes shows before the server colors it, so a swatch leaves with the value that it came with.
-function useSwatch(record: ResourceRecord, name: string, chosen: string) {
-    const state = cellState(record, name);
-    const [served, setServed] = useState({ state, chosen });
-    if (state !== served.state) setServed({ state, chosen });
-    return chosen === served.chosen ? state?.color : undefined;
-}
-
-function Swatch({ color }: { color: Color | undefined }) {
-    if (!color) return null;
-    return (
-        <span
-            aria-hidden="true"
-            className="size-2 shrink-0 rounded-[2px]"
-            style={{ background: chartColor(color, 0) }}
-        />
     );
 }
 

@@ -25,6 +25,8 @@ final class ScreenSchema
 {
     private const array DEFINITIONS = ['ScreenPart', 'ScreenTable', 'ScreenPartWidth', 'ScreenStats', 'ScreenStat', 'ScreenAggregate', 'ScreenChart', 'ScreenChartType', 'ScreenInterval', 'ScreenRecord', 'ScreenWidget', 'ScreenText'];
 
+    private const array CARD = ['table', 'stats', 'record'];
+
     /** @var JsonSchema|null */
     private static ?array $schema = null;
 
@@ -86,6 +88,53 @@ final class ScreenSchema
                 ...($widgets === [] ? [] : ['widget' => self::widget($widgets)]),
             ]), 12),
         ]);
+    }
+
+    /**
+     * What an AI client's card takes of a screen: some tables, figures and records.
+     *
+     * @param  list<string>  $slugs
+     * @return JsonSchema
+     */
+    public static function ofCard(int $parts, int $rows, array $slugs): array
+    {
+        $input = self::input([]);
+        $listed = Fields::of(Fields::of($input['properties'])->map('parts'));
+        $part = Fields::of($listed->map('items'));
+        $resource = ['type' => 'string', 'enum' => $slugs];
+        $figures = Fields::of($part->map('properties'))->map('stats');
+        $figure = Fields::of(Fields::of($figures)->map('items'));
+
+        return [...$input, 'properties' => [...Fields::of($input)->map('properties'), 'parts' => [...$listed->values, 'maxItems' => $parts, 'items' => [...$part->values, 'properties' => [
+            ...array_diff_key($part->map('properties'), array_flip(['width', 'chart', 'aggregate', 'column', 'date', 'interval', 'last', 'by', 'text'])),
+            'type' => ['enum' => self::CARD],
+            'resource' => $resource,
+            'per_page' => ['type' => 'integer', 'minimum' => 1, 'maximum' => $rows],
+            'stats' => [...$figures, 'items' => [...$figure->values, 'properties' => [...$figure->map('properties'), 'resource' => $resource]]],
+        ]]]]];
+    }
+
+    /**
+     * @param  array<mixed>  $screen
+     * @return list<Fault>
+     */
+    public static function faultsOfCard(array $screen, int $parts, int $rows): array
+    {
+        $faults = self::faults($screen);
+        $sent = Fields::of($screen)->each('parts');
+        if (count($sent) > $parts) {
+            $faults[] = new Fault('parts', "A card has at most {$parts} parts.");
+        }
+        foreach ($sent as $at => $part) {
+            if (! in_array($part->text('type'), self::CARD, true)) {
+                $faults[] = new Fault("parts[{$at}].type", 'A part of a card is a table, stats or a record.');
+            }
+            if ($part->number('per_page') > $rows) {
+                $faults[] = new Fault("parts[{$at}].per_page", "A card has at most {$rows} records.");
+            }
+        }
+
+        return $faults;
     }
 
     /**

@@ -7,6 +7,8 @@ namespace Halogen\Mcp;
 use Halogen\Ai\Tools\Proposal;
 use Halogen\Ai\Tools\ToolError;
 use Halogen\Http\Catalog;
+use Halogen\Mcp\Middleware\KeepScreens;
+use Illuminate\Http\Request;
 use Laravel\Mcp\Enums\MetaKey;
 use Laravel\Mcp\Transport\JsonRpcRequest;
 
@@ -22,14 +24,33 @@ final readonly class ClientCapabilities
 
     public static function of(JsonRpcRequest $request): self
     {
-        $declared = $request->meta()[MetaKey::CLIENT_CAPABILITIES->value] ?? [];
+        $declared = $request->method === 'initialize' ? $request->get('capabilities') : $request->meta()[MetaKey::CLIENT_CAPABILITIES->value] ?? [];
 
         return new self($request->isLegacy(), is_array($declared) ? $declared : []);
     }
 
     public function followsTasks(): bool
     {
-        return ! $this->isLegacy && isset($this->declared['extensions']) && is_array($this->declared['extensions']) && isset($this->declared['extensions'][McpServer::TASKS]);
+        return ! $this->isLegacy && $this->extension(McpServer::TASKS) !== null;
+    }
+
+    /** Whether the client draws an HTML document of the server's in its chat. */
+    public function drawsScreens(Request $http): bool
+    {
+        if ($this->isLegacy && KeepScreens::kept($http)) {
+            return true;
+        }
+        $types = $this->extension(McpServer::UI)['mimeTypes'] ?? null;
+
+        return is_array($types) && in_array(ScreenDocument::TYPE, $types, true);
+    }
+
+    /** @return array<mixed>|null What the client declares of the extension, or null where it doesn't. */
+    private function extension(string $name): ?array
+    {
+        $extensions = $this->declared['extensions'] ?? null;
+
+        return is_array($extensions) && isset($extensions[$name]) ? (array) $extensions[$name] : null;
     }
 
     /**

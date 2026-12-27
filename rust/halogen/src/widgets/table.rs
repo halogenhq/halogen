@@ -380,7 +380,7 @@ fn summaries_of(page: Option<ColumnSummaries>, all: Option<ColumnSummaries>) -> 
 
 // On a page that isn't the resource's, a row leads to the list that opens a simple resource's modal, and nowhere under a
 // parent that the row doesn't name.
-fn urls_outside_the_list<U: PanelUser>(
+pub(crate) fn urls_outside_the_list<U: PanelUser>(
     resource: &dyn Resource<U>,
     can: &BTreeMap<String, Abilities>,
     mut urls: BTreeMap<String, Option<String>>,

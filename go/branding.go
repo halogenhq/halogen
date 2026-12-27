@@ -327,6 +327,18 @@ func (c *Colors) set(token, color string) *Colors {
 	return c
 }
 
+// registered are the colors beside the six.
+func (c *Colors) registered() *Colors {
+	kept := &Colors{}
+	for i, name := range c.names {
+		if strings.HasPrefix(name, "custom-") {
+			kept.names, kept.palettes = append(kept.names, name), append(kept.palettes, c.palettes[i])
+		}
+	}
+
+	return kept
+}
+
 func (c *Colors) declarations(dark bool) []string {
 	var tokens []string
 	for i, name := range c.names {
@@ -343,17 +355,24 @@ var fontFallbacks = [3][2]string{
 }
 
 func (l *panelLook) css() string {
-	var root, dark []string
+	var root []string
 	for i, font := range l.fonts {
 		if font != nil {
 			root = append(root, fmt.Sprintf("--font-%s:\"%s\", %s", fontFallbacks[i][0], font.family, fontFallbacks[i][1]))
 		}
 	}
+
+	return styleSheet(root, l.colors)
+}
+
+// styleSheet is root, the declarations of both modes, with those of colors.
+func styleSheet(root []string, colors *Colors) string {
+	var dark []string
 	var tones string
-	if l.colors != nil {
-		root = append(root, l.colors.declarations(false)...)
-		dark = l.colors.declarations(true)
-		for _, name := range l.colors.names {
+	if colors != nil {
+		root = append(root, colors.declarations(false)...)
+		dark = colors.declarations(true)
+		for _, name := range colors.names {
 			registered, ok := strings.CutPrefix(name, "custom-")
 			if !ok {
 				continue

@@ -118,9 +118,21 @@ final class Look
     /** The colors and the fonts, which hold nothing that `Colors` and `Font` didn't check. */
     public function css(): string
     {
-        [$light, $dark] = $this->colors()->declarations();
-        $root = [...array_map(fn (string $kind, Font $font): string => "--font-{$kind}:\"{$font->family}\", ".self::FALLBACKS[$kind], array_keys($this->fonts), $this->fonts), ...$light];
-        $tones = array_map(fn (string $name): string => ".custom-color-{$name}{".implode(';', array_map(fn (string $shade): string => "--tone{$shade}:var(--custom-{$name}{$shade})", ['', '-foreground', '-text'])).'}', $this->colors()->registered());
+        return self::sheet($this->colors(), array_map(fn (string $kind, Font $font): string => "--font-{$kind}:\"{$font->family}\", ".self::FALLBACKS[$kind], array_keys($this->fonts), $this->fonts));
+    }
+
+    /** The colors of the panel's own names alone, for a page that takes the rest of its look from elsewhere. */
+    public function registeredCss(): string
+    {
+        return self::sheet($this->colors()->onlyRegistered(), []);
+    }
+
+    /** @param list<string> $fonts */
+    private static function sheet(Colors $colors, array $fonts): string
+    {
+        [$light, $dark] = $colors->declarations();
+        $root = [...$fonts, ...$light];
+        $tones = array_map(fn (string $name): string => ".custom-color-{$name}{".implode(';', array_map(fn (string $shade): string => "--tone{$shade}:var(--custom-{$name}{$shade})", ['', '-foreground', '-text'])).'}', $colors->registered());
 
         return ($root === [] ? '' : ':root{'.implode(';', $root).'}').($dark === [] ? '' : '.dark{'.implode(';', $dark).'}').implode($tones);
     }

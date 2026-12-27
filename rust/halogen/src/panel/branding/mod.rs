@@ -407,6 +407,16 @@ impl Branding {
         Html::raw(head)
     }
 
+    /// The rules of the colors that the panel registers beside the six, for a document that has the six's own.
+    pub(crate) fn registered_css(&self) -> Option<String> {
+        let palettes = self.colors.palettes.iter();
+        let registered = palettes.filter(|(color, _)| matches!(color, Color::Custom(_)));
+        Colors {
+            palettes: registered.cloned().collect(),
+        }
+        .rules(Vec::new())
+    }
+
     fn css(&self) -> Option<String> {
         self.colors.rules(self.fonts.declarations())
     }

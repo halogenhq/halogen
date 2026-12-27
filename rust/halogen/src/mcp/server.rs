@@ -1,11 +1,14 @@
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, PoisonError};
 
 use laravel::context::Context;
 use rmcp::handler::server::common::reject_cursor;
 use rmcp::model::{
-    CacheScope, CallToolRequestParams, CallToolResponse, CallToolResult, CancelTaskParams, ContentBlock, GetTaskParams,
-    GetTaskResult, Icon, Implementation, ListToolsResult, PaginatedRequestParams, ServerCapabilities, ServerConfig,
-    ToolAnnotations,
+    CacheScope, CallToolRequestParams, CallToolResponse, CallToolResult, CancelTaskParams, ClientCapabilities,
+    ContentBlock, DiscoverResult, GetTaskParams, GetTaskResult, Icon, Implementation, InitializeRequestParams,
+    InitializeResult, JsonObject, ListResourcesResult, ListToolsResult, PaginatedRequestParams,
+    ReadResourceRequestParams, ReadResourceResponse, ReadResourceResult, ResourcesCapability, ServerCapabilities,
+    ServerConfig, ToolAnnotations,
 };
 use rmcp::service::RequestContext;
 use rmcp::{ErrorData, RoleServer, ServerHandler};
@@ -14,6 +17,7 @@ use tracing::Instrument;
 
 use super::confirmation::Confirmation;
 use super::context::Round;
+use super::screens::{self, ScreenDocument};
 use super::tasks;
 use crate::PanelUser;
 use crate::ai::admission::{self, Limits};
@@ -21,6 +25,7 @@ use crate::ai::tools::{Answer, Definition, Refusal, Reply, ToolError, Toolbox};
 use crate::ai::{AiCaller, ResourceScope, Tool};
 use crate::events::{AuthorizationDenied, Origin, dispatch_security};
 use crate::panel::AnyPanel;
+use crate::screens::show::NAME as SHOW_SCREEN;
 
 pub(super) struct Caller<U> {
     pub(super) ai: AiCaller<U>,
@@ -34,10 +39,13 @@ pub(super) struct McpServer<U> {
     panel: Arc<AnyPanel<U>>,
     caller: Caller<U>,
     step_up: Mutex<Option<ResourceScope>>,
+    // Whether the client said at `initialize` that it draws documents, which its session's ID says since.
+    is_drawing: bool,
+    starts_drawing: AtomicBool,
 }
 
 impl<U: PanelUser> McpServer<U> {
-    pub(super) fn new(panel: Arc<AnyPanel<U>>, caller: Caller<U>) -> Self {
+    pub(super) fn new(panel: Arc<AnyPanel<U>>, caller: Caller<U>, is_drawing: bool) -> Self {
         let brand = panel.brand();
         let mut implementation = Implementation::new("halogen", env!("CARGO_PKG_VERSION"))
             .with_title(brand)
@@ -58,6 +66,54 @@ impl<U: PanelUser> McpServer<U> {
             panel,
             caller,
             step_up: Mutex::new(None),
+            is_drawing,
+            starts_drawing: AtomicBool::new(false),
+        }
+    }
+
+    pub(super) fn starts_drawing(&self) -> bool {
+        self.starts_drawing.load(Ordering::Relaxed)
+    }
+
+    // A client older than MCP 2026-07-28 says what it can do as it connects alone.
+    fn draws(&self, context: &RequestContext<RoleServer>) -> bool {
+        let connects = context
+            .protocol_version()
+            .is_none_or(|version| version.has_initialize());
+        screens::is_shown(&self.panel)
+            && (connects && self.is_drawing || draws_documents(context.client_capabilities().as_ref()))
+    }
+
+    async fn admitted(&self, writes: bool) -> Result<Option<CallToolResult>, ErrorData> {
+        let mcp = self.panel.mcp_settings();
+        let limits = Limits {
+            calls: mcp.rate_limit,
+            writes: mcp.write_rate_limit,
+        };
+        let admitted = admission::admit(&self.panel, &self.caller.ai, writes, limits, "halogen.mcp")
+            .await
+            .map_err(internal)?;
+        let Err(too_many) = admitted else {
+            return Ok(None);
+        };
+        let seconds = u64::try_from(too_many.retry_after().as_millis().div_ceil(1000))
+            .unwrap_or(u64::MAX)
+            .max(1);
+        let error = ToolError::new(
+            "rate_limited",
+            format!("Too many calls: try again in {seconds} seconds."),
+        )
+        .with("retryAfter", seconds.into());
+        Ok(Some(failed(error)))
+    }
+
+    async fn show_screen(&self, arguments: JsonObject) -> Result<CallToolResponse, ErrorData> {
+        if let Some(refused) = self.admitted(false).await? {
+            return Ok(refused.into());
+        }
+        match screens::call(&self.toolbox(), arguments).await {
+            Ok(result) => Ok(result.into()),
+            Err(refusal) => self.refused(refusal).await,
         }
     }
 
@@ -87,35 +143,25 @@ impl<U: PanelUser> McpServer<U> {
         mut request: CallToolRequestParams,
         context: RequestContext<RoleServer>,
     ) -> Result<CallToolResponse, ErrorData> {
-        let mcp = self.panel.mcp_settings();
-        let limits = Limits {
-            calls: mcp.rate_limit,
-            writes: mcp.write_rate_limit,
-        };
-        let admitted = admission::admit(&self.panel, &self.caller.ai, tool.writes(), limits, "halogen.mcp")
-            .await
-            .map_err(internal)?;
-        if let Err(too_many) = admitted {
-            let seconds = u64::try_from(too_many.retry_after().as_millis().div_ceil(1000))
-                .unwrap_or(u64::MAX)
-                .max(1);
-            let error = ToolError::new(
-                "rate_limited",
-                format!("Too many calls: try again in {seconds} seconds."),
-            )
-            .with("retryAfter", seconds.into());
-            return Ok(failed(error).into());
+        if let Some(refused) = self.admitted(tool.writes()).await? {
+            return Ok(refused.into());
         }
         let round = Round::new(tool, &mut request, &context);
         match self.reply(tool, request.arguments.unwrap_or_default(), &round).await {
             Ok(response) => Ok(response),
-            Err(Refusal::Tool(error)) => {
+            Err(refusal) => self.refused(refusal).await,
+        }
+    }
+
+    async fn refused(&self, refusal: Refusal) -> Result<CallToolResponse, ErrorData> {
+        match refusal {
+            Refusal::Tool(error) => {
                 if error.code == "forbidden" {
                     self.denied().await;
                 }
                 Ok(failed(error).into())
             }
-            Err(Refusal::StepUp(scope)) => {
+            Refusal::StepUp(scope) => {
                 let error = ToolError::new(
                     "insufficient_scope",
                     format!("The credential lacks the scope `{scope}`: ask the user to grant it."),
@@ -123,7 +169,7 @@ impl<U: PanelUser> McpServer<U> {
                 *self.step_up.lock().unwrap_or_else(PoisonError::into_inner) = Some(scope);
                 Ok(failed(error).into())
             }
-            Err(Refusal::Internal(error)) => Err(internal(error)),
+            Refusal::Internal(error) => Err(internal(error)),
         }
     }
 
@@ -167,6 +213,28 @@ pub(super) fn answered(answer: &Answer) -> CallToolResult {
     let mut result = CallToolResult::structured(answer.value.clone());
     result.content = vec![ContentBlock::text(untrusted(&answer.about, &answer.value))];
     result
+}
+
+fn draws_documents(capabilities: Option<&ClientCapabilities>) -> bool {
+    capabilities
+        .and_then(|capabilities| {
+            capabilities
+                .extensions
+                .as_ref()?
+                .get(screens::EXTENSION)?
+                .get("mimeTypes")
+        })
+        .and_then(Value::as_array)
+        .is_some_and(|types| types.iter().any(|kind| kind == screens::DOCUMENT_TYPE))
+}
+
+// What the server has for a client that draws documents, which it tells to such a client alone.
+fn offer_documents(capabilities: &mut ServerCapabilities) {
+    capabilities.resources = Some(ResourcesCapability::default());
+    capabilities
+        .extensions
+        .get_or_insert_default()
+        .insert(screens::EXTENSION.to_owned(), JsonObject::new());
 }
 
 fn failed(error: ToolError) -> CallToolResult {
@@ -216,20 +284,86 @@ impl<U: PanelUser> ServerHandler for McpServer<U> {
         self.info.clone()
     }
 
+    async fn initialize(
+        &self,
+        request: InitializeRequestParams,
+        context: RequestContext<RoleServer>,
+    ) -> Result<InitializeResult, ErrorData> {
+        context.peer.set_peer_info(request.clone());
+        let mut result = self.negotiate_initialize(&request)?;
+        if screens::is_shown(&self.panel) && draws_documents(Some(&request.capabilities)) {
+            self.starts_drawing.store(true, Ordering::Relaxed);
+            offer_documents(&mut result.capabilities);
+        }
+        Ok(result)
+    }
+
+    async fn discover(&self, context: RequestContext<RoleServer>) -> Result<DiscoverResult, ErrorData> {
+        let mut info = self.get_info();
+        if self.draws(&context) {
+            offer_documents(&mut info.capabilities);
+        }
+        let versions = self.supported_protocol_versions().into_owned();
+        Ok(DiscoverResult::from_server_info(versions, info))
+    }
+
+    async fn list_resources(
+        &self,
+        request: Option<PaginatedRequestParams>,
+        context: RequestContext<RoleServer>,
+    ) -> Result<ListResourcesResult, ErrorData> {
+        self.scoped(async {
+            reject_cursor(request.as_ref())?;
+            let document = if self.draws(&context) {
+                ScreenDocument::current(&self.panel).map_err(internal)?
+            } else {
+                None
+            };
+            let documents = document.iter().map(|document| document.listed()).collect();
+            Ok(ListResourcesResult::with_all_items(documents)
+                .with_ttl_ms(0)
+                .with_cache_scope(CacheScope::Private))
+        })
+        .await
+    }
+
+    async fn read_resource(
+        &self,
+        request: ReadResourceRequestParams,
+        context: RequestContext<RoleServer>,
+    ) -> Result<ReadResourceResponse, ErrorData> {
+        self.scoped(async {
+            let document = if self.draws(&context) {
+                ScreenDocument::at(&self.panel, &request.uri).map_err(internal)?
+            } else {
+                None
+            };
+            let document = document.ok_or_else(|| ErrorData::invalid_params("Resource not found", None))?;
+            Ok(ReadResourceResult::new(vec![document.contents(request.uri)])
+                .with_ttl_ms(0)
+                .with_cache_scope(CacheScope::Private)
+                .into())
+        })
+        .await
+    }
+
     // A tool's listing differs by user and credential, so no client or proxy reuses one.
     async fn list_tools(
         &self,
         request: Option<PaginatedRequestParams>,
-        _context: RequestContext<RoleServer>,
+        context: RequestContext<RoleServer>,
     ) -> Result<ListToolsResult, ErrorData> {
         self.scoped(async {
             reject_cursor(request.as_ref())?;
-            let definitions = self.toolbox().definitions().await.map_err(internal)?;
-            Ok(
-                ListToolsResult::with_all_items(definitions.into_iter().map(listed).collect())
-                    .with_ttl_ms(0)
-                    .with_cache_scope(CacheScope::Private),
-            )
+            let toolbox = self.toolbox();
+            let definitions = toolbox.definitions().await.map_err(internal)?;
+            let mut tools: Vec<_> = definitions.into_iter().map(listed).collect();
+            if self.draws(&context) {
+                tools.extend(screens::tool(&toolbox).await.map_err(internal)?);
+            }
+            Ok(ListToolsResult::with_all_items(tools)
+                .with_ttl_ms(0)
+                .with_cache_scope(CacheScope::Private))
         })
         .await
     }
@@ -240,6 +374,11 @@ impl<U: PanelUser> ServerHandler for McpServer<U> {
         context: RequestContext<RoleServer>,
     ) -> Result<CallToolResponse, ErrorData> {
         self.scoped(async {
+            if request.name == SHOW_SCREEN && self.draws(&context) {
+                let span = tracing::info_span!("halogen.mcp", halogen.tool = SHOW_SCREEN, halogen.resource = "");
+                let arguments = request.arguments.unwrap_or_default();
+                return self.show_screen(arguments).instrument(span).await;
+            }
             let Some(tool) = Tool::named(&request.name) else {
                 return Err(ErrorData::invalid_params(
                     format!("Unknown tool: {}", request.name),

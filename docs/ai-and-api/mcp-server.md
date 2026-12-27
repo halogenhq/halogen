@@ -55,6 +55,46 @@ An app that runs on the internet can't use `localhost`. It needs an address that
 
 In a [panel with tenants](../users/tenancy.md), use the address of a tenant, such as `/admin/north-shop/mcp`. A user who doesn't belong to that tenant gets a `404`. The address without a tenant, `/admin/mcp`, answers with a `403`.
 
+## Showing records as a card [#cards]
+
+Some apps can draw a card in the chat. Ask such an app which orders are late, and it may show them as a table that looks like your panel's, instead of writing them out. There is nothing to turn on: the server offers these apps one more tool, `show-screen`, and the model calls it when an answer is worth looking at.
+
+A card holds up to three parts, one under the other:
+
+- a table of up to 10 records, in the columns that the model picks
+- figures, such as a count of late orders or the total of a week
+- one record, with its infolist, or its form's fields if it has none
+
+A button at the bottom opens the same list or record in the panel. The words, dates and numbers are in the user's language and time zone. The background and the text take the app's own colors, in light and dark mode.
+
+A card follows the same rules as the other tools. The user sees the records that their policies allow, without the fields that you [keep from AI](resource-access.md). If you keep a field from a resource, the card also leaves out what your own functions make of its records, such as a color or a tooltip, because they may read that field.
+
+A card can't load anything from your panel, so it shows no images, files or components of your own. A resource [without pages](http-api.md#serve-a-resource-without-pages) has no columns to draw, so the app answers in words.
+
+The app keeps the card in the chat with the values it had when it was drawn, and the card says when that was. If you change a policy later, an old card stays as it is. The button asks the policy again.
+
+### Which apps show a card [#card-apps]
+
+An app needs [MCP Apps](https://modelcontextprotocol.io/extensions/apps/overview), an extension of MCP. The extension's site [lists the apps that have it](https://modelcontextprotocol.io/extensions/client-matrix). This is what Halogen's tests cover:
+
+| App | What it gets |
+|---|---|
+| One that uses MCP `2026-07-28` and declares the extension | The tool and the card. The tests draw it in a browser with the extension's own bridge. |
+| One that uses an older version and declares the extension as it connects | The same, if it sends back the `Mcp-Session-Id` that the server gives it. |
+| One that doesn't declare the extension | No `show-screen`. It answers in words with the other tools. |
+
+### Turning the cards off
+
+To keep every answer in words, use the :rust[`without_screens`]:go[`WithoutScreens`]:php[`withoutScreens`] method:
+
+::include[../../rust/examples/shop/docs/integrations/src/mcp_server.rs#integrations/mcp-server/without-screens]{meta='title="src/admin/mod.rs"'}
+
+::include[../../go/examples/shop/docs/integrations/mcp-server/admin/screens.go#integrations/mcp-server/without-screens]{meta='title="admin/server.go"'}
+
+::include[../../php/examples/shop/docs/app/Integrations/Snippets.php#integrations/mcp-server/without-screens]{meta='title="app/Providers/AdminPanelProvider.php"'}
+
+The assistant inside your panel still builds its [screens](assistant-screens.md).
+
 ## Customizing the server
 
 ### Limiting how often apps may call
@@ -116,7 +156,7 @@ An app sees your panel as a list of eight tools. Halogen leaves out those the us
 | `delete-record` | `resource`, `key` | `parent`, `version` |
 | `run-action` | `action` | `resource`, `parent`, `keys`, `selection`, `input`, `version`, `versions`, `relationship`, `record` |
 
-`resource` is the name in the resource's address, such as `orders`. For a [nested resource](../resources/nested-resources.md), `parent` is the key of the record above it. The [assistant](assistant.md) has three more tools, `get-shared-context`, `suggest-edits` and `show-screen`, which an app never sees.
+`resource` is the name in the resource's address, such as `orders`. For a [nested resource](../resources/nested-resources.md), `parent` is the key of the record above it. An app that [draws cards](#cards) also sees `show-screen`, which needs a `title` and `parts`. The [assistant](assistant.md) has two more tools, `get-shared-context` and `suggest-edits`, which an app never sees.
 
 The model chooses the tools by itself, so your team doesn't need this table. The rest of this page is for you, if you write an app or want to know why a call failed.
 
@@ -189,6 +229,25 @@ A [queued action](../actions/queued-actions.md) runs in the background. An app t
 
 Any other app gets the ID of the run in `run`, and the user gets a notification in the panel at the end.
 
+### Showing a card
+
+`show-screen` takes a `title`, an optional `description` and up to three `parts`. A part holds a query and never data. The card's table and record name a `resource`, and take the same options as `list-records` and `get-record`:
+
+```json
+{
+  "title": "Late orders",
+  "parts": [
+    { "type": "table", "resource": "orders", "tab": "late", "columns": ["number", "customer__name"], "per_page": 5 },
+    { "type": "stats", "stats": [{ "label": "Late", "resource": "orders", "aggregate": "count" }] },
+    { "type": "record", "resource": "orders", "key": 1042 }
+  ]
+}
+```
+
+The model reads the values of each part in `structuredContent`. What the card draws is in the result's `_meta`, under `halogenhq.dev/screen`. If a part is wrong, the call fails with `invalid` and names the place, such as `parts[1].stats[0].column`. A part that makes the card too large is left out, and its `error` in the answer asks for fewer columns or records.
+
+The tool's `_meta.ui.resourceUri` names the HTML document that draws the card. Read it with `resources/read`. It is the same for every user, so it may be kept for as long as the address stays the same.
+
 ## Writing your own client
 
 Send one JSON-RPC message in each `POST`. This call reads ten orders:
@@ -253,6 +312,7 @@ You may check all of this in a [test](../testing/plugins-and-apis.md).
 | Server | `Panel::mcp`, `Mcp::new` | `Panel.MCP`, `mcp.New` | `Panel::mcp`, `Mcp::make` | Adds the MCP server to the panel. |
 | Calls | `rate_limit` | `RateLimit` | `rateLimit` | Limits the calls of each user, 120 per minute by default. |
 | Writes | `write_rate_limit` | `WriteRateLimit` | `writeRateLimit` | Limits writes and actions, 30 per minute by default. |
+| Cards | `without_screens` | `WithoutScreens` | `withoutScreens` | Leaves out `show-screen`, the tool that draws a card in the chat. |
 | Websites | `allowed_origins` | `AllowedOrigins` | `allowedOrigins` | Accepts calls from the pages of other websites. |
 | Actions | `action` | `Action` | `action` | Opens an action of a page or the panel. |
 | Tokens | `token_prefix`, `max_token_lifetime` | On `ai.NewAccessTokens` | `Panel::maxTokenLifetime` | See [Access Tokens](access-tokens.md). |

@@ -29,8 +29,10 @@
     "include": [
         "src",
         "samples",
+        "mcp",
         "preview",
         "vite.config.ts",
+        "vite.mcp.config.ts",
         "vite.preview.config.ts",
         "vite.ssr.config.ts",
         "vitest.config.ts",

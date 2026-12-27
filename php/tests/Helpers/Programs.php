@@ -19,7 +19,7 @@ const FORGE_API = 'http://localhost/wire/forge/api';
  */
 function mcp(string $token, string $method, array $params = [], array $client = [], string $path = '/wire/forge/mcp'): TestResponse
 {
-    $name = $params['name'] ?? $params['taskId'] ?? null;
+    $name = $params['name'] ?? $params['taskId'] ?? $params['uri'] ?? null;
 
     return WireTestCase::wire($token, 'POST', $path, [
         'jsonrpc' => '2.0',

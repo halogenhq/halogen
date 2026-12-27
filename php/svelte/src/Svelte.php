@@ -41,6 +41,7 @@ final class Svelte implements Renderer
                 '@halogenhq/svelte' => 'runtime/halogen-svelte.js',
             ],
             serverModule: dirname(__DIR__).'/ssr/ssr.js',
+            screenDocument: dirname(__DIR__).'/mcp/screen.html',
         );
     }
 }

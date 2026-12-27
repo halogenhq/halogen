@@ -73,6 +73,7 @@ type panel struct {
 	withoutUI             bool
 	renderer              Renderer
 	rendererBundle        RendererBundle
+	screenDocuments       screenDocuments
 	resources             []*resource
 	declared              []any
 	tenancy               members

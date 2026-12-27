@@ -12,17 +12,21 @@ use Halogen\Ai\Tools\Reach;
 use Halogen\Ai\Tools\Tool;
 use Halogen\Assistant\Fields;
 use Halogen\Assistant\OfferedWidget;
+use Halogen\Form\OfferedRecords;
 use Halogen\Http\ListQuery;
 use Halogen\Http\RecordQuery;
 use Halogen\Http\RecordViews;
+use Halogen\Http\RelatedCells;
 use Halogen\PanelDefinition;
 use Halogen\PanelResources;
+use Halogen\Records\Exposed;
 use Halogen\Records\ProgramGate;
 use Halogen\Schema\ScreenChartData;
 use Halogen\Schema\ScreenPartData;
 use Halogen\Schema\ScreenPartKind;
 use Halogen\Schema\ScreenRecordData;
 use Halogen\Schema\ScreenStatsData;
+use Halogen\Schema\ScreenTableData;
 use Halogen\Schema\ScreenWidgetData;
 use Halogen\Schema\Stat;
 use Halogen\Schema\StatsOverview;
@@ -45,6 +49,9 @@ final readonly class ScreenReader
 
     private ScreenLists $lists;
 
+    private CardParts $cards;
+
+    /** @param bool $isCard Whether an AI client draws the parts, which reach no server from there. */
     public function __construct(
         private Reach $reach,
         private PanelDefinition $panel,
@@ -53,10 +60,13 @@ final readonly class ScreenReader
         private WidgetTables $tables,
         private WidgetProps $widgets,
         private RecordViews $views,
+        private RelatedCells $pages,
         Container $container,
+        private bool $isCard = false,
     ) {
         $this->lists = $container->make(ScreenLists::class, ['reach' => $reach]);
         $this->aggregates = $container->make(ScreenAggregates::class, ['reach' => $reach, 'lists' => $this->lists]);
+        $this->cards = $container->make(CardParts::class);
     }
 
     /** @return list<OfferedWidget<*>> Those that the viewer may see. */
@@ -131,6 +141,9 @@ final readonly class ScreenReader
     {
         [$at, $table, $query] = $this->lists->asked($part, $path);
         $resource = $at->resource;
+        if ($this->isCard) {
+            self::refuseRepresented($at, $path, Tool::ListRecords);
+        }
         $names = $part->texts('columns');
         $unknown = array_diff($names, array_map(fn (Column $column): string => $column->name(), $table->columns));
         if ($unknown !== []) {
@@ -150,6 +163,16 @@ final readonly class ScreenReader
             'filter' => $filters,
         ], fn (mixed $value): bool => $value !== null && $value !== []);
         $shown = $names === [] ? $table : $table->only($names);
+        $listUrl = $resource->hasPages() && $resource->parentResource() === null ? $this->resources->url($resource, 'index', query: $opens, isAbsolute: $this->isCard) : null;
+        if ($this->isCard) {
+            $drawn = $shown->only(array_values(array_map(fn (Column $column): string => $column->name(), array_filter($shown->columns, fn (Column $column): bool => CardParts::draws($at, $column)))));
+
+            return new ReadPart(ScreenPartKind::Table, function () use ($at, $drawn, $query, $listUrl): array {
+                [$page, $count] = $this->cards->table($at, $drawn, $query, $listUrl ?? $this->panel->url(), $this->names(...));
+
+                return [new ScreenTableData($page), [new ShownFigure($at->resource->pluralModelLabel(), $count)]];
+            }, listUrl: $listUrl);
+        }
 
         return new ReadPart(
             ScreenPartKind::Table,
@@ -160,7 +183,7 @@ final readonly class ScreenReader
 
                 return [['type' => ScreenPartKind::Table, 'table' => $page], [new ShownFigure($resource->pluralModelLabel(), is_int($count) ? $count : count($records->list('data')))]];
             },
-            listUrl: $resource->hasPages() && $resource->parentResource() === null ? $this->resources->url($resource, 'index', query: $opens) : null,
+            listUrl: $listUrl,
         );
     }
 
@@ -209,7 +232,34 @@ final readonly class ScreenReader
             throw Unreadable::at("{$path}.key", 'No such record, or none that you may read.');
         }
 
+        if ($this->isCard) {
+            self::refuseRepresented($at, $path, Tool::GetRecord);
+
+            return new ReadPart(ScreenPartKind::Record, fn (): array => [new ScreenRecordData($this->cards->record($at, $record, $this->names(...))), []], pageUrl: $this->pages->page($at->resource, $record));
+        }
+
         return new ReadPart(ScreenPartKind::Record, fn (): array => [new ScreenRecordData($this->views->of($at->resource, $record)), []]);
+    }
+
+    /** Whether the program reads the records that a field chooses, by whose titles a card shows them. */
+    private function names(OfferedRecords $offered): bool
+    {
+        $resource = $this->resources->ofModel($offered->model);
+        $related = $resource === null ? null : $this->reach->resources()[$resource->slug()] ?? null;
+
+        return $related !== null && $related->access->withheld === [] && $related->representation() === null && $this->reach->can($related, ProgramOperation::View);
+    }
+
+    /**
+     * A resource that says itself what a program reads of a record has no columns to draw.
+     *
+     * @throws Unreadable
+     */
+    private static function refuseRepresented(Exposed $at, string $path, Tool $reads): void
+    {
+        if ($at->representation() !== null) {
+            throw Unreadable::at("{$path}.resource", "No screen shows these records. Read them with {$reads->value}.");
+        }
     }
 
     private function widget(Fields $part, string $path): ReadPart

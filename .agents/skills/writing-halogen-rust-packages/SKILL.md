@@ -118,6 +118,7 @@ Follow the host's `.renderer::<React>()` from `halogen::Renderer` to the `PanelR
 | `SHARED_MODULES`        | Give each shared specifier a runtime entry. The import map must resolve it to the same instance for host modules and the panel. |
 | `PAGES`, `EXTENSION`    | A page such as `Halogen/Resources/Index` resolves to `src/pages/Resources/Index.tsx` in the manifest.                           |
 | `STUBS`                 | Each generator can look up its stub by name and read the embedded source.                                                       |
+| `SCREEN`                | The document has an empty `<script type="application/json"></script>` for the panel's words. Without one, no `show-screen`.     |
 
 Check for `app.js`, `app.css`, `fonts.css`, `manifest.json`, `version.json` and each shared entry in the browser bundle. Compare the `schema` in `version.json` with `schema::VERSION`. Server rendering also needs `Renderer::SSR`, which `halogen-react` has behind its `ssr` feature. Panels using one renderer share its bundle route.
 
@@ -301,6 +302,12 @@ Follow the `Toolbox` in `ai/tools/` from the panel, user, grant and actions to t
 In `ai/access.rs`, `ai::can` checks what `ResourceHooks::ai` exposes, the credential grant and the applicable policy. Keep field paths in a correctable `ToolError`. A closed resource and a record outside the scope both look missing. Exclude withheld data from searches, summaries and shared forms too.
 
 Ask for `Approval` after checking access. MCP uses `Confirmation` for irreversible operations. The assistant uses `Answered` for every write and can offer undo when an action supports it. Declining must leave the resource unchanged.
+
+### Screens in an AI client
+
+The panel's MCP server offers `show-screen` to a client that declares MCP Apps. In `mcp/server.rs`, `draws` reads the declaration of a `2026-07-28` request, or the `Mcp-Session-Id` that `initialize` gave to an older client. The ID opens nothing that a client couldn't declare, so nothing signs or stores it. Tell no other client about resources or the extension.
+
+`screens/card.rs` resolves the parts and `records/card.rs` builds each part's data. Send only what a program reads. Where the resource withholds a field, leave out what the host's functions compute of a record, since they may read it. `mcp/screens.rs` builds the document once for each locale, with the words and the registered colors in it and nobody's data. Its address holds the hash of all three.
 
 ### Assistant runs
 

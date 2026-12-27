@@ -10,6 +10,11 @@
         "writer": "ci"
     },
     {
+        "source": "packages/react/dist/mcp",
+        "targets": { "rust": "rust/halogen-react/mcp", "go": "go/react/mcp", "php": "php/react/mcp" },
+        "writer": "ci"
+    },
+    {
         "source": "packages/react/stubs",
         "targets": { "rust": "rust/halogen-react/stubs", "go": "go/react/stubs", "php": "php/react/stubs" },
         "writer": "ci"
@@ -25,6 +30,11 @@
         "writer": "ci"
     },
     {
+        "source": "packages/vue/dist/mcp",
+        "targets": { "rust": "rust/halogen-vue/mcp", "go": "go/vue/mcp", "php": "php/vue/mcp" },
+        "writer": "ci"
+    },
+    {
         "source": "packages/vue/stubs",
         "targets": { "rust": "rust/halogen-vue/stubs", "go": "go/vue/stubs", "php": "php/vue/stubs" },
         "writer": "ci"
@@ -37,6 +47,11 @@
     {
         "source": "packages/svelte/dist/ssr",
         "targets": { "rust": "rust/halogen-svelte/ssr", "go": "go/svelte/ssr/dist", "php": "php/svelte/ssr" },
+        "writer": "ci"
+    },
+    {
+        "source": "packages/svelte/dist/mcp",
+        "targets": { "rust": "rust/halogen-svelte/mcp", "go": "go/svelte/mcp", "php": "php/svelte/mcp" },
         "writer": "ci"
     },
     {

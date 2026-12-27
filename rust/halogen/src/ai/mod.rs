@@ -71,6 +71,7 @@ pub struct Mcp {
     pub(crate) rate_limit: Limit,
     pub(crate) write_rate_limit: Limit,
     pub(crate) actions: Vec<&'static str>,
+    pub(crate) without_screens: bool,
 }
 
 impl Default for Mcp {
@@ -82,6 +83,7 @@ impl Default for Mcp {
             rate_limit: DEFAULT_RATE_LIMIT,
             write_rate_limit: DEFAULT_WRITE_RATE_LIMIT,
             actions: Vec::new(),
+            without_screens: false,
         }
     }
 }
@@ -143,6 +145,13 @@ impl Mcp {
         if !self.actions.contains(&A::NAME) {
             self.actions.push(A::NAME);
         }
+        self
+    }
+
+    /// Leaves out `show-screen`, the tool that shows a table, figures or a record as a card in the chat of a
+    /// client that draws one.
+    pub fn without_screens(mut self) -> Self {
+        self.without_screens = true;
         self
     }
 

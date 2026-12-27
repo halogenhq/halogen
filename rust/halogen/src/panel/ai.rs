@@ -14,6 +14,7 @@ use crate::ai::oauth::enterprise::EnterpriseAuthorization;
 use crate::ai::{AccessTokens, Mcp, Oauth};
 use crate::api::Api;
 use crate::assistant::{Assistant, ConversationStore, Conversations};
+use crate::mcp::ScreenDocuments;
 use crate::page::AnyPage;
 use crate::panel_id::PanelId;
 use crate::records::ExposedAction;
@@ -30,6 +31,7 @@ pub(crate) struct Ai<U> {
     pub(crate) has_registration: bool,
     pub(crate) api: Option<Api>,
     pub(crate) openapi: Arc<OnceLock<String>>,
+    pub(crate) screen_documents: Arc<ScreenDocuments>,
 }
 
 impl<U> Default for Ai<U> {
@@ -44,6 +46,7 @@ impl<U> Default for Ai<U> {
             has_registration: false,
             api: None,
             openapi: Arc::default(),
+            screen_documents: Arc::default(),
         }
     }
 }
@@ -60,6 +63,7 @@ impl<U> Clone for Ai<U> {
             has_registration: self.has_registration,
             api: self.api.clone(),
             openapi: Arc::clone(&self.openapi),
+            screen_documents: Arc::clone(&self.screen_documents),
         }
     }
 }

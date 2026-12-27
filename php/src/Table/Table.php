@@ -605,6 +605,21 @@ final class Table
         return $table;
     }
 
+    /** @internal The rows alone, for a page that asks the server nothing more. */
+    public function still(): self
+    {
+        $table = clone $this;
+        $table->pagination = Pagination::None;
+        $table->pollingSeconds = null;
+        $table->defaultGroup = null;
+        $table->filtersFormSchema = [];
+        $table->pausesPolling = $table->isSelectable = $table->isClientSide = $table->isLazyLoaded = false;
+        $table->emptyState = null;
+        $table->recordClick = null;
+
+        return $table;
+    }
+
     /** @internal The table without the actions of its own that the resource has no use for. Those that the host gave stay. */
     public function defaultingTo(bool $edits, bool $deletes): self
     {

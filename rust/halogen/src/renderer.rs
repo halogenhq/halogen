@@ -15,6 +15,9 @@ pub(crate) const ENTRY: &str = "app.js";
 
 pub(crate) const VERSION_FILE: &str = "version.json";
 
+// Where a renderer's screen document takes the panel's words.
+pub(crate) const SCREEN_WORDS: &str = r#"<script type="application/json"></script>"#;
+
 pub(crate) const BUNDLE: [&str; 5] = [ENTRY, "app.css", "fonts.css", "manifest.json", VERSION_FILE];
 
 pub(crate) const STUBS: [&str; 6] = [
@@ -83,6 +86,13 @@ pub trait Renderer: Send + Sync + 'static {
     /// answers Inertia's `{ head, body }`, or `null` for a page that it leaves to the browser.
     const SSR: Option<&'static [u8]> = None;
 
+    /// The HTML document that draws a panel's screens as cards in an AI client's chat, which `include_str!`
+    /// embeds. A panel whose renderer has none, the default, doesn't offer `show-screen` on its MCP server.
+    ///
+    /// It is one file that loads nothing, with an empty `<script type="application/json"></script>`, where
+    /// the panel writes its build, its locale and its messages.
+    const SCREEN: Option<&'static str> = None;
+
     /// The directory that [`ASSETS`](Self::ASSETS) embeds, `concat!(env!("CARGO_MANIFEST_DIR"), "/dist")`.
     /// With `APP_DEBUG` on, the panel reads the bundle's files from there while it exists, as
     /// `embed!` does, so that a watching build shows without a Rust rebuild.
@@ -123,6 +133,7 @@ pub(crate) struct PanelRenderer {
     stubs: &'static [(&'static str, &'static str)],
     assets: Embedded,
     pub(crate) ssr: Option<&'static [u8]>,
+    pub(crate) screen: Option<&'static str>,
     shared_modules: &'static [(&'static str, &'static str)],
     chunks: fn(&str) -> PageChunks,
     pub(crate) routes: fn(&mut Router),
@@ -145,6 +156,7 @@ impl PanelRenderer {
             stubs: R::STUBS,
             assets: R::ASSETS,
             ssr: R::SSR,
+            screen: R::SCREEN,
             shared_modules: R::SHARED_MODULES,
             chunks: chunks::<R>,
             routes: crate::http::routes::assets::<R>,
@@ -233,6 +245,11 @@ impl PanelRenderer {
                 "the renderer `{id}` ({name})'s `{VERSION_FILE}` isn't `{{\"schema\": N}}`, the schema version that \
                  its build writes: rebuild it with the `@halogenhq/core` of this Halogen"
             )),
+        }
+        if self.screen.is_some_and(|document| !document.contains(SCREEN_WORDS)) {
+            problems.push(format!(
+                "the renderer `{id}` ({name})'s `SCREEN` has no `{SCREEN_WORDS}` for the panel's words: build it with one"
+            ));
         }
         let missing: Vec<String> = BUNDLE
             .into_iter()

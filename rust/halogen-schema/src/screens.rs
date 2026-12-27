@@ -1,3 +1,5 @@
+use std::collections::BTreeMap;
+
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 
@@ -374,6 +376,41 @@ pub struct ScreenRecordData {
 pub struct ScreenWidgetData {
     /// The data, which its component reads.
     pub data: Value,
+}
+
+/// A screen in an AI client: what the `show-screen` tool of a panel's MCP server answers under
+/// `_meta["halogenhq.dev/screen"]`, for the card that the client draws. It holds only what its reader
+/// may see, though a client keeps it from the model.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct McpScreen {
+    /// The build of the document that draws it, which the document's `ui://` address names. A card of
+    /// another build shows only the way to the panel.
+    pub v: String,
+    /// When it was read, in RFC 3339.
+    pub read_at: String,
+    /// The panel that it comes from.
+    pub panel: McpScreenPanel,
+    /// The screen. Its `url` is the page of the panel that shows the same.
+    pub screen: ScreenView,
+    /// The data of each part, by the part's `dataUrl`, so that the card asks the server for nothing.
+    pub data: BTreeMap<String, ScreenPartData>,
+}
+
+/// What a card reads of the panel: its address, and how it writes words, numbers and dates for the user.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct McpScreenPanel {
+    /// The panel's name.
+    pub brand_name: String,
+    /// The panel's address, with its origin.
+    pub url: String,
+    /// The language of its words, as a BCP 47 tag.
+    pub locale: String,
+    /// The locale that numbers and dates are written in, as a BCP 47 tag.
+    pub formatting_locale: String,
+    /// The IANA time zone that dates and times are written in.
+    pub timezone: String,
 }
 
 /// A screen that a user keeps.
