@@ -22,6 +22,7 @@ pub(crate) mod account_deletion;
 pub(crate) mod app_authentication;
 pub(crate) mod confirmation;
 pub(crate) mod current_password;
+pub(crate) mod devices;
 mod email_authentication;
 pub(crate) mod email_change;
 pub(crate) mod impersonation;
@@ -32,6 +33,7 @@ mod pages;
 pub(crate) mod registration;
 pub mod social;
 pub(crate) mod timebox;
+mod user_agent;
 
 pub use self::account_deletion::HasAccountDeletion;
 pub use self::app_authentication::{AppAuthentication, HasAppAuthentication, HasAppAuthenticationRecovery};

@@ -43,11 +43,12 @@ pub(crate) const WRITES: [(&str, ActivityKind, &str); 6] = [
     (PAGE_SAVED, ActivityKind::Updated, "activity.event.page_saved"),
 ];
 
-pub(crate) const SECURITY: [(&str, &str); 26] = [
+pub(crate) const SECURITY: [(&str, &str); 27] = [
     ("logged_in", "activity.event.logged_in"),
     ("logged_out", "activity.event.logged_out"),
     ("password_reset", "activity.event.password_reset"),
     ("password_changed", "activity.event.password_changed"),
+    ("other_devices_logged_out", "activity.event.other_devices_logged_out"),
     ("second_factor_enabled", "activity.event.second_factor_enabled"),
     ("second_factor_disabled", "activity.event.second_factor_disabled"),
     (

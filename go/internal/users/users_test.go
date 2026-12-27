@@ -5,6 +5,10 @@ import (
 	"fmt"
 	"strings"
 	"testing"
+
+	"go.laravel.com/auth"
+	"go.laravel.com/middleware"
+	"go.laravel.com/web"
 )
 
 type member struct{ ID string }
@@ -46,5 +50,18 @@ func TestAUserCrossesTheSeamAsItsType(t *testing.T) {
 	}
 	if found := HeldAll([]member{{ID: "1"}, {ID: "2"}}); len(found) != 2 || As[member](found[1]).ID != "2" {
 		t.Errorf("the users come back as %v", found)
+	}
+}
+
+func TestAGuardOfAnotherTypeIsFoundInTheStack(t *testing.T) {
+	source := Of[member]()
+	own := web.Stack{middleware.EncryptCookies{}, auth.Session[member]{}, &auth.Session[member]{}}
+	if !source.IsOnlyTypeOf(own) {
+		t.Error("the type's own guard passes for another's")
+	}
+	for _, guard := range []web.Middleware{auth.Session[visitor]{}, &auth.Session[visitor]{}} {
+		if source.IsOnlyTypeOf(append(own[:3:3], guard)) {
+			t.Errorf("%T passes for the type's own guard", guard)
+		}
 	}
 }

@@ -1,0 +1,292 @@
+{
+    "$schema": "../case.schema.json",
+    "description": "An, a staff writer, left a computer at the office three hours ago and is logged in on a phone and a laptop. The laptop's profile lists itself first and then the phone, without the computer, whose session has ended. A wrong password logs nothing out. The right one logs the phone out and keeps the laptop, which then lists itself alone, and the activity log keeps it.",
+    "env": {
+        "SESSION_DRIVER": "database",
+        "SESSION_LIFETIME": "120"
+    },
+    "steps": [
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/login",
+                "inertia": true,
+                "from": "/admin/login",
+                "ip": "192.0.2.10",
+                "headers": {
+                    "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:146.0) Gecko/20100101 Firefox/146.0"
+                },
+                "json": {
+                    "email": "author@example.com",
+                    "password": "password",
+                    "remember": false
+                }
+            },
+            "response": {
+                "status": 302,
+                "redirect": "/admin"
+            }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/login",
+                "inertia": true,
+                "from": "/admin/login",
+                "travel": 10800,
+                "ip": "192.0.2.20",
+                "headers": {
+                    "User-Agent": "Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Mobile Safari/537.36"
+                },
+                "json": {
+                    "email": "author@example.com",
+                    "password": "password",
+                    "remember": false
+                }
+            },
+            "response": {
+                "status": 302,
+                "redirect": "/admin"
+            }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/profile",
+                "ip": "192.0.2.20",
+                "headers": {
+                    "User-Agent": "Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Mobile Safari/537.36"
+                }
+            },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Pages/Show",
+                "props": {
+                    "$etc": true
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/profile",
+                "persona": "author",
+                "ip": "192.0.2.30",
+                "headers": {
+                    "User-Agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.1 Safari/605.1.15"
+                },
+                "travel": 60
+            },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Pages/Show",
+                "props": {
+                    "devices": {
+                        "logoutUrl": "http://localhost/admin/forge/devices",
+                        "items": [
+                            {
+                                "isCurrent": true,
+                                "lastActiveAt": "$any",
+                                "browser": "Safari",
+                                "system": "macOS",
+                                "kind": "desktop",
+                                "ipAddress": "192.0.2.30"
+                            },
+                            {
+                                "isCurrent": false,
+                                "lastActiveAt": "$any",
+                                "browser": "Chrome",
+                                "system": "Android",
+                                "kind": "mobile",
+                                "ipAddress": "192.0.2.20"
+                            }
+                        ]
+                    },
+                    "$etc": true
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "DELETE",
+                "path": "/admin/forge/devices",
+                "persona": "author",
+                "ip": "192.0.2.30",
+                "headers": {
+                    "User-Agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.1 Safari/605.1.15"
+                },
+                "json": {
+                    "password": "wrong"
+                }
+            },
+            "response": {
+                "status": 422,
+                "json": {
+                    "message": "$any",
+                    "errors": {
+                        "password": [
+                            "The password is incorrect."
+                        ]
+                    }
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/profile",
+                "persona": "author",
+                "ip": "192.0.2.30",
+                "headers": {
+                    "User-Agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.1 Safari/605.1.15"
+                }
+            },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Pages/Show",
+                "props": {
+                    "devices": {
+                        "logoutUrl": "http://localhost/admin/forge/devices",
+                        "items": [
+                            {
+                                "isCurrent": true,
+                                "lastActiveAt": "$any",
+                                "browser": "Safari",
+                                "system": "macOS",
+                                "kind": "desktop",
+                                "ipAddress": "192.0.2.30"
+                            },
+                            {
+                                "isCurrent": false,
+                                "lastActiveAt": "$any",
+                                "browser": "Chrome",
+                                "system": "Android",
+                                "kind": "mobile",
+                                "ipAddress": "192.0.2.20"
+                            }
+                        ]
+                    },
+                    "$etc": true
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "DELETE",
+                "path": "/admin/forge/devices",
+                "persona": "author",
+                "ip": "192.0.2.30",
+                "headers": {
+                    "User-Agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.1 Safari/605.1.15"
+                },
+                "inertia": true,
+                "from": "/admin/forge/profile",
+                "json": {
+                    "password": "password"
+                }
+            },
+            "response": {
+                "status": 303,
+                "redirect": "/admin/forge/profile"
+            }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/profile",
+                "persona": "author",
+                "ip": "192.0.2.30",
+                "headers": {
+                    "User-Agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.1 Safari/605.1.15"
+                }
+            },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Pages/Show",
+                "props": {
+                    "devices": {
+                        "logoutUrl": "http://localhost/admin/forge/devices",
+                        "items": [
+                            {
+                                "isCurrent": true,
+                                "lastActiveAt": "$any",
+                                "browser": "Safari",
+                                "system": "macOS",
+                                "kind": "desktop",
+                                "ipAddress": "192.0.2.30"
+                            }
+                        ]
+                    },
+                    "$etc": true
+                },
+                "flash": {
+                    "toasts": [
+                        {
+                            "title": "Your other devices were logged out",
+                            "$etc": true
+                        }
+                    ],
+                    "$etc": true
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/profile",
+                "ip": "192.0.2.20",
+                "headers": {
+                    "User-Agent": "Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Mobile Safari/537.36"
+                }
+            },
+            "response": {
+                "status": 302,
+                "redirect": "/admin/login"
+            }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/activity",
+                "persona": "admin"
+            },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Activity/Index",
+                "props": {
+                    "records": {
+                        "data": {
+                            "$contains": [
+                                {
+                                    "entry": {
+                                        "kind": "security",
+                                        "event": "other_devices_logged_out",
+                                        "label": "Logged out their other devices",
+                                        "actor": {
+                                            "name": "An Pham (Author)",
+                                            "$etc": true
+                                        },
+                                        "resource": "$absent",
+                                        "recordKey": "$absent",
+                                        "changes": [
+                                            {
+                                                "field": "ip",
+                                                "label": "IP address",
+                                                "old": null,
+                                                "new": "192.0.2.30"
+                                            }
+                                        ],
+                                        "$etc": true
+                                    },
+                                    "$etc": true
+                                }
+                            ]
+                        },
+                        "$etc": true
+                    },
+                    "$etc": true
+                }
+            }
+        }
+    ]
+}

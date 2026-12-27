@@ -278,6 +278,26 @@ pub mod choose_timeout {
     }
 }
 
+pub mod leave_out_devices {
+    mod pages {
+        pub use crate::profile::write_profile_page::ProfilePage;
+    }
+    use halogen::Panel;
+    use halogen_react::React;
+
+    use crate::models::User;
+    use crate::policies::AdminPolicy;
+
+    pub fn panel() -> Panel<User> {
+        Panel::new(AdminPolicy::view_panel)
+            .renderer::<React>()
+            //#region users-and-access/profile/without-devices
+            .profile::<pages::ProfilePage>()
+            .without_devices()
+        //#endregion users-and-access/profile/without-devices
+    }
+}
+
 pub mod offer_account_deletion {
     mod pages {
         pub use crate::profile::write_profile_page::ProfilePage;

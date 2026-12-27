@@ -606,3 +606,11 @@ it('smoke tests a resource past the second factor', function () {
     $this->panel('harbour')->resource(SailorResource::class)->assertWorks($ada, fn (): Sailor => Sailor::join('bob'));
     expect(Sailor::query()->pluck('name')->all())->toBe(['ada', 'bob']);
 });
+
+it('leaves the devices out of a profile that has none', function () {
+    actingAs(Sailor::join('ada'));
+
+    expect(get('/harbour/profile')->assertOk()->inertiaProps())->toHaveKey('devices')
+        ->and(get('/pier/profile')->assertOk()->inertiaProps())->not->toHaveKey('devices');
+    deleteJson('/pier/devices', ['password' => 'secret-password'])->assertMethodNotAllowed();
+});

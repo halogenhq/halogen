@@ -10,7 +10,7 @@ use serde_json::{Map, Value};
 use super::resources::respond;
 use super::{form_action_runs, verification};
 use crate::PanelId;
-use crate::accounts::confirmation;
+use crate::accounts::{confirmation, devices};
 use crate::events::PageSaved;
 use crate::form::options::{FieldOptions, OptionsQuery, form_option_labels, form_options, has_option_labels};
 use crate::form::{Operation, StoredFiles};
@@ -133,6 +133,11 @@ pub(crate) async fn show<P: Page, I: PanelId>(
         let state = mfa.state(&user, panel.root_url(confirmation::PATH)).await?;
         nodes.extend(icon_nodes::of(&state));
         props.insert("multiFactorAuthentication", state);
+    }
+    if panel.is_profile(TypeId::of::<P>())
+        && let Some(state) = devices::state(&panel, &user, &request).await?
+    {
+        props.insert("devices", state);
     }
     if let Some(deletion) = &panel.auth.account_deletion
         && panel.is_profile(TypeId::of::<P>())

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Halogen\Http\Controllers;
 
 use Halogen\Accounts\AccountDeletion;
+use Halogen\Accounts\Devices;
 use Halogen\Accounts\EmailVerification;
 use Halogen\Accounts\MultiFactor\FactorState;
 use Halogen\Action\Input;
@@ -56,6 +57,7 @@ use Halogen\Schema\ActionItem;
 use Halogen\Schema\AiAccessState;
 use Halogen\Schema\Breadcrumb;
 use Halogen\Schema\Dashboard as DashboardSchema;
+use Halogen\Schema\DevicesState;
 use Halogen\Schema\EntryStates;
 use Halogen\Schema\IconElement;
 use Halogen\Schema\Map;
@@ -66,11 +68,13 @@ use Halogen\Schema\RecordActionState;
 use Halogen\Schema\Status;
 use Halogen\Support\Dispatch;
 use Halogen\Support\Responsive;
+use Halogen\Tenancy\CurrentTenant;
 use Halogen\Widgets\Context;
 use Halogen\Widgets\WidgetProps;
 use Halogen\Widgets\WidgetTables;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Container\Attributes\RouteParameter;
+use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Contracts\Container\Container;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\RedirectResponse;
@@ -160,6 +164,7 @@ final readonly class PageController
             'isProfile' => $isProfile,
             ...($isProfile && ! $panel->accounts->hasPasswordLogin ? ['withoutPasswordLogin' => true] : []),
             ...($isProfile && $panel->accounts->multiFactor !== null ? ['multiFactorAuthentication' => $factors] : []),
+            ...$this->devices($request, $isProfile ? $user : null, $container),
             ...($isProfile && $panel->accounts->deletesAccounts ? ['accountDeletion' => $this->accountDeletion($deletion)] : []),
             ...$this->aiAccess($shown, $panel, $container),
             ...$widgets->ofPage($request, $page, $this->resource->parentResource(), $this->resource->parentRecord()),
@@ -291,6 +296,16 @@ final readonly class PageController
         return $user instanceof Model && $panel->programs->keepAccess() && array_any($this->resource->resolveForm()->layouts(), fn (Layout $layout): bool => $layout instanceof AiAccess && $layout->isSeen($shown))
             ? ['aiAccess' => fn (): AiAccessState => $container->make(AccountAccess::class)->own($user, $container->make(TokenOffer::class))]
             : [];
+    }
+
+    /** @return array{devices?: DevicesState} Of the profile alone. */
+    private function devices(Request $request, ?Authenticatable $user, Container $container): array
+    {
+        $tenant = $container->make(CurrentTenant::class)->get();
+        $panel = $container->make(PanelDefinition::class);
+        $state = $user === null ? null : $container->make(Devices::class)->state($request, $user, $tenant === null ? $panel->url('devices') : $panel->tenantUrl($tenant, 'devices'));
+
+        return $state === null ? [] : ['devices' => $state];
     }
 
     private function accountDeletion(AccountDeletion $deletion): AccountDeletionState

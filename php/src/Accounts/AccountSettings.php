@@ -47,6 +47,9 @@ final readonly class AccountSettings
         public bool $admitsGuests = false,
         public array $socialProviders = [],
         public bool $hasPasswordLogin = true,
+        public bool $hasDevices = true,
+        // Whether the user's ID in a row of the sessions' table can be no one else's.
+        public bool $ownsSessions = true,
         // Longer than a password's hash takes to check.
         public int $timeboxMilliseconds = 500,
     ) {}

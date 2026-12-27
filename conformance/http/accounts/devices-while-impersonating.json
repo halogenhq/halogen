@@ -1,0 +1,89 @@
+{
+    "$schema": "../case.schema.json",
+    "description": "An admin who acts as a writer sees none of the writer's devices on the profile, and logs none of them out, even with the writer's password.",
+    "env": {
+        "SESSION_DRIVER": "database"
+    },
+    "steps": [
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/login",
+                "json": {
+                    "email": "test@example.com",
+                    "password": "password"
+                }
+            },
+            "response": {
+                "status": 302,
+                "redirect": "/admin/multi-factor-authentication/challenge"
+            }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/multi-factor-authentication/challenge",
+                "json": {
+                    "recovery_code": "forgeadmin-singlecode"
+                }
+            },
+            "response": {
+                "status": 302,
+                "redirect": "/admin"
+            }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/staff/3/actions/impersonate",
+                "json": {},
+                "followRedirects": true
+            },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Dashboard",
+                "props": {
+                    "auth": {
+                        "user": {
+                            "name": "An Pham (Author)",
+                            "$etc": true
+                        },
+                        "impersonation": {
+                            "stopUrl": "http://localhost/admin/impersonation"
+                        }
+                    },
+                    "$etc": true
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/profile"
+            },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Pages/Show",
+                "props": {
+                    "devices": "$absent",
+                    "$etc": true
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "DELETE",
+                "path": "/admin/forge/devices",
+                "json": {
+                    "password": "password"
+                }
+            },
+            "response": {
+                "status": 403,
+                "json": {
+                    "message": "Return to your account to log out its devices"
+                }
+            }
+        }
+    ]
+}

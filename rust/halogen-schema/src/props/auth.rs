@@ -318,6 +318,52 @@ pub struct AccountDeletionState {
     pub denial: Option<String>,
 }
 
+/// The profile's section of the devices that the user is logged in on.
+#[serde_with::skip_serializing_none]
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct DevicesState {
+    /// The devices, this one first and then the last active. At most 50. Absent when the panel can't
+    /// tell them, such as when the sessions aren't in the database.
+    pub items: Option<Vec<Device>>,
+    /// Where a `DELETE` with the user's `password` logs out every device but this one. Absent for a
+    /// user without a password.
+    pub logout_url: Option<String>,
+    /// How many devices `items` leaves out.
+    pub more: Option<u64>,
+}
+
+/// A session that the user is logged in with.
+#[serde_with::skip_serializing_none]
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct Device {
+    /// The browser's name, such as `Firefox`, by the rules of `conformance/vectors/user-agents.json`.
+    /// Absent when they name none.
+    pub browser: Option<String>,
+    /// The address of the session's last request.
+    pub ip_address: Option<String>,
+    /// Whether the session is the one that asks.
+    pub is_current: bool,
+    /// What the device is. Absent when its user agent doesn't say.
+    pub kind: Option<DeviceKind>,
+    /// When the user last opened a page or saved something with it, as an RFC 3339 instant. What a page
+    /// loads by itself doesn't count.
+    pub last_active_at: String,
+    /// The operating system's name, such as `Windows`, by the same rules. Absent when they name none.
+    pub system: Option<String>,
+}
+
+/// A computer, or a phone or a tablet.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum DeviceKind {
+    /// A computer.
+    Desktop,
+    /// A phone or a tablet.
+    Mobile,
+}
+
 /// The user's multi-factor authentication, by provider, which the profile's section and the set-up
 /// page show and change. A provider that the panel doesn't offer is left out.
 #[serde_with::skip_serializing_none]

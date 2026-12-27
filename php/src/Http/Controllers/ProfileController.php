@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace Halogen\Http\Controllers;
 
 use Halogen\Accounts\AccountDeletion;
+use Halogen\Accounts\Devices;
+use Halogen\Accounts\Impersonation;
 use Halogen\Accounts\PasswordConfirmation;
 use Halogen\Accounts\PasswordResets;
 use Halogen\Events\PasswordChanged;
@@ -35,7 +37,7 @@ final readonly class ProfileController
 {
     public function __construct(private PanelDefinition $panel, private PanelGuard $guard) {}
 
-    public function updatePassword(Request $request, PanelValidator $validator, CurrentPassword $current, Hasher $hasher): RedirectResponse
+    public function updatePassword(Request $request, PanelValidator $validator, CurrentPassword $current, Hasher $hasher, Devices $devices): RedirectResponse
     {
         abort_unless($this->panel->accounts->hasPasswordLogin, 404);
         $catalog = Catalog::current();
@@ -48,12 +50,33 @@ final readonly class ProfileController
         if (! $current->isCurrent($passwords['current_password'])) {
             throw ValidationException::withMessages(['current_password' => $catalog->message('validation.current_password')]);
         }
-        PasswordResets::write(Auth::user() ?? throw new AuthorizationException, $hasher->make($passwords['password']));
+        $user = Auth::user() ?? throw new AuthorizationException;
+        PasswordResets::write($user, $hasher->make($passwords['password']));
         // Gives this device's own remember cookie the new password's hash.
         $this->guard->guard()->logoutOtherDevices($passwords['password']);
-        $request->session()->regenerate();
+        $request->session()->regenerate(destroy: true);
+        $devices->forgetOthers($request, $user);
         Dispatch::event(new PasswordChanged($this->panel->id, Auth::id(), $request->ip()));
         Notification::make($catalog->message('auth.profile.password.updated'))->status(Status::Success)->send();
+
+        return redirect()->back(fallback: $this->panel->url());
+    }
+
+    public function logOutOtherDevices(Request $request, PanelValidator $validator, CurrentPassword $current, PasswordConfirmation $passwords, Impersonation $impersonation, Devices $devices): RedirectResponse
+    {
+        $user = Auth::user() ?? throw new AuthorizationException;
+        $catalog = Catalog::current();
+        if ($impersonation->isActive($request)) {
+            throw new AuthorizationException($catalog->message('auth.devices.impersonating'));
+        }
+        abort_unless($passwords->hasPassword($user), 404);
+        /** @var array{password: string} $input */
+        $input = $validator->make($request->request->all(), ['password' => 'required|string'], attributes: ['password' => Str::lcfirst($catalog->message('auth.profile.password.fields.current_password'))])->validate();
+        if (! $current->isCurrent($input['password'])) {
+            throw ValidationException::withMessages(['password' => $catalog->message('validation.current_password')]);
+        }
+        $devices->logOutOthers($request, $user, $input['password']);
+        Notification::make($catalog->message('auth.devices.logged_out'))->status(Status::Success)->send();
 
         return redirect()->back(fallback: $this->panel->url());
     }

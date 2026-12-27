@@ -102,9 +102,9 @@ pub fn panel() -> Panel<User> {
     // Staff log in with a second factor that they set up on their profile: their authenticator app, with
     // recovery codes for a lost phone, a code by email, or a passkey, which also signs them in without a password.
     // Admins and editors must have one. A public deployment's visitors share its accounts, where one visitor's second
-    // factor would lock the others out.
+    // factor would lock the others out, and whose profiles would list each other's devices.
     let panel = match auth::shared_account() {
-        Some(_) => panel,
+        Some(_) => panel.without_devices(),
         None => panel
             .multi_factor_authentication(
                 MultiFactorAuthentication::new()
