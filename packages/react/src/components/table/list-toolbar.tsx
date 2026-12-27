@@ -237,7 +237,7 @@ export function ListToolbar({
             <div
                 ref={toolbar}
                 className={cn(
-                    'group/toolbar grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-2 data-inline-chips:grid-cols-[minmax(0,auto)_minmax(0,1fr)_auto]',
+                    'group/toolbar grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-center @max-3xs/list:items-start gap-x-2 data-inline-chips:grid-cols-[minmax(0,auto)_minmax(0,1fr)_auto]',
                     // A row with nothing to show takes no room, while it keeps the polling and the bulk actions mounted.
                     !hasControls &&
                         !filters &&
@@ -246,7 +246,7 @@ export function ListToolbar({
                 )}
                 data-hidden-from={until ?? undefined}
             >
-                <div className="flex min-h-8 min-w-0 items-center gap-2">
+                <div className="flex min-h-8 min-w-0 items-center gap-2 @max-3xs/list:flex-wrap">
                     <RenderHook hook="tableToolbarStart" />
                     {resource.table.searchable && (
                         <ListSearch

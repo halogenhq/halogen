@@ -34,7 +34,7 @@ return [
     ]),
     'forms/file-upload/5' => Form::make([
         // #region forms/file-upload/5
-        FileUpload::make($product->images)->reorderableWithButtons(),
+        FileUpload::make($product->images)->reorderable()->withoutReorderingButtons(),
         // #endregion forms/file-upload/5
     ]),
     'forms/file-upload/append-files' => Form::make([

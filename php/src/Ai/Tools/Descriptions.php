@@ -149,6 +149,9 @@ final readonly class Descriptions
         $sorts = array_filter($table->columns, fn (Column $column): bool => $column->isSortable && $at->tellsColumn($column));
 
         return [
+            // A screen names a column by them: a program can't tell from the fields whether a list shows an author as
+            // `user_id` or as `user__name`.
+            'columns' => array_values(array_map(fn (Column $column): array => ['name' => $column->name(), 'label' => $column->shownLabel()], array_filter($table->columns, $at->tellsColumn(...)))),
             'filters' => $this->schemas->filters($table, $this->slugOf(...)),
             'sorts' => array_values(array_map(fn (Column $column): string => $column->name(), $sorts)),
             'groups' => array_map(fn (Group $group): array => ['name' => $group->name(), 'label' => $group->toSchema()->label], $table->groups),

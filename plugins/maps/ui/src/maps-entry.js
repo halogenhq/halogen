@@ -61,6 +61,7 @@ class MapsEntry extends HTMLElement {
         link.href = this.#props.link.replaceAll('{lat}', place.lat).replaceAll('{lng}', place.lng);
         link.target = '_blank';
         link.rel = 'noreferrer';
+        link.dir = 'ltr';
         link.textContent = `${place.lat}, ${place.lng}`;
         this.#canvas.setAttribute('aria-label', this.#props.map.labels.map);
         this.replaceChildren(this.#canvas, link);

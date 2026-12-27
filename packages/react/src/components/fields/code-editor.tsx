@@ -74,7 +74,7 @@ export function CodeEditorField(props: FieldProps<CodeEditor>) {
     return (
         <>
             <InputGroup aria-disabled={disabled || undefined} className={disabled ? 'h-auto opacity-50' : 'h-auto'}>
-                <div ref={host} className="min-h-(--code-editor-min-height) w-full min-w-0 text-sm" />
+                <div ref={host} dir="ltr" className="min-h-(--code-editor-min-height) w-full min-w-0 text-sm" />
             </InputGroup>
         </>
     );

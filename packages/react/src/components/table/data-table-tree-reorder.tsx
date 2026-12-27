@@ -14,14 +14,18 @@ import {
     treeSortableMessage,
     type TreeMoveDetails,
     type TreeReorderRow,
+    type TreeStep,
 } from '@halogenhq/core/tree-sortable';
 import type { Row } from '@tanstack/react-table';
 import { createParts } from '@ui-sdk/react/primitive';
 import { GripVerticalIcon } from 'lucide-react';
-import { memo, useMemo, type ReactNode } from 'react';
+import { memo, useCallback, useMemo, type ReactNode } from 'react';
+import { MovesMenu } from '@/components/fields/moves-menu';
 import { Button } from '@/components/patterns/button';
 import { NameTip, Reason } from '@/components/patterns/tip';
+import { RowMovesContext, type RowState } from '@/components/table/data-table-cells';
 import type { RecordNesting } from '@/components/table/use-record-tree';
+import { DropdownMenuItem } from '@/components/ui/dropdown-menu';
 import { TableBody, TableCell, TableRow } from '@/components/ui/table';
 import { useIsBelow } from '@/hooks/use-breakpoint';
 import { useRecordWrite } from '@/hooks/use-record-write';
@@ -30,7 +34,7 @@ import { useTranslator } from '@/lib/i18n';
 import type { ListFeatures } from '@/lib/table-features';
 import { toast } from '@/lib/toast';
 
-const parts = createParts(treeSortable, { root: 'tbody', item: 'tr', handle: 'button' });
+const parts = createParts(treeSortable, { root: 'tbody', item: 'tr', handle: 'button', move: 'button' });
 
 type ListRow = Row<ListFeatures, ResourceRecord>;
 
@@ -67,7 +71,14 @@ export function DataTableTreeReorder({
     const { tree, closed, toggle } = nesting;
     const byKey = useMemo(() => new Map(rows.map((row) => [row.id, row])), [rows]);
     const value = useMemo(() => treeRowsOf(tree), [tree]);
-    const titleOf = (key: string) => recordTitle(resource, byKey.get(key)!.original);
+    const titleOf = useCallback((key: string) => recordTitle(resource, byKey.get(key)!.original), [resource, byKey]);
+    const rowMoves = useCallback(
+        (row: RowState) =>
+            row.tree?.isParentHidden ? null : (
+                <RowMoves row={row} nests={rules.allows(row.record, 'update')} titleOf={titleOf} />
+            ),
+        [rules, titleOf],
+    );
 
     const move = (_: TreeReorderRow[], details: TreeMoveDetails) => {
         const { key, parent } = details;
@@ -97,33 +108,79 @@ export function DataTableTreeReorder({
     };
 
     return (
-        <parts.Root
-            render={<TableBody className={className} />}
-            value={value}
-            onValueChange={move}
-            maxDepth={resource.table.tree?.maxDepth}
-            indent={phone ? 16 : 24}
-            message={treeSortableMessage(t)}
-        >
-            {(state: { rows: TreeReorderRow[]; moving: string[] }) =>
-                drawnRows(state.rows, closed, state.moving).map(({ key, depth }) => {
-                    const row = byKey.get(key);
-                    if (!row) return null;
-                    return (
-                        <TreeRow
-                            key={key}
-                            row={row}
-                            title={titleOf(key)}
-                            level={depth + 1}
-                            fixed={tree.hidden.has(key)}
-                            instructions={instructions}
-                            tint={tint(row)}
-                            cells={cells}
-                        />
-                    );
-                })
+        <RowMovesContext value={rowMoves}>
+            <parts.Root
+                render={<TableBody className={className} />}
+                value={value}
+                onValueChange={move}
+                maxDepth={resource.table.tree?.maxDepth}
+                indent={phone ? 16 : 24}
+                message={treeSortableMessage(t)}
+            >
+                {(state: { rows: TreeReorderRow[]; moving: string[] }) =>
+                    drawnRows(state.rows, closed, state.moving).map(({ key, depth }) => {
+                        const row = byKey.get(key);
+                        if (!row) return null;
+                        return (
+                            <TreeRow
+                                key={key}
+                                row={row}
+                                title={titleOf(key)}
+                                level={depth + 1}
+                                fixed={tree.hidden.has(key)}
+                                instructions={instructions}
+                                tint={tint(row)}
+                                cells={cells}
+                            />
+                        );
+                    })
+                }
+            </parts.Root>
+        </RowMovesContext>
+    );
+}
+
+type RowMovesProps = {
+    row: RowState;
+    // Whether the user may move the row to another parent.
+    nests: boolean;
+    titleOf: (key: string) => string;
+};
+
+function RowMoves({ row, nests, titleOf }: RowMovesProps) {
+    const t = useTranslator();
+    const move = (to: TreeStep, label: string) => (
+        <parts.Move
+            item={row.key}
+            to={to}
+            render={(props, { disabled }) => (
+                <DropdownMenuItem {...props} disabled={disabled}>
+                    {label}
+                </DropdownMenuItem>
+            )}
+        />
+    );
+    // Offered with the row that it goes under or leaves alone.
+    const nest = (to: TreeStep, label: 'table.tree.move_under' | 'table.tree.move_out') => (
+        <parts.Move
+            item={row.key}
+            to={to}
+            render={(props, { around }) =>
+                around === undefined ? (
+                    <></>
+                ) : (
+                    <DropdownMenuItem {...props}>{t(label, { parent: titleOf(around) })}</DropdownMenuItem>
+                )
             }
-        </parts.Root>
+        />
+    );
+    return (
+        <MovesMenu title={row.title}>
+            {move('up', t('table.reorder.move_up'))}
+            {move('down', t('table.reorder.move_down'))}
+            {nests && nest('in', 'table.tree.move_under')}
+            {nests && nest('out', 'table.tree.move_out')}
+        </MovesMenu>
     );
 }
 

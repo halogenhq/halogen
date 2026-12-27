@@ -52,7 +52,11 @@ export function TextInputColumnCell({ column, value, write }: ColumnCellProps<Te
                 />
                 {(column.prefix || column.prefixIcon) && (
                     <InputGroupAddon align="inline-start">
-                        {column.prefix && <InputGroupText>{column.prefix}</InputGroupText>}
+                        {column.prefix && (
+                            <InputGroupText>
+                                <bdi>{column.prefix}</bdi>
+                            </InputGroupText>
+                        )}
                         {column.prefixIcon && (
                             <Icon
                                 name={column.prefixIcon}
@@ -71,7 +75,11 @@ export function TextInputColumnCell({ column, value, write }: ColumnCellProps<Te
                                 className={cn(color(column.suffixIconColor))}
                             />
                         )}
-                        {column.suffix && <InputGroupText>{column.suffix}</InputGroupText>}
+                        {column.suffix && (
+                            <InputGroupText>
+                                <bdi>{column.suffix}</bdi>
+                            </InputGroupText>
+                        )}
                     </InputGroupAddon>
                 )}
             </InputGroup>

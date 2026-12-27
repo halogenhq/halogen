@@ -5,25 +5,34 @@
 
     let {
         id,
+        label,
         replacing = false,
         invalid,
         ariaDescribedBy,
         onBlur,
     }: {
         id: string;
+        label: string;
         replacing?: boolean;
         invalid?: boolean;
         ariaDescribedBy?: string;
         onBlur?: () => void;
     } = $props();
     const t = useTranslator();
+    const word = $derived(t(replacing ? 'forms.fields.file_upload.replace' : 'forms.fields.file_upload.browse'));
 </script>
 
-<FileInputTrigger {id} aria-invalid={invalid} aria-describedby={ariaDescribedBy} onblur={onBlur}>
+<FileInputTrigger
+    {id}
+    aria-label={`${label}: ${word}`}
+    aria-invalid={invalid}
+    aria-describedby={ariaDescribedBy}
+    onblur={onBlur}
+>
     {#snippet render({ props })}
         {#if replacing}
             <Button {...props} type="button" variant="outline" size="sm">
-                {t('forms.fields.file_upload.replace')}
+                {word}
             </Button>
         {:else}
             <!-- In a sentence, the zone's edge says that it's invalid, and a thin ring keeps off the words. -->
@@ -33,7 +42,7 @@
                 variant="link"
                 class="h-auto p-0 underline focus-visible:ring-2 aria-invalid:border-transparent aria-invalid:not-focus-visible:ring-0"
             >
-                {t('forms.fields.file_upload.browse')}
+                {word}
             </Button>
         {/if}
     {/snippet}

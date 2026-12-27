@@ -110,7 +110,7 @@ return [
     ]),
     'forms/tags-input/10' => Form::make([
         // #region forms/tags-input/10
-        TagsInput::make($customer->tags)->reorderableWithButtons(),
+        TagsInput::make($customer->tags)->reorderable()->withoutReorderingButtons(),
         // #endregion forms/tags-input/10
     ]),
 ];

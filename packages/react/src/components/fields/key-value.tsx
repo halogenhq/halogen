@@ -1,10 +1,18 @@
 import { isBlankText, keyValueOf, keyValuePairs, sameJson, type FieldProps, type KeyValue } from '@halogenhq/core';
 import type { FormDataConvertible } from '@inertiajs/core';
-import { ArrowDownIcon, ArrowUpIcon, PlusIcon, Trash2Icon } from 'lucide-react';
+import { PlusIcon, Trash2Icon } from 'lucide-react';
 import { useId, useState, type ReactNode } from 'react';
 import { ItemButton } from '@/components/fields/item-button';
-import { SortableHandle, SortableInstructions, SortableItem, SortableList } from '@/components/fields/sortable';
+import { MovesMenu, SortableMoves } from '@/components/fields/moves-menu';
+import {
+    SortableButtons,
+    SortableHandle,
+    SortableInstructions,
+    SortableItem,
+    SortableList,
+} from '@/components/fields/sortable';
 import { Button } from '@/components/patterns/button';
+import { DropdownMenuItem } from '@/components/ui/dropdown-menu';
 import { Input } from '@/components/ui/input';
 import { useItemFocus } from '@/hooks/use-item-focus';
 import { useOfferBack } from '@/hooks/use-offer-back';
@@ -31,17 +39,13 @@ export function KeyValueField(props: FieldProps<KeyValue>) {
     const [rows, setRows] = useRows(value, ordered);
     const locked = disabled || !!readOnly;
     const sortable = ordered && !locked;
-    const buttons = sortable && !!component.reorderableWithButtons;
+    const buttons = sortable && !component.withoutReorderingButtons;
+    const deletable = !locked && !withoutDeleting;
     const instructions = useId();
 
     const write = (next: Row[]) => {
         setRows(next);
         onChange(toValue(next, ordered));
-    };
-    const move = (index: number, to: number) => {
-        const next = [...rows];
-        next.splice(to, 0, ...next.splice(index, 1));
-        write(next);
     };
     const { root, focusAdded, focusAfter } = useItemFocus(rows.map(({ id }) => String(id)));
     const offerBack = useOfferBack<Row>((index, row) => {
@@ -91,31 +95,22 @@ export function KeyValueField(props: FieldProps<KeyValue>) {
                     aria-invalid={!!error}
                     aria-describedby={ariaDescribedBy}
                 />
-                <div
-                    className={cn(
-                        'flex items-center gap-1',
-                        buttons && '@max-md:col-[2/-1] @max-md:row-start-2 @max-md:justify-self-end',
-                    )}
-                >
-                    {buttons && (
-                        <>
-                            <ItemButton
-                                label={t('forms.fields.key_value.move_up', { label: nameOf(row, index) })}
-                                disabled={index === 0}
-                                onClick={() => move(index, index - 1)}
-                            >
-                                <ArrowUpIcon aria-hidden="true" />
-                            </ItemButton>
-                            <ItemButton
-                                label={t('forms.fields.key_value.move_down', { label: nameOf(row, index) })}
-                                disabled={index === rows.length - 1}
-                                onClick={() => move(index, index + 1)}
-                            >
-                                <ArrowDownIcon aria-hidden="true" />
-                            </ItemButton>
-                        </>
-                    )}
-                    {!locked && !withoutDeleting && (
+                {/* A row that has no room for the buttons folds them into a menu. */}
+                {buttons && (
+                    <div className="@md:hidden">
+                        <MovesMenu title={nameOf(row, index)}>
+                            <SortableMoves value={String(row.id)} />
+                            {deletable && (
+                                <DropdownMenuItem onClick={() => remove(index)}>
+                                    {t('forms.fields.key_value.remove')}
+                                </DropdownMenuItem>
+                            )}
+                        </MovesMenu>
+                    </div>
+                )}
+                <div className={cn('flex items-center gap-1', buttons && '@max-md:hidden')}>
+                    {buttons && <SortableButtons value={String(row.id)} label={nameOf(row, index)} />}
+                    {deletable && (
                         <ItemButton
                             label={`${t('forms.fields.key_value.remove')} ${index + 1}`}
                             size="icon"
@@ -146,11 +141,7 @@ export function KeyValueField(props: FieldProps<KeyValue>) {
             <span>{valueLabel}</span>
         </div>
     );
-    const grid = cn(
-        'grid gap-2',
-        sortable ? 'grid-cols-[auto_1fr_1fr_auto]' : 'grid-cols-[1fr_1fr_auto]',
-        buttons && '@max-md:grid-cols-[auto_minmax(0,1fr)_minmax(0,1fr)]',
-    );
+    const grid = cn('grid gap-2', sortable ? 'grid-cols-[auto_1fr_1fr_auto]' : 'grid-cols-[1fr_1fr_auto]');
     const ids = rows.map((row) => String(row.id));
     let table: ReactNode = null;
     if (rows.length > 0) {

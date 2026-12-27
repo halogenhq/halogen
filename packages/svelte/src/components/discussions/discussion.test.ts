@@ -157,6 +157,7 @@ describe('DiscussionSheet', () => {
         expect(document.activeElement).toBe(composer);
         expect((composer as HTMLTextAreaElement).value).toBe('');
         expect(screen.getByText("9 wasn't notified, because they can't see this").getAttribute('role')).toBe('status');
+        expect(requests.announce).toHaveBeenLastCalledWith('Message sent');
     });
 
     it('keeps the focus on a message as its editor, its question or its text goes', async () => {

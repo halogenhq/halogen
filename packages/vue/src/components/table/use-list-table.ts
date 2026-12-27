@@ -140,7 +140,7 @@ export function useListTable(
     const columnVisibility = computed(() => ({
         ...layout.value.columnVisibility,
         ...(reordering.value && { [SELECT]: false, [EXPAND]: false }),
-        ...((reordering.value || !showsActions.value) && { [ACTIONS]: false }),
+        ...(!reordering.value && !showsActions.value && { [ACTIONS]: false }),
     }));
     const state = computed(() => ({
         sorting: sorting.value,

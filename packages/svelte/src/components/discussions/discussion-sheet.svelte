@@ -160,6 +160,7 @@
                     ...(asksAssistant && { asksAssistant }),
                 });
                 remember([posted.message], false);
+                announce(t('discussions.sent'));
                 unnotified(posted.unnotified, picked);
                 if (parentId) {
                     reply = '';
@@ -190,6 +191,7 @@
             try {
                 const posted = await editMessage(discussion.url, id, { body, mentions });
                 remember([posted.message], false);
+                announce(t('discussions.saved'));
                 unnotified(posted.unnotified, picked);
                 await closeEditor();
                 return true;

@@ -53,6 +53,7 @@ Check a fact in each backend before writing it. Describe a difference between th
 | Upgrade guide | One page for each minor, for the languages that had a release before it. Open with the time it takes and a list of changes by impact. For each change give who is affected, the code before and after, and how to check. |
 
 - Name a heading for the task: "Grouping options", "Searching on the server". Use sentence case.
+- In an upgrade guide, make a migration with `make:migration` and give the file's body. Never write a date in its name: migrations run in name order, so a fixed date can run before the migration that creates the table, and `migrate` then fails on every empty database.
 - Keep to H2 and H3. Under a heading, write a sentence before any code or table.
 - A page answers one subject. If it grows past about 2,500 words, look for a second subject in it.
 - In `## Available methods`, write `Option | Rust | Go | PHP | Does`. A reader gets `Option | Method | Does` with their language's names, and no row whose cell is empty for them. Keep a method's variants and its opt-out on one row. Leave the cell empty where a language has no such method.

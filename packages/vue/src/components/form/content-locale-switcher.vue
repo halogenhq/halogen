@@ -58,7 +58,7 @@ function nameOf({ code, label }: ContentLocale, mark: Mark | undefined) {
                 <span
                     v-if="marks[index] === 'missing'"
                     aria-hidden="true"
-                    class="size-1.5 rounded-full bg-muted-foreground"
+                    class="size-1.5 rounded-full bg-muted-foreground forced-colors:bg-[CanvasText]"
                 />
             </NameTip>
         </Segmented>

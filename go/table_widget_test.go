@@ -85,6 +85,21 @@ func TestATableWidgetsTabGoesInTheQueryStringAsAClickOnItSendsIt(t *testing.T) {
 	}
 }
 
+func TestATableWidgetShowsAColumnThatItNamesAndTheListHides(t *testing.T) {
+	list := []schema.Column{{Component: "TextColumn", Props: map[string]jsontext.Value{
+		"name": jsontext.Value(`"submitted_at"`), "toggleable": jsontext.Value("true"), "toggledHiddenByDefault": jsontext.Value("true"),
+	}}}
+
+	kept := keepColumns(list, []string{"submitted_at"})
+	want := map[string]jsontext.Value{"name": jsontext.Value(`"submitted_at"`), "toggleable": jsontext.Value("true")}
+	if len(kept) != 1 || !reflect.DeepEqual(kept[0].Props, want) {
+		t.Errorf("the widget keeps %v, not a column of %v", kept, want)
+	}
+	if _, ok := list[0].Props["toggledHiddenByDefault"]; !ok {
+		t.Error("the widget changed the list's own column")
+	}
+}
+
 func TestATableWidgetKeepsItsColumnsInItsOwnOrder(t *testing.T) {
 	column := func(name string) schema.Column {
 		return schema.Column{Component: "TextColumn", Props: map[string]jsontext.Value{"name": jsontext.Value(`"` + name + `"`)}}

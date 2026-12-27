@@ -60,8 +60,7 @@
                         "default": [],
                         "keyLabel": "Outlet",
                         "valueLabel": "Link",
-                        "reorderable": true,
-                        "reorderableWithButtons": true
+                        "reorderable": true
                     }
                 ]
             },
@@ -90,7 +89,7 @@
                 {
                     "role": "button",
                     "name": {
-                        "message": "forms.fields.key_value.move_down",
+                        "message": "forms.fields.sortable.move_down",
                         "replace": {
                             "label": "This Week in Rust"
                         }
@@ -99,7 +98,7 @@
                 {
                     "role": "button",
                     "name": {
-                        "message": "forms.fields.key_value.move_up",
+                        "message": "forms.fields.sortable.move_up",
                         "replace": {
                             "label": "Rust blog"
                         }

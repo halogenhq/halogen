@@ -50,7 +50,7 @@ const iconClass = (color: Color | null | undefined) => color && colorClass(color
                 @keydown.escape="draft = shown()"
             />
             <InputGroupAddon v-if="column.prefix || column.prefixIcon" align="inline-start">
-                <InputGroupText v-if="column.prefix">{{ column.prefix }}</InputGroupText>
+                <InputGroupText v-if="column.prefix"><bdi>{{ column.prefix }}</bdi></InputGroupText>
                 <Icon
                     v-if="column.prefixIcon"
                     :name="column.prefixIcon"
@@ -65,7 +65,7 @@ const iconClass = (color: Color | null | undefined) => color && colorClass(color
                     aria-hidden="true"
                     :class="iconClass(column.suffixIconColor)"
                 />
-                <InputGroupText v-if="column.suffix">{{ column.suffix }}</InputGroupText>
+                <InputGroupText v-if="column.suffix"><bdi>{{ column.suffix }}</bdi></InputGroupText>
             </InputGroupAddon>
         </InputGroup>
     </CellControl>

@@ -13,6 +13,8 @@ class MapsPicker extends HTMLElement {
     // In the light DOM, beside the inputs that the renderer owns, where Leaflet's stylesheet reaches it.
     #canvas = document.createElement('div');
     #keys = document.createElement('p');
+    // Says where the pin went, which only the inputs show.
+    #status = document.createElement('p');
     /** @type {Props | undefined} */
     #props;
     #component;
@@ -26,6 +28,8 @@ class MapsPicker extends HTMLElement {
         this.#canvas.setAttribute('role', 'region');
         this.#keys.id = `halogen-maps-keys-${++count}`;
         this.#keys.hidden = true;
+        this.#status.className = 'sr-only';
+        this.#status.setAttribute('role', 'status');
         const group = this.#root.appendChild(document.createElement('div'));
         group.setAttribute('role', 'group');
         group.setAttribute('aria-labelledby', 'label');
@@ -58,7 +62,7 @@ class MapsPicker extends HTMLElement {
     }
 
     connectedCallback() {
-        if (!this.contains(this.#canvas)) this.append(this.#canvas, this.#keys);
+        if (!this.contains(this.#canvas)) this.append(this.#canvas, this.#keys, this.#status);
         this.#draw();
     }
 
@@ -116,6 +120,7 @@ class MapsPicker extends HTMLElement {
                 ? ({ lat, lng }) => {
                       this.#write(latitude, lat);
                       this.#write(longitude, lng);
+                      this.#status.textContent = `${label}: ${lat}, ${lng}`;
                   }
                 : undefined,
         );
