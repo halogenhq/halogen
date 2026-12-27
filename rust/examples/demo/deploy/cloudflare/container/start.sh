@@ -2,6 +2,11 @@
 # A container that starts from a snapshot has its data already; one that starts from the image seeds it.
 set -e
 cd /app
+# Cloudflare draws the certificate behind the Worker's HTTPS at each start. Outside Cloudflare there is none.
+if [ -f /etc/cloudflare/certs/cloudflare-containers-ca.crt ]; then
+	cp /etc/cloudflare/certs/cloudflare-containers-ca.crt /usr/local/share/ca-certificates/
+	update-ca-certificates
+fi
 [ -f storage/app/seeded ] || ./seed.sh
 # The container has no supervisor, so each loop starts its process again, as after a reset drops the tables under it.
 keep() {
