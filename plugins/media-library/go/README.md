@@ -119,6 +119,8 @@ A save copies the file, so a later change of one record leaves the other alone. 
 
 Only users with `CanViewMedia` see the button. Others find no file, and a save refuses one that they name.
 
+The window follows the Media page, which lists every file. A hook in `Panel.AuthorizeFunc` that refuses `MediaPolicy::view` hides no file in either.
+
 - A chosen file can be cropped after the save.
 - The copy lies on the collection's own disk. A file from a private disk is public in a public collection.
 
@@ -195,13 +197,12 @@ If you give abilities to roles, with [Halogen Permissions](https://halogenhq.dev
 | Ability | Allows | Without roles |
 |---|---|---|
 | `MediaPolicy::view_any` | Opening the page, and choosing an existing file | `CanViewMedia` |
-| `MediaPolicy::view` | Seeing a file in the list | `CanViewMedia` |
 | `MediaPolicy::delete` | **Delete** | `CanManageMedia` |
 | `DownloadMedia::authorize` | **Download** | `CanViewMedia` |
 | `RenameMedia::authorize` | **Rename** | `CanManageMedia` |
 | `RegenerateConversions::authorize` | **Regenerate conversions** | `CanManageMedia` |
 
-`MediaPolicy::create` and `MediaPolicy::update` are in the list too, but the page doesn't use them.
+`MediaPolicy::view`, `MediaPolicy::create` and `MediaPolicy::update` are in the list too, but the page doesn't use them.
 
 The panel doesn't start if a policy of yours goes by `MediaPolicy` too. This happens with a resource over Spatie's `Media` model, so give its policy an `Owner`.
 

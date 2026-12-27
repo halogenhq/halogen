@@ -104,7 +104,7 @@ func TestTheFieldOffersTheFilesThatTheCollectionTakes(t *testing.T) {
 	if got := labels(options); !slices.Equal(got, []string{"Pier", "Boat"}) {
 		t.Fatalf("the field offers %v", got)
 	}
-	if got := options[1]; got.Value != boat.UUID || got.Description == nil || !strings.HasPrefix(*got.Description, "Boat.png, ") || got.Image == nil || !strings.HasSuffix(*got.Image, "-thumb.jpg") {
+	if got := options[1]; got.Value != boat.UUID || got.Description == nil || *got.Description != "Boat.png" || got.Image == nil || !strings.HasSuffix(*got.Image, "-thumb.jpg") {
 		t.Errorf("the boat shows as %+v", got)
 	}
 	if got := labels(found(editor, "photos", "BOA")); !slices.Equal(got, []string{"Boat"}) {
@@ -176,6 +176,25 @@ func TestAPanelsGrantAnswersWhoChooses(t *testing.T) {
 	}
 	if got := found(browser(client, &ada), "photos", ""); len(got) != 0 {
 		t.Errorf("whom the panel denies it chooses among %v", got)
+	}
+}
+
+func TestAHookThatRefusesViewHidesNoFileOnThePageOrInTheWindow(t *testing.T) {
+	refused := laraveltest.OptionFunc(func(_ testing.TB, options *laravel.Options) {
+		options.Packages[len(options.Packages)-1] = panel(medialibrary.New[user]()).
+			AuthorizeFunc(func(_ context.Context, _ *user, ability halogen.PolicyAbility) (*bool, error) {
+				if ability.Name != "MediaPolicy::view" {
+					return nil, nil
+				}
+				return new(false), nil
+			})
+	})
+	client := newApp(t, medialibrary.New[user](), refused)
+	addPhoto(t, client, newMeetup(t, client, "Harbour night"), "Boat")
+	editor := browser(client, &ada)
+	halogentest.LoadTable(t, editor.Get("/admin/media-library").AssertOK()).AssertProp("records.data.0.name", "Boat")
+	if got := labels(found(editor, "photos", "")); !slices.Equal(got, []string{"Boat"}) {
+		t.Errorf("the window offers %v", got)
 	}
 }
 

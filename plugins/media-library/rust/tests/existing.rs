@@ -4,8 +4,8 @@
 use halogen::testing::FieldPath;
 use halogen::testing::prelude::*;
 use halogen::{Cluster, PolicyAbility, i18n::Label};
-use halogen_media_library::MediaLibraryPlugin;
 use halogen_media_library::spatie_medialibrary::{Manipulation, Media, MediaLibrary, MediaRecord, ModelRef};
+use halogen_media_library::{MediaLibraryPlugin, MediaResource};
 use laravel::Application;
 use laravel::container::Inject;
 use laravel::storage;
@@ -109,8 +109,7 @@ async fn the_field_offers_the_files_that_the_collection_takes(app: Application) 
     let options = found(&app, &ada(), "photos", "").await;
     assert_eq!(labels(&options), ["Pier", "Boat"]);
     assert_eq!(options[1]["value"], json!(boat.uuid.to_string()));
-    let description = options[1]["description"].as_str().expect("a description");
-    assert!(description.starts_with("Boat.png, "), "{description}");
+    assert_eq!(options[1]["description"], json!("Boat.png"));
     let image = options[1]["image"].as_str().expect("an image");
     assert!(image.ends_with("-thumb.jpg"), "{image}");
 
@@ -185,6 +184,28 @@ async fn a_panels_grant_answers_who_chooses(app: Application) -> laravel::Result
     photo(&app, &meetup("Harbour night").await?, "Boat").await?;
     assert_eq!(labels(&found(&app, &dan(), "photos", "").await), ["Boat"]);
     assert!(found(&app, &ada(), "photos", "").await.is_empty());
+    Ok(())
+}
+
+async fn refuses_view(_user: &User, ability: PolicyAbility) -> laravel::Result<Option<bool>> {
+    Ok((ability.name() == "MediaPolicy::view").then_some(false))
+}
+
+fn refusing_view() -> Application {
+    configure(panel(MediaLibraryPlugin::default()).authorize_with(refuses_view)).create()
+}
+
+#[laravel::test(app = refusing_view)]
+async fn a_hook_that_refuses_view_hides_no_file_on_the_page_or_in_the_window(app: Application) -> laravel::Result<()> {
+    photo(&app, &meetup("Harbour night").await?, "Boat").await?;
+    app.halogen::<User>()
+        .index::<MediaResource<User>>()
+        .acting_as(&ada())
+        .await
+        .assert_ok()
+        .assert_halogen()
+        .equals("records.data.0.name", "Boat");
+    assert_eq!(labels(&found(&app, &ada(), "photos", "").await), ["Boat"]);
     Ok(())
 }
 

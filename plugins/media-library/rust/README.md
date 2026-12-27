@@ -118,6 +118,8 @@ A save copies the file, so a later change of one record leaves the other alone. 
 
 Only users with `can_view_media` see the button. Others find no file, and a save refuses one that they name.
 
+The window follows the Media page, which lists every file. A hook in `Panel::authorize_with` that refuses `MediaPolicy::view` hides no file in either.
+
 - A chosen file can be cropped after the save.
 - The copy lies on the collection's own disk. A file from a private disk is public in a public collection.
 
@@ -194,13 +196,12 @@ If you give abilities to roles, with [Halogen Permissions](https://halogenhq.dev
 | Ability | Allows | Without roles |
 |---|---|---|
 | `MediaPolicy::view_any` | Opening the page, and choosing an existing file | `can_view_media` |
-| `MediaPolicy::view` | Seeing a file in the list | `can_view_media` |
 | `MediaPolicy::delete` | **Delete** | `can_manage_media` |
 | `DownloadMedia::authorize` | **Download** | `can_view_media` |
 | `RenameMedia::authorize` | **Rename** | `can_manage_media` |
 | `RegenerateConversions::authorize` | **Regenerate conversions** | `can_manage_media` |
 
-`MediaPolicy::create` and `MediaPolicy::update` are in the list too, but the page doesn't use them.
+`MediaPolicy::view`, `MediaPolicy::create` and `MediaPolicy::update` are in the list too, but the page doesn't use them.
 
 Don't name a policy of your own `MediaPolicy`. The panel doesn't start with two.
 
