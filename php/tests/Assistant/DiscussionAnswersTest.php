@@ -299,7 +299,10 @@ it('asks for the asker\'s access again before the call and before it saves', fun
     $changes = [
         'who may no longer post' => fn (Dispatch $dispatch, Editor $ada): bool => $ada->forceFill(['role' => 'viewer'])->save(),
         'who left the tenant' => fn (Dispatch $dispatch, Editor $ada): int => $ada->publications()->detach(),
-        'whose account is gone' => fn (Dispatch $dispatch, Editor $ada): int => DB::table('users')->where('id', $ada->id)->delete(),
+        'whose account is gone' => function (Dispatch $dispatch, Editor $ada): void {
+            $ada->publications()->detach();
+            DB::table('users')->where('id', $ada->id)->delete();
+        },
         'whose record is in the trash' => fn (Dispatch $dispatch): ?bool => $dispatch->delete(),
     ];
     foreach ($changes as $name => $change) {
