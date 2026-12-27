@@ -12,7 +12,7 @@ import {
     type TableLayout,
 } from '@halogenhq/core';
 import { PinIcon, SearchIcon } from '@lucide/vue';
-import { computed, ref, useId } from 'vue';
+import { computed, nextTick, ref, useId } from 'vue';
 import { SortableHandle, SortableInstructions, SortableItem, SortableList } from '@/components/fields/sortable';
 import { Button } from '@/components/patterns/button';
 import { Checkbox } from '@/components/ui/checkbox';
@@ -73,6 +73,14 @@ const groupOf = (name: string) =>
     ordered.value.filter(
         (other) => other !== kept.value && layout.pinned.includes(other) === layout.pinned.includes(name),
     );
+
+// The column moves among the others, which takes the focus off its button.
+async function pin({ name, isPinned }: { name: string; isPinned: boolean }, event: MouseEvent) {
+    const button = event.currentTarget as HTMLElement;
+    emit('layout', withPinned(layout, name, !isPinned, measure(name)));
+    await nextTick();
+    if (document.activeElement === document.body) button.focus();
+}
 </script>
 
 <template>
@@ -162,12 +170,7 @@ const groupOf = (name: string) =>
                                         :aria-pressed="column.isPinned"
                                         :disabled="column.isKept"
                                         focusable-when-disabled
-                                        @click="
-                                            emit(
-                                                'layout',
-                                                withPinned(layout, column.name, !column.isPinned, measure(column.name)),
-                                            )
-                                        "
+                                        @click="(event: MouseEvent) => pin(column, event)"
                                     >
                                         <component :is="children" />
                                     </Button>

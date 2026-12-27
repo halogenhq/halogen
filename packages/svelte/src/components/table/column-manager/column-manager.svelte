@@ -13,6 +13,7 @@
     } from '@halogenhq/core';
     import PinIcon from '@lucide/svelte/icons/pin';
     import SearchIcon from '@lucide/svelte/icons/search';
+    import { tick } from 'svelte';
     import { SortableHandle, SortableInstructions, SortableItem, SortableList } from '@/components/fields/sortable';
     import { Button } from '@/components/patterns/button';
     import { Checkbox } from '@/components/ui/checkbox';
@@ -78,6 +79,14 @@
     // A pinned column moves among the pinned ones, and any other among the rest.
     const groupOf = (name: string) =>
         ordered.filter((other) => other !== kept && layout.pinned.includes(other) === layout.pinned.includes(name));
+
+    // The column moves among the others, which takes the focus off its button.
+    async function pin({ name, isPinned }: { name: string; isPinned: boolean }, event: MouseEvent) {
+        const button = event.currentTarget as HTMLElement;
+        onLayout(withPinned(layout, name, !isPinned, measure(name)));
+        await tick();
+        if (document.activeElement === document.body) button.focus();
+    }
 </script>
 
 <section class="flex flex-col gap-2" aria-labelledby={`${id}-heading`}>
@@ -166,7 +175,7 @@
                     aria-pressed={column.isPinned}
                     disabled={column.isKept}
                     focusableWhenDisabled
-                    onclick={() => onLayout(withPinned(layout, column.name, !column.isPinned, measure(column.name)))}
+                    onclick={(event: MouseEvent) => pin(column, event)}
                 >
                     {@render children?.(state)}
                 </Button>
