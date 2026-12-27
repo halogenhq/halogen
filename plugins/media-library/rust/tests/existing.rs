@@ -7,10 +7,10 @@ use halogen::{Cluster, PolicyAbility, i18n::Label};
 use halogen_media_library::MediaLibraryPlugin;
 use halogen_media_library::spatie_medialibrary::{Manipulation, Media, MediaLibrary, MediaRecord, ModelRef};
 use laravel::Application;
+use laravel::container::Inject;
 use laravel::storage;
 use laravel::stream::TryStreamExt;
 use laravel::testing::TestResponse;
-use laravel::testing::prelude::*;
 use serde_json::{Value, json};
 
 pub mod support;
@@ -19,7 +19,7 @@ use support::{Meetup, MeetupResource, REFUSED, User, ada, configure, create, dan
 
 const GONE: &str = "The file is gone, or isn't one that you may choose.";
 
-async fn library() -> laravel::Result<std::sync::Arc<MediaLibrary>> {
+async fn library() -> laravel::Result<Inject<MediaLibrary>> {
     laravel::resolve::<MediaLibrary>().await
 }
 
