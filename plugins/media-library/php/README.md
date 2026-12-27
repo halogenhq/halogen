@@ -202,4 +202,4 @@ Ask in [Discussions](https://github.com/halogenhq/halogen/discussions) or report
 
 ## License
 
-[MIT](../LICENSE)
+[MIT](../LICENSE). The upload field is built with [Lit](https://lit.dev) and draws [Lucide](https://lucide.dev)'s icons, whose licenses are in [`dist/licenses.md`](dist/licenses.md).

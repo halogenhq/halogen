@@ -1,196 +1,199 @@
-import { icon } from './icons.js';
-import { BUTTON, OUTLINE, PRIMARY } from './styles.js';
-
-// The window of `MediaUpload` that offers the files of every record, which the field loads the first time it opens: a
-// native modal dialog with a search, and the newest files that match as checkboxes, or as radios for a collection of one.
-
-/**
- * @typedef {import('@halogenhq/core').SelectOption} Option
- * @typedef {{ id: string, single: boolean, room: number, held: Set<string>, search: (text: string) => Promise<Option[]>, translate: (key: string, replacements?: object) => string, onAdd: (options: Option[]) => void, onClose: () => void }} Options
- */
+import { html, LitElement, nothing } from 'lit';
+import { live } from 'lit/directives/live.js';
+import { repeat } from 'lit/directives/repeat.js';
+import { BUTTON, dialog, OUTLINE, PRIMARY, thumbnail } from './parts.js';
 
 const TYPING = 200;
 
 // The server answers one more when more match.
 const MOST_SHOWN = 50;
 
-export class ExistingFiles {
-    #dialog = document.createElement('dialog');
-    #input = document.createElement('input');
-    #list = document.createElement('fieldset');
-    #status = document.createElement('p');
-    #add;
-    /** @type {Options} */
-    #options;
-    /** @type {Map<string, Option>} */
-    #chosen = new Map();
-    #found = '';
+/**
+ * The window that offers the files of every record: a search, and the newest files that match as checkboxes, or as
+ * radios for a collection of one. It says `choose` with those that the user adds, and `close` once it is closed.
+ * @typedef {import('@halogenhq/core').SelectOption} Option
+ */
+class ExistingFiles extends LitElement {
+    static properties = {
+        dialogId: { attribute: false },
+        isSingle: { attribute: false },
+        room: { attribute: false },
+        held: { attribute: false },
+        search: { attribute: false },
+        t: { attribute: false },
+        _found: { state: true },
+        _chosen: { state: true },
+        _isBusy: { state: true },
+    };
+
     #searches = 0;
     #typing;
 
-    /** @param {Options} options */
-    constructor(options) {
-        this.#options = options;
-        const { id, translate, onClose } = options;
-        const dialog = this.#dialog;
-        dialog.className =
-            'm-auto w-full max-w-[calc(100%-2rem)] flex-col gap-4 rounded-xl bg-popover p-4 text-sm text-popover-foreground outline-1 outline-foreground/10 backdrop:window-scrim backdrop:backdrop-blur-xs open:flex sm:max-w-lg';
-        dialog.setAttribute('aria-labelledby', `${id}-title`);
-        dialog.setAttribute('closedby', 'any');
-        // The form around the field, or the panel's own dialog, hears neither this window's Enter nor its Escape.
-        dialog.addEventListener('keydown', (event) => {
-            event.stopPropagation();
-            if (event.key === 'Enter' && event.target instanceof HTMLInputElement) event.preventDefault();
-        });
-        dialog.addEventListener('close', () => {
-            clearTimeout(this.#typing);
-            this.#searches += 1;
-            dialog.remove();
-            onClose();
-        });
-
-        const title = dialog.appendChild(document.createElement('h2'));
-        title.id = `${id}-title`;
-        title.className = 'text-base leading-none font-medium';
-        title.textContent = translate('existing');
-
-        const input = dialog.appendChild(this.#input);
-        input.type = 'text';
-        input.autocomplete = 'off';
-        input.enterKeyHint = 'search';
-        input.placeholder = translate('existingSearch');
-        input.setAttribute('aria-label', translate('existingSearch'));
-        input.className =
-            'not-pointer-coarse:h-8 pointer-coarse:h-11 w-full min-w-0 rounded-lg border border-input bg-transparent px-2.5 py-1 text-base placeholder:text-muted-foreground focus-visible:border-ring focus-visible:outline-3 focus-visible:outline-ring/50 md:text-sm dark:bg-input/30';
-        input.addEventListener('input', () => {
-            clearTimeout(this.#typing);
-            this.#typing = setTimeout(() => void this.#search(), TYPING);
-        });
-
-        const list = dialog.appendChild(this.#list);
-        list.className = '-mx-2 h-80 max-h-[50dvh] min-w-0 overflow-y-auto overscroll-contain aria-busy:opacity-50';
-        list.setAttribute('aria-labelledby', title.id);
-
-        const footer = dialog.appendChild(document.createElement('div'));
-        footer.className = '-mx-4 -mb-4 flex items-center gap-2 rounded-b-xl border-t border-border bg-muted/50 p-4';
-        const status = footer.appendChild(this.#status);
-        status.className = 'min-w-0 flex-1 text-xs text-muted-foreground';
-        status.setAttribute('role', 'status');
-        footer.append(this.#button(translate('existingCancel'), OUTLINE, () => dialog.close()));
-        this.#add = footer.appendChild(
-            this.#button(translate('existingAdd'), PRIMARY, () => {
-                options.onAdd([...this.#chosen.values()]);
-                dialog.close();
-            }),
-        );
-        this.#count();
+    constructor() {
+        super();
+        this.dialogId = '';
+        this.isSingle = false;
+        this.room = Infinity;
+        /** @type {string[]} */
+        this.held = [];
+        /** @type {(text: string) => Promise<Option[]>} */
+        this.search = () => Promise.resolve([]);
+        /** @type {import('./words.js').Translate} */
+        this.t = (key) => key;
+        // Null once a search failed.
+        /** @type {Option[] | null | undefined} */
+        this._found = undefined;
+        /** @type {Map<string, Option>} */
+        this._chosen = new Map();
+        this._isBusy = false;
     }
 
-    /** @param {HTMLElement} parent */
-    open(parent) {
-        parent.append(this.#dialog);
-        this.#dialog.showModal();
-        this.#input.focus();
-        void this.#search();
+    createRenderRoot() {
+        return this;
     }
 
-    close() {
-        this.#dialog.close();
+    firstUpdated() {
+        this.querySelector('dialog')?.showModal();
+        void this.#find('');
     }
 
-    async #search() {
-        const search = ++this.#searches;
-        this.#list.setAttribute('aria-busy', 'true');
-        /** @type {Option[] | undefined} */
-        let found;
-        try {
-            found = await this.#options.search(this.#input.value.trim());
-        } catch {
-            found = undefined;
-        }
-        if (search !== this.#searches) return;
-        this.#list.removeAttribute('aria-busy');
-        const { held, translate } = this.#options;
-        const offered = found?.slice(0, MOST_SHOWN).filter((option) => !held.has(option.value)) ?? [];
+    updated(changed) {
+        if (changed.has('_found')) /** @type {HTMLElement} */ (this.querySelector('fieldset')).scrollTop = 0;
+    }
+
+    disconnectedCallback() {
+        super.disconnectedCallback();
+        clearTimeout(this.#typing);
+    }
+
+    render() {
+        const { dialogId, t } = this;
+        const close = () => this.querySelector('dialog')?.close();
+        const count = this._chosen.size;
+        const isFull = !this.isSingle && count > this.room;
+        return dialog({
+            id: dialogId,
+            title: t('existing'),
+            size: 'sm:max-w-lg!',
+            onClose: () => this.dispatchEvent(new Event('close')),
+            content: html`
+                <input
+                    type="text"
+                    class="halogen-input"
+                    autocomplete="off"
+                    autofocus
+                    enterkeyhint="search"
+                    placeholder=${t('existingSearch')}
+                    aria-label=${t('existingSearch')}
+                    @input=${this.#type}
+                />
+                <fieldset
+                    class="-mx-2 h-80 max-h-[50dvh] min-w-0 overflow-y-auto overscroll-contain aria-busy:opacity-50"
+                    aria-labelledby="${dialogId}-title"
+                    aria-busy=${this._isBusy ? 'true' : nothing}
+                >
+                    ${this.#rows()}
+                </fieldset>
+            `,
+            footer: html`
+                <p
+                    class="min-w-0 flex-1 text-xs ${isFull ? 'text-destructive' : 'text-muted-foreground'}"
+                    role="status"
+                >
+                    ${isFull ? t('existingTooMany', { count: this.room }) : this.#counts()}
+                </p>
+                <button type="button" class="${BUTTON} ${OUTLINE}" @click=${close}>${t('existingCancel')}</button>
+                <button
+                    type="button"
+                    class="${BUTTON} ${PRIMARY}"
+                    ?disabled=${count === 0 || isFull}
+                    @click=${() => {
+                        this.dispatchEvent(new CustomEvent('choose', { detail: [...this._chosen.values()] }));
+                        close();
+                    }}
+                >
+                    ${t('existingAdd')}
+                </button>
+            `,
+        });
+    }
+
+    // Without those that the collection holds already, whose copy has no use.
+    get #offered() {
+        return (this._found ?? []).slice(0, MOST_SHOWN).filter(({ value }) => !this.held.includes(value));
+    }
+
+    #rows() {
+        const offered = this.#offered;
         if (offered.length > 0) {
-            this.#list.replaceChildren(...offered.map((option) => this.#row(option)));
-        } else {
-            const empty = document.createElement('p');
-            empty.className = 'flex h-full items-center justify-center p-4 text-center text-muted-foreground';
-            empty.textContent = translate(found ? 'existingNone' : 'existingFailed');
-            this.#list.replaceChildren(empty);
+            return repeat(
+                offered,
+                ({ value }) => value,
+                (option) => this.#row(option),
+            );
         }
-        this.#list.scrollTop = 0;
-        const count = offered.length;
-        if (!found) this.#found = translate('existingFailed');
-        else this.#found = translate(found.length > MOST_SHOWN ? 'existingNewest' : 'existingFound', { count });
-        this.#count();
+        const text = this._found === null ? 'existingFailed' : 'existingNone';
+        return html`<p class="flex h-full items-center justify-center p-4 text-center text-muted-foreground">
+            ${this._found === undefined ? '' : this.t(text)}
+        </p>`;
     }
 
     /** @param {Option} option */
     #row(option) {
-        const { id, single } = this.#options;
-        const row = document.createElement('label');
-        row.className =
-            'mx-2 flex items-center gap-3 rounded-lg p-2 hover:bg-accent has-checked:bg-accent has-focus-visible:outline-2 has-focus-visible:-outline-offset-2 has-focus-visible:outline-ring';
-        const input = row.appendChild(document.createElement('input'));
-        input.type = single ? 'radio' : 'checkbox';
-        if (single) input.name = `${id}-existing`;
-        input.className = 'size-4 shrink-0 accent-primary outline-none';
-        input.checked = this.#chosen.has(option.value);
-        input.addEventListener('change', () => {
-            if (single) this.#chosen.clear();
-            if (input.checked) this.#chosen.set(option.value, option);
-            else this.#chosen.delete(option.value);
-            this.#count();
-        });
-
-        const preview = row.appendChild(document.createElement('span'));
-        preview.className =
-            'flex size-10 shrink-0 items-center justify-center overflow-hidden rounded-md bg-muted text-muted-foreground';
-        preview.append(icon('file', 'size-5'));
-        if (option.image) {
-            const image = document.createElement('img');
-            image.className = 'size-full object-cover';
-            image.alt = '';
-            image.loading = 'lazy';
-            image.addEventListener('error', () => preview.replaceChildren(icon('file', 'size-5')));
-            image.src = option.image;
-            preview.replaceChildren(image);
-        }
-
-        const text = row.appendChild(document.createElement('span'));
-        text.className = 'flex min-w-0 grow flex-col';
-        const name = text.appendChild(document.createElement('span'));
-        name.className = 'truncate font-medium';
-        name.textContent = option.label;
-        // The space keeps the two apart in the control's name.
-        text.append(' ');
-        const about = text.appendChild(document.createElement('span'));
-        about.className = 'truncate text-xs text-muted-foreground';
-        about.textContent = option.description ?? '';
-        return row;
+        return html`
+            <label
+                class="mx-2 flex items-center gap-3 rounded-lg p-2 hover:bg-accent has-checked:bg-accent has-focus-visible:outline-2 has-focus-visible:-outline-offset-2 has-focus-visible:outline-ring"
+            >
+                <input
+                    type=${this.isSingle ? 'radio' : 'checkbox'}
+                    name="${this.dialogId}-existing"
+                    class="size-4 shrink-0 accent-primary outline-none"
+                    .checked=${live(this._chosen.has(option.value))}
+                    @change=${(event) => this.#mark(option, event.target.checked)}
+                />
+                ${thumbnail(option.image, 'size-10')}
+                <span class="flex min-w-0 grow flex-col">
+                    <span class="truncate font-medium">${option.label}</span>
+                    <span class="truncate text-xs text-muted-foreground">${option.description}</span>
+                </span>
+            </label>
+        `;
     }
 
-    #count() {
-        const { single, room, translate } = this.#options;
-        const count = this.#chosen.size;
-        const isFull = !single && count > room;
-        this.#add.disabled = count === 0 || isFull;
-        this.#status.classList.toggle('text-destructive', isFull);
-        this.#status.classList.toggle('text-muted-foreground', !isFull);
-        const chosen = count > 0 ? translate('existingChosen', { count }) : '';
-        this.#status.textContent = isFull
-            ? translate('existingTooMany', { count: room })
-            : [this.#found, chosen].filter((text) => text !== '').join(' · ');
+    #counts() {
+        const { t, _found: found } = this;
+        const count = this.#offered.length;
+        const chosen = this._chosen.size;
+        return [
+            found === null && t('existingFailed'),
+            found && t(found.length > MOST_SHOWN ? 'existingNewest' : 'existingFound', { count }),
+            chosen > 0 && t('existingChosen', { count: chosen }),
+        ]
+            .filter(Boolean)
+            .join(' · ');
     }
 
-    #button(text, className, onClick) {
-        const button = document.createElement('button');
-        button.type = 'button';
-        button.className = `${BUTTON} ${className}`;
-        button.textContent = text;
-        button.addEventListener('click', onClick);
-        return button;
+    /** @param {Option} option */
+    #mark(option, isChosen) {
+        const chosen = new Map(this.isSingle ? [] : this._chosen);
+        if (isChosen) chosen.set(option.value, option);
+        else chosen.delete(option.value);
+        this._chosen = chosen;
+    }
+
+    #type({ target }) {
+        clearTimeout(this.#typing);
+        this.#typing = setTimeout(() => void this.#find(target.value.trim()), TYPING);
+    }
+
+    async #find(text) {
+        const search = ++this.#searches;
+        this._isBusy = true;
+        const found = await this.search(text).catch(() => null);
+        if (search !== this.#searches) return;
+        this._found = found;
+        this._isBusy = false;
     }
 }
+
+customElements.define('media-library-files', ExistingFiles);

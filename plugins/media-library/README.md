@@ -30,4 +30,4 @@ This plugin is developed in [`plugins/media-library`](https://github.com/halogen
 
 ## License
 
-[MIT](LICENSE)
+[MIT](LICENSE). The upload field is built with [Lit](https://lit.dev) and draws [Lucide](https://lucide.dev)'s icons, whose licenses each package carries in `dist/licenses.md`.
