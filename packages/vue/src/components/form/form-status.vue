@@ -48,7 +48,7 @@ const t = useTranslator();
                     type="button"
                     variant="ghost"
                     size="sm"
-                    class="text-destructive hover:text-destructive max-sm:-ms-2.5"
+                    class="text-destructive hover:text-destructive max-sm:-ms-2.75"
                     @click="emit('nextError')"
                 >
                     <CircleAlertIcon aria-hidden="true" />{{ t('forms.layouts.errors', { count: errors }) }}

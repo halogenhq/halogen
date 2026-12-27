@@ -54,13 +54,13 @@ function FileRow({ file, open }: FileRowProps) {
                 <Icon aria-hidden="true" />
             </ItemMedia>
             <ItemContent className="min-w-0">
-                <ItemTitle className="max-w-full">
+                <ItemTitle className="max-w-full overflow-visible">
                     {open ? (
                         <Button
                             type="button"
                             variant="link"
                             aria-label={t('files.open', { name: file.name })}
-                            className="h-auto min-w-0 shrink p-0"
+                            className="-mx-px h-auto min-w-0 shrink p-0 pointer-coarse:-my-3"
                             {...open}
                         >
                             <span className="truncate">{file.name}</span>

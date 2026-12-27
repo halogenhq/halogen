@@ -59,7 +59,7 @@
                         type="button"
                         variant="ghost"
                         size="sm"
-                        class="text-destructive hover:text-destructive max-sm:-ms-2.5"
+                        class="text-destructive hover:text-destructive max-sm:-ms-2.75"
                         onclick={onNextError}
                     >
                         {@render count()}
