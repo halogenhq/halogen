@@ -243,6 +243,12 @@ final class ListTable
         return $table;
     }
 
+    /** The table as rows on a page that asks the server nothing more, such as an AI client's card. */
+    public function still(): self
+    {
+        return new self($this->declared->still(), array_map(fn (Column $column): Column => $column->still(), $this->columns), [], [], [], null, []);
+    }
+
     /** The table that a form chooses from: numbered pages without groups, whatever the resource's own list does. */
     public function numbered(): self
     {

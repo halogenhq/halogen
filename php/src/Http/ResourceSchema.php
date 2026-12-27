@@ -34,6 +34,7 @@ use Halogen\Schema\Live;
 use Halogen\Schema\Map;
 use Halogen\Schema\OptionModals;
 use Halogen\Schema\RecordClick;
+use Halogen\Schema\RecordPeek;
 use Halogen\Schema\Resource as Schema;
 use Halogen\Schema\SortLevel;
 use Halogen\Schema\Table;
@@ -126,6 +127,16 @@ final readonly class ResourceSchema
     public function inWidget(Resource $resource, ListTable $table, BoundActions $rows): Schema
     {
         return $this->schema($resource, new Form(new Map(['default' => 1]), []), $this->table($table, $resource->resolveRecordTitle()?->name(), $this->actionSchema->of($resource, $rows), [], []));
+    }
+
+    /**
+     * What an AI client's card reads of the resource to draw one of its records.
+     *
+     * @param  Resource<*>  $resource
+     */
+    public function inCard(Resource $resource, ListTable $table, RecordPeek $peek): Schema
+    {
+        return $this->schema($resource, new Form(new Map(['default' => 1]), []), $this->table($table->only([]), null, [], [], []), $peek->infolist, $peek->states);
     }
 
     /**

@@ -21,8 +21,9 @@ final readonly class ReadPart
      * @param  string|null  $component  What draws a widget of the host's.
      * @param  string|null  $listUrl  The list with a table's query.
      * @param  string|null  $heading  A widget's own, where the part has none.
+     * @param  string|null  $pageUrl  The page of a record.
      */
-    public function __construct(public ScreenPartKind $kind, public ?Closure $data = null, public ?string $component = null, public ?string $listUrl = null, public ?string $heading = null) {}
+    public function __construct(public ScreenPartKind $kind, public ?Closure $data = null, public ?string $component = null, public ?string $listUrl = null, public ?string $heading = null, public ?string $pageUrl = null) {}
 
     /** Whether the model reads the figures that it shows. */
     public function hasFigures(): bool

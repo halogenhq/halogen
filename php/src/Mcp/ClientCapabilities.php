@@ -29,7 +29,23 @@ final readonly class ClientCapabilities
 
     public function followsTasks(): bool
     {
-        return ! $this->isLegacy && isset($this->declared['extensions']) && is_array($this->declared['extensions']) && isset($this->declared['extensions'][McpServer::TASKS]);
+        return $this->extension(McpServer::TASKS) !== null;
+    }
+
+    /** Whether the client draws an HTML document of the server's in its chat. */
+    public function drawsScreens(): bool
+    {
+        $types = $this->extension(McpServer::UI)['mimeTypes'] ?? null;
+
+        return is_array($types) && in_array(ScreenDocument::TYPE, $types, true);
+    }
+
+    /** @return array<mixed>|null What the client declares of the extension, or null where it doesn't. */
+    private function extension(string $name): ?array
+    {
+        $extensions = $this->isLegacy ? null : $this->declared['extensions'] ?? null;
+
+        return is_array($extensions) && isset($extensions[$name]) ? (array) $extensions[$name] : null;
     }
 
     /**
