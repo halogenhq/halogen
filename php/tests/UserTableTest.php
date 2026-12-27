@@ -1,0 +1,89 @@
+<?php
+
+declare(strict_types=1);
+
+use Halogen\Assistant\Assistant;
+use Halogen\DashboardLayouts\DashboardLayout;
+use Halogen\Eloquent\UserTable;
+use Halogen\Panel;
+use Halogen\PanelDefinition;
+use Halogen\Panels;
+use Halogen\SavedViews\SavedView;
+use Halogen\Tests\Fixtures\Admin\PlainRenderer;
+use Halogen\Tests\MigratedTables;
+use Halogen\Tests\TestCase;
+use Illuminate\Database\Eloquent\Concerns\HasUuids;
+use Illuminate\Database\Migrations\Migration;
+use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Foundation\Auth\User;
+use Illuminate\Support\Facades\File;
+use Illuminate\Support\Facades\Schema;
+
+uses(TestCase::class);
+
+afterEach(function () {
+    MigratedTables::$paths = [];
+    foreach ([...array_column(UserTable::cases(), 'value'), 'halogen_conversation_messages', 'members'] as $table) {
+        Schema::dropIfExists($table);
+    }
+});
+
+/** @param class-string<User> $model */
+function panelOfMembers(string $model): PanelDefinition
+{
+    config(['auth.guards.members' => ['driver' => 'session', 'provider' => 'members'], 'auth.providers.members' => ['driver' => 'eloquent', 'model' => $model]]);
+    Schema::create('members', function (Blueprint $table) use ($model): void {
+        (new $model)->getKeyType() === 'string' ? $table->uuid('id')->primary() : $table->id();
+        $table->string('name');
+        $table->timestamps();
+    });
+    $panels = app(Panels::class);
+    $panels->add(Panel::make('site')->renderer(PlainRenderer::class)->accessFor('open')->definition());
+    $panel = Panel::make('members')->guard('members')->renderer(PlainRenderer::class)->accessFor('open')
+        ->savedViews()->dashboardLayouts()->databaseNotifications()->discussions()->assistant(Assistant::make())->screens()->definition();
+    $panels->add($panel);
+
+    return $panel;
+}
+
+function migrateAgain(): void
+{
+    foreach (['halogen_conversation_messages', ...array_column(UserTable::cases(), 'value')] as $table) {
+        Schema::dropIfExists($table);
+    }
+    foreach (['saved_views', 'dashboard_layouts', 'conversations', 'discussion_messages'] as $name) {
+        foreach (File::glob(dirname(__DIR__)."/database/migrations/*_{$name}_table*.php") as $path) {
+            $migration = require $path;
+            assert($migration instanceof Migration && method_exists($migration, 'up'));
+            $migration->up();
+        }
+    }
+}
+
+it('keeps rows of the users of the panel\'s own guard', function (string $model) {
+    /** @var class-string<User> $model */
+    $panel = panelOfMembers($model);
+    expect(UserTable::problems($panel))->toHaveCount(count(UserTable::cases()))
+        ->each->toContain('The [members] panel keeps its users in [members]', "dropForeign(['user_id'])");
+
+    migrateAgain();
+    expect(UserTable::problems($panel))->toBe([])
+        ->and(UserTable::problems(app(Panels::class)->get('site')))->toBe([]);
+
+    $ann = $model::query()->forceCreate(['name' => 'Ann']);
+    SavedView::query()->create(['user_id' => $ann->getKey(), 'panel' => 'members', 'resource' => 'orders', 'name' => 'Late', 'state' => []]);
+    DashboardLayout::query()->create(['user_id' => $ann->getKey(), 'panel' => 'members', 'dashboard' => '', 'widgets' => []]);
+    expect(SavedView::query()->sole()->user_id)->toBe($ann->getKey());
+    $ann->delete();
+    expect(SavedView::query()->count() + DashboardLayout::query()->count())->toBe(0);
+})->with([Member::class, MemberByUuid::class]);
+
+class Member extends User
+{
+    protected $table = 'members';
+}
+
+final class MemberByUuid extends Member
+{
+    use HasUuids;
+}

@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use Halogen\Eloquent\UserTable;
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
@@ -17,7 +18,7 @@ return new class extends Migration
             $table->string('context_type', 128);
             $table->string('context_key');
             $table->ulid('parent_id')->nullable()->index();
-            $table->foreignIdFor(config()->string('auth.providers.users.model'), 'user_id')->nullable()->constrained()->nullOnDelete();
+            $table->foreignIdFor(UserTable::Discussions->userModel(), 'user_id')->nullable()->constrained()->nullOnDelete();
             $table->text('body');
             $table->json('mentions');
             // Of the assistant's answers alone.

@@ -42,7 +42,7 @@ type installCommand struct {
 	renderer string
 	stores   map[string]*bool
 	agents   bool
-	// The table of the users that make:halogen-user creates.
+	// The table of the panel's users.
 	users string
 }
 
@@ -342,9 +342,14 @@ func (i *installCommand) installStore(ctx context.Context, c *console.Console, b
 			key = "ForeignID"
 		}
 	}
+	reference := "Constrained()"
+	// Constrained finds the table by the column's name.
+	if i.users != "" && i.users != "users" {
+		reference = fmt.Sprintf("References(%q)", i.users)
+	}
 	name := stamp + "_" + store.migrationName()
 	migration := filepath.Join("database", "migrations", name+".go")
-	if err := write(base, migration, store.migration, map[string]string{"UserKey": key}); err != nil {
+	if err := write(base, migration, store.migration, map[string]string{"UserKey": key, "UserReference": reference}); err != nil {
 		return err
 	}
 	c.Successf("Created `%s`. Run `migrate` to create its tables.", filepath.ToSlash(migration))

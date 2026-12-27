@@ -203,7 +203,7 @@ func TestInstallKeepsTheUsersNotificationsWithNotifications(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	assertHolds(t, string(migration), "func createNotificationsTable(ctx context.Context) error", `table.ForeignID("user_id").Constrained().CascadeOnDelete()`)
+	assertHolds(t, string(migration), "func createNotificationsTable(ctx context.Context) error", `table.ForeignID("user_id").References("operators").CascadeOnDelete()`)
 
 	client.Command("halogen:install --renderer example.com/renderer --notifications").AssertSuccessful().
 		AssertErrorOutputContains("Give the panel its store with `.DatabaseNotifications(Notifications)` in `admin/panel.go`.").
@@ -293,9 +293,9 @@ func TestInstallWritesEachStoreWithItsMigration(t *testing.T) {
 		}
 		return string(source)
 	}
-	assertHolds(t, migration("saved_views"), `table.String("user_id").Constrained().CascadeOnDelete()`)
-	assertHolds(t, migration("dashboard_layouts"), `table.String("user_id").Constrained().CascadeOnDelete()`, `table.Unique("user_id", "panel", "dashboard")`)
-	assertHolds(t, migration("activity_log"), `table.String("user_id").Nullable().Constrained().NullOnDelete()`)
+	assertHolds(t, migration("saved_views"), `table.String("user_id").References("operators").CascadeOnDelete()`)
+	assertHolds(t, migration("dashboard_layouts"), `table.String("user_id").References("operators").CascadeOnDelete()`, `table.Unique("user_id", "panel", "dashboard")`)
+	assertHolds(t, migration("activity_log"), `table.String("user_id").Nullable().References("operators").NullOnDelete()`)
 	assertHolds(t, migration("activity_log"), `table.Text("record_title").Nullable()`)
 	assertHolds(t, migration("activity_log"), `table.JSON("origin").Nullable()`)
 	assertHolds(t, migration("activity_log"), `table.ULID("restored_from").Nullable()`)
@@ -333,7 +333,7 @@ func TestInstallOpensThePanelToAIClientsWithAI(t *testing.T) {
 	assertHolds(t, read(t, base, "admin/access_tokens.go"), `var AccessTokens = ai.NewAccessTokens("halogen_access_tokens")`)
 	assertHolds(t, read(t, base, "admin/oauth.go"), `var OAuth = ai.NewOAuthServer("halogen_oauth")`)
 	for pattern, want := range map[string][]string{
-		"*_create_halogen_access_tokens_table.go": {"func createAccessTokensTable(ctx context.Context) error", `table.ForeignID("user_id").Constrained().CascadeOnDelete()`},
+		"*_create_halogen_access_tokens_table.go": {"func createAccessTokensTable(ctx context.Context) error", `table.ForeignID("user_id").References("operators").CascadeOnDelete()`},
 		"*_create_halogen_oauth_tables.go":        {"func createOAuthTables(ctx context.Context) error", `table.String("resource")`, `table.Unique("user_id", "oauth_client_id", "resource")`},
 	} {
 		found, err := filepath.Glob(filepath.Join(base, "database/migrations", pattern))
@@ -381,7 +381,7 @@ func TestInstallTurnsTheAssistantOnWithAssistant(t *testing.T) {
 		t.Fatal(err)
 	}
 	assertHolds(t, string(table), "func createScreensTable(ctx context.Context) error",
-		`table.ForeignID("user_id").Constrained().CascadeOnDelete()`, `table.Index("panel", "shared")`)
+		`table.ForeignID("user_id").References("operators").CascadeOnDelete()`, `table.Index("panel", "shared")`)
 	found, err := filepath.Glob(filepath.Join(base, "database/migrations", "*_create_halogen_conversations_tables.go"))
 	if err != nil || len(found) != 1 {
 		t.Fatalf("the conversations' migrations are %v", found)
@@ -391,7 +391,7 @@ func TestInstallTurnsTheAssistantOnWithAssistant(t *testing.T) {
 		t.Fatal(err)
 	}
 	assertHolds(t, string(source), "func createConversationsTables(ctx context.Context) error",
-		`table.ForeignID("user_id").Constrained().CascadeOnDelete()`, `table.Unique("conversation_id", "position")`,
+		`table.ForeignID("user_id").References("operators").CascadeOnDelete()`, `table.Unique("conversation_id", "position")`,
 		`schema.Create(ctx, "halogen_conversation_tokens"`, `table.Index("user_id", "created_at")`)
 
 	client.Command("halogen:install --renderer example.com/renderer --assistant").AssertSuccessful().
