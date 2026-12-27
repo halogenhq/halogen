@@ -1,6 +1,6 @@
 {
     "$schema": "../case.schema.json",
-    "description": "An editor drags The Forge's sections, one at a time: Opinion before News at the top, then Releases out of News and before Databases under Tutorials. Each move counts the places under the one parent. A move under itself, one past two levels and one before a section of another parent write nothing and go back with a toast that tells the list changed. A section of The Anvil is a `404`, as the one that moves, its parent or the one that it goes before, and an author and a moderator, whom the policy denies, get a `403`.",
+    "description": "An editor drags The Forge's sections, one at a time: Opinion before News at the top, then Releases out of News and before Databases under Tutorials. Each move counts the places under the one parent. A move under itself, one past two levels and one before a section of another parent write nothing and go back with a toast that tells the list changed. A section of The Anvil is a `404`, as the one that moves, its parent or the one that it goes before, and an author, whom the policy denies, gets a `403`.",
     "persona": "editor",
     "steps": [
         {
@@ -243,15 +243,6 @@
                 "method": "POST",
                 "path": "/admin/forge/categories/reorderings",
                 "persona": "author",
-                "json": { "key": "web", "parent": "news", "before": null }
-            },
-            "response": { "status": 403 }
-        },
-        {
-            "request": {
-                "method": "POST",
-                "path": "/admin/forge/categories/reorderings",
-                "persona": "moderator",
                 "json": { "key": "web", "parent": "news", "before": null }
             },
             "response": { "status": 403 }

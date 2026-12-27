@@ -1,0 +1,76 @@
+{
+    "$schema": "../case.schema.json",
+    "description": "The Anvil's Repairs stands under a section of The Forge, which The Anvil's list doesn't hold: the list says that it has a parent, and not which. That parent still counts as a level, so no section moves under Repairs. An admin takes Repairs to the top.",
+    "persona": "admin",
+    "steps": [
+        {
+            "request": { "method": "GET", "path": "/admin/anvil/categories" },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Index",
+                "props": {
+                    "records": {
+                        "data": [
+                            { "slug": "news", "$etc": true },
+                            { "slug": "boards", "$etc": true },
+                            { "slug": "teardowns", "$etc": true },
+                            { "slug": "firmware", "$etc": true },
+                            { "slug": "repairs", "$etc": true }
+                        ],
+                        "$etc": true
+                    },
+                    "recordParents": { "teardowns": "boards", "repairs": null },
+                    "$etc": true
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/anvil/categories/reorderings",
+                "inertia": true,
+                "from": "/admin/anvil/categories",
+                "json": { "key": "firmware", "parent": "repairs", "before": null }
+            },
+            "response": { "status": 302, "redirect": "/admin/anvil/categories" }
+        },
+        {
+            "request": { "method": "GET", "path": "/admin/anvil/categories", "inertia": true },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Index",
+                "flash": {
+                    "toasts": [
+                        {
+                            "status": "danger",
+                            "title": "The list changed since it loaded. Reorder it again.",
+                            "$etc": true
+                        }
+                    ]
+                },
+                "props": {
+                    "recordParents": { "teardowns": "boards", "repairs": null },
+                    "$etc": true
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/anvil/categories/reorderings",
+                "inertia": true,
+                "from": "/admin/anvil/categories",
+                "json": { "key": "repairs", "parent": null, "before": "firmware" }
+            },
+            "response": { "status": 302, "redirect": "/admin/anvil/categories" }
+        },
+        {
+            "request": { "method": "GET", "path": "/admin/anvil/categories", "inertia": true },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Index",
+                "props": { "recordParents": { "teardowns": "boards" }, "$etc": true }
+            }
+        }
+    ]
+}
