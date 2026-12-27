@@ -14,6 +14,7 @@ mod backup;
 mod boot_check;
 mod csp;
 mod dev_mcp;
+mod devices;
 mod doctor;
 mod enterprise_authorization;
 mod extension_points;

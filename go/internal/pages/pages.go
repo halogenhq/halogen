@@ -180,6 +180,7 @@ type PagesShow struct {
 	ActionStates              map[string]schema.RecordActionState                    `json:"actionStates,omitzero"`
 	AIAccess                  *inertia.Prop                                          `json:"aiAccess,omitzero"`
 	Breadcrumbs               []schema.Breadcrumb                                    `json:"breadcrumbs,omitzero"`
+	Devices                   schema.Nullable[schema.DevicesState]                   `json:"devices,omitzero"`
 	Discussion                *inertia.Prop                                          `json:"discussion,omitzero"`
 	DownloadURLs              schema.FileURLs                                        `json:"downloadUrls"`
 	EntryURLs                 map[string]string                                      `json:"entryUrls"`

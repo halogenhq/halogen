@@ -11,6 +11,7 @@ use std::path::{Path, PathBuf};
 use std::pin::Pin;
 use std::process::ExitCode;
 use std::sync::Arc;
+use std::time::Duration;
 
 use laravel::Application;
 use laravel::auth::{Authenticatable, ResetPasswordEmail, VerificationEmail};
@@ -394,6 +395,9 @@ impl HttpCase {
                 .request
                 .path(renderer.as_deref(), &captured)
                 .map_err(|problem| format!("{at} {problem}"))?;
+            if let Some(seconds) = step.request.travel {
+                app.travel(Duration::from_secs(seconds));
+            }
             let credential = device
                 .answer(step.request.passkey, answered.as_ref())
                 .map_err(|problem| format!("{at} {problem}"))?;
@@ -476,6 +480,7 @@ struct Request {
     headers: BTreeMap<String, String>,
     from: Option<String>,
     ip: Option<IpAddr>,
+    travel: Option<u64>,
     json: Option<Value>,
     form: Option<Map<String, Value>>,
     body: Option<String>,

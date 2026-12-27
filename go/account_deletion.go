@@ -15,7 +15,6 @@ import (
 	"go.laravel.com/web"
 
 	"halogenhq.dev/halogen/accounts"
-	"halogenhq.dev/halogen/internal/accountsession"
 	"halogenhq.dev/halogen/internal/pages"
 	"halogenhq.dev/halogen/internal/users"
 	"halogenhq.dev/halogen/schema"
@@ -112,7 +111,7 @@ func (p *panel) isDeletingAccounts() bool {
 
 // Why the user on r may not delete their account: they act as another, or the ability refuses them.
 func (p *panel) accountDeletionDenial(r *web.Request) (*string, error) {
-	if r.HasSession() && r.Session().Has(accountsession.ImpersonatorKey) {
+	if isImpersonating(r) {
 		return new(p.trans(r, "auth.account_deletion.impersonating", nil)), nil
 	}
 	if p.accountDeletion.ability == nil {

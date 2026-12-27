@@ -40,6 +40,7 @@ pub(crate) struct Auth<U> {
     pub(crate) social_login: Option<SocialLogin>,
     pub(crate) passkey_login: Option<AuthRoutes>,
     pub(crate) impersonation: Option<ImpersonationRoutes<U>>,
+    pub(crate) devices: bool,
     pub(crate) account_deletion: Option<AccountDeletion<U>>,
     pub(crate) guest_access: bool,
     pub(crate) password_confirmation_timeout: i64,
@@ -76,6 +77,7 @@ impl<U: PanelUser> Default for Auth<U> {
             social_login: None,
             passkey_login: None,
             impersonation: None,
+            devices: true,
             account_deletion: None,
             guest_access: false,
             password_confirmation_timeout: confirmation::DEFAULT_TIMEOUT_SECONDS,
@@ -105,6 +107,7 @@ impl<U> Clone for Auth<U> {
             social_login: self.social_login.clone(),
             passkey_login: self.passkey_login,
             impersonation: self.impersonation,
+            devices: self.devices,
             account_deletion: self.account_deletion.clone(),
             guest_access: self.guest_access,
             password_confirmation_timeout: self.password_confirmation_timeout,
@@ -311,6 +314,18 @@ impl<U: PanelUser, I: PanelId> Panel<U, I> {
             impersonator: routes::impersonator::<U>,
         });
         self.bind("its impersonation");
+        self
+    }
+
+    /// Leaves the devices that a user is logged in on out of the [`profile`](Self::profile), such as for
+    /// an account that several people share: each would see the others' addresses, and could log them out.
+    ///
+    /// The list reads Laravel's `sessions` table, so it needs the `database` session driver. With another
+    /// driver the section has its button alone. Only the host sets it: the panel fails to boot when a
+    /// plugin does.
+    pub fn without_devices(mut self) -> Self {
+        self.checks.host_only("without_devices");
+        self.auth.devices = false;
         self
     }
 

@@ -81,6 +81,19 @@
             }
         },
         {
+            "field": "devices",
+            "state": "absent"
+        },
+        {
+            "field": "devices",
+            "state": "null"
+        },
+        {
+            "field": "devices",
+            "state": "value",
+            "value": {}
+        },
+        {
             "field": "discussion",
             "state": "absent"
         },

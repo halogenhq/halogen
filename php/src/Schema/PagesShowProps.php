@@ -41,6 +41,7 @@ final readonly class PagesShowProps extends WireObject
         public Map|Absent $actionStates = Absent::Property,
         public AiAccessState|Absent|null $aiAccess = Absent::Property,
         public array|Absent $breadcrumbs = Absent::Property,
+        public DevicesState|Absent|null $devices = Absent::Property,
         public Discussion|Absent|null $discussion = Absent::Property,
         public Map|Absent $fileDetails = Absent::Property,
         public MultiFactorAuthenticationState|Absent|null $multiFactorAuthentication = Absent::Property,

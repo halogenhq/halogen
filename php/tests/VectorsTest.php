@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use Carbon\CarbonImmutable;
 use Halogen\Accounts\AccountThrottle;
+use Halogen\Accounts\UserAgent;
 use Halogen\ActivityLog\LoggedEvent;
 use Halogen\Appearance\BrandIcon;
 use Halogen\Files\FileType;
@@ -231,6 +232,22 @@ it('counts the spellings of a login as one', function (array $case) {
     /** @var array{login: string, spellings: list<string>} $case */
     expect(array_unique(array_map(AccountThrottle::login(...), $case['spellings'])))->toBe([AccountThrottle::login($case['login'])]);
 })->with(vectorCases('login-keys', 'same', 'login'));
+
+it('reads the browser, the system and the kind of a device', function (array $case) {
+    /** @var array{userAgent: string, device: array<string, string>} $case */
+    $read = UserAgent::read($case['userAgent']);
+
+    expect(array_filter(['browser' => $read->browser, 'system' => $read->system, 'kind' => $read->kind?->value]))->toBe($case['device']);
+})->with(vectorCases('user-agents', 'cases', 'name'));
+
+it('reads a user agent by the rules', function () {
+    /** @var array{browsers: list<array{name: string, tokens: list<string>}>, systems: list<array{name: string, kind: string, tokens: list<string>}>} $rules */
+    $rules = vectors('user-agents')['rules'];
+
+    expect(UserAgent::BROWSERS)->toBe(array_column($rules['browsers'], 'tokens', 'name'))
+        ->and(array_map(fn (array $system): array => [$system[0]->value, $system[1]], UserAgent::SYSTEMS))
+        ->toBe(array_combine(array_column($rules['systems'], 'name'), array_map(fn (array $rule): array => [$rule['kind'], $rule['tokens']], $rules['systems'])));
+});
 
 it('counts the logins of any script apart', function () {
     /** @var list<string> $apart */
