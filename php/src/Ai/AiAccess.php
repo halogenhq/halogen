@@ -7,6 +7,8 @@ namespace Halogen\Ai;
 use Halogen\Action\Action;
 use Halogen\Action\BoundAction;
 use Halogen\Action\ResourceAction;
+use Halogen\Eloquent\Column;
+use Illuminate\Database\Eloquent\Model;
 
 /** What a resource opens to AI, the panel's assistant and the clients of its MCP server. */
 final class AiAccess extends ProgramAccess
@@ -24,6 +26,13 @@ final class AiAccess extends ProgramAccess
      * Whether the resource says nothing of AI, which `ResourceAdditions::openToAi()` opens to reads.
      */
     public private(set) bool $isUndeclared = false;
+
+    /**
+     * @internal
+     *
+     * @var list<Column<Model, mixed>>|null
+     */
+    public private(set) ?array $discussionFields = null;
 
     /** @internal */
     public static function undeclared(): self
@@ -44,6 +53,19 @@ final class AiAccess extends ProgramAccess
         $this->actionTools[$action] = $tool;
 
         return $this->action($action);
+    }
+
+    /**
+     * Lets whoever posts in a record's discussion ask the assistant in it. Everyone who can open the record reads the
+     * answer, so the assistant reads the messages and these columns alone: name only what all of them may read.
+     *
+     * @param  list<Column<Model, mixed>>  $columns
+     */
+    public function discussionFields(array $columns): self
+    {
+        $this->discussionFields = $columns;
+
+        return $this;
     }
 
     /** @internal */

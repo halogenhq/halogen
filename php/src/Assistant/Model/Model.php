@@ -49,10 +49,11 @@ final readonly class Model
     /**
      * @param  list<Message>  $messages
      * @param  list<ModelTool>  $tools
+     * @param  int|null  $maxTokens  How long the answer may get. The provider's own limit, unless set.
      *
      * @throws ProviderFailed
      */
-    public function step(string $instructions, array $messages, array $tools, StepListener $listener): ModelAnswer
+    public function step(string $instructions, array $messages, array $tools, StepListener $listener, ?int $maxTokens = null): ModelAnswer
     {
         $gateway = match ($this->provider->driver()) {
             'anthropic' => new AnthropicWire($this->events, $listener),
@@ -66,7 +67,7 @@ final readonly class Model
         }
         $events = $gateway->generateStreamStep(
             (string) Str::uuid7(), $this->provider, $model, $instructions, $messages, $tools, null,
-            new TextGenerationOptions(cacheInstructions: new CacheInstructions, cacheToolDefinitions: new CacheToolDefinitions),
+            new TextGenerationOptions(maxTokens: $maxTokens, cacheInstructions: new CacheInstructions, cacheToolDefinitions: new CacheToolDefinitions),
             null, new StepContext,
         );
         foreach ($events as $event) {

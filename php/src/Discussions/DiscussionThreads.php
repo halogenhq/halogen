@@ -7,6 +7,9 @@ namespace Halogen\Discussions;
 use Halogen\Http\SharedPanel;
 use Halogen\PanelDefinition;
 use Halogen\Schema\Absent;
+use Halogen\Schema\DiscussionAnswer;
+use Halogen\Schema\DiscussionAnswerStatus;
+use Halogen\Schema\DiscussionAssistant;
 use Halogen\Schema\DiscussionMessage;
 use Halogen\Schema\DiscussionPosted;
 use Halogen\Schema\DiscussionThread;
@@ -24,14 +27,17 @@ final readonly class DiscussionThreads
 
     public function __construct(private PanelDefinition $panel, private SharedPanel $shared, private Messages $messages, private DiscussionUsers $users, private MessageBody $body) {}
 
-    public function page(DiscussionContext $context, Authenticatable $reader, ?string $before, ?string $seen): DiscussionThread
+    /** @param bool $mayAsk Whether the assistant takes the reader's questions. */
+    public function page(DiscussionContext $context, Authenticatable $reader, ?string $before, ?string $seen, bool $mayAsk): DiscussionThread
     {
         $page = $this->messages->page($this->users, $context, $before, self::PER_PAGE + 1);
         $shown = array_slice($page, 0, self::PER_PAGE);
+        $seenByReader = array_values(array_filter(array_reverse($shown), fn (StoredMessage $message): bool => $message->isSeenBy($reader)));
 
         return new DiscussionThread(
-            array_map(fn (StoredMessage $message): DiscussionMessage => $this->message($message, $context, $reader), array_reverse($shown)),
+            $this->messages($seenByReader, $context, $reader),
             $this->messages->unread($context, $reader, $seen),
+            assistant: $mayAsk && $context->reads !== null ? new DiscussionAssistant($context->reads, isAnswering: $this->messages->isAnswering($context) ?: Absent::Property) : Absent::Property,
             before: count($page) > count($shown) ? $shown[count($shown) - 1]->id : Absent::Property,
             canPost: $context->canPost ?: Absent::Property,
         );
@@ -44,7 +50,7 @@ final readonly class DiscussionThreads
         $told = array_map(strval(...), $message->mentions);
         $unnotified = array_filter(Posts::distinct($mentions, $writer), fn (int|string $key): bool => ! in_array((string) $key, $told, true));
 
-        return new DiscussionPosted($this->message($message, $context, $writer), array_values($unnotified));
+        return new DiscussionPosted($this->messages([$message], $context, $writer)[0], array_values($unnotified));
     }
 
     /** A discussion shows nobody's email address, which else names a user without a name. */
@@ -54,6 +60,39 @@ final readonly class DiscussionThreads
         $isNamed = $this->panel->accounts->userName !== null || $shown->name !== $shown->email;
 
         return new DiscussionUser($shown->id, $isNamed ? $shown->name : (string) $shown->id, $shown->avatarUrl ?? Absent::Property);
+    }
+
+    /**
+     * @param  list<StoredMessage>  $messages
+     * @return list<DiscussionMessage>
+     */
+    private function messages(array $messages, DiscussionContext $context, Authenticatable $reader): array
+    {
+        $answers = array_values(array_filter($messages, fn (StoredMessage $message): bool => $message->answer !== null));
+        $read = $answers === [] ? [] : $this->messages->bodiesBefore($context, $answers, DiscussionPrompt::MESSAGES);
+
+        // With its question.
+        return array_map(fn (StoredMessage $message): DiscussionMessage => $message->answer === null
+            ? $this->message($message, $context, $reader)
+            : $this->answer($message, new DiscussionAnswer(DiscussionPrompt::readOf($read[$message->id]) + 1, $context->reads ?? [], $message->answer), $context, $reader), $messages);
+    }
+
+    private function answer(StoredMessage $message, DiscussionAnswer $answer, DiscussionContext $context, Authenticatable $reader): DiscussionMessage
+    {
+        $isOwn = $message->isBy($reader);
+
+        return new DiscussionMessage(
+            bodyHtml: '',
+            createdAt: (string) $message->createdAt->toJSON(),
+            id: $message->id,
+            answer: $answer,
+            author: $message->author === null ? Absent::Property : $this->user($message->author),
+            body: $answer->status === DiscussionAnswerStatus::Completed && ! $message->isDeleted ? $message->body : Absent::Property,
+            canDelete: ! $message->isDeleted && ($isOwn || $context->canModerate) ?: Absent::Property,
+            deleted: $message->isDeleted ?: Absent::Property,
+            isOwn: $isOwn ?: Absent::Property,
+            parentId: $message->parent ?? Absent::Property,
+        );
     }
 
     private function message(StoredMessage $message, DiscussionContext $context, Authenticatable $reader): DiscussionMessage

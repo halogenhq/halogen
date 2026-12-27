@@ -11,6 +11,7 @@ final readonly class DiscussionMessageWrite extends WireObject
     public function __construct(
         public string $body,
         public array $mentions,
+        public bool|Absent $asksAssistant = Absent::Property,
         public string|Absent|null $parentId = Absent::Property,
     ) {}
 }

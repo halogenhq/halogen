@@ -44,7 +44,8 @@ final class TextEntry extends Entry
 
     private bool $isUnwrapped = false;
 
-    private bool $isHtml = false;
+    /** @internal */
+    public private(set) bool $isHtml = false;
 
     private bool $isMarkdown = false;
 

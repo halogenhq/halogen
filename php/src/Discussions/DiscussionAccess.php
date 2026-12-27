@@ -79,6 +79,7 @@ final readonly class DiscussionAccess
             $this->channels()?->record($resource->path(), $key),
             $this->access->discusses($resource, $record),
             $this->access->moderates($resource, $record),
+            $this->panel->assistant === null ? null : DiscussionFields::labels($resource),
         );
     }
 
@@ -112,11 +113,19 @@ final readonly class DiscussionAccess
 
             return $context?->key === $key ? $context : null;
         }
+        $found = $this->recordAt($type, $key);
+
+        return $found === null ? null : $this->ofRecord(...$found);
+    }
+
+    /** @return array{\Halogen\Resource<Model>, Model}|null What a message was posted about, among the records that the user reaches. */
+    public function recordAt(string $type, string $key): ?array
+    {
         $resource = array_find($this->resources->all(), fn (Resource $resource): bool => $resource->parentResource() === null && $resource->path() === $type);
         $query = $resource?->scopedQuery();
         $record = $query === null ? null : RecordQuery::whereKeyIs($query, $query->getModel()->getKeyName(), $key)->first();
 
-        return $resource === null || $record === null ? null : $this->ofRecord($resource, $record);
+        return $resource === null || $record === null ? null : [$resource, $record];
     }
 
     /** Whether the user is let into the panel and its tenant. */

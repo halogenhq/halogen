@@ -18,6 +18,7 @@ final readonly class DiscussionContext
      * @param  string  $link  The page that the user reads the discussion on.
      * @param  string  $url  Where its messages are.
      * @param  string|null  $channel  Null where no channel can name it.
+     * @param  list<string>|null  $reads  The labels of the fields that the assistant reads here. Null where nobody asks it.
      */
     public function __construct(
         public string $panel,
@@ -29,5 +30,6 @@ final readonly class DiscussionContext
         public ?string $channel,
         public bool $canPost,
         public bool $canModerate,
+        public ?array $reads = null,
     ) {}
 }

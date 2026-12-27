@@ -745,6 +745,7 @@ final readonly class PanelRoutes
             'discussion.store' => $router->post("{$under}/discussion", [DiscussionController::class, 'store']),
             'discussion.mentions' => $router->get("{$under}/discussion/mentions", [DiscussionController::class, 'mentions']),
             'discussion.update' => $router->patch("{$under}/discussion/{message}", [DiscussionController::class, 'update']),
+            'discussion.answer' => $router->post("{$under}/discussion/{message}/answer", [DiscussionController::class, 'answerAgain']),
             'discussion.destroy' => $router->delete("{$under}/discussion/{message}", [DiscussionController::class, 'destroy']),
         ];
     }

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Halogen\Tests\Fixtures\Bureau;
 
+use Halogen\Ai\AiAccess;
 use Halogen\Eloquent\Column;
 use Halogen\Eloquent\Columns;
 use Halogen\Eloquent\Relation;
@@ -45,6 +46,12 @@ final class DispatchResource extends Resource
     public function hasDiscussions(): bool
     {
         return true;
+    }
+
+    /** Its editors discuss the headline and the status with the assistant, where the panel has one. */
+    public function ai(Columns $dispatch): AiAccess
+    {
+        return BureauPanelProvider::$assistant === null ? AiAccess::none() : AiAccess::none()->discussionFields([$dispatch->headline, $dispatch->status]);
     }
 
     public function form(Columns $dispatch): Form
