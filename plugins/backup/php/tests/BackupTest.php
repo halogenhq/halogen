@@ -89,7 +89,7 @@ final class BackupTest extends TestCase
         $this->assertStringStartsWith('2026-12-24T01:00:00', $europe['descriptionValues']['newest']['value']);
         $this->assertSame(34, $europe['descriptionValues']['size']['value']);
         $this->assertSame(['shop on the vault_us disk', 'Unhealthy', 'danger'], [$america['label'], $america['value'], $america['color']]);
-        $this->assertStringStartsWith('The newest archive is older than the monitor allows. The newest archive', $america['description']);
+        $this->assertStringStartsWith('The newest archive is older than the monitor allows. Last backup', $america['description']);
         $this->assertSame('1', $this->badge());
 
         event(new HealthyBackupWasFound('vault_us', 'shop'));
