@@ -66,7 +66,7 @@ func (pg *resourcePages) expansion(r *web.Request) *web.Response {
 	return web.JSON(states).WithHeader("Cache-Control", "no-store")
 }
 
-func (pg *resourcePages) listProps(query schema.TableQuery, read func() (indexRows, error), page *pages.ResourcesIndex, lazyLoaded bool) {
+func (pg *resourcePages) listProps(table schema.Table, query schema.TableQuery, read func() (indexRows, error), page *pages.ResourcesIndex, lazyLoaded bool) {
 	page.Groups = loadedAfterPage(lazyLoaded, func(ctx context.Context) (schema.Nullable[[]schema.RecordGroup], error) {
 		rows, err := read()
 		if err != nil {
@@ -74,6 +74,15 @@ func (pg *resourcePages) listProps(query schema.TableQuery, read func() (indexRo
 		}
 		return pg.resource.recordGroups(ctx, query, rows.listing.Rows)
 	})
+	if table.Tree != nil {
+		page.RecordParents = loadedAfterPage(lazyLoaded, func(context.Context) (schema.Nullable[schema.RecordParents], error) {
+			rows, err := read()
+			if err != nil || rows.listing.Parents == nil {
+				return schema.Nullable[schema.RecordParents]{}, err
+			}
+			return schema.NewNullable(rows.listing.Parents), nil
+		})
+	}
 	page.BoardColumns = loadedAfterPage(lazyLoaded, func(context.Context) (schema.Nullable[[]schema.BoardColumnRecords], error) {
 		rows, err := read()
 		if err != nil || rows.listing.BoardColumns == nil {
