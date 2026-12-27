@@ -25,7 +25,7 @@ A custom component has two halves:
 
 Halogen shows the label, the help text and the errors, validates the value and saves it with the form.
 
-This page starts with a field. [Columns and entries](#drawing-a-column-or-an-entry), [filters](#drawing-a-filter) and [layouts](#drawing-a-layout) work in the same way. To use the panel's own buttons and menus in your component, see [Panel Controls](panel-controls.md). To write plain JavaScript without a build step, see [Custom Elements](custom-elements.md).
+This page starts with a field. [Columns and entries](#drawing-a-column-or-an-entry), [filters](#drawing-a-filter) and [layouts](#drawing-a-layout) work in the same way. To use the panel's own buttons and menus in your component, see [Panel Controls](panel-controls.md). To write a component that works with every renderer, see [Custom Elements](custom-elements.md).
 
 ## Creating a field
 

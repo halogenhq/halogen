@@ -55,6 +55,9 @@ final class MediaCollection extends RelatedValue implements SearchesOptions
 
     private const int MOST_CHECKED = 500;
 
+    /** The existing files that one save copies. */
+    private const int MOST_COPIED = 500;
+
     private ?string $preview = null;
 
     private ?int $maxFiles = null;
@@ -190,8 +193,11 @@ final class MediaCollection extends RelatedValue implements SearchesOptions
 
     public function check(?Model $record, mixed $value, Check $check): void
     {
-        $held = $record === null ? new Records : $this->of($record);
         $items = array_map(MediaItem::from(...), array_values($value));
+        if (count(array_filter(array_column($items, 'existing'))) > self::MOST_COPIED) {
+            throw ValidationException::withMessages([$check->field => __('Choose at most :count existing files.', ['count' => self::MOST_COPIED])]);
+        }
+        $held = $record === null ? new Records : $this->of($record);
         $sources = $this->sources($items);
         $kept = [];
         $chosen = [];
@@ -531,8 +537,10 @@ final class MediaCollection extends RelatedValue implements SearchesOptions
             'editable' => $this->hasImageEditor && $isOfImages,
             'existing' => $this->mayChoose(),
             'labels' => [
-                'drop' => $limit === 1 ? __('Drop a file here, or choose one.') : __('Drop files here, or choose them.'),
-                'maxSize' => __('Up to :size each.'),
+                'drop' => $limit === 1 ? __('Drop a file here, or') : __('Drop files here, or'),
+                'browse' => __('browse'),
+                'maxSize' => $limit === 1 ? __('up to :size') : __('up to :size each'),
+                'maxFiles' => __('up to :count files'),
                 'rename' => __('Name of :name'),
                 'uploading' => __('Uploading :name'),
                 'remove' => __('Remove :name'),

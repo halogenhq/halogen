@@ -109,7 +109,7 @@ Core has the names of the two events as `HALOGEN_CHANGE` and `HALOGEN_LAYOUT`. A
 
 ## Where an element draws
 
-Draw into the element itself and not into a shadow root. The label, the descriptions and the styles of the theme can't reach inside one.
+Draw into the element itself and not into a shadow root. The label, the descriptions and the styles of the theme can't reach inside one. A library that uses a shadow root by default, such as Lit, has a [setting for this](../customization/custom-elements.md#using-a-library).
 
 Add your listeners in `connectedCallback` and remove them in `disconnectedCallback`. When a property changes, change only what is different. Keep the focus and the selected text.
 
@@ -165,6 +165,7 @@ You may write a module by hand and serve it as it is. If you build it, use these
 
 - Build in library mode, as an ES module, into a folder of its own. Vite empties the folder first.
 - Leave the [shared packages](renderer-contract.md#the-import-map) out of the build. If a module brings its own copy of the registry, the panel never sees what it registers.
+- Bundle every other package that you import, such as Lit. The panel has no address for it, so an import of its name fails in the browser.
 - Keep the name of the entry the same in every build. Let Vite put a hash in the names of the other files.
 - Write `manifest.json` beside the entry.
 

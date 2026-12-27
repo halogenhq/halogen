@@ -231,7 +231,7 @@ func TestAPrivateCollectionsEditPageSavesAfterItsLinksChange(t *testing.T) {
 }
 
 func TestAPanelShowsTheFieldsWordsInItsLocaleOrElseInEnglish(t *testing.T) {
-	for locale, want := range map[string]string{"vi": "Thả tệp vào đây, hoặc chọn tệp.", "fr": "Drop files here, or choose them."} {
+	for locale, want := range map[string]string{"vi": "Thả các tệp vào đây, hoặc", "fr": "Drop files here, or"} {
 		inLocale := laraveltest.OptionFunc(func(_ testing.TB, options *laravel.Options) {
 			options.Packages[len(options.Packages)-1] = panel(medialibrary.New[user]()).Translations(locale, []byte("{}")).Locale(locale)
 		})

@@ -224,6 +224,8 @@ Keep the agent bridge and WebMCP off (D54). Core primitives declare `agent: { ac
 
 ## Host and plugin components
 
+Use a panel field, column or entry with a related value first, as the Tags plugin and the Media library's column do. Write a custom element where none fits: plain, or in Lit bundled by the plugin's Vite build, as the Media library's field is. Nothing joins the import map for a plugin.
+
 Declare the component on the server and register the drawing through an asset module. `make:halogen-component` writes the type, props schema, component and registration. Use `--element` for a custom element that works across renderers.
 
 - In `custom/components.rs`, `CustomField`, `CustomColumn`, `CustomEntry`, `CustomFilter` and `CustomLayout` declare `COMPONENT` and `Props: Serialize + Send + Sync + 'static`. Keep the JSON Schema beside the component and type the props with the project's `types:halogen`.
