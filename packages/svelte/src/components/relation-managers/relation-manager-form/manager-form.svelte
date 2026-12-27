@@ -3,9 +3,6 @@
 
     // Loaded with the first save that another overtook.
     const ConflictDialog = lazyPart(() => import('@/components/form/conflict-dialog.svelte'), 'ConflictDialog');
-
-    // The submit button that saves the record and starts the form over for the next.
-    const ANOTHER = 'another';
 </script>
 
 <script lang="ts">
@@ -127,10 +124,8 @@
         },
     });
 
-    function send(event: SubmitEvent) {
-        event.preventDefault();
+    function save(again = false) {
         if (readOnly || loading) return;
-        const again = event.submitter?.getAttribute('name') === ANOTHER;
         pressed = undefined;
         store.submit(endpoint.method, endpoint.url, visit(again));
     }
@@ -161,8 +156,9 @@
 
 {#snippet submitControls(label: string | undefined = submit)}
     {#if !readOnly}
+        <!-- The form has one submit button, the last, for the Enter key presses the first. -->
         {#if !record && resource.table.createAnother === true}
-            <Button type="submit" name={ANOTHER} variant="outline" disabled={processing.current}>
+            <Button type="button" variant="outline" disabled={processing.current || loading} onclick={() => save(true)}>
                 {t('resources.form.create_another')}
             </Button>
         {/if}
@@ -178,7 +174,14 @@
     {/if}
 {/snippet}
 
-<form class="contents" novalidate onsubmit={send}>
+<form
+    class="contents"
+    novalidate
+    onsubmit={(event) => {
+        event.preventDefault();
+        save();
+    }}
+>
     <FieldGroup class={body} aria-busy={loading || undefined}>
         {#if loading}
             <span class="sr-only">{t('actions.modal.loading', { label: title })}</span>

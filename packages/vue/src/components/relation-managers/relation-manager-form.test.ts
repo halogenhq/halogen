@@ -3,6 +3,7 @@ import type { Component, Form, Resource, ResourceRecord } from '@halogenhq/core'
 import type { Page } from '@inertiajs/core';
 import { http, router } from '@inertiajs/vue3';
 import { fireEvent, screen, waitFor, within } from '@testing-library/vue';
+import userEvent from '@testing-library/user-event';
 import { h } from 'vue';
 import { cleanup, render, showPage } from '@/test/draw';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -225,5 +226,29 @@ describe('RelationManagerForm', () => {
         await waitFor(() => expect(onClosed).toHaveBeenCalled());
         expect(patch.mock.calls[0][0]).toBe('/admin/staff/1/relations/posts/7?_button=publish');
         patch.mockRestore();
+    });
+
+    it('creates the record at the Enter key, and starts over for the next at the button alone', async () => {
+        const post = vi.spyOn(router, 'post').mockImplementation((_, __, options) => {
+            void options?.onSuccess?.({ flash: {} } as Page);
+        });
+        const onClosed = vi.fn();
+        const props = {
+            resource,
+            managerUrl: '/admin/staff/1/relations/posts',
+            only: ['relationManagers.posts'],
+            onClosed,
+        };
+        const user = userEvent.setup();
+        await render(() => h(RelationManagerForm, props));
+        await user.type(screen.getByLabelText('Title'), 'Borrowing');
+        await user.click(screen.getByRole('button', { name: 'Create and add another' }));
+        await waitFor(() => expect(screen.getByLabelText('Title')).toHaveProperty('value', ''));
+        expect(onClosed).not.toHaveBeenCalled();
+
+        await user.type(screen.getByLabelText('Title'), 'Lifetimes{Enter}');
+        await waitFor(() => expect(onClosed).toHaveBeenCalled());
+        expect(post).toHaveBeenCalledTimes(2);
+        post.mockRestore();
     });
 });

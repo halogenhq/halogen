@@ -3,9 +3,6 @@ import { lazyPart } from '@/lib/lazy';
 
 // Loaded with the first save that another overtook.
 const ConflictDialog = lazyPart(() => import('@/components/form/conflict-dialog.vue'));
-
-// The submit button that saves the record and starts the form over for the next.
-const ANOTHER = 'another';
 </script>
 
 <script setup lang="ts">
@@ -129,9 +126,8 @@ const visit = (again = false) => ({
     },
 });
 
-function send(event: Event) {
+function save(again = false) {
     if (readOnly || loading.value) return;
-    const again = (event as SubmitEvent).submitter?.getAttribute('name') === ANOTHER;
     pressed.value = undefined;
     store.submit(endpoint.value.method, endpoint.value.url, visit(again));
 }
@@ -150,9 +146,17 @@ const SubmitControls: FunctionalComponent<{ label?: string }> = ({ label = submi
     if (readOnly) return null;
     const another = !record && resource.table.createAnother === true;
     return [
+        // The form has one submit button, the last, for the Enter key presses the first.
         another
-            ? h(Button, { type: 'submit', name: ANOTHER, variant: 'outline', disabled: processing.value }, () =>
-                  t('resources.form.create_another'),
+            ? h(
+                  Button,
+                  {
+                      type: 'button',
+                      variant: 'outline',
+                      disabled: processing.value || loading.value,
+                      onClick: () => save(true),
+                  },
+                  () => t('resources.form.create_another'),
               )
             : null,
         h(SaveButtons, {
@@ -183,7 +187,7 @@ provide(WizardActions, {
 </script>
 
 <template>
-    <form class="contents" novalidate @submit.prevent="send">
+    <form class="contents" novalidate @submit.prevent="save()">
         <FieldGroup :class="body" :aria-busy="loading || undefined">
             <template v-if="loading">
                 <span class="sr-only">{{ t('actions.modal.loading', { label: title }) }}</span>

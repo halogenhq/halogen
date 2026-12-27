@@ -55,9 +55,6 @@ import { usePanel } from '@/lib/panel-context';
 // Loaded with the first save that another overtook.
 const ConflictDialog = lazyExport(() => import('@/components/form/conflict-dialog'), 'ConflictDialog');
 
-// The submit button that saves the record and starts the form over for the next.
-const ANOTHER = 'another';
-
 type Props = {
     // The manager's or the simple resource's.
     resource: Resource;
@@ -332,6 +329,10 @@ function ManagerForm({
         invalidateCacheTags: resourceCacheTag(resource.slug),
         onSuccess: (page: Page) => !failed(page) && onSaved(again),
     });
+    const save = (again = false) => {
+        setPressed(undefined);
+        store.submit(endpoint.method, endpoint.url, visit(again));
+    };
 
     const cancel = (
         <Button type="button" variant="outline" disabled={processing} onClick={onCancel}>
@@ -341,8 +342,9 @@ function ManagerForm({
     const submits = (label = submit) =>
         !readOnly && (
             <>
+                {/* The form has one submit button, the last, for the Enter key presses the first. */}
                 {another && (
-                    <Button type="submit" name={ANOTHER} variant="outline" disabled={processing}>
+                    <Button type="button" variant="outline" disabled={loading || processing} onClick={() => save(true)}>
                         {t('resources.form.create_another')}
                     </Button>
                 )}
@@ -376,11 +378,7 @@ function ManagerForm({
             noValidate
             onSubmit={(event) => {
                 event.preventDefault();
-                if (readOnly || loading) return;
-                const submitter = (event.nativeEvent as SubmitEvent).submitter;
-                const again = submitter?.getAttribute('name') === ANOTHER;
-                setPressed(undefined);
-                store.submit(endpoint.method, endpoint.url, visit(again));
+                if (!readOnly && !loading) save();
             }}
         >
             <FieldGroup className={className} aria-busy={loading || undefined}>
