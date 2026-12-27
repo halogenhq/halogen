@@ -1,0 +1,17 @@
+{
+    "Latitude": "Vĩ độ",
+    "Location": "Vị trí",
+    "Longitude": "Kinh độ",
+    "Map": "Bản đồ",
+    "Map: click to place the pin": "Bản đồ: nhấp để đặt ghim",
+    "Move down": "Dời xuống",
+    "Move left": "Dời sang trái",
+    "Move right": "Dời sang phải",
+    "Move up": "Dời lên",
+    "No location": "Chưa có vị trí",
+    "Put the pin at the center": "Đặt ghim vào giữa bản đồ",
+    "The map can't load.": "Không tải được bản đồ.",
+    "The map can't load. Type the coordinates instead.": "Không tải được bản đồ. Hãy nhập tọa độ.",
+    "Zoom in": "Phóng to",
+    "Zoom out": "Thu nhỏ"
+}
