@@ -35,8 +35,8 @@ export type TreeSortableOptions = {
     message?: (message: TreeReorderMessage) => string;
 };
 
-// `label` is what screen readers call the row at each step. A `fixed` row stays where it is.
-type HandleProps = { value: string; label?: string; fixed?: boolean };
+// `label` is what screen readers call the row at each step.
+type HandleProps = { value: string; label?: string };
 
 type TreeSortableState = { value: TreeReorderRow[]; moving: TreeReorderDraft | null };
 
@@ -57,7 +57,6 @@ export const treeSortable = definePrimitive({
                 set: (value, details) => change('value', value, details),
                 indent: () => context.options().indent ?? 24,
                 maxDepth: () => (context.options().maxDepth ?? Infinity) - 1,
-                disabled: (key) => handle(key)?.fixed === true,
                 label: (key) => handle(key)?.label,
                 message: (message) => context.options().message?.(message) ?? treeReorderMessage(message),
                 preview: true,
@@ -82,11 +81,10 @@ export const treeSortable = definePrimitive({
             role: 'button',
             focus: 'native',
             press: { none: "createTreeReorder's keydown picks the row up and drops it on Space and Enter." },
-            props: { value: 'string', label: 'string', fixed: 'boolean' },
-            attrs: (state, { api, key, props }) => ({
+            props: { value: 'string', label: 'string' },
+            attrs: (state, { api, key }) => ({
                 type: 'button',
                 'aria-pressed': String(api.reorder.moving(state, key)),
-                'aria-disabled': props.fixed ? 'true' : undefined,
             }),
             on: {
                 keydown: (event, { api, key }) => {

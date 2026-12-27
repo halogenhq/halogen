@@ -43,18 +43,10 @@ describe('treeSortable', () => {
         }
     });
 
-    it('leaves a fixed row where it is, and puts back a move that its owner cancels', async () => {
+    it('puts back a move that its owner cancels', async () => {
         const onValueChange = vi.fn((_: unknown, details: TreeMoveDetails) => details.cancel());
-        const view = mount(
-            treeSortable,
-            { value, onValueChange },
-            markup.replace('label="News"', 'label="News" fixed'),
-        );
+        const view = mount(treeSortable, { value, onValueChange }, markup);
         try {
-            view.part('handle', 'news')!.focus();
-            await view.keys('Space', 'ArrowDown', 'Space');
-            expect(onValueChange).not.toHaveBeenCalled();
-            expect(view.part('handle', 'news')!.getAttribute('aria-disabled')).toBe('true');
             view.part('handle', 'tutorials')!.focus();
             await view.keys('Space', 'ArrowUp', 'Space');
             expect(onValueChange).toHaveBeenCalledTimes(1);

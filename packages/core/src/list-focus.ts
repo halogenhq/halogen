@@ -1,10 +1,14 @@
-// The focus's place in a list: its caption, or in cards, which have none, a control of the card of `key` or of the
+// What names a list's table and takes the focus that no row is left to take: a tree's own element, since a `treegrid`
+// holds nothing but rows.
+export const LIST_NAME = 'caption, [role="treegrid"]';
+
+// The focus's place in a list: its name, or in cards, which have none, a control of the card of `key` or of the
 // first. An empty list on a phone has only its empty state's control, or none, where the page's heading takes it.
 export function focusList(list: HTMLElement | null | undefined, key?: string): void {
     const cards = [...(list?.querySelectorAll<HTMLElement>('[data-record-row]') ?? [])];
     const card = cards.find((card) => card.getAttribute('data-record-row') === key) ?? cards[0];
     const place =
-        list?.querySelector<HTMLElement>('caption') ??
+        list?.querySelector<HTMLElement>(LIST_NAME) ??
         (card?.hasAttribute('tabindex') ? card : (card ?? list)?.querySelector<HTMLElement>('button, a[href]')) ??
         document.querySelector<HTMLElement>('h1[tabindex]');
     place?.focus();
