@@ -1067,7 +1067,7 @@ pub struct FileDetails {
 /// An image that an [`ImageColumn`](crate::ImageColumn) or an [`ImageEntry`](crate::ImageEntry) shows
 /// by its own name, such as one of a record's media.
 #[serde_with::skip_serializing_none]
-#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct NamedImage {
     /// The image's text alternative.
