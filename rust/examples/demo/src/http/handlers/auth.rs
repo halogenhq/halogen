@@ -4,6 +4,7 @@ use laravel::event::{Event, listener};
 use laravel::hash::Password;
 use laravel::prelude::*;
 use laravel::rate_limit::{self, Limit};
+use laravel::session::Session;
 use laravel::view::{View, view};
 
 use crate::http::handlers::welcome;
@@ -30,12 +31,14 @@ pub struct Login {
 }
 
 /// Logs a writer in, five attempts a minute for one address from one IP, and takes them back to the page they asked
-/// for, such as the portal.
-pub async fn login(auth: Auth<User>, login: Valid<Login>) -> laravel::Result<Redirect> {
-    auth.attempt(&login.email, &login.password)
+/// for, such as the portal. The staff panel, which the same login opens, counts from it.
+pub async fn login(auth: Auth<User>, session: Session, login: Valid<Login>) -> laravel::Result<Redirect> {
+    let user = auth
+        .attempt(&login.email, &login.password)
         .remember(login.remember)
         .throttle(Limit::per_minute(5))
         .await?;
+    halogen::accounts::record_login(&session, &user)?;
 
     Ok(Redirect::intended(welcome::show, ()))
 }

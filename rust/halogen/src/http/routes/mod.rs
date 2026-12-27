@@ -24,11 +24,11 @@ use crate::http::handlers::{
     access_tokens, action_runs, activity, activity_restores, ai_clients, app_authentication, assets, auth,
     authorization_server, bulk_action_runs, column_updates, dashboard, dashboard_layouts, database_notifications,
     devices, discussions, email_authentication, email_authentication_codes, exports, field_options, filter_options,
-    form_action_runs, form_states, global_search, imports, locales, manifest, modal_forms, multi_factor_challenge,
-    multi_factor_provider_actions, multi_factor_set_up, oauth_clients, oauth_consents, oauth_tokens, page_action_runs,
-    pages, password_confirmations, passwords, protected_resource, recovery_codes, relation_managers, relation_pages,
-    reorderings, resource_action_runs, resources, saved_views, select_tables, tenant_menu_actions, undo, uploads,
-    user_menu_actions,
+    form_action_runs, form_states, global_search, idle, imports, locales, manifest, modal_forms,
+    multi_factor_challenge, multi_factor_provider_actions, multi_factor_set_up, oauth_clients, oauth_consents,
+    oauth_tokens, page_action_runs, pages, password_confirmations, passwords, protected_resource, recovery_codes,
+    relation_managers, relation_pages, reorderings, resource_action_runs, resources, saved_views, select_tables,
+    tenant_menu_actions, undo, uploads, user_menu_actions,
 };
 use crate::http::middleware::{
     AccountGates, AllowGuests, AllowRequiredSetUp, Authenticate, COOKIE, HandleInertiaRequests, IdentifyTenant,
@@ -50,7 +50,7 @@ use crate::{PanelId, PanelUser};
 // A fixed segment beats a resource's or a page's `/{slug}` for the methods that it takes, so a slug among them would
 // lose those pages to the panel's route. `layout` is the home dashboard's. `assistant` and `screens` are the
 // assistant's, whose routes come in a patch, which can't take a slug that a resource may have.
-pub(crate) const PANEL_SEGMENTS: [&str; 29] = [
+pub(crate) const PANEL_SEGMENTS: [&str; 30] = [
     "api",
     "logout",
     "auth",
@@ -62,6 +62,7 @@ pub(crate) const PANEL_SEGMENTS: [&str; 29] = [
     "confirm-password",
     "database-notifications",
     "devices",
+    "idle",
     "multi-factor-authentication",
     "queued-runs",
     "global-search",
@@ -311,7 +312,7 @@ fn mount<U: PanelUser, I: PanelId>(route: &mut Router, panel: &Panel<U, I>) {
         .with(ReadSession)
         .with(StartSession)
         .with(PreventStaleDatabaseReads::default())
-        .with(SessionLoaded::<U>::new())
+        .with(SessionLoaded(panel.erased()))
         .with(SessionEnded::<U>::new())
         .with(RequestContext(panel.clone()))
         .with(inertia::middleware(HandleInertiaRequests::new(panel.clone())))
@@ -545,6 +546,7 @@ fn mount<U: PanelUser, I: PanelId>(route: &mut Router, panel: &Panel<U, I>) {
                 route
                     .post("/logout", auth::logout::<U, I>)
                     .without_middleware::<SessionEnded<U>>();
+                idle::routes::<U, I>(route);
                 // The prompt's own routes, which an unverified user may reach.
                 if let Some(verification) = verification {
                     (verification.routes)(route);
@@ -706,6 +708,7 @@ fn mount<U: PanelUser, I: PanelId>(route: &mut Router, panel: &Panel<U, I>) {
                                 route
                                     .post("/logout", auth::logout::<U, I>)
                                     .without_middleware::<SessionEnded<U>>();
+                                idle::routes::<U, I>(route);
                                 if has_locales {
                                     route.put("/locale", locales::update::<U, I>);
                                 }

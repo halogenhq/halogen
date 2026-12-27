@@ -1,6 +1,8 @@
 <script module lang="ts">
     // The attached images' files, by token. They outlive the editor, as a tab that hides it unmounts it.
     const previews = new Map<string, string>();
+    // As high as its row, so that the selected tab's bar lies on the row's rule.
+    const TAB = 'h-full focus-visible:ring-inset group-data-horizontal/tabs:after:-bottom-px';
 </script>
 
 <script lang="ts">
@@ -111,10 +113,10 @@
 
 <InputGroup class="h-auto">
     <Tabs bind:value={() => tab, (next) => next != null && (tab = next)} class="w-full gap-0">
-        <InputGroupAddon align="block-start" class="border-b">
-            <TabsList variant="line">
-                <TabsTrigger value="write">{t('forms.fields.editor.write')}</TabsTrigger>
-                <TabsTrigger value="preview">{t('forms.fields.editor.preview')}</TabsTrigger>
+        <InputGroupAddon align="block-start" class="border-b py-0!">
+            <TabsList class="p-0 group-data-horizontal/tabs:h-12" variant="line">
+                <TabsTrigger class={TAB} value="write">{t('forms.fields.editor.write')}</TabsTrigger>
+                <TabsTrigger class={TAB} value="preview">{t('forms.fields.editor.preview')}</TabsTrigger>
             </TabsList>
         </InputGroupAddon>
         <TabsContent value="write" keepMounted>

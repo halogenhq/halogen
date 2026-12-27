@@ -99,7 +99,7 @@ final class CategoryResource extends Resource
         return Table::make([
             IconColumn::make($category->icon),
             TextColumn::make($category->name)->sortable()->searchable(),
-            TextColumn::make($category->slug)->searchableIndividually(),
+            TextColumn::make($category->slug),
             ColorColumn::make($category->color)->label(__('Accent'))->copyable(),
             TextColumn::count($category->posts)->label(__('Posts'))->sortable(),
             SparklineColumn::trend($category->posts->published_at)->per(Interval::Week)->last(12)->label(__('Posts per week')),

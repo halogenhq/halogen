@@ -10,7 +10,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
 use crate::PanelUser;
-use crate::accounts::marks;
+use crate::accounts::{idle, marks};
 use crate::http::precognition::Precognition;
 use crate::panel::AnyPanel;
 use crate::schema;
@@ -109,8 +109,10 @@ pub(crate) fn confirm<U: Authenticatable>(session: &Session, user: &U) -> larave
 ///
 /// Until [`Panel::password_confirmation`](crate::Panel::password_confirmation)'s timeout passes, the
 /// login stands for a confirmation when the panel forces the user to set up their first second
-/// factor, and for a user who has neither a password nor a second factor to confirm with.
+/// factor, and for a user who has neither a password nor a second factor to confirm with. A panel with
+/// an [`idle_timeout`](crate::Panel::idle_timeout) counts from it, and refuses a login without one.
 pub fn record_login<U: Authenticatable>(session: &Session, user: &U) -> laravel::Result<()> {
+    idle::forget_end(session);
     note(session, LOGGED_IN, user)
 }
 

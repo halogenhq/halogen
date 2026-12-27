@@ -72,7 +72,7 @@ export function createConversationList(initial: ConversationListOptions): Conver
     // The answer of a failed write, and whether the conversation is gone.
     const refused = (failure: unknown) => {
         const status = failure instanceof HttpResponseError ? failure.response.status : 0;
-        if (isUnauthenticated(failure)) endSession();
+        if (isUnauthenticated(failure)) endSession(failure);
         else if (status !== 404) options.onFailure(errorMessage(failure) ?? describeError(options.t, status).title);
         return status === 404;
     };
@@ -109,7 +109,7 @@ export function createConversationList(initial: ConversationListOptions): Conver
             cursor = nextCursor;
             show({ conversations, hasMore: cursor !== undefined, loading: false });
         } catch (failure) {
-            if (isUnauthenticated(failure)) endSession();
+            if (isUnauthenticated(failure)) endSession(failure);
             show({ loading: false, failed: true });
         }
     };

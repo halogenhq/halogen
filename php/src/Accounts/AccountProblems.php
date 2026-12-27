@@ -67,6 +67,10 @@ final class AccountProblems
                 $problems[] = "socialLogin(): {$user} doesn't implement ".HasSocialLogin::class.', which finds the user of an account.';
             }
         }
+        $lifetime = config()->integer('session.lifetime');
+        if ($accounts->idleSeconds > $lifetime * 60) {
+            $problems[] = "idleTimeout(): the session ends after {$lifetime} minutes, before the limit. Raise SESSION_LIFETIME or lower the limit.";
+        }
         if ($accounts->login === null && ! Route::has('login')) {
             $problems[] = 'withoutLogin(): the application has no route named [login], where a guest would log in.';
         }

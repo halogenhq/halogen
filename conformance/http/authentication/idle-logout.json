@@ -1,0 +1,157 @@
+{
+    "$schema": "../case.schema.json",
+    "description": "An, a staff writer, logs in to a panel that logs its members out after half an hour without an activity. Its login page has no \"Remember me\". A poll of an open list and the question of how long is left don't count as an activity, and what An types and a visit do. Past the limit, what the page sends by itself gets a 401 with the reason. A visit ends the login and leads to the login page, which tells why. The next login opens the home rather than the page that was left, and the activity log keeps the logout.",
+    "steps": [
+        {
+            "request": { "method": "GET", "path": "/admin/login" },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Auth/Login",
+                "props": {
+                    "idleTimeout": "$absent",
+                    "form": {
+                        "components": [{ "name": "email", "$etc": true }, { "name": "password", "$etc": true }],
+                        "$etc": true
+                    },
+                    "panel": { "idleTimeout": "$absent", "reportsActivity": "$absent", "$etc": true },
+                    "$etc": true
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/login",
+                "inertia": true,
+                "from": "/admin/login",
+                "json": { "email": "author@example.com", "password": "password" }
+            },
+            "response": { "status": 302, "redirect": "/admin" }
+        },
+        {
+            "request": { "method": "GET", "path": "/admin/forge/tags", "travel": 60 },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Index",
+                "props": { "panel": { "idleTimeout": 1800, "reportsActivity": true, "$etc": true }, "$etc": true }
+            }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/tags",
+                "travel": 1500,
+                "partial": { "component": "Halogen/Resources/Index", "only": ["records"] }
+            },
+            "response": { "status": 200, "component": "Halogen/Resources/Index" }
+        },
+        {
+            "request": { "method": "GET", "path": "/admin/forge/idle", "headers": { "Accept": "application/json" } },
+            "response": { "status": 200, "json": { "secondsLeft": 300 } }
+        },
+        {
+            "request": { "method": "POST", "path": "/admin/forge/idle", "travel": 240, "json": {} },
+            "response": { "status": 204 }
+        },
+        {
+            "request": { "method": "GET", "path": "/admin/forge/tags", "travel": 1799, "inertia": true },
+            "response": { "status": 200, "component": "Halogen/Resources/Index" }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/idle",
+                "travel": 1799,
+                "headers": { "Accept": "application/json" }
+            },
+            "response": { "status": 200, "json": { "secondsLeft": 1 } }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/idle",
+                "travel": 1,
+                "headers": { "Accept": "application/json" }
+            },
+            "response": { "status": 401, "json": { "message": "Unauthenticated.", "reason": "idle" } }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/tags",
+                "partial": { "component": "Halogen/Resources/Index", "only": ["records"] }
+            },
+            "response": {
+                "status": 401,
+                "headers": { "x-inertia": null, "x-inertia-location": null },
+                "json": { "message": "Unauthenticated.", "reason": "idle" }
+            }
+        },
+        {
+            "request": { "method": "GET", "path": "/admin/forge/tags", "ip": "192.0.2.40" },
+            "response": { "status": 302, "redirect": "/admin/login" }
+        },
+        {
+            "request": { "method": "GET", "path": "/admin/login" },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Auth/Login",
+                "props": { "idleTimeout": 1800, "$etc": true }
+            }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/login",
+                "inertia": true,
+                "from": "/admin/login",
+                "json": { "email": "author@example.com", "password": "password" }
+            },
+            "response": { "status": 302, "redirect": "/admin" }
+        },
+        {
+            "request": { "method": "POST", "path": "/admin/logout", "inertia": true, "from": "/admin/forge/tags" },
+            "response": { "status": 302, "redirect": "/admin/login" }
+        },
+        {
+            "request": { "method": "GET", "path": "/admin/login" },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Auth/Login",
+                "props": { "idleTimeout": "$absent", "$etc": true }
+            }
+        },
+        {
+            "request": { "method": "GET", "path": "/admin/forge/activity", "persona": "admin" },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Activity/Index",
+                "props": {
+                    "records": {
+                        "data": {
+                            "$contains": [
+                                {
+                                    "entry": {
+                                        "kind": "security",
+                                        "event": "logged_out_for_inactivity",
+                                        "label": "Logged out because they weren't active",
+                                        "actor": { "name": "An Pham (Author)", "$etc": true },
+                                        "resource": "$absent",
+                                        "recordKey": "$absent",
+                                        "changes": [
+                                            { "field": "ip", "label": "IP address", "old": null, "new": "192.0.2.40" }
+                                        ],
+                                        "$etc": true
+                                    },
+                                    "$etc": true
+                                }
+                            ]
+                        },
+                        "$etc": true
+                    },
+                    "$etc": true
+                }
+            }
+        }
+    ]
+}

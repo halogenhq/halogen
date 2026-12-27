@@ -112,13 +112,14 @@ type CardsSummaryProps = {
     // already shows.
     heading: string;
     headingShown?: boolean;
+    // From edge to edge of the list's card, rather than a box among its boxes.
+    isBand?: boolean;
     values: ColumnSummaries | undefined;
 };
 
-// Under a list's cards, or a group's, as a table's row of summaries is under its rows, on a dashed edge that tells it
-// from a group's heading. No header names a value's column there, so a summary that its kind's word heads takes its
-// column's label too.
-export function CardsSummary({ columns, heading, headingShown = true, values }: CardsSummaryProps) {
+// Under a list's cards, or a group's, as a table's row of summaries is under its rows. No header names a value's column
+// there, so a summary that its kind's word heads takes its column's label too.
+export function CardsSummary({ columns, heading, headingShown = true, isBand, values }: CardsSummaryProps) {
     const items = useSummaryItems(columns, values);
     if (items.length === 0) return null;
     return (
@@ -127,7 +128,7 @@ export function CardsSummary({ columns, heading, headingShown = true, values }: 
             aria-busy={values ? undefined : true}
             className={cn(
                 'flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 text-sm',
-                use(ListCardContext) ? 'border-t px-4 py-3' : 'rounded-md border px-3 py-2',
+                isBand ? 'border-t px-4 py-3' : 'rounded-md border px-3 py-2',
             )}
         >
             {headingShown && (
@@ -202,13 +203,24 @@ export function CardsFooterSummary({
     columns: Column[];
 }) {
     const t = useTranslator();
+    const isBand = use(ListCardContext);
     return (
         <>
             {summaries.page && (
-                <CardsSummary columns={columns} heading={t('table.summary.page')} values={summaries.page} />
+                <CardsSummary
+                    columns={columns}
+                    heading={t('table.summary.page')}
+                    isBand={isBand}
+                    values={summaries.page}
+                />
             )}
             {summaries.all !== null && (
-                <CardsSummary columns={columns} heading={t('table.summary.all', { label })} values={summaries.all} />
+                <CardsSummary
+                    columns={columns}
+                    heading={t('table.summary.all', { label })}
+                    isBand={isBand}
+                    values={summaries.all}
+                />
             )}
         </>
     );

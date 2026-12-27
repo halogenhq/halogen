@@ -27,7 +27,6 @@ func TestTheLoginFormShowsItsFields(t *testing.T) {
 	want := []loginField{
 		{Name: "email", Label: "Email address", Autocomplete: "username"},
 		{Name: "password", Label: "Password", Autocomplete: "current-password", Revealable: true},
-		{Name: "remember", Label: "Remember me", Default: false},
 	}
 	fields := page.Prop[struct {
 		Components []loginField `json:"components"`

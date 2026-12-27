@@ -28,7 +28,7 @@ const click = (event: MouseEvent) => rows.click(event, state);
         variant="outline"
         :class="
             cn(
-                '@container group/card relative min-w-0 bg-card data-[state=selected]:border-primary has-[[data-loading]]:bg-muted/50 has-[[data-row-link]]:cursor-pointer [&_[data-cell-values]]:min-w-0 [&_[data-cell-values]]:flex-wrap [&_[data-cell-values]_img]:max-w-full',
+                '@container group/card relative min-w-0 content-start bg-card data-[state=selected]:border-primary has-[[data-loading]]:bg-muted/50 has-[[data-row-link]]:cursor-pointer [&_[data-cell-values]]:min-w-0 [&_[data-cell-values]]:flex-wrap [&_[data-cell-values]_img]:max-w-full',
                 rows.tint(state.record, 0),
                 state.clicks && 'cursor-pointer',
                 className,

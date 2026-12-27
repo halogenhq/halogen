@@ -398,7 +398,7 @@ export function createFormSession(initial: FormSessionOptions): FormSession {
 
     // The renderer tells of the network's failures itself.
     const tellFailure = (failure: unknown) => {
-        if (isUnauthenticated(failure)) endSession();
+        if (isUnauthenticated(failure)) endSession(failure);
         else if (failure instanceof HttpResponseError) tellRefusal(failure);
     };
 
@@ -722,7 +722,7 @@ export function createFormSession(initial: FormSessionOptions): FormSession {
     const refusals = (): ValidationConfig => {
         const refused = (response: { data: unknown }) => tellRefusal(response.data);
         return {
-            onUnauthorized: () => endSession(),
+            onUnauthorized: ({ data }) => endSession(data),
             onForbidden: refused,
             onNotFound: refused,
             onConflict: refused,

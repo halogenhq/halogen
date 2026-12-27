@@ -80,7 +80,7 @@ impl halogen::ResourceHooks for CategoryResource {
             .columns((
                 IconColumn::new(Category::icon),
                 TextColumn::new(Category::name).sortable().searchable(),
-                TextColumn::new(Category::slug).searchable_individually(),
+                TextColumn::new(Category::slug),
                 ColorColumn::new(Category::color).label("Accent").copyable(),
                 TextColumn::count(Category::posts).label("Posts").sortable(),
                 SparklineColumn::trend(Category::posts, Post::published_at)

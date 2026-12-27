@@ -31,7 +31,7 @@ pub use auth::{
     AccountDeletionState, AppAuthenticationSecret, AppAuthenticationState, AuthConfirmPasswordProps,
     AuthEmailVerificationPromptProps, AuthLoginProps, AuthMultiFactorChallengeProps, AuthRegisterProps,
     AuthRequestPasswordResetProps, AuthResetPasswordProps, AuthSetUpRequiredMultiFactorAuthenticationProps, Device,
-    DeviceKind, DevicesState, EmailAuthenticationState, MultiFactorAuthenticationProviderState,
+    DeviceKind, DevicesState, EmailAuthenticationState, IdleStatus, MultiFactorAuthenticationProviderState,
     MultiFactorAuthenticationState, MultiFactorChallengeInput, MultiFactorChallengeProvider, PasswordConfirmation,
     PasswordConfirmationStatus, RegisteredPasskey, SocialLoginProvider,
 };

@@ -20,6 +20,7 @@ use Halogen\Events\ImpersonationStopped;
 use Halogen\Events\ImportEnd;
 use Halogen\Events\ImportEnded;
 use Halogen\Events\ImportStarted;
+use Halogen\Events\LoggedOutForInactivity;
 use Halogen\Events\OtherDevicesLoggedOut;
 use Halogen\Events\PasswordChanged;
 use Halogen\Events\RecoveryCodesRegenerated;
@@ -45,17 +46,17 @@ final readonly class LogSecurityEvents
         AccessTokenCreated::class, AccessTokenRevoked::class, AiClientAuthorized::class, AiClientRevoked::class, AiScopeElevated::class,
         AccountDeleted::class, AuthorizationDenied::class, EmailChanged::class, EmailChangeRequested::class, EmailChangeReverted::class,
         ExportDownloaded::class, ImpersonationStarted::class, ImpersonationStopped::class, ImportEnded::class, ImportStarted::class,
-        Login::class, Logout::class, OtherDevicesLoggedOut::class, PasswordChanged::class, PasswordReset::class, RecoveryCodesRegenerated::class, SecondFactorChanged::class,
+        LoggedOutForInactivity::class, Login::class, Logout::class, OtherDevicesLoggedOut::class, PasswordChanged::class, PasswordReset::class, RecoveryCodesRegenerated::class, SecondFactorChanged::class,
     ];
 
     public function __construct(private Application $app, private Panels $panels, private ActivityRecorder $recorder) {}
 
-    public function handle(AccessTokenCreated|AccessTokenRevoked|AccountDeleted|AiClientAuthorized|AiClientRevoked|AiScopeElevated|AuthorizationDenied|EmailChanged|EmailChangeRequested|EmailChangeReverted|ExportDownloaded|ImpersonationStarted|ImpersonationStopped|ImportEnded|ImportStarted|Login|Logout|OtherDevicesLoggedOut|PasswordChanged|PasswordReset|RecoveryCodesRegenerated|SecondFactorChanged $event): void
+    public function handle(AccessTokenCreated|AccessTokenRevoked|AccountDeleted|AiClientAuthorized|AiClientRevoked|AiScopeElevated|AuthorizationDenied|EmailChanged|EmailChangeRequested|EmailChangeReverted|ExportDownloaded|ImpersonationStarted|ImpersonationStopped|ImportEnded|ImportStarted|LoggedOutForInactivity|Login|Logout|OtherDevicesLoggedOut|PasswordChanged|PasswordReset|RecoveryCodesRegenerated|SecondFactorChanged $event): void
     {
         rescue(fn () => $this->log($event));
     }
 
-    private function log(AccessTokenCreated|AccessTokenRevoked|AccountDeleted|AiClientAuthorized|AiClientRevoked|AiScopeElevated|AuthorizationDenied|EmailChanged|EmailChangeRequested|EmailChangeReverted|ExportDownloaded|ImpersonationStarted|ImpersonationStopped|ImportEnded|ImportStarted|Login|Logout|OtherDevicesLoggedOut|PasswordChanged|PasswordReset|RecoveryCodesRegenerated|SecondFactorChanged $event): void
+    private function log(AccessTokenCreated|AccessTokenRevoked|AccountDeleted|AiClientAuthorized|AiClientRevoked|AiScopeElevated|AuthorizationDenied|EmailChanged|EmailChangeRequested|EmailChangeReverted|ExportDownloaded|ImpersonationStarted|ImpersonationStopped|ImportEnded|ImportStarted|LoggedOutForInactivity|Login|Logout|OtherDevicesLoggedOut|PasswordChanged|PasswordReset|RecoveryCodesRegenerated|SecondFactorChanged $event): void
     {
         if ($event instanceof Login || $event instanceof Logout || $event instanceof PasswordReset) {
             $this->account($event);
@@ -79,6 +80,7 @@ final readonly class LogSecurityEvents
             $event instanceof EmailChangeReverted => $this->recorder->security($panel, LoggedEvent::EmailChangeReverted, $event->actor, ['ip' => $event->ip]),
             $event instanceof ImpersonationStarted => $this->recorder->security($panel, LoggedEvent::ImpersonationStarted, $event->actor, ['account' => (string) $event->impersonated, 'ip' => $event->ip]),
             $event instanceof ImpersonationStopped => $this->recorder->security($panel, LoggedEvent::ImpersonationStopped, $event->actor, ['account' => (string) $event->impersonated, 'ip' => $event->ip]),
+            $event instanceof LoggedOutForInactivity => $this->recorder->security($panel, LoggedEvent::LoggedOutForInactivity, $event->actor, ['ip' => $event->ip]),
             $event instanceof OtherDevicesLoggedOut => $this->recorder->security($panel, LoggedEvent::OtherDevicesLoggedOut, $event->actor, ['ip' => $event->ip]),
             $event instanceof PasswordChanged => $this->recorder->security($panel, LoggedEvent::PasswordChanged, $event->actor, ['ip' => $event->ip]),
             $event instanceof RecoveryCodesRegenerated => $this->recorder->security($panel, LoggedEvent::RecoveryCodesRegenerated, $event->actor, ['ip' => $event->ip]),

@@ -41,7 +41,7 @@
 </script>
 
 <TabsList
-    class="h-12! max-w-full justify-start gap-4 overflow-x-auto p-0 py-[5px] pointer-coarse:h-auto! pointer-coarse:pt-px"
+    class="h-12! max-w-full justify-start gap-4 overflow-x-auto p-0"
     {@attach setRow}
     variant="line"
     data-halogen-tabs=""
@@ -49,6 +49,7 @@
 >
     {#each tabs as tab (tab.name)}
         <TabsTrigger
+            class="h-full focus-visible:ring-inset group-data-horizontal/tabs:after:-bottom-px"
             value={tab.name}
             data-halogen-tab={tab.name}
             data-halogen-state={tab.name === active ? 'active' : 'inactive'}

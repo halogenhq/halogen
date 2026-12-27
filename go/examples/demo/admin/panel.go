@@ -265,14 +265,16 @@ func Panel() *halogen.Panel[models.User] {
 
 	// The visitors of a public deployment share its account, where one
 	// visitor's second factor would lock the others out, and whose profiles
-	// would list each other's devices. A passkey also signs its staff member in
-	// without a password.
+	// would list each other's devices. The staff's own laptops log them out after
+	// half an hour without work, since readers' addresses and drafts under embargo
+	// are a tab away. A passkey also signs its staff member in without a password.
 	if _, _, shared := models.SharedAccount(); shared {
 		panel.WithoutDevices()
 	} else {
-		panel.MultiFactorAuthentication(accounts.NewMultiFactorAuthentication().
-			App(accounts.NewAppAuthentication().Recoverable()).Email(accounts.NewEmailAuthentication()).Passkeys(accounts.NewPasskeyAuthentication()).
-			RequiredFor(policies.RequiresMultiFactorAuthentication)).
+		panel.IdleTimeout(30 * time.Minute).
+			MultiFactorAuthentication(accounts.NewMultiFactorAuthentication().
+				App(accounts.NewAppAuthentication().Recoverable()).Email(accounts.NewEmailAuthentication()).Passkeys(accounts.NewPasskeyAuthentication()).
+				RequiredFor(policies.RequiresMultiFactorAuthentication)).
 			PasskeyLogin()
 	}
 

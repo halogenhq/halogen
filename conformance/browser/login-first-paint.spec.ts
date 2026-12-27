@@ -1,7 +1,7 @@
-// The login page before its bundle runs: the server draws a plain form that posts the login, the password and "Remember
-// me" with the CSRF field, so a browser that never runs the bundle still logs in. A refused login comes back to the
-// same form with its error and the address as typed. The author logs in, since the admin's and the editor's second
-// factor needs the bundle.
+// The login page before its bundle runs: the server draws a plain form that posts the login and the password with the
+// CSRF field, so a browser that never runs the bundle still logs in. A refused login comes back to the same form with
+// its error and the address as typed. The author logs in, since the admin's and the editor's second factor needs the
+// bundle.
 import { expect, test } from './support';
 
 test('the login page logs in with JavaScript blocked', async ({ browser }) => {
@@ -20,7 +20,6 @@ test('the login page logs in with JavaScript blocked', async ({ browser }) => {
     await expect(email, 'which names its error').toHaveAttribute('aria-invalid', 'true');
 
     await page.getByLabel('Password', { exact: true }).fill('password');
-    await page.getByLabel('Remember me').check();
     await page.getByRole('button', { name: 'Log in', exact: true }).click();
     await page.waitForURL('/admin/forge');
     await expect(page.locator('[data-halogen-shell="app"]'), 'the dashboard paints its shell').toBeVisible();

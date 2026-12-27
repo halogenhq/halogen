@@ -6,6 +6,7 @@ use serde_json::json;
 
 use super::{is_held, is_session_read_only, request_user};
 use crate::PanelUser;
+use crate::accounts::idle;
 
 // A write, or a reload that a page sends by itself, whose session has ended gets a `401` rather than the login page, so
 // that the renderer can keep a page whose form holds what the user typed. It answers before the CSRF check, which the
@@ -34,7 +35,10 @@ impl<U: PanelUser> Middleware for SessionEnded<U> {
 }
 
 pub(crate) fn unauthenticated(request: &Request) -> Response {
-    let message = json!({ "message": "Unauthenticated." });
+    let mut message = json!({ "message": "Unauthenticated." });
+    if idle::has_ended(request) {
+        message["reason"] = json!("idle");
+    }
     let response = (StatusCode::UNAUTHORIZED, Json(message)).into_response();
     // Precognition's client throws on an answer without it.
     if request.is_attempting_precognition() {

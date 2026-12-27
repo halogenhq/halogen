@@ -50,8 +50,8 @@ type Shell struct {
 
 // Login is the login page's form as the shell draws it: where it
 // posts, its title, the login field with its label, its type, its default
-// and the error that a refused login gives it, the password's and "Remember
-// me"'s labels and the button's.
+// and the error that a refused login gives it, the password's label,
+// "Remember me"'s, empty for a form without it, and the button's.
 type Login struct {
 	URL, Title                   string
 	Field, FieldLabel, FieldType string
@@ -163,7 +163,6 @@ func loginOf(props map[string]any, field string, words func(key string) string) 
 		FieldLabel:    words("auth.login.fields.email"),
 		FieldType:     "email",
 		PasswordLabel: words("auth.login.fields.password"),
-		RememberLabel: words("auth.login.fields.remember"),
 		SubmitLabel:   words("auth.login.actions.login"),
 	}
 	if field != "email" {
@@ -186,6 +185,7 @@ func loginOf(props map[string]any, field string, words func(key string) string) 
 				login.PasswordDefault = fmt.Sprint(component.Default)
 			}
 		case "remember":
+			login.RememberLabel = words("auth.login.fields.remember")
 			label = &login.RememberLabel
 		}
 		if label != nil && component.Label != "" {

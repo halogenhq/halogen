@@ -4,11 +4,14 @@
 //! section on one page, which the browser sorts and searches. The editors keep them.
 
 use app::admin::resources::CategoryResource;
-use app::models::{Category, Post, Role, User};
-use halogen::Status;
+use app::models::{Category, CategoryPolicy, Post, Role, User};
+use app::policies::AdminPolicy;
 use halogen::action::{DeleteAction, DeleteBulkAction};
 use halogen::macro_support::ResourceCapabilities;
+use halogen::table::{Table, TextColumn};
 use halogen::testing::prelude::*;
+use halogen::{Panel, PanelId, Status};
+use halogen_react::React;
 use laravel::model::create;
 use laravel::testing::prelude::*;
 use laravel::time::ToSpan;
@@ -119,6 +122,52 @@ async fn the_list_sends_every_section_for_the_browser_to_sort_and_search(app: Ap
         .equals("query.search", "section 3")
         .has_count("records.data", 12)
         .missing("records.total");
+    Ok(())
+}
+
+#[halogen::resource(model = Category, policy = CategoryPolicy, without_tenant_scope, user = User, slug = "sections")]
+impl halogen::ResourceHooks for BriefSectionResource {
+    fn table(table: Table<Category>) -> Table<Category> {
+        table
+            .columns((TextColumn::new(Category::name).searchable_individually(),))
+            .client_side()
+    }
+}
+
+struct Brief;
+
+impl PanelId for Brief {
+    const ID: &'static str = "brief";
+}
+
+fn with_brief() -> Application {
+    app::testing::configure()
+        .with_providers(|providers| {
+            providers.add(
+                Panel::new(AdminPolicy::view_panel)
+                    .id::<Brief>()
+                    .path("/brief")
+                    .renderer::<React>()
+                    .resource::<BriefSectionResource>(),
+            );
+        })
+        .create()
+}
+
+#[laravel::test(app = with_brief)]
+async fn a_columns_own_search_of_a_client_side_table_is_the_browsers(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
+    let editor = staff(Role::Editor).await?;
+    for (name, slug) in [("News", "news"), ("Opinion", "opinion")] {
+        create!(Category::factory() { name, slug }).recycle(&forge).await?;
+    }
+
+    app.get("/brief/sections?search_columns[name]=opinion")
+        .acting_as(&editor)
+        .await
+        .assert_halogen()
+        .equals("query.searchColumns", json!({ "name": "opinion" }))
+        .has_count("records.data", 2);
     Ok(())
 }
 

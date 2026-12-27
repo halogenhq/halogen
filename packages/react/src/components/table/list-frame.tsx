@@ -171,7 +171,7 @@ export function ListFrame({
                                         {described}
                                     </div>
                                 )}
-                                <div className="min-w-0 flex-1">
+                                <div className="min-w-0 flex-1 self-end">
                                     <Suspense
                                         fallback={
                                             <div className="flex h-12 items-center">

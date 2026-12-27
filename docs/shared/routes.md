@@ -28,6 +28,8 @@ These endpoints belong to the whole panel:
 | `GET` the panel's path | Shows the dashboard. |
 | `GET global-search?search=…` | Finds records for the command palette. |
 | `GET saved-views` | Lists the [saved views](../tables/tabs-and-saved-views.md) that the command palette finds. |
+| `GET idle` | Answers `secondsLeft`, the time before an [idle login](renderer-contract.md#when-the-user-is-idle) ends. `404` if the panel has no limit. |
+| `POST idle` | Counts as the user's activity. Answers `204`, or `404` if no panel of the application has a limit. |
 | `GET activity` | Shows the activity log. |
 | `PUT locale` | Changes the language of the user. |
 | `POST uploads` | [Takes a file](#uploads). |
@@ -261,7 +263,7 @@ These are the answers that you may receive in place of the usual one:
 | Status | Meaning |
 |---|---|
 | `400` | The request makes no sense, such as a bulk action with both `keys` and `all`. |
-| `401` | The session has ended. Ask the user to log in again. |
+| `401` | The session has ended. Ask the user to log in again. If the JSON has `reason: "idle"`, the user was idle for too long. |
 | `403` | The user may not do this. With the header `X-CSRF-Error: token-mismatch`, the page is too old. An Inertia visit then returns to the page with a toast. |
 | `404` | It doesn't exist, or the user can't reach it. |
 | `422` | A value was refused. |

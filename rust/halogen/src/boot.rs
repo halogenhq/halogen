@@ -532,7 +532,7 @@ impl<U: PanelUser> panel::AnyPanel<U> {
             panel::files::problems(self, config),
             panel::branding::problems(self, config),
             panel::http::problems(self),
-            panel::auth::problems(self),
+            panel::auth::problems(self, config),
             panel::ai::problems(self, config),
             crate::tenancy::problems(self),
             crate::navigation::problems(self),
