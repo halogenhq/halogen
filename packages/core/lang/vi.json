@@ -262,6 +262,7 @@
     "auth.login.fields.remember": "Ghi nhớ đăng nhập",
     "auth.login.actions.login": "Đăng nhập",
     "auth.login.failed": "Thông tin đăng nhập không đúng. Kiểm tra rồi thử lại.",
+    "auth.login.refused": "Mật khẩu đúng, nhưng quy tắc truy cập của trang quản trị từ chối bạn. Ngoài chế độ debug, lỗi này hiện như sai mật khẩu.",
     "auth.login.idle.other": "Bạn đã bị đăng xuất vì không hoạt động trong :count phút.",
     "auth.login.forgot_password": "Quên mật khẩu?",
     "auth.throttled.other": "Bạn thử quá nhiều lần. Thử lại sau :count giây.",
