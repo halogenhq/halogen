@@ -1,47 +1,9 @@
 {
-  "_map-link-BVHPfRbY.js": {
-    "file": "map-link-BVHPfRbY.js",
-    "name": "map-link"
-  },
-  "_place-link-DIaUtWkz.js": {
-    "file": "place-link-DIaUtWkz.js",
-    "name": "place-link",
-    "imports": [
-      "_map-link-BVHPfRbY.js"
-    ]
-  },
-  "svelte/components/location-column.svelte": {
-    "file": "location-column-571qo6I6.js",
-    "name": "location-column",
-    "src": "svelte/components/location-column.svelte",
-    "isDynamicEntry": true,
-    "imports": [
-      "_map-link-BVHPfRbY.js"
-    ]
-  },
-  "svelte/components/location-entry.svelte": {
-    "file": "location-entry-l07jW59P.js",
-    "name": "location-entry",
-    "src": "svelte/components/location-entry.svelte",
-    "isDynamicEntry": true,
-    "imports": [
-      "_place-link-DIaUtWkz.js"
-    ]
-  },
-  "svelte/components/map-picker.svelte": {
-    "file": "map-picker-DRbDzpzE.js",
-    "name": "map-picker",
-    "src": "svelte/components/map-picker.svelte",
-    "isDynamicEntry": true
-  },
   "svelte/components/next-meetup.svelte": {
-    "file": "next-meetup-e0MWI87X.js",
+    "file": "next-meetup-DoXYSDRE.js",
     "name": "next-meetup",
     "src": "svelte/components/next-meetup.svelte",
-    "isDynamicEntry": true,
-    "imports": [
-      "_place-link-DIaUtWkz.js"
-    ]
+    "isDynamicEntry": true
   },
   "svelte/halogen-extensions.ts": {
     "file": "extensions.js",
@@ -49,9 +11,6 @@
     "src": "svelte/halogen-extensions.ts",
     "isEntry": true,
     "dynamicImports": [
-      "svelte/components/map-picker.svelte",
-      "svelte/components/location-column.svelte",
-      "svelte/components/location-entry.svelte",
       "svelte/components/next-meetup.svelte"
     ]
   }

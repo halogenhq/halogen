@@ -1,3 +1,5 @@
+import { BUTTON, OUTLINE, PRIMARY } from './styles.js';
+
 // The image editor of `MediaUpload`, which the field loads the first time it opens: a selection over the image, moved
 // and sized by its corners with a pointer, or set in pixels of the original with the keyboard, which it gives back as
 // the media's crop. It never touches the file.
@@ -20,13 +22,6 @@ const FIELDS = [
     ['width', 'cropWidth', '1'],
     ['height', 'cropHeight', '1'],
 ];
-
-const BUTTON =
-    'inline-flex not-pointer-coarse:h-7 pointer-coarse:h-11 items-center justify-center gap-2 rounded-md px-3 text-sm font-medium focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:pointer-events-none disabled:opacity-50';
-
-const OUTLINE = 'border border-input bg-background hover:bg-accent';
-
-const PRIMARY = 'bg-primary text-primary-foreground hover:bg-primary/80';
 
 const clamp = (value, min, max) => Math.min(Math.max(value, min), max);
 

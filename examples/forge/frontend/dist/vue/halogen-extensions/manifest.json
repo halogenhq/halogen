@@ -1,47 +1,9 @@
 {
-  "_map-link-p2AcWQQh.js": {
-    "file": "map-link-p2AcWQQh.js",
-    "name": "map-link"
-  },
-  "_place-link-83f5X-bv.js": {
-    "file": "place-link-83f5X-bv.js",
-    "name": "place-link",
-    "imports": [
-      "_map-link-p2AcWQQh.js"
-    ]
-  },
-  "vue/components/location-column.vue": {
-    "file": "location-column-CoJorZp7.js",
-    "name": "location-column",
-    "src": "vue/components/location-column.vue",
-    "isDynamicEntry": true,
-    "imports": [
-      "_map-link-p2AcWQQh.js"
-    ]
-  },
-  "vue/components/location-entry.vue": {
-    "file": "location-entry-CkHRxv8i.js",
-    "name": "location-entry",
-    "src": "vue/components/location-entry.vue",
-    "isDynamicEntry": true,
-    "imports": [
-      "_place-link-83f5X-bv.js"
-    ]
-  },
-  "vue/components/map-picker.vue": {
-    "file": "map-picker-DjNHpk-r.js",
-    "name": "map-picker",
-    "src": "vue/components/map-picker.vue",
-    "isDynamicEntry": true
-  },
   "vue/components/next-meetup.vue": {
-    "file": "next-meetup-HA984IA3.js",
+    "file": "next-meetup-UXm9kwzr.js",
     "name": "next-meetup",
     "src": "vue/components/next-meetup.vue",
-    "isDynamicEntry": true,
-    "imports": [
-      "_place-link-83f5X-bv.js"
-    ]
+    "isDynamicEntry": true
   },
   "vue/halogen-extensions.ts": {
     "file": "extensions.js",
@@ -49,9 +11,6 @@
     "src": "vue/halogen-extensions.ts",
     "isEntry": true,
     "dynamicImports": [
-      "vue/components/map-picker.vue",
-      "vue/components/location-column.vue",
-      "vue/components/location-entry.vue",
       "vue/components/next-meetup.vue"
     ]
   }
