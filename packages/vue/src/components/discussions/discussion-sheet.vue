@@ -18,6 +18,7 @@ import {
     editMessage,
     fetchLoaded,
     fetchThread,
+    focusMessage,
     isInView,
     isUnfinished,
     mergeMessages,
@@ -130,6 +131,9 @@ async function older() {
     const thread = await fetchThread(discussion.url, { before: before.value });
     remember(thread.messages, false);
     before.value = thread.before ?? null;
+    if (thread.before || !thread.messages[0]) return;
+    await nextTick();
+    focusMessage(thread.messages[0].id);
 }
 
 function unnotified(keys: Array<number | string>, picked: DiscussionUser[]) {
@@ -160,6 +164,8 @@ const send =
             if (parentId) {
                 reply.value = '';
                 replyTo.value = null;
+                await nextTick();
+                focusMessage(posted.message.id);
             } else {
                 draft.value = '';
             }
@@ -185,13 +191,25 @@ const save =
             const posted = await editMessage(discussion.url, id, { body, mentions });
             remember([posted.message], false);
             unnotified(posted.unnotified, picked);
-            editing.value = null;
+            await closeEditor();
             return true;
         } catch {
             status.value = t('discussions.failed');
             return false;
         }
     };
+
+async function closeEditor() {
+    const id = editing.value?.id;
+    editing.value = null;
+    await nextTick();
+    if (id) focusMessage(id, 'edit');
+}
+async function closeReply(id: string) {
+    replyTo.value = null;
+    await nextTick();
+    focusMessage(id, 'reply');
+}
 
 // The control that the user pressed goes with the answer that it was on.
 const composer = useTemplateRef('composer');
@@ -218,6 +236,9 @@ async function remove(message: Message) {
         return;
     }
     remember([{ ...message, deleted: true, bodyHtml: '', body: undefined, canEdit: false, canDelete: false }], false);
+    await nextTick();
+    focusMessage(message.id);
+    announce(t('discussions.deleted'));
 }
 
 const itemOf = (message: Message, isReply: boolean) => ({
@@ -254,7 +275,7 @@ const editorOf = (message: Message) => ({
     'onUpdate:modelValue': (body: string) => (editing.value = { id: message.id, body }),
     send: save(message.id),
     canCancel: true,
-    onCancel: () => (editing.value = null),
+    onCancel: () => void closeEditor(),
     label: t('discussions.composer.label'),
     placeholder: t('discussions.composer.placeholder'),
     submitLabel: t('discussions.composer.save'),
@@ -312,7 +333,7 @@ const editorOf = (message: Message) => ({
                             :placeholder="t('discussions.composer.reply_placeholder')"
                             :submit-label="t('discussions.reply')"
                             autofocus
-                            @cancel="replyTo = null"
+                            @cancel="() => void closeReply(message.id)"
                         />
                     </li>
                 </ol>

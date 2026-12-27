@@ -96,9 +96,18 @@ export function DiscussionAnswer({
                     {canDelete && (
                         <MessageActions>
                             {confirming ? (
-                                <ConfirmDelete onDelete={onDelete} onCancel={() => setConfirming(false)} />
+                                <ConfirmDelete
+                                    id={message.id}
+                                    onDelete={onDelete}
+                                    onCancel={() => setConfirming(false)}
+                                />
                             ) : (
-                                <Button variant="ghost" size="xs" onClick={() => setConfirming(true)}>
+                                <Button
+                                    variant="ghost"
+                                    size="xs"
+                                    data-message-action="delete"
+                                    onClick={() => setConfirming(true)}
+                                >
                                     {t('discussions.delete')}
                                 </Button>
                             )}

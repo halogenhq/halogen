@@ -162,7 +162,7 @@ export function answerToShow(
         .at(-1)?.id;
 }
 
-function messageIn(list: Element | null | undefined, id: string): Element | null | undefined {
+function messageIn(list: ParentNode | null | undefined, id: string): Element | null | undefined {
     return list?.querySelector(`[data-message="${id}"]`);
 }
 
@@ -175,6 +175,14 @@ export function isInView(list: Element | null | undefined, id: string): boolean 
 // A message that shows whole stays where it is. The list's CSS says whether it moves smoothly.
 export function bringIntoView(list: Element | null | undefined, id: string): void {
     messageIn(list, id)?.scrollIntoView({ block: 'nearest' });
+}
+
+// As the editor or the question that an action of the message opened goes, the focus returns to the `action`, or to the
+// message itself once that has gone. Messages' IDs are ULIDs, so no other element of the page has one.
+export function focusMessage(id: string, action?: 'reply' | 'edit' | 'delete'): void {
+    const message = messageIn(document, id);
+    const place = (action && message?.querySelector(`[data-message-action="${action}"]`)) ?? message;
+    if (place instanceof HTMLElement) place.focus();
 }
 
 // The newest message that the user has seen whole. An answer that still runs counts as unread once it comes.

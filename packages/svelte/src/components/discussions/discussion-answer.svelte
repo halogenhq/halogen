@@ -85,9 +85,9 @@
         {#if canDelete}
             <div class="-ms-2 mt-1 flex flex-wrap gap-1">
                 {#if confirming}
-                    <ConfirmDelete {onDelete} onCancel={() => (confirming = false)} />
+                    <ConfirmDelete id={message.id} {onDelete} onCancel={() => (confirming = false)} />
                 {:else}
-                    <Button variant="ghost" size="xs" onclick={() => (confirming = true)}>
+                    <Button variant="ghost" size="xs" data-message-action="delete" onclick={() => (confirming = true)}>
                         {t('discussions.delete')}
                     </Button>
                 {/if}
