@@ -251,7 +251,8 @@ export function DataTableGrid({
                     // whether the arrows show or not.
                     className={cn(
                         'px-1.5',
-                        column?.alignment === 'end' ? '-me-1.75 flex-row-reverse' : '-ms-1.75',
+                        column?.alignment === 'end' ? '-me-1.75 flex-row-reverse text-end' : '-ms-1.75 text-start',
+                        column?.wrapHeader && 'h-auto min-h-8 whitespace-normal',
                         direction && 'text-foreground',
                     )}
                     onClick={header.column.getToggleSortingHandler()}
