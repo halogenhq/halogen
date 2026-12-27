@@ -1,4 +1,12 @@
-import type { Column, ColumnSummaries, RecordGroup, Resource, ResourceRecord, TableLayout } from '@halogenhq/core';
+import type {
+    Column,
+    ColumnSummaries,
+    RecordGroup,
+    RecordVersions,
+    Resource,
+    ResourceRecord,
+    TableLayout,
+} from '@halogenhq/core';
 import {
     ariaSort,
     CELL,
@@ -17,6 +25,7 @@ import {
     underGroupClass,
     type CellLayout as CoreCellLayout,
     type GroupedRows,
+    type RowRules,
 } from '@halogenhq/core/table';
 import { FlexRender, type Cell, type Header, type Column as TanStackColumn, type Row } from '@tanstack/react-table';
 import {
@@ -34,10 +43,11 @@ import {
 import { Suspense } from '@/components/suspense';
 import { Fixed, RowContext, RowsContext, sameRow, SortIcon, type RowState } from '@/components/table/data-table-cells';
 import { ListCardContext } from '@/components/table/list-frame';
-import { ReorderHead, reorderChunk } from '@/components/table/reorder-controls';
+import { ReorderHead, reorderChunk, treeReorderChunk } from '@/components/table/reorder-controls';
 import { RecordRow, RecordRows } from '@/components/table/data-table-row';
 import { SummariesContext } from '@/components/table/late-props';
 import type { ListTable } from '@/components/table/use-list-table';
+import type { RecordNesting } from '@/components/table/use-record-tree';
 import type { RowStateOf } from '@/components/table/use-rows-context';
 import { Button } from '@/components/patterns/button';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -62,6 +72,7 @@ const DataTableSummary = lazyExport(() => import('@/components/table/data-table-
 const DataTableSummaryRow = lazyExport(() => import('@/components/table/data-table-summary'), 'DataTableSummaryRow');
 // The rows that move, with the drag and drop, load once the user turns reordering on.
 const DataTableReorder = lazyExport(reorderChunk, 'DataTableReorder');
+const DataTableTreeReorder = lazyExport(treeReorderChunk, 'DataTableTreeReorder');
 const SortableInstructions = lazyExport(() => import('@/components/fields/sortable'), 'SortableInstructions');
 
 export const SKELETON_ROWS = 5;
@@ -114,8 +125,10 @@ type Props = {
     empty: ReactNode;
     // Whether the header stays over an empty table, whose records a search, a filter or a tab leaves out.
     keepsHeader?: boolean;
-    // Where the rows send their order as they move: `{panel}/{resource}`.
-    reordering?: { base: string };
+    // How the rows of a tree stand.
+    nesting?: RecordNesting;
+    // Where the rows send their order as they move, `{panel}/{resource}`, and what a move to another parent asks for.
+    reordering?: { base: string; rules: RowRules; versions: RecordVersions };
 };
 
 export function DataTableGrid({
@@ -134,6 +147,7 @@ export function DataTableGrid({
     isCollapsed,
     empty,
     keepsHeader = false,
+    nesting,
     reordering,
 }: Props) {
     const t = useTranslator();
@@ -326,6 +340,7 @@ export function DataTableGrid({
         <RecordRows
             className={cn(loading && 'opacity-60 transition-opacity duration-100')}
             onRowToggle={rows.selection.toggleRow}
+            onBranchToggle={nesting?.toggle}
         >
             {table.getRowModel().rows.length ? (
                 runs.map((run, runIndex) => (
@@ -376,6 +391,25 @@ export function DataTableGrid({
         </RecordRows>
     );
 
+    const movingTint = (row: Row<ListFeatures, ResourceRecord>) =>
+        rows.tint(row.original, rowIndexes.get(row.id) ?? 0, 'pinned');
+    const movingCells = (row: Row<ListFeatures, ResourceRecord>, level?: number) => {
+        const state = stateOf(row);
+        const { tree } = state;
+        return (
+            <RowContext value={tree && level ? { ...state, tree: { ...tree, level } } : state}>
+                {rowCells(row.getVisibleCells(), movingTint(row), cellLayout)}
+            </RowContext>
+        );
+    };
+    const moving = {
+        resource,
+        rows: table.getRowModel().rows,
+        tint: movingTint,
+        instructions,
+        className: cn(loading && 'opacity-60 transition-opacity duration-100'),
+    };
+
     return (
         // Its own stacking context keeps the pinned cells and the header under the page's top bar.
         <div
@@ -399,12 +433,25 @@ export function DataTableGrid({
             <Table
                 ref={tableRef}
                 aria-busy={loading}
-                className={cn(CELL_PADDING, ROW_LINES, resource.table.columnBorders && COLUMN_BORDERS)}
+                {...(nesting && {
+                    role: 'treegrid',
+                    'aria-label': heading ?? resource.navigationLabel,
+                    tabIndex: -1,
+                    'aria-multiselectable': columns.some((column) => column.id === SELECT) || undefined,
+                })}
+                className={cn(
+                    CELL_PADDING,
+                    ROW_LINES,
+                    resource.table.columnBorders && COLUMN_BORDERS,
+                    nesting && 'outline-none',
+                )}
             >
                 {/* Named for assistive technology, and where the focus lands when no row is left to take it. */}
-                <caption tabIndex={-1} className="sr-only">
-                    {heading ?? resource.navigationLabel}
-                </caption>
+                {!nesting && (
+                    <caption tabIndex={-1} className="sr-only">
+                        {heading ?? resource.navigationLabel}
+                    </caption>
+                )}
                 {/* Without a record yet, the empty state stands alone. */}
                 {/* Each header cell carries the header's offset, layer and surface: WebKit stacks no table section of
                     its own, so a row's pinned or positioned cells would draw over a header that moved as one. */}
@@ -446,23 +493,11 @@ export function DataTableGrid({
                 {reordering ? (
                     // The rows stay as they are while the code that moves them loads, on the first reorder.
                     <Suspense fallback={recordRows} failed={recordRows}>
-                        <DataTableReorder
-                            resource={resource}
-                            base={reordering.base}
-                            rows={table.getRowModel().rows}
-                            cells={(row) => (
-                                <RowContext value={stateOf(row)}>
-                                    {rowCells(
-                                        row.getVisibleCells(),
-                                        rows.tint(row.original, rowIndexes.get(row.id) ?? 0, 'pinned'),
-                                        cellLayout,
-                                    )}
-                                </RowContext>
-                            )}
-                            tint={(row) => rows.tint(row.original, rowIndexes.get(row.id) ?? 0, 'pinned')}
-                            instructions={instructions}
-                            className={cn(loading && 'opacity-60 transition-opacity duration-100')}
-                        />
+                        {nesting ? (
+                            <DataTableTreeReorder {...reordering} {...moving} nesting={nesting} cells={movingCells} />
+                        ) : (
+                            <DataTableReorder base={reordering.base} {...moving} cells={movingCells} />
+                        )}
                     </Suspense>
                 ) : (
                     recordRows
@@ -471,11 +506,16 @@ export function DataTableGrid({
                     <Summary cells={summaryCells} schemaColumns={schemaColumns} label={resource.pluralModelLabel} />
                 )}
             </Table>
-            {reordering && (
-                <Suspense fallback={null}>
-                    <SortableInstructions id={instructions} />
-                </Suspense>
-            )}
+            {reordering &&
+                (nesting ? (
+                    <span id={instructions} hidden>
+                        {t('table.tree.instructions')}
+                    </span>
+                ) : (
+                    <Suspense fallback={null}>
+                        <SortableInstructions id={instructions} />
+                    </Suspense>
+                ))}
         </div>
     );
 }
@@ -565,6 +605,7 @@ const RecordTableRow = memo(
                             value={state.key}
                             index={index}
                             data-record-row={state.key}
+                            {...treeRowProps(state.tree)}
                             data-state={selected ? 'selected' : undefined}
                             data-halogen-table-row=""
                             data-halogen-state={selected ? 'selected' : 'unselected'}
@@ -596,6 +637,17 @@ const RecordTableRow = memo(
     (previous, next) =>
         previous.index === next.index && previous.cellLayout === next.cellLayout && sameRow(previous.state, next.state),
 );
+
+function treeRowProps(place: RowState['tree']) {
+    return (
+        place && {
+            'aria-level': place.level,
+            'aria-posinset': place.position,
+            'aria-setsize': place.size,
+            'aria-expanded': place.isBranch ? place.isOpen : undefined,
+        }
+    );
+}
 
 type ColumnHeader = Header<ListFeatures, ResourceRecord, unknown>;
 

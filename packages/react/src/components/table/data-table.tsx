@@ -50,6 +50,7 @@ import { ListRows } from '@/components/table/list-rows';
 import { ListToolbar } from '@/components/table/list-toolbar';
 import { SelectionStrip } from '@/components/table/selection-strip';
 import { useListTable } from '@/components/table/use-list-table';
+import { useRecordTree } from '@/components/table/use-record-tree';
 import { useRowExpansion } from '@/components/table/use-row-expansion';
 import { useRowsContext } from '@/components/table/use-rows-context';
 import { useTableLayout } from '@/components/table/use-table-layout';
@@ -123,6 +124,7 @@ export function ListTable({
     query,
     groups,
     boardColumns,
+    recordParents,
     filterForms,
     filterIndicators,
     searchCapped = false,
@@ -193,6 +195,13 @@ export function ListTable({
         ],
     );
     const { key, selectable } = rules;
+    const inTableOrder = listsTableOrder(query, resource.table);
+    const { ordered, nesting } = useRecordTree(
+        records,
+        !embedded && !board && !calendar && inTableOrder ? (recordParents ?? null) : null,
+        rules,
+        resource.recordRouteKeyName,
+    );
     const {
         layout,
         setLayout,
@@ -226,8 +235,8 @@ export function ListTable({
     // search, a filter or a sort ends.
     const reorderable = !!resource.table.reorderable && !embedded && !cards && !calendar;
     const [reorderingOn, setReordering] = useState(false);
-    const inTableOrder = listsTableOrder(query, resource.table);
-    const reordering = reorderable && reorderingOn && inTableOrder;
+    const isInOrder = inTableOrder && (!resource.table.tree || !!nesting);
+    const reordering = reorderable && reorderingOn && isInOrder;
     if (reorderingOn && !reordering) setReordering(false);
     // The View page of the record that a row previews, in a modal, which stays mounted as it closes.
     const [preview, setPreview] = useState<{ key: string; title?: string; open: boolean } | null>(null);
@@ -248,7 +257,7 @@ export function ListTable({
 
     const { table, rows, paged, runs, shownRows, rowIndexes, isCollapsed, groupProps } = useListTable({
         resource,
-        records,
+        records: ordered,
         query,
         sort: pending.sort ?? query.sort,
         groups,
@@ -260,6 +269,7 @@ export function ListTable({
         setLayout,
         columnPinning,
         reordering,
+        open: nesting?.open,
         showsActions,
         sortBy: session.sort,
     });
@@ -304,6 +314,8 @@ export function ListTable({
         rules,
         expansion,
         hasRowHooks,
+        nesting,
+        treeColumn: title ?? shownColumns[0]?.name,
         reordering,
         onPreview: openPreview,
     });
@@ -407,7 +419,8 @@ export function ListTable({
             rowIndexes={rowIndexes}
             groupProps={groupProps}
             isCollapsed={isCollapsed}
-            reordering={reordering ? { base } : undefined}
+            nesting={nesting}
+            reordering={reordering ? { base, rules, versions: recordVersions } : undefined}
             emptyState={{
                 resource,
                 narrowed,
@@ -543,7 +556,9 @@ export function ListTable({
                         onClear={() => clearSelection(true)}
                         onDeselected={() => focusList(list.current)}
                         reorder={
-                            reorderable && !isBare ? { reordering, onToggle: setReordering, inTableOrder } : undefined
+                            reorderable && !isBare
+                                ? { reordering, onToggle: setReordering, inTableOrder: isInOrder, nested: !!nesting }
+                                : undefined
                         }
                         filters={listed.props}
                         beside={beside}
