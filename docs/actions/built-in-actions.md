@@ -104,19 +104,40 @@ Some values don't come along:
 - Passwords start empty.
 - Uploaded files stay with the original, so the copy starts without them.
 - Fields that the user may not see or change aren't copied.
-- Records in a related [repeater](../forms/repeater.md) stay with the original.
+
+### Copying the items of a repeater
+
+When a customer places the same order again, your team shouldn't have to type every item. By default, the items of a [related repeater](../forms/repeater.md#editing-related-records) stay with the original. To copy them too, pass the relationship to :rust[`copied_items`]:go[`CopiedItems`]:php[`copiedItems`]:
+
+::include[../../rust/examples/shop/docs/actions/src/reference.rs#actions/built-in-actions/copied-items]{meta='title="src/admin/resources/orders.rs"'}
+
+::include[../../go/examples/shop/docs/actions/reference/builtinactions/copies.go#actions/built-in-actions/copied-items]{meta='title="admin/orders.go"'}
+
+::include[../../php/examples/shop/docs/actions/placements.php#actions/built-in-actions/copied-items]{meta='title="app/Admin/OrderResource.php"'}
+
+Each item becomes a new record in the same order, along with the items of the repeaters inside it. A repeater that [edits a join table](../forms/repeater.md#editing-a-join-table) copies its links instead, with their values. :rust[For several relationships, pass a tuple.]:go[You may return several relationships.]:php[You may list several relationships.]
+
+The [create form](../forms/index.md) needs a repeater for each relationship you name, or :rust[the panel doesn't start]:go[the panel doesn't start]:php[the panel reports an error].
 
 :::rust
-A plugin may add a value that copies itself, such as a set of files. To leave it out, pass `Attribute::related_value` with the field's name to `excluded_attributes`.
+To change the items or leave some out, read them with `data.items(Order::items)` in `mutate_record_data_with`, and write them back with `data.insert_items`.
 :::
 
 :::go
-A plugin may add a value that copies itself, such as a set of files. To leave it out, pass the field's pointer to `ExcludedAttributes`.
+To change the items or leave some out, change `data.Record().Items` in `MutateRecordDataFunc`. The links of a many-to-many repeater aren't there.
 :::
 
 :::php
-A plugin may add a value that copies itself, such as a set of files. To leave it out, name the field with `input` in `excludedAttributes`, as in `$product->input('photos')`.
+To change the items or leave some out, change `$data['items']` in `mutateRecordDataUsing`.
 :::
+
+The policy of the items' own resource decides who may create them. If it refuses the user, the copy is made without the items, and the message after it names what stayed behind, such as "10265-2 (not copied: Items)". To refuse the whole copy instead, say so in the :rust[`replicate`]:go[`Replicate`]:php[`replicate`] check of the order's policy.
+
+### Leaving out tags and other choices
+
+If a field lets your team choose several related records, such as the tags of a product, the copy has the same ones. To start without them, pass the relationship to :rust[`excluded_attributes`, as in `Attribute::relationship(Product::tags)`]:go[`ExcludedAttributes`, as in `&p.Tags`]:php[`excludedAttributes`, as in `$product->input('tags')`].
+
+A plugin may add a value that copies itself too, such as a set of files. :rust[Leave it out by its field's name, as in `Attribute::related_value("photos")`.]:go[Leave it out by its field, as in `&p.Photos`.]:php[Leave it out by its field's name, as in `$product->input('photos')`.]
 
 ## Deleting and restoring
 
@@ -193,7 +214,8 @@ This table lists the methods that only built-in actions have. They also have the
 | Option | Rust | Go | PHP | Does |
 |---|---|---|---|---|
 | Read in a modal | `in_modal` | `InModal` | `inModal` | Open the view action over the list. |
-| Copied values | `excluded_attributes` | `ExcludedAttributes` | `excludedAttributes` | Leave columns out of a copy. |
+| Copied values | `excluded_attributes` | `ExcludedAttributes` | `excludedAttributes` | Leave columns or related records out of a copy. |
+| Copied items | `copied_items` | `CopiedItems` | `copiedItems` | Copy the items of a repeater over a relationship. |
 | Changed values | `mutate_record_data_with` | `MutateRecordDataFunc` | `mutateRecordDataUsing` | Change the values of a copy before it's validated. |
 | Creation | `CreateAction::create_with` | `CreateFunc` | `CreateAction::createUsing` | Replace how a related record is created. |
 | Modal edit | `EditAction::save_with` | `SaveFunc` | `EditAction::saveUsing` | Replace how an edit in a modal is saved. |

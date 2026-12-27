@@ -63,6 +63,23 @@ export function refusedWriteToasts({ status, data }: { status: number; data: unk
     return [{ status: 'danger', title, body }];
 }
 
+// What a run without a form shows of the errors that the server refused it with: each message once, with the items of a
+// list that it's about, as a copy of a record may have several with the same fault.
+export function errorToasts(errors: Record<string, string>, t: Translator): Notification[] {
+    const items = new Map<string, string[]>();
+    for (const [path, message] of Object.entries(errors)) {
+        const index = /\.(\d+)\./.exec(path)?.[1];
+        const item = index && t('forms.fields.repeater.item', { position: Number(index) + 1 });
+        const known = items.get(message) ?? [];
+        items.set(message, item && !known.includes(item) ? [...known, item] : known);
+    }
+    return [...items].map(([title, about]) => ({
+        status: 'danger',
+        title,
+        ...(about.length > 0 && { body: about.join(', ') }),
+    }));
+}
+
 // The `onHttpException` of a write that the page shows before the server answers: its refusal shows as a toast rather
 // than as the error page. `followSession` answers an ended session.
 export function keepPageOnRefusal(

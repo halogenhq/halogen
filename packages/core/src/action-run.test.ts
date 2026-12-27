@@ -130,6 +130,15 @@ describe('postRun', () => {
         sent()[2].onSuccess?.(refused as never, undefined as never);
         expect(onSuccess).not.toHaveBeenCalled();
     });
+
+    it('shows the errors of a run without a form as toasts', () => {
+        postRun({}, '/admin/posts/7/actions/replicate', runs, {});
+        sent()[2].onError?.({ slug: 'The slug has already been taken.' });
+        expect(notify).toHaveBeenCalledExactlyOnceWith({
+            status: 'danger',
+            title: 'The slug has already been taken.',
+        });
+    });
 });
 
 describe('what a run posts', () => {

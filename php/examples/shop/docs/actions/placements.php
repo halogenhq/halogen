@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\Enums\OrderStatus;
 use App\Enums\ProductStatus;
 use App\Models\Customer;
 use App\Models\Order;
@@ -62,6 +63,18 @@ return [
         ]);
         // #endregion actions/reference/built-in-actions-2
     })(),
+    'actions/built-in-actions/copied-items' => [
+        // #region actions/built-in-actions/copied-items
+        ReplicateAction::make()
+            ->label('Order again')
+            ->copiedItems([$order->items])
+            ->mutateRecordDataUsing(fn (array $data, Order $order): array => [
+                ...$data,
+                'number' => "{$order->number}-2",
+                'status' => OrderStatus::Pending->value,
+            ]),
+        // #endregion actions/built-in-actions/copied-items
+    ],
     'actions/built-in-actions/customize' => [
         // #region actions/built-in-actions/customize
         DeleteAction::make()
