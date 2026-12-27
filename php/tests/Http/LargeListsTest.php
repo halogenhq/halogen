@@ -502,7 +502,7 @@ it('searches as the host does', function () {
 });
 
 it('leaves the sort and the search of a short table to the browser', function () {
-    repairs(fn (Columns $repair): Table => Table::make([TextColumn::make($repair->title)->sortable()->searchable(), TextColumn::make($repair->minutes)->summarize(Sum::make())])->clientSide());
+    repairs(fn (Columns $repair): Table => Table::make([TextColumn::make($repair->title)->sortable()->searchableIndividually(), TextColumn::make($repair->minutes)->summarize(Sum::make())])->clientSide());
     seven();
     $list = bench();
 
@@ -510,6 +510,10 @@ it('leaves the sort and the search of a short table to the browser', function ()
         ->and(data_get($list, 'records.data'))->toHaveCount(7)
         ->and($list['allSummaries'])->toBeNull()
         ->and($list['pageSummaries'])->toBeNull();
+
+    $searched = bench('search=B&search_columns[title]=B');
+    expect(data_get($searched, 'records.data'))->toHaveCount(7)
+        ->and(data_get($searched, 'query'))->toMatchArray(['search' => 'B', 'searchColumns' => ['title' => 'B']]);
 });
 
 it('refuses what a large or a short list can\'t do', function () {

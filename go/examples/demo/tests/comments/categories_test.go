@@ -134,7 +134,7 @@ func TestTheSectionsListSendsEverySectionForTheBrowserToSortAndSearch(t *testing
 		t.Fatal(err)
 	}
 
-	list := editor.Get("/admin/forge/categories?per_page=10").AssertOK().
+	list := editor.Get("/admin/forge/categories?per_page=10&search=Opinion&search_columns%5Bslug%5D=opinion").AssertOK().
 		AssertProp("resource.table.clientSide", true).
 		AssertProp("query.perPage", float64(1000))
 	halogentest.ReadList(t, list).AssertCountTableRecords(sections)

@@ -59,12 +59,11 @@ const isInHeading = (group: RecordGroup) => summarized.value.length === 1 || isC
 <template>
     <CardsLoading v-if="isEmpty && loading" :label="loadingLabel" />
     <div v-else-if="isEmpty" :class="isOnCard ? 'border-t' : 'rounded-md border'"><slot name="empty" /></div>
-    <component
-        :is="isOnCard ? 'div' : Bare"
-        v-else
-        v-bind="isOnCard ? { class: cn('flex flex-col border-t', !isLines && 'gap-4 p-4') } : {}"
-    >
-        <PartSuspense>
+    <PartSuspense v-else>
+        <component
+            :is="isOnCard ? 'div' : Bare"
+            v-bind="isOnCard ? { class: cn('flex flex-col border-t', !isLines && 'gap-4 p-4') } : {}"
+        >
             <template v-for="(run, index) in runs" :key="run.group ? groupId(run.group) : `rows-${index}`">
                 <DataTableGroupHeading
                     v-if="run.group"
@@ -98,14 +97,15 @@ const isInHeading = (group: RecordGroup) => summarized.value.length === 1 || isC
                         :columns="columns"
                         :heading="groupProps(run.group).title"
                         without-heading
+                        :is-band="isLines"
                         :values="run.group.summaries as ColumnSummaries"
                     />
                 </PartSuspense>
             </template>
-            <PartSuspense v-if="summarized.length > 0 && summaries()">
-                <CardsFooterSummary :columns="columns" :label="resource.pluralModelLabel" :summaries="summaries()!" />
-            </PartSuspense>
-            <template #fallback><CardsLoading :label="loadingLabel" /></template>
+        </component>
+        <PartSuspense v-if="summarized.length > 0 && summaries()">
+            <CardsFooterSummary :columns="columns" :label="resource.pluralModelLabel" :summaries="summaries()!" />
         </PartSuspense>
-    </component>
+        <template #fallback><CardsLoading :label="loadingLabel" /></template>
+    </PartSuspense>
 </template>

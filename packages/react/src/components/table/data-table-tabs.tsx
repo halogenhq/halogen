@@ -31,7 +31,7 @@ export function DataTableTabs({ tabs, active, counts, countLimit, label }: Props
             variant="line"
             data-halogen-tabs=""
             aria-label={t('table.tabs', { label })}
-            className="h-12! max-w-full justify-start gap-4 overflow-x-auto p-0 py-[5px] pointer-coarse:h-auto! pointer-coarse:pt-px"
+            className="h-12! max-w-full justify-start gap-4 overflow-x-auto p-0"
         >
             {tabs.map((tab) => {
                 const count = counts?.[tab.name];
@@ -43,6 +43,7 @@ export function DataTableTabs({ tabs, active, counts, countLimit, label }: Props
                         value={tab.name}
                         data-halogen-tab={tab.name}
                         data-halogen-state={tab.name === active ? 'active' : 'inactive'}
+                        className="h-full focus-visible:ring-inset group-data-horizontal/tabs:after:-bottom-px"
                     >
                         {tab.icon && <Icon name={tab.icon} aria-hidden="true" />}
                         {tab.label}

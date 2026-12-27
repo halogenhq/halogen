@@ -135,7 +135,7 @@
                                 <ListHeading {...heading} inCard />
                             </div>
                         {/if}
-                        <div class="min-w-0 flex-1">
+                        <div class="min-w-0 flex-1 self-end">
                             <Suspense>
                                 <CountedTabs {...counted} active={tab} withoutCounts={!!place} />
                                 {#snippet fallback()}

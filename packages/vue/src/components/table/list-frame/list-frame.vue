@@ -110,7 +110,7 @@ const headsCard = computed(() => embedded && isCard);
                     >
                         <ListHeading v-bind="heading" in-card />
                     </div>
-                    <div class="min-w-0 flex-1">
+                    <div class="min-w-0 flex-1 self-end">
                         <PartSuspense>
                             <CountedTabs v-bind="counted" :active="tab" :without-counts="!!place" />
                             <template #fallback>
