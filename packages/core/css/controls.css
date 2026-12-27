@@ -82,23 +82,27 @@
 }
 
 /* The few controls of an account page, such as the login's, are 40 px high, and 44 px on a coarse pointer as below. */
-:where([data-halogen-auth-page])
-    :where(
-        [data-slot='input'],
-        [data-slot='input-group'],
-        [data-slot='password-input'],
-        [data-slot='button'][data-size='default']
-    ) {
-    min-height: 2.5rem;
-}
-
-:where([data-halogen-auth-page] [data-slot='input-group'] > input) {
-    height: 2.5rem;
+@layer components {
+    :where([data-halogen-auth-page])
+        :where(
+            [data-slot='input'],
+            [data-slot='input-group'],
+            [data-slot='input-group'] > input,
+            [data-slot='password-input'],
+            [data-slot='button'][data-size='default']
+        ) {
+        min-height: 2.5rem;
+    }
 }
 
 /*
+ * What follows stands outside the layers, over the registry's utilities. A host's or a plugin's class needs `!` to win.
+ */
+
+/*
  * On a coarse pointer the fields, the buttons beside them, the tabs, a menu's or a list's items and the sidebar's links
- * are 44 px high themselves, as a field has no `::after` for a target. Outside the layers, over the registry's sizes.
+ * are 44 px high themselves, as a field has no `::after` for a target. A group's field is as high as the group, so that
+ * a tap at its edge reaches the field.
  */
 @media (pointer: coarse) {
     :where(
@@ -107,6 +111,7 @@
         .halogen-input,
         [data-slot='select-trigger'],
         [data-slot='input-group'],
+        [data-slot='input-group'] > input,
         [data-slot='password-input'],
         [data-slot='combobox-chips'],
         [role='group']:has(> [role='spinbutton']),
@@ -119,11 +124,6 @@
         [data-sidebar='menu-sub-button']
     ) {
         min-height: 2.75rem;
-    }
-
-    /* A group's field is as high as the group, so that a tap at its edge reaches the field. */
-    :where([data-slot='input-group'] > input) {
-        height: 2.75rem;
     }
 
     /* A button whose label hides in a narrow list is as wide as an icon button. */
@@ -167,38 +167,9 @@
 }
 
 /*
- * A list of options sizes itself to the room beside its trigger, `--available-height`, which UI SDK measures after it
- * has placed it, so in a strip of room it shrank instead of flipping. It keeps 12 rem there, overflows, and UI SDK
- * flips it to the side with more room. Outside the layers, over the registry's maximums, and not for a list drawn as a
- * sheet, which sizes itself.
+ * A field that the user reads but never writes lies on the muted surface, over the registry's two fills, one of each
+ * theme. A panel's form alone knows such a field from a read-only value elsewhere, such as a token to copy.
  */
-:is([data-slot='select-content'], [data-slot='combobox-content']):not([data-presentation='sheet']) {
-    max-height: max(var(--available-height), 12rem);
-}
-
-[data-slot='combobox-content']:not([data-presentation='sheet']) [data-slot='combobox-list'] {
-    max-height: min(15.75rem, max(var(--available-height), 12rem) - 2.25rem);
-}
-
-/*
- * In the dark the registry's outline button keeps its own boundary in focus, which leaves the ring at half strength
- * alone, under 3:1.
- */
-.dark [data-slot='button']:focus-visible:not([aria-invalid='true']) {
-    border-color: var(--ring);
-}
-
-/* The registry's plain toggle has no boundary to take the ring's colour, so its ring takes it in full. */
-[data-slot='toggle']:focus-visible:not([aria-invalid='true']) {
-    --tw-ring-color: var(--ring);
-}
-
-/* The registry underlines the open tab of a line of tabs in the text's colour. The panel marks it in its accent. */
-[data-slot='tabs-list'][data-variant='line'] [data-slot='tabs-tab']::after {
-    background-color: var(--ring);
-}
-
-/* A field that the user reads but never writes lies on the muted surface. */
 [data-halogen-form]
     :where(
         [data-slot='input'][readonly],
@@ -211,7 +182,7 @@
 
 /*
  * A View page only shows. A control that stands on it, such as a file's or one with a copy button, is no control that is
- * off, so its label and its value keep a text's contrast.
+ * off, so its label and its value keep a text's contrast, over the fade that the registry gives what is disabled.
  */
 [data-halogen-form][data-operation='view']
     :is(
@@ -225,23 +196,10 @@
     opacity: 1;
 }
 
-/* A press may select a page of rows, so each row and its checkbox take their colours at once. */
-[data-halogen-table-row],
-[data-halogen-table] [data-slot='checkbox'] {
-    transition-property: none;
-}
-
-/* A disabled input group fades itself and, in the registry, its control once more, which leaves the value at a quarter. */
-[data-slot='input-group'] [data-slot='input-group-control']:disabled {
-    opacity: 1;
-}
-
-/* The registry shows this message by a `data-empty` of the popup, which UI SDK sets on the message alone. */
-[data-slot='combobox-empty'][data-empty] {
-    display: flex;
-}
-
-/* A sheet slides in through a transition of its `translate`, which `tokens.css` can't reach under reduced motion. */
+/*
+ * A sheet slides in, and a popup follows its trigger, through a transition, which `tokens.css` can't reach under reduced
+ * motion.
+ */
 @media (prefers-reduced-motion: reduce) {
     [data-slot$='-content'][data-side] {
         transition-property: opacity;
@@ -250,7 +208,7 @@
 
 /* Forced colours drop every fill, so there an outline inside the border marks a pressed toggle and a current item. */
 @media (forced-colors: active) {
-    :is([data-slot='toggle'], [data-slot='toggle-group-item'])[data-pressed],
+    [data-slot='toggle'][data-pressed],
     [data-sidebar^='menu-'][data-active] {
         outline: 2px solid;
         outline-offset: -4px;

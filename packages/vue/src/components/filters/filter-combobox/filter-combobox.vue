@@ -155,7 +155,12 @@ function finishOpen(open: boolean) {
         </ComboboxTrigger>
         <ComboboxContent
             :anchor="anchor"
-            :class="cn('responsive-dialog data-[presentation=sheet]:h-dvh', popup && 'w-72')"
+            :class="
+                cn(
+                    'responsive-dialog data-[presentation=sheet]:h-dvh data-[presentation=popover]:max-h-[max(var(--available-height),12rem)]',
+                    popup && 'w-72',
+                )
+            "
         >
             <PopupSearch
                 :autofocus="!sheet"

@@ -21,7 +21,7 @@
     } = $props();
 </script>
 
-<Row {...props} class={cn('record-row', className)} {value} {index}>
+<Row {...props} class={cn('record-row transition-none', className)} {value} {index}>
     {#snippet render({ props: row, state, children })}
         <TableRow {...row}>{@render children?.(state)}</TableRow>
     {/snippet}

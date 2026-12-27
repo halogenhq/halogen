@@ -5,8 +5,7 @@ import { cn } from '@/lib/cn';
 
 const { class: className } = defineProps<{ class?: HTMLAttributes['class'] }>();
 
-const classes =
-    'hidden w-full justify-center py-2 text-center text-sm text-muted-foreground group-data-empty/combobox-content:flex';
+const classes = 'hidden w-full justify-center py-2 text-center text-sm text-muted-foreground data-empty:flex';
 </script>
 
 <template>
