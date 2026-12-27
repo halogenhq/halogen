@@ -1,6 +1,5 @@
 // @vitest-environment jsdom
 import type { Component, Form, Resource, ResourceRecord } from '@halogenhq/core';
-import type { Page } from '@inertiajs/core';
 import { http, router, usePage } from '@inertiajs/react';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -206,13 +205,13 @@ describe('RelationManagerForm', () => {
 
     it('closes once a save button saved the record with its values', async () => {
         const patch = vi.spyOn(router, 'patch').mockImplementation((_, __, options) => {
-            void options?.onSuccess?.({ flash: {} } as Page);
+            void options?.onSuccess?.({ props: {}, flash: {} } as never);
         });
         const onClosed = vi.fn();
         const field = { component: 'Toggle', name: 'published', label: 'Published', required: false } as Component;
         const saveButtons = [{ name: 'publish', label: 'Publish', values: { published: true } }];
         const props = {
-            resource: { ...resource, form: { components: [title, field], saveButtons } } as Resource,
+            resource: { ...resource, form: { components: [title, field], saveButtons } } as unknown as Resource,
             managerUrl: '/admin/staff/1/relations/posts',
             record: { ...record, published: false },
             only: ['relationManagers.posts'],
@@ -227,7 +226,7 @@ describe('RelationManagerForm', () => {
 
     it('creates the record at the Enter key, and starts over for the next at the button alone', async () => {
         const post = vi.spyOn(router, 'post').mockImplementation((_, __, options) => {
-            void options?.onSuccess?.({ flash: {} } as Page);
+            void options?.onSuccess?.({ props: {}, flash: {} } as never);
         });
         const onClosed = vi.fn();
         const props = {

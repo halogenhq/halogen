@@ -346,7 +346,7 @@ describe('RichEditorField', () => {
         const popover = await screen.findByRole('dialog', { name: 'Alternative text' });
         const text = within(popover).getByRole('textbox', { name: 'Alternative text' }) as HTMLInputElement;
         expect(text.value).toBe('a.png');
-        await fireEvent.input(text, { target: { value: 'A map of the venue' } });
+        await fireEvent.input(text, 'A map of the venue');
         await fireEvent.click(within(popover).getByRole('button', { name: 'Apply' }));
         await waitFor(() =>
             expect(onChange).toHaveBeenLastCalledWith(
