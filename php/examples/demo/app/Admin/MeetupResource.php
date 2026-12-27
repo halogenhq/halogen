@@ -91,8 +91,8 @@ use Halogen\Table\TextColumn;
 use Halogen\Tags\Tags;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\Lang;
-use Spatie\Tags\Tag;
 use SortDirection;
+use Spatie\Tags\Tag;
 
 use function Halogen\Form\field;
 
