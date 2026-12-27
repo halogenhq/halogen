@@ -77,7 +77,10 @@ final class FormState
         $level = $this->levelOf($relation);
         $field = self::repeater($level, $relation);
         $items = [];
-        foreach ($field?->relation === null ? [] : $this->itemsOf($level, $field) as $item) {
+        if ($field === null || $field->relation === null) {
+            return new Collection;
+        }
+        foreach ($this->itemsOf($level, $field) as $item) {
             if (is_array($item) && ($form = $field->itemForm($item)) !== null) {
                 $items[] = $this->form->unsaved($form, $form->values($item));
             }
@@ -88,39 +91,47 @@ final class FormState
     }
 
     /**
-     * Runs a closure on each item of a repeater, in their order, with the item's own state and its columns, as the hook of an
-     * item's field has them:
+     * Runs a closure on each item of a `Repeater::hasMany()`, in their order, with the item's own state and its columns, as
+     * the hook of an item's field has them:
      *
      *     $state->eachItem($order->items, fn (FormState $line, Columns $item) => $line->set($item->price, $prices[$line->get($item->product_id)]))
      *
-     * It takes the relation of a `Repeater::hasMany()`, or the column of a `Repeater::make()`. The items keep what the
-     * closure leaves alone, and no other hook runs.
+     * The items keep what the closure leaves alone, and no other hook runs.
      *
-     * @template TItem of Model|Input
+     * @template TItem of Model
      *
-     * @param  Relation<HasMany<TItem, covariant Model>>|Column<Model|Input, mixed>  $list
+     * @param  Relation<HasMany<TItem, covariant Model>>  $relation
      * @param  Closure(self, Columns<TItem>): mixed  $each
      */
-    public function eachItem(Relation|Column $list, Closure $each): self
+    public function eachItem(Relation $relation, Closure $each): self
     {
-        $around = $this->levelOf($list);
-        $field = self::repeater($around, $list);
-        foreach ($field === null ? [] : $this->itemsOf($around, $field) as $index => $item) {
-            $form = $field->itemForm($item);
-            if ($form === null || ! is_array($item)) {
-                continue;
-            }
-            $fields = array_filter($form->fields, fn (Field $field): bool => $field->showsOn($this->operation));
-            $level = new FormLevel(
-                array_combine(array_map(fn (Field $field): string => $field->name(), $fields), $fields),
-                $form->values($item),
-                $around->path.$form->path($field->name(), $index),
-                $form->class,
-                isOpen: $around->isOpen && $field->isSetOn($this->operation),
-            );
+        foreach ($this->itemStates($relation) as [$state, $class]) {
             /** @var Columns<TItem> $columns */
-            $columns = new Columns($form->class);
-            $each(new self($this->operation, $this->form, $this->resource, $level, $this->changes), $columns);
+            $columns = new Columns($class);
+            $each($state, $columns);
+        }
+
+        return $this;
+    }
+
+    /**
+     * As `eachItem()` does, for a `Repeater::make()`, by its column and the class of its items:
+     *
+     *     $state->eachItemIn($meetup->speakers, Speaker::class, fn (FormState $line, Columns $speaker) => $line->set($speaker->topic, null))
+     *
+     * @template TItem of Input
+     *
+     * @param  Column<Model|Input, array<array-key, mixed>|Collection<covariant array-key, covariant mixed>>  $column
+     * @param  class-string<TItem>  $item
+     * @param  Closure(self, Columns<TItem>): mixed  $each
+     */
+    public function eachItemIn(Column $column, string $item, Closure $each): self
+    {
+        foreach ($this->itemStates($column) as [$state, $class]) {
+            if ($class !== $item) {
+                throw new LogicException("The items of [{$column->name()}] are of ".class_basename($class).', and eachItemIn() names '.class_basename($item).'.');
+            }
+            $each($state, new Columns($item));
         }
 
         return $this;
@@ -180,11 +191,11 @@ final class FormState
     }
 
     /**
-     * The state around it, after what its own hook changed.
+     * The state of another level, after what the hooks changed.
      *
      * @internal
      */
-    public function around(FormLevel $level): self
+    public function at(FormLevel $level): self
     {
         return new self($this->operation, $this->form, $this->resource, $level, $this->changes);
     }
@@ -207,6 +218,38 @@ final class FormState
         }
 
         return $this;
+    }
+
+    /**
+     * Each item of a repeater as the hook of its field has it, with the class that the item's fields name their columns of.
+     *
+     * @param  Relation<*>|Column<Model|Input, mixed>  $list
+     * @return list<array{self, class-string<Model|Input>}>
+     */
+    private function itemStates(Relation|Column $list): array
+    {
+        $around = $this->levelOf($list);
+        $field = self::repeater($around, $list);
+        if ($field === null) {
+            return [];
+        }
+        $states = [];
+        foreach ($this->itemsOf($around, $field) as $index => $item) {
+            $form = $field->itemForm($item);
+            if ($form === null || ! is_array($item)) {
+                continue;
+            }
+            $fields = array_filter($form->fields, fn (Field $field): bool => $field->showsOn($this->operation));
+            $states[] = [$this->at(new FormLevel(
+                array_combine(array_map(fn (Field $field): string => $field->name(), $fields), $fields),
+                $form->values($item),
+                $around->path.$form->path($field->name(), $index),
+                $form->class,
+                isOpen: $around->isOpen && $field->isSetOn($this->operation),
+            )), $form->class];
+        }
+
+        return $states;
     }
 
     /**
@@ -252,6 +295,7 @@ final class FormState
             }
         }
 
+        /** @var array<string, mixed> */
         return $values;
     }
 }

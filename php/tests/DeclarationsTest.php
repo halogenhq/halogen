@@ -687,12 +687,12 @@ it('checks the buttons that save a form', function () {
             return Form::make([
                 Select::enum($post->status),
                 TextInput::make($post->title)->disabled(),
-                FileUpload::make($post->slug)->disk('local'),
+                FileUpload::make($post->settings)->disk('local'),
             ])->saveButtons([
                 SaveButton::make('publish')->set($post->status, Status::Published)->visibleFor('proofread'),
                 SaveButton::make('publish')->set($post->status, Status::Draft),
                 SaveButton::make('save'),
-                SaveButton::make('rename')->set($post->title, 'Untitled')->set($post->fee, '10.00')->set($post->slug, 'a.png'),
+                SaveButton::make('rename')->set($post->title, 'Untitled')->set($post->fee, '10.00')->set($post->settings, ['a.png']),
             ]);
         }
 
@@ -709,7 +709,7 @@ it('checks the buttons that save a form', function () {
         'the save button [save] sets nothing, as the form\'s own save does. Give it a field with set().',
         'the save button [rename] sets [title], which no page of the form writes.',
         'the save button [rename] sets [fee], which the form has no field for. Add one: Hidden::make() shows nothing.',
-        'the save button [rename] sets [slug]. It sets no password, file, list of items or translatable field.',
+        'the save button [rename] sets [settings]. It sets no password, file, list of items or translatable field.',
     ]);
 });
 

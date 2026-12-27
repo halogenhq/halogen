@@ -299,8 +299,9 @@ return [
     'forms/expressions/fill-items' => Form::make([
         // #region forms/expressions/fill-items
         TextInput::make($customer->country)->required()->afterStateUpdated(
-            fn (FormState $state) => $state->eachItem(
+            fn (FormState $state) => $state->eachItemIn(
                 $customer->addresses,
+                Address::class,
                 fn (FormState $item, Columns $address) => $item->get($address->country)
                     ?? $item->set($address->country, $state->get($customer->country)),
             ),

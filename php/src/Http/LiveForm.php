@@ -47,7 +47,7 @@ final readonly class LiveForm
         $hook($state);
         // The change of an item is one of its list too.
         foreach (array_reverse(array_slice($chain, 0, -1)) as $depth => $list) {
-            $state = $state->around($levels[$depth + 1]);
+            $state = $state->at($levels[$depth + 1]);
             if ($list->afterStateUpdated !== null) {
                 ($list->afterStateUpdated)($state);
             }

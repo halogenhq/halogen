@@ -222,10 +222,10 @@ describe('a live field of an item', function () {
             {
                 return Form::make([
                     TextInput::make($festival->title)->afterStateUpdated(fn (FormState $state): FormState => $state
-                        ->eachItem($festival->speakers, fn (FormState $line, Columns $speaker): FormState => $line->set($speaker->topic, "{$line->get($speaker->name)} at {$state->get($festival->title)}")->set($speaker->minutes, 5)->setHidden($speaker->email, true))
+                        ->eachItemIn($festival->speakers, Speaker::class, fn (FormState $line, Columns $speaker): FormState => $line->set($speaker->topic, "{$line->get($speaker->name)} at {$state->get($festival->title)}")->set($speaker->minutes, 5)->setHidden($speaker->email, true))
                         ->eachItem($festival->slots, fn (FormState $line, Columns $slot): FormState => $line->set($slot->minutes, 10)->set($slot->room, 'Main')
                             ->eachItem($slot->cues, fn (FormState $inner, Columns $cue): FormState => $inner->set($cue->name, 'Lights')))
-                        ->eachItem($festival->contracts, fn (FormState $line, Columns $contract): FormState => $line->set($contract->party, 'Changed'))
+                        ->eachItemIn($festival->contracts, Contract::class, fn (FormState $line, Columns $contract): FormState => $line->set($contract->party, 'Changed'))
                         ->set($festival->minutes, $state->items($festival->slots)->sum(fn (Slot $slot): int => $slot->minutes))),
                     Repeater::make($festival->speakers, Speaker::class, fn (Columns $speaker): array => [
                         TextInput::make($speaker->name),
@@ -248,14 +248,31 @@ describe('a live field of an item', function () {
             'title' => 'Midsummer', 'speakers' => [['name' => 'Ada'], ['name' => 'Grace']], 'contracts' => [['party' => 'Ada']],
             'slots' => [['title' => 'Doors', 'minutes' => 45, 'cues' => [['name' => 'Sound']]]],
         ];
-        $change = fn () => postJson('/festival/festivals/form-state', ['action' => 'create', 'field' => 'title', 'state' => $state])->assertOk()->json();
+        $change = fn () => postJson('/festival/festivals/form-state', ['action' => 'create', 'field' => 'title', 'state' => $state])->assertOk();
         $set = [
             'speakers.0.topic' => 'Ada at Midsummer', 'speakers.1.topic' => 'Grace at Midsummer', 'slots.0.minutes' => 10, 'slots.0.cues.0.name' => 'Lights', 'minutes' => 10,
         ];
 
-        expect($change())->toEqual(['state' => $set, 'fields' => ['speakers.0.email' => ['hidden' => true], 'speakers.1.email' => ['hidden' => true]]]);
+        expect($change()->json())->toEqual(['state' => $set, 'fields' => ['speakers.0.email' => ['hidden' => true], 'speakers.1.email' => ['hidden' => true]]]);
         switchTo(user('admin', 'admin@example.com'));
-        expect($change()['state'])->toEqual([...$set, 'slots.0.room' => 'Main']);
+        expect($change()->json('state'))->toEqual([...$set, 'slots.0.room' => 'Main']);
+    });
+
+    it('refuses a class that the items of a column are not of', function () {
+        app()->instance(FestivalResource::class, new class extends FestivalResource
+        {
+            public function form(Columns $festival): Form
+            {
+                return Form::make([
+                    TextInput::make($festival->title)->afterStateUpdated(fn (FormState $state): FormState => $state->eachItemIn($festival->speakers, Contract::class, fn (FormState $line, Columns $contract): FormState => $line->set($contract->party, 'Ada'))),
+                    Repeater::make($festival->speakers, Speaker::class, fn (Columns $speaker): array => [TextInput::make($speaker->name)]),
+                ]);
+            }
+        });
+
+        withoutExceptionHandling();
+        expect(fn () => postJson('/festival/festivals/form-state', ['action' => 'create', 'field' => 'title', 'state' => ['title' => 'A', 'speakers' => [['name' => 'Ada']]]]))
+            ->toThrow(LogicException::class, 'The items of [speakers] are of Speaker, and eachItemIn() names Contract.');
     });
 
     it('answers nothing of a field that the user may not see, in an item or beside it', function () {

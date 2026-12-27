@@ -302,7 +302,7 @@ The total isn't saved with the form, since the field is read-only. Add up the st
 
 ### Filling the items of a repeater
 
-A function may also change the items, :rust[using `items_mut`]:go[using the same `Items` method]:php[using `eachItem`]. It works in a function of the repeater and in one of any other field of the form. In this example, the country of a customer fills the addresses that don't have one yet:
+A function may also change the items, :rust[using `items_mut`]:go[using the same `Items` method]:php[using `eachItem` with the relationship, or `eachItemIn` with the column and the class of its items]. It works in a function of the repeater and in one of any other field of the form. In this example, the country of a customer fills the addresses that don't have one yet:
 
 ::include[../../rust/examples/shop/docs/forms/src/expressions/live_fields.rs#forms/expressions/fill-items]{meta='title="src/admin/resources/customers.rs"'}
 
@@ -441,6 +441,6 @@ These methods belong to a live field and the form its function receives:
 | Function | `after_state_updated` | `AfterStateUpdated` | `afterStateUpdated` | Run on the server when the field changes. |
 | Timing | `live`, `live_on_blur`, `live_debounced` | `Live`, `LiveOnBlur`, `LiveDebounced` | `liveOnBlur`, `liveDebounced` | Send at each change, on leaving or after a pause. |
 | Values | `get`, `set` | `Get`, `Set` | `get`, `set` | Read or change a field. |
-| Items | `items`, `items_mut` | `Items` | `items`, `eachItem` | Read or change the items of a repeater. |
+| Items | `items`, `items_mut` | `Items` | `items`, `eachItem`, `eachItemIn` | Read or change the items of a repeater. |
 | Appearance | `set_options`, `set_hidden`, `set_disabled`, `set_required` | `SetOptions`, `SetHidden`, `SetDisabled`, `SetRequired` | `setOptions`, `setHidden`, `setDisabled`, `setRequired` | Change a field on the page. |
 | Page | `operation` | `Operation` | `operation` | Tell the create page from the edit page. |
