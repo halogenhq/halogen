@@ -17,6 +17,7 @@ import {
     editorExtensions,
     editorTriggers,
     holds,
+    floatingToolbars,
     imageSource,
     insertUpload,
     placeBlock,
@@ -44,7 +45,7 @@ import { useAuth, usePanel } from '@/lib/panel-context';
 import { CustomBlockView } from './custom-block';
 import EditorTools from './editor-tools.vue';
 import FloatingToolbars from './floating-toolbars.vue';
-import LinkPopover from './link-popover.vue';
+import PromptPopover from './prompt-popover.vue';
 import type { RichEditorProps } from './props';
 import { provideTools } from './tools';
 import { useCollaboration } from './use-collaboration';
@@ -233,8 +234,8 @@ const triggers = computed(() =>
 );
 const adapter = computed(() => (editor.value && triggers.value.length > 0 ? editorAdapter(editor.value) : undefined));
 
-const floating = computed(() => component.floatingToolbars ?? {});
-const tools = provideTools(
+const floating = computed(() => floatingToolbars(component.floatingToolbars));
+provideTools(
     () => ready.value,
     () => ({
         tools: [...new Set([...toolsOf(component.toolbarButtons), ...Object.values(floating.value).flat()])],
@@ -245,7 +246,7 @@ const tools = provideTools(
     {
         attach: () => picker.open(),
         insertBlock: (block) => (blockEdit.value = { block }),
-        openLink: (anchor) => popover.value?.open(anchor),
+        ask: (prompt, anchor) => popover.value?.open(prompt, anchor),
     },
 );
 
@@ -270,7 +271,7 @@ function place(config: Record<string, unknown>) {
             <EditorContent :editor="editor" />
             <template v-if="ready">
                 <FloatingToolbars :editor="ready" :toolbars="floating" :container="box" />
-                <LinkPopover ref="popover" :editor="ready" :active="tools.states.link?.active ?? false" />
+                <PromptPopover ref="popover" :editor="ready" />
             </template>
         </InputGroup>
         <TriggerMenu v-if="adapter && !locked" :editor="adapter" :triggers="triggers" @open-change="onMenu">

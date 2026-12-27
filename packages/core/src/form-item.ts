@@ -22,7 +22,7 @@ import {
 import type { Translator } from './i18n';
 import { isObject, sameJson } from './json';
 import { keepLast } from './keep-last';
-import type { Component, Notification } from './contract.gen';
+import type { Component, Notification, SaveButton } from './contract.gen';
 
 type Tools = { t: Translator; notify: (notification: Notification) => void };
 
@@ -90,6 +90,7 @@ function createNested(form: FormStore, place: Place, tools: () => Tools): FormSt
                           ...errors,
                       },
             isEditing: false,
+            saveButtons: NO_BUTTONS,
             runningAction: null,
         };
     });
@@ -152,6 +153,7 @@ function createNested(form: FormStore, place: Place, tools: () => Tools): FormSt
 
 const NONE: Component[] = [];
 const EMPTY: FormValues = {};
+const NO_BUTTONS: SaveButton[] = [];
 
 function itemPlace(list: string, index: number): Place {
     return {

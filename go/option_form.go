@@ -99,6 +99,7 @@ func (r *resource) creatingWith(form bind.Form) (*resource, []error) {
 	}
 	creates := *r
 	creates.resolved.inputs, creates.resolved.adjustments, creates.resolved.disabledWhen, creates.resolved.stepHooks = form.Inputs, form.Adjustments, nil, form.StepHooks
+	creates.resolved.saveButtons = nil
 	creates.resolved.actions.form = form.Actions
 	creates.resolved.declared.Form = form.Schema
 	revision, err := creates.declaration().revision()

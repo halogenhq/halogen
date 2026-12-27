@@ -62,6 +62,7 @@ use Halogen\Form\Markdown;
 use Halogen\Form\Radio;
 use Halogen\Form\RichEditor;
 use Halogen\Form\RichEditorNode;
+use Halogen\Form\SaveButton;
 use Halogen\Form\Section;
 use Halogen\Form\Select;
 use Halogen\Form\Slot;
@@ -308,7 +309,16 @@ class PostResource extends Resource
                     ]),
                 ]),
             ]),
-        ])->tableOfContents();
+        ])
+            ->tableOfContents()
+            // The edit page has it as an action, which asks first.
+            ->saveButtons([
+                SaveButton::make('submit-for-review')
+                    ->label(__('Submit for review'))
+                    ->set($post->stage, Stage::InReview)
+                    ->hiddenOn(Operation::Edit)
+                    ->visibleWhen(field($post->stage)->eq(Stage::Draft)),
+            ]);
     }
 
     /**

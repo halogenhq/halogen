@@ -1,0 +1,84 @@
+{
+    "description": "The buttons beside a form's own save, which save it with some of its fields set.",
+    "cases": [
+        {
+            "name": "a button named by its words, and one that waits for its condition",
+            "operation": "edit",
+            "form": {
+                "columns": {
+                    "default": 1,
+                    "md": 2
+                },
+                "saveButtons": [
+                    {
+                        "name": "send-to-press",
+                        "label": "Send to press",
+                        "values": {
+                            "status": "published"
+                        },
+                        "visibleWhen": {
+                            "op": "eq",
+                            "field": "status",
+                            "value": "draft"
+                        }
+                    },
+                    {
+                        "name": "retire",
+                        "label": "Retire the article",
+                        "values": {
+                            "status": "draft",
+                            "keywords": null
+                        },
+                        "hiddenOn": [
+                            "create"
+                        ],
+                        "hiddenWhen": {
+                            "op": "eq",
+                            "field": "status",
+                            "value": "draft"
+                        }
+                    }
+                ],
+                "components": [
+                    {
+                        "component": "Select",
+                        "options": [
+                            {
+                                "value": "draft",
+                                "label": "Draft"
+                            },
+                            {
+                                "value": "published",
+                                "label": "Published"
+                            }
+                        ],
+                        "name": "status",
+                        "label": "Status",
+                        "required": true
+                    },
+                    {
+                        "component": "TextInput",
+                        "nullable": true,
+                        "name": "keywords",
+                        "label": "Keywords",
+                        "required": false
+                    }
+                ]
+            },
+            "record": {
+                "id": 1,
+                "status": "draft",
+                "keywords": "rust"
+            },
+            "expect": [
+                {
+                    "label": "Status"
+                },
+                {
+                    "role": "button",
+                    "name": "Send to press"
+                }
+            ]
+        }
+    ]
+}

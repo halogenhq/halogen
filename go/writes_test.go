@@ -460,6 +460,63 @@ func TestATreeRefusesAParentUnderTheRecordAtAnyDepth(t *testing.T) {
 	}
 }
 
+func TestASaveButtonSetsItsFieldsUnderTheirOwnRules(t *testing.T) {
+	publish := &bind.SaveButton{Schema: schema.SaveButton{Name: "publish", Values: map[string]jsontext.Value{"published": jsontext.Value(`true`)}}}
+	pressed := func(body string) write {
+		sent := formWrite(body)
+		sent.button = publish
+		return sent
+	}
+	resource := stories(t, func(inputs map[string]*bind.Input) {
+		inputs["published_at"].Conditions.RequiredWhen = expr(t, `{"op":"isTrue","field":"published"}`)
+		inputs["title"].Conditions.DisabledWhen = expr(t, `{"op":"isTrue","field":"published"}`)
+	})
+	_, err := resource.validate(requestContext(), schema.OperationCreate, nil, pressed(`{"title":"Rust 1.92","published":false}`))
+	if invalid, ok := errors.AsType[*web.InputError](err); !ok || invalid.Fields.Messages("published_at") == nil {
+		t.Errorf("a story published without its date answers %v, not an error on published_at", err)
+	}
+	written, err := resource.validate(requestContext(), schema.OperationCreate, nil, pressed(`{"title":"Rust 1.92","published":false,"published_at":"2026-05-01"}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := columns(written); !slices.Contains(got, "title") || !written.scratch.Interface().(*story).Published {
+		t.Errorf("the button writes %v, not its value with the title that the user typed", got)
+	}
+	// A field that the form closes as it stands stays closed.
+	written, err = resource.validate(requestContext(), schema.OperationEdit, &story{ID: 5, Published: true}, pressed(`{"title":"Forged","published":true,"published_at":"2026-05-01"}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := columns(written); slices.Contains(got, "title") {
+		t.Errorf("the button writes %v, with a title that the form keeps closed", got)
+	}
+}
+
+func TestASaveButtonThatThePageDoesntOfferIsRefused(t *testing.T) {
+	for name, configure := range map[string]func(inputs map[string]*bind.Input, button *bind.SaveButton){
+		"a button for others": func(_ map[string]*bind.Input, button *bind.SaveButton) { button.VisibleFor = deny },
+		"a button of the other page": func(_ map[string]*bind.Input, button *bind.SaveButton) {
+			button.Schema.HiddenOn = []schema.Operation{schema.OperationEdit}
+		},
+		"a button whose condition fails": func(_ map[string]*bind.Input, button *bind.SaveButton) {
+			button.Schema.VisibleWhen = expr(t, `{"op":"filled","field":"note"}`)
+		},
+		"a field that the user can't write": func(inputs map[string]*bind.Input, _ *bind.SaveButton) { inputs["published"].EditableFor = deny },
+		"a field that the user can't see":   func(inputs map[string]*bind.Input, _ *bind.SaveButton) { inputs["published"].VisibleFor = deny },
+		"a field that its value closes": func(inputs map[string]*bind.Input, _ *bind.SaveButton) {
+			inputs["published"].Conditions.DisabledWhen = expr(t, `{"op":"isTrue","field":"published"}`)
+		},
+	} {
+		sent := formWrite(`{"title":"Rust 1.92","published":false}`)
+		sent.button = &bind.SaveButton{Schema: schema.SaveButton{Name: "publish", Values: map[string]jsontext.Value{"published": jsontext.Value(`true`)}}}
+		resource := stories(t, func(inputs map[string]*bind.Input) { configure(inputs, sent.button) })
+		_, err := resource.validate(requestContext(), schema.OperationEdit, &story{ID: 5}, sent)
+		if _, isInput := errors.AsType[*web.InputError](err); err == nil || isInput {
+			t.Errorf("%s answers %v, not a refusal", name, err)
+		}
+	}
+}
+
 func TestAFormThatItsRecordDisablesWritesNothingAndShowsLocked(t *testing.T) {
 	resource := stories(t, func(map[string]*bind.Input) {})
 	resource.resolved.disabledWhen = expr(t, `{"op":"isTrue","field":"published"}`)

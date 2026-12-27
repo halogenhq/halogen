@@ -415,6 +415,9 @@ func (r *resource) listComponents(list *abilityList) {
 	list.formActions(r.resolved.actions.form)
 	list.inputs(r.resolved.inputs)
 	list.adjustments(r.resolved.adjustments)
+	for _, button := range r.resolved.saveButtons {
+		list.ability(button.VisibleFor)
+	}
 	list.entries(r.resolved.entries.form)
 	if infolist := r.resolved.entries.infolist; infolist != nil {
 		list.entries(infolist.Entries)

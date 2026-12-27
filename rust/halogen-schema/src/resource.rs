@@ -1,7 +1,7 @@
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 
-use crate::{ActionItem, Breadcrumb, IconNodes, Responsive, Table, Version, Width, components};
+use crate::{ActionItem, Breadcrumb, IconNodes, Responsive, Table, Version, Visibility, Width, components};
 
 /// A model managed by a panel.
 #[serde_with::skip_serializing_none]
@@ -162,8 +162,31 @@ pub struct Form {
     /// The content locales that the form's translatable fields hold a value in, and the one that it
     /// shows first. Absent from a form without a translatable field.
     pub locales: Option<FormLocales>,
+    /// The buttons beside the form's own save that the user may use, in order. Absent without one.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub save_buttons: Vec<SaveButton>,
     /// The form's fields, entries and layouts, in order.
     pub components: Vec<Component>,
+}
+
+/// A button that saves a form with some of its fields set, such as Publish. The renderer sends the
+/// form's own save with `_button={name}` in the query, and the server puts `values` over what the
+/// form submits, under the fields' own rules. Its conditions read the form as it stands. None of its
+/// fields may be hidden or disabled once `values` are in place: the renderer leaves such a button
+/// out, and the server refuses it with a `403`, as one whose conditions hide it. The renderer also
+/// leaves out a button whose values the form holds already.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SaveButton {
+    /// What the save's query calls the button.
+    pub name: String,
+    /// What the button says.
+    pub label: String,
+    /// What the button sets, by field, as the fields submit it.
+    pub values: Map<String, Value>,
+    /// When the button is hidden.
+    #[serde(flatten)]
+    pub visibility: Visibility,
 }
 
 /// The content locales of a form with translatable fields: each that the switcher offers, in the

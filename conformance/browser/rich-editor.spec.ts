@@ -76,11 +76,17 @@ test("a post's rich content", async ({ page, run }) => {
     await toolbar.getByRole('button', { name: 'More formatting', exact: true }).click();
     await page.getByRole('menuitem', { name: 'Attach images', exact: true }).click();
     await (await chooser).setFiles({ name: 'diagram.png', mimeType: 'image/png', buffer: png });
-    await expect(editor.getByRole('img'), 'the attached image shows in the editor').toBeVisible();
+    // It is decorative until its alternative text says what it shows.
+    await expect(editor.getByRole('img'), 'the attached image starts as decoration').toHaveCount(0);
+    await editor.locator('img[data-id]').click();
+    await page.getByRole('button', { name: 'Alternative text', exact: true }).click();
+    await page.getByRole('textbox', { name: 'Alternative text' }).fill('The parts of the panel');
+    await page.getByRole('button', { name: 'Apply', exact: true }).click();
+    await expect(editor.getByRole('img', { name: 'The parts of the panel' }), 'and then shows its name').toBeVisible();
 
     await page.getByRole('button', { name: 'Create', exact: true }).click();
     await page.waitForURL(/\/admin\/forge\/posts\/\d+\/edit(\?|$)/);
-    const image = editor.getByRole('img');
+    const image = editor.getByRole('img', { name: 'The parts of the panel' });
     await expect(image, 'the saved image is stored under the post').toHaveAttribute('data-id', /^posts\//);
     await expect(image, 'the saved image shows through a signed URL').toHaveAttribute('src', /signature=/);
     const link = editor.getByRole('link', { name: 'everyone', exact: true });
@@ -96,6 +102,7 @@ test("a post's rich content", async ({ page, run }) => {
 test('images attached together and what is typed after them all stay', async ({ page }) => {
     const editor = page.getByRole('textbox', { name: 'Content' });
     const toolbar = page.getByRole('toolbar', { name: 'Formatting of Content' });
+    const images = editor.locator('img[data-id]');
     const attach = async (...names: string[]) => {
         const chooser = page.waitForEvent('filechooser');
         await toolbar.getByRole('button', { name: 'More formatting', exact: true }).click();
@@ -105,13 +112,13 @@ test('images attached together and what is typed after them all stay', async ({ 
     await page.goto('/admin/forge/posts/create');
     await editor.click();
     await attach('first.png', 'second.png');
-    await expect(editor.getByRole('img'), 'both images show').toHaveCount(2);
+    await expect(images, 'both images show').toHaveCount(2);
     await attach('third.png');
-    await expect(editor.getByRole('img'), 'the next one joins them').toHaveCount(3);
+    await expect(images, 'the next one joins them').toHaveCount(3);
     await expect(editor, 'the editor has the focus').toBeFocused();
     await page.keyboard.type('Caption');
     await expect(editor.getByText('Caption'), 'the text goes after them').toBeVisible();
-    await expect(editor.getByRole('img'), 'and replaces none').toHaveCount(3);
+    await expect(images, 'and replaces none').toHaveCount(3);
 });
 
 // ProseMirror scrolls the caret into view itself, so the editor keeps the line that it types on clear of the sticky

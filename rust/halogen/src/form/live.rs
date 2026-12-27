@@ -78,7 +78,8 @@ macro_rules! modifiers {
             /// the item's struct, and the page sends and merges it under the item's path, as
             /// `sections.1.data.title`: the hook neither reads nor sets the rest of the form. A hook
             /// of the repeater itself takes the form's state after each change of its items, and
-            /// after their own hooks, and reads them with [`items`](crate::form::FormState::items).
+            /// after their own hooks: [`items`](crate::form::FormState::items) reads them, and
+            /// [`items_mut`](crate::form::FormState::items_mut) sets their fields.
             pub fn after_state_updated<U, F>(mut self, hook: F) -> Self
             where
                 M: 'static,

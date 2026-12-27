@@ -13,6 +13,7 @@ import type {
     FormLocales,
     Operation,
     RecordActionState,
+    SaveButton,
 } from './contract.gen';
 
 export type AutosaveStatus = 'saving' | 'saved';
@@ -50,6 +51,8 @@ export type FormSnapshot = {
     autosave: AutosaveStatus | null;
     // The last save's, until the next one goes.
     failure: SaveFailure | null;
+    // The buttons beside the form's own save that it offers as it stands.
+    saveButtons: SaveButton[];
     // The fields that this form and a save that overtook it both changed.
     conflicts: FieldConflict[];
     // The same of another user's save that the page reloaded.
@@ -100,7 +103,10 @@ export type FormStore = {
         options?: UseFormSubmitOptions,
         wrap?: (values: FormValues) => object,
     ) => void;
-    // Sends the save that failed again, with the form's latest values.
+    // Saves the form where its `endpoint` does, with the values that the button sets. The form keeps its own until the
+    // save is accepted.
+    saveWith: (button: SaveButton, options?: UseFormSubmitOptions) => void;
+    // Sends the save that failed again, with the form's latest values, and those of the button that sent it.
     retry: () => void;
     // Saves the fields `only` of an edit page, and keeps the changes to the others, unsaved.
     saveAlone: (only: string[]) => void;

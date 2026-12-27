@@ -6,7 +6,7 @@ const CELL =
 
 <script setup lang="ts">
 import type { RichEditorTool } from '@halogenhq/core';
-import { RICH_TEXT_TOOLS } from '@halogenhq/core/rich-editor';
+import { LINK_PROMPT, RICH_TEXT_TOOLS } from '@halogenhq/core/rich-editor';
 import { MenuCheckboxItem } from '@ui-sdk/vue/menu';
 import { computed } from 'vue';
 import { NameTip } from '@/components/patterns/tip';
@@ -35,7 +35,7 @@ function select() {
     if (tool === 'attachFiles') return tools.attach();
     if (tool !== 'link') return definition.value.run?.(tools.editor);
     const anchor = opener();
-    if (anchor) tools.openLink(anchor);
+    if (anchor) tools.ask(LINK_PROMPT, anchor);
 }
 </script>
 

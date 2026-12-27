@@ -43,6 +43,8 @@ type Form struct {
 	// Entries is the form's entries, which show the record beside its
 	// fields.
 	Entries []Entry
+	// SaveButtons are the buttons beside the form's own save.
+	SaveButtons []SaveButton
 	// StepHooks are the AfterValidation of its wizard's steps.
 	StepHooks []StepHook
 }

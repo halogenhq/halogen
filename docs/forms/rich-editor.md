@@ -197,6 +197,12 @@ By default, images are private, and the editor shows them with signed URLs that 
 
 The text keeps the path of a private image, not its URL. Use Halogen to [render the text](#rendering-the-text), so each image gets a URL that works.
 
+### Describing an image
+
+When someone selects an image, a button lets them write its alternative text. A screen reader reads this text aloud, and a browser shows it if the image doesn't load.
+
+An image that someone adds has an empty text, which tells a screen reader to skip it. That suits an image that is only a decoration. Your site receives the text in the `alt` attribute of the image.
+
 ### Resizing images
 
 You may let your team drag an image to another size using the :rust[`resizable_images`]:go[`ResizableImages`]:php[`resizableImages`] method:

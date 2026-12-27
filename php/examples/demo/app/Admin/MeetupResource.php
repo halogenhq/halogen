@@ -512,7 +512,33 @@ final class MeetupResource extends Resource implements HasNavigationBadge
             ->maxItems(12)
             ->cloneable()
             ->columnSpanFull()
-            ->afterStateUpdated(fn (FormState $state) => $this->extendEnd($meetup, $state));
+            ->afterStateUpdated(function (FormState $state) use ($meetup): void {
+                $this->moveOverlapping($meetup, $state);
+                $this->extendEnd($meetup, $state);
+            });
+    }
+
+    /**
+     * A slot that starts before the one above it ends moves to that end, up to midnight. A break that the organiser left stays.
+     *
+     * @param  Columns<Meetup>  $meetup
+     */
+    private function moveOverlapping(Columns $meetup, FormState $state): void
+    {
+        $end = 0;
+        $state->eachItem($meetup->agendaItems, function (FormState $slot, Columns $item) use (&$end): void {
+            $time = $slot->get($item->starts_at);
+            if ($time === null) {
+                return;
+            }
+            [$hour, $minute] = array_map(intval(...), explode(':', $time));
+            $start = $hour * 60 + $minute;
+            if ($start < $end && $end < 24 * 60) {
+                $start = $end;
+                $slot->set($item->starts_at, sprintf('%02d:%02d:00', intdiv($start, 60), $start % 60));
+            }
+            $end = $start + ($slot->get($item->minutes) ?? 0);
+        });
     }
 
     /**

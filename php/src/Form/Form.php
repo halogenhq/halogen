@@ -13,6 +13,7 @@ use Halogen\Schema\Component;
 use Halogen\Schema\Expr;
 use Halogen\Schema\Form as Schema;
 use Halogen\Schema\Map;
+use Halogen\Schema\Operation;
 use Halogen\Schema\OptionModals;
 use Halogen\Schema\Status;
 use Halogen\Schema\Width;
@@ -29,6 +30,13 @@ final class Form
 
     /** @internal */
     public private(set) ?Expr $disabledWhen = null;
+
+    /**
+     * @internal
+     *
+     * @var list<SaveButton>
+     */
+    public private(set) array $saveButtons = [];
 
     /**
      * Those that its layouts hold too, in their order.
@@ -71,7 +79,7 @@ final class Form
     public function with(FormComponent $component): self
     {
         $form = new self([...$this->components, $component]);
-        [$form->columns, $form->maxWidth, $form->tableOfContents, $form->disabledWhen] = [$this->columns, $this->maxWidth, $this->tableOfContents, $this->disabledWhen];
+        [$form->columns, $form->maxWidth, $form->tableOfContents, $form->disabledWhen, $form->saveButtons] = [$this->columns, $this->maxWidth, $this->tableOfContents, $this->disabledWhen, $this->saveButtons];
 
         return $form;
     }
@@ -106,6 +114,19 @@ final class Form
     public function disabledWhen(Expr $condition): self
     {
         $this->disabledWhen = $condition;
+
+        return $this;
+    }
+
+    /**
+     * Adds buttons after the form's own save, each of which saves the form with some of its fields set, such as Publish. The
+     * Enter key and the save shortcut stay with the form's own.
+     *
+     * @param  list<SaveButton>  $buttons
+     */
+    public function saveButtons(array $buttons): self
+    {
+        $this->saveButtons = $buttons;
 
         return $this;
     }
@@ -186,8 +207,43 @@ final class Form
             locales: ($isTranslatable ? Translations::current()->toSchema() : null) ?? Absent::Property,
             locked: $form->isLocked ?: Absent::Property,
             maxWidth: $this->maxWidth,
+            saveButtons: $this->offeredButtons($form) ?: Absent::Property,
             tableOfContents: $this->tableOfContents,
         );
+    }
+
+    /** @return list<\Halogen\Schema\SaveButton> */
+    private function offeredButtons(ShownForm $form): array
+    {
+        $offered = [];
+        foreach ($form->isLocked ? [] : $this->saveButtons as $button) {
+            $fields = $form->shows($button->shown) ? self::set($button, $form->fields()) : null;
+            if ($fields !== null) {
+                $offered[] = $button->toSchema($fields);
+            }
+        }
+
+        return $offered;
+    }
+
+    /**
+     * The fields that a button sets, by name, or null where the user may not change each of them.
+     *
+     * @internal
+     *
+     * @param  array<Field>  $fields  Those that the user sees.
+     * @return array<string, Field>|null
+     */
+    public static function set(SaveButton $button, array $fields): ?array
+    {
+        $set = [];
+        foreach ($fields as $field) {
+            if (in_array($field->name(), $button->names(), true) && ($field->writesOn(Operation::Create) || $field->writesOn(Operation::Edit))) {
+                $set[$field->name()] = $field;
+            }
+        }
+
+        return count($set) === count($button->names()) ? $set : null;
     }
 
     /**

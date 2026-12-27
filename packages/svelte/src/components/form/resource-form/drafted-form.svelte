@@ -23,6 +23,7 @@
         withList,
         type FormEndpoint,
         type FormValues,
+        type SaveButton,
     } from '@halogenhq/core';
     import { fieldOf, focusError } from '@halogenhq/core/form-control';
     import { cardsWidth, isOneCard } from '@halogenhq/core/page-cards';
@@ -109,6 +110,7 @@
             draftKey,
             autosave: delay === undefined ? undefined : { delay, except: shared },
             locales: resource.form.locales,
+            saveButtons: resource.form.saveButtons,
             address: page.url,
         };
     });
@@ -116,6 +118,7 @@
     const fields = useFormSelector(store, (form) => form.fields);
     const busy = useFormSelector(store, (form) => form.processing || form.uploading);
     const autosave = useFormSelector(store, (form) => form.autosave);
+    const offered = useFormSelector(store, (form) => form.saveButtons);
     const status = useFormStatus(store);
     const conflicts = useFormSelector(store, (form) => form.conflicts);
     const recordConflicts = useFormSelector(store, (form) => form.recordConflicts);
@@ -151,8 +154,8 @@
     let saveButton: HTMLElement | null = null;
     // Where the user was before the form's status.
     let focused: Element | null = null;
-    // The button that sent the last save.
-    let submitter = $state.raw<HTMLElement | null>(null);
+    // What sent the last save: the form's own, "Create and add another" or one of the form's save buttons.
+    let sender = $state.raw<'save' | 'another' | SaveButton>('save');
     const wizard = $derived(hasWizard(resource.form.components));
     const operation = $derived(record ? 'edit' : 'create');
     const oneCard = $derived(!wizard && !resource.formActionsAreSticky && isOneCard(resource.form, operation));
@@ -179,10 +182,7 @@
     );
 
     // A save that the user sent, rather than the autosave, shows on the button that sent it.
-    const sending = $derived.by(() => {
-        if (!status.saving.current || autosave.current === 'saving') return null;
-        return submitter?.getAttribute('name') === ANOTHER ? 'another' : 'save';
-    });
+    const sent = $derived(status.saving.current && autosave.current !== 'saving' ? sender : null);
     const size = $derived(wizard || oneCard ? 'default' : 'lg');
 
     function retry() {
@@ -194,8 +194,9 @@
     function onsubmit(event: SubmitEvent) {
         event.preventDefault();
         if (locked) return;
-        submitter = event.submitter;
-        if (record || event.submitter?.getAttribute('name') !== ANOTHER) {
+        const another = !record && event.submitter?.getAttribute('name') === ANOTHER;
+        sender = another ? 'another' : 'save';
+        if (!another) {
             store.submit(endpoint.method, endpoint.url, options);
             return;
         }
@@ -203,6 +204,17 @@
         store.submit('post', `${base}?_another=1`, {
             ...options,
             preserveState: (page) => Object.keys(page.props.errors ?? {}).length > 0 || failed(page),
+        });
+    }
+
+    function saveWith(button: SaveButton, element: HTMLElement) {
+        sender = button;
+        store.saveWith(button, {
+            ...options,
+            // The form then holds what the button sets, so the button goes.
+            onSuccess: () => {
+                if (document.activeElement === element) saveButton?.focus();
+            },
         });
     }
 
@@ -237,9 +249,11 @@
             {size}
             edits={!!record}
             createsAnother={!record && !!resource.table.createAnother}
-            {sending}
+            saveButtons={offered.current}
+            {sent}
             processing={status.saving.current}
             busy={busy.current}
+            onPress={saveWith}
             {holdSave}
         />
     {/if}

@@ -355,7 +355,8 @@ it('shows the actions of a page in its header', function () {
     $view = wire(propsOf(get("/desk/stories/{$post->id}"), 'ResourcesViewProps'));
     $edit = wire(propsOf(get("/desk/stories/{$post->id}/edit"), 'ResourcesEditProps'));
 
-    expect(data_get($view, 'headerActions.*.name'))->toBe(['publish'])->and($view['actionStates'])->toBe(['publish' => []])
+    expect(data_get($view, 'headerActions.0.name'))->toBe('publish')->and(data_get($view, 'headerActions.1.group.*.name'))->toBe(['preview'])
+        ->and($view['actionStates'])->toBe(['publish' => [], 'preview' => ['url' => 'https://example.com/preview']])
         ->and(data_get($view, 'headerActions.0.keyBindings'))->toBe('mod+shift+p')
         ->and(data_get($edit, 'headerActions.*.name'))->toBe(['view', 'delete', 'sign', 'signed-export']);
     getJson("/desk/stories/{$post->id}/record-view")->assertOk()->assertJsonPath('record.title', 'Rust in production');

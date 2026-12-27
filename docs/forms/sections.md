@@ -149,6 +149,8 @@ The `Relationship` method accepts a belongs-to or a has-one relationship. A `Fie
 
 :::php
 Use `Group::belongsTo` when the order holds the customer's key, and `Group::hasOne` when the related record holds the key. A `Fieldset` has both constructors too, and its label is the name of the relationship. You may change that name using `label`.
+
+The function of a [live field](conditional-fields.md#live-fields) inside the group may read and change the fields of the customer, and those of the order too.
 :::
 
 Halogen saves both records in one transaction. If one of them fails, neither is written. The events of the customer model run, but the [hooks](../resources/lifecycle-hooks.md) of the customer's resource don't.

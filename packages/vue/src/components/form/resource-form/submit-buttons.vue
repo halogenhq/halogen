@@ -4,7 +4,9 @@ export const ANOTHER = 'another';
 </script>
 
 <script setup lang="ts">
+import type { SaveButton } from '@halogenhq/core';
 import { useTemplateRef, type ComponentPublicInstance } from 'vue';
+import SaveButtons from '@/components/form/save-buttons.vue';
 import type { ButtonSize } from '@/components/patterns/button';
 import SubmitButton from '@/components/submit-button.vue';
 import { elementOf } from '@/lib/element-of';
@@ -16,11 +18,13 @@ defineProps<{
     size: ButtonSize;
     edits: boolean;
     createsAnother: boolean;
-    // The button that sent the save, while it runs.
-    sending: 'save' | 'another' | null;
+    saveButtons: SaveButton[];
+    // What sent the save, while it runs.
+    sent: 'save' | 'another' | SaveButton | null;
     processing: boolean;
     busy: boolean;
 }>();
+const emit = defineEmits<{ press: [button: SaveButton, element: HTMLElement] }>();
 const t = useTranslator();
 const save = useTemplateRef<ComponentPublicInstance>('save');
 defineExpose({ element: () => elementOf(save.value) });
@@ -30,7 +34,7 @@ defineExpose({ element: () => elementOf(save.value) });
     <SubmitButton
         ref="save"
         :size="size"
-        :pending="sending === 'save'"
+        :pending="sent === 'save'"
         :disabled="busy"
         :focusable-when-disabled="processing"
     >
@@ -41,9 +45,16 @@ defineExpose({ element: () => elementOf(save.value) });
         :name="ANOTHER"
         :size="size"
         variant="outline"
-        :pending="sending === 'another'"
+        :pending="sent === 'another'"
         :disabled="busy"
     >
         {{ t('resources.form.create_another') }}
     </SubmitButton>
+    <SaveButtons
+        :buttons="saveButtons"
+        :size="size"
+        :sent="typeof sent === 'object' ? sent?.name : undefined"
+        :disabled="busy"
+        @press="(button, element) => emit('press', button, element)"
+    />
 </template>

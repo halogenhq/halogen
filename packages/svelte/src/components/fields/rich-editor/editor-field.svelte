@@ -17,6 +17,7 @@
         editorExtensions,
         editorTriggers,
         holds,
+        floatingToolbars,
         imageSource,
         insertUpload,
         placeBlock,
@@ -42,7 +43,7 @@
     import { customBlockView } from './custom-block.svelte';
     import EditorTools from './editor-tools.svelte';
     import FloatingToolbars from './floating-toolbars.svelte';
-    import LinkPopover from './link-popover.svelte';
+    import PromptPopover from './prompt-popover.svelte';
     import type { RichEditorProps } from './props';
     import { provideTools } from './tools.svelte';
     import { useCollaboration } from './use-collaboration.svelte';
@@ -79,7 +80,7 @@
     let blockEdit = $state.raw<BlockEdit | null>(null);
     const picker = createFileInputController();
     let box = $state<HTMLElement>();
-    let popover = $state<LinkPopover>();
+    let popover = $state<PromptPopover>();
     // The value the editor wrote last, which a value from elsewhere, such as a reset, differs from.
     let written = untrack(() => value);
     // The editor whose shared document the form has read.
@@ -228,8 +229,8 @@
     );
     const adapter = $derived(editor && triggers.length > 0 ? editorAdapter(editor) : undefined);
 
-    const floating = $derived(component.floatingToolbars ?? {});
-    const tools = provideTools(
+    const floating = $derived(floatingToolbars(component.floatingToolbars));
+    provideTools(
         () => ready,
         () => ({
             tools: [...new Set([...toolsOf(component.toolbarButtons), ...Object.values(floating).flat()])],
@@ -240,7 +241,7 @@
         {
             attach: () => picker.open(),
             insertBlock: (block) => (blockEdit = { block }),
-            openLink: (anchor) => popover?.open(anchor),
+            ask: (prompt, anchor) => popover?.open(prompt, anchor),
         },
     );
 
@@ -264,7 +265,7 @@
         <div {@attach tiptap.hold}></div>
         {#if ready}
             <FloatingToolbars editor={ready} toolbars={floating} container={box} />
-            <LinkPopover bind:this={popover} editor={ready} active={tools.states.link?.active ?? false} />
+            <PromptPopover bind:this={popover} editor={ready} />
         {/if}
     </InputGroup>
     {#if adapter && !locked}

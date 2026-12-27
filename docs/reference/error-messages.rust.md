@@ -313,6 +313,10 @@ One mistake has no message. If your panel has no home dashboard, it starts but s
 | `rules` … `the form has no field for` | Add the field to the form, or remove its rule. |
 | `can't show a field named` `version` | Rename the field. The form uses this name to [notice conflicts](../resources/editing-records.md#stale-saves). |
 | `is collaborative, whose drafts the panel keeps` | Run `halogen:install --collaboration`, then add `collaboration_drafts` to the panel. |
+| `the save button` … `sets nothing` | Give the [save button](../resources/drafts-and-publishing.md) a field with `set`. |
+| `the save button` … `which the form has no field for` | Add the field to the form. If your team shouldn't see it, use `Hidden`. |
+| `the save button` … `has the name of another` | Rename one of the two buttons. |
+| `can't have the save buttons` | Remove them. Only the form of a resource or a relation manager saves a record. |
 
 `read one another in a cycle` means that two fields wait for each other. For example, each is visible only when the other is filled. Remove one of the two [conditions](../forms/conditional-fields.md).
 

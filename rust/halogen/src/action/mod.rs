@@ -127,8 +127,8 @@ pub use self::bulk::{
     BulkRecord, BulkRecordAction, Fail, RecordOutcome, Selection, Skip,
 };
 pub use self::changes::changed;
-pub(crate) use self::definition::RateLimit;
 pub use self::definition::{ActionDefinition, RowPatch};
+pub(crate) use self::definition::{RateLimit, in_words};
 pub use self::force_delete::{ForceDeleteAction, ForceDeleteBulkAction};
 pub use self::form_action::{ClientAction, FormAction};
 pub use self::group::ActionGroup;

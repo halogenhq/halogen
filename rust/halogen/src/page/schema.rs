@@ -11,6 +11,7 @@ use crate::action::{ActionResult, Input, PageActions, form_action};
 use crate::activity_log::timeline::{Narrowing, RunLabel};
 use crate::cluster::ClusterInfo;
 use crate::form::options::{related_models, related_resources};
+use crate::form::save_buttons_problem;
 use crate::form::state::{after_validation_problem, live_fields_problem};
 use crate::form::{FileRules, Form, FormInput, FormSpec, ItemKeys, Operation, StoredFiles, UploadTarget, store_files};
 use crate::http::user_decisions::decided_once;
@@ -361,6 +362,7 @@ impl<P: Page> Registered<P> {
                 &format!("{name}'s read-only form"),
             ));
         }
+        problems.extend(save_buttons_problem(&self.form, &format!("{name}'s form")));
         problems.extend(field_problems(name, &self.form));
         problems
     }

@@ -7,8 +7,12 @@ mod related;
 use std::process::ExitCode;
 
 use common::{
-    Scene, notification_scene, resource_page_scene, resource_page_scene_beside, run,
+    Scene, form_scene, notification_scene, resource_page_scene,
+    resource_page_scene_beside, run,
 };
+use halogen::ResourceHooks;
+use halogen::form::Form;
+use resources_data::drafts_and_publishing::{options, publish};
 
 fn main() -> ExitCode {
     run(
@@ -22,6 +26,9 @@ fn scenes() -> Vec<(&'static str, Scene)> {
         ("resources/creating-records/form", resource_page_scene::<resources::pages::choose_destination::CustomerResource>()),
         ("resources/creating-records/welcome", notification_scene(resources::pages::choose_save_destinations::CustomerResource::welcome("Ethan Carter"))),
         ("resources/editing-records/message", notification_scene(resources::pages::word_save_confirmation::saved("Pulse Sport Earbuds", true))),
+        ("resources/drafts-and-publishing/publish", form_scene(publish::ProductResource::form(Form::new()))),
+        ("resources/drafts-and-publishing/several", form_scene(options::several(Form::new()))),
+        ("resources/drafts-and-publishing/conditions", form_scene(options::conditions(Form::new()))),
         ("resources/pages/4", resource_page_scene::<resources::pages::explain_empty_list::OrderResource>()),
         ("resources/pages/5", resource_page_scene::<resources::pages::set_heading_width::OrderResource>()),
         ("resources/pages/edit-page-4", resource_page_scene::<resources::pages::narrow_short_form::CustomerResource>()),

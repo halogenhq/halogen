@@ -107,6 +107,7 @@ import (
 	notificationoptions "shop/docs/panels/notifications/reference/notifications"
 	livedata "shop/docs/panels/realtime/live-data/admin"
 	definition "shop/docs/resources/definition/admin"
+	drafts "shop/docs/resources/drafts-and-publishing/admin"
 	resources "shop/docs/resources/index/admin"
 	teamresource "shop/docs/resources/labels-and-urls/admin"
 	ordertitle "shop/docs/resources/labels-and-urls/title"
@@ -928,6 +929,9 @@ var scenes = map[string]func() resource{
 	"tables/grouping/summaries-count-icons":                orderTable(paged(2, summaries.PackingTable)),
 	"tables/summaries/custom":                              orderTable(paged(2, summaries.CountriesTable)),
 	"tables/grouping/summaries-4":                          productTable(paged(2, summaries.GermanTable)),
+	"resources/drafts-and-publishing/publish":              func() resource { return drafts.Products() },
+	"resources/drafts-and-publishing/several":              product(drafts.FeaturedForm),
+	"resources/drafts-and-publishing/conditions":           product(drafts.StatusForm),
 	"users-and-access/authorization/2":                     func() resource { return ordersaccess.Orders() },
 	"users-and-access/authorization/field-authorization-1": order(fieldaccess.StatusForm),
 	"users-and-access/impersonation/2":                     func() resource { return impersonation.Team() },

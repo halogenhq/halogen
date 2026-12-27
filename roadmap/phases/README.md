@@ -17,7 +17,7 @@ Every phase with its spec. [The roadmap](../README.md) says what comes next, and
 | [R5](r5-clean-tree-sweep.md) | Clean-tree sweep: dead, redundant, incorrect or superseded code, deps and docs (D36) | M2 | R1 | done |
 | [S5](s5-typed-relations-spike.md) | Typed relations spike: decides the relationship form (D21) | M2 | R2 | done |
 | [P6](p6-more-fields.md) | Remaining fields and layout | M3, M6 | P5, R4 | done |
-| [P7](p7-reactivity.md) | Field conditions, dependent options | M3, M6 | P5, R4 (T7.3) | done |
+| [P7](p7-reactivity.md) | Field conditions, dependent options | M3, M6 | P5, R4 (T7.3) | in progress: T7.8 |
 | [P8](p8-actions.md) | Typed actions, modals, bulk actions, built-in actions | M3, M6 | P7, R2, P22 | done |
 | [P9](p9-relation-managers.md) | Relation managers, attach/detach | M3, M6 | P8, P22 | done |
 | [P10](p10-test-helpers.md) | Test helpers | M3, M6 | P5, R3 | done |

@@ -1,0 +1,74 @@
+{
+    "form": {
+        "columns": {
+            "default": 1,
+            "md": 2
+        },
+        "components": [
+            {
+                "component": "TextInput",
+                "name": "name",
+                "label": "Name",
+                "required": true,
+                "maxLength": 255
+            },
+            {
+                "component": "ToggleButtons",
+                "name": "status",
+                "label": "Status",
+                "required": true,
+                "grouped": true,
+                "options": [
+                    {
+                        "value": "draft",
+                        "label": "Draft"
+                    },
+                    {
+                        "value": "active",
+                        "label": "Active"
+                    },
+                    {
+                        "value": "archived",
+                        "label": "Archived"
+                    }
+                ]
+            },
+            {
+                "component": "Toggle",
+                "name": "featured",
+                "label": "Featured",
+                "required": false,
+                "default": false
+            }
+        ],
+        "saveButtons": [
+            {
+                "name": "publish",
+                "label": "Publish",
+                "values": {
+                    "status": "active"
+                }
+            },
+            {
+                "name": "feature",
+                "label": "Publish on the home page",
+                "values": {
+                    "status": "active",
+                    "featured": true
+                }
+            }
+        ]
+    },
+    "operation": "edit",
+    "record": {
+        "id": 2,
+        "name": "Pulse Sport Earbuds",
+        "slug": "pulse-sport-earbuds",
+        "status": "draft",
+        "featured": false
+    },
+    "props": {
+        "optionLabels": {}
+    },
+    "options": {}
+}
