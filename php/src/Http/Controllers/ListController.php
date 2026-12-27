@@ -74,7 +74,7 @@ final readonly class ListController
         try {
             $saved->saved($this->resource, $writer->update($this->resource, $found, $request->request->all(), $cell));
         } catch (StaleRecord) {
-            Notification::make(Catalog::current()->message('actions.changed_since_opened', ['label' => $this->resource->modelLabel()]))->status(Status::Danger)->send();
+            $this->tellChanged();
         }
 
         return $this->back($table->declared->pagination === Pagination::Scroll ? $record : null);
@@ -101,14 +101,31 @@ final readonly class ListController
         abort_if($table->declared->isReadOnly, 403);
         abort_unless($table->isReorderable, 404);
         $position = $table->declared->position ?? abort(404);
-        /** @var array{keys: list<string>} $sent */
-        $sent = $request->validate(['keys' => ['required', 'list', "max:{$table->declared->maxSelectableRecords}"], 'keys.*' => ['string', 'distinct:strict']]);
         $isDescending = $table->declared->defaultSort[0]->direction === SortDirection::Descending;
-        if (! $announcer->gather(fn (): bool => $writer->reorder($this->resource, $position->name(), $sent['keys'], $isDescending))) {
-            Notification::make(Catalog::current()->message('table.reorder.changed'))->status(Status::Danger)->send();
+        $tree = $table->tree;
+        if ($tree === null) {
+            /** @var array{keys: list<string>} $sent */
+            $sent = $request->validate(['keys' => ['required', 'list', "max:{$table->declared->maxSelectableRecords}"], 'keys.*' => ['string', 'distinct:strict']]);
+            $write = fn (): bool => $writer->reorder($this->resource, $position->name(), $sent['keys'], $isDescending);
+        } else {
+            /** @var array{key: string, parent: string|null, before: string|null, version?: string|int|null} $move */
+            $move = $request->validate(['key' => ['required', 'string'], 'parent' => ['present', 'nullable', 'string'], 'before' => ['present', 'nullable', 'string'], 'version' => ['nullable']]);
+            $write = fn (): bool => $writer->move($this->resource, $tree, $position->name(), $move['key'], $move['parent'], $move['before'], $move['version'] ?? null, $isDescending);
+        }
+        try {
+            if (! $announcer->gather($write)) {
+                Notification::make(Catalog::current()->message('table.reorder.changed'))->status(Status::Danger)->send();
+            }
+        } catch (StaleRecord) {
+            $this->tellChanged();
         }
 
         return $this->back();
+    }
+
+    private function tellChanged(): void
+    {
+        Notification::make(Catalog::current()->message('actions.changed_since_opened', ['label' => $this->resource->modelLabel()]))->status(Status::Danger)->send();
     }
 
     /** @param string|null $row The record that a list which scrolls reads again, in place of its first page. */

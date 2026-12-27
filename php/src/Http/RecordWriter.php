@@ -32,6 +32,7 @@ use Halogen\Stores\StaleSave;
 use Halogen\Stores\StoredRecord;
 use Halogen\Support\Dispatch;
 use Halogen\Support\RecordKey;
+use Halogen\Table\Tree;
 use Halogen\Tenancy\TenantOwnership;
 use Illuminate\Container\Attributes\Scoped;
 use Illuminate\Database\Eloquent\Model;
@@ -41,6 +42,7 @@ use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Str;
 use LogicException;
 use SensitiveParameter;
+use SortDirection;
 use Symfony\Component\HttpKernel\Exception\ConflictHttpException;
 
 /**
@@ -541,30 +543,98 @@ final readonly class RecordWriter
                 return null;
             }
             $records = array_map(fn (string $key): Model => $found->get($key) ?? abort(404), $keys);
-            $resource->beforeReorder($records);
-            $placed = [];
-            $batch = (string) Str::ulid();
-            foreach ($records as $at => $record) {
-                $position = $isDescending ? count($keys) - $at : $at + 1;
-                if ($record->getAttribute($column) === $position) {
-                    continue;
-                }
-                $before = $this->log->snapshot($resource, $record);
-                $changes = $this->place($resource, $record, $column, $position);
-                if ($changes !== []) {
-                    $this->log->write($resource, 'reorder', $before, $record, $batch);
-                    $placed[] = [$record, $changes];
-                }
-            }
-            $resource->afterReorder($records);
 
-            return $placed;
+            return $this->arrange($resource, $column, $records, $isDescending);
         });
-        foreach ($placed ?? [] as [$record, $changes]) {
-            Dispatch::event(new RecordUpdated($this->panel->id, ManagedResource::classOf($resource), $record, Auth::id(), self::told($record, $changes)));
-        }
+        $this->tellPlaced($resource, $placed ?? []);
 
         return $placed !== null;
+    }
+
+    /**
+     * Puts a record of a tree under another, or under none, before one of those there or after them all. False where the list
+     * holds others than the browser saw, or the tree has no such place.
+     *
+     * @param  \Halogen\Resource<Model>  $resource
+     * @param  string|null  $parent  A route key, as the other two.
+     *
+     * @throws StaleRecord
+     */
+    public function move(Resource $resource, Tree $tree, string $column, string $key, ?string $parent, ?string $before, ?string $version, bool $isDescending): bool
+    {
+        /** @var list<array{Model, array<string, mixed>}>|null $placed */
+        $placed = $resource->scopedQuery()->getConnection()->transaction(function () use ($resource, $tree, $column, $key, $parent, $before, $version, $isDescending): ?array {
+            $this->hold($resource);
+            $record = $this->locked($resource, $key);
+            $above = $parent === null ? null : (string) RecordKey::of($this->locked($resource, $parent)->getAttribute($tree->key));
+            $next = $before === null ? null : $this->locked($resource, $before);
+            $query = $resource->scopedQuery();
+            $direction = $isDescending ? SortDirection::Descending : SortDirection::Ascending;
+            /** @var list<Model> $beside */
+            $beside = array_values($query->where($query->qualifyColumn($tree->parent), $above)->whereKeyNot($record->getKey())
+                ->orderBy($query->qualifyColumn($column), $direction)->orderBy($query->getModel()->getQualifiedKeyName(), $direction)->lockForUpdate()->get()->all());
+            $at = $next === null ? count($beside) : array_find_key($beside, fn (Model $one): bool => $one->is($next));
+            if ($at === null) {
+                return null;
+            }
+            $from = $record->getAttribute($tree->parent);
+            if (($from === null ? null : (string) RecordKey::of($from)) !== $above) {
+                if ($above !== null && ! $tree->takes((string) RecordKey::of($record->getAttribute($tree->key)), $above)) {
+                    return null;
+                }
+                $record = $this->update($resource, $record, ['value' => $above, 'version' => $version], CellWrite::ofTree($tree));
+            }
+            array_splice($beside, $at, 0, [$record]);
+
+            return $this->arrange($resource, $column, $beside, $isDescending);
+        }, 3);
+        $this->tellPlaced($resource, $placed ?? []);
+
+        return $placed !== null;
+    }
+
+    /** @param \Halogen\Resource<Model> $resource */
+    private function locked(Resource $resource, string $key): Model
+    {
+        return RecordQuery::ofRoute($resource, $key, isInTrash: false)->lockForUpdate()->firstOrFail();
+    }
+
+    /**
+     * @param  \Halogen\Resource<Model>  $resource
+     * @param  list<Model>  $records  The locked rows in their new order.
+     * @return list<array{Model, array<string, mixed>}> Those whose positions changed.
+     */
+    private function arrange(Resource $resource, string $column, array $records, bool $isDescending): array
+    {
+        $resource->beforeReorder($records);
+        $placed = [];
+        $batch = (string) Str::ulid();
+        foreach ($records as $at => $record) {
+            $position = $isDescending ? count($records) - $at : $at + 1;
+            if ($record->getAttribute($column) === $position) {
+                continue;
+            }
+            $before = $this->log->snapshot($resource, $record);
+            $changes = $this->place($resource, $record, $column, $position);
+            if ($changes !== []) {
+                $this->log->write($resource, 'reorder', $before, $record, $batch);
+                $placed[] = [$record, $changes];
+            }
+        }
+        $resource->afterReorder($records);
+
+        return $placed;
+    }
+
+    /**
+     * @param  \Halogen\Resource<Model>  $resource
+     * @param  list<array{Model, array<string, mixed>}>  $placed
+     */
+    private function tellPlaced(Resource $resource, array $placed): void
+    {
+        foreach ($placed as [$record, $changes]) {
+            Dispatch::event(new RecordUpdated($this->panel->id, ManagedResource::classOf($resource), $record, Auth::id(), self::told($record, $changes)));
+        }
     }
 
     /**

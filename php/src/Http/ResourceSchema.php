@@ -38,6 +38,7 @@ use Halogen\Schema\Resource as Schema;
 use Halogen\Schema\SortLevel;
 use Halogen\Schema\Table;
 use Halogen\Schema\TableGroup;
+use Halogen\Schema\TableTree;
 use Halogen\Schema\Width;
 use Halogen\Table\Column;
 use Halogen\Table\Filter;
@@ -239,6 +240,7 @@ final readonly class ResourceSchema
             selectable: $declared->isSelectable ?: Absent::Property,
             striped: $declared->isStriped ?: Absent::Property,
             tabs: $table->tabs === [] ? Absent::Property : array_map(fn (Tab $tab) => $tab->toSchema(), $table->tabs),
+            tree: $table->tree === null || $isChoosing ? Absent::Property : new TableTree($table->tree->maxDepth ?? Absent::Property),
             withoutPagination: $declared->pagination === Pagination::None ?: Absent::Property,
             withoutQueryPersistence: ! $declared->keepsQuery ?: Absent::Property,
             withoutStackedOnMobile: ! $declared->isStackedOnMobile ?: Absent::Property,
