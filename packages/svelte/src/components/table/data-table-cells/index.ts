@@ -15,7 +15,7 @@ export {
     ROWS,
     sameRow,
     useRows,
-    type RowMoves,
+    
     type RowState,
     type RowsContext,
 } from './context';
