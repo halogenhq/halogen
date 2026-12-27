@@ -118,7 +118,7 @@ pub(crate) const TENANT_ROOT_SEGMENTS: [&str; 6] = [
 // and the pages that a module outside `http` links to.
 pub(crate) use crate::http::handlers::account_deletions::routes as account_deletion;
 pub(crate) use crate::http::handlers::activity::index as activity_page;
-pub(crate) use crate::http::handlers::auth::routes as login;
+pub(crate) use crate::http::handlers::auth::{page_routes as login_page, routes as login};
 pub(crate) use crate::http::handlers::email_changes::{
     links as email_change_links, revert_routes as email_change_revert, verify_routes as email_change_verify,
 };
@@ -305,15 +305,21 @@ fn mount<U: PanelUser, I: PanelId>(route: &mut Router, panel: &Panel<U, I>) {
         .title_template(format!("%s · {}", panel.brand()))
         .robots([Robots::NoIndex, Robots::NoFollow]);
     let (login, authenticate, guest) = (
-        panel.auth.login,
+        panel.auth.login.map(|routes| {
+            if panel.auth.password_login {
+                routes
+            } else {
+                login_page::<U, I>
+            }
+        }),
         admitted(panel, None, false),
         RedirectIfAuthenticated(panel.clone()),
     );
     let pages = panel.pages.clone();
-    let (password_reset, verification, has_profile) = (
+    let (password_reset, verification, changes_password) = (
         panel.auth.password_reset,
         panel.auth.verification,
-        panel.auth.profile.is_some(),
+        panel.auth.profile.is_some() && panel.auth.password_login,
     );
     let (registration, email_change, impersonation) = (
         panel.auth.registration,
@@ -575,7 +581,7 @@ fn mount<U: PanelUser, I: PanelId>(route: &mut Router, panel: &Panel<U, I>) {
                 // subscription the panel or a page or a resource requires gets past the user's account alone.
                 let panel_gate = || subscription.as_ref().and_then(Subscription::panel);
                 let panel_pages = |route: &mut Router, pages: &[Arc<dyn AnyPage<U>>]| {
-                    account_routes::<U, I>(route, has_profile, has_database_notifications, ai);
+                    account_routes::<U, I>(route, changes_password, has_database_notifications, ai);
                     guarded(route, panel_gate(), |route| {
                         if has_assistant {
                             assistant::routes::<U, I>(route);
@@ -636,7 +642,7 @@ fn mount<U: PanelUser, I: PanelId>(route: &mut Router, panel: &Panel<U, I>) {
                             .cloned()
                             .partition(|page| tenancy.registration == Some(page.page_type()));
                         route.middleware(identify.clone()).group(|route| {
-                            account_routes::<U, I>(route, has_profile, has_database_notifications, ai);
+                            account_routes::<U, I>(route, changes_password, has_database_notifications, ai);
                             for page in &outside {
                                 page.routes(route);
                             }
@@ -698,7 +704,7 @@ fn mount<U: PanelUser, I: PanelId>(route: &mut Router, panel: &Panel<U, I>) {
 
 fn account_routes<U: PanelUser, I: PanelId>(
     route: &mut Router,
-    has_profile: bool,
+    changes_password: bool,
     has_database_notifications: bool,
     ai: AiRoutes,
 ) {
@@ -725,7 +731,7 @@ fn account_routes<U: PanelUser, I: PanelId>(
             modal_forms::user_menu_actions::index::<U, I>,
         )
         .without_middleware::<WriteSession>();
-    if has_profile {
+    if changes_password {
         route.put("/password", passwords::update::<U, I>);
     }
     if has_database_notifications {

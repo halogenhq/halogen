@@ -198,6 +198,8 @@ final class TextInput extends Field
      * a blank one isn't checked:
      *
      *     TextInput::make($user->input('current_password'))->password()->currentPassword()->required()
+     *
+     * A user who has no password that the panel takes doesn't see it. Where the form requires it, they confirm that it's them.
      */
     public function currentPassword(): self
     {

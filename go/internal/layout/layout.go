@@ -145,7 +145,7 @@ func loginOf(props map[string]any, field string, words func(key string) string) 
 	var page struct {
 		URL    string         `json:"url"`
 		Errors map[string]any `json:"errors"`
-		Form   struct {
+		Form   *struct {
 			Components []struct {
 				Name    string `json:"name"`
 				Label   string `json:"label"`
@@ -153,7 +153,7 @@ func loginOf(props map[string]any, field string, words func(key string) string) 
 			} `json:"components"`
 		} `json:"form"`
 	}
-	if encoded, err := json.Marshal(props); err != nil || json.Unmarshal(encoded, &page) != nil {
+	if encoded, err := json.Marshal(props); err != nil || json.Unmarshal(encoded, &page) != nil || page.Form == nil {
 		return nil
 	}
 	login := &Login{

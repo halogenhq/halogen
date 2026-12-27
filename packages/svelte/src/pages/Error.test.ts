@@ -78,6 +78,14 @@ describe('the error page', () => {
         expect(linkTo('Go to Dashboard')).toBe('/admin');
     });
 
+    it("shows a guest the panel's brand, on a page that a theme finds as it finds the login", () => {
+        const { container } = renderError({}, null);
+        expect(container.querySelector('main[data-halogen-auth-page]')?.textContent).toContain('The Forge');
+        cleanup();
+        renderError({ brandLogo: '/logo.svg' }, null);
+        expect(screen.getByRole('img', { name: 'The Forge' }).getAttribute('src')).toBe('/logo.svg');
+    });
+
     it('sets the policy to check as code in the header, which the server names in debug', () => {
         const error = { status: 403, message: 'This action is unauthorized.' };
         const denial = { label: 'Products', policyMethod: 'ProductPolicy::view_any' };
@@ -100,7 +108,7 @@ describe('the error page', () => {
         renderError({}, null, { status: 410, message: 'The link expired.' });
         expect(screen.getByRole('heading', { level: 1, name: 'Expired' })).toBeTruthy();
         expect(screen.getByText('The link expired.').tagName).toBe('P');
-        expect(document.title).toBe('Expired');
+        expect(document.title).toBe('Expired · The Forge');
         expect(linkTo('Log in')).toBe('/admin/login');
         expect(screen.queryByRole('link', { name: /^Go to / })).toBeNull();
     });

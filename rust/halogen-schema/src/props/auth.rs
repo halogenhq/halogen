@@ -12,12 +12,13 @@ pub struct AuthLoginProps {
     #[serde(flatten)]
     pub shared: SharedProps,
     /// The login form: the panel's login page's, its login, password and "Remember me" unless the page
-    /// sets others.
-    #[serde(default)]
-    pub form: Form,
-    /// Where the form posts.
-    #[serde(default)]
-    pub url: String,
+    /// sets others. Absent with `url` on a panel without a password login, which shows its other buttons
+    /// alone.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub form: Option<Form>,
+    /// Where the form posts. Absent without `form`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub url: Option<String>,
     /// The page that asks for a link to reset a forgotten password, when the panel has one.
     #[serde(
         default,
@@ -239,8 +240,9 @@ pub struct PasswordConfirmation {
     /// The page that the user returns to without confirming: the one the action ran from.
     #[serde(default)]
     pub cancel_url: String,
-    /// Whether the user has a password, which the page asks for without a second factor. With neither, the
-    /// page offers to log in again, since a recent login then confirms it's them.
+    /// Whether the user has a password, which the page asks for without a second factor. False for every
+    /// user of a panel without a password login. With neither, the page offers to log in again, since a
+    /// recent login then confirms it's them.
     pub has_password: bool,
     /// Whether the user may answer with one of their recovery codes instead.
     pub has_recovery: bool,

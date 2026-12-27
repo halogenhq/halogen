@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Halogen\Testing;
 
+use Halogen\Notification;
 use Halogen\Schema\Status;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\Session;
@@ -39,6 +40,20 @@ final class PanelResponse extends TestResponse
         return $this;
     }
 
+    /** The page shows the whole message: its status, title, text, color, icon and buttons. */
+    public function assertNotification(Notification $notification): self
+    {
+        Toasts::assertHolds($this->flashed(), $notification, FailureCause::of($this));
+
+        return $this;
+    }
+
+    /** The action stopped with a danger message, which keeps its modal open with what the user entered. */
+    public function assertActionHalted(): self
+    {
+        return $this->assertNotified(Status::Danger);
+    }
+
     public function assertNotNotified(): self
     {
         Toasts::assertNone($this->flashed());
@@ -59,6 +74,15 @@ final class PanelResponse extends TestResponse
     public function undoUrl(): string
     {
         return $this->toastActionUrl('undo');
+    }
+
+    /** The signed link that a run of `ImpersonateAction` leads the browser to, where the user starts to act as the other. */
+    public function impersonationUrl(): string
+    {
+        $url = $this->headers->get('X-Inertia-Location') ?? $this->headers->get('Location');
+        Assert::assertIsString($url, "The run leads nowhere, with the status {$this->getStatusCode()}.".FailureCause::of($this));
+
+        return $url;
     }
 
     public function assertNoToastAction(string $action): self

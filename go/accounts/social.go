@@ -43,6 +43,12 @@ type providerBinding = accountsession.SocialProviderBinding
 
 // NewProvider offers the Laravel Go social provider name, such as
 // social.GitHub, whose client the application's configuration sets.
+//
+// One that the application registers with app.SocialProvider, such as
+// "okta", takes its keys from OKTA_CLIENT_ID and OKTA_CLIENT_SECRET, and
+// the panel names its own callback, {panel}/auth/okta/callback. Without
+// both, it keeps the client that it was registered with, whose RedirectURI
+// is to be the panel's callback.
 func NewProvider(name social.Provider) *Provider {
 	p := &Provider{settings: accountsession.SocialProvider{Name: name}}
 	p.providerBinding = p.bindProvider

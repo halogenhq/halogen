@@ -479,6 +479,19 @@ final class Panel
     }
 
     /**
+     * Leaves the login page its `socialLogin()` and `passkeyLogin()` buttons alone, and takes a password nowhere in the panel: a
+     * user confirms that it's them with their second factor, or by logging in again. Leave out `passwordReset()` and
+     * `registration()`.
+     */
+    public function withoutPasswordLogin(): self
+    {
+        $this->plugins->hostSets(__FUNCTION__);
+        $this->accounts['hasPasswordLogin'] = false;
+
+        return $this;
+    }
+
+    /**
      * Emails a link to a user who forgot their password. A reset ends their access tokens and connected clients in every
      * panel, and a change on the profile keeps them. The users' model is Laravel's `CanResetPassword`.
      */
@@ -1132,11 +1145,29 @@ final class Panel
         if ($accounts->socialProviders !== [] && $accounts->login === null) {
             throw new LogicException("The [{$this->id}] panel's `socialLogin()` shows its buttons on the login page: leave out `withoutLogin()`.");
         }
+        if (! $accounts->hasPasswordLogin) {
+            $this->checkPasswordless($accounts);
+        }
         if ($accounts->onDeletion !== null && ! $accounts->deletesAccounts) {
             throw new LogicException("The [{$this->id}] panel has `onAccountDeletion()` and deletes no account: add `accountDeletion()` or `accountDeletionFor()`.");
         }
 
         return $accounts;
+    }
+
+    private function checkPasswordless(AccountSettings $accounts): void
+    {
+        $problem = match (true) {
+            $accounts->login === null => 'has no login page of its own: leave out `withoutPasswordLogin()` or `withoutLogin()`.',
+            $accounts->login !== Login::class => "never shows the form of [{$accounts->login}]: leave out `login()`.",
+            $accounts->resetsPasswords() => 'resets a password that it never asks for: leave out `passwordReset()`.',
+            $accounts->registration !== null => 'asks for a password at the sign-up: leave out `registration()`.',
+            $accounts->socialProviders === [] && ! $accounts->hasPasskeyLogin => 'has no way to log in: add `socialLogin()` or `passkeyLogin()`.',
+            default => null,
+        };
+        if ($problem !== null) {
+            throw new LogicException("The [{$this->id}] panel has `withoutPasswordLogin()` and {$problem}");
+        }
     }
 
     /**

@@ -1,4 +1,5 @@
 use std::any::TypeId;
+use std::collections::HashSet;
 use std::marker::PhantomData;
 use std::sync::Arc;
 
@@ -12,6 +13,7 @@ use super::definition::RateLimit;
 use super::input::Input;
 use super::result::ActionResult;
 use super::{ActionOf, own_ability};
+use crate::accounts::confirmation;
 use crate::entries::InfolistAccess;
 use crate::events::{ActionRan, BulkActionRan, PageActionRan, PanelActionRan, ResourceActionRan};
 use crate::form::input::{check_relationships, stop_precognition_after_step};
@@ -261,6 +263,8 @@ pub(crate) async fn validated<U: Send + Sync + 'static>(
     };
     let access = form.access(user).await?;
     let wording = crate::form::Wording::current().await;
+    let confirms =
+        check.is_none() && form.requires_confirmation(Operation::Create, &input, None, &access, &HashSet::new());
     let (states, mut values) = form.resolve(Operation::Create, input, None, &access, &[], &wording)?;
     let rules = laravel::validation::Rules::new();
     // The input is no record, so a `unique_in` check ignores none.
@@ -292,6 +296,9 @@ pub(crate) async fn validated<U: Send + Sync + 'static>(
         .await?;
     }
     stop_precognition_after_step(form, Operation::Create, user, &values, check).await?;
+    if confirms {
+        confirmation::require_recent::<U>().await?;
+    }
     Ok(values)
 }
 

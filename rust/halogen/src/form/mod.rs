@@ -281,6 +281,9 @@ pub struct FieldAccess {
     hidden: Unseen,
     #[serde(skip_serializing_if = "Vec::is_empty")]
     read_only: Vec<&'static str>,
+    // Those hidden because they ask for a password that the panel doesn't take of the user.
+    #[serde(skip)]
+    confirmed: Vec<&'static str>,
     #[serde(skip_serializing_if = "BTreeMap::is_empty")]
     defaults: BTreeMap<&'static str, Value>,
     #[serde(skip_serializing_if = "BTreeMap::is_empty")]
@@ -480,6 +483,17 @@ impl FieldAccess {
 
     pub(crate) fn hide(&mut self, field: &'static str) {
         self.hidden.hide(field);
+    }
+
+    pub(crate) fn confirm(&mut self, field: &'static str) {
+        self.hide(field);
+        self.confirmed.push(field);
+    }
+
+    /// The fields that a confirmation stands for, without those that the user may not write.
+    pub(crate) fn confirmed(&self) -> Vec<&'static str> {
+        let fields = self.confirmed.iter().copied();
+        fields.filter(|field| !self.is_read_only(field)).collect()
     }
 
     /// Keeps from the user the maximum of the progress entry `entry`, which a hidden field holds.

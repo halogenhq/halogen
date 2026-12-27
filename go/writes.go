@@ -1,6 +1,7 @@
 package halogen
 
 import (
+	"cmp"
 	"context"
 	"crypto/hmac"
 	"crypto/sha256"
@@ -24,6 +25,7 @@ import (
 	"go.laravel.com/validation"
 	"go.laravel.com/web"
 
+	"halogenhq.dev/halogen/internal/accountsession"
 	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/internal/messages"
 	"halogenhq.dev/halogen/internal/rows"
@@ -758,16 +760,21 @@ func (r *resource) take(form validate.Form, checked validate.Checked) (written, 
 // Five tries a minute, under the user's counter in the panel.
 func checkCurrentPasswords(ctx context.Context, fields []bind.Input, values map[string]jsontext.Value) error {
 	var invalid validation.Errors
+	scope := cmp.Or(accountsession.From(ctx), &accountsession.Scope{})
 	for _, field := range fields {
-		sent := values[field.Field.Column]
-		if !field.CurrentPassword || sent.Kind() != '"' {
+		if !field.CurrentPassword {
 			continue
 		}
 		var password string
-		if err := json.Unmarshal(sent, &password); err != nil {
-			return err
+		if sent := values[field.Field.Column]; sent.Kind() == '"' {
+			if err := json.Unmarshal(sent, &password); err != nil {
+				return err
+			}
 		}
 		if password == "" {
+			var blank validation.Errors
+			blank.Add(field.Field.Column, messages.Attribute(messages.Message(ctx, "validation.required"), field.AttributeIn(ctx)))
+			scope.Blank = &web.InputError{Fields: blank}
 			continue
 		}
 		if _, err := rate.Attempt(ctx, currentPasswordKey(ctx), currentPasswordLimit); err != nil {
@@ -775,7 +782,9 @@ func checkCurrentPasswords(ctx context.Context, fields []bind.Input, values map[
 		}
 		if auth.CurrentPassword.Validate(ctx, validation.Field{Value: password}) != nil {
 			invalid.Add(field.Field.Column, messages.Message(ctx, "validation.current_password"))
+			continue
 		}
+		scope.Given = true
 	}
 	if len(invalid) == 0 {
 		return nil

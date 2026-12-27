@@ -3,7 +3,9 @@
 
 use laravel::auth::Authenticatable;
 use laravel::context;
+use laravel::hash::PasswordHash;
 use laravel::session::Session;
+use laravel::validation::InvalidInput;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
@@ -30,6 +32,11 @@ const RECENT: &str = "halogen.password_confirmation.recent";
 pub(crate) const RETURN: &str = "halogen.password_confirmation.return";
 
 const REQUIRED: &str = "halogen.password_confirmation.required";
+
+// The request's form gave the user's current password, or showed the field and the user left it blank.
+const GIVEN: &str = "halogen.password_confirmation.given";
+
+const BLANK: &str = "halogen.password_confirmation.blank";
 
 const RESUME: &str = "halogen.password_confirmation.resume";
 
@@ -59,10 +66,15 @@ struct Resume {
     query: Vec<(String, String)>,
 }
 
+// A panel without a password login has users who have only the others.
+pub(crate) fn password_of<'a, U: PanelUser>(panel: &AnyPanel<U>, user: &'a U) -> Option<&'a PasswordHash> {
+    user.auth_password().filter(|_| panel.auth.password_login)
+}
+
 // A user with neither a password nor a second factor has only their login to show.
 pub(crate) async fn is_recent<U: PanelUser>(panel: &AnyPanel<U>, session: &Session, user: &U) -> laravel::Result<bool> {
     Ok(is_within_timeout(panel, session, CONFIRMED, user).await?
-        || (user.auth_password().is_none()
+        || (password_of(panel, user).is_none()
             && !has_second_factor(panel, user)
             && is_within_timeout(panel, session, LOGGED_IN, user).await?))
 }
@@ -159,6 +171,59 @@ pub(crate) async fn require<U: Send + Sync + 'static>(
         context::add_hidden(RESUME, Resume { page, query });
     }
     Err(refuse(&panel))
+}
+
+// What the form that asks for the password of a user who has none that the panel takes needs instead.
+pub(crate) async fn require_recent<U: Send + Sync + 'static>() -> laravel::Result<()> {
+    if context::Context::current().is_none() || is_noted_recent() {
+        return Ok(());
+    }
+    let panel = crate::panel::current::<U>().await?;
+    Err(refuse(&panel))
+}
+
+pub(crate) fn note_given() {
+    if context::Context::current().is_some() {
+        context::add_hidden(GIVEN, true);
+    }
+}
+
+pub(crate) fn is_given() -> bool {
+    context::Context::current().is_some() && context::get_hidden::<bool>(GIVEN) == Some(true)
+}
+
+pub(crate) fn note_blank(field: &str, message: String) {
+    if context::Context::current().is_some() {
+        context::add_hidden(BLANK, (field, message));
+    }
+}
+
+/// Asks the user to confirm that it's them before the code that follows, such as in a page's `submit`:
+///
+/// ```ignore
+/// if profile.email != user.email {
+///     halogen::accounts::require_password_confirmation::<User>().await?;
+/// }
+/// ```
+///
+/// The current password that the request's form took confirms it, and so does a confirmation within
+/// [`Panel::password_confirmation`](crate::Panel::password_confirmation)'s timeout.
+///
+/// # Errors
+///
+/// [`InvalidInput`] on the form's field for the current password that the user left blank, and else a
+/// `423`, which sends them to confirm, then back.
+pub async fn require_password_confirmation<U: PanelUser>() -> laravel::Result<()> {
+    if context::Context::current().is_none() {
+        return Err(laravel::abort(423));
+    }
+    if is_given() || is_noted_recent() {
+        return Ok(());
+    }
+    match context::get_hidden::<(String, String)>(BLANK) {
+        Some((field, message)) => Err(InvalidInput::new().with(field, message).into()),
+        None => require_recent::<U>().await,
+    }
 }
 
 // The page opens again with `name` in its query.

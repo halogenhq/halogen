@@ -6,6 +6,7 @@ use serde_json::{Map, Value};
 use super::field::FieldAbility;
 use super::save_button::SaveButtonSpec;
 use super::{Field, FieldAccess, StepSpec, format_items, json_schema};
+use crate::accounts::current_password::takes_password;
 use crate::action::form_action::FormActionEntry;
 #[cfg(feature = "dev-mcp")]
 use crate::dev_mcp::{ComponentAbility, Decides};
@@ -210,9 +211,21 @@ impl FormSpec {
 
     /// What `user` may do with the fields, by the policy methods of their `visible_for` and
     /// `editable_for` called with `user`, and the values their `default_with` starts `user`'s create
-    /// page with.
+    /// page with. A field that asks for a password which the panel doesn't take of `user` is hidden from
+    /// them, and a write that requires it asks for a confirmation.
     pub async fn access<U: Send + Sync + 'static>(&self, user: &U) -> laravel::Result<FieldAccess> {
-        self.access_of(Some(user)).await
+        let mut access = self.access_of(Some(user)).await?;
+        let asked: Vec<&'static str> = self
+            .fields()
+            .filter(|field| field.is_current_password() && !access.is_hidden(field.name()))
+            .map(|field| field.name())
+            .collect();
+        if !asked.is_empty() && !takes_password(user).await {
+            for field in asked {
+                access.confirm(field);
+            }
+        }
+        Ok(access)
     }
 
     /// What a guest may see of the fields on a View page, by the policy methods of their `visible_for` called with no

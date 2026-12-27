@@ -42,8 +42,8 @@ func requestAddress(ctx context.Context, user *models.User, profile Profile) err
 	if profile.Email == user.Email {
 		return nil
 	}
-	if profile.CurrentPassword == nil || *profile.CurrentPassword == "" {
-		return &web.InputError{Fields: validation.Errors{{Field: "current_password", Messages: []string{lang.Get(ctx, "The current password field is required.")}}}}
+	if err := accounts.RequirePasswordConfirmation(ctx); err != nil {
+		return err
 	}
 	if err := AvailableAddress(ctx, profile.Email); err != nil {
 		return err

@@ -120,8 +120,6 @@ func (u User) MailAddress() mail.Address {
 
 //#endregion users-and-access/password-reset/mail-address
 
-//#region users-and-access/social-login/3
-
 // FindForSocialLogin finds the member whose address is the provider's
 // verified address, or none.
 func (User) FindForSocialLogin(ctx context.Context, profile *social.Profile) (*User, error) {
@@ -132,5 +130,3 @@ func (User) FindForSocialLogin(ctx context.Context, profile *social.Profile) (*U
 
 	return auth.ModelUsers[User]{}.FindByEmail(ctx, email)
 }
-
-//#endregion users-and-access/social-login/3

@@ -1,9 +1,11 @@
 import { isMember, translator, type ErrorProps, type SharedProps } from '@halogenhq/core';
 import { errorParts, errorTitle, parentItem, waysOn, type FailedPage, type WayOn } from '@halogenhq/core/error-page';
 import { Head, usePage } from '@inertiajs/react';
+import { Brand } from '@/components/brand-logo';
 import { ErrorText } from '@/components/error-text';
 import { PanelLink } from '@/components/panel-link';
 import { Button } from '@/components/patterns/button';
+import { Card, CardContent } from '@/components/ui/card';
 import { cn } from '@/lib/cn';
 import { useTranslator } from '@/lib/i18n';
 import { PanelProvider } from '@/lib/panel-context';
@@ -45,19 +47,29 @@ function ErrorContent(failed: Props) {
     return (
         <main
             data-halogen-density={props.panel?.density}
-            className="flex min-h-svh flex-col items-center justify-center gap-4 bg-background p-4 md:p-6 text-center"
+            data-halogen-auth-page=""
+            className="flex min-h-svh flex-col items-center justify-center gap-6 bg-background p-5 text-center sm:bg-sidebar sm:p-6"
         >
-            <Head title={title} />
-            <div className="flex max-w-md flex-col items-center gap-1">
-                {!failed.loadFailed && (
-                    <p className="text-sm font-medium text-muted-foreground">{failed.error.status}</p>
-                )}
-                <h1 className="text-2xl font-semibold tracking-tight">{title}</h1>
-                <p className="mt-1 text-sm text-pretty text-muted-foreground">
-                    <ErrorText parts={errorParts(t, failed)} />
-                </p>
-            </div>
-            {actions}
+            <Head title={props.panel ? `${title} · ${props.panel.brandName}` : title} />
+            {props.panel && <Brand panel={props.panel} />}
+            <Card
+                data-halogen-card=""
+                data-halogen-auth-card=""
+                className="w-full max-w-md [--card-spacing:0px] max-sm:rounded-none max-sm:bg-transparent max-sm:ring-0 sm:[--card-spacing:--spacing(6)]"
+            >
+                <CardContent className="flex flex-col items-center gap-5">
+                    <div className="flex flex-col items-center gap-1">
+                        {!failed.loadFailed && (
+                            <p className="text-sm font-medium text-muted-foreground">{failed.error.status}</p>
+                        )}
+                        <h1 className="text-2xl font-semibold tracking-tight">{title}</h1>
+                        <p className="mt-1 text-sm text-pretty text-muted-foreground">
+                            <ErrorText parts={errorParts(t, failed)} />
+                        </p>
+                    </div>
+                    {actions}
+                </CardContent>
+            </Card>
         </main>
     );
 }

@@ -66,7 +66,7 @@ These pages are for logging in and for confirming who the user is. Their names s
 
 | Component | What to draw |
 |---|---|
-| `Login` | The `form`, which posts to `url`. Add links to `registrationUrl` and `requestPasswordResetUrl`, a button for each of `socialProviders`, and a passkey button if there is a `passkeyLoginUrl`. |
+| `Login` | The `form`, which posts to `url`. Both are missing if the panel takes no password. Add links to `registrationUrl` and `requestPasswordResetUrl`, a button for each of `socialProviders`, and a passkey button if there is a `passkeyLoginUrl`. |
 | `Register`, `RequestPasswordReset` | The `form`, and a link back to `loginUrl`. |
 | `ResetPassword` | The `form`, sent with the `token`. If `isExpired` is `true`, offer `requestPasswordResetUrl` instead. |
 | `EmailVerificationPrompt` | A message that names the `email` address, with a button to send the link again. |
@@ -96,7 +96,7 @@ The names in this table start with `Halogen/`:
 | Component | What to draw |
 |---|---|
 | `Dashboard` | The widgets of `dashboard`, with its `filters` and their `filterErrors`. A panel without widgets sends only the shared props. |
-| `Pages/Show` | A `page` that the developer built from fields, with its `record`, `formActions` and `table`. The profile is one, and has `isProfile`. |
+| `Pages/Show` | A `page` that the developer built from fields, with its `record`, `formActions` and `table`. The profile is one, and has `isProfile`. Leave out the section that changes the password if `withoutPasswordLogin` is `true`. |
 | `Resources/Index` | A list: the `records`, what the user may do with them in `can`, and the `query` that found them. `canCreate` shows the create button. |
 | `Resources/Create` | An empty form, with `formActions`. |
 | `Resources/Edit` | The form with its `record`, and the tabs of `relationManagers` below it. |

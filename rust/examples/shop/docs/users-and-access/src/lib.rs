@@ -8,6 +8,7 @@
 use app::{admin, billing, http, models, policies};
 
 pub mod authorization;
+pub mod company_login;
 pub mod impersonation;
 pub mod index;
 pub mod login;

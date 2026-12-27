@@ -101,7 +101,7 @@ final readonly class ActionForm
      */
     public function withoutPassword(Resource $resource, BoundAction $action, #[SensitiveParameter] array $sent): Input
     {
-        return $this->bind($resource, $action, $this->others($resource, $action), $sent);
+        return $this->bind($resource, $action, $this->others($resource, $action), $sent, isConfirmed: true);
     }
 
     /**
@@ -133,9 +133,9 @@ final readonly class ActionForm
      * @param  list<Field>  $fields
      * @param  array<mixed>  $sent
      */
-    private function bind(Resource $resource, BoundAction $action, array $fields, #[SensitiveParameter] array $sent): Input
+    private function bind(Resource $resource, BoundAction $action, array $fields, #[SensitiveParameter] array $sent, bool $isConfirmed = false): Input
     {
-        return $action->input($this->taken($resource, $action, $fields, $sent));
+        return $action->input($this->taken($resource, $action, $fields, $sent, $isConfirmed));
     }
 
     /**
@@ -144,9 +144,9 @@ final readonly class ActionForm
      * @param  array<mixed>  $sent
      * @return array<string, mixed>
      */
-    private function taken(Resource $resource, BoundAction $action, array $fields, #[SensitiveParameter] array $sent): array
+    private function taken(Resource $resource, BoundAction $action, array $fields, #[SensitiveParameter] array $sent, bool $isConfirmed = false): array
     {
-        $values = $this->form->input($resource, $fields, $sent, action: $action);
+        $values = $this->form->input($resource, $fields, $sent, action: $action, isConfirmed: $isConfirmed);
         $selected = $action->selectedField();
 
         return $selected === null ? $values : [...$values, $selected => $this->selected($resource, $sent[$selected] ?? [])];

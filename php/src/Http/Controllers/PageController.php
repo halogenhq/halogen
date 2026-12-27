@@ -158,6 +158,7 @@ final readonly class PageController
             ...($source === null ? [] : ['table' => fn (): array => $tables->ofSource($source, $request)]),
             'formActions' => $formActions,
             'isProfile' => $isProfile,
+            ...($isProfile && ! $panel->accounts->hasPasswordLogin ? ['withoutPasswordLogin' => true] : []),
             ...($isProfile && $panel->accounts->multiFactor !== null ? ['multiFactorAuthentication' => $factors] : []),
             ...($isProfile && $panel->accounts->deletesAccounts ? ['accountDeletion' => $this->accountDeletion($deletion)] : []),
             ...$this->aiAccess($shown, $panel, $container),

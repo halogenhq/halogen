@@ -14,8 +14,8 @@ use serde_json::{Map, Value};
 use crate::PanelId;
 use crate::accounts::timebox::Timebox;
 use crate::accounts::{
-    LOGIN_PATH, Login, REQUEST_PASSWORD_RESET_PATH, confirmation, login_form, login_key, multi_factor_authentication,
-    validate,
+    LOGIN_PATH, Login, PanelLogin, REQUEST_PASSWORD_RESET_PATH, confirmation, login_form, login_key,
+    multi_factor_authentication, validate,
 };
 use crate::cache_lock::locked;
 use crate::events::{Lockout, LoggedIn, LoggedOut, LoginFailed, LoginFailure, dispatch_reported, dispatch_security};
@@ -36,6 +36,11 @@ pub(crate) fn routes<P: Login, I: PanelId>(route: &mut Router) {
     route.post(LOGIN_PATH, login::<P, I>);
 }
 
+// Of a panel without a password login.
+pub(crate) fn page_routes<U: PanelUser, I: PanelId>(route: &mut Router) {
+    route.get(LOGIN_PATH, show_login::<PanelLogin<U>, I>);
+}
+
 #[laravel::input]
 #[validate(anyone)]
 pub(crate) struct Credentials {
@@ -53,22 +58,21 @@ pub(crate) async fn show_login<P: Login, I: PanelId>(panel: Inject<Panel<P::User
         .filter(|provider| provider.is_configured())
         .map(|provider| provider.to_schema(&panel, social_logins::redirect_url(&panel, provider)))
         .collect();
-    let form = login_form::<P>(&panel).to_schema();
-    inertia::render(
-        PageComponent::AuthLogin,
-        props! {
-            iconNodes => icon_nodes::of(&(&form, &social_providers)),
-            form,
-            url => panel.login_url(),
-            requestPasswordResetUrl => panel
-                .auth.password_reset
-                .map(|_| panel.url(REQUEST_PASSWORD_RESET_PATH)),
-            passkeyLoginUrl => passkey_login_url(&panel),
-            registrationUrl => panel.auth.registration.map(|_| registrations::url(&panel)),
-            socialProviders => social_providers,
-        },
-    )
-    .without_ssr()
+    let form = panel.auth.password_login.then(|| login_form::<P>(&panel).to_schema());
+    let mut props = props! {
+        iconNodes => icon_nodes::of(&(&form, &social_providers)),
+        requestPasswordResetUrl => panel
+            .auth.password_reset
+            .map(|_| panel.url(REQUEST_PASSWORD_RESET_PATH)),
+        passkeyLoginUrl => passkey_login_url(&panel),
+        registrationUrl => panel.auth.registration.map(|_| registrations::url(&panel)),
+        socialProviders => social_providers,
+    };
+    if let Some(form) = form {
+        props.insert("form", form);
+        props.insert("url", panel.login_url());
+    }
+    inertia::render(PageComponent::AuthLogin, props).without_ssr()
 }
 
 #[cfg(feature = "passkeys")]

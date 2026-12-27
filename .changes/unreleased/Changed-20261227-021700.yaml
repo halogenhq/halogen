@@ -1,0 +1,3 @@
+kind: Changed
+body: '**Go:** A social login that the application registers gets the callback URL of its panel, if its keys are in `<NAME>_CLIENT_ID` and `<NAME>_CLIENT_SECRET`.'
+time: 2026-12-27T02:17:00.000000+07:00

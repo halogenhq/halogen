@@ -10,6 +10,7 @@ use serde_json::{Map, Value};
 use super::record_navigation::{keeping_list, record_navigation_prop};
 use super::relation_managers::manager_props;
 use super::{form_action_runs, saved_views};
+use crate::accounts::confirmation;
 use crate::cluster::{self, ClusterInfo, member_props};
 use crate::entries::InfolistAccess;
 use crate::errors::debug_detail;
@@ -1360,6 +1361,8 @@ pub(super) fn respond_with<U: PanelUser, T>(
             return Ok(to(value).into_response());
         }
         Err(error) if error.status() == StatusCode::UNPROCESSABLE_ENTITY => return Err(error),
+        // The account gates send it to the confirm page.
+        Err(error) if error.status() == StatusCode::LOCKED && confirmation::is_required() => return Err(error),
         Err(error) => error,
     };
     let status = error.status();

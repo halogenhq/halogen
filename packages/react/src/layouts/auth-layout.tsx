@@ -1,7 +1,7 @@
 import { MAX_WIDTHS } from '@halogenhq/core';
 import { Head } from '@inertiajs/react';
 import type { ReactNode } from 'react';
-import { BrandLogo, BrandMonogram } from '@/components/brand-logo';
+import { Brand } from '@/components/brand-logo';
 import { ErrorBoundary } from '@/components/error-boundary';
 import { EnvironmentBadge, EnvironmentLine } from '@/components/environment-indicator';
 import { PageFailed } from '@/components/page-failed';
@@ -29,7 +29,7 @@ function Shell({ title, description, children }: Props) {
     return (
         <main
             data-halogen-density={panel.density}
-            data-account-page=""
+            data-halogen-auth-page=""
             className="flex min-h-svh flex-col items-center gap-6 bg-background px-5 pt-12 pb-6 sm:bg-sidebar sm:px-6 sm:pt-[13svh]"
         >
             <Head title={`${title} · ${panel.brandName}`} />
@@ -41,14 +41,7 @@ function Shell({ title, description, children }: Props) {
                 )}
             >
                 <div className="flex w-full items-center justify-between gap-2">
-                    {panel.brandLogo ? (
-                        <BrandLogo panel={panel} className="min-w-0 object-contain object-left rtl:object-right" />
-                    ) : (
-                        <div className="flex min-w-0 items-center gap-2.5 text-sm font-semibold wrap-anywhere">
-                            <BrandMonogram panel={panel} />
-                            {panel.brandName}
-                        </div>
-                    )}
+                    <Brand panel={panel} />
                     <EnvironmentBadge className="shrink-0" />
                 </div>
                 <Card

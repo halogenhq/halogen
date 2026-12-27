@@ -24,7 +24,9 @@ export function errorLayout(props: Props & SharedProps): LayoutProps {
 <script setup lang="ts">
 import { Head, usePage } from '@inertiajs/vue3';
 import { computed } from 'vue';
+import { Brand } from '@/components/brand-logo';
 import ErrorActions from '@/components/error-actions.vue';
+import { Card, CardContent } from '@/components/ui/card';
 import { useTranslator } from '@/lib/i18n';
 
 // A member sees the page inside the panel's layout, whose header says the message; anyone else on a page of its own.
@@ -43,14 +45,26 @@ const ways = computed(() => waysOn(page.props, t, failed.value));
     <main
         v-else
         :data-halogen-density="page.props.panel?.density"
-        class="flex min-h-svh flex-col items-center justify-center gap-4 bg-background p-4 text-center md:p-6"
+        data-halogen-auth-page=""
+        class="flex min-h-svh flex-col items-center justify-center gap-6 bg-background p-5 text-center sm:bg-sidebar sm:p-6"
     >
-        <Head :title="title" />
-        <div class="flex max-w-md flex-col items-center gap-1">
-            <p v-if="!loadFailed" class="text-sm font-medium text-muted-foreground">{{ error.status }}</p>
-            <h1 class="text-2xl font-semibold tracking-tight">{{ title }}</h1>
-            <p class="mt-1 text-sm text-pretty text-muted-foreground"><ErrorText :parts="errorParts(t, failed)" /></p>
-        </div>
-        <ErrorActions class="justify-center" :ways="ways" />
+        <Head :title="page.props.panel ? `${title} · ${page.props.panel.brandName}` : title" />
+        <Brand v-if="page.props.panel" :panel="page.props.panel" />
+        <Card
+            data-halogen-card=""
+            data-halogen-auth-card=""
+            class="w-full max-w-md [--card-spacing:0px] max-sm:rounded-none max-sm:bg-transparent max-sm:ring-0 sm:[--card-spacing:--spacing(6)]"
+        >
+            <CardContent class="flex flex-col items-center gap-5">
+                <div class="flex flex-col items-center gap-1">
+                    <p v-if="!loadFailed" class="text-sm font-medium text-muted-foreground">{{ error.status }}</p>
+                    <h1 class="text-2xl font-semibold tracking-tight">{{ title }}</h1>
+                    <p class="mt-1 text-sm text-pretty text-muted-foreground">
+                        <ErrorText :parts="errorParts(t, failed)" />
+                    </p>
+                </div>
+                <ErrorActions class="justify-center" :ways="ways" />
+            </CardContent>
+        </Card>
     </main>
 </template>

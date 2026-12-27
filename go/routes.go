@@ -71,7 +71,9 @@ func (p *panel) routes(route *routing.Router) {
 		guest.Group(func(route *routing.Router) {
 			if !p.account.withoutLogin {
 				route.Get("/login", p.showLogin).Name("login")
-				route.Post("/login", p.login)
+				if !p.accounts.WithoutPasswordLogin {
+					route.Post("/login", p.login)
+				}
 				p.passkeyLoginRoutes(route)
 			}
 			p.passwordResetRoutes(route)

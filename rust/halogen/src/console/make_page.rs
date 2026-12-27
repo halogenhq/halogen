@@ -721,7 +721,7 @@ mod tests {
         assert!(page.contains("impl halogen::Page for EditProfilePage {"));
         assert!(page.contains("TextInput::new(Profile::current_password)"));
         assert!(
-            without_layout(&page).contains("halogen::accounts::check_current_password(user,"),
+            without_layout(&page).contains("halogen::accounts::require_password_confirmation::<User>()"),
             "{page}"
         );
         assert!(page.contains("Rule::unique(User::email).ignore(user.id)"));

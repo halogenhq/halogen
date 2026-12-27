@@ -237,16 +237,7 @@ impl FormSpec {
         self.check_items_for_processing(input)?;
         self.check_lists_for_processing(input, wording)?;
         let fields: Vec<&Field> = self.fields().filter(|field| !field.is_hidden_on(operation)).collect();
-        let mut values = input.clone();
-        for field in &fields {
-            let start = match operation {
-                Operation::Create => access.default_of(field.name()).or(field.default_value()),
-                Operation::Edit | Operation::View => record.and_then(|record| record.get(field.name())),
-            };
-            if let Some(start) = start {
-                values.entry(field.name()).or_insert_with(|| start.clone());
-            }
-        }
+        let values = start_values(&fields, operation, input, record, access);
         let locked = |field: &Field| {
             let is_imported = imported.iter().any(|name| name == field.name());
             (!field.is_writable_on(operation) && !is_imported) || access.is_locked(field.name())
@@ -265,4 +256,55 @@ impl FormSpec {
         })?;
         Ok((states, values))
     }
+
+    /// Whether a write of `input` requires the password of a user whom `access` asks for none, so that they confirm
+    /// that it's them instead.
+    pub(crate) fn requires_confirmation(
+        &self,
+        operation: Operation,
+        input: &Map<String, Value>,
+        record: Option<&Map<String, Value>>,
+        access: &FieldAccess,
+        open: &HashSet<&'static str>,
+    ) -> bool {
+        let confirmed = access.confirmed();
+        if confirmed.is_empty() {
+            return false;
+        }
+        let fields: Vec<&Field> = self.fields().filter(|field| !field.is_hidden_on(operation)).collect();
+        let mut values = start_values(&fields, operation, input, record, access);
+        values.retain(|name, _| !confirmed.contains(&name.as_str()));
+        let locked = |field: &Field| {
+            !field.is_writable_on(operation) || (access.is_locked(field.name()) && !confirmed.contains(&field.name()))
+        };
+        let Ok(states) = FieldStates::resolve_with_open(&fields, &values, locked, open) else {
+            return true;
+        };
+        fields.iter().any(|field| {
+            confirmed.contains(&field.name())
+                && !states.is_excluded(field.name())
+                && (field.is_required_on(operation) || states.is_required(field.name()))
+        })
+    }
+}
+
+// What the expressions read: the input, over what the operation's page starts with.
+fn start_values(
+    fields: &[&Field],
+    operation: Operation,
+    input: &Map<String, Value>,
+    record: Option<&Map<String, Value>>,
+    access: &FieldAccess,
+) -> Map<String, Value> {
+    let mut values = input.clone();
+    for field in fields {
+        let start = match operation {
+            Operation::Create => access.default_of(field.name()).or(field.default_value()),
+            Operation::Edit | Operation::View => record.and_then(|record| record.get(field.name())),
+        };
+        if let Some(start) = start {
+            values.entry(field.name()).or_insert_with(|| start.clone());
+        }
+    }
+    values
 }

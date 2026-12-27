@@ -22,6 +22,7 @@ use super::json_schema::{ULID, array_of, nullable, schema, string_matching, stri
 use super::state::Reach;
 use super::{Field, FormData, FormSpec, Operation, Written, fields_of_page};
 use crate::Resource;
+use crate::accounts::confirmation;
 use crate::accounts::current_password::CurrentPasswordCheck;
 use crate::form::Wording;
 use crate::form::with_attribute;
@@ -813,6 +814,7 @@ impl FormInput {
             Some(button) => form.press(button, operation, &mut input, record, &access, &wording)?,
             None => HashSet::new(),
         };
+        let confirms = check.is_none() && form.requires_confirmation(operation, &input, record, &access, &open);
         let (states, mut input) =
             form.resolve_with_open(operation, input, record, &access, &imported, &open, &wording)?;
         let rules = form
@@ -839,7 +841,13 @@ impl FormInput {
         asked(form.check_search_results(operation, &input, record).await)?;
         // Each check spends one of the user's guesses, which typing mustn't.
         if check.is_none() {
-            check_current_passwords(form, user, &input).await?;
+            let shown = form.fields().filter(|field| {
+                field.is_current_password() && !field.is_hidden_on(operation) && !states.is_excluded(field.name())
+            });
+            check_current_passwords(shown.collect(), user, &input).await?;
+        }
+        if confirms {
+            confirmation::require_recent::<U>().await?;
         }
         let mut writable: Vec<&str> = form.writable(operation);
         for name in &imported {
@@ -1102,16 +1110,16 @@ impl FormInput {
 }
 
 async fn check_current_passwords<U: Send + Sync + 'static>(
-    form: &FormSpec,
+    fields: Vec<&Field>,
     user: &U,
     input: &Map<String, Value>,
 ) -> laravel::Result<()> {
     let mut errors = InvalidInput::new();
-    for field in form.fields().filter(|field| field.is_current_password()) {
-        let Some(password) = input.get(field.name()).and_then(Value::as_str) else {
-            continue;
-        };
+    for field in fields {
+        let password = input.get(field.name()).and_then(Value::as_str).unwrap_or_default();
         if password.is_empty() {
+            let label = field.field_rules().attribute(&field.label());
+            confirmation::note_blank(field.name(), with_attribute(&word("validation.required").await, &label));
             continue;
         }
         let check = laravel::resolve::<CurrentPasswordCheck<U>>().await?;

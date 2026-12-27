@@ -136,6 +136,7 @@ These methods change the login page and the pages around it:
 |---|---|---|---|---|
 | [Login form](../users/login.md#changing-the-login-form) | `login` | `Login` | `login` | Use a login page of your own. |
 | [No login page](../users/login.md#using-your-applications-login-page) | `without_login` | `WithoutLogin` | `withoutLogin` | Send users to your application's login page. |
+| [No password](../users/login.md#logging-in-without-a-password) | `without_password_login` | `WithoutPasswordLogin` | `withoutPasswordLogin` | Leave out the password form. |
 | [Username](../users/login.md#logging-in-with-a-username) | The user model | `LoginField` | `loginField` | Log in with something else than an email address. |
 | [Failed logins](../users/login.md#limit-failed-logins) | `login_rate_limit` | `LoginRateLimit` | `loginRateLimit` | Limit the attempts. |
 | [Least time](../users/login.md#make-every-attempt-take-as-long) | `timebox` | `Timebox` | `timebox` | Set how long a password login or a request for a reset link takes at least. The default is 500 ms. |

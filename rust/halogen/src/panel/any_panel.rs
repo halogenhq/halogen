@@ -9,6 +9,7 @@ use super::mounted::current_name;
 use super::{AnyPanel, HomeUrl, RowsPlace};
 use crate::accounts::LOGIN_PATH;
 use crate::action::PageActions;
+use crate::boot::short_name;
 use crate::console::PanelSsr;
 use crate::form::{Field, item_form_fields};
 use crate::global_search::SearchText;
@@ -21,6 +22,7 @@ use crate::resource::engine::managers::RelatedResource;
 use crate::resource::engine::writes::EditForm;
 use crate::resource::{Resource, ResourceIdentity};
 use crate::theme::Preset;
+use crate::workplace::Workplace;
 use crate::{PanelUser, i18n, schema, tenancy};
 
 impl<U> AnyPanel<U> {
@@ -167,6 +169,62 @@ impl<U> AnyPanel<U> {
     /// `TypeId::of::<Team>()`.
     pub fn tenant_model(&self) -> Option<TypeId> {
         self.tenancy.model().map(|(model, _)| model)
+    }
+
+    /// Runs `work` in the panel under `tenant`, for code that no request of the panel runs, such as a
+    /// command or a scheduled task: a resource's `scoped_query` and [`tenancy::key`] reach the tenant as a
+    /// request's do, and the jobs that `work` dispatches carry it. Nobody's access is checked.
+    ///
+    /// ```ignore
+    /// let panel = halogen::panel::<User>().await?;
+    /// for store in Store::query().get().await? {
+    ///     panel.in_tenant(&store, async || remind(&store).await).await?;
+    /// }
+    /// ```
+    ///
+    /// [`panel`](crate::panel) gives the first panel of the users `U` outside a request. For another,
+    /// resolve it by its ID, as `laravel::resolve::<Panel<User, Write>>().await?`.
+    ///
+    /// # Errors
+    ///
+    /// Fails in a panel without tenants or with those of another model, as `work` fails, and before it runs
+    /// `work` where the context is under a tenant already: in a request or a job of one, inside another
+    /// `in_tenant`, or beside one that runs at the same time. Everything that shares the context shares the
+    /// tenant, so run one after the other, and wait for each task that `work` spawns.
+    pub async fn in_tenant<T: tenancy::Tenant, R>(
+        &self,
+        tenant: &T,
+        work: impl AsyncFnOnce() -> laravel::Result<R>,
+    ) -> laravel::Result<R>
+    where
+        U: PanelUser,
+    {
+        let Some((model, name)) = self.tenancy.model() else {
+            return Err(laravel::Error::msg(format!(
+                "the panel `{}` has no tenants: name them with `.tenant::<{}>()`",
+                self.id(),
+                short_name::<T>()
+            )));
+        };
+        if model != TypeId::of::<T>() {
+            return Err(laravel::Error::msg(format!(
+                "the panel `{}` has `{name}` tenants, not `{}`",
+                self.id(),
+                short_name::<T>()
+            )));
+        }
+        let tenant = tenancy::Identified::of(tenant, self.tenancy.attribute())?;
+        Workplace::of(self, Some(tenant.clone()))
+            .scope_alone(work())
+            .await
+            .unwrap_or_else(|current| {
+                Err(laravel::Error::msg(format!(
+                    "the context is under the tenant `{}` already, so `in_tenant` can't enter `{}`: run one tenant \
+                     after the other",
+                    current.id(),
+                    tenant.id()
+                )))
+            })
     }
 
     /// Who each of the panel's resources is, its plugins' among them, in the order they registered.

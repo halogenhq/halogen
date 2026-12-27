@@ -151,6 +151,29 @@ it('says that a save the network dropped was not saved, and sends it again', asy
     expect(patch).toHaveBeenCalledTimes(2);
 });
 
+it("leaves the password's form and its link out of the profile on a panel without a password login", async () => {
+    const components = ['Account', 'About you'].map((heading) => ({
+        component: 'Section',
+        heading,
+        children: settings.page.form.components,
+    }));
+    const passwordless = {
+        ...settings,
+        page: { ...settings.page, slug: 'profile', form: { columns: {}, components } },
+        isProfile: true,
+        withoutPasswordLogin: true,
+        accountDeletion: { url: '/admin/profile' },
+    } as unknown as Props;
+    render(<Show {...passwordless} />);
+    const contents = await screen.findByRole('navigation', { name: 'Contents' });
+    expect([...contents.querySelectorAll('a')].map((link) => link.textContent)).toEqual([
+        'Account',
+        'About you',
+        'Delete account',
+    ]);
+    expect(screen.queryByRole('group', { name: 'Update password' })).toBeNull();
+});
+
 it('names no details in a profile that holds AI access alone', async () => {
     const page = {
         ...settings.page,
