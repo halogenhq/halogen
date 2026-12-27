@@ -272,7 +272,7 @@ type Action struct {
 	FooterModal func(ctx context.Context, record any, parent any) (schema.ActionModal, error)
 	// RateLimit is how often one user may run the action, nil for always.
 	RateLimit *RateLimit
-	// Downloads is a record action whose run answers with a file, which a
+	// Downloads is an action whose run answers with a file, which a
 	// one-time link runs once the request has checked the input.
 	Downloads bool
 	// Denied is what the action shows of a denial.

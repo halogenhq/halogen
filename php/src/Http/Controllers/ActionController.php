@@ -6,6 +6,7 @@ namespace Halogen\Http\Controllers;
 
 use Halogen\Accounts\Impersonation;
 use Halogen\Accounts\PasswordConfirmation;
+use Halogen\Action\ActionKind;
 use Halogen\Action\BoundAction;
 use Halogen\Action\BuiltinAction;
 use Halogen\Action\DeleteAction;
@@ -128,7 +129,7 @@ final readonly class ActionController
         }
         $input = $this->form->submitted($this->resource, $bound, $sent);
         if ($isDownload) {
-            return Inertia::location($this->downloads->pend($this->resource, $bound, $found, $this->form->kept($this->resource, $bound, $sent), $version));
+            return Inertia::location($this->downloads->pend($this->resource, $bound->kind, ['action' => $bound->path(), 'values' => $this->form->kept($this->resource, $bound, $sent), 'version' => $version], $found));
         }
 
         $undo = $bound->undoLog();
@@ -147,13 +148,19 @@ final readonly class ActionController
 
             return $this->told($bound->name === 'attach' ? 'relation_managers.attached' : 'relation_managers.associated');
         }
-        $this->throttle->attempt($this->resource, $bound);
+        $isDownload = $bound->own()->isDownload ?? false;
+        if (! $isDownload) {
+            $this->throttle->attempt($this->resource, $bound);
+        }
         if ($bound->own()?->isQueued) {
             $this->queue->start($this->resource, $bound, [], $request->request->all());
 
             return $this->answer->back($this->resource);
         }
         $input = $this->form->submitted($this->resource, $bound, $request->request->all());
+        if ($isDownload) {
+            return Inertia::location($this->downloads->pend($this->resource, $bound->kind, ['action' => $bound->path(), 'values' => $this->form->kept($this->resource, $bound, $request->request->all())]));
+        }
 
         return $this->answer->of($request, $this->resource, $this->runner->onResource($this->resource, $bound, $input));
     }
@@ -208,16 +215,27 @@ final readonly class ActionController
 
     public function download(Request $request, string $record, string $token): Response
     {
-        abort_unless($request->hasValidSignature(absolute: false), 403);
         $found = $this->find($record);
-        $pending = $this->downloads->claim($this->resource, $found, $token);
+        $pending = $this->downloads->claim($request, $this->resource, ActionKind::Record, $token, $found);
         $bound = $this->actions->onRecord($this->resource, $pending['action']);
         abort_unless($bound->own()->isDownload ?? false, 404);
         $this->access->authorizeAction($this->resource, $bound, $found);
         $this->throttle->attempt($this->resource, $bound, $found);
-        $result = $this->runner->onRecord($this->resource, $bound, $found, $this->form->withoutPassword($this->resource, $bound, $pending['values']), $pending['version']);
+        $result = $this->runner->onRecord($this->resource, $bound, $found, $this->form->withoutPassword($this->resource, $bound, $pending['values']), $pending['version'] ?? null);
 
-        return $result->download ?? throw new LogicException("[{$bound->name}] answered without a file: return ActionResult::download().");
+        return $this->answer->file($request, $this->resource, $bound, $result, $found);
+    }
+
+    public function resourceDownload(Request $request, string $token): Response
+    {
+        $pending = $this->downloads->claim($request, $this->resource, ActionKind::Resource, $token);
+        $bound = $this->actions->onResource($this->resource, $pending['action']);
+        abort_unless($bound->own()->isDownload ?? false, 404);
+        $this->access->authorizeAction($this->resource, $bound, null);
+        $this->throttle->attempt($this->resource, $bound);
+        $result = $this->runner->onResource($this->resource, $bound, $this->form->withoutPassword($this->resource, $bound, $pending['values']));
+
+        return $this->answer->file($request, $this->resource, $bound, $result);
     }
 
     /** A built-in action on a related record. Edit and View open modals, which ask for the record themselves. */

@@ -116,8 +116,8 @@ it('answers nothing of a record under another parent', function () {
     $lesson = lesson($rust);
 
     $record = array_filter(statusesUnder($go), fn (string $name): bool => in_array($name, ['show', 'edit', 'update', 'record-view', 'action-modal', 'action-download'], true) || str_starts_with($name, 'record-action'), ARRAY_FILTER_USE_KEY);
-    // A save goes back to what the user typed with a toast, and a download's URL is signed for its own record.
-    expect(array_diff($record, [404]))->toBe(['update' => 303, 'action-download' => 403])->and($record)->toHaveCount(9);
+    // A save goes back to what the user typed with a toast.
+    expect(array_diff($record, [404]))->toBe(['update' => 303])->and($record)->toHaveCount(9);
     handOut($go, '&record=intro')->assertNotFound();
     teach("courses/{$go->id}/lessons/bulk-actions/delete", ['keys' => ['intro'], 'input' => []]);
     expect(toasted())->toMatchArray(['status' => 'danger']);

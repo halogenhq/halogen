@@ -24,4 +24,9 @@ final readonly class BulkRun
         public string $batch,
         public ?UndoLog $undo = null,
     ) {}
+
+    public function isDownload(): bool
+    {
+        return $this->action->own()->isDownload ?? false;
+    }
 }

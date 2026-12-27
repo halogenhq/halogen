@@ -236,7 +236,7 @@ it('shows a page of the host\'s, whose handlers its ability keeps too', function
     actingAs(user('admin'));
     $page = get('/studio/calendar?month=2027-01')->assertOk();
     propsOf($page, 'HostPageProps');
-    $page->assertInertia(fn (AssertableInertia $page): AssertableInertia => $page->component('Calendar')->where('title', 'Calendar')->where('props.month', '2027-01')->where('maxContentWidth', 'full')->has('headerActions', 1)->etc());
+    $page->assertInertia(fn (AssertableInertia $page): AssertableInertia => $page->component('Calendar')->where('title', 'Calendar')->where('props.month', '2027-01')->where('maxContentWidth', 'full')->has('headerActions', 2)->etc());
     postJson('/studio/calendar/move-event', ['day' => '2027-01-03'])->assertOk()->assertExactJson(['moved' => '2027-01-03']);
     postJson('/studio/calendar/move-event', [])->assertUnprocessable();
     expect(CalendarPage::url(['month' => '2027-02']))->toBe('http://localhost/studio/calendar?month=2027-02')
@@ -246,4 +246,11 @@ it('shows a page of the host\'s, whose handlers its ability keeps too', function
     actingAs(user('writer', 'writer@example.com'));
     get('/studio/calendar')->assertForbidden();
     postJson('/studio/calendar/move-event', ['day' => '2027-01-03'])->assertForbidden();
+});
+
+it("answers a page action's download at its link, or goes back with the toast", function () {
+    actingAs(user('admin'));
+    $link = (string) from('/studio/calendar')->post('/studio/calendar/actions/cache-report', ['store' => 'pages'], ['X-Inertia' => 'true'])->assertStatus(409)->headers->get('X-Inertia-Location');
+    from('/studio/calendar')->get($link)->assertRedirect('/studio/calendar')->assertInertiaFlash('toasts.0.title', 'Purged pages');
+    get($link)->assertNotFound();
 });

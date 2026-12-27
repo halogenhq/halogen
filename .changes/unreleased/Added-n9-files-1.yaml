@@ -1,0 +1,3 @@
+kind: Added
+body: 'An action on a selection, and an action in the header of a list, a page or a dashboard, may answer with a file, as an action on a record does. `downloads` turns it on.'
+time: 2026-12-27T16:10:00.000000+07:00

@@ -130,10 +130,13 @@ final readonly class ActionProblems
         if ($action->definition instanceof BuiltinAction) {
             $this->builtin($resource, $at, $action->definition);
         } elseif ($resource instanceof ManagedResource && $action->own()?->isDownload) {
-            $this->check->problems[] = "{$at} downloads a file, which a relation manager's rows can't. Place it on the related resource's own pages.";
+            $this->check->problems[] = "{$at} downloads a file, which an action of a relation manager can't. Place it on the related resource's own pages.";
         }
         array_push($this->check->problems, ...array_map(fn (string $problem): string => "{$at} {$problem}", $action->problems()));
         $own = $action->own();
+        if ($own?->isDownload && $resource instanceof PageResource && $resource->page instanceof PanelActionsPage) {
+            $this->check->problems[] = "{$at} downloads a file, which an action of a menu can't.";
+        }
         if ($own !== null && $own->isQueued) {
             $this->check->queued[$at] = $own->timeout ?? ActionQueue::TIMEOUT;
             if ($resource instanceof PageResource && $resource->page instanceof PanelActionsPage) {

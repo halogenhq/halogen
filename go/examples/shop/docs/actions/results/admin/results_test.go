@@ -3,6 +3,7 @@ package admin
 import (
 	"context"
 	"net/http"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -43,12 +44,13 @@ func TestTheResultsReachTheUser(t *testing.T) {
 		action.NewRecordAction(CancelOrder{Customers: customers}),
 		action.NewRecordAction(DownloadPackingSlip{}),
 		action.NewRecordAction(shipWithCarrier{}),
-	).AI(func(*models.Order) *ai.Access { return ai.NewReadAccess() })
+	).ToolbarActions(action.NewBulkCollectionAction(DownloadPickingList{})).AI(func(*models.Order) *ai.Access { return ai.NewReadAccess() })
+	products := shop.Products().IndexHeaderActions(action.NewResourceAction(DownloadStockList{}))
 	client := tests.New(t, laraveltest.OptionFunc(func(_ testing.TB, options *laravel.Options) {
 		panel := shop.ForProducts(halogen.NewPanel("admin", policies.ViewPanel)).
 			Renderer(react.New()).
 			DatabaseNotifications(shop.Notifications).
-			Resources(orders, customers, shop.OrderItems(), shop.Products(), shop.Categories(), shop.Tags())
+			Resources(orders, customers, shop.OrderItems(), products, shop.Categories(), shop.Tags())
 		options.Packages = []laravel.Package{panel}
 	}))
 	staff := client.Create(factories.User.State(factories.Staff))
@@ -74,6 +76,29 @@ func TestTheResultsReachTheUser(t *testing.T) {
 		t.Fatalf("the packing slip is %q", rows)
 	}
 	browser.Get(link).AssertNotFound()
+
+	link = halogentest.CallBulkAction(browser.WithoutRedirects(), "/admin/orders", "download-picking-list", []any{order.Number}, nil).
+		AssertStatus(http.StatusFound).
+		Header.Get("Location")
+	browser.WithoutRedirects().Get(link).AssertRedirect("/admin/orders")
+
+	item := client.Create(factories.OrderItem, func(i *models.OrderItem) { i.OrderID = order.ID })
+	product := client.Find[models.Product](item.ProductID)
+	link = halogentest.CallBulkAction(browser.WithoutRedirects(), "/admin/orders", "download-picking-list", []any{order.Number}, nil).
+		AssertStatus(http.StatusFound).
+		Header.Get("Location")
+	rows = halogentest.ReadCSV(t, []byte(browser.Get(link).AssertOK().AssertDownload("picking-list.csv").Body))
+	if len(rows) != 2 || rows[1][0] != order.Number || rows[1][1] != product.SKU {
+		t.Fatalf("the picking list is %q", rows)
+	}
+
+	link = halogentest.CallAction(browser.From("/admin/products").WithoutRedirects(), "/admin/products", "download-stock-list", nil).
+		AssertStatus(http.StatusFound).
+		Header.Get("Location")
+	rows = halogentest.ReadCSV(t, []byte(browser.Get(link).AssertOK().AssertDownload("stock-list.csv").Body))
+	if !slices.ContainsFunc(rows, func(row []string) bool { return row[0] == product.SKU }) {
+		t.Fatalf("the stock list is %q", rows)
+	}
 
 	partial := halogentest.Toasts(t, halogentest.CallAction(browser, record, "ship-with-carrier", nil))
 	if len(partial) != 1 || partial[0].Title != "Done in part" {

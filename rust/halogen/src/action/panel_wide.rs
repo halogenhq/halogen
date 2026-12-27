@@ -326,6 +326,11 @@ fn defined<A: 'static, U: Send + Sync + 'static>(name: &str, definition: ActionS
         "the action `{name}` that `Panel::resources_with` adds can't read its badge per request with \
          `count_badge_with`: only a resource's or a page's own action on no record does",
     );
+    assert!(
+        !definition.downloads,
+        "the action `{name}` that `Panel::resources_with` adds can't download a file: only a resource's or a page's own \
+         action does",
+    );
     let action = RecordLessAction::defined(name, type_name::<A>(), definition);
     assert_no_uploads(name, action.form(), "the actions that `Panel::resources_with` adds");
     action

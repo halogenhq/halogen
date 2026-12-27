@@ -28,6 +28,7 @@ use Docs\Modals;
 use Docs\Policies;
 use Docs\Results;
 use Docs\Users;
+use Halogen\Action\ActionResult;
 use Halogen\Action\BoundActions;
 use Halogen\Action\Fail;
 use Halogen\Action\HasDefinition;
@@ -43,6 +44,7 @@ use Halogen\PanelPage;
 use Halogen\Resource;
 use Halogen\Schema\Status;
 use Halogen\Table\Table;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Gate;
@@ -165,6 +167,8 @@ it('declares what a resource can place', function (string $action) {
     Actions\BookPickup::class,
     Actions\Denied\Restock::class,
     Actions\DownloadPackingSlip::class,
+    Actions\DownloadPickingList::class,
+    Actions\DownloadStockList::class,
     Actions\ResendConfirmation::class,
     Actions\Shared\CancelOrder::class,
     Actions\ShipOrder::class,
@@ -274,6 +278,22 @@ it('writes the packing slip of an order', function () {
     $download?->sendContent();
 
     expect((string) ob_get_clean())->toContain("Order,{$order->number}")->toContain('Quantity,SKU');
+});
+
+it('writes one picking list of the selected orders, and the stock list of every product', function () {
+    $order = Order::query()->has('items')->firstOrFail();
+    $sent = function (ActionResult $result): string {
+        ob_start();
+        $result->download?->sendContent();
+
+        return (string) ob_get_clean();
+    };
+
+    expect($sent((new Actions\DownloadPickingList)->handle(Order::query()->whereKey($order->getKey())->get())))
+        ->toStartWith('Order,SKU,Quantity')->toContain("\n{$order->number},")
+        ->and((new Actions\DownloadPickingList)->handle(new Collection)->download)->toBeNull()
+        ->and($sent((new Actions\DownloadStockList)->handle()))->toStartWith('SKU,Stock')
+        ->toContain((string) Product::query()->firstOrFail()->sku);
 });
 
 it('cancels the stale orders and archives what sold out', function () {

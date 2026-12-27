@@ -427,6 +427,12 @@ func (c *customPage) routes(p *panel, route *routing.Router) {
 		precognitive(route).Post("/actions/{action}", run).Name("actions")
 		reading(route).Post("/actions/{action}/form-state", modalState(run)).Name("actions.form-state")
 		reading(route).Get("/actions/{action}/fields/{field}/options", modalOptions(run)).Name("actions.fields.options")
+		route.Get("/actions/downloads/{token}", func(r *web.Request) *web.Response {
+			if err := c.authorize(r); err != nil {
+				return web.Fail(err)
+			}
+			return headerDownload(p, r, c.bound, c.slug)
+		}).Name("actions.downloads")
 		if len(c.handlers) > 0 {
 			route.Post("/{handler}", func(r *web.Request) *web.Response { return c.handle(p, r) }).Name("handlers")
 		}
@@ -521,6 +527,13 @@ func runHeaderAction(p *panel, r *web.Request, bound []bind.ActionItem, slug str
 	}
 
 	return (&resourcePages{panel: p}).answerAlone(r, action, onPage(slug, action, r.PathValue("action")))
+}
+
+// headerDownload answers the link of a download that the header of the page at slug holds.
+func headerDownload(p *panel, r *web.Request, bound []bind.ActionItem, slug string) *web.Response {
+	find := func(name string) (*bind.Action, bool) { return findAction(bound, name) }
+
+	return (&resourcePages{panel: p}).downloadAlone(r, find, func(action *bind.Action, sent string) runPlace { return onPage(slug, action, sent) })
 }
 
 func (c *customPage) handle(p *panel, r *web.Request) *web.Response {
