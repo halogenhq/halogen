@@ -11,6 +11,7 @@ use Halogen\Form\BuilderBlock;
 use Halogen\Form\DateTimePicker;
 use Halogen\Form\FileUpload;
 use Halogen\Form\Form;
+use Halogen\Form\KeyValue;
 use Halogen\Form\Repeater;
 use Halogen\Form\Select;
 use Halogen\Form\TableColumn;
@@ -40,8 +41,6 @@ final class Lists
                     DateTimePicker::make($post->embargo_on)->minDate(Date::create(2024))->minDate(Date::create(2025))
                         ->maxDate(Date::create(2028))->maxDate(Date::create(2027, 6, 30)),
                     TagsInput::make($post->tags)->default('ops')->default('rust')->suggestions('rust')->suggestions('ops'),
-                    Repeater::make($post->credits, Credit::class, fn (Columns $credit): array => [TextInput::make($credit->name)->required()])
-                        ->withoutReordering()->reorderableWithButtons(),
                 ]),
             ],
             'list-items' => [
@@ -70,15 +69,22 @@ final class Lists
                 ]),
                 Form::make([
                     Repeater::make($post->credits, Credit::class, fn (Columns $credit): array => [TextInput::make($credit->name), TextInput::make($credit->role)])
-                        ->itemLabel(fn (Columns $credit) => $credit->name)->itemNumbers()->reorderableWithButtons()->requiresDeleteConfirmation()->grid(2)
+                        ->itemLabel(fn (Columns $credit) => $credit->name)->itemNumbers()->requiresDeleteConfirmation()->grid(2)
                         ->extraItemActions(fn (Columns $credit): array => [ClientAction::copy('Copy name', $credit->name)]),
                 ]),
                 Form::make([self::names($post)->itemLabel(fn (Columns $credit) => $credit->name)->addBetween()->simple()]),
                 Form::make([self::names($post)->minItems(1)->defaultItems(2)]),
-                Form::make([Builder::make($post->blocks)->blocks([$quote])->addBetween()->reorderableWithButtons()->requiresDeleteConfirmation()]),
+                Form::make([Builder::make($post->blocks)->blocks([$quote])->addBetween()->requiresDeleteConfirmation()]),
                 Form::make([
-                    FileUpload::make($post->gallery)->reorderableWithButtons(),
-                    TagsInput::make($post->tags)->reorderableWithButtons(),
+                    FileUpload::make($post->gallery)->reorderable(),
+                    TagsInput::make($post->tags)->reorderable(),
+                ]),
+                Form::make([
+                    self::names($post)->itemLabel(fn (Columns $credit) => $credit->name)->withoutReorderingButtons(),
+                    Builder::make($post->blocks)->blocks([$quote])->withoutReorderingButtons(),
+                    KeyValue::make($post->links)->reorderable()->withoutReorderingButtons(),
+                    FileUpload::make($post->gallery)->reorderable()->withoutReorderingButtons(),
+                    TagsInput::make($post->tags)->reorderable()->withoutReorderingButtons(),
                 ]),
             ],
             'repeater' => [

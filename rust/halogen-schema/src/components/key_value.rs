@@ -24,9 +24,9 @@ pub struct KeyValue {
     /// pairs rather than an object.
     #[serde(default, skip_serializing_if = "is_false")]
     pub reorderable: bool,
-    /// Whether each row of reorderable pairs also has buttons that move it up and down.
+    /// Whether the handle alone moves a row, without the buttons that move it up and down.
     #[serde(default, skip_serializing_if = "is_false")]
-    pub reorderable_with_buttons: bool,
+    pub without_reordering_buttons: bool,
     /// Prevents adding to the list.
     #[serde(default, skip_serializing_if = "is_false")]
     pub without_adding: bool,
@@ -67,7 +67,7 @@ mod tests {
             "valueLabel",
             "keyPlaceholder",
             "reorderable",
-            "reorderableWithButtons",
+            "withoutReorderingButtons",
             "withoutAdding",
             "withoutDeleting",
             "withoutEditingKeys",
@@ -82,11 +82,11 @@ mod tests {
         let links = round_trip(BuiltinComponent::KeyValue(KeyValue {
             field: field("links"),
             reorderable: true,
-            reorderable_with_buttons: true,
+            without_reordering_buttons: true,
             ..KeyValue::default()
         }));
         assert_eq!(links["reorderable"], json!(true));
-        assert_eq!(links["reorderableWithButtons"], json!(true));
+        assert_eq!(links["withoutReorderingButtons"], json!(true));
     }
 
     #[test]

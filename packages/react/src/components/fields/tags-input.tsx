@@ -117,7 +117,7 @@ export function TagsInputField(props: Props) {
                         nameOf={(tag) => tag}
                         removeLabel={editable ? (label) => t('forms.fields.tags.remove', { label }) : undefined}
                         onReorder={editable && component.reorderable ? onChange : undefined}
-                        buttons={!!component.reorderableWithButtons}
+                        buttons={!component.withoutReorderingButtons}
                         className={component.color ? colorClass(component.color, 'subtle') : undefined}
                     >
                         {(tag) => (

@@ -22,7 +22,6 @@
     import { untrack } from 'svelte';
     import { SortableInstructions, SortableItem, SortableList } from '@/components/fields/sortable';
     import { Button } from '@/components/patterns/button';
-    import { cn } from '@/lib/cn';
     import { useTranslator } from '@/lib/i18n';
     import { useItemFocus } from '@/lib/use-item-focus.svelte';
     import { useOfferBack } from '@/lib/use-offer-back.svelte';
@@ -40,7 +39,7 @@
     const ordered = $derived(!!component.reorderable);
     const locked = $derived(disabled || !!component.readOnly);
     const sortable = $derived(ordered && !locked);
-    const buttons = $derived(sortable && !!component.reorderableWithButtons);
+    const buttons = $derived(sortable && !component.withoutReorderingButtons);
 
     const toValue = (rows: Row[]) =>
         keyValueOf(
@@ -82,12 +81,6 @@
         offerBack(index, row, name);
     }
 
-    function move(index: number, to: number) {
-        const next = [...rows];
-        next.splice(to, 0, ...next.splice(index, 1));
-        write(next);
-    }
-
     const nameOf = (row: Row, index: number) =>
         isBlankText(row.key) ? t('forms.fields.key_value.row', { position: index + 1 }) : row.key;
 </script>
@@ -107,14 +100,12 @@
             keyLocked={!!component.readOnly || (!!component.withoutEditingKeys && !!row.stored)}
             deletable={!locked && !component.withoutDeleting}
             {buttons}
-            isLast={index === rows.length - 1}
             {handle}
             {ariaDescribedBy}
             invalid={!!error}
             {disabled}
             onEdit={(part, text) => write(rows.map((other, at) => (at === index ? { ...other, [part]: text } : other)))}
             {onBlur}
-            onMove={(by) => move(index, index + by)}
             onRemove={() => remove(index)}
         />
     {/if}
@@ -131,10 +122,7 @@
     {#if rows.length > 0 && sortable}
         <SortableList
             keys={ids}
-            class={cn(
-                'grid grid-cols-[auto_1fr_1fr_auto] gap-2',
-                buttons && '@max-md:grid-cols-[auto_minmax(0,1fr)_minmax(0,1fr)]',
-            )}
+            class="grid grid-cols-[auto_1fr_1fr_auto] gap-2"
             onReorder={(keys) => write(keys.map((key) => rows[ids.indexOf(key)]))}
         >
             {#snippet children(order)}

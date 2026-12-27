@@ -243,7 +243,7 @@ If a hook has a `propsKey`, give it the props under that key. For `contentBefore
 
 ## Accessibility [#accessibility]
 
-The panel aims for WCAG 2.2 at level AA. Many people use it all day, some with a keyboard or a screen reader, so treat this as a part of every component.
+The panel aims for WCAG 2.2 at level AA, with one exception that you should know about: the [edge of a field](#boundaries) has less contrast than the guidelines ask for. Don't claim that a panel meets level AA in full without changing it. Many people use it all day, some with a keyboard or a screen reader, so treat this as a part of every component.
 
 ### Names and descriptions
 
@@ -257,7 +257,7 @@ Never use color alone to say something. Put a text beside it.
 
 Draw the edge of an unchecked checkbox, radio or switch in `--control`, which has a contrast of 3:1 or more with the surface around it. Nothing else shows where such a control is.
 
-A field may have a softer edge, because its label and its text show where it is. The panel draws it in `--input`.
+The edge of a field is softer. The panel draws it in `--input`, which has a contrast of 1.8:1 with a card in light mode and 2.3:1 in dark mode. That is below the 3:1 of [success criterion 1.4.11](https://www.w3.org/WAI/WCAG22/Understanding/non-text-contrast.html). A theme may [make it stronger](../customization/design-tokens.md#strengthening-the-edge-of-a-field).
 
 If the user asks their system for more contrast, every edge must reach 3:1. The tokens do this for you.
 
@@ -271,7 +271,7 @@ If the user asks their system for more contrast, every edge must reach 3:1. The 
 
 ### Keyboard and pointer
 
-A user must be able to work menus, tabs, selects and the order of rows from the keyboard. If something can be dragged, offer another way to move it. Never move the cursor while a user is typing.
+A user must be able to work menus, tabs, selects and the order of rows from the keyboard. If something can be dragged, offer another way to move it with single clicks or taps: a list field has buttons beside each handle, and a row of a table has **Move up** and **Move down** in its menu. Never move the cursor while a user is typing.
 
 The panel has [shortcuts](../panels/command-palette.md#keyboard-shortcuts) that work in every renderer.
 

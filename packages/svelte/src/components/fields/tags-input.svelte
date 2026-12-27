@@ -134,7 +134,7 @@
             nameOf={(tag) => tag}
             removeLabel={editable ? (label) => t('forms.fields.tags.remove', { label }) : undefined}
             reorderable={editable && !!component.reorderable}
-            buttons={!!component.reorderableWithButtons}
+            buttons={!component.withoutReorderingButtons}
             class={component.color ? colorClass(component.color, 'subtle') : undefined}
             onReorder={onChange}
         >

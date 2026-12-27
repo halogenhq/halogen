@@ -38,7 +38,7 @@ abstract class ListField extends Field
 
     protected bool $allowsReordering = true;
 
-    private bool $hasReorderingButtons = false;
+    private bool $hasReorderingButtons = true;
 
     private bool $confirmsDeleting = false;
 
@@ -141,10 +141,10 @@ abstract class ListField extends Field
         return $this;
     }
 
-    /** Moves an item with buttons too, as well as by its handle. */
-    public function reorderableWithButtons(): static
+    /** Leaves out the buttons beside an item's handle that move it up and down. */
+    public function withoutReorderingButtons(): static
     {
-        $this->allowsReordering = $this->hasReorderingButtons = true;
+        $this->hasReorderingButtons = false;
 
         return $this;
     }
@@ -316,7 +316,7 @@ abstract class ListField extends Field
         return true;
     }
 
-    /** @return array{addActionLabel: string|Absent, addBetween: true|Absent, cloneable: true|Absent, collapsed: true|Absent, collapsible: true|Absent, maxItems: int|Absent, minItems: int|Absent, reorderableWithButtons: true|Absent, requiresDeleteConfirmation: true|Absent, withoutAdding: true|Absent, withoutDeleting: true|Absent, withoutReordering: true|Absent} */
+    /** @return array{addActionLabel: string|Absent, addBetween: true|Absent, cloneable: true|Absent, collapsed: true|Absent, collapsible: true|Absent, maxItems: int|Absent, minItems: int|Absent, requiresDeleteConfirmation: true|Absent, withoutAdding: true|Absent, withoutDeleting: true|Absent, withoutReordering: true|Absent, withoutReorderingButtons: true|Absent} */
     protected function listSchema(): array
     {
         $flag = fn (bool $isSet): true|Absent => $isSet ?: Absent::Property;
@@ -329,11 +329,11 @@ abstract class ListField extends Field
             'collapsible' => $flag($this->isCollapsible),
             'maxItems' => $this->maxItems ?? Absent::Property,
             'minItems' => $this->minItems ?? Absent::Property,
-            'reorderableWithButtons' => $flag($this->hasReorderingButtons),
             'requiresDeleteConfirmation' => $flag($this->confirmsDeleting),
             'withoutAdding' => $flag(! $this->allowsAdding),
             'withoutDeleting' => $flag(! $this->allowsDeleting),
             'withoutReordering' => $flag(! $this->allowsReordering),
+            'withoutReorderingButtons' => $flag(! $this->hasReorderingButtons),
         ];
     }
 

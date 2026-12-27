@@ -4,7 +4,14 @@ import { describe, expect, it, vi } from 'vitest';
 import en from '../lang/en.json';
 import { wordsOf } from '../test/words';
 import { recordTree } from './tree-rows';
-import { drawnRows, treeRowsOf, treeSortable, treeSortableMessage, type TreeMoveDetails } from './tree-sortable';
+import {
+    drawnRows,
+    treePlaceOf,
+    treeRowsOf,
+    treeSortable,
+    treeSortableMessage,
+    type TreeMoveDetails,
+} from './tree-sortable';
 
 const value = treeRowsOf(recordTree(['news', 'releases', 'tutorials'], { releases: 'news' }));
 const markup = `<root>
@@ -43,6 +50,21 @@ describe('treeSortable', () => {
         }
     });
 
+    it.each([
+        ['in', [{ key: 'tutorials', parent: 'news', index: 1 }]],
+        ['out', []],
+    ])('moves a row %s on a press alone, where one may go', (to, moves) => {
+        const onValueChange = vi.fn();
+        const buttons = markup.replace('<item value="tutorials">', `$&<move item="tutorials" to="${to}">Move</move>`);
+        const view = mount(treeSortable, { value, onValueChange }, buttons);
+        try {
+            view.part('move')!.click();
+            expect(sent(onValueChange)).toEqual(moves);
+        } finally {
+            view.unmount();
+        }
+    });
+
     it('puts back a move that its owner cancels', async () => {
         const onValueChange = vi.fn((_: unknown, details: TreeMoveDetails) => details.cancel());
         const view = mount(treeSortable, { value, onValueChange }, markup);
@@ -74,4 +96,45 @@ it('draws no row of a closed branch but the one that moves', () => {
     const closed = new Set(['news']);
     expect(drawnRows(value, closed, []).map((row) => row.key)).toEqual(['news', 'tutorials']);
     expect(drawnRows(value, closed, ['releases']).map((row) => row.key)).toEqual(['news', 'releases', 'tutorials']);
+});
+
+describe('treePlaceOf', () => {
+    // news > (releases > rust, tips), tutorials, opinion
+    const rows = [
+        { key: 'news', depth: 0 },
+        { key: 'releases', depth: 1 },
+        { key: 'rust', depth: 2 },
+        { key: 'tips', depth: 1 },
+        { key: 'tutorials', depth: 0 },
+        { key: 'opinion', depth: 0 },
+    ];
+
+    it.each([
+        ['tutorials', 'up', { before: 'news', depth: 0 }],
+        ['news', 'down', { before: 'opinion', depth: 0 }],
+        ['tutorials', 'down', { before: null, depth: 0 }],
+        ['releases', 'down', { before: 'tutorials', depth: 1 }],
+        ['tutorials', 'in', { before: 'opinion', depth: 1, around: 'news' }],
+        ['tips', 'in', { before: 'tutorials', depth: 2, around: 'releases' }],
+        ['releases', 'out', { before: 'tutorials', depth: 0, around: 'news' }],
+        ['rust', 'out', { before: 'tips', depth: 1, around: 'releases' }],
+    ] as const)('takes %s %s past what is beside it', (key, to, place) => {
+        expect(treePlaceOf(rows, key, to)).toEqual(place);
+    });
+
+    it.each([
+        ['news', 'up'],
+        ['opinion', 'down'],
+        ['tips', 'down'],
+        ['releases', 'in'],
+        ['news', 'out'],
+        ['gone', 'up'],
+    ] as const)('has no place for %s %s', (key, to) => {
+        expect(treePlaceOf(rows, key, to)).toBeUndefined();
+    });
+
+    it('goes no deeper than the most levels, with what is under the row', () => {
+        expect(treePlaceOf(rows, 'opinion', 'in', 1)).toMatchObject({ around: 'tutorials' });
+        expect(treePlaceOf([{ key: 'top', depth: 0 }, ...rows], 'news', 'in', 2)).toBeUndefined();
+    });
 });

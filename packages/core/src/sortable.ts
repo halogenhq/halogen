@@ -34,6 +34,9 @@ export type SortableOptions = {
 // `label` is what screen readers call the item at each step, or its text by default.
 type HandleProps = { value: string; label?: string };
 
+// `by` is how many places a press moves the item, back below zero.
+type MoveProps = { id?: string; item: string; by: number };
+
 type SortableState = { value: string[]; moving: ReorderDraft | null };
 
 // The handle stops the keys it handles from reaching the controls around it, such as a combobox's chips. A renderer
@@ -111,9 +114,30 @@ export const sortable = definePrimitive({
                 },
             },
         }),
+        // Moves its item by a press alone, on a button or a menu's item.
+        move: slot<MoveProps, { disabled: boolean }>({
+            focus: { none: "The button or the menu's item that draws it takes the focus." },
+            props: { id: 'id', item: 'string', by: 'number' },
+            state: (state, { api, props: { item, by } }) => ({
+                disabled: !hasPlace(api.reorder.order(state), item, by),
+            }),
+            press: ({ api: { reorder }, props: { item, by }, store }) => {
+                const order = reorder.order(store.get());
+                if (!hasPlace(order, item, by) || !reorder.grab(item)) return;
+                // As the keyboard does, so the list shows the move before its owner answers.
+                reorder.moveTo(order.indexOf(item) + by);
+                reorder.drop();
+            },
+        }),
     }),
     agent: { actions: [] },
 });
+
+// Whether the order has a place that far from the item's.
+function hasPlace(order: string[], key: string, by: number) {
+    const index = order.indexOf(key);
+    return index >= 0 && order[index + by] !== undefined;
+}
 
 const MESSAGES: Record<ReorderMessage['type'], MessageKey> = {
     grab: 'forms.fields.sortable.grab',

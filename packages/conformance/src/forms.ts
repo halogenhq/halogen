@@ -433,7 +433,6 @@ export function runForms({ mount }: FormsOptions): void {
                 columns: {},
                 minItems: 2,
                 itemLabel: 'name',
-                reorderableWithButtons: true,
                 cloneable: true,
                 children: [text('name', 'Name', { live: {} }), text('role', 'Role'), text('bio', 'Bio')],
             };
