@@ -24,6 +24,7 @@ type CustomField struct {
 
 	component       string
 	hostProps       any
+	hostPropsFunc   func(ctx context.Context) (any, error)
 	related         bind.RelatedValue
 	search          RelatedSearcher
 	relatedProblems func() []string
@@ -97,7 +98,34 @@ func (c *CustomField) Props(props any) *CustomField {
 	return c
 }
 
+// PropsFunc gives the component the props that props returns for each
+// request, in place of those of Props, such as what the user may do in it.
+// It runs on the server with the context of whoever opens the form, which
+// auth.User reads the user from:
+//
+//	form.NewCustomField(&v.Location, "MapPicker").
+//		PropsFunc(func(ctx context.Context) (any, error) {
+//			return MapPickerProps{Zoom: 13, Movable: auth.User[models.User](ctx).IsEditor()}, nil
+//		})
+//
+// The browser receives them, so check again what the user may do where the
+// server does it.
+func (c *CustomField) PropsFunc(props func(ctx context.Context) (any, error)) *CustomField {
+	c.hostPropsFunc = props
+
+	return c
+}
+
 func (c *CustomField) requestOwnProps() func(ctx context.Context) (map[string]any, error) {
+	if c.hostPropsFunc != nil {
+		return hostProps(func(ctx context.Context) (jsontext.Value, error) {
+			props, err := c.hostPropsFunc(ctx)
+			if err != nil {
+				return nil, err
+			}
+			return messages.PropsIn(ctx, props)
+		})
+	}
 	_, props, err := messages.Props(c.hostProps)
 	if err != nil {
 		return nil

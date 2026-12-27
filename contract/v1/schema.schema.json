@@ -3719,6 +3719,10 @@
                     },
                     "type": "array"
                 },
+                "layout": {
+                    "$ref": "#/$defs/DashboardLayout",
+                    "description": "How the user arranges the widgets, in a panel that keeps dashboard layouts, unless the dashboard\nopts out or nobody is logged in."
+                },
                 "persistFilters": {
                     "description": "Whether the browser remembers the filters that the user applied last, which a visit without\nfilters in its query string returns to.",
                     "type": "boolean"
@@ -3736,7 +3740,7 @@
                     "description": "The schema version, always `VERSION`."
                 },
                 "widgets": {
-                    "description": "The widgets, in order.",
+                    "description": "The widgets, in order. With a `layout`, those that the user shows, in the user's order and widths.",
                     "items": {
                         "$ref": "#/$defs/Widget"
                     },
@@ -3749,6 +3753,77 @@
                 "url",
                 "columns",
                 "widgets"
+            ],
+            "type": "object",
+            "additionalProperties": false
+        },
+        "DashboardLayout": {
+            "description": "How a user arranges a dashboard: the widgets that they may add to it, and where a change goes.",
+            "properties": {
+                "hidden": {
+                    "description": "The widgets that the dashboard offers and doesn't show, in their declared order.",
+                    "items": {
+                        "$ref": "#/$defs/Widget"
+                    },
+                    "type": "array"
+                },
+                "isCustomized": {
+                    "description": "Whether the user has a layout of their own, which `DELETE {url}` drops.",
+                    "type": "boolean"
+                },
+                "url": {
+                    "description": "The URL that takes a `DashboardLayoutWrite` by `PUT`, and `DELETE` to go back to the declared\nlayout. Both answer with a redirect to the page that sent them.",
+                    "type": "string"
+                }
+            },
+            "required": [
+                "url",
+                "hidden"
+            ],
+            "type": "object",
+            "additionalProperties": false
+        },
+        "DashboardLayoutWidget": {
+            "description": "A widget that a dashboard layout shows.",
+            "properties": {
+                "columnSpan": {
+                    "$ref": "#/$defs/ColumnSpan",
+                    "description": "The width that the user chose, or none to keep the one that the widget has."
+                },
+                "name": {
+                    "description": "The widget's `name`.",
+                    "type": "string"
+                }
+            },
+            "required": [
+                "name"
+            ],
+            "type": "object",
+            "additionalProperties": false
+        },
+        "DashboardLayoutWrite": {
+            "description": "The JSON body that arranges a dashboard for its user. A name that the dashboard doesn't have, or\nthat the user may not see, is left out without a word. A name in it twice is refused.",
+            "properties": {
+                "hidden": {
+                    "description": "The names of the widgets that it doesn't show.",
+                    "items": {
+                        "type": "string"
+                    },
+                    "maxItems": 200,
+                    "type": "array"
+                },
+                "widgets": {
+                    "description": "The widgets that it shows, in their order.",
+                    "items": {
+                        "$ref": "#/$defs/DashboardLayoutWidget"
+                    },
+                    "maxItems": 200,
+                    "type": "array"
+                }
+            },
+            "required": [
+                "widgets",
+                "hidden"
             ],
             "type": "object",
             "additionalProperties": false

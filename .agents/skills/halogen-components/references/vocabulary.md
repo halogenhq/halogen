@@ -62,6 +62,7 @@ Retire `edition`. A Rust reader takes it for the `edition` of `Cargo.toml`, and 
 | filter | A table control that narrows the matching records | condition |
 | tab | A preset restriction of the table's records, with its badge | view, filter |
 | saved view | A list query and column layout a user keeps under a name | preset, tab |
+| dashboard layout | The order, the widths and the choice of a dashboard's widgets that one user keeps. Always both words, since a layout alone is the panel's or a form's | arrangement, customization, layout |
 | layout | How a list draws its records: rows, cards, a board or a calendar | view, mode, display |
 | board | A layout with a column of cards for each value of an enum or each related record | kanban, pipeline |
 | tree | A table whose rows stand under their parents, records of the same list | hierarchy, nested set, outline |
@@ -244,6 +245,7 @@ Follow [the contract](../../../../contract/README.md) for booleans. Write the se
 | Codes of a standard | `Select::time_zone`, `country`, `currency` and `language` over a column, with `only` and `preferred`. `time_zone_name`, `country_name`, `currency_name` and `language_name` show a code's name in a `TextColumn` or `TextEntry` | `form.NewTimeZoneSelect` and its like, `Only` and `Preferred`. `TimeZoneName`, `CountryName`, `CurrencyName` and `LanguageName` |
 | Choice groups | `option_groups` takes headings and options on `Select` and `CheckboxList` | `OptionGroups` takes groups built with `form.NewOptionGroup` |
 | Checkbox choices disabled per request | `CheckboxList::disabled_options_with` takes the value and an `Offer` with the user and locale. A related checkbox list gets its disabled choices from the related value | `DisabledOptionsFunc` takes `ctx` before the value |
+| A custom field's props per request | `HostField::props_with` takes an async closure, which reads the user with `halogen::user`. A schema without a user has the props of `new` | `CustomField.PropsFunc` takes a function of `ctx`. A schema without a user has those of `Props` |
 | Select filter choices per visit | `SelectFilter::options_with` takes an async closure over the user | `OptionsFunc` takes a function of `ctx` and the user |
 | Queued actions, including list and page headers | `queued()` uses the default queue. `queue(name)` selects one. `timeout` limits each job and `without_overlapping()` permits one run at a time per panel and tenant | `Queued()`, `Queue(name)`, `Timeout` and `WithoutOverlapping()` |
 | Replication | `excluded_attributes` takes columns, `Attribute::relationship(Post::tags)` and `Attribute::related_value("photos")`. `copied_items` takes the relation of a repeater, or a tuple of them | `ExcludedAttributes` takes the probe's fields, including `&p.Tags` and `&m.Photos`. `CopiedItems` takes the relations of repeaters |

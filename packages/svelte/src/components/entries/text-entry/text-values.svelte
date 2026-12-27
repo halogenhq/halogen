@@ -40,6 +40,8 @@
     const type = $derived(
         cn(
             TEXT_SIZES[component.size ?? 'sm'],
+            // On the baseline of the values beside it.
+            component.size === 'xs' && 'leading-5',
             component.weight && FONT_WEIGHTS[component.weight],
             component.fontFamily && FONT_FAMILIES[component.fontFamily],
         ),

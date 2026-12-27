@@ -61,7 +61,7 @@ impl Authenticatable for User {
 
 impl MediaUser for User {
     fn can_view_media(&self) -> bool {
-        true
+        self.id != dan().id
     }
 
     fn can_manage_media(&self) -> bool {
@@ -75,7 +75,7 @@ impl UserProvider for Staff {
     type User = User;
 
     async fn find(&self, id: &i64) -> laravel::Result<Option<User>> {
-        Ok([ada(), bao(), cam()].into_iter().find(|user| user.id == *id))
+        Ok([ada(), bao(), cam(), dan()].into_iter().find(|user| user.id == *id))
     }
 
     async fn find_for_login(&self, _login: &str) -> laravel::Result<Option<User>> {
@@ -116,7 +116,8 @@ impl MeetupPolicy {
     }
 }
 
-/// The meetup's photos, at most three, on the public disk, with a thumbnail that the sync queue makes.
+/// The meetup's photos, at most three of 64 kilobytes, on the public disk, with a thumbnail that the sync queue makes,
+/// uploaded or copied from any record's.
 pub fn photos() -> MediaCollection<Meetup> {
     let collection = Collection::new("photos")
         .accepts_mime_types(["image/png", "image/jpeg"])
@@ -124,8 +125,10 @@ pub fn photos() -> MediaCollection<Meetup> {
     MediaCollection::new(collection)
         .preview("thumb")
         .max_files(3)
+        .max_size(64)
         .reorderable()
         .image_editor()
+        .existing_media()
 }
 
 /// The meetup's scans, on a private disk that signs no URL.
@@ -190,6 +193,11 @@ pub fn bao() -> User {
 /// Who changes no meetup.
 pub fn cam() -> User {
     user(3, "Cam")
+}
+
+/// Who changes meetups and never sees the media library.
+pub fn dan() -> User {
+    user(4, "Dan")
 }
 
 fn root() -> PathBuf {

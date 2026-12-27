@@ -10,7 +10,8 @@ use app::admin::dashboard::{AdminDashboard, AudienceDashboard, DashboardFilters,
 use app::admin::resources::CommentResource;
 use app::admin::widgets::{AudienceOverview, NewSubscribers, PostsByCategory, WriterFees};
 use app::models::{
-    Category, Comment, CommentStatus, Location, Meetup, Post, Role, Subscriber, SubscriberStatus, User, Venue,
+    Category, Comment, CommentStatus, DashboardLayout, Location, Meetup, Post, Role, Subscriber, SubscriberStatus,
+    User, Venue,
 };
 use halogen::Status;
 use halogen::testing::AssertableHalogenPage;
@@ -1015,5 +1016,103 @@ async fn the_audience_dashboard_is_the_community_teams(app: Application) -> lara
         .map(|subscriber| subscriber.id)
         .collect();
     assert_eq!(left, [reader.id]);
+    Ok(())
+}
+
+#[laravel::test]
+async fn each_of_the_staff_has_one_layout_which_keeps_what_the_page_did_not_name(
+    app: Application,
+) -> laravel::Result<()> {
+    forge().await?;
+    let admin = staff(Role::Admin).await?;
+    let arrange = |sent: Value| {
+        app.put("/admin/forge/layout")
+            .from("/admin/forge")
+            .acting_as_past_challenge(&admin)
+            .json(sent)
+    };
+    for shown in [["next-meetup", "writer-fees"], ["writer-fees", "next-meetup"]] {
+        arrange(json!({ "widgets": shown.map(|name| json!({ "name": name })), "hidden": ["posts-by-category"] }))
+            .await
+            .assert_redirect_to("/admin/forge");
+    }
+    let mut layout = DashboardLayout::query().sole().await?;
+    assert_eq!(
+        layout.widgets,
+        json!([
+            { "name": "writer-fees" },
+            { "name": "next-meetup" },
+            { "name": "posts-by-category", "hidden": true },
+        ])
+    );
+    let home = async || {
+        app.get("/admin/forge")
+            .acting_as_past_challenge(&admin)
+            .await
+            .assert_ok()
+            .assert_halogen()
+    };
+    let page = home().await;
+    assert_eq!(
+        widget_names(&page),
+        [
+            "audience-overview",
+            "writer-fees",
+            "new-subscribers",
+            "pending-comments",
+            "next-meetup"
+        ]
+    );
+    page.equals("dashboard.layout.isCustomized", true)
+        .equals("dashboard.layout.hidden.0.name", "posts-by-category")
+        .equals("dashboard.layout.hidden.1.name", "posts-per-week");
+
+    // What no layout keeps is left out, rather than failing the page.
+    let unreadable =
+        json!(["next-meetup", { "name": 4 }, { "name": "writer-fees", "columnSpan": "half", "hidden": true }]);
+    layout.update().widgets(unreadable).await?;
+    let page = home().await;
+    assert!(!widget_names(&page).contains(&"writer-fees".to_owned()));
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_dashboard_refuses_what_is_no_layout(app: Application) -> laravel::Result<()> {
+    forge().await?;
+    let admin = staff(Role::Admin).await?;
+    let many: Vec<String> = (0..201).map(|index| format!("widget-{index}")).collect();
+    for (sent, field) in [
+        (json!({ "widgets": [] }), "hidden"),
+        (
+            json!({ "widgets": [{ "columnSpan": 1 }], "hidden": [] }),
+            "widgets.0.name",
+        ),
+        (json!({ "widgets": [{ "name": " " }], "hidden": [] }), "widgets.0.name"),
+        (
+            json!({ "widgets": [{ "name": "next-meetup", "columnSpan": 0 }], "hidden": [] }),
+            "widgets.0.columnSpan",
+        ),
+        (
+            json!({ "widgets": [{ "name": "next-meetup", "columnSpan": 256 }], "hidden": [] }),
+            "widgets.0.columnSpan",
+        ),
+        (
+            json!({ "widgets": [{ "name": "next-meetup" }, { "name": "next-meetup" }], "hidden": [] }),
+            "widgets.1.name",
+        ),
+        (
+            json!({ "widgets": [{ "name": "next-meetup" }], "hidden": ["next-meetup"] }),
+            "hidden.0",
+        ),
+        (json!({ "widgets": [], "hidden": many }), "hidden"),
+    ] {
+        app.put("/admin/forge/layout")
+            .acting_as_past_challenge(&admin)
+            .json(sent)
+            .await
+            .assert_unprocessable()
+            .assert_invalid(&[field]);
+    }
+    assert_eq!(DashboardLayout::query().count().await?, 0);
     Ok(())
 }

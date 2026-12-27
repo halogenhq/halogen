@@ -29,7 +29,7 @@ The module's root package assembles the panel. A host imports a builder from its
 
 Look up fields and layouts in `form`, list controls in `table`, infolists in `entries`, actions in `action`, dashboards' contents in `widgets` and links in `navigation`. Keep the workbook implementations in `export/xlsx` and `imports/xlsx`. Importing `export` or `imports` alone should leave the workbook dependency out of a host's binary.
 
-A feature that keeps rows in the host's database takes a store interface in the root package. Trace `activity_log.go` into `activitylog` or `discussion_routes.go` into `discussions`. Follow the same pattern for `collaboration`, `databasenotifications` and `savedviews`.
+A feature that keeps rows in the host's database takes a store interface in the root package. Trace `activity_log.go` into `activitylog` or `discussion_routes.go` into `discussions`. Follow the same pattern for `collaboration`, `dashboardlayouts`, `databasenotifications` and `savedviews`.
 
 For a command, start at `console.New[U]()`. The Go generators read `console/stubs` and the selected renderer's bundle supplies its own stubs. Keep the shared plugin repository files in `console/stubs/plugin` identical to the ones in `rust/halogen/src/console/stubs/plugin` at the repository root.
 

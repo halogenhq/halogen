@@ -70,7 +70,7 @@ function choose(value: unknown) {
                 ref="row"
                 variant="line"
                 data-halogen-tabs=""
-                class="max-w-full justify-start overflow-x-auto pb-1.5 group-data-horizontal/tabs:h-auto"
+                class="-ms-1 max-w-full justify-start overflow-x-auto pb-1.5 group-data-horizontal/tabs:h-auto"
             >
                 <TabsTrigger
                     v-if="$slots.content"

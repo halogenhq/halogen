@@ -1,9 +1,10 @@
 import { errorMessage, fieldErrors, HALOGEN_CHANGE } from '@halogenhq/core';
 import { icon } from './icons.js';
+import { BUTTON, OUTLINE } from './styles.js';
 
 // The `MediaUpload` field's component, a custom element that every renderer hosts: a media collection of the record, in
-// its order, which the user uploads to, reorders, renames, crops and empties. The panel draws the field's label, helper
-// text and error around it, and its file picker is the control that the label names.
+// its order, which the user uploads to, copies existing files to, reorders, renames, crops and empties. The panel draws
+// the field's label, helper text and error around it, and its file picker is the control that the label names.
 
 /**
  * @typedef {import('../resources/js/halogen/media-upload.schema').MediaUploadProps} Props
@@ -11,7 +12,8 @@ import { icon } from './icons.js';
  * @typedef {import('../resources/js/halogen/media-upload.schema').MediaUploadKept} Kept
  * @typedef {import('../resources/js/halogen/media-upload.schema').MediaCrop} Crop
  * @typedef {import('@halogenhq/core').HalogenFieldElement<Props, Value>} Field
- * @typedef {{ name: string, label: string, crop?: Crop, source?: Kept, file?: File, token?: string, progress?: number, error?: string, controller?: AbortController, preview?: string, broken?: boolean, parts?: Parts }} Entry
+ * @typedef {import('@halogenhq/core').SelectOption} SelectOption
+ * @typedef {{ name: string, label: string, crop?: Crop, source?: Kept, file?: File, token?: string, existing?: string, option?: SelectOption, progress?: number, error?: string, controller?: AbortController, preview?: string, broken?: boolean, parts?: Parts }} Entry
  * @typedef {{ item: HTMLLIElement, grip: HTMLSpanElement, preview: HTMLSpanElement, name: HTMLInputElement, size: HTMLSpanElement, cropped: HTMLSpanElement, progress: HTMLProgressElement, error: HTMLParagraphElement, up: HTMLButtonElement, down: HTMLButtonElement, crop: HTMLButtonElement, remove: HTMLButtonElement }} Parts
  */
 
@@ -34,6 +36,14 @@ function formatSize(bytes) {
         unitDisplay: 'short',
         maximumFractionDigits: unit < 2 ? 0 : 1,
     }).format(amount);
+}
+
+function pluralForm(count, forms) {
+    if (typeof count !== 'number' || forms === 1) return 0;
+    const rules = new Intl.PluralRules(document.documentElement.lang || undefined);
+    const categories = rules.resolvedOptions().pluralCategories;
+    const order = ['zero', 'one', 'two', 'few', 'many', 'other'].filter((category) => categories.includes(category));
+    return Math.min(order.indexOf(rules.select(count)), forms - 1);
 }
 
 // A file whose type the browser doesn't know is left to the server, which reads its content.
@@ -63,6 +73,8 @@ class MediaUpload extends HTMLElement {
     #known;
     /** @type {Field['upload'] | undefined} */
     #upload;
+    /** @type {Field['options'] | undefined} */
+    #options;
     #controlId = '';
     /** @type {Field['describedBy']} */
     #describedBy;
@@ -73,6 +85,8 @@ class MediaUpload extends HTMLElement {
     #dragged;
     /** @type {Entry | undefined} */
     #editing;
+    /** @type {import('./existing-files.js').ExistingFiles | undefined} */
+    #window;
     /** @type {HTMLDivElement | undefined} */
     #root;
     /** @type {HTMLInputElement} */
@@ -81,6 +95,8 @@ class MediaUpload extends HTMLElement {
     #drop;
     /** @type {HTMLParagraphElement} */
     #hint;
+    /** @type {HTMLButtonElement} */
+    #choose;
     /** @type {HTMLUListElement} */
     #list;
     /** @type {HTMLDivElement} */
@@ -114,6 +130,12 @@ class MediaUpload extends HTMLElement {
         this.#upload = upload;
     }
 
+    /** @param {Field['options']} options */
+    set options(options) {
+        this.#options = options;
+        this.#render();
+    }
+
     /** @param {string} id */
     set controlId(id) {
         this.#controlId = id;
@@ -135,7 +157,10 @@ class MediaUpload extends HTMLElement {
     /** @param {boolean} disabled */
     set disabled(disabled) {
         this.#disabled = disabled;
-        if (disabled) this.#closeEditor(false);
+        if (disabled) {
+            this.#closeEditor(false);
+            this.#window?.close();
+        }
         this.#render();
     }
 
@@ -148,11 +173,14 @@ class MediaUpload extends HTMLElement {
     // makes another.
     disconnectedCallback() {
         this.#closeEditor(false);
+        this.#window?.close();
         for (const entry of this.#entries) this.#forgetPreview(entry);
     }
 
+    // A label with a form for each plural category of its language holds them apart by `|`, as Laravel's `trans_choice`.
     #t(key, replacements = {}) {
-        const text = this.#props?.labels?.[key] ?? key;
+        const forms = (this.#props?.labels?.[key] ?? key).split('|');
+        const text = forms[pluralForm(replacements.count, forms.length)];
         return text.replace(/:(\w+)/g, (match, name) => (name in replacements ? String(replacements[name]) : match));
     }
 
@@ -176,6 +204,13 @@ class MediaUpload extends HTMLElement {
         this.#drop = zone.appendChild(document.createElement('p'));
         this.#hint = zone.appendChild(document.createElement('p'));
         this.#hint.className = 'text-xs';
+
+        const choose = (this.#choose = root.appendChild(document.createElement('button')));
+        choose.type = 'button';
+        choose.className = `${BUTTON} ${OUTLINE} self-start`;
+        choose.setAttribute('aria-haspopup', 'dialog');
+        choose.append(icon('images'), document.createElement('span'));
+        choose.addEventListener('click', () => void this.#open());
 
         this.#list = root.appendChild(document.createElement('ul'));
         this.#list.className = 'flex flex-col gap-2';
@@ -210,11 +245,16 @@ class MediaUpload extends HTMLElement {
     #adopt(items) {
         const kept = new Map(this.#entries.flatMap((entry) => (entry.source ? [[entry.source.uuid, entry]] : [])));
         const uploaded = new Map(this.#entries.flatMap((entry) => (entry.token ? [[entry.token, entry]] : [])));
-        const waiting = this.#entries.filter((entry) => !entry.source && !entry.token);
+        const existing = new Map(this.#entries.flatMap((entry) => (entry.existing ? [[entry.existing, entry]] : [])));
+        const waiting = this.#entries.filter((entry) => !entry.source && !entry.token && !entry.existing);
         const entries = items.map((item) => {
             if ('uuid' in item) {
                 const entry = kept.get(item.uuid) ?? { label: item.fileName ?? item.name, name: item.name };
                 return Object.assign(entry, { source: item, name: item.name, crop: item.crop ?? undefined });
+            }
+            if ('existing' in item) {
+                const entry = existing.get(item.existing) ?? { label: item.name, name: item.name };
+                return Object.assign(entry, { existing: item.existing, name: item.name, crop: item.crop ?? undefined });
             }
             const entry = uploaded.get(item.upload) ?? { label: item.name, name: item.name };
             return Object.assign(entry, { token: item.upload, name: item.name, crop: item.crop ?? undefined });
@@ -234,6 +274,7 @@ class MediaUpload extends HTMLElement {
                 delete kept.crop;
                 return [{ ...kept, ...crop }];
             }
+            if (entry.existing) return [{ existing: entry.existing, name: entry.name, ...crop }];
             return entry.token ? [{ upload: entry.token, name: entry.name, ...crop }] : [];
         });
     }
@@ -255,22 +296,78 @@ class MediaUpload extends HTMLElement {
         const props = this.#props;
         if (this.#disabled || !props) return;
         const single = props.maxFiles === 1;
-        let room = props.maxFiles ? props.maxFiles - this.#entries.filter((entry) => !entry.error).length : Infinity;
+        let room = this.#room();
         for (const file of single ? files.slice(0, 1) : files) {
             /** @type {Entry} */
             const entry = { file, label: file.name, name: mediaName(file.name), error: this.#refusal(file) };
             // A collection of one file takes the new file in place of the one it holds.
             if (!entry.error && single) {
-                for (const other of this.#entries.filter((other) => !other.error)) this.#remove(other, false);
+                this.#empty();
                 room = 1;
             }
-            if (!entry.error && room <= 0) entry.error = this.#t('tooMany');
+            if (!entry.error && room <= 0) entry.error = this.#t('tooMany', { count: props.maxFiles });
             if (!entry.error) room -= 1;
             this.#entries.push(entry);
             if (!entry.error) void this.#send(entry);
         }
         this.#render();
         this.#emit();
+    }
+
+    // How many more media the collection holds.
+    #room() {
+        const most = this.#props?.maxFiles;
+        return most ? most - this.#entries.filter((entry) => !entry.error).length : Infinity;
+    }
+
+    #empty() {
+        for (const entry of this.#entries.filter((entry) => !entry.error)) this.#remove(entry, false);
+    }
+
+    async #open() {
+        const { ExistingFiles } = await import('./existing-files.js');
+        const search = this.#options?.search;
+        if (this.#window || !this.isConnected || this.#disabled || !search) return;
+        this.#window = new ExistingFiles({
+            id: `${this.#controlId || 'media-library'}-files`,
+            single: this.#props?.maxFiles === 1,
+            room: this.#room(),
+            // A copy of a file that the collection holds already has no use.
+            held: new Set(this.#entries.flatMap((entry) => entry.existing ?? entry.source?.uuid ?? [])),
+            search,
+            translate: (key, replacements) => this.#t(key, replacements),
+            onAdd: (options) => this.#copy(options),
+            onClose: () => (this.#window = undefined),
+        });
+        this.#window.open(/** @type {HTMLDivElement} */ (this.#root));
+    }
+
+    /** @param {SelectOption[]} options */
+    #copy(options) {
+        if (this.#props?.maxFiles === 1) this.#empty();
+        for (const option of options) {
+            this.#entries.push({
+                existing: option.value,
+                option,
+                label: option.label,
+                name: option.label,
+            });
+        }
+        this.#render();
+        this.#emit();
+        this.#status.textContent = options.map(({ label }) => this.#t('existingAdded', { name: label })).join(' ');
+    }
+
+    // A form that comes back, such as from the browser's history, holds the files that the user chose without their
+    // previews.
+    async #describe() {
+        const unknown = this.#entries.filter((entry) => entry.existing && !entry.option);
+        const labels = this.#options?.labels;
+        if (unknown.length === 0 || !labels) return;
+        for (const entry of unknown) entry.option = { value: String(entry.existing), label: entry.label };
+        const found = await labels(unknown.map((entry) => String(entry.existing))).catch(() => []);
+        for (const entry of unknown) entry.option = found.find(({ value }) => value === entry.existing) ?? entry.option;
+        this.#render();
     }
 
     /** @param {File} file */
@@ -416,7 +513,7 @@ class MediaUpload extends HTMLElement {
     #previewSource(entry) {
         if (!this.#props?.image || entry.broken) return undefined;
         if (entry.file) return isImage(entry.file.type) ? this.#objectUrl(entry) : undefined;
-        return entry.source?.url ?? undefined;
+        return entry.source?.url ?? entry.option?.image ?? undefined;
     }
 
     #render() {
@@ -441,6 +538,12 @@ class MediaUpload extends HTMLElement {
         const describedBy = [this.#describedBy, props.maxSize && this.#hint.id].filter(Boolean).join(' ');
         if (describedBy) input.setAttribute('aria-describedby', describedBy);
         else input.removeAttribute('aria-describedby');
+
+        const choose = this.#choose;
+        choose.hidden = !props.existing || !this.#options;
+        choose.disabled = this.#disabled || (props.maxFiles !== 1 && this.#room() <= 0);
+        /** @type {HTMLElement} */ (choose.lastChild).textContent = this.#t('existing');
+        void this.#describe();
 
         const list = this.#list;
         this.#entries.forEach((entry, index) => {
@@ -582,7 +685,7 @@ class MediaUpload extends HTMLElement {
         parts.name.disabled = this.#disabled || Boolean(entry.error);
         if (document.activeElement !== parts.name) parts.name.value = entry.name;
         const bytes = entry.file?.size ?? entry.source?.size;
-        parts.size.textContent = bytes === undefined ? '' : formatSize(bytes);
+        parts.size.textContent = bytes === undefined ? (entry.option?.description ?? '') : formatSize(bytes);
         parts.cropped.hidden = !entry.crop;
         /** @type {HTMLElement} */ (parts.cropped.lastChild).textContent = this.#t('cropped');
         parts.progress.hidden = !entry.controller;

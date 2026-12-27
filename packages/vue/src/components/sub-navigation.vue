@@ -67,8 +67,8 @@ useSelectedTabInView(row, active);
                 :orientation="column ? 'vertical' : 'horizontal'"
                 class="flex-col"
             >
-                <div ref="edges" :class="cn('relative', !column && FADE)">
-                    <div ref="row" :class="cn(!column && 'overflow-x-auto')">
+                <div ref="edges" :class="cn('relative', !column && ['-m-1', FADE])">
+                    <div ref="row" :class="cn(!column && 'overflow-x-auto p-1')">
                         <TabsList
                             variant="line"
                             :aria-label="t('layout.sub_navigation')"
@@ -86,7 +86,7 @@ useSelectedTabInView(row, active);
                                 :aria-current="item.isActive ? 'page' : undefined"
                                 :class="
                                     cn(
-                                        'flex-none group-data-horizontal/tabs:h-full group-data-horizontal/tabs:px-0 group-data-horizontal/tabs:after:bottom-0 group-data-vertical/tabs:min-h-8',
+                                        'flex-none group-data-horizontal/tabs:-mx-px group-data-horizontal/tabs:h-full group-data-horizontal/tabs:px-0 group-data-horizontal/tabs:after:bottom-0 group-data-vertical/tabs:min-h-8',
                                         !column &&
                                             'before:absolute before:-inset-x-2 before:inset-y-0 sm:before:-inset-x-3',
                                     )

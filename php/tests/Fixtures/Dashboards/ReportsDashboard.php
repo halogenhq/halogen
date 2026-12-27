@@ -41,7 +41,7 @@ final class ReportsDashboard extends Dashboard
 
     public function widgets(): array
     {
-        return [ReportFigures::make()->eager(), PendingComments::make()->visibleFor('feature', Post::class)];
+        return [ReportFigures::make()->eager(), PendingComments::make()->visibleFor('feature', Post::class), Uptime::make()->hiddenByDefault()];
     }
 
     public function headerActions(): array

@@ -18,6 +18,9 @@ export const chunks = {
     screenTable: () => import('@/components/screens/screen-table.svelte'),
     // A phone number, which brings every country's numbering plan.
     phoneNumber: () => import('@/components/phone-number.svelte'),
+    // A dashboard's widgets as the user arranges them, and what the header shows then.
+    customizedWidgets: () => import('@/components/widgets/dashboard-layout/customized-widgets.svelte'),
+    layoutTools: () => import('@/components/widgets/dashboard-layout/layout-tools.svelte'),
     headerActions: () => import('@/components/actions/page-header-actions.svelte'),
     // The profile's second factors, with their code inputs.
     multiFactorAuthentication: () => import('@/components/multi-factor-authentication.svelte'),

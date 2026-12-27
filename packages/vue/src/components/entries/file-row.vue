@@ -43,13 +43,13 @@ const facts = computed(() =>
             <component :is="file.viewer ? ICONS[file.viewer] : FileIcon" aria-hidden="true" />
         </ItemMedia>
         <ItemContent class="min-w-0">
-            <ItemTitle class="max-w-full">
+            <ItemTitle class="max-w-full overflow-visible">
                 <Button
                     v-if="open"
                     type="button"
                     variant="link"
                     :aria-label="t('files.open', { name: file.name })"
-                    class="h-auto min-w-0 shrink p-0"
+                    class="-mx-px h-auto min-w-0 shrink p-0 pointer-coarse:-my-3"
                     v-bind="open"
                 >
                     <span class="truncate">{{ file.name }}</span>

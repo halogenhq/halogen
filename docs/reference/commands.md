@@ -117,6 +117,7 @@ The panel is called `admin` unless you pass another name, as in `php artisan hal
 |---|---|
 | `--notifications` | The [bell](../panels/notifications.md#database) that keeps each user's messages. |
 | `--saved-views` | [Saved views](../tables/tabs-and-saved-views.md#saved-views) of a list. |
+| `--dashboard-layouts` | [Layouts](../widgets/dashboards.md#layouts) of the dashboards that each user arranges. |
 | `--activity-log` | The [activity log](../resources/activity-log.md). |
 | `--discussions` | [Comments](../panels/collaboration.md#discussions) on a record or a page. |
 | `--collaboration` | Drafts that several people [edit together](../panels/collaboration.md#collaborative-editing). |
@@ -131,6 +132,7 @@ The panel is called `admin` unless you pass another name, as in `php artisan hal
 |---|---|
 | `--notifications` | The [bell](../panels/notifications.md#database) that keeps each user's messages. |
 | `--saved-views` | [Saved views](../tables/tabs-and-saved-views.md#saved-views) of a list. |
+| `--dashboard-layouts` | [Layouts](../widgets/dashboards.md#layouts) of the dashboards that each user arranges. |
 | `--activity-log` | The [activity log](../resources/activity-log.md). |
 | `--discussions` | [Comments](../panels/collaboration.md#discussions) on a record or a page. |
 | `--collaboration` | Drafts that several people [edit together](../panels/collaboration.md#collaborative-editing). |
@@ -145,6 +147,7 @@ The panel is called `admin` unless you pass another name, as in `php artisan hal
 |---|---|
 | `--notifications` | The [bell](../panels/notifications.md#database) that keeps each user's messages. |
 | `--saved-views` | [Saved views](../tables/tabs-and-saved-views.md#saved-views) of a list. |
+| `--dashboard-layouts` | [Layouts](../widgets/dashboards.md#layouts) of the dashboards that each user arranges. |
 | `--activity-log` | The [activity log](../resources/activity-log.md). |
 | `--discussions` | [Comments](../panels/collaboration.md#discussions) on a record or a page, with the bell. |
 | `--collaboration` | Drafts that several people [edit together](../panels/collaboration.md#collaborative-editing). |

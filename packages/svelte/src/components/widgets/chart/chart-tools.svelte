@@ -33,9 +33,15 @@
         <ChartKey {data} {heading} {colorsGroups} />
     </div>
 {/if}
-<div class="ms-auto -me-2 flex shrink-0 items-center gap-1 empty:hidden">
+<div class="ms-auto flex shrink-0 items-center gap-1 empty:hidden">
     {#if draws}
-        <Button variant="ghost" size="sm" aria-expanded={withData} onclick={() => (withData = !withData)}>
+        <Button
+            class="last:-me-2.75"
+            variant="ghost"
+            size="sm"
+            aria-expanded={withData}
+            onclick={() => (withData = !withData)}
+        >
             {t(withData ? 'widgets.chart.hide_data' : 'widgets.chart.data')}
         </Button>
     {/if}

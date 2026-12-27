@@ -83,7 +83,7 @@ const groupOf = (name: string) =>
                 v-if="!sameLayout(layout, defaultLayout, columns)"
                 variant="ghost"
                 size="sm"
-                class="-me-2"
+                class="-me-2.75"
                 @click="emit('layout', defaultLayout)"
             >
                 {{ t('table.layout.reset') }}

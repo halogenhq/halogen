@@ -14,7 +14,7 @@
 </script>
 
 {#snippet all()}
-    <Button variant="link" size="sm">
+    <Button variant="link" size="sm" class="-me-1.75">
         {#snippet render({ props, state, children })}
             <Link {...props} href={url ?? undefined}>{@render children?.(state)}</Link>
         {/snippet}

@@ -47,15 +47,33 @@ type meetup struct {
 	Scans  []medialibrary.MediaItem `json:"scans" db:"-"`
 }
 
+// talk is a talk of a meetup, which its form chooses from the meetups' table
+// or creates.
+type talk struct {
+	ID       int64   `json:"id"`
+	Title    string  `json:"title"`
+	MeetupID int64   `json:"meetup_id"`
+	Meetup   *meetup `json:"meetup,omitzero" model:"belongs_to"`
+}
+
 func createMeetups(ctx context.Context) error {
-	return schema.Create(ctx, "meetups", func(table *schema.Blueprint) {
+	if err := schema.Create(ctx, "meetups", func(table *schema.Blueprint) {
 		table.ID()
 		table.String("title")
+	}); err != nil {
+		return err
+	}
+
+	return schema.Create(ctx, "talks", func(table *schema.Blueprint) {
+		table.ID()
+		table.String("title")
+		table.ForeignID("meetup_id").Constrained()
 	})
 }
 
 // user is a member of the staff. Ada manages the media library, Bao sees it
-// alone, and Cam changes no meetup and reads no secret one.
+// alone, Cam changes no meetup and reads no secret one, and Dan changes
+// meetups without seeing the media library.
 type user struct {
 	ID   int64  `json:"id"`
 	Name string `json:"name"`
@@ -64,13 +82,14 @@ type user struct {
 func (u user) AuthIdentifier() string  { return strconv.FormatInt(u.ID, 10) }
 func (user) AuthPassword() string      { return "" }
 func (user) AuthRememberToken() string { return "" }
-func (user) CanViewMedia() bool        { return true }
+func (u user) CanViewMedia() bool      { return u.ID != dan.ID }
 func (u user) CanManageMedia() bool    { return u.ID == ada.ID }
 
 var (
 	ada = user{ID: 1, Name: "Ada"}
 	bao = user{ID: 2, Name: "Bao"}
 	cam = user{ID: 3, Name: "Cam"}
+	dan = user{ID: 4, Name: "Dan"}
 )
 
 func everyone() auth.Ability[user] {
@@ -81,7 +100,7 @@ func nobody() auth.Ability[user] {
 	return func(context.Context, *user) error { return auth.Deny("Nobody deletes a meetup.") }
 }
 
-// The meetup's photos, at most three, on the public disk, with a thumbnail
+// The meetup's photos, at most three of 64 KB, on the public disk, with a thumbnail
 // that the conversion makes before the save goes on.
 func photosCollection() spatie.Collection {
 	return spatie.Collection{
@@ -99,7 +118,7 @@ func scansCollection() spatie.Collection {
 }
 
 func photos() *medialibrary.MediaCollection[meetup] {
-	return medialibrary.NewMediaCollection[meetup](photosCollection()).Preview("thumb").MaxFiles(3).Reorderable().ImageEditor()
+	return medialibrary.NewMediaCollection[meetup](photosCollection()).Preview("thumb").MaxFiles(3).MaxSize(64).Reorderable().ImageEditor().ExistingMedia()
 }
 
 func scans() *medialibrary.MediaCollection[meetup] {
@@ -174,6 +193,24 @@ func meetups() *halogen.Resource[meetup, user] {
 			}
 			return nil
 		})
+}
+
+func talks() *halogen.Resource[talk, user] {
+	return halogen.For[user]().NewResource[talk]().
+		Policy(halogen.Policy[talk, user]{
+			ViewAny: everyone,
+			Create:  everyone,
+			Update:  func(*talk) auth.Ability[user] { return everyone() },
+			Delete:  func(*talk) auth.Ability[user] { return nobody() },
+		}).
+		RecordTitleAttribute(func(t *talk) *string { return &t.Title }).
+		Form(func(t *talk) *form.Form {
+			return form.New(
+				form.NewTextInput(&t.Title).Required(),
+				form.NewSelect(&t.MeetupID).Relationship(&t.Meetup, &t.Meetup.Title).Required().TableSelect().CreateOptionForm(),
+			)
+		}).
+		Table(func(t *talk) *table.Table { return table.New(table.NewTextColumn(&t.Title)) })
 }
 
 // refused is the title of a meetup whose save its resource refuses.

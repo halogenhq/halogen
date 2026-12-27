@@ -1,3 +1,6 @@
+use std::any::Any;
+use std::sync::Arc;
+
 use laravel::auth::Authenticatable;
 use serde::Serialize;
 
@@ -20,7 +23,12 @@ impl<U: Authenticatable + Serialize> PanelUser for U {}
 struct RequestUser;
 
 pub(crate) async fn enter_user<U: PanelUser>(user: &U) {
-    memo::keep(RequestUser, user.clone()).await;
+    let user: Arc<dyn Any + Send + Sync> = Arc::new(user.clone());
+    memo::keep(RequestUser, user).await;
+}
+
+pub(crate) async fn request_user() -> Option<Arc<dyn Any + Send + Sync>> {
+    memo::kept(RequestUser).await
 }
 
 /// The user of the panel's request, for a closure that the panel calls without one, such as a select's
@@ -44,10 +52,13 @@ pub(crate) async fn enter_user<U: PanelUser>(user: &U) {
 ///
 /// Fails where no request of a panel of the users `U` admitted one: on a guest's page, in a command and in a job.
 pub async fn user<U: PanelUser>() -> laravel::Result<U> {
-    memo::kept(RequestUser).await.ok_or_else(|| {
-        laravel::Error::msg(format!(
-            "no request of a panel admitted a `{}`: call `halogen::user` in a request that a user makes",
-            std::any::type_name::<U>()
-        ))
-    })
+    request_user()
+        .await
+        .and_then(|user| user.downcast_ref::<U>().cloned())
+        .ok_or_else(|| {
+            laravel::Error::msg(format!(
+                "no request of a panel admitted a `{}`: call `halogen::user` in a request that a user makes",
+                std::any::type_name::<U>()
+            ))
+        })
 }

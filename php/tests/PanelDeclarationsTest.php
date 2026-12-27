@@ -22,6 +22,7 @@ use Halogen\Tests\Fixtures\Campus\LessonDashboard;
 use Halogen\Tests\Fixtures\Dashboards\DeskDashboard;
 use Halogen\Tests\Fixtures\Dashboards\Faulty\BrokenDashboard;
 use Halogen\Tests\Fixtures\Dashboards\NewsroomDashboard;
+use Halogen\Tests\Fixtures\Dashboards\ReportsDashboard;
 use Halogen\Tests\Fixtures\Dashboards\Visitors;
 use Halogen\Tests\Fixtures\Depot\DepotIssue;
 use Halogen\Tests\Fixtures\Depot\Faulty\BrokenOrderResource;
@@ -184,6 +185,15 @@ it('gives a panel one home, outside every cluster', function () {
         ->and(fn () => PanelResources::build((clone $panel)->pages([DeskDashboard::class])->widgets([Visitors::class])->definition(), app()))->toThrow(LogicException::class, 'has widgets() and no home')
         // A plugin can't know whether the application has one.
         ->and(PanelResources::build((clone $panel)->pages([DeskDashboard::class])->plugins([new Redirects(also: fn (Panel $panel) => $panel->widgets([Visitors::class]))])->definition(), app()))->toHaveKey(DeskDashboard::class);
+});
+
+it('hides a widget by default only where a user can add it', function () {
+    $hides = 'Uptime is hiddenByDefault(), and nobody can add it here.';
+    $panel = Panel::make('faulty')->renderer(PlainRenderer::class)->accessFor('open-admin');
+    $reports = fn (Panel $panel): array => array_values(array_filter(panelProblems($panel->pages([ReportsDashboard::class])), fn (string $problem): bool => str_contains($problem, 'hiddenByDefault')));
+
+    expect($reports(clone $panel))->toBe(["ReportsDashboard::widgets(): {$hides} Leave that to a dashboard with layouts, on a panel with `dashboardLayouts()`."])
+        ->and($reports((clone $panel)->dashboardLayouts()))->toBe([]);
 });
 
 it('lists what keeps an export and an import from their files', function () {

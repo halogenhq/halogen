@@ -38,7 +38,7 @@ export function ActivitySection({ url }: { url?: string | null }) {
             title={t('activity.heading')}
             actions={
                 url && (
-                    <Button variant="link" size="sm" render={<Link href={url} />}>
+                    <Button variant="link" size="sm" className="-me-1.75" render={<Link href={url} />}>
                         {t('activity.view_all')}
                         <ArrowRightIcon aria-hidden="true" data-icon="inline-end" className="rtl:rotate-180" />
                     </Button>

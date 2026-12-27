@@ -92,7 +92,13 @@
             {#if after}{@render icon()}{/if}
         </div>
         {#if hidden > 0 && component.expandableLimitedList}
-            <Button variant="link" size="xs" aria-expanded={expanded} onclick={() => (expanded = !expanded)}>
+            <Button
+                class="-mx-px px-0"
+                variant="link"
+                size="xs"
+                aria-expanded={expanded}
+                onclick={() => (expanded = !expanded)}
+            >
                 {expanded ? t('table.list.show_less') : t('table.list.show_more', { count: hidden })}
             </Button>
         {/if}

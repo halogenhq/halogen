@@ -59,6 +59,19 @@ func createSavedViewsTable(ctx context.Context) error {
 	})
 }
 
+func createDashboardLayoutsTable(ctx context.Context) error {
+	return schema.Create(ctx, "dashboard_layouts", func(table *schema.Blueprint) {
+		table.ULID("id").Primary()
+		table.ForeignID("user_id").Constrained().CascadeOnDelete()
+		table.String("panel")
+		table.String("dashboard")
+		table.JSON("widgets")
+		table.Timestamps()
+
+		table.Unique("user_id", "panel", "dashboard")
+	})
+}
+
 // Each write records its row in its own transaction, so a chunk that runs again after its worker stopped skips them.
 func createImportedRowsTable(ctx context.Context) error {
 	return schema.Create(ctx, "imported_rows", func(table *schema.Blueprint) {

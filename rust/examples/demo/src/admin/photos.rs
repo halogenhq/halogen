@@ -29,13 +29,14 @@ pub fn photos() -> Collection {
 }
 
 /// The photos as a meetup's form, its page and its list read them: a dozen at most, in the organiser's order, each
-/// cropped as the announcement needs.
+/// cropped as the announcement needs. A photo of another meetup's night may be one of them, copied.
 pub fn meetup_photos() -> MediaCollection<Meetup> {
     MediaCollection::new(photos())
         .preview("thumb")
         .max_files(12)
         .reorderable()
         .image_editor()
+        .existing_media()
 }
 
 /// The first three photos of each meetup of a page of the list, read with one query.

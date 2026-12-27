@@ -29,8 +29,15 @@ const draws = computed(() => shown && !isChartEmpty(data));
     <div v-if="draws" class="order-last basis-full empty:hidden @lg:order-none @lg:min-w-48 @lg:flex-1">
         <ChartKey :data="data" :heading="heading" :colors-groups="colorsGroups" />
     </div>
-    <div class="ms-auto -me-2 flex shrink-0 items-center gap-1 empty:hidden">
-        <Button v-if="draws" variant="ghost" size="sm" :aria-expanded="withData" @click="withData = !withData">
+    <div class="ms-auto flex shrink-0 items-center gap-1 empty:hidden">
+        <Button
+            v-if="draws"
+            variant="ghost"
+            size="sm"
+            class="last:-me-2.75"
+            :aria-expanded="withData"
+            @click="withData = !withData"
+        >
             {{ t(withData ? 'widgets.chart.hide_data' : 'widgets.chart.data') }}
         </Button>
         <slot name="controls" />

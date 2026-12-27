@@ -11,6 +11,9 @@ final class Option
     public private(set) ?string $description = null;
 
     /** @internal */
+    public private(set) ?string $image = null;
+
+    /** @internal */
     public private(set) bool $isDisabled = false;
 
     private function __construct(public readonly string $value, public readonly string $label) {}
@@ -23,6 +26,14 @@ final class Option
     public function description(string $description): self
     {
         $this->description = $description;
+
+        return $this;
+    }
+
+    /** Gives a component of your own the image to draw beside the label. A checkbox list draws none. */
+    public function image(string $url): self
+    {
+        $this->image = $url;
 
         return $this;
     }

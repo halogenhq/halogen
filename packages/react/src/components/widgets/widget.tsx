@@ -134,7 +134,7 @@ function Folding({ widgets, children }: { widgets: Widget[]; children: ReactNode
         <div className="flex flex-col gap-2">
             <Button
                 variant="ghost"
-                className="-ms-2.5 max-w-full max-sm:-my-2 self-start text-muted-foreground"
+                className="-ms-2.75 max-w-full max-sm:-my-2 self-start text-muted-foreground"
                 aria-expanded={shown}
                 aria-controls={shown ? id : undefined}
                 onClick={toggle}
@@ -153,7 +153,16 @@ function Folding({ widgets, children }: { widgets: Widget[]; children: ReactNode
 
 const showsTable = ({ component }: Widget) => component === 'TableWidget' || component === 'CalendarWidget';
 
-function WidgetCard({ widget, chartSize }: { widget: Widget; chartSize: ChartSize }) {
+export function WidgetCard({
+    widget,
+    chartSize = 'regular',
+    still = false,
+}: {
+    widget: Widget;
+    chartSize?: ChartSize;
+    // Whether it asks for its data no more than once.
+    still?: boolean;
+}) {
     const [open, setOpen] = useState(true);
     const [withData, setWithData] = useState(false);
     const prop = widgetProp(widget.name);
@@ -180,7 +189,7 @@ function WidgetCard({ widget, chartSize }: { widget: Widget; chartSize: ChartSiz
     );
     const body = (
         <>
-            {widget.pollingInterval != null && <Poll prop={prop} interval={widget.pollingInterval} />}
+            {widget.pollingInterval != null && !still && <Poll prop={prop} interval={widget.pollingInterval} />}
             {widget.whenVisible ? (
                 <WhenShown prop={prop} fallback={<Loading widget={widget} chartSize={chartSize} />}>
                     {content}

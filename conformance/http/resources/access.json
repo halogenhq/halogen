@@ -105,6 +105,8 @@
                         "/props/record/abilities/media · RenameMedia::authorize": "$absent",
                         "/props/record/abilities/meetups · AddSpeakers::authorize": "$absent",
                         "/props/record/abilities/meetups · AddSpeakersToSelected::authorize": "$absent",
+                        "/props/record/abilities/meetups · PhotoPolicy::view": "Depends on the record",
+                        "/props/record/abilities/meetups · PhotoPolicy::view_any": "Denied",
                         "/props/record/abilities/meetups · TestStream::authorize": "$absent",
                         "/props/record/abilities/meetups · TopicPolicy::create": "Denied",
                         "/props/record/abilities/meetups · UploadSlides::authorize": "$absent",
@@ -220,7 +222,7 @@
                         "/props/record/abilities/workflow runs · OperationsPolicy::view_any": "$absent",
                         "/props/record/abilities/workflow runs · RetryRun::authorize": "$absent"
                     },
-                    "note": "A check in PHP is an ability of the Gate, of a model's policy or of a plugin's, so a page, a dashboard and an action name the one that they ask for in place of an authorize or a policy of their own. Two that ask for the same one are one check, and an export or an import without an ability of its own isn't one. The policies of The Forge's topics, photos and images have their models' names. The meetup's topics list the ability to create a topic. Laravel has no workflow runs, and Backup's and Operations' policies ask for the user alone."
+                    "note": "A check in PHP is an ability of the Gate, of a model's policy or of a plugin's, so a page, a dashboard and an action name the one that they ask for in place of an authorize or a policy of their own. Two that ask for the same one are one check, and an export or an import without an ability of its own isn't one. The policies of The Forge's topics, photos and images have their models' names. The meetup's topics list the ability to create a topic. A meetup's photos list the abilities that offer a file of the Media page. Laravel has no workflow runs, and Backup's and Operations' policies ask for the user alone."
                 },
                 "props": {
                     "record": {

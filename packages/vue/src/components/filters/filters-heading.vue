@@ -22,7 +22,7 @@ const t = useTranslator();
             v-if="Object.keys(values).length > 0"
             variant="link"
             size="sm"
-            class="text-destructive"
+            class="text-destructive last:-me-2.75"
             @click="$emit('reset')"
         >
             {{ t('table.filters.reset') }}

@@ -22,4 +22,5 @@ fn main() {
     let _ = panel().conversations::<Post>();
     let _ = panel().screens::<Post>();
     let _ = panel().oauth::<Post>();
+    let _ = panel().dashboard_layouts::<Post>();
 }

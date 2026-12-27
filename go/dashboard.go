@@ -70,6 +70,8 @@ type dashboard struct {
 	widgets     []WidgetItem
 	actions     []action.Item
 	without     []string
+	// Every user sees the dashboard as declared, in a panel that keeps layouts too.
+	withoutLayouts bool
 
 	booted       bool
 	bootErr      error
@@ -362,6 +364,10 @@ func (d *dashboard) routes(route *routing.Router, panel *panel) {
 		name = "dashboards." + d.slug + "."
 		route.Get(d.path(), func(r *web.Request) *web.Response { return d.show(r, panel) }).Name("dashboards." + d.slug)
 	}
+	if d.keepsLayouts(panel) {
+		route.Put(d.path()+"/layout", func(r *web.Request) *web.Response { return d.updateLayout(r, panel) }).Name(name + "layout.update")
+		route.Delete(d.path()+"/layout", func(r *web.Request) *web.Response { return d.destroyLayout(r, panel) }).Name(name + "layout.destroy")
+	}
 	reading(route).Get(d.path()+"/fields/{field}/options", func(r *web.Request) *web.Response { return d.options(r, panel) }).Name(name + "fields.options")
 	run := func(r *web.Request) *web.Response { return d.runAction(r, panel) }
 	precognitive(route).Post(d.path()+"/actions/{action}", run).Name(name + "actions")
@@ -469,6 +475,10 @@ func (d *dashboard) show(r *web.Request, panel *panel) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
+	layout, err := d.userLayout(r, panel)
+	if err != nil {
+		return web.Fail(err)
+	}
 	panel.enterPage(r, schema.PageComponentDashboard)
 	widgets := d.boundWidgets
 	data := inertia.Props{}
@@ -490,6 +500,14 @@ func (d *dashboard) show(r *web.Request, panel *panel) *web.Response {
 	declared.URL = cmp.Or(panel.base(r)+d.path(), "/")
 	if declared.Title == "" {
 		declared.Title = panel.trans(r, "pages.dashboard.title", nil)
+	}
+	if layout != nil {
+		offered := shown
+		shown, declared.Layout = layout.arrange(d.declaredLayout(panel), offered, panel.base(r)+d.path()+"/layout")
+		// The page has no data of a widget that it doesn't show.
+		for _, widget := range declared.Layout.Hidden {
+			delete(data, widgetProp(widget.Name))
+		}
 	}
 	declared.Widgets = shown
 	states, err := headerActionStates(panel, r, d.boundActions)
@@ -692,7 +710,7 @@ func (p *panel) dashboardProblems() []error {
 	}
 	p.boundWidgets = bound
 
-	return append(problems, p.leftOutProblems()...)
+	return append(append(problems, p.leftOutProblems()...), p.dashboardLayoutProblems()...)
 }
 
 func (p *panel) base(r *web.Request) string {

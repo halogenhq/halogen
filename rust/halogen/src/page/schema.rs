@@ -328,6 +328,11 @@ impl<P: Page> Registered<P> {
                 ));
             }
         }
+        problems.extend(crate::widgets::hidden_by_default_problems(
+            name,
+            self.header_widgets.iter().chain(&self.footer_widgets),
+            "a dashboard",
+        ));
         if let Some(table) = P::table() {
             problems.extend(table.problems(&format!("{name}'s table")));
         }

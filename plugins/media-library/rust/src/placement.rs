@@ -2,6 +2,8 @@ use halogen::ResourceConfiguration;
 use halogen::cluster::ClusterInfo;
 use halogen::i18n::Label;
 
+pub(crate) const SLUG: &str = "media-library";
+
 /// Where the panel files the Media page: the application's cluster, or else a sidebar group, under its label. Its URL
 /// segment is `media-library`, since an application may have a resource of its own at `media`.
 #[derive(Clone, Default)]
@@ -13,7 +15,7 @@ pub struct Placement {
 
 impl ResourceConfiguration for Placement {
     fn slug(&self) -> Option<&str> {
-        Some("media-library")
+        Some(SLUG)
     }
 
     fn navigation_label(&self) -> Option<Label> {

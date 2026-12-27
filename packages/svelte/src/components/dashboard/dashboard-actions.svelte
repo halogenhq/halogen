@@ -10,19 +10,26 @@
     import { usePage } from '@inertiajs/svelte';
     import Suspense from '@/components/suspense.svelte';
     import DashboardFilterTrigger from '@/components/widgets/dashboard-filter-trigger.svelte';
-    import { dashboardFilters } from './filters';
+    import { CustomizeDashboard } from '@/components/widgets/dashboard-layout';
+    import { canCustomize, dashboardFilters } from './filters';
 
-    // The Filters button joins the toolbar as the page's own control, so that the toolbar is the header's and measures
-    // the room the header gives it.
+    // The Filters and Customize buttons join the toolbar as the page's own controls, so that the toolbar is the header's
+    // and measures the room the header gives it.
     const page = usePage<DashboardProps>();
     const dashboard = $derived(page.props.dashboard);
     const filters = $derived(dashboard?.filtersInModal ? dashboardFilters(page.props) : undefined);
+    const customizes = $derived(canCustomize(page.props));
 </script>
 
-{#snippet trigger()}
+{#snippet controls()}
     {#if filters}
         {#key filters.dashboard.url}
             <DashboardFilterTrigger {...filters} />
+        {/key}
+    {/if}
+    {#if dashboard && customizes}
+        {#key dashboard.url}
+            <CustomizeDashboard {dashboard} />
         {/key}
     {/if}
 {/snippet}
@@ -32,9 +39,9 @@
         <PageHeaderActions
             actions={dashboard.headerActions}
             states={page.props.actionStates ?? {}}
-            controls={filters ? trigger : undefined}
+            controls={filters || customizes ? controls : undefined}
         />
     </Suspense>
 {:else}
-    {@render trigger()}
+    {@render controls()}
 {/if}

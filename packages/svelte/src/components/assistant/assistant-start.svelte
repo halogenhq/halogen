@@ -16,7 +16,7 @@
         <p class="text-muted-foreground">{assistant.description}</p>
     {/if}
     {#if assistant?.suggestions && assistant.suggestions.length > 0}
-        <ul class="-mx-2 flex flex-col" aria-label={t('assistant.suggestions')}>
+        <ul class="-mx-2.25 flex flex-col" aria-label={t('assistant.suggestions')}>
             {#each assistant.suggestions as suggestion (suggestion)}
                 <li>
                     <Button

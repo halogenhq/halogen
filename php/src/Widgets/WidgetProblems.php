@@ -31,6 +31,7 @@ final readonly class WidgetProblems
             return;
         }
         $this->widgets($at, $widgets, $resource->model());
+        $this->shownByDefault($at, $widgets, 'a dashboard');
     }
 
     /**
@@ -71,6 +72,16 @@ final readonly class WidgetProblems
             }
             if ($widget->ability !== null) {
                 $this->check->abilities->ability($onIt, $widget->abilityModel ?? $model, $widget->ability, takesRecord: $widget->abilityModel === null && $model !== null && ($isOfRecord || ! in_array(HeaderPage::Index, $widget->pages, true)));
+            }
+        }
+    }
+
+    /** @param list<Placement<*>> $widgets */
+    public function shownByDefault(string $at, array $widgets, string $where): void
+    {
+        foreach ($widgets as $widget) {
+            if ($widget->isHiddenByDefault) {
+                $this->check->problems[] = "{$at}: ".class_basename($widget->widget)." is hiddenByDefault(), and nobody can add it here. Leave that to {$where}.";
             }
         }
     }

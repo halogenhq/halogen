@@ -14,7 +14,7 @@ final class DashboardPanelProvider extends PanelProvider
 {
     public function panel(): Panel
     {
-        return Panel::make('admin')->renderer(PlainRenderer::class)->accessFor('open-admin')->databaseNotifications()
+        return Panel::make('admin')->renderer(PlainRenderer::class)->accessFor('open-admin')->databaseNotifications()->dashboardLayouts()
             ->resources([StoryResource::class, UserResource::class])
             ->pages([NewsroomDashboard::class, DeskDashboard::class, ReportsDashboard::class])
             ->widgets([Visitors::class, Uptime::class]);

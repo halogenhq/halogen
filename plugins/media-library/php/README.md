@@ -91,11 +91,29 @@ The field takes every setter of a field. Whoever may edit the record may change 
 | `maxSize(2048)` | Allows files of at most this many kilobytes. Spatie's `max_file_size` applies too |
 | `reorderable()` | Lets the user change the order |
 | `imageEditor()` | Lets the user crop an image |
+| `existingMedia()` | Lets the user [choose an existing file](#choose-an-existing-file) |
 | `visibility(FileVisibility::Private)` | Serves the files at links that expire, or at permanent URLs |
 
 The model's own `singleFile()` and `onlyKeepLatest()` also limit the field.
 
 A save applies all the changes at once: uploads, names, order, crops and deletions. If the save fails, the uploaded files are removed. A crop changes the conversions and keeps the original, so you can crop again later.
+
+## Choose an existing file
+
+A field with `existingMedia()` has a **Choose existing files** button. It opens a window with the newest files of every record, which the user can search by name. The window shows the files that the collection takes, by their type and size.
+
+```php
+MediaCollection::make('photos')->preview('thumb')->maxFiles(12)->existingMedia();
+```
+
+A save copies the file, so a later change of one record leaves the other alone. The copy keeps the file's custom properties and its crop.
+
+Your policy's `viewAny` decides who sees the button, and its `view` which files the window shows. Others find no file, and a save refuses one that they name.
+
+- A chosen file can be cropped after the save.
+- The copy lies on the collection's own disk. A file from a private disk is public in a public collection.
+
+In a panel with tenants, the window shows the files of every tenant, as the Media page does. The panel doesn't start until you accept this with `acrossTenants()`.
 
 ## Show thumbnails
 

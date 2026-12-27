@@ -27,7 +27,7 @@ export function CellControl({
     return (
         <span
             className={cn(
-                'inline-flex max-w-full min-w-0 flex-col gap-1',
+                'inline-flex max-w-full min-h-lh min-w-0 flex-col justify-center gap-1 align-top',
                 fills && 'group-[:not([data-fluid])]/cell:w-full',
             )}
         >

@@ -82,7 +82,7 @@ export function RelationManagers({ tabs, resource, record, content }: Props) {
                     ref={setRow}
                     variant="line"
                     data-halogen-tabs=""
-                    className="max-w-full justify-start overflow-x-auto pb-1.5 group-data-horizontal/tabs:h-auto"
+                    className="-ms-1 max-w-full justify-start overflow-x-auto pb-1.5 group-data-horizontal/tabs:h-auto"
                 >
                     {content && (
                         <TabsTrigger

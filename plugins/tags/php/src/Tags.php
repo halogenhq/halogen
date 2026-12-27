@@ -187,11 +187,13 @@ final class Tags extends RelatedValue implements ImportsValue, SearchesOptions
         }, $names);
     }
 
+    /** @return array<string> */
     public function search(string $search): array
     {
         return self::options($this->query()->where(fn (Builder $tags) => TagNames::search($tags, $search))->ordered()->limit(self::MOST_FOUND)->get());
     }
 
+    /** @return array<string> */
     public function labels(array $values): array
     {
         return self::options($this->known(array_map(fn (string $id): array => ['id' => $id], $values)));

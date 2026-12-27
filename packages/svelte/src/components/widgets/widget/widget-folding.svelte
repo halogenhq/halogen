@@ -24,7 +24,7 @@
 
 <div class="flex flex-col gap-2">
     <Button
-        class="-ms-2.5 max-w-full self-start text-muted-foreground max-sm:-my-2"
+        class="-ms-2.75 max-w-full self-start text-muted-foreground max-sm:-my-2"
         variant="ghost"
         aria-expanded={shown}
         aria-controls={shown ? id : undefined}

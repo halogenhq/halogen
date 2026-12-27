@@ -29,6 +29,7 @@
 //! | [`DiscussionStore`] | `DiscussionStore`, `#[discussion(user = User, search = [User::name])]` | `discussions::<S>()` |
 //! | [`CollaborationDraftStore`] | `CollaborationDraftStore` | `collaboration_drafts::<S>()` |
 //! | [`SavedViewStore`] | `SavedViewStore`, `#[saved_view(user = User)]` | `saved_views::<S>()` |
+//! | [`DashboardLayoutStore`] | `DashboardLayoutStore`, `#[dashboard_layout(user = User)]` | `dashboard_layouts::<S>()` |
 //! | [`AccessTokenStore`] | `AccessTokenStore`, `#[access_token(user = User)]` | `access_tokens::<S>()` |
 //! | [`ConversationStore`] | `ConversationStore`, `#[conversation(user = User, messages = ConversationMessage)]` | `conversations::<S>()` |
 //! | [`ScreenStore`] | `ScreenStore`, `#[screen(user = User)]` | `screens::<S>()` |
@@ -54,6 +55,7 @@ pub use crate::assistant::{
     ConversationCursor, ConversationRow, ConversationStore, MessageRow, NewConversation, NewMessage,
 };
 pub use crate::collaboration::drafts::CollaborationDraftStore;
+pub use crate::dashboard_layouts::store::DashboardLayoutStore;
 pub use crate::database_notifications::store::DatabaseNotificationStore;
 pub use crate::discussions::store::DiscussionStore;
 pub use crate::saved_views::store::SavedViewStore;

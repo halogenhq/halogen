@@ -85,7 +85,7 @@ function toggle(next: boolean) {
                     :class="
                         cn(
                             'flex min-w-0 flex-wrap justify-between gap-x-4 gap-y-2',
-                            hasDescription() ? 'items-start' : 'items-center',
+                            hasDescription() ? 'items-start' : 'items-center self-center',
                         )
                     "
                 >
@@ -109,7 +109,7 @@ function toggle(next: boolean) {
                     </div>
                     <div v-if="$slots.actions" class="flex shrink-0 items-center gap-2"><slot name="actions" /></div>
                 </div>
-                <CardAction v-if="collapsible" :class="cn('row-span-1', !hasDescription() && 'self-center')">
+                <CardAction v-if="collapsible" :class="cn('row-span-1', hasDescription() ? '-mt-0.75' : 'self-center')">
                     <CollapsibleTrigger>
                         <template #render="{ props, children }">
                             <Button
