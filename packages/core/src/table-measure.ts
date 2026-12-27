@@ -92,6 +92,8 @@ export function watchStickyHeader(
 ): () => void {
     const topbar = box.closest('main')?.querySelector<HTMLElement>(':scope > header');
     let frame = 0;
+    // The height that the rows know, which each write lays out again.
+    let cleared = 0;
     const update = () => {
         frame = 0;
         const top = topbar?.getBoundingClientRect().bottom ?? 0;
@@ -102,6 +104,9 @@ export function watchStickyHeader(
         const isRtl = getComputedStyle(box).direction === 'rtl';
         const start = !checkbox ? 0 : isRtl ? bounds.right - checkbox.left : checkbox.right - bounds.left;
         header.style.setProperty('--table-head-offset', `${offset}px`);
+        // What takes the focus scrolls clear of the header, and not only of the page's top bar.
+        if (height !== cleared) box.style.setProperty('--table-head-height', `${height}px`);
+        cleared = height;
         const bar = cover();
         if (!bar) return;
         bar.style.setProperty('--table-head-offset', `${offset}px`);

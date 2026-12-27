@@ -473,6 +473,11 @@ describe('the window of existing files', () => {
         fireEvent.click(dialog.getByRole('checkbox', { name: /^Logo/ }));
         await dialog.findByText('Choose up to 1 file.');
         expect(add.disabled).toBe(true);
+        fireEvent.click(dialog.getByRole('checkbox', { name: /^Logo/ }));
+        await waitFor(() => expect(add.disabled).toBe(false));
+        fireEvent.click(add);
+        const remove = await screen.findByRole('button', { name: 'Remove Venue hall' });
+        await waitFor(() => expect(document.activeElement).toBe(remove));
     });
 
     it('offers no window once the collection is full', async () => {

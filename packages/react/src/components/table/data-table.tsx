@@ -349,7 +349,7 @@ export function ListTable({
     const isBare = isBareList(resource, records, query);
     const isBlank = !embedded && isBlankList(resource, records, query);
     const toolbarResource = useMemo(() => (isBare ? withoutTools(resource) : resource), [isBare, resource]);
-    useKeptFocus(list, isBare);
+    useKeptFocus(list, isBare, !loading && records?.data.length === 0);
     const { tabs } = resource.table;
     const shown = shownTab(resource.table, query);
     const emptyTab =

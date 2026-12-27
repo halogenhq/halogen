@@ -14,6 +14,16 @@ export function focusList(list: HTMLElement | null | undefined, key?: string): v
     place?.focus();
 }
 
+// The next item's button that `selector` finds, or the one before it, takes the focus of one that leaves with its item.
+export function focusNeighbour(leaving: HTMLElement, selector: string): boolean {
+    const item = leaving.closest('li');
+    const next =
+        item?.nextElementSibling?.querySelector<HTMLElement>(selector) ??
+        item?.previousElementSibling?.querySelector<HTMLElement>(selector);
+    next?.focus();
+    return !!next;
+}
+
 // As the list's tools come with its first record and go with its last, one of them, or the empty state's button, may
 // take the focus of `held` away with it.
 export function takeBackFocus(list: HTMLElement | null | undefined, held: EventTarget | null): void {

@@ -8,7 +8,6 @@ use Halogen\Action\ActionChange;
 use Halogen\Eloquent\ModelCast;
 use Halogen\Events\Origin;
 use Halogen\Form\Field;
-use Halogen\Form\FileUpload;
 use Halogen\Form\ItemForm;
 use Halogen\Form\ListField;
 use Halogen\Form\RelatedRecord;
@@ -111,7 +110,7 @@ final readonly class ActivityRecorder
         foreach ($fields as $field) {
             $name = $field->name();
             [$old, $new] = [self::plain($before[$name] ?? null), self::plain($after[$name] ?? null)];
-            if (JsonOrder::same($old, $new) || RecordForm::isCurrentPassword($field) || $field instanceof FileUpload) {
+            if (JsonOrder::same($old, $new) || RecordForm::isCurrentPassword($field)) {
                 continue;
             }
             $changes[] = $field->isWriteOnly() ? self::masked($name) : ['field' => $name, 'old' => $old, 'new' => $new];
@@ -184,7 +183,7 @@ final readonly class ActivityRecorder
     }
 
     /**
-     * What a write changed of the form's fields. A file and the links to other records have no value of the record's own.
+     * What a write changed of the form's fields. The links to other records have no value of the record's own.
      *
      * @param  \Halogen\Resource<Model>  $resource
      * @return list<Change>
@@ -346,13 +345,13 @@ final readonly class ActivityRecorder
     }
 
     /**
-     * Whether the record holds no value of the field's own: an input, a file or the links to other records.
+     * Whether the record holds no value of the field's own: an input or the links to other records.
      *
      * @param  list<Field>  $fields  Those of its form.
      */
     public static function leavesOut(array $fields, Field $field): bool
     {
-        return $field->isInput() || $field instanceof FileUpload || isset(Links::of($fields)[$field->name()]) || isset(RelatedItems::of($fields)[$field->name()]);
+        return $field->isInput() || isset(Links::of($fields)[$field->name()]) || isset(RelatedItems::of($fields)[$field->name()]);
     }
 
     /**

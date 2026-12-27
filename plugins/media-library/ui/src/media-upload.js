@@ -239,7 +239,7 @@ export class MediaUpload extends LitElement {
                 .search=${this.options?.search}
                 .t=${this.t}
                 @choose=${(event) => this.#copy(event.detail)}
-                @close=${() => (this._isChoosing = false)}
+                @close=${this.#closeFiles}
             ></media-library-files>
         `;
     }
@@ -247,6 +247,15 @@ export class MediaUpload extends LitElement {
     async #openFiles() {
         await import('./existing-files.js');
         this._isChoosing = true;
+    }
+
+    // The button that opened the window is off once the files that it added fill the collection.
+    async #closeFiles() {
+        this._isChoosing = false;
+        await this.updateComplete;
+        /** @type {HTMLButtonElement | null} */
+        const opener = this.querySelector('button[aria-haspopup=dialog]:not([data-action])');
+        if (opener?.disabled) this.#button(this.#list.entries.at(-1), 'remove')?.focus();
     }
 
     /** @param {Entry} entry */

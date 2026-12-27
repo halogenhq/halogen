@@ -604,15 +604,19 @@ func reviewThread(ctx context.Context, editor, admin *models.User) error {
 
 // Minh asked the assistant while its provider was down, so he alone may have it try again.
 func unansweredThread(ctx context.Context, editor, admin *models.User) error {
-	const post = "7"
-	if _, err := message(ctx, "posts", post, admin.ID, "The intro repeats the headline. Can you cut it before Friday?", []int64{}, "", at(ctx, -3, 6, 0)); err != nil {
-		return err
-	}
-	question, err := message(ctx, "posts", post, editor.ID, "@Assistant What is still open here?", []int64{}, "", at(ctx, -3, 8, 0))
+	p, err := model.Query[models.Post]().WhereEq("title", "Supply-chain security in practice").First(ctx)
 	if err != nil {
 		return err
 	}
-	answer, err := message(ctx, "posts", post, editor.ID, "", []int64{}, question, at(ctx, -3, 8, 0).Add(time.Second))
+	key := strconv.FormatInt(p.ID, 10)
+	if _, err = message(ctx, "posts", key, admin.ID, "The intro repeats the headline. Can you cut it before Friday?", []int64{}, "", at(ctx, -3, 6, 0)); err != nil {
+		return err
+	}
+	question, err := message(ctx, "posts", key, editor.ID, "@Assistant What is still open here?", []int64{}, "", at(ctx, -3, 8, 0))
+	if err != nil {
+		return err
+	}
+	answer, err := message(ctx, "posts", key, editor.ID, "", []int64{}, question, at(ctx, -3, 8, 0).Add(time.Second))
 	if err != nil {
 		return err
 	}

@@ -1,10 +1,11 @@
-import { router } from '@inertiajs/react';
+import { watchLandings } from '@halogenhq/core';
 import { announce } from '@ui-sdk/core';
 import { useEffect, useLayoutEffect, useRef, type RefObject } from 'react';
 
 // A visit to another page, or back or forward through the history, moves the focus to the heading and announces the
 // title, as a full page load would: the focus would otherwise stay on the link that was followed, or fall to the body
-// when that link is gone. A visit that stays on its URL leaves the focus where it is.
+// when that link is gone. A visit that stays on its URL leaves the focus where it is, unless the page drew again without
+// what had it.
 export function useRouteFocus(heading: RefObject<HTMLElement | null>, title: string, hidden = false) {
     const current = useRef({ title, hidden });
     const pending = useRef(false);
@@ -20,8 +21,7 @@ export function useRouteFocus(heading: RefObject<HTMLElement | null>, title: str
 
     useEffect(
         () =>
-            router.on('navigate', (event) => {
-                if (event.detail.type === 'initial') return;
+            watchLandings(() => {
                 // A slow visit keeps the heading hidden until Inertia fires finish after navigate.
                 pending.current = current.current.hidden;
                 if (!pending.current) heading.current?.focus({ preventScroll: true });

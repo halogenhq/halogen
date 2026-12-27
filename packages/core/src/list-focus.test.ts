@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { beforeEach, describe, expect, it } from 'vitest';
-import { focusList, takeBackFocus } from './list-focus';
+import { focusList, focusNeighbour, takeBackFocus } from './list-focus';
 
 const draw = (list: string) => {
     document.body.innerHTML = `<h1 tabindex="-1">Posts</h1><div data-halogen-table>${list}</div>`;
@@ -33,6 +33,15 @@ describe('focusList', () => {
         focusList(draw('<p>No posts yet</p>'));
         expect(focused()).toBe('H1');
     });
+});
+
+it('passes the focus of an item that leaves to the next one, or to the one before it', () => {
+    document.body.innerHTML = ['a', 'b', 'c'].map((id) => `<li><button id="${id}" data-remove></button></li>`).join('');
+    const pass = (id: string) => focusNeighbour(document.getElementById(id)!, '[data-remove]');
+    expect([pass('a'), focused()]).toEqual([true, 'b']);
+    expect([pass('c'), focused()]).toEqual([true, 'b']);
+    document.body.innerHTML = '<li><button id="a" data-remove></button></li>';
+    expect(pass('a')).toBe(false);
 });
 
 describe('takeBackFocus', () => {

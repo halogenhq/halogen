@@ -20,8 +20,11 @@ describe('formatValue', () => {
 
     it('writes a size in the largest unit of 1,000 that keeps it at one or more', () => {
         expect(formatValue(1_250_000_000, { type: 'bytes' }, options)).toBe(unit(1.25, 'gigabyte', 1));
-        expect(formatValue(512, { type: 'bytes' }, options)).toBe(unit(512, 'byte', 0));
-        expect(formatValue(0, { type: 'bytes' }, options)).toBe(unit(0, 'byte', 0));
+        expect([0, 1, 512].map((size) => formatValue(size, { type: 'bytes' }, options))).toEqual([
+            '0 bytes',
+            '1 byte',
+            '512 bytes',
+        ]);
         expect(formatValue(3e18, { type: 'bytes' }, options)).toBe(unit(3000, 'petabyte', 1));
     });
 

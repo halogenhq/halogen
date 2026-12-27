@@ -26,6 +26,12 @@
                 "status": 200,
                 "component": "Halogen/Activity/Index",
                 "props": {
+                    "resource": {
+                        "navigationLabel": "Activity",
+                        "modelLabel": "entry",
+                        "pluralModelLabel": "entries",
+                        "$etc": true
+                    },
                     "records": {
                         "data": [
                             {

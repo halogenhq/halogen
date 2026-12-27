@@ -105,7 +105,7 @@ func Subscribers() *Resource[models.Subscriber] {
 		// double opt-in, the editions they read and where they subscribed.
 		Infolist(func(s *models.Subscriber) *entries.Infolist {
 			return entries.New(
-				entries.NewTextEntry(&s.Email).Icon(schema.IconMail).InlineLabel().Copyable(),
+				entries.NewTextEntry(&s.Email).Icon(schema.IconMail).Copyable(),
 				entries.NewTextEntry(&s.Status).Badge().Labels(statusLabels()...).Colors(statusColors()...),
 				entries.NewComputedTextEntry("editions", func(_ context.Context, s *models.Subscriber) []string {
 					names := make([]string, len(s.Interests.V))

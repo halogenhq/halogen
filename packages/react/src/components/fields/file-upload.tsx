@@ -9,16 +9,18 @@ import {
 } from '@halogenhq/core';
 import { canShow, sizeProblem } from '@halogenhq/core/files';
 import { isWritableImage, prepareImage } from '@halogenhq/core/image';
-import { createUploadQueue, storedFileName, uploadError, uploadFile } from '@halogenhq/core/upload';
+import { createUploadQueue, holdFileFocus, storedFileName, uploadError, uploadFile } from '@halogenhq/core/upload';
 import type { FormDataConvertible } from '@inertiajs/core';
 import type { ImageCrop } from '@ui-sdk/react/image-cropper';
 import { ArrowDownIcon, ArrowUpIcon, UserIcon, XIcon } from 'lucide-react';
 import { Fragment, useId, useLayoutEffect, useRef, useState } from 'react';
+import { flushSync } from 'react-dom';
 import { Suspense } from '@/components/suspense';
 import { accepted, FileDropZone } from '@/components/fields/file-drop-zone';
 import { FileItem, type FileItemValue, PendingItem } from '@/components/fields/file-items';
 import { useFileViewer } from '@/components/files/use-file-viewer';
 import { ProgressBar } from '@/components/patterns/progress-bar';
+import { ItemButton } from '@/components/fields/item-button';
 import { SortableHandle, SortableInstructions, SortableList } from '@/components/fields/sortable';
 import { Button } from '@/components/patterns/button';
 import { cn } from '@/lib/cn';
@@ -116,6 +118,11 @@ export function FileUploadField(props: Props) {
     const update = (key: number, change: Partial<Pending>) =>
         setPending((files) => files.map((file) => (file.key === key ? { ...file, ...change } : file)));
     const dismiss = (key: number) => setPending((files) => files.filter((file) => file.key !== key));
+    const keepFocus = (change: () => void) => {
+        const giveBack = holdFileFocus(id);
+        flushSync(change);
+        giveBack();
+    };
 
     const upload = async (file: File, crop?: ImageCrop) => {
         if (!target) return;
@@ -144,9 +151,11 @@ export function FileUploadField(props: Props) {
             );
             const preview = prepared.type.startsWith('image/') ? URL.createObjectURL(prepared) : undefined;
             uploaded.set(token, { name: file.name, preview });
-            dismiss(key);
-            if (!multiple) write([token]);
-            else write(component.appendFiles ? [...latest.current, token] : [token, ...latest.current]);
+            keepFocus(() => {
+                dismiss(key);
+                if (!multiple) write([token]);
+                else write(component.appendFiles ? [...latest.current, token] : [token, ...latest.current]);
+            });
         } catch (failure) {
             if (!controller.signal.aborted) {
                 update(key, {
@@ -176,7 +185,7 @@ export function FileUploadField(props: Props) {
         const preview = uploaded.get(item)?.preview;
         if (preview) URL.revokeObjectURL(preview);
         uploaded.delete(item);
-        write(values.filter((candidate) => candidate !== item));
+        keepFocus(() => write(values.filter((candidate) => candidate !== item)));
     };
     const move = (from: number, to: number) => {
         const next = [...values];
@@ -211,7 +220,7 @@ export function FileUploadField(props: Props) {
             ariaDescribedBy={ariaDescribedBy}
             pastes={!component.withoutPasting}
             onBlur={onBlur}
-            onFiles={add}
+            onFiles={(files) => keepFocus(() => add(files))}
             className={cn(layout === 'avatar' && 'min-w-0 flex-1')}
         >
             {hints.length > 0 && (
@@ -248,30 +257,20 @@ export function FileUploadField(props: Props) {
                     >
                         {sortable && component.reorderableWithButtons && (
                             <>
-                                <Button
-                                    type="button"
-                                    variant="ghost"
-                                    size="icon-sm"
+                                <ItemButton
+                                    label={t('forms.fields.file_upload.move_up', { label: item.label })}
                                     disabled={index === 0}
-                                    aria-label={t('forms.fields.file_upload.move_up', {
-                                        label: item.label,
-                                    })}
                                     onClick={() => move(index, index - 1)}
                                 >
                                     <ArrowUpIcon aria-hidden="true" />
-                                </Button>
-                                <Button
-                                    type="button"
-                                    variant="ghost"
-                                    size="icon-sm"
+                                </ItemButton>
+                                <ItemButton
+                                    label={t('forms.fields.file_upload.move_down', { label: item.label })}
                                     disabled={index === items.length - 1}
-                                    aria-label={t('forms.fields.file_upload.move_down', {
-                                        label: item.label,
-                                    })}
                                     onClick={() => move(index, index + 1)}
                                 >
                                     <ArrowDownIcon aria-hidden="true" />
-                                </Button>
+                                </ItemButton>
                             </>
                         )}
                         {removable && (
@@ -279,6 +278,7 @@ export function FileUploadField(props: Props) {
                                 type="button"
                                 variant="ghost"
                                 size="icon-sm"
+                                data-file-remove=""
                                 aria-label={t('forms.fields.file_upload.remove', {
                                     label: item.label,
                                 })}
@@ -307,12 +307,13 @@ export function FileUploadField(props: Props) {
                             type="button"
                             variant="ghost"
                             size="icon-sm"
+                            data-file-remove=""
                             aria-label={t('forms.fields.file_upload.remove', {
                                 label: file.name,
                             })}
                             onClick={() => {
                                 file.controller.abort();
-                                dismiss(file.key);
+                                keepFocus(() => dismiss(file.key));
                             }}
                         >
                             <XIcon aria-hidden="true" />
@@ -335,8 +336,8 @@ export function FileUploadField(props: Props) {
     );
     const listed = items.length > 0 || pending.length > 0 || editing.length > 0;
     // The files hold no error of the field's, whose colour they would take.
-    const list = (layout: string) => {
-        const className = cn('text-foreground', layout);
+    const list = (arrangement: string) => {
+        const className = cn('text-foreground', arrangement);
         return sortable ? (
             <SortableList
                 keys={values}
