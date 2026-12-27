@@ -26,9 +26,13 @@
                 "empty": {
                     "description": "What the suggestions say when the type has no tag that the typed name matches, such as \"No tags match.\"",
                     "type": "string"
+                },
+                "placeholder": {
+                    "description": "What the empty input shows after the tags, such as \"New tag\".",
+                    "type": "string"
                 }
             },
-            "required": ["remove", "create", "empty"],
+            "required": ["remove", "create", "empty", "placeholder"],
             "additionalProperties": false
         },
         "SpatieTagsInputValue": {

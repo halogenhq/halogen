@@ -16,7 +16,7 @@ This page lists the features of each minor release, with links to the pages that
 
 ## Halogen 0.8
 
-Version 0.8.0 came out on December 27, 2026. It runs on Laravel 0.6 in Rust and Go, and on Laravel 13.47 or later in PHP:
+Version 0.8.0 came out on December 27, 2026. It runs on Laravel 0.7 in Rust and Go, and on Laravel 13.47 or later in PHP:
 
 - **AI sees what you open.** The assistant and the MCP server read no resource until you open it to them. One line may open the whole panel. Read [Resource Access](../ai-and-api/resource-access.md).
 - **Earlier conversations.** Users open, rename and delete their [conversations with the assistant](../ai-and-api/assistant.md#returning-to-a-conversation).

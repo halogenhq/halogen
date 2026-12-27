@@ -74,6 +74,8 @@
                         "/props/record/abilities/failed jobs · OperationsPolicy::view": "Denied",
                         "/props/record/abilities/failed jobs · OperationsPolicy::create": "$absent",
                         "/props/record/abilities/failed jobs · OperationsPolicy::update": "$absent",
+                        "/props/record/abilities/failed jobs · RetryJob::authorize": "$absent",
+                        "/props/record/abilities/failed jobs · RetryJobs::authorize": "$absent",
                         "/props/record/abilities/Health · Gate::run_health_checks": "Denied",
                         "/props/record/abilities/Health · Gate::view_health": "Denied",
                         "/props/record/abilities/Health · HealthPolicy::view": "$absent",

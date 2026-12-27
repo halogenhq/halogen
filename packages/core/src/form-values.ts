@@ -94,11 +94,16 @@ function startValue(component: FormField): FormDataConvertible | undefined {
         const count = Math.max(component.defaultItems ?? 0, component.minItems ?? 0);
         if (count > 0) return Array.from({ length: count }, () => initialValues(shownFields(component.children)));
     }
-    // A password never starts from a record's value, but it does from a default that the form's code gives it.
+    return givenValue(component, component.default);
+}
+
+// A field's value from what the application's code gives it, as its default or as a hook or an action sets it. A
+// password takes that, though it never starts from a record's value.
+export function givenValue(component: FormField, value: unknown): FormDataConvertible | undefined {
     if (isBuiltin(component) && component.component === 'TextInput' && component.type === 'password') {
-        return textValue(component, typeof component.default === 'string' ? component.default : '');
+        return textValue(component, typeof value === 'string' ? value : '');
     }
-    return initialValue(component, component.default);
+    return initialValue(component, value);
 }
 
 // What the browser does alone with a form action's `transform`: `set` writes, as the user would, the value that a
@@ -116,8 +121,7 @@ export function runTransform(
     switch (transform.type) {
         case 'set': {
             const field = form.fields.find((candidate) => candidate.name === transform.field);
-            const value =
-                field && initialValue(field, derive(transform.using, form.values[transform.from], form.values));
+            const value = field && givenValue(field, derive(transform.using, form.values[transform.from], form.values));
             if (value !== undefined && !form.isLocked(transform.field)) form.setValue(transform.field, value);
             return;
         }
