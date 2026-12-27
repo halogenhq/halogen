@@ -34,7 +34,7 @@ final class ActionSampleResource extends Resource
      * @param  class-string<Model>  $model
      * @param  Table|Infolist|list<Item|class-string<HasDefinition<*, *>>>  $sample  The rows', or a header's.
      */
-    public function __construct(string $model, private readonly Table|Infolist|array $sample, private readonly bool $isOfList = false)
+    public function __construct(string $model, private readonly Table|Infolist|array $sample, private readonly bool $isOfList = false, private readonly bool $hasItems = false)
     {
         $this->model = $model;
     }
@@ -60,7 +60,7 @@ final class ActionSampleResource extends Resource
 
     public function form(Columns $record): Form
     {
-        return Form::make($this->model !== Order::class ? [] : [
+        return Form::make(! $this->hasItems ? [] : [
             Repeater::hasMany(new Columns(Order::class)->items, fn (Columns $item): array => [TextInput::make($item->quantity)->required()]),
         ]);
     }
