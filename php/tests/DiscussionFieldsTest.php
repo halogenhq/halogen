@@ -26,6 +26,7 @@ use Halogen\Tests\Fixtures\Admin\PlainRenderer;
 use Halogen\Tests\Fixtures\Bureau\Dispatch;
 use Halogen\Transfers\PanelSession;
 use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Schema;
 
 use function Halogen\Form\field;
@@ -135,6 +136,19 @@ it('refuses a field that a rule hides from some', function (Closure $arrange) {
     'hiddenWhen' => [noted(fn (Columns $dispatch): AiAccess => AiAccess::none()->discussionFields([$dispatch->headline]), fn (Columns $dispatch): Form => Form::make([TextInput::make($dispatch->headline)->hiddenWhen(field($dispatch->status)->eq('draft')), TextInput::make($dispatch->status)]))],
     'a section with visibleFor' => [noted(fn (Columns $dispatch): AiAccess => AiAccess::none()->discussionFields([$dispatch->headline]), fn (Columns $dispatch): Form => Form::make([Section::make('Desk')->schema([TextInput::make($dispatch->headline)])->visibleFor('read-wire')]))],
     'a section with hiddenWhen' => [noted(fn (Columns $dispatch): AiAccess => AiAccess::none()->discussionFields([$dispatch->headline]), fn (Columns $dispatch): Form => Form::make([TextInput::make($dispatch->status), Section::make('Desk')->schema([TextInput::make($dispatch->headline)])->hiddenWhen(field($dispatch->status)->eq('draft'))]))],
+]);
+
+// Nobody has signed in when the panel checks its builders, so a branch on the user reads as a guest's.
+it('checks what a builder that asks who reads gives a guest', function (Closure $shows, array $problems) {
+    noted(
+        fn (Columns $dispatch): AiAccess => AiAccess::none()->discussionFields([$dispatch->headline]),
+        fn (Columns $dispatch): Form => Form::make($shows(Auth::check()) ? [TextInput::make($dispatch->headline)] : [TextInput::make($dispatch->status)]),
+    )();
+
+    expect(namingProblems())->toBe($problems);
+})->with([
+    'shown to some alone' => [fn (bool $isSignedIn): bool => $isSignedIn, ['NotedResource names [headline] in discussionFields(), and the View page doesn\'t show it to those who read the discussion there.']],
+    'hidden from some, which passes' => [fn (bool $isSignedIn): bool => ! $isSignedIn, []],
 ]);
 
 it('refuses to ask an assistant that the panel lacks', function () {
