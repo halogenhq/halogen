@@ -11,6 +11,7 @@
     "Audio": "Âm thanh",
     "Cancel": "Hủy",
     "Choose an existing file": "Chọn tệp có sẵn",
+    "Choose at most :count existing files.": "Chọn tối đa :count tệp có sẵn.",
     "Choose existing files": "Chọn các tệp có sẵn",
     "Choose up to :count file.|Choose up to :count files.": "Chọn tối đa :count tệp.",
     "Chosen: :count": "Đã chọn: :count",

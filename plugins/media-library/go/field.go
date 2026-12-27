@@ -266,6 +266,9 @@ type Crop struct {
 	Height uint32 `json:"height"`
 }
 
+// The existing files that one save copies.
+const mostCopied = 500
+
 // Spatie's key for the manipulations of every conversion of a media, and its
 // crop by pixels of the original, whose arguments are width, height, x and y.
 const (
@@ -345,9 +348,20 @@ func (c *MediaCollection[M]) Load(ctx context.Context, records []*M) ([][]MediaI
 // write: a blank or long name, an empty crop, a UUID that names none of
 // record's media in the collection, as any does on a create, or names one
 // twice, an upload that isn't there, and an existing file that the user may
-// not choose, chose twice or that the collection doesn't take.
+// not choose, chose twice or that the collection doesn't take. More than 500
+// existing files are refused as a whole, before it reads any.
 func (c *MediaCollection[M]) Check(ctx context.Context, record *M, items []MediaItem, check *form.Check) error {
 	var invalid validation.Errors
+	existing := 0
+	for _, item := range items {
+		if item.Existing != "" {
+			existing++
+		}
+	}
+	if existing > mostCopied {
+		invalid.Add(check.Field, lang.Get(ctx, "Choose at most :count existing files.", "count", mostCopied))
+		return inputError(invalid)
+	}
 	owned, err := c.owned(ctx, record, items)
 	if err != nil {
 		return err

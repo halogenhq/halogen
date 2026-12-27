@@ -337,6 +337,8 @@ impl Crop {
 // Spatie's key for the manipulations of every conversion of a media.
 const EVERY_CONVERSION: &str = "*";
 const LONGEST_NAME: usize = 255;
+// The existing files that one save copies.
+const MOST_COPIED: usize = 500;
 
 /// An item of the JSON that the form sends, read as the plugin's value.
 impl FormValue for MediaItem {
@@ -389,6 +391,12 @@ impl<M: Model> RelatedValue<M> for MediaCollection<M> {
     async fn check(&self, record: Option<&M>, items: &Vec<MediaItem>, check: &Check<'_>) -> laravel::Result<()> {
         let field = check.field();
         let mut errors = InvalidInput::new();
+        let copies = items.iter().filter(|item| matches!(item, MediaItem::Existing(_)));
+        if copies.count() > MOST_COPIED {
+            let problem = lang::get!("Choose at most :count existing files.", count = MOST_COPIED);
+            errors.add(field, problem);
+            return Err(errors.into());
+        }
         let owned = self.owned(record, items).await?;
         let sources = self.sources(items).await?;
         let (mut kept, mut chosen) = (HashSet::new(), HashSet::new());

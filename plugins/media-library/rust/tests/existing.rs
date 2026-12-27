@@ -329,6 +329,27 @@ async fn a_file_that_the_field_doesnt_take_is_refused_at_its_place(app: Applicat
 }
 
 #[laravel::test(app = create)]
+async fn a_save_takes_at_most_500_existing_files_in_one_field(app: Application) -> laravel::Result<()> {
+    let (harbour, pier) = (meetup("Harbour night").await?, meetup("Pier day").await?);
+    let boat = photo(&app, &harbour, "Boat").await?;
+    for (count, at, message) in [
+        (501, "scans", "Choose at most 500 existing files."),
+        (500, "scans.0", GONE),
+    ] {
+        app.halogen::<User>()
+            .update_raw::<MeetupResource>(
+                pier.id,
+                json!({ "title": pier.title, "scans": vec![copy_of(&boat, "Boat"); count] }),
+            )
+            .acting_as(&ada())
+            .await
+            .assert_invalid_messages(&[(at, message)]);
+    }
+    assert!(media(&pier, "scans").await?.is_empty());
+    Ok(())
+}
+
+#[laravel::test(app = create)]
 async fn a_save_may_choose_the_file_that_it_takes_out(app: Application) -> laravel::Result<()> {
     let pier = meetup("Pier day").await?;
     let boat = photo(&app, &pier, "Boat").await?;
