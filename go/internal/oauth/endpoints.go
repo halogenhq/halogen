@@ -317,7 +317,7 @@ func (e *Endpoints) Register(r *web.Request) *web.Response {
 	}
 	name := []rune(strings.TrimSpace(asked.ClientName))
 	if len(name) == 0 {
-		name = []rune(hostOf(asked.RedirectURIs[0]))
+		name = []rune(HostOf(asked.RedirectURIs[0]))
 	}
 	client, err := e.Server.SaveClient(r, Client{
 		ClientID: "halogen-client-" + strings.ToLower(str.Random(32)), Name: string(name[:min(len(name), maxClientName)]),

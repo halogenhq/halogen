@@ -204,10 +204,13 @@ pub async fn client_metadata(client_id: &str) -> Result<ClientMetadata, ClientMe
     }
     let fetched = match fetch::<Value>(client_id, MAX_DOCUMENT_BYTES).await {
         Ok(fetched) => fetched,
-        Err(FetchError::Unavailable(reason)) => {
+        Err(FetchError::Unavailable { reason, error }) => {
             return match cached {
                 Some(cached) => Ok(cached.metadata),
-                None => Err(ClientMetadataError::Unavailable(reason)),
+                None => {
+                    laravel::report(error);
+                    Err(ClientMetadataError::Unavailable(reason))
+                }
             };
         }
         Err(FetchError::Refused(reason)) => return Err(ClientMetadataError::Invalid(reason)),
@@ -247,7 +250,17 @@ impl<T> Fetched<T> {
 #[derive(Debug)]
 pub(crate) enum FetchError {
     Refused(String),
-    Unavailable(String),
+    // `error` holds what the network said, for the log alone.
+    Unavailable { reason: String, error: laravel::Error },
+}
+
+impl FetchError {
+    fn unavailable(reason: String) -> Self {
+        Self::Unavailable {
+            error: laravel::Error::msg(reason.clone()),
+            reason,
+        }
+    }
 }
 
 // No redirects, no proxy, HTTPS alone, and a resolver that refuses special-use addresses.
@@ -288,10 +301,10 @@ pub(crate) async fn fetch<T: DeserializeOwned>(url: &str, max_bytes: usize) -> R
             .total_timeout(FETCH_SECONDS.seconds())
             .stream()
             .await
-            .map_err(|error| classify(url, &error))?;
+            .map_err(|error| classify(url, error))?;
         if response.status() != 200 {
             return Err(if response.server_error() {
-                FetchError::Unavailable(format!("`{url}` answered {}", response.status()))
+                FetchError::unavailable(format!("`{url}` answered {}", response.status()))
             } else {
                 FetchError::Refused(format!("`{url}` answered {}, not 200", response.status()))
             });
@@ -307,7 +320,7 @@ pub(crate) async fn fetch<T: DeserializeOwned>(url: &str, max_bytes: usize) -> R
         let (max_age, no_store) = cache_control(response.header("cache-control").unwrap_or_default());
         let mut chunks = response.chunks();
         let mut body = Vec::new();
-        while let Some(chunk) = chunks.try_next().await.map_err(|error| classify(url, &error))? {
+        while let Some(chunk) = chunks.try_next().await.map_err(|error| classify(url, error))? {
             if body.len() + chunk.len() > max_bytes {
                 return Err(too_large());
             }
@@ -324,21 +337,25 @@ pub(crate) async fn fetch<T: DeserializeOwned>(url: &str, max_bytes: usize) -> R
     laravel::task::timeout(FETCH_SECONDS.seconds(), read)
         .await
         .unwrap_or_else(|_| {
-            Err(FetchError::Unavailable(format!(
+            Err(FetchError::unavailable(format!(
                 "`{url}` took longer than {FETCH_SECONDS} seconds"
             )))
         })
 }
 
-fn classify(url: &str, error: &client::Error) -> FetchError {
-    let mut source: Option<&(dyn StdError + 'static)> = Some(error);
+fn classify(url: &str, error: client::Error) -> FetchError {
+    let mut source: Option<&(dyn StdError + 'static)> = Some(&error);
     while let Some(cause) = source {
         if cause.is::<SpecialUseAddress>() {
             return FetchError::Refused(format!("`{url}` resolves to a special-use address"));
         }
         source = cause.source();
     }
-    FetchError::Unavailable(format!("`{url}` couldn't be reached: {error}"))
+    let reason = format!("`{url}` couldn't be reached");
+    FetchError::Unavailable {
+        error: laravel::Error::from(error).context(reason.clone()),
+        reason,
+    }
 }
 
 fn cache_control(header: &str) -> (Option<i64>, bool) {

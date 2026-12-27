@@ -11,6 +11,7 @@ import (
 	"time"
 
 	jose "github.com/go-jose/go-jose/v4"
+	laravel "go.laravel.com"
 	"go.laravel.com/cache"
 	"go.laravel.com/config"
 	"go.laravel.com/date"
@@ -207,6 +208,7 @@ func (p *IdentityProvider) keys(ctx context.Context, refresh bool) ([]jwk, error
 	}
 	document, err := fetch(ctx, p.JWKSURI, maxJWKSBytes)
 	if unavailable, ok := errors.AsType[*unavailableFetch](err); ok {
+		laravel.Report(ctx, err)
 		return nil, &Error{"temporarily_unavailable", "the identity provider's keys can't be fetched: " + unavailable.reason}
 	}
 	if err != nil {

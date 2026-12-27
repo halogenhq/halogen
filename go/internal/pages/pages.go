@@ -121,8 +121,9 @@ func (Dashboard) Component() string { return string(schema.PageComponentDashboar
 
 // Error is the props of the page of a visit that failed, Halogen/Error.
 type Error struct {
-	Denial *schema.ErrorDenial `json:"denial,omitzero"`
-	Error  schema.PageError    `json:"error"`
+	Denial      *schema.ErrorDenial `json:"denial,omitzero"`
+	Description *string             `json:"description,omitzero"`
+	Error       schema.PageError    `json:"error"`
 }
 
 // Component returns the page's Inertia component.
