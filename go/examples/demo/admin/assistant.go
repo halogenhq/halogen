@@ -65,6 +65,14 @@ type script struct {
 			None string `json:"none"`
 		} `json:"steps"`
 	} `json:"questions"`
+	// Discussion is the one question that the script answers in a record's
+	// discussion, where it has no tools.
+	Discussion struct {
+		Ask       string `json:"ask"`
+		Say       string `json:"say"`
+		None      string `json:"none"`
+		Otherwise string `json:"otherwise"`
+	} `json:"discussion"`
 	Otherwise     string `json:"otherwise"`
 	OtherwiseNone string `json:"otherwiseNone"`
 	// Failed is the answer to a failed call, by the code of its error, or
@@ -101,6 +109,8 @@ func (s *Scripted) StreamStep(ctx context.Context, request assistant.StepRequest
 		text := ""
 		var calls []assistant.ToolCall
 		switch {
+		case len(request.Tools) == 0:
+			text = s.discuss(ctx, request.Messages)
 		case read.asked < 0 && read.users > 0:
 			text = s.otherwise(ctx)
 		case read.asked < 0:
@@ -367,6 +377,45 @@ func Screen(ctx context.Context, title string) (jsontext.Value, bool) {
 	}
 
 	return nil, false
+}
+
+// discuss lists what a record's discussion asks, by its question marks.
+func (s *Scripted) discuss(ctx context.Context, messages []assistant.Message) string {
+	script := s.script.Discussion
+	if len(messages) == 0 {
+		return ""
+	}
+	question, thread, _ := strings.Cut(textOf(messages[len(messages)-1]), "\n\n<context>\n")
+	question = strings.TrimSpace(question)
+	for _, name := range []string{lang.Get(ctx, "Assistant"), "Assistant"} {
+		if mention := "@" + name; len(question) >= len(mention) && strings.EqualFold(question[:len(mention)], mention) {
+			question = strings.TrimLeft(question[len(mention):], " ,:")
+			break
+		}
+	}
+	if !strings.EqualFold(question, lang.Get(ctx, script.Ask)) && !strings.EqualFold(question, script.Ask) {
+		return lang.Get(ctx, script.Otherwise)
+	}
+	var asks []string
+	for line := range strings.Lines(thread) {
+		var said struct {
+			Author *string `json:"author"`
+			Text   string  `json:"text"`
+		}
+		if json.Unmarshal([]byte(line), &said) != nil || !strings.Contains(said.Text, "?") {
+			continue
+		}
+		author := lang.Get(ctx, "Former user")
+		if said.Author != nil {
+			author = *said.Author
+		}
+		asks = append(asks, "- **"+author+"**: "+said.Text)
+	}
+	if len(asks) == 0 {
+		return lang.Get(ctx, script.None)
+	}
+
+	return lang.Get(ctx, script.Say, "messages", strings.Join(asks, "\n"))
 }
 
 func (s *Scripted) otherwise(ctx context.Context) string {

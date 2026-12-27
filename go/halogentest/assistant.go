@@ -35,6 +35,8 @@ type Reply struct {
 	failure string
 	status  int
 	wait    time.Duration
+	during  func()
+	cut     bool
 }
 
 // A Call is a call of the tool named Tool, such as run-action, whose Input
@@ -93,6 +95,22 @@ func (r Reply) Held() Reply {
 	return r
 }
 
+// During runs then before the step ends, as what happens while a model
+// writes: a user who loses their access, or a message that is deleted.
+func (r Reply) During(then func()) Reply {
+	r.during = then
+
+	return r
+}
+
+// CutShort is the reply ended by the most tokens that a step writes, in the
+// middle of its words.
+func (r Reply) CutShort() Reply {
+	r.cut = true
+
+	return r
+}
+
 // Waited has the step ask the run to wait for d first, as a provider does on
 // a rate limit, which the stream tells the user.
 func (r Reply) Waited(d time.Duration) Reply {
@@ -142,6 +160,19 @@ func (f *AssistantFake) Script(replies ...Reply) *AssistantFake {
 	f.replies = append(f.replies, replies...)
 
 	return f
+}
+
+// On returns browser with the fake as its panels' provider, for the
+// discussions, where the queue answers in the request itself:
+//
+//	provider := halogentest.FakeAssistant(t, client).Script(halogentest.TextReply("Nothing is."))
+//	halogentest.PostMessage(provider.On(editor), "/admin/forge/posts/5", question).AssertCreated()
+func (f *AssistantFake) On(browser *webtest.Client) *webtest.Client {
+	return browser.WithContext(f.context)
+}
+
+func (f *AssistantFake) context(ctx context.Context) context.Context {
+	return providers.WithFake(ctx, f)
 }
 
 // Release lets a held step end.
@@ -204,6 +235,9 @@ func (f *AssistantFake) StreamStep(ctx context.Context, request assistant.StepRe
 		if reply.text != "" && !yield(assistant.TextDelta{Delta: reply.text}, nil) {
 			return
 		}
+		if reply.during != nil {
+			reply.during()
+		}
 		if reply.held {
 			if reply.usage != (assistant.Usage{}) && !yield(reply.usage, nil) {
 				return
@@ -224,6 +258,9 @@ func (f *AssistantFake) StreamStep(ctx context.Context, request assistant.StepRe
 		finish := assistant.FinishReasonStop
 		if len(calls) > 0 {
 			finish = assistant.FinishReasonToolCalls
+		}
+		if reply.cut {
+			finish = assistant.FinishReasonLength
 		}
 		yield(assistant.StepResponse{Text: reply.text, ToolCalls: calls, FinishReason: finish, Usage: reply.usage}, nil)
 	}
@@ -281,9 +318,7 @@ func NewAssistant[U auth.Authenticatable](t testing.TB, client *laraveltest.Clie
 		return db.Concurrent(WithMultiFactorChallengePassed(ctx, user))
 	})
 	if fake, ok := fakeAssistants.Load(client); ok {
-		acting = acting.WithContext(func(ctx context.Context) context.Context {
-			return providers.WithFake(ctx, fake.(*AssistantFake))
-		})
+		acting = acting.WithContext(fake.(*AssistantFake).context)
 	}
 
 	return &Assistant{t: t, client: acting.WithHeader("Accept", "application/json"), root: strings.TrimSuffix(path, "/") + "/assistant/conversations"}

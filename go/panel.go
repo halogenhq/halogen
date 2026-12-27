@@ -363,7 +363,7 @@ func (p *panel) register(app *laravel.Registrar) error {
 		}
 	}
 	if p.discussions.store != nil {
-		p.jobs.registerDiscussionEmail(app)
+		p.jobs.registerDiscussions(app)
 	}
 	if p.withoutUI {
 		return p.registerWithoutUI(app)

@@ -4,30 +4,6 @@
         {
             "case": "assistant/a-closed-resources-page-shares-nothing",
             "phase": "P56"
-        },
-        {
-            "case": "discussions/ask-the-assistant",
-            "phase": "P56"
-        },
-        {
-            "case": "discussions/answer-for-an-edit-only-reader",
-            "phase": "P56"
-        },
-        {
-            "case": "discussions/ask-while-one-runs",
-            "phase": "P56"
-        },
-        {
-            "case": "discussions/ask-without-the-assistant",
-            "phase": "P56"
-        },
-        {
-            "case": "discussions/stop-an-answer",
-            "phase": "P56"
-        },
-        {
-            "case": "discussions/try-again",
-            "phase": "P56"
         }
     ]
 }

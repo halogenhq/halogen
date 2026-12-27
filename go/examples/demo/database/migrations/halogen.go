@@ -110,6 +110,10 @@ func createDiscussionMessagesTable(ctx context.Context) error {
 		table.ForeignID("user_id").Nullable().Constrained().NullOnDelete()
 		table.Text("body")
 		table.JSON("mentions")
+		// Of the assistant's answers alone.
+		table.ULID("answers_id").Nullable()
+		table.String("answer_status").Length(16).Nullable()
+		table.JSON("answer_read").Nullable()
 		table.Timestamp("edited_at").Nullable()
 		table.Timestamp("deleted_at").Nullable()
 		table.Timestamp("created_at")

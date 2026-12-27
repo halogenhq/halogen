@@ -59,6 +59,7 @@ func (h *Hidden) bind(probe *bind.Probe) (schema.Component, []bind.Input, error)
 		return schema.Component{}, nil, err
 	}
 	input := resolved.input
+	input.Hidden = true
 	if h.fill != nil {
 		if !h.fillType.AssignableTo(resolved.field.Type) {
 			return schema.Component{}, nil, fmt.Errorf("the %s field fills its column, of type %s, with a value of type %s", resolved.field.Column, resolved.field.Type, h.fillType)

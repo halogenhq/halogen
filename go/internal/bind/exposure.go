@@ -84,6 +84,9 @@ type Exposure struct {
 	RelationManagers []string
 	// KeptOut is what the interface neither shows nor writes, or nil.
 	KeptOut *KeptOut
+	// DiscussionFields are the columns that the assistant reads in the
+	// record's discussion, nil where nobody asks it there.
+	DiscussionFields []Field
 	// Represent answers for a record with the host's own value in place of
 	// the pages' projection, and Representation is that value's type.
 	Represent      func(record any) any
