@@ -227,7 +227,7 @@ func (f Form) requiresPassword(ctx context.Context, values map[string]any, acces
 
 	return !settled || slices.ContainsFunc(f.Inputs, func(field bind.Input) bool {
 		column := field.Field.Column
-		return slices.Contains(columns, column) && field.Writes(f.Operation) && !states.IsExcluded(column) && !(field.Field.Extra && f.Formless) &&
+		return slices.Contains(columns, column) && field.Writes(f.Operation) && !states.IsExcluded(column) && (!field.Field.Extra || !f.Formless) &&
 			(states.IsRequired(column) || slices.Contains(field.RequiredOn, f.Operation))
 	})
 }
