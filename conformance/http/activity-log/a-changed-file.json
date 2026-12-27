@@ -1,0 +1,75 @@
+{
+    "$schema": "../case.schema.json",
+    "description": "An admin replaces a post's cover. The post's timeline tells the file that the field held and the one that it holds, which no restore puts back.",
+    "persona": "admin",
+    "steps": [
+        {
+            "request": { "method": "GET", "path": "/admin/forge/posts/22/edit" },
+            "response": { "status": 200, "component": "Halogen/Resources/Edit", "props": { "$etc": true } }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/uploads",
+                "query": { "resource": "posts", "field": "cover" },
+                "headers": { "accept": "application/json" },
+                "files": { "file": { "name": "cover.png", "width": 640, "height": 360 } }
+            },
+            "response": { "status": 200, "json": { "token": { "$capture": "token" }, "$etc": true } }
+        },
+        {
+            "request": {
+                "method": "PATCH",
+                "path": "/admin/forge/posts/22",
+                "inertia": true,
+                "from": "/admin/forge/posts/22/edit",
+                "json": {
+                    "title": "A field guide to zero-downtime deploys",
+                    "excerpt": "Everything a working team needs to know about zero-downtime deploys, in one place.",
+                    "cover": "{token}",
+                    "cover_licensed": true
+                }
+            },
+            "response": { "status": 303, "redirect": "/admin/forge/posts/22/edit" }
+        },
+        {
+            "request": { "method": "GET", "path": "/admin/forge/posts/22" },
+            "response": { "status": 200, "component": "Halogen/Resources/View", "props": { "hasActivity": true, "$etc": true } }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/posts/22",
+                "partial": { "component": "Halogen/Resources/View", "only": ["activity"] }
+            },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/View",
+                "props": {
+                    "activity": {
+                        "data": {
+                            "$contains": [
+                                {
+                                    "event": "updated",
+                                    "changes": [
+                                        {
+                                            "field": "cover",
+                                            "label": "Cover",
+                                            "component": { "component": "FileUpload", "name": "cover", "$etc": true },
+                                            "old": "covers/postgres-tuning.jpg",
+                                            "new": "$any"
+                                        }
+                                    ],
+                                    "restoreUrl": "$absent",
+                                    "$etc": true
+                                }
+                            ]
+                        },
+                        "$etc": true
+                    },
+                    "$etc": true
+                }
+            }
+        }
+    ]
+}
