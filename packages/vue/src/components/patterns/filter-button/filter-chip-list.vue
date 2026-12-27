@@ -1,4 +1,6 @@
 <script lang="ts">
+import { focusList, focusNeighbour } from '@halogenhq/core/table';
+
 export interface FilterChip {
     key: string;
     label: string;
@@ -7,12 +9,10 @@ export interface FilterChip {
     class?: string;
 }
 
-// The next chip's button, or the one before it, takes the focus of one that leaves with its chip.
-function focusNeighbour(remove: HTMLElement) {
-    const chip = remove.closest('li');
-    const button = (item: Element | null | undefined) =>
-        item?.querySelector<HTMLElement>('[data-filter-chip-remove]') ?? undefined;
-    (button(chip?.nextElementSibling) ?? button(chip?.previousElementSibling))?.focus();
+// The next chip, or the one before it, takes the focus of one that goes, and the list the last one's.
+function passFocus(remove: HTMLElement) {
+    if (!focusNeighbour(remove, '[data-filter-chip-remove]'))
+        focusList(remove.closest<HTMLElement>('[data-halogen-table]'));
 }
 </script>
 
@@ -28,7 +28,7 @@ defineSlots<{ editor?: (scope: { chip: Chip }) => unknown }>();
 const t = useTranslator();
 
 function remove(chip: Chip, event: MouseEvent) {
-    focusNeighbour(event.currentTarget as HTMLElement);
+    passFocus(event.currentTarget as HTMLElement);
     chip.onRemove?.();
 }
 </script>

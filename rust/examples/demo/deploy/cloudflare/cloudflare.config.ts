@@ -31,6 +31,7 @@ export default defineConfig({
 		exports: {
 			Forge: exports.durableObject({ storage: "sqlite", container: forge }),
 			Groq: exports.worker(),
+			ClientDocuments: exports.worker(),
 		},
 	},
 	containers: [forge],

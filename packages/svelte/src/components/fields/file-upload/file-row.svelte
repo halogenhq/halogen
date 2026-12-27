@@ -3,6 +3,7 @@
     import ArrowDownIcon from '@lucide/svelte/icons/arrow-down';
     import ArrowUpIcon from '@lucide/svelte/icons/arrow-up';
     import XIcon from '@lucide/svelte/icons/x';
+    import ItemButton from '@/components/fields/item-button.svelte';
     import { SortableHandle, SortableItem } from '@/components/fields/sortable';
     import type { FileOpeners } from '@/components/files/use-file-viewer.svelte';
     import { Button } from '@/components/patterns/button';
@@ -44,32 +45,27 @@
 {#snippet file()}
     <FileItem {item} {layout} {component} {open} handle={instructions ? handle : undefined}>
         {#if instructions && component.reorderableWithButtons}
-            <Button
-                type="button"
-                variant="ghost"
-                size="icon-sm"
+            <ItemButton
+                label={t('forms.fields.file_upload.move_up', label)}
                 disabled={isFirst}
-                aria-label={t('forms.fields.file_upload.move_up', label)}
                 onclick={() => onMove(-1)}
             >
                 <ArrowUpIcon aria-hidden="true" />
-            </Button>
-            <Button
-                type="button"
-                variant="ghost"
-                size="icon-sm"
+            </ItemButton>
+            <ItemButton
+                label={t('forms.fields.file_upload.move_down', label)}
                 disabled={isLast}
-                aria-label={t('forms.fields.file_upload.move_down', label)}
                 onclick={() => onMove(1)}
             >
                 <ArrowDownIcon aria-hidden="true" />
-            </Button>
+            </ItemButton>
         {/if}
         {#if removable}
             <Button
                 type="button"
                 variant="ghost"
                 size="icon-sm"
+                data-file-remove=""
                 aria-label={t('forms.fields.file_upload.remove', label)}
                 onclick={onRemove}
             >

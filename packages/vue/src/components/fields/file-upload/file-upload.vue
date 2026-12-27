@@ -24,10 +24,10 @@ const fileName = (path: string) => path.slice(path.lastIndexOf('/') + 1);
 import { avatarClass, initials, type FileDetails } from '@halogenhq/core';
 import { canShow, sizeProblem } from '@halogenhq/core/files';
 import { isWritableImage, prepareImage } from '@halogenhq/core/image';
-import { createUploadQueue, storedFileName, uploadError, uploadFile } from '@halogenhq/core/upload';
+import { createUploadQueue, holdFileFocus, storedFileName, uploadError, uploadFile } from '@halogenhq/core/upload';
 import { UserIcon } from '@lucide/vue';
 import type { ImageCrop } from '@ui-sdk/vue/image-cropper';
-import { computed, shallowRef, useId, watch } from 'vue';
+import { computed, nextTick, shallowRef, useId, watch } from 'vue';
 import type { ControlProps } from '@/components/fields/props';
 import { SortableInstructions } from '@/components/fields/sortable';
 import { useFileViewer } from '@/components/files/use-file-viewer';
@@ -130,9 +130,15 @@ function update(key: number, change: Partial<Pending>) {
 function dismiss(key: number) {
     pending.value = pending.value.filter((file) => file.key !== key);
 }
+async function keepFocus(change: () => void) {
+    const giveBack = holdFileFocus(id);
+    change();
+    await nextTick();
+    giveBack();
+}
 function cancel(file: Pending) {
     file.controller.abort();
-    dismiss(file.key);
+    void keepFocus(() => dismiss(file.key));
 }
 
 async function upload(file: File, crop?: ImageCrop) {
@@ -163,9 +169,11 @@ async function upload(file: File, crop?: ImageCrop) {
         );
         const preview = prepared.type.startsWith('image/') ? URL.createObjectURL(prepared) : undefined;
         uploaded.set(token, { name: file.name, preview });
-        dismiss(key);
-        if (!component.multiple) write([token]);
-        else write(component.appendFiles ? [...latest, token] : [token, ...latest]);
+        void keepFocus(() => {
+            dismiss(key);
+            if (!component.multiple) write([token]);
+            else write(component.appendFiles ? [...latest, token] : [token, ...latest]);
+        });
     } catch (failure) {
         if (!controller.signal.aborted) {
             update(key, { error: uploadError(failure) ?? t('forms.fields.file_upload.failed') });
@@ -193,7 +201,7 @@ function remove(item: string) {
     const preview = uploaded.get(item)?.preview;
     if (preview) URL.revokeObjectURL(preview);
     uploaded.delete(item);
-    write(values.value.filter((candidate) => candidate !== item));
+    void keepFocus(() => write(values.value.filter((candidate) => candidate !== item)));
 }
 
 const hinted = computed(() => {
@@ -218,7 +226,7 @@ const zone = computed(() => ({
     pastes: !component.withoutPasting,
     class: layout.value === 'avatar' ? 'min-w-0 flex-1' : undefined,
     onBlur: () => emit('blur'),
-    onFiles: add,
+    onFiles: (files: File[]) => void keepFocus(() => add(files)),
 }));
 const list = computed(() => ({
     component,

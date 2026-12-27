@@ -15,6 +15,7 @@ import {
     isOnOff,
     type FilterLabels,
 } from '@halogenhq/core/filters';
+import { focusList } from '@halogenhq/core/table';
 import { computed, nextTick, ref, shallowRef, useTemplateRef, watch } from 'vue';
 import AddFilterMenu from '@/components/filters/add-filter-menu.vue';
 import { Button } from '@/components/patterns/button';
@@ -125,6 +126,11 @@ function change({ name }: Filter, value: FilterValue | undefined) {
     sent.value = value !== undefined && values[name] === undefined ? name : null;
     emit('change', name, value);
 }
+
+function reset(event: MouseEvent) {
+    focusList((event.currentTarget as HTMLElement).closest<HTMLElement>('[data-halogen-table]'));
+    emit('reset');
+}
 </script>
 
 <template>
@@ -175,7 +181,7 @@ function change({ name }: Filter, value: FilterValue | undefined) {
                 </Button>
             </template>
         </AddFilterMenu>
-        <Button variant="link" size="sm" class="h-6 px-1 pointer-coarse:h-9" @click="$emit('reset')">
+        <Button variant="link" size="sm" class="h-6 px-1 pointer-coarse:h-9" @click="reset">
             {{ t('table.filters.reset') }}
         </Button>
     </FilterChips>

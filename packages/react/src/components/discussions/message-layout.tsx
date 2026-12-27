@@ -1,6 +1,8 @@
 import type { DiscussionMessage } from '@halogenhq/core';
+import { focusMessage } from '@halogenhq/core/discussions';
 import { formatDate } from '@halogenhq/core/formatted-date';
-import type { ReactNode } from 'react';
+import { useId, type ReactNode } from 'react';
+import { flushSync } from 'react-dom';
 import { Button } from '@/components/patterns/button';
 import { useFormattingLocale, useTimeZone } from '@/lib/format';
 import { useTranslator } from '@/lib/i18n';
@@ -26,7 +28,12 @@ export function MessageLayout({
         timeZone: useTimeZone(),
     });
     return (
-        <article data-message={message.id} className="flex scroll-m-4 gap-3" aria-label={label}>
+        <article
+            data-message={message.id}
+            tabIndex={-1}
+            className="flex scroll-m-4 gap-3 rounded-md outline-offset-4"
+            aria-label={label}
+        >
             {avatar}
             <div className="min-w-0 flex-1">
                 <p className="flex flex-wrap items-baseline gap-x-2 text-sm">
@@ -54,17 +61,29 @@ export function MessageActions({ children }: { children: ReactNode }) {
     return <div className="-ms-2 mt-1 flex flex-wrap gap-1">{children}</div>;
 }
 
-export function ConfirmDelete({ onDelete, onCancel }: { onDelete?: () => void; onCancel: () => void }) {
+// Asks in the place of the actions of the message of `id`.
+export function ConfirmDelete({ id, onDelete, onCancel }: { id: string; onDelete?: () => void; onCancel: () => void }) {
     const t = useTranslator();
+    const question = useId();
     return (
-        <>
-            <span className="self-center text-xs text-muted-foreground">{t('discussions.delete_confirm')}</span>
+        <div role="group" aria-labelledby={question} className="flex flex-wrap gap-1">
+            <span id={question} className="self-center text-xs text-muted-foreground">
+                {t('discussions.delete_confirm')}
+            </span>
             <Button variant="destructive" size="xs" onClick={onDelete}>
                 {t('discussions.delete')}
             </Button>
-            <Button variant="ghost" size="xs" onClick={onCancel}>
+            <Button
+                variant="ghost"
+                size="xs"
+                autoFocus
+                onClick={() => {
+                    flushSync(onCancel);
+                    focusMessage(id, 'delete');
+                }}
+            >
                 {t('discussions.composer.cancel')}
             </Button>
-        </>
+        </div>
     );
 }

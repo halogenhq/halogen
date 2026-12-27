@@ -12,6 +12,13 @@ const FORWARDED_HEADERS = ["forwarded", "x-forwarded-for", "x-forwarded-host", "
 const GROQ_HOST = "api.groq.com";
 const GROQ_CHAT = "/openai/v1/chat/completions";
 const GROQ_MODEL = "openai/gpt-oss-120b";
+// The documents that describe the AI clients which connect to the panel, by client ID. The panel reads a client's own
+// before it asks the user to let the client in.
+const CLIENT_DOCUMENTS = [
+	"https://claude.ai/oauth/mcp-oauth-client-metadata",
+	"https://claude.ai/oauth/claude-code-client-metadata",
+	"https://vscode.dev/oauth/client-metadata.json",
+];
 
 interface Env {
 	APP_KEY: string;
@@ -25,7 +32,7 @@ interface GroqProps {
 	token: string;
 }
 
-// The container has no internet. Its assistant posts to Groq over HTTP, which reaches this entrypoint, and the Worker
+// The container has no internet of its own. Its assistant posts to Groq over HTTP, which reaches this entrypoint, and the Worker
 // sends the chat on over HTTPS with Groq's key, which the container never holds. Anything else is refused, and so is a
 // request without the token of the container's start, such as one that a visitor points a URL field at.
 export class Groq extends WorkerEntrypoint<Env, GroqProps> {
@@ -39,6 +46,14 @@ export class Groq extends WorkerEntrypoint<Env, GroqProps> {
 		const chat = new Request(url, request);
 		chat.headers.set("authorization", `Bearer ${this.env.GROQ_API_KEY}`);
 		return fetch(chat, { redirect: "manual" });
+	}
+}
+
+// The container reads the documents above over HTTPS, and nothing else at their hosts.
+export class ClientDocuments extends WorkerEntrypoint<Env> {
+	fetch(request: Request): Promise<Response> | Response {
+		if (request.method !== "GET" || !CLIENT_DOCUMENTS.includes(request.url)) return new Response("Forbidden", { status: 403 });
+		return fetch(request, { redirect: "manual" });
 	}
 }
 
@@ -137,6 +152,9 @@ export class Forge extends DurableObject<Env> {
 			await storage.put("image", image);
 			await storage.setAlarm(Date.now() + SLEEP_AFTER_MS);
 			const assistant = await this.assistant(container);
+			for (const host of new Set(CLIENT_DOCUMENTS.map((document) => new URL(document).hostname))) {
+				await container.interceptOutboundHttps(host, this.ctx.exports.ClientDocuments);
+			}
 			container.start({
 				...(restored ? { containerSnapshot: restored.snapshot } : { image }),
 				instance: "basic",

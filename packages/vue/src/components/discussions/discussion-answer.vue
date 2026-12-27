@@ -90,8 +90,13 @@ const canDelete = computed(() => hasActions && message.canDelete);
                 {{ answerReads(answer.read, locale.language, t) }}
             </p>
             <div v-if="canDelete" class="-ms-2 mt-1 flex flex-wrap gap-1">
-                <ConfirmDelete v-if="confirming" @delete="emit('delete')" @cancel="confirming = false" />
-                <Button v-else variant="ghost" size="xs" @click="confirming = true">
+                <ConfirmDelete
+                    v-if="confirming"
+                    :id="message.id"
+                    @delete="emit('delete')"
+                    @cancel="confirming = false"
+                />
+                <Button v-else variant="ghost" size="xs" data-message-action="delete" @click="confirming = true">
                     {{ t('discussions.delete') }}
                 </Button>
             </div>
