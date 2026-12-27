@@ -4,14 +4,13 @@ import (
 	tags "github.com/halogenhq/halogen-tags/go"
 
 	"demo/models"
-	"demo/policies"
 )
 
 // topics are a meetup's topics, Spatie's tags of the type topic, which the
 // editors name in English and Vietnamese, since the meetups serve both titles
 // and both communities, and among which the community team chooses.
 func topics() *tags.Tags[models.Meetup] {
-	return tags.OfType[models.Meetup]("topic").CreatesTagsFor(policies.CreateTopics)
+	return tags.OfType[models.Meetup]("topic")
 }
 
 // topicsPlugin is the Topics page at the Events desk, after the venues,

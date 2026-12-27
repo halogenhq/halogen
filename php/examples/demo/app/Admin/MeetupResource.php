@@ -91,6 +91,7 @@ use Halogen\Table\TextColumn;
 use Halogen\Tags\Tags;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\Lang;
+use Spatie\Tags\Tag;
 use SortDirection;
 
 use function Halogen\Form\field;
@@ -279,7 +280,7 @@ final class MeetupResource extends Resource implements HasNavigationBadge
                         CheckboxList::enum($meetup->audiences)->descriptions(Audience::descriptions())->bulkToggleable(),
                     ]),
                     Section::make(__('Discovery'))->schema([
-                        self::topics()->createsTagsFor('create')->input($meetup->input('topics'))->label(__('Topics')),
+                        self::topics()->input($meetup->input('topics'))->newTagsFor('create', Tag::class)->emptyMessage(__('No topics match.')),
                         TagsInput::make($meetup->hashtags)
                             ->suggestions('rust', 'laravel', 'react', 'postgres', 'ai')
                             ->tagPrefix('#')

@@ -64,12 +64,11 @@ func TestWritersReadTheRedirectsBannerOnPostEditPagesAndGuestsGetNone(t *testing
 	// The host's module loads with every page, and each plugin's with the
 	// pages that show what it lists.
 	modules := dashboard.Prop[[]schema.AssetModule]("panel.assetModules")
-	if len(modules) != 5 || !strings.HasPrefix(modules[0].URL, "/build/halogen-extensions/extensions.js?id=") || len(modules[0].Components) > 0 ||
+	if len(modules) != 4 || !strings.HasPrefix(modules[0].URL, "/build/halogen-extensions/extensions.js?id=") || len(modules[0].Components) > 0 ||
 		!strings.Contains(modules[1].URL, "/vendor/redirects/redirects.js?id=") ||
 		!slices.Equal(modules[1].Components, []string{"RedirectsNotice", "BrokenLinksNotice"}) ||
-		!strings.Contains(modules[2].URL, "/vendor/tags/halogen-tags.js?id=") || len(modules[2].Components) == 0 ||
-		!strings.Contains(modules[3].URL, "/vendor/media-library-panel/media-library.js?id=") || len(modules[3].Components) == 0 ||
-		!strings.Contains(modules[4].URL, "/vendor/maps-panel/maps.js?id=") || len(modules[4].Components) == 0 {
+		!strings.Contains(modules[2].URL, "/vendor/media-library-panel/media-library.js?id=") || len(modules[2].Components) == 0 ||
+		!strings.Contains(modules[3].URL, "/vendor/maps-panel/maps.js?id=") || len(modules[3].Components) == 0 {
 		t.Errorf("the panel loads the modules %v", modules)
 	}
 	// The banner renders on the pages of posts alone, so the dashboard
@@ -216,18 +215,18 @@ func TestAnUpgradeKeepsTheRedirectsKeyThatTheTableWasCreatedWith(t *testing.T) {
 func TestAPluginsModuleLoadsWithThePagesThatShowItsComponents(t *testing.T) {
 	client := tests.New(t)
 	admin := tests.As(t, client, models.RoleAdmin)
-	tags := regexp.MustCompile(`href="[^"]*/vendor/tags/`)
+	photos := regexp.MustCompile(`href="[^"]*/vendor/media-library-panel/`)
 	dashboard := admin.Get("/admin/forge").AssertOK().Body
-	if tags.MatchString(dashboard) || !strings.Contains(dashboard, `<meta name="halogen-module-stylesheets" content="">`) {
-		t.Errorf("the dashboard, which shows no tags, loads the Tags plugin's module:\n%s", dashboard)
+	if photos.MatchString(dashboard) || !strings.Contains(dashboard, `<meta name="halogen-module-stylesheets" content="">`) {
+		t.Errorf("the dashboard, which shows no photos, loads the Media library plugin's module:\n%s", dashboard)
 	}
 	meetup := admin.Get("/admin/forge/meetups/6/edit").AssertOK().Body
 	for _, want := range []*regexp.Regexp{
-		regexp.MustCompile(`<link rel="modulepreload" href="[^"]*/vendor/tags/halogen-tags\.js\?id=`),
-		regexp.MustCompile(`<link rel="stylesheet" href="[^"]*/vendor/tags/halogen-tags\.css\?id=`),
+		regexp.MustCompile(`<link rel="modulepreload" href="[^"]*/vendor/media-library-panel/media-library\.js\?id=`),
+		regexp.MustCompile(`<link rel="stylesheet" href="[^"]*/vendor/media-library-panel/media-library\.css\?id=`),
 	} {
 		if !want.MatchString(meetup) {
-			t.Errorf("the meetup's form, which shows its topics, doesn't hold %s:\n%s", want, meetup)
+			t.Errorf("the meetup's form, which shows its photos, doesn't hold %s:\n%s", want, meetup)
 		}
 	}
 }

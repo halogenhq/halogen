@@ -26,29 +26,19 @@ final class TagsTest extends TestCase
         $this->assertPanelBoots('newsroom');
     }
 
-    public function test_the_fields_props_and_value_are_what_its_element_reads(): void
-    {
-        $this->actingAs(Member::named('Ada'));
-        $page = $this->meetups()->edit($this->meetup('Rust Hanoi', $this->topic('Rust')));
-
-        $page->assertCustomProps('SpatieTagsInput', __DIR__.'/../resources/js/halogen/spatie-tags-input.schema.json');
-        $this->get('/admin/topics')->assertOk();
-        $this->get('/vendor/tags/halogen-tags.js')->assertOk();
-    }
-
     public function test_a_field_writes_its_own_type_and_creates_a_tag_for_whom_it_lets(): void
     {
         $role = $this->tag('admin', 'role');
         $this->actingAs(Member::named('Ada'));
-        $this->meetups()->store(['title' => 'Rust Hanoi', 'topics' => [['name' => ' Rust ']]])->assertNotified(Status::Success);
+        $this->meetups()->store(['title' => 'Rust Hanoi', 'topics' => [' Rust ']])->assertNotified(Status::Success);
         $meetup = Meetup::query()->sole();
         $meetup->attachTag($role);
         $rust = Tag::query()->where('type', 'topic')->sole();
         $this->assertSame('Rust', TagNames::of($rust));
 
         $this->actingAs(Member::named('Bao'));
-        $this->meetups()->edit($meetup)->assertProp('record.topics', [['id' => $rust->id, 'name' => 'Rust']]);
-        foreach ([['name' => 'Go'], ['id' => $role->id, 'name' => 'admin'], ['id' => [1], 'name' => 'Rust'], ['name' => ' '], 'Rust'] as $refused) {
+        $this->meetups()->edit($meetup)->assertProp('record.topics', ['Rust']);
+        foreach (['Go', 'admin', 'rust'] as $refused) {
             $this->meetups()->update($meetup, ['title' => $meetup->title, 'topics' => [$refused]])->assertInvalid('topics.0');
         }
         // A blank field takes its own type's off, and leaves the role.
@@ -60,8 +50,8 @@ final class TagsTest extends TestCase
     public function test_a_role_takes_new_tags_away(): void
     {
         $this->actingAs(Member::named('Cleo'));
-        $this->meetups()->store(['title' => 'Rust Hanoi', 'topics' => [['name' => 'Rust']]])->assertInvalid('topics.0');
-        $this->meetups()->store(['title' => 'Rust Hanoi', 'topics' => [['id' => $this->topic('Go')->id, 'name' => 'Go']]])->assertNotified(Status::Success);
+        $this->meetups()->store(['title' => 'Rust Hanoi', 'topics' => ['Rust']])->assertInvalid('topics.0');
+        $this->meetups()->store(['title' => 'Rust Hanoi', 'topics' => [TagNames::of($this->topic('Go'))]])->assertNotified(Status::Success);
 
         $this->get('/admin/meetups')->assertOk();
         $ofMeetups = array_filter(app(PanelAbilities::class)->all(), fn (PanelAbility $one): bool => $one->slug === 'meetups');
@@ -70,10 +60,10 @@ final class TagsTest extends TestCase
 
     public function test_a_name_that_the_type_has_is_no_new_tag(): void
     {
-        $rust = $this->topic('Rust');
+        $this->topic('Rust');
         $this->actingAs(Member::named('Ada'));
 
-        $this->meetups()->store(['title' => 'Rust Hanoi', 'topics' => [['name' => 'Rust'], ['name' => 'rust'], ['id' => $rust->id, 'name' => 'Rust']]])->assertNotified(Status::Success);
+        $this->meetups()->store(['title' => 'Rust Hanoi', 'topics' => ['Rust', 'rust']])->assertNotified(Status::Success);
 
         $this->assertSame(1, Tag::query()->count());
         $this->assertSame(['Rust'], $this->carried(Meetup::query()->sole()));
@@ -81,11 +71,11 @@ final class TagsTest extends TestCase
 
     public function test_the_log_shows_the_names_of_the_tags(): void
     {
-        [$rust, $go] = [$this->topic('Rust'), $this->topic('Go')];
-        $meetup = $this->meetup('Rust Hanoi', $rust);
+        $meetup = $this->meetup('Rust Hanoi', $this->topic('Rust'));
+        $this->topic('Go');
         $this->actingAs(Member::named('Bao'));
 
-        $this->meetups()->update($meetup, ['title' => $meetup->title, 'topics' => [['id' => $go->id, 'name' => 'Go']]])->assertNotified(Status::Success);
+        $this->meetups()->update($meetup, ['title' => $meetup->title, 'topics' => ['Go']])->assertNotified(Status::Success);
         $changes = DB::table('halogen_activity_log')->latest('id')->value('changes');
 
         $this->assertIsString($changes);
@@ -95,19 +85,17 @@ final class TagsTest extends TestCase
 
     public function test_a_field_finds_its_types_tags_in_the_readers_language(): void
     {
-        $rust = Tag::query()->create(['name' => ['en' => 'Rust', 'vi' => 'Rỉ sét'], 'type' => 'topic']);
-        $odd = $this->topic('100% Go');
+        Tag::query()->create(['name' => ['en' => 'Rust', 'vi' => 'Rỉ sét'], 'type' => 'topic']);
+        $this->topic('100% Go');
         $this->tag('Rusty admin', 'role');
         $this->actingAs(Member::named('Bao'));
 
-        $this->meetups()->options('topics', 'rUS')->assertOk()->assertExactJson([['value' => (string) $rust->id, 'label' => 'Rust']]);
-        $this->meetups()->options('topics', '0%')->assertOk()->assertExactJson([['value' => (string) $odd->id, 'label' => '100% Go']]);
+        $this->meetups()->options('topics', 'rUS')->assertOk()->assertExactJson([['value' => 'Rust', 'label' => 'Rust']]);
+        $this->meetups()->options('topics', '0%')->assertOk()->assertExactJson([['value' => '100% Go', 'label' => '100% Go']]);
         $this->meetups()->options('topics', '%_')->assertOk()->assertExactJson([]);
-        $this->getJson('/admin/meetups/fields/topics/options?values[]='.$rust->id)->assertOk()->assertExactJson([['value' => (string) $rust->id, 'label' => 'Rust']]);
+        $this->getJson('/admin/meetups/fields/topics/options?values[]=Rust&values[]=Rusty admin')->assertOk()->assertExactJson([['value' => 'Rust', 'label' => 'Rust']]);
         app()->setLocale('vi');
-        $this->meetups()->options('topics', 'sét')->assertOk()->assertExactJson([['value' => (string) $rust->id, 'label' => 'Rỉ sét']]);
-        // A tag without a name in the reader's language shows the one that it has.
-        $this->getJson('/admin/meetups/fields/topics/options?values[]='.$odd->id)->assertOk()->assertExactJson([['value' => (string) $odd->id, 'label' => '100% Go']]);
+        $this->meetups()->options('topics', 'sét')->assertOk()->assertExactJson([['value' => 'Rỉ sét', 'label' => 'Rỉ sét']]);
     }
 
     public function test_the_list_and_the_view_page_show_the_names(): void
@@ -178,19 +166,19 @@ final class TagsTest extends TestCase
         $this->actingAs(Member::named('Ada'));
         $of = $this->of(...);
 
-        $of($forge, MeetupResource::class)->store(['title' => 'Rust Hanoi', 'topics' => [['name' => 'Rust']], 'languages' => [['name' => 'Vietnamese']]])->assertNotified(Status::Success);
+        $of($forge, MeetupResource::class)->store(['title' => 'Rust Hanoi', 'topics' => ['Rust'], 'languages' => ['Vietnamese']])->assertNotified(Status::Success);
         $rust = Tag::query()->where('type', 'topic:'.Publication::class.':'.$forge->id)->sole();
-        $vietnamese = Tag::query()->where('type', 'language')->sole();
 
         $of($forge, TopicResource::class)->index()->assertCanSeeTableRecords($rust);
         $of($anvil, TopicResource::class)->index()->assertCountTableRecords(0);
         $of($anvil, TopicResource::class)->callAction('rename-tag', $rust, ['names' => ['en' => 'Taken']])->assertNotFound();
         $of($anvil, MeetupResource::class)->options('topics', 'Rust')->assertExactJson([]);
-        $of($anvil, MeetupResource::class)->options('languages', 'Viet')->assertExactJson([['value' => (string) $vietnamese->id, 'label' => 'Vietnamese']]);
-        $of($anvil, MeetupResource::class)->store(['title' => 'Go Hanoi', 'topics' => [['id' => $rust->id, 'name' => 'Rust']]])->assertInvalid('topics.0');
+        $of($anvil, MeetupResource::class)->options('languages', 'Viet')->assertExactJson([['value' => 'Vietnamese', 'label' => 'Vietnamese']]);
+        $of($anvil, MeetupResource::class)->store(['title' => 'Go Hanoi', 'topics' => ['Rust']])->assertNotified(Status::Success);
+        $this->assertSame(1, Tag::query()->where('type', 'topic:'.Publication::class.':'.$anvil->id)->count());
         // A label has no type, so its tenant alone is its type.
-        $free = $this->tag('Free', Publication::class.':'.$anvil->id);
-        $of($anvil, MeetupResource::class)->options('labels', 'Free')->assertJsonPath('0.value', (string) $free->id);
+        $this->tag('Free', Publication::class.':'.$anvil->id);
+        $of($anvil, MeetupResource::class)->options('labels', 'Free')->assertJsonPath('0.value', 'Free');
         $of($forge, MeetupResource::class)->options('labels', 'Free')->assertExactJson([]);
     }
 
@@ -226,9 +214,9 @@ final class TagsTest extends TestCase
         $rust = $this->topic('Rust');
         $token = app(AccessTokens::class)->create('admin', Member::named('Bao'), 'A script', Grant::make(...AiScope::cases()))->plainText;
 
-        $this->panel()->mcp($token)->tool('create-record', ['resource' => 'meetups', 'values' => ['title' => 'Go Hanoi', 'topics' => [['name' => 'Go']]]])->assertJsonPath('result.isError', true);
+        $this->panel()->mcp($token)->tool('create-record', ['resource' => 'meetups', 'values' => ['title' => 'Go Hanoi', 'topics' => ['Go']]])->assertJsonPath('result.isError', true);
         $this->assertSame(0, Meetup::query()->count());
-        $this->panel()->mcp($token)->tool('create-record', ['resource' => 'meetups', 'values' => ['title' => 'Rust Hanoi', 'topics' => [['id' => $rust->id, 'name' => 'Rust']]]])->assertJsonPath('result.isError', false);
+        $this->panel()->mcp($token)->tool('create-record', ['resource' => 'meetups', 'values' => ['title' => 'Rust Hanoi', 'topics' => ['Rust']]])->assertJsonPath('result.isError', false);
         $this->assertSame(['Rust'], $this->carried(Meetup::query()->sole()));
     }
 
@@ -241,11 +229,25 @@ final class TagsTest extends TestCase
         $this->assertSame([], Tags::ofType('topic')->problems());
     }
 
-    public function test_a_rename_meanwhile_is_no_conflict(): void
+    public function test_a_tag_without_a_name_in_the_users_language_stays_the_one_that_the_meetup_carries(): void
+    {
+        $community = Tag::query()->create(['name' => ['vi' => 'Cộng đồng'], 'type' => 'topic']);
+        $meetup = $this->meetup('Rust Hanoi', $community, $this->topic('Rust'));
+        $this->actingAs(Member::named('Bao'));
+
+        $this->meetups()->edit($meetup)->assertProp('record.topics', ['Cộng đồng', 'Rust']);
+        $this->meetups()->update($meetup, ['title' => $meetup->title, 'topics' => ['Cộng đồng']])->assertNotified(Status::Success);
+
+        $this->assertSame(['Cộng đồng'], $this->carried($meetup));
+        $this->assertSame(2, Tag::query()->count());
+    }
+
+    public function test_another_order_of_the_type_is_no_conflict(): void
     {
         $tags = Tags::ofType('topic');
 
-        $this->assertSame($tags->version([['id' => 2, 'name' => 'Go'], ['id' => 1, 'name' => 'Rust']]), $tags->version([['id' => 1, 'name' => 'Rust lang'], ['id' => 2, 'name' => 'Go']]));
+        $this->assertSame($tags->version(['Go', 'Rust']), $tags->version(['Rust', 'Go']));
+        $this->assertNotSame($tags->version(['Go']), $tags->version(['Rust']));
     }
 
     public function test_every_text_has_its_vietnamese(): void

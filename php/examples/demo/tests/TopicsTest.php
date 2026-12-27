@@ -17,7 +17,7 @@ function topic(string $english): Tag
 }
 
 it('brings what the Tags plugin boots with', function () {
-    TestCase::assertPluginConforms('tags', base_path('../../../plugins/tags/php/resources/js/halogen'));
+    TestCase::assertPluginConforms('tags');
 });
 
 it('keeps the topics on a page of the editors, with how many meetups carry each', function () {
@@ -33,14 +33,13 @@ it('keeps the topics on a page of the editors, with how many meetups carry each'
 
 it('lets the community team choose among the topics, and an editor name one', function () {
     $meetup = Meetup::query()->oldest('id')->firstOrFail();
-    $rust = ['id' => topic('Rust')->id, 'name' => 'Rust'];
     actAs(Role::Moderator);
 
-    patch("/admin/forge/meetups/{$meetup->id}", [...meetupForm($meetup), 'topics' => [$rust]])->assertSessionHasNoErrors();
-    patch("/admin/forge/meetups/{$meetup->id}", [...meetupForm($meetup), 'topics' => [['name' => 'Tokio']]])->assertSessionHasErrors('topics.0');
+    patch("/admin/forge/meetups/{$meetup->id}", [...meetupForm($meetup), 'topics' => ['Rust']])->assertSessionHasNoErrors();
+    patch("/admin/forge/meetups/{$meetup->id}", [...meetupForm($meetup), 'topics' => ['Tokio']])->assertSessionHasErrors('topics.0');
     expect($meetup->tagsWithType('topic')->pluck('name')->all())->toBe(['Rust']);
     actAs(Role::Editor);
-    patch("/admin/forge/meetups/{$meetup->id}", [...meetupForm($meetup), 'topics' => [$rust, ['name' => 'Tokio']]])->assertSessionHasNoErrors();
+    patch("/admin/forge/meetups/{$meetup->id}", [...meetupForm($meetup), 'topics' => ['Rust', 'Tokio']])->assertSessionHasNoErrors();
     expect($meetup->load('tags')->tagsWithType('topic')->pluck('name')->all())->toBe(['Rust', 'Tokio']);
 });
 
@@ -52,14 +51,4 @@ it('finds the meetups of a topic', function () {
 
     expect(data_get(get($path)->assertOk()->inertiaProps('records'), 'data.*.id'))->toBe([$of->id])
         ->and(data_get(lazyStates($path), "{$of->id}.topic_names"))->toBe(['Frontend', 'Accessibility']);
-});
-
-it('loads the plugin\'s module on the page that shows its field alone', function () {
-    actAs(Role::Editor);
-    $meetup = Meetup::query()->oldest('id')->firstOrFail();
-
-    expect(get('/admin/forge')->assertOk()->getContent())->not->toContain('href="http://localhost/vendor/tags/');
-    expect(get("/admin/forge/meetups/{$meetup->id}/edit")->assertOk()->getContent())
-        ->toMatch('~<link rel="modulepreload" href="[^"]*/vendor/tags/halogen-tags\.js\?id=~')
-        ->toMatch('~<link rel="stylesheet" href="[^"]*/vendor/tags/halogen-tags\.css\?id=~');
 });

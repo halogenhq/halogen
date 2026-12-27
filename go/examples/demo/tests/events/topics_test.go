@@ -64,9 +64,9 @@ func TestTheCommunityTeamChoosesAmongTheTopicsAndAnEditorNamesOne(t *testing.T) 
 	url := "/admin/forge/meetups/" + strconv.FormatInt(meetup.ID, 10)
 	moderator := tests.As(t, client, models.RoleModerator).WithoutRedirects()
 
-	moderator.PatchJSON(url, input("Rust Hanoi", map[string]any{"topics": []map[string]any{{"id": rust.ID, "name": "Rust"}}})).
+	moderator.PatchJSON(url, input("Rust Hanoi", map[string]any{"topics": []string{"Rust"}})).
 		AssertFound()
-	moderator.PatchJSON(url, input("Rust Hanoi", map[string]any{"topics": []map[string]any{{"name": "Tokio"}}})).
+	moderator.PatchJSON(url, input("Rust Hanoi", map[string]any{"topics": []string{"Tokio"}})).
 		AssertInvalid("topics.0")
 	tagged, err := spatie.For(ctx, &meetup)
 	if err != nil {
@@ -77,7 +77,7 @@ func TestTheCommunityTeamChoosesAmongTheTopicsAndAnEditorNamesOne(t *testing.T) 
 	}
 
 	tests.As(t, client, models.RoleEditor).WithoutRedirects().
-		PatchJSON(url, input("Rust Hanoi", map[string]any{"topics": []map[string]any{{"id": rust.ID, "name": "Rust"}, {"name": "Tokio"}}})).
+		PatchJSON(url, input("Rust Hanoi", map[string]any{"topics": []string{"Rust", "Tokio"}})).
 		AssertFound()
 	// In the editor's language, Vietnamese.
 	if held, err := tagged.Query(spatie.Selection{Type: new("topic")}).Get(ctx); err != nil || len(held) != 2 || held[1].Name.V["vi"] != "Tokio" {

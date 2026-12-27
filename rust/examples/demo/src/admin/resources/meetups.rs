@@ -355,7 +355,10 @@ impl halogen::ResourceHooks for MeetupResource {
                     )),
                     Section::new("Discovery").schema((
                         // The editors' topics in the reader's language, which the list filters by.
-                        topics().input("topics").label("Topics"),
+                        topics()
+                            .input("topics")
+                            .new_tags_for(MeetupPolicy::create_topics)
+                            .empty_message("No topics match."),
                         // The announcements' hashtags: one word each, split as they're typed.
                         TagsInput::new(Meetup::hashtags)
                             .suggestions(["rust", "laravel", "react", "postgres", "ai"])

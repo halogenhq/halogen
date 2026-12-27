@@ -44,8 +44,6 @@
 /plugins/media-library/rust/lang/** linguist-generated
 /plugins/permissions/go/lang/** linguist-generated
 /plugins/tags/go/lang/** linguist-generated
-/plugins/tags/php/lang/** linguist-generated
-/plugins/tags/rust/lang/** linguist-generated
 /rust/halogen-schema/contract/v1/** linguist-generated
 /go/schema/contract/v1/** linguist-generated
 /php/resources/contract/v1/** linguist-generated

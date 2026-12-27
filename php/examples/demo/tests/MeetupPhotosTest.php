@@ -63,3 +63,13 @@ it('leaves the photos with their meetup when it is duplicated', function () {
         ->and($april->getMedia('photos'))->toBeEmpty()
         ->and($march->refresh()->getMedia('photos'))->toHaveCount($photos);
 });
+
+it('loads the plugin\'s module on the page that shows its field alone', function () {
+    actAs(Role::Editor);
+    $meetup = Meetup::query()->oldest('id')->firstOrFail();
+
+    expect(get('/admin/forge')->assertOk()->getContent())->not->toContain('href="http://localhost/vendor/media-library-panel/');
+    expect(get("/admin/forge/meetups/{$meetup->id}/edit")->assertOk()->getContent())
+        ->toMatch('~<link rel="modulepreload" href="[^"]*/vendor/media-library-panel/media-library\.js\?id=~')
+        ->toMatch('~<link rel="stylesheet" href="[^"]*/vendor/media-library-panel/media-library\.css\?id=~');
+});

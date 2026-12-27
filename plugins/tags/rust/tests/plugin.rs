@@ -9,7 +9,7 @@ use halogen::entries::Infolist;
 use halogen::form::{Form, TextInput};
 use halogen::table::{Table, TextColumn};
 use halogen::testing::prelude::*;
-use halogen::testing::{assert_custom_props, assert_plugin_conforms, plugin_app};
+use halogen::testing::{assert_plugin_conforms, plugin_app};
 use halogen::{Cluster, HasTenants, Panel, PanelUser, Tenant, any_user};
 use halogen_react::React;
 use halogen_tags::{CheckUser, Tags, TagsModel, TagsPage, TagsPlugin, TagsUser};
@@ -187,11 +187,11 @@ impl MeetupPolicy {
 }
 
 fn topics() -> Tags<Meetup> {
-    Tags::of_type("topic").creates_tags_for(MeetupPolicy::create_topics)
+    Tags::of_type("topic")
 }
 
 fn languages() -> Tags<Meetup> {
-    Tags::of_type("language").creates_tags_for(MeetupPolicy::create_topics)
+    Tags::of_type("language")
 }
 
 #[halogen::resource(model = Meetup, policy = MeetupPolicy, without_tenant_scope)]
@@ -199,8 +199,8 @@ impl<U: PanelUser> halogen::ResourceHooks for MeetupResource<U> {
     fn form(form: Form<Meetup>) -> Form<Meetup> {
         form.components((
             TextInput::new(Meetup::title).required(),
-            topics().input("topics"),
-            languages().input("languages"),
+            topics().input("topics").new_tags_for(MeetupPolicy::create_topics),
+            languages().input("languages").new_tags_for(MeetupPolicy::create_topics),
         ))
     }
 
@@ -312,25 +312,13 @@ fn the_plugin_conforms() {
     assert_plugin_conforms::<CheckUser, React>(TagsPlugin::default());
 }
 
-#[test]
-fn the_fields_props_are_what_its_schema_describes() {
-    assert_custom_props(
-        &Panel::new(any_user::<Organizer>)
-            .renderer::<React>()
-            .plugin_with(plugin())
-            .resource::<MeetupResource<Organizer>>(),
-        "SpatieTagsInput",
-        include_str!("../resources/js/halogen/spatie-tags-input.schema.json"),
-    );
-}
-
 #[laravel::test(app = create)]
 async fn a_field_writes_its_own_type_and_creates_a_tag_for_whom_it_lets(app: Application) -> laravel::Result<()> {
-    let role = spatie_tags::Tags::new("en")?
+    spatie_tags::Tags::new("en")?
         .create(json!({ "en": "admin" }), Some("role"))
         .await?;
     app.post("/admin/meetups")
-        .json(json!({ "title": "Rust Hanoi", "topics": [{ "name": "Rust" }] }))
+        .json(json!({ "title": "Rust Hanoi", "topics": [" Rust "] }))
         .acting_as(&ada())
         .await
         .assert_redirect();
@@ -344,16 +332,37 @@ async fn a_field_writes_its_own_type_and_creates_a_tag_for_whom_it_lets(app: App
         .await
         .assert_ok()
         .assert_halogen()
-        .equals("record.topics", json!([{ "id": attached[0].id, "name": "Rust" }]));
+        .equals("record.topics", json!(["Rust"]));
     // Bao chooses among the topics that exist, and no field attaches a tag of another type.
-    for topics in [json!([{ "name": "Go" }]), json!([{ "id": role.id, "name": "admin" }])] {
+    for topics in [json!(["Rust", "Go"]), json!(["Rust", "admin"])] {
         app.patch(format!("/admin/meetups/{}", meetup.id))
             .json(json!({ "title": "Rust Hanoi", "topics": topics }))
             .acting_as(&bao())
             .await
-            .assert_invalid(&["topics.0"]);
+            .assert_invalid(&["topics.1"]);
     }
     assert!(meetup.taggable().tags_with_type(Some("role")).get().await?.is_empty());
+    Ok(())
+}
+
+#[laravel::test(app = create)]
+async fn a_tag_without_a_name_in_the_users_language_stays_the_one_that_the_meetup_carries(
+    app: Application,
+) -> laravel::Result<()> {
+    let community = spatie_tags::Tags::new("vi")?
+        .create(json!({ "vi": "Cộng đồng" }), Some("topic"))
+        .await?;
+    let rust = topic("Rust").await?;
+    let meetup = meetup("Rust Hanoi", &[&community]).await?;
+    app.patch(format!("/admin/meetups/{}", meetup.id))
+        .json(json!({ "title": "Rust Hanoi", "topics": ["Rust", "Cộng đồng"] }))
+        .acting_as(&bao())
+        .await
+        .assert_redirect();
+    let mut attached: Vec<i64> = meetup.taggable().tags().get().await?.iter().map(|tag| tag.id).collect();
+    attached.sort_unstable();
+    assert_eq!(attached, [community.id, rust.id]);
+    assert_eq!(Tag::query().count().await?, 2);
     Ok(())
 }
 
@@ -372,11 +381,11 @@ async fn the_field_finds_its_types_tags_and_the_list_and_view_page_show_their_na
         .acting_as(&bao())
         .await
         .assert_ok()
-        .assert_exact_json(json!([{ "value": rust.id.to_string(), "label": "Rust" }]));
-    app.get(format!("/admin/meetups/fields/topics/options?values[]={}", rust.id))
+        .assert_exact_json(json!([{ "value": "Rust", "label": "Rust" }]));
+    app.get("/admin/meetups/fields/topics/options?values[]=Rust&values[]=Rusty admin")
         .acting_as(&bao())
         .await
-        .assert_exact_json(json!([{ "value": rust.id.to_string(), "label": "Rust" }]));
+        .assert_exact_json(json!([{ "value": "Rust", "label": "Rust" }]));
 
     app.get(format!("/admin/meetups/{}", meetup.id))
         .acting_as(&bao())
@@ -425,7 +434,7 @@ async fn a_filter_keeps_the_meetups_with_any_or_every_chosen_topic(app: Applicat
         .acting_as(&bao())
         .await
         .assert_ok()
-        .assert_exact_json(json!([{ "value": rust.id.to_string(), "label": "Rust" }]));
+        .assert_exact_json(json!([{ "value": "Rust", "label": "Rust" }]));
     app.get(format!(
         "/admin/meetups/filters/topics/options?values[]={}&values[]={}",
         go.id, admin.id
@@ -562,8 +571,8 @@ async fn each_publication_keeps_its_own_topics_and_shares_the_languages(app: App
     app.post("/admin/forge/meetups")
         .json(json!({
             "title": "Rust Hanoi",
-            "topics": [{ "name": "Rust" }],
-            "languages": [{ "name": "Vietnamese" }],
+            "topics": ["Rust"],
+            "languages": ["Vietnamese"],
         }))
         .acting_as(&ada())
         .await
@@ -571,10 +580,6 @@ async fn each_publication_keeps_its_own_topics_and_shares_the_languages(app: App
     let stored = format!("topic:Publication:{}", forge.id);
     let rust = Tag::query()
         .filter(Tag::r#type.eq(Some(stored)))
-        .first_or_fail()
-        .await?;
-    let vietnamese = Tag::query()
-        .filter(Tag::r#type.eq(Some("language".to_owned())))
         .first_or_fail()
         .await?;
 
@@ -600,7 +605,7 @@ async fn each_publication_keeps_its_own_topics_and_shares_the_languages(app: App
         .acting_as(&ada())
         .await
         .assert_ok()
-        .assert_exact_json(json!([{ "value": vietnamese.id.to_string(), "label": "Vietnamese" }]));
+        .assert_exact_json(json!([{ "value": "Vietnamese", "label": "Vietnamese" }]));
     Ok(())
 }
 

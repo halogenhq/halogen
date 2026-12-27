@@ -18,6 +18,7 @@ use Halogen\Resource;
 use Halogen\Table\Table;
 use Halogen\Table\TextColumn;
 use Halogen\Tags\Tags;
+use Spatie\Tags\Tag;
 
 /** @extends \Halogen\Resource<Meetup> */
 final class MeetupResource extends Resource
@@ -26,7 +27,7 @@ final class MeetupResource extends Resource
 
     private static function topics(): Tags
     {
-        return Tags::ofType('topic')->createsTagsFor('create');
+        return Tags::ofType('topic');
     }
 
     public function isScopedToTenant(): bool
@@ -38,8 +39,8 @@ final class MeetupResource extends Resource
     {
         return Form::make([
             TextInput::make($meetup->title)->required(),
-            self::topics()->input($meetup->input('topics')),
-            Tags::ofType('language')->createsTagsFor('create')->input($meetup->input('languages')),
+            self::topics()->input($meetup->input('topics'))->newTagsFor('create', Tag::class),
+            Tags::ofType('language')->input($meetup->input('languages'))->newTagsFor('create', Tag::class),
             Tags::untyped()->input($meetup->input('labels')),
         ]);
     }

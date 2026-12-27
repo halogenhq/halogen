@@ -7,13 +7,13 @@
 // takes, and Tags names one type of them:
 //
 //	type Meetup struct {
-//		ID     int64         `json:"id"`
-//		Title  string        `json:"title"`
-//		Topics []tags.Choice `json:"topics" db:"-"`
+//		ID     int64    `json:"id"`
+//		Title  string   `json:"title"`
+//		Topics []string `json:"topics" db:"-"`
 //	}
 //
-//	topics := tags.OfType[models.Meetup]("topic").CreatesTagsFor(policies.CreateTopics)
-//	form.New(topics.Input(&m.Topics).Label("Topics"))
+//	topics := tags.OfType[models.Meetup]("topic")
+//	form.New(topics.Input(&m.Topics).NewTagsFor(policies.CreateTopics))
 //	table.New(topics.Column("topic_names")).Filters(topics.Filter[models.User]("topics"))
 //	entries.New(topics.Entry("topic_names"))
 //
@@ -51,12 +51,6 @@ var langFiles embed.FS
 // fs.Sub fails only on a path that isn't valid, which this one is.
 var translations, _ = fs.Sub(langFiles, "lang")
 
-//go:embed dist
-var dist embed.FS
-
-// fs.Sub fails only on a path that isn't valid, which this one is.
-var bundle, _ = fs.Sub(dist, "dist")
-
 // User is what the plugin asks of the application's user, which decides the
 // Tags pages alone: a field's tags follow the field's own gates.
 type User interface {
@@ -66,8 +60,7 @@ type User interface {
 	CanManageTags() bool
 }
 
-// Plugin brings Spatie's tables, the field's element and a page for each
-// type that it names.
+// Plugin brings Spatie's tables and a page for each type that it names.
 type Plugin[U User] struct {
 	pages  []*Page
 	shared []*string
@@ -145,12 +138,8 @@ var orderIndex = db.Migration{Name: "2026_12_18_000000_add_order_column_index_to
 	})
 }}
 
-// Register adds the module that draws the field, and the pages.
+// Register adds the pages.
 func (p *Plugin[U]) Register(panel *halogen.Panel[U]) {
-	panel.AssetModules(halogen.NewEmbeddedAssetModule(halogen.CustomElements{}, "tags", bundle, "halogen-tags.js").
-		Components(component).
-		Stylesheets("halogen-tags.css").
-		Schema(1))
 	for _, page := range p.pages {
 		panel.Resources(resourceOf[U](page, sharedIn(p.shared, page.tagType)))
 	}

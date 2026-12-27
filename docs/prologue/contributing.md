@@ -138,16 +138,16 @@ Shop and The Forge are applications of their own, in `php/examples`. Run `compos
 
 ### Checking an official plugin
 
-The official plugins are in `plugins`, and their tests run on the Halogen of your branch. If a change to Halogen breaks one, repair it in the same pull request. For the plugin Tags, run the command of the language that you changed:
+The official plugins are in `plugins`, and their tests run on the Halogen of your branch. If a change to Halogen breaks one, repair it in the same pull request. For the Media library plugin, run the command of the language that you changed:
 
 ```sh
-cd rust && cargo test -p halogen-tags
-cd plugins/tags/go && go test ./...
-cd plugins && composer install && vendor/bin/phpunit tags/php/tests
-npm test --workspace halogen-tags
+cd rust && cargo test -p halogen-media-library
+cd plugins/media-library/go && go test ./...
+cd plugins && composer install && vendor/bin/phpunit media-library/php/tests
+npm test --workspace halogen-media-library
 ```
 
-The repository of each plugin, such as `halogenhq/halogen-tags`, is a read-only copy that a release writes, so open your pull request in Halogen's repository.
+The repository of each plugin, such as `halogenhq/halogen-media-library`, is a read-only copy that a release writes, so open your pull request in Halogen's repository.
 
 ## Showing the feature
 

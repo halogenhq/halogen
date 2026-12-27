@@ -157,3 +157,22 @@ async fn a_meetups_photos_stay_with_it_when_its_duplicated_as_next_months(app: A
     );
     Ok(())
 }
+
+#[laravel::test]
+async fn the_meetups_form_loads_the_plugins_module_and_the_dashboard_doesnt(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
+    let editor = staff(Role::Editor).await?;
+    let saved = meetup("Rust Hanoi").await?;
+    let files = r#"href="http://localhost/vendor/media-library-panel/"#;
+    let dashboard = app.get("/admin/forge").acting_as_past_challenge(&editor).await.text();
+    assert!(
+        !dashboard.contains(files),
+        "the dashboard, which shows no photos, loads the Media library plugin's module"
+    );
+    assert!(dashboard.contains(r#"<meta name="halogen-module-stylesheets" content="">"#));
+    let edit = app.halogen().tenant(&forge).edit_url::<MeetupResource>(saved.id);
+    let form = app.get(&edit).acting_as_past_challenge(&editor).await.text();
+    assert!(form.contains(&format!(r#"<link rel="modulepreload" {files}media-library.js?id="#)));
+    assert!(form.contains(&format!(r#"<link rel="stylesheet" {files}media-library.css?id="#)));
+    Ok(())
+}
