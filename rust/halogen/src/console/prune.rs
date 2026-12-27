@@ -14,7 +14,7 @@ use crate::assistant::Conversations;
 use crate::collaboration::drafts::PanelDrafts;
 use crate::discussions::PruneDiscussions;
 use crate::export::{DIRECTORY, panel_url};
-use crate::form::{TEMPORARY_DIRECTORY, UPLOAD_LIFETIME_HOURS, disk, is_older_than};
+use crate::form::{TEMPORARY_DIRECTORY, UPLOAD_LIFETIME_HOURS, delete_paths, disk, is_older_than};
 use crate::import::import_of;
 use crate::panel::{AnyPanel, Panels, RowsPlace};
 use crate::relation_manager::RelationManager;
@@ -439,16 +439,19 @@ async fn all_files(name: Option<&str>, directory: &str) -> laravel::Result<(Disk
 /// Deletes the files `paths` last written more than `seconds` ago. A file that went since the listing, as a finished
 /// import's do, is passed over.
 async fn prune_files(disk: &Disk, paths: &[String], seconds: i64, pruned: &mut Pruned) {
+    let mut stale = Vec::new();
     for path in paths {
         match is_older_than(disk, path, seconds).await {
             Ok(false) => {}
-            Ok(true) => match disk.delete(path).await {
-                Ok(()) => pruned.deleted += 1,
-                Err(error) => pruned.fail(error),
-            },
+            Ok(true) => stale.push(path.as_str()),
             Err(error) if error.is::<NotFound>() => {}
             Err(error) => pruned.fail(error),
         }
+    }
+    let left = delete_paths(disk, &stale).await;
+    pruned.deleted += stale.len() - left.len();
+    for (_, error) in left {
+        pruned.fail(error);
     }
 }
 
