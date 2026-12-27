@@ -275,7 +275,18 @@ it('lets the groups of the company in, each with its role', function () {
 
     $staff = member(Role::Staff);
     $comes('2', $staff->email, ['shop-staff'], '/admin');
-    expect(Company\User::query()->where('okta_id', '2')->sole()->id)->toBe($staff->id);
+    $linked = Company\User::query()->where('okta_id', '2')->sole();
+    expect($linked->id)->toBe($staff->id)->and($linked->password)->not->toBeNull();
+
+    $unverified = member(Role::Admin);
+    $unverified->forceFill(['email_verified_at' => null])->save();
+    $comes('3', $unverified->email, ['shop-staff'], '/admin');
+    $linked = Company\User::query()->where('okta_id', '3')->sole();
+    expect($linked->id)->toBe($unverified->id)->and($linked->password)->toBeNull()->and($linked->email_verified_at)->not->toBeNull();
+
+    $comes('4', $staff->email, ['shop-admins'], '/admin/login');
+    expect(Company\User::query()->where('okta_id', '4')->exists())->toBeFalse()
+        ->and(Company\User::query()->findOrFail($staff->id)->only(['okta_id', 'role']))->toBe(['okta_id' => '2', 'role' => Role::Staff]);
 });
 
 it('takes a password while the environment asks for it', function () {

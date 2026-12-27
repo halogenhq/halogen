@@ -66,6 +66,7 @@ pub mod team {
     use laravel::auth::{Authenticatable, RememberToken};
     use laravel::hash::PasswordHash;
     use laravel::model::model;
+    use laravel::time::Timestamp;
 
     use crate::models::Role;
 
@@ -75,6 +76,7 @@ pub mod team {
         pub id: i64,
         pub name: String,
         pub email: String,
+        pub email_verified_at: Option<Timestamp>,
         #[serde(skip)]
         pub password: Option<PasswordHash>,
         #[serde(skip)]
@@ -117,8 +119,17 @@ pub mod team {
             let Some(email) = profile.verified_email().map(str::to_lowercase) else {
                 return Ok(None);
             };
-            let unlinked = User::email.eq(&email) & User::okta_id.is_null();
-            if let Some(mut user) = User::first_where(unlinked).await? {
+            if let Some(mut user) = User::first_where(User::email.eq(&email)).await? {
+                if user.okta_id.is_some() {
+                    return Ok(None);
+                }
+                if user.email_verified_at.is_none() {
+                    update!(user {
+                        password: None,
+                        email_verified_at: laravel::now()
+                    })
+                    .await?;
+                }
                 update!(user {
                     okta_id: &profile.id,
                     role: role
@@ -129,6 +140,7 @@ pub mod team {
             let user = create!(User {
                 name: profile.name.as_deref().unwrap_or(&email),
                 email: &email,
+                email_verified_at: laravel::now(),
                 okta_id: &profile.id,
                 role: role,
             })

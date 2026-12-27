@@ -86,7 +86,7 @@ This does the following:
 
 1. Someone in neither group doesn't get in, and no user is added. The same is true if the provider sent no groups at all.
 2. Someone who has been here before is found by their ID at Okta. It stays the same when their name or address changes.
-3. Someone who already had a user in your panel is found once by their email address, and keeps that user.
+3. Someone who already had a user in your panel is found once by their email address, and keeps that user. If the address of that user was never verified, their old password is removed.
 4. The role is saved at every login, so moving a person to another group is enough to change it.
 
 :::warning

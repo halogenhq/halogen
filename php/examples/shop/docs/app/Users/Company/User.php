@@ -36,7 +36,13 @@ final class User extends Authenticatable implements HasSocialLogin
                 return null;
             }
             $email = Str::lower($account->verifiedEmail);
-            $user = self::query()->where('email', $email)->whereNull('okta_id')->first() ?? new self;
+            $user = self::query()->where('email', $email)->first() ?? new self;
+            if ($user->okta_id !== null) {
+                return null;
+            }
+            if ($user->email_verified_at === null) {
+                $user->forceFill(['password' => null, 'email_verified_at' => now()]);
+            }
             $user->forceFill(['name' => $account->name ?? $email, 'email' => $email, 'okta_id' => $account->id]);
         }
         $user->forceFill(['role' => $role])->save();
