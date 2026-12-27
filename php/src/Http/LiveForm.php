@@ -79,9 +79,9 @@ final readonly class LiveForm
      * @param  class-string|null  $item
      * @return array{list<Field>, list<FormLevel>} The levels from the field's own to the form's.
      */
-    private function find(array $seen, array $values, string $asked, Operation $operation, string $path = '', ?string $item = null): array
+    private function find(array $seen, array $values, string $asked, Operation $operation, string $path = '', ?string $item = null, ?FormLevel $around = null): array
     {
-        $level = $this->level($seen, $values, $operation, $path, $item);
+        $level = $this->level($seen, $values, $operation, $path, $item, $around);
         foreach ($level->fields as $name => $field) {
             if ($name === $asked) {
                 return [[$field], [$level]];
@@ -95,7 +95,7 @@ final readonly class LiveForm
             $form = $field->itemForm($held);
             $under = $form?->path($name, $index) ?? '';
             if ($form !== null && is_array($held) && str_starts_with($asked, $under)) {
-                [$chain, $levels] = $this->find($form->fields, $form->values($held), substr($asked, strlen($under)), $operation, $path.$under, $form->class);
+                [$chain, $levels] = $this->find($form->fields, $form->values($held), substr($asked, strlen($under)), $operation, $path.$under, $form->class, $field instanceof RelatedRecord ? $level : null);
 
                 return $chain === [] ? [[], []] : [[$field, ...$chain], [...$levels, $level]];
             }
@@ -109,11 +109,11 @@ final readonly class LiveForm
      * @param  array<string, mixed>  $values
      * @param  class-string|null  $item
      */
-    private function level(array $seen, array $values, Operation $operation, string $path = '', ?string $item = null): FormLevel
+    private function level(array $seen, array $values, Operation $operation, string $path = '', ?string $item = null, ?FormLevel $around = null): FormLevel
     {
         $shown = array_filter($seen, fn (Field $field): bool => $field->showsOn($operation));
         $fields = array_combine(array_map(fn (Field $field): string => $field->name(), $shown), $shown);
 
-        return new FormLevel($fields, array_intersect_key($values, $fields), $path, $item);
+        return new FormLevel($fields, array_intersect_key($values, $fields), $path, $item, $around);
     }
 }
