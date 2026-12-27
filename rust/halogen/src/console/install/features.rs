@@ -37,6 +37,7 @@ impl Options {
         [
             (self.notifications, &NOTIFICATIONS),
             (self.saved_views, &SAVED_VIEWS),
+            (self.dashboard_layouts, &DASHBOARD_LAYOUTS),
             (self.activity_log, &ACTIVITY_LOG),
             (self.discussions, &DISCUSSIONS),
             (self.collaboration, &COLLABORATION),
@@ -85,6 +86,25 @@ static SAVED_VIEWS: Feature = Feature {
 
 Panel::new(AdminPolicy::view_panel)
     .saved_views::<SavedView>()",
+};
+
+static DASHBOARD_LAYOUTS: Feature = Feature {
+    models: &[FeatureModel {
+        module: "dashboard_layout",
+        name: "DashboardLayout",
+        stub: "model.dashboard-layout.rs.stub",
+    }],
+    migration: Migration {
+        suffix: "_create_dashboard_layouts_table.rs",
+        stub: "migration.dashboard-layouts.rs.stub",
+    },
+    has_user: true,
+    call: ".dashboard_layouts::<",
+    title: "Let each user arrange the dashboards, in src/admin/mod.rs",
+    code: "use crate::models::DashboardLayout;
+
+Panel::new(AdminPolicy::view_panel)
+    .dashboard_layouts::<DashboardLayout>()",
 };
 
 static ACTIVITY_LOG: Feature = Feature {

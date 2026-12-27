@@ -1,0 +1,3 @@
+kind: Added
+body: '**Rust and Go:** A custom column or entry shows what a function returns for a record, using `CustomColumn::computed` and `CustomEntry::computed`, or `table.NewComputedCustomColumn` and `entries.NewComputedCustomEntry`. PHP has both.'
+time: 2026-12-27T20:01:00.000000+07:00

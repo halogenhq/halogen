@@ -65,7 +65,7 @@ export function ColumnManager({ columns, layout, defaultLayout, measure, title, 
                     {t('table.columns')}
                 </h3>
                 {!sameLayout(layout, defaultLayout, columns) && (
-                    <Button variant="ghost" size="sm" className="-me-2" onClick={() => onChange(defaultLayout)}>
+                    <Button variant="ghost" size="sm" className="-me-2.75" onClick={() => onChange(defaultLayout)}>
                         {t('table.layout.reset')}
                     </Button>
                 )}

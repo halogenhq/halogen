@@ -286,6 +286,9 @@ impl FormSpec {
                 if let Some(disabled) = field.disabled_options_for(user) {
                     access.disable_options(field.name(), disabled);
                 }
+                if let Some(props) = field.request_props().await? {
+                    access.give_props(field.name(), props);
+                }
             }
             if let Some(items) = field.items() {
                 items.access(field, user, &mut access).await?;

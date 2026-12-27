@@ -1,6 +1,6 @@
 //! What the reference app has no place for: a panel whose home is another page (`Panel::home_url`),
 //! and the dashboards that its boot refuses: one at a slug without a title, one beside a `home_url`,
-//! and one whose widget is placed on a resource's page.
+//! one whose widget is placed on a resource's page, and one that offers a widget which nobody may add.
 
 use halogen::i18n::Label;
 use halogen::testing::prelude::*;
@@ -126,6 +126,26 @@ impl Dashboard for Placed {
     }
 }
 
+/// A dashboard that offers a widget, which nobody may add in a panel without dashboard layouts.
+struct Offering;
+
+impl PanelPage for Offering {
+    type User = User;
+    const SLUG: &'static str = "offering";
+
+    fn title() -> Label {
+        "Offering".into()
+    }
+}
+
+impl Dashboard for Offering {
+    type Filters = ();
+
+    fn widgets(widgets: Widgets<User>) -> Widgets<User> {
+        widgets.add_with::<Figures>(|widget| widget.hidden_by_default())
+    }
+}
+
 /// A panel without a home dashboard, whose home is its Reports dashboard.
 fn panel() -> Panel<User> {
     Panel::new(any_user::<User>)
@@ -198,4 +218,14 @@ fn the_boot_refuses_a_dashboard_that_claims_what_another_place_has() {
     let report = boot_report(&Panel::new(any_user::<User>).renderer::<Fixture>().dashboard::<Placed>());
     assert!(report.contains("`figures`"), "{report}");
     assert!(report.contains("`on`"), "{report}");
+
+    let report = boot_report(
+        &Panel::new(any_user::<User>)
+            .renderer::<Fixture>()
+            .dashboard::<Offering>(),
+    );
+    assert!(
+        report.contains("Offering's widget `figures` is `hidden_by_default`, and nobody can add it there"),
+        "{report}"
+    );
 }

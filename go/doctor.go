@@ -145,6 +145,9 @@ func (p *panel) doctorFindings(ctx context.Context, counts bool) ([]doctor.Findi
 	if p.savedViews != nil {
 		findings = append(findings, tableFinding(ctx, p.savedViews.HasTable, "saved views", "the lists' Views menus read")...)
 	}
+	if p.dashboardLayouts != nil {
+		findings = append(findings, tableFinding(ctx, p.dashboardLayouts.HasTable, "dashboard layouts", "the dashboards read each user's layout from")...)
+	}
 	if p.ai.providerProblem != nil {
 		findings = append(findings, doctor.Advice(p.ai.providerProblem.Error()+"."))
 	}

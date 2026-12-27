@@ -14,6 +14,7 @@ import (
 	"go.laravel.com/web"
 	"golang.org/x/text/language"
 
+	maps "github.com/halogenhq/halogen-maps/go"
 	settings "github.com/halogenhq/halogen-settings/go"
 	translatable "github.com/halogenhq/halogen-translatable/go"
 
@@ -170,9 +171,7 @@ func Panel() *halogen.Panel[models.User] {
 		// over the server's 16 MB refuses.
 		ErrorNotification(http.StatusRequestEntityTooLarge, "Too large to save", "Images must be under 16 MB: export a smaller one and try again").
 		// The newsroom's log shows what the strict policy refused, as when a
-		// plugin's update injects a style. The venues' maps draw
-		// OpenStreetMap's tiles.
-		ContentSecurityPolicy(halogen.DirectiveImgSrc, "https://tile.openstreetmap.org").
+		// plugin's update injects a style.
 		ContentSecurityPolicyReportToPanel().
 		DatabaseNotifications(Notifications).
 		// A mention notifies only those who may read the post or the issue,
@@ -184,6 +183,7 @@ func Panel() *halogen.Panel[models.User] {
 		// A draft that nobody touched for a month goes with halogen:prune.
 		CollaborationDrafts(Drafts).
 		SavedViews(SavedViews).
+		DashboardLayouts(DashboardLayouts).
 		AccessTokens(AccessTokens).
 		// Staff connect Claude and ChatGPT to the newsroom's MCP server, which
 		// acts as them within what they allow on the consent page, and revoke
@@ -225,7 +225,7 @@ func Panel() *halogen.Panel[models.User] {
 		// which the repository keeps built. The module lists what it
 		// registers, and the boot fails on a component that it leaves out.
 		AssetModules(halogen.NewAssetModule(renderer.Renderer, renderer.Extensions).
-			Components("MapPicker", "LocationColumn", "LocationEntry", "NextMeetup")).
+			Components("NextMeetup")).
 		Theme(renderer.Theme).
 		ThemePreset(forge.Theme()).
 		// The plugin keeps the old links of the posts, which it lists with
@@ -238,7 +238,8 @@ func Panel() *halogen.Panel[models.User] {
 		// and the queued work is the Operations cluster's. The meetups'
 		// topics in English and Vietnamese are the editors' to keep on a page
 		// of the Events desk, and so are the photos that the community team
-		// adds to the meetups. The editor-in-chief narrows what each persona
+		// adds to the meetups. The venues are on OpenStreetMap, where the
+		// organisers pin them. The editor-in-chief narrows what each persona
 		// may do on the Roles page, beside the staff.
 		Plugins(
 			redirects.New[models.User](posts, postLinks{}).Cluster(Website),
@@ -247,6 +248,7 @@ func Panel() *halogen.Panel[models.User] {
 			queuedWork(),
 			topicsPlugin(),
 			photosPlugin(),
+			maps.New[models.User](),
 			settings.New[models.User](),
 			// The issues' preheaders go through Spatie's laravel-translatable-go,
 			// as the rest of the newsroom's code reads them.

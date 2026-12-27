@@ -26,7 +26,7 @@ final class MeetupResource extends Resource
 
     private static function photos(): MediaCollection
     {
-        return MediaCollection::make('photos')->preview('thumb')->maxFiles(3)->maxSize(64)->reorderable()->imageEditor();
+        return MediaCollection::make('photos')->preview('thumb')->maxFiles(3)->maxSize(64)->reorderable()->imageEditor()->existingMedia();
     }
 
     public function isScopedToTenant(): bool
@@ -44,7 +44,7 @@ final class MeetupResource extends Resource
         return Form::make([
             TextInput::make($meetup->title)->required(),
             self::photos()->input($meetup->input('photos')),
-            MediaCollection::make('cover')->input($meetup->input('cover')),
+            MediaCollection::make('cover')->existingMedia()->input($meetup->input('cover')),
             MediaCollection::make('papers')->preview('thumb')->input($meetup->input('papers')),
         ]);
     }

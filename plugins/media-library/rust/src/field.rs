@@ -3,7 +3,7 @@ use std::fs::File;
 use std::io::{Seek, SeekFrom};
 
 use halogen::custom::{CustomField, HostField};
-use halogen::form::{Change, Check, FormValue, Read, RelatedValue, Save, Upload};
+use halogen::form::{Change, Check, FormValue, Read, RelatedOption, RelatedValue, Save, Upload};
 use halogen::i18n::Label;
 use laravel::lang;
 use laravel::model::Model;
@@ -41,7 +41,20 @@ impl MediaUpload {
         let props = collection.props();
         let rules = collection.rules();
         let limit = collection.limit();
-        let field = <Self as CustomField>::related(name, props, collection).uploads(rules);
+        let offering = collection.existing.then(|| collection.clone());
+        let mut field = <Self as CustomField>::related(name, props, collection).uploads(rules);
+        if let Some(collection) = offering {
+            field = field.props_with(move || {
+                let collection = collection.clone();
+                async move {
+                    let existing = collection.may_choose().await?;
+                    Ok(MediaUploadProps {
+                        existing,
+                        ..collection.props()
+                    })
+                }
+            });
+        }
         match limit {
             Some(limit) => field.rule(Rule::custom(HoldsAtMost(limit))),
             None => field,
@@ -87,12 +100,15 @@ pub struct MediaUploadProps {
     pub reorderable: bool,
     /// Whether the image editor crops an image.
     pub editable: bool,
+    /// Whether the user may choose among the files of every record.
+    pub existing: bool,
     /// The field's words.
     pub labels: MediaUploadLabels,
 }
 
-/// The words that `MediaUpload` shows, labels that read in each request's locale. `:name`, `:size`, `:position` and
-/// `:count` are filled by the element.
+/// The words that `MediaUpload` shows, labels that read in each request's locale. The element fills `:name`, `:size`,
+/// `:position` and `:count`, and picks the form of the count of `too_many`, `existing_newest` and `existing_too_many`,
+/// whose forms a `|` separates.
 #[derive(Clone, Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct MediaUploadLabels {
@@ -122,15 +138,26 @@ pub struct MediaUploadLabels {
     pub uploaded: Label,
     pub removed: Label,
     pub moved: Label,
+    pub existing: Label,
+    pub existing_search: Label,
+    pub existing_found: Label,
+    pub existing_newest: Label,
+    pub existing_too_many: Label,
+    pub existing_none: Label,
+    pub existing_failed: Label,
+    pub existing_chosen: Label,
+    pub existing_add: Label,
+    pub existing_cancel: Label,
+    pub existing_added: Label,
 }
 
 impl MediaUploadLabels {
     /// The plugin's words, for a collection of one file when `single`.
     pub(crate) fn new(single: bool) -> Self {
-        let drop = if single {
-            "Drop a file here, or choose one."
+        let (drop, existing) = if single {
+            ("Drop a file here, or choose one.", "Choose an existing file")
         } else {
-            "Drop files here, or choose them."
+            ("Drop files here, or choose them.", "Choose existing files")
         };
         Self {
             drop: drop.into(),
@@ -154,16 +181,29 @@ impl MediaUploadLabels {
             crop_failed: "The image couldn't be read.".into(),
             too_large: "The file is larger than :size.".into(),
             wrong_type: "The collection doesn't take this type of file.".into(),
-            too_many: "The collection holds no more files.".into(),
+            too_many: "The collection holds up to :count file.|The collection holds up to :count files.".into(),
             failed: "The file couldn't be uploaded.".into(),
             uploaded: ":name uploaded.".into(),
             removed: ":name removed.".into(),
             moved: ":name moved to place :position of :count.".into(),
+            existing: existing.into(),
+            existing_search: "Search by name".into(),
+            existing_found: "Files found: :count".into(),
+            existing_newest:
+                "The newest :count file. Search for older ones.|The newest :count files. Search for older ones.".into(),
+            existing_too_many: "Choose up to :count file.|Choose up to :count files.".into(),
+            existing_none: "No files match.".into(),
+            existing_failed: "The files couldn't be loaded.".into(),
+            existing_chosen: "Chosen: :count".into(),
+            existing_add: "Add".into(),
+            existing_cancel: "Cancel".into(),
+            existing_added: ":name added.".into(),
         }
     }
 }
 
-/// An item of a `MediaUpload` field's value: a media that the collection keeps, or a file that it adds.
+/// An item of a `MediaUpload` field's value: a media that the collection keeps, a file that it adds, or a file that it
+/// copies.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(untagged)]
 pub enum MediaItem {
@@ -171,6 +211,8 @@ pub enum MediaItem {
     Kept(KeptMedia),
     /// A file that the field uploaded, by its upload's token.
     New(NewMedia),
+    /// A file of any record, by the UUID of its media, which the save copies.
+    Existing(ExistingMedia),
 }
 
 impl MediaItem {
@@ -178,6 +220,7 @@ impl MediaItem {
         match self {
             Self::Kept(media) => &media.name,
             Self::New(media) => &media.name,
+            Self::Existing(media) => &media.name,
         }
     }
 
@@ -185,6 +228,7 @@ impl MediaItem {
         match self {
             Self::Kept(media) => media.crop,
             Self::New(media) => media.crop,
+            Self::Existing(media) => media.crop,
         }
     }
 }
@@ -228,6 +272,19 @@ pub struct NewMedia {
     /// The media's name, at first the file's.
     pub name: String,
     /// The part of the image that its conversions show.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub crop: Option<Crop>,
+}
+
+/// A file that the collection copies from a media of any record.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct ExistingMedia {
+    /// The UUID of the media.
+    pub existing: String,
+    /// The copy's name, at first the media's.
+    pub name: String,
+    /// The part of the image that the copy's conversions show, or else the part that the media's show.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub crop: Option<Crop>,
 }
@@ -321,7 +378,8 @@ impl<M: Model> RelatedValue<M> for MediaCollection<M> {
         let field = check.field();
         let mut errors = InvalidInput::new();
         let owned = self.owned(record, items).await?;
-        let mut kept = HashSet::new();
+        let sources = self.sources(items).await?;
+        let (mut kept, mut chosen) = (HashSet::new(), HashSet::new());
         for (place, item) in items.iter().enumerate() {
             let at = format!("{field}.{place}");
             if let Some(problem) = item_problem(item) {
@@ -341,6 +399,14 @@ impl<M: Model> RelatedValue<M> for MediaCollection<M> {
                         errors.add(at, lang::get!("The file's upload is gone. Upload it again."));
                     }
                 }
+                MediaItem::Existing(media) => {
+                    let uuid = uuid::Uuid::parse_str(&media.existing).ok();
+                    if uuid.is_some_and(|uuid| !chosen.insert(uuid)) {
+                        errors.add(at, lang::get!("The file is chosen twice."));
+                    } else if let Some(problem) = self.refusal(uuid.and_then(|uuid| sources.get(&uuid))) {
+                        errors.add(at, problem);
+                    }
+                }
             }
         }
         if errors.is_empty() { Ok(()) } else { Err(errors.into()) }
@@ -353,6 +419,9 @@ impl<M: Model> RelatedValue<M> for MediaCollection<M> {
             .map(|item| match item {
                 MediaItem::Kept(media) => json!({ "uuid": media.uuid, "name": media.name, "crop": media.crop }),
                 MediaItem::New(media) => json!({ "upload": media.upload, "name": media.name, "crop": media.crop }),
+                MediaItem::Existing(media) => {
+                    json!({ "existing": media.existing, "name": media.name, "crop": media.crop })
+                }
             })
             .collect()
     }
@@ -364,6 +433,8 @@ impl<M: Model> RelatedValue<M> for MediaCollection<M> {
         let existing = library.get_media(&owner, self.name()).await?;
         // Checked again, since another save may change the record's media after `check`.
         let kept = kept_media(field, &items, &existing)?;
+        // Before the deletions, since a chosen file may be one that this save takes out of the collection.
+        let sources = self.sources(&items).await?;
         let before: Vec<&str> = existing.iter().map(|media| media.name.as_str()).collect();
         let mut changed = false;
         // Deleted first, so that Spatie's own limit of the collection never takes a media that the value keeps.
@@ -389,6 +460,16 @@ impl<M: Model> RelatedValue<M> for MediaCollection<M> {
                     save.on_rollback(remove(media));
                     changed = true;
                 }
+                MediaItem::Existing(chosen) => {
+                    let source = uuid::Uuid::parse_str(&chosen.existing)
+                        .ok()
+                        .and_then(|uuid| sources.get(&uuid));
+                    let media = self
+                        .copy(&library, &owner, source, chosen, order, &format!("{field}.{place}"))
+                        .await?;
+                    save.on_rollback(remove(media));
+                    changed = true;
+                }
             }
         }
         if !changed {
@@ -396,6 +477,16 @@ impl<M: Model> RelatedValue<M> for MediaCollection<M> {
         }
         let after: Vec<&str> = items.iter().map(MediaItem::name).collect();
         Change::new(before, after).map(Some)
+    }
+
+    const SEARCHES: bool = true;
+
+    async fn search(&self, search: &str, _read: &Read) -> laravel::Result<Vec<RelatedOption>> {
+        self.found(search).await
+    }
+
+    async fn labels(&self, keys: &[String], _read: &Read) -> laravel::Result<Vec<RelatedOption>> {
+        self.named(keys).await
     }
 
     async fn replicate(&self, source: &M, copy: &M, save: &Save<'_>) -> laravel::Result<()> {
@@ -473,7 +564,7 @@ fn item_problem(item: &MediaItem) -> Option<String> {
 fn parse(item: &MediaItem) -> laravel::Result<uuid::Uuid> {
     match item {
         MediaItem::Kept(media) => Ok(uuid::Uuid::parse_str(&media.uuid)?),
-        MediaItem::New(_) => Err(laravel::Error::msg("a new file has no UUID")),
+        _ => Err(laravel::Error::msg("a new file has no UUID")),
     }
 }
 
@@ -519,15 +610,20 @@ fn arrange(media: &mut Media, item: &MediaItem, order: i64) -> bool {
         changed = true;
     }
     if Crop::of(media) != item.crop() {
-        let every = media.manipulations.entry(EVERY_CONVERSION.to_owned()).or_default();
-        every.retain(|manipulation| !matches!(manipulation, Manipulation::Crop { .. }));
-        every.extend(item.crop().map(Crop::manipulation));
-        if every.is_empty() {
-            media.manipulations.remove(EVERY_CONVERSION);
-        }
+        set_crop(&mut media.manipulations, item.crop());
         changed = true;
     }
     changed
+}
+
+/// Puts `crop` in the place of the one that `manipulations` hold, or takes that one out.
+pub(crate) fn set_crop(manipulations: &mut BTreeMap<String, Vec<Manipulation>>, crop: Option<Crop>) {
+    let every = manipulations.entry(EVERY_CONVERSION.to_owned()).or_default();
+    every.retain(|manipulation| !matches!(manipulation, Manipulation::Crop { .. }));
+    every.extend(crop.map(Crop::manipulation));
+    if every.is_empty() {
+        manipulations.remove(EVERY_CONVERSION);
+    }
 }
 
 /// The upload's contents in a temporary file of their own, read from its stream a chunk at a time, which Spatie reads
@@ -551,7 +647,7 @@ async fn spool(upload: &Upload, maximum: u64) -> laravel::Result<Option<File>> {
 }
 
 /// The field's error at `at` for a file that Spatie refuses, or the error itself for any other failure.
-fn refused(at: &str, error: Error) -> laravel::Error {
+pub(crate) fn refused(at: &str, error: Error) -> laravel::Error {
     let message = match error {
         Error::Rejected(_) => lang::get!("The collection doesn't take this type of file."),
         Error::TooBig { .. } => too_large(),
@@ -561,7 +657,7 @@ fn refused(at: &str, error: Error) -> laravel::Error {
     InvalidInput::new().with(at, message).into()
 }
 
-fn too_large() -> String {
+pub(crate) fn too_large() -> String {
     lang::get!("The file is larger than the media library takes.")
 }
 

@@ -133,11 +133,7 @@ pub(crate) fn entry_columns(model: &Path, infolist: &syn::ImplItemFn) -> Vec<Ide
 
     impl<'ast> Visit<'ast> for Entries<'_> {
         fn visit_expr_call(&mut self, call: &'ast ExprCall) {
-            let is_new = matches!(
-                &*call.func,
-                Expr::Path(function) if function.path.segments.last().is_some_and(|name| name.ident == "new")
-            );
-            if is_new
+            if is_new(call)
                 && is_entry(call)
                 && let Some(column) = self.finder.column(call.args.first())
                 && !self.found.contains(column)
@@ -320,6 +316,13 @@ fn is_entry(call: &ExprCall) -> bool {
     )
 }
 
+fn is_new(call: &ExprCall) -> bool {
+    matches!(
+        &*call.func,
+        Expr::Path(function) if function.path.segments.last().is_some_and(|name| name.ident == "new")
+    )
+}
+
 pub(crate) fn constructs(call: &ExprCall, components: &[&str]) -> bool {
     let Expr::Path(function) = &*call.func else {
         return false;
@@ -412,12 +415,15 @@ impl<'ast> Visit<'ast> for Finder<'_> {
                 });
             }
         }
-        // A date range writes its end to the column of its second argument, and a polymorphic relation's select its key.
-        if constructs(call, &["DateRangePicker", "MorphToSelect"])
-            && let Some(end) = self.column(call.args.iter().nth(1))
-            && !self.found.columns.contains(end)
-        {
-            self.found.columns.push(end.clone());
+        // A component may write several columns, as a date range writes its end and a plugin's map its longitude.
+        if is_new(call) {
+            for argument in call.args.iter().skip(1) {
+                if let Some(column) = self.column(Some(argument))
+                    && !self.found.columns.contains(column)
+                {
+                    self.found.columns.push(column.clone());
+                }
+            }
         }
         visit::visit_expr_call(self, call);
     }
@@ -747,5 +753,18 @@ mod tests {
         let bound = bound_columns(&model, &form);
         assert_eq!(bound.columns, ["commentable_type", "commentable_id"]);
         assert!(bound.relationships.is_empty());
+    }
+
+    #[test]
+    fn a_plugins_component_binds_every_column_that_it_is_made_of() {
+        let model: Path = syn::parse_quote!(Venue);
+        let form: syn::ImplItemFn = syn::parse_quote!(
+            fn form(form: Form<Venue>) -> Form<Venue> {
+                form.components([Coordinates::new(Venue::latitude, Venue::longitude)
+                    .center(21.0, 105.8)
+                    .picker()])
+            }
+        );
+        assert_eq!(bound_columns(&model, &form).columns, ["latitude", "longitude"]);
     }
 }

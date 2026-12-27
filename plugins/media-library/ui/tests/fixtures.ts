@@ -23,11 +23,22 @@ export const labels: MediaUploadProps['labels'] = {
     cropFailed: "The image couldn't be read.",
     tooLarge: 'The file is larger than :size.',
     wrongType: "The collection doesn't take this type of file.",
-    tooMany: 'The collection holds no more files.',
+    tooMany: 'The collection holds up to :count file.|The collection holds up to :count files.',
     failed: "The file couldn't be uploaded.",
     uploaded: ':name uploaded.',
     removed: ':name removed.',
     moved: ':name moved to place :position of :count.',
+    existing: 'Choose existing files',
+    existingSearch: 'Search by name',
+    existingFound: 'Files found: :count',
+    existingNewest: 'The newest :count file. Search for older ones.|The newest :count files. Search for older ones.',
+    existingTooMany: 'Choose up to :count file.|Choose up to :count files.',
+    existingNone: 'No files match.',
+    existingFailed: "The files couldn't be loaded.",
+    existingChosen: 'Chosen: :count',
+    existingAdd: 'Add',
+    existingCancel: 'Cancel',
+    existingAdded: ':name added.',
 };
 
 export const stage = {
@@ -47,6 +58,19 @@ export const programme = {
     mimeType: 'application/pdf',
     size: 120000,
     url: null,
+};
+
+export const hall = {
+    value: '5f0e6c2a-1c55-4a0e-9d1b-6f7e0d3b8c33',
+    label: 'Venue hall',
+    description: 'hall.jpg',
+    image: 'https://media.example.com/hall-thumb.jpg',
+};
+
+export const logo = {
+    value: '7a1d2b9c-3e44-4f7b-8c2d-1a9b8e7f6d44',
+    label: 'Logo',
+    description: 'logo.pdf',
 };
 
 export const photos: MediaUploadValue = [stage, programme];
@@ -69,6 +93,7 @@ export function uploadField(props: Partial<MediaUploadProps> = {}) {
             preview: null,
             reorderable: true,
             editable: true,
+            existing: false,
             labels,
             ...props,
         },

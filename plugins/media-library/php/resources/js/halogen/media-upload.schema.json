@@ -41,15 +41,19 @@
             "description": "Whether the image editor crops an image, which keeps the crop on the media rather than in its file.",
             "type": "boolean"
         },
+        "existing": {
+            "description": "Whether the user may choose among the files of every record, which a save copies.",
+            "type": "boolean"
+        },
         "labels": {
             "$ref": "#/$defs/MediaUploadLabels"
         }
     },
-    "required": ["collection", "acceptedFileTypes", "image", "reorderable", "editable", "labels"],
+    "required": ["collection", "acceptedFileTypes", "image", "reorderable", "editable", "existing", "labels"],
     "additionalProperties": false,
     "$defs": {
         "MediaUploadValue": {
-            "description": "The collection's media in their order: the ones that it keeps, by their UUIDs, and the new files, by their upload tokens. A save keeps these, in this order, and deletes the collection's others.",
+            "description": "The collection's media in their order: the ones that it keeps, by their UUIDs, the new files, by their upload tokens, and the files that it copies, by the UUIDs of their media. A save keeps these, in this order, and deletes the collection's others.",
             "type": "array",
             "items": {
                 "anyOf": [
@@ -58,6 +62,9 @@
                     },
                     {
                         "$ref": "#/$defs/MediaUploadNew"
+                    },
+                    {
+                        "$ref": "#/$defs/MediaUploadExisting"
                     }
                 ]
             }
@@ -134,6 +141,34 @@
                 }
             },
             "required": ["upload", "name"],
+            "additionalProperties": false
+        },
+        "MediaUploadExisting": {
+            "description": "A file of any record that a save copies to the collection, with its custom properties.",
+            "type": "object",
+            "properties": {
+                "existing": {
+                    "description": "The UUID of the media whose file is copied, an option of the field's search.",
+                    "type": "string",
+                    "format": "uuid"
+                },
+                "name": {
+                    "description": "The copy's name, at first the media's.",
+                    "type": "string"
+                },
+                "crop": {
+                    "description": "The copy's crop. Without one, the copy keeps the media's.",
+                    "anyOf": [
+                        {
+                            "$ref": "#/$defs/MediaCrop"
+                        },
+                        {
+                            "type": "null"
+                        }
+                    ]
+                }
+            },
+            "required": ["existing", "name"],
             "additionalProperties": false
         },
         "MediaCrop": {
@@ -249,7 +284,7 @@
                     "type": "string"
                 },
                 "tooMany": {
-                    "description": "A file past `maxFiles`, such as \"The collection holds no more files.\"",
+                    "description": "A file past `maxFiles`, with a form for each plural category of the language, apart by `|`, such as \"The collection holds up to :count file.|The collection holds up to :count files.\"",
                     "type": "string"
                 },
                 "failed": {
@@ -266,6 +301,50 @@
                 },
                 "moved": {
                     "description": "What a screen reader hears once a media has moved, such as \":name moved to place :position of :count.\"",
+                    "type": "string"
+                },
+                "existing": {
+                    "description": "The button that opens the window of existing files, and the window's title, such as \"Choose existing files\", or a single file's for a collection of one.",
+                    "type": "string"
+                },
+                "existingSearch": {
+                    "description": "The window's search, such as \"Search by name\".",
+                    "type": "string"
+                },
+                "existingFound": {
+                    "description": "How many files match the search, such as \"Files found: :count\".",
+                    "type": "string"
+                },
+                "existingNewest": {
+                    "description": "How many files the window shows when more match, with a form for each plural category, such as \"The newest :count file. Search for older ones.|The newest :count files. Search for older ones.\"",
+                    "type": "string"
+                },
+                "existingTooMany": {
+                    "description": "More chosen files than the collection has room for, with a form for each plural category, such as \"Choose up to :count file.|Choose up to :count files.\"",
+                    "type": "string"
+                },
+                "existingNone": {
+                    "description": "A search that finds none, such as \"No files match.\"",
+                    "type": "string"
+                },
+                "existingFailed": {
+                    "description": "A search that failed, such as \"The files couldn't be loaded.\"",
+                    "type": "string"
+                },
+                "existingChosen": {
+                    "description": "How many files the user has chosen, such as \"Chosen: :count\".",
+                    "type": "string"
+                },
+                "existingAdd": {
+                    "description": "The button that adds the chosen files, such as \"Add\".",
+                    "type": "string"
+                },
+                "existingCancel": {
+                    "description": "Such as \"Cancel\".",
+                    "type": "string"
+                },
+                "existingAdded": {
+                    "description": "What a screen reader hears of each file that the window added, such as \":name added.\"",
                     "type": "string"
                 }
             },
@@ -295,7 +374,18 @@
                 "failed",
                 "uploaded",
                 "removed",
-                "moved"
+                "moved",
+                "existing",
+                "existingSearch",
+                "existingFound",
+                "existingNewest",
+                "existingTooMany",
+                "existingNone",
+                "existingFailed",
+                "existingChosen",
+                "existingAdd",
+                "existingCancel",
+                "existingAdded"
             ],
             "additionalProperties": false
         }

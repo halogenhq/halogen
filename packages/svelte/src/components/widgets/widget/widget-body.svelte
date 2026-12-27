@@ -12,11 +12,19 @@
         chartSize,
         withData,
         framed,
-    }: { widget: Widget; chartSize: ChartSize; withData: boolean; framed?: boolean } = $props();
+        still = false,
+    }: {
+        widget: Widget;
+        chartSize: ChartSize;
+        withData: boolean;
+        framed?: boolean;
+        // Whether it asks for its data no more than once.
+        still?: boolean;
+    } = $props();
     const prop = $derived(widgetProp(widget.name));
 </script>
 
-{#if widget.pollingInterval != null}
+{#if widget.pollingInterval != null && !still}
     <Poll {prop} interval={widget.pollingInterval} />
 {/if}
 {#if widget.whenVisible}

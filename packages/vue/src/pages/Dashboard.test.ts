@@ -1,12 +1,14 @@
 // @vitest-environment jsdom
 import type { DashboardProps, SharedProps } from '@halogenhq/core';
+import { customizeDashboard } from '@halogenhq/core/dashboard-layout';
 import { router } from '@inertiajs/vue3';
 import { fireEvent, screen, within } from '@testing-library/vue';
 import { afterEach, beforeEach, describe, expect, it, vi, type MockInstance } from 'vitest';
-import { h, type VNodeChild } from 'vue';
+import { h, nextTick, type VNodeChild } from 'vue';
 import { cleanup, render, showPage } from '@/test/draw';
 import { after } from '@/test/after';
 import { layoutOf as pageLayoutOf } from '@/test/layout';
+import { PageActionsBar } from '@/components/patterns/page-header';
 import Dashboard from '@/pages/Dashboard.vue';
 import { english } from '@/test/catalog';
 
@@ -238,5 +240,26 @@ describe("a dashboard's filters", () => {
         const toolbar = await screen.findByRole('group', { name: 'Page actions' });
         expect(within(toolbar).getByRole('button', { name: /^Filters/ })).not.toBeNull();
         expect(within(toolbar).getByRole('button', { name: 'Remove bounced readers' })).not.toBeNull();
+    });
+});
+
+describe("a dashboard that keeps layouts, in a phone's bar", () => {
+    it('leaves Customize to the header, and has Done once the user customizes it', async () => {
+        const dashboard = {
+            title: 'Home',
+            url: '/admin',
+            widgets: [],
+            layout: { url: '/admin/layout', hidden: [{ name: 'fees', component: 'StatsOverviewWidget' }] },
+        };
+        const props = { dashboard, panel: { catalogUrl: english } } as unknown as DashboardProps & SharedProps;
+        showPage('/admin', { panel: { path: '/admin', locale: 'en', catalogUrl: english } });
+        await render(() => h(PageActionsBar, () => layoutOf(props).actions as VNodeChild));
+        expect(document.querySelector('[data-page-actions-bar]')!.childElementCount).toBe(0);
+        customizeDashboard('/admin');
+        await nextTick();
+        expect(screen.getByRole('button', { name: 'Done' })).toBeTruthy();
+        customizeDashboard(undefined);
+        await nextTick();
+        expect(screen.queryByRole('button')).toBeNull();
     });
 });

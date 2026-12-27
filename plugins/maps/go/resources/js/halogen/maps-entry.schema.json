@@ -1,0 +1,139 @@
+{
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "title": "MapsEntryProps",
+    "description": "What the `MapsEntry` entry receives as its props, and under `$defs` the `MapsEntryValue` that it shows.",
+    "type": "object",
+    "properties": {
+        "link": {
+            "description": "The page that opens the place, with `{lat}` and `{lng}` in it.",
+            "type": "string"
+        },
+        "none": {
+            "description": "What stands in for a place that the record hasn't.",
+            "type": "string"
+        },
+        "map": {
+            "$ref": "#/$defs/MapSettings"
+        }
+    },
+    "required": [
+        "link",
+        "none",
+        "map"
+    ],
+    "additionalProperties": false,
+    "$defs": {
+        "MapSettings": {
+            "description": "What the map shows, and where from.",
+            "type": "object",
+            "properties": {
+                "tiles": {
+                    "$ref": "#/$defs/MapTiles"
+                },
+                "center": {
+                    "description": "Where a map without a place starts. Null shows the world.",
+                    "anyOf": [
+                        {
+                            "$ref": "#/$defs/MapPlace"
+                        },
+                        {
+                            "type": "null"
+                        }
+                    ]
+                },
+                "zoom": {
+                    "description": "How near the map shows a place and the center, from 0, the world, to 19, a building.",
+                    "type": "integer"
+                },
+                "labels": {
+                    "$ref": "#/$defs/MapLabels"
+                }
+            },
+            "required": [
+                "tiles",
+                "center",
+                "zoom",
+                "labels"
+            ],
+            "additionalProperties": false
+        },
+        "MapTiles": {
+            "description": "The server of the map's pictures.",
+            "type": "object",
+            "properties": {
+                "url": {
+                    "description": "The address of a tile, with `{z}`, `{x}` and `{y}` in it.",
+                    "type": "string"
+                },
+                "attribution": {
+                    "description": "The credit that the server asks for, as HTML.",
+                    "type": "string"
+                }
+            },
+            "required": [
+                "url",
+                "attribution"
+            ],
+            "additionalProperties": false
+        },
+        "MapPlace": {
+            "description": "A place in degrees, as WGS 84 counts them.",
+            "type": "object",
+            "properties": {
+                "lat": {
+                    "description": "The latitude, within 90.",
+                    "type": "number"
+                },
+                "lng": {
+                    "description": "The longitude, within 180.",
+                    "type": "number"
+                }
+            },
+            "required": [
+                "lat",
+                "lng"
+            ],
+            "additionalProperties": false
+        },
+        "MapLabels": {
+            "description": "The words of the map, in the reader's language.",
+            "type": "object",
+            "properties": {
+                "map": {
+                    "description": "The name of a map that shows a place, such as \"Map\".",
+                    "type": "string"
+                },
+                "zoomIn": {
+                    "description": "A button's name.",
+                    "type": "string"
+                },
+                "zoomOut": {
+                    "description": "A button's name.",
+                    "type": "string"
+                },
+                "failed": {
+                    "description": "What the map says when none of its tiles loads.",
+                    "type": "string"
+                }
+            },
+            "required": [
+                "map",
+                "zoomIn",
+                "zoomOut",
+                "failed"
+            ],
+            "additionalProperties": false
+        },
+        "MapsEntryValue": {
+            "description": "The record's place, or null.",
+            "anyOf": [
+                {
+                    "$ref": "#/$defs/MapPlace"
+                },
+                {
+                    "type": "null"
+                }
+            ]
+        }
+    }
+}

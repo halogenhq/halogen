@@ -7,7 +7,14 @@ use serde::Serialize;
 
 use crate::admin::dashboard::DashboardFilters;
 use crate::admin::resources::MeetupResource;
-use crate::models::{Location, Meetup, User, Venue};
+use crate::models::{Meetup, User, Venue};
+
+/// Where a venue is on the map, in degrees.
+#[derive(Serialize)]
+pub struct Location {
+    pub lat: f64,
+    pub lng: f64,
+}
 
 /// What the `NextMeetup` component receives, which
 /// `examples/forge/schemas/next-meetup.schema.json` describes.
@@ -108,7 +115,12 @@ impl Widget for NextMeetup {
             )),
             title: Some(meetup.title),
             starts_at: Some(meetup.starts_at.to_string()),
-            location: venue.as_ref().and_then(|venue| venue.location),
+            location: venue.as_ref().and_then(|venue| {
+                Some(Location {
+                    lat: venue.latitude?,
+                    lng: venue.longitude?,
+                })
+            }),
             venue: venue.map(|venue| venue.name),
             words: NextMeetupWords::new(),
         })

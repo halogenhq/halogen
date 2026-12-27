@@ -21,6 +21,7 @@ pub use crate::activity_log::store::key_text;
 pub use crate::activity_log::timeline::opened_pages;
 pub use crate::console::default_order::default_order;
 pub use crate::console::doctor::{DatabaseColumn, DatabaseIndex, Inspection, relation_keys};
+pub use crate::dashboard_layouts::store::placed_widgets;
 #[cfg(feature = "dev-mcp")]
 pub use crate::dev_mcp::{ModelUsers, OtherUsers, ResourceDeclaration, Users, policy_methods, resource_declaration};
 pub use crate::discussions::context::{DiscussionKey, RecordDiscussion};

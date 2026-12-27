@@ -1186,7 +1186,7 @@ it('refuses a copy of items that no repeater holds, or that it leaves out', func
     ]);
 });
 
-it('refuses two widgets of a name on one page, and an ability that nothing answers', function () {
+it('refuses two widgets of a name on one page, one that nobody can add, and an ability that nothing answers', function () {
     $resource = new
     /** @extends Halogen\Resource<Post> */
     class extends Resource
@@ -1210,12 +1210,13 @@ it('refuses two widgets of a name on one page, and an ability that nothing answe
 
         public function footerWidgets(): array
         {
-            return [LatestStories::make()->on(Page::Edit), Byline::make()->on(Page::Index)->visibleFor('viewFee')];
+            return [LatestStories::make()->on(Page::Edit)->hiddenByDefault(), Byline::make()->on(Page::Index)->visibleFor('viewFee')];
         }
     };
 
     expect(implode("\n", problems(fn () => app(Declarations::class)->check([$resource]))))
         ->toContain('LatestStories and LatestStories are both [latest-stories] on one page')
+        ->toContain('LatestStories is hiddenByDefault(), and nobody can add it here. Leave that to a dashboard.')
         ->toContain('StoryTrend asks for the ability [chart], which PostPolicy lacks')
         ->toContain('Byline runs on no record, and PostPolicy::viewFee() takes one');
 });

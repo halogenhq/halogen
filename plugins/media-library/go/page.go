@@ -417,13 +417,15 @@ func (RegenerateConversions[U]) Handle(ctx context.Context, file *MediaFile, _ *
 // may have a resource of its own at media, filed where the plugin says. It
 // deletes a media at a time, with no bulk action, since a media belongs to
 // its record's form, whose collection may need it.
+const mediaSlug = "media-library"
+
 func mediaResource[U MediaUser](p *Plugin[U]) *halogen.StoreResource[MediaFile, U] {
 	label := i18n.LabelOf("Media")
 	if p.label != nil {
 		label = *p.label
 	}
 	media := halogen.NewStoreResource(MediaFiles[U]{}, func(f *MediaFile) *int64 { return &f.ID }).
-		Slug("media-library").
+		Slug(mediaSlug).
 		Policy(policy[U]()).
 		ModelLabel("media").
 		PluralModelLabel("media").

@@ -7,7 +7,11 @@ import WidgetBody from './widget-body.vue';
 import { showsTable } from './widget-prop';
 import { WidgetFrame } from '@/components/widgets/widget-frame';
 
-const { widget } = defineProps<{ widget: Widget; chartSize: ChartSize }>();
+const {
+    widget,
+    chartSize = 'regular',
+    still = false,
+} = defineProps<{ widget: Widget; chartSize?: ChartSize; still?: boolean }>();
 
 const open = ref(true);
 const withData = ref(false);
@@ -21,8 +25,15 @@ const framed = computed(() => widget.component !== 'StatsOverviewWidget' && !sho
             <template v-if="widget.component === 'ChartWidget'" #tools>
                 <HeaderTools v-model:open="open" v-model:with-data="withData" :widget="widget" />
             </template>
-            <WidgetBody v-if="open" :widget="widget" :chart-size="chartSize" :with-data="withData" framed />
+            <WidgetBody
+                v-if="open"
+                :widget="widget"
+                :chart-size="chartSize"
+                :with-data="withData"
+                :still="still"
+                framed
+            />
         </WidgetFrame>
-        <WidgetBody v-else :widget="widget" :chart-size="chartSize" :with-data="withData" />
+        <WidgetBody v-else :widget="widget" :chart-size="chartSize" :with-data="withData" :still="still" />
     </section>
 </template>

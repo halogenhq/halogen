@@ -117,7 +117,7 @@ function FiltersHeading({
         <div className="flex min-h-8 items-center gap-2">
             <div className="me-auto">{title}</div>
             {Object.keys(values).length > 0 && (
-                <Button variant="link" size="sm" className="text-destructive" onClick={onReset}>
+                <Button variant="link" size="sm" className="text-destructive last:-me-2.75" onClick={onReset}>
                     {t('table.filters.reset')}
                 </Button>
             )}

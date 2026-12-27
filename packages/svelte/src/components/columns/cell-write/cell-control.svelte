@@ -10,7 +10,12 @@
     }: { error: string | undefined; fills?: boolean; children: Snippet } = $props();
 </script>
 
-<span class={cn('inline-flex max-w-full min-w-0 flex-col gap-1', fills && 'group-[:not([data-fluid])]/cell:w-full')}>
+<span
+    class={cn(
+        'inline-flex max-w-full min-h-lh min-w-0 flex-col justify-center gap-1 align-top',
+        fills && 'group-[:not([data-fluid])]/cell:w-full',
+    )}
+>
     {@render children()}
     {#if error}<span role="alert" class="text-xs text-destructive">{error}</span>{/if}
 </span>

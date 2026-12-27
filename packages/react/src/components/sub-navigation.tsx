@@ -58,8 +58,8 @@ export function SubNavigation({ items, children }: Props) {
                     orientation={column ? 'vertical' : 'horizontal'}
                     className="flex-col"
                 >
-                    <div ref={edges} className={cn('relative', !column && [FADE.start, FADE.end])}>
-                        <div ref={setRow} className={cn(!column && 'overflow-x-auto')}>
+                    <div ref={edges} className={cn('relative', !column && ['-m-1', FADE.start, FADE.end])}>
+                        <div ref={setRow} className={cn(!column && 'overflow-x-auto p-1')}>
                             <TabsList
                                 variant="line"
                                 aria-label={label}
@@ -76,7 +76,7 @@ export function SubNavigation({ items, children }: Props) {
                                         aria-current={item.isActive ? 'page' : undefined}
                                         render={<PanelLink href={keptList(item.url)} />}
                                         className={cn(
-                                            'flex-none group-data-horizontal/tabs:h-full group-data-horizontal/tabs:px-0 group-data-horizontal/tabs:after:bottom-0 group-data-vertical/tabs:min-h-8',
+                                            'flex-none group-data-horizontal/tabs:-mx-px group-data-horizontal/tabs:h-full group-data-horizontal/tabs:px-0 group-data-horizontal/tabs:after:bottom-0 group-data-vertical/tabs:min-h-8',
                                             // The labels keep the page's edge, and their targets meet between them.
                                             !column &&
                                                 'before:absolute before:-inset-x-2 before:inset-y-0 sm:before:-inset-x-3',

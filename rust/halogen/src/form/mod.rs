@@ -272,8 +272,8 @@ impl<M: 'static> Form<M> {
 /// `visible_for` hides from them, their own or a layout's, and those that `editable_for` keeps them
 /// from changing. The pages leave the hidden ones out, with the layouts whose `visible_for` denies
 /// the user and their entries, and show the others read-only. The server neither validates nor writes either. It also
-/// holds the values that `default_with` starts their create page with, and the options that
-/// `disabled_options_with` keeps them from choosing.
+/// holds the values that `default_with` starts their create page with, the options that
+/// `disabled_options_with` keeps them from choosing and the props that `props_with` gives a custom component.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
 pub struct FieldAccess {
     // The fields hidden whole. Those of the items are their own access's.
@@ -288,6 +288,8 @@ pub struct FieldAccess {
     defaults: BTreeMap<&'static str, Value>,
     #[serde(skip_serializing_if = "BTreeMap::is_empty")]
     disabled_options: BTreeMap<&'static str, Vec<String>>,
+    #[serde(skip_serializing_if = "BTreeMap::is_empty")]
+    props: BTreeMap<&'static str, Value>,
     // The entries of the layouts that deny the user, which the layouts' positions name in a key.
     #[serde(skip)]
     entries: Unseen,
@@ -398,6 +400,16 @@ impl FieldAccess {
                 props.insert("disabledOptions".into(), values.into());
             }
             None => {}
+        }
+    }
+
+    pub(crate) fn give_props(&mut self, field: &'static str, props: Value) {
+        self.props.insert(field, props);
+    }
+
+    pub(crate) fn show_props(&self, field: &str, props: &mut Map<String, Value>) {
+        if let Some(own) = self.props.get(field) {
+            props.insert("props".into(), own.clone());
         }
     }
 

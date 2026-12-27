@@ -160,7 +160,9 @@
                     "address": "12 Hang Bai, Hoan Kiem",
                     "city": "Hanoi",
                     "country_code": "DE",
-                    "capacity": 80
+                    "capacity": 80,
+                    "latitude": 21.0245,
+                    "longitude": 105.8532
                 }
             },
             "response": {
@@ -178,7 +180,9 @@
                     "address": "12 Hang Bai, Hoan Kiem",
                     "city": "Hanoi",
                     "country_code": "vn",
-                    "capacity": 80
+                    "capacity": 80,
+                    "latitude": 21.0245,
+                    "longitude": 105.8532
                 }
             },
             "response": { "status": 422, "json": { "message": "$any", "errors": { "country_code": "$any" } } }

@@ -80,17 +80,17 @@ func (c counts) state() State {
 // index on what is stored. A flag without values has none.
 func (s store) counts(ctx context.Context, flags []string) (map[string]counts, error) {
 	rows, err := db.Table(s.table).WhereIn("name", flags).GroupBy("name").
-		SelectRaw("name, count(*) as stored, sum(case when value = 'true' then 1 else 0 end) as is_on, sum(case when value = 'false' then 1 else 0 end) as is_off").
+		SelectRaw("name, count(*) as held, sum(case when value = 'true' then 1 else 0 end) as is_on, sum(case when value = 'false' then 1 else 0 end) as is_off").
 		Get[struct {
-		Name                string
-		Stored, IsOn, IsOff int
+		Name              string
+		Held, IsOn, IsOff int
 	}](ctx)
 	if err != nil {
 		return nil, err
 	}
 	counted := make(map[string]counts, len(rows))
 	for _, row := range rows {
-		counted[row.Name] = counts{on: row.IsOn, off: row.IsOff, other: row.Stored - row.IsOn - row.IsOff}
+		counted[row.Name] = counts{on: row.IsOn, off: row.IsOff, other: row.Held - row.IsOn - row.IsOff}
 	}
 
 	return counted, nil

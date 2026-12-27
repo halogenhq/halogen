@@ -241,7 +241,7 @@ describe('StatsOverviewWidget', () => {
                 data={{ stats: [{ label: 'Orders', value: 12, range: '30d', ranges: ['30d', 'mtd'] }] }}
             />,
         );
-        expect((await screen.findByRole('combobox')).closest('.-me-1')).toBeTruthy();
+        expect((await screen.findByRole('combobox')).closest('[class~="-me-0.75"]')).toBeTruthy();
     });
 
     it('shares one card among its figures, with its heading over them', () => {

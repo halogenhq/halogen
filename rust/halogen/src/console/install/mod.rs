@@ -45,6 +45,9 @@ pub(super) async fn install(
     /// Also write the model and the migration of the users' saved views of the lists.
     #[arg(long)]
     saved_views: bool,
+    /// Also write the model and the migration of the users' layouts of the dashboards.
+    #[arg(long)]
+    dashboard_layouts: bool,
     /// Also write the model and the migration of the panel's activity log.
     #[arg(long)]
     activity_log: bool,
@@ -76,6 +79,7 @@ pub(super) async fn install(
     let options = Options {
         notifications,
         saved_views,
+        dashboard_layouts,
         activity_log,
         discussions,
         collaboration,
@@ -122,6 +126,8 @@ pub(crate) struct Options {
     pub(crate) notifications: bool,
     /// The table of the users' saved views.
     pub(crate) saved_views: bool,
+    /// The table of the users' dashboard layouts.
+    pub(crate) dashboard_layouts: bool,
     /// The table of the panel's activity log.
     pub(crate) activity_log: bool,
     /// The table of the discussions.

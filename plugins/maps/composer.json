@@ -1,0 +1,25 @@
+{
+    "name": "halogen/maps",
+    "description": "A place on a map in a Halogen panel: in a form, on a record's page, in a list and in a filter.",
+    "license": "MIT",
+    "type": "library",
+    "keywords": ["laravel", "halogen", "halogen-plugin", "map", "coordinates"],
+    "support": {
+        "issues": "https://github.com/halogenhq/halogen/issues",
+        "source": "https://github.com/halogenhq/halogen-maps"
+    },
+    "require": {
+        "php": "^8.4",
+        "halogen/halogen": "^0.9"
+    },
+    "autoload": {
+        "psr-4": {
+            "Halogen\\Maps\\": "php/src/"
+        }
+    },
+    "extra": {
+        "laravel": {
+            "providers": ["Halogen\\Maps\\MapsServiceProvider"]
+        }
+    }
+}

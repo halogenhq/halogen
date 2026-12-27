@@ -64,7 +64,7 @@ where
         let value = Arc::clone(&value);
         Box::pin(async move {
             let records: Vec<&M> = records.iter().collect();
-            let values = value.load(&records, &Read::current()).await?;
+            let values = value.load(&records, &Read::current().await).await?;
             Ok(values
                 .into_iter()
                 .map(|value| serde_json::to_value(value).unwrap_or(Value::Null))

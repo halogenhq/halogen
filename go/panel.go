@@ -102,6 +102,7 @@ type panel struct {
 	broadcasting          panelBroadcasting
 	ai                    panelAI
 	savedViews            SavedViewStore
+	dashboardLayouts      DashboardLayoutStore
 	pages                 []*schemaPage
 	profile               *schemaPage
 	withoutDevices        bool

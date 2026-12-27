@@ -90,7 +90,8 @@ where
     fn load<'a>(&'a self, _: &'a EditForm<'a>, record: &'a ErasedRecord<'a>, _: bool) -> BoxFuture<'a, Option<Value>> {
         Box::pin(async move {
             let record = record.downcast_ref::<M>()?;
-            let value = self.value.load(&[record], &Read::current()).await?.into_iter().next();
+            let read = Read::current().await;
+            let value = self.value.load(&[record], &read).await?.into_iter().next();
             let value = value.ok_or_else(|| {
                 laravel::Error::msg(format!(
                     "the `{}` field's `load` gave no value for its record",

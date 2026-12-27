@@ -264,9 +264,10 @@ func TestInstallWritesEachStoreWithItsMigration(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	client.Command("halogen:install --renderer example.com/renderer --saved-views --activity-log --discussions --collaboration --imports").AssertSuccessful().
+	client.Command("halogen:install --renderer example.com/renderer --saved-views --dashboard-layouts --activity-log --discussions --collaboration --imports").AssertSuccessful().
 		AssertErrorOutputContains("Created `admin/saved_views.go`.").
 		AssertErrorOutputContains("Run: createSavedViewsTable}").
+		AssertErrorOutputContains("Run: createDashboardLayoutsTable}").
 		AssertErrorOutputContains("Run: createActivityLogTable}").
 		AssertErrorOutputContains("Run: createDiscussionMessagesTable}").
 		AssertErrorOutputContains("Run: createCollaborationDraftsTable}").
@@ -274,9 +275,10 @@ func TestInstallWritesEachStoreWithItsMigration(t *testing.T) {
 		AssertErrorOutputContains("_create_workflow_tables\", Run: workflow.CreateTables}` to `All`").
 		AssertErrorOutputContains("List it with `admin.Panel()` in Packages in `bootstrap/app.go`")
 	assertHolds(t, read(t, base, "admin/panel.go"),
-		"Renderer(renderer.New()).\n\t\tSavedViews(SavedViews).\n\t\tActivityLog(ActivityLog).\n\t\tDiscussions(Discussions).\n\t\tCollaborationDrafts(CollaborationDrafts)\n}",
+		"Renderer(renderer.New()).\n\t\tSavedViews(SavedViews).\n\t\tDashboardLayouts(DashboardLayouts).\n\t\tActivityLog(ActivityLog).\n\t\tDiscussions(Discussions).\n\t\tCollaborationDrafts(CollaborationDrafts)\n}",
 	)
 	assertHolds(t, read(t, base, "admin/saved_views.go"), `var SavedViews = savedviews.New("saved_views")`)
+	assertHolds(t, read(t, base, "admin/dashboard_layouts.go"), `var DashboardLayouts = dashboardlayouts.New("dashboard_layouts")`)
 	assertHolds(t, read(t, base, "admin/activity_log.go"), `"app/models"`, `var ActivityLog = activitylog.New[models.User]("activity_log")`)
 	assertHolds(t, read(t, base, "admin/discussions.go"), `var Discussions = discussions.New[models.User]("halogen_discussion_messages")`)
 	assertHolds(t, read(t, base, "admin/collaboration_drafts.go"), `var CollaborationDrafts = collaboration.New("halogen_collaboration_drafts")`)
@@ -292,6 +294,7 @@ func TestInstallWritesEachStoreWithItsMigration(t *testing.T) {
 		return string(source)
 	}
 	assertHolds(t, migration("saved_views"), `table.String("user_id").Constrained().CascadeOnDelete()`)
+	assertHolds(t, migration("dashboard_layouts"), `table.String("user_id").Constrained().CascadeOnDelete()`, `table.Unique("user_id", "panel", "dashboard")`)
 	assertHolds(t, migration("activity_log"), `table.String("user_id").Nullable().Constrained().NullOnDelete()`)
 	assertHolds(t, migration("activity_log"), `table.Text("record_title").Nullable()`)
 	assertHolds(t, migration("activity_log"), `table.JSON("origin").Nullable()`)

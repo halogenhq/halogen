@@ -78,7 +78,7 @@
         <Tabs value={open} onValueChange={choose}>
             <!-- The selected tab's bar hangs under it, which the scrolling list keeps room for rather than clip. -->
             <TabsList
-                class="max-w-full justify-start overflow-x-auto pb-1.5 group-data-horizontal/tabs:h-auto"
+                class="-ms-1 max-w-full justify-start overflow-x-auto pb-1.5 group-data-horizontal/tabs:h-auto"
                 {@attach holdRow}
                 variant="line"
                 data-halogen-tabs=""

@@ -1,0 +1,109 @@
+{
+    "$schema": "../case.schema.json",
+    "description": "The browser sends the version of the section that moves, as the list showed it. A move within its parent and one to another level land with it. A move to another parent with a version from before the section changed writes nothing and goes back with a toast that tells the section changed.",
+    "persona": "admin",
+    "steps": [
+        {
+            "request": { "method": "GET", "path": "/admin/forge/categories" },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Index",
+                "props": {
+                    "recordVersions": {
+                        "industry": { "$capture": "shown" },
+                        "$etc": true
+                    },
+                    "$etc": true
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/categories/reorderings",
+                "inertia": true,
+                "from": "/admin/forge/categories",
+                "json": { "key": "industry", "parent": "news", "before": "releases", "version": "{shown}" }
+            },
+            "response": { "status": 302, "redirect": "/admin/forge/categories" }
+        },
+        {
+            "request": { "method": "GET", "path": "/admin/forge/categories", "inertia": true },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Index",
+                "props": {
+                    "records": {
+                        "data": [
+                            { "slug": "news", "$etc": true },
+                            { "slug": "industry", "$etc": true },
+                            { "slug": "releases", "$etc": true },
+                            { "slug": "tutorials", "$etc": true },
+                            { "slug": "databases", "$etc": true },
+                            { "slug": "web", "$etc": true },
+                            { "slug": "opinion", "$etc": true }
+                        ],
+                        "$etc": true
+                    },
+                    "recordVersions": {
+                        "industry": { "$capture": "read" },
+                        "$etc": true
+                    },
+                    "$etc": true
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/categories/reorderings",
+                "inertia": true,
+                "from": "/admin/forge/categories",
+                "travel": 60,
+                "json": { "key": "industry", "parent": null, "before": "tutorials", "version": "{read}" }
+            },
+            "response": { "status": 302, "redirect": "/admin/forge/categories" }
+        },
+        {
+            "request": { "method": "GET", "path": "/admin/forge/categories", "inertia": true },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Index",
+                "props": {
+                    "recordParents": { "databases": "tutorials", "releases": "news", "web": "tutorials" },
+                    "$etc": true
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/categories/reorderings",
+                "inertia": true,
+                "from": "/admin/forge/categories",
+                "json": { "key": "industry", "parent": "news", "before": null, "version": "{read}" }
+            },
+            "response": { "status": 302, "redirect": "/admin/forge/categories" }
+        },
+        {
+            "request": { "method": "GET", "path": "/admin/forge/categories", "inertia": true },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Index",
+                "flash": {
+                    "toasts": [
+                        {
+                            "status": "danger",
+                            "title": "The category has changed. Reload and try again.",
+                            "$etc": true
+                        }
+                    ]
+                },
+                "props": {
+                    "recordParents": { "databases": "tutorials", "releases": "news", "web": "tutorials" },
+                    "$etc": true
+                }
+            }
+        }
+    ]
+}

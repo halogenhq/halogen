@@ -17,7 +17,7 @@ use crate::resource::engine::plugin_values::PluginValue;
 use crate::resource::{BoxFuture, ErasedRecord, RecordFn};
 use crate::schema::{self, Custom};
 use crate::table::columns::{CellStates, Loader, related_loader};
-use crate::table::{Column, ColumnSpec, HostFilter, Loaded, Stored, TableColumn, column};
+use crate::table::{Column, ColumnSpec, Computed, HostFilter, Loaded, Stored, TableColumn, column};
 
 /// A form field whose control is a component of the host's asset module, such as a map that picks
 /// a location. The component receives `Props` as `props`, and the field's state, the JSON of its
@@ -113,6 +113,11 @@ pub trait CustomField: 'static {
     }
 }
 
+// A state that doesn't serialize, such as a map with non-string keys, shows nothing.
+fn computed_state<M: 'static, V: Serialize>(state: impl Fn(&M) -> V + Send + Sync + 'static) -> RecordFn<Value> {
+    RecordFn::new(move |record: &M| serde_json::to_value(state(record)).unwrap_or(Value::Null))
+}
+
 fn json_schema_of<T: JsonSchema>() -> Schema {
     SchemaGenerator::default().into_root_schema_for::<T>()
 }
@@ -150,6 +155,33 @@ pub trait CustomColumn: 'static {
             component_name(Self::COMPONENT),
             HostProps::new(props),
             None,
+            None,
+        )
+    }
+
+    /// The column of what `state` computes from each record, under `name`, which also gives the default
+    /// label, with `props` for its component. Name it apart from the table's other columns and the
+    /// model's attributes.
+    ///
+    /// # Panics
+    ///
+    /// When `props` doesn't serialize to JSON, so that the panel fails to boot.
+    #[track_caller]
+    fn computed<M, V>(
+        name: &'static str,
+        props: Self::Props,
+        state: impl Fn(&M) -> V + Send + Sync + 'static,
+    ) -> HostColumn<M, V, Computed>
+    where
+        M: 'static,
+        V: Serialize + HoldsValue<Self::Value>,
+    {
+        HostColumn::of(
+            Column::computed(name),
+            component_name(Self::COMPONENT),
+            HostProps::new(props),
+            Some(computed_state(state)),
+            None,
         )
     }
 
@@ -178,6 +210,7 @@ pub trait CustomColumn: 'static {
             Column::computed(name),
             component_name(Self::COMPONENT),
             HostProps::new(props),
+            None,
             Some(related_loader(value)),
         )
     }
@@ -214,6 +247,32 @@ pub trait CustomEntry: 'static {
         HostEntry {
             spec: HostEntrySpec {
                 entry: EntryBase::new(column.name()),
+                component: component_name(Self::COMPONENT),
+                props: HostProps::new(props),
+            },
+            model: PhantomData,
+        }
+    }
+
+    /// The entry of what `state` computes from the record, under `name`, which also gives the default
+    /// label, with `props` for its component. Name it apart from the form's fields.
+    ///
+    /// # Panics
+    ///
+    /// When `props` doesn't serialize to JSON, so that the panel fails to boot.
+    #[track_caller]
+    fn computed<M, V>(
+        name: &'static str,
+        props: Self::Props,
+        state: impl Fn(&M) -> V + Send + Sync + 'static,
+    ) -> HostEntry<M>
+    where
+        M: 'static,
+        V: Serialize + HoldsValue<Self::Value>,
+    {
+        HostEntry {
+            spec: HostEntrySpec {
+                entry: EntryBase::computed(name, computed_state(state)),
                 component: component_name(Self::COMPONENT),
                 props: HostProps::new(props),
             },
@@ -380,6 +439,34 @@ impl<M, V> HostField<M, V> {
         self
     }
 
+    /// Gives the component the props that `props` returns for each request, in place of those that
+    /// [`new`](CustomField::new) took, such as what the user may do in it. It runs on the server for the user who
+    /// opens or saves the form, whom [`user`](crate::user) returns:
+    ///
+    /// ```ignore
+    /// MapPicker::new(Venue::location, MapPickerProps { zoom: 13, movable: false }).props_with(async || {
+    ///     let user = halogen::user::<User>().await?;
+    ///     Ok(MapPickerProps { zoom: 13, movable: user.is_editor() })
+    /// })
+    /// ```
+    ///
+    /// The component's schema describes both. The browser receives them, so check again what the user may do where
+    /// the server does it.
+    pub fn props_with<F, Fut, P>(mut self, props: F) -> Self
+    where
+        F: Fn() -> Fut + Send + Sync + 'static,
+        Fut: Future<Output = laravel::Result<P>> + Send + 'static,
+        P: Serialize,
+    {
+        self.spec
+            .field
+            .set_props_with(Arc::new(move || -> BoxFuture<'static, Value> {
+                let props = props();
+                Box::pin(async move { Ok(serde_json::to_value(props.await?)?) })
+            }));
+        self
+    }
+
     /// Lets the field upload files through the panel's upload route, each checked against `rules`, such as
     /// `FileRules::new().image().max_size(10_240)`. The component gets an `upload` that sends a file and answers its
     /// token, which the value holds in the file's place, and the field's
@@ -408,7 +495,8 @@ field!(HostField<V>, HostFieldSpec);
 
 /// The column that a [`CustomColumn`] makes, of a value of type `V` of the model `M`. `S` is where
 /// the value comes from: [`Stored`], a model column, as in [`new`](CustomColumn::new), which the
-/// table can sort and search, or [`Loaded`], a related value, as in
+/// table can sort and search, [`Computed`], a closure's, as in [`computed`](CustomColumn::computed),
+/// which it sorts and searches by the columns that you name, or [`Loaded`], a related value, as in
 /// [`related`](CustomColumn::related), which it can do neither.
 pub struct HostColumn<M, V, S = Stored> {
     spec: HostColumnSpec,
@@ -422,6 +510,7 @@ struct HostColumnSpec {
     tooltip: Option<Label>,
     description: Option<&'static str>,
     cells: CellStates,
+    state: Option<RecordFn<Value>>,
     loader: Option<Loader>,
 }
 
@@ -435,7 +524,13 @@ impl<M, V, S> std::fmt::Debug for HostColumn<M, V, S> {
 }
 
 impl<M, V, S> HostColumn<M, V, S> {
-    fn of(column: Column, component: &'static str, props: HostProps, loader: Option<Loader>) -> Self {
+    fn of(
+        column: Column,
+        component: &'static str,
+        props: HostProps,
+        state: Option<RecordFn<Value>>,
+        loader: Option<Loader>,
+    ) -> Self {
         Self {
             spec: HostColumnSpec {
                 column,
@@ -444,6 +539,7 @@ impl<M, V, S> HostColumn<M, V, S> {
                 tooltip: None,
                 description: None,
                 cells: CellStates::default(),
+                state,
                 loader,
             },
             model: PhantomData,
@@ -493,6 +589,39 @@ impl<M, V> HostColumn<M, V> {
     where
         V: Searchable,
     {
+        self.spec.column.set_without_global_search();
+        self
+    }
+}
+
+impl<M, V> HostColumn<M, V, Computed> {
+    /// Lets users sort the table by this column, which orders the records by `columns`, the model
+    /// columns it is computed from, in turn. Call it again to add columns of another type.
+    pub fn sortable_by<C: ModelColumn<M>>(mut self, columns: impl IntoIterator<Item = C>) -> Self {
+        self.spec
+            .column
+            .add_sort_columns(columns.into_iter().map(|column| column.name()));
+        self
+    }
+
+    /// Includes the column in the table's search, which looks in `columns`, the model columns it is
+    /// computed from. Call it again to add columns of another type.
+    pub fn searchable_by<C: ModelColumn<M>>(mut self, columns: impl IntoIterator<Item = C>) -> Self {
+        self.spec
+            .column
+            .add_search_columns(columns.into_iter().map(|column| column.name()));
+        self
+    }
+
+    /// Gives the column a search of its own under its header, `search_columns[name]=..`, in the
+    /// columns that [`searchable_by`](Self::searchable_by) names.
+    pub fn searchable_individually(mut self) -> Self {
+        self.spec.column.set_searchable_individually();
+        self
+    }
+
+    /// Leaves the column out of the table's search, which a column searched on its own may not need.
+    pub fn without_global_search(mut self) -> Self {
         self.spec.column.set_without_global_search();
         self
     }
@@ -559,6 +688,10 @@ impl ColumnSpec for HostColumnSpec {
 
     fn column_mut(&mut self) -> &mut Column {
         &mut self.column
+    }
+
+    fn state(&self, record: &ErasedRecord<'_>) -> Option<Value> {
+        self.state.as_ref().map(|state| state.call(record))
     }
 
     fn cell_state(&self, record: &ErasedRecord<'_>) -> Option<schema::CellState> {

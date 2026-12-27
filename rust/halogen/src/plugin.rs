@@ -1,7 +1,9 @@
 use std::any::{Any, TypeId};
 use std::borrow::Cow;
 use std::collections::HashSet;
+use std::pin::pin;
 use std::sync::{Arc, OnceLock};
+use std::task::{Context, Poll, Waker};
 
 use laravel::config::Config;
 use laravel::config::app::App;
@@ -134,6 +136,27 @@ pub async fn plugin<P: Send + Sync + 'static>() -> laravel::Result<Arc<P>> {
             None => format!("no panel has the plugin `{}`", short_name::<P>()),
         })
     })
+}
+
+/// The plugin `P` as [`plugin`] gives it, for code that can't await, such as the props of a component,
+/// which serialize as the panel builds a request's schema. `None` where [`plugin`] fails, and while
+/// the application boots.
+///
+/// ```ignore
+/// impl Serialize for BoardProps {
+///     fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+///         let limit = halogen::plugin_now::<Announcements>().map(|announcements| announcements.limit());
+///         json!({ "limit": limit }).serialize(serializer)
+///     }
+/// }
+/// ```
+pub fn plugin_now<P: Send + Sync + 'static>() -> Option<Arc<P>> {
+    laravel::context::Context::current()?;
+    // The container holds the panels from the start, so nothing waits.
+    match pin!(plugin::<P>()).poll(&mut Context::from_waker(Waker::noop())) {
+        Poll::Ready(plugin) => plugin.ok(),
+        Poll::Pending => None,
+    }
 }
 
 #[derive(Clone)]

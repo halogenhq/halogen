@@ -1,6 +1,6 @@
 // How the renderer's bundle reaches the browser on the posts list and the post form: every script and the stylesheet
 // arrive compressed and `immutable`, the locale's messages included, each the same file in every encoding. Then the
-// venue form, whose map picker the demo's asset module registers: the entry and each shared module load once, at their
+// dashboard, whose next meetup the demo's asset module registers: the entry and each shared module load once, at their
 // content hashes, no chunk imports them, and the module's registry is the panel's own, as are the framework and the
 // Inertia router that its imports resolve to. It changes nothing on the server.
 import type { Page, Response } from '@playwright/test';
@@ -35,13 +35,13 @@ async function expectCompressedAndImmutable(responses: Response[]): Promise<void
     }
 }
 
-// The form opens once the dashboard's components have loaded, so that only its own document counts.
-async function venueScripts(page: Page, renderer: string): Promise<URL[]> {
+// The dashboard opens again once its components have loaded, so that only its own document counts.
+async function dashboardScripts(page: Page, renderer: string): Promise<URL[]> {
     await openDashboard(page);
     await page.waitForLoadState('networkidle');
     const responses = bundle(page, renderer);
-    await page.goto('/admin/forge/venues/create');
-    await page.locator('.leaflet-container').waitFor();
+    await page.goto('/admin/forge');
+    await page.locator('[data-next-meetup]').waitFor();
     await page.waitForLoadState('networkidle');
     return responses.map((response) => new URL(response.url())).filter((url) => url.pathname.endsWith('.js'));
 }
@@ -84,7 +84,7 @@ test("the bundle's delivery", async ({ page, renderer }) => {
 });
 
 test("the host's asset module shares the panel's modules and registry", async ({ page, renderer }) => {
-    const scripts = await venueScripts(page, renderer);
+    const scripts = await dashboardScripts(page, renderer);
 
     // The entry and each module of the import map load once, at their content hashes, and no chunk imports one of
     // them, which would load a second instance of it at the URL without its hash.
@@ -108,33 +108,33 @@ test("the host's asset module shares the panel's modules and registry", async ({
         ).not.toMatch(/["'](?:\.{1,2}\/)+(?:app|runtime\/[\w-]+)\.js["']/);
     }
 
-    // `@halogenhq/core/registry` resolves to the registry where the asset module registered the map picker.
+    // `@halogenhq/core/registry` resolves to the registry where the asset module registered the next meetup.
     const registered = await page.evaluate(async () => {
         const specifier = '@halogenhq/core/registry';
         const registry = await import(specifier);
         try {
-            registry.registerHalogenComponent('MapPicker', () => Promise.resolve({ default: () => null }));
+            registry.registerHalogenComponent('NextMeetup', () => Promise.resolve({ default: () => null }));
             return '';
         } catch (error) {
             return String(error);
         }
     });
     expect(registered, "the host's registry is the one where the asset module registered").toContain(
-        'Another module already registered MapPicker',
+        'Another module already registered NextMeetup',
     );
 });
 
 // What the import map gives a host's module of each renderer's framework: its entry in the bundle, and the adapter whose
 // router makes the panel's visits.
 const FRAMEWORKS: Record<string, { entry: string; adapter: string }> = {
-    react: { entry: 'react', adapter: '@inertiajs/react' },
+    react: { entry: 'react-jsx-runtime', adapter: '@inertiajs/react' },
     vue: { entry: 'vue', adapter: '@inertiajs/vue3' },
-    svelte: { entry: 'svelte', adapter: '@inertiajs/svelte' },
+    svelte: { entry: 'svelte-internal-client', adapter: '@inertiajs/svelte' },
 };
 
 test("the host's asset module shares the panel's framework and router", async ({ page, renderer }) => {
     const { entry, adapter } = FRAMEWORKS[renderer];
-    const scripts = await venueScripts(page, renderer);
+    const scripts = await dashboardScripts(page, renderer);
     expect(
         entries(scripts, renderer).map((url) => url.pathname),
         "the module's imports load the import map's modules",
@@ -169,7 +169,7 @@ test("the host's React is the one that the panel renders with", { tag: '@react' 
             },
         });
     });
-    await venueScripts(page, renderer);
+    await dashboardScripts(page, renderer);
     const shared = await page.evaluate(async () => {
         const specifier = 'react';
         const react = await import(specifier);

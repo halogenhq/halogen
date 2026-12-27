@@ -358,6 +358,7 @@ pub struct WidgetOptions<U> {
     placeholder_height: Option<u32>,
     pages: Vec<WidgetPage>,
     visible_from: Option<ContainerSize>,
+    hidden_by_default: bool,
 }
 
 impl<U> std::fmt::Debug for WidgetOptions<U> {
@@ -387,6 +388,15 @@ impl<U: Send + Sync + 'static> WidgetOptions<U> {
     /// `ContainerSize::Xl3`, so that a narrow dashboard leaves it out.
     pub fn visible_from(mut self, size: ContainerSize) -> Self {
         self.visible_from = Some(size);
+        self
+    }
+
+    /// Offers the widget to the users who arrange the dashboard, rather than showing it to everyone:
+    /// `widgets.add_with::<PostsPerWeek>(|widget| widget.hidden_by_default())`. The panel fails to boot
+    /// where nobody can add it: on a resource's or a schema page, and on a dashboard without
+    /// [layouts](crate::Panel::dashboard_layouts).
+    pub fn hidden_by_default(mut self) -> Self {
+        self.hidden_by_default = true;
         self
     }
 
@@ -528,6 +538,7 @@ impl<U> Clone for WidgetOptions<U> {
             placeholder_height: self.placeholder_height,
             pages: self.pages.clone(),
             visible_from: self.visible_from,
+            hidden_by_default: self.hidden_by_default,
         }
     }
 }
@@ -599,6 +610,7 @@ impl<U: PanelUser, F: Input + Sync> Widgets<U, F> {
             placeholder_height: None,
             pages: Vec::new(),
             visible_from: None,
+            hidden_by_default: false,
         });
         self.widgets.push(WidgetConfiguration {
             name,
@@ -708,6 +720,10 @@ impl<U, F> WidgetConfiguration<U, F> {
         &self.options.pages
     }
 
+    pub(crate) fn is_hidden_by_default(&self) -> bool {
+        self.options.hidden_by_default
+    }
+
     #[cfg(feature = "dev-mcp")]
     pub(crate) fn component(&self) -> &'static str {
         self.component
@@ -725,7 +741,7 @@ impl<U: Send + Sync + 'static, F> WidgetConfiguration<U, F> {
 }
 
 impl<U: PanelUser, F: Input + Sync> WidgetConfiguration<U, F> {
-    async fn can_view(&self, panel: &AnyPanel<U>, user: &U) -> laravel::Result<bool> {
+    pub(crate) async fn can_view(&self, panel: &AnyPanel<U>, user: &U) -> laravel::Result<bool> {
         if let Some(ability) = &self.options.visible_for
             && !ability.check(user).await?.allowed()
         {
@@ -880,6 +896,8 @@ pub(crate) trait LoneWidget<U>: Send + Sync {
 
     fn component(&self) -> &'static str;
 
+    fn is_hidden_by_default(&self) -> bool;
+
     // Its data for `user` with `filters`, its typed `Filters` as JSON, and the table's own query of a table widget. None
     // for a user who may not see it.
     fn lone_data(
@@ -902,6 +920,10 @@ impl<U: PanelUser, F: Input + Sync> LoneWidget<U> for WidgetConfiguration<U, F> 
 
     fn component(&self) -> &'static str {
         self.component
+    }
+
+    fn is_hidden_by_default(&self) -> bool {
+        WidgetConfiguration::is_hidden_by_default(self)
     }
 
     fn lone_data(
@@ -992,6 +1014,22 @@ pub(crate) async fn props<U: PanelUser, F: Input + Sync>(
         props.insert(prop_name(&widget.name), prop.rescue());
     }
     Ok((schemas, props))
+}
+
+pub(crate) fn hidden_by_default_problems<'a, U: 'a, F: 'a>(
+    name: &str,
+    widgets: impl IntoIterator<Item = &'a WidgetConfiguration<U, F>>,
+    place: &str,
+) -> Vec<String> {
+    widgets
+        .into_iter()
+        .filter(|widget| widget.is_hidden_by_default())
+        .map(|widget| hidden_by_default_problem(name, widget.name(), place))
+        .collect()
+}
+
+pub(crate) fn hidden_by_default_problem(name: &str, widget: &str, place: &str) -> String {
+    format!("{name}'s widget `{widget}` is `hidden_by_default`, and nobody can add it there: leave that to {place}")
 }
 
 // One widget in both would share one prop.

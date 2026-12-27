@@ -18,8 +18,9 @@ import (
 type CustomEntry struct {
 	entry[*CustomEntry]
 
-	component string
-	hostProps any
+	component     string
+	hostProps     any
+	hostPropsFunc func(ctx context.Context) (any, error)
 }
 
 // NewCustomEntry returns an entry of the column of field, a pointer to a
@@ -29,6 +30,19 @@ type CustomEntry struct {
 func NewCustomEntry[V any](field *V, component string) *CustomEntry {
 	e := &CustomEntry{component: component}
 	e.of(e, e.bindEntry, field)
+
+	return e
+}
+
+// NewComputedCustomEntry returns an entry named name, which also gives its
+// default label, of what state computes from a record of M for the request on
+// ctx, that the component registered as component draws. Name it apart from
+// the form's fields:
+//
+//	entries.NewComputedCustomEntry("place", "MapPreview", func(_ context.Context, v *models.Venue) place { return placeOf(v) })
+func NewComputedCustomEntry[M, V any](name, component string, state func(ctx context.Context, record *M) V) *CustomEntry {
+	e := &CustomEntry{component: component}
+	ofComputed(&e.entry, e, e.bindEntry, name, state)
 
 	return e
 }
@@ -58,12 +72,21 @@ func (e *CustomEntry) Props(props any) *CustomEntry {
 	return e
 }
 
+// PropsFunc computes the host's own props for the request on ctx, in place of
+// Props, such as from what [halogenhq.dev/halogen.PluginOf] gives. Its error
+// fails the request.
+func (e *CustomEntry) PropsFunc(props func(ctx context.Context) (any, error)) *CustomEntry {
+	e.hostPropsFunc = props
+
+	return e
+}
+
 func (e *CustomEntry) bindEntry(probe *bind.Probe, place bind.EntryPlace) (schema.Component, func(ctx context.Context) (map[string]any, error), error) {
 	b, err := e.bind(probe, place)
 	if err != nil && b.entry.Name == "" {
 		return schema.Component{}, nil, err
 	}
-	encodedProps, requestProps, propsErr := messages.Props(e.hostProps)
+	encodedProps, requestProps, propsErr := messages.Props(e.hostProps, e.hostPropsFunc)
 	if propsErr != nil {
 		return schema.Component{}, nil, fmt.Errorf("the %s entry's props: %w", b.entry.Name, propsErr)
 	}

@@ -25,7 +25,7 @@ const label = computed(() => {
     <div class="flex flex-col gap-2">
         <Button
             variant="ghost"
-            class="-ms-2.5 max-w-full self-start text-muted-foreground max-sm:-my-2"
+            class="-ms-2.75 max-w-full self-start text-muted-foreground max-sm:-my-2"
             :aria-expanded="shown"
             :aria-controls="shown ? id : undefined"
             @click="toggle"
