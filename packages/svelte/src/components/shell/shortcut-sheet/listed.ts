@@ -1,16 +1,22 @@
 import type { Translator } from '@halogenhq/core';
-import { CARD_KEYS, ROW_KEYS } from '@halogenhq/core/rows';
+import { CARD_KEYS, ROW_KEYS, TREE_KEYS } from '@halogenhq/core/rows';
 import { shortcuts } from '@ui-sdk/svelte/shortcuts';
 import { availableKeys, type KeyBinding } from '@/lib/use-key-bindings.svelte';
 
 export type Listed = Pick<KeyBinding, 'id' | 'label' | 'keys' | 'onRow'>;
 
-export function rowKeys(t: Translator): Listed[] {
+export function rowKeys(t: Translator, hasBranches: boolean): Listed[] {
     return [
         { id: 'previous', label: t('shortcuts.row.previous'), keys: ROW_KEYS.previous },
         { id: 'next', label: t('shortcuts.row.next'), keys: ROW_KEYS.next },
         { id: 'open', label: t('shortcuts.row.open'), keys: ROW_KEYS.open },
         { id: 'select', label: t('shortcuts.row.select'), keys: ROW_KEYS.select },
+        ...(hasBranches
+            ? [
+                  { id: 'expand', label: t('shortcuts.row.expand'), keys: TREE_KEYS.open },
+                  { id: 'collapse', label: t('shortcuts.row.collapse'), keys: TREE_KEYS.close },
+              ]
+            : []),
     ];
 }
 

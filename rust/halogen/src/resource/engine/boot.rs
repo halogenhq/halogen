@@ -50,6 +50,12 @@ pub fn table_problems(
              `calendar(..)`"
         ));
     }
+    if is_manager && table.has_tree() {
+        problems.push(format!(
+            "{owner} can't show a tree, which needs every record of the related resource: show it in the resource's own \
+             `table()`, and remove `tree(..)`"
+        ));
+    }
     if !is_manager {
         for column in table.iter_columns().filter(|column| column.join_row_type().is_some()) {
             problems.push(format!(

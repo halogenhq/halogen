@@ -1,19 +1,6 @@
-use laravel::validation::{Rule, Rules};
-use serde_json::{Map, Value};
-
 use super::sort::{DefaultLevel, SortDirection};
 use super::{Table, TableSpec};
 use crate::{ModelColumn, Position};
-
-/// Checks the route keys of a reorder, `keys`, before any record is read, with laravel-rust's rules:
-/// at least one, none twice, and at most `limit`, the table's selection, which a list on one page
-/// shows at most (D12). Any other is a `422` on `keys`.
-pub async fn check_reorder_keys(keys: &[String], limit: u64) -> laravel::Result<()> {
-    let limit = usize::try_from(limit).unwrap_or(usize::MAX);
-    let rules = Rules::new().field("keys", [Rule::required(), Rule::distinct(), Rule::max_items(limit)]);
-    let input = Map::from_iter([("keys".to_owned(), Value::from(keys))]);
-    Ok(rules.validate(&input).await?)
-}
 
 /// The column that keeps a [reorderable](Table::reorderable) table's order, and the direction its
 /// positions run in.
@@ -44,7 +31,9 @@ impl<M: 'static> Table<M> {
     /// dragging a row's handle or with the keyboard, and keeps each record's position, from 1, in
     /// `column`, an integer column of the model, as in `reorderable(Category::position)`. The list
     /// sends the order of every record of the resource's scope to
-    /// `POST {panel}/{resource}/reorderings`, which writes the positions in one transaction.
+    /// `POST {panel}/{resource}/reorderings`, which writes the positions in one transaction. A
+    /// [`tree`](Self::tree) sends the one record that moves, and each parent's records have
+    /// positions of their own.
     ///
     /// The table shows every record on one page, as [`without_pagination`](Self::without_pagination)
     /// or [`client_side`](Self::client_side) make it, and sorts them by `column` by default, in the
@@ -72,13 +61,13 @@ impl<M: 'static> Table<M> {
 impl TableSpec {
     /// Whether the user may put the records in order (see `reorderable`).
     pub fn is_reorderable(&self) -> bool {
-        self.reorder.is_some()
+        self.reorder_column().is_some()
     }
 
     /// The column that keeps the table's order, and its direction, or none for a table that isn't
-    /// `reorderable`.
+    /// `reorderable`, or whose tree's parents the user may not see.
     pub fn reorder_column(&self) -> Option<ReorderColumn> {
-        self.reorder.map(|column| ReorderColumn {
+        self.reorder.filter(|_| !self.hides_tree()).map(|column| ReorderColumn {
             column,
             direction: self.reorder_direction.unwrap_or(SortDirection::Asc),
         })
@@ -224,24 +213,6 @@ mod tests {
         assert_eq!(ascending.position::<i16>(40_000, 40_001), None);
         assert_eq!(ascending.position::<Option<i32>>(1, 3), Some(Some(2)));
         assert_eq!(ascending.position::<Option<i16>>(40_000, 40_001), None);
-    }
-
-    #[tokio::test]
-    async fn a_reorder_takes_each_key_once_up_to_the_selection() {
-        let keys = |keys: &[&str]| keys.iter().map(|&key| key.to_owned()).collect::<Vec<_>>();
-        assert!(check_reorder_keys(&keys(&["news", "events"]), 1000).await.is_ok());
-        for (keys, limit) in [
-            (keys(&[]), 1000),
-            (keys(&["news", "news"]), 1000),
-            (keys(&["a", "b", "c"]), 2),
-        ] {
-            let error = check_reorder_keys(&keys, limit).await.unwrap_err();
-            assert_eq!(
-                error.status(),
-                laravel::http::StatusCode::UNPROCESSABLE_ENTITY,
-                "{keys:?}"
-            );
-        }
     }
 
     #[test]

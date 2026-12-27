@@ -1,7 +1,7 @@
 //! Categories: a simple resource, created and edited in its list's modal, found by their slug,
 //! which follows the name and keeps clear of the website's reserved paths, a name unique among the
-//! top-level sections, the parent, which never nests a section under one of its own, and the list
-//! that holds every section on one page, which the browser sorts and searches. The editors keep them.
+//! top-level sections, the parent, which leaves the menu two levels, and the list that holds every
+//! section on one page, which the browser sorts and searches. The editors keep them.
 
 use app::admin::resources::CategoryResource;
 use app::models::{Category, Post, Role, User};
@@ -310,7 +310,7 @@ async fn the_parent_exists_and_is_another_category(app: Application) -> laravel:
 }
 
 #[laravel::test]
-async fn a_category_never_nests_under_a_section_of_its_own(app: Application) -> laravel::Result<()> {
+async fn a_category_nests_under_any_at_the_top_but_its_own_branch(app: Application) -> laravel::Result<()> {
     let forge = forge().await?;
     let editor = staff(Role::Editor).await?;
     let news = create!(Category::factory() { name: "News", slug: "news" })
@@ -319,50 +319,52 @@ async fn a_category_never_nests_under_a_section_of_its_own(app: Application) -> 
     let releases = create!(Category::factory() { name: "Releases", slug: "releases", parent_id: news.id })
         .recycle(&forge)
         .await?;
-    let archive = create!(Category::factory() { name: "Archive", slug: "archive", parent_id: releases.id })
-        .recycle(&forge)
-        .await?;
     let reviews = create!(Category::factory() { name: "Reviews", slug: "reviews" })
         .recycle(&forge)
         .await?;
-
-    // The tree leaves them out in the browser, and the server refuses a crafted write that names a
-    // section under the category, however deep, since it would close a loop out of the tree.
-    for below in [releases.id, archive.id] {
+    let save = async |slug: &str, name: &str, parent: Option<i64>| {
         app.halogen()
             .tenant(&forge)
-            .update::<CategoryResource>("news", section("News", "news").set(Category::parent_id, Some(below)))
+            .update::<CategoryResource>(slug, section(name, slug).set(Category::parent_id, parent))
             .acting_as_past_challenge(&editor)
             .header("accept", "application/json")
+            .await
+    };
+
+    // News has a section of its own, which under another would be a third level.
+    for parent in [releases.id, reviews.id] {
+        save("news", "News", Some(parent))
             .await
             .assert_unprocessable()
             .assert_invalid(&["parent_id"]);
     }
+    save("reviews", "Reviews", Some(releases.id))
+        .await
+        .assert_unprocessable()
+        .assert_invalid(&["parent_id"]);
+    app.halogen()
+        .tenant(&forge)
+        .store::<CategoryResource>(section("Betas", "betas").set(Category::parent_id, Some(releases.id)))
+        .acting_as_past_challenge(&editor)
+        .header("accept", "application/json")
+        .await
+        .assert_unprocessable()
+        .assert_invalid(&["parent_id"]);
     assert_eq!(Category::find_or_fail(news.id).await?.parent_id, None);
 
-    // A section moves under any other, and one that sits under it moves out from under it.
-    app.halogen()
-        .tenant(&forge)
-        .update::<CategoryResource>(
-            "news",
-            section("News", "news").set(Category::parent_id, Some(reviews.id)),
-        )
-        .acting_as_past_challenge(&editor)
-        .from(LIST)
-        .await
-        .assert_redirect_to(LIST);
-    app.halogen()
-        .tenant(&forge)
-        .update::<CategoryResource>(
-            "archive",
-            section("Archive", "archive").set(Category::parent_id, Some(news.id)),
-        )
-        .acting_as_past_challenge(&editor)
-        .from(LIST)
-        .await
-        .assert_redirect_to(LIST);
-    assert_eq!(Category::find_or_fail(news.id).await?.parent_id, Some(reviews.id));
-    assert_eq!(Category::find_or_fail(archive.id).await?.parent_id, Some(news.id));
+    for parent in [Some(news.id), None] {
+        app.halogen()
+            .tenant(&forge)
+            .update::<CategoryResource>(
+                "reviews",
+                section("Reviews", "reviews").set(Category::parent_id, parent),
+            )
+            .acting_as_past_challenge(&editor)
+            .from(LIST)
+            .await
+            .assert_redirect_to(LIST);
+        assert_eq!(Category::find_or_fail(reviews.id).await?.parent_id, parent);
+    }
     Ok(())
 }
 

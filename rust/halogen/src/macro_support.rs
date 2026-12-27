@@ -62,7 +62,7 @@ pub use crate::resource::engine::export::{export, export_chunk, plan_export};
 pub use crate::resource::engine::facts::{RecordFacts, facts_of};
 pub use crate::resource::engine::finders::{
     find_key, first_record, key_value, no_record, record_json, required_columns, route_key, route_key_by_key,
-    route_key_of, tree_node,
+    route_key_of,
 };
 pub use crate::resource::engine::global_search::{all_results, global_searched, order_found};
 pub use crate::resource::engine::imports::{has_imported_rows_table, import_row, imported_lines, prune_imported_rows};
@@ -114,7 +114,6 @@ pub use crate::store::hooks::{
     StoreAdditions, StoreRegistration, UserHook, WrittenHooks,
 };
 pub use crate::table::filters::select_filter::option_text;
-pub use crate::table::reorder::check_reorder_keys;
 pub use crate::table::spec::TableSpec;
 pub use crate::tenancy::ownership::{ModelOwner, TenantType, owner_of, register_owner, tenant_problems};
 pub use crate::trace::Trace;

@@ -98,7 +98,7 @@ These paths start at a resource, such as `orders`. A [lens](../resources/lenses.
 | `GET {key}`, `GET {key}/edit` | Shows a record, or its form. |
 | `PATCH {key}` | Saves a record. |
 | `PATCH {key}/columns/{column}` | Saves one cell of the table. |
-| `POST reorderings` | Saves the order of the rows. |
+| `POST reorderings` | Saves the order of the rows. `keys` lists the key of every row in its place. A tree sends one move: `key`, `parent`, `before` and the `version` of the row, where the page has one. Without a parent, the row is at the top, and without `before`, it is the last under its parent. |
 | `GET columns/{column}/options`, `GET filters/{filter}/options` | Finds options for a select in a cell or a filter. |
 | `GET filters/{filter}/fields/{field}/options` | Finds options for a select in the form of a filter. |
 | `POST saved-views`, `PATCH saved-views/{id}`, `DELETE saved-views/{id}` | Saves, changes or deletes a view of the list. |

@@ -17,6 +17,7 @@ import type {
     Paginator,
     RecordActionState,
     RecordGroup,
+    RecordParents,
     RenderHook,
     RenderHookComponent,
     Resource,
@@ -187,6 +188,10 @@ export interface SceneProps {
      * The columns of the records' board, in order.
      */
     boardColumns?: BoardColumnRecords[];
+    /**
+     * The parent of each record that has one, in a table that shows as a tree.
+     */
+    recordParents?: RecordParents | null;
     /**
      * The summaries of the page's records, when they aren't all that match.
      */

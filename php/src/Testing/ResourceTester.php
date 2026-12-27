@@ -137,6 +137,14 @@ final class ResourceTester
         return $this->panel->write('POST', $this->path('reorderings'), ['keys' => array_map(WireNames::key(...), $records)], $this->path());
     }
 
+    /** Moves a record of a reorderable tree under another, or under none, before one of those there or after them all. */
+    public function move(Model|int|string $record, Model|int|string|null $under = null, Model|int|string|null $before = null, ?string $version = null): PanelResponse
+    {
+        $key = fn (Model|int|string|null $of): ?string => $of === null ? null : WireNames::key($of);
+
+        return $this->panel->write('POST', $this->path('reorderings'), ['key' => $key($record), 'parent' => $key($under), 'before' => $key($before), ...($version === null ? [] : ['version' => $version])], $this->path());
+    }
+
     /**
      * Validates as the form does while the user types, and writes nothing.
      *

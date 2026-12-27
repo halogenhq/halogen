@@ -38,9 +38,12 @@ final class CategoryPolicy
         return $this->edits($user);
     }
 
+    /** The community team hears what the readers look for, and puts the website's menu in that order. */
     public function reorder(User $user): Response
     {
-        return $this->edits($user);
+        return $user->role->canModerate()
+            ? Response::allow()
+            : Response::deny(__('The editors keep the sections'));
     }
 
     private function edits(User $user): Response

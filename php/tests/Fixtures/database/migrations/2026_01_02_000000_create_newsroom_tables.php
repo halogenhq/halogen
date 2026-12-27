@@ -59,6 +59,7 @@ return new class extends Migration
             $table->foreignId('parent_id')->nullable()->constrained('series');
             $table->nullableMorphs('lead');
             $table->string('title');
+            $table->unsignedInteger('position')->default(0);
             $table->string('desk')->default('news');
             $table->string('beat')->nullable();
             $table->string('city')->nullable();

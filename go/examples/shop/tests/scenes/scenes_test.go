@@ -164,6 +164,7 @@ import (
 	sorts "shop/docs/tables/search/sort/admin"
 	textcolumn "shop/docs/tables/text-column/admin"
 	textformatting "shop/docs/tables/text-column/text-formatting/admin"
+	tree "shop/docs/tables/tree/admin"
 	ordersaccess "shop/docs/users-and-access/authorization/admin"
 	fieldaccess "shop/docs/users-and-access/authorization/field-authorization/admin"
 	impersonation "shop/docs/users-and-access/impersonation/admin"
@@ -697,6 +698,8 @@ var scenes = map[string]func() resource{
 	"tables/layout/4":                                           orderTable(tablelayout.ArrangedTable),
 	"tables/custom-data/client-side-1":                          func() resource { return reordering.Categories().Table(clientside.CategoriesTable) },
 	"tables/reordering/1":                                       func() resource { return reordering.Categories() },
+	"tables/tree/1":                                             func() resource { return tree.Categories() },
+	"tables/tree/reorder":                                       func() resource { return tree.Categories().Table(tree.MenuTable) },
 	"tables/layout/5":                                           productTable(tablelayout.StockTable),
 	"tables/layout/heading":                                     func() resource { return tablelayout.Products() },
 	"tables/layout/striped":                                     productTable(tablelayout.StripedTable),

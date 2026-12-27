@@ -160,7 +160,7 @@ test("the focused row's ring shows on every side, above the pinned cells", async
     await page.goto('/admin/forge/categories');
     // The list settles first, so that nothing redraws the row under the focus.
     await page.waitForLoadState('networkidle');
-    const first = records(page.getByRole('table', { name: 'Categories' })).first();
+    const first = records(page.getByRole('treegrid', { name: 'Categories' })).first();
     await first.getByRole('checkbox').focus();
     await page.keyboard.press('ArrowDown');
     await page.keyboard.press('ArrowUp');

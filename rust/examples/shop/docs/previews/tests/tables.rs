@@ -104,6 +104,8 @@ fn scenes() -> Vec<(&'static str, Scene)> {
         ("tables/layout/4", preview!(table: Order, OrderPolicy, tables::layout::let_users_arrange_columns::table)),
         ("tables/custom-data/client-side-1", list_scene::<tables::custom_data::client_side::load_records_local_queries::CategoryResource>()),
         ("tables/reordering/1", list_scene::<tables::reordering::make_table_reorderable::CategoryResource>()),
+        ("tables/tree/1", list_scene::<tables::tree::show_records_under_their_parents::CategoryResource>()),
+        ("tables/tree/reorder", list_scene::<tables::tree::move_records::CategoryResource>()),
         ("tables/layout/5", preview!(table: Product, ProductPolicy, tables::layout::record_color::table)),
         ("tables/layout/heading", list_scene::<tables::layout::heading::ProductResource>()),
         ("tables/layout/striped", preview!(table: Product, ProductPolicy, tables::layout::striped::table)),

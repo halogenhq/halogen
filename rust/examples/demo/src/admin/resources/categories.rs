@@ -73,14 +73,14 @@ impl halogen::ResourceHooks for CategoryResource {
     /// The section's icon leads its row, as in the website's menu. Its accent shows as its swatch, and a designer copies it into the website's theme.
     /// The magazine has a handful of sections, so the list shows them all on one page, and the
     /// browser sorts and searches them without asking the server. An editor sees which sections went
-    /// quiet in the last twelve weeks. The list keeps the menu's order, which the editors change by
-    /// dragging a section's row.
+    /// quiet in the last twelve weeks. The list shows the sections as the menu does, in two levels, and
+    /// the staff drag a section to its place.
     fn table(table: Table<Category>) -> Table<Category> {
         table
             .columns((
                 IconColumn::new(Category::icon),
                 TextColumn::new(Category::name).sortable().searchable(),
-                TextColumn::new(Category::slug),
+                TextColumn::new(Category::slug).searchable_individually(),
                 ColorColumn::new(Category::color).label("Accent").copyable(),
                 TextColumn::count(Category::posts).label("Posts").sortable(),
                 SparklineColumn::trend(Category::posts, Post::published_at)
@@ -91,6 +91,8 @@ impl halogen::ResourceHooks for CategoryResource {
             .client_side()
             .default_sort(Category::position, SortDirection::Asc)
             .reorderable(Category::position)
+            .tree(Category::parent_id)
+            .max_depth(2)
     }
 
     /// A category shows little, so its row opens it in a modal rather than on its own page, as its

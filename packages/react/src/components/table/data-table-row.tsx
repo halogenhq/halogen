@@ -9,6 +9,7 @@ const parts = createParts(rows, { root: 'tbody', row: 'tr' });
 // Core's `rows` moves the keyboard along the rows. The shortcut sheet lists its keys while the table shows.
 export function RecordRows(props: RowsOptions & PartProps<'tbody'>) {
     useNavigation('rows');
+    useNavigation('branches', !!props.onBranchToggle);
     return <parts.Root render={<TableBody />} {...props} />;
 }
 

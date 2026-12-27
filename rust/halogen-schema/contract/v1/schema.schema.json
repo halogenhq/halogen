@@ -10325,7 +10325,7 @@
                     "description": "What a click on a row does: it opens the row's URL without one."
                 },
                 "reorderable": {
-                    "description": "Whether the user may put the records in order, which the list sends to\n`POST {panel}/{resource}/reorderings` as the route keys of every record in their new order.",
+                    "description": "Whether the user may put the records in order, which the list sends to\n`POST {panel}/{resource}/reorderings` as the route keys of every record in their new order. In a\n`tree` it sends the one record that moved, as `key`, `parent`, null for the top, and `before`, the\nsibling that it goes before, null for the last place, beside the record's `version` when the page has it.",
                     "type": "boolean"
                 },
                 "searchDebounce": {
@@ -10378,6 +10378,10 @@
                         "$ref": "#/$defs/ActionItem"
                     },
                     "type": "array"
+                },
+                "tree": {
+                    "$ref": "#/$defs/TableTree",
+                    "description": "Shows each record under its parent, a record of the same list, while the list is in its own order\nwith no search, filter or tab, as `recordParents` then tells of the page."
                 },
                 "withoutPagination": {
                     "description": "Whether the list shows its records on one page, of up to `maxSelectableRecords`, with no\npage sizes, and previous and next only when more records match.",
@@ -10472,6 +10476,19 @@
             ],
             "type": "object",
             "additionalProperties": false
+        },
+        "TableTree": {
+            "additionalProperties": false,
+            "description": "A table whose records nest under one another, by a column that holds the key of each record's parent.",
+            "properties": {
+                "maxDepth": {
+                    "description": "The most levels that a move may make, counted from 1 for the records without a parent. Records\nthat are deeper already still show.",
+                    "minimum": 1,
+                    "type": "integer",
+                    "maximum": 9007199254740991
+                }
+            },
+            "type": "object"
         },
         "TableWidgetData": {
             "additionalProperties": false,

@@ -397,7 +397,7 @@ abstract class Resource
         return [...($this->hasViewPage() && ! $this->hasTab(Page::View) ? [ViewAction::make()] : []), ...($this->deletes() ? [DeleteAction::make()] : [])];
     }
 
-    /** @param list<TModel> $records Every record of the list in its new order, whose positions aren't written yet. */
+    /** @param list<TModel> $records Every record of the list, or of a tree those under the one parent, in their new order. The positions aren't written yet. */
     public function beforeReorder(array $records): void {}
 
     /** @param list<TModel> $records */

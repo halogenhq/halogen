@@ -60,6 +60,7 @@ export default function Index({
     recordVersions,
     groups,
     boardColumns,
+    recordParents,
     pageSummaries,
     allSummaries,
     lazyStates,
@@ -117,6 +118,7 @@ export default function Index({
             query={query}
             groups={groups}
             boardColumns={boardColumns}
+            recordParents={recordParents}
             pageSummaries={pageSummaries}
             allSummaries={allSummaries}
             filterForms={filterForms}

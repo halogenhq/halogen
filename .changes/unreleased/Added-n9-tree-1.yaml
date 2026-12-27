@@ -1,0 +1,3 @@
+kind: Added
+body: '**Tree:** A table shows each record under its parent, using `tree`, and your team drags a record into order, to another level or under another parent, with a mouse, a finger or the keyboard. `max_depth` limits the levels.'
+time: 2026-12-27T16:00:00+07:00

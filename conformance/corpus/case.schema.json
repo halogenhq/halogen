@@ -647,6 +647,11 @@
                     "tsType": "BoardColumnRecords[]",
                     "description": "The columns of the records' board, in order."
                 },
+                "recordParents": {
+                    "$ref": "../../contract/v1/pages.schema.json#/$defs/ResourcesIndexProps/allOf/1/properties/recordParents",
+                    "tsType": "RecordParents | null",
+                    "description": "The parent of each record that has one, in a table that shows as a tree."
+                },
                 "pageSummaries": {
                     "$ref": "../../contract/v1/pages.schema.json#/$defs/ResourcesIndexProps/allOf/1/properties/pageSummaries",
                     "tsType": "ColumnSummaries",

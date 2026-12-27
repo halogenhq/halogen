@@ -1,10 +1,6 @@
-use std::collections::HashSet;
 use std::marker::PhantomData;
 
-use serde_json::Value;
-
 use super::select::Select;
-use crate::Resource;
 use crate::form::{Field, FormValue, field};
 use crate::model_column::{HasKey, HasQuery, KeyOf, Marker, ModelColumn, Searchable};
 use crate::resource::RecordOptions;
@@ -111,8 +107,10 @@ impl<M, V, R: HasQuery> TreeSelect<M, V, R> {
 impl<M: HasQuery, V> TreeSelect<M, V, M> {
     /// Leaves the record being edited out of a tree of the form's own model, such as a category's
     /// parent, with the records under it, so that no record nests under itself, and keeps a write
-    /// from choosing any of them. The write checks the chosen record's ancestry on the server, in
-    /// the save's transaction, which a resource with a tree always runs its updates in.
+    /// from choosing any of them. Nor may a write make more levels than the
+    /// [`max_depth`](crate::table::Table::max_depth) of the table's tree. The write checks the chosen
+    /// record's ancestry on the server, in the save's transaction, which a resource with a tree always
+    /// runs its updates in.
     pub fn ignore_record(mut self) -> Self {
         self.spec.options_mut().set_ignore_record();
         self
@@ -145,30 +143,6 @@ impl TreeSelectSpec {
 }
 
 field!(TreeSelect<V, R>, TreeSelectSpec);
-
-// Locks each record of the walk, so that a save that reparents one of them waits for this write or fails, and two saves
-// can't close a loop between them.
-pub(crate) async fn nests_under<U>(
-    resource: &dyn Resource<U>,
-    options: &RecordOptions,
-    key: &Value,
-) -> laravel::Result<bool> {
-    let (Some(parent), Some(record)) = (options.parent(), options.except()) else {
-        return Ok(false);
-    };
-    let mut key = key.clone();
-    let mut seen = HashSet::new();
-    while !key.is_null() && seen.insert(key.to_string()) && seen.len() as u64 <= TREE_OPTIONS_LIMIT {
-        let Some((route_key, above)) = resource.reads().tree_node(parent, &key).await? else {
-            return Ok(false);
-        };
-        if route_key == record {
-            return Ok(true);
-        }
-        key = above;
-    }
-    Ok(false)
-}
 
 #[cfg(test)]
 mod tests {

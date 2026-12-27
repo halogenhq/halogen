@@ -113,7 +113,7 @@
         runner: RunnerState;
         toolbarStates: Record<string, RecordActionState>;
         bulkActions: BulkActionNames;
-        reorder?: { reordering: boolean; inTableOrder: boolean };
+        reorder?: { reordering: boolean; inTableOrder: boolean; nested: boolean };
         filters?: FiltersProps;
         // The list's region width from which the filters sit beside it rather than behind their button.
         beside: '3xl' | '4xl' | null;

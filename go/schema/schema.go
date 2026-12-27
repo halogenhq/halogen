@@ -1759,7 +1759,10 @@ type Table struct {
 	// RecordClick is what a click on a row does: it opens the row's URL without one.
 	RecordClick RecordClick `json:"recordClick,omitzero"`
 	// Reorderable is whether the user may put the records in order, which the list sends to
-	// `POST {panel}/{resource}/reorderings` as the route keys of every record in their new order.
+	// `POST {panel}/{resource}/reorderings` as the route keys of every record in their new order. In a
+	// Tree it sends the one record that moved, as `key`, `parent`, null for the top, and `before`, the
+	// sibling that it goes before, null for the last place, beside the record's `version` when the page
+	// has it.
 	Reorderable *bool `json:"reorderable,omitzero"`
 	// SearchDebounce is how long the search input waits after the last keystroke before it searches,
 	// in milliseconds: 500 without one.
@@ -1792,6 +1795,9 @@ type Table struct {
 	Tabs []TableTab `json:"tabs,omitzero"`
 	// ToolbarActions is the actions on the selected rows, above the table.
 	ToolbarActions []ActionItem `json:"toolbarActions"`
+	// Tree shows each record under its parent, a record of the same list, while the list is in its own
+	// order with no search, filter or tab, as the page's RecordParents then tells.
+	Tree *TableTree `json:"tree,omitzero"`
 	// WithoutPagination is whether the list shows its records on one page, of up to
 	// `maxSelectableRecords`, with no page sizes, and previous and next only when more records match.
 	WithoutPagination *bool `json:"withoutPagination,omitzero"`
@@ -1838,6 +1844,14 @@ type TableTab struct {
 	Label string `json:"label"`
 	// Name is the tab's value in the `tab` query string.
 	Name string `json:"name"`
+}
+
+// TableTree is a table whose records nest under one another, by a column that holds the key of each
+// record's parent.
+type TableTree struct {
+	// MaxDepth is the most levels that a move may make, counted from 1 for the records without a
+	// parent. Records that are deeper already still show.
+	MaxDepth *int64 `json:"maxDepth,omitzero"`
 }
 
 // TableWidgetData is the data of a `TableWidget`: its resource's schema and a page of its records,
