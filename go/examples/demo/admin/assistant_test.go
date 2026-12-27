@@ -103,9 +103,10 @@ func TestAStepLeavesOutTheCallsOfAnEmptyListAndSaysSo(t *testing.T) {
 			results.Content = append(results.Content, assistant.ToolResult{Name: "list-records", Output: output})
 		}
 		messages = append(messages, assistant.Message{Role: assistant.RoleAssistant}, results)
+		request := assistant.StepRequest{Messages: messages, Tools: []assistant.ToolDefinition{{Name: "list-records"}}}
 		var said strings.Builder
 		var called []string
-		for event, err := range NewScripted().For(&models.User{Role: role}).StreamStep(ctx, assistant.StepRequest{Messages: messages}) {
+		for event, err := range NewScripted().For(&models.User{Role: role}).StreamStep(ctx, request) {
 			if err != nil {
 				t.Fatal(err)
 			}

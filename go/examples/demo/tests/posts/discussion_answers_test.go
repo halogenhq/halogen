@@ -8,6 +8,7 @@ package posts
 import (
 	"context"
 	"net/http"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -297,7 +298,7 @@ func TestTheAskersAccessIsAskedAgainBeforeTheCallAndBeforeTheSave(t *testing.T) 
 					ask(fake.On(minh), post)
 				}
 
-				client.AssertDatabaseHas(answerTable, db.Values{"answer_status": "failed", "context_key": post.ID})
+				client.AssertDatabaseHas(answerTable, db.Values{"answer_status": "failed", "context_key": strconv.FormatInt(post.ID, 10)})
 				halogentest.AssertDiscussionNotNotified(t, notifications, reviewer)
 			})
 		}
