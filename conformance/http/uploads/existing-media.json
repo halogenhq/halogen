@@ -1,6 +1,6 @@
 {
     "$schema": "../case.schema.json",
-    "description": "An editor gives the year-end social a photo of the first meetup: the photos' field finds the file by its name, with its size, and the save copies it under the name that the editor gives it, while the first meetup keeps its own. A viewer, who is refused the Photos page, finds no file.",
+    "description": "An editor gives the year-end social a photo of the first meetup: the photos' field finds the file by its name, and the save copies it under the name that the editor gives it, while the first meetup keeps its own. A viewer, who is refused the Photos page, finds no file.",
     "persona": "editor",
     "steps": [
         {
@@ -15,7 +15,7 @@
                     {
                         "value": { "$capture": "stage" },
                         "label": "Lan Phan on stage",
-                        "description": "stage.jpg, 6.1 KB",
+                        "description": "stage.jpg",
                         "image": "$any"
                     }
                 ]

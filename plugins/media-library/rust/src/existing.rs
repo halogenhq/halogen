@@ -63,11 +63,7 @@ impl<M: Model> MediaCollection<M> {
         let links = Links::new(&library, None);
         let mut options = Vec::with_capacity(found.len());
         for media in found.into_iter().map(|record| record.data) {
-            let mut option = RelatedOption::new(media.uuid.to_string(), &media.name).description(format!(
-                "{}, {}",
-                media.file_name,
-                file_size(media.size)
-            ));
+            let mut option = RelatedOption::new(media.uuid.to_string(), &media.name).description(&media.file_name);
             if let Some(preview) = links.preview(&media, self.preview.as_deref()).await? {
                 option = option.image(preview);
             }
@@ -176,42 +172,5 @@ async fn is_missing(source: &Media) -> laravel::Result<bool> {
     match storage::disk(&source.disk) {
         Ok(disk) => disk.missing(&source.original_path).await,
         Err(_) => Ok(false),
-    }
-}
-
-/// `bytes` in the largest unit that they fill, with one decimal at most, such as `24 KB` and `1.2 MB`.
-fn file_size(bytes: u64) -> String {
-    let mut tenths = u128::from(bytes) * 10;
-    let mut unit = "B";
-    let mut size = 1;
-    for larger in ["KB", "MB", "GB", "TB"] {
-        if tenths < 10_240 {
-            break;
-        }
-        (unit, size) = (larger, size * 1024);
-        tenths = (u128::from(bytes) * 20 + size) / (size * 2);
-    }
-    match (tenths / 10, tenths % 10) {
-        (whole, 0) => format!("{whole} {unit}"),
-        (whole, tenth) => format!("{whole}.{tenth} {unit}"),
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::file_size;
-
-    #[test]
-    fn a_size_reads_in_the_unit_that_it_fills() {
-        for (bytes, text) in [
-            (0, "0 B"),
-            (1023, "1023 B"),
-            (1024, "1 KB"),
-            (24 * 1024, "24 KB"),
-            (1_258_291, "1.2 MB"),
-            (5 << 30, "5 GB"),
-        ] {
-            assert_eq!(file_size(bytes), text);
-        }
     }
 }

@@ -406,8 +406,8 @@ describe('the window of existing files', () => {
         expect(dialog.getByRole('status').textContent).toBe('Files found: 2');
         expect(dialog.getByRole<HTMLButtonElement>('button', { name: 'Add' }).disabled).toBe(true);
 
-        fireEvent.click(dialog.getByRole('checkbox', { name: 'Venue hall hall.jpg, 1.2 MB' }));
-        fireEvent.click(dialog.getByRole('checkbox', { name: 'Logo logo.pdf, 24 kB' }));
+        fireEvent.click(dialog.getByRole('checkbox', { name: 'Venue hall hall.jpg' }));
+        fireEvent.click(dialog.getByRole('checkbox', { name: 'Logo logo.pdf' }));
         expect(dialog.getByRole('status').textContent).toBe('Files found: 2 · Chosen: 2');
         fireEvent.click(dialog.getByRole('button', { name: 'Add' }));
 
@@ -418,7 +418,7 @@ describe('the window of existing files', () => {
         expect(screen.getByRole('status').textContent).toBe('Venue hall added. Logo added.');
         const item = screen.getByRole('textbox', { name: 'Name of Venue hall' }).closest('li')!;
         expect(item.querySelector('img')?.src).toBe(hall.image);
-        expect(item.textContent).toContain('hall.jpg, 1.2 MB');
+        expect(item.textContent).toContain('hall.jpg');
     });
 
     it('searches as the user types, and keeps what they chose', async () => {
@@ -495,7 +495,7 @@ describe('the window of existing files', () => {
         });
         const dialog = await open();
         expect(dialog.getAllByRole('checkbox')).toHaveLength(1);
-        expect(screen.getByText('hall.jpg, 1.2 MB')).toBeTruthy();
+        expect(screen.getByText('hall.jpg')).toBeTruthy();
     });
 
     it("leaves the form its Enter, and the panel's dialog its Escape", async () => {

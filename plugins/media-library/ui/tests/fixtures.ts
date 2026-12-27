@@ -63,14 +63,14 @@ export const programme = {
 export const hall = {
     value: '5f0e6c2a-1c55-4a0e-9d1b-6f7e0d3b8c33',
     label: 'Venue hall',
-    description: 'hall.jpg, 1.2 MB',
+    description: 'hall.jpg',
     image: 'https://media.example.com/hall-thumb.jpg',
 };
 
 export const logo = {
     value: '7a1d2b9c-3e44-4f7b-8c2d-1a9b8e7f6d44',
     label: 'Logo',
-    description: 'logo.pdf, 24 kB',
+    description: 'logo.pdf',
 };
 
 export const photos: MediaUploadValue = [stage, programme];

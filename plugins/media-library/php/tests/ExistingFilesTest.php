@@ -41,7 +41,7 @@ final class ExistingFilesTest extends TestCase
         $this->assertFalse($this->meetups()->create()->prop('resource.form.components.3.props.existing'));
         $options = (array) $this->meetups()->options('photos')->assertOk()->json();
         $this->assertSame(['Contract', 'Boat'], array_column($options, 'label'));
-        $this->assertSame(['value' => $boat->uuid, 'label' => 'Boat', 'description' => "Boat.png, {$boat->size} B", 'image' => $boat->getUrl('thumb')], $this->ordered($options[1]));
+        $this->assertSame(['value' => $boat->uuid, 'label' => 'Boat', 'description' => 'Boat.png', 'image' => $boat->getUrl('thumb')], $this->ordered($options[1]));
         // The disk is private, and so is the preview.
         $this->assertStringContainsString('signature=', $options[0]['image']);
 

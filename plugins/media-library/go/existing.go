@@ -11,7 +11,6 @@ import (
 	spatie "github.com/spatie/laravel-medialibrary-go"
 	"go.laravel.com/lang"
 	"go.laravel.com/model"
-	"go.laravel.com/number"
 
 	"halogenhq.dev/halogen/form"
 	"halogenhq.dev/halogen/schema"
@@ -69,7 +68,7 @@ func (c *MediaCollection[M]) options(ctx context.Context, narrow func(*model.Bui
 			return nil, err
 		}
 		options = append(options, schema.SelectOption{
-			Value: canonical(m.UUID), Label: m.Name, Description: new(m.FileName + ", " + number.FileSize(m.Size)), Image: preview,
+			Value: canonical(m.UUID), Label: m.Name, Description: &m.FileName, Image: preview,
 		})
 	}
 

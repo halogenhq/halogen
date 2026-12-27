@@ -26,7 +26,6 @@ use Illuminate\Database\Eloquent\Relations\Relation;
 use Illuminate\JsonSchema\Types\Type;
 use Illuminate\Support\Collection as Records;
 use Illuminate\Support\Facades\Storage;
-use Illuminate\Support\Number;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use LogicException;
@@ -337,7 +336,7 @@ final class MediaCollection extends RelatedValue implements SearchesOptions
             ->filter(fn (Media $media): bool => CurrentPanel::allows('view', $media))
             ->take(self::MOST_FOUND)
             ->map(function (Media $media) use ($links): Option {
-                $option = Option::make($media->uuid, $media->name)->description($media->file_name.', '.Number::fileSize($media->size, maxPrecision: 1));
+                $option = Option::make($media->uuid, $media->name)->description($media->file_name);
                 $preview = $links->preview($media, $this->preview);
 
                 return $preview === null ? $option : $option->image($preview);
