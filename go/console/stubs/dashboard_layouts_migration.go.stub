@@ -1,0 +1,20 @@
+package migrations
+
+import (
+	"context"
+
+	"go.laravel.com/schema"
+)
+
+func createDashboardLayoutsTable(ctx context.Context) error {
+	return schema.Create(ctx, "dashboard_layouts", func(table *schema.Blueprint) {
+		table.ULID("id").Primary()
+		table.{{.UserKey}}("user_id").Constrained().CascadeOnDelete()
+		table.String("panel")
+		table.String("dashboard")
+		table.JSON("widgets")
+		table.Timestamps()
+
+		table.Unique("user_id", "panel", "dashboard")
+	})
+}

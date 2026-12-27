@@ -461,6 +461,9 @@ type Dashboard struct {
 	// HeaderActions is the actions in the dashboard's header that the user sees, which run on no
 	// record.
 	HeaderActions []ActionItem `json:"headerActions,omitzero"`
+	// Layout is how the user arranges the widgets, in a panel that keeps dashboard layouts, unless the
+	// dashboard opts out or nobody is logged in.
+	Layout *DashboardLayout `json:"layout,omitzero"`
 	// PersistFilters is whether the browser remembers the filters that the user applied last, which a
 	// visit without filters in its query string returns to.
 	PersistFilters *bool `json:"persistFilters,omitzero"`
@@ -472,8 +475,39 @@ type Dashboard struct {
 	URL string `json:"url"`
 	// V is the schema version, 1 in contract v1.
 	V Version `json:"v"`
-	// Widgets is the widgets, in order.
+	// Widgets is the widgets, in order. With a `layout`, those that the user shows, in the user's
+	// order and widths.
 	Widgets []Widget `json:"widgets"`
+}
+
+// DashboardLayout is how a user arranges a dashboard: the widgets that they may add to it, and where a
+// change goes.
+type DashboardLayout struct {
+	// Hidden is the widgets that the dashboard offers and doesn't show, in their declared order.
+	Hidden []Widget `json:"hidden"`
+	// IsCustomized is whether the user has a layout of their own, which `DELETE {url}` drops.
+	IsCustomized *bool `json:"isCustomized,omitzero"`
+	// URL is the URL that takes a [DashboardLayoutWrite] by `PUT`, and `DELETE` to go back to the
+	// declared layout. Both answer with a redirect to the page that sent them.
+	URL string `json:"url"`
+}
+
+// DashboardLayoutWidget is a widget that a dashboard layout shows.
+type DashboardLayoutWidget struct {
+	// ColumnSpan is the width that the user chose, or none to keep the one that the widget has.
+	ColumnSpan *ColumnSpan `json:"columnSpan,omitzero"`
+	// Name is the widget's `name`.
+	Name string `json:"name"`
+}
+
+// DashboardLayoutWrite is the JSON body that arranges a dashboard for its user. A name that the
+// dashboard doesn't have, or that the user may not see, is left out without a word. A name in it twice
+// is refused.
+type DashboardLayoutWrite struct {
+	// Hidden is the names of the widgets that it doesn't show.
+	Hidden []string `json:"hidden"`
+	// Widgets is the widgets that it shows, in their order.
+	Widgets []DashboardLayoutWidget `json:"widgets"`
 }
 
 // DateFormat is how a [TextColumn] or a text entry shows a timestamp, a date

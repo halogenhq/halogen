@@ -146,7 +146,7 @@ func LabelsOf(name string) Labels {
 var reserved = []string{
 	"api", "logout", "auth", "email-change", "impersonation", "uploads", "verify-email", "password",
 	"confirm-password", "database-notifications", "devices", "multi-factor-authentication", "queued-runs",
-	"global-search", "mcp", "oauth", "access-tokens", "ai-clients", "locale", "lang",
+	"global-search", "mcp", "oauth", "access-tokens", "ai-clients", "locale", "lang", "layout",
 	"broadcasting", "user-menu", "tenant-menu", "csp-reports", "ready", "assistant", "screens", "saved-views",
 }
 

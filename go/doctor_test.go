@@ -13,6 +13,7 @@ import (
 	"go.laravel.com/laraveltest"
 
 	"halogenhq.dev/halogen"
+	"halogenhq.dev/halogen/dashboardlayouts"
 	"halogenhq.dev/halogen/databasenotifications"
 	"halogenhq.dev/halogen/halogentest"
 	"halogenhq.dev/halogen/internal/doctor"
@@ -69,10 +70,11 @@ func TestTheDoctorWritesToTheFilesDiskAndFindsAPublicOne(t *testing.T) {
 	}
 }
 
-func TestANilNotificationOrSavedViewStoreLeavesItsFeatureOff(t *testing.T) {
+func TestANilStoreLeavesItsFeatureOff(t *testing.T) {
 	var notifications *databasenotifications.Notifications
 	var views *savedviews.Views
-	panel := halogen.NewPanel("admin", everyone).FilesDisk("local").DatabaseNotifications(notifications).SavedViews(views)
+	var layouts *dashboardlayouts.Layouts
+	panel := halogen.NewPanel("admin", everyone).FilesDisk("local").DatabaseNotifications(notifications).SavedViews(views).DashboardLayouts(layouts)
 	if findings := checkup(t, panel, func(*config.LocalDisk) {}); len(findings) != 0 {
 		t.Errorf("a panel with nil stores is found with %q", findings)
 	}
