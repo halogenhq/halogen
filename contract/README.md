@@ -163,7 +163,8 @@ Query keys are snake_case and nest in brackets. The table of a widget or of a re
 A date filter takes the name of a `DateRange` in place of its days, and so does a query builder's rule with the operator `is_range`. The query, a saved view and a remembered list keep the name, so what they show moves with the calendar.
 
 - The server works out the days on each request, in the time zone that the page shows its dates in.
-- `this_month`, `this_quarter` and `this_year` cover the whole period, with the days after today.
+- `this_week`, `this_month`, `this_quarter` and `this_year` cover the whole period, with the days after today.
+- A week starts on the day that the region of the page's formatting locale gives it, as in the calendars: Sunday for `en`, Monday for `vi`. `weekStarts` in `conformance/vectors/codes.json` has the regions.
 - `last_7_days` and `next_7_days` both count today.
 - A name sets no time of day, on a filter with `time` too.
 

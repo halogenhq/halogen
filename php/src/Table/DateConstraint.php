@@ -11,10 +11,12 @@ use DateTimeInterface;
 use DateTimeZone;
 use Halogen\Eloquent\Column as ModelColumn;
 use Halogen\Eloquent\Moments;
+use Halogen\I18n\FormattingLocale;
 use Halogen\I18n\Timezone;
 use Halogen\Schema\DateRange;
 use Halogen\Schema\QueryConstraintKind;
 use Halogen\Schema\QueryOperator;
+use Halogen\Support\Codes;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 
@@ -79,7 +81,7 @@ final class DateConstraint extends Constraint
         if ($range === null || ! $column instanceof ModelColumn) {
             return null;
         }
-        [$first, $last] = $range->days(CarbonImmutable::now(Timezone::current()));
+        [$first, $last] = $range->days(CarbonImmutable::now(Timezone::current()), Codes::weekStart(FormattingLocale::current()));
 
         return function (Builder $query) use ($column, $first, $last): void {
             $name = $query->qualifyColumn($column->name());

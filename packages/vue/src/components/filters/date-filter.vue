@@ -15,6 +15,7 @@ import {
 import type { DateRange } from '@halogenhq/core';
 import type { FilterOf } from '@halogenhq/core/filters';
 import { CalendarIcon, CheckIcon } from '@lucide/vue';
+import { firstDayOfWeek } from '@ui-sdk/core/date';
 import {
     createDatePickerController,
     DatePicker,
@@ -46,7 +47,7 @@ const row = useTemplateRef('row');
 const id = useId();
 const today = computed(() => todayIn(timeZone.value));
 const range = computed(() => {
-    const [from, until] = dateRange(value, today.value).map(splitEnd);
+    const [from, until] = dateRange(value, today.value, firstDayOfWeek(locale.value)).map(splitEnd);
     return { from, until };
 });
 const picked = computed<DatePickerValue>(() => {

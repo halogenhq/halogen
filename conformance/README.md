@@ -28,9 +28,9 @@ Every backend and every renderer passes the cases here, each with its own test r
 | `averages.json` | A decimal column's average |
 | `brand-icons.json` | The browser tab's icon of a panel that sets none, from its brand name |
 | `csv-files.json` | What an import reads in a CSV file, and the files it refuses |
-| `date-ranges.json` | The days that a named range stands for, in a time zone |
+| `date-ranges.json` | The days that a named range stands for, in a time zone and a locale |
 | `stat-ranges.json` | The periods that a stat's range compares, in a time zone |
-| `codes.json`, `code-cases.json` | The codes that a select of time zones, countries, currencies or languages offers, and what such a select boots with, takes and refuses |
+| `codes.json`, `code-cases.json` | The codes that a select of time zones, countries, currencies or languages offers, what such a select boots with, takes and refuses, and the day that each region starts its weeks on |
 | `phone-numbers.json` | What a phone input writes and refuses |
 | `file-types.json` | The files that a panel opens, by their first bytes |
 | `icon-search.json`, `icon-sets.json` | What an icon picker's search finds and in which order, and the rules of an icon set |

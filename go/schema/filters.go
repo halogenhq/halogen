@@ -210,6 +210,11 @@ const (
 	DateRangeNext7Days DateRange = "next_7_days"
 	// Thirty days, of which today is the first.
 	DateRangeNext30Days DateRange = "next_30_days"
+	// The whole week that holds today, which starts on the day that the panel's calendars start it on, by its
+	// formatting locale.
+	DateRangeThisWeek DateRange = "this_week"
+	// The whole week before this one.
+	DateRangeLastWeek DateRange = "last_week"
 	// The whole month that holds today.
 	DateRangeThisMonth DateRange = "this_month"
 	// The whole month before this one.

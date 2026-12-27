@@ -18,6 +18,7 @@ use Halogen\Schema\DateRange;
 use Halogen\Schema\Expr;
 use Halogen\Schema\FieldBase;
 use Halogen\Support\AbilityName;
+use Halogen\Support\Codes;
 use Halogen\Support\Name;
 use Halogen\Support\PhoneNumbers;
 use Halogen\Support\StoredName;
@@ -132,8 +133,8 @@ it('compares the periods of a range', function (array $case) {
 })->with(vectorCases('stat-ranges', 'cases', 'range'));
 
 it('gives the days of a named range', function (array $case) {
-    /** @var array{now: string, timezone: string, range: string, from: ?string, until: ?string} $case */
-    $days = DateRange::from($case['range'])->days(CarbonImmutable::parse($case['now'])->setTimezone($case['timezone']));
+    /** @var array{now: string, timezone: string, locale: string, range: string, from: ?string, until: ?string} $case */
+    $days = DateRange::from($case['range'])->days(CarbonImmutable::parse($case['now'])->setTimezone($case['timezone']), Codes::weekStart($case['locale']));
 
     expect(array_map(fn (?DateTimeImmutable $day): ?string => $day?->format('Y-m-d'), $days))->toBe([$case['from'], $case['until']]);
 })->with(vectorCases('date-ranges', 'cases', 'range'));

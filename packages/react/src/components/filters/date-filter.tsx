@@ -9,6 +9,7 @@ import {
     todayIn,
 } from '@halogenhq/core/date-filter';
 import type { FilterOf } from '@halogenhq/core/filters';
+import { firstDayOfWeek } from '@ui-sdk/core/date';
 import {
     createDatePickerController,
     DatePicker,
@@ -37,7 +38,7 @@ export function DateFilter({ filter, value, onChange, labelId }: FilterProps<Fil
     const [row, setRow] = useState<HTMLElement | null>(null);
     const id = useId();
     const today = todayIn(timeZone);
-    const [from, until] = dateRange(value, today).map(splitEnd);
+    const [from, until] = dateRange(value, today, firstDayOfWeek(locale)).map(splitEnd);
     const range = from.date && until.date ? ([from.date, until.date] as [string, string]) : null;
     const named = namedRange(value);
     const hasTime = filter.time === true;

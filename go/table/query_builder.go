@@ -22,6 +22,7 @@ import (
 	"halogenhq.dev/halogen/i18n"
 	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/internal/callsite"
+	"halogenhq.dev/halogen/internal/codes"
 	"halogenhq.dev/halogen/internal/dialect"
 	"halogenhq.dev/halogen/internal/messages"
 	"halogenhq.dev/halogen/internal/rows"
@@ -629,7 +630,7 @@ func (c *DateConstraint) bindConstraint(probe *bind.Probe) (schema.QueryConstrai
 			if !isDateRange(text) {
 				return bind.Constraint{}, false
 			}
-			first, last := rangeEnds(schema.DateRange(text), date.TodayIn(ctx, zone))
+			first, last := rangeEnds(schema.DateRange(text), date.TodayIn(ctx, zone), codes.WeekStart(i18n.FormattingLocale(ctx)))
 			return betweenEnds(column, first, last, days, zone)
 		}
 		return bind.Constraint{}, false

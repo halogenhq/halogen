@@ -10841,6 +10841,8 @@ export type DateRange =
     | 'last_30_days'
     | 'next_7_days'
     | 'next_30_days'
+    | 'this_week'
+    | 'last_week'
     | 'this_month'
     | 'last_month'
     | 'this_quarter'

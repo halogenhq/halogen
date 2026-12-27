@@ -246,6 +246,11 @@ pub enum DateRange {
     Next7Days,
     /// Thirty days, of which today is the first.
     Next30Days,
+    /// The whole week that holds today, which starts on the day that the panel's calendars start it on, by its
+    /// formatting locale.
+    ThisWeek,
+    /// The whole week before this one.
+    LastWeek,
     /// The whole month that holds today.
     ThisMonth,
     /// The whole month before this one.
@@ -264,13 +269,15 @@ pub enum DateRange {
 
 impl DateRange {
     /// Every range, in the order that a date filter offers them.
-    pub const ALL: [Self; 13] = [
+    pub const ALL: [Self; 15] = [
         Self::Today,
         Self::Yesterday,
         Self::Last7Days,
         Self::Last30Days,
         Self::Next7Days,
         Self::Next30Days,
+        Self::ThisWeek,
+        Self::LastWeek,
         Self::ThisMonth,
         Self::LastMonth,
         Self::ThisQuarter,
@@ -289,6 +296,8 @@ impl DateRange {
             Self::Last30Days => "last_30_days",
             Self::Next7Days => "next_7_days",
             Self::Next30Days => "next_30_days",
+            Self::ThisWeek => "this_week",
+            Self::LastWeek => "last_week",
             Self::ThisMonth => "this_month",
             Self::LastMonth => "last_month",
             Self::ThisQuarter => "this_quarter",

@@ -1,11 +1,12 @@
 use std::marker::PhantomData;
 
-use laravel::time::ToSpan;
 use laravel::time::civil::{Date, DateTime, Time};
 use laravel::time::tz::TimeZone;
+use laravel::time::{ToSpan, Weekday};
 use schemars::Schema;
 use serde_json::{Value, json};
 
+use crate::codes::week_start;
 use crate::form::json_schema::{self, string_matching};
 use crate::i18n;
 use crate::model_column::{DateTime as DateTimeValue, ModelColumn};
@@ -148,7 +149,7 @@ impl Moments {
     }
 
     pub(crate) fn in_range(self, column: &'static str, range: DateRange) -> Option<Constraint> {
-        let (from, until) = days_of(range, today()).ok()?;
+        let (from, until) = days_of(range, today(), week_start(&i18n::formatting_locale())).ok()?;
         self.within(column, from.map(End::Day), until.map(End::Day))
     }
 
@@ -261,7 +262,12 @@ impl<M: 'static> TableFilter<M> for DateFilter<M> {
 }
 
 // The first day of a named range and its last, as `conformance/vectors/date-ranges.json` has them.
-fn days_of(range: DateRange, today: Date) -> Result<(Option<Date>, Option<Date>), laravel::time::Error> {
+fn days_of(
+    range: DateRange,
+    today: Date,
+    week_start: Weekday,
+) -> Result<(Option<Date>, Option<Date>), laravel::time::Error> {
+    let week = today.checked_sub(today.weekday().since(week_start).days())?;
     let month = today.first_of_month();
     let quarter = month.checked_sub(((month.month() - 1) % 3).months())?;
     let (from, until) = match range {
@@ -271,6 +277,8 @@ fn days_of(range: DateRange, today: Date) -> Result<(Option<Date>, Option<Date>)
         DateRange::Last30Days => (today.checked_sub(29.days())?, today),
         DateRange::Next7Days => (today, today.checked_add(6.days())?),
         DateRange::Next30Days => (today, today.checked_add(29.days())?),
+        DateRange::ThisWeek => (week, week.checked_add(6.days())?),
+        DateRange::LastWeek => (week.checked_sub(7.days())?, week.yesterday()?),
         DateRange::ThisMonth => (month, today.last_of_month()),
         DateRange::LastMonth => (month.checked_sub(1.month())?, month.yesterday()?),
         DateRange::ThisQuarter => (quarter, quarter.checked_add(3.months())?.yesterday()?),
@@ -422,7 +430,7 @@ mod tests {
             let text = |key: &str| case[key].as_str().expect("the moment, the zone and the range are text");
             let zone = TimeZone::get(text("timezone")).unwrap();
             let today = text("now").parse::<Timestamp>().unwrap().to_zoned_datetime(zone).date();
-            let (from, until) = days_of(text("range").parse().unwrap(), today).unwrap();
+            let (from, until) = days_of(text("range").parse().unwrap(), today, week_start(text("locale"))).unwrap();
             assert_eq!(json!([from, until]), json!([case["from"], case["until"]]), "{case}");
         }
     }

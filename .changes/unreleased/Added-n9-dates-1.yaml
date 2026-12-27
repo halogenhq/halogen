@@ -1,3 +1,3 @@
 kind: Added
-body: 'A date filter and a query builder''s date rule keep a range such as **Last 7 days** by its name, `filter[created_at]=last_7_days`, so a link, a saved view and the filter''s `default` move with today in the user''s time zone. The HTTP API and AI take the same 13 names.'
+body: 'A date filter and a query builder''s date rule keep a range such as **Last 7 days** by its name, `filter[created_at]=last_7_days`, so a link, a saved view and the filter''s `default` move with today in the user''s time zone. The HTTP API and AI take the same 15 names.'
 time: 2026-12-27T01:00:00.000000+07:00

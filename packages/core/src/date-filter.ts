@@ -2,11 +2,14 @@ import type { DateRange, FilterValue } from './contract.gen';
 import type { MessageKey } from './i18n';
 
 // A date filter's value is `from..until`, and an end that the range leaves open is empty. A named range gives the days
-// that it stands for on `today`.
-export function dateRange(value: FilterValue | undefined, today: string): [string, string] {
-    if (typeof value !== 'string') return ['', ''];
+// that it stands for on `today`, in weeks that start on `weekStart`, from 0 for Sunday.
+export function dateRange(value: FilterValue | undefined, today: string, weekStart: number): [string, string] {
     const named = namedRange(value);
-    if (named) return rangeDays(named, today);
+    return named ? rangeDays(named, today, weekStart) : dateEnds(value);
+}
+
+export function dateEnds(value: FilterValue | undefined): [string, string] {
+    if (typeof value !== 'string') return ['', ''];
     const [from = '', until = ''] = value.split('..');
     return [from, until];
 }
@@ -40,9 +43,10 @@ export function todayIn(timeZone: string, now: Date = new Date()): string {
 }
 
 // The days of a named range, both ends included, as `conformance/vectors/date-ranges.json` has them.
-export function rangeDays(range: DateRange, today: string): [string, string] {
+export function rangeDays(range: DateRange, today: string, weekStart: number): [string, string] {
     const [year, month, day] = today.split('-').map(Number);
     const date = (y: number, m: number, d: number) => new Date(Date.UTC(y, m - 1, d)).toISOString().slice(0, 10);
+    const week = day - ((new Date(today).getUTCDay() - weekStart + 7) % 7);
     const quarter = month - ((month - 1) % 3);
     switch (range) {
         case 'today':
@@ -57,6 +61,10 @@ export function rangeDays(range: DateRange, today: string): [string, string] {
             return [today, date(year, month, day + 6)];
         case 'next_30_days':
             return [today, date(year, month, day + 29)];
+        case 'this_week':
+            return [date(year, month, week), date(year, month, week + 6)];
+        case 'last_week':
+            return [date(year, month, week - 7), date(year, month, week - 1)];
         case 'this_month':
             return [date(year, month, 1), date(year, month + 1, 0)];
         case 'last_month':
@@ -81,6 +89,8 @@ export const RANGE_LABELS: Record<DateRange, MessageKey> = {
     last_30_days: 'table.filters.date.last_30_days',
     next_7_days: 'table.filters.date.next_7_days',
     next_30_days: 'table.filters.date.next_30_days',
+    this_week: 'table.filters.date.this_week',
+    last_week: 'table.filters.date.last_week',
     this_month: 'table.filters.date.this_month',
     last_month: 'table.filters.date.last_month',
     this_quarter: 'table.filters.date.this_quarter',

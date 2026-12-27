@@ -202,7 +202,7 @@ A date filter keeps the records between two days:
 
 Both days are included, and your team may leave either one empty.
 
-The calendar also lists ranges that move with today, such as **Last 7 days**, **This month** and **Before today**. The URL and a saved view keep the range by its name, as in `filter[placed_at]=last_7_days`, so they show the last seven days whenever your team opens them. The [HTTP API](../ai-and-api/http-api.md) and AI take the same names.
+The calendar also lists ranges that move with today, such as **Last 7 days**, **This week** and **Before today**. The URL and a saved view keep the range by its name, as in `filter[placed_at]=last_7_days`, so they show the last seven days whenever your team opens them. A week starts on the same day as in the calendar, which your panel's [number and date format](../panels/languages.md#write-numbers-in-the-readers-locale) decides. The [HTTP API](../ai-and-api/http-api.md) and AI take the same names.
 
 If the column holds a time, you may let your team choose the hour and minute too, using :rust[`time`]:go[`Time`]:php[`time`]. An end time of 17:30 includes that whole minute:
 

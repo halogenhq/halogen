@@ -11,6 +11,7 @@ import (
 
 	"halogenhq.dev/halogen/i18n"
 	"halogenhq.dev/halogen/internal/bind"
+	"halogenhq.dev/halogen/internal/codes"
 	"halogenhq.dev/halogen/internal/messages"
 	"halogenhq.dev/halogen/schema"
 )
@@ -121,7 +122,7 @@ func (f *DateFilter) bind(probe *bind.Probe) (schema.Filter, bind.Filter, error)
 		Constrain: func(ctx context.Context, value schema.FilterValue) ([]bind.Constraint, error) {
 			zone := i18n.Timezone(ctx)
 			if isDateRange(value.Value) {
-				first, last := rangeEnds(schema.DateRange(value.Value), date.TodayIn(ctx, zone))
+				first, last := rangeEnds(schema.DateRange(value.Value), date.TodayIn(ctx, zone), codes.WeekStart(i18n.FormattingLocale(ctx)))
 				within, _ := betweenEnds(field.Column, first, last, days, zone)
 				return []bind.Constraint{within}, nil
 			}

@@ -229,6 +229,20 @@ it('opens a list on a range that moves with today, in the user\'s time zone', fu
         ->and(titlesOf('filter[]='))->toHaveCount(3);
 });
 
+it('starts a week on the day of the page\'s formatting locale', function () {
+    filtered(fn (Columns $repair): array => [DateFilter::make($repair->due_at)]);
+    foreach (['Saturday' => '2026-12-26', 'Sunday' => '2026-12-27', 'Monday' => '2026-12-28'] as $title => $day) {
+        repair(['title' => $title, 'due_at' => "{$day} 12:00:00"]);
+    }
+    travelTo('2026-12-30 12:00:00');
+
+    expect(titlesOf('filter[due_at]=this_week'))->toBe(['Sunday', 'Monday'])
+        ->and(titlesOf('filter[due_at]=last_week'))->toBe(['Saturday']);
+    app()->setLocale('vi');
+    expect(titlesOf('filter[due_at]=this_week'))->toBe(['Monday'])
+        ->and(titlesOf('filter[due_at]=last_week'))->toBe(['Saturday', 'Sunday']);
+});
+
 describe('the query builder', function () {
     beforeEach(function () {
         filtered(fn (Columns $repair): array => [QueryBuilder::make()->constraints([

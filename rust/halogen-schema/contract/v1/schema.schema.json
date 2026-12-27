@@ -3824,6 +3824,14 @@
                     "description": "Thirty days, of which today is the first."
                 },
                 {
+                    "const": "this_week",
+                    "description": "The whole week that holds today, which starts on the day that the panel's calendars start it on, by its\nformatting locale."
+                },
+                {
+                    "const": "last_week",
+                    "description": "The whole week before this one."
+                },
+                {
                     "const": "this_month",
                     "description": "The whole month that holds today."
                 },

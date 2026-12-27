@@ -15,6 +15,7 @@
     import type { FilterOf } from '@halogenhq/core/filters';
     import CalendarIcon from '@lucide/svelte/icons/calendar';
     import CheckIcon from '@lucide/svelte/icons/check';
+    import { firstDayOfWeek } from '@ui-sdk/core/date';
     import {
         createDatePickerController,
         DatePicker,
@@ -44,7 +45,7 @@
     const id = $props.id();
     const today = $derived(todayIn(timeZone.current));
     const range = $derived.by(() => {
-        const [from, until] = dateRange(value, today).map(splitEnd);
+        const [from, until] = dateRange(value, today, firstDayOfWeek(locale.current)).map(splitEnd);
         return { from, until };
     });
     const picked = $derived.by<DatePickerValue>(() => {

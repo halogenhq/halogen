@@ -17,7 +17,8 @@ func isDateRange(text string) bool {
 }
 
 // The first day of a named range and its last, as conformance/vectors/date-ranges.json has them.
-func rangeEnds(named schema.DateRange, today date.Date) (first, last end) {
+func rangeEnds(named schema.DateRange, today date.Date, weekStart time.Weekday) (first, last end) {
+	week := today.AddDays(-(int(today.Weekday()) - int(weekStart) + 7) % 7)
 	month := date.Date{Year: today.Year, Month: today.Month, Day: 1}
 	quarter := month.AddMonths(-(int(today.Month) - 1) % 3)
 	year := date.Date{Year: today.Year, Month: time.January, Day: 1}
@@ -35,6 +36,10 @@ func rangeEnds(named schema.DateRange, today date.Date) (first, last end) {
 		return days(today, today.AddDays(6))
 	case schema.DateRangeNext30Days:
 		return days(today, today.AddDays(29))
+	case schema.DateRangeThisWeek:
+		return days(week, week.AddDays(6))
+	case schema.DateRangeLastWeek:
+		return days(week.AddDays(-7), week.AddDays(-1))
 	case schema.DateRangeThisMonth:
 		return days(month, month.AddMonths(1).AddDays(-1))
 	case schema.DateRangeLastMonth:

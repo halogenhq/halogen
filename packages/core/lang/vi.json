@@ -1069,6 +1069,8 @@
     "table.filters.date.last_30_days": "30 ngày qua",
     "table.filters.date.next_7_days": "7 ngày tới",
     "table.filters.date.next_30_days": "30 ngày tới",
+    "table.filters.date.this_week": "Tuần này",
+    "table.filters.date.last_week": "Tuần trước",
     "table.filters.date.this_month": "Tháng này",
     "table.filters.date.last_month": "Tháng trước",
     "table.filters.date.this_quarter": "Quý này",

@@ -1101,6 +1101,8 @@
     "table.filters.date.last_30_days": "Last 30 days",
     "table.filters.date.next_7_days": "Next 7 days",
     "table.filters.date.next_30_days": "Next 30 days",
+    "table.filters.date.this_week": "This week",
+    "table.filters.date.last_week": "Last week",
     "table.filters.date.this_month": "This month",
     "table.filters.date.last_month": "Last month",
     "table.filters.date.this_quarter": "This quarter",

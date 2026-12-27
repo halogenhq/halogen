@@ -1,7 +1,9 @@
 use std::collections::HashMap;
 use std::sync::LazyLock;
 
-use icu_locale_core::LanguageIdentifier;
+use icu_locale_core::extensions::unicode::key;
+use icu_locale_core::{LanguageIdentifier, Locale};
+use laravel::time::Weekday;
 use serde::Deserialize;
 
 use crate::i18n;
@@ -29,6 +31,9 @@ struct Lists {
     minor_units: HashMap<String, u8>,
     time_zones: Vec<String>,
     time_zone_links: Vec<String>,
+    // The regions and languages whose weeks start on each day, from 0 for Sunday, with a space between two. The others
+    // start on Monday.
+    week_starts: HashMap<i8, String>,
 }
 
 impl Lists {
@@ -45,6 +50,38 @@ impl Lists {
 // The digits of the minor unit that ISO 4217 gives `currency`.
 pub(crate) fn minor_units(currency: &str) -> u8 {
     LISTS.minor_units.get(currency).copied().unwrap_or(2)
+}
+
+// The day that the calendars of a formatting locale start a week on: that of its region, or of the likely region of its
+// language.
+pub(crate) fn week_start(locale: &str) -> Weekday {
+    let Ok(locale) = Locale::try_from_str(locale) else {
+        return Weekday::Monday;
+    };
+    if let Some(day) = locale.extensions.unicode.keywords.get(&key!("fw")) {
+        let days = (0..).zip(["sun", "mon", "tue", "wed", "thu", "fri", "sat"]);
+        for (offset, name) in days {
+            if day.to_string() == name {
+                return weekday(offset);
+            }
+        }
+    }
+    let id = &locale.id;
+    let codes = match (id.region, id.script) {
+        (Some(region), _) => vec![region.to_string()],
+        (None, Some(script)) => vec![format!("{}-{script}", id.language), id.language.to_string()],
+        (None, None) => vec![id.language.to_string()],
+    };
+    let start = |code: &String| {
+        let mut days = LISTS.week_starts.iter();
+        days.find(|(_, known)| known.split(' ').any(|known| known == code))
+            .map(|(day, _)| *day)
+    };
+    codes.iter().find_map(start).map_or(Weekday::Monday, weekday)
+}
+
+fn weekday(day: i8) -> Weekday {
+    Weekday::from_sunday_zero_offset(day).unwrap_or(Weekday::Monday)
 }
 
 /// The codes of a standard that a select offers: all of them, or those that the host names.
@@ -158,6 +195,17 @@ fn is_language(code: &str) -> bool {
 
 #[cfg(test)]
 mod tests {
+    use laravel::time::Weekday;
+
+    use super::week_start;
+
+    #[test]
+    fn a_locale_may_name_its_own_first_day() {
+        assert_eq!(week_start("en-GB-u-fw-sun"), Weekday::Sunday);
+        assert_eq!(week_start("en-u-nu-thai"), Weekday::Sunday);
+        assert_eq!(week_start(""), Weekday::Monday);
+    }
+
     #[test]
     fn the_codes_are_the_shared_ones() {
         assert_eq!(

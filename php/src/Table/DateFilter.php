@@ -12,10 +12,12 @@ use Halogen\Eloquent\Column as ModelColumn;
 use Halogen\Eloquent\ModelCast;
 use Halogen\Eloquent\Moments;
 use Halogen\Eloquent\ValueKind;
+use Halogen\I18n\FormattingLocale;
 use Halogen\I18n\Timezone;
 use Halogen\Schema\Absent;
 use Halogen\Schema\DateFilter as Schema;
 use Halogen\Schema\DateRange;
+use Halogen\Support\Codes;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 
@@ -79,7 +81,7 @@ final class DateFilter extends ValueFilter
     {
         $value = is_string($value) ? $value : '..';
         [$from, $until] = array_pad(explode('..', $value, 2), 2, '');
-        [$first, $last] = DateRange::tryFrom($value)?->days(CarbonImmutable::now(Timezone::current())) ?? [$this->first($from), $this->first($until)];
+        [$first, $last] = DateRange::tryFrom($value)?->days(CarbonImmutable::now(Timezone::current()), Codes::weekStart(FormattingLocale::current())) ?? [$this->first($from), $this->first($until)];
         $model = $query->getModel();
         $column = $query->qualifyColumn((string) $this->column?->name());
         $stored = fn (DateTimeImmutable $at): string => $this->isOfDays() ? $at->format('Y-m-d') : Moments::stored($model, $at);

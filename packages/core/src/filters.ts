@@ -1,6 +1,6 @@
 import { isBuiltinFilterName } from './components';
 import { isObject, sameJson } from './json';
-import { dateRange, namedRange, RANGE_LABELS } from './date-filter';
+import { dateEnds, namedRange, RANGE_LABELS } from './date-filter';
 import type { Translator } from './i18n';
 import { resolveUrl } from './url';
 import { isBlankText } from './whitespace';
@@ -284,7 +284,7 @@ export function indicatorOf(filter: Filter, value: FilterValue, labels: Record<s
             case 'DateFilter': {
                 const named = namedRange(value);
                 if (named) return t('table.filters.indicator', { label: filter.label, value: t(RANGE_LABELS[named]) });
-                const [from, until] = dateRange(value, '').map((end) => end.replace('T', ' '));
+                const [from, until] = dateEnds(value).map((end) => end.replace('T', ' '));
                 if (from && until) return t('table.filters.date.range_indicator', { label: filter.label, from, until });
                 if (from) return t('table.filters.date.from_indicator', { label: filter.label, from });
                 return t('table.filters.date.until_indicator', { label: filter.label, until });

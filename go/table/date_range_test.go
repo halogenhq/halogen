@@ -8,6 +8,7 @@ import (
 
 	"go.laravel.com/date"
 
+	"halogenhq.dev/halogen/internal/codes"
 	"halogenhq.dev/halogen/schema"
 )
 
@@ -22,6 +23,7 @@ func TestANamedRangeStandsForItsDays(t *testing.T) {
 		Cases []struct {
 			Now      time.Time        `json:"now"`
 			Timezone string           `json:"timezone"`
+			Locale   string           `json:"locale"`
 			Range    schema.DateRange `json:"range"`
 			From     *date.Date       `json:"from"`
 			Until    *date.Date       `json:"until"`
@@ -41,9 +43,9 @@ func TestANamedRangeStandsForItsDays(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		first, last := rangeEnds(c.Range, date.Of(c.Now.In(zone)))
+		first, last := rangeEnds(c.Range, date.Of(c.Now.In(zone)), codes.WeekStart(c.Locale))
 		if !isDateRange(string(c.Range)) || !same(first, c.From) || !same(last, c.Until) {
-			t.Errorf("%s at %s in %s is %+v to %+v, not %v to %v", c.Range, c.Now, c.Timezone, first, last, c.From, c.Until)
+			t.Errorf("%s at %s in %s and %s is %+v to %+v, not %v to %v", c.Range, c.Now, c.Timezone, c.Locale, first, last, c.From, c.Until)
 		}
 	}
 	if isDateRange("tomorrow") {
