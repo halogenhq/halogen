@@ -6,7 +6,7 @@ use serde_json::json;
 use super::file_upload::{FileRules, FileStorage, FileVisibility, Upload};
 use super::rich_editor::Content;
 use crate::form::rules::text_rules;
-use crate::form::{Field, field, json_schema};
+use crate::form::{DefaultWith, Field, field, json_schema};
 use crate::model_column::{ModelColumn, Text};
 use crate::panel::css_length;
 use crate::schema::{self, MarkdownEditorTool};
@@ -113,11 +113,15 @@ impl<M> MarkdownEditor<M> {
     }
 
     /// Sets the value the create page starts with for the user who opens it, which `default` gives,
-    /// as in `default_with(|user: &User| user.signature.clone())`. A create also writes it when the input leaves
-    /// the field out, as with [`default`](Self::default).
+    /// as in `default_with(async |user: &User| Ok(user.signature.clone()))`. A create also writes
+    /// it when the input leaves the field out, as with [`default`](Self::default).
     ///
-    /// A value that isn't one the column takes is a server error when the page opens.
-    pub fn default_with<U, S>(mut self, default: impl Fn(&U) -> S + Send + Sync + 'static) -> Self
+    /// A value that isn't one the column takes is a server error when the page opens. An error of
+    /// `default` answers the page.
+    pub fn default_with<U, S>(
+        mut self,
+        default: impl for<'a> DefaultWith<'a, U, Value = S> + Send + Sync + 'static,
+    ) -> Self
     where
         U: Send + Sync + 'static,
         S: Into<String>,

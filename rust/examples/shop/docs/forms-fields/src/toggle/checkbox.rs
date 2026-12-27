@@ -44,7 +44,8 @@ pub mod default_with {
         form.components([
             //#region forms/toggle/checkbox-default-with
             // The owner enters the gift orders that come by phone.
-            Checkbox::new(Order::gift_wrap).default_with(|user: &User| user.is_admin()),
+            Checkbox::new(Order::gift_wrap)
+                .default_with(async |user: &User| Ok(user.is_admin())),
             //#endregion forms/toggle/checkbox-default-with
         ])
     }

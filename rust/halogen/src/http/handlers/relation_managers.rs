@@ -420,7 +420,7 @@ pub(crate) async fn update<U: PanelUser, I: PanelId>(
     let saved = match updated {
         Ok(Update::Saved(saved)) => Ok(saved),
         Ok(Update::Conflict(mut conflict)) => {
-            let access = manager.schema().form_access(&user).await?;
+            let access = manager.schema().field_access(&user).await?;
             access.unseen().leave_out_of(&mut conflict.theirs);
             inertia::flash("conflict", conflict)?;
             return Ok(Redirect::back().into_response());
@@ -709,7 +709,7 @@ pub(crate) mod form_states {
             }
             (Save::Update, None) => return Err(laravel::abort(404)),
         };
-        let access = manager.schema().form_access(&user).await?;
+        let access = manager.schema().field_access(&user).await?;
         let patch = update_state(
             &manager.schema().form_fields(),
             &access,

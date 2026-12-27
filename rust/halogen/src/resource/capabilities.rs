@@ -527,6 +527,11 @@ pub trait ResourceSchema<U>: Send + Sync + Sealed {
     /// policies once.
     fn form_access<'a>(&'a self, user: &'a U) -> BoxFuture<'a, Arc<FieldAccess>>;
 
+    /// [`form_access`](Self::form_access) without the values that the create page starts with, for a request that
+    /// neither shows the form nor creates a record, such as a search of a select's options: a field's `default_with`
+    /// may ask the database.
+    fn field_access<'a>(&'a self, user: &'a U) -> BoxFuture<'a, Arc<FieldAccess>>;
+
     /// [`form_access`](Self::form_access) on `record`, as its View page has it: without the layouts of the
     /// related records that their resources' policies keep from `user` there.
     fn record_form_access<'a>(&'a self, user: &'a U, record: &'a ErasedRecord<'a>) -> BoxFuture<'a, FieldAccess>;

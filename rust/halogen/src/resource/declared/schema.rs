@@ -12,7 +12,8 @@ use crate::console::doctor::Inspection;
 use crate::entries::infolist::InfolistSpec;
 use crate::form::{Field, FieldAccess, FormSpec, json_schema, save_buttons_problem};
 use crate::macro_support::{
-    FormActionEntry, create_access, fill_access, form_access, form_for, record_form_access, resource_table, table_for,
+    FormActionEntry, create_access, field_access, fill_access, form_access, form_for, record_form_access,
+    resource_table, table_for,
 };
 use crate::panel::AbilityList;
 use crate::records::{ExposedActions, ExposedSchema, exposed_schema};
@@ -441,6 +442,10 @@ impl<U: PanelUser> ResourceSchema<U> for DeclaredResource<'_, U> {
 
     fn form_access<'a>(&'a self, user: &'a U) -> BoxFuture<'a, Arc<FieldAccess>> {
         Box::pin(form_access(self, &self.parts.form, user))
+    }
+
+    fn field_access<'a>(&'a self, user: &'a U) -> BoxFuture<'a, Arc<FieldAccess>> {
+        Box::pin(field_access(self, &self.parts.form, user))
     }
 
     fn record_form_access<'a>(&'a self, user: &'a U, record: &'a ErasedRecord<'a>) -> BoxFuture<'a, FieldAccess> {

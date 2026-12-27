@@ -106,7 +106,12 @@ final class IssueResource extends Resource
         return Form::make([
             Wizard::make([
                 Step::make(__('Compose'))->key('compose')->icon(Icon::PenLine)->schema([
-                    TextInput::make($issue->number)->required()->minValue(1)->unique()->disabledOn(Operation::Edit),
+                    TextInput::make($issue->number)
+                        ->defaultUsing(fn (): int => $this->scopedQuery()->max('number') + 1)
+                        ->required()
+                        ->minValue(1)
+                        ->unique()
+                        ->disabledOn(Operation::Edit),
                     TextInput::make($issue->subject)->required()->maxLength(150),
                     TextInput::make($issue->preheader)
                         ->translatable()

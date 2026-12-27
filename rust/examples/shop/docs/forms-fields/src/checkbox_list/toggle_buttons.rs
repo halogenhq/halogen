@@ -202,12 +202,12 @@ pub mod default_with {
             // The owner publishes a product at once, and the staff leave it for review.
             ToggleButtons::new(Product::status)
                 .enum_options()
-                .default_with(|user: &User| {
-                    if user.is_admin() {
+                .default_with(async |user: &User| {
+                    Ok(if user.is_admin() {
                         ProductStatus::Active
                     } else {
                         ProductStatus::Draft
-                    }
+                    })
                 }),
             //#endregion forms/checkbox-list/toggle-buttons-default-with
         ])

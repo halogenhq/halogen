@@ -42,6 +42,16 @@ fn next_monday_morning() -> Option<Timestamp> {
     Some(monday.at(8, 0, 0, 0).to_zoned_datetime(zone).ok()?.timestamp())
 }
 
+/// The number after the title's last issue.
+async fn next_number(_user: &User) -> laravel::Result<i32> {
+    let title = halogen::tenancy::key::<Publication>()?;
+    let last: Option<i32> = Issue::query()
+        .filter(Issue::publication_id.eq(title))
+        .max(Issue::number)
+        .await?;
+    Ok(last.unwrap_or_default() + 1)
+}
+
 /// A story that is one of the magazine's posts starts from the post's title, its excerpt, and its
 /// address: its page on the website once it's public, or else where a syndicated post first ran,
 /// which the editor then rewrites for the newsletter. Only a post of the issue's own title fills it.
@@ -100,6 +110,7 @@ impl halogen::ResourceHooks for IssueResource {
             .step(
                 Step::new("Compose").icon(Icon::PenLine).schema((
                     TextInput::new(Issue::number)
+                        .default_with(next_number)
                         .required()
                         .min_value(1)
                         .unique()
@@ -218,7 +229,7 @@ impl halogen::ResourceHooks for IssueResource {
                     // The newsletter goes out on Monday mornings.
                     DateTimePicker::new(Issue::send_at)
                         .timezone(SEND_ZONE)
-                        .default_with(|_: &User| next_monday_morning())
+                        .default_with(async |_: &User| Ok(next_monday_morning()))
                         .after_date(Date::Now)
                         .visible_when(field(Issue::status).eq("scheduled"))
                         .required_when(field(Issue::status).eq("scheduled")),

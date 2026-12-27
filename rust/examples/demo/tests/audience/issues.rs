@@ -75,7 +75,12 @@ async fn a_step_is_validated_alone_and_writes_nothing(app: Application) -> larav
     let editor = staff(Role::Editor).await?;
     let store = |input: Value| app.halogen().tenant(&forge).store_raw::<IssueResource>(input);
 
-    let response = step(store(json!({ "subject": "" })), &editor, "number,subject").await;
+    let response = step(
+        store(json!({ "number": null, "subject": "" })),
+        &editor,
+        "number,subject",
+    )
+    .await;
     assert_invalid(&response, &["number", "subject"]);
     assert_eq!(
         response.json()["errors"]["subject"],

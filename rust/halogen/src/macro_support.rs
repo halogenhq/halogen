@@ -321,7 +321,7 @@ pub async fn locked_form<U: Send + Sync + 'static>(
     if reason.is_none() && !form.is_disabled_for(record) {
         return Ok(None);
     }
-    let access = form.access(user).await?;
+    let access = form.field_access(user).await?;
     Ok(Some(locked_by(form, access, reason)))
 }
 
@@ -361,16 +361,16 @@ pub async fn record_form<U: PanelUser>(
         return Ok(None);
     }
     if is_locked {
-        let mut access = form.access(user).await?;
+        let mut access = form.field_access(user).await?;
         access.narrow(&related);
         return Ok(Some(locked_by(form, access, reason)));
     }
-    let mut access = FieldAccess::clone(&*form_access(resource, form, user).await?);
+    let mut access = FieldAccess::clone(&*field_access(resource, form, user).await?);
     access.narrow(&related);
     Ok(Some((form.to_schema_for(&access), access)))
 }
 
-/// [`form_access`] on `record`, without the layouts of the related records that the policies of their
+/// [`field_access`] on `record`, without the layouts of the related records that the policies of their
 /// resources keep from `user` there.
 pub(crate) async fn record_form_access<U: PanelUser>(
     resource: &dyn Resource<U>,
@@ -378,7 +378,7 @@ pub(crate) async fn record_form_access<U: PanelUser>(
     user: &U,
     record: &ErasedRecord<'_>,
 ) -> laravel::Result<FieldAccess> {
-    let mut access = FieldAccess::clone(&*form_access(resource, edit.form, user).await?);
+    let mut access = FieldAccess::clone(&*field_access(resource, edit.form, user).await?);
     access.narrow(&related_access(resource, edit, user, Some(record)).await?);
     Ok(access)
 }
@@ -551,11 +551,25 @@ pub async fn form_access<U: PanelUser>(
     user: &U,
 ) -> laravel::Result<Arc<FieldAccess>> {
     let access = async {
-        let mut access = form.access(user).await?;
-        grant_select_modals(resource, form, user, &mut access).await?;
+        let mut access = FieldAccess::clone(&*field_access(resource, form, user).await?);
+        form.start_for(user, &mut access).await?;
         Ok::<_, laravel::Error>(Arc::new(access))
     };
     memo::once_borrowed((form.id, Asker::of(Some(user))?), access).await
+}
+
+/// [`form_access`] without the values that the create page starts with.
+pub async fn field_access<U: PanelUser>(
+    resource: &dyn Resource<U>,
+    form: &FormSpec,
+    user: &U,
+) -> laravel::Result<Arc<FieldAccess>> {
+    let access = async {
+        let mut access = form.field_access(user).await?;
+        grant_select_modals(resource, form, user, &mut access).await?;
+        Ok::<_, laravel::Error>(Arc::new(access))
+    };
+    memo::once_borrowed(("fields", form.id, Asker::of(Some(user))?), access).await
 }
 
 /// `table` as `user`, or a guest when `user` is `None`, sees it. The policies answer once per request,

@@ -46,7 +46,8 @@ pub mod default_2 {
         form.components([
             //#region forms/toggle/4
             // An admin's new product goes on the home page unless they say otherwise.
-            Toggle::new(Product::featured).default_with(|user: &User| user.is_admin()),
+            Toggle::new(Product::featured)
+                .default_with(async |user: &User| Ok(user.is_admin())),
             //#endregion forms/toggle/4
         ])
     }
