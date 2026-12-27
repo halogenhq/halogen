@@ -1010,8 +1010,11 @@ async fn a_panel_without_a_password_login_takes_no_password(app: Application) {
         .missing("form")
         .missing("url")
         .equals("socialProviders.0.name", "github");
+    // A guest's JSON gets the `401` of a page whose session ended at each address that guests have no route for.
     let refused = login(&app, "ada", "password").await;
-    assert!([404, 405].contains(&refused.status().as_u16()), "{}", refused.status());
+    refused.assert_status(401);
+    let nowhere = app.post("/admin/nowhere").json(json!({})).await;
+    assert_eq!((nowhere.status(), nowhere.text()), (refused.status(), refused.text()));
     app.get("/admin")
         .with_cookies_from(&refused)
         .await
@@ -1024,6 +1027,12 @@ async fn a_panel_without_a_password_login_takes_no_password(app: Application) {
         .await
         .assert_halogen()
         .equals("withoutPasswordLogin", true);
+    let unrouted = login(&app, "ada", "password").with_cookies_from(&logged_in).await;
+    assert!(
+        [404, 405].contains(&unrouted.status().as_u16()),
+        "{}",
+        unrouted.status()
+    );
     let changed = app
         .put("/admin/password")
         .with_cookies_from(&logged_in)
