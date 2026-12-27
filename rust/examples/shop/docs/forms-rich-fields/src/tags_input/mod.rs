@@ -308,13 +308,15 @@ pub mod reorderable {
     }
 }
 
-pub mod reorderable_buttons {
+pub mod without_reordering_buttons {
     use crate::models::Customer;
     use halogen::form::{Form, TagsInput};
     pub fn form(form: Form<Customer>) -> Form<Customer> {
         form.components([
             //#region forms/tags-input/10
-            TagsInput::new(Customer::tags).reorderable_with_buttons(),
+            TagsInput::new(Customer::tags)
+                .reorderable()
+                .without_reordering_buttons(),
             //#endregion forms/tags-input/10
         ])
     }

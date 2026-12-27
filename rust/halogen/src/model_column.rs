@@ -857,7 +857,7 @@ impl TextMap for Option<Json<Vec<(String, String)>>> {
 }
 
 /// A column type that keeps a `KeyValue`'s pairs in the order that the user gives them, a JSON list of
-/// `(key, value)` pairs, whose rows `KeyValue::reorderable_with_buttons` moves with buttons too.
+/// `(key, value)` pairs, whose rows `KeyValue::without_reordering_buttons` leaves to their handles.
 #[diagnostic::on_unimplemented(
     message = "the pairs of a column of type `{Self}` keep no order",
     label = "this column isn't a list of pairs of text",

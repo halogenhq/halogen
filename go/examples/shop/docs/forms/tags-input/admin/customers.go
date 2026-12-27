@@ -171,10 +171,10 @@ func OrderedTagsForm(c *models.Customer) *form.Form {
 
 //#region forms/tags-input/10
 
-// MovableTagsForm adds buttons that move a tag.
-func MovableTagsForm(c *models.Customer) *form.Form {
+// DraggedTagsForm moves a tag by its handle alone.
+func DraggedTagsForm(c *models.Customer) *form.Form {
 	return form.New(
-		form.NewTagsInput(&c.Tags).ReorderableWithButtons(),
+		form.NewTagsInput(&c.Tags).Reorderable().WithoutReorderingButtons(),
 	)
 }
 

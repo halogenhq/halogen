@@ -45,8 +45,9 @@ type Repeater struct {
 	MinItems *int `json:"minItems,omitzero"`
 	// WithoutReordering keeps the list in its original order.
 	WithoutReordering *bool `json:"withoutReordering,omitzero"`
-	// ReorderableWithButtons is whether each item also has buttons that move it up and down.
-	ReorderableWithButtons *bool `json:"reorderableWithButtons,omitzero"`
+	// WithoutReorderingButtons is whether the handle alone moves an item, without the buttons that move
+	// it up and down.
+	WithoutReorderingButtons *bool `json:"withoutReorderingButtons,omitzero"`
 	// RequiresDeleteConfirmation is whether deleting an item asks the user to confirm first.
 	RequiresDeleteConfirmation *bool `json:"requiresDeleteConfirmation,omitzero"`
 	// Simple is whether each item shows its one field alone, without a card or a heading.
@@ -108,8 +109,9 @@ type Builder struct {
 	MinItems *int `json:"minItems,omitzero"`
 	// WithoutReordering keeps the list in its original order.
 	WithoutReordering *bool `json:"withoutReordering,omitzero"`
-	// ReorderableWithButtons is whether each block also has buttons that move it up and down.
-	ReorderableWithButtons *bool `json:"reorderableWithButtons,omitzero"`
+	// WithoutReorderingButtons is whether the handle alone moves a block, without the buttons that move
+	// it up and down.
+	WithoutReorderingButtons *bool `json:"withoutReorderingButtons,omitzero"`
 	// RequiresDeleteConfirmation is whether deleting a block asks the user to confirm first.
 	RequiresDeleteConfirmation *bool `json:"requiresDeleteConfirmation,omitzero"`
 	// Searchable is whether the picker filters the types of block by label as the user types.

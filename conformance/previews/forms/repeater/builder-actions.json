@@ -78,7 +78,6 @@
                     }
                 ],
                 "cloneable": true,
-                "reorderableWithButtons": true,
                 "requiresDeleteConfirmation": true
             }
         ]

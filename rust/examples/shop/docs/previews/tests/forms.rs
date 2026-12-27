@@ -112,7 +112,7 @@ fn scenes() -> Vec<(&'static str, Scene)> {
         ),
         (
             "forms/repeater/27",
-            form_scene(forms_rich_fields::repeater::options::reorderable_buttons(
+            form_scene(forms_rich_fields::repeater::options::without_reordering_buttons(
                 Form::new(),
             )),
         ),
@@ -614,7 +614,7 @@ fn scenes() -> Vec<(&'static str, Scene)> {
         ),
         (
             "forms/tags-input/10",
-            form_scene(forms_rich_fields::tags_input::reorderable_buttons::form(
+            form_scene(forms_rich_fields::tags_input::without_reordering_buttons::form(
                 Form::new(),
             )),
         ),
@@ -683,9 +683,15 @@ fn scenes() -> Vec<(&'static str, Scene)> {
             )),
         ),
         (
+            "forms/file-upload/reorderable",
+            form_scene(forms_rich_fields::file_upload::reorderable::form(
+                Form::new(),
+            )),
+        ),
+        (
             "forms/file-upload/5",
             form_scene(
-                forms_rich_fields::file_upload::reorderable_with_buttons::form(
+                forms_rich_fields::file_upload::without_reordering_buttons::form(
                     Form::new(),
                 ),
             ),

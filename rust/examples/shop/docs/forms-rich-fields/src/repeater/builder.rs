@@ -189,7 +189,6 @@ pub mod options {
                 .block(PageBlock::text, text_fields)
                 .block(PageBlock::product, product_fields)
                 .cloneable()
-                .reorderable_with_buttons()
                 .requires_delete_confirmation(),
             //#endregion forms/repeater/builder-actions
         ])

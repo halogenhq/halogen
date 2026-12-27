@@ -35,7 +35,7 @@ return [
     ]),
     'forms/tags-input/key-value-support-hours' => Form::make([
         // #region forms/tags-input/key-value-support-hours
-        KeyValue::make($setting->support_hours)->keyLabel('Days')->valueLabel('Hours')->reorderableWithButtons(),
+        KeyValue::make($setting->support_hours)->keyLabel('Days')->valueLabel('Hours')->reorderable(),
         // #endregion forms/tags-input/key-value-support-hours
     ]),
 ];
