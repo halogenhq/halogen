@@ -61,6 +61,8 @@ type Options = {
     columnPinning: { start: string[]; end: string[] };
     // The rows set their selection, expansion and actions aside while they move.
     reordering: boolean;
+    // The rows of a tree that no closed branch holds.
+    open: ReadonlySet<string> | undefined;
     // The actions' column stays out while no row of the page has anything to put in it.
     showsActions: boolean;
     sortBy: (sort: string | undefined) => void;
@@ -82,6 +84,7 @@ export function useListTable({
     setLayout,
     columnPinning,
     reordering,
+    open,
     showsActions,
     sortBy,
 }: Options) {
@@ -160,7 +163,8 @@ export function useListTable({
         columns,
         data: records.data,
         getRowId: key,
-        manualSorting: !client,
+        // A tree comes in its own order.
+        manualSorting: !client || !!open,
         // A shift-click on a header adds its column to the sort, as the next level.
         enableMultiSort: true,
         maxMultiSortColCount: MAX_SORT_LEVELS,
@@ -206,14 +210,13 @@ export function useListTable({
         [client, records, rows],
     );
     const [toggled, setToggled] = useState<Record<string, boolean>>({});
-    const runs = useMemo(
-        () =>
-            groupRows(
-                settled ? rows : rows.slice(0, EAGER_ROWS),
-                query.group ? (infinite ? joinGroups(groups) : groups) : null,
-            ),
-        [settled, rows, query.group, infinite, groups],
-    );
+    const runs = useMemo(() => {
+        const drawn = open ? rows.filter((row) => open.has(row.id)) : rows;
+        return groupRows(
+            settled ? drawn : drawn.slice(0, EAGER_ROWS),
+            query.group ? (infinite ? joinGroups(groups) : groups) : null,
+        );
+    }, [settled, rows, open, query.group, infinite, groups]);
     const groupSpec = (resource.table.groups ?? []).find((group) => group.name === query.group?.name);
     const startsCollapsed = !!groupSpec?.collapsed;
     const isCollapsed = useCallback(

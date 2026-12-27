@@ -92,6 +92,7 @@ impl TableSpec {
                 board: self.board_schema(),
                 calendar: self.calendar_schema(),
                 reorderable: self.is_reorderable() && !self.is_read_only(),
+                tree: self.tree_schema(),
                 empty_state_actions: self.empty_state.actions.iter().map(|&name| name.to_owned()).collect(),
                 empty_state_component: self.empty_state.component.clone(),
                 record_click: self.record_click,
@@ -117,7 +118,8 @@ impl TableSpec {
     /// that it can't have, as a page larger than a selection, two tabs of one name, a filter or a
     /// named sort without its `order_with`, a count limit on a table that doesn't count, a search
     /// mode that the table's `search_with` or paging leaves unused, a polling toggle on a table that
-    /// doesn't poll, an order kept across pages or groups, a filter's form that its check refuses,
+    /// doesn't poll, an order kept across pages or groups, a tree beside pages, tabs, groups, cards or an
+    /// expansion, a filter's form that its check refuses,
     /// and an entry of the row expansion that can't show there.
     pub fn list_problems(&self, owner: &str) -> Vec<String> {
         let mut problems = self.pagination_problems(owner);
@@ -137,6 +139,7 @@ impl TableSpec {
         problems.extend(self.count_problems(owner));
         problems.extend(self.search_problems(owner));
         problems.extend(self.reorder_problems(owner));
+        problems.extend(self.tree_problems(owner));
         problems.extend(self.board_problems(owner));
         problems.extend(self.calendar_problems(owner));
         for column in self.columns.iter().map(|column| column.column()) {

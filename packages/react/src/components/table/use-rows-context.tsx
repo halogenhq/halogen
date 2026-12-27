@@ -32,6 +32,7 @@ import {
     type RowState,
 } from '@/components/table/data-table-cells';
 import type { EmbeddedTable } from '@/components/table/data-table-props';
+import type { RecordNesting } from '@/components/table/use-record-tree';
 import type { useRowExpansion } from '@/components/table/use-row-expansion';
 import { useRowKeyBindings } from '@/hooks/use-key-bindings';
 import { useTranslator } from '@/lib/i18n';
@@ -71,6 +72,9 @@ type Options = {
     rules: RowRules;
     expansion: ReturnType<typeof useRowExpansion>;
     hasRowHooks: boolean;
+    nesting: RecordNesting | undefined;
+    // The column that the tree's levels show in.
+    treeColumn: string | undefined;
     // The rows move by their handles, and set what a click on them does aside.
     reordering: boolean;
     // Previews the record whose route key is given in the View modal.
@@ -101,6 +105,8 @@ export function useRowsContext({
     rules,
     expansion,
     hasRowHooks,
+    nesting,
+    treeColumn,
     reordering,
     onPreview,
 }: Options): { rows: RowsContextValue; stateOf: RowStateOf } {
@@ -133,6 +139,7 @@ export function useRowsContext({
             clicks: !reordering && rules.clicks(record, canSelect),
             opens: reordering ? null : rules.rowAction(record),
             expanded: !!expansion.expanded[row.id],
+            tree: nesting?.place(row.id) ?? null,
         };
     };
 
@@ -196,6 +203,7 @@ export function useRowsContext({
     });
 
     const { recordClick } = rules;
+    const toggleBranch = nesting?.toggle;
     const rows = useMemo((): RowsContextValue => {
         const readsSelection = tableActions.some((action) => action.selectedRecordsField);
         const withSelected = (shown: (selected?: SelectedRecords) => ReactNode) =>
@@ -213,6 +221,7 @@ export function useRowsContext({
             choosesOne,
             linkColumns,
             title,
+            tree: toggleBranch ? { column: treeColumn, toggle: toggleBranch, focusable: reordering } : null,
             withoutLinks,
             panelPath,
             focusableLinks: cards,
@@ -286,6 +295,9 @@ export function useRowsContext({
         listBase,
         linkColumns,
         title,
+        toggleBranch,
+        treeColumn,
+        reordering,
         withoutLinks,
         choosesOne,
         panelPath,

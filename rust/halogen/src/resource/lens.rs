@@ -219,6 +219,12 @@ pub fn build_lenses<M: 'static, U: 'static>(
                  resource's own `table()`, and remove the lens's `reorderable`"
             ));
         }
+        if spec.table.has_tree() {
+            problems.push(format!(
+                "{owner} can't show a tree, which needs every record of the resource: show it in the resource's own \
+                 `table()`, and remove the lens's `tree(..)`"
+            ));
+        }
         if spec.label().trim().is_empty() {
             problems.push(format!("{owner} has an empty label: give it one"));
         }

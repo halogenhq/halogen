@@ -26,7 +26,7 @@ type TreeSelect struct {
 	ignoreRecord bool
 	narrowed     bind.Narrowed
 	source       func(probe *bind.Probe, column bind.Field) (selectSource, error)
-	node         func() (func(ctx context.Context, key any) (any, bool, error), error)
+	tree         func() (*bind.Tree, error)
 }
 
 // NewTreeSelect returns a choice of a record of the model that relation, a
@@ -88,9 +88,7 @@ func NewTreeSelect[V, R, T, P any](field *V, relation **R, title *T, parent *P) 
 			holds:        records.Holds,
 		}, nil
 	}
-	t.node = func() (func(ctx context.Context, key any) (any, bool, error), error) {
-		return bind.TreeNode(rows.ModelOf[R](), parentColumn)
-	}
+	t.tree = func() (*bind.Tree, error) { return bind.NewTree(rows.ModelOf[R](), parentColumn) }
 
 	return t
 }
@@ -141,9 +139,9 @@ func (t *TreeSelect) bind(probe *bind.Probe) (schema.Component, []bind.Input, er
 	if err != nil {
 		problems = append(problems, err)
 	}
-	var node func(ctx context.Context, key any) (any, bool, error)
+	var tree *bind.Tree
 	if t.ignoreRecord {
-		if node, err = t.node(); err != nil {
+		if tree, err = t.tree(); err != nil {
 			problems = append(problems, err)
 		}
 	}
@@ -155,8 +153,8 @@ func (t *TreeSelect) bind(probe *bind.Probe) (schema.Component, []bind.Input, er
 	if err := errors.Join(problems...); err != nil {
 		return schema.Component{}, nil, err
 	}
-	tree := &schema.TreeSelect{FieldBase: resolved.base, Relationship: *source.relationship}
-	setFlags(map[**bool]bool{&tree.Expanded: t.expanded, &tree.Nullable: isNullable(column.Type)})
+	builtin := &schema.TreeSelect{FieldBase: resolved.base, Relationship: *source.relationship}
+	setFlags(map[**bool]bool{&builtin.Expanded: t.expanded, &builtin.Nullable: isNullable(column.Type)})
 	input := resolved.input
 	withoutEmptyChoice(&input, column.Type, nil)
 	input.Related = source.related
@@ -164,9 +162,9 @@ func (t *TreeSelect) bind(probe *bind.Probe) (schema.Component, []bind.Input, er
 	input.Options = source.options
 	input.OptionLabels = source.labels
 	input.Holds = source.holds
-	input.TreeNode = node
+	input.Tree = tree
 	input.NarrowsFor = t.narrowed.User()
-	component, err := schema.ComponentOf(schema.BuiltinComponent{TreeSelect: tree})
+	component, err := schema.ComponentOf(schema.BuiltinComponent{TreeSelect: builtin})
 
 	return component, []bind.Input{input}, err
 }

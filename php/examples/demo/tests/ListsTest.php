@@ -46,15 +46,16 @@ it('lets a board member read the posts and write nothing from their list', funct
     $posts->updateColumn((new Columns(Post::class))->comments_enabled, false, Post::query()->firstOrFail())->assertForbidden();
 });
 
-it('puts the sections in the order that the editor gives them', function () {
+it('puts a section where the editor drops it', function () {
     /** @var TestCase $this */
     actAs(Role::Editor);
-    $slugs = Category::query()->where('publication_id', 1)->orderBy('position')->pluck('slug')->all();
-    $reversed = array_map(strval(...), array_values(array_reverse(array_filter($slugs, is_string(...)))));
+    $sections = fn (?string $under): array => Category::query()->where('publication_id', 1)->where('parent_id', $under === null ? null : Category::query()->where('slug', $under)->value('id'))->orderBy('position')->pluck('slug')->all();
+    $categories = forge($this)->resource(CategoryResource::class);
 
-    forge($this)->resource(CategoryResource::class)->reorder($reversed)->assertSaved();
-
-    expect(Category::query()->where('publication_id', 1)->orderBy('position')->pluck('slug')->all())->toBe($reversed);
+    $categories->move('opinion', before: 'news')->assertSaved();
+    expect($sections(null))->toBe(['opinion', 'news', 'tutorials']);
+    $categories->move('releases', under: 'tutorials')->assertSaved();
+    expect($sections('tutorials'))->toBe(['databases', 'web', 'releases'])->and($sections('news'))->toBe(['industry']);
 });
 
 it('opens the comments of a moderator on their own view', function () {

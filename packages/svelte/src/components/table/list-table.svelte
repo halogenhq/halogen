@@ -75,6 +75,7 @@
     import { SELECTION_PLACE, type SelectionPlace } from '@/components/table/selection-place';
     import SelectionStrip from '@/components/table/selection-strip.svelte';
     import { useListTable } from '@/components/table/use-list-table.svelte';
+    import { useRecordTree } from '@/components/table/use-record-tree.svelte';
     import { useRowExpansion } from '@/components/table/use-row-expansion.svelte';
     import { useRowsContext } from '@/components/table/use-rows-context.svelte';
     import { useTableLayout } from '@/components/table/use-table-layout.svelte';
@@ -109,6 +110,7 @@
         url = '',
         queryProps = [],
         boardColumns,
+        recordParents,
         savedViews,
         filterForms,
         filterIndicators,
@@ -229,7 +231,20 @@
     const reorderable = $derived(!!schema.reorderable && !embedded && !cards && !calendar);
     let reorderingOn = $state(false);
     const inTableOrder = $derived(listsTableOrder(query, schema));
-    const canReorder = $derived(reorderable && inTableOrder);
+    const tree = useRecordTree({
+        get records() {
+            return records;
+        },
+        get parents() {
+            return !embedded && !board && !calendar && inTableOrder ? (recordParents ?? null) : null;
+        },
+        key: (record) => rules.key(record),
+        get keyName() {
+            return resource.current.recordRouteKeyName;
+        },
+    });
+    const isInOrder = $derived(inTableOrder && (!schema.tree || !!tree.nesting));
+    const canReorder = $derived(reorderable && isInOrder);
     const reordering = $derived(canReorder && reorderingOn);
     $effect.pre(() => {
         if (!canReorder) reorderingOn = false;
@@ -262,7 +277,7 @@
     const listTable = useListTable(
         {
             get records() {
-                return records;
+                return tree.ordered;
             },
             get query() {
                 return query;
@@ -295,6 +310,9 @@
             },
             get reordering() {
                 return reordering;
+            },
+            get open() {
+                return tree.nesting?.open;
             },
             get showsActions() {
                 return showsActions;
@@ -380,6 +398,13 @@
             },
             get hasRowHooks() {
                 return hasRowHooks;
+            },
+            get nesting() {
+                return tree.nesting;
+            },
+            get treeColumn() {
+                const { recordTitle: titled, title, shown } = tableLayout.columns;
+                return titled ?? title ?? shown[0]?.name;
             },
             get reordering() {
                 return reordering;
@@ -523,7 +548,7 @@
         linkColumn: tableLayout.columns.links[0],
         isBrief: embedded?.isNarrow,
         groupLevel: embedded || schema.heading ? levelUnder(embedded?.headingLevel ?? 'h2') : ('h2' as const),
-        reordering: reordering ? { base } : undefined,
+        reordering: reordering ? { base, rules, versions: recordVersions } : undefined,
         records: { runs: listTable.runs, loading, stateOf, groupProps, isCollapsed },
         grid: {
             table,
@@ -533,6 +558,7 @@
             pinning,
             levels: (pending.current.sort ?? query.sort).length,
             rowIndexes: listTable.rowIndexes,
+            nesting: tree.nesting,
         },
         emptyState: {
             narrowed,
@@ -638,7 +664,9 @@
                 {runner}
                 {toolbarStates}
                 {bulkActions}
-                reorder={reorderable && !isBare ? { reordering, inTableOrder } : undefined}
+                reorder={reorderable && !isBare
+                    ? { reordering, inTableOrder: isInOrder, nested: !!tree.nesting }
+                    : undefined}
                 filters={hasFilters ? filters : undefined}
                 {beside}
                 shownColumns={isBare ? [] : tableLayout.columns.shown}

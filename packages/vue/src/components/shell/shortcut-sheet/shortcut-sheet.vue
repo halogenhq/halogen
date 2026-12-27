@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { CARD_KEYS, ROW_KEYS } from '@halogenhq/core/rows';
+import { CARD_KEYS, ROW_KEYS, TREE_KEYS } from '@halogenhq/core/rows';
 import { shortcuts } from '@ui-sdk/vue/shortcuts';
 import { computed, shallowRef, useId, watch } from 'vue';
 import { ResponsiveDialog, ResponsiveDialogContent } from '@/components/patterns/responsive-dialog';
@@ -26,6 +26,7 @@ const bindings = useRegisteredKeyBindings();
 const [singleKeys, setSingleKeys] = useSingleKeyShortcuts();
 const switchId = useId();
 const hasRows = useHasNavigation('rows');
+const hasBranches = useHasNavigation('branches');
 const hasCards = useHasNavigation('cards');
 
 // The bindings that UI SDK would run at this moment, with the keys that the single-key setting leaves them.
@@ -60,13 +61,18 @@ const panel = computed<Listed[]>(() => {
     return [...own, { id: 'halogen:sidebar', label: t('layout.sidebar.toggle'), keys: SIDEBAR_KEYS }];
 });
 
-const rowKeys = computed<Listed[]>(() =>
-    (['previous', 'next', 'open', 'select'] as const).map((id) => ({
+const rowKeys = computed<Listed[]>(() => {
+    const row = (id: 'previous' | 'next' | 'open' | 'select') => ({
         id,
         label: t(`shortcuts.row.${id}`),
         keys: ROW_KEYS[id],
-    })),
-);
+    });
+    const branches = [
+        { id: 'expand', label: t('shortcuts.row.expand'), keys: TREE_KEYS.open },
+        { id: 'collapse', label: t('shortcuts.row.collapse'), keys: TREE_KEYS.close },
+    ];
+    return [row('previous'), row('next'), row('open'), row('select'), ...(hasBranches.value ? branches : [])];
+});
 const cardKeys = computed<Listed[]>(() =>
     (['previous', 'next', 'left', 'right', 'open', 'select'] as const).map((id) => ({
         id,

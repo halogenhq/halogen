@@ -115,6 +115,8 @@ $classes = [
     Tables\Reordering\CategoryResource::class,
     Tables\Reordering\HookedCategoryResource::class,
     Tables\Tabs\OrderResource::class,
+    Tables\Tree\CategoryResource::class,
+    Tables\Tree\MenuCategoryResource::class,
     PhotoResource::class,
 ];
 

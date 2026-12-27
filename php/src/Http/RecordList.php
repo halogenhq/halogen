@@ -223,6 +223,28 @@ final class RecordList
         return $this->boardColumns;
     }
 
+    /**
+     * The parent of each record that has one, null for one that the list doesn't hold. Null for a list that isn't a tree as it
+     * is asked: one part of the records, or in another order than the table's own.
+     *
+     * @return Map<string|null>|null
+     */
+    public function parents(): ?Map
+    {
+        $tree = $this->table->tree;
+        $page = $this->read();
+        if ($tree === null || ! $this->asked->isUntouched($this->table) || ! $page instanceof Paginator || $page->currentPage() > 1 || $page->hasMorePages()) {
+            return null;
+        }
+        $keys = [];
+        foreach ($page->items() as $record) {
+            $keys[(string) RecordKey::of($record->getAttribute($tree->key))] = (string) RecordKey::of($record->getRouteKey());
+        }
+        $under = $this->each(fn (Model $record): mixed => $record->getAttribute($tree->parent))->entries;
+
+        return new Map(array_map(fn (mixed $parent): ?string => $keys[(string) RecordKey::of($parent)] ?? null, array_filter($under, fn (mixed $parent): bool => $parent !== null)));
+    }
+
     public function query(): TableQuery
     {
         return $this->asked->toSchema();
@@ -421,7 +443,7 @@ final class RecordList
     }
 
     /**
-     * What each record's version is, where its cells write or it allows a bulk action that refuses one that changed since.
+     * What each record's version is, where its cells or its place in a tree write or it allows a bulk action that refuses one that changed since.
      *
      * @return Map<int|string>|null
      */
@@ -432,7 +454,7 @@ final class RecordList
         }
 
         $versions = fn (): Map => $this->each(fn (Model $record): int|string => RecordVersion::current($this->resource, $record));
-        if (! $this->table->declared->isReadOnly && ! ($this->resource instanceof ManagedResource && $this->resource->isReadOnly) && ($this->table->carried() !== [] || array_any($this->table->columns, fn (Column $column): bool => $column instanceof EditableColumn))) {
+        if (! $this->table->declared->isReadOnly && ! ($this->resource instanceof ManagedResource && $this->resource->isReadOnly) && ($this->table->carried() !== [] || $this->table->tree !== null && $this->table->isReorderable || array_any($this->table->columns, fn (Column $column): bool => $column instanceof EditableColumn))) {
             return $versions();
         }
         $versioned = array_map(fn (BoundAction $action): string => $action->name, array_filter($this->toolbarActions->all(), fn (BoundAction $action): bool => $action->isVersioned()));
