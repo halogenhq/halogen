@@ -16,8 +16,10 @@
     } from '@halogenhq/core';
     import CircleCheckIcon from '@lucide/svelte/icons/circle-check';
     import InfoIcon from '@lucide/svelte/icons/info';
+    import LoaderCircleIcon from '@lucide/svelte/icons/loader-circle';
     import OctagonXIcon from '@lucide/svelte/icons/octagon-x';
     import TriangleAlertIcon from '@lucide/svelte/icons/triangle-alert';
+    import { FollowedRun } from '@/components/queued-runs';
     import {
         Toast,
         ToastAction,
@@ -65,7 +67,7 @@
     pendingAnnouncement={t('controls.pending')}
 >
     {#snippet children(toast)}
-        {@const { status, color, icon, iconColor, actions } = toast.data as ToastData}
+        {@const { status, color, icon, iconColor, actions, run } = toast.data as ToastData}
         {@const StatusIcon = statuses[status]}
         <Toast
             data-halogen-toast={status}
@@ -77,15 +79,22 @@
                     data-slot="toast-icon"
                     class={cn(
                         'mt-0.5 shrink-0 [&_svg]:size-4',
-                        colorClass(iconColor ?? status, iconColor ? 'text' : 'solidText'),
+                        run
+                            ? 'text-muted-foreground'
+                            : colorClass(iconColor ?? status, iconColor ? 'text' : 'solidText'),
                     )}
                 >
-                    {#if icon}<icon.Component {...icon.props} />{:else}<StatusIcon aria-hidden="true" />{/if}
+                    {#if run}<LoaderCircleIcon aria-hidden="true" class="animate-spin" />
+                    {:else if icon}<icon.Component {...icon.props} />{:else}<StatusIcon aria-hidden="true" />{/if}
                 </span>
                 <div class="flex min-w-0 flex-1 flex-col gap-1">
                     <ToastTitle class="font-semibold" />
-                    <!-- The muted gray loses 4.5:1 against a tinted background. -->
-                    <ToastDescription class={cn(color && 'text-foreground/80')} />
+                    {#if run}
+                        <FollowedRun id={run} {t} />
+                    {:else}
+                        <!-- The muted gray loses 4.5:1 against a tinted background. -->
+                        <ToastDescription class={cn(color && 'text-foreground/80')} />
+                    {/if}
                     <!-- A space between the two would keep `empty:` from matching. -->
                     <div class="mt-1 flex flex-wrap items-center gap-x-4 gap-y-1 empty:hidden">
                         {#if actions}<actions.Component {...actions.props} />{/if}<ToastAction />

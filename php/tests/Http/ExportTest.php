@@ -195,9 +195,8 @@ it('writes a workbook from the queue, and tells its user', function () {
     [$publication, $editor] = depot();
     order($publication, 'F-1', ['total' => 1250, 'email' => '=1+1@example.com', 'weight' => '3.5', 'note' => str_repeat('a', 255)]);
     export(['format' => 'xlsx', 'columns' => ['reference', 'email', 'total', 'weight', 'formula']])->assertRedirect('http://localhost/depot/forge/orders');
-    expect(toasted()['title'] ?? null)->toBe('Export started');
-
     $message = told($editor);
+    expect(runsOf()[0])->toMatchArray(['label' => 'Export Orders', 'records' => 0, 'isCancelled' => false, 'notification' => $message]);
     $url = fileOf($editor);
     expect($message)->toMatchArray(['title' => 'Export ready', 'body' => '1 row exported', 'status' => 'success'])->and($url)->toMatch('~^/depot/forge/orders/exports/[0-9A-Za-z]{26}\.xlsx$~');
     $answer = get($url)->assertOk()->assertHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')->assertDownload('orders.xlsx');

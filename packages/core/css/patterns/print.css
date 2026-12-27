@@ -14,7 +14,6 @@
     [data-slot='page-actions'],
     [data-page-actions-bar],
     [data-sticky-action-bar],
-    [data-action-progress],
     [data-slot='list-card-band'],
     [data-slot='pagination'],
     [data-halogen-table] [data-slot='select-trigger'],

@@ -541,7 +541,7 @@
     "actions.queued.cancelling": "Cancelling",
     "actions.queued.records.one": ":label on :count record",
     "actions.queued.records.other": ":label on :count records",
-    "actions.queued.progress": ":progress% done",
+    "actions.queued.progress": ":progress%",
     "actions.queued.cancel": "Cancel :label",
     "values.true": "Yes",
     "values.false": "No",

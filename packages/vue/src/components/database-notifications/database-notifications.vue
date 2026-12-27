@@ -4,6 +4,7 @@ import { BellOffIcon, EllipsisIcon } from '@lucide/vue';
 import { Button } from '@/components/patterns/button';
 import EmptyState from '@/components/patterns/empty-state.vue';
 import { SharedTips } from '@/components/patterns/tip';
+import { RunningList } from '@/components/queued-runs';
 import {
     DropdownMenu,
     DropdownMenuContent,
@@ -60,6 +61,7 @@ const writing = useIsWriting();
         </template>
     </SheetHeader>
     <div class="min-h-0 flex-1 overflow-y-auto">
+        <RunningList />
         <LoadingRows v-if="notifications === undefined" :rows="3" />
         <EmptyState
             v-else-if="notifications.length === 0"

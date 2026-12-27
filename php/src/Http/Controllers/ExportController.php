@@ -73,7 +73,7 @@ final readonly class ExportController
         $this->resource = $resources->get($resource);
     }
 
-    public function store(Request $request, TransferThrottle $throttle, TransferOptions $options, PanelValidator $validator, ActionAnswer $answer): Response
+    public function store(Request $request, TransferThrottle $throttle, TransferOptions $options, PanelValidator $validator, ExportQueue $queue, ActionAnswer $answer): Response
     {
         Failure::keepsStatus($request);
         $exporter = $this->exporter();
@@ -99,10 +99,10 @@ final readonly class ExportController
         }
         $store = $this->cache->getStore();
         if (! $store instanceof LockProvider || $store->lock('halogen-export:'.hash('sha256', serialize([$origin, $asked])), self::START_SECONDS)->get()) {
-            ExportQueue::start(new ExportRun((string) Str::ulid(), $origin, $this->slug(), $asked, $sheet->names(), $format->id(), $format->extension(), $exporter->timeout, $exporter->fileDisk));
+            $queue->start(new ExportRun((string) Str::ulid(), $origin, $this->slug(), $asked, $sheet->names(), $format->id(), $format->extension(), $exporter->timeout, $exporter->fileDisk), $this->resource->navigationLabel());
         }
 
-        return $this->back($answer, Notification::make(Catalog::current()->message('exports.queued.title'))->body(Catalog::current()->message('exports.queued.body')));
+        return $answer->back($this->resource);
     }
 
     /** The file that `store()` left for the browser, which visits its link once. */
