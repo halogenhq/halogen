@@ -18,7 +18,7 @@ func TestTheQueuedJobsKeepTheirNamesAndTheMembersOfTheirPayloads(t *testing.T) {
 	}{
 		{queuedRunChunk[storyUser]{}, "halogen.actions.queued:halogen.storyUser", "chunk run user"},
 		{queuedRunFinished[storyUser]{}, "halogen.actions.queued.finished:halogen.storyUser", "run user"},
-		{queuedRunFinish[storyUser]{Cancelled: true}, "halogen.actions.queued.finish:halogen.storyUser", "batch cancelled run user"},
+		{queuedRunFinish[storyUser]{Cancelled: true}, "halogen.actions.queued.finish:halogen.storyUser", "cancelled run user"},
 		{exportPlan[storyUser]{}, "halogen.exports.plan:halogen.storyUser", "export user"},
 		{exportRange[storyUser]{}, "halogen.exports.range:halogen.storyUser", "export range user"},
 		{exportDone[storyUser]{}, "halogen.exports.done:halogen.storyUser", "export user"},

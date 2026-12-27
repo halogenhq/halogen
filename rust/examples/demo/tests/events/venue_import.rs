@@ -220,7 +220,9 @@ async fn a_venues_season_that_stopped_goes_on_into_its_venue(app: Application) -
             .follow_redirects()
             .await
             .assert_halogen()
-            .assert_notified(Status::Info, "Import resumed");
+            .assert_not_notified()
+            .missing("queuedRuns.0.notification")
+            .missing("queuedRuns.1");
     };
     try_again(&organiser).await;
 
@@ -231,7 +233,8 @@ async fn a_venues_season_that_stopped_goes_on_into_its_venue(app: Application) -
         .acting_as_past_challenge(&organiser)
         .await
         .assert_halogen()
-        .equals("queuedRuns.0.retryUrl", retry.as_str());
+        .equals("queuedRuns.0.notification.title", "Import stopped")
+        .equals("queuedRuns.0.notification.actions.0.runUrl", retry.as_str());
     try_again(&organiser).await;
     run.advance().await.assert_completed();
 

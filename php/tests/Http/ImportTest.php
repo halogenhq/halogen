@@ -81,7 +81,7 @@ it('creates and updates records through the form, and tells of the rows that fai
     ]);
 
     import($csv, ['options' => '{"gifts":true}'])->assertRedirect('http://localhost/depot/forge/orders');
-    expect(toasted())->toMatchArray(['title' => 'Import started', 'status' => 'info']);
+    expect(runsOf()[0]['notification'] ?? null)->toBe(told($editor));
 
     expect($kept->refresh()->only('reference', 'email', 'total', 'packer_id', 'tags', 'note', 'is_gift', 'cost'))
         ->toBe(['reference' => 'F-1', 'email' => 'new@example.com', 'total' => 1200, 'packer_id' => $editor->id, 'tags' => ['a', 'b'], 'note' => 'Fragile', 'is_gift' => false, 'cost' => 5]);
@@ -239,32 +239,33 @@ it('goes on after the rows that it wrote', function () {
     OrderResource::$fails = 'c@example.com';
     import("Reference,Email\nF-1,a@example.com\nF-2,b@example.com\nF-3,c@example.com\nF-4,d@example.com\nF-5,e@example.com");
     [$run] = runsOf();
-    expect($run)->toMatchArray(['label' => 'Import Orders', 'records' => 5, 'progress' => 0, 'isFinished' => false, 'isCancelled' => false])->and($run)->not->toHaveKey('retryUrl');
+    expect($run)->toMatchArray(['label' => 'Import Orders', 'records' => 5, 'progress' => 0, 'isCancelled' => false])->and($run)->not->toHaveKey('notification');
     workOnce();
     expect(runsOf()[0]['progress'])->toBe(40);
-    foreach (range(1, 4) as $try) {
-        work();
+    while (! isset(runsOf()[0]['notification'])) {
         Date::setTestNow(now()->addMinutes(5));
+        work();
     }
     $id = textOf($run['id']);
     [$stopped] = runsOf();
-    expect($stopped)->toMatchArray(['isCancelled' => true, 'isFinished' => false, 'retryUrl' => "/depot/forge/orders/imports/retry/{$id}"])
-        ->and(data_get(told($editor), 'actions.0.runUrl'))->toBe($stopped['retryUrl'])->and(Order::query()->count())->toBe(3);
+    $retryUrl = "/depot/forge/orders/imports/retry/{$id}";
+    expect($stopped)->toMatchArray(['isCancelled' => false, 'notification' => told($editor)])->and($stopped)->not->toHaveKey('cancelUrl')
+        ->and(data_get($stopped, 'notification.actions.0.runUrl'))->toBe($retryUrl)->and(Order::query()->count())->toBe(3);
 
     Order::query()->update(['note' => 'once']);
     OrderResource::$fails = null;
-    resume(textOf($stopped['retryUrl']))->assertRedirect('http://localhost/depot/forge/orders');
-    expect(toasted())->toMatchArray(['title' => 'Import resumed', 'status' => 'info']);
+    resume($retryUrl)->assertRedirect('http://localhost/depot/forge/orders');
+    expect(runsOf()[0])->toMatchArray(['id' => $id, 'progress' => 60])->and(runsOf()[0])->not->toHaveKey('notification');
     // A second click while it goes on starts nothing.
-    resume(textOf($stopped['retryUrl']));
-    expect(toasted()['title'])->toBe('Import resumed')->and(DB::table('job_batches')->count())->toBe(2)->and(runsOf())->toHaveCount(1);
+    resume($retryUrl);
+    expect(DB::table('job_batches')->count())->toBe(2)->and(runsOf())->toHaveCount(1);
     $editor->notifications()->delete();
     work();
     expect(Order::query()->orderBy('reference')->pluck('note', 'reference')->all())->toBe(['F-1' => 'once', 'F-2' => 'once', 'F-3' => null, 'F-4' => null, 'F-5' => 'once'])
         ->and(told($editor))->toMatchArray(['title' => 'Import finished', 'body' => '5 rows imported.'])->and(Storage::disk('local')->allFiles())->toBe([]);
     assertDatabaseCount('halogen_import_rows', 0);
 
-    resume(textOf($stopped['retryUrl']));
+    resume($retryUrl);
     expect(toasted())->toMatchArray(['title' => "This import can't be resumed", 'status' => 'warning'])->and(Order::query()->count())->toBe(5)->and($publication->exists)->toBeTrue();
 });
 
@@ -313,8 +314,9 @@ it('takes one import of a user into a list at a time, and drops one that its use
 
     workOnce();
     send(textOf(runsOf()[0]['cancelUrl']), [], 'delete');
-    expect(runsOf()[0])->toMatchArray(['isCancelled' => true])->and(runsOf())->toBe([]);
+    expect(runsOf()[0])->toMatchArray(['isCancelled' => true])->and(runsOf()[0])->not->toHaveKey('notification');
     work();
+    expect(runsOf()[0]['notification'] ?? null)->toMatchArray(['title' => 'Import cancelled', 'status' => 'warning']);
     expect(Order::query()->orderBy('reference')->pluck('reference')->all())->toBe(['F-1', 'F-2', 'F-9'])
         ->and($editor->notifications()->count())->toBe(0)->and(Storage::disk('local')->allFiles())->toBe([]);
     Event::assertDispatched(fn (ImportEnded $event): bool => $event->end === ImportEnd::Cancelled && $event->actor === $editor->id);
@@ -374,8 +376,7 @@ it("resumes an import from the bell on another tenant's host", function () {
     $retry(Str::before($url, '?'))->assertNotFound();
     $retry(str_replace('=forge', '=nowhere', $url));
     expect(toasted()['status'])->toBe('danger');
-    $retry($url)->assertRedirect('http://mill.quay.test/quay/orders');
-    expect(toasted()['title'])->toBe('Import resumed');
+    $retry($url)->assertRedirect('http://mill.quay.test/quay/orders')->assertInertiaFlashMissing('toasts');
     work();
     expect(Order::query()->sole()->publication_id)->toBe($publication->id);
 

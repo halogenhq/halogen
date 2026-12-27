@@ -37,7 +37,7 @@ pub(crate) async fn store<P: PanelPage, I: PanelId>(
         let run =
             QueuedRun::page(&user, (page.slug(), &action, &pending.label), pending.input).options(pending.options);
         let queued = crate::action::queued::dispatch(&user, run).await;
-        let result = super::bulk_action_runs::queued_result(&panel, &pending.label, queued)?;
+        let result = super::bulk_action_runs::queued_result(queued)?;
         return result.back_to(page_url).respond(&*panel, None);
     }
     if !checks

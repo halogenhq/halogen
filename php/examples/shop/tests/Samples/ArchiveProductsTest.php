@@ -8,7 +8,6 @@ use App\Models\Product;
 use App\Models\User;
 use Docs\Queued\ArchiveSelected;
 use Docs\Queued\ProductResource;
-use Halogen\Schema\Status;
 use Illuminate\Support\Facades\Bus;
 use Illuminate\Support\Facades\Notification;
 use Tests\ServesPanel;
@@ -27,8 +26,7 @@ it('puts the archive on the queue', function () {
     actingAs(User::query()->where('role', Role::Admin)->firstOrFail());
 
     $this->panel()->resource(ProductResource::class)
-        ->callBulkAction(ArchiveSelected::class, [Product::query()->firstOrFail()])
-        ->assertNotified(Status::Info, 'Archive is running in the background');
+        ->callBulkAction(ArchiveSelected::class, [Product::query()->firstOrFail()]);
 
     $this->assertActionQueued(ProductResource::class, ArchiveSelected::class, jobs: 1);
 });

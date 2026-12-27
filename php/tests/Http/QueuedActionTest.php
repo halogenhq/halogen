@@ -28,6 +28,7 @@ use Halogen\Tests\MigratedTables;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Bus;
+use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Schema;
@@ -72,10 +73,10 @@ it('runs a selection in jobs of a hundred records, and says how far it is', func
     $keys = orders($publication, 250);
 
     packing($keys);
-    expect(toasted())->toBe(['status' => 'info', 'title' => 'Pack is running in the background', 'body' => 'You\'ll get a notification when it\'s done'])->and(sentOrders())->toBe(0);
+    expect(sentOrders())->toBe(0);
     [$run] = runsOf();
-    expect($run)->toMatchArray(['label' => 'Pack', 'records' => 250, 'progress' => 0, 'isFinished' => false, 'isCancelled' => false])
-        ->and($run)->not->toHaveKey('retryUrl')->and($run['cancelUrl'])->toBe('/depot/forge/queued-runs/'.textOf($run['id']));
+    expect($run)->toMatchArray(['label' => 'Pack', 'records' => 250, 'progress' => 0, 'isCancelled' => false])
+        ->and($run)->not->toHaveKey('notification')->and($run['cancelUrl'])->toBe('/depot/forge/queued-runs/'.textOf($run['id']));
 
     workOnce();
     expect(sentOrders())->toBe(100)->and(runsOf()[0]['progress'])->toBe(33);
@@ -84,8 +85,10 @@ it('runs a selection in jobs of a hundred records, and says how far it is', func
     work();
     expect(sentOrders())->toBe(250)->and(told($editor))->toMatchArray(['status' => 'warning', 'title' => 'Pack: done for 249, skipped 1'])
         ->and($ran)->toHaveCount(249)->and(array_unique($ran))->toBe([$run['id']])
-        // It shows as finished once.
-        ->and(runsOf()[0])->toMatchArray(['progress' => 100, 'isFinished' => true, 'isCancelled' => false])->and(runsOf())->toBe([]);
+        // Every page that the user has open reads how it went, for a minute.
+        ->and(runsOf()[0])->toMatchArray(['progress' => 100, 'notification' => told($editor)])->and(runsOf()[0])->not->toHaveKey('cancelUrl')->and(runsOf())->toHaveCount(1);
+    Date::setTestNow(now()->addMinute());
+    expect(runsOf())->toBe([]);
 });
 
 it('keeps what the user typed out of plain sight, and the password out of it altogether', function () {
@@ -116,10 +119,11 @@ it('stops the records that wait, for the user who started the run alone', functi
     send($url, [], 'delete')->assertNotFound();
     switchTo($editor);
     send($url, [], 'delete')->assertRedirect('http://localhost/depot/forge/orders');
-    expect(runsOf()[0])->toMatchArray(['isCancelled' => true, 'isFinished' => false])->and(runsOf())->toBe([]);
+    expect(runsOf()[0])->toMatchArray(['isCancelled' => true])->and(runsOf()[0])->not->toHaveKeys(['cancelUrl', 'notification']);
 
     work();
-    expect(sentOrders())->toBe(100)->and(told($editor))->toMatchArray(['title' => 'Pack: done for 100, skipped 150', 'body' => '150 not attempted: the run was cancelled.']);
+    expect(sentOrders())->toBe(100)->and(told($editor))->toMatchArray(['title' => 'Pack: done for 100, skipped 150', 'body' => '150 not attempted: the run was cancelled.'])
+        ->and(runsOf()[0]['notification'] ?? null)->toBe(told($editor));
 });
 
 it('asks again for the user, the panel, the tenant and each record', function (Closure $change, ?string $title) {
@@ -195,9 +199,9 @@ it('runs an action of one record', function (string $note, array $told, bool $is
     [$publication, $editor] = depot();
     $order = order($publication, 'F-1');
     send("/depot/forge/orders/{$order->id}/actions/weigh", ['note' => $note]);
-    expect(toasted()['title'])->toBe('Weigh is running in the background')->and($order->refresh()->note)->toBeNull();
+    expect(runsOf()[0])->toMatchArray(['label' => 'Weigh', 'records' => 1])->and(runsOf()[0])->not->toHaveKey('progress')->and($order->refresh()->note)->toBeNull();
     work();
-    expect(told($editor))->toMatchArray($told)->and($order->refresh()->note)->toBe($isWritten ? $note : null);
+    expect(told($editor))->toMatchArray($told)->and($order->refresh()->note)->toBe($isWritten ? $note : null)->and(runsOf()[0]['notification'] ?? null)->toBe(told($editor));
 })->with([
     ['Light', ['status' => 'success', 'title' => 'Weighed F-1.'], true],
     ['quiet', ['status' => 'success', 'title' => 'Weigh finished'], true],
@@ -226,16 +230,16 @@ it('runs one at a time where the action says so', function () {
     $editor->publications()->attach($mill = publication('mill'));
     [$ours, $theirs] = [order($publication, 'F-1'), order($mill, 'M-1')];
     send('/depot/forge/orders/actions/count-stock', ['note' => 'one']);
-    expect(toasted()['title'])->toBe('Count stock is running in the background');
+    expect(runsOf()[0])->toMatchArray(['label' => 'Count stock', 'records' => 0]);
     send('/depot/forge/orders/actions/count-stock', ['note' => 'two']);
     expect(toasted())->toBe(['status' => 'warning', 'title' => 'Count stock is running already']);
     // The other tenant's runs beside it.
     send('/depot/mill/orders/actions/count-stock', ['note' => 'three']);
-    expect(toasted()['title'])->toBe('Count stock is running in the background');
+    expect(runsOf('/depot/mill/orders'))->toHaveCount(1);
     assertDatabaseCount('job_batches', 2);
     work();
     send('/depot/forge/orders/actions/count-stock', ['note' => 'four']);
-    expect(toasted()['title'])->toBe('Count stock is running in the background');
+    expect(runsOf())->toHaveCount(2);
 });
 
 it('runs an action of a page while its user may open it', function (string $role, array $told) {

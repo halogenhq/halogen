@@ -25,6 +25,7 @@ import {
     DropdownMenuItem,
     DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
+import { RunningList } from '@/components/queued-runs';
 import { SheetHeader, SheetTitle } from '@/components/ui/sheet';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useDatabaseNotifications } from '@/hooks/use-database-notifications';
@@ -99,6 +100,7 @@ export function DatabaseNotifications({ open, onClose }: DatabaseNotificationsPr
                 )}
             </SheetHeader>
             <div className="min-h-0 flex-1 overflow-y-auto">
+                <RunningList />
                 {notifications === undefined ? (
                     <Loading rows={3} />
                 ) : notifications.length === 0 ? (

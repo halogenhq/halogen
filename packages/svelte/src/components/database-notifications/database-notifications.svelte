@@ -5,6 +5,7 @@
     import { Button } from '@/components/patterns/button';
     import EmptyState from '@/components/patterns/empty-state.svelte';
     import { SharedTips } from '@/components/patterns/tip';
+    import { RunningList } from '@/components/queued-runs';
     import {
         DropdownMenu,
         DropdownMenuContent,
@@ -67,6 +68,7 @@
     {/if}
 </SheetHeader>
 <div class="min-h-0 flex-1 overflow-y-auto">
+    <RunningList />
     {#if stored.notifications === undefined}
         <LoadingRows rows={3} />
     {:else if stored.notifications.length === 0}

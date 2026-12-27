@@ -84,6 +84,7 @@ mod builtin;
 pub(crate) mod bulk;
 pub(crate) mod changes;
 mod definition;
+pub(crate) mod followed;
 mod force_delete;
 pub(crate) mod form_action;
 mod group;

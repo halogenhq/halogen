@@ -4,6 +4,7 @@ import (
 	"cmp"
 	"context"
 	"encoding/json/v2"
+	"errors"
 	"fmt"
 	"path"
 	"reflect"
@@ -179,9 +180,13 @@ func startImport(req *web.Request, p *panel, run queuedImport, label string) err
 	marked := log.WithHidden(req, importMarker, run)
 	started := workflow.Started{Outcome: workflow.StartedExisting}
 	err := run.inTurn(marked, func(ctx context.Context, going workflow.RunID) (err error) {
-		if going == "" {
-			started, err = start.StartOnce(ctx, run.uniqueKey(), p.jobs.importWorkflow(run))
+		if going != "" {
+			return nil
 		}
+		_, err = p.followImport(ctx, run, label, int64(run.Rows), func(ctx context.Context) (_ bool, err error) {
+			started, err = start.StartOnce(ctx, run.uniqueKey(), p.jobs.importWorkflow(run))
+			return started.Outcome != workflow.StartedExisting, err
+		})
 		return err
 	})
 	if err != nil {
@@ -194,18 +199,21 @@ func startImport(req *web.Request, p *panel, run queuedImport, label string) err
 		return refuseFile(p.trans(req, "imports.file.running", nil))
 	}
 
-	retry, err := p.importRetryURL(req, run.Origin, run.ID)
-	if err != nil {
-		return err
+	return nil
+}
+
+// followImport has the pages follow the import that start starts, unless it starts none.
+func (p *panel) followImport(ctx context.Context, im queuedImport, label string, rows int64, start func(context.Context) (bool, error)) (bool, error) {
+	followed := followedRun{ID: im.ID, Kind: followedImport, Label: p.trans(ctx, "imports.progress", map[string]string{"label": label}), Records: rows}
+	if err := p.followRun(ctx, im.Origin, followed); err != nil {
+		return false, err
+	}
+	started, err := start(ctx)
+	if err != nil || !started {
+		return false, errors.Join(err, p.unfollowRun(ctx, im.Origin, im.ID))
 	}
 
-	return p.followRun(req, followedRun{
-		Import:  run.ID,
-		Run:     string(started.ID),
-		Label:   p.trans(req, "imports.progress", map[string]string{"label": label}),
-		Records: int64(run.Rows),
-		Retry:   retry,
-	})
+	return true, nil
 }
 
 func (p *panel) importRetryURL(ctx context.Context, at origin, id string) (string, error) {
@@ -275,24 +283,11 @@ func (im *queuedImport) fail(ctx context.Context, jobs panelJobs) error {
 		notification.Actions(NewNotificationAction(p.trans(req, "imports.failed.retry", nil)).RunURL(retry).MarkAsRead().Close())
 	}
 
-	return p.notifyQueued(req, notification)
+	return p.tellRun(req, im.Origin, im.ID, notification)
 }
 
-// The last chunk's progress comes before the run finishes, so its end is told too.
 func (p *panel) importListeners() []laravel.Listener {
 	return []laravel.Listener{
-		laravel.Listen(func(ctx context.Context, e workflow.RunCompleted) error {
-			if im, ok := p.importOf(ctx, e.Workflow); ok {
-				p.announceRun(ctx, im.Origin.Owner, im.ID)
-			}
-			return nil
-		}),
-		laravel.Listen(func(ctx context.Context, e workflow.RunFailed) error {
-			if im, ok := p.importOf(ctx, e.Workflow); ok {
-				p.announceRun(ctx, im.Origin.Owner, im.ID)
-			}
-			return nil
-		}),
 		laravel.Listen(func(ctx context.Context, e workflow.RunCancelled) error {
 			im, ok := p.importOf(ctx, e.Workflow)
 			if !ok {
@@ -344,9 +339,35 @@ func (im *queuedImport) cancelled(ctx context.Context) error {
 	}
 	if first {
 		im.tellEnd(ctx, ImportEndCancelled)
+		if err := im.endCancelled(ctx); err != nil {
+			laravel.Report(ctx, err)
+		}
 	}
 
 	return im.forget(ctx)
+}
+
+// The run alone says so, and the user's notifications don't, since the user cancelled it.
+func (im *queuedImport) endCancelled(ctx context.Context) error {
+	p, err := registeredPanel(ctx, im.Origin.Panel)
+	if err != nil {
+		return err
+	}
+	user, err := p.jobs.user(ctx, im.Origin.Owner)
+	if err != nil {
+		return err
+	}
+	_, req, err := restoreRequest(ctx, im.Origin, user)
+	if err != nil {
+		return err
+	}
+	notification := NewNotification(p.trans(req, "imports.cancelled.title", nil)).
+		Body(p.trans(req, "imports.cancelled.body", nil)).
+		Status(schema.StatusWarning)
+	p.endRun(req, im.Origin, im.ID, notification.toast)
+	p.announceRun(req, im.Origin.Owner, im.ID)
+
+	return nil
 }
 
 // Its error is reported, so that the import's end goes on.
@@ -482,7 +503,7 @@ func (im *queuedImport) runChunk(ctx context.Context, id workflow.RunID, chunk i
 	if _, err := cache.IncrementOrAdd(ctx, importProgressKey(im.ID), int64(im.chunkRows(chunk)), queuedRunLifetime); err != nil {
 		return err
 	}
-	p.progressed(ctx, user, im.ID)
+	p.announceRun(ctx, im.Origin.Owner, im.ID)
 
 	return nil
 }
@@ -539,6 +560,8 @@ type importRun struct {
 	status workflow.Status
 	rows   int64
 	list   string
+	// finishedAt is zero while the run goes on.
+	finishedAt time.Time
 }
 
 func findImportRun(ctx context.Context, id string) (importRun, bool, error) {
@@ -548,5 +571,5 @@ func findImportRun(ctx context.Context, id string) (importRun, bool, error) {
 	}
 	rows, _ := strconv.ParseInt(runs[0].Attributes[importrun.Rows], 10, 64)
 
-	return importRun{id: runs[0].ID, status: runs[0].Status, rows: rows, list: runs[0].Attributes[importrun.List]}, true, nil
+	return importRun{id: runs[0].ID, status: runs[0].Status, rows: rows, list: runs[0].Attributes[importrun.List], finishedAt: runs[0].FinishedAt}, true, nil
 }

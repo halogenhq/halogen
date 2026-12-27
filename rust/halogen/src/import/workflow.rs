@@ -4,7 +4,6 @@ use std::collections::BTreeMap;
 use std::ops::Range;
 
 use laravel::cache::{self, Lock};
-use laravel::context;
 use laravel::db::{self, Connection};
 use laravel::queue::{self, BatchId};
 use laravel::time::ToSpan;
@@ -13,14 +12,14 @@ use laravel::workflow::{self, Resumed, Run, RunId, Status, Workflow};
 use serde_json::Value;
 
 use super::{PROGRESS_LIFETIME, QueuedImport};
-use crate::Notification;
+use crate::action::followed::{self, FollowedRun};
 use crate::events::{ImportEnd, ImportEnded, dispatch_security};
 use crate::export::owner_key;
 use crate::hash::{cache_key, stored_name};
 use crate::resource::BoxFuture;
 use crate::resource::key_segment;
 use crate::workplace::Workplace;
-use crate::{ModelResource, PanelUser};
+use crate::{ModelResource, Notification, PanelUser, schema};
 
 /// How many of an import's chunks one batch runs. The run waits once for each batch, so that an
 /// import of many chunks waits a few times rather than reading an inbox once for each chunk.
@@ -184,7 +183,8 @@ impl QueuedImport {
     }
 
     /// Tells of the end of an import whose `run` was cancelled, once the batch that it stopped has
-    /// finished: an [`ImportEnded`] event, with the rows written and refused by then.
+    /// finished: an [`ImportEnded`] event, with the rows written and refused by then, and the run's end
+    /// on the user's pages.
     ///
     /// # Errors
     ///
@@ -194,8 +194,33 @@ impl QueuedImport {
         let told = format!("halogen.import-cancelled.{}", self.id);
         if is_cancelled(run).await? && cache::add(&told, true, PROGRESS_LIFETIME).await? {
             self.tell_end::<U>(ImportEnd::Cancelled).await;
+            let panel = crate::panel::current::<U>().await?;
+            // The user cancelled it, so the pages tell them and their notifications don't.
+            let cancelled = Notification::new(panel.trans("imports.cancelled.title", &[]))
+                .body(panel.trans("imports.cancelled.body", &[]))
+                .status(schema::Status::Warning);
+            let run = FollowedRun {
+                is_cancelled: true,
+                ..self.followed().await?
+            };
+            followed::end::<U>(run, cancelled.into()).await;
         }
         Ok(())
+    }
+
+    /// The import as the pages of the user who asked for it follow it, with the share of its rows read.
+    ///
+    /// # Errors
+    ///
+    /// Fails when the cache can't be read.
+    pub async fn followed(&self) -> laravel::Result<FollowedRun> {
+        Ok(FollowedRun {
+            id: self.id.clone(),
+            progress: Some(super::progress(&self.id, self.rows).await?),
+            is_cancelled: false,
+            owner: self.owner.clone(),
+            workplace: self.workplace.clone(),
+        })
     }
 
     // A chunk that has run left the file of its failures.
@@ -287,7 +312,7 @@ impl QueuedImport {
         run: &Run,
         user: &U,
         dispatch: &(dyn Fn(Range<u64>, usize) -> BoxFuture<'static, BatchId> + Send + Sync),
-        notify: &(dyn for<'n> Fn(&'n U, Notification) -> BoxFuture<'n, ()> + Send + Sync),
+        notify: &(dyn for<'n> Fn(&'n U, FollowedRun, Notification) -> BoxFuture<'n, ()> + Send + Sync),
     ) -> laravel::Result<()> {
         self.set_run_attributes(run);
         let batches = run.step("plan", async { Ok(self.batches()) }).await?;
@@ -301,24 +326,16 @@ impl QueuedImport {
         }
         run.step("finish", async {
             let notification = self.finish(user).await?;
-            notify(user, notification).await?;
+            let followed = FollowedRun {
+                progress: Some(100),
+                ..self.followed().await?
+            };
+            notify(user, followed, notification).await?;
             self.tell_end::<U>(ImportEnd::Finished).await;
             Ok(())
         })
         .await?;
-        run.step("forget", self.discard()).await?;
-        // The run has ended for the panel's pages once its store says so, after this returns.
-        let (import, user) = (self.clone(), user.clone());
-        context::on_finish(move || async move { import.tell_progress(&user).await });
-        Ok(())
-    }
-
-    // The last chunk's progress comes before the run ends.
-    pub(super) async fn tell_progress<U: PanelUser>(&self, user: &U) -> laravel::Result<()> {
-        self.workplace.enter();
-        let panel = crate::panel::current::<U>().await?;
-        crate::action::queued::progressed(&panel, user, &self.id).await;
-        Ok(())
+        run.step("forget", self.discard()).await
     }
 
     /// Deletes the import's work files and the record of its rows, as a run that finished, that was

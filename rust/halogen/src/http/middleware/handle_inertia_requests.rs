@@ -303,7 +303,7 @@ impl<U: PanelUser, P: PanelId> HandleInertiaRequests<U, P> {
         let page_hook_props = hook_props(true).map(inertia::lazy);
         let render_hook_props = hook_props(false).map(inertia::optional);
         // A notification broadcast to the user reloads their unread count, and shows as a toast.
-        let live_count = match (&member, &panel_user) {
+        let notifications_listener = match (&member, &panel_user) {
             (Some(_), Some(user)) if crate::broadcast::is_connected(&self.0) => {
                 Some(crate::broadcast::notifications_listener::<U>(&user.id).await)
             }
@@ -312,14 +312,14 @@ impl<U: PanelUser, P: PanelId> HandleInertiaRequests<U, P> {
         // The user's queued runs, which each of their jobs reloads in a panel that broadcasts.
         let runs_listener = match (&member, &panel_user) {
             (Some(_), Some(user)) if crate::broadcast::is_connected(&self.0) => {
-                Some(crate::action::queued::runs_listener::<U>(&user.id).await)
+                Some(crate::action::followed::runs_listener::<U>(&user.id).await)
             }
             _ => None,
         };
         let queued_runs = member.clone().map(|user| {
             let panel = self.0.clone();
-            let prop = inertia::lazy(async move || crate::action::queued::runs(&panel, &user).await);
-            match runs_listener {
+            let prop = inertia::lazy(async move || crate::action::followed::runs(&panel, &user).await);
+            match runs_listener.clone() {
                 Some(listener) => crate::broadcast::live(prop, &[listener]),
                 None => prop,
             }
@@ -353,7 +353,9 @@ impl<U: PanelUser, P: PanelId> HandleInertiaRequests<U, P> {
             props = props.with("tenants", tenants);
         }
         if let Some((store, user)) = notifications {
-            props = database_notifications(props, store, user, live_count);
+            // The end of a queued run stores a notification.
+            let listeners = notifications_listener.into_iter().chain(runs_listener).collect();
+            props = database_notifications(props, store, user, listeners);
         }
         Ok(props)
     }
@@ -525,7 +527,7 @@ fn database_notifications<U: PanelUser>(
     props: Props,
     store: Arc<dyn UserNotifications<U>>,
     user: U,
-    live: Option<LiveListener>,
+    listeners: Vec<LiveListener>,
 ) -> Props {
     let (count_store, count_user) = (Arc::clone(&store), user.clone());
     let count = inertia::lazy(async move || {
@@ -538,9 +540,10 @@ fn database_notifications<U: PanelUser>(
     props
         .with(
             "unreadDatabaseNotificationsCount",
-            match live {
-                Some(listener) => count.live([listener]),
-                None => count,
+            if listeners.is_empty() {
+                count
+            } else {
+                crate::broadcast::live(count, &listeners)
             },
         )
         .with(

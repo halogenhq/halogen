@@ -3,7 +3,7 @@
 // label and leaves the others to choose, then finds the post filed under its original URL and the notification that
 // says how the import went. They import a meetup's sign-up sheet into the mailing list, and ask its new reader to
 // confirm. The workbook of the subscribers selected for a sponsor's report is queued once its dialog confirms the
-// columns: the list opens again with a toast, and the notification links the admin to the file in a new tab. The report
+// columns: a toast says that it is ready, and the notification links the admin to the file in a new tab. The report
 // as a CSV file downloads at once, with the addresses masked as its dialog asks. axe checks each dialog, the feed's in
 // light and dark mode. The server's queue is `sync`, so each batch runs during its request. The scenarios add one post
 // and one reader, each under a name unique to the run, and read notifications.
@@ -64,7 +64,7 @@ test('a partner feed is imported as syndicated posts, filed under their original
     await page.getByRole('option', { name: 'Section', exact: true }).click();
     await dialog.getByRole('button', { name: 'Import', exact: true }).click();
     await expect(dialog).toBeHidden();
-    await expect(toast(page, 'Import started')).toBeVisible();
+    await expect(toast(page, 'Import finished')).toBeVisible();
 
     const imported = await notification(page, 'Import finished');
     await expect(imported).toContainText('1 row imported.');
@@ -94,7 +94,7 @@ test("the mailing list's workbook reaches the admin who asked for it", async ({ 
     const dialog = page.getByRole('dialog', { name: 'Export Subscribers' });
     await dialog.getByRole('button', { name: 'Export', exact: true }).click();
     await page.waitForURL(/\/admin\/forge\/subscribers(\?|$)/);
-    await expect(toast(page, 'Export started')).toBeVisible();
+    await expect(toast(page, 'Export ready')).toBeVisible();
 
     const ready = await notification(page, 'Export ready');
     const download = ready.getByRole('link', { name: 'Download', exact: true });

@@ -223,7 +223,7 @@
             "properties": {
                 "id": {
                     "type": "string",
-                    "description": "The run's batch."
+                    "description": "The run's ID, as in `queuedRuns`."
                 }
             },
             "required": [

@@ -58,7 +58,7 @@ func TestAPartnersFeedImportedTwiceUpdatesItsArticlesRatherThanFilingThemAgain(t
 		halogentest.Import(editor.From("/admin/forge/posts"), "/admin/forge/posts", "feed.csv", []byte(feed), nil).
 			AssertRedirect("/admin/forge/posts").
 			// The editor reads the panel in Vietnamese.
-			AssertFlash("toasts.0.title", "Đã bắt đầu nhập")
+			AssertProp("queuedRuns.0.notification.title", "Đã nhập xong")
 	}
 
 	imported, err := model.Query[models.Post]().WhereEq("canonical_url", "https://partner.example/async-traits").With("category").Get(ctx)

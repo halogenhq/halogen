@@ -26,6 +26,14 @@ func tenantOf(ctx context.Context) (tenant.Current, bool) {
 	return tenant.Of(ctx)
 }
 
+func tenantKeyOf(ctx context.Context) string {
+	if current, ok := tenantOf(ctx); ok {
+		return fmt.Sprint(current.Key)
+	}
+
+	return ""
+}
+
 // Outside a tenant, a resource whose records belong to tenants is left out, since its scope reaches none of them there.
 func (p *panel) reachable(ctx context.Context) []*resource {
 	_, hasTenant := tenantOf(ctx)

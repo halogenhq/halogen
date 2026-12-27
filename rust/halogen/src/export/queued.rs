@@ -6,12 +6,14 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::Duration;
 
 use laravel::auth::Authenticatable;
+use laravel::queue::BatchId;
 use laravel::storage::{Bytes, Disk};
 use laravel::stream::{BoxStream, Stream, TryStreamExt, try_stream};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
 use super::{ExportRequest, ExportSpec, ExportedColumn, Sheet};
+use crate::action::followed::{self, FollowedRun, State};
 use crate::activity_log::key_text;
 use crate::form::disk;
 use crate::hash::stored_name;
@@ -94,6 +96,26 @@ impl QueuedExport {
     /// The export's ID, a ULID, which names its file.
     pub fn id(&self) -> &str {
         &self.id
+    }
+
+    /// The export as the pages of the user who asked for it follow it.
+    pub fn followed(&self) -> FollowedRun {
+        FollowedRun {
+            id: self.id.clone(),
+            progress: None,
+            is_cancelled: false,
+            owner: self.owner.clone(),
+            workplace: self.workplace.clone(),
+        }
+    }
+
+    /// Has the pages of the user who asked for the export follow `batch`, which writes its rows.
+    ///
+    /// # Errors
+    ///
+    /// Fails when the cache can't be read or written.
+    pub async fn follow_batch<U: PanelUser>(&self, batch: BatchId) -> laravel::Result<()> {
+        followed::enter::<U>(&self.followed(), State::Export { batch }).await
     }
 
     fn directory(&self) -> String {

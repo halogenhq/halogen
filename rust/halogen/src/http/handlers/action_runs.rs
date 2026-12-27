@@ -104,7 +104,7 @@ async fn run<U: PanelUser, I: PanelId>(
             let queued =
                 QueuedRun::record(user, (&slug, &action, &label), key, version, pending.input).options(pending.options);
             let queued = resource.actions().queue_run(user, queued).await;
-            super::bulk_action_runs::queued_response(panel, &label, request.header("referer"), queued)
+            super::bulk_action_runs::queued_response(panel, request.header("referer"), queued)
         }
         Ok(mut result) => match result.take_pending_download() {
             Some(input) => {
@@ -242,12 +242,12 @@ pub(crate) mod queued {
 
     use crate::PanelUser;
 
-    // Another user's batch is a `404`.
+    // Another user's run is a `404`.
     pub(crate) async fn destroy<U: PanelUser>(
         Authenticated(user): Authenticated<U>,
         Params(Segments(id)): Params<Segments<String>>,
     ) -> laravel::Result<Redirect> {
-        crate::action::queued::cancel(&user, &id).await?;
+        crate::action::followed::cancel(&user, &id).await?;
         Ok(Redirect::back())
     }
 }

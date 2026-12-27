@@ -109,10 +109,11 @@ mod send_file_import_dialog {
                 ImportMapping::new().column(Customer::name, "Full name"),
             )
             .acting_as(&staff)
+            .from("/admin/customers")
             .follow_redirects()
             .await
             .assert_halogen()
-            .flash("toasts.0.title", "Import started");
+            .equals("queuedRuns.0.notification.title", "Import finished");
         let mai = Customer::query()
             .filter(Customer::email.eq("mai@example.com"))
             .first()

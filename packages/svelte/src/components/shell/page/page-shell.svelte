@@ -14,12 +14,12 @@
     import { prepareAnnouncements } from '@ui-sdk/core';
     import { onMount, type Snippet } from 'svelte';
     import { createAttachmentKey } from 'svelte/attachments';
-    import { ActionProgress } from '@/components/action-progress';
     import { AssistantOwner } from '@/components/assistant/assistant-button';
     import { EnvironmentLine } from '@/components/environment-indicator';
     import ErrorBoundary from '@/components/error-boundary.svelte';
     import ImpersonationBanner from '@/components/impersonation-banner.svelte';
     import NetworkStatus from '@/components/network-status.svelte';
+    import { QueuedRuns } from '@/components/queued-runs';
     import PageFailed from '@/components/page-failed.svelte';
     import { PageActionsBar, PageActionsRegion, useIsDocked } from '@/components/patterns/page-header';
     import { SidePanelDock, SidePanelProvider } from '@/components/patterns/side-panel';
@@ -188,7 +188,7 @@
             {/if}
             <ImpersonationBanner />
             <NetworkStatus />
-            <ActionProgress />
+            <QueuedRuns />
             <SidePanelDock>
                 <div
                     class={cn(

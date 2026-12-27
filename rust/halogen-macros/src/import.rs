@@ -49,8 +49,12 @@ pub(crate) fn import_code(resource: &Ident, user: &Path) -> ImportCode {
                         ::halogen::macro_support::enqueue(pending).await
                     })
                 };
-                fn notify(user: &#user, notification: ::halogen::Notification) -> ::halogen::macro_support::BoxFuture<'_, ()> {
-                    ::std::boxed::Box::pin(async move { (&Notifies(user)).send(notification).await })
+                fn notify(
+                    user: &#user,
+                    run: ::halogen::macro_support::FollowedRun,
+                    notification: ::halogen::Notification,
+                ) -> ::halogen::macro_support::BoxFuture<'_, ()> {
+                    ::std::boxed::Box::pin(async move { (&Notifies(user)).send(run, notification).await })
                 }
                 self.import.run(run, &self.user, &dispatch, &notify).await
             }
@@ -60,8 +64,8 @@ pub(crate) fn import_code(resource: &Ident, user: &Path) -> ImportCode {
             // retention.
             async fn failed(self, error: &::laravel::Error) -> ::laravel::Result<()> {
                 let _ = error;
-                let notification = self.import.fail(&self.user).await?;
-                (&Notifies(&self.user)).send(notification).await
+                let notification = self.import.fail::<#user>().await?;
+                (&Notifies(&self.user)).send(self.import.followed().await?, notification).await
             }
         }
 
