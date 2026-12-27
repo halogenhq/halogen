@@ -144,7 +144,7 @@ func (p *panel) productionFindings(ctx context.Context) []doctor.Finding {
 		findings = append(findings, doctor.Advice("`APP_DEBUG` is on, so an error shows its details to whoever meets it: set it to `false`."))
 	}
 	if cfg.Cache.Store == "discard" {
-		findings = append(findings, doctor.Advice("The default cache store `discard` keeps nothing, so no login is throttled, and no export or queued action tells how it ended: set `CACHE_STORE` to a store that the servers share, such as `database`."))
+		findings = append(findings, doctor.Advice("The default cache store `discard` keeps nothing, so no login is throttled, and a queued action says that it didn't run: set `CACHE_STORE` to a store that the servers share, such as `database`."))
 	}
 	if (len(p.discussions.mailed) > 0 || p.passwordReset || p.account.emailVerification) && cfg.Mail.Mailer == "log" {
 		findings = append(findings, doctor.Advice("The default mailer `log` sends nothing, so nobody gets the panel's emails: set `MAIL_MAILER` to one that delivers."))
