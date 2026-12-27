@@ -15,7 +15,7 @@ import (
 
 // MediaCollection is one collection of the media of records of the model M,
 // as Spatie's Collection defines it, which a [NewMediaUpload] field writes
-// and [Thumbnails] read. Its MIME types and its OnlyKeepLatest limit come
+// and an image column and entry show. Its MIME types and its OnlyKeepLatest limit come
 // from the definition, so those rules live in one place. Register the same
 // definition in Spatie's profile of the model too, which its conversions and
 // its own checks of a file read.

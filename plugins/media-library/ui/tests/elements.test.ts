@@ -7,13 +7,6 @@ import { hall, labels, logo, photos, uploadField } from './fixtures';
  * renderer.
  */
 
-const entry = { component: 'MediaThumbnails', custom: 'entry', name: 'photos', label: 'Photos' };
-
-const thumbnails = [
-    { url: 'https://media.example.com/stage-thumb.jpg', name: 'stage.jpg' },
-    { url: null, name: 'programme.pdf' },
-];
-
 runPluginElements({
     load: () => import('../src/media-library.js'),
     cases: [
@@ -72,42 +65,6 @@ runPluginElements({
                 error: 'The meetup holds at most 12 photos.',
                 disabled: true,
             },
-        },
-        {
-            name: "a list's thumbnails",
-            kind: 'column',
-            component: 'MediaThumbnails',
-            props: {
-                column: {
-                    component: 'MediaThumbnails',
-                    custom: 'column',
-                    name: 'photos',
-                    label: 'Photos',
-                    searchable: false,
-                    sortable: false,
-                    toggleable: false,
-                },
-                props: {},
-                value: thumbnails,
-                record: { key: '1', attributes: {} },
-            },
-            expect: [
-                { role: 'img', name: 'stage.jpg' },
-                { role: 'img', name: 'programme.pdf' },
-            ],
-        },
-        {
-            name: "a record's thumbnails",
-            kind: 'entry',
-            component: 'MediaThumbnails',
-            props: { component: entry, props: {}, value: thumbnails },
-            expect: [{ role: 'img', name: 'stage.jpg' }],
-        },
-        {
-            name: 'a record without thumbnails',
-            kind: 'entry',
-            component: 'MediaThumbnails',
-            props: { component: entry, props: {}, value: null },
         },
     ],
 });

@@ -44,7 +44,7 @@ func TestTheCommunityTeamAddsAMeetupsPhotosWhichItsPageAndTheListShow(t *testing
 
 	moderator.Get(page).AssertOK().AssertProp("record.photos.0.name", "The crowd")
 	moderator.Get("/admin/forge/meetups").AssertOK().
-		ReloadOnly("lazyStates").AssertProp("lazyStates."+itoa(rust.ID)+".thumbnails.0.name", "The crowd")
+		ReloadOnly("lazyStates").AssertProp("lazyStates."+itoa(rust.ID)+".photos.0.name", "The crowd")
 }
 
 func TestTheEditorsKeepThePhotosPageWhichTheCommunityTeamReads(t *testing.T) {

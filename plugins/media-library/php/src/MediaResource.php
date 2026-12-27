@@ -9,12 +9,13 @@ use Halogen\Attributes\Navigation;
 use Halogen\Attributes\Slug;
 use Halogen\Eloquent\Column;
 use Halogen\Eloquent\Columns;
+use Halogen\Files\NamedImage;
 use Halogen\Form\Form;
 use Halogen\RecordLink;
 use Halogen\RecordLinks;
 use Halogen\Resource;
 use Halogen\Schema\Icon;
-use Halogen\Table\CustomColumn;
+use Halogen\Table\ImageColumn;
 use Halogen\Table\SelectFilter;
 use Halogen\Table\Table;
 use Halogen\Table\TextColumn;
@@ -107,7 +108,7 @@ final class MediaResource extends Resource
     public function table(Columns $media): Table
     {
         return Table::make([
-            CustomColumn::loaded('preview', MediaLibrary::THUMBNAILS, $this->previews(...))->label(__('Image')),
+            ImageColumn::loaded('preview', $this->previews(...))->label(__('Image'))->square()->imageSize(40),
             TextColumn::make($media->name)->label(__('Name'))->description($media->file_name)->searchable()->sortable(),
             TextColumn::computed('owner', fn (Media $one): string => $this->owner($one)->title ?? $one->model_type)->label(__('Owner'))
                 ->descriptionUsing(fn (Media $one): string => $this->owner($one)->modelLabel ?? (string) $one->model_id)
@@ -158,13 +159,13 @@ final class MediaResource extends Resource
 
     /**
      * @param  Collection<int, Media>  $page
-     * @return iterable<array-key, list<array{url: string|null, name: string}>>
+     * @return iterable<array-key, list<NamedImage>>
      */
     private function previews(Collection $page): iterable
     {
         $links = new Links;
 
-        return $page->toBase()->mapWithKeys(fn (Media $media): array => [$media->id => [['url' => $links->preview($media, $this->plugin->preview), 'name' => $media->name]]]);
+        return $page->toBase()->mapWithKeys(fn (Media $media): array => [$media->id => [new NamedImage($media->name, $links->preview($media, $this->plugin->preview))]]);
     }
 
     /** @return array<string> The values of the column that the media have, each its own label. */

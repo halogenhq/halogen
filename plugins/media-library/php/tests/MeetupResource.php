@@ -56,7 +56,7 @@ final class MeetupResource extends Resource
 
     public function table(Columns $meetup): Table
     {
-        return Table::make([TextColumn::make($meetup->title), self::photos()->column('photo_wall', limit: 2)])
+        return Table::make([TextColumn::make($meetup->title), self::photos()->column('photo_wall')->limit(2)])
             ->recordActions([EditAction::make(), ReplicateAction::make()]);
     }
 

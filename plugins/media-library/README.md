@@ -8,7 +8,7 @@ Upload images and files to the records of your [Halogen](https://halogenhq.dev) 
 </picture>
 
 - A field to upload, reorder, rename, crop and delete files, and to reuse a file of another record.
-- Thumbnails in lists and on record pages.
+- Images in lists and on record pages.
 - Private files behind links that expire.
 - A page to search and manage the files of every record.
 

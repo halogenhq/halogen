@@ -6,8 +6,9 @@ namespace Halogen\MediaLibrary;
 
 use Halogen\CurrentPanel;
 use Halogen\Eloquent\Column;
-use Halogen\Entries\CustomEntry;
+use Halogen\Entries\ImageEntry;
 use Halogen\Files\FileVisibility;
+use Halogen\Files\NamedImage;
 use Halogen\Form\CustomField;
 use Halogen\Form\RuleKind;
 use Halogen\RelatedValues\Change;
@@ -17,7 +18,7 @@ use Halogen\RelatedValues\Option;
 use Halogen\RelatedValues\RelatedValue;
 use Halogen\RelatedValues\Save;
 use Halogen\RelatedValues\SearchesOptions;
-use Halogen\Table\CustomColumn;
+use Halogen\Table\ImageColumn;
 use Illuminate\Contracts\JsonSchema\JsonSchema;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
@@ -154,16 +155,16 @@ final class MediaCollection extends RelatedValue implements SearchesOptions
             : __('The :attribute field holds at most :count files.', ['count' => $limit]));
     }
 
-    /** The media as thumbnails. Give it the field's `visibleFor()`. */
-    public function column(string $name, ?int $limit = null): CustomColumn
+    /** The previews of the media. Give it the field's `visibleFor()`. */
+    public function column(string $name): ImageColumn
     {
-        return CustomColumn::loaded($name, MediaLibrary::THUMBNAILS, fn (Collection $records): iterable => $this->thumbnails($records, $limit));
+        return ImageColumn::loaded($name, $this->images(...));
     }
 
-    /** The media as thumbnails. Give it the field's `visibleFor()`. */
-    public function entry(string $name): CustomEntry
+    /** The previews of the media. Give it the field's `visibleFor()`. */
+    public function entry(string $name): ImageEntry
     {
-        return CustomEntry::loaded($name, MediaLibrary::THUMBNAILS, fn (Collection $records): iterable => $this->thumbnails($records));
+        return ImageEntry::loaded($name, $this->images(...));
     }
 
     public function cast(): string
@@ -481,14 +482,13 @@ final class MediaCollection extends RelatedValue implements SearchesOptions
 
     /**
      * @param  Collection<int, covariant Model>  $records
-     * @return iterable<array-key, list<array{url: string|null, name: string}>>
+     * @return iterable<array-key, list<NamedImage>>
      */
-    private function thumbnails(Collection $records, ?int $limit = null): iterable
+    private function images(Collection $records): iterable
     {
         $links = new Links($this->visibility);
 
-        return $this->held($records)->map(fn (Collection $media): array => array_values($media->take($limit ?? $media->count())
-            ->map(fn (Media $one): array => ['url' => $links->preview($one, $this->preview), 'name' => $one->name])->all()));
+        return $this->held($records)->map(fn (Collection $media): array => array_values($media->map(fn (Media $one): NamedImage => new NamedImage($one->name, $links->preview($one, $this->preview)))->all()));
     }
 
     private static function owner(Model $record): Model&HasMedia

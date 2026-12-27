@@ -3,7 +3,7 @@
 //! editors keep on the Photos page of the Events desk, across both titles, since the titles share the meetups.
 
 use halogen_media_library::spatie_medialibrary::{Collection, Conversion, MediaLibrary};
-use halogen_media_library::{MediaCollection, MediaLibraryPlugin, MediaUser, Thumbnails};
+use halogen_media_library::{MediaCollection, MediaLibraryPlugin, MediaUser};
 use laravel::container::Registrar;
 use laravel::model::Model;
 
@@ -37,11 +37,6 @@ pub fn meetup_photos() -> MediaCollection<Meetup> {
         .reorderable()
         .image_editor()
         .existing_media()
-}
-
-/// The first three photos of each meetup of a page of the list, read with one query.
-pub fn thumbnails() -> Thumbnails<Meetup> {
-    Thumbnails::new(meetup_photos()).limit(3)
 }
 
 /// Hands Spatie's library the collection, for the page's Regenerate conversions and `media-library:regenerate`.

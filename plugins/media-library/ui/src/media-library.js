@@ -5,4 +5,3 @@
 import { registerHalogenElement } from '@halogenhq/core/registry';
 
 registerHalogenElement('MediaUpload', 'media-library-upload', () => import('./media-upload.js'));
-registerHalogenElement('MediaThumbnails', 'media-library-thumbnails', () => import('./media-thumbnails.js'));

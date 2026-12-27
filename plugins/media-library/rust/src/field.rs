@@ -2,6 +2,7 @@ use std::collections::{BTreeMap, HashSet};
 use std::fs::File;
 use std::io::{Seek, SeekFrom};
 
+use halogen::NamedImage;
 use halogen::custom::{CustomField, HostField};
 use halogen::form::{Change, Check, FormValue, Read, RelatedOption, RelatedValue, Save, Upload};
 use halogen::i18n::Label;
@@ -230,6 +231,17 @@ impl MediaItem {
             Self::New(media) => media.crop,
             Self::Existing(media) => media.crop,
         }
+    }
+}
+
+impl From<MediaItem> for NamedImage {
+    fn from(item: MediaItem) -> Self {
+        let (name, url) = match item {
+            MediaItem::Kept(media) => (media.name, media.url),
+            MediaItem::New(media) => (media.name, None),
+            MediaItem::Existing(media) => (media.name, None),
+        };
+        Self { name, url }
     }
 }
 
