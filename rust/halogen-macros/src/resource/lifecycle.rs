@@ -69,8 +69,11 @@ impl Lifecycle {
                 quote!(#call(#arguments).await)
             })
         };
-        let replaced_create = replaced("create_record", quote!(data, user));
-        let replaced_save = replaced("save_record", quote!(::core::clone::Clone::clone(&*record), data, user));
+        let replaced_create = replaced("create_record", quote!(data, input, user));
+        let replaced_save = replaced(
+            "save_record",
+            quote!(::core::clone::Clone::clone(&*record), data, input, user),
+        );
         let replaced_delete = replaced("delete_record", quote!(record, user));
         let mutate_before_fill = hook("mutate_before_fill", quote!(&mut data, record, user));
         let has_fill = !mutate_before_fill.is_empty();

@@ -465,7 +465,7 @@ pub(super) fn save_items(declaration: &Declaration, lifecycle: &Lifecycle, savin
                     let mut record = create_record(form, &self.input, scope, user, using).await?;
                     if let ::core::option::Option::Some(translations) = translations {
                         let form = translations.input(&::halogen::ErasedRecord::new(self.slug, &record)).await?;
-                        write_translations(&mut record, form, user).await?;
+                        write_translations(&mut record, form, &self.input, user).await?;
                     }
                     tenant_created(&record, #creates_itself || using.is_some()).await?;
                     ::core::result::Result::Ok(::halogen::ErasedRecord::owned(self.slug, record))

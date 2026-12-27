@@ -125,11 +125,11 @@ mod labels {
             Ok(())
         }
 
-        async fn create_record(data: FormData<L>, _user: &U) -> laravel::Result<L> {
+        async fn create_record(data: FormData<L>, _input: &(), _user: &U) -> laravel::Result<L> {
             L::create_label(data.get(L::NAME).unwrap_or_default()).await
         }
 
-        async fn save_record(mut label: L, data: FormData<L>, _user: &U) -> laravel::Result<L> {
+        async fn save_record(mut label: L, data: FormData<L>, _input: &(), _user: &U) -> laravel::Result<L> {
             if let Some(name) = data.get(L::NAME) {
                 label.rename(name).await?;
             }

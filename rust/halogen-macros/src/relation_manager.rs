@@ -820,7 +820,7 @@ pub(crate) fn kind(args: &Args, context: &Context, manager: &Manager) -> syn::Re
     // A user to whom the related resource's form locks what relates a record to the owner links none.
     let check_link = link.as_ref().map(|_| {
         quote! {
-            let access = scope.related.schema().form_access(user).await?;
+            let access = scope.related.schema().field_access(user).await?;
             if link_columns().into_iter().any(|column| access.is_locked(column)) {
                 return ::core::result::Result::Err(::laravel::abort(403));
             }

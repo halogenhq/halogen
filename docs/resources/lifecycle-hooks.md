@@ -69,15 +69,15 @@ An empty value is `null`. If the form has no value for a field, the array has no
 Sometimes a form asks for something that you don't store, such as whether to email the customer a confirmation. This is called [extra input](../forms/fields.md).
 
 :::rust
-Declare it with `input`. The create and save hooks receive it alongside the user. Without extra input, they receive `&()`:
+Declare it with `input`. The create and save hooks receive it before the user, and so do the methods that [replace a write](#replacing-writes). Without extra input, they receive `&()`:
 :::
 
 :::go
-Declare it with `FormWithExtra`. Inside a hook, read it using `form.Extra` with the request context:
+Declare it with `FormWithExtra`. Inside a hook or a function that [replaces a write](#replacing-writes), read it using `form.Extra` with the request context:
 :::
 
 :::php
-Declare it with the `input` method of the columns. Once the record is saved, the `onInputs` hook receives the values by name. It runs after `afterCreate` and `afterSave`, so ask the order whether it was just created:
+Declare it with the `input` method of the columns. Once the record is saved, the `onInputs` hook receives the values by name. It runs after `afterCreate` and `afterSave`, so ask the order whether it was just created. The methods that [replace a write](#replacing-writes) receive the same values:
 :::
 
 ::include[../../rust/examples/shop/docs/forms/src/field_basics/extra_inputs.rs#forms/field-basics/extra-inputs-1]{meta='title="src/admin/resources/orders.rs"'}
@@ -224,7 +224,7 @@ If changing a few values isn't enough, you may write to the database yourself. H
 
 ### Creating a record
 
-The :rust[`create_record`]:go[`CreateRecordFunc`]:php[`createRecord`] method replaces the insert. :php[It receives the order with the form's values, before it's saved. ]Return the record you created so Halogen can open its page. In this example, the store assigns the next order number on the server:
+The :rust[`create_record`]:go[`CreateRecordFunc`]:php[`createRecord`] method replaces the insert. :rust[It receives the validated `FormData`, the form's [extra input](#reading-extra-input) and the user.]:go[It receives the order with the form's values, before it's saved.]:php[It receives the order with the form's values, before it's saved, and the form's [extra input](#reading-extra-input) by name.] Return the record you created so Halogen can open its page. In this example, the store assigns the next order number on the server:
 
 ::include[../../rust/examples/shop/docs/resources-data/src/lifecycle_hooks.rs#resources/lifecycle-hooks/replacing-writes-1]{meta='title="src/admin/resources/orders.rs"'}
 
@@ -247,7 +247,7 @@ The :rust[`save_record`]:go[`SaveRecordFunc`]:php[`saveRecord`] method replaces 
 ::include[../../php/examples/shop/docs/app/Hooks/TagResource.php#resources/lifecycle-hooks/save]{meta='title="app/Admin/TagResource.php"'}
 
 :::rust
-The method takes the stored record and validated `FormData`. Return the saved record.
+The method takes the stored record, the validated `FormData`, the extra input and the user. Return the saved record.
 :::
 
 :::go
@@ -255,7 +255,7 @@ Your function receives the stored record and the changes as `db.Values`. Return 
 :::
 
 :::php
-The method receives the tag with the form's values, before they're saved. Save the tag, or throw an exception if you can't.
+The method receives the tag with the form's values, before they're saved, and the extra input. Save the tag, or throw an exception if you can't.
 :::
 
 ### Deleting a record

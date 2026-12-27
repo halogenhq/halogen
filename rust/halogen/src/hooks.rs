@@ -353,9 +353,10 @@ pub trait ResourceHooks: ModelResource + Sized {
     /// the resource creates through its model, and the default is never called.
     fn create_record(
         data: FormData<Self::Model>,
+        input: &Self::Input,
         user: &Self::User,
     ) -> impl Future<Output = laravel::Result<Self::Model>> + Send {
-        let _ = (data, user);
+        let _ = (data, input, user);
         async {
             Err(laravel::Error::msg(
                 "the resource creates its records through its model",
@@ -368,9 +369,10 @@ pub trait ResourceHooks: ModelResource + Sized {
     fn save_record(
         record: Self::Model,
         data: FormData<Self::Model>,
+        input: &Self::Input,
         user: &Self::User,
     ) -> impl Future<Output = laravel::Result<Self::Model>> + Send {
-        let _ = (data, user);
+        let _ = (data, input, user);
         async move { Ok(record) }
     }
 
@@ -630,9 +632,10 @@ pub trait RelationManagerHooks: ModelResource + Sized {
     /// the manager creates through the relation, and the default is never called.
     fn create_record(
         data: FormData<Self::Model>,
+        input: &Self::Input,
         user: &Self::User,
     ) -> impl Future<Output = laravel::Result<Self::Model>> + Send {
-        let _ = (data, user);
+        let _ = (data, input, user);
         async {
             Err(laravel::Error::msg(
                 "the relation manager creates its records through its relation",
@@ -645,9 +648,10 @@ pub trait RelationManagerHooks: ModelResource + Sized {
     fn save_record(
         record: Self::Model,
         data: FormData<Self::Model>,
+        input: &Self::Input,
         user: &Self::User,
     ) -> impl Future<Output = laravel::Result<Self::Model>> + Send {
-        let _ = (data, user);
+        let _ = (data, input, user);
         async move { Ok(record) }
     }
 

@@ -206,6 +206,7 @@ pub mod replace_creation {
         /// do.
         async fn create_record(
             data: FormData<Order>,
+            _input: &(),
             _user: &User,
         ) -> laravel::Result<Order> {
             create!(Order {
@@ -500,6 +501,7 @@ pub mod tags {
         async fn save_record(
             mut tag: Tag,
             data: FormData<Tag>,
+            _input: &(),
             _user: &User,
         ) -> laravel::Result<Tag> {
             if let Some(name) = data.get(Tag::name) {

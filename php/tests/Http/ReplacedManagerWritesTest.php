@@ -53,12 +53,12 @@ function serialized(bool $hasButtons): Issue
                 : [EditAction::make(), DeleteAction::make()]);
         }
 
-        public function createRecord(Model $series): Model
+        public function createRecord(Model $series, array $inputs): Model
         {
             return $this->write($series, 'created by the manager');
         }
 
-        public function saveRecord(Model $series): void
+        public function saveRecord(Model $series, array $inputs): void
         {
             $this->write($series, 'saved by the manager');
         }
@@ -88,7 +88,7 @@ function serialized(bool $hasButtons): Issue
         }
 
         // The manager's own save doesn't come here.
-        public function saveRecord(Model $series): void
+        public function saveRecord(Model $series, array $inputs): void
         {
             throw new LogicException('Not this one.');
         }

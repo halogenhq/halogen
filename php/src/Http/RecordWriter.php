@@ -93,7 +93,7 @@ final readonly class RecordWriter
             $record->forceFill([...$columns, ...$keys, ...($resource instanceof ManagedResource ? $resource->foreignKey() : $resource->parentKey())]);
             $this->tenant->fill($resource, $record);
             $resource->beforeCreate($record);
-            $record = $write === null ? $resource->createRecord($record) : $write($record);
+            $record = $write === null ? $resource->createRecord($record, $this->inputs($resource, $attributes)) : $write($record);
             $record->exists || throw new LogicException('The create of '.$resource::class.' returned a record that it had not saved.');
             $this->tenant->attach($resource, $record);
             if ($resource instanceof ManagedResource) {
@@ -216,7 +216,7 @@ final readonly class RecordWriter
             $resource->beforeSave($record);
             $version = $this->count($resource, $record);
             try {
-                $write === null ? $resource->saveRecord($record) : $write($record);
+                $write === null ? $resource->saveRecord($record, $this->inputs($resource, $attributes)) : $write($record);
             } catch (StaleSave $stale) {
                 throw $this->conflict($resource, StoredRecord::of($stale->current));
             }
@@ -664,7 +664,7 @@ final readonly class RecordWriter
             $record->setAttribute($column, $positions[$at]);
             $version = $this->count($resource, $record);
             if ($resource->replacesSave()) {
-                $resource->saveRecord($record);
+                $resource->saveRecord($record, []);
                 $record->refresh();
                 $this->settle($resource, $record, $stored[$at]);
             }
@@ -797,10 +797,20 @@ final readonly class RecordWriter
      */
     private function hand(Resource $resource, Model $record, #[SensitiveParameter] array $attributes): void
     {
-        $inputs = array_intersect_key($attributes, array_flip($this->form->inputs($resource)));
+        $inputs = $this->inputs($resource, $attributes);
         if ($inputs !== []) {
             $resource->onInputs($record, $inputs);
         }
+    }
+
+    /**
+     * @param  \Halogen\Resource<Model>  $resource
+     * @param  array<string, mixed>  $attributes
+     * @return array<string, mixed>
+     */
+    private function inputs(Resource $resource, #[SensitiveParameter] array $attributes): array
+    {
+        return array_intersect_key($attributes, array_flip($this->form->inputs($resource)));
     }
 
     /**
