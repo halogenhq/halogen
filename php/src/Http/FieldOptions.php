@@ -10,8 +10,8 @@ use Halogen\Form\IconPicker;
 use Halogen\Form\MorphKey;
 use Halogen\Form\Select;
 use Halogen\Icons\IconDrawings;
+use Halogen\RelatedValues\Options;
 use Halogen\RelatedValues\SearchesOptions;
-use Halogen\Schema\SelectOption;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -41,9 +41,7 @@ final readonly class FieldOptions
         abort_unless(self::offers($field), 404);
         $values = $request->query('values');
         if ($field->related instanceof SearchesOptions) {
-            $found = is_array($values) ? $field->related->labels(ListQuery::texts($values)) : $field->related->search($search ?? '');
-
-            return response()->json(array_map(fn (string $label, int|string $value): SelectOption => new SelectOption($label, (string) $value), array_values($found), array_keys($found)));
+            return response()->json(Options::make(is_array($values) ? $field->related->labels(ListQuery::texts($values)) : $field->related->search($search ?? ''))->flat());
         }
 
         return response()->json(match (true) {

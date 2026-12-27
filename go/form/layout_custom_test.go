@@ -1,7 +1,9 @@
 package form_test
 
 import (
+	"context"
 	"encoding/json/v2"
+	"errors"
 	"reflect"
 	"testing"
 
@@ -86,6 +88,44 @@ func TestACustomComponentsPropsReadACatalogsLabelsInEachRequest(t *testing.T) {
 		}
 	}
 	if got := component(t, bound, 0)["props"]; !reflect.DeepEqual(got, map[string]any{"heading": "Tags", "count": ":count of :max tags", "max": 5.0}) {
+		t.Errorf("the field's props at boot are %v", got)
+	}
+}
+
+func TestACustomFieldsPropsMayComeWithEachRequest(t *testing.T) {
+	type visitor struct{}
+	catalog := langtest.Words{"Tags": "Thẻ"}
+	bound, err := bindForm(t, func(s *story) *form.Form {
+		return form.New(form.NewCustomField(&s.Title, "TagsInput").
+			Props(tagProps{Heading: i18n.LabelOf("Tags"), Max: 5}).
+			PropsFunc(func(ctx context.Context) (any, error) {
+				most, ok := ctx.Value(visitor{}).(int)
+				if !ok {
+					return nil, errors.New("nobody visits")
+				}
+				return tagProps{Heading: i18n.LabelOf("Tags"), Max: most}, nil
+			}))
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for most, locale := range map[int]string{7: "en", 9: "vi"} {
+		ctx := context.WithValue(catalog.In(t, locale), visitor{}, most)
+		adjusted, err := bind.Adjust(ctx, bound.Adjustments, bound.Schema)
+		if err != nil {
+			t.Fatal(err)
+		}
+		shown := bound
+		shown.Schema = adjusted
+		want := map[string]any{"heading": map[string]string{"en": "Tags", "vi": "Thẻ"}[locale], "count": nil, "max": float64(most)}
+		if got := component(t, shown, 0)["props"]; !reflect.DeepEqual(got, want) {
+			t.Errorf("the props are %v, not %v", got, want)
+		}
+	}
+	if _, err := bind.Adjust(catalog.In(t, "en"), bound.Adjustments, bound.Schema); err == nil {
+		t.Error("a function that fails gives props")
+	}
+	if got := component(t, bound, 0)["props"]; !reflect.DeepEqual(got, map[string]any{"heading": "Tags", "count": nil, "max": 5.0}) {
 		t.Errorf("the field's props at boot are %v", got)
 	}
 }

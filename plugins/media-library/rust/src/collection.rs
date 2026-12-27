@@ -18,10 +18,11 @@ pub struct MediaCollection<M> {
     pub(crate) collection: Collection,
     pub(crate) preview: Option<String>,
     max_files: Option<u32>,
-    max_size: Option<u32>,
+    pub(crate) max_size: Option<u32>,
     visibility: Option<FileVisibility>,
     reorderable: bool,
     image_editor: bool,
+    pub(crate) existing: bool,
     model: PhantomData<fn() -> M>,
 }
 
@@ -36,6 +37,7 @@ impl<M> MediaCollection<M> {
             visibility: None,
             reorderable: false,
             image_editor: false,
+            existing: false,
             model: PhantomData,
         }
     }
@@ -79,6 +81,13 @@ impl<M> MediaCollection<M> {
         self
     }
 
+    /// Lets the user choose among the files of every record, and copies the chosen ones to this one. Only the users who
+    /// may open the Media page may, as [`MediaUser`](crate::MediaUser) answers.
+    pub fn existing_media(mut self) -> Self {
+        self.existing = true;
+        self
+    }
+
     pub(crate) fn name(&self) -> &str {
         &self.collection.name
     }
@@ -117,6 +126,8 @@ impl<M> MediaCollection<M> {
             preview: self.preview.clone(),
             reorderable: self.reorderable,
             editable: self.image_editor && image,
+            // Whether the user may choose comes with each request.
+            existing: false,
             labels: MediaUploadLabels::new(limit == Some(1)),
         }
     }
@@ -158,6 +169,7 @@ impl<M> Clone for MediaCollection<M> {
             visibility: self.visibility,
             reorderable: self.reorderable,
             image_editor: self.image_editor,
+            existing: self.existing,
             model: PhantomData,
         }
     }

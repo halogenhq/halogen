@@ -26,9 +26,11 @@ import (
 	"embed"
 	"errors"
 	"io/fs"
+	"path"
 
 	spatie "github.com/spatie/laravel-medialibrary-go"
 	laravel "go.laravel.com"
+	"go.laravel.com/auth"
 	"go.laravel.com/config"
 	"go.laravel.com/middleware"
 	"go.laravel.com/routing"
@@ -61,6 +63,7 @@ type Plugin[U MediaUser] struct {
 	label         *i18n.Label
 	preview       string
 	acrossTenants bool
+	panel         *halogen.Panel[U]
 }
 
 // New returns the plugin, which a panel lists with Plugins.
@@ -101,9 +104,9 @@ func (p *Plugin[U]) Preview(conversion string) *Plugin[U] {
 }
 
 // AcrossTenants lets the Media page of a panel with tenants list every
-// tenant's media, for a panel whose users who see the page may see them
-// all, such as the application's own staff. Without it, such a panel fails
-// to boot.
+// tenant's media, and a field with ExistingMedia offer them, for a panel
+// whose users who see the page may see them all, such as the application's
+// own staff. Without it, such a panel fails to boot.
 func (p *Plugin[U]) AcrossTenants() *Plugin[U] {
 	p.acrossTenants = true
 
@@ -137,6 +140,7 @@ func (p *Plugin[U]) Install(app *laravel.Registrar) error {
 // Register adds the elements' module and the Media page to panel, where the
 // application files the page.
 func (p *Plugin[U]) Register(panel *halogen.Panel[U]) {
+	p.panel = panel
 	module := halogen.NewEmbeddedAssetModule(halogen.CustomElements{}, "media-library-panel", bundle, "media-library.js").
 		Components(mediaUploadComponent, mediaThumbnailsComponent).
 		Stylesheets("media-library.css").
@@ -159,9 +163,28 @@ func (p *Plugin[U]) Boot(_ *laravel.Registrar, panel halogen.PanelInfo) error {
 // panel's plugin, whatever the panel's user type.
 type settings interface {
 	pagePreview() string
+	// opensMediaPage reports whether the user on ctx may see every media, as
+	// the panel answers it for the Media page, after its AuthorizeFunc hooks.
+	opensMediaPage(ctx context.Context) (bool, error)
 }
 
 func (p *Plugin[U]) pagePreview() string { return p.preview }
+
+func (p *Plugin[U]) opensMediaPage(ctx context.Context) (bool, error) {
+	user := auth.User[U](ctx)
+	if user == nil || p.panel == nil {
+		return false, nil
+	}
+	for _, ability := range p.panel.Abilities(ctx) {
+		// A cluster's path goes before the page's slug.
+		if path.Base(ability.Slug) == mediaSlug && ability.Subject == halogen.AbilitySubjectResource && ability.Name == policyOwner+"::view_any" {
+			allowed, err := p.panel.Allows(ctx, user, ability)
+			return allowed != nil && *allowed, err
+		}
+	}
+
+	return false, nil
+}
 
 func settingsOf(ctx context.Context) (settings, error) {
 	return halogen.PluginOf[settings](ctx)

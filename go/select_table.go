@@ -87,6 +87,9 @@ func (p *panel) selectTable(r *web.Request, related *resource, base rows.Rows, r
 	if err != nil {
 		return web.Fail(err)
 	}
+	if err := related.fillLazyColumns(r, listing); err != nil {
+		return web.Fail(err)
+	}
 	// The related resource is the panel's, of its users.
 	pg := (&resourcePages{panel: p, resource: related}).reading()
 	if err := pg.completeRows(r, listing); err != nil {

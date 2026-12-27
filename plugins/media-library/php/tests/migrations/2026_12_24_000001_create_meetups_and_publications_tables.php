@@ -15,6 +15,11 @@ return new class extends Migration
             $table->id();
             $table->string('title');
         });
+        Schema::create('talks', function (Blueprint $table) {
+            $table->id();
+            $table->string('title');
+            $table->foreignId('meetup_id')->nullable()->constrained();
+        });
         Schema::create('publications', function (Blueprint $table) {
             $table->id();
             $table->string('name');

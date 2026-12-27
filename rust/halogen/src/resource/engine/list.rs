@@ -78,6 +78,17 @@ async fn paginate(
     resolve_image_urls(table, &mut records, source.record().route_key, &rows.can).await?;
     viewer.label_related_cells(table, &mut records).await?;
     table.render_values(&mut records);
+    // The window of a relationship select asks for no values later, so they come with its rows.
+    if narrowing.choices().is_some() && table.has_lazy_columns() {
+        let found: Vec<_> = listed.records.iter(engine.slug()).collect();
+        let loaded = table.loaded_states(&found).await?;
+        let rows = records.get_mut("data").and_then(Value::as_array_mut);
+        for (row, values) in rows.into_iter().flatten().zip(loaded) {
+            if let Value::Object(row) = row {
+                row.extend(values);
+            }
+        }
+    }
     Ok(IndexRecords {
         record_icon_nodes: table.record_icon_nodes(&records, &rows.record_actions),
         records,

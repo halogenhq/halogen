@@ -39,6 +39,14 @@ func NewMediaUpload[M any](field *[]MediaItem, collection *MediaCollection[M]) *
 	upload := form.NewRelatedCustomField[M](field, mediaUploadComponent, collection).
 		Props(collection.props()).
 		Uploads(collection.rules())
+	if collection.existing {
+		upload.PropsFunc(func(ctx context.Context) (any, error) {
+			props := collection.props()
+			var err error
+			props.Existing, err = collection.mayChoose(ctx)
+			return props, err
+		})
+	}
 	// A rule of the field, so that the panel names the field by its label.
 	if limit := collection.limit(); limit > 0 {
 		upload.Rules(rule.Max(limit)).ValidationMessage(form.RuleKindMaxItems, holdsAtMost(limit))
@@ -78,13 +86,17 @@ type MediaUploadProps struct {
 	Reorderable bool `json:"reorderable"`
 	// Editable is whether the image editor crops an image.
 	Editable bool `json:"editable"`
+	// Existing is whether the user may choose among the files of every
+	// record.
+	Existing bool `json:"existing"`
 	// Labels are the field's words.
 	Labels MediaUploadLabels `json:"labels"`
 }
 
 // MediaUploadLabels are the words that the MediaUpload element shows, labels
 // that encode in each request's locale. The element fills :name, :size,
-// :position and :count.
+// :position and :count, and picks the form of the count of TooMany,
+// ExistingNewest and ExistingTooMany, whose forms a | separates.
 type MediaUploadLabels struct {
 	Drop        i18n.Label `json:"drop"`
 	MaxSize     i18n.Label `json:"maxSize"`
@@ -112,14 +124,26 @@ type MediaUploadLabels struct {
 	Uploaded    i18n.Label `json:"uploaded"`
 	Removed     i18n.Label `json:"removed"`
 	Moved       i18n.Label `json:"moved"`
+
+	Existing        i18n.Label `json:"existing"`
+	ExistingSearch  i18n.Label `json:"existingSearch"`
+	ExistingFound   i18n.Label `json:"existingFound"`
+	ExistingNewest  i18n.Label `json:"existingNewest"`
+	ExistingTooMany i18n.Label `json:"existingTooMany"`
+	ExistingNone    i18n.Label `json:"existingNone"`
+	ExistingFailed  i18n.Label `json:"existingFailed"`
+	ExistingChosen  i18n.Label `json:"existingChosen"`
+	ExistingAdd     i18n.Label `json:"existingAdd"`
+	ExistingCancel  i18n.Label `json:"existingCancel"`
+	ExistingAdded   i18n.Label `json:"existingAdded"`
 }
 
 // mediaUploadLabels returns the plugin's words, for a collection of one
 // file when single.
 func mediaUploadLabels(single bool) MediaUploadLabels {
-	drop := "Drop files here, or choose them."
+	drop, existing := "Drop files here, or choose them.", "Choose existing files"
 	if single {
-		drop = "Drop a file here, or choose one."
+		drop, existing = "Drop a file here, or choose one.", "Choose an existing file"
 	}
 
 	return MediaUploadLabels{
@@ -144,25 +168,41 @@ func mediaUploadLabels(single bool) MediaUploadLabels {
 		CropFailed:  i18n.LabelOf("The image couldn't be read."),
 		TooLarge:    i18n.LabelOf("The file is larger than :size."),
 		WrongType:   i18n.LabelOf("The collection doesn't take this type of file."),
-		TooMany:     i18n.LabelOf("The collection holds no more files."),
+		TooMany:     i18n.LabelOf("The collection holds up to :count file.|The collection holds up to :count files."),
 		Failed:      i18n.LabelOf("The file couldn't be uploaded."),
 		Uploaded:    i18n.LabelOf(":name uploaded."),
 		Removed:     i18n.LabelOf(":name removed."),
 		Moved:       i18n.LabelOf(":name moved to place :position of :count."),
+
+		Existing:        i18n.LabelOf(existing),
+		ExistingSearch:  i18n.LabelOf("Search by name"),
+		ExistingFound:   i18n.LabelOf("Files found: :count"),
+		ExistingNewest:  i18n.LabelOf("The newest :count file. Search for older ones.|The newest :count files. Search for older ones."),
+		ExistingTooMany: i18n.LabelOf("Choose up to :count file.|Choose up to :count files."),
+		ExistingNone:    i18n.LabelOf("No files match."),
+		ExistingFailed:  i18n.LabelOf("The files couldn't be loaded."),
+		ExistingChosen:  i18n.LabelOf("Chosen: :count"),
+		ExistingAdd:     i18n.LabelOf("Add"),
+		ExistingCancel:  i18n.LabelOf("Cancel"),
+		ExistingAdded:   i18n.LabelOf(":name added."),
 	}
 }
 
 // MediaItem is an item of a MediaUpload field's value: a media that the
-// collection keeps, by its UUID, or a file that it adds, by its upload's
-// token. A save reads a kept media's UUID, name and crop, and ignores what
-// the field loads for showing it.
+// collection keeps, by its UUID, a file that it adds, by its upload's token,
+// or a file that it copies, by the UUID of its media. A save reads a kept
+// media's UUID, name and crop, and ignores what the field loads for showing
+// it.
 type MediaItem struct {
 	// UUID is Spatie's UUID of a kept media.
 	UUID string `json:"uuid,omitzero"`
 	// Upload is the token that the panel's upload route answered for a new
 	// file.
 	Upload string `json:"upload,omitzero"`
-	// Name is the media's name, which the user may change, at first a new
+	// Existing is the UUID of a media of any record, whose file the save
+	// copies.
+	Existing string `json:"existing,omitzero"`
+	// Name is the media's name, which the user may change, at first the
 	// file's own.
 	Name string `json:"name"`
 	// FileName is the name of a kept media's file.
@@ -181,9 +221,10 @@ type MediaItem struct {
 	Crop *Crop `json:"crop,omitzero"`
 }
 
-// IsNew reports whether the item is a file that the collection adds.
+// IsNew reports whether the item is a file that the collection adds, an
+// upload or a copy.
 func (i MediaItem) IsNew() bool {
-	return i.Upload != ""
+	return i.Upload != "" || i.Existing != ""
 }
 
 // UnmarshalJSONFrom reads an item that is either a kept media, with what the
@@ -195,8 +236,14 @@ func (i *MediaItem) UnmarshalJSONFrom(dec *jsontext.Decoder) error {
 		return err
 	}
 	shown := read.FileName != "" || read.MIMEType != "" || read.Size != nil || read.URL != nil || read.Original != nil
-	if (read.UUID == "") == (read.Upload == "") || read.Upload != "" && shown {
-		return errors.New("medialibrary: a media is a kept one, by its uuid, or a new file, by its upload")
+	named := 0
+	for _, by := range []string{read.UUID, read.Upload, read.Existing} {
+		if by != "" {
+			named++
+		}
+	}
+	if named != 1 || read.UUID == "" && shown {
+		return errors.New("medialibrary: a media is a kept one, by its uuid, or a new file, by its upload or by the uuid of an existing one")
 	}
 	*i = MediaItem(read)
 
@@ -254,6 +301,7 @@ var (
 	_ form.RelatedChecker[struct{}, []MediaItem] = (*MediaCollection[struct{}])(nil)
 	_ form.RelatedVersioner[[]MediaItem]         = (*MediaCollection[struct{}])(nil)
 	_ form.RelatedReplicator[struct{}]           = (*MediaCollection[struct{}])(nil)
+	_ form.RelatedSearcher                       = (*MediaCollection[struct{}])(nil)
 )
 
 // Load returns the media of each of records in their order, with what the
@@ -290,21 +338,39 @@ func (c *MediaCollection[M]) Load(ctx context.Context, records []*M) ([][]MediaI
 // Check refuses each item at its place, as photos.1, that the save can't
 // write: a blank or long name, an empty crop, a UUID that names none of
 // record's media in the collection, as any does on a create, or names one
-// twice, and an upload that isn't there.
+// twice, an upload that isn't there, and an existing file that the user may
+// not choose, chose twice or that the collection doesn't take.
 func (c *MediaCollection[M]) Check(ctx context.Context, record *M, items []MediaItem, check *form.Check) error {
 	var invalid validation.Errors
 	owned, err := c.owned(ctx, record, items)
 	if err != nil {
 		return err
 	}
-	kept := map[string]bool{}
+	sources, err := c.sources(ctx, items)
+	if err != nil {
+		return err
+	}
+	kept, chosen := map[string]bool{}, map[string]bool{}
 	for place, item := range items {
 		at := fmt.Sprintf("%s.%d", check.Field, place)
 		if problem := itemProblem(ctx, item); problem != "" {
 			invalid.Add(at, problem)
 			continue
 		}
-		if item.IsNew() {
+		if item.Existing != "" {
+			id := canonical(item.Existing)
+			source, found := sources[id]
+			problem := c.refusal(ctx, source, found)
+			if chosen[id] {
+				problem = lang.Get(ctx, "The file is chosen twice.")
+			}
+			if problem != "" {
+				invalid.Add(at, problem)
+			}
+			chosen[id] = true
+			continue
+		}
+		if item.Upload != "" {
 			upload, err := check.Upload(ctx, item.Upload)
 			if err != nil {
 				return err
@@ -331,14 +397,15 @@ func (c *MediaCollection[M]) Check(ctx context.Context, record *M, items []Media
 func (c *MediaCollection[M]) Version(items []MediaItem) any {
 	versioned := make([]MediaItem, len(items))
 	for at, item := range items {
-		versioned[at] = MediaItem{UUID: item.UUID, Upload: item.Upload, Name: item.Name, Crop: item.Crop}
+		versioned[at] = MediaItem{UUID: item.UUID, Upload: item.Upload, Existing: item.Existing, Name: item.Name, Crop: item.Crop}
 	}
 
 	return versioned
 }
 
 // Save keeps the media that items name in their order, renames and crops
-// them, adds the uploads and deletes the collection's other media.
+// them, adds the uploads, copies the existing files and deletes the
+// collection's other media.
 func (c *MediaCollection[M]) Save(ctx context.Context, record *M, items []MediaItem, save *form.Save) (*form.Change, error) {
 	library := spatie.From(ctx)
 	owner, err := spatie.OwnerOf(record)
@@ -352,6 +419,12 @@ func (c *MediaCollection[M]) Save(ctx context.Context, record *M, items []MediaI
 	// Checked again, since another save may change the record's media after
 	// Check.
 	kept, err := keptMedia(ctx, save.Field, items, existing)
+	if err != nil {
+		return nil, err
+	}
+	// Before the deletions, since a chosen file may be one that this save
+	// takes out of the collection.
+	sources, err := c.sources(ctx, items)
 	if err != nil {
 		return nil, err
 	}
@@ -383,14 +456,22 @@ func (c *MediaCollection[M]) Save(ctx context.Context, record *M, items []MediaI
 			}
 			continue
 		}
+		changed = true
+		at := fmt.Sprintf("%s.%d", save.Field, place)
+		if item.Existing != "" {
+			source, found := sources[canonical(item.Existing)]
+			if err := c.copy(ctx, library, owner, source, found, item, order, save, at); err != nil {
+				return nil, err
+			}
+			continue
+		}
 		upload, err := save.Upload(ctx, item.Upload)
 		if err != nil {
 			return nil, err
 		}
-		if err := c.add(ctx, library, owner, upload, item, order, save, fmt.Sprintf("%s.%d", save.Field, place)); err != nil {
+		if err := c.add(ctx, library, owner, upload, item, order, save, at); err != nil {
 			return nil, err
 		}
-		changed = true
 	}
 	if !changed {
 		return nil, nil
@@ -450,10 +531,7 @@ func (c *MediaCollection[M]) owned(ctx context.Context, record *M, items []Media
 	return owned, nil
 }
 
-// add hands upload's stream to Spatie with its name, its place and its crop,
-// on the collection's disk, and names a file that the collection refuses at
-// at. Spatie writes the file before the row commits, so a rolled-back save
-// removes it.
+// add hands upload's stream to Spatie with its name, its place and its crop.
 func (c *MediaCollection[M]) add(ctx context.Context, library *spatie.Library, owner spatie.Owner, upload *form.Upload, item MediaItem, order int64, save *form.Save, at string) (err error) {
 	file, err := upload.Open(ctx)
 	if err != nil {
@@ -462,8 +540,16 @@ func (c *MediaCollection[M]) add(ctx context.Context, library *spatie.Library, o
 	defer func() { err = errors.Join(err, file.Close()) }()
 	adder := library.AddMediaFromStream(owner, upload.Name(), file).UsingName(strings.TrimSpace(item.Name)).SetOrder(order)
 	if item.Crop != nil {
-		adder.WithManipulations(map[string][]spatie.Manipulation{everyConversion: {item.Crop.manipulation()}})
+		adder.WithManipulations(cropped(nil, item.Crop))
 	}
+
+	return c.store(ctx, adder, save, at)
+}
+
+// store puts adder's file on the collection's disk, and names one that the
+// collection refuses at at. Spatie writes the file before the row commits,
+// so a rolled-back save removes it.
+func (c *MediaCollection[M]) store(ctx context.Context, adder *spatie.FileAdder, save *form.Save, at string) error {
 	if c.collection.ConversionsDisk != "" {
 		adder.StoringConversionsOnDisk(c.collection.ConversionsDisk)
 	}
@@ -538,24 +624,31 @@ func arrange(m *spatie.Media, item MediaItem, order int64) bool {
 		changed = true
 	}
 	if !sameCrop(cropOf(*m), item.Crop) {
-		var every []spatie.Manipulation
-		for _, manipulation := range m.Manipulations[everyConversion] {
-			if manipulation.Operation != manualCrop {
-				every = append(every, manipulation)
-			}
-		}
-		if item.Crop != nil {
-			every = append(every, item.Crop.manipulation())
-		}
-		manipulations := spatie.JSONMap[[]spatie.Manipulation]{}
-		maps.Copy(manipulations, m.Manipulations)
-		if len(every) == 0 {
-			delete(manipulations, everyConversion)
-		} else {
-			manipulations[everyConversion] = every
-		}
-		m.Manipulations = manipulations
+		m.Manipulations = cropped(m.Manipulations, item.Crop)
 		changed = true
+	}
+
+	return changed
+}
+
+// cropped returns manipulations with crop in place of their own, or with
+// none.
+func cropped(manipulations map[string][]spatie.Manipulation, crop *Crop) map[string][]spatie.Manipulation {
+	var every []spatie.Manipulation
+	for _, manipulation := range manipulations[everyConversion] {
+		if manipulation.Operation != manualCrop {
+			every = append(every, manipulation)
+		}
+	}
+	if crop != nil {
+		every = append(every, crop.manipulation())
+	}
+	changed := map[string][]spatie.Manipulation{}
+	maps.Copy(changed, manipulations)
+	if len(every) == 0 {
+		delete(changed, everyConversion)
+	} else {
+		changed[everyConversion] = every
 	}
 
 	return changed
@@ -577,6 +670,11 @@ func refused(ctx context.Context, at string, err error) error {
 	default:
 		return err
 	}
+
+	return refusedAt(at, message)
+}
+
+func refusedAt(at, message string) error {
 	var invalid validation.Errors
 	invalid.Add(at, message)
 
