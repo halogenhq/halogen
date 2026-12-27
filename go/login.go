@@ -66,7 +66,7 @@ func (p *panel) showLogin(r *web.Request) *web.Response {
 		if err != nil {
 			return web.Fail(err)
 		}
-		page.Form, page.URL = &form, p.loginURL(r)
+		page.Form, page.URL = &form, new(p.loginURL(r))
 	}
 	page.IconNodes = icons.Prop(page.Form, page.SocialProviders)
 

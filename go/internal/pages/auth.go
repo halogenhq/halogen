@@ -38,7 +38,7 @@ type AuthLogin struct {
 	RegistrationURL         schema.Nullable[string]      `json:"registrationUrl,omitzero"`
 	RequestPasswordResetURL schema.Nullable[string]      `json:"requestPasswordResetUrl,omitzero"`
 	SocialProviders         []schema.SocialLoginProvider `json:"socialProviders,omitzero"`
-	URL                     string                       `json:"url,omitzero"`
+	URL                     *string                      `json:"url,omitzero"`
 }
 
 // Component returns the page's Inertia component.
