@@ -14,7 +14,7 @@ A Worker (`src/index.ts`) stands in front of one Durable Object, `Forge`, named 
 - **New images.** A deploy doesn't restart a running container. Once the Durable Object runs the deployed Worker, it replaces a container on an older image at the next request, which can come minutes later. A snapshot starts only on the image it was taken from, and The Forge's migrations change in place, so each image starts from the seed.
 - **Version.** Every response from the container carries `X-Forge-Version`, the commit whose image runs. It is the tag of the Worker's version, read from the [version metadata](https://developers.cloudflare.com/workers/runtime-apis/bindings/version-metadata/) binding, `VERSION`.
 - **Shared account.** `DEMO_LOGIN_EMAIL` and `DEMO_LOGIN_PASSWORD` fill in the login form. Nobody can delete that account or change its email, password or role, and the panel asks for no second factor, so one visitor can't lock the others out.
-- **Proxy headers.** The Worker drops the forwarded headers that a visitor sends and sets `X-Forwarded-Proto` and `X-Forwarded-For` itself. The container trusts it as its proxy.
+- **Proxy headers.** The Worker drops the forwarded headers that a visitor sends and sets `X-Forwarded-Proto` and `X-Forwarded-For` itself. The container trusts it as its proxy. Visitors read each other's logins in the activity log, so `X-Forwarded-For` holds an address made up for each visitor, never their own.
 - **Logs.** Workers Logs keeps the output of the Worker and of the container for seven days. The app logs to stderr, so a container that fails to start says why there. Stream them with `npx cf observability tail --worker halogen-demo`, or search them in the dashboard's Query Builder.
 
 ## The assistant
