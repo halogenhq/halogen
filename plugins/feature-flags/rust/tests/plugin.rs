@@ -674,10 +674,10 @@ async fn a_flag_of_the_whole_application_needs_no_picker(app: Application) -> la
         .await
         .assert_halogen()
         .resource::<FlagPage>()
-        .assert_page_action_visible::<TurnOn<Member>>()
-        .assert_page_action_hidden::<TurnOnFor<Member>>()
-        .assert_page_action_hidden::<TurnOnStored<Member>>()
-        .assert_page_action_hidden::<Forget<Member>>();
+        .assert_header_action_visible::<TurnOn<Member>>()
+        .assert_header_action_hidden::<TurnOnFor<Member>>()
+        .assert_header_action_hidden::<TurnOnStored<Member>>()
+        .assert_header_action_hidden::<Forget<Member>>();
 
     app.halogen()
         .call_action::<FlagPage, TurnOn<Member>>("read_only", ())
@@ -752,10 +752,10 @@ async fn what_the_panel_cannot_change_is_shown_alone(app: Application) -> larave
         page.assert_ok().assert_see(notice);
         page.assert_halogen()
             .resource::<FlagPage>()
-            .assert_page_action_hidden::<TurnOnFor<Member>>()
-            .assert_page_action_hidden::<TurnOnStored<Member>>()
-            .assert_page_action_hidden::<ForgetStored<Member>>()
-            .assert_page_action_hidden::<TurnOn<Member>>();
+            .assert_header_action_hidden::<TurnOnFor<Member>>()
+            .assert_header_action_hidden::<TurnOnStored<Member>>()
+            .assert_header_action_hidden::<ForgetStored<Member>>()
+            .assert_header_action_hidden::<TurnOn<Member>>();
         app.halogen()
             .call_action::<FlagPage, ForgetStored<Member>>(id, ())
             .acting_as(&grace)
@@ -943,7 +943,7 @@ async fn values_in_memory_are_not_changed(app: Application) -> laravel::Result<(
     page.assert_ok().assert_see("are in memory");
     page.assert_halogen()
         .resource::<FlagPage>()
-        .assert_page_action_hidden::<TurnOn<Member>>();
+        .assert_header_action_hidden::<TurnOn<Member>>();
     app.halogen()
         .call_action::<FlagPage, TurnOn<Member>>("read_only", ())
         .acting_as(&grace)
@@ -977,8 +977,8 @@ async fn seeing_the_flags_and_changing_them_are_asked_apart(app: Application) ->
         .assert_ok()
         .assert_halogen()
         .resource::<FlagPage>()
-        .assert_page_action_hidden::<TurnOnFor<Member>>()
-        .assert_page_action_hidden::<TurnOffStored<Member>>();
+        .assert_header_action_hidden::<TurnOnFor<Member>>()
+        .assert_header_action_hidden::<TurnOffStored<Member>>();
     for url in [
         "/admin/feature-flags",
         "/admin/feature-flags/beta",
