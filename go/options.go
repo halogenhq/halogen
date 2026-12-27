@@ -249,7 +249,8 @@ func formLabels(ctx context.Context, inputs []bind.Input, operation schema.Opera
 // optionsOf returns the options of keys, the values that input's select chose. A relationship's are of the records
 // that the user on ctx may list, in its resource's scope and the field's own query, and no other key gets one.
 func optionsOf(ctx context.Context, input bind.Input, keys []string) ([]schema.SelectOption, error) {
-	if input.OptionLabels == nil || len(keys) == 0 {
+	// A tag is its own label.
+	if input.OptionLabels == nil || input.Tags != nil || len(keys) == 0 {
 		return nil, nil
 	}
 	if input.Related == nil {

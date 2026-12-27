@@ -214,6 +214,7 @@ final readonly class ItemProblems
         foreach (array_unique(array_filter([...$field->abilities, $field->editableAbility])) as $ability) {
             $this->check->abilities->itemAbility($at, $resource, $ability);
         }
+        $this->check->abilities->newTags($at, $field);
         foreach ($field instanceof ChoosesRecords ? array_filter([$field->relatedRecords()]) : [] as $offered) {
             if ($this->check->resourceOf($offered->model) === null) {
                 $this->check->problems[] = $this->check->unlisted($at, $offered->model);
@@ -252,7 +253,7 @@ final readonly class ItemProblems
                 $of = "{$here}: ".DeclarationCheck::kindOf($field)." [{$field->name()}]";
                 $isOwn = ! $field->column instanceof RelatedColumn && $field->column->model() === $block && ! $field instanceof ListField && ! $field instanceof HoldsFiles && ! $field->isWriteOnly() && ! $field->column->isInput
                     && ! ($field instanceof ChoosesRecords && $field->relatedRecords() !== null) && ! $field instanceof MorphKey && ! ($field instanceof Select && $field->parentsOfOptions() !== [])
-                    && $field->abilities === [] && $field->editableAbility === null && $field->afterStateUpdated === null;
+                    && $field->abilities === [] && $field->editableAbility === null && ! ($field instanceof TagsInput && $field->newTagsAbility !== null) && $field->afterStateUpdated === null;
                 if (! $isOwn) {
                     $this->check->problems[] = "{$of} asks the server as the user fills it in, and the form of a block has only its own values.";
 

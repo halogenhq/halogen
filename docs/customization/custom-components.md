@@ -426,7 +426,7 @@ The [HTTP API](../ai-and-api/http-api.md) and AI clients also read and write the
 
 You need a database model for this. A [resource that reads from an API](../resources/custom-data-sources.md) saves all of its values in its own store.
 
-If users only choose from a list, use a [checkbox list](../forms/checkbox-list.md#store-related-values) instead. It needs no JavaScript.
+If users choose from a list, use a [checkbox list](../forms/checkbox-list.md#store-related-values) instead. If they type or search for short words, use a [tags input](../forms/tags-input.md#store-related-values). Neither needs JavaScript.
 
 ### Knowing who saves and what changed
 
@@ -626,13 +626,14 @@ These belong to a value that you [store in another table](#storing-a-value-in-an
 
 | Option | Rust | Go | PHP | Does |
 |---|---|---|---|---|
-| Field | `CustomField::related` | `form.NewRelatedCustomField` | `CustomField::related` | Edit the value. |
+| Field | `CustomField::related` | `form.NewRelatedCustomField` | `CustomField::related` | Edit the value in your component. |
+| Panel's own field | `CheckboxList::related`, `TagsInput::related` | `form.NewRelatedCheckboxList`, `form.NewRelatedTagsInput` | `CheckboxList::related`, `TagsInput::related` | Edit the value without JavaScript. |
 | Column | `TextColumn::related`, `CustomColumn::related` | `table.NewRelatedTextColumn`, `table.NewRelatedCustomColumn` | `TextColumn::loaded`, `CustomColumn::loaded` | Show the value in a table. |
 | Entry | `TextEntry::related`, `CustomEntry::related` | `entries.NewRelatedTextEntry`, `entries.NewRelatedCustomEntry` | `TextEntry::loaded`, `CustomEntry::loaded` | Show the value on the View page. |
 | Load and save | `load`, `save` | `Load`, `Save` | `cast`, `load`, `save` | Read and write your table. |
 | Validation | `check` | `RelatedChecker` | `check` | Refuse a value. |
 | Version | `version` | `RelatedVersioner` | `version` | Decide when two values are the same. |
-| Search | `SEARCHES`, `search`, `labels`, `RelatedOption` | `RelatedSearcher` | `SearchesOptions`, `Option` | Send options to the component. |
+| Search | `SEARCHES`, `search`, `labels`, `RelatedOption` | `RelatedSearcher` | `SearchesOptions`, `Option` | Send options to the component, or tags to a tags input. |
 | Uploads | `uploads`, with `FileRules` | `Uploads`, with `form.NewFileRules` | `uploads`, with `FileRules::make` | Accept files. |
 | Request | `Check`, `Save` and `Read` | `Check` and `Save` | `Check` and `Save` | Read the field, the user and the language. |
 | Change | `Change::new` | `form.Change` | `Change` | Report the old and new value to the activity log. |

@@ -892,14 +892,24 @@ fn toggle_buttons() -> Vec<Built> {
 }
 
 fn tags_input() -> Vec<Built> {
-    vec![Built::form(
-        Form::<Post>::new()
-            .components((
-                TagsInput::new(Post::tags).suggestions(["rust", "ops", "web"]),
-                TagsInput::separated(Post::keywords, ","),
-            ))
-            .to_schema(),
-    )]
+    vec![
+        Built::form(
+            Form::<Post>::new()
+                .components((
+                    TagsInput::new(Post::tags).suggestions(["rust", "ops", "web"]),
+                    TagsInput::separated(Post::keywords, ","),
+                ))
+                .to_schema(),
+        ),
+        Built::form(
+            Form::<Post>::new()
+                .components((TagsInput::new(Post::tags)
+                    .suggestions(["rust", "ops", "web"])
+                    .without_new_tags()
+                    .empty_message("No topic matches."),))
+                .to_schema(),
+        ),
+    ]
 }
 
 fn key_value() -> Vec<Built> {

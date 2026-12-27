@@ -1,72 +1,13 @@
 use std::collections::{BTreeSet, HashMap};
 use std::marker::PhantomData;
-use std::pin::Pin;
-use std::sync::Arc;
 
-use halogen::custom::CustomField;
 use halogen::form::{Change, Check, Read, RelatedOption, RelatedValue, Save};
-use halogen::i18n::Label;
-use laravel::auth::Ability;
 use laravel::db::{self, Builder, col};
-use laravel::lang;
 use laravel::model::Model;
-use laravel::validation::InvalidInput;
-use schemars::JsonSchema;
-use serde::{Deserialize, Serialize};
-use serde_json::{Value, json};
+use serde_json::Value;
 use spatie_tags::{Config, HasTags, TagModel};
 
 use crate::types;
-
-/// A tag that a field holds: one that exists by its `id`, with its `name` in the reader's locale, or one to create by
-/// its `name` alone, in the locale of the user who saves.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema, halogen::Input)]
-pub struct TagChoice {
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub id: Option<i64>,
-    pub name: String,
-}
-
-/// The tags field's component, a custom element of the plugin's module, which searches the field's type.
-pub struct SpatieTagsInput;
-
-impl CustomField for SpatieTagsInput {
-    const COMPONENT: &'static str = "SpatieTagsInput";
-    type Props = SpatieTagsInputProps;
-    type Value = Vec<TagChoice>;
-}
-
-/// What `SpatieTagsInput` receives as `props`, which `resources/js/halogen/spatie-tags-input.schema.json` describes.
-#[derive(Clone, Debug, Serialize)]
-pub struct SpatieTagsInputProps {
-    pub labels: SpatieTagsInputLabels,
-}
-
-/// The words that `SpatieTagsInput` shows, labels that read in each request's locale. The element fills `:name`.
-#[derive(Clone, Debug, Serialize)]
-pub struct SpatieTagsInputLabels {
-    pub remove: Label,
-    pub create: Label,
-    pub empty: Label,
-    pub placeholder: Label,
-}
-
-impl SpatieTagsInputProps {
-    /// The plugin's words.
-    pub(crate) fn new() -> Self {
-        Self {
-            labels: SpatieTagsInputLabels {
-                remove: "Remove :name".into(),
-                create: "Create “:name”".into(),
-                empty: "No tags match.".into(),
-                placeholder: "New tag".into(),
-            },
-        }
-    }
-}
-
-type Allowing<'a> = Pin<Box<dyn Future<Output = laravel::Result<bool>> + Send + 'a>>;
-type Creates = Arc<dyn for<'a, 'b> Fn(&'a Check<'b>) -> Allowing<'a> + Send + Sync>;
 
 /// The most tags that a search finds at once.
 const FOUND: u64 = 50;
@@ -76,11 +17,10 @@ const FOUND: u64 = 50;
 /// unless the plugin shares it with `shared_type`.
 ///
 /// ```ignore
-/// Tags::<Meetup>::of_type("topic").creates_tags_for(MeetupPolicy::create).input("topics")
+/// Tags::<Meetup>::of_type("topic").input("topics").new_tags_for(MeetupPolicy::create_topics)
 /// ```
 pub struct Tags<M> {
     tag_type: Option<String>,
-    creates: Option<Creates>,
     model: PhantomData<fn() -> M>,
 }
 
@@ -88,7 +28,6 @@ impl<M> Clone for Tags<M> {
     fn clone(&self) -> Self {
         Self {
             tag_type: self.tag_type.clone(),
-            creates: self.creates.clone(),
             model: PhantomData,
         }
     }
@@ -108,27 +47,8 @@ impl<M: HasTags> Tags<M> {
     fn of(tag_type: Option<String>) -> Self {
         Self {
             tag_type,
-            creates: None,
             model: PhantomData,
         }
-    }
-
-    /// Lets the users whom `ability` allows, a policy's method such as `MeetupPolicy::create_topics`, create a tag by
-    /// typing a name that the type has none of. Everyone else chooses among the tags that exist.
-    pub fn creates_tags_for<U, Mk>(mut self, ability: impl Ability<U, (), Mk> + 'static) -> Self
-    where
-        U: Send + Sync + 'static,
-    {
-        self.creates = Some(Arc::new(move |check: &Check<'_>| {
-            let user = check.user::<U>();
-            Box::pin(async move {
-                Ok(match user {
-                    Some(user) => ability.check(Some(user), ()).await?.allowed(),
-                    None => false,
-                })
-            })
-        }));
-        self
     }
 
     /// The type that the tags are stored under for the request.
@@ -152,8 +72,9 @@ impl<M: HasTags> Tags<M> {
         spatie_tags::Tags::<M::Tag>::with_type(stored)
     }
 
-    /// The tags of this type that each of `keys` carries, in Spatie's order, by the record's key.
-    pub(crate) async fn assigned(&self, keys: &[i64], locale: &str) -> laravel::Result<HashMap<i64, Vec<TagChoice>>> {
+    /// The tags of this type that each of `keys` carries, in Spatie's order, by the record's key: each its key and its
+    /// name.
+    async fn assigned(&self, keys: &[i64], locale: &str) -> laravel::Result<HashMap<i64, Vec<(i64, String)>>> {
         let config = laravel::config().get::<Config>().cloned().unwrap_or_default();
         let owner_id = format!("{}_id", config.morph_name);
         let pairs: Vec<(i64, i64)> = db::table(config.table.as_str())
@@ -168,27 +89,45 @@ impl<M: HasTags> Tags<M> {
             .filter(col(key.name()).is_in(ids.into_iter().collect::<Vec<_>>()))
             .get()
             .await?;
-        let mut assigned: HashMap<i64, Vec<TagChoice>> = HashMap::new();
+        let mut assigned: HashMap<i64, Vec<(i64, String)>> = HashMap::new();
         for tag in &tags {
             let id = *key.get(tag);
             for (owner, _) in pairs.iter().filter(|(_, tag)| *tag == id) {
-                assigned.entry(*owner).or_default().push(TagChoice {
-                    id: Some(id),
-                    name: Self::name_of(tag, locale),
-                });
+                assigned
+                    .entry(*owner)
+                    .or_default()
+                    .push((id, Self::name_of(tag, locale)));
             }
         }
         Ok(assigned)
     }
 
-    /// The names of the tags of this type that each of `keys` carries, which a column and an entry show.
-    pub(crate) async fn names(&self, keys: Vec<i64>) -> laravel::Result<HashMap<i64, Vec<String>>> {
-        let locale = halogen::i18n::locale();
-        Ok(self
-            .assigned(&keys, &locale)
-            .await?
+    /// The names of the tags of this type that each of `keys` carries, in `locale`, by the record's key.
+    pub(crate) async fn names(&self, keys: &[i64], locale: &str) -> laravel::Result<HashMap<i64, Vec<String>>> {
+        let assigned = self.assigned(keys, locale).await?;
+        Ok(assigned
             .into_iter()
-            .map(|(key, tags)| (key, tags.into_iter().map(|tag| tag.name).collect()))
+            .map(|(key, tags)| (key, tags.into_iter().map(|(_, name)| name).collect()))
+            .collect())
+    }
+
+    /// The names in `locale` of this type's tags whose name or slug is one of `names`, by what `names` calls them.
+    async fn matching(&self, names: &[&str], locale: &str) -> laravel::Result<HashMap<String, String>> {
+        let tags = spatie_tags::Tags::for_model::<M::Tag>(locale)?
+            .matching_many(names, self.stored_type().await.as_deref())
+            .get()
+            .await?;
+        let is_called = |tag: &M::Tag, name: &str| {
+            [<M::Tag as TagModel>::NAME.get(tag), <M::Tag as TagModel>::SLUG.get(tag)]
+                .iter()
+                .any(|names| names.0.get(locale).and_then(Value::as_str) == Some(name))
+        };
+        Ok(names
+            .iter()
+            .filter_map(|name| {
+                let tag = tags.iter().find(|tag| is_called(tag, name))?;
+                Some(((*name).to_owned(), Self::name_of(tag, locale)))
+            })
             .collect())
     }
 
@@ -224,148 +163,96 @@ impl<M: HasTags> Tags<M> {
 }
 
 impl<M: HasTags + Send + Sync + 'static> RelatedValue<M> for Tags<M> {
-    type Value = Vec<TagChoice>;
+    type Value = Vec<String>;
 
     const SEARCHES: bool = true;
     const IMPORTS: bool = true;
 
-    async fn load(&self, records: &[&M], read: &Read) -> laravel::Result<Vec<Vec<TagChoice>>> {
+    async fn load(&self, records: &[&M], read: &Read) -> laravel::Result<Vec<Vec<String>>> {
         let keys: Vec<i64> = records.iter().map(|record| *M::META.key.get(record)).collect();
-        let mut assigned = self.assigned(&keys, read.locale()).await?;
-        Ok(keys
-            .iter()
-            .map(|key| assigned.remove(key).unwrap_or_default())
-            .collect())
-    }
-
-    async fn check(&self, _record: Option<&M>, value: &Vec<TagChoice>, check: &Check<'_>) -> laravel::Result<()> {
-        let mut errors = InvalidInput::new();
-        let creates = match &self.creates {
-            Some(creates) if value.iter().any(|tag| tag.id.is_none()) => creates(check).await?,
-            _ => false,
-        };
-        let ids: Vec<i64> = value.iter().filter_map(|tag| tag.id).collect();
-        let key = <M::Tag as Model>::META.key;
-        let known: BTreeSet<i64> = Self::of_stored_type(self.stored_type().await.as_deref())
-            .filter(col(key.name()).is_in(ids))
-            .get()
-            .await?
-            .iter()
-            .map(|tag| *key.get(tag))
-            .collect();
-        for (at, tag) in value.iter().enumerate() {
-            match tag.id {
-                Some(id) if !known.contains(&id) => {
-                    errors.add(
-                        format!("{}.{at}", check.field()),
-                        lang::get!("The tag isn't one of this field's."),
-                    );
-                }
-                None if tag.name.trim().is_empty() => {
-                    errors.add(format!("{}.{at}", check.field()), lang::get!("A new tag needs a name."));
-                }
-                None if !creates => {
-                    errors.add(
-                        format!("{}.{at}", check.field()),
-                        lang::get!("Choose one of the tags that exist."),
-                    );
-                }
-                _ => {}
-            }
-        }
-        if errors.is_empty() { Ok(()) } else { Err(errors.into()) }
+        let mut names = self.names(&keys, read.locale()).await?;
+        Ok(keys.iter().map(|key| names.remove(key).unwrap_or_default()).collect())
     }
 
     async fn search(&self, search: &str, read: &Read) -> laravel::Result<Vec<RelatedOption>> {
         let found = self.found(search, read.locale()).await?;
-        Ok(found.into_iter().map(RelatedOption::from).collect())
+        Ok(found.into_iter().map(|(_, name)| option(name)).collect())
     }
 
-    async fn labels(&self, keys: &[String], read: &Read) -> laravel::Result<Vec<RelatedOption>> {
-        let labelled = self.labelled(keys, read.locale()).await?;
-        Ok(labelled.into_iter().map(RelatedOption::from).collect())
+    async fn labels(&self, names: &[String], read: &Read) -> laravel::Result<Vec<RelatedOption>> {
+        let names: Vec<&str> = names.iter().map(String::as_str).collect();
+        let matching = self.matching(&names, read.locale()).await?;
+        Ok(matching.into_values().map(option).collect())
     }
 
-    async fn save(&self, record: &M, value: Vec<TagChoice>, save: &Save<'_>) -> laravel::Result<Option<Change>> {
+    /// A name that the record holds stays its own tag, even one that has no name in the saving user's locale. Any other
+    /// is the type's tag of that name or slug, or a new one.
+    async fn save(&self, record: &M, names: Vec<String>, save: &Save<'_>) -> laravel::Result<Option<Change>> {
         let key = *M::META.key.get(record);
-        let before = self
+        let held = self
             .assigned(&[key], save.locale())
             .await?
             .remove(&key)
             .unwrap_or_default();
         let stored = self.stored_type().await;
         let tags = spatie_tags::Tags::for_model::<M::Tag>(save.locale())?;
-        let mut ids = Vec::with_capacity(value.len());
-        for tag in &value {
-            match tag.id {
-                Some(id) => ids.push(id),
+        let mut ids = Vec::with_capacity(names.len());
+        for name in names.iter().map(|name| name.trim()).filter(|name| !name.is_empty()) {
+            ids.push(match held.iter().find(|(_, held)| held == name) {
+                Some((id, _)) => *id,
                 None => {
-                    let created = tags.find_or_create(tag.name.trim(), stored.as_deref()).await?;
-                    ids.push(*<M::Tag as Model>::META.key.get(&created));
+                    let tag = tags.find_or_create(name, stored.as_deref()).await?;
+                    *<M::Tag as Model>::META.key.get(&tag)
                 }
-            }
+            });
         }
         record.taggable().sync_with_type(&ids, stored.as_deref()).await?;
         let after = self
-            .assigned(&[key], save.locale())
+            .names(&[key], save.locale())
             .await?
             .remove(&key)
             .unwrap_or_default();
+        let before: Vec<String> = held.into_iter().map(|(_, name)| name).collect();
         if before == after {
             return Ok(None);
         }
-        let names = |tags: &[TagChoice]| json!(tags.iter().map(|tag| tag.name.as_str()).collect::<Vec<_>>());
-        Change::new(names(&before), names(&after)).map(Some)
+        Change::new(before, after).map(Some)
+    }
+
+    /// Their order is the type's own, which the Tags page changes.
+    fn version(&self, value: &Vec<String>) -> Value {
+        let mut names = value.clone();
+        names.sort();
+        names.into()
     }
 
     /// The copy carries the source's tags of this type, which exist already, so it creates none.
     async fn replicate(&self, source: &M, copy: &M, save: &Save<'_>) -> laravel::Result<()> {
         let key = *M::META.key.get(source);
-        let ids: Vec<i64> = self
-            .assigned(&[key], save.locale())
-            .await?
-            .remove(&key)
-            .unwrap_or_default()
-            .iter()
-            .filter_map(|tag| tag.id)
-            .collect();
+        let held = self.assigned(&[key], save.locale()).await?.remove(&key);
+        let ids: Vec<i64> = held.unwrap_or_default().into_iter().map(|(id, _)| id).collect();
         copy.taggable()
             .sync_with_type(&ids, self.stored_type().await.as_deref())
             .await
     }
 
-    /// A cell of names separated by commas, `Rust, WebAssembly`: each the type's tag of that name or slug in the
-    /// importing user's locale, or a new tag, which the save creates for a user whom the field lets.
-    async fn import(&self, cell: &str, check: &Check<'_>) -> laravel::Result<Vec<TagChoice>> {
+    /// A cell of names separated by commas, `Rust, WebAssembly`: each the name of the type's tag of that name or slug in
+    /// the importing user's locale, or a new one.
+    async fn import(&self, cell: &str, check: &Check<'_>) -> laravel::Result<Vec<String>> {
         let mut names: Vec<&str> = Vec::new();
         for name in cell.split(',').map(str::trim).filter(|name| !name.is_empty()) {
             if !names.contains(&name) {
                 names.push(name);
             }
         }
-        let locale = check.locale();
-        let key = <M::Tag as Model>::META.key;
-        let existing = spatie_tags::Tags::for_model::<M::Tag>(locale)?
-            .matching_many(&names, self.stored_type().await.as_deref())
-            .get()
-            .await?;
-        let named = |tag: &M::Tag, name: &str| {
-            [<M::Tag as TagModel>::NAME.get(tag), <M::Tag as TagModel>::SLUG.get(tag)]
-                .iter()
-                .any(|names| names.0.get(locale).and_then(Value::as_str) == Some(name))
-        };
+        let mut matching = self.matching(&names, check.locale()).await?;
         Ok(names
             .into_iter()
-            .map(|name| match existing.iter().find(|tag| named(tag, name)) {
-                Some(tag) => TagChoice {
-                    id: Some(*key.get(tag)),
-                    name: Self::name_of(tag, locale),
-                },
-                None => TagChoice {
-                    id: None,
-                    name: name.to_owned(),
-                },
-            })
+            .map(|name| matching.remove(name).unwrap_or_else(|| name.to_owned()))
             .collect())
     }
+}
+
+fn option(name: String) -> RelatedOption {
+    RelatedOption::new(name.clone(), name)
 }

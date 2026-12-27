@@ -10611,6 +10611,10 @@
                             "$ref": "#/$defs/Color",
                             "description": "The color of the tags' chips. It defaults to the neutral one."
                         },
+                        "emptyMessage": {
+                            "description": "The text shown when no suggested tag matches, in place of the catalog's, while the input takes\nno new tags.",
+                            "type": "string"
+                        },
                         "maxItems": {
                             "description": "The most tags that may be added. The renderer stops taking more once they are.",
                             "minimum": 0,
@@ -10629,6 +10633,15 @@
                             "description": "Whether each chip of a reorderable list also has buttons that move it back and forth.",
                             "type": "boolean"
                         },
+                        "searchDebounce": {
+                            "description": "How long, in milliseconds, the user's typing pauses before a search goes to the server.",
+                            "minimum": 0,
+                            "type": "integer"
+                        },
+                        "searchResults": {
+                            "description": "Whether the server finds more tags to suggest as the user types, from the field-options\nendpoint's `?search=`. An option's value is the tag.",
+                            "type": "boolean"
+                        },
                         "separator": {
                             "description": "The text that joins the tags in a text column. Typing or pasting it also adds the tags typed\nso far. A list column has none.",
                             "type": "string"
@@ -10641,7 +10654,7 @@
                             "type": "array"
                         },
                         "suggestions": {
-                            "description": "Tags that the input offers as the user types. The user may still add others.",
+                            "description": "Tags that the input offers as the user types. The user may add others too, unless\n`withoutNewTags`.",
                             "items": {
                                 "type": "string"
                             },
@@ -10654,6 +10667,10 @@
                         "tagSuffix": {
                             "description": "Text shown after each tag in its chip, which the value doesn't hold.",
                             "type": "string"
+                        },
+                        "withoutNewTags": {
+                            "description": "Whether the user adds only the tags that the input suggests. Those that the record holds\nstay.",
+                            "type": "boolean"
                         }
                     }
                 }

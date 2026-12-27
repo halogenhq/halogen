@@ -60,7 +60,7 @@ test("the host's component and theme", async ({ page, renderer }) => {
     // The demo's theme compiles Halogen's stylesheet with the utilities of its components, which Halogen's own doesn't
     // have, and replaces it, so that every utility comes from one compile, in Tailwind's order. The magazine's house
     // style follows it, then the stylesheet of the one plugin that the dashboard shows, Redirects, whose notice is in the
-    // admin's sidebar. Tags, Media library and Maps don't show on it, so their stylesheets stay out. A chart's chunk may bring
+    // admin's sidebar. Media library and Maps don't show on it, so their stylesheets stay out. A chart's chunk may bring
     // a stylesheet of its own.
     const stylesheets = (
         await page.evaluate(() =>

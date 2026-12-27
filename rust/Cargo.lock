@@ -3248,7 +3248,6 @@ dependencies = [
  "halogen",
  "halogen-react",
  "laravel-rust",
- "schemars 1.2.3",
  "serde",
  "serde_json",
  "spatie-laravel-tags",

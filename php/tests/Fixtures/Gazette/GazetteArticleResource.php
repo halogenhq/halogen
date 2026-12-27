@@ -18,6 +18,7 @@ use Halogen\Form\CheckboxList;
 use Halogen\Form\CustomField;
 use Halogen\Form\Form;
 use Halogen\Form\Select;
+use Halogen\Form\TagsInput;
 use Halogen\Form\TextInput;
 use Halogen\Imports\ImportColumn;
 use Halogen\Imports\Importer;
@@ -55,6 +56,7 @@ class GazetteArticleResource extends Resource
             CheckboxList::related($article->input('slots'), new Slots),
             CustomField::related($article->input('quota'), new Quota, 'QuotaInput')->rules(['min:1'])->visibleFor('annotate')->disabledWhen(field($article->title)->eq('Sealed')),
             CustomField::related($article->input('photos'), new Photos, 'PhotoUpload')->uploads(FileRules::make()->image()->maxSize(1)),
+            TagsInput::related($article->input('keywords'), new Keywords)->suggestions('Harbour')->newTagsFor('annotate')->emptyMessage('No keyword matches.')->searchDebounce(500),
         ]);
     }
 

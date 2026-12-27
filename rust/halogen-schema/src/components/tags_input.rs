@@ -15,9 +15,22 @@ pub struct TagsInput {
     /// The text that joins the tags in a text column. Typing or pasting it also adds the tags typed
     /// so far. A list column has none.
     pub separator: Option<String>,
-    /// Tags that the input offers as the user types. The user may still add others.
+    /// Tags that the input offers as the user types. The user may add others too, unless
+    /// [`without_new_tags`](Self::without_new_tags).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub suggestions: Vec<String>,
+    /// Whether the server finds more tags to suggest as the user types, from the field-options
+    /// endpoint's `?search=`. An option's value is the tag.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub search_results: bool,
+    /// How long, in milliseconds, the user's typing pauses before a search goes to the server.
+    pub search_debounce: Option<u32>,
+    /// Whether the user adds only the tags that the input suggests. Those that the record holds stay.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub without_new_tags: bool,
+    /// The text shown when no suggested tag matches, in place of the catalog's, while the input takes
+    /// no new tags.
+    pub empty_message: Option<String>,
     /// Text shown before each tag in its chip, which the value doesn't hold.
     pub tag_prefix: Option<String>,
     /// Text shown after each tag in its chip, which the value doesn't hold.
@@ -86,6 +99,10 @@ mod tests {
         for absent in [
             "separator",
             "suggestions",
+            "searchResults",
+            "searchDebounce",
+            "withoutNewTags",
+            "emptyMessage",
             "tagPrefix",
             "tagSuffix",
             "splitKeys",
@@ -115,5 +132,25 @@ mod tests {
         );
         assert_eq!(topics["splitKeys"], json!(["Tab", " ", ",", ";"]));
         assert_eq!((&topics["minItems"], &topics["maxItems"]), (&json!(1), &json!(5)));
+    }
+
+    #[test]
+    fn round_trips_the_tags_that_the_server_finds() {
+        let topics = round_trip(BuiltinComponent::TagsInput(TagsInput {
+            field: field("topics"),
+            search_results: true,
+            search_debounce: Some(500),
+            without_new_tags: true,
+            empty_message: Some("No topic matches.".into()),
+            ..TagsInput::default()
+        }));
+        assert_eq!(
+            (&topics["searchResults"], &topics["searchDebounce"]),
+            (&json!(true), &json!(500))
+        );
+        assert_eq!(
+            (&topics["withoutNewTags"], &topics["emptyMessage"]),
+            (&json!(true), &json!("No topic matches."))
+        );
     }
 }

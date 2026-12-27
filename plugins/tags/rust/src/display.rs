@@ -1,15 +1,16 @@
-use halogen::custom::{CustomField, HostField};
 use halogen::entries::TextEntry;
+use halogen::form::TagsInput;
 use halogen::table::{ByQuery, Loaded, SelectFilter, TextColumn};
 use laravel::db::Builder;
 use spatie_tags::{HasTags, TagQuery};
 
-use crate::{SpatieTagsInput, SpatieTagsInputProps, TagChoice, Tags};
+use crate::Tags;
 
 impl<M: HasTags + Send + Sync + 'static> Tags<M> {
-    /// The field that writes these tags, under `name`, with every setter of a field.
-    pub fn input(self, name: &'static str) -> HostField<M, Vec<TagChoice>> {
-        SpatieTagsInput::related(name, SpatieTagsInputProps::new(), self)
+    /// The field that writes these tags, under `name`, whose value is their names. It takes only the tags that exist,
+    /// unless its [`new_tags_for`](TagsInput::new_tags_for) lets the user create others.
+    pub fn input(self, name: &'static str) -> TagsInput<M> {
+        TagsInput::related(name, self).without_new_tags()
     }
 
     /// A column of the names of these tags that each record carries, as badges in the reader's locale, read for a
@@ -21,7 +22,7 @@ impl<M: HasTags + Send + Sync + 'static> Tags<M> {
             |record: &M| *M::META.key.get(record),
             move |keys| {
                 let tags = tags.clone();
-                async move { tags.names(keys).await }
+                async move { tags.names(&keys, &halogen::i18n::locale()).await }
             },
         )
         .badge()
@@ -35,7 +36,7 @@ impl<M: HasTags + Send + Sync + 'static> Tags<M> {
             |record: &M| *M::META.key.get(record),
             move |keys| {
                 let tags = tags.clone();
-                async move { tags.names(keys).await }
+                async move { tags.names(&keys, &halogen::i18n::locale()).await }
             },
         )
         .badge()

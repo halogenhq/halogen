@@ -4,6 +4,7 @@ description: Let your team type a list of short words, such as labels or keyword
 type: reference
 related:
   - forms/select
+  - forms/checkbox-list
   - forms/relationship-select
   - forms/key-value
   - forms/validation
@@ -27,7 +28,7 @@ The tags are saved as a JSON list. :rust[The column's type is `Json<Vec<String>>
 
 Your team presses Enter to add a tag. If they leave the input with some text still in it, that text becomes a tag as well. The input skips a tag that is already in the list.
 
-If your team should only choose from a fixed list, use a [select](select.md). If each tag is a record of its own, use a [relationship select](relationship-select.md). The [Tags plugin](https://halogenhq.dev/plugins/tags) has a field for the tags of Spatie's laravel-tags.
+If each tag is a record that your team chooses by its title, use a [relationship select](relationship-select.md). The [Tags plugin](https://halogenhq.dev/plugins/tags) uses this input for the tags of Spatie's laravel-tags.
 
 Like every field, a tags input has methods for its [label, help and required mark](fields.md).
 
@@ -55,7 +56,55 @@ You may offer the tags that your team uses most with the :rust[`suggestions`]:go
 
 ::include[../../php/examples/shop/docs/forms/tags-input.php#forms/tags-input/suggestions]{meta='title="app/Admin/CustomerResource.php"'}
 
-Your team may still type any other tag.
+Your team may still type any other tag. If someone types a suggested tag with other capitals, such as `VIP`, the input adds it as you wrote it.
+
+## Taking only suggested tags
+
+If your team shouldn't add other tags, call the :rust[`without_new_tags`]:go[`WithoutNewTags`]:php[`withoutNewTags`] method:
+
+::include[../../rust/examples/shop/docs/forms-rich-fields/src/tags_input/mod.rs#forms/tags-input/without-new-tags]{meta='title="src/admin/resources/customers.rs"'}
+
+::include[../../go/examples/shop/docs/forms/tags-input/admin/customers.go#forms/tags-input/without-new-tags]{meta='title="admin/customers.go"'}
+
+::include[../../php/examples/shop/docs/forms/tags-input.php#forms/tags-input/without-new-tags]{meta='title="app/Admin/CustomerResource.php"'}
+
+While someone types a tag that you don't suggest, the list says that nothing matches, and Enter adds nothing. The server checks each tag again when the form is saved. A record keeps the tags that it already has, even if you don't suggest them.
+
+The input needs :rust[`suggestions`]:go[`Suggestions`]:php[`suggestions`] or [a search of your own](#store-related-values), or the panel doesn't start.
+
+### Letting some users add a tag
+
+Sometimes only a few people should add a tag. You may name the ability that decides using :rust[`new_tags_for`]:go[`NewTagsFor`]:php[`newTagsFor`]:
+
+::include[../../rust/examples/shop/docs/forms-rich-fields/src/tags_input/mod.rs#forms/tags-input/new-tags-for]{meta='title="src/admin/resources/customers.rs"'}
+
+::include[../../go/examples/shop/docs/forms/tags-input/admin/customers.go#forms/tags-input/new-tags-for]{meta='title="admin/customers.go"'}
+
+::include[../../php/examples/shop/docs/forms/tags-input.php#forms/tags-input/new-tags-for]{meta='title="app/Admin/CustomerResource.php"'}
+
+:::rust
+Pass a method of a policy that takes only the user. In this example, an admin may add any tag, and everyone else chooses from the three.
+:::
+
+:::go
+Pass a function of a policy that takes no record. In this example, an admin may add any tag, and everyone else chooses from the three.
+:::
+
+:::php
+The second argument is the model whose policy has the ability. Leave it out to ask the policy of the record's own model. In this example, an admin may add any tag, and everyone else chooses from the three.
+:::
+
+### Changing the message
+
+You may replace the message that shows when nothing matches using :rust[`empty_message`]:go[`EmptyMessage`]:php[`emptyMessage`]:
+
+::include[../../rust/examples/shop/docs/forms-rich-fields/src/tags_input/mod.rs#forms/tags-input/empty-message]{meta='title="src/admin/resources/customers.rs"'}
+
+::include[../../go/examples/shop/docs/forms/tags-input/admin/customers.go#forms/tags-input/empty-message]{meta='title="admin/customers.go"'}
+
+::include[../../php/examples/shop/docs/forms/tags-input.php#forms/tags-input/empty-message]{meta='title="app/Admin/CustomerResource.php"'}
+
+Someone who may add a tag never sees this message.
 
 ## Setting the default tags
 
@@ -175,6 +224,46 @@ To add buttons that move a tag back or forward as well, use :rust[`reorderable_w
 
 ::include[../../php/examples/shop/docs/forms/tags-input.php#forms/tags-input/10]{meta='title="app/Admin/CustomerResource.php"'}
 
+## Loading and saving the tags yourself [#store-related-values]
+
+Sometimes no column holds the tags. For example, they may be rows of a table that several models share. You may then write a [related value](../customization/custom-components.md#storing-a-value-in-another-table), which loads the tags of each record, searches them and saves them.
+
+:::rust
+Implement `RelatedValue` for your type, with a `Vec<String>` as its value. Set `SEARCHES` to `true` to suggest tags from its `search` method. Then pass a name and your type to `TagsInput::related`:
+:::
+
+:::go
+Your type must implement `form.RelatedValue`, with its `Load` and `Save` methods. To suggest tags, implement `form.RelatedSearcher` too, with `Search` and `Labels`. Then pass it to `form.NewRelatedTagsInput` with a pointer to a field tagged `db:"-"`:
+:::
+
+:::php
+Extend `RelatedValue`, and implement the `SearchesOptions` interface to suggest tags from its `search` method. Then pass a name and your value to `TagsInput::related`:
+:::
+
+::include[../../rust/examples/shop/docs/forms-rich-fields/src/tags_input/mod.rs#forms/tags-input/related]{meta='title="src/admin/resources/products.rs"'}
+
+::include[../../go/examples/shop/docs/forms/tags-input/admin/products.go#forms/tags-input/related]{meta='title="admin/products.go"'}
+
+::include[../../php/examples/shop/docs/app/Forms/TagsInput/TagNames.php#forms/tags-input/related]{meta='title="app/Admin/TagNames.php"'}
+
+::include[../../php/examples/shop/docs/forms/tags-input.php#forms/tags-input/related]{meta='title="app/Admin/ProductResource.php"'}
+
+The value of each option is the tag. The input doesn't show the option's label.
+
+:rust[`save`]:go[`Save`]:php[`save`] receives every tag in the input, in order. Here it creates the tags that don't exist. Halogen saves them in the same transaction as the record, so a failure undoes both.
+
+If you also call :rust[`without_new_tags` or `new_tags_for`]:go[`WithoutNewTags` or `NewTagsFor`]:php[`withoutNewTags` or `newTagsFor`], the server passes each tag that the record doesn't have to :rust[`labels`]:go[`Labels`]:php[`labels`]. It refuses the ones that aren't in the answer.
+
+### Changing the search delay
+
+Halogen waits for the user to stop typing before it searches on the server. If your search is slow, you may wait longer using the :rust[`search_debounce`]:go[`SearchDebounce`]:php[`searchDebounce`] method:
+
+::include[../../rust/examples/shop/docs/forms-rich-fields/src/tags_input/mod.rs#forms/tags-input/search-debounce]{meta='title="src/admin/resources/products.rs"'}
+
+::include[../../go/examples/shop/docs/forms/tags-input/admin/products.go#forms/tags-input/search-debounce]{meta='title="admin/products.go"'}
+
+::include[../../php/examples/shop/docs/forms/tags-input.php#forms/tags-input/search-debounce]{meta='title="app/Admin/ProductResource.php"'}
+
 ## Available methods
 
 A tags input also has the [methods fields share](fields.md).
@@ -183,7 +272,11 @@ A tags input also has the [methods fields share](fields.md).
 |---|---|---|---|---|
 | Tags | `TagsInput::new` | `NewTagsInput` | `TagsInput::make` | Edit a list of short values. |
 | Text column | `TagsInput::separated` | `NewSeparatedTagsInput` | `TagsInput::separated` | Join the tags with a separator. |
+| Custom storage | `TagsInput::related` | `NewRelatedTagsInput` | `TagsInput::related` | Load, search and save the tags in your own code. |
 | Suggestions | `suggestions` | `Suggestions` | `suggestions` | Offer tags without limiting the choices. |
+| Other tags | `without_new_tags`, `new_tags_for` | `WithoutNewTags`, `NewTagsFor` | `withoutNewTags`, `newTagsFor` | Take only suggested tags, from everyone or from those without an ability. |
+| Empty message | `empty_message` | `EmptyMessage` | `emptyMessage` | Change the text that shows when nothing matches. |
+| Search delay | `search_debounce` | `SearchDebounce` | `searchDebounce` | Wait longer before a search. |
 | Keys | `split_keys` | `SplitKeys` | `splitKeys` | Add a tag with other keys besides Enter. |
 | Text | `tag_prefix`, `tag_suffix` | `TagPrefix`, `TagSuffix` | `tagPrefix`, `tagSuffix` | Show text before or after each tag. |
 | Color | `color` | `Color` | `color` | Color the tags. |

@@ -9,7 +9,6 @@ import (
 	"halogenhq.dev/halogen/schema"
 
 	medialibrary "github.com/halogenhq/halogen-media-library/go"
-	tags "github.com/halogenhq/halogen-tags/go"
 )
 
 // MeetupKind is what happens at a meetup.
@@ -199,7 +198,7 @@ type Meetup struct {
 	Hashtags db.JSON[[]string] `json:"hashtags"`
 	// Topics are the editors' topics, Spatie's tags of the type topic, which
 	// the Tags plugin writes.
-	Topics []tags.Choice `json:"topics" db:"-"`
+	Topics []string `json:"topics" db:"-"`
 	// Keywords are the event page's meta keywords, joined by commas.
 	Keywords *string `json:"keywords"`
 	// Languages are the languages the meetup is held in, such as vi and en.

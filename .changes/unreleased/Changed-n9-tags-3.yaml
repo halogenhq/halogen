@@ -1,0 +1,3 @@
+kind: Changed
+body: 'The Tags plugin''s field is a tags input. Its value is the list of the tags'' names, and `new_tags_for`, `NewTagsFor` and `newTagsFor` on the field take the place of `creates_tags_for`, `CreatesTagsFor` and `createsTagsFor`. See the [upgrade guide](https://halogenhq.dev/rust/docs/0.x/prologue/upgrade/0-9#updating-your-tags-fields).'
+time: 2026-12-27T23:52:20.000000+07:00

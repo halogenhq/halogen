@@ -838,6 +838,7 @@ impl FormInput {
         }
         asked(form.check_dependent_options(operation, &input, &keys, record).await)?;
         asked(form.check_search_results(operation, &input, record).await)?;
+        asked(form.check_new_tags(operation, &input, record, &access).await)?;
         // Each check spends one of the user's guesses, which typing mustn't.
         if check.is_none() {
             let shown = form.fields().filter(|field| {

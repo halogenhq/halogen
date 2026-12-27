@@ -667,6 +667,7 @@ macro_rules! field {
                 let mut component: $crate::schema::Component = builtin.into();
                 access.show_select_modals(&self.field, &mut component.props);
                 access.show_disabled_options(self.field.name(), &mut component.props);
+                access.show_new_tags(self.field.name(), &mut component.props);
                 access.show_props(self.field.name(), &mut component.props);
                 if let ::core::option::Option::Some(items) = self.field.items() {
                     items.show_for(self.field.name(), access, &mut component.props);

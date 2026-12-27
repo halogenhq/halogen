@@ -2,6 +2,7 @@ use std::error::Error;
 use std::fmt;
 
 use crate::form::expr::expression_cycle;
+use crate::form::field::NewTags;
 use crate::form::{Field, FormSpec, Operation};
 
 impl FormSpec {
@@ -93,6 +94,16 @@ impl FormSpec {
             }
             if field.search_options().is_some_and(|options| !options.is_labelled()) {
                 return Err(SchemaError::UnlabelledSearchResults([field.name()]));
+            }
+            if let Some(tags) = field.suggested_tags()
+                && !matches!(tags.new_tags, NewTags::Added)
+                && tags.tags.is_empty()
+                && field.search_options().is_none()
+            {
+                return Err(SchemaError::NoOptions {
+                    field: [field.name()],
+                    sources: "`suggestions` or a related value that searches",
+                });
             }
             if let Some(names) = field.upload().and_then(|upload| upload.names_field())
                 && !fields.iter().any(|other| other.name() == names)

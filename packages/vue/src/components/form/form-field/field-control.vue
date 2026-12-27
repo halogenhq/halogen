@@ -82,6 +82,7 @@ const own = computed(() => {
         case 'CheckboxList':
             return { optionsUrl, recordKey };
         case 'IconPicker':
+        case 'TagsInput':
             return { optionsUrl, path: path.value, recordKey };
         case 'RichEditor':
             return {

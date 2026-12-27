@@ -63,6 +63,7 @@ export function useRelatedSearch(
         get total() {
             return opened ? total : undefined;
         },
+        search: found.setQuery,
         open: () => {
             if (opened) return;
             opened = true;

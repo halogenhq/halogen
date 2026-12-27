@@ -1,12 +1,15 @@
 // @vitest-environment jsdom
 import type { FieldBase } from '@halogenhq/core';
 import { act, cleanup, fireEvent, screen } from '@testing-library/react';
+import type { ComponentProps } from 'react';
 import { afterEach, describe, expect, it } from 'vitest';
 import { TagsInputField as BareTagsInputField } from '@/components/fields/tags-input';
 import { base, classes, controlled, field, framed } from '@/test/fields';
 import { checkCombobox } from '@/test/combobox';
 
-const TagsInputField = framed(BareTagsInputField);
+const TagsInputField = framed((props: Omit<ComponentProps<typeof BareTagsInputField>, 'optionsUrl' | 'path'>) => (
+    <BareTagsInputField {...props} optionsUrl="/admin/posts" path="title" />
+));
 
 afterEach(cleanup);
 

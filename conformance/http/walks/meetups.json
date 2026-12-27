@@ -64,14 +64,8 @@
                     "paid": false,
                     "price": null,
                     "topics": [
-                        {
-                            "id": 1,
-                            "name": "Rust"
-                        },
-                        {
-                            "id": 5,
-                            "name": "WebAssembly"
-                        }
+                        "Rust",
+                        "WebAssembly"
                     ],
                     "hashtags": [
                         "webassembly",

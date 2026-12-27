@@ -10,13 +10,9 @@ import (
 	"strconv"
 	"strings"
 
-	"go.laravel.com/auth"
 	"go.laravel.com/db"
-	"go.laravel.com/lang"
 	"go.laravel.com/model"
 	"go.laravel.com/str"
-	"go.laravel.com/validation"
-	"go.laravel.com/web"
 
 	"halogenhq.dev/halogen/entries"
 	"halogenhq.dev/halogen/form"
@@ -28,19 +24,8 @@ import (
 	spatie "github.com/spatie/laravel-tags-go"
 )
 
-// The field's component, a custom element of the plugin's module.
-const component = "SpatieTagsInput"
-
 // The most tags that a search finds at once.
-const found = 50
-
-// Choice is a tag that a field holds: one that exists by its ID, with its
-// name in the reader's locale, or one to create by its Name alone, in the
-// locale of the user who saves.
-type Choice struct {
-	ID   int64  `json:"id,omitzero"`
-	Name string `json:"name"`
-}
+const mostFound = 50
 
 // Tags names the tags of one type of the model M, which a field writes and a
 // column, an entry and a filter read: Spatie's tags of that type, assigned
@@ -48,7 +33,6 @@ type Choice struct {
 // topic:Publication:3, unless the plugin shares it with SharedType.
 type Tags[M any] struct {
 	tagType *string
-	creates func(ctx context.Context) (bool, error)
 }
 
 // OfType returns the tags of tagType, such as topic, the only ones that a
@@ -62,44 +46,11 @@ func Untyped[M any]() *Tags[M] {
 	return &Tags[M]{}
 }
 
-// CreatesTagsFor lets the users whom ability allows create a tag by typing a
-// name that the type has none of. Everyone else chooses among the tags that
-// exist.
-func (t *Tags[M]) CreatesTagsFor[U any](ability func() auth.Ability[U]) *Tags[M] {
-	t.creates = func(ctx context.Context) (bool, error) {
-		user := auth.User[U](ctx)
-		if user == nil {
-			return false, nil
-		}
-		return auth.Allows(ctx, user, ability())
-	}
-
-	return t
-}
-
 // Input returns the field that writes these tags, over field, a pointer to
-// the model's field tagged db:"-" that holds them.
-func (t *Tags[M]) Input(field *[]Choice) *form.CustomField {
-	return form.NewRelatedCustomField[M](field, component, t).Props(inputProps{Labels: inputLabels{
-		Remove:      i18n.LabelOf("Remove :name"),
-		Create:      i18n.LabelOf("Create “:name”"),
-		Empty:       i18n.LabelOf("No tags match."),
-		Placeholder: i18n.LabelOf("New tag"),
-	}})
-}
-
-// What the field's element receives as its props, which
-// resources/js/halogen/spatie-tags-input.schema.json describes: its words, in
-// the request's locale, with :name for the element to fill.
-type inputProps struct {
-	Labels inputLabels `json:"labels"`
-}
-
-type inputLabels struct {
-	Remove      i18n.Label `json:"remove"`
-	Create      i18n.Label `json:"create"`
-	Empty       i18n.Label `json:"empty"`
-	Placeholder i18n.Label `json:"placeholder"`
+// the model's field tagged db:"-" that holds their names. It takes only the
+// tags that exist, unless its NewTagsFor lets the user create others.
+func (t *Tags[M]) Input(field *[]string) *form.TagsInput {
+	return form.NewRelatedTagsInput[M](field, t).WithoutNewTags()
 }
 
 // Column returns a column of the names of these tags that each record
@@ -134,8 +85,8 @@ func (t *Tags[M]) FilterMatchingAll[U any](name string) *table.QuerySelectFilter
 func filterOf[M, U any](t *Tags[M], name string, all bool) *table.QuerySelectFilter {
 	return table.NewQuerySelectFilter(name).
 		Multiple().
-		SearchResultsFunc(t.Search).
-		OptionLabelsFunc(t.Labels).
+		SearchResultsFunc(t.found).
+		OptionLabelsFunc(t.labelled).
 		QueryFunc(func(_ context.Context, query *model.Builder[M], _ *U, values []string) (*model.Builder[M], error) {
 			ids := idsOf(values)
 			pivots, morph, key := pivotsOf(), model.MorphName[M](), keyColumn[M]()
@@ -228,8 +179,14 @@ func nameOf(tag spatie.Tag, locale string) string {
 	return tag.Name.V[locales[0]]
 }
 
+// A tag that a record carries, with its name in the reader's locale.
+type assignedTag struct {
+	id   int64
+	name string
+}
+
 // The tags of this type that each of keys carries, in Spatie's order.
-func (t *Tags[M]) assigned(ctx context.Context, keys []int64, locale string) (map[int64][]Choice, error) {
+func (t *Tags[M]) assigned(ctx context.Context, keys []int64, locale string) (map[int64][]assignedTag, error) {
 	pivots := pivotsOf()
 	type pair struct {
 		Owner int64 `db:"owner"`
@@ -248,11 +205,11 @@ func (t *Tags[M]) assigned(ctx context.Context, keys []int64, locale string) (ma
 	if err != nil {
 		return nil, err
 	}
-	assigned := map[int64][]Choice{}
+	assigned := map[int64][]assignedTag{}
 	for _, tag := range tags {
 		for _, p := range pairs {
 			if p.Tag == tag.ID {
-				assigned[p.Owner] = append(assigned[p.Owner], Choice{ID: tag.ID, Name: nameOf(tag, locale)})
+				assigned[p.Owner] = append(assigned[p.Owner], assignedTag{tag.ID, nameOf(tag, locale)})
 			}
 		}
 	}
@@ -273,29 +230,78 @@ func (t *Tags[M]) names(ctx context.Context, keys []int64) (map[int64][]string, 
 	return names, nil
 }
 
-// Load returns the tags of this type that each of records carries.
-func (t *Tags[M]) Load(ctx context.Context, records []*M) ([][]Choice, error) {
+// Load returns the names of the tags of this type that each of records
+// carries.
+func (t *Tags[M]) Load(ctx context.Context, records []*M) ([][]string, error) {
 	keys := make([]int64, len(records))
 	for i, record := range records {
 		keys[i] = keyOf(record)
 	}
-	assigned, err := t.assigned(ctx, keys, i18n.Locale(ctx))
+	names, err := t.names(ctx, keys)
 	if err != nil {
 		return nil, err
 	}
-	loaded := make([][]Choice, len(records))
+	loaded := make([][]string, len(records))
 	for i, key := range keys {
-		loaded[i] = assigned[key]
+		loaded[i] = names[key]
 	}
 
 	return loaded, nil
 }
 
-// Search returns this type's first tags whose names in the reader's locale
-// hold search, with % and _ taken as letters.
+// Search returns the names of this type's first tags whose names in the
+// reader's locale hold search, with % and _ taken as letters.
 func (t *Tags[M]) Search(ctx context.Context, search string) ([]schema.SelectOption, error) {
+	options, err := t.found(ctx, search)
+	for i := range options {
+		options[i].Value = options[i].Label
+	}
+
+	return options, err
+}
+
+// Labels returns the names of this type's tags whose name or slug in the
+// reader's locale is one of names.
+func (t *Tags[M]) Labels(ctx context.Context, names []string) ([]schema.SelectOption, error) {
+	matching, err := t.matching(ctx, names)
+	if err != nil {
+		return nil, err
+	}
+	options := make([]schema.SelectOption, 0, len(matching))
+	for _, name := range matching {
+		options = append(options, schema.SelectOption{Value: name, Label: name})
+	}
+
+	return options, nil
+}
+
+// The names of this type's tags whose name or slug is one of names, by what names calls them.
+func (t *Tags[M]) matching(ctx context.Context, names []string) (map[string]string, error) {
+	if len(names) == 0 {
+		return nil, nil
+	}
 	locale := i18n.Locale(ctx)
-	tags, err := spatie.From(ctx).Query(t.selection(ctx, locale)).WhereContains("name->"+locale, search).Limit(found).Get(ctx)
+	tags, err := spatie.From(ctx).Matching(names, t.selection(ctx, locale)).Get(ctx)
+	if err != nil {
+		return nil, err
+	}
+	matching := make(map[string]string, len(names))
+	for _, name := range names {
+		for _, tag := range tags {
+			if tag.Name.V[locale] == name || tag.Slug.V[locale] == name {
+				matching[name] = nameOf(tag, locale)
+				break
+			}
+		}
+	}
+
+	return matching, nil
+}
+
+// The options of a filter, by the tags' IDs.
+func (t *Tags[M]) found(ctx context.Context, search string) ([]schema.SelectOption, error) {
+	locale := i18n.Locale(ctx)
+	tags, err := spatie.From(ctx).Query(t.selection(ctx, locale)).WhereContains("name->"+locale, search).Limit(mostFound).Get(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -303,11 +309,9 @@ func (t *Tags[M]) Search(ctx context.Context, search string) ([]schema.SelectOpt
 	return optionsOf(tags, locale), nil
 }
 
-// Labels returns the tags of this type among keys, in the reader's locale:
-// none for a key of another type's tag.
-func (t *Tags[M]) Labels(ctx context.Context, keys []string) ([]schema.SelectOption, error) {
+func (t *Tags[M]) labelled(ctx context.Context, ids []string) ([]schema.SelectOption, error) {
 	locale := i18n.Locale(ctx)
-	tags, err := spatie.From(ctx).Query(t.selection(ctx, locale)).WhereIn("id", idsOf(keys)).Get(ctx)
+	tags, err := spatie.From(ctx).Query(t.selection(ctx, locale)).WhereIn("id", idsOf(ids)).Get(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -324,23 +328,27 @@ func optionsOf(tags []spatie.Tag, locale string) []schema.SelectOption {
 	return options
 }
 
-// Save writes the tags of this type that value holds on record, creating a
-// new one for a user whom the field lets, and returns the change of their
-// names.
-func (t *Tags[M]) Save(ctx context.Context, record *M, value []Choice, _ *form.Save) (*form.Change, error) {
+// Save writes the tags of this type that names call on record, and returns the
+// change of their names. A name that the record holds stays its own tag, even
+// one that has no name in the saving user's locale. Any other is the type's
+// tag of that name or slug, or a new one.
+func (t *Tags[M]) Save(ctx context.Context, record *M, names []string, _ *form.Save) (*form.Change, error) {
 	locale := i18n.Locale(ctx)
 	key := keyOf(record)
 	before, err := t.assigned(ctx, []int64{key}, locale)
 	if err != nil {
 		return nil, err
 	}
-	refs := make([]spatie.Ref, len(value))
-	for i, tag := range value {
-		if tag.ID != 0 {
-			refs[i] = spatie.Ref{ID: tag.ID}
-		} else {
-			refs[i] = spatie.Ref{Name: strings.TrimSpace(tag.Name)}
+	refs := make([]spatie.Ref, 0, len(names))
+	for _, name := range names {
+		if name = strings.TrimSpace(name); name == "" {
+			continue
 		}
+		ref := spatie.Ref{Name: name}
+		if at := slices.IndexFunc(before[key], func(held assignedTag) bool { return held.name == name }); at >= 0 {
+			ref = spatie.Ref{ID: before[key][at].id}
+		}
+		refs = append(refs, ref)
 	}
 	tagged, err := spatie.For(ctx, record)
 	if err != nil {
@@ -361,6 +369,12 @@ func (t *Tags[M]) Save(ctx context.Context, record *M, value []Choice, _ *form.S
 	return &form.Change{Old: old, New: current}, nil
 }
 
+// Version compares names whatever their order, which is the type's own and which
+// the Tags page changes.
+func (t *Tags[M]) Version(names []string) any {
+	return slices.Sorted(slices.Values(names))
+}
+
 // Replicate gives replica the source's tags of this type, which exist
 // already, so it creates none.
 func (t *Tags[M]) Replicate(ctx context.Context, source, replica *M, _ *form.Save) error {
@@ -372,7 +386,7 @@ func (t *Tags[M]) Replicate(ctx context.Context, source, replica *M, _ *form.Sav
 	}
 	refs := make([]spatie.Ref, len(assigned[key]))
 	for i, tag := range assigned[key] {
-		refs[i] = spatie.Ref{ID: tag.ID}
+		refs[i] = spatie.Ref{ID: tag.id}
 	}
 	tagged, err := spatie.For(ctx, replica)
 	if err != nil {
@@ -383,83 +397,32 @@ func (t *Tags[M]) Replicate(ctx context.Context, source, replica *M, _ *form.Sav
 }
 
 // Import returns the tags that cell names, separated by commas, as
-// "Rust, WebAssembly": each the type's tag of that name or slug in the
-// importing user's locale, or a new tag, which the save creates for a user
-// whom the field lets.
-func (t *Tags[M]) Import(ctx context.Context, cell string) ([]Choice, error) {
-	var names []string
+// "Rust, WebAssembly": each the name of the type's tag of that name or slug in
+// the importing user's locale, or a new one.
+func (t *Tags[M]) Import(ctx context.Context, cell string) ([]string, error) {
+	names := []string{}
 	for name := range strings.SplitSeq(cell, ",") {
 		if name = strings.TrimSpace(name); name != "" && !slices.Contains(names, name) {
 			names = append(names, name)
 		}
 	}
-	if len(names) == 0 {
-		return []Choice{}, nil
-	}
-	locale := i18n.Locale(ctx)
-	existing, err := spatie.From(ctx).Matching(names, t.selection(ctx, locale)).Get(ctx)
+	matching, err := t.matching(ctx, names)
 	if err != nil {
 		return nil, err
 	}
-	chosen := make([]Choice, len(names))
 	for i, name := range names {
-		chosen[i] = Choice{Name: name}
-		for _, tag := range existing {
-			if tag.Name.V[locale] == name || tag.Slug.V[locale] == name {
-				chosen[i] = Choice{ID: tag.ID, Name: nameOf(tag, locale)}
-				break
-			}
-		}
+		names[i] = cmp.Or(matching[name], name)
 	}
 
-	return chosen, nil
+	return names, nil
 }
 
-func namesOf(tags []Choice) []string {
+func namesOf(tags []assignedTag) []string {
 	names := make([]string, len(tags))
 	for i, tag := range tags {
-		names[i] = tag.Name
+		names[i] = tag.name
 	}
 	return names
-}
-
-// Check refuses a tag of another type, and a new one from a user whom the
-// field doesn't let create tags, as the field's errors by the tag's place.
-func (t *Tags[M]) Check(ctx context.Context, _ *M, value []Choice, check *form.Check) error {
-	creates := false
-	if t.creates != nil && slices.ContainsFunc(value, func(tag Choice) bool { return tag.ID == 0 }) {
-		var err error
-		if creates, err = t.creates(ctx); err != nil {
-			return err
-		}
-	}
-	var ids []int64
-	for _, tag := range value {
-		if tag.ID != 0 {
-			ids = append(ids, tag.ID)
-		}
-	}
-	known, err := spatie.From(ctx).Query(t.selection(ctx, i18n.Locale(ctx))).WhereIn("id", ids).Pluck[int64](ctx, "id")
-	if err != nil {
-		return err
-	}
-	var invalid validation.Errors
-	for at, tag := range value {
-		key := check.Field + "." + strconv.Itoa(at)
-		switch {
-		case tag.ID != 0 && !slices.Contains(known, tag.ID):
-			invalid.Add(key, lang.Get(ctx, "The tag isn't one of this field's."))
-		case tag.ID == 0 && strings.TrimSpace(tag.Name) == "":
-			invalid.Add(key, lang.Get(ctx, "A new tag needs a name."))
-		case tag.ID == 0 && !creates:
-			invalid.Add(key, lang.Get(ctx, "Choose one of the tags that exist."))
-		}
-	}
-	if len(invalid) == 0 {
-		return nil
-	}
-
-	return &web.InputError{Fields: invalid}
 }
 
 // stored returns the type that the tags of tagType are stored under for

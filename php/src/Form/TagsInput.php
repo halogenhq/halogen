@@ -9,9 +9,14 @@ use Halogen\Action\Input;
 use Halogen\Eloquent\Column;
 use Halogen\Eloquent\ModelCast;
 use Halogen\Eloquent\ValueKind;
+use Halogen\Http\Answers;
+use Halogen\RelatedValues\Options;
+use Halogen\RelatedValues\RelatedValue;
+use Halogen\RelatedValues\SearchesOptions;
 use Halogen\Schema\Absent;
 use Halogen\Schema\Color;
 use Halogen\Schema\CustomColor;
+use Halogen\Schema\SelectOption;
 use Halogen\Schema\SplitKey;
 use Halogen\Schema\TagsInput as Schema;
 use Illuminate\Contracts\Support\Arrayable;
@@ -48,6 +53,18 @@ final class TagsInput extends Field
 
     private bool $hasReorderingButtons = false;
 
+    private bool $takesNewTags = true;
+
+    /** @internal */
+    public private(set) ?string $newTagsAbility = null;
+
+    /** @var class-string<Model>|null */
+    private ?string $newTagsModel = null;
+
+    private ?string $emptyMessage = null;
+
+    private ?int $searchDebounce = null;
+
     /**
      * Keeps the tags in a list of the model.
      *
@@ -71,6 +88,20 @@ final class TagsInput extends Field
         return $field;
     }
 
+    /**
+     * Keeps the tags in a table of their own, through a class of yours or a plugin's. `input()` names the value, since no
+     * column of the record holds it. One that finds options as the user types suggests their values as tags.
+     *
+     * @template TModel of Model
+     *
+     * @param  Column<TModel, mixed>  $column
+     * @param  RelatedValue<TModel, *>  $value
+     */
+    public static function related(Column $column, RelatedValue $value): self
+    {
+        return (new self($column))->keptBy($value);
+    }
+
     /** What the create page starts with. */
     public function default(string ...$tags): self
     {
@@ -80,6 +111,46 @@ final class TagsInput extends Field
     public function suggestions(string ...$suggestions): self
     {
         $this->suggestions = [...$this->suggestions, ...array_values($suggestions)];
+
+        return $this;
+    }
+
+    /** Takes only the tags that the field suggests, and those that the record holds already. */
+    public function withoutNewTags(): self
+    {
+        $this->takesNewTags = false;
+        $this->newTagsAbility = null;
+
+        return $this;
+    }
+
+    /**
+     * Lets only those whom the ability allows add a tag that the field doesn't suggest. For everyone else, the field is one
+     * `withoutNewTags()`.
+     *
+     * @param  class-string<Model>|null  $model  The model whose policy to ask, where it isn't the record's.
+     */
+    public function newTagsFor(string $ability, ?string $model = null): self
+    {
+        $this->takesNewTags = true;
+        $this->newTagsAbility = $ability;
+        $this->newTagsModel = $model;
+
+        return $this;
+    }
+
+    /** What the list shows where no suggested tag matches, to a user who can add no other. */
+    public function emptyMessage(string $message): self
+    {
+        $this->emptyMessage = $message;
+
+        return $this;
+    }
+
+    /** How many milliseconds to wait after a keystroke before the server searches. */
+    public function searchDebounce(int $milliseconds): self
+    {
+        $this->searchDebounce = $milliseconds;
 
         return $this;
     }
@@ -150,16 +221,47 @@ final class TagsInput extends Field
         return new Schema(
             $this->base(),
             color: $this->color ?? Absent::Property,
+            emptyMessage: $this->emptyMessage ?? Absent::Property,
             maxItems: $this->maxItems ?? Absent::Property,
             minItems: $this->minItems ?? Absent::Property,
             reorderable: $this->isReorderable ?: Absent::Property,
             reorderableWithButtons: $this->hasReorderingButtons ?: Absent::Property,
+            searchDebounce: $this->searchDebounce ?? Absent::Property,
+            searchResults: $this->related instanceof SearchesOptions ?: Absent::Property,
             separator: $this->separator ?? Absent::Property,
             splitKeys: $this->splitKeys ?: Absent::Property,
             suggestions: $this->suggestions ?: Absent::Property,
             tagPrefix: $this->tagPrefix ?? Absent::Property,
             tagSuffix: $this->tagSuffix ?? Absent::Property,
+            withoutNewTags: ! $this->allowsNewTags() ?: Absent::Property,
         );
+    }
+
+    /**
+     * @internal
+     *
+     * @return class-string<Model>|null Null where a gate's own ability decides.
+     */
+    public function newTagsModel(): ?string
+    {
+        $own = $this->column->model();
+
+        return $this->newTagsModel ?? (is_a($own, Model::class, true) ? $own : null);
+    }
+
+    public function choiceRules(SubmittedForm $form): array
+    {
+        if ($this->allowsNewTags()) {
+            return [];
+        }
+
+        return [function (string $attribute, mixed $value, Closure $fail) use ($form): void {
+            /** @var Closure(string, string): PotentiallyTranslatedString $fail */
+            $unknown = $this->unknown(is_array($value) ? $value : [], $form->kept);
+            foreach ($unknown as $at) {
+                $fail("{$attribute}.{$at}", 'validation.in')->translate(['attribute' => $this->attribute()]);
+            }
+        }];
     }
 
     public function validationRules(): array
@@ -220,9 +322,36 @@ final class TagsInput extends Field
     public function problems(): array
     {
         return array_keys(array_filter([
-            "needs a list from the model: cast it to 'array', or keep the tags in a text with `TagsInput::separated()`." => $this->separator === null && ! ModelCast::isJson($this->cast()),
+            "needs a list from the model: cast it to 'array', or keep the tags in a text with `TagsInput::separated()`." => $this->related === null && $this->separator === null && ! ModelCast::isJson($this->cast()),
+            "keeps a list: cast its related value to 'array'." => $this->related !== null && ! ModelCast::isJson($this->cast()),
+            'takes only the tags that it suggests, and suggests none: add `suggestions()`, or keep the tags in a related value that finds options.' => $this->suggestions === []
+                && (! $this->takesNewTags || $this->newTagsAbility !== null) && ! $this->related instanceof SearchesOptions,
             'separates its tags with nothing but space, which a tag may hold.' => $this->separator !== null && trim($this->separator) === '',
         ]));
+    }
+
+    private function allowsNewTags(): bool
+    {
+        return $this->newTagsAbility === null ? $this->takesNewTags : app(Answers::class)->inspect($this->newTagsAbility, $this->newTagsModel() ?? [])->allowed();
+    }
+
+    /**
+     * Where the value has a tag that the field doesn't suggest and that none of the stored values holds.
+     *
+     * @param  array<array-key, mixed>  $tags
+     * @param  list<array<string, mixed>>  $kept
+     * @return list<array-key>
+     */
+    private function unknown(array $tags, array $kept): array
+    {
+        $held = array_map(fn (array $values): array => is_array($tags = $values[$this->name()] ?? null) ? array_filter($tags, is_string(...)) : [], $kept);
+        $asked = array_diff(array_filter($tags, is_string(...)), $this->suggestions, ...$held);
+        if ($asked !== [] && $this->related instanceof SearchesOptions) {
+            $found = Options::make($this->related->labels(array_values($asked)))->flat();
+            $asked = array_diff($asked, array_map(fn (SelectOption $option): string => $option->value, $found));
+        }
+
+        return array_keys($asked);
     }
 
     /**

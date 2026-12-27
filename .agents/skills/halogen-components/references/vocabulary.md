@@ -59,6 +59,7 @@ Retire `edition`. A Rust reader takes it for the `edition` of `Cargo.toml`, and 
 | model column | A typed model member such as `Post::title` or a pointer to a probe's field such as `&p.Title`. In PHP, a property read from `Columns`, such as `$post->title` | attribute, property, key |
 | probe | The zero value whose field addresses identify Go model columns or input members | template, dummy, instance |
 | option group | A heading and the choices under it in a select or checkbox list | category, section |
+| suggested tag | A tag that a tags input offers, from its `suggestions` or a related value's search. Any other is a new tag, which the input takes unless `without_new_tags` or `new_tags_for` says otherwise | custom value, free tag, option |
 | filter | A table control that narrows the matching records | condition |
 | tab | A preset restriction of the table's records, with its badge | view, filter |
 | saved view | A list query and column layout a user keeps under a name | preset, tab |
@@ -189,7 +190,7 @@ Name the setter for what it takes. A caller should be able to tell where a rule 
 |---|---|---|---|
 | `x(value)` | `X(value)` | `x($value)` | Sets fixed data, as in `max_length(120)` |
 | `x()` | `X()` | `x()` | Turns a setting on, as in `searchable()` |
-| `without_x()` | `WithoutX()` | `withoutX()` | Turns a default off, as in `without_grammarly()` |
+| `without_x()` | `WithoutX()` | `withoutX()` | Turns a default off, as in `without_grammarly()` and `without_new_tags()` |
 | `x_on(operation)` | `XOn(operation)` | `xOn($operation)` | Applies on the server for an `Operation`, as in `hidden_on(Operation::Edit)` |
 | `x_when(expression)` | `XWhen(expression)` | `xWhen($expression)` | Evaluates form state in the browser and on the server, as in `visible_when` |
 | `x_with(closure)` | `XFunc(function)` | `xUsing($closure)` | Runs on the server, as in `label_with`, `default_with`, `query_with` and `provider_with`. `scope` is the exception: it takes a scope of the model as the framework writes one |
