@@ -9,7 +9,7 @@ use super::deletes::{DeleteWrite, delete_in};
 use super::finders::{find, find_locked};
 use super::related_values::{Copied, copied_values};
 use super::writer::{Writer, Writing};
-use super::writes::{lock_reason, record_object, refuse_locked, store_copy, transaction};
+use super::writes::{lock_reason, refuse_locked, store_copy, transaction};
 use crate::action::bulk::{BULK_CHUNK, BulkRecordAction, BulkRun};
 use crate::action::changes;
 use crate::action::queued::{self, TimeBudget};
