@@ -228,7 +228,7 @@ export function isVisitingConfirmation(): boolean {
 }
 
 // The JSON body of an error answer: a failed request's text, or the body that Precognition parsed already.
-function errorBody(failure: unknown): unknown {
+export function errorBody(failure: unknown): unknown {
     const data = failure instanceof HttpResponseError ? failure.response.data : failure;
     if (typeof data !== 'string') return data instanceof Error ? undefined : data;
     try {
