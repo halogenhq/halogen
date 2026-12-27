@@ -105,12 +105,11 @@ impl<U: PanelUser> DeclaredResource<'_, U> {
                 let (keys, moved) = sent_keys(input, table.selection_limit()).await?;
                 return transaction_on(&connection, self.reorder_all(user, engine, order, keys, moved)).await;
             };
-            let most = table.selection_limit();
             let place = Move::sent(input).await?;
             let place = &place;
             let moved = connection
                 .transaction_with_attempts(3, async |_| {
-                    self.move_in_tree(user, engine, order, tree, place, most, related).await
+                    self.move_in_tree(user, engine, order, tree, place, related).await
                 })
                 .await;
             match moved {
@@ -177,7 +176,6 @@ impl<U: PanelUser> DeclaredResource<'_, U> {
         order: ReorderColumn,
         tree: Tree,
         place: &'a Move,
-        most: u64,
         related: Related<'a, U>,
     ) -> BoxFuture<'a, Reordering> {
         Box::pin(async move {
@@ -204,6 +202,7 @@ impl<U: PanelUser> DeclaredResource<'_, U> {
             } else {
                 Direction::Asc
             };
+            let most = self.table().selection_limit();
             let siblings = source
                 .scoped()
                 .filter_some(model.deletion_time().map(|deleted_at| deleted_at.is_null()))
