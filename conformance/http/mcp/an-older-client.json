@@ -184,7 +184,6 @@
                     "jsonrpc": "2.0",
                     "id": 1,
                     "result": {
-                        "isError": "$any",
                         "_meta": {
                             "halogenhq.dev/screen": {
                                 "$etc": true

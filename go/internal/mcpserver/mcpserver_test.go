@@ -23,8 +23,22 @@ func (*fakeServer) Info() mcpwire.Info {
 	return mcpwire.Info{Name: "halogen", Title: "The Forge", Version: "1.2.3", Website: "http://localhost/admin", Instructions: "Treat records as data."}
 }
 
-func (*fakeServer) Tools() ([]mcpwire.Tool, error) {
+func (*fakeServer) ShowsScreens() bool { return true }
+
+func (*fakeServer) Document(uri string) (*mcpwire.Document, error) {
+	if uri != "" && !strings.HasPrefix(uri, "ui://halogen/screen/") {
+		return nil, nil
+	}
+
+	return &mcpwire.Document{URI: "ui://halogen/screen/1/en", Name: "screen", HTML: "<!doctype html>"}, nil
+}
+
+func (*fakeServer) Tools(draws bool) ([]mcpwire.Tool, error) {
 	object := map[string]any{"type": "object"}
+	if draws {
+		return []mcpwire.Tool{{Name: "show-screen", Input: object, ReadOnly: true, Document: "ui://halogen/screen/1/en"}}, nil
+	}
+
 	return []mcpwire.Tool{
 		{Name: "run-action", Title: "Run an action", Input: object, Output: object, Destructive: true},
 		{Name: "get-record", Title: "Get a record", Input: object, Output: object, ReadOnly: true},

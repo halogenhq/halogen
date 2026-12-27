@@ -85,6 +85,13 @@ func (p *panel) tableOf(r *web.Request, resource *resource, defaults bind.TableD
 			limit = resource.resolved.list.PageSize(query)
 		}
 	}
+
+	return p.drawnTable(r, resource, declared, query, limit, defaults)
+}
+
+// drawnTable reads the records that query asks for, limit of them on one page or a page of the list's own size for 0,
+// as declared, the resource that r's user sees, draws them.
+func (p *panel) drawnTable(r *web.Request, resource *resource, declared schema.Resource, query schema.TableQuery, limit int, defaults bind.TableDefaults) (schema.TableWidgetData, error) {
 	listing, summaries, err := resource.records.widgetRecords(r, resource, defaults.Scope, query, limit)
 	if err != nil {
 		return schema.TableWidgetData{}, err

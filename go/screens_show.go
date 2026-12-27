@@ -28,38 +28,45 @@ const showScreen = "show-screen"
 // screenTool is show-screen, which every run lists, with the widgets that the panel offers. Its parts' members lie side by
 // side, in few of the model's tokens, and the server checks each part by its type.
 func screenTool(offered []bind.Widget) (assistant.ToolDefinition, error) {
-	type members = map[string]any
-	object := func(required []string, properties members) members {
-		return members{"type": "object", "required": required, "additionalProperties": false, "properties": properties}
+	parameters, err := json.Marshal(screenInput(offered), json.Deterministic(true))
+
+	return assistant.ToolDefinition{Name: showScreen, Parameters: parameters, Description: showScreenDescription}, err
+}
+
+type toolSchema = map[string]any
+
+func screenInput(offered []bind.Widget) toolSchema {
+	object := func(required []string, properties toolSchema) toolSchema {
+		return toolSchema{"type": "object", "required": required, "additionalProperties": false, "properties": properties}
 	}
-	words := func(least, most int) members {
-		described := members{"type": "string", "maxLength": most}
+	words := func(least, most int) toolSchema {
+		described := toolSchema{"type": "string", "maxLength": most}
 		if least > 0 {
 			described["minLength"] = least
 		}
 
 		return described
 	}
-	text, key := members{"type": "string"}, members{"type": []string{"string", "integer"}}
-	days := members{"type": "integer", "minimum": 1, "maximum": 366}
-	aggregate := members{"enum": []schema.ScreenAggregate{schema.ScreenAggregateCount, schema.ScreenAggregateSum, schema.ScreenAggregateAvg, schema.ScreenAggregateMin, schema.ScreenAggregateMax}}
-	query := members{"resource": text, "parent": key, "tab": text, "lens": text, "search": words(0, 1000), "filters": members{"type": "object"}}
-	stat := members{"label": words(1, 120), "aggregate": aggregate, "column": text, "date": text, "days": days}
+	text, key := toolSchema{"type": "string"}, toolSchema{"type": []string{"string", "integer"}}
+	days := toolSchema{"type": "integer", "minimum": 1, "maximum": 366}
+	aggregate := toolSchema{"enum": []schema.ScreenAggregate{schema.ScreenAggregateCount, schema.ScreenAggregateSum, schema.ScreenAggregateAvg, schema.ScreenAggregateMin, schema.ScreenAggregateMax}}
+	query := toolSchema{"resource": text, "parent": key, "tab": text, "lens": text, "search": words(0, 1000), "filters": toolSchema{"type": "object"}}
+	stat := toolSchema{"label": words(1, 120), "aggregate": aggregate, "column": text, "date": text, "days": days}
 	maps.Copy(stat, query)
 	kinds := []schema.ScreenPartKind{schema.ScreenPartKindTable, schema.ScreenPartKindStats, schema.ScreenPartKindChart, schema.ScreenPartKindRecord, schema.ScreenPartKindText}
-	part := members{
-		"width":     members{"enum": []schema.ScreenPartWidth{schema.ScreenPartWidthFull, schema.ScreenPartWidthHalf, schema.ScreenPartWidthThird}},
+	part := toolSchema{
+		"width":     toolSchema{"enum": []schema.ScreenPartWidth{schema.ScreenPartWidthFull, schema.ScreenPartWidthHalf, schema.ScreenPartWidthThird}},
 		"heading":   words(0, 120),
 		"sort":      text,
 		"group":     text,
-		"columns":   members{"type": "array", "minItems": 1, "items": text},
-		"per_page":  members{"type": "integer", "minimum": 1, "maximum": maxExposedPage},
-		"stats":     members{"type": "array", "minItems": 1, "maxItems": 6, "items": object([]string{"label", "resource", "aggregate"}, stat)},
-		"chart":     members{"enum": []schema.ScreenChartType{schema.ScreenChartTypeLine, schema.ScreenChartTypeBar, schema.ScreenChartTypeArea, schema.ScreenChartTypePie}},
+		"columns":   toolSchema{"type": "array", "minItems": 1, "items": text},
+		"per_page":  toolSchema{"type": "integer", "minimum": 1, "maximum": maxExposedPage},
+		"stats":     toolSchema{"type": "array", "minItems": 1, "maxItems": 6, "items": object([]string{"label", "resource", "aggregate"}, stat)},
+		"chart":     toolSchema{"enum": []schema.ScreenChartType{schema.ScreenChartTypeLine, schema.ScreenChartTypeBar, schema.ScreenChartTypeArea, schema.ScreenChartTypePie}},
 		"aggregate": aggregate,
 		"column":    text,
 		"date":      text,
-		"interval":  members{"enum": []schema.ScreenInterval{schema.ScreenIntervalDay, schema.ScreenIntervalWeek, schema.ScreenIntervalMonth, schema.ScreenIntervalYear}},
+		"interval":  toolSchema{"enum": []schema.ScreenInterval{schema.ScreenIntervalDay, schema.ScreenIntervalWeek, schema.ScreenIntervalMonth, schema.ScreenIntervalYear}},
 		"last":      days,
 		"by":        text,
 		"key":       key,
@@ -68,15 +75,14 @@ func screenTool(offered []bind.Widget) (assistant.ToolDefinition, error) {
 	maps.Copy(part, query)
 	if len(offered) > 0 {
 		kinds = append(kinds, schema.ScreenPartKindWidget)
-		part["widget"] = members{"enum": namesOf(offered, func(widget bind.Widget) string { return widget.Name })}
+		part["widget"] = toolSchema{"enum": namesOf(offered, func(widget bind.Widget) string { return widget.Name })}
 	}
-	part["type"] = members{"enum": kinds}
-	parameters, err := json.Marshal(object([]string{"title", "parts"}, members{
-		"title": words(1, 120), "description": words(0, 500),
-		"parts": members{"type": "array", "minItems": 1, "maxItems": 12, "items": object([]string{"type"}, part)},
-	}), json.Deterministic(true))
+	part["type"] = toolSchema{"enum": kinds}
 
-	return assistant.ToolDefinition{Name: showScreen, Parameters: parameters, Description: showScreenDescription}, err
+	return object([]string{"title", "parts"}, toolSchema{
+		"title": words(1, 120), "description": words(0, 500),
+		"parts": toolSchema{"type": "array", "minItems": 1, "maxItems": 12, "items": object([]string{"type"}, part)},
+	})
 }
 
 const showScreenDescription = "Shows the user a screen of tables, figures, charts, records, texts and the panel's widgets. " +

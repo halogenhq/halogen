@@ -486,6 +486,8 @@ type exposedRecord struct {
 	record     any
 	// The resource as the user sees it on the record, the zero value for a record that the host represents.
 	shown schema.Resource
+	// labels are those of the records that the fields of its form choose.
+	labels schema.OptionLabels
 }
 
 // read answers the record as its View page shows it, or as the exposure's representation builds it.
@@ -529,7 +531,7 @@ func (e exposed) read(r *web.Request, key string) (exposedRecord, error) {
 		}
 	}
 
-	return exposedRecord{key: routeKey, attributes: e.shaped(attributes), version: version, etag: etag, record: record, shown: view.Resource}, nil
+	return exposedRecord{key: routeKey, attributes: e.shaped(attributes), version: version, etag: etag, record: record, shown: view.Resource, labels: view.OptionLabels}, nil
 }
 
 // represented is what the host builds from each of records, which the user may view. It holds the record whole, so what

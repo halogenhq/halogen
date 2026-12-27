@@ -1,6 +1,6 @@
 // Package react is Halogen's React renderer: the bundle that @halogenhq/react builds, embedded in
 // the module, which a panel serves with no Node. dist is CI's copy of packages/react's dist/panel,
-// and stubs of its generator stubs.
+// mcp of its dist/mcp and stubs of its generator stubs.
 package react
 
 import (
@@ -17,6 +17,9 @@ var dist embed.FS
 
 //go:embed stubs
 var stubs embed.FS
+
+//go:embed mcp/screen.html
+var screenDocument string
 
 // ID is the renderer's ID, which names its vendor namespace and its asset modules' target.
 const ID = "react"
@@ -68,6 +71,7 @@ func (*React) Bundle() halogen.RendererBundle {
 			"extensions.vite.config": stub("extensions.vite.config.stub"),
 			"theme.css":              stub("theme.css.stub"),
 		},
+		ScreenDocument: screenDocument,
 	}
 }
 

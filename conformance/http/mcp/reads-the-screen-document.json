@@ -1,6 +1,6 @@
 {
     "$schema": "../case.schema.json",
-    "description": "The client reads the document that draws the panel's cards at the address that the tool names. The document holds no record, and its address has the build in it, so the address of an earlier build gives today's document.",
+    "description": "A client whose token reaches the posts alone finds them in what the tool takes. It reads the document that draws the panel's cards at the address that the tool names. The document holds no record, and its address has the build in it, so the address of an earlier build gives today's document.",
     "steps": [
         {
             "request": {
@@ -38,6 +38,9 @@
                     "name": "Reading assistant",
                     "scopes": [
                         "read"
+                    ],
+                    "resources": [
+                        "posts"
                     ],
                     "expiresInDays": 30
                 }
@@ -195,16 +198,177 @@
                             "$contains": [
                                 {
                                     "name": "show-screen",
+                                    "title": "Show a screen",
+                                    "description": "Shows the user a card in the chat with up to three parts: a table of records, figures or a record. Read what you need with the other tools first, then call this once, for the answer that is worth looking at. A part carries a query, never data: a `resource` with what its list takes, as describe-resources gives it. A table takes `per_page` up to 10 and the `columns` to show. A figure is an `aggregate` over a `column`, which `count` needs none of, and one with a `date` column covers its last `days`. A record takes its `key`. The card shows the values, so say what they mean rather than list them again. A fault names its path, such as `parts[1].date`: correct that part and call this again.",
                                     "annotations": {
                                         "readOnlyHint": true,
+                                        "openWorldHint": false,
                                         "$etc": true
+                                    },
+                                    "inputSchema": {
+                                        "type": "object",
+                                        "required": [
+                                            "title",
+                                            "parts"
+                                        ],
+                                        "additionalProperties": false,
+                                        "properties": {
+                                            "title": {
+                                                "type": "string",
+                                                "minLength": 1,
+                                                "maxLength": 120
+                                            },
+                                            "description": {
+                                                "type": "string",
+                                                "maxLength": 500
+                                            },
+                                            "parts": {
+                                                "type": "array",
+                                                "minItems": 1,
+                                                "maxItems": 3,
+                                                "items": {
+                                                    "type": "object",
+                                                    "required": [
+                                                        "type"
+                                                    ],
+                                                    "additionalProperties": false,
+                                                    "properties": {
+                                                        "type": {
+                                                            "enum": [
+                                                                "table",
+                                                                "stats",
+                                                                "record"
+                                                            ]
+                                                        },
+                                                        "heading": {
+                                                            "type": "string",
+                                                            "maxLength": 120
+                                                        },
+                                                        "resource": {
+                                                            "type": "string",
+                                                            "enum": [
+                                                                "posts"
+                                                            ]
+                                                        },
+                                                        "parent": {
+                                                            "type": [
+                                                                "string",
+                                                                "integer"
+                                                            ]
+                                                        },
+                                                        "tab": {
+                                                            "type": "string"
+                                                        },
+                                                        "lens": {
+                                                            "type": "string"
+                                                        },
+                                                        "search": {
+                                                            "type": "string",
+                                                            "maxLength": 1000
+                                                        },
+                                                        "filters": {
+                                                            "type": "object"
+                                                        },
+                                                        "sort": {
+                                                            "type": "string"
+                                                        },
+                                                        "group": {
+                                                            "type": "string"
+                                                        },
+                                                        "columns": {
+                                                            "type": "array",
+                                                            "items": {
+                                                                "type": "string"
+                                                            },
+                                                            "minItems": 1
+                                                        },
+                                                        "per_page": {
+                                                            "type": "integer",
+                                                            "minimum": 1,
+                                                            "maximum": 10
+                                                        },
+                                                        "stats": {
+                                                            "type": "array",
+                                                            "minItems": 1,
+                                                            "maxItems": 6,
+                                                            "items": {
+                                                                "type": "object",
+                                                                "required": [
+                                                                    "label",
+                                                                    "resource",
+                                                                    "aggregate"
+                                                                ],
+                                                                "additionalProperties": false,
+                                                                "properties": {
+                                                                    "label": {
+                                                                        "type": "string",
+                                                                        "minLength": 1,
+                                                                        "maxLength": 120
+                                                                    },
+                                                                    "resource": {
+                                                                        "type": "string",
+                                                                        "enum": [
+                                                                            "posts"
+                                                                        ]
+                                                                    },
+                                                                    "parent": {
+                                                                        "type": [
+                                                                            "string",
+                                                                            "integer"
+                                                                        ]
+                                                                    },
+                                                                    "tab": {
+                                                                        "type": "string"
+                                                                    },
+                                                                    "lens": {
+                                                                        "type": "string"
+                                                                    },
+                                                                    "search": {
+                                                                        "type": "string",
+                                                                        "maxLength": 1000
+                                                                    },
+                                                                    "filters": {
+                                                                        "type": "object"
+                                                                    },
+                                                                    "aggregate": {
+                                                                        "enum": [
+                                                                            "count",
+                                                                            "sum",
+                                                                            "avg",
+                                                                            "min",
+                                                                            "max"
+                                                                        ]
+                                                                    },
+                                                                    "column": {
+                                                                        "type": "string"
+                                                                    },
+                                                                    "date": {
+                                                                        "type": "string"
+                                                                    },
+                                                                    "days": {
+                                                                        "type": "integer",
+                                                                        "minimum": 1,
+                                                                        "maximum": 366
+                                                                    }
+                                                                }
+                                                            }
+                                                        },
+                                                        "key": {
+                                                            "type": [
+                                                                "string",
+                                                                "integer"
+                                                            ]
+                                                        }
+                                                    }
+                                                }
+                                            }
+                                        }
                                     },
                                     "_meta": {
                                         "ui": {
                                             "resourceUri": "$any"
                                         }
-                                    },
-                                    "$etc": true
+                                    }
                                 }
                             ]
                         },

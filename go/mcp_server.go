@@ -121,9 +121,12 @@ func (s *mcpServer) Info() mcpwire.Info {
 }
 
 // Tools are the tools that the caller reaches.
-func (s *mcpServer) Tools() ([]mcpwire.Tool, error) {
+func (s *mcpServer) Tools(draws bool) ([]mcpwire.Tool, error) {
 	return guarded(s, func() ([]mcpwire.Tool, error) {
 		definitions, err := s.toolbox().definitions(s.request)
+		if err == nil && draws && s.ShowsScreens() {
+			definitions, err = s.withScreens(definitions)
+		}
 		listed := make([]mcpwire.Tool, len(definitions))
 		for i, definition := range definitions {
 			listed[i] = mcpwire.Tool(definition)
@@ -137,7 +140,8 @@ func (s *mcpServer) Tools() ([]mcpwire.Tool, error) {
 func (s *mcpServer) Call(call mcpwire.Call) (mcpwire.Result, error) {
 	return guarded(s, func() (mcpwire.Result, error) {
 		index := slices.IndexFunc(aiTools, func(tool aiTool) bool { return tool.name == call.Tool })
-		if index < 0 {
+		showsScreen := call.Tool == showScreen && call.Draws && s.ShowsScreens()
+		if index < 0 && !showsScreen {
 			return mcpwire.Result{}, &mcpwire.Error{Code: mcpwire.InvalidParams, Message: "Unknown tool: " + call.Tool}
 		}
 		about := []any{"halogen.tool", call.Tool}
@@ -147,7 +151,13 @@ func (s *mcpServer) Call(call mcpwire.Call) (mcpwire.Result, error) {
 		ctx, span := tracing.Start(s.request.Context(), "halogen.mcp", about...)
 		defer span.End()
 		r := s.request.WithContext(ctx)
-		result, err := s.run(r, aiTools[index], call)
+		var result mcpwire.Result
+		var err error
+		if showsScreen {
+			result, err = s.showScreen(r, call.Arguments)
+		} else {
+			result, err = s.run(r, aiTools[index], call)
+		}
 		if err != nil {
 			return s.refused(r, err)
 		}
