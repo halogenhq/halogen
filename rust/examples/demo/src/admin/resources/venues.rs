@@ -6,7 +6,6 @@ use halogen::form::{
     PanelLayout, PhoneFormat, PhoneInput, Select, TextInput, ToggleButtons,
 };
 use halogen::relation_manager::{RelationManager, RelationManagers};
-use halogen::schema::Alignment;
 use halogen::table::{
     CollapsiblePanel, ContainerSize, FontWeight, ImageColumn, Responsive, Split, Stack, Sum, Table, TextColumn,
 };
@@ -134,12 +133,8 @@ impl halogen::ResourceHooks for VenueResource {
         // The address beside the capacity, and the city beside its country: an entry spans both columns
         // unless it takes one.
         infolist.columns(2).components((
-            TextEntry::new(Venue::address).inline_label().icon(Icon::MapPin),
-            TextEntry::new(Venue::capacity)
-                .inline_label()
-                .numeric(0)
-                .suffix(" seats")
-                .alignment(Alignment::End),
+            TextEntry::new(Venue::address).icon(Icon::MapPin),
+            TextEntry::new(Venue::capacity).numeric(0).suffix(" seats"),
             TextEntry::new(Venue::city),
             TextEntry::new(Venue::country_code).label("Country").country_name(),
             // Organisers call the venue from their phones on the night, or paste its number into a message.

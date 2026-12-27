@@ -38,7 +38,6 @@ use Halogen\Form\ToggleButtons;
 use Halogen\GlobalSearch\GlobalSearch;
 use Halogen\Maps\Coordinates;
 use Halogen\Resource;
-use Halogen\Schema\Alignment;
 use Halogen\Schema\Autocapitalize;
 use Halogen\Schema\Autocomplete;
 use Halogen\Schema\ContainerSize;
@@ -147,8 +146,8 @@ final class VenueResource extends Resource
     public function infolist(Columns $venue): Infolist
     {
         return Infolist::make([
-            TextEntry::make($venue->address)->inlineLabel()->icon(Icon::MapPin),
-            TextEntry::make($venue->capacity)->inlineLabel()->numeric(0)->suffix(' '.__('seats'))->alignment(Alignment::End),
+            TextEntry::make($venue->address)->icon(Icon::MapPin),
+            TextEntry::make($venue->capacity)->numeric(0)->suffix(' '.__('seats')),
             TextEntry::make($venue->city),
             TextEntry::make($venue->country_code)->label(__('Country'))->countryName(),
             // Organisers call the venue from their phones on the night, or paste its number into a message.
