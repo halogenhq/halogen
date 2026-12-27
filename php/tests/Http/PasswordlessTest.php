@@ -93,7 +93,9 @@ it('confirms a new address as it confirms everything else', function () {
     comesFromGitHub();
     $input = ['name' => 'ada', 'email' => 'new@example.com', 'current_password' => 'secret-password'];
     $page = get('/beacon/profile')->assertOk();
-    expect(json_encode($page->inertiaProps()))->toContain('"name":"email"')->not->toContain('current_password');
+    $props = (string) json_encode($page->inertiaProps());
+    expect($props)->toContain('"name":"email"')
+        ->and($props)->not->toContain('current_password');
 
     travel(4)->hours();
     patch('/beacon/profile', $input)->assertRedirect('/beacon/confirm-password');

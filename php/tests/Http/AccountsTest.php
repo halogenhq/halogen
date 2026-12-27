@@ -329,7 +329,9 @@ describe('the profile', function () {
         $ada = Patron::join();
         $ada->newQuery()->toBase()->where('id', $ada->id)->update(['password' => '']);
         actingAs($ada->refresh());
-        expect(json_encode(get('/lounge/profile')->assertOk()->inertiaProps()))->toContain('"name":"email"')->not->toContain('current_password');
+        $props = (string) json_encode(get('/lounge/profile')->assertOk()->inertiaProps());
+        expect($props)->toContain('"name":"email"')
+            ->and($props)->not->toContain('current_password');
         travel(4)->hours();
 
         patchJson('/lounge/profile', ['name' => 'Ada L.', 'email' => 'new@example.com'], ['Precognition' => 'true'])->assertNoContent();
