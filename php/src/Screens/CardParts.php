@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 namespace Halogen\Screens;
 
+use Closure;
 use Halogen\Action\BoundActions;
+use Halogen\Ai\Tools\ShownComponents;
 use Halogen\Entries\CodeEntry;
 use Halogen\Entries\CustomEntry;
 use Halogen\Entries\Entry;
@@ -13,8 +15,11 @@ use Halogen\Entries\ImageEntry;
 use Halogen\Entries\Infolist;
 use Halogen\Entries\RepeatableEntry;
 use Halogen\Entries\TextEntry;
+use Halogen\Form\ChoosesRecords;
 use Halogen\Form\DateTimePicker;
 use Halogen\Form\Field;
+use Halogen\Form\MorphKey;
+use Halogen\Form\OfferedRecords;
 use Halogen\Form\RichEditor;
 use Halogen\Http\ActionStates;
 use Halogen\Http\ListQuery;
@@ -41,6 +46,7 @@ use Halogen\Schema\Operation;
 use Halogen\Schema\RecordPeek;
 use Halogen\Schema\RecordView;
 use Halogen\Schema\ResourceRecord;
+use Halogen\Schema\SelectOption;
 use Halogen\Schema\TableWidgetData;
 use Halogen\Schema\TextEntry as TextEntrySchema;
 use Halogen\Schema\TextFormat;
@@ -78,10 +84,10 @@ final readonly class CardParts
         private ProgramRecords $records,
     ) {}
 
-    /** Whether the card has the code that draws the column. */
-    public static function draws(Column $column): bool
+    /** Whether the caller reads the column, and the card has the code that draws it. */
+    public static function draws(Exposed $at, Column $column): bool
     {
-        return ! $column instanceof ImageColumn && ! $column instanceof CustomColumn;
+        return $at->tellsColumn($column) && ! $column instanceof ImageColumn && ! $column instanceof CustomColumn;
     }
 
     /** @return array{TableWidgetData, int|null} With how many records match. */
@@ -91,9 +97,11 @@ final readonly class CardParts
         $most = min(self::ROWS, $asked->perPage ?? self::ROWS);
         $list = new RecordList($at->resource, $table, $asked, $this->access, $this->values, $this->states, $none, $none, perPage: $most);
         $html = array_map(fn (Column $column): string => $column->name(), array_filter($table->columns, fn (Column $column): bool => $column instanceof TextColumn && $column->rendersHtml()));
-        $rows = array_map(fn (ResourceRecord $row): ResourceRecord => new ResourceRecord(self::cut($row->attributes, $html), $row->title, $row->cells, $row->currencies, $row->locales, $row->maxValues, color: $row->color), $list->rows());
+        $rows = array_map(fn (ResourceRecord $row): ResourceRecord => self::isWhole($at)
+            ? new ResourceRecord(self::cut($row->attributes, $html), $row->title, $row->cells, $row->currencies, $row->locales, $row->maxValues, color: $row->color)
+            : new ResourceRecord(self::cut($row->attributes, $html), $row->title, locales: $row->locales), $list->rows());
         [$count] = $list->count();
-        [$icons, $urls] = [$list->iconNodes(), $list->urlsOutsideTheList()];
+        [$icons, $urls] = [$list->iconNodes(), self::isWhole($at) || $table->declared->recordUrl === null ? $list->urlsOutsideTheList() : null];
 
         return [new TableWidgetData(
             can: new Map,
@@ -108,28 +116,40 @@ final readonly class CardParts
         ), $count];
     }
 
-    /** @param Model $record One that the program may read. */
-    public function record(Exposed $at, Model $record): RecordView
+    /**
+     * @param  Model  $record  One that the program may read.
+     * @param  Closure(OfferedRecords): bool  $names  Whether it reads the records that a field chooses.
+     */
+    public function record(Exposed $at, Model $record, Closure $names): RecordView
     {
-        $peek = $this->peek($at, $record);
+        $peek = $this->peek($at, $record, $names);
         $title = $this->values->title($at->resource, $record);
         $attributes = [$record->getRouteKeyName() => ProgramRecords::key($record)];
         foreach ($peek->states->values->entries as $name => $value) {
-            $attributes[(string) $name] = $value;
+            if (self::isWhole($at) || $name === '$locales' || ! str_starts_with((string) $name, '$')) {
+                $attributes[(string) $name] = $value;
+            }
         }
 
         return new RecordView(
-            entryUrls: $peek->states->urls,
+            entryUrls: self::isWhole($at) ? $peek->states->urls : new Map,
             record: new ResourceRecord($attributes, title: $title ?? Absent::Property),
             resource: $this->schema->inCard($at->resource, $this->tables->of($at->resource)->still(), $peek),
         );
     }
 
-    private function peek(Exposed $at, Model $record): RecordPeek
+    /** Whether a program may have what the host's closures give a value, such as its tooltip: one may read a withheld column. */
+    private static function isWhole(Exposed $at): bool
+    {
+        return $at->access->withheld === [];
+    }
+
+    /** @param Closure(OfferedRecords): bool $names */
+    private function peek(Exposed $at, Model $record, Closure $names): RecordPeek
     {
         $infolist = $at->resource->resolveInfolist();
         if ($infolist === null) {
-            return $this->ofForm($at, $record);
+            return $this->ofForm($at, $record, $names);
         }
         $shown = array_filter($infolist->entries, fn (Entry $entry): bool => self::tells($at, $entry));
         $names = array_values(array_map(fn (Entry $entry): string => $entry->name(), $shown));
@@ -145,21 +165,27 @@ final readonly class CardParts
         return match (true) {
             $entry instanceof ImageEntry, $entry instanceof FileEntry, $entry instanceof CustomEntry, $entry instanceof CodeEntry => false,
             // Its items' entries name columns of their own.
-            $entry instanceof RepeatableEntry => $at->access->withheld === [] && array_all($entry->entries(), fn (Entry $one): bool => self::tells($at, $one)),
+            $entry instanceof RepeatableEntry => self::isWhole($at) && array_all($entry->entries(), fn (Entry $one): bool => self::tells($at, $one)),
             default => $at->tellsEntry($entry) && ! $at->resource->withholds($entry->name(), $entry->column),
         };
     }
 
-    /** The form of a record without an infolist, each value as get-record answers it with the label of a choice. */
-    private function ofForm(Exposed $at, Model $record): RecordPeek
+    /**
+     * The form of a record without an infolist, each value as get-record answers it, or the label of a choice.
+     *
+     * @param  Closure(OfferedRecords): bool  $names
+     */
+    private function ofForm(Exposed $at, Model $record, Closure $names): RecordPeek
     {
         $held = $this->records->read($at, $record);
-        $fields = array_filter($this->form->fields($at->resource, $record), fn (Field $field): bool => array_key_exists($field->name(), $held) && $field->showsOn(Operation::View));
+        $fields = array_filter($this->form->fields($at->resource, $record), fn (Field $field): bool => array_key_exists($field->name(), $held) && $field->showsOn(Operation::View)
+            && ! $field instanceof MorphKey && (! $field instanceof ChoosesRecords || ($offered = $field->relatedRecords()) === null || $names($offered)));
+        $offered = ShownComponents::in(array_values(array_map(fn (Field $field): mixed => $field->toSchema(), $fields)), array_map(fn (Field $field): string => $field->name(), $fields));
         $labels = $this->form->labels(array_values($fields), $held, Operation::View)->entries;
         $components = $values = [];
         foreach ($fields as $field) {
             $name = $field->name();
-            $value = self::chosen($labels[$name] ?? null) ?? $held[$name];
+            $value = self::chosen($held[$name], $labels[$name] ?? null, $offered->options($name));
             if (is_array($value) ? ! array_is_list($value) || array_any($value, fn (mixed $one): bool => ! is_scalar($one)) : $value !== null && ! is_scalar($value)) {
                 continue;
             }
@@ -186,15 +212,22 @@ final readonly class CardParts
         return new TextFormat(format: $picker->withoutTime === true ? DateFormat::Date : DateFormat::DateTime, timezone: $picker->timezone);
     }
 
-    /** @return list<string>|null The labels that a choice shows, where the server has them. */
-    private static function chosen(mixed $labels): ?array
+    /**
+     * The labels of what a field holds, where it has some.
+     *
+     * @param  array<string>  $offered  Those of its own options, by value.
+     */
+    private static function chosen(mixed $value, mixed $label, array $offered): mixed
     {
-        $options = json_decode((string) json_encode($labels), true);
-        if (! is_array($options) || ! array_is_list($options)) {
-            return null;
+        if (is_string($label)) {
+            return $label;
         }
+        foreach (is_array($label) ? $label : [] as $option) {
+            $offered += $option instanceof SelectOption ? [$option->value => $option->label] : [];
+        }
+        $of = fn (mixed $one): mixed => is_scalar($one) && ! is_bool($one) ? $offered[(string) $one] ?? $one : $one;
 
-        return array_values(array_filter(array_column($options, 'label'), is_string(...))) ?: null;
+        return is_array($value) && array_is_list($value) ? array_map($of, $value) : $of($value);
     }
 
     /**

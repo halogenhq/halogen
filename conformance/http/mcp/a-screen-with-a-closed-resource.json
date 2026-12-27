@@ -1,0 +1,270 @@
+{
+    "$schema": "../case.schema.json",
+    "description": "The editor-in-chief's AI client asks for a card of the subscribers, whom the magazine doesn't open to AI, though she sees them on her own page. The refusal names the part and says no more than for a resource that doesn't exist, and no card is drawn, not even of the tags beside it.",
+    "steps": [
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/posts",
+                "persona": "admin"
+            },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Index",
+                "props": {
+                    "$etc": true
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/confirm-password",
+                "persona": "admin",
+                "json": {
+                    "recovery_code": "forgeadmin-singlecode"
+                }
+            },
+            "response": {
+                "status": 201
+            }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/access-tokens",
+                "persona": "admin",
+                "json": {
+                    "name": "Reading assistant",
+                    "scopes": [
+                        "read"
+                    ],
+                    "expiresInDays": 30
+                }
+            },
+            "response": {
+                "status": 200,
+                "json": {
+                    "plainText": {
+                        "$capture": "agent"
+                    },
+                    "$etc": true
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/mcp",
+                "headers": {
+                    "authorization": "Bearer {agent}",
+                    "accept": "application/json, text/event-stream",
+                    "mcp-protocol-version": "2026-07-28",
+                    "mcp-method": "tools/call",
+                    "mcp-name": "show-screen"
+                },
+                "json": {
+                    "jsonrpc": "2.0",
+                    "id": 1,
+                    "method": "tools/call",
+                    "params": {
+                        "name": "show-screen",
+                        "arguments": {
+                            "title": "Readers",
+                            "parts": [
+                                {
+                                    "type": "table",
+                                    "resource": "tags"
+                                },
+                                {
+                                    "type": "table",
+                                    "resource": "subscribers"
+                                }
+                            ]
+                        },
+                        "_meta": {
+                            "io.modelcontextprotocol/protocolVersion": "2026-07-28",
+                            "io.modelcontextprotocol/clientCapabilities": {
+                                "extensions": {
+                                    "io.modelcontextprotocol/ui": {
+                                        "mimeTypes": [
+                                            "text/html;profile=mcp-app"
+                                        ]
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            },
+            "response": {
+                "status": 200,
+                "json": {
+                    "jsonrpc": "2.0",
+                    "id": 1,
+                    "result": {
+                        "isError": true,
+                        "_meta": {
+                            "halogenhq.dev/screen": "$absent",
+                            "$etc": true
+                        },
+                        "structuredContent": {
+                            "error": "invalid",
+                            "faults": [
+                                {
+                                    "path": "parts[1].resource",
+                                    "message": "No resource `subscribers` is open to you: describe-resources lists those that are."
+                                }
+                            ],
+                            "$etc": true
+                        },
+                        "$etc": true
+                    }
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/mcp",
+                "headers": {
+                    "authorization": "Bearer {agent}",
+                    "accept": "application/json, text/event-stream",
+                    "mcp-protocol-version": "2026-07-28",
+                    "mcp-method": "tools/call",
+                    "mcp-name": "show-screen"
+                },
+                "json": {
+                    "jsonrpc": "2.0",
+                    "id": 1,
+                    "method": "tools/call",
+                    "params": {
+                        "name": "show-screen",
+                        "arguments": {
+                            "title": "Readers",
+                            "parts": [
+                                {
+                                    "type": "table",
+                                    "resource": "tags"
+                                },
+                                {
+                                    "type": "table",
+                                    "resource": "nobody"
+                                }
+                            ]
+                        },
+                        "_meta": {
+                            "io.modelcontextprotocol/protocolVersion": "2026-07-28",
+                            "io.modelcontextprotocol/clientCapabilities": {
+                                "extensions": {
+                                    "io.modelcontextprotocol/ui": {
+                                        "mimeTypes": [
+                                            "text/html;profile=mcp-app"
+                                        ]
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            },
+            "response": {
+                "status": 200,
+                "json": {
+                    "jsonrpc": "2.0",
+                    "id": 1,
+                    "result": {
+                        "isError": true,
+                        "_meta": {
+                            "halogenhq.dev/screen": "$absent",
+                            "$etc": true
+                        },
+                        "structuredContent": {
+                            "error": "invalid",
+                            "faults": [
+                                {
+                                    "path": "parts[1].resource",
+                                    "message": "No resource `nobody` is open to you: describe-resources lists those that are."
+                                }
+                            ],
+                            "$etc": true
+                        },
+                        "$etc": true
+                    }
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/mcp",
+                "headers": {
+                    "authorization": "Bearer {agent}",
+                    "accept": "application/json, text/event-stream",
+                    "mcp-protocol-version": "2026-07-28",
+                    "mcp-method": "tools/call",
+                    "mcp-name": "show-screen"
+                },
+                "json": {
+                    "jsonrpc": "2.0",
+                    "id": 1,
+                    "method": "tools/call",
+                    "params": {
+                        "name": "show-screen",
+                        "arguments": {
+                            "title": "Readers",
+                            "parts": [
+                                {
+                                    "type": "stats",
+                                    "stats": [
+                                        {
+                                            "label": "Readers",
+                                            "resource": "subscribers",
+                                            "aggregate": "count"
+                                        }
+                                    ]
+                                }
+                            ]
+                        },
+                        "_meta": {
+                            "io.modelcontextprotocol/protocolVersion": "2026-07-28",
+                            "io.modelcontextprotocol/clientCapabilities": {
+                                "extensions": {
+                                    "io.modelcontextprotocol/ui": {
+                                        "mimeTypes": [
+                                            "text/html;profile=mcp-app"
+                                        ]
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            },
+            "response": {
+                "status": 200,
+                "json": {
+                    "jsonrpc": "2.0",
+                    "id": 1,
+                    "result": {
+                        "isError": true,
+                        "_meta": {
+                            "halogenhq.dev/screen": "$absent",
+                            "$etc": true
+                        },
+                        "structuredContent": {
+                            "faults": [
+                                {
+                                    "path": "parts[0].stats[0].resource",
+                                    "message": "$any"
+                                }
+                            ],
+                            "$etc": true
+                        },
+                        "$etc": true
+                    }
+                }
+            }
+        }
+    ]
+}

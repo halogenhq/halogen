@@ -12,6 +12,7 @@ use Halogen\Ai\Tools\Reach;
 use Halogen\Ai\Tools\Tool;
 use Halogen\Assistant\Fields;
 use Halogen\Assistant\OfferedWidget;
+use Halogen\Form\OfferedRecords;
 use Halogen\Http\ListQuery;
 use Halogen\Http\RecordQuery;
 use Halogen\Http\RecordViews;
@@ -164,7 +165,7 @@ final readonly class ScreenReader
         $shown = $names === [] ? $table : $table->only($names);
         $listUrl = $resource->hasPages() && $resource->parentResource() === null ? $this->resources->url($resource, 'index', query: $opens, isAbsolute: $this->isCard) : null;
         if ($this->isCard) {
-            $drawn = $shown->only(array_values(array_map(fn (Column $column): string => $column->name(), array_filter($shown->columns, CardParts::draws(...)))));
+            $drawn = $shown->only(array_values(array_map(fn (Column $column): string => $column->name(), array_filter($shown->columns, fn (Column $column): bool => CardParts::draws($at, $column)))));
 
             return new ReadPart(ScreenPartKind::Table, function () use ($at, $drawn, $query, $listUrl): array {
                 [$page, $count] = $this->cards->table($at, $drawn, $query, $listUrl ?? $this->panel->url());
@@ -234,10 +235,19 @@ final readonly class ScreenReader
         if ($this->isCard) {
             self::refuseRepresented($at, $path, Tool::GetRecord);
 
-            return new ReadPart(ScreenPartKind::Record, fn (): array => [new ScreenRecordData($this->cards->record($at, $record)), []], pageUrl: $this->pages->page($at->resource, $record));
+            return new ReadPart(ScreenPartKind::Record, fn (): array => [new ScreenRecordData($this->cards->record($at, $record, $this->names(...))), []], pageUrl: $this->pages->page($at->resource, $record));
         }
 
         return new ReadPart(ScreenPartKind::Record, fn (): array => [new ScreenRecordData($this->views->of($at->resource, $record)), []]);
+    }
+
+    /** Whether the program reads the records that a field chooses, by whose titles a card shows them. */
+    private function names(OfferedRecords $offered): bool
+    {
+        $resource = $this->resources->ofModel($offered->model);
+        $related = $resource === null ? null : $this->reach->resources()[$resource->slug()] ?? null;
+
+        return $related !== null && $related->access->withheld === [] && $this->reach->can($related, ProgramOperation::View);
     }
 
     /**
