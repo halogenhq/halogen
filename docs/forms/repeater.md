@@ -235,19 +235,19 @@ On a toggle, at most one item may be on. Empty fields don't count. In a field wi
 
 ## Reordering items
 
-Your team may drag the items by their handles. The handles also work from the keyboard. Press Space to pick up an item, move it with the arrow keys and press Space again.
+Your team may drag the items by their handles, or press the buttons that move an item up or down. The handles also work from the keyboard. Press Space to pick up an item, move it with the arrow keys and press Space again.
 
-You may add buttons that move an item up or down using :rust[`reorderable_with_buttons`]:go[`ReorderableWithButtons`]:php[`reorderableWithButtons`]:
+You may leave out the buttons using the :rust[`without_reordering_buttons`]:go[`WithoutReorderingButtons`]:php[`withoutReorderingButtons`] method. Only do this for a list whose order hardly matters, since some people can't drag:
 
-::include[../../rust/examples/shop/docs/forms-rich-fields/src/repeater/mod.rs#forms/repeater/27]{meta='title="src/admin/resources/customers.rs" preview="Two address cards with buttons to move them up or down."'}
+::include[../../rust/examples/shop/docs/forms-rich-fields/src/repeater/mod.rs#forms/repeater/27]{meta='title="src/admin/resources/customers.rs" preview="Two address cards, each with a handle and a delete button."'}
 
 ::include[../../go/examples/shop/docs/forms/repeater/admin/addresses.go#forms/repeater/27]{meta='title="admin/customers.go"'}
 
 ::include[../../php/examples/shop/docs/forms/repeater.php#forms/repeater/27]{meta='title="app/Admin/CustomerResource.php"'}
 
-If the order doesn't matter, you may remove the handles using :rust[`without_reordering`]:go[`WithoutReordering`]:php[`withoutReordering`]:
+If the order doesn't matter, you may remove the handles and the buttons using :rust[`without_reordering`]:go[`WithoutReordering`]:php[`withoutReordering`]:
 
-::include[../../rust/examples/shop/docs/forms-rich-fields/src/repeater/mod.rs#forms/repeater/26]{meta='title="src/admin/resources/customers.rs" preview="An address card without a handle."'}
+::include[../../rust/examples/shop/docs/forms-rich-fields/src/repeater/mod.rs#forms/repeater/26]{meta='title="src/admin/resources/customers.rs" preview="An address card without a handle or buttons to move it."'}
 
 ::include[../../go/examples/shop/docs/forms/repeater/admin/addresses.go#forms/repeater/26]{meta='title="admin/customers.go"'}
 
@@ -467,7 +467,7 @@ A repeater also has the [methods fields share](fields.md).
 | Count | `min_items`, `max_items` | `MinItems`, `MaxItems` | `minItems`, `maxItems` | Limit the number of items. |
 | Processing | `max_items_for_processing` | `MaxItemsForProcessing` | `maxItemsForProcessing` | Limit the items that the server reads. |
 | Different values | `distinct` on a field | `Distinct` on a field | `distinct` on a field | Refuse a value that another item has. |
-| Order | `reorderable_with_buttons`, `without_reordering` | `ReorderableWithButtons`, `WithoutReordering` | `reorderableWithButtons`, `withoutReordering` | Add buttons to move items, or keep them in place. |
+| Order | `without_reordering`, `without_reordering_buttons` | `WithoutReordering`, `WithoutReorderingButtons` | `withoutReordering`, `withoutReorderingButtons` | Keep the items in place, or move them by their handles alone. |
 | Folding | `collapsible`, `collapsed` | `Collapsible`, `Collapsed` | `collapsible`, `collapsed` | Fold the cards. |
 | Confirmation | `requires_delete_confirmation` | `RequiresDeleteConfirmation` | `requiresDeleteConfirmation` | Ask before an item is deleted. |
 | Fixed list | `without_adding`, `without_deleting` | `WithoutAdding`, `WithoutDeleting` | `withoutAdding`, `withoutDeleting` | Remove the add or delete buttons. |

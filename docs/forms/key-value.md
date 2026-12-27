@@ -99,7 +99,7 @@ These four methods only change the form. The server still accepts other keys and
 
 A JSON object doesn't keep the order of its keys. If the order matters, save the pairs as a list. :rust[Give the column the type `Json<Vec<(String, String)>>`.]:go[Give the field the type `db.JSON[[][2]string]`.]:php[Call the `reorderable` method, and the column holds a list such as `[["Monday", "9 to 5"]]`.]
 
-Your team may then drag the rows by their handles, or move them from the keyboard with Space and the arrow keys. To add buttons that move a row up or down, use :rust[`reorderable_with_buttons`]:go[`ReorderableWithButtons`]:php[`reorderableWithButtons`]:
+Your team may then drag the rows by their handles, press the buttons that move a row up or down, or move it from the keyboard with Space and the arrow keys:
 
 ::include[../../rust/examples/shop/docs/forms-rich-fields/src/tags_input/key_value.rs#forms/tags-input/key-value-support-hours]{meta='title="src/admin/pages/settings.rs" preview="Support hours in order, with a handle and two arrow buttons on each row."'}
 
@@ -107,7 +107,7 @@ Your team may then drag the rows by their handles, or move them from the keyboar
 
 ::include[../../php/examples/shop/docs/forms/key-value.php#forms/tags-input/key-value-support-hours]{meta='title="app/Admin/SettingResource.php"'}
 
-:rust[This method only compiles on a list of pairs.]:go[If you call this method on a map, the panel doesn't start.]:php[You don't need to call both methods.]
+You may leave out the buttons using :rust[`without_reordering_buttons`]:go[`WithoutReorderingButtons`]:php[`withoutReorderingButtons`]. Some people can't drag, so only do this if the order hardly matters.:rust[ The method only compiles on a list of pairs.]:go[ If you call it on a map, the panel doesn't start.]
 
 ## Available methods
 
@@ -120,4 +120,4 @@ A key-value field also has the [methods fields share](fields.md).
 | Examples | `key_placeholder`, `value_placeholder` | `KeyPlaceholder`, `ValuePlaceholder` | `keyPlaceholder`, `valuePlaceholder` | Fill empty inputs with an example. |
 | Rows | `without_adding`, `without_deleting` | `WithoutAdding`, `WithoutDeleting` | `withoutAdding`, `withoutDeleting` | Remove the buttons that add or delete rows. |
 | Inputs | `without_editing_keys`, `without_editing_values` | `WithoutEditingKeys`, `WithoutEditingValues` | `withoutEditingKeys`, `withoutEditingValues` | Lock the keys or the values in the form. |
-| Order | `reorderable_with_buttons` | `ReorderableWithButtons` | `reorderable`, `reorderableWithButtons` | Add buttons that move a row. |
+| Order | `without_reordering_buttons` | `WithoutReorderingButtons` | `reorderable`, `withoutReorderingButtons` | Keep the rows in order, or move them by their handles alone. |

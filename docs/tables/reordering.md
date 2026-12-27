@@ -1,6 +1,6 @@
 ---
 title: Reordering
-description: Let your team drag records into order and save each one's position in a column.
+description: Let your team put records in order and save each one's position in a column.
 type: how-to
 related:
   - tables/sorting-and-pagination
@@ -11,7 +11,7 @@ related:
 
 ## Introduction
 
-Some lists have an order that only your team can decide, such as the categories in a store's menu. You may keep each category's position in an integer column and let your team drag the rows. Pass the column to :rust[`reorderable`]:go[`Reorderable`]:php[`reorderable`]:
+Some lists have an order that only your team can decide, such as the categories in a store's menu. You may keep each category's position in an integer column and let your team move the rows. Pass the column to :rust[`reorderable`]:go[`Reorderable`]:php[`reorderable`]:
 
 ::include[../../rust/examples/shop/docs/tables/src/reordering.rs#tables/reordering/1]{meta='title="src/admin/resources/categories.rs" preview="Three categories under a Reorder records button."'}
 
@@ -19,7 +19,7 @@ Some lists have an order that only your team can decide, such as the categories 
 
 ::include[../../php/examples/shop/docs/app/Tables/Reordering/CategoryResource.php#tables/reordering/1]{meta='title="app/Admin/CategoryResource.php"'}
 
-The table gets a **Reorder records** button. It adds a handle to each row, which your team can drag or move with the keyboard. Halogen saves the order after each move and numbers the positions from 1.
+The table gets a **Reorder records** button. It adds a handle to each row, which your team can drag or move with the keyboard. The menu of each row has **Move up** and **Move down**, for everyone who can't drag. Halogen saves the order after each move and numbers the positions from 1.
 
 ## Preparing the table
 
