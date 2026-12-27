@@ -42,8 +42,8 @@ func NewTableWidget[M any]() *TableWidget[M] {
 }
 
 // Columns shows only the columns of the fields that columns returns,
-// pointers to fields of its probe, in that order. A column that the
-// resource's table doesn't show the user stays hidden.
+// pointers to fields of its probe, in that order. One that the list hides
+// until the user shows it is shown, and one that the user may not see isn't.
 func (t *TableWidget[M]) Columns(columns func(p *M) []any) *TableWidget[M] {
 	names, err := bind.ColumnsBy(columns)
 	if err != nil {
