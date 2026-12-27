@@ -87,6 +87,7 @@ final readonly class Table extends WireObject
         public bool|Absent $selectable = Absent::Property,
         public bool|Absent $striped = Absent::Property,
         public array|Absent $tabs = Absent::Property,
+        public TableTree|Absent $tree = Absent::Property,
         public bool|Absent $withoutPagination = Absent::Property,
         public bool|Absent $withoutQueryPersistence = Absent::Property,
         public bool|Absent $withoutStackedOnMobile = Absent::Property,

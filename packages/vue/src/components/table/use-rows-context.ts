@@ -24,6 +24,7 @@ import type { ActionRunner } from '@/components/actions/action-runner';
 import type { RecordRunProps } from '@/components/actions/record-actions';
 import { forwardToRowLink, sameRow, type RowsContext, type RowState } from '@/components/table/data-table-cells';
 import type { DataTableSlots, ListProps } from '@/components/table/data-table-props';
+import type { RecordNesting } from '@/components/table/use-record-tree';
 import type { useRowExpansion } from '@/components/table/use-row-expansion';
 import { useTranslator } from '@/lib/i18n';
 import { toast } from '@/lib/toast';
@@ -60,6 +61,9 @@ type Options = {
     expansion: ReturnType<typeof useRowExpansion>;
     drawExpansion: DataTableSlots['expansion'];
     hasRowHooks: ComputedRef<boolean>;
+    nesting: ComputedRef<RecordNesting | undefined>;
+    // The column that the tree's levels show in.
+    treeColumn: ComputedRef<string | undefined>;
     // The rows move by their handles, and set what a click on them does aside.
     reordering: ComputedRef<boolean>;
     // Previews the record whose route key is given in the View modal.
@@ -87,6 +91,8 @@ export function useRowsContext(
         expansion,
         drawExpansion,
         hasRowHooks,
+        nesting,
+        treeColumn,
         reordering,
         onPreview,
     }: Options,
@@ -119,6 +125,7 @@ export function useRowsContext(
             clicks: !reordering.value && rules.value.clicks(record, canSelect),
             opens: reordering.value ? null : rules.value.rowAction(record),
             expanded: !!expansion.expanded.value[row.id],
+            tree: nesting.value?.place(row.id) ?? null,
         };
     };
     const states = computed((previous?: Map<string, RowState>) => {
@@ -204,6 +211,9 @@ export function useRowsContext(
         if (!states[name] || states[name].disabled) return null;
         return { label: actionLabel(action, t), run: (trigger) => run(action, trigger) };
     };
+    const tree = computed(() =>
+        nesting.value ? { column: treeColumn.value, toggle: nesting.value.toggle, focusable: reordering.value } : null,
+    );
     const rows: RowsContext = {
         selection,
         get selected() {
@@ -218,6 +228,9 @@ export function useRowsContext(
         },
         get title() {
             return columns.value.title;
+        },
+        get tree() {
+            return tree.value;
         },
         get withoutLinks() {
             return !!props.embedded?.choosing;

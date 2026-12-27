@@ -64,6 +64,8 @@ type Options = {
     readonly columnPinning: { start: string[]; end: string[] };
     // The rows set their selection, expansion and actions aside while they move.
     readonly reordering: boolean;
+    // The rows of a tree that no closed branch holds.
+    readonly open: ReadonlySet<string> | undefined;
     // The actions' column stays out while no row of the page has anything to put in it.
     readonly showsActions: boolean;
     sortBy: (sort: string | undefined) => void;
@@ -149,7 +151,10 @@ export function useListTable(list: Pick<ListProps, 'records' | 'query' | 'groups
             return list.records.data;
         },
         getRowId: (record: ResourceRecord) => options.rules.key(record),
-        manualSorting: !client,
+        // A tree comes in its own order.
+        get manualSorting() {
+            return !client || !!options.open;
+        },
         // A shift-click on a header adds its column to the sort, as the next level.
         enableMultiSort: true,
         maxMultiSortColCount: MAX_SORT_LEVELS,
@@ -192,9 +197,10 @@ export function useListTable(list: Pick<ListProps, 'records' | 'query' | 'groups
             : list.records,
     );
     let toggled = $state.raw<Record<string, boolean>>({});
+    const drawn = $derived(options.open ? rows.filter((row) => options.open?.has(row.id)) : rows);
     const runs = $derived(
         groupRows(
-            settled ? rows : rows.slice(0, EAGER_ROWS),
+            settled ? drawn : drawn.slice(0, EAGER_ROWS),
             list.query.group ? (options.infinite ? joinGroups(list.groups) : list.groups) : null,
         ),
     );

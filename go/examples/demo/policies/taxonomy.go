@@ -63,6 +63,12 @@ var DeleteCategory = ability.NewRecord("CategoryPolicy", "delete", func(ctx cont
 	return editors("The editors keep the sections")(ctx, user)
 })
 
-// ReorderCategories lets the editors put the sections in the order of the
-// website's menu.
-var ReorderCategories = ability.New("CategoryPolicy", "reorder", editors("The editors keep the sections"))
+// ReorderCategories lets the community team, who hear what the readers look
+// for, put the website's menu in that order.
+var ReorderCategories = ability.New("CategoryPolicy", "reorder", func(ctx context.Context, user *models.User) error {
+	if user.Role.CanModerate() {
+		return nil
+	}
+
+	return auth.Deny(lang.Get(ctx, "The editors keep the sections"))
+})

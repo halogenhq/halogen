@@ -6,13 +6,22 @@ const DataTableEmpty = lazyPart(() => import('@/components/table/data-table-empt
 </script>
 
 <script setup lang="ts">
-import type { ActionItem, Column, RecordActionState, RecordGroup, Resource, TableLayout } from '@halogenhq/core';
-import type { GroupedRows } from '@halogenhq/core/table';
+import type {
+    ActionItem,
+    Column,
+    RecordActionState,
+    RecordGroup,
+    RecordVersions,
+    Resource,
+    TableLayout,
+} from '@halogenhq/core';
+import type { GroupedRows, RowRules } from '@halogenhq/core/table';
 import PartSuspense from '@/components/suspense.vue';
 import { DataTableGrid } from '@/components/table/data-table-grid';
 import ListCards from '@/components/table/list-cards/list-cards.vue';
 import type { HeadingLevel } from '@/components/table/list-frame';
 import type { GroupProps, ListTableInstance } from '@/components/table/use-list-table';
+import type { RecordNesting } from '@/components/table/use-record-tree';
 import type { ListRow, RowStateOf } from '@/components/table/use-rows-context';
 
 // A list's records: as cards, or as the table's rows, with the empty state in their place.
@@ -25,7 +34,7 @@ defineProps<{
     linkColumn: string | undefined;
     groupLevel: HeadingLevel;
     isBrief?: boolean;
-    reordering: { base: string } | undefined;
+    reordering: { base: string; rules: RowRules; versions: RecordVersions } | undefined;
     resource: Resource;
     // What the rows and the cards both show.
     records: {
@@ -43,6 +52,7 @@ defineProps<{
         pinning: { start: string[]; end: string[] };
         levels: number;
         rowIndexes: Map<string, number>;
+        nesting: RecordNesting | undefined;
     };
     emptyState: {
         narrowed: boolean;

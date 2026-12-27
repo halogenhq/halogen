@@ -38,7 +38,7 @@ final readonly class LivePages
     private const int THROTTLE = 2_000;
 
     // The parts of a list that follow its records.
-    private const array ROWS = ['records', 'can', 'recordActions', 'recordIconNodes', 'bulkActions', 'recordVersions', 'recordUrls', 'groups', 'boardColumns'];
+    private const array ROWS = ['records', 'can', 'recordActions', 'recordIconNodes', 'bulkActions', 'recordVersions', 'recordUrls', 'groups', 'boardColumns', 'recordParents'];
 
     private const array COUNTS = ['pageSummaries', 'allSummaries', 'searchCapped', 'tabCounts', 'actionBadges'];
 

@@ -34,6 +34,23 @@ func Reorder(browser *webtest.Client, resource string, keys ...any) *webtest.Res
 	return browser.PostJSON(resource+"/reorderings", map[string]any{"keys": keyTexts(keys)})
 }
 
+// Move puts the record of key in the reorderable tree at resource, such as
+// /admin/forge/categories, under the record of the key parent, or at the top
+// for nil, before its sibling of the key before, or last for nil, as the list
+// sends a move once the user drops a row:
+//
+//	halogentest.Move(editor.From("/admin/forge/categories"), "/admin/forge/categories", "opinion", "news", nil).AssertFound()
+func Move(browser *webtest.Client, resource string, key, parent, before any) *webtest.Response {
+	place := func(key any) *string {
+		if key == nil {
+			return nil
+		}
+		return new(keyText(key))
+	}
+
+	return browser.PostJSON(resource+"/reorderings", map[string]any{"key": keyText(key), "parent": place(parent), "before": place(before)})
+}
+
 // TableRecordVersion returns the version of the record whose route key is
 // key as response, a list page, carries it in its recordVersions, which a
 // cell's write sends back, failing t when the list carries none.

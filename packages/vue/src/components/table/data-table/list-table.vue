@@ -59,6 +59,7 @@ import ListToolbar from '@/components/table/list-toolbar.vue';
 import { SELECTION_PLACE } from '@/components/table/selection-place';
 import SelectionStrip from '@/components/table/selection-strip.vue';
 import { useListTable } from '@/components/table/use-list-table';
+import { useRecordTree } from '@/components/table/use-record-tree';
 import { useRowExpansion } from '@/components/table/use-row-expansion';
 import { useRowsContext } from '@/components/table/use-rows-context';
 import { useTableLayout } from '@/components/table/use-table-layout';
@@ -179,7 +180,15 @@ const runner = useActionRunner(() => ({
 const reorderable = computed(() => !!schema.value.reorderable && !props.embedded && !cards.value && !calendar.value);
 const reorderingOn = ref(false);
 const inTableOrder = computed(() => listsTableOrder(props.query, schema.value));
-const canReorder = computed(() => reorderable.value && inTableOrder.value);
+const { ordered, nesting } = useRecordTree({
+    records: () => props.records,
+    parents: () =>
+        !props.embedded && !board.value && !calendar.value && inTableOrder.value ? (props.recordParents ?? null) : null,
+    key: (record) => rules.value.key(record),
+    keyName: () => resource.value.recordRouteKeyName,
+});
+const isInOrder = computed(() => inTableOrder.value && (!schema.value.tree || !!nesting.value));
+const canReorder = computed(() => reorderable.value && isInOrder.value);
 const reordering = computed(() => canReorder.value && reorderingOn.value);
 watch(canReorder, (can) => {
     if (!can) reorderingOn.value = false;
@@ -214,6 +223,7 @@ const { table, rows, paged, runs, shownRows, rowIndexes, isCollapsed, groupProps
     sort: () => pending.value.sort ?? props.query.sort,
 
     client: props.client,
+    records: ordered,
     infinite,
     rules,
     expands: expansion.expands,
@@ -221,6 +231,7 @@ const { table, rows, paged, runs, shownRows, rowIndexes, isCollapsed, groupProps
     setLayout,
     columnPinning: pinning,
     reordering,
+    open: computed(() => nesting.value?.open),
     showsActions,
     sortBy: session.sort,
 });
@@ -259,6 +270,8 @@ const { rows: shared, stateOf } = useRowsContext(props, {
     expansion,
     drawExpansion: slots.expansion,
     hasRowHooks,
+    nesting,
+    treeColumn: computed(() => columns.value.recordTitle ?? columns.value.title ?? columns.value.shown[0]?.name),
     reordering,
     onPreview,
 });
@@ -396,7 +409,7 @@ const body = computed(() => ({
     isBrief: props.embedded?.isNarrow,
     groupLevel:
         props.embedded || schema.value.heading ? levelUnder(props.embedded?.headingLevel ?? 'h2') : ('h2' as const),
-    reordering: reordering.value ? { base: base.value } : undefined,
+    reordering: reordering.value ? { base: base.value, rules: rules.value, versions: props.recordVersions } : undefined,
     records: { runs: runs.value, loading: loading.value, stateOf, groupProps, isCollapsed },
     grid: {
         table,
@@ -406,6 +419,7 @@ const body = computed(() => ({
         pinning: pinning.value,
         levels: (pending.value.sort ?? props.query.sort).length,
         rowIndexes: rowIndexes.value,
+        nesting: nesting.value,
     },
     emptyState: {
         narrowed: narrowed.value,
@@ -498,7 +512,9 @@ const selectsPage = computed(
                 :runner="runner"
                 :toolbar-states="toolbarStates"
                 :bulk-actions="bulkActions"
-                :reorder="reorderable && !isBare ? { reordering, inTableOrder } : undefined"
+                :reorder="
+                    reorderable && !isBare ? { reordering, inTableOrder: isInOrder, nested: !!nesting } : undefined
+                "
                 :filters="hasFilters ? filters : undefined"
                 :beside="beside"
                 :shown-columns="isBare ? [] : columns.shown"

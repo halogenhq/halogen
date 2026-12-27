@@ -300,11 +300,10 @@ type Input struct {
 	// through the panel's upload route, each checked by these rules. Its
 	// value holds their tokens, which the related value takes as it saves.
 	RelatedUploads *files.Rules
-	// TreeNode, when set, makes a tree select of the form's own model leave
-	// the record being edited out: it reads the record whose key is key, as
-	// [TreeNode] returns it, so that a save refuses a parent that is the
+	// Tree, when set, makes a tree select of the form's own model leave the
+	// record being edited out, so that a save refuses a parent that is the
 	// record or sits under it.
-	TreeNode func(ctx context.Context, key any) (parent any, found bool, err error)
+	Tree *Tree
 	// IgnoresRecord is whether a select of the form's own model leaves the
 	// record being edited out, so that a save refuses it.
 	IgnoresRecord bool
@@ -700,6 +699,8 @@ type Table struct {
 	// Reorder, when set, is the column that keeps the order that the user
 	// puts the records in.
 	Reorder *Reorder
+	// Tree, when set, is how the records show under one another.
+	Tree *Tree
 	// Summaries is what the list computes of each column's values that
 	// summarizes them, by column name.
 	Summaries map[string][]Summary
@@ -932,6 +933,9 @@ func (t *Table) ForClient(ctx context.Context, without *KeptOut) (*Table, []stri
 	if t.Board != nil && out(t.Board.Column) {
 		narrowed.Board = nil
 	}
+	if t.Tree != nil && out(t.Tree.Parent.Column) {
+		narrowed.Tree, narrowed.Reorder = nil, nil
+	}
 	narrowed.Calendar = t.Calendar.Without(out)
 	narrowed.Summaries = maps.Clone(t.Summaries)
 	for _, name := range withheld {
@@ -974,6 +978,7 @@ type Withheld struct {
 	Groups       []string                  `json:"groups,omitempty"`
 	DefaultGroup *schema.DefaultSort       `json:"defaultGroup,omitzero"`
 	Unsearchable bool                      `json:"unsearchable,omitzero"`
+	Flat         bool                      `json:"flat,omitzero"`
 	Contains     bool                      `json:"contains,omitzero"`
 }
 
@@ -986,6 +991,7 @@ func (t *Table) Withheld(columns []string) Withheld {
 	withheld := Withheld{Columns: columns, DefaultGroup: t.Schema.DefaultGroup}
 	withheld.Unsearchable = len(t.Searchable)+len(t.SearchRelated) == 0 && t.SearchQuery == nil
 	withheld.Contains = t.Schema.SearchMode != "" && t.Searched().Mode == schema.SearchModeContains
+	withheld.Flat = t.Schema.Tree != nil && t.Tree == nil
 	for _, filter := range t.Filters {
 		withheld.Filters = append(withheld.Filters, filter.Name)
 		if filter.Constraints != nil {
@@ -1030,6 +1036,9 @@ func (w Withheld) Table(declared schema.Table) schema.Table {
 		declared.Board = nil
 	}
 	declared.Calendar = ShownCalendar(declared.Calendar, func(name string) bool { return !shown(name) })
+	if w.Flat {
+		declared.Tree, declared.Reorderable = nil, nil
+	}
 	if w.Unsearchable {
 		declared.Searchable, declared.SearchLabels = nil, nil
 	}

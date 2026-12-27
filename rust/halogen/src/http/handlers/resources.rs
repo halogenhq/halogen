@@ -156,6 +156,7 @@ pub(super) async fn list<U: PanelUser>(
     let summarized = summarizes(&table) && !table.client_side;
     let after_page = loaded_after_page(table.lazy_loaded);
     let filter_forms = filter_forms_prop(page).map(after_page);
+    let record_parents = record_parents_prop(&table, page).map(|parents| after_page(live(parents, &listeners)));
     // A list that scrolls infinitely appends each page's records, and what goes with them, to the
     // pages it shows.
     let row_prop = |pick| {
@@ -226,6 +227,7 @@ pub(super) async fn list<U: PanelUser>(
     };
     let mut props = props.into_iter().chain(widgets).collect::<Props>();
     props.extend(filter_forms.map(|forms| ("filterForms", forms)));
+    props.extend(record_parents.map(|parents| ("recordParents", parents)));
     props.extend(action_badges.map(|(name, badges)| (name, live(badges, &listeners))));
     props.extend(cluster_navigation.unwrap_or(sub_navigation));
     Ok(inertia::render(PageComponent::ResourcesIndex, props).into_response())
@@ -331,6 +333,7 @@ async fn guest_list<U: PanelUser>(
     let summarized = summarizes(&table) && !table.client_side;
     let after_page = loaded_after_page(table.lazy_loaded);
     let filter_forms = filter_forms_prop(page).map(after_page);
+    let record_parents = record_parents_prop(&table, page).map(after_page);
     let mut props = props! {
         resource => schema_prop,
         filters => inertia::null(),
@@ -374,6 +377,7 @@ async fn guest_list<U: PanelUser>(
         simple => resource.identity().is_simple(),
     };
     props.extend(filter_forms.map(|forms| ("filterForms", forms)));
+    props.extend(record_parents.map(|parents| ("recordParents", parents)));
     Ok(inertia::render(PageComponent::ResourcesIndex, props).into_response())
 }
 
@@ -485,6 +489,17 @@ fn records_prop<U: PanelUser, T: Serialize + Send + 'static>(
 ) -> Prop {
     let page = records(resource, user, query, row);
     inertia::lazy(async move || page.await.map(|page| pick(&page)))
+}
+
+// Only a table with a tree has it.
+fn record_parents_prop<U: PanelUser>(
+    table: &schema::Table,
+    page: (&Arc<dyn Resource<U>>, Option<&U>, &TableQuery, Option<&str>),
+) -> Option<Prop> {
+    table
+        .tree
+        .is_some()
+        .then(|| records_prop(page, |page| page.record_parents.clone()))
 }
 
 fn filter_forms_prop<U: PanelUser>(

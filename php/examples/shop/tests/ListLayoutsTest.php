@@ -15,6 +15,7 @@ use Docs\Tables\Editable;
 use Docs\Tables\EmptyList;
 use Docs\Tables\Reordering;
 use Docs\Tables\Tabs;
+use Docs\Tables\Tree;
 use Docs\Tables\Views;
 use Docs\Widgets\Placed;
 use Halogen\Table\Table;
@@ -51,6 +52,8 @@ it('lists what the preview of a whole resource shows', function (string $resourc
     [Reordering\CategoryResource::class, 'categories', 'tables/reordering/1'],
     [Tabs\OrderResource::class, 'orders', 'tables/saved-views/tabs-1'],
     [ClientSide\CategoryResource::class, 'categories', 'tables/custom-data/client-side-1'],
+    [Tree\CategoryResource::class, 'categories', 'tables/tree/1'],
+    [Tree\MenuCategoryResource::class, 'categories', 'tables/tree/reorder'],
 ]);
 
 it('lets an admin alone reopen a delivered order', function (Role $role, bool $isMoved) {

@@ -82,6 +82,8 @@ type post struct {
 	Category    *string           `json:"category"`
 	AuthorID    int64             `json:"author_id"`
 	Author      *staff            `json:"author,omitzero" model:"belongs_to"`
+	ParentID    *int64            `json:"parent_id"`
+	Parent      *post             `json:"parent,omitzero" model:"belongs_to"`
 	Comments    []comment         `json:"comments,omitzero" model:"has_many"`
 	// The aggregates of the author that the tables' relationship columns
 	// show, where Laravel Go loads them.

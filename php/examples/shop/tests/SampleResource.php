@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests;
 
+use App\Models\Category;
 use App\Models\Order;
 use App\Models\Product;
 use BackedEnum;
@@ -17,6 +18,7 @@ use Halogen\Form\Form;
 use Halogen\Form\Select;
 use Halogen\Form\TextInput;
 use Halogen\Form\Toggle;
+use Halogen\Form\TreeSelect;
 use Halogen\Resource;
 use Halogen\Table\Column as Listed;
 use Halogen\Table\Computed;
@@ -99,6 +101,11 @@ final class SampleResource extends Resource
             };
             $isNullable = array_find(Schema::getColumns($model->getTable()), fn (array $stored): bool => $stored['name'] === $column->name())['nullable'] ?? false;
             $fields[$column->name()] = $isNullable ? $field : $field->required();
+        }
+
+        if ($table->parent !== null) {
+            $category = new Columns(Category::class);
+            $fields['parent_id'] = TreeSelect::relationship($category->parent->name, $category->parent->parent_id)->nullable()->ignoreRecord();
         }
 
         return array_values($fields);

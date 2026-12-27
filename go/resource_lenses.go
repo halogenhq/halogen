@@ -222,6 +222,9 @@ func (r *resource) bootLenses(declared resource) []error {
 		if list.resolved.list.Reorder != nil {
 			refuse(errors.New("it can't reorder its records, which are some of those that the order holds: reorder them in the resource's own Table, and drop the lens's Reorderable"))
 		}
+		if list.resolved.list.Tree != nil {
+			refuse(errors.New("it can't show a tree, which needs every record of the resource: show it in the resource's own Table, and drop the lens's Tree"))
+		}
 		list.resolved.list.WithholdAs(&r.resolved.list)
 		if named == nil {
 			r.resolved.lensLists = append(r.resolved.lensLists, &list)

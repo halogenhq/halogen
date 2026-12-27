@@ -17,6 +17,7 @@ use Halogen\Schema\Absent;
 use Halogen\Schema\SelectOption;
 use Halogen\Table\Filter;
 use Halogen\Table\SelectFilter;
+use Halogen\Table\Tree;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Container\Attributes\Scoped;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
@@ -215,32 +216,21 @@ final readonly class RelatedRecords
         if ($query->whereIn($query->qualifyColumn($offered->key), $keys)->distinct()->count($query->qualifyColumn($offered->key)) !== count($keys)) {
             return false;
         }
-        if ($record === null || ! $offered->settings->ignoresRecord) {
+        if (! $offered->settings->ignoresRecord || $record === null && $offered->parent === null) {
             return true;
         }
-        $own = $record->getAttribute($offered->key);
-        $own = is_scalar($own) ? (string) $own : '';
+        $own = $record?->getAttribute($offered->key);
+        $own = is_scalar($own) ? (string) $own : null;
 
-        return ! in_array($own, $keys, true) && ($offered->parent === null || ! $this->standsUnder($offered, $keys[0], $own));
+        return $offered->parent === null ? ! in_array($own, $keys, true) : $this->treeOf($offered, $offered->parent)->takes($own, $keys[0]);
     }
 
-    /**
-     * Whether the record of the key stands somewhere under the other in the tree. It reads past the user's reach, since a
-     * record outside it has its place too, and locks each row, so that two saves at once can't close a loop between them.
-     */
-    private function standsUnder(OfferedRecords $offered, string $key, string $above): bool
+    /** With as many levels as the table of the related records lets their own tree have. */
+    private function treeOf(OfferedRecords $offered, string $parent): Tree
     {
-        $seen = [];
-        while ($key !== '' && ! isset($seen[$key]) && count($seen) < self::TREE_LIMIT) {
-            if ($key === $above) {
-                return true;
-            }
-            $seen[$key] = true;
-            $parent = (new ($offered->model))->newQueryWithoutScopes()->where($offered->key, $key)->lockForUpdate()->value((string) $offered->parent);
-            $key = is_scalar($parent) ? (string) $parent : '';
-        }
+        $listed = $this->resourceOf($offered)?->ownTable()->nesting();
 
-        return false;
+        return new Tree($offered->model, $offered->key, $parent, $listed?->parent === $parent ? $listed->maxDepth : null);
     }
 
     /**

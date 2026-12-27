@@ -6,13 +6,22 @@
 </script>
 
 <script lang="ts">
-    import type { ActionItem, Column, RecordActionState, RecordGroup, Resource, TableLayout } from '@halogenhq/core';
-    import type { GroupedRows } from '@halogenhq/core/table';
+    import type {
+        ActionItem,
+        Column,
+        RecordActionState,
+        RecordGroup,
+        RecordVersions,
+        Resource,
+        TableLayout,
+    } from '@halogenhq/core';
+    import type { GroupedRows, RowRules } from '@halogenhq/core/table';
     import Suspense from '@/components/suspense.svelte';
     import { DataTableGrid } from '@/components/table/data-table-grid';
     import ListCards from '@/components/table/list-cards/list-cards.svelte';
     import type { HeadingLevel } from '@/components/table/list-frame';
     import type { GroupProps, ListTableInstance } from '@/components/table/use-list-table.svelte';
+    import type { RecordNesting } from '@/components/table/use-record-tree.svelte';
     import type { ListRow, RowStateOf } from '@/components/table/use-rows-context.svelte';
 
     // A list's records: as cards, or as the table's rows, with the empty state in their place.
@@ -40,7 +49,7 @@
         linkColumn: string | undefined;
         groupLevel: HeadingLevel;
         isBrief?: boolean;
-        reordering: { base: string } | undefined;
+        reordering: { base: string; rules: RowRules; versions: RecordVersions } | undefined;
         resource: Resource;
         // What the rows and the cards both show.
         records: {
@@ -58,6 +67,7 @@
             pinning: { start: string[]; end: string[] };
             levels: number;
             rowIndexes: Map<string, number>;
+            nesting: RecordNesting | undefined;
         };
         emptyState: {
             narrowed: boolean;

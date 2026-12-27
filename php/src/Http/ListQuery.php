@@ -351,6 +351,13 @@ final readonly class ListQuery
         return $sealedFor === $order ? Cursor::fromEncoded($cursor) : null;
     }
 
+    /** Whether it asks for every record in the table's own order. */
+    public function isUntouched(ListTable $table): bool
+    {
+        return $this->search === null && $this->searchColumns === [] && $this->filters === [] && $this->fields === []
+            && $this->tab === null && $this->group === null && $this->layout === null && $this->sort == $table->defaultSort();
+    }
+
     public function toSchema(): TableQuery
     {
         return new TableQuery(

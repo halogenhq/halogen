@@ -87,6 +87,8 @@ type recordList struct {
 	FilterIndicators map[string][]schema.FilterIndicator
 	SearchCapped     bool
 	BoardColumns     []schema.BoardColumnRecords
+	// What each record stands under, or nil for a list that isn't a tree as it is asked.
+	Parents schema.RecordParents
 	// The icons that the columns' functions give the cells of the page's records.
 	CellIcons []schema.Icon
 }

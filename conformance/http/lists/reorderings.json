@@ -1,10 +1,10 @@
 {
     "$schema": "../case.schema.json",
-    "description": "An editor puts The Forge's sections in the order of the website's menu: `POST /reorderings` with the slugs of every section writes their positions and goes back to the list without a toast. An author and a moderator, whom the policy's `reorder` denies, get a `403`; a section of The Anvil is a `404`; and a list that lacks a section writes nothing and goes back with a toast that tells the list changed.",
+    "description": "An editor puts the meetups' topics in order: `POST /reorderings` with the key of every topic writes their positions and goes back to the list without a toast. An author and a moderator, whom the policy's `reorder` denies, get a `403`; a topic that isn't there is a `404`; and a list that lacks a topic writes nothing and goes back with a toast that tells the list changed.",
     "persona": "editor",
     "steps": [
         {
-            "request": { "method": "GET", "path": "/admin/forge/categories" },
+            "request": { "method": "GET", "path": "/admin/forge/topics" },
             "response": {
                 "status": 200,
                 "component": "Halogen/Resources/Index",
@@ -12,13 +12,16 @@
                     "resource": { "table": { "reorderable": true, "$etc": true }, "$etc": true },
                     "records": {
                         "data": [
-                            { "slug": "news", "$etc": true },
-                            { "slug": "releases", "$etc": true },
-                            { "slug": "industry", "$etc": true },
-                            { "slug": "tutorials", "$etc": true },
-                            { "slug": "databases", "$etc": true },
-                            { "slug": "web", "$etc": true },
-                            { "slug": "opinion", "$etc": true }
+                            { "id": 1, "$etc": true },
+                            { "id": 2, "$etc": true },
+                            { "id": 3, "$etc": true },
+                            { "id": 4, "$etc": true },
+                            { "id": 5, "$etc": true },
+                            { "id": 6, "$etc": true },
+                            { "id": 7, "$etc": true },
+                            { "id": 8, "$etc": true },
+                            { "id": 9, "$etc": true },
+                            { "id": 10, "$etc": true }
                         ],
                         "$etc": true
                     },
@@ -29,28 +32,31 @@
         {
             "request": {
                 "method": "POST",
-                "path": "/admin/forge/categories/reorderings",
+                "path": "/admin/forge/topics/reorderings",
                 "inertia": true,
-                "from": "/admin/forge/categories",
-                "json": { "keys": ["opinion", "news", "releases", "industry", "tutorials", "databases", "web"] }
+                "from": "/admin/forge/topics",
+                "json": { "keys": ["10", "1", "2", "3", "4", "5", "6", "7", "8", "9"] }
             },
-            "response": { "status": 302, "redirect": "/admin/forge/categories" }
+            "response": { "status": 302, "redirect": "/admin/forge/topics" }
         },
         {
-            "request": { "method": "GET", "path": "/admin/forge/categories", "inertia": true },
+            "request": { "method": "GET", "path": "/admin/forge/topics", "inertia": true },
             "response": {
                 "status": 200,
                 "component": "Halogen/Resources/Index",
                 "props": {
                     "records": {
                         "data": [
-                            { "slug": "opinion", "$etc": true },
-                            { "slug": "news", "$etc": true },
-                            { "slug": "releases", "$etc": true },
-                            { "slug": "industry", "$etc": true },
-                            { "slug": "tutorials", "$etc": true },
-                            { "slug": "databases", "$etc": true },
-                            { "slug": "web", "$etc": true }
+                            { "id": 10, "$etc": true },
+                            { "id": 1, "$etc": true },
+                            { "id": 2, "$etc": true },
+                            { "id": 3, "$etc": true },
+                            { "id": 4, "$etc": true },
+                            { "id": 5, "$etc": true },
+                            { "id": 6, "$etc": true },
+                            { "id": 7, "$etc": true },
+                            { "id": 8, "$etc": true },
+                            { "id": 9, "$etc": true }
                         ],
                         "$etc": true
                     },
@@ -61,51 +67,73 @@
         {
             "request": {
                 "method": "POST",
-                "path": "/admin/forge/categories/reorderings",
+                "path": "/admin/forge/topics/reorderings",
                 "persona": "author",
-                "json": { "keys": ["news", "opinion", "releases", "industry", "tutorials", "databases", "web"] }
+                "json": { "keys": ["1", "2", "3", "4", "5", "6", "7", "8", "9", "10"] }
             },
             "response": { "status": 403 }
         },
         {
             "request": {
                 "method": "POST",
-                "path": "/admin/forge/categories/reorderings",
+                "path": "/admin/forge/topics/reorderings",
                 "persona": "moderator",
-                "json": { "keys": ["news", "opinion", "releases", "industry", "tutorials", "databases", "web"] }
+                "json": { "keys": ["1", "2", "3", "4", "5", "6", "7", "8", "9", "10"] }
             },
             "response": { "status": 403 }
         },
         {
             "request": {
                 "method": "POST",
-                "path": "/admin/forge/categories/reorderings",
-                "json": { "keys": ["boards", "opinion", "news", "releases", "industry", "tutorials", "databases", "web"] }
+                "path": "/admin/forge/topics/reorderings",
+                "json": { "keys": ["424242", "1", "2", "3", "4", "5", "6", "7", "8", "9", "10"] }
             },
             "response": { "status": 404 }
         },
         {
             "request": {
                 "method": "POST",
-                "path": "/admin/forge/categories/reorderings",
+                "path": "/admin/forge/topics/reorderings",
                 "persona": "admin",
                 "inertia": true,
-                "from": "/admin/forge/categories",
-                "json": { "keys": ["news", "opinion", "releases", "industry", "tutorials", "databases"] }
+                "from": "/admin/forge/topics",
+                "json": { "keys": ["1", "2", "3", "4", "5", "6", "7", "8", "9"] }
             },
-            "response": { "status": 302, "redirect": "/admin/forge/categories" }
+            "response": { "status": 302, "redirect": "/admin/forge/topics" }
         },
         {
-            "request": { "method": "GET", "path": "/admin/forge/categories", "persona": "admin", "inertia": true },
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/topics",
+                "persona": "admin",
+                "inertia": true
+            },
             "response": {
                 "status": 200,
                 "component": "Halogen/Resources/Index",
                 "flash": {
-                    "toasts": [{ "status": "danger", "title": "The list changed since it loaded. Reorder it again.", "$etc": true }]
+                    "toasts": [
+                        {
+                            "status": "danger",
+                            "title": "The list changed since it loaded. Reorder it again.",
+                            "$etc": true
+                        }
+                    ]
                 },
                 "props": {
                     "records": {
-                        "data": [{ "slug": "opinion", "$etc": true }, "$any", "$any", "$any", "$any", "$any", "$any"],
+                        "data": [
+                            { "id": 10, "$etc": true },
+                            { "id": 1, "$etc": true },
+                            { "id": 2, "$etc": true },
+                            { "id": 3, "$etc": true },
+                            { "id": 4, "$etc": true },
+                            { "id": 5, "$etc": true },
+                            { "id": 6, "$etc": true },
+                            { "id": 7, "$etc": true },
+                            { "id": 8, "$etc": true },
+                            { "id": 9, "$etc": true }
+                        ],
                         "$etc": true
                     },
                     "$etc": true
