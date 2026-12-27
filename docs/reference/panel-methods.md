@@ -140,6 +140,7 @@ These methods change the login page and the pages around it:
 | [Username](../users/login.md#logging-in-with-a-username) | The user model | `LoginField` | `loginField` | Log in with something else than an email address. |
 | [Failed logins](../users/login.md#limit-failed-logins) | `login_rate_limit` | `LoginRateLimit` | `loginRateLimit` | Limit the attempts. |
 | [Least time](../users/login.md#make-every-attempt-take-as-long) | `timebox` | `Timebox` | `timebox` | Set how long a password login or a request for a reset link takes at least. The default is 500 ms. |
+| [Idle logout](../users/login.md#idle-timeout) | `idle_timeout` | `IdleTimeout` | `idleTimeout` | Log out a user who does nothing for this long. There is no limit by default. |
 | [Show password](../users/login.md#hiding-what-is-typed) | `without_revealable_passwords` | `WithoutRevealablePasswords` | `withoutRevealablePasswords` | Remove the button that shows a password. |
 | [Password reset](../users/password-reset.md) | `password_reset` | `PasswordReset` | `passwordReset` | Send a link to users who forgot theirs. A reset [ends their tokens and connected apps](../users/password-reset.md#access-tokens-and-connected-apps). |
 | [Reset forms](../users/password-reset.md#changing-the-forms) | `password_reset_pages` | `PasswordResetPages` | `passwordResetPages` | Use forms of your own. |
