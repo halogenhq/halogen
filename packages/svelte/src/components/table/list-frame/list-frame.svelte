@@ -37,6 +37,7 @@
         embedded,
         isCard,
         headingLevel,
+        range,
         isFlush,
         narrow,
         savedViews,
@@ -60,6 +61,7 @@
         // A phone's window, where the tabs that the page counts stand with their counts alone.
         narrow: boolean;
         headingLevel?: HeadingLevel;
+        range?: string;
         savedViews: SavedViews | null | undefined;
         url: string;
         // The query's tab, or the table's default, or its first, and from a click on another, that one.
@@ -157,8 +159,11 @@
             </Tabs>
         {:else}
             {#if headsCard && isHeaded}
-                <div class="flex flex-col gap-0.5 p-4 [&+*_[data-slot=list-card-band]:first-child]:pt-0">
-                    <ListHeading {...heading} inCard />
+                <div class="flex items-baseline gap-4 p-4 [&+*_[data-slot=list-card-band]:first-child]:pt-0">
+                    <div class="flex min-w-0 flex-1 flex-col gap-0.5"><ListHeading {...heading} inCard /></div>
+                    {#if range}
+                        <p class="shrink-0 text-sm text-muted-foreground tabular-nums">{range}</p>
+                    {/if}
                 </div>
             {/if}
             {#if !embedded}

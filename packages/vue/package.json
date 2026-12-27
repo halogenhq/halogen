@@ -80,6 +80,7 @@
         "@halogenhq/conformance": "0.9.0-dev.0",
         "@inertiajs/core": "^3.12.0",
         "@inertiajs/vue3": "^3.12.0",
+        "@modelcontextprotocol/ext-apps": "^2.2.0",
         "@tailwindcss/vite": "^4.3.5",
         "@testing-library/dom": "^10.4.2",
         "@testing-library/user-event": "^14.6.15",

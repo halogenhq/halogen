@@ -1,6 +1,6 @@
 import type { McpScreen, Translator } from '@halogenhq/core';
 import { formatDate } from '@halogenhq/core/formatted-date';
-import { cappedTotal, paginationSummary } from '@halogenhq/core/table';
+import { tableRange } from '@halogenhq/core/screens';
 import { ScreenView } from '@/components/screens/screen-view';
 import { Button } from '@/components/patterns/button';
 import {
@@ -27,9 +27,10 @@ export function McpScreenCard(props: Props) {
     );
 }
 
-function Screen({ answer: { screen, data, readAt, panel }, isStale }: Props) {
+function Screen({ answer, isStale }: Props) {
+    const { screen, readAt, panel } = answer;
     const t = useTranslator();
-    const range = isStale ? undefined : rangeOf(data, t);
+    const range = isStale ? undefined : rangeOf(answer, t);
     return (
         <main aria-label={screen.title}>
             <Card size="sm" className="gap-0 rounded-none py-0 ring-0">
@@ -68,10 +69,9 @@ function ReadAt({ at }: { at: string }) {
     );
 }
 
-// Which records of its list the screen's one table shows, as the list's own pager says it.
-function rangeOf(data: McpScreen['data'], t: Translator): string | undefined {
+// The range of the screen's one table, which says its own beside the heading that it has.
+function rangeOf({ screen, data }: McpScreen, t: Translator): string | undefined {
     const [part, ...others] = Object.values(data);
-    if (part?.type !== 'table' || others.length > 0) return undefined;
-    const { records, resource } = part.table;
-    return paginationSummary(records, resource, t, cappedTotal(records, resource.table.countLimit));
+    if (part?.type !== 'table' || others.length > 0 || screen.parts.some(({ heading }) => heading)) return undefined;
+    return tableRange(part.table, t);
 }

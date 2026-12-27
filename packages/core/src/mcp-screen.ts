@@ -1,6 +1,5 @@
 // `@halogenhq/core/mcp-screen`: a screen as a card in an AI client, by the MCP Apps extension. The card's document talks
 // to the client that frames it through the extension's own `App`, and to no server.
-import { App, applyDocumentTheme, type McpUiHostContext } from '@modelcontextprotocol/ext-apps';
 import type { HttpClient } from '@inertiajs/core';
 import { HttpNetworkError, router } from '@inertiajs/core';
 import { registerCatalog } from './catalog';
@@ -12,6 +11,26 @@ export type McpDocument = { v: string; locale: string; messages: Catalog };
 
 // `stale` for an answer of another build, in an old chat or after a deploy, whose data this document may misread.
 export type McpAnswer = { status: 'ready' | 'stale'; screen: McpScreen } | { status: 'failed' };
+
+// What the card uses of the extension's `App`. The renderer's document brings the class, so that whoever installs a
+// package of Halogen's doesn't install the protocol's SDK with it.
+type McpHostContext = { theme?: 'light' | 'dark'; styles?: { variables?: Partial<Record<string, string>> } };
+type McpApp = {
+    addEventListener(
+        event: 'toolresult',
+        listener: (result: { _meta?: Record<string, unknown>; isError?: boolean }) => void,
+    ): void;
+    addEventListener(event: 'toolcancelled', listener: () => void): void;
+    addEventListener(event: 'hostcontextchanged', listener: (context: McpHostContext) => void): void;
+    connect(): Promise<void>;
+    getHostContext(): McpHostContext | undefined;
+    openLink(link: { url: string }): Promise<unknown>;
+};
+type McpAppClass = new (
+    info: { name: string; version: string },
+    capabilities: object,
+    options: { autoResize: boolean; webMcpBridge: boolean },
+) => McpApp;
 
 export type McpClient = {
     // Resolves once, with the answer of the tool's call.
@@ -27,7 +46,7 @@ export function readMcpDocument(): McpDocument {
     return JSON.parse(document.querySelector('script[type="application/json"]')?.textContent || '{}') as McpDocument;
 }
 
-export function connectToMcpClient({ v }: Pick<McpDocument, 'v'>): McpClient {
+export function connectToMcpClient(App: McpAppClass, { v }: Pick<McpDocument, 'v'>): McpClient {
     // No tool of the card goes to the browser's agent (D54), and the client sizes the frame by the card's height.
     const app = new App({ name: 'halogen', version: String(VERSION) }, {}, { autoResize: true, webMcpBridge: false });
     const answer = new Promise<McpAnswer>((resolve) => {
@@ -60,12 +79,12 @@ export const CLIENT_TOKENS: Record<string, `--${string}`> = {
 };
 
 // A change brings only what changed.
-export function applyHostContext(context: McpUiHostContext | undefined): void {
+export function applyHostContext(context: McpHostContext | undefined): void {
     if (context?.theme) {
-        applyDocumentTheme(context.theme);
+        document.documentElement.style.colorScheme = context.theme;
         document.documentElement.classList.toggle('dark', context.theme === 'dark');
     }
-    const variables = context?.styles?.variables as Record<string, string | undefined> | undefined;
+    const variables = context?.styles?.variables;
     if (!variables) return;
     for (const [token, variable] of Object.entries(CLIENT_TOKENS)) {
         const value = variables[variable];

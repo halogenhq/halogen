@@ -1,22 +1,18 @@
 // @vitest-environment jsdom
-import type { App } from '@modelcontextprotocol/ext-apps';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { McpScreen } from './contract.gen';
 import { applyHostContext, connectToMcpClient, mcpHttpClient, openThroughClient, readMcpDocument } from './mcp-screen';
 
 const listeners: Record<string, (params: unknown) => void> = {};
 const openLink = vi.fn();
-vi.mock('@modelcontextprotocol/ext-apps', async (original) => ({
-    ...(await original<typeof import('@modelcontextprotocol/ext-apps')>()),
-    App: class {
-        openLink = openLink;
-        connect = () => Promise.resolve();
-        getHostContext = () => ({ theme: 'dark' });
-        addEventListener = ((name: string, listener: (params: unknown) => void) => {
-            listeners[name] = listener;
-        }) as App['addEventListener'];
-    },
-}));
+class App {
+    openLink = openLink;
+    connect = () => Promise.resolve();
+    getHostContext = () => ({ theme: 'dark' as const });
+    addEventListener = (name: string, listener: (params: never) => void) => {
+        listeners[name] = listener as (params: unknown) => void;
+    };
+}
 
 const screen = {
     v: 'a1',
@@ -39,13 +35,13 @@ describe("a card's document", () => {
 
     it("takes the call's answer, and knows one of another build", async () => {
         const [ready, stale] = ['a1', 'b2'].map((v) => {
-            const { answer } = connectToMcpClient({ v });
+            const { answer } = connectToMcpClient(App, { v });
             answered({ 'halogenhq.dev/screen': screen });
             return answer;
         });
         expect(await ready).toEqual({ status: 'ready', screen });
         expect(await stale).toEqual({ status: 'stale', screen });
-        const refused = connectToMcpClient({ v: 'a1' }).answer;
+        const refused = connectToMcpClient(App, { v: 'a1' }).answer;
         answered(undefined, true);
         expect(await refused).toEqual({ status: 'failed' });
         expect(document.documentElement.classList.contains('dark')).toBe(true);
