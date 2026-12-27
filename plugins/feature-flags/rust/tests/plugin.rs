@@ -526,7 +526,7 @@ async fn the_page_of_a_flag_lists_its_values_newest_first(app: Application) -> l
         ("filter[flag]=beta&filter[state]=on", 4),
         ("filter[flag]=beta&filter[state]=off", 0),
     ] {
-        app.get(&format!("/admin/feature-flag-values?{query}"))
+        app.get(format!("/admin/feature-flag-values?{query}"))
             .acting_as(&grace)
             .await
             .assert_halogen()
