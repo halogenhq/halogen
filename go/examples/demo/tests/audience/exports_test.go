@@ -64,7 +64,12 @@ func TestTheCommunityTeamExportsTheReadersSelectedForASponsorAsAWorkbook(t *test
 	// its range, and its callback the file.
 	admin := tests.As(t, client, models.RoleAdmin)
 	halogentest.Export(admin.From("/admin/forge/subscribers"), "/admin/forge/subscribers", choice).
-		AssertRedirect("/admin/forge/subscribers")
+		AssertRedirect("/admin/forge/subscribers").
+		AssertProp("queuedRuns.0.label", "Export Subscribers").
+		AssertProp("queuedRuns.0.records", 0).
+		AssertPropMissing("queuedRuns.0.progress").
+		AssertPropMissing("queuedRuns.0.cancelUrl").
+		AssertPropMissing("queuedRuns.0.notification")
 	client.Attempt(halogentest.QueuedExportPlan(t, fake, "subscribers")).AssertSucceeded()
 	batch := halogentest.AssertExportQueued(t, fake, "subscribers", 1)
 	for _, job := range batch.Jobs {
@@ -85,6 +90,12 @@ func TestTheCommunityTeamExportsTheReadersSelectedForASponsorAsAWorkbook(t *test
 		t.Fatalf("the files disk holds %v, not the workbook alone", written)
 	}
 	name := written[0][strings.LastIndex(written[0], "/")+1:]
+	ended := admin.Get("/admin/forge/subscribers").
+		AssertProp("queuedRuns.0.notification.title", "Export ready").
+		AssertProp("queuedRuns.0.notification.actions.0.label", "Download")
+	if link := ended.Prop[string]("queuedRuns.0.notification.actions.0.url"); !strings.HasSuffix(link, "/admin/forge/subscribers/exports/"+name) {
+		t.Errorf("the run downloads %s", link)
+	}
 	download := admin.Get("/admin/forge/subscribers/exports/" + name).
 		AssertOK().
 		AssertDownload("subscribers.xlsx")
@@ -184,13 +195,13 @@ func TestASecondClickOnExportStartsNoSecondWorkbook(t *testing.T) {
 	const list = "/admin/forge/subscribers"
 	choice := halogentest.ExportChoice{Columns: []string{"email"}}
 	for range 2 {
-		halogentest.Export(admin.From(list), list, choice).AssertRedirect(list).AssertFlash("toasts.0.title", "Export started")
+		halogentest.Export(admin.From(list), list, choice).AssertRedirect(list).AssertPropCount("queuedRuns", 1)
 	}
 	fake.AssertPushedTimes[any](1)
 
 	// A while later, the same list exports again.
 	client.Travel(time.Minute)
-	halogentest.Export(admin.From(list), list, choice).AssertRedirect(list).AssertFlash("toasts.0.title", "Export started")
+	halogentest.Export(admin.From(list), list, choice).AssertRedirect(list).AssertPropCount("queuedRuns", 2)
 	fake.AssertPushedTimes[any](2)
 }
 

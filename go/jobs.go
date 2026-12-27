@@ -146,14 +146,13 @@ func (queuedRunFinished[U]) JobName() string {
 
 // Finally queues the job that tells the user how the run went.
 func (j queuedRunFinished[U]) Finally(ctx context.Context, batch *queue.Batch) error {
-	_, err := queue.Dispatch(ctx, queuedRunFinish[U]{Run: j.Run, Batch: string(batch.ID), Cancelled: batch.Cancelled(), User: j.User})
+	_, err := queue.Dispatch(ctx, queuedRunFinish[U]{Run: j.Run, Cancelled: batch.Cancelled(), User: j.User})
 
 	return err
 }
 
 type queuedRunFinish[U auth.Authenticatable] struct {
 	Run       queuedRun `json:"run"`
-	Batch     string    `json:"batch"`
 	Cancelled bool      `json:"cancelled,omitzero"`
 	User      *U        `json:"user" queue:"model"`
 }
@@ -175,7 +174,7 @@ func (queuedRunFinish[U]) JobOptions() queue.Options {
 // queued it, whether the panel still admits the user or not, then forgets
 // what its jobs did.
 func (j queuedRunFinish[U]) Handle(ctx context.Context) error {
-	return j.Run.finish(ctx, j.Batch, j.Cancelled, users.Held(j.User))
+	return j.Run.finish(ctx, j.Cancelled, users.Held(j.User))
 }
 
 type exportPlan[U auth.Authenticatable] struct {

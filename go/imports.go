@@ -218,10 +218,6 @@ func (r *resource) storeImport(p *panel, req *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	dispatch(r.logged(req), ImportStarted{Panel: p.path, Resource: slug, Actor: auth.ID(req), Rows: run.Rows})
-	NewNotification(p.trans(req, "imports.queued.title", nil)).
-		Body(p.transChoice(req, "imports.queued.body", run.Rows)).
-		Status(schema.StatusInfo).
-		send(req)
 
 	return web.Back()
 }
@@ -687,7 +683,7 @@ func (r *resource) finishImport(ctx context.Context, p *panel, run *queuedImport
 		body += " " + p.transChoice(ctx, "imports.completed.failed", failed)
 		notification.Status(schema.StatusWarning).Actions(NewNotificationAction(p.trans(ctx, "imports.completed.download_failures", nil)).URL(link).OpenURLInNewTab().MarkAsRead())
 	}
-	if err := p.notifyQueued(ctx, notification.Body(body)); err != nil {
+	if err := p.tellRun(ctx, run.Origin, run.ID, notification.Body(body)); err != nil {
 		return err
 	}
 	run.tellEnd(ctx, ImportEndFinished)
@@ -763,40 +759,23 @@ func (r *resource) retryImport(p *panel, req *web.Request) *web.Response {
 			Body(p.trans(req, "imports.not_resumed.body", nil)).
 			Status(schema.StatusWarning).
 			send(req)
-		return web.Back()
 	}
-	NewNotification(p.trans(req, "imports.retried.title", nil)).
-		Body(p.trans(req, "imports.retried.body", nil)).
-		Status(schema.StatusInfo).
-		send(req)
 
 	return web.Back()
 }
 
-// Another click that retried the run meanwhile resumed it too, and a run that the store purged can't be. One that waits
-// for another import into its list stays among the user's runs.
+// Another click that retried the run meanwhile resumed it too, and a run that the store purged can't be.
 func (p *panel) retryImportRun(req *web.Request, im queuedImport, run importRun, label string) (bool, error) {
 	var retried, waits bool
 	err := im.inTurn(req, func(ctx context.Context, going workflow.RunID) (err error) {
 		retried, waits = going == run.id, going != "" && going != run.id
-		if going == "" {
-			retried, err = workflow.Retry(ctx, run.id)
+		if going != "" {
+			return nil
 		}
+		retried, err = p.followImport(ctx, im, label, run.rows, func(ctx context.Context) (bool, error) {
+			return workflow.Retry(ctx, run.id)
+		})
 		return err
-	})
-	if err != nil || !retried && !waits {
-		return false, err
-	}
-	retry, err := p.importRetryURL(req, im.Origin, im.ID)
-	if err != nil {
-		return false, err
-	}
-	err = p.followRun(req, followedRun{
-		Import:  im.ID,
-		Run:     string(run.id),
-		Label:   p.trans(req, "imports.progress", map[string]string{"label": label}),
-		Records: run.rows,
-		Retry:   retry,
 	})
 	if err == nil && waits {
 		err = refuseFile(p.trans(req, "imports.file.running", nil))

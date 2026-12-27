@@ -307,7 +307,7 @@ func TestAManagersImportIsTriedAgainUnderUUIDKeys(t *testing.T) {
 		}
 		return false
 	})
-	p.ActingAs(&p.editor).From(p.edit).PostJSON(retry, map[string]any{}).AssertRedirect(p.edit).AssertFlash("toasts.0.title", "Import resumed")
+	p.ActingAs(&p.editor).From(p.edit).PostJSON(retry, map[string]any{}).AssertRedirect(p.edit)
 	run.Advance().AssertCompleted()
 	p.assertImported(t)
 }
