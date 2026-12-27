@@ -7405,6 +7405,22 @@ export interface FileUrls {
     };
 }
 /**
+ * An image that an `ImageColumn` or an `ImageEntry` shows by its own name, such as one of a record's media.
+ *
+ * This interface was referenced by `HalogenContractV1Records`'s JSON-Schema
+ * via the `definition` "NamedImage".
+ */
+export interface NamedImage {
+    /**
+     * The image's text alternative.
+     */
+    name: string;
+    /**
+     * The URL that shows the image. Absent for a file that has no picture, which shows as an icon.
+     */
+    url?: string;
+}
+/**
  * What the user may do to each record of a table's page, by route key.
  *
  * This interface was referenced by `HalogenContractV1Records`'s JSON-Schema
@@ -7970,7 +7986,7 @@ export type IconColumn = ColumnBase & {
 };
 /**
  * A column that shows the image at its value's URL, or a stack of the images of a list of URLs.
- * Each image has `alt` as its text alternative, or is `decorative` and has none.
+ * Each image has `alt` as its text alternative, or is `decorative` and has none. The value may be a list of `NamedImage`s, whose own names describe them.
  *
  * This interface was referenced by `HalogenContractV1Schema`'s JSON-Schema
  * via the `definition` "ImageColumn".
@@ -7997,6 +8013,11 @@ export type ImageColumn = ColumnBase & {
      * height.
      */
     imageWidth?: number;
+    /**
+     * Whether the images are ones that the server loads apart from the record, which the cell shows a
+     * placeholder for until the page's `lazyStates` holds them.
+     */
+    lazy?: boolean;
     /**
      * How many images of a list show, followed by how many more there are.
      */
@@ -9878,7 +9899,7 @@ export type KeyValueEntry = EntryBase & {
 /**
  * An entry that shows the image at its value's URL, or the images of a list of URLs, as an
  * `ImageColumn` does. Each image has `alt` as its text alternative, or is
- * `decorative` and has none.
+ * `decorative` and has none. The value may be a list of `NamedImage`s, whose own names describe them.
  *
  * This interface was referenced by `HalogenContractV1Schema`'s JSON-Schema
  * via the `definition` "ImageEntry".

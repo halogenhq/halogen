@@ -1064,6 +1064,18 @@ pub struct FileDetails {
     pub expires_at: Option<i64>,
 }
 
+/// An image that an [`ImageColumn`](crate::ImageColumn) or an [`ImageEntry`](crate::ImageEntry) shows
+/// by its own name, such as one of a record's media.
+#[serde_with::skip_serializing_none]
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct NamedImage {
+    /// The image's text alternative.
+    pub name: String,
+    /// The URL that shows the image. Absent for a file that has no picture, which shows as an icon.
+    pub url: Option<String>,
+}
+
 /// How a renderer shows a file over the page.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]

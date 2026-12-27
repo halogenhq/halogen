@@ -223,6 +223,18 @@ export function runColumns({ mount }: ColumnsOptions): void {
                 expect([sources(team), said(team)]).toEqual([['/a.png', '/b.png'], 'and 1 more']);
             });
 
+            it('describes each image by its own name, and shows an icon for one without a picture', async () => {
+                const photos = { ...images, square: true, limit: 2 };
+                const named = [{ name: 'Main hall', url: '/hall.png' }, { name: 'floor-plan.pdf' }, { name: 'Stage' }];
+                const shown = await cell(photos, named);
+                await get('img', 'Main hall');
+                expect(sources(shown)).toEqual(['/hall.png']);
+                expect(said(shown)).toMatch(/^floor-plan\.pdf ?and 1 more$/);
+                const decorative = await cell({ ...photos, decorative: true }, named);
+                expect([within(decorative).queryByRole('img'), said(decorative)]).toEqual([null, 'and 1 more']);
+                expect(await shows({ ...photos, lazy: true })).toBe('Loading Value…');
+            });
+
             it('opens the images that the server checked, those past its limit too', async () => {
                 const hall = { ...images, alt: 'Hall', openable: true };
                 const shown = await cell({ ...hall, limit: 2 }, [photo('a.png'), '/plan.svg', photo('b.png')]);

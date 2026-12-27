@@ -69,6 +69,16 @@ it('draws the numbers that another service holds of the record', function () {
         ->and(Tides::$asked[0])->toBe([$north->id]);
 });
 
+it('shows the images that one call loads by their names', function () {
+    $north = Pier::create(['name' => 'North']);
+    actingAs(user('admin'));
+    $photos = [['name' => 'North', 'url' => '/pier.jpg'], ['name' => 'Depths.pdf']];
+
+    expect(pierPage($north))->toHaveKey('photos', $photos)->and(pierRows()['North'])->not->toHaveKey('photos');
+    $loaded = getJson('/harbor/piers', ['X-Inertia' => 'true', 'X-Inertia-Version' => version('harbor'), 'X-Inertia-Partial-Component' => 'Halogen/Resources/Index', 'X-Inertia-Partial-Data' => 'lazyStates']);
+    expect($loaded->json("props.lazyStates.{$north->id}.photos"))->toBe($photos);
+});
+
 it('peeks at a related record that the user may view', function () {
     [$north, $navy] = [Pier::create(['name' => 'North', 'notes' => 'Mind the step']), Pier::create(['name' => 'Navy'])];
     [$ada, $bea, $cleo] = array_map(fn (?Pier $pier): Boat => Boat::create(['name' => 'Ada', 'pier_id' => $pier?->id]), [$north, $navy, null]);

@@ -4,7 +4,12 @@ declare(strict_types=1);
 
 namespace Halogen\Files;
 
+use Closure;
 use Halogen\Schema\Absent;
+use Halogen\Schema\NamedImage as Schema;
+use Halogen\Table\Computed;
+use Illuminate\Database\Eloquent\Collection;
+use Illuminate\Database\Eloquent\Model;
 
 /**
  * What an image column and an image entry share.
@@ -144,6 +149,24 @@ trait ShowsImages
         return $this->storage;
     }
 
+    /**
+     * What the loader answers, as the browser gets it.
+     *
+     * @template TModel of Model
+     *
+     * @param  Closure(Collection<int, TModel>): iterable<array-key, iterable<NamedImage>>  $load
+     * @return Closure(Collection<int, TModel>): iterable<array-key, list<Schema>>
+     */
+    private static function named(Closure $load): Closure
+    {
+        $shown = fn (NamedImage $image): Schema => new Schema($image->name, $image->url ?? Absent::Property);
+
+        return fn (Collection $records): iterable => array_map(
+            fn (iterable $images): array => array_map($shown, iterator_to_array($images, false)),
+            iterator_to_array($load($records)),
+        );
+    }
+
     private function showsList(): bool
     {
         return $this->isStacked || $this->wraps || $this->limit !== null || $this->ring !== null || $this->overlap !== null;
@@ -153,13 +176,15 @@ trait ShowsImages
     private function imageProblems(): array
     {
         $disk = $this->storage?->problem();
+        $isNamed = $this->column instanceof Computed;
 
         return array_keys(array_filter([
-            'has images without a text: call alt(), or decorative() where the page says what they show.' => $this->alt === null && ! $this->isDecorative,
+            'has images without a text: call alt(), or decorative() where the page says what they show.' => $this->alt === null && ! $this->isDecorative && ! $isNamed,
             'has images with a text that are decorative() too. Keep one.' => $this->alt !== null && $this->isDecorative,
             'has a size or a limit() under one.' => array_any([$this->height, $this->width, $this->limit], fn (?int $count): bool => $count !== null && $count < 1),
             'has a ring() outside of 0 to 8 pixels, or an overlap() under 0.' => ($this->ring ?? 0) < 0 || $this->ring > self::MAX_RING || ($this->overlap ?? 0) < 0,
-            'opens images that it reads from no disk: name it with disk().' => $this->isOpenable && $this->storage === null,
+            'opens images that it reads from no disk: name it with disk().' => $this->isOpenable && $this->storage === null && ! $isNamed,
+            'loads images with URLs of their own, which no disk() holds: leave out disk(), visibility() and openable().' => $isNamed && ($this->isOpenable || $this->storage !== null),
             (string) $disk => $disk !== null,
         ]));
     }

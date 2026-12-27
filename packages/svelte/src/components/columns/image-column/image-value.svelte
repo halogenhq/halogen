@@ -1,6 +1,6 @@
 <script module lang="ts">
     import type { ImageColumn } from '@halogenhq/core';
-    import { imagesOf, openLabel } from '@halogenhq/core/files';
+    import { imageAlt, imagesOf, openLabel, type ShownImage } from '@halogenhq/core/files';
 
     export type ImageFormat = Pick<
         ImageColumn,
@@ -32,12 +32,14 @@
 </script>
 
 <script lang="ts">
+    import FileIcon from '@lucide/svelte/icons/file';
     import { Placeholder } from '@/components/columns/placeholder';
     import OpenedFile from '@/components/files/opened-file.svelte';
     import { useFileViewer } from '@/components/files/use-file-viewer.svelte';
     import { cn } from '@/lib/cn';
     import { useTranslator } from '@/lib/i18n';
     import { styleOf } from '@/lib/style';
+    import IconBox from './icon-box.svelte';
 
     let {
         format,
@@ -47,7 +49,7 @@
     }: { format: ImageFormat; value: unknown; size: number; placeholder?: string | null } = $props();
     const t = useTranslator();
 
-    const sources = $derived.by((): ReturnType<typeof imagesOf> => {
+    const sources = $derived.by((): ShownImage[] => {
         const images = imagesOf(value);
         return images.length || !format.defaultUrl ? images : [{ url: format.defaultUrl }];
     });
@@ -55,13 +57,12 @@
     const viewer = useFileViewer(() => files);
     const shown = $derived(format.limit ? sources.slice(0, format.limit) : sources);
     const more = $derived(sources.length - shown.length);
-    const alt = $derived(format.decorative ? '' : (format.alt ?? ''));
     const rounded = $derived(format.circular ? 'rounded-full' : 'rounded-sm');
 
     const px = (length: number | string) => (typeof length === 'number' ? `${length}px` : length);
-    function sizeOf(index: number) {
+    function sizeOf(index: number, hasPicture = true) {
         const height = format.size ?? size;
-        const isCropped = format.circular || format.square || format.stacked;
+        const isCropped = format.circular || format.square || format.stacked || !hasPicture;
         return styleOf({
             height: px(height),
             width: px(format.imageWidth ?? (isCropped ? height : 'auto')),
@@ -73,7 +74,7 @@
     }
 </script>
 
-{#snippet image(url: string, index: number, alt: string)}
+{#snippet image(url: string | undefined, index: number, alt: string)}
     <img src={url} {alt} loading="lazy" style={sizeOf(index)} class={cn('max-w-none object-cover', rounded)} />
 {/snippet}
 
@@ -88,25 +89,32 @@
             <!-- The images of a stack cover each other, so the stack is one button that opens at its first. -->
             <button
                 type="button"
-                aria-label={openLabel(t, alt || files[0].name, 0, files.length)}
+                aria-label={openLabel(t, imageAlt(format) || files[0].name, 0, files.length)}
                 class={cn(OPENS_IMAGE, 'inline-flex items-center', format.wrap && 'flex-wrap', rounded)}
                 {...viewer.opener(0)}
             >
                 {#each shown as { url }, index (index)}{@render image(url, index, '')}{/each}
             </button>
         {:else}
-            {#each shown as { url, file }, index (index)}
-                {#if file && !format.stacked}
+            {#each shown as { url, name, file }, index (index)}
+                {#if !url}
+                    <IconBox
+                        icon={FileIcon}
+                        text={imageAlt(format, name)}
+                        circular={format.circular}
+                        style={sizeOf(index, false)}
+                    />
+                {:else if file && !format.stacked}
                     <button
                         type="button"
-                        aria-label={openLabel(t, alt || file.name, files.indexOf(file), files.length)}
+                        aria-label={openLabel(t, imageAlt(format) || file.name, files.indexOf(file), files.length)}
                         class={cn(OPENS_IMAGE, 'shrink-0', rounded)}
                         {...viewer.opener(files.indexOf(file))}
                     >
                         {@render image(url, index, '')}
                     </button>
                 {:else}
-                    {@render image(url, index, alt)}
+                    {@render image(url, index, imageAlt(format, name))}
                 {/if}
             {/each}
         {/if}

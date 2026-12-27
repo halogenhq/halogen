@@ -1,11 +1,12 @@
 ---
 title: Image Column
-description: Show photos from URLs or a storage disk, crop, stack and describe them, and open them over the list.
+description: Show photos from URLs, a storage disk or another service, crop, stack and describe them, and open them over the list.
 type: reference
 related:
   - tables/columns
   - tables/layout
   - forms/file-upload
+  - customization/custom-components
 filament: ImageColumn
 api:
   rust: halogen::table::ImageColumn
@@ -76,6 +77,36 @@ By default, a product without photos shows a gray square with an image icon. You
 ::include[../../php/examples/shop/docs/tables/image-column.php#tables/icon-column/image-column-7]{meta='title="app/Admin/ProductResource.php"'}
 
 The fallback is always a URL, even if the photos come from a disk.
+
+## Loading photos from elsewhere [#related]
+
+The photos may live outside the record's own columns, such as in the service of your photo studio or in the table of a [plugin](../plugins/index.md). You may load the photos of a whole page at once using :rust[`ImageColumn::related`]:go[`table.NewRelatedImageColumn`]:php[`ImageColumn::loaded`]:
+
+::include[../../rust/examples/shop/docs/tables-columns/src/icon_column/image_column.rs#tables/image-column/related]{meta='title="src/admin/resources/products.rs"'}
+
+::include[../../go/examples/shop/docs/tables/icon-column/image-column/admin/studio_photos.go#tables/image-column/related]{meta='title="admin/products.go"'}
+
+::include[../../php/examples/shop/docs/tables/image-column.php#tables/image-column/related]{meta='title="app/Admin/ProductResource.php"'}
+
+::include[../../php/examples/shop/docs/app/Tables/StudioPhotos.php#tables/image-column/related]{meta='title="app/Admin/StudioPhotos.php"'}
+
+:::rust
+The first argument names the column. The second is a [related value](../customization/custom-components.md#storing-a-value-in-another-table). Its `load` method receives the records of the page, and returns the photos of each record in the same order. The photos may be of any type that converts into a `NamedImage`.
+:::
+
+:::go
+The first argument names the column. The second has a `Load` method, which receives the records of the page and returns the photos of each record in the same order. The photos may be of any type with a `NamedImage` method.
+:::
+
+:::php
+The first argument names the column. The second is a function, which receives the records of the page and returns the photos of each record by its key.
+:::
+
+Each photo has a name, which a screen reader announces, so you don't need :rust[`alt`]:go[`Alt`]:php[`alt`]. It also has the URL to show. A file without a URL, such as a PDF, shows as an icon.
+
+The rows appear before the photos arrive. Since the photos have their own URLs, the methods that need a disk don't apply here. You also can't sort by this column. :rust[In a relation manager or a table widget, it stays empty.]:go[In a relation manager or a table widget, it stays empty.]:php[In a relation manager or a table widget, the photos load with the rows.]
+
+The column loads the photos for everyone who sees the list. If only some users may see them, use :rust[`visible_for`]:go[`VisibleFor`]:php[`visibleFor`].
 
 ## Sizing the images
 
@@ -162,6 +193,7 @@ An image column also has the [methods that columns share](columns.md).
 | Option | Rust | Go | PHP | Does |
 |---|---|---|---|---|
 | Images | `ImageColumn::new` | `NewImageColumn` | `ImageColumn::make` | Read one image or a list. |
+| Images from elsewhere | `ImageColumn::related` | `NewRelatedImageColumn` | `ImageColumn::loaded` | Load the images of a page in one call. |
 | Description | `alt`, `decorative` | `Alt`, `Decorative` | `alt`, `decorative` | Give the images alternative text or mark them as decorative. |
 | Storage | `disk`, `visibility` | `Disk`, `Visibility` | `disk`, `visibility` | Choose a disk and public or signed URLs. |
 | Fallback | `default_url` | `DefaultURL` | `defaultUrl` | Show an image when the field is empty. |

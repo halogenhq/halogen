@@ -71,7 +71,19 @@ func imageColumn(t testing.TB) []conformance.Parts {
 				table.NewImageColumn(&f.Gallery).Decorative().Stacked().Limit(2),
 			)
 		}))},
+		{Resource: new(featureOf(t, func(f *feature) *table.Table {
+			return table.New(
+				table.NewTextColumn(&f.Title),
+				table.NewRelatedImageColumn("photos", featurePhotos{}).Square().Limit(2),
+			)
+		}))},
 	}
+}
+
+type featurePhotos struct{}
+
+func (featurePhotos) Load(context.Context, []*feature) ([][]schema.NamedImage, error) {
+	return nil, nil
 }
 
 func columnPresentation(t testing.TB) []conformance.Parts {

@@ -420,7 +420,8 @@ const (
 )
 
 // ImageColumn is a column that shows the image at its value's URL, or a stack of the images of a
-// list of URLs. Each image has Alt as its text alternative, or is Decorative and has none.
+// list of URLs. Each image has Alt as its text alternative, or is Decorative and has none. The value
+// may be a list of [NamedImage], whose own names describe them.
 type ImageColumn struct {
 	ColumnBase
 
@@ -434,6 +435,9 @@ type ImageColumn struct {
 	DefaultURL *string `json:"defaultUrl,omitzero"`
 	// ImageWidth is the width of each image, in CSS pixels.
 	ImageWidth *int64 `json:"imageWidth,omitzero"`
+	// Lazy is whether the images are ones that the server loads apart from the record, which the cell
+	// shows a placeholder for until the page's `lazyStates` holds them.
+	Lazy *bool `json:"lazy,omitzero"`
 	// Limit is how many images of a list show, followed by how many more there are.
 	Limit *int64 `json:"limit,omitzero"`
 	// Openable is whether an image opens over the page. The images whose bytes the server found to be

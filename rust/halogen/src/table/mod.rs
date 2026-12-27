@@ -37,7 +37,7 @@ pub use column::{Collation, Column, Nulls};
 pub use columns::checkbox_column::CheckboxColumn;
 pub use columns::color_column::{ColorColumn, Colors};
 pub use columns::icon_column::{IconColumn, ListItems, Listed};
-pub use columns::image_column::{Described, ImageColumn, Undescribed};
+pub use columns::image_column::{Described, ImageColumn, StoredImages, Undescribed};
 pub use columns::progress_column::ProgressColumn;
 pub use columns::select_column::SelectColumn;
 pub use columns::sparkline_column::SparklineColumn;

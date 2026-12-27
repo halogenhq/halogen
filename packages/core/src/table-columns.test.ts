@@ -20,11 +20,13 @@ describe('the column guards', () => {
         expect(isCustomColumn(column('TextColumn'))).toBe(false);
     });
 
-    it("tell a lazy text column and a lazy host's column from the others", () => {
-        expect(isLazyColumn(column('TextColumn', { lazy: true }))).toBe(true);
-        expect(isLazyColumn(column('MediaThumbnails', { custom: 'column', props: {}, lazy: true }))).toBe(true);
-        expect(isLazyColumn(column('TextColumn'))).toBe(false);
-        expect(isLazyColumn(column('MediaThumbnails', { custom: 'column', props: {} }))).toBe(false);
+    it("tell a lazy column and a lazy host's column from the others", () => {
+        for (const component of ['TextColumn', 'ImageColumn', 'SparklineColumn']) {
+            expect(isLazyColumn(column(component, { lazy: true }))).toBe(true);
+            expect(isLazyColumn(column(component))).toBe(false);
+        }
+        expect(isLazyColumn(column('Attendance', { custom: 'column', props: {}, lazy: true }))).toBe(true);
+        expect(isLazyColumn(column('Attendance', { custom: 'column', props: {} }))).toBe(false);
         expect(isLazyColumn(column('IconColumn', { lazy: true }))).toBe(false);
     });
 });

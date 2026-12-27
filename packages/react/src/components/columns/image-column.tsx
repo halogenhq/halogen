@@ -1,8 +1,10 @@
 import type { ImageColumn } from '@halogenhq/core';
-import { imagesOf, openLabel } from '@halogenhq/core/files';
-import { ImageIcon } from 'lucide-react';
+import { imageAlt, imagesOf, openLabel, type ShownImage } from '@halogenhq/core/files';
+import { awaitsLazyState } from '@halogenhq/core/table';
+import { FileIcon, ImageIcon, type LucideIcon } from 'lucide-react';
+import type { CSSProperties } from 'react';
 import type { ColumnCellProps } from '@/components/columns/column-cell';
-import { Placeholder } from '@/components/columns/placeholder';
+import { LazyPlaceholder, Placeholder } from '@/components/columns/placeholder';
 import { useFileViewer } from '@/components/files/use-file-viewer';
 import { cn } from '@/lib/cn';
 import { useTranslator } from '@/lib/i18n';
@@ -12,25 +14,39 @@ const SIZE = 40;
 const OVERLAP = 8;
 const RING = 2;
 
-export function ImageColumnCell({ column, value }: ColumnCellProps<ImageColumn>) {
-    if (!column.defaultUrl && imagesOf(value).length === 0) return <EmptyImage column={column} />;
+export function ImageColumnCell({ column, value, record }: ColumnCellProps<ImageColumn>) {
+    const t = useTranslator();
+    // The room of an image, so that the rows and the column keep their size without one.
+    const height = column.size ?? SIZE;
+    const box = { height, width: column.imageWidth ?? height };
+    if (awaitsLazyState(column, record)) return <LazyPlaceholder label={column.label} box={box} />;
+    if (!column.defaultUrl && imagesOf(value).length === 0)
+        return <IconBox icon={ImageIcon} text={t('values.no_image')} circular={column.circular} style={box} />;
     return <ImageValue format={column} value={value} size={SIZE} />;
 }
 
-// Holds the room of an image, so that the rows and the column keep their size.
-function EmptyImage({ column }: { column: ImageColumn }) {
-    const t = useTranslator();
-    const height = column.size ?? SIZE;
+// Stands where an image would.
+function IconBox({
+    icon: Icon,
+    text,
+    circular,
+    style,
+}: {
+    icon: LucideIcon;
+    text: string;
+    circular?: boolean;
+    style: CSSProperties;
+}) {
     return (
         <span
-            style={{ height, width: column.imageWidth ?? height }}
+            style={style}
             className={cn(
-                'inline-flex items-center justify-center bg-muted align-middle text-muted-foreground',
-                column.circular ? 'rounded-full' : 'rounded-sm',
+                'inline-flex shrink-0 items-center justify-center bg-muted align-middle text-muted-foreground',
+                circular ? 'rounded-full' : 'rounded-sm',
             )}
         >
-            <ImageIcon aria-hidden="true" className="size-4" />
-            <span className="sr-only">{t('values.no_image')}</span>
+            <Icon aria-hidden="true" className="size-4" />
+            <span className="sr-only">{text}</span>
         </span>
     );
 }
@@ -68,7 +84,7 @@ export function ImageValue({
 }) {
     const t = useTranslator();
     const images = imagesOf(value);
-    const sources = images.length || !format.defaultUrl ? images : [{ url: format.defaultUrl }];
+    const sources: ShownImage[] = images.length || !format.defaultUrl ? images : [{ url: format.defaultUrl }];
     const files = sources.flatMap(({ file }) => file ?? []);
     const { opener, viewer } = useFileViewer(files);
     if (!sources.length) return <Placeholder text={placeholder} />;
@@ -82,9 +98,17 @@ export function ImageValue({
     // The images of a stack cover each other, so the stack is one button that opens at its first.
     const opensStack = !!format.stacked && files.length > 0;
 
-    const drawn = shown.map(({ url, file }, index) => {
-        const alt = format.decorative ? '' : (format.alt ?? '');
+    const drawn = shown.map(({ url, name, file }, index) => {
+        const alt = imageAlt(format, name);
         const rounded = format.circular ? 'rounded-full' : 'rounded-sm';
+        const stacks = format.stacked && {
+            marginInlineStart: index ? -overlap : 0,
+            boxShadow: `0 0 0 ${ring}px var(--color-background)`,
+        };
+        if (!url) {
+            const box = { height, width: format.imageWidth ?? height, ...stacks };
+            return <IconBox key={index} icon={FileIcon} text={alt} circular={format.circular} style={box} />;
+        }
         const button = !!file && !format.stacked;
         const image = (
             <img
@@ -92,14 +116,7 @@ export function ImageValue({
                 src={url}
                 alt={button || opensStack ? '' : alt}
                 loading="lazy"
-                style={{
-                    height,
-                    width,
-                    ...(format.stacked && {
-                        marginInlineStart: index ? -overlap : 0,
-                        boxShadow: `0 0 0 ${ring}px var(--color-background)`,
-                    }),
-                }}
+                style={{ height, width, ...stacks }}
                 className={cn('max-w-none object-cover', rounded)}
             />
         );
@@ -126,7 +143,7 @@ export function ImageValue({
             {opensStack ? (
                 <button
                     type="button"
-                    aria-label={openLabel(t, (!format.decorative && format.alt) || files[0].name, 0, files.length)}
+                    aria-label={openLabel(t, imageAlt(format) || files[0].name, 0, files.length)}
                     className={cn(
                         OPENS_IMAGE,
                         'inline-flex items-center',

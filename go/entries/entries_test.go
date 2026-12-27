@@ -895,7 +895,7 @@ func TestAComputedCustomEntryShowsWhatItsFunctionReturns(t *testing.T) {
 
 func TestACustomEntryOfARelatedValueShowsWhatTheFieldLoads(t *testing.T) {
 	probe, g := bind.NewProbe[gallery]()
-	shown, err := entries.New(entries.NewRelatedCustomEntry(&g.Photos, "MediaThumbnails")).BindInfolist(probe)
+	shown, err := entries.New(entries.NewRelatedCustomEntry(&g.Photos, "PhotoStrip")).BindInfolist(probe)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -907,7 +907,7 @@ func TestACustomEntryOfARelatedValueShowsWhatTheFieldLoads(t *testing.T) {
 	if err := json.Unmarshal(encoded, &component); err != nil {
 		t.Fatal(err)
 	}
-	if component["component"] != "MediaThumbnails" || component["custom"] != "entry" || component["name"] != "photos" {
+	if component["component"] != "PhotoStrip" || component["custom"] != "entry" || component["name"] != "photos" {
 		t.Errorf("the entry is %s", encoded)
 	}
 	photos, err := shown.Entries[0].State(context.Background(), &gallery{}, schema.ResourceRecord{"photos": jsontext.Value(`["harbour.png"]`)})
@@ -916,6 +916,40 @@ func TestACustomEntryOfARelatedValueShowsWhatTheFieldLoads(t *testing.T) {
 	}
 
 	probe, g = bind.NewProbe[gallery]()
-	_, err = entries.New(entries.NewRelatedCustomEntry(&g.Title, "MediaThumbnails")).BindInfolist(probe)
+	_, err = entries.New(entries.NewRelatedCustomEntry(&g.Title, "PhotoStrip")).BindInfolist(probe)
 	wantProblem(t, err, "is a column: give it a field of its own that no column holds")
+}
+
+type photo struct {
+	UUID string  `json:"uuid"`
+	Name string  `json:"name"`
+	URL  *string `json:"url"`
+}
+
+func (p photo) NamedImage() schema.NamedImage { return schema.NamedImage{Name: p.Name, URL: p.URL} }
+
+type album struct {
+	ID     int64   `json:"id"`
+	Photos []photo `json:"photos" db:"-"`
+}
+
+func TestAnImageEntryOfARelatedValueShowsItsImagesByTheirNames(t *testing.T) {
+	probe, a := bind.NewProbe[album]()
+	shown, err := entries.New(entries.NewRelatedImageEntry(&a.Photos)).BindInfolist(probe)
+	if err != nil {
+		t.Fatal(err)
+	}
+	loaded := jsontext.Value(`[{"uuid":"a1","name":"Harbour","url":"/harbour.png"},{"uuid":"a2","name":"plan.pdf","url":null}]`)
+	photos, err := shown.Entries[0].State(t.Context(), &album{}, schema.ResourceRecord{"photos": loaded})
+	if err != nil {
+		t.Fatal(err)
+	}
+	encoded, err := json.Marshal(photos)
+	if want := `[{"name":"Harbour","url":"/harbour.png"},{"name":"plan.pdf"}]`; err != nil || string(encoded) != want {
+		t.Errorf("the entry shows %s: %v, want %s", encoded, err, want)
+	}
+
+	probe, a = bind.NewProbe[album]()
+	_, err = entries.New(entries.NewRelatedImageEntry(&a.Photos).Disk("local")).BindInfolist(probe)
+	wantProblem(t, err, "the photos entry's images come with their own URLs")
 }
