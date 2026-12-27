@@ -19,7 +19,7 @@ use laravel::model::create;
 use laravel::testing::prelude::*;
 
 /// The team opens shelves, and the admins alone fill them.
-struct ShelfPolicy;
+pub struct ShelfPolicy;
 
 #[policy]
 impl ShelfPolicy {
@@ -103,7 +103,7 @@ fn product(form: Form<Product>) -> Form<Product> {
         TextInput::new(Product::slug).required(),
         TextInput::new(Product::sku).required(),
         TextInput::new(Product::price).required(),
-        Select::relationship(Product::category, Category::name).required(),
+        Select::relationship(Product::category_id, Category::name).required(),
         Select::belongs_to_many(Product::tags, Tag::name),
     ))
 }
