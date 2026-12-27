@@ -25,15 +25,15 @@ An icon column shows an icon in place of a value. For example, you may show a cl
 ::include[../../php/examples/shop/docs/app/Tables/IconColumn/OrderResource.php#tables/icon-column/3]{meta='title="app/Admin/OrderResource.php"'}
 
 :::rust
-If your enum derives `HasIcon`, you don't need to list the icons again. The `enum_icons` method reads the icon of each variant. The `enum_colors` and `enum_labels` methods do the same for the color and the label.
+If your [enum has icons](../resources/enums.md#choosing-the-icons), you don't need to list them again. The `enum_icons` method reads them. The `enum_colors` and `enum_labels` methods do the same for the colors and the labels.
 :::
 
 :::go
-If your enum has an `Icon` method, you don't need to list the icons again. Pass its constants to `EnumIcons`, as in `EnumIcons(models.OrderStatuses...)`. The `EnumColors` and `EnumLabels` methods do the same for the color and the label.
+If your [enum has icons](../resources/enums.md#choosing-the-icons), you don't need to list them again. Pass its constants to `EnumIcons`, as in `EnumIcons(models.OrderStatuses...)`. The `EnumColors` and `EnumLabels` methods do the same for the colors and the labels.
 :::
 
 :::php
-If your model casts the column to an enum that implements `HasIcon`, use `IconColumn::enum` and leave out `icons`, as in `IconColumn::enum($order->status)`. It also shows each case's label beside the icon, and its color if the enum implements `HasColor`. To keep only the icon, add `iconOnly`.
+If your [enum has icons](../resources/enums.md#choosing-the-icons), use `IconColumn::enum` and leave out `icons`, as in `IconColumn::enum($order->status)`. It also shows each case's label beside the icon, and its color if it has one. To keep only the icon, add `iconOnly`.
 :::
 
 If a status has no icon, its cell shows a dash. If you give the same status two icons, Halogen uses the last one.
@@ -130,7 +130,7 @@ The label appears beside the icon, and a screen reader announces it. To save spa
 
 ## Choosing colors and sizes
 
-You may give each status a color using :rust[`colors`]:go[`Colors`]:php[`colors`]. If your statuses already have icons and colors, you may use them together:
+You may give each status a color using :rust[`colors`]:go[`Colors`]:php[`colors`]:
 
 ::include[../../rust/examples/shop/docs/tables-columns/src/icon_column/mod.rs#tables/icon-column/1]{meta='preview="A Status column with a truck in the primary color, a blue package and an amber clock."'}
 

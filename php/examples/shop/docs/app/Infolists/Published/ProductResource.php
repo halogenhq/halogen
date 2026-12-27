@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace Docs\Infolists\Published;
 
 // #region infolists/index/2
-use App\Enums\ProductStatus;
 use App\Models\Product;
 use Halogen\Eloquent\Column;
 use Halogen\Eloquent\Columns;
@@ -40,8 +39,7 @@ final class ProductResource extends Resource
                 ->stacked()
                 ->columnSpanFull(),
             TextEntry::enum($product->status)
-                ->badge()
-                ->colors(ProductStatus::colors()),
+                ->badge(),
             TextEntry::relationship($product->category->name)->label('Category'),
             TextEntry::make($product->price)->money('USD'),
             TextEntry::make($product->stock)->numeric(0)->suffix(' units'),

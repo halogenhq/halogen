@@ -30,7 +30,7 @@ $byCategory = Table::make([
 // #region tables/board/colors
 $colored = Table::make([
     TextColumn::make($order->number),
-])->board(Board::enum($order->status)->colors(OrderStatus::colors()));
+])->board(Board::enum($order->status));
 // #endregion tables/board/colors
 
 // #region tables/board/icons

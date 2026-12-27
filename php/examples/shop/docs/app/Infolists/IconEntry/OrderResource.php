@@ -36,8 +36,7 @@ final class OrderResource extends Resource
     {
         return Infolist::make([
             IconEntry::enum($order->status)
-                ->icons(OrderStatus::icons())
-                ->colors(OrderStatus::colors()),
+                ->icons(OrderStatus::icons()),
         ]);
     }
 
