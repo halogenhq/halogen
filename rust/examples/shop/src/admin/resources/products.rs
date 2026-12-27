@@ -1,3 +1,4 @@
+use halogen::action::{ActionGroup, Actions, DeleteAction, EditAction, ReplicateAction};
 use halogen::ai::AiAccess;
 use halogen::custom::CustomField;
 use halogen::entries::{
@@ -296,6 +297,26 @@ impl halogen::ResourceHooks for ProductResource {
                     .toggle()
                     .scope(|query: Builder<Product>| query.filter(Product::stock.lt(10))),
             ))
+    }
+
+    fn record_actions(actions: Actions<Self>) -> Actions<Self> {
+        actions.group(
+            ActionGroup::new()
+                .add::<EditAction>()
+                .add_with::<ReplicateAction>(|definition| {
+                    definition
+                        .label("Duplicate as a variant")
+                        .mutate_record_data_with(|data, product: &Product| {
+                            data.insert(
+                                Product::slug,
+                                format!("{}-variant", product.slug),
+                            );
+                            data.insert(Product::sku, format!("{}-V", product.sku));
+                            data.insert(Product::status, ProductStatus::Draft);
+                        })
+                })
+                .add::<DeleteAction>(),
+        )
     }
 
     /// AI clients read the catalog and edit a product, such as its reorder point.

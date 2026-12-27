@@ -602,7 +602,7 @@ impl halogen::ResourceHooks for MeetupResource {
     }
 
     /// Most meetups come back monthly, so an organiser plans the next one from this one: the same
-    /// meetup a month later, without this month's slides.
+    /// meetup a month later, with its agenda and without this month's slides.
     fn record_actions(actions: Actions<Self>) -> Actions<Self> {
         actions.add::<AddSpeakers>().add::<UploadSlides>().group(
             ActionGroup::new()
@@ -610,7 +610,8 @@ impl halogen::ResourceHooks for MeetupResource {
                 .add_with::<ReplicateAction>(|definition| {
                     definition
                         .label("Duplicate as next month's meetup")
-                        .modal_description("Slides, photos and agenda aren't copied")
+                        .modal_description("Slides and photos aren't copied")
+                        .copied_items(Meetup::agenda_items)
                         .excluded_attributes([Attribute::related_value("photos")])
                         .mutate_record_data_with(|data, meetup: &Meetup| {
                             let next_month = |at: Timestamp| at.plus(1.month());

@@ -1,6 +1,7 @@
 package action
 
 import (
+	"slices"
 	"strings"
 	"testing"
 
@@ -29,6 +30,35 @@ func TestReplicateLeavesItsExcludedColumnsOutOfTheCopy(t *testing.T) {
 	_, err = NewReplicateAction().MutateRecordDataFunc(func(*form.FormData[note], *note) {}).BindAction(target)
 	if err == nil || !strings.Contains(err.Error(), "its MutateRecordDataFunc is of type") {
 		t.Errorf("a mutation of another model binds with %v", err)
+	}
+}
+
+func TestReplicateNamesARelationshipByItsField(t *testing.T) {
+	type thread struct {
+		ID       int64     `json:"id"`
+		Comments []comment `json:"comments,omitzero" model:"has_many"`
+		Readers  []editor  `json:"readers,omitzero" model:"belongs_to_many"`
+	}
+	probe, _ := bind.NewProbe[thread]()
+	target := bind.ActionTarget{Probe: probe, Model: probe.Type()}
+	bound, err := NewReplicateAction().
+		CopiedItems(func(t *thread) []any { return []any{&t.Comments} }).
+		ExcludedAttributes(func(t *thread) []any { return []any{&t.Readers} }).
+		BindAction(target)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if copied, excluded := bound.Action.CopiedItems, bound.Action.Excluded; !slices.Equal(copied, []string{"comments"}) || !slices.Equal(excluded, []string{"readers"}) {
+		t.Errorf("the copy takes the items of %v and leaves out %v", copied, excluded)
+	}
+
+	for want, action := range map[string]*ReplicateAction{
+		"its CopiedItems: ":                     NewReplicateAction().CopiedItems(func(t *thread) []any { return []any{&t.ID} }),
+		"its CopiedItems takes the fields of a": NewReplicateAction().CopiedItems(func(*note) []any { return nil }),
+	} {
+		if _, err := action.BindAction(target); err == nil || !strings.Contains(err.Error(), want) {
+			t.Errorf("want %q, got %v", want, err)
+		}
 	}
 }
 

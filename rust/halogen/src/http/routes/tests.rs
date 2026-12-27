@@ -23,9 +23,10 @@ use crate::database_notifications::{DatabaseNotificationPage, NotifiableKey};
 use crate::form::Form;
 use crate::macro_support::HasKey;
 use crate::renderer::fixture::Fixture;
-use crate::store::{AccessTokenStore, DatabaseNotificationStore, EnterpriseIdentityStore, OauthStore};
+use crate::schema::props::SavedView;
+use crate::store::{AccessTokenStore, DatabaseNotificationStore, EnterpriseIdentityStore, OauthStore, SavedViewStore};
 use crate::testing::FakeGlobalSearchProvider;
-use crate::{HasTenants, Page, Panel, Tenant, schema};
+use crate::{HasTenants, NewSavedView, Page, Panel, SavedViewChanges, Tenant, schema};
 
 #[derive(Clone, Serialize, MustVerifyEmail)]
 struct Staff {
@@ -293,6 +294,38 @@ impl DatabaseNotificationStore<Staff> for Stores {
     }
 }
 
+impl SavedViewStore<Staff> for Stores {
+    async fn views(_staff: &Staff, _panel: &str, _resource: &str) -> laravel::Result<Vec<SavedView>> {
+        unreachable!()
+    }
+
+    async fn all_views(_staff: &Staff, _panel: &str) -> laravel::Result<Vec<(String, SavedView)>> {
+        unreachable!()
+    }
+
+    async fn default_view(_staff: &Staff, _panel: &str, _resource: &str) -> laravel::Result<Option<SavedView>> {
+        unreachable!()
+    }
+
+    async fn create(_staff: &Staff, _panel: &str, _resource: &str, _view: NewSavedView) -> laravel::Result<String> {
+        unreachable!()
+    }
+
+    async fn update(
+        _staff: &Staff,
+        _panel: &str,
+        _resource: &str,
+        _id: &str,
+        _changes: SavedViewChanges,
+    ) -> laravel::Result<()> {
+        unreachable!()
+    }
+
+    async fn delete(_staff: &Staff, _panel: &str, _resource: &str, _id: &str) -> laravel::Result<()> {
+        unreachable!()
+    }
+}
+
 fn application() -> Application {
     let panel = Panel::new(crate::any_user::<Staff>)
         .renderer::<Fixture>()
@@ -304,6 +337,7 @@ fn application() -> Application {
         .social_login([Provider::github()])
         .multi_factor_authentication(MultiFactorAuthentication::new())
         .database_notifications::<Stores>()
+        .saved_views::<Stores>()
         .access_tokens::<Stores>()
         .oauth::<Stores>()
         .dynamic_client_registration()

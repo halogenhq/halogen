@@ -342,6 +342,9 @@ func (r *resource) exposureProblems(at bind.Interface, exposure *bind.Exposure) 
 				problems = append(problems, fmt.Errorf(problem, at, ref.Name))
 				continue
 			}
+			if action.Builtin == bind.BuiltinReplicate {
+				problems = append(problems, fmt.Errorf("its %s access opens the %s action, which only the panel's pages run: open creating a record, which takes the values of the copy", at, action.Schema.Name))
+			}
 			refs[i].Name = action.Schema.Name
 		}
 	}

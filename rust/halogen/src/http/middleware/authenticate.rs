@@ -7,6 +7,7 @@ use crate::events::{ACTOR, AuthorizationDenied, Origin, PANEL, dispatch_security
 use crate::http::memo;
 use crate::macro_support::boxed;
 use crate::panel::AnyPanel;
+use crate::panel_user::enter_user;
 use crate::resource::BoxFuture;
 use crate::{Admin, Panel, PanelId, PanelUser};
 
@@ -68,6 +69,7 @@ impl<U: PanelUser, P: PanelId> Authenticate<U, P> {
             return Err(error);
         }
         laravel::context::add_hidden(ACTOR, user.auth_id());
+        enter_user(&user).await;
         laravel::context::add_hidden(PANEL, self.0.path.clone());
         self.0.share_forms(&request).await;
         let response = rendered(inner(request, next).await);

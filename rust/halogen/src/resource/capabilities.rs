@@ -1261,6 +1261,12 @@ pub trait ResourceAuthorization<U>: Send + Sync + Sealed {
     /// a relation manager of the model reads its records.
     fn scope(&self, user: Option<&U>, query: ModelQuery) -> ModelQuery;
 
+    /// A query of the records that `user` reaches through the resource. None for a store's records, and by default.
+    fn scoped_query(&self, user: &U) -> Option<ModelQuery> {
+        let _ = user;
+        None
+    }
+
     /// As [`scope`](Self::scope), for a relation manager of `owner` over a nested resource, which no parent record
     /// binds: the records under `owner`, which the user has reached, or under another parent that the user reaches
     /// through `parent`, the resource that it nests under.

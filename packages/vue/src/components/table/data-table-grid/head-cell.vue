@@ -81,7 +81,8 @@ const tabIndex = computed(() => (bar?.shows() && isSelecting(rows.selected) ? -1
         <FixedWidth :width="column && styles.fixedWidth(header.column)">
             <!-- The button's margin takes back its padding and border, so its label lines up with the cells below, and
                      the two stay within the cell's own padding, so that neighbours never overlap. An end-aligned label ends
-                     the button, its arrows before it, so it lines up with the values' end whether the arrows show or not. -->
+                     the button, its arrows before it, so it lines up with the values' end whether the arrows show or not. A
+                     tooltip's button after it ends the cell instead. -->
             <Button
                 v-if="!header.isPlaceholder && sorts"
                 :tabindex="tabIndex"
@@ -89,7 +90,8 @@ const tabIndex = computed(() => (bar?.shows() && isSelecting(rows.selected) ? -1
                 :class="
                     cn(
                         'px-1.5',
-                        isEnd ? '-me-1.75 flex-row-reverse text-end' : '-ms-1.75 text-start',
+                        isEnd ? 'flex-row-reverse text-end' : '-ms-1.75 text-start',
+                        isEnd && !column?.headerTooltip && '-me-1.75',
                         column?.wrapHeader && 'h-auto min-h-8 whitespace-normal',
                         direction && 'text-foreground',
                     )

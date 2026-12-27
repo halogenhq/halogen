@@ -5,7 +5,7 @@ use laravel::db::Json;
 use laravel::hash::Password;
 use serde_json::{Map, Value};
 
-use super::{FormValue, relation_name};
+use super::{FormValue, ItemsIn, relation_name};
 use crate::{HasRelation, ModelColumn};
 
 /// The values of a form, typed by its model `M`: what a create or an update writes once its input is
@@ -76,6 +76,32 @@ impl<M> FormData<M> {
     {
         self.insert(column, value);
         self
+    }
+
+    /// The items of the [`Repeater`](crate::form::Repeater) of `list`, a has-many relation or a JSON column of items,
+    /// each with the values of its own form. They are copies: [`insert_items`](Self::insert_items) puts them back.
+    pub fn items<L, By>(&self, list: L) -> Vec<FormData<L::Item>>
+    where
+        L: ItemsIn<M, By>,
+    {
+        let items = self.values.get(list.list_name()).and_then(Value::as_array);
+        items
+            .into_iter()
+            .flatten()
+            .filter_map(|item| Some(FormData::from_values(item.as_object()?.clone())))
+            .collect()
+    }
+
+    /// Replaces the [`items`](Self::items) of `list` with `items`.
+    pub fn insert_items<L, By>(&mut self, list: L, items: impl IntoIterator<Item = FormData<L::Item>>)
+    where
+        L: ItemsIn<M, By>,
+    {
+        let items = items
+            .into_iter()
+            .map(|item| Value::Object(item.into_values()))
+            .collect();
+        self.values.insert(list.list_name().to_owned(), Value::Array(items));
     }
 
     /// Sets the field of `relation`, a `#[belongs_to_many]` relation such as `Post::tags`, to the

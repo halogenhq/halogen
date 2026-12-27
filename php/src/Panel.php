@@ -1185,7 +1185,7 @@ final class Panel
         $default = config()->string('auth.defaults.guard');
         $guards = array_filter(config()->array('auth.guards'), fn (mixed $guard): bool => is_array($guard) && ($guard['driver'] ?? null) === 'session');
 
-        return ($this->guard ?? $default) === $default && count(array_unique(array_column($guards, 'provider'))) === 1;
+        return ($this->guard ?? $default) === $default && count(array_unique(array_filter(array_column($guards, 'provider'), is_string(...)))) === 1;
     }
 
     private function checkPasswordless(AccountSettings $accounts): void

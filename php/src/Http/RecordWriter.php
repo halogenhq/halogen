@@ -16,9 +16,12 @@ use Halogen\Events\RecordDeleted;
 use Halogen\Events\RecordUpdated;
 use Halogen\Files\FileSaves;
 use Halogen\Form\Field;
+use Halogen\Form\FieldAt;
 use Halogen\Form\Form;
+use Halogen\Form\FormTree;
 use Halogen\Form\ListField;
 use Halogen\Form\RelatedRecord;
+use Halogen\Form\Repeater;
 use Halogen\Form\SaveButton;
 use Halogen\I18n\Translations;
 use Halogen\PanelDefinition;
@@ -139,33 +142,34 @@ final readonly class RecordWriter
      * @param  \Halogen\Resource<Model>  $resource
      * @param  Model  $source  The locked row.
      */
-    public function replicate(Resource $resource, Model $source, ReplicateAction $action): Model
+    public function replicate(Resource $resource, Model $source, ReplicateAction $action): CopiedRecord
     {
         // A value that the user doesn't see on the record would show on their copy, and a file or a related record is one record's.
-        $shown = array_filter($this->form->fields($resource, $source), fn (Field $field): bool => $field->writesOn(Operation::Create) && ! in_array($field->name(), $action->excluded, true));
-        $copied = array_values(array_filter($shown, fn (Field $field): bool => $field->related === null && ! $field->isWriteOnly() && ! ($field instanceof ListField && ! $field->isJson())));
-        $values = FileSaves::withoutFiles($copied, $this->values->fields($source, $copied));
+        $seen = $this->form->fields($resource, $source);
+        $shown = array_filter($seen, fn (Field $field): bool => $field->writesOn(Operation::Create) && ! in_array($field->name(), $action->excluded, true));
+        $lists = array_filter($seen, fn (Field $field): bool => $field instanceof Repeater && in_array($field->name(), $action->copied, true));
+        $copied = [...array_filter($shown, fn (Field $field): bool => $field->related === null && ! $field->isWriteOnly() && ! ($field instanceof ListField && ! $field->isJson())), ...$lists];
+        $left = [];
+        $values = $this->items->copied($copied, FileSaves::withoutFiles($copied, $this->values->fields($source, $copied)), $left);
         $new = $this->form->fields($resource, null);
         $fields = array_values(array_filter($new, fn (Field $field): bool => ! $field instanceof RelatedRecord && $field->related === null));
         if ($action->mutate !== null) {
-            $values = (array) ($action->mutate)($values, $source);
+            /** @var array<string, mixed> $values */
+            $values = ($action->mutate)($values, $source);
             // The host's closure answers with the dates of the record, and the form checks what a browser sends.
-            foreach ($fields as $field) {
-                $value = $values[$field->name()] ?? null;
-                if ($value instanceof DateTimeInterface) {
-                    $values[$field->name()] = $field->fill($value, $source);
-                }
-            }
+            $values = FormTree::map($fields, $values, fn (FieldAt $at): array => $at->value instanceof DateTimeInterface
+                ? [$at->field->name() => $at->field->fill($at->value, $at->path === $at->field->name() || $at->field->isInput() ? $source : $at->field->column->holder())]
+                : []);
         }
 
         $written = array_filter(RelatedFields::of($new), fn (Field $field): bool => $field->writesOn(Operation::Create));
         $related = array_keys(array_intersect_key(RelatedFields::of($shown), $written));
 
-        return $this->create(
+        return new CopiedRecord($this->create(
             $resource,
             [...$this->form->input($resource, $fields, $values), ...$this->shared($resource, $source, $action)],
             beside: fn (Model $copy) => $this->related->replicate($resource, $source, $copy, $related),
-        );
+        ), array_values(array_unique($left)));
     }
 
     /**
