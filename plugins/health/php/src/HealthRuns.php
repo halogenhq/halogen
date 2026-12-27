@@ -33,7 +33,7 @@ final class HealthRuns extends TableSource
     {
         return Table::make([
             TextColumn::make($run->finished_at)->label(__('Finished at'))->dateTime()->dateTooltip(DateFormat::Since),
-            TextColumn::make($run->status)->label(__('Status'))->badge(),
+            TextColumn::enum($run->status)->label(__('Status'))->badge(),
             TextColumn::make($run->problems)->label(__('Needs attention'))->placeholder(__('Nothing')),
         ])
             ->heading(__('Past runs'))
