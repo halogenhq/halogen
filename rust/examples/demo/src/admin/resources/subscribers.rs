@@ -158,10 +158,7 @@ impl halogen::ResourceHooks for SubscriberResource {
 
     fn infolist(infolist: Infolist<Subscriber>) -> Infolist<Subscriber> {
         infolist.components((
-            TextEntry::new(Subscriber::email)
-                .icon(Icon::Mail)
-                .inline_label()
-                .copyable(),
+            TextEntry::new(Subscriber::email).icon(Icon::Mail).copyable(),
             TextEntry::new(Subscriber::status)
                 .badge()
                 .enum_labels()
