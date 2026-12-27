@@ -34,6 +34,10 @@ final readonly class LoginController
         $form = $accounts->hasPasswordLogin ? $this->form->schema($this->form->page($accounts->login)) : null;
         $icons = IconDrawings::in($form, $buttons);
         $idle = IdleLogin::endedAfter($request);
+        if ($idle !== null) {
+            // Each tab keeps a history of its own.
+            Inertia::clearHistory();
+        }
 
         return Inertia::render(PageComponent::AuthLogin->value, [
             ...($form === null ? [] : ['form' => $form, 'url' => $this->panel->url('login')]),

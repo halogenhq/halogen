@@ -78,6 +78,28 @@ it('says why on the login page, before its script runs too, until the next login
     expect(get('/lounge/login')->inertiaProps())->not->toHaveKey('idleTimeout');
 });
 
+it('says why in each of the tabs that leave with the same cookie', function () {
+    $ada = Patron::join();
+    $session = config()->string('session.cookie');
+    $id = post('/lounge/login', ['email' => $ada->email, 'password' => 'secret-password'])->getCookie($session)?->getValue();
+    withCookie($session, (string) $id);
+    travel(15)->minutes();
+
+    $visit = function (string $path) {
+        // The store keeps what the request before it read.
+        Session::flush();
+        Auth::forgetGuards();
+
+        return get($path);
+    };
+
+    foreach (['one', 'another'] as $ignored) {
+        $visit('/lounge')->assertRedirect('/lounge/login');
+        $page = $visit('/lounge/login')->assertOk()->inertiaPage();
+        expect($page['props']['idleTimeout'] ?? null)->toBe(900)->and($page['clearHistory'] ?? null)->toBeTrue();
+    }
+});
+
 it('remembers no login of its own, and refuses one that a cookie remembered', function () {
     $name = Auth::guard()->getRecallerName();
     $ada = Patron::join();

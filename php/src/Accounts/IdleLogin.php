@@ -102,7 +102,8 @@ final readonly class IdleLogin
         }
         $user = $this->guard->guard()->getProvider()->retrieveById($this->user($request));
         $this->guard->guard()->logoutCurrentDevice();
-        $request->session()->invalidate();
+        // Under the same ID, which another tab leaves with at the same time. The next login changes it.
+        $request->session()->flush();
         $request->session()->regenerateToken();
         Inertia::clearHistory();
         if ($limit !== null) {
