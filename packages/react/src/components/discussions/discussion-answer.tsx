@@ -90,7 +90,9 @@ export function DiscussionAnswer({
                             <AnswerText source={message.body ?? ''} />
                         </Suspense>
                     </div>
-                    <p className="mt-1 text-xs text-muted-foreground">{answerReads(answer, language, t)}</p>
+                    {answer.read && (
+                        <p className="mt-1 text-xs text-muted-foreground">{answerReads(answer.read, language, t)}</p>
+                    )}
                     {canDelete && (
                         <MessageActions>
                             {confirming ? (

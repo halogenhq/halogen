@@ -163,5 +163,5 @@ it('tells of a messages table without the columns of an answer', function () {
     expect($panel())->toBe([]);
 
     noted(fn (): AiAccess => AiAccess::none()->discussionFields([]))();
-    expect($panel())->toHaveCount(1)->and($panel()[0])->toContain("ulid('answers_id')", "string('answer_status', 16)");
+    expect($panel())->toHaveCount(1)->and($panel()[0])->toContain("ulid('answers_id')", "string('answer_status', 16)", "json('answer_read')");
 });

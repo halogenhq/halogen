@@ -30,12 +30,6 @@
                         },
                         {
                             "answer": {
-                                "messages": 2,
-                                "reads": [
-                                    "Tiêu đề",
-                                    "Giai đoạn",
-                                    "Đoạn trích"
-                                ],
                                 "status": "failed"
                             },
                             "bodyHtml": "",
@@ -157,13 +151,15 @@
                         },
                         {
                             "answer": {
-                                "messages": 2,
-                                "reads": [
-                                    "Title",
-                                    "Stage",
-                                    "Excerpt"
-                                ],
-                                "status": "completed"
+                                "status": "completed",
+                                "read": {
+                                    "messages": 2,
+                                    "fields": [
+                                        "Tiêu đề",
+                                        "Giai đoạn",
+                                        "Đoạn trích"
+                                    ]
+                                }
                             },
                             "bodyHtml": "",
                             "author": {

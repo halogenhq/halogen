@@ -198,7 +198,7 @@ describe("the assistant's answers", () => {
         message({
             id: '01K7XRWX0E4CMFRGZ8F5T0XFJP',
             bodyHtml: '',
-            answer: { status, reads: ['Title', 'Excerpt'], messages: 7 },
+            answer: { status, ...(status === 'completed' && { read: { fields: ['Title', 'Excerpt'], messages: 7 } }) },
             ...props,
         });
 

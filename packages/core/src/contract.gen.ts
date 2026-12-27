@@ -6026,14 +6026,26 @@ export interface Discussion {
  */
 export interface DiscussionAnswer {
     /**
-     * How many messages of the discussion went to the model.
+     * What it was made of, once it completed.
+     */
+    read?: DiscussionAnswerRead;
+    status: DiscussionAnswerStatus;
+}
+/**
+ * What the model read for an answer in a discussion, as it was then: a field that is renamed or named later changes no earlier answer.
+ *
+ * This interface was referenced by `HalogenContractV1Pages`'s JSON-Schema
+ * via the `definition` "DiscussionAnswerRead".
+ */
+export interface DiscussionAnswerRead {
+    /**
+     * The labels of the record's fields, in the language of the user who asked.
+     */
+    fields: string[];
+    /**
+     * How many messages of the discussion, the question included.
      */
     messages: number;
-    /**
-     * The labels of the record's fields that went with them.
-     */
-    reads: string[];
-    status: DiscussionAnswerStatus;
 }
 /**
  * The assistant in a discussion, for a reader who may ask it.

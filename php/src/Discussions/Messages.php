@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Halogen\Discussions;
 
 use Halogen\PanelDefinition;
+use Halogen\Schema\DiscussionAnswerRead;
 use Halogen\Schema\DiscussionAnswerStatus;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Database\Connection;
@@ -24,7 +25,7 @@ final readonly class Messages
 {
     public const string TABLE = 'halogen_discussion_messages';
 
-    public const array ANSWER_COLUMNS = ['answers_id', 'answer_status'];
+    public const array ANSWER_COLUMNS = ['answers_id', 'answer_status', 'answer_read'];
 
     private const int CHUNK = 500;
 
@@ -54,9 +55,9 @@ final readonly class Messages
     }
 
     /** @return bool Whether it still ran, since a stop takes its row. */
-    public function completeAnswer(string $id, string $body): bool
+    public function completeAnswer(string $id, string $body, DiscussionAnswerRead $read): bool
     {
-        return $this->running()->where('id', $id)->update(['body' => $body, 'answer_status' => DiscussionAnswerStatus::Completed->value]) > 0;
+        return $this->running()->where('id', $id)->update(['body' => $body, 'answer_status' => DiscussionAnswerStatus::Completed->value, 'answer_read' => json_encode($read, JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE)]) > 0;
     }
 
     /** @return bool Whether it still ran. */
@@ -109,29 +110,6 @@ final readonly class Messages
     public function before(DiscussionUsers $users, DiscussionContext $context, StoredMessage $answer, int $limit): array
     {
         return $this->read($users, $this->finished($context)->whereNull('deleted_at')->where('id', '<', $answer->id)->where('id', '!=', $answer->answers)->orderByDesc('id')->limit($limit));
-    }
-
-    /**
-     * The bodies that `before()` gave when each answer was asked for, by its ID.
-     *
-     * @param  non-empty-list<StoredMessage>  $answers  Of one page, which bounds how far back they read.
-     * @return array<string, list<string>> Newest first.
-     */
-    public function bodiesBefore(DiscussionContext $context, array $answers, int $limit): array
-    {
-        $ids = array_map(fn (StoredMessage $answer): string => $answer->id, $answers);
-        $rows = $this->finished($context)->where('id', '<', max($ids))->orderByDesc('id')
-            ->where(fn (Builder $query): Builder => $query->whereNull('deleted_at')->orWhere('deleted_at', '>=', min(array_map(fn (StoredMessage $answer): Carbon => $answer->createdAt, $answers))))
-            ->limit($limit + $this->of($context)->whereBetween('id', [min($ids), max($ids)])->count())
-            ->get(['id', 'body', 'deleted_at'])->all();
-        /** @var list<object{id: string, body: string, deleted_at: string|null}> $rows */
-        $bodies = [];
-        foreach ($answers as $answer) {
-            $read = array_filter($rows, fn (object $row): bool => $row->id < $answer->id && $row->id !== $answer->answers && ($row->deleted_at === null || Date::parse($row->deleted_at) >= $answer->createdAt));
-            $bodies[$answer->id] = array_map(fn (object $row): string => $row->body, array_slice($read, 0, $limit));
-        }
-
-        return $bodies;
     }
 
     /** An answer counts once it came. */
@@ -203,6 +181,15 @@ final readonly class Messages
         ));
     }
 
+    private static function readOf(?string $stored): ?DiscussionAnswerRead
+    {
+        $read = $stored === null ? null : json_decode($stored, true);
+
+        return is_array($read) && is_array($read['fields'] ?? null) && is_int($read['messages'] ?? null)
+            ? new DiscussionAnswerRead(array_values(array_filter($read['fields'], is_string(...))), $read['messages'])
+            : null;
+    }
+
     private static function lostBefore(): Carbon
     {
         return Date::now()->subMinutes(self::LONGEST_ANSWER);
@@ -246,6 +233,7 @@ final readonly class Messages
                 $text('deleted_at') !== null,
                 $isLost ? DiscussionAnswerStatus::Failed : $answer,
                 $text('answers_id'),
+                self::readOf($text('answer_read')),
             );
         }, array_values($rows));
     }

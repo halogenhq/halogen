@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Halogen\Discussions;
 
+use Halogen\Schema\DiscussionAnswerRead;
 use Halogen\Schema\DiscussionAnswerStatus;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Database\Eloquent\Model;
@@ -29,6 +30,7 @@ final readonly class StoredMessage
         public bool $isDeleted,
         public ?DiscussionAnswerStatus $answer = null,
         public ?string $answers = null,
+        public ?DiscussionAnswerRead $read = null,
     ) {}
 
     public function isUnfinished(): bool

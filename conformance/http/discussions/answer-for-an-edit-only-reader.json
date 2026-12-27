@@ -63,13 +63,15 @@
                         },
                         {
                             "answer": {
-                                "messages": 4,
-                                "reads": [
-                                    "Tiêu đề",
-                                    "Giai đoạn",
-                                    "Đoạn trích"
-                                ],
-                                "status": "completed"
+                                "status": "completed",
+                                "read": {
+                                    "messages": 4,
+                                    "fields": [
+                                        "Tiêu đề",
+                                        "Giai đoạn",
+                                        "Đoạn trích"
+                                    ]
+                                }
                             },
                             "bodyHtml": "",
                             "author": {
@@ -121,13 +123,15 @@
                         },
                         {
                             "answer": {
-                                "messages": 4,
-                                "reads": [
-                                    "Title",
-                                    "Stage",
-                                    "Excerpt"
-                                ],
-                                "status": "completed"
+                                "status": "completed",
+                                "read": {
+                                    "messages": 4,
+                                    "fields": [
+                                        "Tiêu đề",
+                                        "Giai đoạn",
+                                        "Đoạn trích"
+                                    ]
+                                }
                             },
                             "bodyHtml": "",
                             "author": {

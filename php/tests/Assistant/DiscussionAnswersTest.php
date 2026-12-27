@@ -100,7 +100,7 @@ it('sends the thread and the named fields and nothing else, in the words of ever
     expect($fake->sent())->toBe([['instructions' => $shared->instructions, 'messages' => [$words($case->sends)]]]);
     /** @var list<array<string, mixed>> $read */
     $read = getJson(discussed($dispatch))->json('messages');
-    expect(array_last(array_filter($read, fn (array $message): bool => isset($message['answer'])))['answer'] ?? null)->toBe(['messages' => $case->reads, 'reads' => ['Headline', 'Status'], 'status' => 'completed']);
+    expect(array_last(array_filter($read, fn (array $message): bool => isset($message['answer'])))['answer'] ?? null)->toBe(['status' => 'completed', 'read' => ['fields' => ['Headline', 'Status'], 'messages' => $case->reads]]);
 })->with(fn (): array => array_map(fn (int $at): array => [$at], array_flip(array_column(askedCases()->cases, 'description'))));
 
 it('answers in the thread of the question, for every reader', function () {
@@ -112,7 +112,7 @@ it('answers in the thread of the question, for every reader', function () {
     AskingTestCase::assertAssistantAsked($dispatch, $ada);
 
     $running = answerIn($dispatch);
-    expect($running)->toMatchArray(['parentId' => $question, 'answer' => ['messages' => 1, 'reads' => ['Headline', 'Status'], 'status' => 'running'], 'isOwn' => true, 'canDelete' => true])
+    expect($running)->toMatchArray(['parentId' => $question, 'answer' => ['status' => 'running'], 'isOwn' => true, 'canDelete' => true])
         ->and($running)->not->toHaveKeys(['body', 'canEdit']);
     getJson(discussed($dispatch))->assertJsonPath('assistant', ['reads' => ['Headline', 'Status'], 'isAnswering' => true])->assertJsonPath('unread', 0);
 
@@ -125,8 +125,20 @@ it('answers in the thread of the question, for every reader', function () {
     bureau('viewer', 'Joan Clarke');
     $thread = getJson(discussed($dispatch))->assertOk()->assertJsonMissingPath('assistant')->assertJsonPath('unread', 2);
     expect(Contract::problems('contract/v1/pages.schema.json#/$defs/DiscussionThread', json_decode((string) $thread->getContent())))->toBe([])
-        ->and(answerIn($dispatch))->toMatchArray(['body' => 'Nothing **is**.', 'bodyHtml' => '', 'author' => ['id' => $ada->id, 'name' => 'Ada Lovelace'], 'answer' => ['messages' => 1, 'reads' => ['Headline', 'Status'], 'status' => 'completed']])
+        ->and(answerIn($dispatch))->toMatchArray(['body' => 'Nothing **is**.', 'bodyHtml' => '', 'author' => ['id' => $ada->id, 'name' => 'Ada Lovelace'], 'answer' => ['status' => 'completed', 'read' => ['fields' => ['Headline', 'Status'], 'messages' => 1]]])
         ->and(answerIn($dispatch))->not->toHaveKeys(['isOwn', 'canDelete', 'canEdit']);
+});
+
+it('keeps what an answer read, whatever the thread and the fields say later', function () {
+    /** @var AskingTestCase $this */
+    [$forge] = bureau();
+    $dispatch = dispatched($forge);
+    $this->fakeAssistant(Reply::text('Nothing.'));
+    $question = textOf(asks($dispatch)->json('message.id'));
+    deleteJson(discussed($dispatch).'/'.$question)->assertNoContent();
+    app()->setLocale('vi');
+
+    expect(answerIn($dispatch)['answer'] ?? null)->toBe(['status' => 'completed', 'read' => ['fields' => ['Headline', 'Status'], 'messages' => 1]]);
 });
 
 it('counts an answer that came as unread for its asker too', function () {
@@ -213,7 +225,7 @@ it('shows an answer that failed to its asker alone, who tries again', function (
     $this->fakeAssistant(Reply::failure());
     $question = textOf(asks($dispatch)->json('message.id'));
     $failed = answerIn($dispatch);
-    expect($failed)->toMatchArray(['answer' => ['messages' => 1, 'reads' => ['Headline', 'Status'], 'status' => 'failed'], 'canDelete' => true])
+    expect($failed)->toMatchArray(['answer' => ['status' => 'failed'], 'canDelete' => true])
         ->and($failed)->not->toHaveKey('body');
     $id = textOf($failed['id'] ?? null);
 

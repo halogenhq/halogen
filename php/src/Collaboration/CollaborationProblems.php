@@ -41,7 +41,7 @@ final class CollaborationProblems
 
         $isAsked = $panel->collaboration->discussions !== null && array_any($resources, fn (Resource $resource): bool => $resource->resolveAi()->discussionFields !== null);
         if ($isAsked && Schema::hasTable(Messages::TABLE) && ! Schema::hasColumns(Messages::TABLE, Messages::ANSWER_COLUMNS)) {
-            $problems[] = 'The assistant answers in discussions, and the table ['.Messages::TABLE.'] has no columns for its answers: add `$table->ulid(\'answers_id\')->nullable()` and `$table->string(\'answer_status\', 16)->nullable()` in a migration.';
+            $problems[] = 'The assistant answers in discussions, and the table ['.Messages::TABLE.'] has no columns for its answers: add `$table->ulid(\'answers_id\')->nullable()`, `$table->string(\'answer_status\', 16)->nullable()` and `$table->json(\'answer_read\')->nullable()` in a migration.';
         }
 
         return $problems;

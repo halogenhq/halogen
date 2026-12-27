@@ -1227,26 +1227,39 @@
             "additionalProperties": false,
             "description": "What makes a message an answer of the assistant's, whose `author` is the user who asked. The page renders its Markdown from `body` by the assistant's rules, where an image is text and only an address of the panel is a link.",
             "properties": {
-                "messages": {
-                    "description": "How many messages of the discussion went to the model.",
-                    "minimum": 0,
-                    "type": "integer"
-                },
-                "reads": {
-                    "description": "The labels of the record's fields that went with them.",
-                    "items": {
-                        "type": "string"
-                    },
-                    "type": "array"
+                "read": {
+                    "$ref": "#/$defs/DiscussionAnswerRead",
+                    "description": "What it was made of, once it completed."
                 },
                 "status": {
                     "$ref": "#/$defs/DiscussionAnswerStatus"
                 }
             },
             "required": [
-                "messages",
-                "reads",
                 "status"
+            ],
+            "type": "object"
+        },
+        "DiscussionAnswerRead": {
+            "additionalProperties": false,
+            "description": "What the model read for an answer in a discussion, as it was then: a field that is renamed or named later changes no earlier answer.",
+            "properties": {
+                "fields": {
+                    "description": "The labels of the record's fields, in the language of the user who asked.",
+                    "items": {
+                        "type": "string"
+                    },
+                    "type": "array"
+                },
+                "messages": {
+                    "description": "How many messages of the discussion, the question included.",
+                    "minimum": 1,
+                    "type": "integer"
+                }
+            },
+            "required": [
+                "fields",
+                "messages"
             ],
             "type": "object"
         },

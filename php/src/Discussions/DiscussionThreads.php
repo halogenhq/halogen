@@ -68,13 +68,9 @@ final readonly class DiscussionThreads
      */
     private function messages(array $messages, DiscussionContext $context, Authenticatable $reader): array
     {
-        $answers = array_values(array_filter($messages, fn (StoredMessage $message): bool => $message->answer !== null));
-        $read = $answers === [] ? [] : $this->messages->bodiesBefore($context, $answers, DiscussionPrompt::MESSAGES);
-
-        // With its question.
         return array_map(fn (StoredMessage $message): DiscussionMessage => $message->answer === null
             ? $this->message($message, $context, $reader)
-            : $this->answer($message, new DiscussionAnswer(DiscussionPrompt::readOf($read[$message->id]) + 1, $context->reads ?? [], $message->answer), $context, $reader), $messages);
+            : $this->answer($message, new DiscussionAnswer($message->answer, $message->read ?? Absent::Property), $context, $reader), $messages);
     }
 
     private function answer(StoredMessage $message, DiscussionAnswer $answer, DiscussionContext $context, Authenticatable $reader): DiscussionMessage

@@ -4,6 +4,7 @@
 // shell leaves out.
 import type {
     DiscussionAnswer,
+    DiscussionAnswerRead,
     DiscussionAssistant,
     DiscussionMessage,
     DiscussionMessageWrite,
@@ -204,9 +205,9 @@ export function assistantReads({ reads }: DiscussionAssistant, locale: string, t
 }
 
 // What an answer was made of.
-export function answerReads({ messages, reads }: DiscussionAnswer, locale: string, t: Translator): string {
+export function answerReads({ messages, fields }: DiscussionAnswerRead, locale: string, t: Translator): string {
     return t('discussions.assistant.read', {
-        list: listOf([t('discussions.assistant.messages', { count: messages }), ...reads], locale),
+        list: listOf([t('discussions.assistant.messages', { count: messages }), ...fields], locale),
     });
 }
 

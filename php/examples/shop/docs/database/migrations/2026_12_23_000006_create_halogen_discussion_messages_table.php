@@ -23,6 +23,7 @@ return new class extends Migration
             // Of the assistant's answers alone.
             $table->ulid('answers_id')->nullable();
             $table->string('answer_status', 16)->nullable();
+            $table->json('answer_read')->nullable();
             $table->timestamp('edited_at')->nullable();
             $table->timestamp('deleted_at')->nullable();
             $table->timestamp('created_at');

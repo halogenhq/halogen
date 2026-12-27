@@ -126,7 +126,7 @@ describe('mentions', () => {
 describe("the assistant's answers", () => {
     const answer = (id: string, status: 'running' | 'completed' | 'failed', props = {}): DiscussionMessage => ({
         ...message(id, '01A', ''),
-        answer: { status, reads: ['Title'], messages: 2 },
+        answer: { status },
         ...props,
     });
 
@@ -166,8 +166,8 @@ describe("the assistant's answers", () => {
         expect(assistantReads({ reads: ['Title', 'Stage'] }, 'en', inEnglish)).toBe(
             'It reads this discussion, Title, and Stage.',
         );
-        expect(answerReads({ status: 'completed', reads: [], messages: 1 }, 'en', inEnglish)).toBe('Read 1 message.');
-        expect(answerReads({ status: 'completed', reads: ['Tiêu đề'], messages: 7 }, 'vi', inVietnamese)).toBe(
+        expect(answerReads({ fields: [], messages: 1 }, 'en', inEnglish)).toBe('Read 1 message.');
+        expect(answerReads({ fields: ['Tiêu đề'], messages: 7 }, 'vi', inVietnamese)).toBe(
             'Đã đọc 7 tin nhắn và Tiêu đề.',
         );
     });

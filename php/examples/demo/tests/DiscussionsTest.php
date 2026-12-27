@@ -142,7 +142,7 @@ it('answers from what all readers of the post see, also those who join later', f
     actAs(Role::Author);
     posts($this)->discussion($post)->assertNotFound();
     $post->forceFill(['user_id' => $joined->id])->save();
-    posts($this)->discussion($post)->assertOk()->assertJsonPath('messages.2.body', 'Bao asks to publish it. Nothing says why.')->assertJsonPath('messages.2.answer.reads', ['Title', 'Stage', 'Excerpt'])->assertJsonPath('unread', 3);
+    posts($this)->discussion($post)->assertOk()->assertJsonPath('messages.2.body', 'Bao asks to publish it. Nothing says why.')->assertJsonPath('messages.2.answer.read', ['fields' => ['Title', 'Stage', 'Excerpt'], 'messages' => 2])->assertJsonPath('unread', 3);
 });
 
 it('queues one answer for a question', function () {

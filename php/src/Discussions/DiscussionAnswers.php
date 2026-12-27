@@ -11,6 +11,7 @@ use Halogen\Assistant\TokenBudget;
 use Halogen\Events\DiscussionChanged;
 use Halogen\Http\Catalog;
 use Halogen\PanelDefinition;
+use Halogen\Schema\DiscussionAnswerRead;
 use Halogen\Schema\DiscussionAnswerStatus;
 use Halogen\Transfers\Origin;
 use Halogen\Transfers\PanelSession;
@@ -37,10 +38,10 @@ final readonly class DiscussionAnswers
     public function answer(AssistantQuestion $question): void
     {
         try {
-            $text = $this->asAsker($question, fn (DiscussionContext $context, Authenticatable $asker, AiModel $model): ?string => $this->ask($question, $context, $asker, $model));
-            if ($text !== null) {
+            $answered = $this->asAsker($question, fn (DiscussionContext $context, Authenticatable $asker, AiModel $model): ?array => $this->ask($question, $context, $asker, $model));
+            if ($answered !== null) {
                 // The asker may have lost their access while the model wrote.
-                $this->asAsker($question, fn (DiscussionContext $context, Authenticatable $asker) => $this->save($question, $asker, $text));
+                $this->asAsker($question, fn (DiscussionContext $context, Authenticatable $asker) => $this->save($question, $asker, ...$answered));
             }
         } catch (AuthorizationException) {
             $this->fail($question);
@@ -77,8 +78,8 @@ final readonly class DiscussionAnswers
         });
     }
 
-    /** Null where nobody waits for the answer any more. */
-    private function ask(AssistantQuestion $question, DiscussionContext $context, Authenticatable $asker, AiModel $model): ?string
+    /** @return array{string, DiscussionAnswerRead}|null Null where nobody waits for the answer any more. */
+    private function ask(AssistantQuestion $question, DiscussionContext $context, Authenticatable $asker, AiModel $model): ?array
     {
         $users = $this->container->make(DiscussionUsers::class);
         $answer = $this->messages->find($users, $context, $question->answer);
@@ -97,7 +98,7 @@ final readonly class DiscussionAnswers
             throw new AuthorizationException;
         }
         $instructions = DiscussionPrompt::instructions($this->container->make(PanelDefinition::class)->assistant?->instructions);
-        $text = $this->prompt($question, $context, $asker, $answer, $asked);
+        [$text, $read] = $this->prompt($question, $context, $asker, $answer, $asked);
         $step = new AnswerStep(strlen($instructions) + strlen($text));
         try {
             $said = $model->step($instructions, [new UserMessage($text)], [], $step, self::TOKENS);
@@ -108,14 +109,15 @@ final readonly class DiscussionAnswers
         $budget->spend(array_sum($step->tokens->ofWhole()));
         $words = trim($said->text);
 
-        return match (true) {
+        return [match (true) {
             $words === '' => throw new RuntimeException('The AI provider answered a discussion with no words.'),
             $said->reason === FinishReason::Length => "{$words}…",
             default => $words,
-        };
+        }, $read];
     }
 
-    private function prompt(AssistantQuestion $question, DiscussionContext $context, Authenticatable $asker, StoredMessage $answer, StoredMessage $asked): string
+    /** @return array{string, DiscussionAnswerRead} */
+    private function prompt(AssistantQuestion $question, DiscussionContext $context, Authenticatable $asker, StoredMessage $answer, StoredMessage $asked): array
     {
         [$threads, $users] = [$this->container->make(DiscussionThreads::class), $this->container->make(DiscussionUsers::class)];
         [$resource, $record] = $this->container->make(DiscussionAccess::class)->recordAt($question->type, $question->key) ?? throw new AuthorizationException;
@@ -125,20 +127,23 @@ final readonly class DiscussionAnswers
             default => null,
         };
         $messages = array_map(fn (StoredMessage $message): array => [$author($message), $message->body], $this->messages->before($users, $context, $answer, DiscussionPrompt::MESSAGES + 1));
-
-        return DiscussionPrompt::text(
+        $fields = $this->container->make(DiscussionFields::class)->of($resource, $record);
+        $text = DiscussionPrompt::text(
             $asked->body,
             $threads->user($asker)->name,
             $question->locale,
             Date::now()->toImmutable()->utc()->toDateString(),
             $messages,
-            $this->container->make(DiscussionFields::class)->of($resource, $record),
+            $fields,
         );
+
+        // With the question.
+        return [$text, new DiscussionAnswerRead(array_column($fields, 0), DiscussionPrompt::readOf(array_column($messages, 1)) + 1)];
     }
 
-    private function save(AssistantQuestion $question, Authenticatable $asker, string $text): void
+    private function save(AssistantQuestion $question, Authenticatable $asker, string $text, DiscussionAnswerRead $read): void
     {
-        if (! $this->messages->completeAnswer($question->answer, $text)) {
+        if (! $this->messages->completeAnswer($question->answer, $text, $read)) {
             return;
         }
         self::announce($question);

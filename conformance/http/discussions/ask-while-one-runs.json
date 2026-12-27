@@ -67,12 +67,6 @@
                         },
                         {
                             "answer": {
-                                "messages": 4,
-                                "reads": [
-                                    "Tiêu đề",
-                                    "Giai đoạn",
-                                    "Đoạn trích"
-                                ],
                                 "status": "running"
                             },
                             "bodyHtml": "",
