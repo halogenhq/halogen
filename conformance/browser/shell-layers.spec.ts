@@ -1,13 +1,13 @@
 // The shell's sticky layers and loading, which jsdom can't lay out: a control that Tab or Shift+Tab focuses never sits
-// under the top bar, the form's section links or the action bar (UX-006, WCAG 2.4.11), and the rich editor's toolbar
-// sticks under the section links (UX-019); the user menu leaves the top bar's actions where they were, in WebKit too
-// (UX-007); on a phone the sub-navigation fades where it scrolls and the sidebar's badges sit in their item's middle
-// (UX-055, UX-058); avatars' rings follow their
-// corners (UX-059); the loading shell's sidebar is the app's (UX-061), the tenant menu holds its place (UX-062) and the
-// Redirects plugin's notice paints with the post's edit page rather than pushing it down (UX-051); an error page leads
-// a logged-in user home by its name (UX-014, UX-081); the action bar takes the page's tone (UX-082) and the
-// impersonation banner keeps its button on its row (UX-084); a table's header stays above the rows that scroll under
-// it, its pinned cells above the cells that scroll beside them, every cell of it opaque. It changes no data.
+// under the top bar, a table's header, the form's section links or the action bar (UX-006, WCAG 2.4.11), and the rich
+// editor's toolbar sticks under the section links (UX-019); the user menu leaves the top bar's actions where they were,
+// in WebKit too (UX-007); on a phone the sub-navigation fades where it scrolls and the sidebar's badges sit in their
+// item's middle (UX-055, UX-058); avatars' rings follow their corners (UX-059); the loading shell's sidebar is the
+// app's (UX-061), the tenant menu holds its place (UX-062) and the Redirects plugin's notice paints with the post's
+// edit page rather than pushing it down (UX-051); an error page leads a logged-in user home by its name (UX-014,
+// UX-081); the action bar takes the page's tone (UX-082) and the impersonation banner keeps its button on its row
+// (UX-084); a table's header stays above the rows that scroll under it, its pinned cells above the cells that scroll
+// beside them, every cell of it opaque. It changes no data.
 import type { Locator, Page } from '@playwright/test';
 
 import { expect, openDashboard, redirectsNotice, signIn, test } from './support';
@@ -89,8 +89,10 @@ async function stickHeader(table: Locator) {
 async function walk(page: Page, count: number, key = 'Tab') {
     for (let step = 0; step < count; step += 1) {
         await page.keyboard.press(key);
-        const share = await hiddenFocus(page);
-        if (share !== null) expect(share, `step ${step}: the focused control shows`).toBe(0);
+        // A table's header follows a scroll in the next frame.
+        await expect
+            .poll(async () => (await hiddenFocus(page)) ?? 0, `step ${step}: the focused control shows`)
+            .toBe(0);
     }
 }
 
@@ -120,6 +122,15 @@ test('the focus stays clear of the sticky layers', async ({ page }) => {
             nav!.y + nav!.height - 1,
         );
     }).toPass({ timeout: 5000 });
+});
+
+test("a row that takes the focus stays clear of its table's header", async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 640 });
+    await signIn(page, 'admin');
+    await page.goto('/admin/forge/posts');
+    const menus = page.getByRole('button', { name: /^Open actions for / });
+    await menus.last().focus();
+    await walk(page, 60, 'Shift+Tab');
 });
 
 // The header moves with the page as each of its cells, since WebKit stacks no table section of its own: there a header
