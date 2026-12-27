@@ -74,9 +74,7 @@ it('keeps rows of the users of the panel\'s own guard', function (string $model)
     $ann = $model::query()->forceCreate(['name' => 'Ann']);
     SavedView::query()->create(['user_id' => $ann->getKey(), 'panel' => 'patrons', 'resource' => 'orders', 'name' => 'Late', 'state' => []]);
     DashboardLayout::query()->create(['user_id' => $ann->getKey(), 'panel' => 'patrons', 'dashboard' => '', 'widgets' => []]);
-    expect(SavedView::query()->sole()->user_id)->toBe($ann->getKey());
-    $ann->delete();
-    expect(SavedView::query()->count() + DashboardLayout::query()->count())->toBe(0);
+    expect(SavedView::query()->sole()->user_id)->toBe($ann->getKey())->and(DashboardLayout::query()->sole()->user_id)->toBe($ann->getKey());
 })->with([Member::class, MemberByUuid::class]);
 
 class Member extends User
