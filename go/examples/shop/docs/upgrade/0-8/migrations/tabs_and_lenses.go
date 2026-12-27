@@ -14,13 +14,8 @@ import (
 // lenses holds the names of your lenses. Any other name is a tab's.
 var lenses = []string{"low-stock"}
 
-// NameTabsAndLensesApart gives the screens of 0.7 a tab or a lens in place of
-// their read.
-var NameTabsAndLensesApart = db.Migration{
-	Name: "2026_12_26_090000_name_tabs_and_lenses_apart",
-	Run: func(ctx context.Context) error {
-		return renameInScreens(ctx, nameApart)
-	},
+func nameTabsAndLensesApart(ctx context.Context) error {
+	return renameInScreens(ctx, nameApart)
 }
 
 func nameApart(object map[string]jsontext.Value) error {
@@ -111,26 +106,3 @@ func renamed(value jsontext.Value, rename func(map[string]jsontext.Value) error)
 }
 
 //#endregion upgrade/0-8/tab-or-lens
-
-//#region upgrade/0-8/tab-or-lens-undo
-
-// NameTabsAndLensesTogether gives the screens the read of 0.7 again.
-var NameTabsAndLensesTogether = db.Migration{
-	Name: "2026_12_27_090000_name_tabs_and_lenses_together",
-	Run: func(ctx context.Context) error {
-		return renameInScreens(ctx, nameTogether)
-	},
-}
-
-func nameTogether(object map[string]jsontext.Value) error {
-	for _, member := range []string{"tab", "lens"} {
-		name, ok := object[member]
-		delete(object, member)
-		if ok && name.Kind() == '"' {
-			object["read"] = name
-		}
-	}
-	return nil
-}
-
-//#endregion upgrade/0-8/tab-or-lens-undo

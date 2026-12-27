@@ -61,7 +61,7 @@
 
 <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
 <div
-    class="absolute inset-0 outline-hidden"
+    class="absolute inset-0 outline-none"
     role={rows === undefined ? 'img' : 'application'}
     aria-label={name}
     tabindex={rows === undefined ? undefined : 0}

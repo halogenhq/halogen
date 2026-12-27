@@ -37,7 +37,7 @@ const name = computed(() => {
                 <Badge v-if="device.isCurrent" variant="outline">{{ t('auth.devices.current') }}</Badge>
             </ItemTitle>
             <ItemDescription class="wrap-anywhere">
-                {{ device.ipAddress && active ? `${device.ipAddress} · ` : device.ipAddress }}
+                <bdi>{{ device.ipAddress }}</bdi>{{ device.ipAddress && active ? ' · ' : '' }}
                 <time v-if="active" :datetime="active.machine" :title="active.full">{{
                     t('auth.devices.last_active', { time: active.text })
                 }}</time>

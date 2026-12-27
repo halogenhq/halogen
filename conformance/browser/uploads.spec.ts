@@ -23,7 +23,7 @@ test("a cover's refusal names the field by its label", async ({ page, errors }) 
     errors.allow(/status of 422/);
     await page.goto('/admin/forge/posts/create');
     const chooser = page.waitForEvent('filechooser');
-    await page.getByRole('button', { name: 'Cover', exact: true }).click();
+    await page.getByRole('button', { name: 'Cover: browse' }).click();
     await (await chooser).setFiles({ name: 'narrow.png', mimeType: 'image/png', buffer: await png(page, 320, 180) });
     await expect(
         page.getByText('The cover field must be at least 640 pixels wide.'),

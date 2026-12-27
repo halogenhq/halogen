@@ -46,23 +46,23 @@ type ImageDimensions struct {
 type FileUpload struct {
 	field[*FileUpload]
 
-	upload                  files.Upload
-	namesPtr                any
-	avatar                  bool
-	imageEditor             bool
-	imageEditorAspectRatios []AspectRatio
-	circleCropper           bool
-	automaticallyCropTo     *AspectRatio
-	automaticallyResizeTo   int64
-	minFiles, maxFiles      *int64
-	reorderable             bool
-	reorderableWithButtons  bool
-	appendFiles             bool
-	maxParallelUploads      int64
-	withoutPreviews         bool
-	withoutDeleting         bool
-	withoutPasting          bool
-	panelLayout             schema.PanelLayout
+	upload                   files.Upload
+	namesPtr                 any
+	avatar                   bool
+	imageEditor              bool
+	imageEditorAspectRatios  []AspectRatio
+	circleCropper            bool
+	automaticallyCropTo      *AspectRatio
+	automaticallyResizeTo    int64
+	minFiles, maxFiles       *int64
+	reorderable              bool
+	withoutReorderingButtons bool
+	appendFiles              bool
+	maxParallelUploads       int64
+	withoutPreviews          bool
+	withoutDeleting          bool
+	withoutPasting           bool
+	panelLayout              schema.PanelLayout
 }
 
 // NewFileUpload returns a field for one file, or over a list column, as many
@@ -228,12 +228,13 @@ func (f *FileUpload) Reorderable() *FileUpload {
 	return f
 }
 
-// ReorderableWithButtons adds buttons that move each file of a reorderable
-// list up and down, beside its handle.
-func (f *FileUpload) ReorderableWithButtons() *FileUpload {
-	f.reorderableWithButtons = true
+// WithoutReorderingButtons leaves out the buttons that move each file of a
+// Reorderable list up and down, so that its handle
+// alone moves it.
+func (f *FileUpload) WithoutReorderingButtons() *FileUpload {
+	f.withoutReorderingButtons = true
 
-	return f.Reorderable()
+	return f
 }
 
 // AppendFiles adds new files to the end of a list rather than its start.
@@ -401,19 +402,19 @@ func (f *FileUpload) bind(probe *bind.Probe) (schema.Component, []bind.Input, er
 		field.FileNamesField = &upload.Names
 	}
 	setFlags(map[**bool]bool{
-		&field.AppendFiles:            f.appendFiles,
-		&field.Avatar:                 f.avatar,
-		&field.CircleCropper:          f.circleCropper,
-		&field.Downloadable:           upload.Downloadable,
-		&field.Image:                  rules.Image,
-		&field.ImageEditor:            f.imageEditor,
-		&field.Multiple:               multiple,
-		&field.Openable:               upload.Openable,
-		&field.Reorderable:            f.reorderable,
-		&field.ReorderableWithButtons: f.reorderableWithButtons,
-		&field.WithoutDeleting:        f.withoutDeleting,
-		&field.WithoutPasting:         f.withoutPasting,
-		&field.WithoutPreviews:        f.withoutPreviews,
+		&field.AppendFiles:              f.appendFiles,
+		&field.Avatar:                   f.avatar,
+		&field.CircleCropper:            f.circleCropper,
+		&field.Downloadable:             upload.Downloadable,
+		&field.Image:                    rules.Image,
+		&field.ImageEditor:              f.imageEditor,
+		&field.Multiple:                 multiple,
+		&field.Openable:                 upload.Openable,
+		&field.Reorderable:              f.reorderable,
+		&field.WithoutReorderingButtons: f.withoutReorderingButtons,
+		&field.WithoutDeleting:          f.withoutDeleting,
+		&field.WithoutPasting:           f.withoutPasting,
+		&field.WithoutPreviews:          f.withoutPreviews,
 	})
 	input := resolved.input
 	input.Upload = &upload

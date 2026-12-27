@@ -10,6 +10,7 @@ use crate::PanelUser;
 use crate::form::Operation;
 use crate::form::fields::rich_editor::{Piece, escape, is_tag, pieces, unescape};
 use crate::icon_nodes;
+use crate::offered::unread_column;
 use crate::resource::pages::summarizes;
 use crate::resource::{Narrowing, PageForm, option_labels};
 use crate::schema::props::{RecordUrls, RecordView, ResourceRecord};
@@ -17,7 +18,7 @@ use crate::schema::{
     self, CELL_STATES, CURRENCIES, Component, ContainerSize, DateFormat, EntryBase, EntryStates, IconEntry, MAX_VALUES,
     RECORD_COLOR, RECORD_LOCALES, RECORD_TITLE, Responsive, TableWidgetData, TextEntry,
 };
-use crate::widgets::urls_outside_the_list;
+use crate::widgets::{named_columns, urls_outside_the_list};
 
 /// The most records that a card holds, since a client cuts a long answer.
 pub(crate) const CARD_ROWS: u32 = 10;
@@ -122,10 +123,7 @@ impl<U: PanelUser> UserRecords<'_, U> {
         let mut invalid = InvalidInput::new();
         for (index, name) in names.iter().enumerate() {
             if !schema.columns.contains(&name.as_str()) {
-                invalid.add(
-                    format!("columns[{index}]"),
-                    format!("These records have no column `{name}` that you may read."),
-                );
+                invalid.add(format!("columns[{index}]"), unread_column(name, &schema.columns));
             }
         }
         if !invalid.is_empty() {
@@ -140,8 +138,7 @@ impl<U: PanelUser> UserRecords<'_, U> {
             schema.columns.contains(&column.name.as_str()) && COLUMNS.contains(&column.component.as_str())
         });
         if !names.is_empty() {
-            columns.retain(|column| names.contains(&column.name));
-            columns.sort_by_key(|column| names.iter().position(|name| *name == column.name));
+            columns = named_columns(columns, names);
         }
         let mut declared = still(declared, columns);
         declared.icon_nodes = icon_nodes::of(&declared);

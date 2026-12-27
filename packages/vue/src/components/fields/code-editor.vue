@@ -93,6 +93,6 @@ watch([allowed, named], ([allows, names]) =>
 
 <template>
     <InputGroup :aria-disabled="disabled || undefined" :class="disabled ? 'h-auto opacity-50' : 'h-auto'">
-        <div ref="host" class="min-h-(--code-editor-min-height) w-full min-w-0 text-sm" />
+        <div ref="host" dir="ltr" class="min-h-(--code-editor-min-height) w-full min-w-0 text-sm" />
     </InputGroup>
 </template>

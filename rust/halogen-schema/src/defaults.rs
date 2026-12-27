@@ -417,6 +417,7 @@ fn checked() -> Vec<Checked> {
         props::Impersonation,
         props::MultiFactorAuthenticationProviderState,
         props::MultiFactorAuthenticationState,
+        props::NamedImage,
         props::NewAccessTokenOptions,
         props::OptionLabels,
         props::PageError,

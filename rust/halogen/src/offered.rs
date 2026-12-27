@@ -13,6 +13,12 @@ pub(crate) fn names<T: AsRef<str>>(kind: &str, names: impl IntoIterator<Item = T
     }
 }
 
+// The fault of a column that isn't among `columns`, those of the list that the reader may read.
+pub(crate) fn unread_column(name: &str, columns: &[&str]) -> String {
+    let offered = names("columns", columns);
+    format!("These records have no column `{name}` that you may read.{offered}")
+}
+
 // The values of a filter's JSON Schema, or nothing for a filter that takes others too.
 pub(crate) fn values(schema: &Value) -> String {
     let one = schema.get("items").unwrap_or(schema);

@@ -2,7 +2,8 @@
 import { recordTitle, type RecordParents, type Records, type RecordVersions, type Resource } from '@halogenhq/core';
 import { recordMove, withRecordMove, type RowRules } from '@halogenhq/core/table';
 import { drawnRows, treeRowsOf, treeSortableMessage, type TreeMoveDetails } from '@halogenhq/core/tree-sortable';
-import { computed } from 'vue';
+import { computed, h, provide } from 'vue';
+import { ROW_MOVES, type RowState } from '@/components/table/data-table-cells';
 import type { CellLayout } from '@/components/table/data-table-grid/cell-layout';
 import type { RecordNesting } from '@/components/table/use-record-tree';
 import type { ListRow, RowStateOf } from '@/components/table/use-rows-context';
@@ -12,6 +13,7 @@ import { toast } from '@/lib/toast';
 import { useIsBelow } from '@/lib/use-breakpoint';
 import { useRecordWrite } from '@/lib/use-record-write';
 import { parts } from './parts';
+import RowMoves from './row-moves.vue';
 import TreeRow from './tree-row.vue';
 
 const { resource, base, rules, versions, rows, nesting } = defineProps<{
@@ -35,12 +37,17 @@ const byKey = computed(() => new Map(rows.map((row) => [row.id, row])));
 const value = computed(() => treeRowsOf(nesting.tree));
 const message = computed(() => treeSortableMessage(t));
 
+const titleOf = (key: string) => recordTitle(resource, byKey.value.get(key)!.original);
+provide(ROW_MOVES, ({ row }: { row: RowState }) =>
+    row.tree?.isParentHidden ? null : h(RowMoves, { row, nests: rules.allows(row.record, 'update'), titleOf }),
+);
+
 function move(details: TreeMoveDetails) {
     const { key, parent } = details;
     const record = byKey.value.get(key)!.original;
     if (parent !== (nesting.parents[key] ?? null) && !rules.allows(record, 'update')) {
         details.cancel();
-        toast({ status: 'danger', title: t('table.tree.refused', { title: recordTitle(resource, record) }) });
+        toast({ status: 'danger', title: t('table.tree.refused', { title: titleOf(key) }) });
         return;
     }
     const place = recordMove(nesting.tree, details);

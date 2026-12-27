@@ -246,7 +246,7 @@ async fn each_asset_module_loads_at_its_content_hash(app: Application) -> larave
     assert!(html.contains(&format!(r#"<link rel="modulepreload" href="{extensions}""#)));
     // The demo's chunks are named by their content hashes, so the import map maps none of them, and the Redirects
     // plugin's hand-written module, which has no manifest, imports its notice at the notice's own URL. The Maps
-    // plugin's modules have a manifest and names without a hash, so the map gives each its hash.
+    // and the Media library plugins' modules have a manifest and names without a hash, so the map gives each its hash.
     let start = html.find(r#"<script type="importmap""#).expect("an import map");
     let map = &html[start + html[start..].find('>').expect("the map's tag") + 1..];
     let map: Value = serde_json::from_str(&map[..map.find("</script>").expect("the map's end")]).expect("the map");
@@ -256,10 +256,17 @@ async fn each_asset_module_loads_at_its_content_hash(app: Application) -> larave
         .map(String::as_str)
         .filter(|specifier| specifier.starts_with('/') || specifier.starts_with("http"))
         .collect();
-    let maps =
-        ["maps-entry", "maps-picker", "place-map"].map(|name| format!("http://localhost/vendor/maps-panel/{name}.js"));
-    assert_eq!(mapped, maps.iter().map(String::as_str).collect());
-    for url in &maps {
+    let modules = [
+        "maps-panel/maps-entry",
+        "maps-panel/maps-picker",
+        "maps-panel/place-map",
+        "media-library-panel/crop-editor",
+        "media-library-panel/existing-files",
+        "media-library-panel/media-upload",
+    ]
+    .map(|name| format!("http://localhost/vendor/{name}.js"));
+    assert_eq!(mapped, modules.iter().map(String::as_str).collect());
+    for url in &modules {
         let hashed = imports[url].as_str().expect("a URL");
         assert!(hashed.starts_with(&format!("{url}?id=")), "{hashed}");
     }

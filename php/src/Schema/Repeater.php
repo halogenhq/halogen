@@ -35,12 +35,12 @@ final readonly class Repeater extends WireObject implements BuiltinComponent
         public bool|Absent $itemNumbers = Absent::Property,
         public int|Absent $maxItems = Absent::Property,
         public int|Absent $minItems = Absent::Property,
-        public bool|Absent $reorderableWithButtons = Absent::Property,
         public bool|Absent $requiresDeleteConfirmation = Absent::Property,
         public bool|Absent $simple = Absent::Property,
         public array|Absent $table = Absent::Property,
         public bool|Absent $withoutAdding = Absent::Property,
         public bool|Absent $withoutDeleting = Absent::Property,
         public bool|Absent $withoutReordering = Absent::Property,
+        public bool|Absent $withoutReorderingButtons = Absent::Property,
     ) {}
 }

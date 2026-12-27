@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { DateTimePicker } from './contract.gen';
-import { nativeText, partsOf, steppedTimes, toWire, wireOf, withSeconds, zoneNote } from './date-time';
+import { nativeText, partsOf, steppedTimes, timeRuns, toWire, wireOf, withSeconds, zoneNote } from './date-time';
 
 const date = { withoutTime: true } as DateTimePicker;
 const wallTime = { withoutTimezone: true } as DateTimePicker;
@@ -73,5 +73,26 @@ describe('a date and time picker', () => {
         expect(toWire('2026-12-02T17:00', false, 'Asia/Ho_Chi_Minh')).toBe('2026-12-02T10:00:00.000Z');
         expect(toWire('2026-12-02T17:00', true, 'Asia/Ho_Chi_Minh')).toBe('2026-12-02T17:00');
         expect(toWire('', false, 'UTC')).toBe('');
+    });
+
+    it('keeps the digits of a time in one run, apart from its day period', () => {
+        const segments = (...items: [string, string][]) =>
+            items.map(([type, text], index) => ({ key: `${index}`, type, text }));
+        const runs = (...items: [string, string][]) =>
+            timeRuns(segments(...items)).map((run) => [run.dir, run.segments.map(({ text }) => text).join('')]);
+        const digits: [string, string][] = [
+            ['hour', '09'],
+            ['literal', ':'],
+            ['minute', '30'],
+        ];
+        expect(runs(...digits)).toEqual([['ltr', '09:30']]);
+        expect(runs(...digits, ['literal', ' '], ['dayPeriod', 'م'])).toEqual([
+            ['ltr', '09:30'],
+            [undefined, ' م'],
+        ]);
+        expect(runs(['dayPeriod', '오전'], ['literal', ' '], ...digits)).toEqual([
+            [undefined, '오전 '],
+            ['ltr', '09:30'],
+        ]);
     });
 });

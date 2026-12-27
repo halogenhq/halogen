@@ -7,6 +7,7 @@ namespace Halogen\Screens;
 use Exception;
 use Halogen\Ai\Tools\ToolError;
 use Halogen\Records\InsufficientScope;
+use Halogen\Support\Offered;
 use Illuminate\Validation\ValidationException;
 use Throwable;
 
@@ -26,6 +27,12 @@ final class Unreadable extends Exception
     public static function at(string $path, string $message): self
     {
         return new self([new Fault($path, $message)]);
+    }
+
+    /** @param list<string> $columns Those of the list that the viewer may read. */
+    public static function column(string $name, array $columns): string
+    {
+        return "These records have no column `{$name}` that you may read.".Offered::names('columns', $columns);
     }
 
     /**

@@ -63,7 +63,6 @@ export function RepeaterField({ component, context, id, error, disabled }: ListF
         context,
         id: `${id}.${index}`,
         index,
-        count,
         can,
         edit,
         add,
@@ -77,7 +76,7 @@ export function RepeaterField({ component, context, id, error, disabled }: ListF
         ? choiceLayout(grid)
         : { className: cn('grid grid-cols-1', component.compact ? 'gap-2' : 'gap-3') };
     const body = component.table?.length ? (
-        <RepeaterTable component={component} sortable={can.reorder}>
+        <RepeaterTable component={component} can={can}>
             <ItemList {...list} render={<TableBody className="@max-xl/rows:block" />}>
                 {(index, key, sortable) => <TableItem key={key} {...row(index, key, sortable)} />}
             </ItemList>
@@ -135,7 +134,6 @@ const EMPTY = cn(LEGEND_ROW, 'justify-between [&>p]:basis-full [&>[role=alert]]:
 
 type RowProps = Pick<ListFieldProps<'Repeater'>, 'component' | 'context' | 'id'> & {
     index: number;
-    count: number;
     can: ListAbilities;
     edit: ListEdits<FormValues>;
     add: (index: number) => void;
@@ -145,7 +143,7 @@ type RowProps = Pick<ListFieldProps<'Repeater'>, 'component' | 'context' | 'id'>
     instructions?: string;
 };
 
-function useRow({ component, context, id, index, count, can, edit, clone, itemKey, instructions }: RowProps) {
+function useRow({ component, context, id, index, can, edit, clone, itemKey, instructions }: RowProps) {
     const t = useTranslator();
     const { item, error, invalid } = useItem(context.store, component.name, index);
     const label = useFormSelector(item, (form) => itemLabel(form.values, component));
@@ -163,13 +161,14 @@ function useRow({ component, context, id, index, count, can, edit, clone, itemKe
             <>
                 {component.extraItemActions && <ExtraActions actions={component.extraItemActions} item={item} />}
                 <ItemActions
+                    itemKey={itemKey}
                     index={index}
-                    count={count}
                     heading={heading}
                     can={can}
                     edit={edit}
                     clone={clone}
                     confirm={!!component.requiresDeleteConfirmation}
+                    inTable={!!component.table?.length}
                 />
             </>
         ),
@@ -282,28 +281,20 @@ function StackedLabel({ column }: { column: RepeaterColumn }) {
     );
 }
 
-function RepeaterTable({
-    component,
-    sortable,
-    children,
-}: {
-    component: Repeater;
-    sortable: boolean;
-    children: ReactNode;
-}) {
+function RepeaterTable({ component, can, children }: { component: Repeater; can: ListAbilities; children: ReactNode }) {
     const t = useTranslator();
     return (
         <div className="@container/rows overflow-hidden rounded-lg border">
             <Table className={cn('fields-fill @max-xl/rows:block', component.compact && 'text-sm')}>
                 <TableHeader className="@max-xl/rows:hidden">
                     <TableRow>
-                        {sortable && (
+                        {can.reorder && (
                             <TableHead className="w-0 pe-0">
                                 <span className="sr-only">{t('forms.fields.sortable.column')}</span>
                             </TableHead>
                         )}
                         {component.table?.map((column, index) => (
-                            <ColumnHead key={index} column={column} />
+                            <ColumnHead key={index} column={column} moves={can.buttons} />
                         ))}
                         <TableHead className="w-0">
                             <span className="sr-only">{t('table.actions.label')}</span>
@@ -328,14 +319,14 @@ const CELL_ALIGNMENTS: Record<Alignment, string> = {
 const CONTROL_ROW = 'flex h-8 items-center';
 
 // The width is the column's minimum too, so that a narrow form scrolls the table sideways rather than squeeze a
-// column's control.
-function ColumnHead({ column }: { column: RepeaterColumn }) {
+// column's control. A column without one gives the row's menu of moves its place.
+function ColumnHead({ column, moves }: { column: RepeaterColumn; moves: boolean }) {
     return (
         <TableHead
             className={cn(
                 column.alignment && ALIGNMENTS[column.alignment],
                 column.wrapHeader && 'whitespace-normal',
-                !column.width && 'min-w-48',
+                !column.width && (moves ? 'min-w-40' : 'min-w-48'),
             )}
             style={column.width ? { width: column.width, minWidth: column.width } : undefined}
         >
@@ -418,7 +409,7 @@ export function RepeaterItem({
                 {handle}
                 {icon}
                 <span id={headingId} className="min-w-0 flex-1 truncate text-sm font-medium">
-                    {heading}
+                    <bdi>{heading}</bdi>
                 </span>
                 {actions}
                 {collapsible && (

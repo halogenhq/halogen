@@ -28,13 +28,13 @@ const revealable = computed(() => component.type === 'password' && component.rev
 <template>
     <InsideLabel v-if="labelInside" :id="id" :label="component.label" />
     <InputGroupAddon v-if="prefix || component.prefixIcon" align="inline-start">
-        <InputGroupText v-if="prefix">{{ prefix }}</InputGroupText>
+        <InputGroupText v-if="prefix"><bdi>{{ prefix }}</bdi></InputGroupText>
         <Icon v-if="component.prefixIcon" :name="component.prefixIcon" aria-hidden="true" />
     </InputGroupAddon>
     <AffixActions :actions="component.prefixActions" align="inline-start" />
     <InputGroupAddon v-if="suffix || component.suffixIcon || revealable || copied" align="inline-end">
         <Icon v-if="component.suffixIcon" :name="component.suffixIcon" aria-hidden="true" />
-        <InputGroupText v-if="suffix">{{ suffix }}</InputGroupText>
+        <InputGroupText v-if="suffix"><bdi>{{ suffix }}</bdi></InputGroupText>
         <InputGroupButton
             v-if="copied"
             size="icon-xs"

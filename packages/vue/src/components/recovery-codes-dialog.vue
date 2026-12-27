@@ -44,7 +44,7 @@ function download() {
                 <DialogDescription>{{ t('auth.multi_factor.recovery_codes.description') }}</DialogDescription>
             </DialogHeader>
             <ul class="grid grid-cols-2 gap-2 rounded-md bg-muted p-4 font-mono text-sm">
-                <li v-for="code in codes" :key="code">{{ code }}</li>
+                <li v-for="code in codes" :key="code"><bdi>{{ code }}</bdi></li>
             </ul>
             <DialogFooter>
                 <Button variant="outline" @click="copyText(text, t)">

@@ -1,10 +1,7 @@
 <script lang="ts">
     import type { FileUpload } from '@halogenhq/core';
-    import ArrowDownIcon from '@lucide/svelte/icons/arrow-down';
-    import ArrowUpIcon from '@lucide/svelte/icons/arrow-up';
     import XIcon from '@lucide/svelte/icons/x';
-    import ItemButton from '@/components/fields/item-button.svelte';
-    import { SortableHandle, SortableItem } from '@/components/fields/sortable';
+    import { SortableButtons, SortableHandle, SortableItem } from '@/components/fields/sortable';
     import type { FileOpeners } from '@/components/files/use-file-viewer.svelte';
     import { Button } from '@/components/patterns/button';
     import { useTranslator } from '@/lib/i18n';
@@ -19,9 +16,6 @@
         open,
         instructions,
         removable,
-        isFirst,
-        isLast,
-        onMove,
         onRemove,
     }: {
         item: FileItemValue;
@@ -31,42 +25,31 @@
         // The id of the sortable list's instructions, whose item the file then is.
         instructions?: string;
         removable: boolean;
-        isFirst: boolean;
-        isLast: boolean;
-        onMove: (by: number) => void;
         onRemove: () => void;
     } = $props();
     const t = useTranslator();
-    const label = $derived({ label: item.label });
 </script>
 
 {#snippet handle()}<SortableHandle value={item.value} label={item.label} instructions={instructions!} />{/snippet}
 
+{#snippet moves()}<SortableButtons value={item.value} label={item.label} inline={layout === 'grid'} />{/snippet}
+
 {#snippet file()}
-    <FileItem {item} {layout} {component} {open} handle={instructions ? handle : undefined}>
-        {#if instructions && component.reorderableWithButtons}
-            <ItemButton
-                label={t('forms.fields.file_upload.move_up', label)}
-                disabled={isFirst}
-                onclick={() => onMove(-1)}
-            >
-                <ArrowUpIcon aria-hidden="true" />
-            </ItemButton>
-            <ItemButton
-                label={t('forms.fields.file_upload.move_down', label)}
-                disabled={isLast}
-                onclick={() => onMove(1)}
-            >
-                <ArrowDownIcon aria-hidden="true" />
-            </ItemButton>
-        {/if}
+    <FileItem
+        {item}
+        {layout}
+        {component}
+        {open}
+        handle={instructions ? handle : undefined}
+        moves={instructions && !component.withoutReorderingButtons ? moves : undefined}
+    >
         {#if removable}
             <Button
                 type="button"
                 variant="ghost"
                 size="icon-sm"
                 data-file-remove=""
-                aria-label={t('forms.fields.file_upload.remove', label)}
+                aria-label={t('forms.fields.file_upload.remove', { label: item.label })}
                 onclick={onRemove}
             >
                 <XIcon aria-hidden="true" />

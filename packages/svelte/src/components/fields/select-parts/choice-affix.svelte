@@ -10,8 +10,8 @@
 
 {#if side === 'prefix' ? hasPrefix(choice) : hasSuffix(choice)}
     <InputGroupText class="shrink-0">
-        {#if side === 'prefix'}{choice.affixes?.prefix}{/if}
+        {#if side === 'prefix' && choice.affixes?.prefix}<bdi>{choice.affixes.prefix}</bdi>{/if}
         {#if icon}<Icon name={icon} aria-hidden="true" />{/if}
-        {#if side === 'suffix'}{choice.affixes?.suffix}{/if}
+        {#if side === 'suffix' && choice.affixes?.suffix}<bdi>{choice.affixes.suffix}</bdi>{/if}
     </InputGroupText>
 {/if}
