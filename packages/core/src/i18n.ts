@@ -63,13 +63,6 @@ export function localeOf(
     };
 }
 
-// How long a limit is, as a sentence has it: "50 seconds", "15 minutes" or "2 hours".
-export function describeSeconds(seconds: number, language: string): string {
-    const unit = seconds < 120 ? 'second' : seconds % 3600 === 0 ? 'hour' : 'minute';
-    const format = new Intl.NumberFormat(language, { style: 'unit', unit, unitDisplay: 'long' });
-    return format.format(Math.round(seconds / { second: 1, minute: 60, hour: 3600 }[unit]));
-}
-
 // In that language itself, as a language switcher lists it, such as "Tiếng Việt" for `vi`, or the tag where the browser
 // names no such language.
 export function localeName(locale: string): string {
