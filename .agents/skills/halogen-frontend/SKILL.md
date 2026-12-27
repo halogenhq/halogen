@@ -316,13 +316,14 @@ Inertia's live props run over the Pusher protocol, which Reverb speaks (D28, D33
 - **`toast()`** of `lib/toast.ts` mounts the toaster with the first message and resolves once it is shown. One with an `id` takes the place of the toast that shows under it, and `dismissToast(id)` closes that. `app.tsx` shows every toast that a visit flashed, in order.
 - A toast that offers Undo deletes the undo on the server when it closes unused (`forgetUndo`).
 - **Shortcuts** go through `useKeyBindings`, in UI SDK's syntax, so that the sheet and the palette list them. A row's binding runs for the focused row. The user can turn single keys off (WCAG 2.1.4).
-- **What changes without the focus** is announced with `announce`, in the panel's locale. The assistant announces a finished answer and a waiting proposal once each, never each word.
+- **What changes without the focus** is announced with `announce`, in the panel's locale. The assistant announces a finished answer and a waiting proposal once each, never each word. A `role="status"` that mounts with its text stays unheard, so announce that first text.
 
 ## Words and icons
 
 Core and every official plugin maintain two complete locales, English (`en`) and Vietnamese (`vi`) (D82). Supply both translations when you change a message, including accessible names and announcements. Keep the placeholders. Vietnamese counts use `.other`.
 
 - **Declare** core keys in `packages/core/lang/en.json`, the source of `MessageKey` and the fallback text. Hosts add other languages with `translations`, or with Laravel's `lang` files. The server resolves host labels before it sends them.
+- **Isolate** a value whose direction isn't the panel's: `<bdi>` around a record's text, a name or an affix, and `dir="ltr"` on a code, a time or a counter.
 - **Load** the ES module at `panel.catalogUrl`. It includes the host's overrides. Core caches the module by its hashed URL. In `resolve`, await `loadCatalog(url)` alongside the page so a language change takes effect before the render.
 - **Read** messages through `useTranslator()` in a component and `translator(props)` in a layout. Replace UI SDK and registry defaults at the call site. The lint rule `i18next/no-literal-string` catches literal text.
 - **Test** with `registerCatalog(url, messages)`, using `english` or `catalogOf(overrides)` from `src/test/catalog.ts` and core's `wordsOf(locale, messages)`. Backend tests check the keys they read. Both Forges check Vietnamese coverage against core's English keys. The boot check covers every locale a registered plugin catalog supplies (#821).

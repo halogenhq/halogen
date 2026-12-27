@@ -145,10 +145,10 @@ final readonly class ScreenReader
             self::refuseRepresented($at, $path, Tool::ListRecords);
         }
         $names = $part->texts('columns');
-        $unknown = array_diff($names, array_map(fn (Column $column): string => $column->name(), $table->columns));
+        $unknown = array_diff($names, $table->columnNames());
         if ($unknown !== []) {
             throw new Unreadable(array_map(
-                fn (string $name, int $index): Fault => new Fault("{$path}.columns[{$index}]", "These records have no column `{$name}` that you may read."),
+                fn (string $name, int $index): Fault => new Fault("{$path}.columns[{$index}]", Unreadable::column($name, $table->columnNames())),
                 $unknown,
                 array_keys($unknown),
             ));
@@ -162,7 +162,7 @@ final readonly class ScreenReader
             'per_page' => isset($part->values['per_page']) ? (string) $query->perPage : null,
             'filter' => $filters,
         ], fn (mixed $value): bool => $value !== null && $value !== []);
-        $shown = $names === [] ? $table : $table->only($names);
+        $shown = $names === [] ? $table : $table->named($names);
         $listUrl = $resource->hasPages() && $resource->parentResource() === null ? $this->resources->url($resource, 'index', query: $opens, isAbsolute: $this->isCard) : null;
         if ($this->isCard) {
             $drawn = $shown->only(array_values(array_map(fn (Column $column): string => $column->name(), array_filter($shown->columns, fn (Column $column): bool => CardParts::draws($at, $column)))));

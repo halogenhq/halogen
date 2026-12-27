@@ -127,7 +127,7 @@ impl<R: ModelResource> TableWidget<R> {
     }
 
     /// Shows only `columns` of the table, in this order, such as `(Comment::body, Comment::created_at)`.
-    /// A column that the table doesn't show the user stays hidden.
+    /// One that the list hides until the user shows it is shown, and one that the user may not see isn't.
     pub fn columns(mut self, columns: impl IntoModelColumns<R::Model>) -> Self {
         self.defaults.columns = Some(columns.into_names().into_iter().map(str::to_owned).collect());
         self
@@ -291,14 +291,7 @@ pub(crate) async fn page<U: PanelUser>(
     schema.table.toolbar_actions.clear();
     schema.table.header_actions.clear();
     if let Some(names) = &defaults.columns {
-        let mut columns = std::mem::take(&mut schema.table.columns);
-        schema.table.columns = names
-            .iter()
-            .filter_map(|name| {
-                let index = columns.iter().position(|column| column.name == *name)?;
-                Some(columns.remove(index))
-            })
-            .collect();
+        schema.table.columns = named_columns(std::mem::take(&mut schema.table.columns), names);
     }
     let mut asked = TableQuery::parse(query_string);
     asked.layout = None;
@@ -371,6 +364,21 @@ pub(crate) async fn page<U: PanelUser>(
         paginated: defaults.paginated,
         summaries,
     })
+}
+
+// Those of `columns` that `names` asks for, in its order. One that the list hides until its user shows it is shown, as
+// it is asked for by name.
+pub(crate) fn named_columns(mut columns: Vec<schema::Column>, names: &[String]) -> Vec<schema::Column> {
+    names
+        .iter()
+        .filter_map(|name| {
+            let index = columns.iter().position(|column| column.name == *name)?;
+            Some(schema::Column {
+                toggled_hidden_by_default: false,
+                ..columns.remove(index)
+            })
+        })
+        .collect()
 }
 
 // A store that pages its records sums up the page alone.
@@ -450,6 +458,32 @@ mod tests {
         let shown = summaries_of(Some(page.clone()), None).unwrap();
         assert_eq!((shown.page, shown.all), (Some(page), None));
         assert_eq!(summaries_of(None, None), None);
+    }
+
+    #[test]
+    fn a_column_that_a_widget_names_is_shown_though_the_list_hides_it() {
+        let table = Table::<Post>::new()
+            .columns((
+                TextColumn::new(Post::TITLE),
+                TextColumn::new(Post::BODY).toggleable_hidden_by_default(),
+                TextColumn::new(Post::VIEWS),
+            ))
+            .to_schema();
+        let named = named_columns(
+            table.columns,
+            &["body".to_owned(), "title".to_owned(), "missing".to_owned()],
+        );
+        let shown: Vec<_> = named
+            .iter()
+            .map(|column| {
+                (
+                    column.name.as_str(),
+                    column.toggleable,
+                    column.toggled_hidden_by_default,
+                )
+            })
+            .collect();
+        assert_eq!(shown, [("body", true, false), ("title", false, false)]);
     }
 
     #[test]

@@ -112,10 +112,11 @@ export function createUploadQueue(limit: number = Infinity): <T>(task: () => Pro
 
 // Call it before a change to the files of the field whose browse button has `id`, and what it returns once the change is
 // drawn: as the change takes the focused control away, the next file's Remove takes the focus, the one before it, or the
-// browse button.
+// browse button. The image editor's controls are in a dialog of their own, outside the field.
 export function holdFileFocus(id: string): () => void {
     const held = document.activeElement;
-    const field = held?.closest('[data-slot="field"]');
+    const label = document.querySelector(`[data-field-control="${CSS.escape(id)}"]`);
+    const field = (held?.closest('[role="dialog"]') ? label : held)?.closest('[data-slot="field"]');
     const removes = () => [...(field?.querySelectorAll<HTMLElement>('[data-file-remove]') ?? [])];
     const at = removes().findIndex((remove) => remove === held);
     return () => {

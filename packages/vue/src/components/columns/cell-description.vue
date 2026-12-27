@@ -9,7 +9,9 @@ const { text } = defineProps<{ text?: string }>();
 <template>
     <span v-if="text" :class="cn('inline-flex flex-col', CELL_ITEMS)">
         <slot />
-        <span data-cell-description="" :class="cn('text-xs text-muted-foreground', CELL_DESCRIPTION)">{{ text }}</span>
+        <span data-cell-description="" :class="cn('text-xs text-muted-foreground', CELL_DESCRIPTION)"
+            ><bdi>{{ text }}</bdi></span
+        >
     </span>
     <slot v-else />
 </template>

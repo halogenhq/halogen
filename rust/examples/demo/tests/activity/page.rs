@@ -485,7 +485,9 @@ async fn a_titles_page_shows_the_logins_of_its_own_staff(app: Application) -> la
     log_in(None, 1).await?;
 
     let (author, editor) = (author.id.to_string(), editor.id.to_string());
-    let everyone = vec![author.as_str(), editor.as_str()];
+    let mut everyone = vec![author.as_str(), editor.as_str()];
+    // As text, where "10" comes before "9".
+    everyone.sort_unstable();
     // A page asks for the titles of the people whose logins it reads.
     for (title, sizes, checks, users) in [
         (&forge, [25, 25, 6], [1, 2, 2], everyone),

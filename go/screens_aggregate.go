@@ -184,6 +184,16 @@ func (g valueGroups) named(r *web.Request, p *panel) []rows.Named {
 func (r *resource) aggregationOf(columns []schema.Column, asked aggregation, invalid *validation.Errors) (rows.Aggregate, valueGroups, *schema.NumberFormat) {
 	var format *schema.NumberFormat
 	function := functionNames[asked.function]
+	unread := func(name string) string {
+		var names []string
+		for _, column := range columns {
+			if _, _, ok := r.shownColumn(columns, columnName(column)); ok {
+				names = append(names, columnName(column))
+			}
+		}
+
+		return unreadColumn(name, names)
+	}
 	a := rows.Aggregate{Function: asked.function}
 	switch {
 	case asked.function == rows.FunctionCount && asked.column != "":
@@ -193,7 +203,7 @@ func (r *resource) aggregationOf(columns []schema.Column, asked aggregation, inv
 	case asked.column != "":
 		column, typ, ok := r.shownColumn(columns, asked.column)
 		if !ok {
-			invalid.Add("column", unreadColumn(asked.column))
+			invalid.Add("column", unread(asked.column))
 		} else if kind, ok := rows.KindOf(typ); ok {
 			a.Column, a.Kind = asked.column, kind
 			if json.Unmarshal(column.Props["numeric"], &format) != nil {
@@ -205,7 +215,7 @@ func (r *resource) aggregationOf(columns []schema.Column, asked aggregation, inv
 	}
 	if asked.date != "" {
 		if _, typ, ok := r.shownColumn(columns, asked.date); !ok {
-			invalid.Add("date", unreadColumn(asked.date))
+			invalid.Add("date", unread(asked.date))
 		} else if !rows.IsMoment(typ) {
 			invalid.Add("date", fmt.Sprintf("`%s` isn't a date column.", asked.date))
 		}
@@ -217,7 +227,7 @@ func (r *resource) aggregationOf(columns []schema.Column, asked aggregation, inv
 		column, typ, ok := r.shownColumn(columns, asked.by)
 		switch {
 		case !ok:
-			invalid.Add("by", unreadColumn(asked.by))
+			invalid.Add("by", unread(asked.by))
 		case rows.IsBoolean(typ):
 			groups.boolean = true
 		default:
@@ -231,8 +241,18 @@ func (r *resource) aggregationOf(columns []schema.Column, asked aggregation, inv
 	return a, groups, format
 }
 
-func unreadColumn(name string) string {
-	return fmt.Sprintf("These records have no column `%s` that you may read.", name)
+// unreadColumn is the fault of a column that isn't among columns, those of the list that the viewer may read.
+func unreadColumn(name string, columns []string) string {
+	return fmt.Sprintf("These records have no column `%s` that you may read.%s", name, offered("columns", columns))
+}
+
+func columnName(column schema.Column) string {
+	var name string
+	if json.Unmarshal(column.Props["name"], &name) != nil {
+		return ""
+	}
+
+	return name
 }
 
 // shownColumn returns the column named name of columns, a table's as the user sees it, with the Go type of the model's
@@ -240,8 +260,7 @@ func unreadColumn(name string) string {
 func (r *resource) shownColumn(columns []schema.Column, name string) (schema.Column, reflect.Type, bool) {
 	model := r.modelType()
 	for _, column := range columns {
-		var named string
-		if json.Unmarshal(column.Props["name"], &named) != nil || named != name {
+		if columnName(column) != name {
 			continue
 		}
 		for _, field := range db.Fields(model) {
@@ -266,8 +285,7 @@ func (r *resource) shownRelation(columns []schema.Column, name string) (bind.Rel
 			continue
 		}
 		for _, column := range columns {
-			var named string
-			if json.Unmarshal(column.Props["name"], &named) == nil && (named == relation.ForeignKey || strings.HasPrefix(named, relation.Name+".")) {
+			if named := columnName(column); named == relation.ForeignKey || strings.HasPrefix(named, relation.Name+".") {
 				return relation, true
 			}
 		}

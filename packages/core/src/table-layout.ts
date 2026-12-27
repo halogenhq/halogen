@@ -1,5 +1,5 @@
 import { isObject, sameJson } from './json';
-import { readJson } from './user-storage';
+import { readJson, writeJson } from './user-storage';
 import type { Column, TableDensity, TableLayout } from './contract.gen';
 
 // In pixels.
@@ -43,6 +43,14 @@ export function readLayout(key: string, columns: Column[], density?: TableDensit
     }
     if (stored.density === 'comfortable' || stored.density === 'compact') layout.density = stored.density;
     return layout;
+}
+
+// Without the columns that the viewer left as the table has them: a screen's tables share a key, and one hides a column
+// that the next one names.
+export function writeLayout(key: string, columns: Column[], layout: TableLayout) {
+    const hidden = new Set(columns.filter((column) => column.toggledHiddenByDefault).map((column) => column.name));
+    const chosen = Object.entries(layout.columnVisibility).filter(([name, visible]) => visible === hidden.has(name));
+    writeJson(key, { ...layout, columnVisibility: Object.fromEntries(chosen) });
 }
 
 // The pinned columns come first.

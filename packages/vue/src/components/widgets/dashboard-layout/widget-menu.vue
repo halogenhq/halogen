@@ -47,7 +47,9 @@ let next: HTMLElement | null = null;
 
 function resize(chosen: unknown) {
     const choice = widths.value.choices.find(({ value }) => value === chosen);
-    if (choice) emit('arrange', resizeWidget(widget.name, choice.span));
+    if (!choice) return;
+    emit('arrange', resizeWidget(widget.name, choice.span));
+    announce(t('widgets.layout.resized', { label: label.value, width: choice.label }));
 }
 function remove() {
     next = menuBeside(trigger.value);

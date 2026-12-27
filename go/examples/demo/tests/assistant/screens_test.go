@@ -492,13 +492,15 @@ func TestAScreensRulesHoldForEachViewerWithoutAConversation(t *testing.T) {
 		map[string]any{"type": "stats", "stats": []any{map[string]any{"label": "Fees", "resource": "posts", "aggregate": "sum", "column": "fee"}}},
 		map[string]any{"type": "chart", "chart": "bar", "resource": "posts", "aggregate": "count", "date": "published_at", "interval": "week", "last": 8},
 	}}
+	noFee := "These records have no column `fee` that you may read. The columns are `id`, `title`, `slug`, `stage`, `category_id`, `published`, `published_at`, `expires_on`, `featured`, `reading_time`, `submitted_at`, `comments_enabled`, `cover`, `created_at`."
 	halogentest.ResolveScreen(t, ctx, "admin", "forge", editor, fees).
-		AssertFault("parts[0].stats[0].column", "These records have no column `fee` that you may read.")
+		AssertFault("parts[0].stats[0].column", noFee)
+	// The list shows a viewer no column that only an editor sets.
 	halogentest.ResolveScreen(t, ctx, "admin", "forge", viewer, fees).
-		AssertFault("parts[0].stats[0].column", "These records have no column `fee` that you may read.")
+		AssertFault("parts[0].stats[0].column", strings.Replace(noFee, "`featured`, ", "", 1))
 	// An admin's posts show the fees, which fn ai() keeps from a screen all the same.
 	halogentest.ResolveScreen(t, ctx, "admin", "forge", tests.Staff(t, ctx, models.RoleAdmin), fees).
-		AssertFault("parts[0].stats[0].column", "These records have no column `fee` that you may read.")
+		AssertFault("parts[0].stats[0].column", noFee)
 	halogentest.ResolveScreen(t, ctx, "admin", "forge", editor, map[string]any{"title": "Weeks", "parts": fees["parts"].([]any)[1:]}).
 		AssertResolved().
 		AssertScreen(func(parts []schema.ScreenPartView) bool {

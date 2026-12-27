@@ -365,7 +365,7 @@ async fn the_list_has_the_archives_newest_first_and_each_card_says_what_is_wrong
     page.equals("records.data.0.name", NEW)
         .equals("records.data.1.name", OLD);
     let cards = page.widget_data::<DestinationCards<Member>>().await;
-    assert_eq!(cards.stats[0].label, "shop on backups");
+    assert_eq!(cards.stats[0].label, "shop on the backups disk");
     assert_eq!(cards.stats[0].value, "Unhealthy");
     let too_old = cards.stats[0].description.as_deref().unwrap_or_default();
     assert!(too_old.contains("older than the monitor allows"), "{too_old}");

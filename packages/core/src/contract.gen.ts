@@ -7785,10 +7785,6 @@ export type Builder = FieldBase & {
      */
     minItems?: number;
     /**
-     * Whether each block also has buttons that move it up and down.
-     */
-    reorderableWithButtons?: boolean;
-    /**
      * Whether deleting a block asks the user to confirm first.
      */
     requiresDeleteConfirmation?: boolean;
@@ -7808,6 +7804,10 @@ export type Builder = FieldBase & {
      * Keeps the list in its original order.
      */
     withoutReordering?: boolean;
+    /**
+     * Whether the handle alone moves a block, without the buttons that move it up and down.
+     */
+    withoutReorderingButtons?: boolean;
 };
 /**
  * The name of one of Halogen's built-in actions, which the renderer shows in the panel's own words.
@@ -9132,10 +9132,6 @@ export type TagsInput = FieldBase & {
      */
     reorderable?: boolean;
     /**
-     * Whether each chip of a reorderable list also has buttons that move it back and forth.
-     */
-    reorderableWithButtons?: boolean;
-    /**
      * How long, in milliseconds, the user's typing pauses before a search goes to the server.
      */
     searchDebounce?: number;
@@ -9171,6 +9167,10 @@ export type TagsInput = FieldBase & {
      * stay.
      */
     withoutNewTags?: boolean;
+    /**
+     * Whether the handle alone moves a chip, without the buttons that move it back and forth.
+     */
+    withoutReorderingButtons?: boolean;
 };
 /**
  * An editor of pairs of text, one row per key. The wire carries them as a JSON object of strings, or as a
@@ -9195,10 +9195,6 @@ export type KeyValue = FieldBase & {
      */
     reorderable?: boolean;
     /**
-     * Whether each row of reorderable pairs also has buttons that move it up and down.
-     */
-    reorderableWithButtons?: boolean;
-    /**
      * The heading of the values' column. The renderer's default is the catalog's.
      */
     valueLabel?: string;
@@ -9222,6 +9218,10 @@ export type KeyValue = FieldBase & {
      * Locks row values.
      */
     withoutEditingValues?: boolean;
+    /**
+     * Whether the handle alone moves a row, without the buttons that move it up and down.
+     */
+    withoutReorderingButtons?: boolean;
 };
 /**
  * A color input. The wire carries the color as CSS text in the picker's `format`: hex by default,
@@ -9812,10 +9812,6 @@ export type FileUpload = FieldBase & {
      */
     reorderable?: boolean;
     /**
-     * Whether each file of a reorderable list also has buttons that move it up and down.
-     */
-    reorderableWithButtons?: boolean;
-    /**
      * Whether the user can't remove a file once it is chosen, only replace one or add others.
      */
     withoutDeleting?: boolean;
@@ -9827,6 +9823,10 @@ export type FileUpload = FieldBase & {
      * Whether the field shows its files by name alone, without an image's preview.
      */
     withoutPreviews?: boolean;
+    /**
+     * Whether the handle alone moves a file, without the buttons that move it up and down.
+     */
+    withoutReorderingButtons?: boolean;
 };
 /**
  * An entry that shows its value as an icon, as an `IconColumn` does: a check
@@ -10205,10 +10205,6 @@ export type Repeater = FieldBase & {
      */
     minItems?: number;
     /**
-     * Whether each item also has buttons that move it up and down.
-     */
-    reorderableWithButtons?: boolean;
-    /**
      * Whether deleting an item asks the user to confirm first.
      */
     requiresDeleteConfirmation?: boolean;
@@ -10233,6 +10229,10 @@ export type Repeater = FieldBase & {
      * Keeps the list in its original order.
      */
     withoutReordering?: boolean;
+    /**
+     * Whether the handle alone moves an item, without the buttons that move it up and down.
+     */
+    withoutReorderingButtons?: boolean;
 };
 /**
  * A range of dates, or of dates and times, that one calendar picks from its start to its end: one

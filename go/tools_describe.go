@@ -2,6 +2,7 @@ package halogen
 
 import (
 	"encoding/json/jsontext"
+	"encoding/json/v2"
 	"slices"
 
 	"go.laravel.com/web"
@@ -46,6 +47,7 @@ type describedLens struct {
 
 // listDescription is what a list offers a client's query.
 type listDescription struct {
+	Columns []namedLabel      `json:"columns"`
 	Filters map[string]any    `json:"filters"`
 	Sorts   []string          `json:"sorts"`
 	Groups  []namedLabel      `json:"groups"`
@@ -268,6 +270,15 @@ func (e exposed) describedList(r *web.Request) (listDescription, error) {
 		return listDescription{}, err
 	}
 	described := listDescription{Sorts: seen.list.Sortable, Search: searchOf(seen.list)}
+	// A screen names a column by them: a program can't tell from the fields whether a list shows an author as `user_id` or
+	// as `user__name`.
+	for _, column := range shown.Table.Columns {
+		var label string
+		if err := json.Unmarshal(column.Props["label"], &label); err != nil {
+			return listDescription{}, err
+		}
+		described.Columns = append(described.Columns, namedLabel{columnName(column), label})
+	}
 	for _, group := range shown.Table.Groups {
 		described.Groups = append(described.Groups, namedLabel{group.Name, group.Label})
 	}

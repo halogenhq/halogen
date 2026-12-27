@@ -129,7 +129,7 @@ export function useListTable(list: Pick<ListProps, 'records' | 'query' | 'groups
     const columnVisibility = $derived({
         ...options.layout.columnVisibility,
         ...(options.reordering && { [SELECT]: false, [EXPAND]: false }),
-        ...((options.reordering || !options.showsActions) && { [ACTIONS]: false }),
+        ...(!options.reordering && !options.showsActions && { [ACTIONS]: false }),
     });
     const state = $derived({
         sorting,

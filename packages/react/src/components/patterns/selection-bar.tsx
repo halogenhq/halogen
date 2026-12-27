@@ -1,4 +1,6 @@
+import { announce } from '@ui-sdk/core';
 import { XIcon } from 'lucide-react';
+import { useEffect, useEffectEvent } from 'react';
 import { Toolbar, type ToolbarItem } from '@/components/patterns/toolbar';
 import { Button } from '@/components/patterns/button';
 import { cn } from '@/lib/cn';
@@ -21,6 +23,9 @@ export function SelectionBar({
     className?: string;
 }) {
     const t = useTranslator();
+    // A status that comes with its text says nothing. Its later changes speak for themselves.
+    const introduce = useEffectEvent(() => announce(count));
+    useEffect(() => introduce(), []);
     return (
         <div role="region" aria-label={label} className={cn('flex min-w-0 items-center gap-2 text-sm', className)}>
             <span role="status" className="min-w-0 truncate font-medium tabular-nums">

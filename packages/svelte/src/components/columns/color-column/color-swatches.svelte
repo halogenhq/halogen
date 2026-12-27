@@ -23,7 +23,7 @@
                 class="size-4 shrink-0 self-center rounded-sm border"
                 style:background-color={color}
             ></span>
-            <span class="font-mono text-xs">{color}</span>
+            <bdi class="font-mono text-xs">{color}</bdi>
         </span>
     {/each}
 </span>

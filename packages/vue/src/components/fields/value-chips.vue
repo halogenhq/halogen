@@ -27,9 +27,8 @@ const emit = defineEmits<{ reorder: [keys: string[]] }>();
 defineSlots<{ default?: (scope: { value: string }) => unknown }>();
 const instructions = useId();
 
-const chip = (key: string, chosen: string[]) => ({
+const chip = (key: string) => ({
     value: key,
-    chosen,
     name: nameOf(key),
     removeLabel: removeLabel?.(nameOf(key)),
     class: className,
@@ -49,16 +48,15 @@ const chip = (key: string, chosen: string[]) => ({
             <ValueChip
                 v-for="key in order"
                 :key="key"
-                v-bind="chip(key, value as string[])"
+                v-bind="chip(key)"
                 :buttons="buttons"
                 :instructions="instructions"
-                @reorder="(keys) => emit('reorder', keys)"
             >
                 <slot :value="key">{{ nameOf(key) }}</slot>
             </ValueChip>
         </SortableList>
         <template v-else>
-            <ValueChip v-for="key in value as string[]" :key="key" v-bind="chip(key, value as string[])">
+            <ValueChip v-for="key in value as string[]" :key="key" v-bind="chip(key)">
                 <slot :value="key">{{ nameOf(key) }}</slot>
             </ValueChip>
         </template>

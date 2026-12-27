@@ -60,7 +60,7 @@ const iconClass = computed(() =>
                     }}<span
                         v-if="!stored.readAt"
                         aria-hidden="true"
-                        class="ms-2 inline-block size-2 rounded-full bg-primary align-middle"
+                        class="ms-2 inline-block size-2 rounded-full bg-primary align-middle forced-colors:bg-[CanvasText]"
                     />
                 </p>
                 <Tip v-if="date" :text="date.full">

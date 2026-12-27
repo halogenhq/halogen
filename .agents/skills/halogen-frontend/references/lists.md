@@ -20,7 +20,7 @@ In `packages/react/src/components/table/`, which Vue and Svelte [follow name by 
 | `list-toolbar.tsx`, `list-search.tsx`, `list-layout-switch.tsx`, `display-popover.tsx`, `list-frame.tsx` | The searches and the bar, the switch between rows, a board and a calendar, the Display panel, what stands around the list |
 | `saved-views-menu.tsx` | The view that the list is in, at the end of the tabs or the toolbar, and under Display on a phone |
 | `data-table-bulk-bar.tsx` | The selection's bar, with the bulk actions, which loads with the first selection |
-| `reorder-controls.tsx`, `data-table-reorder.tsx` | Reorder's button and column head, and the rows that move, which load once the user reorders |
+| `reorder-controls.tsx`, `data-table-reorder.tsx`, `fields/moves-menu.tsx` | Reorder's button and column head, the rows that move, which load once the user reorders, and a row's menu of moves, which a pair of a narrow form has too |
 
 What these decide of their data is in core's `./table`:
 
@@ -139,7 +139,7 @@ A table mounts one of each, however many rows it has. The rows hold the triggers
 - **A board and a calendar** are layouts that the user picks in the toolbar, or under **Display** in a narrow list, as `layout=board` or `layout=calendar` in the address. The server bounds what each reads. A move from the keyboard is announced and saved once it's dropped.
 - **A board's keys** are core's (`./board`). Each column is a grid of one column, whose cards are its rows, since a card holds links and a menu. The whole board is one tab stop: `CARD_KEYS` move between the cards, and only the focused card's controls take Tab. `aria-label` and `aria-describedby` give a card its title and facts. A page that shows rows or cards says so with `useNavigation('rows')` or `useNavigation('cards')`, which the shortcut sheet reads.
 - **A board's card** (`data-table-board-card.tsx`) labels a fact only where its value says too little alone, and draws a plain date as its day. The host's own format wins. Its actions are in one menu that the cards share (`data-table-board-menu.tsx`), a sheet on a phone. **Move to** there writes through the same transfer as a drop. A move whose card the list then leaves out says so in the toast of its save (`leavesList`), and the focus goes to the card that takes its place. A filter of the board's own column hides the columns that it leaves out (`filteredLanes`).
-- **Reordering** moves the rows by their handles with `./sortable`, in the table's own order. Its code loads as the pointer or the focus reaches **Reorder**, and the rows stay as they are until it has.
+- **Reordering** moves the rows by their handles with `./sortable`, in the table's own order. While they move, each row's menu has **Move up** and **Move down** in place of its actions, and a tree's **Move under** and **Move out of**, from the `move` slot of core's primitives, which sends what a drop sends. Its code loads as the pointer or the focus reaches **Reorder**, and the rows stay as they are until it has.
 
 ## Selection, groups, pages
 

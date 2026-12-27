@@ -59,7 +59,7 @@ type Options = {
     layout: TableLayout;
     setLayout: Dispatch<SetStateAction<TableLayout>>;
     columnPinning: { start: string[]; end: string[] };
-    // The rows set their selection, expansion and actions aside while they move.
+    // The rows set their selection and expansion aside while they move, and their actions for the menu that moves them.
     reordering: boolean;
     // The rows of a tree that no closed branch holds.
     open: ReadonlySet<string> | undefined;
@@ -148,7 +148,7 @@ export function useListTable({
         () => ({
             ...layout.columnVisibility,
             ...(reordering && { [SELECT]: false, [EXPAND]: false }),
-            ...((reordering || !showsActions) && { [ACTIONS]: false }),
+            ...(!reordering && !showsActions && { [ACTIONS]: false }),
         }),
         [layout.columnVisibility, reordering, showsActions],
     );

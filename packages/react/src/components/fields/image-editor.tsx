@@ -102,7 +102,9 @@ export function ImageEditor({ file, component, onDone }: Props) {
                                 <ImageCropperViewport
                                     className={cn(
                                         'mx-auto max-h-[55dvh] w-full touch-none overflow-hidden rounded-md bg-muted',
-                                        frame ? 'aspect-square max-w-sm' : 'aspect-(--image-cropper-aspect-ratio)',
+                                        frame
+                                            ? 'aspect-square max-w-sm'
+                                            : 'aspect-(--image-cropper-aspect-ratio) p-3 pointer-coarse:p-4',
                                     )}
                                 >
                                     <ImageCropperImage alt="" className="select-none" />

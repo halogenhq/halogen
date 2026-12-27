@@ -1,4 +1,4 @@
-import { readLayout, userStorageKey, writeJson, type Resource } from '@halogenhq/core';
+import { readLayout, userStorageKey, writeLayout, type Resource } from '@halogenhq/core';
 import { tableColumns } from '@halogenhq/core/table';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useAuth, usePanel } from '@/lib/panel-context';
@@ -22,7 +22,10 @@ export function useTableLayout({ resource, base, namespace, narrow, expands }: O
     const [layout, setLayout] = useState(() =>
         readLayout(layoutKey, resource.table.columns, resource.table.density ?? undefined),
     );
-    useEffect(() => writeJson(layoutKey, layout), [layoutKey, layout]);
+    useEffect(
+        () => writeLayout(layoutKey, resource.table.columns, layout),
+        [layoutKey, resource.table.columns, layout],
+    );
 
     const schemaColumns = useMemo(
         () => new Map(resource.table.columns.map((column) => [column.name, column])),

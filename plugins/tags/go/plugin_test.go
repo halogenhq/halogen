@@ -74,6 +74,15 @@ func everyone() auth.Ability[user] {
 	return func(context.Context, *user) error { return nil }
 }
 
+func createTopics() auth.Ability[user] {
+	return func(_ context.Context, u *user) error {
+		if u.ID == ada.ID {
+			return nil
+		}
+		return auth.Deny("Ada names the topics")
+	}
+}
+
 func topics() *tags.Tags[meetup] {
 	return tags.OfType[meetup]("topic")
 }
@@ -110,7 +119,11 @@ func meetupsResource() *halogen.Resource[meetup, user] {
 			Delete:  func(*meetup) auth.Ability[user] { return everyone() },
 		}).
 		Form(func(m *meetup) *form.Form {
-			return form.New(form.NewTextInput(&m.Title).Required(), topics().Input(&m.Topics), languages().Input(&m.Languages))
+			return form.New(
+				form.NewTextInput(&m.Title).Required(),
+				topics().Input(&m.Topics).NewTagsFor(createTopics),
+				languages().Input(&m.Languages).NewTagsFor(createTopics),
+			)
 		}).
 		Table(func(m *meetup) *table.Table {
 			return table.New(table.NewTextColumn(&m.Title), topics().Column("topic_names")).
@@ -242,7 +255,7 @@ func TestTheFieldFindsItsTypesTagsAndTheListAndViewPageShowTheirNames(t *testing
 	}
 	held := newMeetup(t, ctx, "Rust Hanoi", rust)
 
-	option := []map[string]any{{"value": key(rust.ID), "label": "Rust"}}
+	option := []map[string]any{{"value": "Rust", "label": "Rust"}}
 	client.ActingAs(&bao).GetJSON("/admin/meetups/fields/topics/options?search=Rus").AssertOK().AssertJSON(option)
 	client.ActingAs(&bao).GetJSON("/admin/meetups/fields/topics/options?values[]=Rust&values[]=Rusty+admin").AssertOK().AssertJSON(option)
 	client.ActingAs(&bao).Get("/admin/meetups/"+key(held.ID)).AssertOK().AssertProp("record.topic_names", []any{"Rust"})
@@ -370,7 +383,7 @@ func TestEachPublicationKeepsItsOwnTopicsAndSharesTheLanguages(t *testing.T) {
 	client.ActingAs(&ada).GetJSON("/admin/anvil/meetups/fields/topics/options?search=Rust").AssertOK().
 		AssertJSON([]map[string]any{})
 	client.ActingAs(&ada).GetJSON("/admin/anvil/meetups/fields/languages/options?search=Viet").AssertOK().
-		AssertJSON([]map[string]any{{"value": key(vietnamese[0].ID), "label": "Vietnamese"}})
+		AssertJSON([]map[string]any{{"value": "Vietnamese", "label": "Vietnamese"}})
 }
 
 func TestADeletedMeetupLeavesNoAssignmentBehind(t *testing.T) {

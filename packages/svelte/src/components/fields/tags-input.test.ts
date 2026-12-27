@@ -53,6 +53,7 @@ describe('TagsInputField', () => {
         await fireEvent.input(input, 'axum');
         await leave(input, save);
         expect(onChange).toHaveBeenLastCalledWith(['rust', 'axum']);
+        expect(await screen.findByText('axum added')).toBeTruthy();
         expect(input).toHaveProperty('value', '');
         await act(() => input.focus());
         await fireEvent.input(input, 'tokio');

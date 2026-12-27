@@ -62,7 +62,7 @@ func nameOptions(names []string) []schema.SelectOption {
 func (TagNames) Save(ctx context.Context, product *models.Product, names []string, _ *form.Save) (*form.Change, error) {
 	tags := make([]int64, len(names))
 	for i, name := range names {
-		tag, err := model.Query[models.Tag]().WhereEq("slug", str.Slug(name)).First(ctx)
+		tag, err := model.Query[models.Tag]().WhereEq("name", name).OrWhere("slug", "=", str.Slug(name)).First(ctx)
 		if db.IsNotFound(err) {
 			tag = models.Tag{Name: name, Slug: str.Slug(name)}
 			err = model.Create(ctx, &tag)

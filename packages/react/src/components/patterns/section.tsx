@@ -73,11 +73,13 @@ export function Section({
     const inCard = use(InCard);
     const onPage = aside && !inCard && variant !== 'flat';
     const beside = inCard === 'beside';
+    // A section that folds keeps its title in the card, which has nothing else to show while it is closed.
+    const besideHeader = beside && (collapsible ? '@3xl:col-start-2' : 'px-0');
     const [opened, setOpened] = useState(defaultOpen);
     const expanded = !collapsible || (open ?? opened);
     const Heading = headingLevel === 3 ? 'h3' : 'h2';
     const header = (title || description || actions || collapsible) && (
-        <CardHeader className={cn('gap-y-0', onPage && 'px-0 @3xl:pt-4', beside && 'px-0')}>
+        <CardHeader className={cn('gap-y-0', onPage && 'px-0 @3xl:pt-4', besideHeader)}>
             <div
                 className={cn(
                     'flex min-w-0 flex-wrap justify-between gap-x-4 gap-y-2',
