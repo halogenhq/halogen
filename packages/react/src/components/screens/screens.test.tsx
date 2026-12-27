@@ -187,6 +187,27 @@ describe('a screen', () => {
         ]);
     });
 
+    it('names the record of a part under its heading, or in place of one', async () => {
+        const { resource } = table({});
+        const record = { id: 58, $title: 'Rust in production', title: 'Rust' };
+        const infolist = { columns: {}, components: [] };
+        answers['/admin/screens/s1/6'] = () =>
+            ({
+                type: 'record',
+                record: { resource: { ...resource, infolist }, record, entryUrls: {} },
+            }) as unknown as ScreenPartData;
+        const shown = { type: 'record' as const, dataUrl: '/admin/screens/s1/6' };
+        const parts = [shown, { ...shown, heading: 'In review' }];
+        render(<ScreenView view={{ ...view, parts }} place="page" />);
+        const [named, headed] = [
+            await screen.findByRole('region', { name: 'Rust in production' }),
+            screen.getByRole('region', { name: 'In review' }),
+        ];
+        expect(within(named).getByRole('heading', { level: 2, name: 'Rust in production' })).toBeTruthy();
+        expect(within(headed).getByRole('heading', { level: 2, name: 'In review' })).toBeTruthy();
+        expect(await within(headed).findByText('Rust in production')).toBeTruthy();
+    });
+
     it('pages a table in place, by its own URL, and opens the list with its query', async () => {
         const visit = vi.spyOn(router, 'get').mockImplementation(() => {});
         render(<ScreenView view={{ ...view, parts: [view.parts[2]] }} place="page" />);
@@ -449,7 +470,7 @@ describe('a card in an AI client', () => {
         expect(await screen.findByText('Rust in production')).toBeTruthy();
         expect(
             screen.getByRole('heading', { name: 'To review' }).closest('[data-slot="card-header"]')!.textContent,
-        ).toBe('To review3');
+        ).toBe('To review1 to 2 of 3');
         expect(screen.getByText(/^As of Dec 17, 2026/)).toBeTruthy();
         expect(screen.queryAllByRole('button')).toEqual([]);
         expect(screen.getByRole('link', { name: 'Open in the panel' }).getAttribute('href')).toBe(answer.screen.url);

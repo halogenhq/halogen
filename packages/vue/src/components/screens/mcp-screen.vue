@@ -1,15 +1,17 @@
 <script lang="ts">
-// How many records the screen's one table counts.
-function totalOf(data: McpScreen['data']): number | undefined {
+// Which records of its list the screen's one table shows, as the list's own pager says it.
+function rangeOf(data: McpScreen['data'], t: Translator): string | undefined {
     const [part, ...others] = Object.values(data);
     if (part?.type !== 'table' || others.length > 0) return undefined;
-    return 'total' in part.table.records ? part.table.records.total : undefined;
+    const { records, resource } = part.table;
+    return paginationSummary(records, resource, t, cappedTotal(records, resource.table.countLimit));
 }
 </script>
 
 <script setup lang="ts">
-import type { McpScreen } from '@halogenhq/core';
+import type { McpScreen, Translator } from '@halogenhq/core';
 import { formatDate } from '@halogenhq/core/formatted-date';
+import { cappedTotal, paginationSummary } from '@halogenhq/core/table';
 import { computed } from 'vue';
 import { Button } from '@/components/patterns/button';
 import ScreenView from '@/components/screens/screen-view.vue';
@@ -32,7 +34,7 @@ const { answer, isStale } = defineProps<{ answer: McpScreen; isStale: boolean }>
 const t = useTranslator();
 const locale = useFormattingLocale();
 const timeZone = useTimeZone();
-const total = computed(() => (isStale ? undefined : totalOf(answer.data)));
+const range = computed(() => (isStale ? undefined : rangeOf(answer.data, t)));
 // The client keeps an old card in its chat, which says when it was true.
 const readAt = computed(() =>
     formatDate(answer.readAt, { format: 'dateTime', locale: locale.value, timeZone: timeZone.value }),
@@ -46,9 +48,7 @@ const readAt = computed(() =>
                 <CardTitle>
                     <h4>{{ answer.screen.title }}</h4>
                 </CardTitle>
-                <CardAction v-if="total !== undefined" class="text-sm text-muted-foreground tabular-nums">{{
-                    total
-                }}</CardAction>
+                <CardAction v-if="range" class="text-sm text-muted-foreground tabular-nums">{{ range }}</CardAction>
                 <CardDescription v-if="answer.screen.description">{{ answer.screen.description }}</CardDescription>
             </CardHeader>
             <CardContent v-if="!isStale" class="min-w-0 px-0">

@@ -1,4 +1,11 @@
-import { trim, type ScreenPartData, type ScreenPartView, type ScreenView as View, type Widget } from '@halogenhq/core';
+import {
+    recordTitle,
+    trim,
+    type ScreenPartData,
+    type ScreenPartView,
+    type ScreenView as View,
+    type Widget,
+} from '@halogenhq/core';
 import { renderAnswer } from '@halogenhq/core/markdown';
 import { screenPartData } from '@halogenhq/core/screens';
 import type { ListParams } from '@halogenhq/core/table';
@@ -176,10 +183,14 @@ function DataPart({ part, index, place }: PartProps) {
             </section>
         );
     }
+    // A record's title stands where the program gives the part no heading, and under the one that it gives.
+    const title = data?.type === 'record' ? recordTitle(data.record.resource, data.record.record) : undefined;
+    const heading = part.heading || title;
     return (
-        <section aria-label={part.heading} className="h-full">
+        <section aria-label={heading} className="h-full">
             <WidgetFrame
-                heading={part.heading}
+                heading={heading}
+                description={title !== heading ? title : undefined}
                 headingAs={Heading}
                 tools={
                     data?.type === 'chart' && (

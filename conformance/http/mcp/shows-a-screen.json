@@ -237,6 +237,8 @@
                                             "recordActions": {},
                                             "records": {
                                                 "total": "$any",
+                                                "from": 1,
+                                                "to": 2,
                                                 "data": [
                                                     {
                                                         "id": "$any",
@@ -287,6 +289,7 @@
                                                 "stage": "$any",
                                                 "fee": "$absent",
                                                 "cover": "$absent",
+                                                "$title": "$any",
                                                 "$etc": true
                                             },
                                             "$etc": true
@@ -581,6 +584,8 @@
                                             "recordActions": {},
                                             "records": {
                                                 "total": 7,
+                                                "from": 1,
+                                                "to": 2,
                                                 "data": [
                                                     {
                                                         "id": "$any",

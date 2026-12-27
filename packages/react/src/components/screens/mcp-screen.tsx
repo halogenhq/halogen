@@ -1,5 +1,6 @@
-import type { McpScreen } from '@halogenhq/core';
+import type { McpScreen, Translator } from '@halogenhq/core';
 import { formatDate } from '@halogenhq/core/formatted-date';
+import { cappedTotal, paginationSummary } from '@halogenhq/core/table';
 import { ScreenView } from '@/components/screens/screen-view';
 import { Button } from '@/components/patterns/button';
 import {
@@ -28,7 +29,7 @@ export function McpScreenCard(props: Props) {
 
 function Screen({ answer: { screen, data, readAt, panel }, isStale }: Props) {
     const t = useTranslator();
-    const total = isStale ? undefined : totalOf(data);
+    const range = isStale ? undefined : rangeOf(data, t);
     return (
         <main aria-label={screen.title}>
             <Card size="sm" className="gap-0 rounded-none py-0 ring-0">
@@ -36,9 +37,7 @@ function Screen({ answer: { screen, data, readAt, panel }, isStale }: Props) {
                     <CardTitle>
                         <h4>{screen.title}</h4>
                     </CardTitle>
-                    {total !== undefined && (
-                        <CardAction className="text-sm text-muted-foreground tabular-nums">{total}</CardAction>
-                    )}
+                    {range && <CardAction className="text-sm text-muted-foreground tabular-nums">{range}</CardAction>}
                     {screen.description && <CardDescription>{screen.description}</CardDescription>}
                 </CardHeader>
                 {!isStale && (
@@ -69,9 +68,10 @@ function ReadAt({ at }: { at: string }) {
     );
 }
 
-// How many records the screen's one table counts.
-function totalOf(data: McpScreen['data']): number | undefined {
+// Which records of its list the screen's one table shows, as the list's own pager says it.
+function rangeOf(data: McpScreen['data'], t: Translator): string | undefined {
     const [part, ...others] = Object.values(data);
     if (part?.type !== 'table' || others.length > 0) return undefined;
-    return 'total' in part.table.records ? part.table.records.total : undefined;
+    const { records, resource } = part.table;
+    return paginationSummary(records, resource, t, cappedTotal(records, resource.table.countLimit));
 }
