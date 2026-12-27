@@ -1,3 +1,3 @@
 kind: Added
-body: '**Discussions:** Users ask the assistant in a record''s discussion in PHP, by mentioning it or with the button in the composer. It reads the discussion and the fields that the resource names with `discussionFields`, and everyone who can open the record sees its answer.'
+body: '**Discussions:** Users ask the assistant in a record''s discussion, by mentioning it or with the button in the composer. It reads the discussion and the fields that you name with `discussionFields` in PHP, `DiscussionFields` in Go and `discussion_fields` in Rust, and everyone who can open the record sees its answer. Rust and Go panels with discussions need [three columns](https://halogenhq.dev/rust/docs/0.x/prologue/upgrade/0-9#adding-the-answers-to-the-discussions).'
 time: 2026-12-27T20:20:00.000000+07:00

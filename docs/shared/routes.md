@@ -182,9 +182,12 @@ A record or a page may have a discussion:
 | Request | Does |
 |---|---|
 | `GET discussion` | Reads the messages. |
-| `POST discussion` | Adds a message, with `body`, `mentions` and, for a reply, `parentId`. |
+| `POST discussion` | Adds a message, with `body`, `mentions` and, for a reply, `parentId`. With `asksAssistant`, the assistant answers it. |
 | `GET discussion/mentions` | Finds people to mention. |
-| `PATCH discussion/{message}`, `DELETE discussion/{message}` | Changes or deletes a message. |
+| `PATCH discussion/{message}`, `DELETE discussion/{message}` | Changes or deletes a message. Deleting an answer that runs stops it. |
+| `POST discussion/{message}/answer` | Asks the assistant again, where its answer failed. |
+
+The `answer` of a message says that the assistant wrote it: its `status` and, once it is done, what it `read`. Only one answer runs at a time in a discussion. Until it ends, another question gets a `409`.
 
 A field that several people edit at once uses `{key}/fields/{field}/collaboration`. [Broadcasts](broadcasts.md#collaboration) explains it.
 

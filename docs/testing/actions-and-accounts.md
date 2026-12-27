@@ -257,6 +257,8 @@ Next, check who hears about the comment:
 
 To check that a user received nothing, use `assert_not_notified` and `assert_discussion_not_mailed`. To deliver a notification that the fake caught, call `deliver_discussion_notification`.
 
+To ask the assistant in the discussion, add `asks_assistant` to the message, and [script its answer](plugins-and-apis.md#assistant). To try again where an answer failed, use `ask_again` with the answer's ID. If you fake the queue, check it with `assert_assistant_asked`, which takes the key of the record and the user, or with `assert_assistant_not_asked`.
+
 Several people may also write in one field. Test its shared draft like this:
 
 - Start the draft with `start_draft`, and read it with `collaboration_draft`.
@@ -283,6 +285,8 @@ Next, check who hears about the comment:
 
 To check that a user received nothing, use `AssertDiscussionNotNotified` and `AssertDiscussionNotMailed`. To deliver a notification that the fake caught, call `DeliverDiscussionNotification`.
 
+To ask the assistant in the discussion, add `AsksAssistant` to the message, and [script its answer](plugins-and-apis.md#assistant). To try again where an answer failed, use `AskAgain` with the answer's ID. If you fake the queue, check it with `AssertAssistantAsked` or `AssertAssistantNotAsked`.
+
 Several people may also write in one field. Test its shared draft like this:
 
 - Start the draft with `StartDraft`, and read it with `CollaborationDraft` and `ReadDraft`.
@@ -298,11 +302,15 @@ Call these methods on a resource, as in `$this->panel()->resource(OrderResource:
 - Read the shared draft of a field with `draft`.
 - Send an edit of that draft with `syncDraft`, which takes the bytes of a [Yjs](https://yjs.dev) update. To start the draft, add `isInitial: true`.
 
+- Ask the assistant with `postMessage` and `asksAssistant: true`, and [script its answer](plugins-and-apis.md#assistant). To try again where an answer failed, use `askAgain` with the answer's ID.
+
 Each returns the response, so check it with `assertCreated`, `assertForbidden` or `assertJsonPath`. If some of the people you named can't be told, the answer lists them in `unnotified`.
 
 For the discussion of a page, send the request to the page's address, followed by `/discussion`.
 
 To check who hears about a comment, call `Bus::fake()` first. Then use `assertDiscussionDelivered` with the user and the `DiscussionReason`, or `assertDiscussionNotDelivered` with the user. Without the fake, the notification is already behind the bell when the request ends. To catch the `DiscussionEmail`, use `Mail::fake()`.
+
+`Bus::fake()` also holds back the assistant's answer. Check it with `assertAssistantAsked`, which takes the record and the user, or with `assertAssistantNotAsked`.
 :::
 
 ## Testing accounts [#accounts]
@@ -527,6 +535,7 @@ If a store [has to pay](../users/tenant-domains-and-billing.md) first, the panel
 | Write a comment | `MessageInput`, `reply_to`, `mention`, `mention_key` | `NewMessageInput`, `ReplyTo`, `Mention`, `MentionKey` | `mentions`, `replyTo` | Build a comment. |
 | Send and read comments | `post_message`, `discussion`, `post_page_message`, `page_discussion`, `mention_candidates` | `PostMessage`, `Discussion`, `PostPageMessage`, `PageDiscussion`, `MentionCandidates`, `ReadDiscussionPosted`, `ReadDiscussionThread`, `ReadMentionCandidates` | `postMessage`, `discussion` | Use the discussion of a record or a page. |
 | Who hears of a comment | `assert_discussion_notified`, `assert_discussion_notified_where`, `assert_not_notified`, `assert_discussion_mailed`, `assert_discussion_not_mailed`, `assert_discussion_broadcast`, `deliver_discussion_notification` | `AssertDiscussionNotified`, `AssertDiscussionNotifiedWhere`, `AssertDiscussionNotNotified`, `AssertDiscussionMailed`, `AssertDiscussionNotMailed`, `AssertDiscussionBroadcast`, `DeliverDiscussionNotification` | `assertDiscussionDelivered`, `assertDiscussionNotDelivered` | Check who is told, and how. |
+| Ask the assistant in a discussion | `asks_assistant`, `ask_again`, `assert_assistant_asked`, `assert_assistant_not_asked` | `AsksAssistant`, `AskAgain`, `AssertAssistantAsked`, `AssertAssistantNotAsked` | `asksAssistant`, `askAgain`, `assertAssistantAsked`, `assertAssistantNotAsked` | Ask, try again, and check what was queued. |
 | Shared editing | `start_draft`, `collaboration_draft`, `sync_draft`, `assert_draft_synced`, `assert_draft_not_synced`, `assert_attachments_settled` | `StartDraft`, `CollaborationDraft`, `ReadDraft`, `SyncDraft`, `AssertDraftSynced`, `AssertDraftNotSynced`, `AssertAttachmentsSettled` | `draft`, `syncDraft` | Test a draft that several people write. |
 | Second step | `acting_as_past_challenge`, `app_authentication_code`, `email_authentication_code`, `FakeMultiFactorAuthenticationProvider` | `WithMultiFactorChallengePassed`, `AppAuthenticationCode`, `EmailAuthenticationCode`, `NewFakeMultiFactorAuthenticationProvider` | `withSecondFactorPassed`, `appAuthenticationCode`, `FakeMultiFactorAuthenticationProvider` | Skip or answer the second step. |
 | Fake second step | `code`, `enable`, `assert_prepared_for`, `assert_verified_for`, `assert_nothing_prepared` | `Code`, `Enable`, `AssertPreparedFor`, `AssertVerifiedFor`, `AssertNothingPrepared` | `code`, `enable`, `assertPreparedFor`, `assertVerifiedFor`, `assertNothingPrepared` | Set up the fake, and check what it was asked. |
