@@ -7,7 +7,7 @@ use halogen::action::{Actions, Attribute, ReplicateAction};
 use halogen::custom::CustomField;
 use halogen::form::{Change, Form, Read, RelatedOption, RelatedValue, Save, TagsInput, TextInput};
 use halogen::table::{Table, TextColumn};
-use halogen::testing::assert_panel_boots;
+use halogen::testing::{AssertsHalogenPages, assert_panel_boots};
 use halogen::{AssetModule, CustomElements, Panel, any_user};
 use laravel::model::model;
 use laravel::testing::prelude::*;

@@ -74,15 +74,6 @@ func everyone() auth.Ability[user] {
 	return func(context.Context, *user) error { return nil }
 }
 
-func createTopics() auth.Ability[user] {
-	return func(_ context.Context, u *user) error {
-		if u.ID == ada.ID {
-			return nil
-		}
-		return auth.Deny("Ada names the topics")
-	}
-}
-
 func topics() *tags.Tags[meetup] {
 	return tags.OfType[meetup]("topic")
 }
