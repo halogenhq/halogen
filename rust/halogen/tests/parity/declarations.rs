@@ -231,6 +231,12 @@ impl Serialize for Talk {
 }
 
 // A bar reads its maximum from the record's attributes.
+impl Clone for Post {
+    fn clone(&self) -> Self {
+        Self
+    }
+}
+
 impl Serialize for Post {
     fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
         serializer.serialize_unit()

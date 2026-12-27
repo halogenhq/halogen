@@ -410,7 +410,11 @@ mod tests {
 
     #[test]
     fn a_related_value_shows_its_images_by_their_names() {
-        let photos = ImageEntry::related::<Photos>("photos").size(40).square().wrap().spec;
+        let photos = ImageEntry::<Post, _, _>::related::<Photos>("photos")
+            .size(40)
+            .square()
+            .wrap()
+            .spec;
         let Value::Object(attributes) = json!({ "photos": [{ "file": "hall.png", "media": 3 }] }) else {
             unreachable!()
         };

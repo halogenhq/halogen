@@ -426,7 +426,10 @@ pub(crate) mod tests {
 
     #[test]
     fn a_related_value_shows_its_images_by_their_names() {
-        let photos = ImageColumn::related("photos", Photos).square().limit(3).spec;
+        let photos = ImageColumn::<Hall, _, _>::related("photos", Photos)
+            .square()
+            .limit(3)
+            .spec;
         let shown = serde_json::to_value(photos.to_schema()).unwrap();
         assert_eq!((&shown["lazy"], &shown["limit"]), (&json!(true), &json!(3)));
         assert!(photos.is_lazy() && shown.get("alt").is_none());
