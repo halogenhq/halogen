@@ -96,7 +96,7 @@ pub(crate) fn arrange(
         .collect();
     let layout = DashboardLayout {
         hidden,
-        is_customized: stored.is_some(),
+        customized: stored.is_some(),
         url,
     };
     (shown, layout)
@@ -265,6 +265,6 @@ mod tests {
         let (shown, layout) = arrange(&declared, None, &widgets, "/admin/layout".to_owned());
         assert_eq!(shown, widgets[..1]);
         assert_eq!(layout.hidden, widgets[1..]);
-        assert!(!layout.is_customized);
+        assert!(!layout.customized);
     }
 }

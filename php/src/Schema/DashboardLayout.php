@@ -11,6 +11,6 @@ final readonly class DashboardLayout extends WireObject
     public function __construct(
         public array $hidden,
         public string $url,
-        public bool|Absent $isCustomized = Absent::Property,
+        public bool|Absent $customized = Absent::Property,
     ) {}
 }
