@@ -72,7 +72,7 @@ describe('the file viewer', () => {
     it('lists each file with its type and size, and opens only those with a viewer', async () => {
         draw(() => entry([photo, page, { name: 'gone.pdf' }]));
         expect(screen.getByText('JPEG · 482.1 kB')).toBeTruthy();
-        expect(screen.getByText('HTML · 10 byte')).toBeTruthy();
+        expect(screen.getByText('HTML · 10 bytes')).toBeTruthy();
         expect(screen.getByText('Missing')).toBeTruthy();
         expect(screen.getAllByRole('button').map((button) => button.getAttribute('aria-label'))).toEqual([
             'Open doors.jpg',

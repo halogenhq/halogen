@@ -159,7 +159,8 @@ pub mod related {
             let mut keys = Vec::with_capacity(names.len());
             for name in names {
                 let slug = name.slug();
-                let tag = match Tag::query().filter(Tag::slug.eq(&slug)).first().await? {
+                let named = Tag::name.eq(&name).or(Tag::slug.eq(&slug));
+                let tag = match Tag::query().filter(named).first().await? {
                     Some(tag) => tag,
                     None => Tag::create().slug(slug).name(name).await?,
                 };

@@ -512,8 +512,8 @@ func (s *Server) SaveClient(ctx context.Context, client Client) (*Client, error)
 	return s.store.saveClient(ctx, client)
 }
 
-// The host without its port, in lowercase, or "" for what isn't a URL.
-// HostOf returns the host of the URL address, in lowercase.
+// HostOf returns the host of the URL address without its port, in lowercase,
+// or "" for what isn't a URL.
 func HostOf(address string) string {
 	parsed, err := url.Parse(address)
 	if err != nil {
