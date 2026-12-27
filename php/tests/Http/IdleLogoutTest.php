@@ -96,7 +96,7 @@ it('says why in each of the tabs that leave with the same cookie', function () {
     foreach (['one', 'another'] as $ignored) {
         $visit('/lounge')->assertRedirect('/lounge/login');
         $page = $visit('/lounge/login')->assertOk()->inertiaPage();
-        expect($page['props']['idleTimeout'] ?? null)->toBe(900)->and($page['clearHistory'] ?? null)->toBeTrue();
+        expect(data_get($page, 'props.idleTimeout'))->toBe(900)->and($page['clearHistory'] ?? null)->toBeTrue();
     }
 });
 
