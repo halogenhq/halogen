@@ -15,6 +15,7 @@
         isOnOff,
         type FilterLabels,
     } from '@halogenhq/core/filters';
+    import { focusList } from '@halogenhq/core/table';
     import { tick } from 'svelte';
     import AddFilterMenu from '@/components/filters/add-filter-menu.svelte';
     import { Button } from '@/components/patterns/button';
@@ -125,6 +126,11 @@
         sent = value !== undefined && values[name] === undefined ? name : null;
         onChange(name, value);
     }
+
+    function reset(event: MouseEvent) {
+        focusList((event.currentTarget as HTMLElement).closest<HTMLElement>('[data-halogen-table]'));
+        onReset();
+    }
 </script>
 
 {#if chips.length}
@@ -170,7 +176,7 @@
                 {/snippet}
             </AddFilterMenu>
         {/if}
-        <Button class="h-6 px-1 pointer-coarse:h-9" variant="link" size="sm" onclick={onReset}>
+        <Button class="h-6 px-1 pointer-coarse:h-9" variant="link" size="sm" onclick={reset}>
             {t('table.filters.reset')}
         </Button>
     </FilterChips>

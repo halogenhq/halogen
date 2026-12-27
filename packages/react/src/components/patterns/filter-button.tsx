@@ -1,3 +1,4 @@
+import { focusList, focusNeighbour } from '@halogenhq/core/table';
 import { FilterIcon, XIcon } from 'lucide-react';
 import type { ComponentProps, ReactNode } from 'react';
 import { AliasedIcon } from '@/components/icon';
@@ -29,12 +30,10 @@ export function FilterButton({ count, className, ...props }: ComponentProps<type
     );
 }
 
-// The next chip's button, or the one before it, takes the focus of one that leaves with its chip.
-function focusNeighbour(remove: HTMLElement) {
-    const chip = remove.closest('li');
-    const button = (item: Element | null | undefined) =>
-        item?.querySelector<HTMLElement>('[data-filter-chip-remove]') ?? undefined;
-    (button(chip?.nextElementSibling) ?? button(chip?.previousElementSibling))?.focus();
+// The next chip, or the one before it, takes the focus of one that goes, and the list the last one's.
+function passFocus(remove: HTMLElement) {
+    if (!focusNeighbour(remove, '[data-filter-chip-remove]'))
+        focusList(remove.closest<HTMLElement>('[data-halogen-table]'));
 }
 
 export interface FilterChip {
@@ -82,7 +81,7 @@ export function FilterChips({
                             aria-label={t('table.filters.remove', { indicator: chip.label })}
                             data-filter-chip-remove=""
                             onClick={(event) => {
-                                focusNeighbour(event.currentTarget);
+                                passFocus(event.currentTarget);
                                 chip.onRemove?.();
                             }}
                         >

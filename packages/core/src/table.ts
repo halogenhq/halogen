@@ -81,7 +81,7 @@ export {
     isBlankList,
     withoutTools,
 } from './blank-list';
-export { focusList, takeBackFocus } from './list-focus';
+export { focusList, focusNeighbour, takeBackFocus } from './list-focus';
 export {
     type RecordMove,
     type RecordTree,

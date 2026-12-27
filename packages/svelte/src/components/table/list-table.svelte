@@ -461,8 +461,11 @@
     const isBlank = $derived(!embedded && isBlankList(resource.current, records, query));
     const isBare = $derived(isBareList(resource.current, records, query));
     const toolbarResource = $derived(isBare ? withoutTools(resource.current) : resource.current);
+    // Its own controls give way to the loading rows.
+    const isEmpty = $derived(!loading && records?.data.length === 0);
     $effect.pre(() => {
         void isBare;
+        void isEmpty;
         const held = document.activeElement;
         if (untrack(() => list)?.contains(held)) void tick().then(() => takeBackFocus(list, held));
     });
