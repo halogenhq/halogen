@@ -57,6 +57,7 @@ type article struct {
 	Keywords     *string                    `json:"keywords"`
 	Cover        *string                    `json:"cover"`
 	Gallery      db.JSON[[]string]          `json:"gallery"`
+	Photos       []schema.NamedImage        `json:"photos" db:"-"`
 	Sources      db.JSON[map[string]string] `json:"sources"`
 	Links        db.JSON[[][2]string]       `json:"links"`
 	Credits      db.JSON[[]credit]          `json:"credits"`
@@ -243,6 +244,9 @@ func imageEntry(t testing.TB) []conformance.Parts {
 				entries.NewImageEntry(&s.Cover).Alt("The post's cover").Size(160),
 				entries.NewImageEntry(&s.Gallery).Decorative().Circular().Stacked().Limit(2),
 			)
+		}))},
+		{Infolist: new(infolistOf(t, func(s *article) *entries.Infolist {
+			return entries.New(entries.NewRelatedImageEntry(&s.Photos).Size(40).Square().Wrap())
 		}))},
 	}
 }

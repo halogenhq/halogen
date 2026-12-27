@@ -24,8 +24,8 @@ func TestTheQueueArchivesTheProducts(t *testing.T) {
 	browser := client.ActingAs(&admin).From("/admin/products").Client
 	queue, notifications := queuetest.New(client), notificationtest.New(client)
 
-	list := halogentest.CallBulkAction(browser, "/admin/products", "archive-selected", []any{product.Slug}, nil)
-	halogentest.AssertNotified(t, list, schema.StatusInfo, "Archive is running in the background")
+	halogentest.CallBulkAction(browser, "/admin/products", "archive-selected", []any{product.Slug}, nil).
+		AssertProp("queuedRuns.0.label", "Archive")
 	halogentest.AssertActionQueued(t, queue, "products", "archive-selected")
 	halogentest.AssertBulkBatch(t, queue, 1)
 

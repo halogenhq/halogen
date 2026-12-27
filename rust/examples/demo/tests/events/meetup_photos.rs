@@ -1,6 +1,6 @@
 //! The Media library plugin, the crate `halogen-media-library`: a meetup's photos are Spatie's media of the collection
 //! `photos`, which the community team adds on the meetup, and which the editors keep on the Photos page of the Events
-//! desk, across both titles. The crate's own tests cover the field, the thumbnails and the page in depth.
+//! desk, across both titles. The crate's own tests cover the field, the images and the page in depth.
 
 use app::admin::photos::plugin;
 use app::admin::resources::MeetupResource;
@@ -84,7 +84,7 @@ async fn the_community_team_adds_a_meetups_photos_which_its_page_and_the_list_sh
         .assert_halogen();
     list.reload_only(&["lazyStates"])
         .await
-        .equals(&format!("lazyStates.{}.thumbnails.0.name", saved.id), "The crowd");
+        .equals(&format!("lazyStates.{}.photos.0.name", saved.id), "The crowd");
     Ok(())
 }
 

@@ -23,8 +23,11 @@ type ImageEntry struct {
 	image       schema.ImageEntry
 	storage     *files.Storage
 	checksFiles bool
+	named       func(state entryState) entryState
 	problems    []error
 }
+
+type entryState = func(ctx context.Context, record any, attributes schema.ResourceRecord) (any, error)
 
 // NewImageEntry returns an entry of the column of field, a pointer to a
 // field of the probe that holds a URL or a list of them:
@@ -35,6 +38,39 @@ func NewImageEntry[V any](field *V) *ImageEntry {
 	e.of(e, e.bindEntry, field)
 
 	return e
+}
+
+// NewRelatedImageEntry returns an entry of the images that a plugin's field
+// over the record's field keeps in rows of its own, such as the media of a
+// collection, which the View page loads through the form's field, for a user
+// who sees it. Each image's own name is its text alternative, and a file
+// without a picture shows as an icon:
+//
+//	entries.NewRelatedImageEntry(&m.Photos).Size(40).Square().Wrap()
+func NewRelatedImageEntry[I schema.Pictured](field *[]I) *ImageEntry {
+	e := &ImageEntry{named: namedImages[I]}
+	e.ofRelated(e, e.bindEntry, field)
+
+	return e
+}
+
+func namedImages[I schema.Pictured](state entryState) entryState {
+	return func(ctx context.Context, record any, attributes schema.ResourceRecord) (any, error) {
+		value, err := state(ctx, record, attributes)
+		if err != nil || value == nil {
+			return nil, err
+		}
+		encoded, err := json.Marshal(value)
+		if err != nil {
+			return nil, err
+		}
+		var items []I
+		if err = json.Unmarshal(encoded, &items); err != nil {
+			return nil, err
+		}
+
+		return files.NamedImages(items), nil
+	}
 }
 
 // Alt sets the text alternative of each image.
@@ -184,33 +220,38 @@ func (e *ImageEntry) bindEntry(probe *bind.Probe, place bind.EntryPlace) (schema
 	}
 	opens := e.image.Openable != nil
 	b.entry.OpensFiles, b.entry.File = opens, true
+	if e.named != nil && b.entry.State != nil {
+		b.entry.State = e.named(b.entry.State)
+	}
 	if e.storage != nil && b.entry.State != nil {
 		b.entry.State = urls(*e.storage, e.checksFiles, opens, b.entry.State)
 	}
 	image := e.image
 	image.EntryBase = b.base
 	problems := append([]error{err}, e.problems...)
-	if image.Alt == nil && image.Decorative == nil {
+	if image.Alt == nil && image.Decorative == nil && e.named == nil {
 		problems = append(problems, fmt.Errorf("the %s entry's images have no text alternative: describe them with Alt, or mark them Decorative", b.entry.Name))
 	}
 	if !place.Infolist {
 		problems = append(problems, fmt.Errorf("the %s entry shows images on the View page: put it in the resource's Infolist", b.entry.Name))
 	}
-	if e.checksFiles && e.storage == nil {
+	switch readsFiles := opens || e.checksFiles; {
+	case e.named != nil && (readsFiles || e.storage != nil):
+		problems = append(problems, fmt.Errorf("the %s entry's images come with their own URLs, which it reads from no disk: leave out Disk, Visibility, Openable and CheckFileExistence", b.entry.Name))
+	case e.checksFiles && e.storage == nil:
 		problems = append(problems, fmt.Errorf("the %s entry checks its images' files, which it reads from no disk: call Disk", b.entry.Name))
+	case opens && e.storage == nil:
+		problems = append(problems, fmt.Errorf("the %s entry opens its images' files, which it reads from no disk: call Disk", b.entry.Name))
 	}
 	if opens {
 		problems = append(problems, e.linkProblem(b.entry.Name))
-		if e.storage == nil {
-			problems = append(problems, fmt.Errorf("the %s entry opens its images' files, which it reads from no disk: call Disk", b.entry.Name))
-		}
 	}
 
 	return e.finish(probe, b, schema.BuiltinComponent{ImageEntry: &image}, joinErrors(problems))
 }
 
 // A missing file's path is left out when the entry checks its files.
-func urls(storage files.Storage, checks, opens bool, state func(context.Context, any, schema.ResourceRecord) (any, error)) func(context.Context, any, schema.ResourceRecord) (any, error) {
+func urls(storage files.Storage, checks, opens bool, state entryState) entryState {
 	missing := func(ctx context.Context, path string) (bool, error) {
 		if !checks {
 			return false, nil

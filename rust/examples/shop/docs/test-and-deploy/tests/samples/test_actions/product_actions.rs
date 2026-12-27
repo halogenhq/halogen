@@ -79,8 +79,8 @@ mod open_modal {
 mod run_queued_action {
     //#region testing/actions-and-accounts/queued-action
     use app::models::{DatabaseNotification, Product, ProductStatus, User};
+    use halogen::Notification;
     use halogen::testing::prelude::*;
-    use halogen::{Notification, Status};
     use laravel::testing::prelude::*;
     use laravel::{notification, queue};
     use test_and_deploy::product_actions::{ArchiveSelected, ProductResource, panel};
@@ -105,7 +105,8 @@ mod run_queued_action {
             .follow_redirects()
             .await
             .assert_halogen()
-            .assert_notified(Status::Info, "Archive is running in the background");
+            .equals("queuedRuns.0.label", "Archive")
+            .missing("queuedRuns.0.notification");
         queue
             .assert_action_queued::<ArchiveSelected>()
             .assert_bulk_batch(1);

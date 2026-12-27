@@ -85,7 +85,7 @@ final class BackupTest extends TestCase
         [$europe, $america] = $this->cards();
 
         $this->assertSame(['shop on vault_eu', 'Healthy', 'success'], [$europe['label'], $europe['value'], $europe['color']]);
-        $this->assertSame('The newest archive was made :newest, and the archives take :size.', $europe['description']);
+        $this->assertSame('Last backup :newest, :size in total.', $europe['description']);
         $this->assertStringStartsWith('2026-12-24T01:00:00', $europe['descriptionValues']['newest']['value']);
         $this->assertSame(34, $europe['descriptionValues']['size']['value']);
         $this->assertSame(['shop on vault_us', 'Unhealthy', 'danger'], [$america['label'], $america['value'], $america['color']]);
@@ -289,7 +289,7 @@ final class BackupTest extends TestCase
         $this->work();
 
         $this->europe->assertExists('shop/2026-12-24-08-00-00.zip');
-        $this->assertSame(['The backup is made.'], $this->told($manager));
+        $this->assertSame(['The backup finished.'], $this->told($manager));
         $this->assertSame([], $this->lastRun());
         $this->archives()->index()->assertProp('records.total', 4);
     }

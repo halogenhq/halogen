@@ -738,10 +738,13 @@ async fn the_view_page_sends_the_issue_to_the_subscribed_readers_once(app: Appli
         .tenant(&forge)
         .call_action::<IssueResource, SendIssue>(ready.id, ())
         .acting_as_past_challenge(&editor)
+        .from("/admin/forge/issues")
         .follow_redirects()
         .await
         .assert_halogen()
-        .assert_notified(Status::Info, "Send is running in the background");
+        .assert_not_notified()
+        .equals("queuedRuns.0.label", "Send")
+        .equals("queuedRuns.0.notification.title", "Sent to 2 readers");
     notifications.assert_database_notification_sent::<Notification>(&editor, |notification| {
         notification.title == "Sent to 2 readers" && notification.status == Status::Success
     });

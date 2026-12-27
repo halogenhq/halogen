@@ -119,7 +119,7 @@ func (p *panel) share(r *web.Request) (inertia.Props, error) {
 	if member {
 		p.notifications.share(r, props, p.users.Type(), logged.AuthIdentifier(), p.broadcasting.isConnected())
 		if opens {
-			p.shareQueuedRuns(r, props, logged.AuthIdentifier(), base)
+			p.shareQueuedRuns(r, props, logged, base)
 		}
 	}
 	if member && !opens {

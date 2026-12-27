@@ -286,6 +286,24 @@
             ],
             "type": "string"
         },
+        "NamedImage": {
+            "additionalProperties": false,
+            "description": "An image that an `ImageColumn` or an `ImageEntry` shows by its own name, such as one of a record's media.",
+            "properties": {
+                "name": {
+                    "description": "The image's text alternative.",
+                    "type": "string"
+                },
+                "url": {
+                    "description": "The URL that shows the image. Absent for a file that has no picture, which shows as an icon.",
+                    "type": "string"
+                }
+            },
+            "required": [
+                "name"
+            ],
+            "type": "object"
+        },
         "Outcome": {
             "description": "What a bulk action's run did with one selected record.",
             "oneOf": [

@@ -284,6 +284,27 @@ func TestAFileThatTheFieldDoesntTakeIsRefusedAtItsPlace(t *testing.T) {
 	}
 }
 
+func TestASaveTakesAtMost500ExistingFilesInOneField(t *testing.T) {
+	client := newApp(t, medialibrary.New[user]())
+	editor := browser(client, &ada)
+	harbour, pier := newMeetup(t, client, "Harbour night"), newMeetup(t, client, "Pier day")
+	boat := addPhoto(t, client, harbour, "Boat")
+	for _, refused := range []struct {
+		count       int
+		at, message string
+	}{
+		{501, "scans", "Choose at most 500 existing files."},
+		{500, "scans.0", gone},
+	} {
+		scans := slices.Repeat([]any{copyOf(boat, "Boat")}, refused.count)
+		writer(editor).PatchJSON(record(pier), map[string]any{"title": pier.Title, "scans": scans}).
+			AssertUnprocessable().AssertInvalidMessage(refused.at, refused.message)
+	}
+	if got := media(t, client, pier, "scans"); len(got) != 0 {
+		t.Errorf("the refused saves left %v", got)
+	}
+}
+
 func TestASaveMayChooseTheFileThatItTakesOut(t *testing.T) {
 	client := newApp(t, medialibrary.New[user]())
 	pier := newMeetup(t, client, "Pier day")

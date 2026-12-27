@@ -158,7 +158,7 @@ async fn run<U: PanelUser, I: PanelId>(
         let slug = resource.identity().slug();
         let queued = QueuedRun::bulk(user, (slug, action, &definition.label), keys, versions, run.input);
         let queued = resource.actions().queue_run(user, queued).await;
-        return queued_response(panel, &definition.label, request.header("referer"), queued);
+        return queued_response(panel, request.header("referer"), queued);
     }
     let actions = resource.actions();
     let sent = versions.clone();
@@ -232,29 +232,22 @@ pub(crate) mod downloads {
 
 pub(super) fn queued_response<U: PanelUser>(
     panel: &AnyPanel<U>,
-    label: &str,
     referer: Option<&str>,
     queued: laravel::Result<BatchId>,
 ) -> laravel::Result<Response> {
-    queued_result(panel, label, queued)?.respond(panel, referer)
+    queued_result(queued)?.respond(panel, referer)
 }
 
-// A run that another run of its action holds back is refused in a toast, on the page that asked for it.
-pub(super) fn queued_result<U: PanelUser>(
-    panel: &AnyPanel<U>,
-    label: &str,
-    queued: laravel::Result<BatchId>,
-) -> laravel::Result<ActionResult> {
-    let toast = match queued {
-        Ok(_) => Notification::new(panel.trans("actions.queued.started", &[("label", &label)]))
-            .body(panel.trans("actions.queued.started_body", &[]))
-            .status(Status::Info),
+// The page that follows has the run. One that another run of its action holds back is refused in a toast.
+pub(super) fn queued_result(queued: laravel::Result<BatchId>) -> laravel::Result<ActionResult> {
+    match queued {
+        Ok(_) => Ok(ActionResult::none()),
         Err(error) if error.status() == StatusCode::CONFLICT => {
-            Notification::new(laravel::errors::public_message(&error)).status(Status::Warning)
+            let refused = Notification::new(laravel::errors::public_message(&error)).status(Status::Warning);
+            Ok(ActionResult::notify(refused))
         }
-        Err(error) => return Err(error),
-    };
-    Ok(ActionResult::notify(toast))
+        Err(error) => Err(error),
+    }
 }
 
 pub(super) fn refuses_all<U: PanelUser>(

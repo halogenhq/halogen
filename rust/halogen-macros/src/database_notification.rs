@@ -73,8 +73,7 @@ pub(crate) fn expand(item: TokenStream) -> syn::Result<TokenStream> {
         #[::laravel::queue::callback]
         impl #queued_finished {
             async fn finally(self, batch: &::laravel::queue::Batch) -> ::laravel::Result<()> {
-                let notification = ::halogen::macro_support::finish_run(&self.user, &self.run, batch).await?;
-                notification.send_to_database(&self.user).await
+                ::halogen::macro_support::finish_run(&self.user, &self.run, batch).await
             }
         }
 

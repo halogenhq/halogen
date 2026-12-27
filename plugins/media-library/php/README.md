@@ -115,19 +115,21 @@ Your policy's `viewAny` decides who sees the button, and its `view` which files 
 
 In a panel with tenants, the window shows the files of every tenant, as the Media page does. The panel doesn't start until you accept this with `acrossTenants()`.
 
-## Show thumbnails
+## Show the images
 
 ```php
 public function table(Columns $meetup): Table
 {
-    return Table::make([TextColumn::make($meetup->title), self::photos()->column('photo_wall', limit: 3)]);
+    return Table::make([TextColumn::make($meetup->title), self::photos()->column('photo_wall')->square()->limit(3)]);
 }
 
 public function infolist(Columns $meetup): Infolist
 {
-    return Infolist::make([self::photos()->entry('photo_wall')]);
+    return Infolist::make([self::photos()->entry('photo_wall')->square()->wrap()]);
 }
 ```
+
+They are Halogen's image column and entry, with all of their methods. Each file's name is its text, and a file that a browser doesn't draw shows as an icon.
 
 If the field has a `visibleFor`, give the column and the entry the same one.
 
@@ -164,7 +166,7 @@ The Media page, at `/admin/media-library`, lists the files of every collection, 
 
 ## Tenants
 
-A record's files follow the record, so the field and the thumbnails are safe in a panel with tenants.
+A record's files follow the record, so the field, the column and the entry are safe in a panel with tenants.
 
 The Media page isn't split by tenant. A panel with tenants doesn't start until you accept this with `acrossTenants()`, or leave the page out with `withoutMediaPage()`. Accept it only where everyone who can open the page may see the files of every tenant.
 
@@ -200,4 +202,4 @@ Ask in [Discussions](https://github.com/halogenhq/halogen/discussions) or report
 
 ## License
 
-[MIT](../LICENSE)
+[MIT](../LICENSE). The upload field is built with [Lit](https://lit.dev) and draws [Lucide](https://lucide.dev)'s icons, whose licenses are in [`dist/licenses.md`](dist/licenses.md).

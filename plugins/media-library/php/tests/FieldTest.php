@@ -12,6 +12,7 @@ use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
+use Inertia\Testing\AssertableInertia;
 
 final class FieldTest extends TestCase
 {
@@ -190,7 +191,7 @@ final class FieldTest extends TestCase
         $this->assertSame(['Contract', 'Logo'], $this->names($meetup, 'papers'));
     }
 
-    public function test_the_list_loads_the_thumbnails_of_its_page_with_one_query(): void
+    public function test_the_list_loads_the_images_of_its_page_with_one_query(): void
     {
         foreach (['Harbour night', 'Pier day', 'Empty'] as $title) {
             $meetups[$title] = Meetup::query()->create(['title' => $title]);
@@ -203,17 +204,24 @@ final class FieldTest extends TestCase
         DB::listen(function ($query) use (&$queries): void {
             $queries += str_contains($query->sql, 'media') ? 1 : 0;
         });
-        $page = $this->panel('admin')->get('meetups');
+        $lazy = [];
+        config(['inertia.testing.ensure_pages_exist' => false]);
+        $this->actingAs(Member::named('Ada'))->get('/admin/meetups')->assertInertia(function (AssertableInertia $page) use (&$lazy, &$queries): void {
+            $queries = 0;
+            $page->reloadOnly('lazyStates', function (AssertableInertia $loaded) use (&$lazy): void {
+                $lazy = (array) $loaded->toArray()['props']['lazyStates'];
+            })->etc();
+        });
         $this->assertSame(1, $queries);
-        $wall = fn (string $title): array => array_column((array) data_get(array_column((array) $page->prop('records.data'), null, 'title'), "{$title}.photo_wall"), 'name');
-        $this->assertSame([['One', 'Two'], ['Pier'], []], [$wall('Harbour night'), $wall('Pier day'), $wall('Empty')]);
+        $wall = fn (string $title): array => array_column((array) data_get($lazy, "{$meetups[$title]->id}.photo_wall"), 'name');
+        $this->assertSame([['One', 'Two', 'Three'], ['Pier'], []], [$wall('Harbour night'), $wall('Pier day'), $wall('Empty')]);
     }
 
-    public function test_the_view_page_shows_the_thumbnails(): void
+    public function test_the_view_page_shows_the_images(): void
     {
         $meetup = Meetup::query()->create(['title' => 'Harbour night']);
         $photo = $this->photo($meetup, 'Boat');
-        $this->panel('admin')->resource(MeetupResource::class)->show($meetup)->assertProp('record.photo_wall', [['url' => $photo->getUrl('thumb'), 'name' => 'Boat']]);
+        $this->panel('admin')->resource(MeetupResource::class)->show($meetup)->assertProp('record.photo_wall', [['name' => 'Boat', 'url' => $photo->getUrl('thumb')]]);
     }
 
     public function test_a_program_reads_renames_and_deletes_the_media(): void

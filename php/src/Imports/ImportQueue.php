@@ -17,6 +17,7 @@ use Halogen\PanelDefinition;
 use Halogen\Panels;
 use Halogen\Resource;
 use Halogen\Runs\ActionRun;
+use Halogen\Runs\RunKind;
 use Halogen\Runs\UserRuns;
 use Halogen\Schema\Status;
 use Halogen\Support\Csv;
@@ -109,6 +110,8 @@ final readonly class ImportQueue
 
     private function dispatch(ImportRun $run, string $label): void
     {
+        $users = $this->app->make(UserRuns::class);
+        $users->follow($run->origin, RunKind::Import, $run->id, Catalog::current()->message('imports.progress', ['label' => $label]), $run->rows);
         $batch = Bus::batch(array_map(fn (int $at): WriteImportChunk => new WriteImportChunk($run, $at), range(0, $run->chunks() - 1)))
             ->name(StoredName::of("halogen.import.{$run->slug}"))
             ->progress(static fn () => app(RunProgress::class)->tell($run->origin, $run->id))
@@ -119,11 +122,9 @@ final readonly class ImportQueue
                     $batch->cancelled() => app(self::class)->cancel($run),
                     default => FinishImport::dispatch($run),
                 };
-                app(RunProgress::class)->tell($run->origin, $run->id);
             })
             ->dispatch();
-        [$name, $parameters] = $run->origin->route($run->slug, 'imports.retry', ['import' => $run->id]);
-        $this->app->make(UserRuns::class)->follow($run->id, $batch->id, Catalog::current()->message('imports.progress', ['label' => $label]), $run->rows, route($name, $parameters, absolute: false));
+        $users->batched($run->origin, $run->id, $batch->id);
     }
 
     public function write(ImportRun $run, int $at): void
@@ -166,7 +167,7 @@ final readonly class ImportQueue
                 $body .= ' '.$catalog->choice('imports.completed.failed', count($errors));
                 $message->actions([NotificationAction::make(fn (): string => Catalog::current()->message('imports.completed.download_failures'))->url(route($name, $parameters, absolute: $isAbsolute))->openUrlInNewTab()->markAsRead()]);
             }
-            $this->tell($user, $message->body($body));
+            $this->tell($run, $user, $message->body($body));
             $this->clear($run);
             $this->release($run);
             Dispatch::event(new ImportEnded($run->origin->panel, $run->resource, $run->origin->user, $written, count($errors), ImportEnd::Finished, $this->tenantOf($run)));
@@ -188,19 +189,27 @@ final readonly class ImportQueue
                     [$name, $parameters] = $run->origin->route($run->slug, 'imports.retry', ['import' => $run->id, ...$named]);
                     $message->actions([NotificationAction::make(fn (): string => Catalog::current()->message('imports.failed.retry'))->runUrl(route($name, $parameters, absolute: false))->markAsRead()->close()]);
                 }
-                $this->tell($user, $message);
+                $this->tell($run, $user, $message);
             });
         } catch (AuthorizationException) {
             // The user is gone.
         }
     }
 
-    /** Its user stopped it, so there is nobody to tell. */
+    /** Its user stopped it, so the bell says nothing of it. */
     public function cancel(ImportRun $run): void
     {
         $this->end($run, ImportEnd::Cancelled);
         $this->clear($run);
         $this->release($run);
+        try {
+            $this->session->asUser($run->origin, fn () => $this->app->make(UserRuns::class)->end($run->origin, $run->id, Notification::make(Catalog::current()->message('imports.cancelled.title'))
+                ->status(Status::Warning)
+                ->body(Catalog::current()->message('imports.cancelled.body'))
+                ->toArray()));
+        } catch (AuthorizationException) {
+            // The user is gone.
+        }
     }
 
     private function end(ImportRun $run, ImportEnd $end): void
@@ -280,9 +289,10 @@ final readonly class ImportQueue
         return new TransferFiles($this->panels->get($run->origin->panel), $run->disk);
     }
 
-    private function tell(Authenticatable $user, Notification $message): void
+    private function tell(ImportRun $run, Authenticatable $user, Notification $message): void
     {
         assert($user instanceof Model);
         $message->sendToDatabase($user);
+        $this->app->make(UserRuns::class)->end($run->origin, $run->id, $message->storedFor($user));
     }
 }

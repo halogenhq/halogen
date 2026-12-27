@@ -166,7 +166,7 @@ For any other button in a message, use :rust[`toast_action_url`]:go[`ToastAction
 
 ### Testing a queued action
 
-A [queued action](../actions/queued-actions.md) runs later, in the background. The user gets one message when it starts and a notification when it ends. :rust[Fake the queue, run the action, then run its jobs yourself:]:go[Fake the queue, run the action, then run its jobs yourself:]:php[Fake the bus to check which jobs wait. Without the fake, the `sync` queue of your tests runs the jobs at once, so you may check the result:]
+A [queued action](../actions/queued-actions.md) runs later, in the background. The user gets a notification when it ends. :rust[Fake the queue, run the action, then run its jobs yourself:]:go[Fake the queue, run the action, then run its jobs yourself:]:php[Fake the bus to check which jobs wait. Without the fake, the `sync` queue of your tests runs the jobs at once, so you may check the result:]
 
 ::include[../../rust/examples/shop/docs/test-and-deploy/tests/samples/test_actions/product_actions.rs#testing/actions-and-accounts/queued-action]{meta='title="tests/products.rs"'}
 

@@ -1,5 +1,5 @@
 import type { Alignment, Column, ColumnLayout, ContainerSize, ResourceRecord, ResponsiveCount } from '@halogenhq/core';
-import { imagesOf, openLabel } from '@halogenhq/core/files';
+import { imageAlt, imagesOf, openLabel } from '@halogenhq/core/files';
 import { gridColumns } from '@halogenhq/core/grid';
 import {
     WITHOUT_TEXT,
@@ -258,11 +258,12 @@ export function CardImage({ column, value }: { column: ImageColumn; value: unkno
     const t = useTranslator();
     const [failed, setFailed] = useState<string | null>(null);
     const images = imagesOf(value);
-    const file = images[0]?.file;
-    const url = images[0]?.url ?? column.defaultUrl ?? null;
-    const files = images.flatMap((image) => image.file ?? []);
+    const image = images.find((shown) => shown.url);
+    const file = image?.file;
+    const url = image?.url ?? column.defaultUrl ?? null;
+    const files = images.flatMap((shown) => shown.file ?? []);
     const { opener, viewer } = useFileViewer(files);
-    const alt = column.decorative ? '' : (column.alt ?? '');
+    const alt = imageAlt(column, image?.name);
     const height = column.size ?? 40;
     const picture = (text: string) => (
         <img

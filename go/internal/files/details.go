@@ -302,3 +302,13 @@ func ShowPDF(r *web.Request) *web.Response {
 		WithHeader("Referrer-Policy", "no-referrer").
 		WithHeader("Cache-Control", "private, no-store")
 }
+
+// NamedImages returns the images of items, in their order.
+func NamedImages[I schema.Pictured](items []I) []schema.NamedImage {
+	images := make([]schema.NamedImage, len(items))
+	for at, item := range items {
+		images[at] = item.NamedImage()
+	}
+
+	return images
+}

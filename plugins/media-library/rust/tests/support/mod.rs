@@ -7,14 +7,14 @@
 use std::path::PathBuf;
 
 use halogen::action::{Actions, ReplicateAction};
-use halogen::entries::{Infolist, TextEntry};
+use halogen::entries::{ImageEntry, Infolist, TextEntry};
 use halogen::form::{Form, TextInput};
-use halogen::table::{Table, TextColumn};
+use halogen::table::{ImageColumn, Table, TextColumn};
 use halogen::testing::FieldPath;
 use halogen::testing::prelude::*;
 use halogen::{Panel, any_user};
 use halogen_media_library::spatie_medialibrary::{Collection, Conversion, Media, MediaLibrary, ModelRef};
-use halogen_media_library::{MediaCollection, MediaLibraryPlugin, MediaThumbnails, MediaUpload, MediaUser, Thumbnails};
+use halogen_media_library::{MediaCollection, MediaLibraryPlugin, MediaUpload, MediaUser};
 use halogen_react::React;
 use laravel::Application;
 use laravel::auth::{Authenticatable, UserProvider};
@@ -147,14 +147,14 @@ impl halogen::ResourceHooks for MeetupResource {
     }
 
     fn table(table: Table<Meetup>) -> Table<Meetup> {
-        table.columns((
-            TextColumn::new(Meetup::title),
-            MediaThumbnails::column("thumbnails", Thumbnails::new(photos())),
-        ))
+        table.columns((TextColumn::new(Meetup::title), ImageColumn::related("photos", photos())))
     }
 
     fn infolist(infolist: Infolist<Meetup>) -> Infolist<Meetup> {
-        infolist.components((TextEntry::new(Meetup::title), MediaThumbnails::entry("photos")))
+        infolist.components((
+            TextEntry::new(Meetup::title),
+            ImageEntry::related::<MediaCollection<Meetup>>("photos"),
+        ))
     }
 
     fn record_actions(actions: Actions<Self>) -> Actions<Self> {

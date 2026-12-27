@@ -58,8 +58,8 @@ func TestAMeetupsSignUpSheetUpdatesTheReadersOnTheListAndAddsTheRest(t *testing.
 	admin := tests.As(t, client, models.RoleAdmin)
 	halogentest.Import(admin.From("/admin/forge/subscribers"), "/admin/forge/subscribers", "meetup.csv", []byte(sheet), nil).
 		AssertRedirect("/admin/forge/subscribers").
-		AssertFlash("toasts.0.title", "Import started").
-		AssertFlash("toasts.0.body", "2 rows. You'll get a notification when they're done.")
+		AssertProp("queuedRuns.0.label", "Import Subscribers").
+		AssertProp("queuedRuns.0.records", 2)
 	run := halogentest.RunImportWorkflow(t, client, workflows, "subscribers")
 	batch := halogentest.AssertImportQueued(t, queue, "subscribers", 1)
 	for _, job := range batch.Jobs {
@@ -386,8 +386,9 @@ func TestAnImportGoesOnOnceItsBatchFinishedWithoutAWord(t *testing.T) {
 // A moderator moves to the newsroom while their sheet imports, so the run
 // stops, and the batch's callback comes after that. Back on the audience
 // team, they try it again from the notification, twice, and their runs show
-// it once. It stops again when they move again, which their runs offer to try
-// again too, and then goes on from the files that it kept, once.
+// it once, without the notification. It stops again when they move again,
+// which their runs offer to try again too, and then goes on from the files
+// that it kept, once.
 func TestAnImportThatStoppedGoesOnFromItsNotification(t *testing.T) {
 	client := tests.New(t)
 	ctx := client.Context()
@@ -433,13 +434,13 @@ func TestAnImportThatStoppedGoesOnFromItsNotification(t *testing.T) {
 	// Back on the audience team, the moderator tries again, twice, and their
 	// runs show the import once.
 	tryAgain := func() {
-		moderator.From(list).PostJSON(retry, map[string]any{}).AssertRedirect(list).AssertFlash("toasts.0.title", "Import resumed")
+		moderator.From(list).PostJSON(retry, map[string]any{}).AssertRedirect(list)
 	}
 	moveTo(models.RoleModerator)
 	tryAgain()
 	tryAgain()
-	runs := moderator.Get(list).AssertProp("queuedRuns.0.isCancelled", false).Prop[[]map[string]any]("queuedRuns")
-	if len(runs) != 1 || runs[0]["retryUrl"] != nil {
+	runs := moderator.Get(list).Prop[[]schema.QueuedRun]("queuedRuns")
+	if len(runs) != 1 || runs[0].Notification != nil || runs[0].IsCancelled {
 		t.Errorf("the moderator follows %v, not the one import that goes on", runs)
 	}
 
@@ -447,8 +448,12 @@ func TestAnImportThatStoppedGoesOnFromItsNotification(t *testing.T) {
 	moveTo(models.RoleAuthor)
 	run.Advance().AssertFailed()
 	moveTo(models.RoleModerator)
-	stopped := moderator.Get(list).AssertProp("queuedRuns.0.isCancelled", true)
-	if again := stopped.Prop[string]("queuedRuns.0.retryUrl"); !strings.HasSuffix(again, retry) {
+	stopped := moderator.Get(list).
+		AssertProp("queuedRuns.0.id", runs[0].ID).
+		AssertProp("queuedRuns.0.isCancelled", false).
+		AssertProp("queuedRuns.0.notification.title", "Import stopped").
+		AssertProp("queuedRuns.0.notification.status", "danger")
+	if again := stopped.Prop[string]("queuedRuns.0.notification.actions.0.runUrl"); !strings.HasSuffix(again, retry) {
 		t.Errorf("the moderator's runs try the import again at %q, not %q", again, retry)
 	}
 	tryAgain()
@@ -477,10 +482,11 @@ func TestAnImportThatStoppedGoesOnFromItsNotification(t *testing.T) {
 // An admin who imports a sheet into the list while their last import there
 // still runs is asked to wait for it, which the pages show them with its
 // progress; a colleague's import runs beside it, and once the admin cancels
-// theirs, the sheet imports.
+// theirs, which their runs alone tell them of, the sheet imports.
 func TestASecondImportWaitsForTheFirst(t *testing.T) {
 	client := tests.New(t)
 	queuetest.New(client)
+	notifications := notificationtest.New(client)
 	linh := tests.As(t, client, models.RoleAdmin)
 	list := "/admin/forge/subscribers"
 	sheet := []byte("Email,First name\r\nmai.tran@example.com,Mai\r\n")
@@ -490,7 +496,7 @@ func TestASecondImportWaitsForTheFirst(t *testing.T) {
 		AssertProp("queuedRuns.0.label", "Import Subscribers").
 		AssertProp("queuedRuns.0.records", 1).
 		AssertProp("queuedRuns.0.progress", 0).
-		AssertProp("queuedRuns.0.isFinished", false)
+		AssertPropMissing("queuedRuns.0.notification")
 	halogentest.Import(linh.WithHeader("Accept", "application/json"), list, "meetup.csv", sheet, nil).
 		AssertUnprocessable().
 		AssertJSONPath("errors.file.0", "Your last import is still running. Wait for it to finish.")
@@ -498,7 +504,12 @@ func TestASecondImportWaitsForTheFirst(t *testing.T) {
 		AssertRedirect(list)
 
 	linh.WithoutRedirects().From(list).Delete("/admin/forge/queued-runs/" + page.Prop[string]("queuedRuns.0.id")).AssertRedirect(list)
-	linh.Get(list).AssertProp("queuedRuns.0.isCancelled", true)
+	linh.Get(list).
+		AssertProp("queuedRuns.0.notification.title", "Import cancelled").
+		AssertProp("queuedRuns.0.notification.body", "Rows already imported stay.").
+		AssertProp("queuedRuns.0.notification.status", "warning").
+		AssertPropMissing("queuedRuns.0.cancelUrl")
+	notifications.AssertNothingSent()
 	if ends := importEnds(t, client.Context()); !slices.Equal(ends, []string{"import_cancelled 0 0"}) {
 		t.Errorf("the activity log tells of the ends %q, not of the cancelled import", ends)
 	}
@@ -550,14 +561,18 @@ func TestTheActivityLogTellsHowAnImportEnded(t *testing.T) {
 		t.Fatal(err)
 	}
 	batch := halogentest.AssertImportQueued(t, queue, "subscribers", 1)
-	followed := linh.Get(list).Prop[[]schema.QueuedRun]("queuedRuns")
-	linh.WithoutRedirects().From(list).Delete("/admin/forge/queued-runs/" + followed[len(followed)-1].ID).AssertRedirect(list)
+	linh.WithoutRedirects().From(list).Delete("/admin/forge/queued-runs/" + linh.Get(list).Prop[string]("queuedRuns.1.id")).AssertRedirect(list)
+	linh.Get(list).
+		AssertProp("queuedRuns.0.notification.actions.0.label", "Download failed rows").
+		AssertProp("queuedRuns.1.isCancelled", true).
+		AssertPropMissing("queuedRuns.1.notification")
 	if ends, want := importEnds(t, ctx), []string{"import_finished 1 1"}; !slices.Equal(ends, want) {
 		t.Errorf("before the chunk stopped, the activity log tells of the ends %q, not %q", ends, want)
 	}
 	client.Attempt(batch.Jobs[0]).AssertSucceeded()
 	halogentest.RunBatchFinally(t, ctx, batch, false)
 
+	linh.Get(list).AssertProp("queuedRuns.1.notification.title", "Import cancelled")
 	if ends, want := importEnds(t, ctx), []string{"import_finished 1 1", "import_cancelled 0 0"}; !slices.Equal(ends, want) {
 		t.Errorf("the activity log tells of the ends %q, not %q", ends, want)
 	}
@@ -602,8 +617,8 @@ func stoppedImport(t *testing.T, client *laraveltest.Client, member *models.User
 }
 
 // A moderator's sheet stopped, and the one that they imported since still
-// runs. The first stays among their runs until the second is done with, and
-// no other sheet starts beside it once it goes on.
+// runs. The first goes on once the second is done with, and no other sheet
+// starts beside it then.
 func TestASheetThatStoppedWaitsForTheOneImportedSince(t *testing.T) {
 	client := tests.New(t)
 	ctx := client.Context()
@@ -615,21 +630,20 @@ func TestASheetThatStoppedWaitsForTheOneImportedSince(t *testing.T) {
 	sheet := []byte("Email,First name\r\nan.nguyen@example.com,An\r\n")
 	running := "Your last import is still running. Wait for it to finish."
 
-	// A run that stopped shows once.
-	moderator.Get(list).AssertProp("queuedRuns.0.isCancelled", true)
 	halogentest.Import(moderator.From(list), list, "meetup.csv", sheet, nil).AssertRedirect(list)
 	moderator.WithHeader("Accept", "application/json").PostJSON(retry, map[string]any{}).
 		AssertUnprocessable().
 		AssertJSONPath("errors.file.0", running)
-	page := moderator.Get(list).
-		AssertProp("queuedRuns.0.isCancelled", false).
-		AssertProp("queuedRuns.1.isCancelled", true)
-	if again := page.Prop[string]("queuedRuns.1.retryUrl"); !strings.HasSuffix(again, retry) {
+	page := moderator.Get(list).AssertPropMissing("queuedRuns.1.notification")
+	if again := page.Prop[string]("queuedRuns.0.notification.actions.0.runUrl"); !strings.HasSuffix(again, retry) {
 		t.Errorf("the moderator's runs try the first sheet again at %q, not %q", again, retry)
 	}
 
-	moderator.WithoutRedirects().From(list).Delete("/admin/forge/queued-runs/" + page.Prop[string]("queuedRuns.0.id")).AssertRedirect(list)
-	moderator.From(list).PostJSON(retry, map[string]any{}).AssertRedirect(list).AssertFlash("toasts.0.title", "Import resumed")
+	moderator.WithoutRedirects().From(list).Delete("/admin/forge/queued-runs/" + page.Prop[string]("queuedRuns.1.id")).AssertRedirect(list)
+	moderator.From(list).PostJSON(retry, map[string]any{}).AssertRedirect(list)
+	moderator.Get(list).
+		AssertPropMissing("queuedRuns.1.notification").
+		AssertProp("queuedRuns.0.isCancelled", true)
 	halogentest.Import(moderator.WithHeader("Accept", "application/json"), list, "meetup.csv", sheet, nil).
 		AssertUnprocessable().
 		AssertJSONPath("errors.file.0", running)
@@ -641,19 +655,22 @@ func TestASheetThatStoppedWaitsForTheOneImportedSince(t *testing.T) {
 	}
 }
 
-// The moderator's list loads in another tab just as they try their sheet
-// again, and their runs go on showing it.
+// The moderator's list, from which their stopped sheet is about to leave,
+// loads in another tab just as they try the sheet again, and their runs go on
+// showing it.
 func TestAListThatLoadsAsASheetIsTriedAgainGoesOnFollowingIt(t *testing.T) {
 	client := tests.New(t)
 	ctx := client.Context()
 	queuetest.New(client)
 	notificationtest.New(client)
 	member := tests.Hire(t, ctx, models.RoleModerator, "lan.pham@example.com")
-	run, _ := stoppedImport(t, client, member)
+	_, retry := stoppedImport(t, client, member)
 	moderator, list := tests.AsUser(client.NewBrowser(), member), "/admin/forge/subscribers"
 
+	client.Travel(time.Minute)
 	// The lock that a change of the moderator's runs holds.
-	lock := cache.Lock(fmt.Sprintf("halogen.queued-runs:%x:lock", sha256.Sum256(fmt.Append(nil, member.ID))), time.Minute)
+	key := sha256.Sum256(fmt.Appendf(nil, "admin\x00%d\x00\x00%d", tests.Forge(t, ctx).ID, member.ID))
+	lock := cache.Lock(fmt.Sprintf("halogen.queued-runs:%x:lock", key), time.Minute)
 	if acquired, err := lock.Acquire(ctx); err != nil || !acquired {
 		t.Fatalf("the runs are locked: %v", err)
 	}
@@ -667,13 +684,16 @@ func TestAListThatLoadsAsASheetIsTriedAgainGoesOnFollowingIt(t *testing.T) {
 		t.Fatal("the list loads without waiting for the change of the runs")
 	case <-time.After(time.Second):
 	}
-	if retried, err := workflow.Retry(ctx, run); err != nil || !retried {
-		t.Fatalf("the run is tried again: %v, %v", retried, err)
-	}
+	tried := make(chan struct{})
+	go func() {
+		defer close(tried)
+		tests.AsUser(client.NewBrowser(), member).From(list).PostJSON(retry, map[string]any{}).AssertRedirect(list)
+	}()
 	if _, err := lock.Release(ctx); err != nil {
 		t.Fatal(err)
 	}
 	<-loaded
+	<-tried
 
-	moderator.Get(list).AssertProp("queuedRuns.0.isCancelled", false)
+	moderator.Get(list).AssertPropCount("queuedRuns", 1).AssertPropMissing("queuedRuns.0.notification")
 }

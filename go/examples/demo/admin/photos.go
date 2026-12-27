@@ -46,12 +46,6 @@ func meetupPhotos() *medialibrary.MediaCollection[models.Meetup] {
 		ExistingMedia()
 }
 
-// thumbnails are the first three photos of each meetup of a page of the
-// list, read with one query.
-func thumbnails() *medialibrary.Thumbnails[models.Meetup] {
-	return medialibrary.NewThumbnails(meetupPhotos()).Limit(3)
-}
-
 // photosPlugin is the Photos page at the Events desk, after the topics,
 // which lists both titles' meetup photos, as both titles share the meetups.
 func photosPlugin() *medialibrary.Plugin[models.User] {

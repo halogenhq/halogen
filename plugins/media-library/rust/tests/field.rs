@@ -2,7 +2,7 @@
 //! its order, renames and crops them, deletes the rest, and leaves no file when it rolls back. Its check refuses
 //! another record's media, its edit page's version leaves out the links, and its words read in English in a panel of
 //! another locale. A
-//! column reads a page's thumbnails with one query, and a private collection's files go out at links that expire.
+//! column reads a page's images with one query, and a private collection's files go out at links that expire.
 
 use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
@@ -362,7 +362,7 @@ async fn drop_label(app: &Application) -> laravel::Result<Value> {
 
 #[laravel::test(app = in_vietnamese)]
 async fn a_panel_in_vietnamese_shows_the_fields_words_in_vietnamese(app: Application) -> laravel::Result<()> {
-    assert_eq!(drop_label(&app).await?, "Thả tệp vào đây, hoặc chọn tệp.");
+    assert_eq!(drop_label(&app).await?, "Thả các tệp vào đây, hoặc");
     Ok(())
 }
 
@@ -384,12 +384,12 @@ async fn a_panel_in_vietnamese_names_the_field_by_its_label_in_its_limits_messag
 async fn a_panel_in_a_locale_that_the_plugin_lacks_shows_the_fields_words_in_english(
     app: Application,
 ) -> laravel::Result<()> {
-    assert_eq!(drop_label(&app).await?, "Drop files here, or choose them.");
+    assert_eq!(drop_label(&app).await?, "Drop files here, or");
     Ok(())
 }
 
 #[laravel::test(app = create)]
-async fn the_thumbnails_column_reads_a_page_with_one_query(app: Application) -> laravel::Result<()> {
+async fn the_image_column_reads_a_page_with_one_query(app: Application) -> laravel::Result<()> {
     let stage = create_with_photos(&app, &["stage.png"]).await?;
     let hall = create_with_photos(&app, &["hall.png"]).await?;
     let queries = Arc::new(AtomicUsize::new(0));
@@ -409,8 +409,8 @@ async fn the_thumbnails_column_reads_a_page_with_one_query(app: Application) -> 
     queries.store(0, Ordering::SeqCst);
     page.reload_only(&["lazyStates"])
         .await
-        .equals(&format!("lazyStates.{}.thumbnails.0.name", stage.id), "stage.png")
-        .equals(&format!("lazyStates.{}.thumbnails.0.name", hall.id), "hall.png");
+        .equals(&format!("lazyStates.{}.photos.0.name", stage.id), "stage.png")
+        .equals(&format!("lazyStates.{}.photos.0.name", hall.id), "hall.png");
     assert_eq!(queries.load(Ordering::SeqCst), 1);
     Ok(())
 }

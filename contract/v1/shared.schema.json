@@ -748,31 +748,31 @@
         },
         "QueuedRun": {
             "additionalProperties": false,
-            "description": "A run of a queued action or an import that the user started, as the pages show its progress.",
+            "description": "A queued action, an import or an export that the user started, as every page follows it until it ends.",
             "properties": {
                 "cancelUrl": {
-                    "description": "The URL that cancels it, with a `DELETE`.",
+                    "description": "The URL that cancels it, with a `DELETE`. Absent once it ended or was cancelled, and for an export.",
                     "type": "string"
                 },
                 "id": {
-                    "description": "The run's batch, or the import's ID.",
+                    "description": "The run's ID, the same from its start to its end.",
                     "type": "string"
                 },
                 "isCancelled": {
-                    "description": "Whether the user cancelled it, or an import's run failed.",
-                    "type": "boolean"
-                },
-                "isFinished": {
-                    "description": "Whether every job of the run has run.",
+                    "description": "Whether the user cancelled it. The job that runs still finishes before the run ends.",
                     "type": "boolean"
                 },
                 "label": {
-                    "description": "The action's label, such as \"Unsubscribe\", or the import's, such as \"Import Subscribers\".",
+                    "description": "The action's label, such as \"Unsubscribe\", or the transfer's, such as \"Import Subscribers\".",
                     "type": "string"
                 },
+                "notification": {
+                    "$ref": "./schema.schema.json#/$defs/Notification",
+                    "description": "How it went, as the user's database notification says it. Absent while the run goes on."
+                },
                 "progress": {
-                    "description": "How much of it has run, from 0 to 100.",
-                    "maximum": 255,
+                    "description": "How much of it has run, from 0 to 100. Absent where it has no parts to count, such as an action on no record.",
+                    "maximum": 100,
                     "minimum": 0,
                     "type": "integer"
                 },
@@ -781,20 +781,13 @@
                     "minimum": 0,
                     "type": "integer",
                     "maximum": 9007199254740991
-                },
-                "retryUrl": {
-                    "description": "The URL that resumes an import whose run failed, with a `POST`, while its files are kept. Absent for any other run.",
-                    "type": "string"
                 }
             },
             "required": [
                 "id",
                 "label",
                 "records",
-                "progress",
-                "isFinished",
-                "isCancelled",
-                "cancelUrl"
+                "isCancelled"
             ],
             "type": "object"
         },
@@ -1112,7 +1105,7 @@
                     "description": "The panel, with the sidebar and the user menu of a member."
                 },
                 "queuedRuns": {
-                    "description": "The user's runs of queued actions that go on, with their progress, and those that finished\nsince the last visit, once: only a user who ran one has them.",
+                    "description": "The queued actions, imports and exports that the user started in this panel and tenant and that\ngo on, and those that ended within the last minute.",
                     "items": {
                         "$ref": "#/$defs/QueuedRun"
                     },

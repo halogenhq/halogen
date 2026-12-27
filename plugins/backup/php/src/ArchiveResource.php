@@ -94,7 +94,7 @@ final class ArchiveResource extends Resource implements HasNavigationBadge
         return Table::make([
             TextColumn::make($archive->name)->label(__('Archive'))->searchable()->sortable(),
             TextColumn::make($archive->disk)->label(__('Disk'))->badge()->searchable()->sortable(),
-            TextColumn::make($archive->size)->label(__('Size'))->divideBy(1 << 20)->numeric(2)->suffix(' MB')->sortable(),
+            TextColumn::make($archive->size)->label(__('Size'))->divideBy(1_000_000)->numeric(2)->suffix(' MB')->sortable(),
             TextColumn::make($archive->made_at)->label(__('Made'))->since()->dateTooltip()->sortable(),
         ])
             ->defaultSort($archive->made_at, SortDirection::Descending)
@@ -102,7 +102,7 @@ final class ArchiveResource extends Resource implements HasNavigationBadge
             // Each deletion reads the disks, and a selection could take all but one archive at a press.
             ->recordActions([DownloadArchive::class, DeleteAction::make()])
             ->emptyStateHeading(__('No archives'))
-            ->emptyStateDescription(__('Back up now, or schedule backup:run.'))
+            ->emptyStateDescription(__('Back up now to make the first one.'))
             ->emptyStateIcon(Icon::DatabaseBackup)
             ->paginated([25, 50, 100]);
     }

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use App\Models\Product;
 use Docs\Tables\ImageColumn\ProductResource;
+use Docs\Tables\StudioPhotos;
 use Halogen\Eloquent\Columns;
 use Halogen\Files\FileVisibility;
 use Halogen\Schema\Icon;
@@ -76,6 +77,12 @@ return [
         // #region tables/image-column/wrap
         ImageColumn::make($product->images)->alt('Product photo')->disk('public')->square()->width('8rem')->wrap(),
         // #endregion tables/image-column/wrap
+    ]),
+    'tables/image-column/related' => Table::make([
+        // #region tables/image-column/related
+        TextColumn::make($product->name),
+        ImageColumn::loaded('studio_photos', StudioPhotos::of(...))->square()->limit(3),
+        // #endregion tables/image-column/related
     ]),
     'tables/image-column/card' => Table::make([
         // #region tables/image-column/card

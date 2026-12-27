@@ -140,7 +140,7 @@ final readonly class RecordForm
     public function validate(array $sent, Resource $resource, ?Model $record, ?Form $form = null, array $imported = [], bool $isWhole = false, ?SaveButton $button = null): array
     {
         $seen = $this->fields($resource, $record, $form, $imported);
-        $this->confirmInstead($resource, ($form ?? $resource->resolveForm())->fields, $seen, $sent, $record);
+        $this->confirmInstead($resource, ($form ?? $resource->resolveForm())->fields, $seen, $sent, $record, button: $button);
 
         return array_diff_key($this->validated($resource, $seen, $sent, $record, isWhole: $isWhole, button: $button), self::passwords([...$resource->resolveForm()->fields, ...$seen]));
     }
@@ -161,7 +161,7 @@ final readonly class RecordForm
 
             return;
         }
-        $this->confirmInstead($resource, ($form ?? $resource->resolveForm())->fields, $seen, $request->all(), $record);
+        $this->confirmInstead($resource, ($form ?? $resource->resolveForm())->fields, $seen, $request->all(), $record, button: $button);
         $asked = self::passwords([...$resource->resolveForm()->fields, ...$seen]);
         if ($asked !== []) {
             $this->confirm($asked, $this->validated($resource, $seen, $request->all(), $record, isWhole: $isWhole, button: $button));
@@ -282,7 +282,8 @@ final readonly class RecordForm
     }
 
     /**
-     * Asks for a confirmation where the form requires the current password of a user whom the panel takes none of.
+     * Asks for a confirmation where the values that the form saves require the current password of a user whom the panel
+     * takes none of.
      *
      * @param  Resource<*>  $resource
      * @param  array<Field>  $declared
@@ -292,22 +293,25 @@ final readonly class RecordForm
      *
      * @throws PasswordConfirmationRequired
      */
-    private function confirmInstead(Resource $resource, array $declared, array $seen, #[SensitiveParameter] array $sent, ?Model $record = null, ?array $stored = null): void
+    private function confirmInstead(Resource $resource, array $declared, array $seen, #[SensitiveParameter] array $sent, ?Model $record = null, ?array $stored = null, ?SaveButton $button = null): void
     {
         $confirmed = $this->access->confirmed($resource, $declared, $record);
         if ($confirmed === []) {
             return;
         }
-        $operation = $record === null && $stored === null ? Operation::Create : Operation::Edit;
-        $stored ??= $record === null ? array_merge([], ...array_map(fn (Field $field): array => $field->defaults(), $seen)) : $this->values->fields($record, $seen);
-        $fields = [...$seen, ...$confirmed];
-        /** @var array<string, mixed> $values */
-        $values = array_intersect_key($sent, array_flip(self::names($seen))) + $stored;
-        $translatable = self::names(array_filter($seen, fn (Field $field): bool => $field->isTranslatable()));
-        $states = FieldStates::resolve(array_map(fn (Field $field): FieldBase => $field->base(), $fields), new FormValues($values, $translatable, Translations::current()->first()));
+        $isNew = $record === null && $stored === null;
+        $operation = $isNew ? Operation::Create : Operation::Edit;
+        $stored ??= $record === null ? [] : $this->values->fields($record, $seen);
+        [$fields, $values] = $this->received($resource, [...$seen, ...$confirmed], array_diff_key($sent, array_flip(self::names($confirmed))), $record, $isNew, $stored, $button);
+        $fields += array_combine(self::names($seen), $seen);
+        $values = self::withLanguages($fields, $values, $stored) + $stored;
+        if ($isNew) {
+            $values += array_merge([], ...array_map(fn (Field $field): array => $field->defaults(), $seen));
+        }
+        $states = self::states($fields, $values);
         $isRequired = fn (Field $field): bool => $field->writesOn($operation) && ! in_array($field->name(), $states->excluded, true)
             && ($field->requiresOn($operation) || in_array($field->name(), $states->required, true));
-        if (array_any($confirmed, $isRequired)) {
+        if ($states->unsettled !== [] || array_any($confirmed, $isRequired)) {
             $this->confirmation->check(request());
         }
     }
@@ -418,8 +422,40 @@ final readonly class RecordForm
         $isNew = $record === null && $stored === null;
         $holder = $record ?? ($stored === null ? null : NoRecord::holding($stored));
         $operation = $isNew ? Operation::Create : Operation::Edit;
-        $fields = FormRules::writable($seen, $operation, $resource->resolveForm()->fields);
         $stored ??= $record === null ? [] : $this->values->fields($record, $seen);
+        [$fields, $received] = $this->received($resource, $seen, $sent, $record, $isNew, $stored, $button);
+        $sent = self::withLanguages($fields, $received, $stored);
+        $set = new RuleSet;
+        $form = new CheckedForm($resource, $operation, $seen, $stored, $this->files->held($seen, $holder), $record, $only, $action, $isWhole);
+        $submitted = $this->rules->add($set, $form, $fields, $sent);
+        $this->validator->make($submitted, $set->rules, $set->messages, $set->labels)->validate();
+
+        $values = [];
+        // Laravel's own answer drops what no rule names, such as the type of a block.
+        foreach (array_intersect_key($submitted, $set->rules) as $name => $value) {
+            $field = $fields[$name];
+            if (! $field->isWriteOnly() || ! $field->isLeftBlank($value)) {
+                $values[$name] = $field->storeOrBlank($field->isTranslatable() && is_array($value) && is_array($received[$name] ?? null) ? array_intersect_key($value, $received[$name]) : $value);
+            }
+        }
+
+        return $values;
+    }
+
+    /**
+     * The fields that a write takes, and their values once each field has read its own and the button has set its own.
+     *
+     * @param  Resource<*>  $resource
+     * @param  list<Field>  $seen
+     * @param  array<mixed>  $sent
+     * @param  array<string, mixed>  $stored
+     * @return array{array<string, Field>, array<string, mixed>}
+     *
+     * @throws AuthorizationException Where the page offers no such button.
+     */
+    private function received(Resource $resource, array $seen, #[SensitiveParameter] array $sent, ?Model $record, bool $isNew, array $stored, ?SaveButton $button): array
+    {
+        $fields = FormRules::writable($seen, $isNew ? Operation::Create : Operation::Edit, $resource->resolveForm()->fields);
         /** @var array<string, mixed> $sent */
         $sent = array_intersect_key($sent, $fields);
         if ($isNew) {
@@ -433,32 +469,27 @@ final readonly class RecordForm
             }
         }
         $sent = array_combine(array_keys($sent), array_map(fn (mixed $value, string $name): mixed => $fields[$name]->receive($value), $sent, array_keys($sent)));
-        if ($button !== null) {
-            [$fields, $sent] = $this->press($button, $resource, $record, $fields, $sent, $stored);
-        }
-        $written = [];
+
+        return $button === null ? [$fields, $sent] : $this->press($button, $resource, $record, $fields, $sent, $stored);
+    }
+
+    /**
+     * A language that the browser leaves out keeps its value, which the rules read.
+     *
+     * @param  array<string, Field>  $fields
+     * @param  array<string, mixed>  $sent
+     * @param  array<string, mixed>  $stored
+     * @return array<string, mixed>
+     */
+    private static function withLanguages(array $fields, array $sent, array $stored): array
+    {
         foreach ($fields as $name => $field) {
-            // A language that the browser leaves out keeps its value, which the rules read.
-            if ($field->isTranslatable() && is_array($sent[$name] ?? null)) {
-                $written[$name] = $sent[$name];
-                $sent[$name] += is_array($stored[$name] ?? null) ? $stored[$name] : [];
-            }
-        }
-        $set = new RuleSet;
-        $form = new CheckedForm($resource, $operation, $seen, $stored, $this->files->held($seen, $holder), $record, $only, $action, $isWhole);
-        $submitted = $this->rules->add($set, $form, $fields, $sent);
-        $this->validator->make($submitted, $set->rules, $set->messages, $set->labels)->validate();
-
-        $values = [];
-        // Laravel's own answer drops what no rule names, such as the type of a block.
-        foreach (array_intersect_key($submitted, $set->rules) as $name => $value) {
-            $field = $fields[$name];
-            if (! $field->isWriteOnly() || ! $field->isLeftBlank($value)) {
-                $values[$name] = $field->storeOrBlank(isset($written[$name]) && is_array($value) ? array_intersect_key($value, $written[$name]) : $value);
+            if ($field->isTranslatable() && is_array($sent[$name] ?? null) && is_array($stored[$name] ?? null)) {
+                $sent[$name] += $stored[$name];
             }
         }
 
-        return $values;
+        return $sent;
     }
 
     /**

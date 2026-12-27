@@ -2,6 +2,7 @@ use std::collections::{BTreeMap, HashSet};
 use std::fs::File;
 use std::io::{Seek, SeekFrom};
 
+use halogen::NamedImage;
 use halogen::custom::{CustomField, HostField};
 use halogen::form::{Change, Check, FormValue, Read, RelatedOption, RelatedValue, Save, Upload};
 use halogen::i18n::Label;
@@ -113,7 +114,9 @@ pub struct MediaUploadProps {
 #[serde(rename_all = "camelCase")]
 pub struct MediaUploadLabels {
     pub drop: Label,
+    pub browse: Label,
     pub max_size: Label,
+    pub max_files: Label,
     pub rename: Label,
     pub uploading: Label,
     pub remove: Label,
@@ -154,14 +157,16 @@ pub struct MediaUploadLabels {
 impl MediaUploadLabels {
     /// The plugin's words, for a collection of one file when `single`.
     pub(crate) fn new(single: bool) -> Self {
-        let (drop, existing) = if single {
-            ("Drop a file here, or choose one.", "Choose an existing file")
+        let (drop, max_size, existing) = if single {
+            ("Drop a file here, or", "up to :size", "Choose an existing file")
         } else {
-            ("Drop files here, or choose them.", "Choose existing files")
+            ("Drop files here, or", "up to :size each", "Choose existing files")
         };
         Self {
             drop: drop.into(),
-            max_size: "Up to :size each.".into(),
+            browse: "browse".into(),
+            max_size: max_size.into(),
+            max_files: "up to :count files".into(),
             rename: "Name of :name".into(),
             uploading: "Uploading :name".into(),
             remove: "Remove :name".into(),
@@ -230,6 +235,17 @@ impl MediaItem {
             Self::New(media) => media.crop,
             Self::Existing(media) => media.crop,
         }
+    }
+}
+
+impl From<MediaItem> for NamedImage {
+    fn from(item: MediaItem) -> Self {
+        let (name, url) = match item {
+            MediaItem::Kept(media) => (media.name, media.url),
+            MediaItem::New(media) => (media.name, None),
+            MediaItem::Existing(media) => (media.name, None),
+        };
+        Self { name, url }
     }
 }
 
@@ -325,6 +341,8 @@ impl Crop {
 // Spatie's key for the manipulations of every conversion of a media.
 const EVERY_CONVERSION: &str = "*";
 const LONGEST_NAME: usize = 255;
+// The existing files that one save copies.
+const MOST_COPIED: usize = 500;
 
 /// An item of the JSON that the form sends, read as the plugin's value.
 impl FormValue for MediaItem {
@@ -377,6 +395,12 @@ impl<M: Model> RelatedValue<M> for MediaCollection<M> {
     async fn check(&self, record: Option<&M>, items: &Vec<MediaItem>, check: &Check<'_>) -> laravel::Result<()> {
         let field = check.field();
         let mut errors = InvalidInput::new();
+        let copies = items.iter().filter(|item| matches!(item, MediaItem::Existing(_)));
+        if copies.count() > MOST_COPIED {
+            let problem = lang::get!("Choose at most :count existing files.", count = MOST_COPIED);
+            errors.add(field, problem);
+            return Err(errors.into());
+        }
         let owned = self.owned(record, items).await?;
         let sources = self.sources(items).await?;
         let (mut kept, mut chosen) = (HashSet::new(), HashSet::new());

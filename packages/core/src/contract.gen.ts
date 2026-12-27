@@ -1328,7 +1328,7 @@ export interface NavigationBadgesChanged {}
  */
 export interface QueuedRunProgress {
     /**
-     * The run's batch.
+     * The run's ID, as in `queuedRuns`.
      */
     id: string;
 }
@@ -7405,6 +7405,22 @@ export interface FileUrls {
     };
 }
 /**
+ * An image that an `ImageColumn` or an `ImageEntry` shows by its own name, such as one of a record's media.
+ *
+ * This interface was referenced by `HalogenContractV1Records`'s JSON-Schema
+ * via the `definition` "NamedImage".
+ */
+export interface NamedImage {
+    /**
+     * The image's text alternative.
+     */
+    name: string;
+    /**
+     * The URL that shows the image. Absent for a file that has no picture, which shows as an icon.
+     */
+    url?: string;
+}
+/**
  * What the user may do to each record of a table's page, by route key.
  *
  * This interface was referenced by `HalogenContractV1Records`'s JSON-Schema
@@ -7970,7 +7986,7 @@ export type IconColumn = ColumnBase & {
 };
 /**
  * A column that shows the image at its value's URL, or a stack of the images of a list of URLs.
- * Each image has `alt` as its text alternative, or is `decorative` and has none.
+ * Each image has `alt` as its text alternative, or is `decorative` and has none. The value may be a list of `NamedImage`s, whose own names describe them.
  *
  * This interface was referenced by `HalogenContractV1Schema`'s JSON-Schema
  * via the `definition` "ImageColumn".
@@ -7997,6 +8013,11 @@ export type ImageColumn = ColumnBase & {
      * height.
      */
     imageWidth?: number;
+    /**
+     * Whether the images are ones that the server loads apart from the record, which the cell shows a
+     * placeholder for until the page's `lazyStates` holds them.
+     */
+    lazy?: boolean;
     /**
      * How many images of a list show, followed by how many more there are.
      */
@@ -9878,7 +9899,7 @@ export type KeyValueEntry = EntryBase & {
 /**
  * An entry that shows the image at its value's URL, or the images of a list of URLs, as an
  * `ImageColumn` does. Each image has `alt` as its text alternative, or is
- * `decorative` and has none.
+ * `decorative` and has none. The value may be a list of `NamedImage`s, whose own names describe them.
  *
  * This interface was referenced by `HalogenContractV1Schema`'s JSON-Schema
  * via the `definition` "ImageEntry".
@@ -17244,44 +17265,40 @@ export interface UserMenu {
     position?: UserMenuPosition;
 }
 /**
- * A run of a queued action or an import that the user started, as the pages show its progress.
+ * A queued action, an import or an export that the user started, as every page follows it until it ends.
  *
  * This interface was referenced by `HalogenContractV1Shared`'s JSON-Schema
  * via the `definition` "QueuedRun".
  */
 export interface QueuedRun {
     /**
-     * The URL that cancels it, with a `DELETE`.
+     * The URL that cancels it, with a `DELETE`. Absent once it ended or was cancelled, and for an export.
      */
-    cancelUrl: string;
+    cancelUrl?: string;
     /**
-     * The run's batch, or the import's ID.
+     * The run's ID, the same from its start to its end.
      */
     id: string;
     /**
-     * Whether the user cancelled it, or an import's run failed.
+     * Whether the user cancelled it. The job that runs still finishes before the run ends.
      */
     isCancelled: boolean;
     /**
-     * Whether every job of the run has run.
-     */
-    isFinished: boolean;
-    /**
-     * The action's label, such as "Unsubscribe", or the import's, such as "Import Subscribers".
+     * The action's label, such as "Unsubscribe", or the transfer's, such as "Import Subscribers".
      */
     label: string;
     /**
-     * How much of it has run, from 0 to 100.
+     * How it went, as the user's database notification says it. Absent while the run goes on.
      */
-    progress: number;
+    notification?: Notification;
+    /**
+     * How much of it has run, from 0 to 100. Absent where it has no parts to count, such as an action on no record.
+     */
+    progress?: number;
     /**
      * How many records or rows it runs on: 0 for an action on no record, whose title is its label alone.
      */
     records: number;
-    /**
-     * The URL that resumes an import whose run failed, with a `POST`, while its files are kept. Absent for any other run.
-     */
-    retryUrl?: string;
 }
 /**
  * The props that every page of the panel shares.
@@ -17325,8 +17342,8 @@ export interface SharedProps {
      */
     panel: Panel;
     /**
-     * The user's runs of queued actions that go on, with their progress, and those that finished
-     * since the last visit, once: only a user who ran one has them.
+     * The queued actions, imports and exports that the user started in this panel and tenant and that
+     * go on, and those that ended within the last minute.
      */
     queuedRuns?: QueuedRun[] | null;
     /**

@@ -114,7 +114,7 @@ test("the assistant's answer to an editor reaches the writer's open sheet", asyn
         `Who checks the numbers ${run}?`,
     );
     await expect(
-        baoSheet.getByRole('article', { name: 'Trợ lý, Minh Nguyen hỏi' }),
+        baoSheet.getByRole('article', { name: 'Trợ lý, Minh Nguyen (Biên tập viên) hỏi' }),
         'the answer arrives in the other browser without a reload',
     ).toContainText(`Who checks the numbers ${run}?`);
     await audit(minh, "the assistant's answer");

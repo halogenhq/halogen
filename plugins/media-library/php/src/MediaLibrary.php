@@ -12,16 +12,13 @@ use Halogen\Plugin;
 use LogicException;
 
 /**
- * Spatie's media library: the field and the thumbnails of `MediaCollection`, and the Media page, which lists every media for
+ * Spatie's media library: the field, the column and the entry of `MediaCollection`, and the Media page, which lists every media for
  * those whom the policy of Spatie's `Media` lets.
  */
 final class MediaLibrary implements Plugin
 {
     /** @internal */
     public const string UPLOAD = 'MediaUpload';
-
-    /** @internal */
-    public const string THUMBNAILS = 'MediaThumbnails';
 
     /** @var class-string<Cluster>|null */
     public private(set) ?string $cluster = null;
@@ -74,7 +71,7 @@ final class MediaLibrary implements Plugin
         return $this;
     }
 
-    /** Leaves the field and the thumbnails alone, as for a panel whose users see their own records' media only. */
+    /** Keeps the field, the column and the entry alone, as for a panel whose users see their own records' media only. */
     public function withoutMediaPage(): self
     {
         $this->hasMediaPage = false;
@@ -107,7 +104,7 @@ final class MediaLibrary implements Plugin
     {
         $panel->assetModules([
             AssetModule::embedded('media-library-panel', __DIR__.'/../dist', 'media-library.js')->schema(1)
-                ->components([self::UPLOAD, self::THUMBNAILS])
+                ->components([self::UPLOAD])
                 ->stylesheets(['media-library.css']),
         ])->onBoot($this->boot(...));
         if ($this->hasMediaPage) {

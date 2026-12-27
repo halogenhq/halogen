@@ -49,9 +49,9 @@ final class DestinationCards extends StatsOverviewWidget
             $lines[] = __('The log has the details.');
         }
         if ($newest !== null) {
-            $lines[] = __('The newest archive was made :newest, and the archives take :size.');
+            $lines[] = __('Last backup :newest, :size in total.');
         }
-        $stat = Stat::make(__(':backup on :disk', ['backup' => $destination->backup, 'disk' => $destination->disk]), $state)->icon($icon)->color($color);
+        $stat = Stat::make(__(':backup on the :disk disk', ['backup' => $destination->backup, 'disk' => $destination->disk]), $state)->icon($icon)->color($color);
         if ($lines !== []) {
             $stat->description(implode(' ', $lines));
         }

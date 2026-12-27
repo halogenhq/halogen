@@ -104,7 +104,7 @@ final class UserNotifications
                 'readAt' => $this->moment($row, 'read_at'),
             ], fn (mixed $value): bool => $value !== null), $found->items());
 
-            return ['data' => $data, ...array_filter(['iconNodes' => IconDrawings::in(array_map($this->icons(...), $found->items()))])];
+            return ['data' => $data, ...array_filter(['iconNodes' => IconDrawings::in(array_map(fn (DatabaseNotification $row): array => self::icons($row->getAttribute('data')), $found->items()))])];
         };
 
         return new OptionalScroll($page, metadata: function () use (&$metadata): ScrollMetadata {
@@ -121,10 +121,9 @@ final class UserNotifications
         return $moment instanceof CarbonInterface ? $moment->toIso8601ZuluString() : null;
     }
 
-    /** @return list<Icon|null> */
-    private function icons(DatabaseNotification $row): array
+    /** @return list<Icon|null> Of a stored message. */
+    public static function icons(mixed $message): array
     {
-        $message = $row->getAttribute('data');
         $names = [data_get($message, 'icon'), ...(array) data_get($message, 'actions.*.icon')];
 
         return array_map(fn (mixed $name): ?Icon => is_string($name) ? Icon::tryFrom($name) : null, array_values($names));

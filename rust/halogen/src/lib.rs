@@ -129,6 +129,7 @@ pub use halogen_macros::{
     HasOptions, Input, OauthStore, Row, SavedViewStore, ScreenStore, ability, page, relation_manager, resource,
 };
 pub use halogen_schema as schema;
+pub use halogen_schema::props::NamedImage;
 pub use halogen_schema::{
     Color, DatabaseNotificationsPosition, Density, Icon, IconAlias, Key, KeyBinding, NotificationsPosition, ScreenSize,
     Status, SubNavigationPosition, ThemeMode, UserMenuPosition, Width,

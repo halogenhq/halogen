@@ -215,7 +215,7 @@ The application also chooses its database, so your tables must work on SQLite, P
 
 ## Building the JavaScript
 
-The packages that you need in `ui/` depend on the kind of component. For a custom element, you only need them to run its tests:
+The packages that you need in `ui/` depend on the kind of component. For a custom element in plain JavaScript, you only need them to run its tests. If it imports a library, [set up its build](build-a-plugin.md#bundling-a-library) too:
 
 ```shell
 cd ui

@@ -8,16 +8,19 @@ use Halogen\Action\DeleteAction;
 use Halogen\Action\EditAction;
 use Halogen\Eloquent\Column;
 use Halogen\Eloquent\Columns;
+use Halogen\Entries\ImageEntry;
 use Halogen\Entries\Infolist;
 use Halogen\Entries\ProgressEntry;
 use Halogen\Entries\SparklineEntry;
 use Halogen\Entries\TextEntry;
+use Halogen\Files\NamedImage;
 use Halogen\Form\Form;
 use Halogen\Form\Section;
 use Halogen\Form\TextInput;
 use Halogen\Resource;
 use Halogen\Schema\Color;
 use Halogen\Schema\Interval;
+use Halogen\Table\ImageColumn;
 use Halogen\Table\ProgressColumn;
 use Halogen\Table\SelectFilter;
 use Halogen\Table\SparklineColumn;
@@ -26,6 +29,7 @@ use Halogen\Table\Table;
 use Halogen\Table\TernaryFilter;
 use Halogen\Table\TextColumn;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\Auth;
 
 use function Halogen\Form\field;
@@ -61,6 +65,7 @@ final class PierResource extends Resource
             SparklineEntry::trend($pier->boats->moored_at)->per(Interval::Month)->last(3),
             SparklineEntry::trend($pier->wardens->created_at)->last(2),
             SparklineEntry::loaded('tides', Tides::of(...))->placeholder('No gauge'),
+            ImageEntry::loaded('photos', $this->photos(...)),
             Section::make('Notes')->lazy()->schema([TextEntry::make($pier->notes)]),
         ]);
     }
@@ -75,6 +80,7 @@ final class PierResource extends Resource
             ProgressColumn::sum($pier->boats->weight)->maxValue(1000),
             SparklineColumn::trend($pier->boats->moored_at)->per(Interval::Month)->last(3)->color(Color::Info),
             SparklineColumn::loaded('tides', Tides::of(...))->placeholder('No gauge'),
+            ImageColumn::loaded('photos', $this->photos(...))->limit(3),
         ])
             ->filters([
                 TernaryFilter::query('full')->queryUsing(fn (Builder $query, bool $isFull): Builder => $query->whereColumn('taken', $isFull ? '=' : '!=', 'berths')),
@@ -82,5 +88,14 @@ final class PierResource extends Resource
             ])
             ->tabs([Tab::make('All'), Tab::make('Busy')->queryUsing(fn (Builder $query): Builder => $query->where('taken', '>', 0))])
             ->recordActions([EditAction::make(), DeleteAction::make()]);
+    }
+
+    /**
+     * @param  Collection<int, Pier>  $piers
+     * @return iterable<int, list<NamedImage>>
+     */
+    private function photos(Collection $piers): iterable
+    {
+        return $piers->where('name', '!=', 'Dry')->mapWithKeys(fn (Pier $pier): array => [$pier->id => [new NamedImage($pier->name, '/pier.jpg'), new NamedImage('Depths.pdf')]]);
     }
 }

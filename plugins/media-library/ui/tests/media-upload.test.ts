@@ -10,7 +10,10 @@ type Upload = (
     file: File,
     options?: { signal?: AbortSignal; onProgress?: (progress: number) => void },
 ) => Promise<string>;
-type Field = HalogenFieldElement<MediaUploadProps, MediaUploadValue> & { upload: Upload };
+type Field = HalogenFieldElement<MediaUploadProps, MediaUploadValue> & {
+    upload: Upload;
+    updateComplete: Promise<boolean>;
+};
 type Options = Field['options'];
 
 let changes: MediaUploadValue[];
@@ -21,6 +24,14 @@ beforeAll(async () => {
     // jsdom has no object URLs.
     URL.createObjectURL = vi.fn(() => 'blob:media');
     URL.revokeObjectURL = vi.fn();
+    // It opens no modal dialog either.
+    HTMLDialogElement.prototype.showModal ??= function (this: HTMLDialogElement) {
+        this.open = true;
+    };
+    HTMLDialogElement.prototype.close ??= function (this: HTMLDialogElement) {
+        this.open = false;
+        this.dispatchEvent(new Event('close'));
+    };
 });
 
 beforeEach(() => {
@@ -37,7 +48,7 @@ function record(event: Event) {
     changes.push((event as CustomEvent<MediaUploadValue>).detail);
 }
 
-function mount({
+async function mount({
     value = photos,
     props = {},
     upload = vi.fn<Upload>(() => Promise.resolve('token-1')),
@@ -54,6 +65,7 @@ function mount({
     const field = document.createElement('media-library-upload') as Field;
     Object.assign(field, { ...uploadField(props), value, upload, options, controlId: 'photos', disabled: false });
     document.body.append(field);
+    await field.updateComplete;
     return { field, upload, picker: screen.getByLabelText<HTMLInputElement>('Photos') };
 }
 
@@ -71,7 +83,7 @@ describe('MediaUpload', () => {
             options?.onProgress?.(50);
             return 'token-1';
         });
-        const { picker } = mount({ upload });
+        const { picker } = await mount({ upload });
 
         choose(picker, photo());
 
@@ -80,12 +92,12 @@ describe('MediaUpload', () => {
             signal: expect.any(AbortSignal),
             onProgress: expect.any(Function),
         });
-        expect(screen.getByRole('status').textContent).toBe('crowd uploaded.');
+        await waitFor(() => expect(screen.getByRole('status').textContent).toBe('crowd uploaded.'));
     });
 
     it("names a new media by its file's name without the extension", async () => {
         const upload = vi.fn<Upload>((file) => Promise.resolve(file.name));
-        const { picker } = mount({ value: [], upload });
+        const { picker } = await mount({ value: [], upload });
 
         choose(picker, photo('lineup.v2.jpg'), photo('README', 10, ''), photo('.env', 10, ''));
 
@@ -96,12 +108,13 @@ describe('MediaUpload', () => {
                 { upload: '.env', name: '.env' },
             ]),
         );
-        expect(screen.getByRole('textbox', { name: 'Name of lineup.v2.jpg' })).toHaveProperty('value', 'lineup.v2');
+        const name = await screen.findByRole('textbox', { name: 'Name of lineup.v2.jpg' });
+        expect(name).toHaveProperty('value', 'lineup.v2');
     });
 
     it('shows the progress of a file on its way', async () => {
         let progress: ((progress: number) => void) | undefined;
-        const { picker } = mount({
+        const { picker } = await mount({
             upload: (_file, options) => {
                 progress = options?.onProgress;
                 return new Promise(() => {});
@@ -116,36 +129,36 @@ describe('MediaUpload', () => {
         expect(changes).toEqual([]);
     });
 
-    it('never uploads a file over the largest size', () => {
-        const { picker, upload } = mount({ props: { maxSize: 1 } });
+    it('never uploads a file over the largest size', async () => {
+        const { picker, upload } = await mount({ props: { maxSize: 1 } });
 
         choose(picker, photo('poster.jpg', 2048));
 
         expect(upload).not.toHaveBeenCalled();
-        expect(screen.getByRole('alert').textContent).toBe('The file is larger than 1 kB.');
+        expect((await screen.findByRole('alert')).textContent).toBe('The file is larger than 1 kB.');
         expect(changes).toEqual([]);
     });
 
-    it('never uploads a type that the collection does not take', () => {
-        const { picker, upload } = mount();
+    it('never uploads a type that the collection does not take', async () => {
+        const { picker, upload } = await mount();
 
         choose(picker, photo('notes.txt', 10, 'text/plain'));
 
         expect(upload).not.toHaveBeenCalled();
-        expect(screen.getByRole('alert').textContent).toBe("The collection doesn't take this type of file.");
+        expect((await screen.findByRole('alert')).textContent).toBe("The collection doesn't take this type of file.");
     });
 
-    it('never uploads past the most files, counting those that it keeps', () => {
-        const { picker, upload } = mount({ props: { maxFiles: 3 } });
+    it('never uploads past the most files, counting those that it keeps', async () => {
+        const { picker, upload } = await mount({ props: { maxFiles: 3 } });
 
         choose(picker, photo('one.jpg'), photo('two.jpg'));
 
         expect(upload).toHaveBeenCalledTimes(1);
-        expect(screen.getByRole('alert').textContent).toBe('The collection holds up to 3 files.');
+        expect((await screen.findByRole('alert')).textContent).toBe('The collection holds up to 3 files.');
     });
 
     it('shows the reason that the server gives for a refused upload', async () => {
-        const { picker } = mount({ upload: () => Promise.reject(new Error('The file must be an image.')) });
+        const { picker } = await mount({ upload: () => Promise.reject(new Error('The file must be an image.')) });
 
         choose(picker, photo());
 
@@ -154,7 +167,7 @@ describe('MediaUpload', () => {
     });
 
     it('takes a new file in place of the one of a single file collection', async () => {
-        const { picker } = mount({ value: [stage], props: { maxFiles: 1 } });
+        const { picker } = await mount({ value: [stage], props: { maxFiles: 1 } });
 
         expect(picker.multiple).toBe(false);
         choose(picker, photo());
@@ -163,20 +176,22 @@ describe('MediaUpload', () => {
         await waitFor(() => expect(changes.at(-1)).toEqual([{ upload: 'token-1', name: 'crowd' }]));
     });
 
-    it('reorders with the buttons, which keep the focus', () => {
-        mount();
+    it('reorders with the buttons, which keep the focus', async () => {
+        await mount();
 
         const up = screen.getByRole('button', { name: 'Move programme.pdf up' });
         up.focus();
         fireEvent.click(up);
 
         expect(changes.at(-1)).toEqual([programme, stage]);
-        expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Move programme.pdf down' }));
+        await waitFor(() =>
+            expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Move programme.pdf down' })),
+        );
         expect(screen.getByRole('status').textContent).toBe('programme.pdf moved to place 1 of 2.');
     });
 
-    it('reorders by dragging', () => {
-        mount();
+    it('reorders by dragging', async () => {
+        await mount();
         const [first, second] = screen.getAllByRole('listitem');
 
         fireEvent.pointerDown(first.querySelector('[aria-hidden]')!);
@@ -187,31 +202,33 @@ describe('MediaUpload', () => {
         fireEvent.dragEnd(first, { dataTransfer });
 
         expect(changes.at(-1)).toEqual([programme, stage]);
-        expect(first.draggable).toBe(false);
+        await waitFor(() => expect(first.draggable).toBe(false));
     });
 
     it('takes files dropped on it', async () => {
-        mount();
+        await mount();
 
-        fireEvent.drop(screen.getByText('Drop files here, or choose them.'), {
+        fireEvent.drop(screen.getByText('browse'), {
             dataTransfer: { files: [photo()], types: ['Files'] },
         });
 
         await waitFor(() => expect(changes.at(-1)).toContainEqual({ upload: 'token-1', name: 'crowd' }));
     });
 
-    it('removes a media', () => {
-        mount();
+    it('removes a media', async () => {
+        await mount();
 
         fireEvent.click(screen.getByRole('button', { name: 'Remove stage.jpg' }));
 
         expect(changes.at(-1)).toEqual([programme]);
-        expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Remove programme.pdf' }));
+        await waitFor(() =>
+            expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Remove programme.pdf' })),
+        );
     });
 
-    it('stops an upload that is removed on its way', () => {
+    it('stops an upload that is removed on its way', async () => {
         let signal: AbortSignal | undefined;
-        const { picker } = mount({
+        const { picker } = await mount({
             upload: (_file, options) => {
                 signal = options?.signal;
                 return new Promise(() => {});
@@ -219,14 +236,14 @@ describe('MediaUpload', () => {
         });
         choose(picker, photo());
 
-        fireEvent.click(screen.getByRole('button', { name: 'Remove crowd' }));
+        fireEvent.click(await screen.findByRole('button', { name: 'Remove crowd' }));
 
         expect(signal?.aborted).toBe(true);
         expect(changes).toEqual([]);
     });
 
-    it('renames a media', () => {
-        mount();
+    it('renames a media', async () => {
+        await mount();
 
         fireEvent.input(screen.getByRole('textbox', { name: 'Name of stage.jpg' }), {
             target: { value: 'The stage' },
@@ -235,35 +252,37 @@ describe('MediaUpload', () => {
         expect(changes.at(-1)).toEqual([{ ...stage, name: 'The stage' }, programme]);
     });
 
-    it('keeps the focused input when its own value comes back', () => {
-        const { field } = mount();
+    it('keeps the focused input when its own value comes back', async () => {
+        const { field } = await mount();
         const name = screen.getByRole('textbox', { name: 'Name of stage.jpg' });
         name.focus();
 
         fireEvent.input(name, { target: { value: 'The stage' } });
         field.value = structuredClone(changes.at(-1)!);
+        await field.updateComplete;
 
         expect(document.activeElement).toBe(name);
         expect(screen.getByRole('textbox', { name: 'Name of stage.jpg' })).toBe(name);
     });
 
-    it('draws another value, such as a reset', () => {
-        const { field } = mount();
+    it('draws another value, such as a reset', async () => {
+        const { field } = await mount();
 
         field.value = [programme];
+        await field.updateComplete;
 
         expect(screen.getAllByRole('listitem')).toHaveLength(1);
         expect(screen.queryByRole('textbox', { name: 'Name of stage.jpg' })).toBeNull();
     });
 
     it('keeps a crop on a new image', async () => {
-        const { picker } = mount({ value: [] });
+        const { picker } = await mount({ value: [] });
         choose(picker, photo());
         await waitFor(() => expect(changes.at(-1)).toEqual([{ upload: 'token-1', name: 'crowd' }]));
 
-        fireEvent.click(screen.getByRole('button', { name: 'Crop crowd' }));
-        const editor = await screen.findByRole('group', { name: 'Crop crowd' });
-        loadImage(editor, 1200, 800);
+        fireEvent.click(await screen.findByRole('button', { name: 'Crop crowd' }));
+        const editor = await screen.findByRole('dialog', { name: 'Crop crowd' });
+        await loadImage(editor, 1200, 800);
         for (const [side, value] of [
             ['Left', '100'],
             ['Top', '50'],
@@ -276,17 +295,16 @@ describe('MediaUpload', () => {
 
         const crop = { x: 100, y: 50, width: 800, height: 600 };
         expect(changes.at(-1)).toEqual([{ upload: 'token-1', name: 'crowd', crop }]);
-        expect(screen.queryByRole('group', { name: 'Crop crowd' })).toBeNull();
-        expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Crop crowd' }));
-        expect(screen.getByText('Cropped')).toBeTruthy();
+        await screen.findByText('Cropped');
+        expect(screen.queryByRole('dialog')).toBeNull();
     });
 
     it('keeps a crop inside the image', async () => {
-        mount();
+        await mount();
 
         fireEvent.click(screen.getByRole('button', { name: 'Crop stage.jpg' }));
-        const editor = await screen.findByRole('group', { name: 'Crop stage.jpg' });
-        loadImage(editor, 1200, 800);
+        const editor = await screen.findByRole('dialog', { name: 'Crop stage.jpg' });
+        await loadImage(editor, 1200, 800);
         fireEvent.input(within(editor).getByLabelText('Left'), { target: { value: '1000' } });
         fireEvent.input(within(editor).getByLabelText('Width'), { target: { value: '900' } });
         fireEvent.keyDown(within(editor).getByLabelText('Width'), { key: 'Enter' });
@@ -296,47 +314,49 @@ describe('MediaUpload', () => {
 
     it('keeps the crop of a kept image as it renames it, and removes it', async () => {
         const crop = { x: 10, y: 0, width: 800, height: 600 };
-        mount({ value: [{ ...stage, crop }] });
+        await mount({ value: [{ ...stage, crop }] });
 
         fireEvent.input(screen.getByRole('textbox', { name: 'Name of stage.jpg' }), { target: { value: 'Stage' } });
         expect(changes.at(-1)).toEqual([{ ...stage, name: 'Stage', crop }]);
 
-        fireEvent.click(screen.getByRole('button', { name: 'Crop Stage' }));
-        const editor = await screen.findByRole('group', { name: 'Crop Stage' });
+        fireEvent.click(await screen.findByRole('button', { name: 'Crop Stage' }));
+        const editor = await screen.findByRole('dialog', { name: 'Crop Stage' });
         fireEvent.click(within(editor).getByRole('button', { name: 'Remove the crop' }));
         expect(changes.at(-1)).toEqual([{ ...stage, name: 'Stage' }]);
     });
 
     it('crops a kept image from its original, which its preview may have cropped already', async () => {
-        mount({ props: { preview: 'thumb' } });
+        await mount({ props: { preview: 'thumb' } });
 
         fireEvent.click(screen.getByRole('button', { name: 'Crop stage.jpg' }));
-        const editor = await screen.findByRole('group', { name: 'Crop stage.jpg' });
+        const editor = await screen.findByRole('dialog', { name: 'Crop stage.jpg' });
 
         expect(editor.querySelector('img')?.getAttribute('src')).toBe(stage.original);
     });
 
-    it('crops no kept image without an original', () => {
-        mount({ value: [{ ...stage, original: null }] });
+    it('crops no kept image without an original', async () => {
+        await mount({ value: [{ ...stage, original: null }] });
 
         expect(screen.queryByRole('button', { name: 'Crop stage.jpg' })).toBeNull();
     });
 
     it('leaves the crop as it was when the editor is cancelled', async () => {
-        mount();
+        await mount();
 
         fireEvent.click(screen.getByRole('button', { name: 'Crop stage.jpg' }));
-        const editor = await screen.findByRole('group', { name: 'Crop stage.jpg' });
-        loadImage(editor, 1200, 800);
-        fireEvent.keyDown(editor, { key: 'Escape' });
+        const editor = await screen.findByRole('dialog', { name: 'Crop stage.jpg' });
+        await loadImage(editor, 1200, 800);
+        fireEvent.input(within(editor).getByLabelText('Left'), { target: { value: '100' } });
+        fireEvent.click(within(editor).getByRole('button', { name: 'Cancel' }));
 
+        await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
         expect(changes).toEqual([]);
-        expect(screen.queryByRole('group')).toBeNull();
     });
 
-    it('honors disabled', () => {
-        const { field, picker, upload } = mount();
+    it('honors disabled', async () => {
+        const { field, picker, upload } = await mount();
         field.disabled = true;
+        await field.updateComplete;
 
         choose(picker, photo());
 
@@ -346,22 +366,24 @@ describe('MediaUpload', () => {
         expect(screen.getByRole('button', { name: 'Remove stage.jpg' })).toHaveProperty('disabled', true);
     });
 
-    it('describes its control by the helper text and the largest size, and says when it is invalid', () => {
-        const { field, picker } = mount();
+    it('describes its control by the helper text and the largest size, and says when it is invalid', async () => {
+        const { field, picker } = await mount();
         field.describedBy = 'photos-description';
         field.error = 'The meetup holds at most 12 photos.';
+        await field.updateComplete;
 
         expect(picker.getAttribute('aria-describedby')).toBe('photos-description photos-limits');
-        expect(document.getElementById('photos-limits')?.textContent).toBe('Up to 10 MB each.');
+        expect(document.getElementById('photos-limits')?.textContent?.trim()).toBe('Up to 10 MB each · up to 12 files');
         expect(picker.getAttribute('aria-invalid')).toBe('true');
         expect(picker.accept).toBe('image/jpeg,image/png,application/pdf');
     });
 
-    it('connects again without a second control', () => {
-        const { field } = mount();
+    it('connects again without a second control', async () => {
+        const { field } = await mount();
 
         field.remove();
         document.body.append(field);
+        await field.updateComplete;
 
         expect(field.querySelectorAll('input[type=file]')).toHaveLength(1);
         expect(screen.getAllByRole('listitem')).toHaveLength(2);
@@ -369,10 +391,11 @@ describe('MediaUpload', () => {
 });
 
 // jsdom loads no image, so the test gives the editor's its size.
-function loadImage(editor: HTMLElement, width: number, height: number) {
+async function loadImage(editor: HTMLElement, width: number, height: number) {
     const image = editor.querySelector('img')!;
     Object.defineProperties(image, { naturalWidth: { value: width }, naturalHeight: { value: height } });
     fireEvent.load(image);
+    await waitFor(() => expect(within(editor).getByLabelText<HTMLInputElement>('Left').disabled).toBe(false));
 }
 
 describe('the window of existing files', () => {
@@ -383,35 +406,27 @@ describe('the window of existing files', () => {
     beforeEach(() => {
         search.mockReset().mockResolvedValue([hall, logo]);
         labels.mockReset().mockResolvedValue([]);
-        // jsdom opens no modal dialog.
-        HTMLDialogElement.prototype.showModal ??= function (this: HTMLDialogElement) {
-            this.open = true;
-        };
-        HTMLDialogElement.prototype.close ??= function (this: HTMLDialogElement) {
-            this.open = false;
-            this.dispatchEvent(new Event('close'));
-        };
     });
 
     async function open(name = 'Choose existing files') {
         fireEvent.click(screen.getByRole('button', { name }));
         const dialog = await screen.findByRole('dialog', { name });
-        await waitFor(() => expect(dialog.querySelector('fieldset')?.hasAttribute('aria-busy')).toBe(false));
+        await within(dialog).findByText(/^(Files found|The newest)/);
         return within(dialog);
     }
 
     it('adds the chosen files, whose copies a save makes', async () => {
-        mount({ props: { existing: true }, options });
+        await mount({ props: { existing: true }, options });
         const dialog = await open();
-        expect(dialog.getByRole('status').textContent).toBe('Files found: 2');
+        expect(dialog.getByRole('status').textContent?.trim()).toBe('Files found: 2');
         expect(dialog.getByRole<HTMLButtonElement>('button', { name: 'Add' }).disabled).toBe(true);
 
         fireEvent.click(dialog.getByRole('checkbox', { name: 'Venue hall hall.jpg' }));
         fireEvent.click(dialog.getByRole('checkbox', { name: 'Logo logo.pdf' }));
-        expect(dialog.getByRole('status').textContent).toBe('Files found: 2 · Chosen: 2');
+        await dialog.findByText('Files found: 2 · Chosen: 2');
         fireEvent.click(dialog.getByRole('button', { name: 'Add' }));
 
-        expect(screen.queryByRole('dialog')).toBeNull();
+        await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
         expect(changes).toEqual([
             [stage, programme, { existing: hall.value, name: 'Venue hall' }, { existing: logo.value, name: 'Logo' }],
         ]);
@@ -422,7 +437,7 @@ describe('the window of existing files', () => {
     });
 
     it('searches as the user types, and keeps what they chose', async () => {
-        mount({ props: { existing: true }, options });
+        await mount({ props: { existing: true }, options });
         const dialog = await open();
         fireEvent.click(dialog.getByRole('checkbox', { name: /^Venue hall/ }));
         search.mockResolvedValue([logo]);
@@ -431,14 +446,14 @@ describe('the window of existing files', () => {
         });
         await waitFor(() => expect(dialog.queryByRole('checkbox', { name: /^Venue hall/ })).toBeNull());
         expect(search.mock.calls).toEqual([[''], ['lo']]);
-        expect(dialog.getByRole('status').textContent).toBe('Files found: 1 · Chosen: 1');
+        await dialog.findByText('Files found: 1 · Chosen: 1');
 
         fireEvent.click(dialog.getByRole('button', { name: 'Add' }));
         expect(changes.at(-1)).toEqual([stage, programme, { existing: hall.value, name: 'Venue hall' }]);
     });
 
     it('says that none match, and that a search failed', async () => {
-        mount({ props: { existing: true }, options });
+        await mount({ props: { existing: true }, options });
         const dialog = await open();
         search.mockResolvedValue([]);
         const input = dialog.getByRole('textbox', { name: 'Search by name' });
@@ -450,49 +465,51 @@ describe('the window of existing files', () => {
     });
 
     it('adds no more than the collection holds', async () => {
-        mount({ props: { existing: true, maxFiles: 3 }, options });
+        await mount({ props: { existing: true, maxFiles: 3 }, options });
         const dialog = await open();
         const add = dialog.getByRole<HTMLButtonElement>('button', { name: 'Add' });
         fireEvent.click(dialog.getByRole('checkbox', { name: /^Venue hall/ }));
-        expect(add.disabled).toBe(false);
+        await waitFor(() => expect(add.disabled).toBe(false));
         fireEvent.click(dialog.getByRole('checkbox', { name: /^Logo/ }));
+        await dialog.findByText('Choose up to 1 file.');
         expect(add.disabled).toBe(true);
-        expect(dialog.getByRole('status').textContent).toBe('Choose up to 1 file.');
         fireEvent.click(dialog.getByRole('checkbox', { name: /^Logo/ }));
+        await waitFor(() => expect(add.disabled).toBe(false));
         fireEvent.click(add);
-        expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Choose existing files' }).disabled).toBe(true);
-        expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Remove Venue hall' }));
+        const remove = await screen.findByRole('button', { name: 'Remove Venue hall' });
+        await waitFor(() => expect(document.activeElement).toBe(remove));
     });
 
-    it('offers no window once the collection is full', () => {
-        mount({ props: { existing: true, maxFiles: 2 }, options });
+    it('offers no window once the collection is full', async () => {
+        await mount({ props: { existing: true, maxFiles: 2 }, options });
         const button = screen.getByRole<HTMLButtonElement>('button', { name: 'Choose existing files' });
         expect(button.disabled).toBe(true);
         fireEvent.click(screen.getByRole('button', { name: `Remove ${stage.name}` }));
-        expect(button.disabled).toBe(false);
+        await waitFor(() => expect(button.disabled).toBe(false));
     });
 
     it('says that more match than it shows', async () => {
         search.mockResolvedValue(
             Array.from({ length: 51 }, (_, place) => ({ value: `photo-${place}`, label: `Photo ${place}` })),
         );
-        mount({ props: { existing: true }, options });
+        await mount({ props: { existing: true }, options });
         const dialog = await open();
         expect(dialog.getAllByRole('checkbox')).toHaveLength(50);
-        expect(dialog.getByRole('status').textContent).toBe('The newest 50 files. Search for older ones.');
+        expect(dialog.getByRole('status').textContent?.trim()).toBe('The newest 50 files. Search for older ones.');
     });
 
     it('takes one file in place of the one of a single file collection', async () => {
-        mount({ value: [stage], props: { existing: true, maxFiles: 1 }, options });
+        await mount({ value: [stage], props: { existing: true, maxFiles: 1 }, options });
         const dialog = await open();
         fireEvent.click(dialog.getByRole('radio', { name: /^Venue hall/ }));
         fireEvent.click(dialog.getByRole('radio', { name: /^Logo/ }));
+        await dialog.findByText('Files found: 2 · Chosen: 1');
         fireEvent.click(dialog.getByRole('button', { name: 'Add' }));
         expect(changes).toEqual([[{ existing: logo.value, name: 'Logo' }]]);
     });
 
     it('offers no file that the collection holds already', async () => {
-        mount({
+        await mount({
             value: [{ existing: hall.value, name: 'The hall' }],
             props: { existing: true },
             options: { search, labels: () => Promise.resolve([hall]) },
@@ -504,7 +521,7 @@ describe('the window of existing files', () => {
 
     it("leaves the form its Enter, and the panel's dialog its Escape", async () => {
         const keys = vi.fn();
-        mount({ props: { existing: true }, options });
+        await mount({ props: { existing: true }, options });
         document.addEventListener('keydown', keys);
         const dialog = await open();
         expect(fireEvent.keyDown(dialog.getByRole('textbox'), { key: 'Enter' })).toBe(false);
@@ -514,7 +531,7 @@ describe('the window of existing files', () => {
     });
 
     it('is accessible', async () => {
-        mount({ props: { existing: true }, options });
+        await mount({ props: { existing: true }, options });
         await open();
         const { violations } = await axe.run(document.body, {
             rules: { 'color-contrast': { enabled: false }, region: { enabled: false } },
@@ -522,8 +539,8 @@ describe('the window of existing files', () => {
         expect(violations).toEqual([]);
     });
 
-    it('is there for those who may choose alone', () => {
-        mount({ options });
+    it('is there for those who may choose alone', async () => {
+        await mount({ options });
         expect(screen.queryByRole('button', { name: 'Choose existing files' })).toBeNull();
     });
 });

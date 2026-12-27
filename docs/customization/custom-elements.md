@@ -1,6 +1,6 @@
 ---
 title: Custom Elements
-description: Write a component in plain JavaScript, without a build step, and use it in a panel that any framework draws.
+description: Write a component that works in every panel, in plain JavaScript or with a small library such as Lit.
 type: how-to
 api:
   rust: halogen::CustomElements
@@ -15,13 +15,19 @@ related:
 
 ## Introduction
 
-A custom element is an HTML tag that you define in JavaScript. Browsers support custom elements themselves, so you don't need a framework or a build step.
+A custom element is an HTML tag that you define in JavaScript. Browsers support custom elements themselves, so you don't need a framework or a build step. If an element grows, you may [write it with a library](#using-a-library) such as Lit.
 
 You may use one for everything that a [custom component](custom-components.md) can be: a field, a column, an entry, a filter, a layout, a widget, a page or the content of a [render hook](render-hooks.md). You write the server half in the same way. Only the file that draws the component is different.
 
-Choose a custom element when:
+Before you write one, check whether a field of the panel already does the job. These fields load and save a value in your own code, without any JavaScript:
 
-- you write a plugin for others, since an element works with every renderer,
+- a [tags input](../forms/tags-input.md#store-related-values), for a list of short texts,
+- a [checkbox list](../forms/checkbox-list.md#store-related-values), for a choice from a list,
+- a [text column](custom-components.md#showing-the-value-in-a-table), an [image column](../tables/image-column.md#related) or an [image entry](../infolists/image-entry.md#related), to show the value.
+
+Choose a custom element when no field fits and:
+
+- you write a plugin for others, since an element works with every renderer, or
 - the component is small, and you don't want to set up a build for it.
 
 If you need the panel's own [buttons and menus](panel-controls.md), write a custom component instead.
@@ -109,7 +115,7 @@ customElements.define('app-stock-stepper', StockStepper);
 
 When the user changes the value, dispatch a `halogen-change` event with the value in `detail`, or `null` if the field is empty. Set `bubbles: true`, or the panel doesn't receive the event. The panel notices by itself when the user leaves the field.
 
-The `halogen-input` class gives a text input the look of the panel's own fields, with their focus, error and disabled styles. To hold several values in one field, [draw them as chips](#styling-the-element).
+The `halogen-input` class gives a text input the look of the panel's own fields, with their focus, error and disabled styles.
 
 Follow these rules when you write an element:
 
@@ -227,23 +233,69 @@ class ShelfTag extends HTMLElement {
 customElements.define('app-shelf-tag', ShelfTag);
 ```
 
+## Using a library
+
+A larger element, such as one with a list and a dialog, has many parts to keep up to date. A library such as [Lit](https://lit.dev) does that for you: you describe the whole element once, and Lit changes only the parts that differ. The element is still a custom element, so it works with every renderer.
+
+This is the stepper from above, written with Lit:
+
+```js {title="ui/src/stock-stepper.js"}
+import { html, LitElement, nothing } from 'lit';
+import { live } from 'lit/directives/live.js';
+
+class StockStepper extends LitElement {
+    static properties = {
+        component: { attribute: false },
+        value: { attribute: false },
+        disabled: { attribute: false },
+        controlId: { attribute: false },
+        describedBy: { attribute: false },
+        error: { attribute: false },
+    };
+
+    createRenderRoot() {
+        return this;
+    }
+
+    render() {
+        return html`<input
+            type="number"
+            class="halogen-input"
+            id=${this.controlId}
+            step=${this.component.props.step}
+            aria-invalid=${Boolean(this.error)}
+            aria-describedby=${this.describedBy ?? nothing}
+            .value=${live(String(this.value ?? ''))}
+            ?disabled=${this.disabled}
+            @input=${this.#change}
+        />`;
+    }
+
+    #change(event) {
+        const units = event.target.valueAsNumber;
+        this.dispatchEvent(new CustomEvent('halogen-change', {
+            bubbles: true,
+            detail: Number.isNaN(units) ? null : units,
+        }));
+    }
+}
+
+customElements.define('app-stock-stepper', StockStepper);
+```
+
+The rules for a plain element apply here too, and Lit adds these:
+
+- List each property that you read in `static properties`. Lit then draws the element again when the panel changes one.
+- Give a property of your own its first value in the constructor. A class field would hide the property from Lit.
+- Return `this` from `createRenderRoot`. Lit otherwise uses a shadow root, where neither the label nor the panel's styles reach your input.
+- Wrap the value of an input in `live`. Lit then compares it with what the user typed, and not with what it drew last.
+- Set a style through the property, as in `.style=${'width: 50%'}`. The panel's [content security policy](../production/security.md#csp) blocks `style` attributes, which `styleMap` also writes.
+
+An element with a library needs a build, because the panel doesn't share Lit with you. See [bundling a library](../plugins/build-a-plugin.md#bundling-a-library).
+
 ## Styling the element
 
 The panel's stylesheet applies to your element. Give a text input, such as one for a name, a number or a time, the `halogen-input` class, and it looks like the panel's own on every screen size.
-
-For a field that holds several values, give the class to a group around the input. Each value before the input is a chip, with the `halogen-chip` class:
-
-```html {title="The markup of the element"}
-<div class="halogen-input" role="group">
-    <span class="halogen-chip">
-        <span>Fiction</span>
-        <button type="button" aria-label="Remove Fiction"><svg aria-hidden="true">...</svg></button>
-    </span>
-    <input id="genres" placeholder="Add a genre" />
-</div>
-```
-
-The group draws the border, the focus and the error of the field. The text of a chip goes in a `span`, which cuts a long one short. The button is optional.
 
 For everything else, you may use the [design tokens](design-tokens.md), such as `var(--border)`, which also follow dark mode.
 

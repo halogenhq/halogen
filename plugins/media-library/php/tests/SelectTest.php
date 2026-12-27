@@ -9,14 +9,14 @@ use Illuminate\Http\UploadedFile;
 /** A select of records that have files, as the records of a shared library do. */
 final class SelectTest extends TestCase
 {
-    public function test_the_selects_table_shows_the_thumbnails(): void
+    public function test_the_selects_table_shows_the_images(): void
     {
         $this->actingAs(Member::named('Ada'));
         $meetup = Meetup::query()->create(['title' => 'Harbour night']);
         $boat = $this->photo($meetup, 'Boat');
 
         $this->getJson('/admin/talks/fields/meetup_id/table')->assertOk()
-            ->assertJsonPath('records.data.0.photo_wall', [['url' => $boat->getUrl('thumb'), 'name' => 'Boat']])
+            ->assertJsonPath('records.data.0.photo_wall', [['name' => 'Boat', 'url' => $boat->getUrl('thumb')]])
             ->assertJsonPath('options.0.label', 'Harbour night');
     }
 

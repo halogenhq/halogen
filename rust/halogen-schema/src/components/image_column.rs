@@ -4,6 +4,7 @@ use super::{ColumnBase, is_false};
 
 /// A column that shows the image at its value's URL, or a stack of the images of a list of URLs.
 /// Each image has `alt` as its text alternative, or is `decorative` and has none.
+/// The value may be a list of [`NamedImage`](crate::props::NamedImage)s, whose own names describe them.
 #[serde_with::skip_serializing_none]
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -26,6 +27,10 @@ pub struct ImageColumn {
     /// Whether the images of a list overlap.
     #[serde(default, skip_serializing_if = "is_false")]
     pub stacked: bool,
+    /// Whether the images are ones that the server loads apart from the record, which the cell shows a
+    /// placeholder for until the page's `lazy_states` holds them.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub lazy: bool,
     /// How many images of a list show, followed by how many more there are.
     pub limit: Option<u32>,
     /// Whether an image opens over the page, where the user zooms it and goes on to the others. Each

@@ -59,13 +59,7 @@ The panel draws the label, the help text and the error around the field. The ele
 - If there is an `error`, mark the control as invalid.
 - If `disabled` is `true`, disable it.
 
-The element may use these classes, from `@halogenhq/core/controls.css`. The stylesheet of a renderer must therefore include this file.
-
-| Class | On | Looks like |
-|---|---|---|
-| `halogen-input` | A text input | The panel's own inputs. |
-| `halogen-input` | An element with `role="group"`, around chips and the input that adds one | The panel's own fields of several values. |
-| `halogen-chip` | An element with the text in a `span`, and optionally a `button` with an icon that removes it | The chips of those fields. |
+The element may give a text input the `halogen-input` class, from `@halogenhq/core/controls.css`, to make it look like the panel's own. The stylesheet of a renderer must therefore include this file.
 
 A field may ask the server for more. `options.search(text)` finds options, and `options.labels(values)` returns the labels of values that are already chosen. `upload(file, { signal, onProgress })` sends a file and returns the [token](routes.md#uploads) to use as the value. These calls fail if the server's side of the field doesn't offer them.
 
@@ -115,7 +109,7 @@ Core has the names of the two events as `HALOGEN_CHANGE` and `HALOGEN_LAYOUT`. A
 
 ## Where an element draws
 
-Draw into the element itself and not into a shadow root. The label, the descriptions and the styles of the theme can't reach inside one.
+Draw into the element itself and not into a shadow root. The label, the descriptions and the styles of the theme can't reach inside one. A library that uses a shadow root by default, such as Lit, has a [setting for this](../customization/custom-elements.md#using-a-library).
 
 Add your listeners in `connectedCallback` and remove them in `disconnectedCallback`. When a property changes, change only what is different. Keep the focus and the selected text.
 
@@ -171,6 +165,7 @@ You may write a module by hand and serve it as it is. If you build it, use these
 
 - Build in library mode, as an ES module, into a folder of its own. Vite empties the folder first.
 - Leave the [shared packages](renderer-contract.md#the-import-map) out of the build. If a module brings its own copy of the registry, the panel never sees what it registers.
+- Bundle every other package that you import, such as Lit. The panel has no address for it, so an import of its name fails in the browser.
 - Keep the name of the entry the same in every build. Let Vite put a hash in the names of the other files.
 - Write `manifest.json` beside the entry.
 

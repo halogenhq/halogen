@@ -1,6 +1,6 @@
 // `@halogenhq/core/files`: how a stored file reads and opens over the page. A list, an infolist and a form import it, so
 // it is an entry of its own, which the panel's shell leaves out.
-import type { FileDetails, FileUpload, FileViewer } from './contract.gen';
+import type { FileDetails, FileUpload, FileViewer, ImageColumn } from './contract.gen';
 import type { Translator } from './i18n';
 import { isSafeUrl } from './url';
 
@@ -66,12 +66,20 @@ export function zoomBy(zoom: number, step: 1 | -1): number {
     return levels.find((level) => (level - zoom) * step > 0) ?? zoom;
 }
 
-// An openable image that the server checked is its details, and any other its URL.
-export function imagesOf(value: unknown): { url: string; file?: ShownFile }[] {
-    return (Array.isArray(value) ? value : [value]).flatMap((image: unknown) => {
-        if (typeof image === 'string' && image !== '') return [{ url: image }];
-        return isFileDetails(image) && canShow(image) ? [{ url: image.url, file: image }] : [];
+// An image without a URL is a file that has no picture, which shows as an icon.
+export type ShownImage = { url?: string; name?: string; file?: ShownFile };
+
+// An openable image that the server checked is its details, one that comes with its name is both, and any other its URL.
+export function imagesOf(value: unknown): ShownImage[] {
+    return (Array.isArray(value) ? value : [value]).flatMap((image: unknown): ShownImage[] => {
+        if (typeof image === 'string') return image === '' ? [] : [{ url: image }];
+        if (!isFileDetails(image)) return [];
+        return canShow(image) ? [{ url: image.url, file: image }] : [{ url: image.url, name: image.name }];
     });
+}
+
+export function imageAlt({ alt, decorative }: Pick<ImageColumn, 'alt' | 'decorative'>, name?: string): string {
+    return decorative ? '' : (name ?? alt ?? '');
 }
 
 export function openLabel(t: Translator, label: string, index: number, total: number) {
