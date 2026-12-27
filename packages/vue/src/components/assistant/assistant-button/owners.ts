@@ -1,9 +1,10 @@
 import type { AssistantPanel } from '@halogenhq/core';
+import { draftQuestion } from '@halogenhq/core/assistant-context';
 
 // The assistant's code, which a control starts as the pointer presses it or the focus reaches it.
 export const load = () => import('@/components/assistant/assistant.vue');
 
-export type Owner = { toggle: () => void; reach: () => void };
+export type Owner = { toggle: () => void; reach: () => void; ask: () => void };
 
 export const owners = new Set<Owner>();
 
@@ -18,6 +19,13 @@ export function toggleAssistant(): void {
 export function reachAssistant(): void {
     void load();
     owners.forEach((owner) => owner.reach());
+}
+
+// Opens the assistant with the question in its composer, for the user to send.
+export function askInAssistant(question: string): void {
+    void load();
+    draftQuestion(question);
+    owners.forEach((owner) => owner.ask());
 }
 
 export const keysOf = (assistant: AssistantPanel) => assistant.keyBindings ?? 'mod+j';

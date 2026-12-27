@@ -1,26 +1,49 @@
 <script setup lang="ts">
-import type { Discussion, DiscussionMessage as Message, DiscussionUser } from '@halogenhq/core';
 import {
+    errorMessage,
+    type Discussion,
+    type DiscussionAssistant,
+    type DiscussionMessage as Message,
+    type DiscussionUser,
+    type Resource,
+} from '@halogenhq/core';
+import { contextOffers, shareContext, subscribeToContextOffers } from '@halogenhq/core/assistant-context';
+import {
+    answerNews,
+    askAgain,
     deleteMessage,
     discussionDraftKey,
     editMessage,
     fetchLoaded,
     fetchThread,
+    isUnfinished,
     mergeMessages,
+    newestSeen,
     postMessage,
+    reloadMessages,
     threads,
     writeLastSeen,
 } from '@halogenhq/core/discussions';
+import { usePage } from '@inertiajs/vue3';
 import { MessageCircleIcon } from '@lucide/vue';
 import { announce } from '@ui-sdk/core';
-import { computed, ref, shallowRef, watch } from 'vue';
+import { computed, ref, shallowRef, useTemplateRef, watch } from 'vue';
+import { askInAssistant } from '@/components/assistant/assistant-button';
 import DiscussionComposer from '@/components/discussions/discussion-composer.vue';
 import DiscussionMessage from '@/components/discussions/discussion-message.vue';
 import { Button } from '@/components/patterns/button';
 import EmptyState from '@/components/patterns/empty-state.vue';
 import { useTranslator } from '@/lib/i18n';
+import { usePanel } from '@/lib/panel-context';
 import { usePolling } from '@/lib/use-polling';
 import { useRememberedDraft } from '@/lib/use-remembered-draft';
+import { useSnapshot } from '@/lib/use-snapshot';
+
+const NEWS = {
+    running: 'discussions.assistant.running',
+    completed: 'assistant.answered',
+    failed: 'discussions.assistant.failed',
+} as const;
 
 // In the side panel, beside the page, so that the user keeps editing while it is open.
 const { discussion, seenKey } = defineProps<{ discussion: Discussion; seenKey: string }>();
@@ -34,6 +57,14 @@ const draft = useRememberedDraft(discussionDraftKey(discussion.url));
 const replyTo = ref<string | null>(null);
 const reply = ref('');
 const editing = ref<{ id: string; body: string } | null>(null);
+const assistant = shallowRef<DiscussionAssistant>();
+// Why the server took no question, under the message that it answers or under none.
+const refusal = shallowRef<{ parentId: string | null; reason: string }>();
+const page = usePage<{ resource?: Resource }>();
+const panel = usePanel();
+const record = useSnapshot({ subscribe: subscribeToContextOffers, getSnapshot: contextOffers }, (offers) =>
+    offers.find((offer) => offer.type === 'record'),
+);
 const known = new Set<string>();
 const drawn = computed(() => threads(messages.value));
 
@@ -41,8 +72,8 @@ function remember(incoming: Message[], announceNew: boolean) {
     const fresh = incoming.filter((message) => !known.has(message.id));
     for (const message of incoming) known.add(message.id);
     messages.value = mergeMessages(messages.value, incoming);
-    writeLastSeen(seenKey, incoming.at(-1)?.id);
-    const others = fresh.filter((message) => !message.isOwn && !message.deleted);
+    writeLastSeen(seenKey, newestSeen(incoming));
+    const others = fresh.filter((message) => !message.isOwn && !message.deleted && !message.answer);
     if (!announceNew || others.length === 0) return;
     announce(
         others.length === 1
@@ -53,14 +84,19 @@ function remember(incoming: Message[], announceNew: boolean) {
 
 // The newest messages as the sheet opens, and as the page's `discussion` prop reloads, every message shown again back
 // to the oldest, so that an edit or a delete of one that an older page brought shows too. The prop's identity changes
-// with each reload, live or polled.
+// with each reload, live or polled. The live event of a write leaves out who made it.
+const writes = ref(0);
 watch(
-    () => discussion,
-    ({ url }, _, onCleanup) => {
+    [() => discussion, writes],
+    ([{ url }], _, onCleanup) => {
         const controller = new AbortController();
         fetchLoaded(url, messages.value[0]?.id ?? null, controller.signal).then(
             (thread) => {
+                const news = loaded.value ? answerNews(messages.value, thread.messages) : undefined;
+                messages.value = reloadMessages(messages.value, thread.messages);
                 remember(thread.messages, loaded.value);
+                assistant.value = thread.assistant;
+                if (news) announce(t(NEWS[news]));
                 before.value = thread.before ?? null;
                 loaded.value = true;
             },
@@ -89,10 +125,21 @@ function unnotified(keys: Array<number | string>, picked: DiscussionUser[]) {
 
 const send =
     (parentId: string | null) =>
-    async (body: string, mentions: Array<number | string>, picked: DiscussionUser[]): Promise<boolean> => {
+    async (
+        body: string,
+        mentions: Array<number | string>,
+        picked: DiscussionUser[],
+        asksAssistant: boolean,
+    ): Promise<boolean> => {
         status.value = '';
+        refusal.value = undefined;
         try {
-            const posted = await postMessage(discussion.url, { body, parentId, mentions });
+            const posted = await postMessage(discussion.url, {
+                body,
+                parentId,
+                mentions,
+                ...(asksAssistant && { asksAssistant }),
+            });
             remember([posted.message], false);
             unnotified(posted.unnotified, picked);
             if (parentId) {
@@ -101,9 +148,12 @@ const send =
             } else {
                 draft.value = '';
             }
+            if (asksAssistant) writes.value += 1;
             return true;
-        } catch {
-            status.value = t('discussions.failed');
+        } catch (failure) {
+            const reason = asksAssistant && errorMessage(failure);
+            if (reason) refusal.value = { parentId, reason };
+            else status.value = t('discussions.failed');
             return false;
         }
     };
@@ -124,8 +174,29 @@ const save =
         }
     };
 
+// The control that the user pressed goes with the answer that it was on.
+const composer = useTemplateRef('composer');
+const focusComposer = () => composer.value?.querySelector('textarea')?.focus();
+
+async function tryAgain(message: Message) {
+    status.value = '';
+    try {
+        await askAgain(discussion.url, message.id);
+        focusComposer();
+        writes.value += 1;
+    } catch (failure) {
+        status.value = errorMessage(failure) ?? t('discussions.failed');
+    }
+}
+
 async function remove(message: Message) {
     await deleteMessage(discussion.url, message.id);
+    if (isUnfinished(message)) {
+        focusComposer();
+        messages.value = messages.value.filter((each) => each.id !== message.id);
+        writes.value += 1;
+        return;
+    }
     remember([{ ...message, deleted: true, bodyHtml: '', body: undefined, canEdit: false, canDelete: false }], false);
 }
 
@@ -136,7 +207,26 @@ const itemOf = (message: Message, isReply: boolean) => ({
     onReply: () => (replyTo.value = message.id),
     onEdit: () => (editing.value = { id: message.id, body: message.body ?? '' }),
     onDelete: () => void remove(message),
+    canAskAgain: assistant.value !== undefined,
+    onAskAgain: () => void tryAgain(message),
 });
+const asking = computed(() => {
+    const offer = panel.value.assistant && record.value;
+    return (
+        assistant.value && {
+            ...assistant.value,
+            label: page.props.resource?.modelLabel ?? '',
+            onAskPrivately: offer
+                ? (question: string) => {
+                      shareContext(offer, true);
+                      askInAssistant(question);
+                  }
+                : undefined,
+        }
+    );
+});
+const refusedUnder = (parentId: string | null) =>
+    refusal.value?.parentId === parentId ? refusal.value.reason : undefined;
 const isEditing = (message: Message) => editing.value?.id === message.id;
 const editorOf = (message: Message) => ({
     url: discussion.url,
@@ -190,7 +280,10 @@ const editorOf = (message: Message) => ({
                             v-model="reply"
                             :url="discussion.url"
                             :send="send(message.id)"
+                            :assistant="asking"
+                            :error="refusedUnder(message.id)"
                             can-cancel
+                            @update:model-value="refusal = undefined"
                             :label="
                                 t('discussions.composer.replying_to', {
                                     name: message.author?.name ?? t('discussions.former_user'),
@@ -206,13 +299,16 @@ const editorOf = (message: Message) => ({
             </li>
         </ol>
     </div>
-    <div class="border-t p-4">
+    <div ref="composer" class="border-t p-4">
         <p role="status" class="mb-2 text-xs text-muted-foreground empty:hidden">{{ status }}</p>
         <DiscussionComposer
             v-if="discussion.canPost"
             v-model="draft"
             :url="discussion.url"
             :send="send(null)"
+            :assistant="asking"
+            :error="refusedUnder(null)"
+            @update:model-value="refusal = undefined"
             :label="t('discussions.composer.label')"
             :placeholder="t('discussions.composer.placeholder')"
             :submit-label="t('discussions.composer.send')"

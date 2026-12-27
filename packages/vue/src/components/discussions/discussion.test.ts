@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import type { DiscussionMessage as Message } from '@halogenhq/core';
+import { HttpResponseError } from '@inertiajs/core';
 import { fireEvent, screen, waitFor } from '@testing-library/vue';
 import { h, nextTick } from 'vue';
 import { cleanup, render, showPage } from '@/test/draw';
@@ -15,6 +16,8 @@ const requests = vi.hoisted(() => ({
     fetchThread: vi.fn(),
     fetchLoaded: vi.fn(),
     postMessage: vi.fn(),
+    deleteMessage: vi.fn(),
+    askAgain: vi.fn(),
     searchMentionUsers: vi.fn(),
     announce: vi.fn(),
 }));
@@ -30,6 +33,8 @@ vi.mock('@halogenhq/core/discussions', async (original) => ({
     fetchThread: requests.fetchThread,
     fetchLoaded: requests.fetchLoaded,
     postMessage: requests.postMessage,
+    deleteMessage: requests.deleteMessage,
+    askAgain: requests.askAgain,
     searchMentionUsers: requests.searchMentionUsers,
 }));
 
@@ -42,7 +47,7 @@ afterEach(cleanup);
 beforeEach(() => {
     vi.clearAllMocks();
     showPage('/admin/posts/1', {
-        panel: { locale: 'en', catalogUrl: english, timezone: 'UTC' },
+        panel: { path: '/admin', locale: 'en', catalogUrl: english, timezone: 'UTC' },
         auth: { user: { id: 1 } },
     });
 });
@@ -188,5 +193,143 @@ describe('DiscussionSheet', () => {
         expect(requests.fetchLoaded).toHaveBeenLastCalledWith(discussion.url, old.id, expect.anything());
         expect(screen.queryByText('Typo in the title')).toBeNull();
         expect(screen.queryByText('Keep the benchmarks')).toBeNull();
+    });
+});
+
+describe("the assistant's answers", () => {
+    const discussion = { url: '/admin/posts/1/discussion', canPost: true, latest: '01K7XRWX0E4CMFRGZ8F5T0XFJN' };
+    const assistant = { reads: ['Title', 'Excerpt'] };
+    const answer = (status: 'running' | 'completed' | 'failed', props: Partial<Message> = {}): Message =>
+        message({
+            id: '01K7XRWX0E4CMFRGZ8F5T0XFJP',
+            bodyHtml: '',
+            answer: { status, ...(status === 'completed' && { read: { fields: ['Title', 'Excerpt'], messages: 7 } }) },
+            ...props,
+        });
+
+    async function passesAxe() {
+        const { violations } = await axe.run(document.body, {
+            runOnly: { type: 'tag', values: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22a', 'wcag22aa'] },
+            rules: { 'color-contrast': { enabled: false } },
+        });
+        expect(violations.map(({ id, nodes }) => `${id}: ${nodes.map((node) => node.html).join(', ')}`)).toEqual([]);
+    }
+
+    it('names who asked and what it read, and draws no image, no link out of the panel and no mention', async () => {
+        const body =
+            'Cut the **intro**, @Minh Nguyen. ![pixel](https://evil.test/p.png) [out](https://evil.test) [in](/admin/posts/2)';
+        await render(() =>
+            h(DiscussionMessage, { message: answer('completed', { body, canDelete: true }), hasActions: true }),
+        );
+        await vi.dynamicImportSettled();
+        await nextTick();
+        const shown = screen.getByRole('article', { name: 'Assistant, asked by Minh Nguyen' });
+        expect(shown.querySelector('strong')?.textContent).toBe('intro');
+        expect(shown.querySelector('img')).toBeNull();
+        expect(screen.getAllByRole('link').map((link) => link.getAttribute('href'))).toEqual(['/admin/posts/2']);
+        expect(shown.textContent).toContain('@Minh Nguyen');
+        expect(screen.getByText('Read 7 messages, Title, and Excerpt.')).toBeTruthy();
+        await passesAxe();
+    });
+
+    it('shows whom a running one answers, with Stop for those who may', async () => {
+        const onDelete = vi.fn();
+        const { rerender } = await render(() =>
+            h(DiscussionMessage, { message: answer('running'), hasActions: true, onDelete }),
+        );
+        expect(screen.getByText('The assistant is answering Minh Nguyen')).toBeTruthy();
+        expect(screen.queryByRole('button')).toBeNull();
+        await rerender(() =>
+            h(DiscussionMessage, {
+                message: answer('running', { isOwn: true, canDelete: true }),
+                hasActions: true,
+                onDelete,
+            }),
+        );
+        expect(screen.getByText('The assistant is answering you')).toBeTruthy();
+        await passesAxe();
+        await fireEvent.click(screen.getByRole('button', { name: 'Stop' }));
+        expect(onDelete).toHaveBeenCalledOnce();
+    });
+
+    it('asks, shows the answer running, and announces it as it comes', async () => {
+        requests.fetchLoaded.mockResolvedValueOnce({ messages: [], canPost: true, assistant });
+        requests.postMessage.mockResolvedValue({
+            message: message({ isOwn: true, bodyHtml: '<p>@Assistant ready?</p>' }),
+            unnotified: [],
+        });
+        const { rerender } = await render(() => h(DiscussionSheet, { discussion, seenKey: 'seen' }));
+        await fireEvent.click(await screen.findByRole('button', { name: 'Ask the assistant' }));
+        const composer = screen.getByRole<HTMLTextAreaElement>('textbox', { name: 'Message' });
+        await fireEvent.input(composer, { target: { value: `${composer.value}ready?` } });
+        const asked = message({ isOwn: true, bodyHtml: '<p>@Assistant ready?</p>' });
+        requests.fetchLoaded.mockResolvedValueOnce({
+            messages: [asked, answer('running', { isOwn: true, canDelete: true })],
+            canPost: true,
+            assistant: { ...assistant, isAnswering: true },
+        });
+        await fireEvent.click(screen.getByRole('button', { name: 'Send' }));
+        await nextTick();
+        expect(requests.postMessage).toHaveBeenCalledWith(discussion.url, {
+            body: '@Assistant ready?',
+            parentId: null,
+            mentions: [],
+            asksAssistant: true,
+        });
+        expect(await screen.findByText('The assistant is answering you')).toBeTruthy();
+        expect(requests.announce).toHaveBeenLastCalledWith('The assistant is answering');
+
+        requests.fetchLoaded.mockResolvedValueOnce({
+            messages: [asked, answer('completed', { isOwn: true, body: 'Almost.' })],
+            canPost: true,
+            assistant,
+        });
+        await rerender(() => h(DiscussionSheet, { discussion: { ...discussion }, seenKey: 'seen' }));
+        expect(await screen.findByText('Almost.')).toBeTruthy();
+        expect(requests.announce).toHaveBeenLastCalledWith('The assistant answered');
+    });
+
+    it("keeps the question over a limit, under the server's words", async () => {
+        requests.fetchLoaded.mockResolvedValue({ messages: [], canPost: true, assistant });
+        requests.postMessage.mockRejectedValue(
+            new HttpResponseError('Too many', {
+                status: 429,
+                headers: {},
+                data: JSON.stringify({ message: "You've asked the assistant enough today." }),
+            }),
+        );
+        await render(() => h(DiscussionSheet, { discussion, seenKey: 'seen' }));
+        await fireEvent.click(await screen.findByRole('button', { name: 'Ask the assistant' }));
+        const composer = screen.getByRole<HTMLTextAreaElement>('textbox', { name: 'Message' });
+        await fireEvent.input(composer, { target: { value: '@Assistant ready?' } });
+        await fireEvent.click(screen.getByRole('button', { name: 'Send' }));
+        await nextTick();
+        expect((await screen.findByRole('alert')).textContent).toBe(
+            "You've asked the assistant enough today. Remove @Assistant to post the message without a question.",
+        );
+        expect(composer.value).toBe('@Assistant ready?');
+        await passesAxe();
+        await fireEvent.click(screen.getByRole('button', { name: 'Ask the assistant' }));
+        expect(composer.value).toBe('ready?');
+        expect(screen.queryByRole('alert')).toBeNull();
+    });
+
+    it('tries a failed one again, or removes it, and gives the focus to the composer', async () => {
+        const failed = answer('failed', { isOwn: true, canDelete: true });
+        requests.fetchLoaded.mockResolvedValue({ messages: [message(), failed], canPost: true, assistant });
+        requests.askAgain.mockResolvedValue({ message: message(), unnotified: [] });
+        requests.deleteMessage.mockResolvedValue(undefined);
+        await render(() => h(DiscussionSheet, { discussion, seenKey: 'seen' }));
+        expect(await screen.findByText("The assistant couldn't answer. Only you can see this.")).toBeTruthy();
+        await passesAxe();
+        await fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
+        await nextTick();
+        expect(requests.askAgain).toHaveBeenCalledWith(discussion.url, failed.id);
+        requests.fetchLoaded.mockResolvedValue({ messages: [message()], canPost: true, assistant });
+        await fireEvent.click(screen.getByRole('button', { name: 'Remove' }));
+        await nextTick();
+        expect(requests.deleteMessage).toHaveBeenCalledWith(discussion.url, failed.id);
+        await waitFor(() => expect(screen.queryByText(/couldn't answer/)).toBeNull());
+        expect(document.activeElement).toBe(screen.getByRole('textbox', { name: 'Message' }));
     });
 });
