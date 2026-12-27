@@ -11,6 +11,7 @@
     itemKey={row.itemKey}
     {heading}
     can={row.can}
+    inTable={!!row.component.table?.length}
     confirm={!!row.component.requiresDeleteConfirmation}
     onClone={() => row.clone(row.index)}
     onRemove={() => row.edit.remove(row.index, heading)}

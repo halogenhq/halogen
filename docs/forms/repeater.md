@@ -235,7 +235,7 @@ On a toggle, at most one item may be on. Empty fields don't count. In a field wi
 
 ## Reordering items
 
-Your team may drag the items by their handles, or press the buttons that move an item up or down. The handles also work from the keyboard. Press Space to pick up an item, move it with the arrow keys and press Space again.
+Your team may drag the items by their handles, or press the buttons that move an item up or down. The handles also work from the keyboard. Press Space to pick up an item, move it with the arrow keys and press Space again. If the items are [rows of a table](#using-a-table), the moves are in each row's menu until the form is wide enough for the buttons.
 
 You may leave out the buttons using the :rust[`without_reordering_buttons`]:go[`WithoutReorderingButtons`]:php[`withoutReorderingButtons`] method. Only do this for a list whose order hardly matters, since some people can't drag:
 

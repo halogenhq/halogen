@@ -243,6 +243,10 @@ export function runItems({ mount }: ItemsOptions): void {
                 await press(handle, 'Enter');
                 expect(await form.written()).toEqual([{ ...grace, name: 'Grace Hopper' }, ada]);
                 await form.audit();
+                await push('Open actions for Ada');
+                expect((await get('menuitem', 'Move down')).getAttribute('aria-disabled')).toBe('true');
+                await click(await get('menuitem', 'Move up'));
+                expect(await form.written()).toEqual([ada, { ...grace, name: 'Grace Hopper' }]);
             });
 
             it('shows an item of a simple repeater as its one field, between its handle and buttons', async () => {

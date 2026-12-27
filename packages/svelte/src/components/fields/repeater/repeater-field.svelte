@@ -97,7 +97,7 @@ field past its column rather than cut their headings short. -->
         {#if count.current > 0}
             <SharedTips>
                 {#if component.table?.length}
-                    <RepeaterTable {component} sortable={can.reorder}>
+                    <RepeaterTable {component} {can}>
                         <ItemList keys={keys.current} reorderable={can.reorder} onReorder={edit.reorder}>
                             {#snippet render({ props, children, state })}
                                 <TableBody {...props} class="@max-xl/rows:block">

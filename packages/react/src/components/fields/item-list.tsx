@@ -8,6 +8,7 @@ import { useState, type CSSProperties, type ReactElement, type ReactNode } from 
 import { FormActionTrigger } from '@/components/fields/form-action-trigger';
 import { useShownActions } from '@/components/fields/form-actions';
 import { ItemButton } from '@/components/fields/item-button';
+import { MovesMenu, SortableMoves } from '@/components/fields/moves-menu';
 import { SortableButtons, SortableItem, SortableList } from '@/components/fields/sortable';
 import type { FormContext, ListComponent } from '@/components/form/form-field';
 import { AlertDialogAction, AlertDialogCancel, AlertDialogContent } from '@/components/patterns/alert-dialog';
@@ -23,6 +24,7 @@ import { useFormSelector } from '@/hooks/use-form-store';
 import { useItemFocus } from '@/hooks/use-item-focus';
 import { useOfferBack } from '@/hooks/use-offer-back';
 import { body } from '@/lib/body';
+import { cn } from '@/lib/cn';
 import { useTranslator } from '@/lib/i18n';
 
 export type ListFieldProps<Name extends ListComponent['component']> = {
@@ -165,6 +167,9 @@ export function ListItem({ value, sortable, ...props }: { value: string; sortabl
     );
 }
 
+// A table's row folds the moves into a menu, unless the rows stack or the table is wide.
+const FOLDS = { buttons: '@xl/rows:@max-5xl/rows:hidden', menu: '@max-xl/rows:hidden @5xl/rows:hidden' };
+
 export function ItemActions({
     itemKey,
     index,
@@ -173,6 +178,7 @@ export function ItemActions({
     edit,
     clone,
     confirm,
+    inTable = false,
     before,
 }: {
     itemKey: string;
@@ -183,6 +189,7 @@ export function ItemActions({
     // Nothing when the list takes no copy.
     clone?: () => void;
     confirm: boolean;
+    inTable?: boolean;
     // Such as a block's Edit.
     before?: ReactNode;
 }) {
@@ -190,7 +197,11 @@ export function ItemActions({
     return (
         <>
             {before}
-            {can.buttons && <SortableButtons value={itemKey} label={heading} />}
+            {can.buttons && (
+                <div className={cn('contents', inTable && FOLDS.buttons)}>
+                    <SortableButtons value={itemKey} label={heading} />
+                </div>
+            )}
             {can.clone && clone && (
                 <ItemButton label={t('forms.fields.repeater.clone', { label: heading })} onClick={clone}>
                     <CopyIcon />
@@ -198,6 +209,13 @@ export function ItemActions({
             )}
             {can.delete && (
                 <DeleteButton heading={heading} confirm={confirm} onDelete={() => edit.remove(index, heading)} />
+            )}
+            {can.buttons && inTable && (
+                <div className={FOLDS.menu}>
+                    <MovesMenu title={heading}>
+                        <SortableMoves value={itemKey} />
+                    </MovesMenu>
+                </div>
             )}
         </>
     );

@@ -12,6 +12,7 @@ defineProps<{ row: RowProps; item: FormStore; heading: string }>();
         :item-key="row.itemKey"
         :heading="heading"
         :can="row.can"
+        :in-table="!!row.component.table?.length"
         :confirm="!!row.component.requiresDeleteConfirmation"
         @clone="row.clone(row.index)"
         @remove="row.edit.remove(row.index, heading)"
