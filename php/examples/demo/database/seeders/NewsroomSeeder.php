@@ -194,7 +194,7 @@ final class NewsroomSeeder extends Seeder
         }
         $this->comments(150, collect($published));
         $this->thread(Post::query()->where('title', 'WebAssembly components in practice')->sole(), $editor, $admin);
-        $this->unansweredThread(Post::query()->whereKey(7)->sole(), $editor, $admin);
+        $this->unansweredThread(Post::query()->where('title', 'Supply-chain security in practice')->sole(), $editor, $admin);
 
         // Three published posts were retitled once they ran, and the writers' guide became the style guide.
         foreach (array_slice($published, 0, 3) as $post) {
