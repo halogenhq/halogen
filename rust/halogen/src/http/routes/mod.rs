@@ -305,9 +305,12 @@ fn mount<U: PanelUser, I: PanelId>(route: &mut Router, panel: &Panel<U, I>) {
         .title_template(format!("%s · {}", panel.brand()))
         .robots([Robots::NoIndex, Robots::NoFollow]);
     let (login, authenticate, guest) = (
-        panel.auth.login.map(|routes| match panel.auth.password_login {
-            true => routes,
-            false => login_page::<U, I>,
+        panel.auth.login.map(|routes| {
+            if panel.auth.password_login {
+                routes
+            } else {
+                login_page::<U, I>
+            }
         }),
         admitted(panel, None, false),
         RedirectIfAuthenticated(panel.clone()),
