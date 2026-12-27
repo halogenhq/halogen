@@ -19,7 +19,7 @@ An attribute or a derive goes on a trait's `impl`, so the compiler refuses a mis
 | An action | `#[derive(Action)]` for its name, beside `impl Action`, `BulkAction` or `BulkCollectionAction`, whose `type Model` and `type User` say which resources can add it, or `ResourceAction<R>`, `FormAction<M>`, `PageAction<P>` or `PanelAction<U>` |
 | An action's or a page's input | `#[derive(halogen::Input)]`, and `#[derive(halogen::Blocks)]` for a builder's blocks |
 | A table's rows from elsewhere | `#[derive(halogen::Row)]` for a `TableSource` |
-| A model's optional store | A derive on the host's model: `SavedViewStore`, `ActivityLogStore`, `DatabaseNotificationStore`, `DiscussionStore`, `CollaborationDraftStore`, `AccessTokenStore` or `OauthStore` |
+| A model's optional store | A derive on the host's model: `SavedViewStore`, `DashboardLayoutStore`, `ActivityLogStore`, `DatabaseNotificationStore`, `DiscussionStore`, `CollaborationDraftStore`, `AccessTokenStore` or `OauthStore` |
 
 The panel registers each by type: `.resource::<PostResource>()`, `.page::<P>()`, `.custom_page::<P>()`, `.dashboard::<D>()`, `.widget::<W>()`. A cluster joins with its first member.
 

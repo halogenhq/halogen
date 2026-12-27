@@ -289,6 +289,75 @@ If you don't want one of them, you may leave it out of your dashboard using the 
 
 ::include[../../php/examples/shop/docs/app/Widgets/Added/ShopDashboard.php#widgets/dashboards/without-panel-widget]{meta='title="app/Admin/Dashboards/ShopDashboard.php"'}
 
+## Letting users arrange the dashboard [#layouts]
+
+You may let each user arrange a dashboard for themselves. The header then has a **Customize** button. In it, the user drags the widgets into another order, changes how wide each one is, removes the ones they don't need and adds them back. Each change is saved at once. **Reset** brings back the dashboard that you declared.
+
+With a keyboard or on a phone, the menu of each widget has the same choices.
+
+The layout belongs to one user and one dashboard, so nobody else's page changes. In a panel with tenants, each tenant has its own. A widget that a policy hides from the user appears neither on the page nor among those to add.
+
+Halogen keeps the layouts in your database. The installer writes :rust[the model and its migration]:go[the migration]:php[a panel that keeps them, and the migration] when you pass `--dashboard-layouts`:
+
+:::rust
+```sh
+laravel halogen:install --dashboard-layouts
+laravel migrate
+```
+:::
+
+:::go
+```sh
+laravel halogen:install --dashboard-layouts
+laravel migrate
+```
+:::
+
+:::php
+```sh
+php artisan halogen:install --dashboard-layouts
+php artisan migrate
+```
+
+If you have a panel already, publish the migration alone:
+
+```sh
+php artisan vendor:publish --tag=halogen-dashboard-layouts-migrations
+```
+:::
+
+Then turn the layouts on for your panel using :rust[`dashboard_layouts`. Pass it your model:]:go[`DashboardLayouts`. Pass the name of the table to `dashboardlayouts.New`:]:php[`dashboardLayouts`:]
+
+::include[../../rust/examples/shop/docs/widgets/src/dashboards.rs#widgets/dashboards/layouts]{meta='title="src/admin/mod.rs"'}
+
+::include[../../go/examples/shop/docs/widgets/dashboards/layouts/panel.go#widgets/dashboards/layouts]{meta='title="admin/panel.go"'}
+
+::include[../../php/examples/shop/docs/app/Widgets/Arranged/AdminPanelProvider.php#widgets/dashboards/layouts]{meta='title="app/Providers/AdminPanelProvider.php"'}
+
+If you add a widget to your code later, it appears in the place where you declare it, for the users who have a layout too. If you rename one, its place and its width are lost.
+
+### Offering a widget without showing it
+
+Some widgets matter to a few people only. Use the :rust[`hidden_by_default`]:go[`HiddenByDefault`]:php[`hiddenByDefault`] method to leave one out until a user adds it:
+
+::include[../../rust/examples/shop/docs/widgets/src/dashboards.rs#widgets/dashboards/hidden-by-default]{meta='title="src/admin/dashboard.rs"'}
+
+::include[../../go/examples/shop/docs/widgets/dashboards/layouts/panel.go#widgets/dashboards/hidden-by-default]{meta='title="admin/dashboard.go"'}
+
+::include[../../php/examples/shop/docs/app/Widgets/Arranged/ShopDashboard.php#widgets/dashboards/hidden-by-default]{meta='title="app/Admin/Dashboards/ShopDashboard.php"'}
+
+The page doesn't load the data of a widget that it leaves out. :rust[The panel doesn't start]:go[The panel doesn't start]:php[The panel reports an error] if nobody could add the widget, such as on a resource's page.
+
+### Keeping a dashboard the same for everyone [#one-layout]
+
+If your team reads a dashboard together, everyone should see the same page. :rust[Set `HAS_LAYOUTS` to `false`]:go[Call `WithoutLayouts`]:php[Return `false` from `hasLayouts`] on it:
+
+::include[../../rust/examples/shop/docs/widgets/src/dashboards.rs#widgets/dashboards/without-layouts]{meta='title="src/admin/reports.rs"'}
+
+::include[../../go/examples/shop/docs/widgets/dashboards/layouts/panel.go#widgets/dashboards/without-layouts]{meta='title="admin/reports.go"'}
+
+::include[../../php/examples/shop/docs/app/Widgets/Arranged/ReportsDashboard.php#widgets/dashboards/without-layouts]{meta='title="app/Admin/Dashboards/ReportsDashboard.php"'}
+
 ## Widgets on resource pages [#resource-widgets]
 
 You may also show widgets on the pages of a [resource](../resources/index.md). The :rust[`header_widgets`]:go[`HeaderWidgets`]:php[`headerWidgets`] method puts them above the content, and :rust[`footer_widgets`]:go[`FooterWidgets`]:php[`footerWidgets`] puts them below. In this example, the list of products starts with the stock levels:
@@ -498,6 +567,8 @@ These methods describe the page.
 | Without a panel's widget | `Widgets::without` | `WithoutPanelWidgets` | `withoutPanelWidgets` | Leaves out a widget that the panel adds. |
 | Panel's widgets | `Panel::widget`, `widget_with` | `Panel.Widgets` | `Panel::widgets` | Adds widgets to the home dashboard. |
 | Schema | | `Declared` | | Returns the page as the browser receives it, without its address and widgets. |
+| Layouts of the users | `Panel::dashboard_layouts` | `Panel.DashboardLayouts` | `Panel::dashboardLayouts` | Lets each user arrange the dashboards. |
+| One layout for all | `HAS_LAYOUTS` | `WithoutLayouts` | `hasLayouts` | Keeps the dashboard as you declared it. |
 | Home address | `Panel::home_url`, `home_url_with` | `Panel.HomeURL`, `HomeURLFunc` | `homeUrl`, `homeUrlUsing` | Opens another page first. |
 
 ### Placing a widget
@@ -508,6 +579,7 @@ These methods set where a widget goes and how wide it is.
 |---|---|---|---|---|
 | Width | `column_span` | `ColumnSpan`, `ResponsiveColumnSpan` | `columnSpan` | Sets the columns the widget takes. |
 | Whole row | `column_span_full` | `ColumnSpanFull` | `columnSpanFull` | Takes the row at every size. |
+| Left out | `hidden_by_default` | `HiddenByDefault` | `hiddenByDefault` | Leaves the widget out until a user adds it. |
 | Small screens | `visible_from` | `VisibleFrom` | `visibleFrom` | Hides the widget until the grid is wide enough. |
 | Resource pages | `header_widgets`, `footer_widgets` | `HeaderWidgets`, `FooterWidgets` | `headerWidgets`, `footerWidgets` | Shows widgets above or below the content. |
 | Chosen pages | `on` | `On` | `on` | Limits the widget to some of the pages. |

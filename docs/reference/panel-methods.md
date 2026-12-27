@@ -67,6 +67,7 @@ These methods decide what your team finds in the panel:
 | [Shared pages](../panels/index.md#sharing-a-page-between-panels) | `page_with`, `custom_page_with` | `Pages`, `CustomPages` | `pages` | Add a page with settings for this panel. |
 | [Dashboards](../widgets/dashboards.md) | `dashboard` | `Dashboards` | `pages` | Add a page of figures and charts. |
 | [Widgets](../widgets/dashboards.md#panel-widgets) | `widget`, `widget_with` | `Widgets` | `widgets` | Show a widget on the home dashboard. |
+| [Dashboard layouts](../widgets/dashboards.md#layouts) | `dashboard_layouts` | `DashboardLayouts` | `dashboardLayouts` | Let each user arrange the dashboards. |
 | [First page](../panels/index.md#choosing-the-first-page) | `home_url`, `home_url_with` | `HomeURL`, `HomeURLFunc` | `homeUrl`, `homeUrlUsing` | Open another page than the dashboard. |
 | [Plugins](../plugins/index.md#install) | `plugin` | `Plugins` | `plugins` | Add what a plugin brings. |
 | [Plugin settings](../plugins/index.md#changing-the-settings-of-a-plugin) | `plugin_with` | `Plugins` | `plugins` | Add a plugin with settings of your own. |
