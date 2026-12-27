@@ -187,7 +187,7 @@ fn catalog() -> Application {
 async fn a_copy_takes_the_items_of_the_repeaters_that_it_names(
     app: Application,
 ) -> laravel::Result<()> {
-    let category = create!(Category::factory() { name: "Audio", slug: "audio" }).await?;
+    let category = create!(Category::factory() { name: "Hi-fi", slug: "hi-fi" }).await?;
     for (name, sku) in [
         ("Aria", "aud-1"),
         ("Left behind", "aud-2"),
@@ -207,7 +207,7 @@ async fn a_copy_takes_the_items_of_the_repeaters_that_it_names(
         .acting_as(&admin)
         .await
         .assert_redirect();
-    let copy = Category::first_where(Category::slug.eq("audio-copy"))
+    let copy = Category::first_where(Category::slug.eq("hi-fi-copy"))
         .await?
         .expect("the copy");
     let products = copy.products().order_by(Product::id).get().await?;
@@ -224,7 +224,7 @@ async fn a_copy_takes_the_items_of_the_repeaters_that_it_names(
 async fn a_copy_goes_without_the_items_that_its_user_may_not_create(
     app: Application,
 ) -> laravel::Result<()> {
-    let category = create!(Category::factory() { name: "Audio", slug: "audio" }).await?;
+    let category = create!(Category::factory() { name: "Hi-fi", slug: "hi-fi" }).await?;
     create!(Product::factory() { category: &category }).await?;
     let staff = User::factory().staff().create().await?;
 
@@ -235,8 +235,8 @@ async fn a_copy_goes_without_the_items_that_its_user_may_not_create(
         .follow_redirects()
         .await
         .assert_halogen()
-        .flash("toasts.0.body", "Audio (not copied: Products)");
-    let copy = Category::first_where(Category::slug.eq("audio-copy"))
+        .flash("toasts.0.body", "Hi-fi (not copied: Products)");
+    let copy = Category::first_where(Category::slug.eq("hi-fi-copy"))
         .await?
         .expect("the copy");
     assert_eq!(copy.products().count().await?, 0);
