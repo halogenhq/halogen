@@ -1,6 +1,6 @@
 # Halogen roadmap
 
-Halogen 0.7.0 brings Laravel PHP beside Laravel Rust and Laravel Go, and Vue and Svelte beside React. What is left is keeping up with Laravel, and getting Halogen used and trusted by people who didn't write it.
+Halogen runs on Laravel Rust, Laravel Go and Laravel PHP, with React, Vue or Svelte. What is left is keeping up with Laravel, and getting Halogen used and trusted by people who didn't write it.
 
 | Page | Contents |
 |---|---|
@@ -33,15 +33,19 @@ Laravel Rust and Laravel Go released 0.6.0 on 2026-12-26 and 0.7.0 on the day af
 
 ### 3. Halogen 0.9.0
 
-What is on `main`:
+0.9.0 runs on Laravel Rust 1.0 and Laravel Go 1.0. In it each user arranges their own dashboard, a table shows its records as a tree, a map places them, and a company's own accounts can be the only login.
 
-- Filters for dates that move, forms whose fields set others, lists that find and sort by related records, and a login through a company's accounts, with the password off where a team wants that.
-- Copies that take their items, lists on paper, one file for many records, and the devices that a user is logged in on.
-- The Feature flags plugin.
+Also on `main`:
 
-What follows, each in its own pull request: nested records, a logout after a time without use, dashboards that each user arranges, files chosen from the media library, a plugin for maps, Halogen's screens in an AI client, and the assistant in a record's discussion.
+- Filters for dates that move, forms whose buttons and fields set others, and lists that find and sort by related records.
+- Copies that take their items, lists on paper, one file for many records, and files chosen from the media library.
+- The devices that a user is logged in on, and a logout after a time without use.
+- The assistant in a record's discussion, and Halogen's screens in an AI client.
+- The Feature flags and Maps plugins.
 
-Taylor Otwell is [targeting January 4](https://x.com/taylorotwell/status/2130756601594478629) for the stable release of Laravel Rust and Go. That is a target, and "stable" most likely means 1.0. 0.9.0 runs on it (T82.12).
+What is left is the port to Laravel 1.0, and what an application that has something in it already needs from the installer, the generators and the migrations.
+
+Taylor Otwell is [targeting January 4](https://x.com/taylorotwell/status/2130756601594478629) for the stable release of Laravel Rust and Go. That is a target, and "stable" most likely means 1.0. The port is [P82](phases/p82-laravel-0-5-and-1-0.md) T82.12.
 
 ### 4. Halogen 1.0
 
@@ -95,10 +99,15 @@ The crates, the npm packages, the Go module, the Composer package and the offici
 
 The [release workflow](../.github/workflows/release.yml) has two stages, `prepare` and `publish`, which the maintainer dispatches from `main`. Both take the base, the branch that the release is cut from and merges into: `main`, or a minor's line for its patches, such as `release/0.6` for 0.6.1.
 
-1. **Gather the changelog** in the release's last pull request, and merge it: `npx changie batch X.Y.Z --allow-no-changes=false && npx changie merge`. The section takes that day's date. Merge nothing between this and `prepare`, since it would ship while its entry waits for the next release.
-2. **Build the copies** on the base, and wait for the commit: `gh workflow run build.yml -f branch=<base>`. The release refuses copies older than their sources.
-3. **Prepare:** `gh workflow run release.yml -f stage=prepare -f version=X.Y.Z -f base=<base>`. Craft checks the section, writes the version into the npm packages and the crates, and pushes `release/X.Y.Z`. The push starts `nightly.yml`, whose `ci` check a release waits for, and the release's own `copies`, `pack`, `module` and `composer` jobs. The night's report, WebKit and the links, holds nothing back.
-4. **Publish** once they are green: `gh workflow run release.yml -f stage=publish -f version=X.Y.Z -f base=<base>`. The job waits for approval in the `release` environment, which admits `main` alone, and refuses a commit whose `ci`, `pack`, `module` or `composer` check hasn't passed.
+1. **Raise Lucide** for a minor, in a pull request of its own: `lucide-static` and each renderer's Lucide package, at the newest release that is a week old, with the contract's icon names and each language's constants.
+2. **Gather the changelog** in the release's last pull request, and merge it: `npx changie batch X.Y.Z --allow-no-changes=false && npx changie merge`. The section takes that day's date. Merge nothing between this and `prepare`, since it would ship while its entry waits for the next release.
+3. **Build the copies** on the base, and wait for the commit: `gh workflow run build.yml -f branch=<base>`. The release refuses copies older than their sources.
+4. **Prepare:** `gh workflow run release.yml -f stage=prepare -f version=X.Y.Z -f base=<base>`. Craft checks the section, writes the version into the npm packages and the crates, and pushes `release/X.Y.Z`. The push starts `nightly.yml`, whose `ci` check a release waits for, and the release's own `copies`, `pack`, `module` and `composer` jobs. The night's report, WebKit and the links, holds nothing back.
+5. **Publish** once they are green: `gh workflow run release.yml -f stage=publish -f version=X.Y.Z -f base=<base>`. The job waits for approval in the `release` environment, which admits `main` alone, and refuses a commit whose `ci`, `pack`, `module` or `composer` check hasn't passed.
+6. **Write the date** in [Order](#order) as `released YYYY-MM-DD` and in [Releases](#releases). The site's roadmap page reads both.
+7. **Update the site,** halogenhq/website: move its submodules to the release's line, `main` and the plugin directory's bundle, check each fact of `data/compare.ts` at its source and set `checkedOn`. The maintainer deploys it by hand.
+8. **Update the plugin template,** halogenhq/plugin-template, with what the release's `make:halogen-plugin` writes in each language. Then look at the next nightly check of halogenhq/plugins, which runs every listed plugin on the release.
+9. **For a security release,** report each advisory of the Go module to [Go's vulnerability database](https://go.dev/s/vulndb-report-new). A day later, look for all of them on [OSV](https://osv.dev/list?q=halogen).
 
 `publish` first checks that npm has each package and that Halogen Bot may push to the split repositories: `halogenhq/halogen-php` and one for each official plugin, such as `halogenhq/halogen-tags`. It verifies the crates, the plugins' among them, and publishes each one that crates.io lacks, in the order of their dependencies. Craft then publishes the npm packages from the `pack` job's tarballs, tags `vX.Y.Z`, writes the GitHub release from the changelog, tags `go/vX.Y.Z` on the same commit, merges the branch into the base and deletes it. Go's tag is the last target, since its proxy keeps a version for good once anyone has asked for it. The job then titles the release X.Y.Z and asks the proxy for the module.
 

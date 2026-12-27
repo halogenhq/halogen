@@ -33,9 +33,9 @@ pub struct Builder {
     /// Keeps the list in its original order.
     #[serde(default, skip_serializing_if = "is_false")]
     pub without_reordering: bool,
-    /// Whether each block also has buttons that move it up and down.
+    /// Whether the handle alone moves a block, without the buttons that move it up and down.
     #[serde(default, skip_serializing_if = "is_false")]
-    pub reorderable_with_buttons: bool,
+    pub without_reordering_buttons: bool,
     /// Whether deleting a block asks the user to confirm first.
     #[serde(default, skip_serializing_if = "is_false")]
     pub requires_delete_confirmation: bool,

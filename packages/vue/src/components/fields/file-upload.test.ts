@@ -71,7 +71,7 @@ describe('FileUploadField', () => {
         const button = (name: string) => screen.getByRole('button', { name });
         for (const [removed, next] of [
             ['Remove a.pdf', 'Remove b.pdf'],
-            ['Remove b.pdf', 'Title'],
+            ['Remove b.pdf', 'Title: browse'],
         ]) {
             button(removed).focus();
             await fireEvent.click(button(removed));
@@ -105,7 +105,6 @@ describe('FileUploadField', () => {
                     name: 'slides',
                     multiple: true,
                     reorderable: true,
-                    reorderableWithButtons: true,
                 },
                 target: { resource: 'meetups' },
                 ...props,

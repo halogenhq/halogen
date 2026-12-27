@@ -21,7 +21,6 @@ import KeyValueRow from '@/components/fields/key-value-row.vue';
 import type { ControlEmits, ControlProps } from '@/components/fields/props';
 import { SortableInstructions, SortableItem, SortableList } from '@/components/fields/sortable';
 import { Button } from '@/components/patterns/button';
-import { cn } from '@/lib/cn';
 import { useTranslator } from '@/lib/i18n';
 import { useItemFocus } from '@/lib/use-item-focus';
 import { useOfferBack } from '@/lib/use-offer-back';
@@ -38,7 +37,7 @@ const valueLabel = computed(() => component.valueLabel ?? t('forms.fields.key_va
 const ordered = computed(() => !!component.reorderable);
 const locked = computed(() => disabled || !!component.readOnly);
 const sortable = computed(() => ordered.value && !locked.value);
-const buttons = computed(() => sortable.value && !!component.reorderableWithButtons);
+const buttons = computed(() => sortable.value && !component.withoutReorderingButtons);
 const instructions = useId();
 
 const toValue = (rows: Row[]) =>
@@ -82,12 +81,6 @@ function remove(index: number) {
     offerBack(index, row, nameOf(row, index));
 }
 
-function move(index: number, to: number) {
-    const next = [...rows.value];
-    next.splice(to, 0, ...next.splice(index, 1));
-    write(next);
-}
-
 const nameOf = (row: Row, index: number) =>
     isBlankText(row.key) ? t('forms.fields.key_value.row', { position: index + 1 }) : row.key;
 
@@ -105,14 +98,12 @@ function rowProps(key: string) {
         keyLocked: !!component.readOnly || (!!component.withoutEditingKeys && !!row.stored),
         deletable: !locked.value && !component.withoutDeleting,
         buttons: buttons.value,
-        isLast: index === rows.value.length - 1,
         ariaDescribedBy,
         invalid: !!error,
         disabled,
         onEdit: (part: 'key' | 'value', text: string) =>
             write(rows.value.map((other, at) => (at === index ? { ...other, [part]: text } : other))),
         onBlur: () => emit('blur'),
-        onMove: (by: number) => move(index, index + by),
         onRemove: () => remove(index),
     };
 }
@@ -133,12 +124,7 @@ const HEADING = 'col-span-full grid grid-cols-subgrid text-sm text-muted-foregro
             v-if="rows.length > 0 && sortable"
             v-slot="{ order }"
             :keys="ids"
-            :class="
-                cn(
-                    'grid grid-cols-[auto_1fr_1fr_auto] gap-2',
-                    buttons && '@max-md:grid-cols-[auto_minmax(0,1fr)_minmax(0,1fr)]',
-                )
-            "
+            class="grid grid-cols-[auto_1fr_1fr_auto] gap-2"
             @reorder="(keys) => write(keys.map((key) => rows[ids.indexOf(key)]))"
         >
             <div aria-hidden="true" :class="HEADING">

@@ -13,8 +13,7 @@
                 "default": [],
                 "keyLabel": "Days",
                 "valueLabel": "Hours",
-                "reorderable": true,
-                "reorderableWithButtons": true
+                "reorderable": true
             }
         ]
     },

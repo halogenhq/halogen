@@ -159,7 +159,7 @@ return [
         // #region forms/repeater/27
         Repeater::make($customer->addresses, Address::class, Address::fields(...))
             ->itemLabel(fn (Columns $address) => $address->label)
-            ->reorderableWithButtons(),
+            ->withoutReorderingButtons(),
         // #endregion forms/repeater/27
     ]),
     'forms/repeater/distinct' => Form::make([

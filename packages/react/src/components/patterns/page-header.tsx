@@ -161,7 +161,7 @@ export function PageHeader({
                             headingProps?.className,
                         )}
                     >
-                        {title}
+                        <bdi>{title}</bdi>
                     </h1>
                     {actions && (
                         // Level with a title of one line and its description, and there too beside a title that wraps, so

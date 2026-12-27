@@ -1,6 +1,7 @@
 <script setup lang="ts" generic="Item extends ToolbarItem">
 import { XIcon } from '@lucide/vue';
-import type { HTMLAttributes } from 'vue';
+import { announce } from '@ui-sdk/core';
+import { onMounted, type HTMLAttributes } from 'vue';
 import { Button } from '@/components/patterns/button';
 import { Toolbar, type ToolbarItem } from '@/components/patterns/toolbar';
 import { cn } from '@/lib/cn';
@@ -28,6 +29,8 @@ defineSlots<{
     menuItem?: (scope: { item: Item }) => unknown;
 }>();
 const t = useTranslator();
+// A status that comes with its text says nothing. Its later changes speak for themselves.
+onMounted(() => announce(count));
 </script>
 
 <template>

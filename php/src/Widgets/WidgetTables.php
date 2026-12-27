@@ -56,7 +56,7 @@ final readonly class WidgetTables
             throw new LogicException("A widget shows {$size} records of {$resource->slug()} on a page, which its table doesn't offer. Add the size with `paginated()`, or give `limit()`.");
         }
 
-        $table = $shown->columns === null ? $table : $table->only($shown->columns);
+        $table = $shown->columns === null ? $table : $table->named($shown->columns);
         $table = $shown->isSearchable ? $table : $table->withoutSearch();
         $asked = ListQuery::read($request, $table, $namespace, $shown->opens, $shown->isCalendar ? ListLayout::Calendar : null);
         $rows = $shown->hasRecordActions ? $this->actions->ofRows($resource) : BoundActions::none();

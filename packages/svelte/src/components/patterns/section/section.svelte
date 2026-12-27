@@ -67,6 +67,8 @@
     const inCard = useInCard();
     const onPage = $derived(aside && !inCard && variant !== 'flat');
     const beside = inCard === 'beside';
+    // A section that folds keeps its title in the card, which has nothing else to show while it is closed.
+    const besideHeader = $derived(beside && (collapsible ? '@3xl:col-start-2' : 'px-0'));
     let opened = $state(untrack(() => defaultOpen));
     const expanded = $derived(!collapsible || (open ?? opened));
 
@@ -87,7 +89,7 @@
 
 {#snippet parts()}
     {#if title || description || actions || collapsible}
-        <CardHeader class={cn('gap-y-0', onPage && 'px-0 @3xl:pt-4', beside && 'px-0')}>
+        <CardHeader class={cn('gap-y-0', onPage && 'px-0 @3xl:pt-4', besideHeader)}>
             <div
                 class={cn(
                     'flex min-w-0 flex-wrap justify-between gap-x-4 gap-y-2',

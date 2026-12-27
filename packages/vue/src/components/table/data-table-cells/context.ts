@@ -7,7 +7,7 @@ import {
 } from '@halogenhq/core';
 import type { RowSlots } from '@halogenhq/core/action-items';
 import { isRowClick, type CellEdit, type RowTarget, type Selection, type TreePlace } from '@halogenhq/core/table';
-import { inject, type InjectionKey } from 'vue';
+import { inject, type Component, type InjectionKey } from 'vue';
 import type { RecordRunProps } from '@/components/actions/record-actions';
 
 // The cells of a list's rows and cards: a schema column's, which holds its row's link, the selection's checkboxes and
@@ -90,6 +90,9 @@ export type RowsContext = {
     click: (event: MouseEvent, row: RowState) => void;
 };
 export const ROWS: InjectionKey<RowsContext> = Symbol('rows');
+
+// The menu that moves a row in place of its actions, from the chunk of the rows that move.
+export const ROW_MOVES: InjectionKey<Component<{ row: RowState }>> = Symbol('row-moves');
 
 export const useRows = () => inject(ROWS)!;
 export const useRow = () => inject(ROW)!;

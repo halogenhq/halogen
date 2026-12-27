@@ -10,7 +10,9 @@
 {#if text}
     <span class={cn('inline-flex flex-col', CELL_ITEMS)}>
         {@render children()}
-        <span data-cell-description="" class={cn('text-xs text-muted-foreground', CELL_DESCRIPTION)}>{text}</span>
+        <span data-cell-description="" class={cn('text-xs text-muted-foreground', CELL_DESCRIPTION)}>
+            <bdi>{text}</bdi>
+        </span>
     </span>
 {:else}
     {@render children()}

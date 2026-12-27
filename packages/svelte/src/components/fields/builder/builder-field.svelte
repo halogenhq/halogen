@@ -104,7 +104,6 @@
                                 {context}
                                 block={blockAt(index)}
                                 {index}
-                                {count}
                                 heading={headingOf(index)}
                                 itemKey={key}
                                 instructions={sortable ? instructions : undefined}

@@ -214,7 +214,12 @@ pub(crate) async fn login<P: Login, I: PanelId>(
                         return Err(refusal.into());
                     }
                 };
-                let refusal = InvalidInput::new().with(login_field, panel.trans("auth.login.failed", &[]));
+                let message = if denied.is_some() && laravel::config().app.debug {
+                    "auth.login.refused"
+                } else {
+                    "auth.login.failed"
+                };
+                let refusal = InvalidInput::new().with(login_field, panel.trans(message, &[]));
                 let reason = LoginFailure::of(denied.as_ref());
                 (refusal.into(), denied, reason)
             }

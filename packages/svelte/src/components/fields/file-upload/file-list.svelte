@@ -43,13 +43,6 @@
             layout === 'grid' ? 'grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4' : 'flex flex-col gap-2',
         ),
     );
-
-    function move(value: string, by: number) {
-        const next = [...values];
-        const from = next.indexOf(value);
-        next.splice(from + by, 0, ...next.splice(from, 1));
-        onReorder(next);
-    }
 </script>
 
 {#snippet rows(files: FileItemValue[])}
@@ -61,9 +54,6 @@
             open={openerOf(item)}
             {instructions}
             {removable}
-            isFirst={values[0] === item.value}
-            isLast={values.at(-1) === item.value}
-            onMove={(by) => move(item.value, by)}
             onRemove={() => onRemove(item.value)}
         />
     {/each}

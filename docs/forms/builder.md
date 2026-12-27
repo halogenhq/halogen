@@ -165,13 +165,12 @@ By default, the add button says "Add to" and the field's label. You may change t
 
 ## Moving, copying and deleting blocks
 
-Your team may drag a block by its handle, or [move it from the keyboard](repeater.md#reordering-items). You may add more buttons to each block:
+Your team may drag a block by its handle, press the buttons that move it up or down, or [move it from the keyboard](repeater.md#reordering-items). You may add more buttons to each block:
 
-- :rust[`reorderable_with_buttons`]:go[`ReorderableWithButtons`]:php[`reorderableWithButtons`] adds buttons that move it up or down.
 - :rust[`cloneable`]:go[`Cloneable`]:php[`cloneable`] adds a button that copies it. The copy appears right after the original.
 - :rust[`requires_delete_confirmation`]:go[`RequiresDeleteConfirmation`]:php[`requiresDeleteConfirmation`] asks your team to confirm before a block is deleted.
 
-This example uses all three:
+This example uses both:
 
 ::include[../../rust/examples/shop/docs/forms-rich-fields/src/repeater/builder.rs#forms/repeater/builder-actions]{meta='title="src/admin/resources/categories.rs" preview="Two product blocks, each with buttons to move, copy and delete it."'}
 
@@ -179,7 +178,7 @@ This example uses all three:
 
 ::include[../../php/examples/shop/docs/forms/builder.php#forms/repeater/builder-actions]{meta='title="app/Admin/CategoryResource.php"'}
 
-You may also take buttons away. The :rust[`without_adding`]:go[`WithoutAdding`]:php[`withoutAdding`] method removes the add button, :rust[`without_deleting`]:go[`WithoutDeleting`]:php[`withoutDeleting`] the delete buttons and :rust[`without_reordering`]:go[`WithoutReordering`]:php[`withoutReordering`] the handles. Your team may still edit what the blocks hold:
+You may also take buttons away. The :rust[`without_adding`]:go[`WithoutAdding`]:php[`withoutAdding`] method removes the add button, :rust[`without_deleting`]:go[`WithoutDeleting`]:php[`withoutDeleting`] the delete buttons and :rust[`without_reordering`]:go[`WithoutReordering`]:php[`withoutReordering`] everything that moves a block. To remove only the buttons beside the handle, use :rust[`without_reordering_buttons`]:go[`WithoutReorderingButtons`]:php[`withoutReorderingButtons`]. Your team may still edit what the blocks hold:
 
 ::include[../../rust/examples/shop/docs/forms-rich-fields/src/repeater/builder.rs#forms/repeater/builder-fixed]{meta='title="src/admin/resources/categories.rs" preview="Two product blocks without any buttons."'}
 
@@ -219,7 +218,7 @@ A builder also has the [methods fields share](fields.md).
 | Add button | `add_action_label` | `AddActionLabel` | `addActionLabel` | Change the button's text. |
 | Insert | `add_between` | `AddBetween` | `addBetween` | Add a block between two others. |
 | Copy | `cloneable` | `Cloneable` | `cloneable` | Copy a block. |
-| Order | `reorderable_with_buttons`, `without_reordering` | `ReorderableWithButtons`, `WithoutReordering` | `reorderableWithButtons`, `withoutReordering` | Add buttons to move blocks, or keep them in place. |
+| Order | `without_reordering`, `without_reordering_buttons` | `WithoutReordering`, `WithoutReorderingButtons` | `withoutReordering`, `withoutReorderingButtons` | Keep the blocks in place, or move them by their handles alone. |
 | Confirmation | `requires_delete_confirmation` | `RequiresDeleteConfirmation` | `requiresDeleteConfirmation` | Ask before a block is deleted. |
 | Fixed list | `without_adding`, `without_deleting` | `WithoutAdding`, `WithoutDeleting` | `withoutAdding`, `withoutDeleting` | Remove the add or delete buttons. |
 | Folding | `collapsible`, `collapsed` | `Collapsible`, `Collapsed` | `collapsible`, `collapsed` | Fold the blocks. |

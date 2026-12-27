@@ -21,7 +21,6 @@ const { component, context, block, id, index, editing } = defineProps<{
     block?: BuilderBlock;
     id: string;
     index: number;
-    count: number;
     heading: string;
     itemKey: string;
     // Those of the list's handles, in a list that reorders.
@@ -71,12 +70,10 @@ const inner = useItemContext(
         </template>
         <template #actions>
             <ItemActions
-                :index="index"
-                :count="count"
+                :item-key="itemKey"
                 :heading="heading"
                 :can="can"
                 :confirm="!!component.requiresDeleteConfirmation"
-                @move="(to) => edit.move(index, to)"
                 @clone="emit('clone')"
                 @remove="edit.remove(index, heading)"
             >

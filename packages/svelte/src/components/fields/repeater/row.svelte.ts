@@ -8,7 +8,6 @@ import { useItemContext } from '@/lib/use-item-context.svelte';
 
 export type RowProps = Pick<ListFieldProps<'Repeater'>, 'component' | 'context' | 'id'> & {
     index: number;
-    count: number;
     can: ListAbilities;
     edit: ListEdits<FormValues>;
     clone: (index: number) => void;

@@ -67,7 +67,10 @@ impl<U: PanelUser, T> TestPanel<'_, U, T> {
     ///     .tenant(&forge)
     ///     .resolve_screen(&contributor, json!({ "title": "Fees", "parts": [..] }))
     ///     .await
-    ///     .assert_fault("parts[0].stats[0].column", "These records have no column `fee` that you may read.");
+    ///     .assert_fault(
+    ///         "parts[0].stats[0].column",
+    ///         "These records have no column `fee` that you may read. The columns are `title`, `views`.",
+    ///     );
     /// ```
     ///
     /// # Panics

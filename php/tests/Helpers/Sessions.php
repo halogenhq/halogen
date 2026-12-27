@@ -11,7 +11,8 @@ const FIREFOX = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:146.0) Gecko/20100
 /** The table that Laravel's own migration makes. */
 function keepsSessions(): void
 {
-    config(['session.driver' => 'database']);
+    // The lottery deletes the sessions that expired, in 2 of 100 requests.
+    config(['session.driver' => 'database', 'session.lottery' => [0, 100]]);
     // A server keeps the table after its test.
     Schema::dropIfExists('sessions');
     Schema::create('sessions', function (Blueprint $table): void {

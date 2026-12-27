@@ -2,6 +2,8 @@
     import { recordTitle, type RecordParents, type Records, type RecordVersions, type Resource } from '@halogenhq/core';
     import { recordMove, withRecordMove, type RowRules } from '@halogenhq/core/table';
     import { drawnRows, treeRowsOf, treeSortableMessage, type TreeMoveDetails } from '@halogenhq/core/tree-sortable';
+    import { setContext } from 'svelte';
+    import { ROW_MOVES } from '@/components/table/data-table-cells';
     import type { CellLayout } from '@/components/table/data-table-grid/cell-styles';
     import type { RecordNesting } from '@/components/table/use-record-tree.svelte';
     import type { ListRow, RowStateOf } from '@/components/table/use-rows-context.svelte';
@@ -10,7 +12,8 @@
     import { toast } from '@/lib/toast';
     import { useIsBelow } from '@/lib/use-breakpoint.svelte';
     import { useRecordWrite } from '@/lib/use-record-write.svelte';
-    import { parts } from './parts';
+    import { parts, provideNesting } from './parts';
+    import RowMoves from './row-moves.svelte';
     import TreeRow from './tree-row.svelte';
 
     let {
@@ -48,12 +51,16 @@
     const value = $derived(treeRowsOf(nesting.tree));
     const message = $derived(treeSortableMessage(t));
 
+    const titleOf = (key: string) => recordTitle(resource, byKey.get(key)!.original);
+    setContext(ROW_MOVES, RowMoves);
+    provideNesting({ allows: (row) => rules.allows(row.record, 'update'), titleOf });
+
     function move(details: TreeMoveDetails) {
         const { key, parent } = details;
         const record = byKey.get(key)!.original;
         if (parent !== (nesting.parents[key] ?? null) && !rules.allows(record, 'update')) {
             details.cancel();
-            void toast({ status: 'danger', title: t('table.tree.refused', { title: recordTitle(resource, record) }) });
+            void toast({ status: 'danger', title: t('table.tree.refused', { title: titleOf(key) }) });
             return;
         }
         const place = recordMove(nesting.tree, details);

@@ -14,6 +14,7 @@
         component,
         open,
         handle,
+        moves,
         children: buttons,
     }: {
         item: FileItemValue;
@@ -22,6 +23,8 @@
         open?: ReturnType<FileOpeners['opener']>;
         // The list's.
         handle?: Snippet;
+        // The buttons that move it.
+        moves?: Snippet;
         children: Snippet;
     } = $props();
 </script>
@@ -43,7 +46,15 @@ opaque over the picture, on the surface the field shows. A space between them wo
         {@render links()}
     </div>
 {:else if layout === 'grid'}
-    <ItemHeader><FileThumbnail preview={item.preview} class="aspect-square size-auto w-full" /></ItemHeader>
+    <ItemHeader class="relative">
+        <FileThumbnail preview={item.preview} class="aspect-square size-auto w-full" />
+        <!-- The card's line has no room for them. -->
+        {#if moves}<div
+                class="absolute end-1 bottom-1 flex items-center rounded-lg border bg-card p-0.5 shadow-xs in-data-halogen-modal:bg-popover in-data-halogen-sheet:bg-popover"
+            >
+                {@render moves()}
+            </div>{/if}
+    </ItemHeader>
     {@render handle?.()}
     <ItemContent class="min-w-20">
         <ItemTitle class="max-w-full"><span class="truncate">{item.label}</span></ItemTitle>
@@ -53,8 +64,12 @@ opaque over the picture, on the surface the field shows. A space between them wo
     {@render handle?.()}
     <ItemMedia variant="image"><FileThumbnail preview={item.preview} /></ItemMedia>
     <!-- The buttons go under a name that they would leave too little room. -->
-    <ItemContent class="min-w-40">
+    <ItemContent class={moves ? 'min-w-24' : 'min-w-40'}>
         <ItemTitle class="max-w-full"><span class="truncate">{item.label}</span></ItemTitle>
     </ItemContent>
-    <ItemActions class="ms-auto not-has-[>*]:hidden">{@render links()}</ItemActions>
+    <ItemActions class="ms-auto not-has-[>*]:hidden">
+        <FileLinks {item} {component} {open} />
+        {@render moves?.()}
+        {@render buttons()}
+    </ItemActions>
 {/if}

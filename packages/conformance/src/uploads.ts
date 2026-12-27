@@ -137,7 +137,7 @@ export function runUploads({ mount }: UploadsOptions): void {
 
         it('moves and removes the files of a list, and shows them without buttons when read-only', async () => {
             const gallery = { ...files, reorderable: true };
-            await form.field(gallery, ['a.pdf', 'b.pdf']);
+            await form.field({ ...gallery, withoutReorderingButtons: true }, ['a.pdf', 'b.pdf']);
             const handle = await get('button', 'Reorder b.pdf');
             expect(screen.queryByRole('button', { name: 'Move b.pdf up' })).toBeNull();
             for (const key of ['Enter', 'ArrowUp', 'Enter']) await press(handle, key);
@@ -146,8 +146,13 @@ export function runUploads({ mount }: UploadsOptions): void {
             expect(await form.written()).toEqual(['b.pdf']);
             await form.clear();
 
-            await form.field({ ...gallery, reorderableWithButtons: true }, ['a.pdf', 'b.pdf']);
+            await form.field(gallery, ['a.pdf', 'b.pdf']);
             await click(await get('button', 'Move b.pdf up'));
+            expect(await form.written()).toEqual(['b.pdf', 'a.pdf']);
+            await form.clear();
+
+            await form.field({ ...gallery, panelLayout: 'grid' }, ['a.pdf', 'b.pdf']);
+            await click(await get('button', 'Move b.pdf back'));
             expect(await form.written()).toEqual(['b.pdf', 'a.pdf']);
             await form.clear();
 
