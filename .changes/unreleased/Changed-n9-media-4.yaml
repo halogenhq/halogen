@@ -1,0 +1,3 @@
+kind: Changed
+body: '**Rust:** `search` and `labels` of `RelatedValue` return `RelatedOption`s. See the [upgrade guide](https://halogenhq.dev/rust/docs/0.x/prologue/upgrade/0-9#returning-the-options-that-your-value-finds).'
+time: 2026-12-27T17:23:00.000000+07:00
