@@ -972,6 +972,7 @@ export function runTable({ mount }: TableOptions): void {
             it('sends the one row that moves, its parent and the row after it, and shows it at once', async () => {
                 await nest({ page: { recordVersions: { '2': 7 } } });
                 await push('Reorder records');
+                expect((await row('Async traits')).getAttribute('aria-level')).toBe('2');
                 await move('Async traits', 'ArrowLeft');
                 await waitFor(() => expect(visits).toHaveLength(1));
                 const [{ method, path, data, options }] = visits;

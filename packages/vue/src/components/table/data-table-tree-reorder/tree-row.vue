@@ -31,6 +31,7 @@ provide(ROW, () => shown.value);
                 data-record-row=""
                 data-halogen-table-row=""
                 data-halogen-state="unselected"
+                :aria-level="level"
                 v-bind="props"
                 :class="
                     cn(
