@@ -170,7 +170,7 @@ export { formDraftKey, restoreDraft, rememberDraft } from './remember';
 export { type FormPart, type PagePart, pageStarter, startControls } from './page-parts';
 export { isAboveContent, type Place, placeOf, renderHookClass, renderHooksAt } from './render-hooks';
 export { foldSearch, startsWords } from './search-fold';
-export { isPageVisit, watchPageVisits, watchSlowVisits } from './slow-visits';
+export { isPageVisit, watchLandings, watchPageVisits, watchSlowVisits } from './slow-visits';
 export { watchStuck } from './stuck';
 export { watchScrollEdges } from './scroll-edges';
 export { getLeaving, keepEditing, leave, mayLeave, subscribeToLeaving } from './leaving';

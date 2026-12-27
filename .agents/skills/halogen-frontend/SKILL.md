@@ -189,12 +189,13 @@ The layout stays mounted across visits, with the sidebar's scroll, groups and fo
 - **What the pages share** has contexts of its own in `lib/panel-context.tsx`: `usePanel`, `useAuth`, `useLocale` (which `useTranslator`, `useTimeZone` and `useFormattingLocale` read) and `usePlace`. `usePage` renders its component on every response, so it is for a prop that no context holds.
 - **`PanelProvider`** provides them in React, in both layouts and around a page without one, and keeps the identity of what a response brings unchanged (`useKept`, over core's `keepSame`).
 - **The shell's parts** are memoized, and take what they show. `app-layout-renders.test.tsx` counts their renders, with and without an assistant.
-- **The focus** moves to the new page's heading (`use-route-focus.ts`).
+- **The focus** moves to the new page's heading, and to the same page's once it draws again without what had the focus (`use-route-focus.ts`, on core's `watchLandings`).
+- **A part that goes with the focus in it** gives it to what takes its place: `focusList` and `focusNeighbour` of core's `./table`, `focusMessage` of `./discussions` and `holdFileFocus` of `./upload`.
 - **The sidebar** docks at the panel's breakpoint, which `use-shell-sidebar.ts` decides, since the registry's is fixed. `navigationPlace` says where the navigation goes. `ShellSidebarProvider` collapses it below `xl` while the side panel is docked, unless the user opens it, and gives back the user's own choice as the panel closes.
 - **The page's name** shows in the top bar once its heading has scrolled under it, where the sidebar is hidden (`use-scrolled-past.ts`). It is hidden from assistive technology, which has the heading.
 - **A phone's page header** keeps the actions on the title's line (`useFoldsActions`): a list's main action stays, a record's share one menu, and a lone action stands by the title in its own style while it fits.
 - **The palette** is in the layout's own code, never a lazy part: a letter typed after its shortcut has no field until it draws. It finds the user's and the tenant's menus once the user types. `use-user-menu.ts` and `use-tenant-menu.ts` run them for the menus and the palette alike.
-- **Sticky parts** sit at `--sticky-offset`, so that the focus is never under a bar.
+- **Sticky parts** sit at `--sticky-offset`, so that the focus is never under a bar, and a table's rows scroll clear of its header by `--table-head-height`.
 - **Links** are prefetched with `linkCacheTags`, and a write invalidates `resourceCacheTag(slug)`. A link of the shell to a page of the panel is a `PanelLink`, which opens a list or a dashboard on the [query that the browser remembers](references/lists.md#the-query).
 - **Deferred props** have a skeleton of their size. `WhenShown` loads a widget or a relation manager in view, once, after a write in flight.
 - **A simple resource's modal** is the prop `recordModal`, which a partial reload with `RECORD_MODAL_VISIT` asks for, so that the list stays. An action's modal, a row's expansion and a record's preview are JSON under the record's URL instead.

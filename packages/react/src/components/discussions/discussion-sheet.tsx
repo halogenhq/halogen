@@ -18,6 +18,7 @@ import {
     editMessage,
     fetchLoaded,
     fetchThread,
+    focusMessage,
     isInView,
     isUnfinished,
     mergeMessages,
@@ -31,6 +32,7 @@ import { usePage } from '@inertiajs/react';
 import { announce } from '@ui-sdk/core';
 import { MessageCircleIcon } from 'lucide-react';
 import { useCallback, useEffect, useEffectEvent, useRef, useState, useSyncExternalStore } from 'react';
+import { flushSync } from 'react-dom';
 import { askInAssistant } from '@/components/assistant/assistant-button';
 import { DiscussionComposer } from '@/components/discussions/discussion-composer';
 import { DiscussionMessage } from '@/components/discussions/discussion-message';
@@ -129,8 +131,11 @@ export function DiscussionSheet({ discussion, seenKey }: { discussion: Discussio
     async function older() {
         if (!before) return;
         const thread = await fetchThread(url, { before });
-        remember(thread.messages, false);
-        setBefore(thread.before ?? null);
+        flushSync(() => {
+            remember(thread.messages, false);
+            setBefore(thread.before ?? null);
+        });
+        if (!thread.before && thread.messages[0]) focusMessage(thread.messages[0].id);
     }
 
     function unnotified(keys: Array<number | string>, picked: DiscussionUser[]) {
@@ -160,7 +165,8 @@ export function DiscussionSheet({ discussion, seenKey }: { discussion: Discussio
             unnotified(posted.unnotified, picked);
             if (parentId) {
                 setReply('');
-                setReplyTo(null);
+                flushSync(() => setReplyTo(null));
+                focusMessage(posted.message.id);
             } else {
                 setDraft('');
             }
@@ -183,7 +189,8 @@ export function DiscussionSheet({ discussion, seenKey }: { discussion: Discussio
             const posted = await editMessage(url, id, { body, mentions });
             remember([posted.message], false);
             unnotified(posted.unnotified, picked);
-            setEditing(null);
+            flushSync(() => setEditing(null));
+            focusMessage(id, 'edit');
             return true;
         } catch {
             setStatus(t('discussions.failed'));
@@ -215,10 +222,14 @@ export function DiscussionSheet({ discussion, seenKey }: { discussion: Discussio
             setWrites((count) => count + 1);
             return;
         }
-        remember(
-            [{ ...message, deleted: true, bodyHtml: '', body: undefined, canEdit: false, canDelete: false }],
-            false,
+        flushSync(() =>
+            remember(
+                [{ ...message, deleted: true, bodyHtml: '', body: undefined, canEdit: false, canDelete: false }],
+                false,
+            ),
         );
+        focusMessage(message.id);
+        announce(t('discussions.deleted'));
     }
 
     function item(message: Message, isReply: boolean) {
@@ -229,7 +240,10 @@ export function DiscussionSheet({ discussion, seenKey }: { discussion: Discussio
                     value={editing.body}
                     onChange={(body) => setEditing({ id: message.id, body })}
                     onSubmit={(body, mentions, picked) => save(message.id, body, mentions, picked)}
-                    onCancel={() => setEditing(null)}
+                    onCancel={() => {
+                        flushSync(() => setEditing(null));
+                        focusMessage(message.id, 'edit');
+                    }}
                     label={t('discussions.composer.label')}
                     placeholder={t('discussions.composer.placeholder')}
                     submitLabel={t('discussions.composer.save')}
@@ -303,7 +317,10 @@ export function DiscussionSheet({ discussion, seenKey }: { discussion: Discussio
                                                     }
                                                     assistant={asking}
                                                     error={refusedUnder(message.id)}
-                                                    onCancel={() => setReplyTo(null)}
+                                                    onCancel={() => {
+                                                        flushSync(() => setReplyTo(null));
+                                                        focusMessage(message.id, 'reply');
+                                                    }}
                                                     label={t('discussions.composer.replying_to', {
                                                         name: message.author?.name ?? t('discussions.former_user'),
                                                     })}

@@ -1,0 +1,3 @@
+kind: Fixed
+body: 'The header of a long table no longer covers the control that Shift+Tab goes back to.'
+time: 2026-12-28T02:14:00+07:00

@@ -18,6 +18,7 @@
         editMessage,
         fetchLoaded,
         fetchThread,
+        focusMessage,
         isInView,
         isUnfinished,
         mergeMessages,
@@ -130,6 +131,9 @@
         const thread = await fetchThread(discussion.url, { before });
         remember(thread.messages, false);
         before = thread.before ?? null;
+        if (thread.before || !thread.messages[0]) return;
+        await tick();
+        focusMessage(thread.messages[0].id);
     }
 
     function unnotified(keys: Array<number | string>, picked: DiscussionUser[]) {
@@ -160,6 +164,8 @@
                 if (parentId) {
                     reply = '';
                     replyTo = null;
+                    await tick();
+                    focusMessage(posted.message.id);
                 } else {
                     draft.current = '';
                 }
@@ -185,13 +191,25 @@
                 const posted = await editMessage(discussion.url, id, { body, mentions });
                 remember([posted.message], false);
                 unnotified(posted.unnotified, picked);
-                editing = null;
+                await closeEditor();
                 return true;
             } catch {
                 status = t('discussions.failed');
                 return false;
             }
         };
+
+    async function closeEditor() {
+        const id = editing?.id;
+        editing = null;
+        await tick();
+        if (id) focusMessage(id, 'edit');
+    }
+    async function closeReply(id: string) {
+        replyTo = null;
+        await tick();
+        focusMessage(id, 'reply');
+    }
 
     // The control that the user pressed goes with the answer that it was on.
     let composer: HTMLElement;
@@ -221,6 +239,9 @@
             [{ ...message, deleted: true, bodyHtml: '', body: undefined, canEdit: false, canDelete: false }],
             false,
         );
+        await tick();
+        focusMessage(message.id);
+        announce(t('discussions.deleted'));
     }
 
     const asking = $derived.by(() => {
@@ -258,7 +279,7 @@
             url={discussion.url}
             send={save(message.id)}
             canCancel
-            onCancel={() => (editing = null)}
+            onCancel={() => void closeEditor()}
             label={t('discussions.composer.label')}
             placeholder={t('discussions.composer.placeholder')}
             submitLabel={t('discussions.composer.save')}
@@ -320,7 +341,7 @@
                                         placeholder={t('discussions.composer.reply_placeholder')}
                                         submitLabel={t('discussions.reply')}
                                         autofocus
-                                        onCancel={() => (replyTo = null)}
+                                        onCancel={() => void closeReply(message.id)}
                                     />
                                 </li>
                             {/if}

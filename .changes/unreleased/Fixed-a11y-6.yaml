@@ -1,0 +1,3 @@
+kind: Fixed
+body: 'Pinning a column in the Display menu keeps the keyboard focus on its button in Vue and Svelte.'
+time: 2026-12-28T02:15:00+07:00

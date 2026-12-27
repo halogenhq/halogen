@@ -48,6 +48,27 @@ export function watchPageVisits(onVisit: (url: string | undefined) => void): () 
     return () => stops.forEach((stop) => stop());
 }
 
+// Tells that a visit or a step through the history drew another page, or the same one again without what had the focus,
+// for which Inertia fires no `navigate`. `drawn` settles once the renderer has drawn the page that it was given.
+export function watchLandings(onLand: () => void, drawn: () => Promise<void> = () => Promise.resolve()): () => void {
+    let hasLanded = false;
+    const stops = [
+        router.on('start', () => {
+            hasLanded = false;
+        }),
+        router.on('navigate', ({ detail: { type } }) => {
+            if (type === 'initial') return;
+            hasLanded = true;
+            onLand();
+        }),
+        router.on('finish', ({ detail: { visit } }) => {
+            if (hasLanded || !visit.completed || visit.preserveState || !isPageVisit(visit)) return;
+            void drawn().then(() => document.activeElement === document.body && onLand());
+        }),
+    ];
+    return () => stops.forEach((stop) => stop());
+}
+
 // The same of a visit that has run for `delay`.
 export function watchSlowVisits(onSlow: (url: string | undefined) => void, delay = SLOW_VISIT_DELAY): () => void {
     let timer: ReturnType<typeof setTimeout> | undefined;

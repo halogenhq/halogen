@@ -2,7 +2,14 @@
 import type { PendingVisit } from '@inertiajs/core';
 import { router } from '@inertiajs/core';
 import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from 'vitest';
-import { awaitsAnotherPage, isPageVisit, SLOW_VISIT_DELAY, watchPageVisits, watchSlowVisits } from './slow-visits';
+import {
+    awaitsAnotherPage,
+    isPageVisit,
+    SLOW_VISIT_DELAY,
+    watchLandings,
+    watchPageVisits,
+    watchSlowVisits,
+} from './slow-visits';
 
 let ids = 0;
 
@@ -178,5 +185,49 @@ describe('watchSlowVisits', () => {
         await start(visit('/admin/posts', { only: ['records'] }));
         vi.advanceTimersByTime(SLOW_VISIT_DELAY * 2);
         expect(slow).not.toHaveBeenCalled();
+    });
+});
+
+describe('watchLandings', () => {
+    const land = vi.fn();
+    let stop: () => void;
+    const emit = (type: string, detail: object) =>
+        document.dispatchEvent(new CustomEvent(`inertia:${type}`, { detail }));
+    const finish = async (options: object = {}) => {
+        const done = { ...visit('/admin/posts/1'), completed: true, preserveState: false, ...options };
+        emit('start', { visit: done });
+        emit('finish', { visit: done });
+        await Promise.resolve();
+    };
+
+    beforeEach(() => {
+        land.mockClear();
+        document.body.innerHTML = '<button></button>';
+        stop = watchLandings(land);
+    });
+    afterEach(() => stop());
+
+    it('tells of another page once, and not of the first', async () => {
+        emit('navigate', { type: 'initial' });
+        expect(land).not.toHaveBeenCalled();
+        const done = { ...visit('/admin/posts'), completed: true, preserveState: false };
+        emit('start', { visit: done });
+        emit('navigate', { type: 'visit' });
+        emit('finish', { visit: done });
+        await Promise.resolve();
+        expect(land).toHaveBeenCalledOnce();
+    });
+
+    it('tells of the same page when it drew again without what had the focus', async () => {
+        await finish({ preserveState: true });
+        await finish({ only: ['records'] });
+        await finish({ method: 'post' });
+        await finish({ completed: false });
+        document.querySelector('button')!.focus();
+        await finish();
+        expect(land).not.toHaveBeenCalled();
+        document.querySelector('button')!.remove();
+        await finish();
+        expect(land).toHaveBeenCalledOnce();
     });
 });

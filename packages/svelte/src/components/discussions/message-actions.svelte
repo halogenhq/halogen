@@ -25,16 +25,22 @@
 
 <div class="-ms-2 mt-1 flex flex-wrap gap-1">
     {#if confirming}
-        <ConfirmDelete {onDelete} onCancel={() => (confirming = false)} />
+        <ConfirmDelete id={message.id} {onDelete} onCancel={() => (confirming = false)} />
     {:else}
         {#if canReply}
-            <Button variant="ghost" size="xs" onclick={onReply}>{t('discussions.reply')}</Button>
+            <Button variant="ghost" size="xs" data-message-action="reply" onclick={onReply}>
+                {t('discussions.reply')}
+            </Button>
         {/if}
         {#if message.canEdit}
-            <Button variant="ghost" size="xs" onclick={onEdit}>{t('discussions.edit')}</Button>
+            <Button variant="ghost" size="xs" data-message-action="edit" onclick={onEdit}>
+                {t('discussions.edit')}
+            </Button>
         {/if}
         {#if message.canDelete}
-            <Button variant="ghost" size="xs" onclick={() => (confirming = true)}>{t('discussions.delete')}</Button>
+            <Button variant="ghost" size="xs" data-message-action="delete" onclick={() => (confirming = true)}>
+                {t('discussions.delete')}
+            </Button>
         {/if}
     {/if}
 </div>
