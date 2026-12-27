@@ -35,12 +35,15 @@ export function Banner({
             data-tone={tone}
             className={cn(colorClass(color, 'surface'), className)}
         >
-            <Icon aria-hidden="true" />
             <div className="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-2">
-                <div className="min-w-0 grow basis-64">
-                    {title && <AlertTitle>{title}</AlertTitle>}
-                    {/* The muted gray loses 4.5:1 against a tinted background. */}
-                    {children && <AlertDescription className="text-current">{children}</AlertDescription>}
+                {/* The icon stands by the text's first line, however tall the actions make the row. */}
+                <div className="flex min-w-0 grow basis-64 gap-2">
+                    <Icon aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
+                    <div className="min-w-0 flex-1">
+                        {title && <AlertTitle>{title}</AlertTitle>}
+                        {/* The muted gray loses 4.5:1 against a tinted background. */}
+                        {children && <AlertDescription className="text-current">{children}</AlertDescription>}
+                    </div>
                 </div>
                 {actions && <div className="ms-auto flex flex-wrap gap-2">{actions}</div>}
             </div>

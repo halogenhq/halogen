@@ -34,14 +34,17 @@ defineSlots<{ default?: () => unknown; title?: () => unknown; actions?: () => un
         :data-tone="tone"
         :class="cn(colorClass(TONES[tone].color, 'surface'), className)"
     >
-        <component :is="TONES[tone].icon" aria-hidden="true" />
         <div class="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-2">
-            <div class="min-w-0 grow basis-64">
-                <AlertTitle v-if="title || $slots.title">
-                    <slot name="title">{{ title }}</slot>
-                </AlertTitle>
-                <!-- The muted gray loses 4.5:1 against a tinted background. -->
-                <AlertDescription v-if="$slots.default" class="text-current"><slot /></AlertDescription>
+            <!-- The icon stands by the text's first line, however tall the actions make the row. -->
+            <div class="flex min-w-0 grow basis-64 gap-2">
+                <component :is="TONES[tone].icon" aria-hidden="true" class="mt-0.5 size-4 shrink-0" />
+                <div class="min-w-0 flex-1">
+                    <AlertTitle v-if="title || $slots.title">
+                        <slot name="title">{{ title }}</slot>
+                    </AlertTitle>
+                    <!-- The muted gray loses 4.5:1 against a tinted background. -->
+                    <AlertDescription v-if="$slots.default" class="text-current"><slot /></AlertDescription>
+                </div>
             </div>
             <div v-if="$slots.actions" class="ms-auto flex flex-wrap gap-2"><slot name="actions" /></div>
         </div>

@@ -81,7 +81,7 @@
 <div data-network-status="" role="status" class="sticky top-(--header-height) z-10">
     {#if isOffline}
         <p
-            class="flex items-center gap-2 border-b border-warning/40 bg-warning/10 px-4 sm:px-6 xl:px-8 py-2 text-sm text-warning-text"
+            class="flex items-center gap-2 border-b border-warning/40 bg-warning/10 px-4 sm:px-6 py-2 text-sm text-warning-text"
         >
             <WifiOffIcon aria-hidden="true" class="size-4 shrink-0" />
             {t('network.offline')}
