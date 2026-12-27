@@ -1,0 +1,3 @@
+kind: Changed
+body: '**Laravel PHP:** A job of an export ends before the `retry_after` of its connection, and the panel refuses an exporter whose `timeout()` is longer.'
+time: 2026-12-28T05:10:01+07:00

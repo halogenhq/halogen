@@ -1,0 +1,3 @@
+kind: Changed
+body: '**Laravel Rust:** `QueuedActions` and `ExportJobs` name the last job of a run as `Finish`, which `queued_run_finish` and `queued_export_finish` return to a test.'
+time: 2026-12-28T05:10:02+07:00
