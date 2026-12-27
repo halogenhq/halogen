@@ -49,6 +49,8 @@ it('reads a list as the user sees it', function () {
         ->assertBulkActionHidden(Publish::class)
         ->assertHeaderActionVisible(SyncFeed::class)
         ->assertHeaderActionHidden(Assign::class);
+    $stories->show($rust)->assertHeaderActionVisible(Publish::class)->assertHeaderActionVisible('preview');
+    expect(fn () => $stories->show($rust)->assertHeaderActionHidden('preview'))->toThrow(ExpectationFailedException::class, 'should not have the header action [preview]');
     expect(fn () => $stories->index()->assertPageActionHidden(Assign::class))->toThrow(ExpectationFailedException::class, 'use assertHeaderActionVisible()');
     $stories->search('rust')->index()->assertCanSeeTableRecords($rust)->assertCanNotSeeTableRecords($go);
 });

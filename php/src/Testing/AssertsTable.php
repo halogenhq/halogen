@@ -249,7 +249,7 @@ trait AssertsTable
             if (is_string($name)) {
                 $found[] = ['name' => $name, 'item' => $item];
             }
-            foreach (['actions', 'columns'] as $nested) {
+            foreach (['group', 'columns'] as $nested) {
                 if (is_array($item[$nested] ?? null)) {
                     $found = [...$found, ...self::itemsIn($item[$nested])];
                 }
