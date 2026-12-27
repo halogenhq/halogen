@@ -1,1 +1,0 @@
-import{$a as e,k as t,r as n}from"./app-C-U5eOwL.js";import{d as r,n as i}from"./dashboard-layout-BsDq9n4T.js";import{u as a}from"./base-DPWWFl_Z.js";function o(o){let s={onError:a,onHttpException:e(t(),n)};return{arrange:e=>i(o,e,s),reset:()=>r(o,s)}}export{o as t};
