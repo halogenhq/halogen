@@ -813,7 +813,8 @@ impl FormInput {
             Some(button) => form.press(button, operation, &mut input, record, &access, &wording)?,
             None => HashSet::new(),
         };
-        let (states, mut input) = form.resolve(operation, input, record, &access, &imported, &open, &wording)?;
+        let (states, mut input) =
+            form.resolve_with_open(operation, input, record, &access, &imported, &open, &wording)?;
         let rules = form
             .fields()
             .filter(|field| {

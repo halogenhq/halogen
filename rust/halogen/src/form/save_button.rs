@@ -418,7 +418,7 @@ mod tests {
     #[test]
     fn a_button_that_cant_save_is_a_problem_at_boot() {
         let problem = |button: SaveButton<Post>| {
-            let form = Form::new().components((
+            let form = Form::<Post>::new().components((
                 Toggle::new(Post::PUBLISHED),
                 TextInput::new(Post::TITLE).read_only(),
                 TextInput::new(Post::SECRET).password(),
@@ -429,7 +429,7 @@ mod tests {
         let publish = || SaveButton::<Post>::new("publish");
         for (button, says) in [
             (publish(), "sets nothing"),
-            (SaveButton::new("").set(Post::PUBLISHED, true), "has no name"),
+            (SaveButton::<Post>::new("").set(Post::PUBLISHED, true), "has no name"),
             (publish().set(Post::VIEWS, 1), "which the form has no field for"),
             (publish().set(Post::TITLE, "A"), "which no page of the form writes"),
             (publish().set(Post::SECRET, "hunter2"), "it sets no password"),

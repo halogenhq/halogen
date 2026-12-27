@@ -203,7 +203,6 @@ impl FormSpec {
                 record,
                 &FieldAccess::default(),
                 &[],
-                &std::collections::HashSet::new(),
                 &crate::form::Wording::english(),
             )?
             .1)
@@ -229,7 +228,7 @@ impl FormSpec {
 
     async fn field_access(&self, user: Option<&(dyn Any + Send + Sync)>) -> laravel::Result<FieldAccess> {
         let mut access = FieldAccess::default();
-        let buttons = self
+        let buttons: Vec<Restriction<'_>> = self
             .save_buttons
             .iter()
             .filter_map(|button| button.visible_ability())
@@ -237,7 +236,8 @@ impl FormSpec {
                 ability,
                 fields: Vec::new(),
                 entries: Vec::new(),
-            });
+            })
+            .collect();
         let restrictions = self.components.iter().flat_map(|component| component.restrictions());
         for (position, restriction) in restrictions.chain(buttons).enumerate() {
             if restriction.ability.allows(user).await? {

@@ -1,5 +1,4 @@
 use std::any::TypeId;
-use std::collections::HashSet;
 use std::marker::PhantomData;
 use std::sync::Arc;
 
@@ -262,7 +261,7 @@ pub(crate) async fn validated<U: Send + Sync + 'static>(
     };
     let access = form.access(user).await?;
     let wording = crate::form::Wording::current().await;
-    let (states, mut values) = form.resolve(Operation::Create, input, None, &access, &[], &HashSet::new(), &wording)?;
+    let (states, mut values) = form.resolve(Operation::Create, input, None, &access, &[], &wording)?;
     let rules = laravel::validation::Rules::new();
     // The input is no record, so a `unique_in` check ignores none.
     let unique = crate::page::unique_in(form, None);

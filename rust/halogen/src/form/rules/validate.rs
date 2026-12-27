@@ -178,9 +178,22 @@ impl FormSpec {
     }
 
     // A locked field submits nothing, whatever the input holds, but an import writes the columns that it names, which
-    // the page may show disabled or read-only. `open` is what a save button left open (see `press`).
-    #[expect(clippy::too_many_arguments, reason = "the write path passes each of them")]
+    // the page may show disabled or read-only.
     pub(crate) fn resolve(
+        &self,
+        operation: Operation,
+        input: Map<String, Value>,
+        record: Option<&Map<String, Value>>,
+        access: &FieldAccess,
+        imported: &[String],
+        wording: &Wording,
+    ) -> laravel::Result<(FieldStates, Map<String, Value>)> {
+        self.resolve_with_open(operation, input, record, access, imported, &HashSet::new(), wording)
+    }
+
+    // `open` is what a save button left open (see `press`).
+    #[expect(clippy::too_many_arguments, reason = "the write path passes each of them")]
+    pub(crate) fn resolve_with_open(
         &self,
         operation: Operation,
         input: Map<String, Value>,

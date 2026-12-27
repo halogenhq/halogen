@@ -103,7 +103,7 @@ impl<M> FormState<M> {
         L: ItemsIn<M, By>,
     {
         let name = list.list_name();
-        let (places, items) = self.placed_items(name).unzip();
+        let (places, items) = self.placed_items::<L::Item>(name).unzip();
         ItemsMut {
             items,
             places,
@@ -114,12 +114,13 @@ impl<M> FormState<M> {
     }
 
     fn placed_items<R>(&self, name: &str) -> impl Iterator<Item = (usize, FormState<R>)> {
+        let operation = self.operation;
         let items = self.values.get(name).and_then(Value::as_array);
         items
             .into_iter()
             .flatten()
             .enumerate()
-            .filter_map(|(place, item)| Some((place, FormState::new(self.operation, item.as_object()?.clone()))))
+            .filter_map(move |(place, item)| Some((place, FormState::new(operation, item.as_object()?.clone()))))
     }
 
     /// Sets the value of `column`'s field, of the type its field writes, as in
