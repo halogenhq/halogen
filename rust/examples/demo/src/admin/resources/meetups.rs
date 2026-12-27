@@ -465,7 +465,7 @@ impl halogen::ResourceHooks for MeetupResource {
             .columns((
                 // The night's first photos beside its title, as the event page leads with them.
                 ImageColumn::related("photos", meetup_photos())
-                    .square()
+                    .image_size(32)
                     .limit(3)
                     .toggleable(),
                 TextColumn::new(Meetup::title).sortable().searchable().card_title(),

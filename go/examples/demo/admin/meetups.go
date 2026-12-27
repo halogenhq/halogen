@@ -332,7 +332,7 @@ func meetupTable(m *models.Meetup) *table.Table {
 	return table.New(
 		// The night's first photos beside its title, as the event page leads
 		// with them.
-		table.NewRelatedImageColumn("photos", meetupPhotos()).Square().Limit(3).Toggleable(),
+		table.NewRelatedImageColumn("photos", meetupPhotos()).ImageSize(32).Limit(3).Toggleable(),
 		table.NewTextColumn(&m.Title).Sortable().Searchable().CardTitle(),
 		table.NewTextColumn(&m.Kind).
 			Badge().

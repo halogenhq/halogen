@@ -336,7 +336,7 @@ final class MeetupResource extends Resource implements HasNavigationBadge
     public function table(Columns $meetup): Table
     {
         return Table::make([
-            self::photos()->column('photos')->label(__('Photos'))->square()->limit(3)->toggleable(),
+            self::photos()->column('photos')->label(__('Photos'))->imageSize(32)->limit(3)->toggleable(),
             TextColumn::make($meetup->title)->sortable()->searchable()->cardTitle(),
             TextColumn::make($meetup->kind)->badge()->labels(MeetupKind::options())->colors(MeetupKind::colors())->cardBadge(),
             TextColumn::relationship($meetup->venue->name)->label(__('Venue'))->icon(Icon::MapPin)->sortable()->searchable()->cardMeta(),
