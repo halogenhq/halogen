@@ -143,6 +143,12 @@ describe('the warning', () => {
         expect(sent).toEqual(['get /admin/idle']);
     });
 
+    it('takes the time from the server, whose clock started before the page', async () => {
+        activeAt -= 5000;
+        await pass(LIMIT - 60);
+        expect(getIdleState()).toMatchObject({ phase: 'warning', secondsLeft: 55 });
+    });
+
     it('tells of a form that would lose its changes', async () => {
         const release = ended.holdUnsavedForm();
         await pass(LIMIT - 60);

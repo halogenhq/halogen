@@ -30,6 +30,8 @@ const ACTIVE: IdleState = { phase: 'active' };
 let state: IdleState = ACTIVE;
 let panel: Panel | undefined;
 let deadline = 0;
+// The last activity that the server counted, of this tab or another.
+let countedAt = 0;
 let reportedAt = 0;
 let tickedAt = 0;
 let askAgainAt = 0;
@@ -110,6 +112,7 @@ async function report() {
             url: `${path}/idle`,
             signal: AbortSignal.timeout(ANSWER_WITHIN),
         });
+        countedAt = Math.max(countedAt, at);
         tell({ type: 'active', at });
         if (!idleTimeout) return;
         deadline = Math.max(deadline, at + idleTimeout * 1000);
@@ -136,7 +139,7 @@ async function ask() {
             signal: AbortSignal.timeout(ANSWER_WITHIN),
         });
         // Another tab's activity may have come since.
-        deadline = Math.max(reportedAt + (panel?.idleTimeout ?? 0) * 1000, at + status.secondsLeft * 1000);
+        deadline = Math.max(countedAt + (panel?.idleTimeout ?? 0) * 1000, at + status.secondsLeft * 1000);
         // The end comes within the next tick, so the page doesn't show once more before it.
         if (state.phase === 'checking' && secondsLeft() <= 1) askAgainAt = deadline;
         else showTimeLeft();
@@ -177,6 +180,7 @@ function hear({ data }: MessageEvent<Message>) {
         if (panel.idleTimeout) leaveForLogin();
         return;
     }
+    countedAt = Math.max(countedAt, data.at);
     reportedAt = Math.max(reportedAt, data.at);
     if (!panel.idleTimeout) return;
     deadline = Math.max(deadline, data.at + panel.idleTimeout * 1000);
@@ -223,6 +227,7 @@ export function followIdle(): () => void {
         tabs?.close();
         tabs = panel = stopFollowing = undefined;
         hasActed = isAsking = isReporting = false;
+        countedAt = 0;
         show(ACTIVE);
     };
     stopFollowing = stop;
