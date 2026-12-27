@@ -15,10 +15,11 @@ use crate::table::{Aggregated, Column, ColumnSpec, Stored, TableColumn, column};
 /// value as it is. A record whose maximum is zero or nothing shows the value alone.
 ///
 /// `V` is the number's type, and `S` is where it comes from: [`Stored`], a model column, as in
-/// [`new`](ProgressColumn::new); or [`Aggregated`], the records of a relation or a sum
-/// over them, as in [`count`](ProgressColumn::count) and [`sum`](ProgressColumn::sum). The maximum is another column's value with [`max`](Self::max), the
-/// same number for every record with [`max_value`](Self::max_value), or what a closure gives each
-/// record with [`max_with`](Self::max_with), and the panel fails to boot without one.
+/// [`new`](ProgressColumn::new); or [`Aggregated`], the records of a relation or a sum over them, as
+/// in [`count`](ProgressColumn::count) and [`sum`](ProgressColumn::sum). The maximum is another
+/// column's value with [`max`](Self::max), the same number for every record with
+/// [`max_value`](Self::max_value), or what a closure gives each record with
+/// [`max_with`](Self::max_with), and the panel fails to boot without one.
 ///
 /// ```ignore
 /// ProgressColumn::new(Meetup::reserved_seats).max(Meetup::capacity).lower_is_better()
