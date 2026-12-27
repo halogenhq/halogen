@@ -27,6 +27,8 @@ export const baseURL = server ?? `http://localhost:${port}`;
 export const ssrURL = server ? '' : `http://localhost:${port + 1}`;
 // The `log` mailer writes the emails, and so the links that `auth-pages.spec.ts` follows, to the server's stderr.
 process.env.SERVER_LOG ??= join(tmpdir(), `halogen-browser-${port}.log`);
+// When the run seeds its database, which the seed counts its days from. The workers inherit it.
+process.env.SEEDED_AT ??= new Date().toISOString();
 
 // The panel broadcasts its writes through a Reverb server of the run's own, which the Forge starts with its console's
 // `reverb:start` 2000 ports above it, or on REVERB_PORT. The realtime scenarios need it, and a live list reloads on
