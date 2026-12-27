@@ -21,7 +21,7 @@ use function Laravel\Prompts\suggest;
  */
 abstract class TransferMakeCommand extends GeneratorCommand
 {
-    use NamesModel, NamesPanel, ReadsText, ResolvesStubs;
+    use NamesModel, NamesResources, ReadsText, ResolvesStubs;
 
     public function handle(): ?bool
     {

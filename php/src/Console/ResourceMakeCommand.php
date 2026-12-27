@@ -20,7 +20,7 @@ use function Laravel\Prompts\suggest;
 
 final class ResourceMakeCommand extends GeneratorCommand
 {
-    use NamesModel, NamesPanel, ReadsText, ResolvesStubs;
+    use NamesModel, NamesResources, ReadsText, ResolvesStubs;
 
     protected $signature = 'make:halogen-resource
     {model : The model, such as Post}
