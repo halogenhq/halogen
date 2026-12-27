@@ -1,12 +1,12 @@
 // Focus and announcements (WCAG 2.2 SC 2.4.3 and 4.1.3), in Chromium and WebKit: the skip link; the focus and the
-// announcement after a visit; `aria-sort`; the first invalid field after a failed save; the focus back on a dialog's
-// trigger and on the next row after a delete; the Publish modal, a post's Delete confirmation and the Settings page's
-// Invite staff slide-over, which hold the focus and leave the page behind them inert; a search of the posts, which
-// announces its result summary once; a tab of the Staff form that a failed save marks, named with its error count
-// apart from its label; the assistant, whose shortcut opens it, brings the focus back to its composer and closes it,
-// whose Escape gives the focus back to the page, which reads its answer once, and whose declined proposal leaves the
-// focus on the line in its place; and on a phone, the focus on the next card after an approval takes a comment out of
-// the queue.
+// announcement after a visit, to the same page too; the list's name after the last filter or the search goes;
+// `aria-sort`; the first invalid field after a failed save; the focus back on a dialog's trigger and on the next row
+// after a delete; the Publish modal, a post's Delete confirmation and the Settings page's Invite staff slide-over,
+// which hold the focus and leave the page behind them inert; a search of the posts, which announces its result summary
+// once; a tab of the Staff form that a failed save marks, named with its error count apart from its label; the
+// assistant, whose shortcut opens it, brings the focus back to its composer and closes it, whose Escape gives the focus
+// back to the page, which reads its answer once, and whose declined proposal leaves the focus on the line in its place;
+// and on a phone, the focus on the next card after an approval takes a comment out of the queue.
 // It creates three categories named for the run and deletes them, and files two pending comments named for the run and
 // approves one; every other modal closes without running, and the Staff form's save fails.
 import type { Locator, Page } from '@playwright/test';
@@ -101,6 +101,24 @@ test('the focus follows visits, saves, dialogs and deletes', async ({ page, erro
     await page.waitForURL('/admin/forge/posts');
     await expect(heading, 'going back focuses the heading too').toBeFocused();
     await expect(heading).toHaveText('Posts');
+
+    // The current tab of a sub-navigation draws the same page again, without the tab that had the focus.
+    await page.goto('/admin/forge/posts/1');
+    await page.getByRole('tab', { name: 'View', exact: true }).press('Enter');
+    await expect(heading, 'a visit to the same page focuses the heading').toBeFocused();
+
+    // The list's name takes the focus of the last filter's chip, and of the button that clears a search without a match.
+    const clearing = [
+        { path: 'meetups', control: 'Remove Upcoming', list: 'Meetups' },
+        { path: 'posts?search=zzzz', control: words('en')['table.no_results.clear'], list: 'Posts' },
+    ];
+    for (const { path, control, list } of clearing) {
+        await page.goto(`/admin/forge/${path}`);
+        await page.getByRole('button', { name: control, exact: true }).press('Enter');
+        const name = page.locator('caption', { hasText: list });
+        await expect(name, `${control} leaves the focus on the list`).toBeFocused();
+    }
+    await page.goto('/admin/forge/posts');
 
     // Sortable headers say how they sort.
     const header = page.getByRole('columnheader', { name: 'Title', exact: true });
