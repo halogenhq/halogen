@@ -24,6 +24,9 @@ export type SortableOptions = {
     // Whether a copy of the item follows the pointer, and the page scrolls near its edges, while the item itself moves
     // among the others.
     preview?: boolean;
+    // Runs each change to what the list shows, so that a renderer can measure the items around it. It calls `commit` once,
+    // before it returns.
+    step?: (commit: () => void) => void;
     // What screen readers hear at each step (see `sortableMessage`).
     message?: (message: ReorderMessage) => string;
 };
@@ -38,7 +41,14 @@ type SortableState = { value: string[]; moving: ReorderDraft | null };
 // an agent's until the agent bridge, which comes after v1.
 export const sortable = definePrimitive({
     name: 'sortable',
-    options: { value: 'list', onValueChange: 'callback', orientation: 'string', preview: 'boolean', message: 'value' },
+    options: {
+        value: 'list',
+        onValueChange: 'callback',
+        orientation: 'string',
+        preview: 'boolean',
+        step: 'value',
+        message: 'value',
+    },
     controlled: ['value'],
     state: (options: SortableOptions): SortableState => ({ value: options.value ?? [], moving: null }),
     sync: (options) => (options.value === undefined ? {} : { value: options.value }),
@@ -54,6 +64,9 @@ export const sortable = definePrimitive({
                 // Read as a drag starts.
                 get preview() {
                     return context.options().preview === true;
+                },
+                get step() {
+                    return context.options().step;
                 },
                 label: (key) =>
                     elements<HandleProps>(context, 'handle').find(({ props }) => props.value === key)?.props.label,
