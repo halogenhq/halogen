@@ -57,7 +57,6 @@ fn section_tree(table: Table<Category>) -> Table<Category> {
         .columns((TextColumn::new(Category::name).searchable(),))
         .without_pagination()
         .default_sort(Category::position, SortDirection::Asc)
-        .reorderable(Category::position)
         .tree(Category::parent_id)
 }
 
@@ -69,7 +68,7 @@ impl halogen::ResourceHooks for AnyDepthResource {
     }
 
     fn table(table: Table<Category>) -> Table<Category> {
-        section_tree(table)
+        section_tree(table).reorderable(Category::position)
     }
 
     async fn form_locked(section: &Category, _user: &User) -> Option<String> {
@@ -100,6 +99,7 @@ impl halogen::ResourceHooks for ThreeLevelsResource {
 
     fn table(table: Table<Category>) -> Table<Category> {
         section_tree(table)
+            .reorderable(Category::position)
             .default_sort(Category::position, SortDirection::Desc)
             .reorder_direction(SortDirection::Desc)
             .max_depth(3)
@@ -114,7 +114,7 @@ impl halogen::ResourceHooks for ShortPageResource {
     }
 
     fn table(table: Table<Category>) -> Table<Category> {
-        section_tree(table.paginated([2]).max_selectable_records(2))
+        section_tree(table.paginated([2]).max_selectable_records(2)).reorderable(Category::position)
     }
 }
 
@@ -129,7 +129,7 @@ impl halogen::ResourceHooks for LooseFormResource {
     }
 
     fn table(table: Table<Category>) -> Table<Category> {
-        section_tree(table)
+        section_tree(table).reorderable(Category::position)
     }
 }
 
