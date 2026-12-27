@@ -43,17 +43,7 @@ If your column is an enum, you don't need to write the labels again. :rust[The `
 
 ::include[../../php/examples/shop/docs/forms/radio.php#forms/checkbox-list/radio-4]{meta='title="app/Admin/OrderResource.php"'}
 
-:::rust
-The enum must derive `HasOptions`, which lists its variants, and `HasLabel`, which gives each one a label. The options appear in the order of the variants in your enum.
-:::
-
-:::go
-The options appear in the order you pass the constants. Each label comes from the enum's `Label` method.
-:::
-
-:::php
-The options appear in the order of the cases in your enum. By default, each label is the case's name in words, so `BackInStock` reads "Back in stock". For other words, implement the `HasLabel` interface on your enum.
-:::
+The options appear in the order :rust[of the variants in your enum]:go[you pass the constants]:php[of the cases in your enum]. The [enums page](../resources/enums.md) shows how to write the labels.
 
 ### Boolean options
 
@@ -114,15 +104,15 @@ If a choice matters, you may give each option a card of its own using the :rust[
 A click anywhere on a card chooses its option. The cards are stacked, and you may put them in [columns](#showing-the-options-in-columns) too.
 
 :::rust
-The enum must derive `HasIcon`. If your options aren't an enum, pass pairs to the `icons` method instead, such as `[("standard", Icon::Truck)]`. An icon needs `cards`, so the panel refuses to start if you leave it out.
+The [enums page](../resources/enums.md#choosing-the-icons) shows how to give each variant an icon. If your options aren't an enum, pass pairs to the `icons` method instead, such as `[("standard", Icon::Truck)]`. An icon needs `cards`, so the panel refuses to start if you leave it out.
 :::
 
 :::go
-Each icon comes from the enum's `Icon` method. If your options aren't an enum, pass a map to the `Icons` method instead, such as `map[string]schema.Icon{"standard": schema.IconTruck}`. An icon needs `Cards`, so the panel refuses to start if you leave it out.
+The [enums page](../resources/enums.md#choosing-the-icons) shows how to give each constant an icon. If your options aren't an enum, pass a map to the `Icons` method instead, such as `map[string]schema.Icon{"standard": schema.IconTruck}`. An icon needs `Cards`, so the panel refuses to start if you leave it out.
 :::
 
 :::php
-Each key is an option's value. If your enum implements `HasIcon`, `Radio::enum` puts its icons on the cards without this call. An icon needs `cards`, so the panel refuses to start if you leave it out.
+Each key is an option's value. The cards show the icons of an [enum that has them](../resources/enums.md#choosing-the-icons) without this call. An icon needs `cards`, so the panel refuses to start if you leave it out.
 :::
 
 ## Disabling options

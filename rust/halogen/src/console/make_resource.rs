@@ -49,6 +49,7 @@ pub(super) async fn make_resource(
         tables: None,
         is_open: false,
         panel: panel.as_deref(),
+        adding: &[],
     };
     if all {
         if (&name, &flags.model, &flags.path, &record_title_attribute) != (&None, &None, &None, &None) {
@@ -218,6 +219,8 @@ pub(crate) struct Options<'a> {
     pub(crate) is_open: bool,
     /// The panel's ID type, such as `Write`, or else the admin panel.
     pub(crate) panel: Option<&'a str>,
+    /// The models that get a resource beside this one.
+    pub(crate) adding: &'a [String],
 }
 
 /// Writes a resource for each model of the project at `base` that has none, as [`make`] does, and
@@ -229,6 +232,7 @@ pub(crate) fn make_all(base: &Path, options: &Options) -> Result<Vec<Note>, Stri
         return Ok(vec![Note::Done("Every model has a resource already.".to_owned())]);
     }
     let mut notes = Vec::new();
+    let mut writable = Vec::new();
     for model in models {
         if is_reserved(&model) {
             notes.push(Note::Warn(format!(
@@ -237,12 +241,56 @@ pub(crate) fn make_all(base: &Path, options: &Options) -> Result<Vec<Note>, Stri
             )));
             continue;
         }
-        match make(base, &model, options) {
-            Ok(made) => notes.extend(made),
+        // Another resource names this one in a select, so a resource that can't be written is left out before.
+        match target(base, &model, options) {
+            Ok(_) => writable.push(model),
             Err(error) => notes.push(Note::Warn(format!("No resource for {model}: {error}"))),
         }
     }
+    let options = Options {
+        adding: &writable,
+        ..*options
+    };
+    for model in &writable {
+        notes.extend(make(base, model, &options)?);
+    }
     Ok(notes)
+}
+
+/// The files of a generated resource and its test.
+struct Target {
+    found: Found,
+    resource: String,
+    test: String,
+}
+
+/// Where the resource of `model` goes, which has the column that `options` names and no file yet.
+fn target(base: &Path, model: &str, options: &Options) -> Result<Target, String> {
+    let name = model.studly();
+    let module = name.plural().snake();
+    let panel = PanelModule::of(options.panel);
+    let found = model::find(base, &Crate::read(base), &name, options.path)?;
+    if let Some(title) = options.record_title_attribute
+        && !found
+            .model
+            .fields
+            .iter()
+            .any(|f| f.name == title && f.relation.is_none())
+    {
+        return Err(format!("{name} has no `{title}` column to label its records."));
+    }
+    let target = Target {
+        found,
+        resource: panel.file(&format!("resources/{module}.rs")),
+        test: match &panel.id {
+            None => format!("tests/{module}_resource.rs"),
+            Some(_) => format!("tests/{}_{module}_resource.rs", panel.name),
+        },
+    };
+    let project = Project { base };
+    project.refuse_existing(&target.resource, options.force)?;
+    project.refuse_existing(&target.test, options.force)?;
+    Ok(target)
 }
 
 /// The policy of a generated resource: the module that exports it, and whether it refuses everyone until the application
@@ -266,6 +314,7 @@ pub(crate) fn make(base: &Path, model: &str, options: &Options) -> Result<Vec<No
         tables,
         is_open,
         panel,
+        adding,
     } = *options;
     let panel = PanelModule::of(panel);
     let name = model.studly();
@@ -274,24 +323,18 @@ pub(crate) fn make(base: &Path, model: &str, options: &Options) -> Result<Vec<No
     let project = Project { base };
 
     let krate = Crate::read(base);
-    let found = model::find(base, &krate, &name, path)?;
+    let Target {
+        found,
+        resource: resource_file,
+        test: test_file,
+    } = target(base, model, options)?;
     let parsed = &found.model;
-    if let Some(title) = record_title_attribute
-        && !parsed.fields.iter().any(|f| f.name == title && f.relation.is_none())
-    {
-        return Err(format!("{name} has no `{title}` column to label its records."));
-    }
-    let resource_file = panel.file(&format!("resources/{module}.rs"));
-    let test_file = match &panel.id {
-        None => format!("tests/{module}_resource.rs"),
-        Some(_) => format!("tests/{}_{module}_resource.rs", panel.name),
-    };
-    project.refuse_existing(&resource_file, force)?;
-    project.refuse_existing(&test_file, force)?;
+    let mut adding = adding.to_vec();
+    adding.push(name.clone());
 
     let mut notes = Vec::new();
-    let relations = project.relations(&krate, parsed, &mut notes)?;
-    let managers = project.managed_relations(&krate, &panel, parsed, force, &mut notes);
+    let relations = project.relations(&krate, &panel, &adding, parsed, &mut notes)?;
+    let managers = project.managed_relations(&krate, &panel, &adding, parsed, force, &mut notes);
     let policy = project.policy(&krate, &found, view, is_open, &mut notes)?;
 
     let manager_names: Vec<String> = managers
@@ -315,6 +358,7 @@ pub(crate) fn make(base: &Path, model: &str, options: &Options) -> Result<Vec<No
     for (field, why) in skipped(parsed) {
         notes.push(Note::Warn(format!("No form field for `{field}`: {why}.")));
     }
+    notes.extend(unlisted(&panel, &name, &relations, &[]));
     project.export(&panel.file("resources/mod.rs"), &module, &[&resource], &mut notes)?;
     let call = format!(".resource::<resources::{resource}>()");
     project.add_to_panel(
@@ -332,19 +376,45 @@ pub(crate) fn make(base: &Path, model: &str, options: &Options) -> Result<Vec<No
     };
     for relation in &managers {
         notes.extend(make_relation_manager::make(
-            base, &panel, &name, relation, &flags, tables,
+            base, &panel, &adding, &name, relation, &flags, tables,
         )?);
     }
     project.test(&krate, &panel, &found, &policy, &test_file, &mut notes)?;
     Ok(notes)
 }
 
+/// What the form of `model` takes as a key for want of the related model's resource in `panel`, other than the columns
+/// that a relation has `filled`, and what offers the records.
+pub(super) fn unlisted<'a>(
+    panel: &'a PanelModule,
+    model: &'a str,
+    relations: &'a [Relation],
+    filled: &'a [String],
+) -> impl Iterator<Item = Note> + 'a {
+    relations
+        .iter()
+        .filter(|relation| !relation.is_listed && !filled.contains(&relation.column))
+        .map(move |relation| {
+            Note::Warn(format!(
+                "The panel has no resource of {}, so the form takes `{}` as it is typed. Run `{}`, then write `{}` in its \
+                 place and `{}` among the filters.",
+                relation.model,
+                relation.column,
+                panel.command(&format!("halogen-resource {}", relation.model)),
+                relation.select(model),
+                relation.filter(model),
+            ))
+        })
+}
+
 impl Project<'_> {
     /// The model's `#[belongs_to]` relations to models of the crate with a text column that labels
-    /// their records, whose key a relationship select writes.
+    /// their records, whose key a relationship select writes where `panel` has the related model's resource.
     pub(super) fn relations(
         &self,
         krate: &Crate,
+        panel: &PanelModule,
+        adding: &[String],
         model: &Model,
         notes: &mut Vec<Note>,
     ) -> Result<Vec<Relation>, String> {
@@ -378,18 +448,20 @@ impl Project<'_> {
                 model: name.to_owned(),
                 module: related.module,
                 title,
+                is_listed: panel.has_resource(krate, adding, name),
             });
         }
         Ok(relations)
     }
 
     /// The model's relations to models of the crate that list their records, which a relation manager
-    /// of the resource manages, other than those whose manager's file exists, unless
-    /// `force` overwrites it.
+    /// of the resource manages, other than those whose model `panel` has no resource of, and those whose manager's file
+    /// exists, unless `force` overwrites it.
     fn managed_relations(
         &self,
         krate: &Crate,
         panel: &PanelModule,
+        adding: &[String],
         model: &Model,
         force: bool,
         notes: &mut Vec<Note>,
@@ -403,6 +475,16 @@ impl Project<'_> {
             if !LISTED.contains(&relation.kind.as_str())
                 || !krate.find(related).is_some_and(|declared| declared.is_model)
             {
+                continue;
+            }
+            if !panel.has_resource(krate, adding, related) {
+                notes.push(Note::Warn(format!(
+                    "No relation manager for `{}::{}`: the panel has no resource of {related}. Run `{}`, then `{}`.",
+                    model.name,
+                    field.name,
+                    panel.command(&format!("halogen-resource {related}")),
+                    panel.command(&format!("halogen-relation-manager {} {}", model.name, field.name)),
+                )));
                 continue;
             }
             let file = panel.file(&format!("relation_managers/{}.rs", field.name));
@@ -602,6 +684,10 @@ mod tests {
                 "src/admin/resources/mod.rs",
                 "mod users;\n\npub use users::UserResource;\n",
             ),
+            (
+                "src/admin/resources/users.rs",
+                "#[halogen::resource(model = User, policy = UserPolicy)]\nimpl halogen::ResourceHooks for UserResource {}\n",
+            ),
             ("src/policies/mod.rs", "mod admin;\n\npub use admin::AdminPolicy;\n"),
             ("src/policies/admin.rs", "pub struct AdminPolicy;\n"),
         ])
@@ -616,6 +702,7 @@ mod tests {
         tables: None,
         is_open: false,
         panel: None,
+        adding: &[],
     };
 
     const TAG: &str = "#[model]\npub struct Tag {\n    pub id: i64,\n    pub user_id: Option<i64>,\n    pub name: String,\n    \
@@ -678,7 +765,37 @@ mod tests {
             panel: Some("Write"),
             ..Options::default()
         };
-        make(&project.0, "Post", &options).unwrap();
+        let notes = make(&project.0, "Post", &options).unwrap();
+        assert!(
+            notes.contains(&Note::Warn(
+                "No relation manager for `Post::tags`: the panel has no resource of Tag. Run `laravel make:halogen-resource \
+                 Tag --panel Write`, then `laravel make:halogen-relation-manager Post tags --panel Write`."
+                    .to_owned()
+            )),
+            "{notes:?}"
+        );
+        assert!(!project.exists("src/write/relation_managers/tags.rs"));
+
+        let notes = make(&project.0, "Tag", &options).unwrap();
+        assert!(
+            notes.contains(&Note::Warn(
+                "The panel has no resource of User, so the form takes `user_id` as it is typed. Run `laravel \
+                 make:halogen-resource User --panel Write`, then write `Select::relationship(Tag::user_id, \
+                 User::name).label(\"User\")` in its place and `SelectFilter::relationship(Tag::user, \
+                 User::name).label(\"User\")` among the filters."
+                    .to_owned()
+            )),
+            "{notes:?}"
+        );
+        let tags = project.read("src/write/resources/tags.rs");
+        assert!(
+            tags.contains("TextInput::new(Tag::user_id)")
+                && tags.contains("TextColumn::relationship(Tag::user, User::name)"),
+            "{tags}"
+        );
+        assert!(!tags.contains("Select"), "{tags}");
+
+        make(&project.0, "Post", &Options { force: true, ..options }).unwrap();
 
         let posts = project.read("src/write/resources/posts.rs");
         assert!(

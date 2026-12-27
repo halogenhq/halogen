@@ -9,7 +9,7 @@ import (
 func createSavedViewsTable(ctx context.Context) error {
 	return schema.Create(ctx, "saved_views", func(table *schema.Blueprint) {
 		table.ULID("id").Primary()
-		table.{{.UserKey}}("user_id").Constrained().CascadeOnDelete()
+		table.{{.UserKey}}("user_id").{{.UserReference}}.CascadeOnDelete()
 		table.String("panel")
 		table.String("resource")
 		table.String("name")

@@ -20,7 +20,7 @@ use function Laravel\Prompts\suggest;
 
 final class ResourceMakeCommand extends GeneratorCommand
 {
-    use NamesModel, NamesPanel, ReadsText, ResolvesStubs;
+    use NamesModel, NamesResources, ReadsText, ResolvesStubs;
 
     protected $signature = 'make:halogen-resource
     {model : The model, such as Post}
@@ -114,8 +114,9 @@ final class ResourceMakeCommand extends GeneratorCommand
         $model = $this->modelOf($this->textArgument('model'));
         assert($model !== null);
         $variable = Str::camel(class_basename($model));
-        $body = new ResourceBody($model, $variable);
-        array_map($this->components->warn(...), $body->skipped);
+        // A resource may relate to its own records.
+        $body = new ResourceBody($model, $variable, fn (Model $related): bool => $related::class === $model::class || $this->hasResourceOf($related));
+        $this->report($body);
 
         $imports = [Columns::class, Form::class, Resource::class, Table::class, ...($body->title === null ? [] : [Column::class]), ...($body->isTitleSearchable ? [GlobalSearch::class] : []), ...$body->imports()];
         [$type, $uses] = $this->importing($name, $model, $imports);

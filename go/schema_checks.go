@@ -436,14 +436,14 @@ func (p *panel) partProblems(booted map[*resource]bool) []error {
 			if children.One() {
 				what = "relationship's layout writes a record of"
 			}
-			problems = append(problems, fmt.Errorf("halogen: %s: its %s %s %s, which the panel has no resource of: add that model's resource, whose policy decides who writes them", part.owner, children.Relation.Name, what, children.Relation.Related))
+			problems = append(problems, fmt.Errorf("halogen: %s: its %s %s %s, which the panel has no resource of: %s, whose policy decides who writes them", part.owner, children.Relation.Name, what, children.Relation.Related, p.withResourceOf(children.Relation.Related)))
 		}
 		for _, field := range unrelatedSelects(part.inputs, p.hasResourceOf) {
-			problems = append(problems, fmt.Errorf("halogen: %s: its %s field relates to %s, which the panel has no resource of: add that model's resource, whose query scope and policy bound the records it offers and writes", part.owner, field.Field.Column, field.Related))
+			problems = append(problems, fmt.Errorf("halogen: %s: its %s field relates to %s, which the panel has no resource of: %s, whose query scope and policy bound the records it offers and writes", part.owner, field.Field.Column, field.Related, p.withResourceOf(field.Related)))
 		}
 		for _, filter := range part.filters {
 			for _, field := range unrelatedSelects(filter.Inputs, p.hasResourceOf) {
-				problems = append(problems, fmt.Errorf("halogen: %s: its %s filter's %s field relates to %s, which the panel has no resource of: add that model's resource, whose query scope and policy bound the records it offers", part.owner, filter.Name, field.Field.Column, field.Related))
+				problems = append(problems, fmt.Errorf("halogen: %s: its %s filter's %s field relates to %s, which the panel has no resource of: %s, whose query scope and policy bound the records it offers", part.owner, filter.Name, field.Field.Column, field.Related, p.withResourceOf(field.Related)))
 			}
 		}
 		problems = append(problems, p.linkProblems(part.owner, part.links)...)
@@ -471,7 +471,7 @@ func (p *panel) modalProblems(owner string, actions []*bind.Action) []error {
 	var problems []error
 	for _, action := range actions {
 		for _, field := range unrelatedSelects(action.Inputs, p.hasResourceOf) {
-			problems = append(problems, fmt.Errorf("halogen: %s: the %s action's %s field relates to %s, which the panel has no resource of: add that model's resource, whose query scope and policy bound the records it offers", owner, action.Schema.Name, field.Field.Column, field.Related))
+			problems = append(problems, fmt.Errorf("halogen: %s: the %s action's %s field relates to %s, which the panel has no resource of: %s, whose query scope and policy bound the records it offers", owner, action.Schema.Name, field.Field.Column, field.Related, p.withResourceOf(field.Related)))
 		}
 		for _, problem := range narrowingProblems(action.Inputs, p.users.Type()) {
 			problems = append(problems, callsite.Within(fmt.Sprintf("halogen: %s: the %s action's modal", owner, action.Schema.Name), problem))
@@ -480,6 +480,21 @@ func (p *panel) modalProblems(owner string, actions []*bind.Action) []error {
 	}
 
 	return problems
+}
+
+// withResourceOf says what gives the panel a resource of model: the command boots the panel too, which the
+// declaration that needs the resource stops.
+func (p *panel) withResourceOf(model reflect.Type) string {
+	return "take it out, run `" + p.resourceCommand(model) + "` and put it back beside that resource"
+}
+
+func (p *panel) resourceCommand(model reflect.Type) string {
+	command := "laravel make:halogen-resource " + model.Name()
+	if p.id != "admin" {
+		command += " --dir " + p.id
+	}
+
+	return command
 }
 
 func unrelatedChildren(inputs []bind.Input, hasResource func(reflect.Type) bool) []*bind.Children {

@@ -2,12 +2,15 @@
 
 declare(strict_types=1);
 
+use App\Models\Article;
+use App\Models\User;
 use Halogen\Tests\Console\ScratchTestCase;
 use Illuminate\Support\Facades\File;
 
 uses(ScratchTestCase::class);
 
 it('writes the manager of a one-to-many relation, without the column that the relation fills in', function () {
+    ScratchTestCase::panelOf('admin', Article::class);
     ScratchTestCase::command('make:halogen-relation-manager', ['model' => 'User', 'relation' => 'articles'])
         ->expectsOutputToContain('Add [App\Admin\RelationManagers\UserArticles::class]')->assertSuccessful();
 
@@ -17,10 +20,21 @@ it('writes the manager of a one-to-many relation, without the column that the re
 });
 
 it('writes the manager of a many-to-many relation, which attaches and detaches', function () {
+    ScratchTestCase::panelOf('back-office', User::class, Article::class);
     ScratchTestCase::command('make:halogen-relation-manager', ['model' => 'User', 'relation' => 'bookmarks', '--panel' => 'back-office'])->assertSuccessful();
 
     expect(File::get(app_path('BackOffice/RelationManagers/UserBookmarks.php')))
         ->toContain('namespace App\BackOffice\RelationManagers;', '->recordActions([EditAction::make(), DetachAction::make()])->toolbarActions([DetachBulkAction::make()]);', 'return [CreateAction::make(), AttachAction::make()];', 'Select::relationship($article->author->name)');
+});
+
+it('refuses a relation whose model has no resource, and names what gives it one', function () {
+    ScratchTestCase::command('make:halogen-relation-manager', ['model' => 'User', 'relation' => 'articles'])
+        ->expectsOutputToContain('Run [php artisan make:halogen-resource Article] first.')->assertSuccessful();
+    ScratchTestCase::command('make:halogen-resource', ['model' => 'Article', '--panel' => 'back-office', '--no-interaction' => true])->assertSuccessful();
+    ScratchTestCase::command('make:halogen-relation-manager', ['model' => 'User', 'relation' => 'articles', '--panel' => 'back-office'])
+        ->expectsOutputToContain("Add [App\BackOffice\ArticleResource::class] to the panel's resources() first.");
+
+    expect(File::exists(app_path('Admin')))->toBeFalse()->and(File::exists(app_path('BackOffice/RelationManagers')))->toBeFalse();
 });
 
 it('refuses what is no relation to list', function () {

@@ -312,18 +312,21 @@ fn every_misuse_fails_the_boot_in_one_report() {
 - PaidPostResource can't link `tags__handle` to its related record: `tags` relates several records. Link a column \
          of a relation to one record, or drop `url_to_related()`
 - UploadsResource's slug `uploads` is one of the panel's own paths, whose routes would shadow it: give it another
-- the `paid-posts` resource can't link `user__name` to its related record: the panel has no resource for its model, \
-         or only one nested under a parent record. Add the model's resource, whose policy decides the page that the \
-         cell opens, or drop `url_to_related()`
+- the `paid-posts` resource can't link `user__name` to its related record: the panel has no resource for `User`, or \
+         only one nested under a parent record. Drop `url_to_related()`, and add it back once `laravel \
+         make:halogen-resource User` wrote the resource, whose policy decides the page that the cell opens
 - the `paid-posts` resource can't peek at the related record of `tags__handle`: its relation relates several \
          records. Peek from a relation to one record, or drop the peek
-- the `paid-posts` resource can't peek at the related record of `user__name`: the panel has no resource of its \
-         model with an infolist, or only one nested under a parent record. Add an `infolist()` to the model's \
-         resource, whose entries the peek shows, or drop the peek
-- the `paid-posts` resource's `fee` relates to a model that the panel has no resource for: add that model's \
-         resource, whose query scope and policy bound the records it offers and writes
-- the `assigned-categories` resource's action `assign-category` relates its `user_id` to a model that the panel has \
-         no resource for: add that model's resource, whose query scope and policy bound the records it offers"
+- the `paid-posts` resource can't peek at the related record of `user__name`: the panel has no resource for \
+         `User` with an infolist, or only one nested under a parent record. Add an `infolist()` to the model's \
+         resource, whose entries the peek shows, or drop the peek. `laravel make:halogen-resource User` writes the \
+         resource, once the peek is out
+- the `paid-posts` resource's `fee` relates to `User`, which the panel has no resource for: take it out, run \
+         `laravel make:halogen-resource User` and put it back beside that resource, whose query scope and policy \
+         bound the records it offers and writes
+- the `assigned-categories` resource's action `assign-category` relates its `user_id` to `User`, which the panel \
+         has no resource for: take it out, run `laravel make:halogen-resource User` and put it back beside that \
+         resource, whose query scope and policy bound the records it offers"
     );
 }
 

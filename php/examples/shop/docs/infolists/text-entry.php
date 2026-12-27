@@ -43,15 +43,13 @@ return [
     'infolists/text-entry/14' => Infolist::make([
         // #region infolists/text-entry/14
         TextEntry::enum($order->status)
-            ->badge()
-            ->colors(OrderStatus::colors()),
+            ->badge(),
         // #endregion infolists/text-entry/14
     ]),
     'infolists/text-entry/badge-icon' => Infolist::make([
         // #region infolists/text-entry/badge-icon
         TextEntry::enum($order->status)
             ->badge()
-            ->colors(OrderStatus::colors())
             ->icons(OrderStatus::icons()),
         // #endregion infolists/text-entry/badge-icon
     ]),
