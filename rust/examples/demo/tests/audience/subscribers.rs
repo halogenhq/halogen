@@ -628,7 +628,6 @@ async fn support_reads_a_reader_on_their_view_page(app: Application) -> laravel:
         .assert_halogen()
         .equals("resource.infolist.components.0.name", "email")
         .equals("resource.infolist.components.0.icon", "mail")
-        .equals("resource.infolist.components.0.inlineLabel", true)
         .equals("resource.infolist.components.1.badge", true)
         .equals("resource.infolist.components.2.bulleted", true)
         .equals("record.email", "an@example.com")

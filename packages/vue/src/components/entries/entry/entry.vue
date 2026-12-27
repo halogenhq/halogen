@@ -81,13 +81,12 @@ const suffix = () =>
 </script>
 
 <template>
-    <!-- An inline label keeps its column, which the registry's horizontal field would grow, level with the value's first
-        line. -->
+    <!-- An inline label sits beside the value once their grid is `sm` wide, as one of a form does. It keeps its column,
+        level with the value's first line. -->
     <Field
         role="group"
         :aria-labelledby="labelId"
-        :orientation="component.inlineLabel ? 'horizontal' : 'vertical'"
-        :class="component.inlineLabel ? 'items-start' : 'gap-1'"
+        :class="cn('gap-1', component.inlineLabel && '@sm:flex-row @sm:gap-2')"
     >
         <FieldTitle
             :id="labelId"
@@ -95,7 +94,7 @@ const suffix = () =>
                 cn(
                     ENTRY_LABEL,
                     component.hiddenLabel && 'sr-only',
-                    component.inlineLabel && 'w-1/3 max-w-32 flex-none! pt-0.5 sm:max-w-40',
+                    component.inlineLabel && '@sm:w-1/3! @sm:max-w-40 @sm:flex-none @sm:pt-0.5',
                 )
             "
         >

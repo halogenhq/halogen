@@ -138,7 +138,7 @@ final class SubscriberResource extends Resource
     public function infolist(Columns $subscriber): Infolist
     {
         return Infolist::make([
-            TextEntry::make($subscriber->email)->icon(Icon::Mail)->inlineLabel()->copyable(),
+            TextEntry::make($subscriber->email)->icon(Icon::Mail)->copyable(),
             TextEntry::enum($subscriber->status)->badge()->colors(self::statusColors()),
             TextEntry::computed('editions', fn (Subscriber $subscriber): array => self::editions($subscriber))->list()->bulleted()->placeholder(__('No edition')),
             TextEntry::make($subscriber->locale)->label(__('Language'))->languageName(),

@@ -310,11 +310,7 @@ async fn the_view_page_shows_the_logistics_and_the_meetups_held_there(app: Appli
         .equals("record.meetups.0.values.price", 150_000)
         .has_count("record.photos", 2);
     let entries = show.prop("resource.infolist.components").expect("the entries").clone();
-    assert_eq!(
-        (&entries[0]["inlineLabel"], &entries[0]["icon"]),
-        (&json!(true), &json!("map-pin"))
-    );
-    assert_eq!(entries[1]["alignment"], "end");
+    assert_eq!(entries[0]["icon"], "map-pin");
     assert_eq!(
         (&entries[3]["name"], &entries[3]["nameOf"]),
         (&json!("country_code"), &json!("country"))

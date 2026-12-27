@@ -51,11 +51,10 @@ describe('EntryView', () => {
         cleanup();
         render(<EntryView component={{ ...entry, inlineLabel: true }} value={42} />);
         const inline = screen.getByRole('group', { name: 'Views' });
-        expect(inline.dataset.orientation).toBe('horizontal');
-        // The label keeps its column beside a long value, level with its first line.
-        expect(inline.className).toContain('items-start');
-        expect(inline.className).not.toContain('items-center');
-        expect(screen.getByText('Views').className).toContain('flex-none!');
+        // Beside the value once their grid is wide enough, and above it until then.
+        expect(inline.dataset.orientation).toBe('vertical');
+        expect(inline.className).toContain('@sm:flex-row');
+        expect(screen.getByText('Views').className).toContain('@sm:w-1/3!');
     });
 
     it('formats its value as a text column does', () => {
