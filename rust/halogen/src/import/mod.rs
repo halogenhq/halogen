@@ -829,7 +829,7 @@ impl QueuedImport {
         // a stop counts its rows once at most.
         let done = i64::try_from(lines.end - lines.start).unwrap_or(i64::MAX);
         laravel::cache::increment_or_add(&progress_key(&self.id), done, PROGRESS_LIFETIME).await?;
-        crate::action::queued::progressed(&panel, user, &self.id).await;
+        crate::action::followed::progressed(&panel, &self.owner, &self.id).await;
         Ok(())
     }
 
@@ -878,12 +878,11 @@ impl QueuedImport {
         Ok(notification.body(body))
     }
 
-    /// The notification that tells `user`, who asked for the import, that it stopped. The rows
+    /// The notification that tells the user who asked for the import, that it stopped. The rows
     /// written before it stopped stay written, and the import's files and the record of its rows
     /// stay until `halogen:prune` deletes them, so that "Try again" resumes it while they are kept.
-    pub async fn fail<U: PanelUser>(&self, user: &U) -> laravel::Result<Notification> {
+    pub async fn fail<U: PanelUser>(&self) -> laravel::Result<Notification> {
         self.tell_end::<U>(ImportEnd::Failed).await;
-        self.tell_progress(user).await?;
         let panel = crate::panel::current::<U>().await?;
         let notification = Notification::new(panel.trans("imports.failed.title", &[]))
             .body(panel.trans("imports.failed.body", &[]))
@@ -1001,21 +1000,11 @@ fn progress_key(id: &str) -> String {
     format!("halogen.import-progress.{id}")
 }
 
-pub(crate) async fn progress(
-    id: &str,
-    run: RunId,
-    rows: u64,
-) -> laravel::Result<Option<(u8, laravel::workflow::Status)>> {
-    let Some(info) = laravel::workflow::find(run).await? else {
-        return Ok(None);
-    };
-    let status = info.status();
+// The share of the import's `rows` that its jobs have read, from 0 to 100.
+pub(crate) async fn progress(id: &str, rows: u64) -> laravel::Result<u8> {
     let done: i64 = laravel::cache::get(&progress_key(id)).await?.unwrap_or_default();
-    let progress = match status {
-        laravel::workflow::Status::Completed => 100,
-        _ => (u64::try_from(done).unwrap_or_default().saturating_mul(100) / rows.max(1)).min(100),
-    };
-    Ok(Some((u8::try_from(progress).unwrap_or(100), status)))
+    let progress = u64::try_from(done).unwrap_or_default().saturating_mul(100) / rows.max(1);
+    Ok(u8::try_from(progress).unwrap_or(100).min(100))
 }
 
 pub(crate) struct Row<'a> {

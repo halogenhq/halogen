@@ -273,7 +273,7 @@ async fn the_search_index_is_rebuilt_on_the_queue_for_the_titles_posts(app: Appl
     rebuild()
         .await
         .assert_halogen()
-        .assert_notified(Status::Info, "Rebuild the search index is running in the background")
+        .assert_not_notified()
         .equals("queuedRuns.0.label", "Rebuild the search index")
         .equals("queuedRuns.0.records", 0);
     rebuild()
