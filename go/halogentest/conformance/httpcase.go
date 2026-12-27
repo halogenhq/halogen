@@ -17,6 +17,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/santhosh-tekuri/jsonschema/v6"
 	"go.laravel.com/auth"
@@ -275,6 +276,9 @@ func (c *HTTPCase) Check(client *laraveltest.Client, actAs ActAs) error {
 		if !step.Request.FollowRedirects {
 			browser = browser.WithoutRedirects()
 		}
+		if step.Request.Travel > 0 {
+			client.Travel(time.Duration(step.Request.Travel) * time.Second)
+		}
 		if step.Request.IP != "" {
 			browser = browser.WithIP(step.Request.IP)
 		}
@@ -400,7 +404,9 @@ type request struct {
 	// From is the page the request is sent from, its Referer, where a redirect back leads.
 	From string `json:"from"`
 	// IP is the address that the request comes from, instead of the test client's.
-	IP   string         `json:"ip"`
+	IP string `json:"ip"`
+	// Travel is the seconds that pass before the request, by the application's clock.
+	Travel int `json:"travel"`
 	JSON jsontext.Value `json:"json"`
 	Form map[string]any `json:"form"`
 	// Body is sent as it is, of the Content-Type that Headers names.

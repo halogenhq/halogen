@@ -62,6 +62,11 @@
                     "pattern": "^/",
                     "description": "The page the request is sent from, its Referer, where a redirect back leads."
                 },
+                "travel": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "description": "The seconds that pass before the request, by the app's own clock, which stands still from then on."
+                },
                 "ip": {
                     "type": "string",
                     "pattern": "^[0-9a-f.:]+$",
