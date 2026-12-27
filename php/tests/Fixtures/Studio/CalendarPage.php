@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Halogen\Tests\Fixtures\Studio;
 
+use Halogen\Action\Definition;
 use Halogen\CustomPage;
 use Halogen\Schema\Width;
 use Illuminate\Http\Request;
@@ -27,7 +28,7 @@ final class CalendarPage extends CustomPage
 
     public function headerActions(): array
     {
-        return [PurgeCache::class];
+        return [PurgeCache::class, PurgeCache::using(fn (Definition $action): Definition => $action->name('cache-report')->downloads())];
     }
 
     public function props(Request $request): array

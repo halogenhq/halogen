@@ -3,12 +3,13 @@
 //! a new colleague. The fee statement that an admin
 //! downloads for a freelance writer.
 
-use app::admin::actions::{DownloadFeeStatement, RegenerateApiToken};
+use app::admin::actions::{DownloadFeeStatement, DownloadFeeStatements, RegenerateApiToken};
 use app::admin::resources::StaffResource;
 use app::models::{Post, Role, User};
 use halogen::events::MASKED;
 use halogen::testing::prelude::*;
 use halogen::testing::{ActivityEvent, AssertableHalogenPage};
+use laravel::cache;
 use laravel::model::create;
 use laravel::testing::prelude::*;
 use serde_json::Value;
@@ -185,6 +186,14 @@ async fn an_admin_downloads_a_writers_fee_statement_through_a_one_time_link(app:
         link.contains("/admin/forge/staff/action-downloads/") && link.contains("signature="),
         "{link}"
     );
+    let token = link
+        .split(['/', '?'])
+        .find(|part| part.len() == 26)
+        .expect("the link's token");
+    let kept: String = cache::get(&format!("halogen.actions.download:{token}"))
+        .await?
+        .expect("the run that waits");
+    assert!(!kept.contains("fee-statement"), "{kept}");
 
     app.get(link.as_str())
         .acting_as_past_challenge(&editor)
@@ -222,6 +231,63 @@ async fn an_admin_downloads_a_writers_fee_statement_through_a_one_time_link(app:
         .acting_as_past_challenge(&editor)
         .await
         .assert_forbidden();
+    Ok(())
+}
+
+#[laravel::test]
+async fn an_admin_downloads_the_fee_statements_of_the_selected_writers_in_one_file(
+    app: Application,
+) -> laravel::Result<()> {
+    let forge = forge().await?;
+    let admin = staff(Role::Admin).await?;
+    let ann = create!(User::factory().has(User::publications, &forge).contributor() { name: "Ann" }).await?;
+    let ben = create!(User::factory().has(User::publications, &forge).contributor() { name: "Ben" }).await?;
+    let unpaid = create!(User::factory().has(User::publications, &forge).contributor() { name: "Cy" }).await?;
+    create!(Post::factory() { user: &ann, title: "Ownership", fee: 1_500_000 })
+        .recycle(&forge)
+        .await?;
+    create!(Post::factory() { user: &ben, title: "Lifetimes", fee: 500_000 })
+        .recycle(&forge)
+        .await?;
+    let link = async |keys: &[i64]| {
+        let started = app
+            .halogen()
+            .tenant(&forge)
+            .call_bulk_collection_action::<StaffResource, DownloadFeeStatements>(keys, ())
+            .acting_as_past_challenge(&admin)
+            .header("x-inertia", "true")
+            .await;
+        started.assert_status(409);
+        started.header("x-inertia-location").expect("the link").to_owned()
+    };
+
+    let file = link(&[ann.id, ben.id, unpaid.id]).await;
+    let file = app.get(file.as_str()).acting_as_past_challenge(&admin).await;
+    file.assert_ok().assert_download("Fee statements.csv");
+    let lines: Vec<String> = file.text().lines().map(str::to_owned).collect();
+    assert_eq!(
+        lines,
+        [
+            "Writer,Title,Published at,Fee (VND)",
+            "Ann,Ownership,,1500000",
+            "Ben,Lifetimes,,500000",
+        ]
+    );
+
+    // A writer who is owed nothing gets a toast in place of an empty file.
+    let empty = link(&[unpaid.id]).await;
+    app.get(empty.as_str())
+        .acting_as_past_challenge(&admin)
+        .await
+        .assert_redirect();
+
+    // A record that is gone when the link is followed takes the file with it.
+    let late = link(&[ann.id, unpaid.id]).await;
+    User::query().filter(User::id.eq(unpaid.id)).delete().await?;
+    app.get(late.as_str())
+        .acting_as_past_challenge(&admin)
+        .await
+        .assert_redirect();
     Ok(())
 }
 

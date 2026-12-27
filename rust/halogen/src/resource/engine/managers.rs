@@ -398,9 +398,21 @@ fn copy_problem<U: Send + Sync + 'static>(manager: &str, record_actions: &Action
     })
 }
 
+/// What keeps `manager`'s rows and toolbar from offering a file, whose link is a route of the related resource's own.
+fn download_problems<'a>(manager: &str, names: impl Iterator<Item = &'a str>) -> Vec<String> {
+    names
+        .map(|name| {
+            format!(
+                "{manager}'s action `{name}` downloads a file, which a relation manager's can't: show it on the related \
+                 resource's own pages"
+            )
+        })
+        .collect()
+}
+
 /// What keeps `manager`'s actions from linking and unlinking records: `#[halogen::relation_manager]`
 /// compiles the writes of `compiled`, the actions that the manager's own functions name, and an
-/// action that another function adds to their lists shows without its write. A manager copies no record either.
+/// action that another function adds to their lists shows without its write. A manager copies no record and downloads no file either.
 pub fn link_problems<M: ModelResource>(
     manager: &str,
     header_actions: &HeaderActions<M>,
@@ -433,6 +445,10 @@ pub fn link_problems<M: ModelResource>(
         )
     })
     .chain(copy_problem(manager, record_actions))
+    .chain(download_problems(
+        manager,
+        record_actions.download_names().chain(toolbar_actions.download_names()),
+    ))
     .collect()
 }
 

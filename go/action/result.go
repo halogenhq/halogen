@@ -68,9 +68,10 @@ func None() *Result {
 
 // Download returns a run's result that answers with the file name, which
 // write writes as the browser saves it, such as a statement streamed from
-// the records it reads, while the page stays. Only a record action whose
-// Definition sets Downloads answers with one: the panel fails the run of
-// any other with a 500. A download shows no toast.
+// the records it reads, while the page stays. Only an action whose Definition
+// sets Downloads answers with one: the panel fails the run of any other
+// with a 500. A download shows no toast. An action that finds nothing to
+// put in its file returns a toast in its place.
 func Download(name string, write func(w io.Writer) error) *Result {
 	return &Result{download: web.StreamDownload(name, write)}
 }

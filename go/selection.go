@@ -5,6 +5,7 @@ import (
 	"encoding"
 	"encoding/json/jsontext"
 	"encoding/json/v2"
+	"maps"
 	"net/http"
 	"reflect"
 	"slices"
@@ -118,78 +119,75 @@ func (r *resource) selection(ctx context.Context, keys []string) (map[string]any
 	return selected, nil
 }
 
-func (pg *resourcePages) collect(r *web.Request, trace trace, run actionRun, keys []string) ([]schema.RecordOutcome, *bind.Result, error) {
-	action := run.action
+// chosen returns an outcome for each of keys, a rejection with its reason for one that the run leaves out, and the records
+// that the run takes, by their place in keys.
+func (pg *resourcePages) chosen(r *web.Request, run actionRun, keys []string) ([]schema.RecordOutcome, map[int]any, error) {
 	selected, err := pg.resource.selection(r, keys)
 	if err != nil {
 		return nil, nil, err
 	}
 	outcomes := make([]schema.RecordOutcome, len(keys))
-	var allowed []int
+	taken := map[int]any{}
 	for i, key := range keys {
-		outcomes[i] = schema.RecordOutcome{Key: key, Outcome: schema.OutcomeRejected}
-		if record := selected[key]; record != nil {
-			outcomes[i].Title = pg.titleOf(r, record)
-			allowedNow, err := pg.allows(r, action, record)
-			if err != nil {
-				return nil, nil, err
-			}
-			if allowedNow {
-				allowed = append(allowed, i)
-			}
+		record := selected[key]
+		if record == nil {
+			outcomes[i] = schema.RecordOutcome{Key: key, Outcome: schema.OutcomeRejected}
+			continue
 		}
+		title := pg.titleOf(r, record)
+		refusal, err := pg.refusal(r, run, key, record)
+		if err != nil {
+			return nil, nil, err
+		}
+		if outcomes[i] = pg.outcomeOf(r, key, title, refusal); refusal == nil {
+			taken[i] = record
+		}
+	}
+
+	return outcomes, taken, nil
+}
+
+func (pg *resourcePages) collect(r *web.Request, trace trace, run actionRun, keys []string) ([]schema.RecordOutcome, *bind.Result, error) {
+	action := run.action
+	outcomes, taken, err := pg.chosen(r, run, keys)
+	if err != nil {
+		return nil, nil, err
+	}
+	allowed := slices.Sorted(maps.Keys(taken))
+	if action.Downloads {
+		return pg.collectFile(r, trace, run, outcomes, allowed, taken)
 	}
 	var result *bind.Result
 	var ran []int
 	if len(allowed) > 0 {
 		err = pg.runTransaction(r, action, requiresVersion(action), func(tx *web.Request) error {
 			var records []any
-			var snapshots []actionSnapshot
 			for _, i := range allowed {
 				key := keys[i]
-				record, err := pg.resource.lockRecord(tx, selected[key])
+				record, err := pg.resource.lockRecord(tx, taken[i])
 				if web.StatusOf(err) == http.StatusNotFound {
+					outcomes[i].Outcome = schema.OutcomeRejected
 					continue
 				}
 				if err != nil {
 					return err
 				}
-				ok, err := pg.allows(tx, action, record)
+				refusal, err := pg.refusal(tx, run, key, record)
 				if err != nil {
 					return err
 				}
-				if !ok {
+				if refusal != nil {
+					outcomes[i] = pg.outcomeOf(tx, key, outcomes[i].Title, refusal)
 					continue
-				}
-				if sent, ok := run.versions[key]; ok && requiresVersion(action) {
-					current, err := pg.resource.recordVersion(tx, record)
-					if err != nil {
-						return err
-					}
-					if current.String() != versionText(sent) {
-						continue
-					}
 				}
 				ran = append(ran, i)
 				records = append(records, record)
-				snapshots = append(snapshots, snapshotOf(pg.resource, record))
 			}
 			if len(records) == 0 {
 				return nil
 			}
-			return trace.write(tx, func(w *web.Request) error {
-				var err error
-				result, err = action.HandleCollection(w, records, run.input)
-				if err != nil {
-					return err
-				}
-				for i, record := range records {
-					if err := snapshots[i].dispatch(w, record, pg.resource.Labels().Slug, keys[ran[i]], action.Schema.Name, run.batch); err != nil {
-						return err
-					}
-				}
-				return nil
-			})
+			result, err = pg.handleTogether(tx, trace, run, outcomes, ran, records)
+			return err
 		})
 	}
 	if err != nil {
@@ -200,4 +198,51 @@ func (pg *resourcePages) collect(r *web.Request, trace trace, run actionRun, key
 		outcomes[i] = pg.outcomeOf(r, keys[i], outcomes[i].Title, err)
 	}
 	return outcomes, result, nil
+}
+
+// collectFile runs a download, which streams once a transaction would be over, on every record or on none: the toast of
+// the click named those that its file leaves out.
+func (pg *resourcePages) collectFile(r *web.Request, trace trace, run actionRun, outcomes []schema.RecordOutcome, allowed []int, taken map[int]any) ([]schema.RecordOutcome, *bind.Result, error) {
+	if len(allowed) < len(outcomes) {
+		for _, i := range allowed {
+			outcomes[i].Outcome = schema.OutcomeNotAttempted
+		}
+		return outcomes, nil, nil
+	}
+	records := make([]any, len(allowed))
+	for at, i := range allowed {
+		records[at] = taken[i]
+	}
+	result, err := pg.handleTogether(r, trace, run, outcomes, allowed, records)
+	if err != nil {
+		for i, outcome := range outcomes {
+			outcomes[i] = pg.outcomeOf(r, outcome.Key, outcome.Title, err)
+		}
+		return outcomes, nil, nil
+	}
+
+	return outcomes, result, nil
+}
+
+// handleTogether runs the action once on records, whose places in outcomes are ran, and tells of each.
+func (pg *resourcePages) handleTogether(r *web.Request, trace trace, run actionRun, outcomes []schema.RecordOutcome, ran []int, records []any) (*bind.Result, error) {
+	snapshots := make([]actionSnapshot, len(records))
+	for i, record := range records {
+		snapshots[i] = snapshotOf(pg.resource, record)
+	}
+	var result *bind.Result
+	err := trace.write(r, func(w *web.Request) error {
+		var err error
+		if result, err = run.action.HandleCollection(w, records, run.input); err != nil {
+			return err
+		}
+		for i, record := range records {
+			if err := snapshots[i].dispatch(w, record, pg.resource.Labels().Slug, outcomes[ran[i]].Key, run.action.Schema.Name, run.batch); err != nil {
+				return err
+			}
+		}
+		return nil
+	})
+
+	return result, err
 }

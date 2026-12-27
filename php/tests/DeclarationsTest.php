@@ -786,7 +786,7 @@ it('lists what keeps an action from its place or from a run', function () {
         'table() recordActions: [Publish now] is no ID for an address: name() it with lowercase letters, digits and hyphens.',
         'table() recordActions: [read] has no URL: name it with url() or urlUsing().',
         "table() recordActions: [delete] can't run there: it runs on the selected records, so place it in the toolbar.",
-        "table() toolbarActions: [publish-selected] can't download a file: one record's action alone can.",
+        "table() toolbarActions: [publish-selected] can't download a file: it runs on each record by itself. Extend BulkCollectionAction, which makes one file of the selection.",
         'table() toolbarActions: [publish-selected] reads its modal from one record, and runs on none, or on many.',
         "table() toolbarActions: [publish-selected] patches each row by its record with optimisticUsing(), which a bulk action can't: call optimistic().",
         "table() toolbarActions: [guide] can't run there: it runs on no selection, so place it on the rows or in a page's header.",

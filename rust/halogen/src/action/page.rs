@@ -224,12 +224,14 @@ impl<P: PanelPage> PageActions<P> {
                 .await?;
             let uploads = UploadTarget::PageAction(path.to_owned(), name.to_owned());
             let result = action.run(user, input, Some(&uploads)).await?;
-            if !result.is_pending_queue() {
+            if !result.is_pending_queue() && !result.is_pending_download() {
                 ran_on_page(user, path, action.name()).await?;
             }
             Ok(result)
         };
-        crate::page::transaction(transactions && !action.leaves_transactions(), Box::pin(run)).await
+        // A file streams once the transaction would be over.
+        let transactions = transactions && !action.leaves_transactions() && !action.is_download();
+        crate::page::transaction(transactions, Box::pin(run)).await
     }
 
     pub(crate) fn modal_forms(&self) -> Vec<(&str, &FormSpec)> {
@@ -248,12 +250,15 @@ impl<P: PanelPage> PageActions<P> {
         let action = self.find(name)?;
         action.authorize(user).await?;
         let input = action.input_json_schema(user).await?.map(Schema::to_value);
-        Ok(ExposedAction::of(
-            action.schema_for(user).await?,
-            ActionTarget::Resource,
-            action.is_destructive(),
-            input,
-        ))
+        Ok(ExposedAction {
+            is_download: action.is_download(),
+            ..ExposedAction::of(
+                action.schema_for(user).await?,
+                ActionTarget::Resource,
+                action.is_destructive(),
+                input,
+            )
+        })
     }
 
     fn find(&self, name: &str) -> laravel::Result<&RecordLessAction<P::User>> {

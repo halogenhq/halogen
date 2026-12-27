@@ -7,6 +7,7 @@ use laravel::validation::{ValidRequest, Validate};
 use serde::Deserialize;
 use serde_json::{Map, Value};
 
+use super::action_runs::{DOWNLOAD_LIFETIME_MINUTES, PendingDownload};
 use crate::action::run::RunInput;
 use crate::action::{BulkOutcome, MAX_QUEUED_RECORDS, QueuedRun, Selection, undo, version_text};
 use crate::broadcast::gathered;
@@ -98,13 +99,13 @@ pub(crate) async fn store<U: PanelUser, I: PanelId>(
     input: ValidRequest<BulkActionRun>,
 ) -> laravel::Result<Response> {
     let resource = &panel.list_at(&user, &slug).await?;
-    boxed(|| run(&panel, &user, resource, &action, input)).await
+    boxed(|| run(&panel, &user, (&slug, resource), &action, input)).await
 }
 
-async fn run<U: PanelUser>(
-    panel: &AnyPanel<U>,
+async fn run<U: PanelUser, I: PanelId>(
+    panel: &Panel<U, I>,
     user: &U,
-    resource: &Arc<dyn Resource<U>>,
+    (path, resource): (&str, &Arc<dyn Resource<U>>),
     action: &str,
     input: ValidRequest<BulkActionRun>,
 ) -> laravel::Result<Response> {
@@ -160,7 +161,31 @@ async fn run<U: PanelUser>(
         return queued_response(panel, &definition.label, request.header("referer"), queued);
     }
     let actions = resource.actions();
-    let outcome = gathered(actions.run_bulk_action(user, action, &keys, versions, RunInput::new(run.input))).await?;
+    let sent = versions.clone();
+    let mut outcome =
+        gathered(actions.run_bulk_action(user, action, &keys, versions, RunInput::new(run.input))).await?;
+    if let Some(input) = outcome.result.as_mut().and_then(ActionResult::take_pending_download) {
+        let keys = outcome.succeeded_keys();
+        if keys.is_empty() || outcome.unprocessed() > 0 {
+            outcome.summary(panel, action, &definition.label).send()?;
+        }
+        if keys.is_empty() {
+            return Ok(Redirect::back().into_response());
+        }
+        let pending = PendingDownload {
+            path: format!("{path}/bulk-actions"),
+            action: action.to_owned(),
+            input,
+            keys,
+            versions: sent,
+            ..PendingDownload::default()
+        };
+        let token = pending.keep(user).await?;
+        let lifetime = DOWNLOAD_LIFETIME_MINUTES.minutes();
+        let params = crate::tenancy::with_tenant([("resource", path.to_owned()), ("token", token)]);
+        let link = laravel::url::temporary_signed_route(downloads::show::<U, I>, lifetime, params)?;
+        return Ok(laravel::inertia::location(link)?.into_response());
+    }
     let undo = undo::offer_bulk(panel, user, &**resource, action, &outcome.succeeded_keys()).await?;
     bulk_response(
         panel,
@@ -170,6 +195,39 @@ async fn run<U: PanelUser>(
         undo,
         request.header("referer"),
     )
+}
+
+pub(crate) mod downloads {
+    use super::*;
+    use crate::action::start_download;
+    use crate::http::handlers::page_action_runs::respond_file;
+
+    // Each record is asked again, and one that the action doesn't take keeps the others from the file.
+    pub(crate) async fn show<U: PanelUser, I: PanelId>(
+        panel: Inject<Panel<U, I>>,
+        Authenticated(user): Authenticated<U>,
+        Params(Segments((slug, token))): Params<Segments<(String, String)>>,
+    ) -> laravel::Result<Response> {
+        let pending = PendingDownload::claim(&user, &format!("{slug}/bulk-actions"), &token).await?;
+        let resource = &panel.list_at(&user, &slug).await?;
+        let (actions, input) = (resource.actions(), RunInput::new(pending.input));
+        start_download();
+        let run = actions.run_bulk_action(&user, &pending.action, &pending.keys, pending.versions, input);
+        let outcome = gathered(run).await?;
+        if outcome.unprocessed() > 0 {
+            let table = resource.schema().declared().table;
+            let label = table
+                .toolbar_actions
+                .iter()
+                .flat_map(ActionItem::actions)
+                .find(|action| action.name == pending.action)
+                .map(|action| action.label.clone())
+                .unwrap_or_default();
+            outcome.summary(&panel, &pending.action, &label).send()?;
+            return Ok(Redirect::back().into_response());
+        }
+        respond_file(&*panel, Ok(outcome.result.unwrap_or_else(ActionResult::none)))
+    }
 }
 
 pub(super) fn queued_response<U: PanelUser>(

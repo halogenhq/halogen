@@ -22,23 +22,19 @@ func (statement) Authorize(context.Context, *editor, *note) error { return nil }
 
 func (statement) Handle(context.Context, *note, *editor, struct{}) error { return nil }
 
-type statementOfAll struct{}
+type statements struct{ statement }
 
-func (statementOfAll) Definition(d *Definition[struct{}, struct{}]) *Definition[struct{}, struct{}] {
-	return d.Downloads()
+func (statements) Handle(context.Context, []*note, *editor, struct{}) (*Result, error) {
+	return None(), nil
 }
 
-func (statementOfAll) Authorize(context.Context, *editor) error { return nil }
-
-func (statementOfAll) Handle(context.Context, *editor, struct{}) (*Result, error) { return None(), nil }
-
-func TestOnlyARecordActionDownloads(t *testing.T) {
+func TestAnActionOnEachRecordAndAFormActionDownloadNothing(t *testing.T) {
 	target := bind.ActionTarget{Model: reflect.TypeFor[note](), User: reflect.TypeFor[editor]()}
-	if _, err := NewBulkAction(statement{}).BindAction(target); err == nil || !strings.Contains(err.Error(), "the bulk action statement runs on the selected records: only a record action downloads") {
+	if _, err := NewBulkAction(statement{}).BindAction(target); err == nil || !strings.Contains(err.Error(), "the bulk action statement runs on each record by itself, so it downloads no file: place it with NewBulkCollectionAction") {
 		t.Errorf("a bulk download binds with %v", err)
 	}
-	if _, err := NewResourceAction(statementOfAll{}).BindAction(target); err == nil || !strings.Contains(err.Error(), "the statement-of-all action runs on no record: only a record action downloads") {
-		t.Errorf("a record-less download binds with %v", err)
+	if item, err := NewBulkCollectionAction(statements{}).BindAction(target); err != nil || !item.Action.Downloads {
+		t.Errorf("a collection's download binds with %v", err)
 	}
 	probe, _ := bind.NewProbe[note]()
 	downloading := clean{func(d *Definition[note, struct{}]) *Definition[note, struct{}] { return d.Downloads() }}

@@ -193,14 +193,23 @@ func (receipt) Handle(context.Context, *book, *user, struct{}) (*action.Result, 
 	return nil, nil
 }
 
-func TestAPanelRefusesADownloadInAManagersRows(t *testing.T) {
+type receipts struct{ receipt }
+
+func (receipts) Handle(context.Context, []*book, *user, struct{}) (*action.Result, error) {
+	return nil, nil
+}
+
+func TestAPanelRefusesADownloadInAManager(t *testing.T) {
 	bookshelf := panels.NewRelationManager(func(s *shelf) *[]book { return &s.Books }).
 		Table(func(b *book) *table.Table { return table.New(table.NewTextColumn(&b.Title)) }).
-		RecordActions(action.NewRecordAction(receipt{}))
+		RecordActions(action.NewRecordAction(receipt{})).
+		ToolbarActions(action.NewBulkCollectionAction(receipts{}))
 
 	message := boot(t, halogen.NewPanel("admin", everyone).Resources(shelves(bookshelf), books()))
-	if want := "the admin panel's shelves resource's books relation manager: its receipt action downloads a file, which a relation manager's rows can't: run it from the related resource's own pages"; !strings.Contains(message, want) {
-		t.Errorf("the boot error doesn't say %q:\n%s", want, message)
+	for _, name := range []string{"receipt", "receipts"} {
+		if want := "its " + name + " action downloads a file, which a relation manager's can't: run it from the related resource's own pages"; !strings.Contains(message, want) {
+			t.Errorf("the boot error doesn't say %q:\n%s", want, message)
+		}
 	}
 }
 

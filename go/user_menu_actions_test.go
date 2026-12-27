@@ -118,16 +118,24 @@ func (clearDrafts) Handle(context.Context, *user, struct{}) (*action.Result, err
 	return nil, nil
 }
 
+type backUp struct{ clearDrafts }
+
+func (backUp) Definition(d *action.Definition[struct{}, struct{}]) *action.Definition[struct{}, struct{}] {
+	return d.Downloads()
+}
+
 func TestAUserMenusActionsThatItCantRunStopTheBoot(t *testing.T) {
 	message := boot(t, halogen.NewPanel("admin", everyone).
 		UserMenuItems(
 			navigation.NewActionMenuItem(action.NewPanelAction(clearDrafts{})),
 			navigation.NewActionMenuItem(action.NewPanelAction(clearDrafts{})),
 			navigation.NewActionMenuItem(action.NewPanelAction(clearDrafts{})).URL("/drafts"),
+			navigation.NewActionMenuItem(action.NewPanelAction(backUp{})),
 		).
 		UserMenuItems(navigation.NewActionMenuItem(action.NewPanelAction(pickAuthor{}))))
 	for _, problem := range []string{
 		"halogen: the admin panel's user menu has the action clear-drafts twice: show it once",
+		"halogen: the admin panel's user menu has the action back-up, which downloads a file: only an action of a page does",
 		"halogen: the admin panel's user menu: a user menu item runs an action and leads to a URL: give it one of them",
 		"halogen: the admin panel's user menu: the pick-author action's author_id field relates to halogen_test.user, which the panel has no resource of: add that model's resource, whose query scope and policy bound the records it offers",
 	} {

@@ -153,6 +153,12 @@ func (pg *schemaPage) partRoutes(p *panel, route *routing.Router) {
 	precognitive(route).Post(path+"/actions/{action}", run).Name(name + ".actions")
 	reading(route).Post(path+"/actions/{action}/form-state", modalState(run)).Name(name + ".actions.form-state")
 	reading(route).Get(path+"/actions/{action}/fields/{field}/options", modalOptions(run)).Name(name + ".actions.fields.options")
+	route.Get(path+"/actions/downloads/{token}", func(r *web.Request) *web.Response {
+		if err := pg.allows(r); err != nil {
+			return web.Fail(err)
+		}
+		return headerDownload(p, r, pg.boundHeader, pg.path())
+	}).Name(name + ".actions.downloads")
 	if pg.submit == nil {
 		return
 	}
