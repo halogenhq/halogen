@@ -13,6 +13,8 @@
                     "city": "Hanoi",
                     "country_code": "VN",
                     "capacity": 80,
+                    "latitude": 21.0245,
+                    "longitude": 105.8532,
                     "details": [["Door code", "2468#"], ["Floor", 2]]
                 }
             },
@@ -31,6 +33,8 @@
                     "city": "Hanoi",
                     "country_code": "VN",
                     "capacity": 80,
+                    "latitude": 21.0245,
+                    "longitude": 105.8532,
                     "details": [["Door code"]]
                 }
             },
