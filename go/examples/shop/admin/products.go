@@ -4,6 +4,7 @@ import (
 	"go.laravel.com/model"
 	"go.laravel.com/validation/rule"
 
+	"halogenhq.dev/halogen/action"
 	"halogenhq.dev/halogen/ai"
 	"halogenhq.dev/halogen/entries"
 	"halogenhq.dev/halogen/form"
@@ -248,5 +249,17 @@ func Products() *Resource[models.Product] {
 					}),
 			)
 		}).
+		RecordActions(action.NewActionGroup(action.NewEditAction(), variant(), action.NewDeleteAction())).
 		AI(func(*models.Product) *ai.Access { return ai.NewReadAccess().Update() })
+}
+
+func variant() *action.ReplicateAction {
+	return action.NewReplicateAction().
+		Label("Duplicate as a variant").
+		MutateRecordDataFunc(func(data *form.FormData[models.Product], product *models.Product) {
+			copied := data.Record()
+			data.Set(&copied.Slug, product.Slug+"-variant")
+			data.Set(&copied.SKU, product.SKU+"-V")
+			data.Set(&copied.Status, models.ProductStatusDraft)
+		})
 }

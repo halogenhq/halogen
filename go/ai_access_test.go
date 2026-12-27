@@ -108,10 +108,10 @@ func TestAnAPIAloneTakesTheTokensOfTheAuthorizationServer(t *testing.T) {
 func TestAnAccessOpensOnlyWhatTheResourceRuns(t *testing.T) {
 	posts := panels.NewResource[post]().Policy(open[post]()).
 		Table(func(p *post) *table.Table { return table.New(table.NewTextColumn(&p.Title)) }).
-		RecordActions().
+		RecordActions(action.NewReplicateAction()).
 		EditHeaderActions().
 		AI(func(p *post) *ai.Access {
-			return ai.NewReadAccess().Delete().Action[archive]().BulkAction[archive]()
+			return ai.NewReadAccess().Delete().Action[archive]().Action[action.ReplicateAction]().BulkAction[archive]()
 		})
 
 	message := boot(t, halogen.NewPanel("admin", everyone).Renderer(halogentest.NewFixtureRenderer()).
@@ -119,6 +119,7 @@ func TestAnAccessOpensOnlyWhatTheResourceRuns(t *testing.T) {
 	for _, want := range []string{
 		"its AI access opens deleting a record, which the resource doesn't run: show action.NewDeleteAction",
 		"its AI access opens the archive action, which the resource doesn't run",
+		"its AI access opens the replicate action, which only the panel's pages run: open creating a record",
 		"its AI access opens the archive bulk action, which the resource doesn't run: show it in its ToolbarActions",
 	} {
 		if !strings.Contains(message, want) {

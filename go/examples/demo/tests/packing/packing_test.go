@@ -19,7 +19,9 @@ import (
 	"go.laravel.com/web"
 
 	"halogenhq.dev/halogen"
+	"halogenhq.dev/halogen/action"
 	"halogenhq.dev/halogen/form"
+	"halogenhq.dev/halogen/halogentest"
 	"halogenhq.dev/halogen/react"
 	"halogenhq.dev/halogen/table"
 
@@ -30,9 +32,21 @@ import (
 
 type shipment struct {
 	model.Model
-	ID          int64    `json:"id"`
-	Destination string   `json:"destination"`
-	Parcels     []parcel `json:"parcels,omitzero" model:"has_many"`
+	ID          int64     `json:"id"`
+	Destination string    `json:"destination"`
+	Parcels     []parcel  `json:"parcels,omitzero" model:"has_many"`
+	Couriers    []courier `json:"couriers,omitzero" model:"belongs_to_many"`
+}
+
+type courier struct {
+	model.Model
+	ID   int64  `json:"id"`
+	Name string `json:"name"`
+}
+
+// Exported, as the repeater's items embed it.
+type Trip struct {
+	Leg string `json:"leg"`
 }
 
 type parcel struct {
@@ -70,6 +84,15 @@ func migrate(ctx context.Context) error {
 			t.String("product")
 			t.Integer("position")
 		}),
+		schema.Create(ctx, "couriers", func(t *schema.Blueprint) {
+			t.ID()
+			t.String("name")
+		}),
+		schema.Create(ctx, "courier_shipment", func(t *schema.Blueprint) {
+			t.ForeignID("courier_id").Constrained()
+			t.ForeignID("shipment_id").Constrained()
+			t.String("leg")
+		}),
 	)
 }
 
@@ -85,6 +108,9 @@ func policy[M any]() halogen.Policy[M, models.User] {
 func packing(saved func(context.Context, *line) error) laraveltest.Option {
 	panels := halogen.For[models.User]()
 	linePolicy := policy[line]()
+	linePolicy.Create = func() auth.Ability[models.User] {
+		return func(_ context.Context, user *models.User) error { return auth.Allow(user.Role != models.RoleModerator) }
+	}
 	linePolicy.Delete = func(record *line) auth.Ability[models.User] {
 		return func(_ context.Context, user *models.User) error {
 			return auth.Allow(record.Product != "Ink" || user.IsAdmin())
@@ -111,9 +137,20 @@ func packing(saved func(context.Context, *line) error) laraveltest.Option {
 								}).AfterCreate(saved).AfterSave(saved),
 						}
 					}),
+				form.NewBelongsToManyRepeater(&s.Couriers, func(c *courier) *string { return &c.Name }).Schema(func(c *Trip) []form.Component {
+					return []form.Component{form.NewTextInput(&c.Leg).Required()}
+				}),
 			)
-		})
-	panel := halogen.NewPanel("packing", policies.ViewPanel).Renderer(react.New()).WithoutErrorNotifications().Resources(shipments, parcels, lines)
+		}).
+		RecordActions(action.NewReplicateAction().
+			CopiedItems(func(s *shipment) []any { return []any{&s.Parcels, &s.Couriers} }).
+			MutateRecordDataFunc(func(data *form.FormData[shipment], _ *shipment) {
+				copied := data.Record()
+				copied.Parcels = slices.DeleteFunc(copied.Parcels, func(p parcel) bool { return p.Label == "Spare" })
+			}))
+	couriers := panels.NewResource[courier]().WithoutCreatePage().Policy(policy[courier]()).
+		Table(func(c *courier) *table.Table { return table.New(table.NewTextColumn(&c.Name)) })
+	panel := halogen.NewPanel("packing", policies.ViewPanel).Renderer(react.New()).WithoutErrorNotifications().Resources(shipments, parcels, lines, couriers)
 
 	return laraveltest.OptionFunc(func(_ testing.TB, options *laravel.Options) {
 		options.Packages = append(options.Packages, panel)
@@ -216,4 +253,63 @@ func TestAShipmentKeepsTheKeysAndPositionsOfItsParcelsAndLines(t *testing.T) {
 	client.AssertDatabaseMissing("lines", db.Values{"id": pad.ID})
 	client.AssertDatabaseMissing("lines", db.Values{"id": ink.ID})
 	client.AssertDatabaseMissing("parcels", db.Values{"id": spare.ID})
+}
+
+func TestACopyTakesTheItemsThatItNamesWithTheOnesInThem(t *testing.T) {
+	client := tests.New(t, packing(func(context.Context, *line) error { return nil }))
+	ctx := client.Context()
+	source := shipment{Destination: "Hanoi"}
+	if err := model.Create(ctx, &source); err != nil {
+		t.Fatal(err)
+	}
+	for position, label := range []string{"Desk", "Books", "Spare"} {
+		packed := parcel{ShipmentID: source.ID, Label: label, Position: int32(position + 1)}
+		if err := model.Create(ctx, &packed); err != nil {
+			t.Fatal(err)
+		}
+		if err := model.Create(ctx, &line{ParcelID: packed.ID, Product: label + " line", Position: 1}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	lan := courier{Name: "Lan"}
+	if err := model.Create(ctx, &lan); err != nil {
+		t.Fatal(err)
+	}
+	if err := model.AttachWith(ctx, &source, map[int64]db.Values{lan.ID: {"leg": "Port"}}, "couriers"); err != nil {
+		t.Fatal(err)
+	}
+	url := "/packing/shipments/" + strconv.FormatInt(source.ID, 10)
+	for _, copies := range []struct {
+		role  models.Role
+		lines []string
+		toast string
+	}{
+		{models.RoleAdmin, []string{"Desk line", "Books line"}, ""},
+		{models.RoleModerator, nil, "Not copied: Lines"},
+	} {
+		user := tests.As(t, client, copies.role)
+		edit := halogentest.CallAction(user, url, "replicate", nil).AssertOK()
+		if copies.toast == "" {
+			edit.AssertFlashMissing("toasts.0.body")
+		} else {
+			edit.AssertFlash("toasts.0.body", copies.toast)
+		}
+		replica, err := model.Query[shipment]().With("parcels.lines").OrderByDesc("id").First(ctx)
+		if err != nil || replica.ID == source.ID {
+			t.Fatalf("the copy is %+v: %v", replica, err)
+		}
+		var labels, products []string
+		for _, packed := range replica.Parcels {
+			labels = append(labels, packed.Label)
+			for _, held := range packed.Lines {
+				products = append(products, held.Product)
+			}
+		}
+		if !slices.Equal(labels, []string{"Desk", "Books"}) || !slices.Equal(products, copies.lines) {
+			t.Errorf("the %s's copy holds %v with %v", copies.role, labels, products)
+		}
+		client.AssertDatabaseHas("courier_shipment", db.Values{"courier_id": lan.ID, "shipment_id": replica.ID, "leg": "Port"})
+	}
+	client.AssertDatabaseCount("lines", 5)
+	client.AssertDatabaseHas("parcels", db.Values{"shipment_id": source.ID, "label": "Spare"})
 }

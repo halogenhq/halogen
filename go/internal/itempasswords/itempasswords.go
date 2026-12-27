@@ -50,6 +50,11 @@ func HideForEntries(inputs []bind.Input, entries []bind.Entry, values schema.Res
 	return (&Passwords{Inputs: lists}).Hide(values, nil)
 }
 
+// WithoutPasswords leaves the passwords in the lists of inputs out of values, those of a new record.
+func WithoutPasswords(inputs []bind.Input, values schema.ResourceRecord) error {
+	return (&Passwords{Inputs: inputs}).Hide(values, nil)
+}
+
 // Passwords are those in the items of a form's lists. An item in a column has no key of its own, and the user may move
 // it, so its key is a hash of what the column holds of it.
 type Passwords struct {
