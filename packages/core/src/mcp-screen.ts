@@ -44,7 +44,7 @@ export function connectToMcpClient({ v }: Pick<McpDocument, 'v'>): McpClient {
 
 // The client's variable that each token takes, where the client gives it. The colours that mean something, such as a
 // badge's, stay Halogen's in each mode, and so do the sizes, which the components are drawn for.
-const TOKENS: Record<string, `--${string}`> = {
+export const CLIENT_TOKENS: Record<string, `--${string}`> = {
     '--background': '--color-background-primary',
     '--card': '--color-background-primary',
     '--popover': '--color-background-primary',
@@ -67,7 +67,7 @@ export function applyHostContext(context: McpUiHostContext | undefined): void {
     }
     const variables = context?.styles?.variables as Record<string, string | undefined> | undefined;
     if (!variables) return;
-    for (const [token, variable] of Object.entries(TOKENS)) {
+    for (const [token, variable] of Object.entries(CLIENT_TOKENS)) {
         const value = variables[variable];
         if (value) document.documentElement.style.setProperty(token, value);
     }
