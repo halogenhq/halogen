@@ -2350,6 +2350,38 @@ fn record_currency() -> Vec<Built> {
     ]
 }
 
+fn minor_units() -> Vec<Built> {
+    vec![
+        Built::table(
+            Table::<Post>::new()
+                .columns((
+                    TextColumn::new(Post::title),
+                    TextColumn::new(Post::fee)
+                        .money_with(|_: &Post| "JPY".to_owned())
+                        .minor_units(),
+                    TextColumn::new(Post::reading_time)
+                        .label("Deposit")
+                        .money("EUR")
+                        .minor_units(),
+                ))
+                .to_schema(),
+        ),
+        Built::infolist(
+            Infolist::<Post>::new()
+                .components((
+                    TextEntry::new(Post::fee)
+                        .money_with(|_: &Post| "JPY".to_owned())
+                        .minor_units(),
+                    TextEntry::new(Post::reading_time)
+                        .label("Deposit")
+                        .money("EUR")
+                        .minor_units(),
+                ))
+                .to_schema(),
+        ),
+    ]
+}
+
 fn sparkline_column() -> Vec<Built> {
     let trend = RelationValue::Trend("created_at");
     vec![Built::table(
@@ -3800,6 +3832,7 @@ pub fn declarations() -> Vec<Declaration> {
         ("icon-column-labels", icon_column_labels),
         ("progress-column", progress_column),
         ("record-currency", record_currency),
+        ("minor-units", minor_units),
         ("sparkline-column", sparkline_column),
         ("column-details", column_details),
         ("image-column", image_column),

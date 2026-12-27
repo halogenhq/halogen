@@ -28,7 +28,7 @@ func reviewed(_ context.Context, query *model.Builder[draft], _ *reviewer) (*mod
 
 func TestADeclarationSaysWhichModelAndUserItsFunctionsTake(t *testing.T) {
 	var none Narrowed
-	if none.IsSet() || none.Callbacks() != nil || none.User() != nil || ScopeOf[draft](nil) != nil || QueryOf[draft, reviewer](nil) != nil {
+	if none.IsSet() || none.Callbacks() != nil || none.User() != nil || none.Problem("the select's") != nil {
 		t.Error("a declaration without a function narrows its query")
 	}
 	drafts, reviewers := reflect.TypeFor[draft](), reflect.TypeFor[reviewer]()
@@ -36,11 +36,19 @@ func TestADeclarationSaysWhichModelAndUserItsFunctionsTake(t *testing.T) {
 	if !both.IsSet() || both.User() != reviewers || !reflect.DeepEqual(both.Callbacks(), []Callback{{Model: drafts}, {Model: drafts, User: reviewers}}) {
 		t.Errorf("the functions take %+v", both.Callbacks())
 	}
-	if err := both.CheckRelated("the select", "the relationship's", drafts); err != nil {
+	if err := both.CheckRelated("the select's", "the relationship's", drafts); err != nil {
 		t.Error(err)
 	}
-	if err := both.CheckRelated("the select", "the relationship's", reviewers); err == nil || err.Error() != "the select's Scope narrows a query of bind.draft, but the relationship's records are bind.reviewer" {
+	if err := both.CheckRelated("the select's", "the relationship's", reviewers); err == nil || err.Error() != "the select's Scope narrows a query of bind.draft, but the relationship's records are bind.reviewer" {
 		t.Errorf("a scope of another model checks with %v", err)
+	}
+	for want, unset := range map[string]Narrowed{
+		"the select's Scope has a nil function: give it one that narrows the query, or remove it":     {Scope: ScopeOf[draft](nil)},
+		"the select's QueryFunc has a nil function: give it one that narrows the query, or remove it": {Query: QueryOf[draft, reviewer](nil)},
+	} {
+		if err := unset.CheckRelated("the select's", "the relationship's", drafts); err == nil || err.Error() != want {
+			t.Errorf("a nil function checks with %v, not %s", err, want)
+		}
 	}
 	for _, callback := range both.Callbacks() {
 		if err := callback.Check("the mine filter", drafts, reviewers); err != nil {

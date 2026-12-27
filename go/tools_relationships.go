@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json/jsontext"
 	"encoding/json/v2"
+	"errors"
 	"slices"
 
 	"go.laravel.com/db"
@@ -118,6 +119,28 @@ func (m *relationManager) joinInput(ctx context.Context, input map[string]jsonte
 	return sentInput(components, access, input), nil
 }
 
+// unknownRelationship names the relationships of the resource in place of refusal, where the caller reaches some.
+func (b *toolbox) unknownRelationship(r *web.Request, slug, relation string, refusal error) error {
+	if own, ok := errors.AsType[*toolError](refusal); !ok || own.code != "not_found" {
+		return refusal
+	}
+	for _, res := range b.panel.reachable(r) {
+		if res.labels.Slug != slug {
+			continue
+		}
+		reached, err := b.relationsOf(r, res)
+		if err != nil {
+			return err
+		}
+		if len(reached) > 0 {
+			names := namesOf(reached, func(reached reachedRelation) string { return reached.manager.name() })
+			return newToolError("not_found", "No relationship `%s` of `%s` is open to you.%s", relation, slug, offered("relationships", names))
+		}
+	}
+
+	return refusal
+}
+
 // runRelationship links the related records in keys to the record through the relation's manager, or unlinks them, as
 // the record's edit page binds the manager and as the HTTP API's relationships do: the record's policy decides on the
 // record and the related resource's on each related record. An unlink waits for the user's yes, as the panel's modal
@@ -135,12 +158,15 @@ func (b *toolbox) runRelationship(r *web.Request, asked runArguments, approved a
 	slug, relation := *asked.Resource, *asked.Relationship
 	e, err := b.target(r, slug, asked.Parent, bind.OperationRelationship, relation)
 	if err != nil {
-		return toolReply{}, err
+		return toolReply{}, b.unknownRelationship(r, slug, relation, err)
 	}
 	managers := e.resource.relationManagers()
 	at := slices.IndexFunc(managers, func(entry registeredManager) bool { return entry.manager.name() == relation })
-	if at < 0 || !slices.Contains(managers[at].manager.links, asked.Action) {
-		return toolReply{}, newToolError("not_found", "The relation `%s` of `%s` doesn't run `%s`: describe-resources lists the actions that it does.", relation, slug, asked.Action)
+	if at < 0 {
+		return toolReply{}, b.unknownRelationship(r, slug, relation, unknownResource(slug))
+	}
+	if links := managers[at].manager.links; !slices.Contains(links, asked.Action) {
+		return toolReply{}, newToolError("not_found", "The relationship `%s` of `%s` doesn't run `%s`.%s", relation, slug, asked.Action, offered("actions", links))
 	}
 	// The manager reads the record's key from the route, as on its pages.
 	owned := r.WithHTTP(r.Clone(r.Context()))
@@ -174,6 +200,7 @@ func (b *toolbox) runRelationship(r *web.Request, asked runArguments, approved a
 			return toolReply{}, err
 		}
 	}
+	related, _ := b.panel.resourceOf(mp.manager.relatedModel())
 	if !confirmed {
 		if isUnlink(action.Builtin) {
 			linked, err := mp.resource.selection(owned, keys)
@@ -191,7 +218,6 @@ func (b *toolbox) runRelationship(r *web.Request, asked runArguments, approved a
 			return toolReply{}, err
 		}
 		place := " (" + str.UpperFirst(e.resource.Labels().In(owned).ModelLabel) + " “" + owner + "”, " + mp.manager.tab(owned).Label + ")"
-		related, _ := b.panel.resourceOf(mp.manager.relatedModel())
 		// Who reads the record reads the titles of what it relates to, but none of a resource that is closed to AI.
 		of := exposed{panel: b.panel, resource: related, at: bind.InterfaceAI}
 		of.unnamed = !e.reads() || !of.exposure().Allows(bind.Operation{Kind: bind.OperationRead})
@@ -199,9 +225,12 @@ func (b *toolbox) runRelationship(r *web.Request, asked runArguments, approved a
 		// select holds them.
 		shownKeys := keys
 		if !isUnlink(action.Builtin) {
-			if shownKeys, err = mp.resource.linkableRouteKeys(owned, action, keys); err != nil {
+			named := min(len(keys), proposedRecords)
+			routeKeys, err := mp.resource.linkableRouteKeys(owned, action, keys[:named])
+			if err != nil {
 				return toolReply{}, err
 			}
+			shownKeys = append(routeKeys, keys[named:]...)
 		}
 		message, err := b.runQuestion(owned, of, action, runsOnRecords, shownKeys, place)
 		if err != nil {
@@ -219,6 +248,12 @@ func (b *toolbox) runRelationship(r *web.Request, asked runArguments, approved a
 		// The related records' titles are their own resource's, which may keep them from AI.
 		untitle(ran.outcomes)
 	} else {
+		// A link takes the model's keys, and a page is found by the route's.
+		if related.resolved.keyColumn != related.resolved.routeKey {
+			if ran.routeKeys, err = mp.resource.linkableRouteKeys(owned, action, keys); err != nil {
+				return toolReply{}, err
+			}
+		}
 		if err := mp.linkAll(owned, action, keys, joined); err != nil {
 			return toolReply{}, err
 		}
@@ -227,5 +262,5 @@ func (b *toolbox) runRelationship(r *web.Request, asked runArguments, approved a
 		}
 	}
 
-	return ranReply(&slug, asked.Action, ran)
+	return ranReply(r, &exposed{panel: b.panel, resource: related, at: bind.InterfaceAI}, &slug, asked.Action, ran)
 }

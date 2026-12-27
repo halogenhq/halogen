@@ -4,9 +4,26 @@ use std::sync::LazyLock;
 use jsonschema::error::ValidationErrorKind;
 use jsonschema::paths::{Location, LocationSegment};
 use jsonschema::{Draft, ValidationError, Validator};
+use serde_json::{Map, Value};
 
 use super::Faults;
 use crate::schema::Screen;
+
+const SCREEN: [&str; 13] = [
+    "Screen",
+    "ScreenPart",
+    "ScreenTable",
+    "ScreenPartWidth",
+    "ScreenStats",
+    "ScreenStat",
+    "ScreenAggregate",
+    "ScreenChart",
+    "ScreenChartType",
+    "ScreenInterval",
+    "ScreenRecord",
+    "ScreenWidget",
+    "ScreenText",
+];
 
 // What the contract bounds that serde's types don't, such as a chart's `last` or a figure's `days`: a fault for each
 // value past its bounds, under its path, so that no screen asks the database for more than the contract allows.
@@ -14,7 +31,7 @@ pub(super) fn faults(screen: &Screen) -> Faults {
     static VALIDATOR: LazyLock<Validator> = LazyLock::new(|| {
         jsonschema::options()
             .with_draft(Draft::Draft202012)
-            .build(super::show::schema())
+            .build(&contract())
             .expect("the contract's screen is a JSON Schema")
     });
     let mut faults = Faults::default();
@@ -23,6 +40,25 @@ pub(super) fn faults(screen: &Screen) -> Faults {
         add(&error, &mut faults);
     }
     faults
+}
+
+// The contract's `Screen`, whose definitions inline as one schema.
+fn contract() -> Value {
+    let file = |name| -> Value {
+        serde_json::from_str(halogen_schema::contract::file(name)).expect("the contract's files are JSON")
+    };
+    let (screens, records) = (file("screens.schema.json"), file("records.schema.json"));
+    let mut definitions: Map<String, Value> = SCREEN
+        .iter()
+        .map(|name| ((*name).to_owned(), screens["$defs"][*name].clone()))
+        .collect();
+    definitions.insert("RecordKey".to_owned(), records["$defs"]["RecordKey"].clone());
+    let definitions = serde_json::to_string(&definitions)
+        .expect("JSON writes")
+        .replace("./records.schema.json#/$defs/", "#/$defs/");
+    let mut schema = screens["$defs"]["Screen"].clone();
+    schema["$defs"] = serde_json::from_str(&definitions).expect("JSON reads what it wrote");
+    schema
 }
 
 // A part that fits none of the kinds holds the faults of the kind that its `type` names.

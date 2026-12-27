@@ -70,6 +70,7 @@ use Halogen\Schema\Operation;
 use Halogen\Table\ColorColumn;
 use Halogen\Table\Lens;
 use Halogen\Table\QueryFilter;
+use Halogen\Table\SelectColumn;
 use Halogen\Table\Table;
 use Halogen\Table\TextColumn;
 use Halogen\Table\ToggleColumn;
@@ -101,6 +102,7 @@ use Halogen\Tests\Fixtures\Newsroom\StaffResource;
 use Halogen\Tests\Fixtures\Newsroom\Tag;
 use Halogen\Tests\Fixtures\Newsroom\TagResource;
 use Halogen\Tests\Fixtures\Newsroom\Venue;
+use Halogen\Tests\Fixtures\Workshop\Repair;
 use Halogen\Tests\Parity\Actions\ShortenTitle;
 use Halogen\Tests\TestCase;
 use Illuminate\Database\Eloquent\Builder;
@@ -505,7 +507,7 @@ it('reports options, bounds and standards that a field cannot keep', function ()
         {
             return Form::make([
                 Select::make($meetup->format)->options(['online' => 'Online', 'hybrid' => 'Hybrid']),
-                Select::make($meetup->time_zone)->options([]),
+                Select::make($meetup->time_zone),
                 Select::make($meetup->topics)->options(['rust' => 'Rust'])->default('rust', 'go'),
                 Select::country($meetup->country)->options(['VN' => 'Vietnam'])->nullable(),
                 Select::make($meetup->seats)->options(['many' => 'Many'])->minItems(1),
@@ -1253,3 +1255,11 @@ it('keeps the keys of the next and the previous record free on the pages of a re
     ]],
     'which lead nowhere' => [false, []],
 ]);
+
+it('takes options that are empty for now', function () {
+    $repair = new Columns(Repair::class);
+
+    expect(Select::make($repair->title)->options([])->problems())->toBe([])
+        ->and(Radio::make($repair->title)->options([])->problems())->toBe([])
+        ->and(SelectColumn::make($repair->title)->options([])->problems())->toBe([]);
+});

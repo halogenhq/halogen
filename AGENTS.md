@@ -1,6 +1,6 @@
 # Halogen
 
-Halogen is the admin panel framework for Laravel, in every language that Laravel ships. Its aim is "Filament, but type-safe and a real SPA". Every implementation shares one product design (D62, D85).
+Halogen is the admin panel framework for Laravel, in every language that Laravel ships. Its aim is a panel that a team can rely on from the first install: typed builders in the application's own language, a frontend that needs no build, and a choice of React, Vue or Svelte (D102). Every implementation shares one product design (D62, D85).
 
 - Declare a resource with fluent builders and bind it to a model's typed columns or fields.
 - Every language's builders produce the same versioned JSON schema. Inertia delivers it as props and a renderer draws the panel.
@@ -36,7 +36,7 @@ Every toolchain reads the neutral files in place. A package that needs to ship o
 | `conformance/http` | The HTTP cases by area, described by `case.schema.json`: each Forge answers them as a persona of its `Role`. `walks/` visits every page of each resource. Every Shop runs `home/`, the home of a panel without a dashboard, `smoke/`, which walks each resource, and `samples/`, the docs' samples that need a database |
 | `conformance/dev-mcp` | The development server's tools (`server.json`), the calls that every Forge answers the same (`cases.json`) and the docs search's rule with its cases (`search.json`) |
 | `conformance/previews` | The frozen scenes of the docs' live previews. Every Shop builds each and compares; nothing writes them |
-| `conformance/assistant` | `streams/`, what a run streams and the message that core builds of it; `providers/<wire>/`, what each provider sends and reads on its wire; and `script.json`, The Forge's scripted provider, which `script.schema.json` describes |
+| `conformance/assistant` | `streams/`, what a run streams and the message that core builds of it; `providers/<wire>/`, what each provider sends and reads on its wire; `instructions.json` and `show-screen.json`, what the assistant tells the model and the tool that shows a screen; and `script.json`, The Forge's scripted provider, which `script.schema.json` describes |
 | `conformance/browser` | The browser suite: Playwright scenarios, accessibility and the MCP conformance suite's authorization-server scenarios, against the Forge that `HALOGEN_LANGUAGE` names |
 | `examples/forge` | What every Forge shares: the [coverage map](examples/forge/coverage-map.md), the components and theme for each renderer (`frontend`), the props' schemas, the words, the media of the seed, the public files, the house style's source and the Redirects plugin's frontend |
 | `examples/shop` | What every Shop shares: the logos and the props' schemas |
@@ -151,7 +151,7 @@ Backup, Health, Media library, Operations, Permissions, Settings, Tags and Trans
 - **The contract defines the wire.** When you change what a backend emits or a renderer reads, change `contract/v1` in the same commit (D31).
 - **Derive expected values from the contract and its rules.** Never take them from one language's output. Record each intentional difference in the data with its reason.
 - **Stay out of framework internals.** Use only what the framework documents as public. Each language's guide names what that rules out.
-- **Each Halogen minor names the Laravel minor it requires (D75, D83).** Support exactly one minor of Laravel Rust and Go, and one major of Laravel PHP, per Halogen minor. Name them in the upgrade guide and the support policy. Halogen 0.6 and 0.7 run on Laravel 0.5, and 0.8 on Laravel 0.6. From 0.7 on, Halogen runs on Laravel PHP 13.47 or later too.
+- **Each Halogen minor names the Laravel minor it requires (D75, D83).** Support exactly one minor of Laravel Rust and Go, and one major of Laravel PHP, per Halogen minor. Name them in the upgrade guide and the support policy. Halogen 0.6 and 0.7 run on Laravel 0.5, and 0.8 on Laravel 0.7. From 0.7 on, Halogen runs on Laravel PHP 13.47 or later too.
   - `main` builds on the release tags of the Laravel minor that the next Halogen minor requires. To build on a Laravel minor before its tag, pin a commit of `0.x`, and take the tag once it is out. A release always builds on tags, from its release branch if `main` has moved ahead. Pull requests test the minimum, and `nightly.yml` the latest patch and `0.x`.
   - Moving to another Laravel minor starts a Halogen minor. Set its development version in the same commit (D81). Keep patches compatible. When Laravel adds a facility, remove Halogen's equivalent in the first minor that requires that Laravel release. Keep the user-facing parts Laravel lacks.
 - **One version for every package (D8).** Each release tags the crates and npm packages with `vX.Y.Z` and the Go module with `go/vX.Y.Z` on the same commit. The PHP package has the same version, from 0.7.0 on, and so do the official plugins, whose releases for Halogen 0.7 are 0.3 (D99).

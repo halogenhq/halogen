@@ -97,7 +97,8 @@ func (f *CustomFilter[I]) Promoted() *CustomFilter[I] {
 // the input that the filter's value decodes to, each field from its
 // ?filter[name][key]= as I's field of that JSON name takes it.
 //
-// The resource checks M and U against its own when the panel registers.
+// The filter keeps no record for a guest. The resource checks M and U
+// against its own when the panel registers.
 func (f *CustomFilter[I]) QueryFunc[M any, U any](narrow func(ctx context.Context, query *model.Builder[M], user *U, input *I) (*model.Builder[M], error)) *CustomFilter[I] {
 	f.query = bind.ValuedQueryOf(narrow)
 

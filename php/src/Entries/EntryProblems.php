@@ -96,6 +96,9 @@ final readonly class EntryProblems
             if ($isModal && $layout->recordActions() !== []) {
                 $this->check->problems[] = "{$at}: {$name} has actions, and a modal's content shows none.";
             }
+            if ($isModal && $layout->shown->asksRecord) {
+                $this->check->problems[] = "{$at}: {$name} has visibleWhen() or hiddenWhen(), which read the record of a View page: show it in the resource's infolist().";
+            }
             $this->check->abilities->shownFor("{$at}: {$name}", $resource, $layout->shown->abilities, $isModal);
         }
         $this->check->drawn($at, [...$infolist->entries, ...$infolist->layouts()]);

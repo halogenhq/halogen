@@ -207,9 +207,11 @@ impl halogen::ResourceHooks for StaffResource {
                             .visible_for(ability!(UserPolicy::manage_api_tokens))
                             .schema([TextInput::new(User::api_token)
                                 .label("API token")
+                                .password()
+                                .revealable()
                                 .min_length(32)
                                 .max_length(255)
-                                .helper_text("A regenerated token takes effect once saved")
+                                .helper_text("Copy a regenerated token before you save: the form shows it once")
                                 .suffix_action::<RegenerateApiToken>()
                                 .suffix_client_action(ClientAction::copy("Copy", User::api_token).icon(Icon::Copy))]),
                         // Each staff member sets their second factors up on their profile, and a colleague reads

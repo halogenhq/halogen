@@ -597,17 +597,13 @@ func (s *Select) Scope[R any](scope func(query *model.Builder[R]) *model.Builder
 //		return query.WhereEq("author_id", user.ID), nil
 //	})
 //
-// A guest, who reads a public page's choices and makes none, is offered them
-// without it. The panel checks R against the relationship's model and U
-// against its user type when it boots.
+// A guest is offered none, nor reads the label of the record that is chosen.
+// The panel checks R against the relationship's model and U against its user
+// type when it boots.
 func (s *Select) QueryFunc[R any, U any](narrow func(ctx context.Context, query *model.Builder[R], user *U) (*model.Builder[R], error)) *Select {
-	s.narrowed.Query = queryOfChoices(narrow)
+	s.narrowed.Query = bind.QueryOf(narrow)
 
 	return s
-}
-
-func queryOfChoices[R, U any](narrow func(ctx context.Context, query *model.Builder[R], user *U) (*model.Builder[R], error)) *bind.Narrowing {
-	return bind.QueryOf(narrow).ForUsersAlone[U](func(query rows.Rows) rows.Rows { return query })
 }
 
 // SearchableColumns searches the related model's columns that columns
@@ -1096,7 +1092,7 @@ func (s *Select) choices(probe *bind.Probe, related rows.Model, titleColumn stri
 			return option.Label
 		}
 	}
-	if err := s.narrowed.CheckRelated("the select", "the relationship's", related.Type()); err != nil {
+	if err := s.narrowed.CheckRelated("the select's", "the relationship's", related.Type()); err != nil {
 		return bind.Choices{}, err
 	}
 	if s.narrowed.IsSet() {

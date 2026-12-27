@@ -4,6 +4,7 @@
 mod support;
 
 mod actions;
+mod activity_names;
 mod agenda;
 mod agenda_pages;
 mod api;

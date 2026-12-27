@@ -24,6 +24,7 @@
                     "halogen/health": "dev-main",
                     "halogen/media-library": "dev-main",
                     "halogen/operations": "dev-main",
+                    "halogen/permissions": "dev-main",
                     "halogen/settings": "dev-main",
                     "halogen/tags": "dev-main",
                     "halogen/translatable": "dev-main"
@@ -39,6 +40,7 @@
         "halogen/health": "dev-main",
         "halogen/media-library": "dev-main",
         "halogen/operations": "dev-main",
+        "halogen/permissions": "dev-main",
         "halogen/redirects": "dev-main",
         "halogen/settings": "dev-main",
         "halogen/tags": "dev-main",

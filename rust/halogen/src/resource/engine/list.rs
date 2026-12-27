@@ -14,6 +14,7 @@ use super::options::{choosable, labelled};
 use super::order::{RelatedTrash, Sort};
 use super::pages::{Listing, NumberedPage, counts};
 use super::query::ModelQuery;
+use super::record_navigation::count_limit;
 use super::records::Records;
 use super::search::{filtered, trashed_scope, with_keys};
 use super::source::ModelSource;
@@ -93,6 +94,7 @@ async fn paginate(
         filter_forms: table.filled_filter_forms(&query.filters, viewer).await?,
         scroll,
         search_capped: listed.search_capped,
+        count: listed.count,
         options: listed.options,
     })
 }
@@ -104,6 +106,7 @@ pub struct Listed {
     pub(crate) page: Page,
     // Whether the search engine found more records than the list reads of it.
     pub(crate) search_capped: bool,
+    pub(crate) count: Option<(u64, bool)>,
     pub(crate) groups: Option<Vec<RecordGroup>>,
     pub(crate) board_columns: Option<Vec<BoardColumnRecords>>,
     pub(crate) page_summaries: Option<ColumnSummaries>,
@@ -171,6 +174,13 @@ pub(super) async fn model_page(
         }
     };
     let matching = listing.matching;
+    let count = if narrowing.is_counted() && !matches!(page, Page::Numbered(_)) {
+        let limit = count_limit(table);
+        let counted = counts(model, vec![matching.clone()], Some(limit)).await?;
+        counted.first().map(|&count| (count.min(limit), count > limit))
+    } else {
+        None
+    };
     let (mut groups, sampled) = record_groups(engine.slug(), model, table, query, &records)?;
     let (mut page_summaries, mut all_summaries) = (None, None);
     if narrowing.should_summarize() && table.has_summaries() {
@@ -196,6 +206,7 @@ pub(super) async fn model_page(
         records,
         page,
         search_capped,
+        count,
         groups,
         board_columns,
         page_summaries,
@@ -289,7 +300,7 @@ async fn read_page(
         let (records, page) = listing.simple_page(limit, None).await?;
         return Ok((records, Page::Limited(page)));
     }
-    let per_page = narrowing.per_page(table.per_page(query.per_page));
+    let per_page = narrowing.per_page(table, query.per_page);
     let (records, page) = match table.pagination_mode() {
         PaginationMode::Default => {
             let page = NumberedPage {
@@ -479,10 +490,11 @@ impl RowsOf<'_> {
             let Some(trend) = column.trend() else {
                 continue;
             };
-            let untrashed = engine.viewer().untrashed(trend.related()).await?;
+            let ownership = engine.query()?.model().tenant_ownership;
+            let counted = engine.viewer().counted(trend.related(), ownership).await?;
             let records: Vec<_> = records.iter(slug).collect();
             let values = trend
-                .values(&records, |query| query.filter_some(untrashed.clone()))
+                .values(&records, |query| query.filter_some(counted.clone()))
                 .await?;
             for (row, values) in page.rows.iter_mut().zip(values) {
                 if let Value::Object(row) = row {
@@ -680,6 +692,23 @@ pub fn matching_keys<'a>(
         }
         let keys = engine.source().keys(&*engine, &table, &query, &except, limit);
         trace.query(keys).await
+    })
+}
+
+/// The names of the filters of `query` that a program hears of: those whose value the table doesn't read, or whose form
+/// has no such field for the user. A page leaves both out.
+pub fn unread_filters<'a>(engine: Box<dyn ResourceEngine + 'a>, query: &'a TableQuery) -> BoxFuture<'a, Vec<String>> {
+    Box::pin(async move {
+        let table = engine.viewer().table(engine.table()).await?;
+        let unread = table.unread(query, engine.viewer()).await?;
+        let refused = query.filters.iter().filter(|(name, value)| {
+            let input = table.filter_named(name).and_then(|filter| filter.input());
+            input.is_some_and(|input| input.sets_locked(value))
+                || unread
+                    .iter()
+                    .any(|one| one.strip_prefix("filters.") == Some(name.as_str()))
+        });
+        Ok(refused.map(|(name, _)| name.clone()).collect())
     })
 }
 

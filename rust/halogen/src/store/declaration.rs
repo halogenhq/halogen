@@ -329,6 +329,7 @@ impl<R: StoreResource> StoreParts<R> {
                 .as_ref()
                 .map(|registration| registration.default_slug.clone()),
             tenant_ownership: TenantOwnership::Store,
+            tenant_condition: None,
             requires_tenant_subscription: declaration.requires_tenant_subscription,
             has_record_headings: hooks.record_heading.is_some(),
             parent_model: None,

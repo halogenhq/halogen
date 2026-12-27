@@ -1,1 +1,0 @@
-import{l as e}from"./panel-C8UKjQDl.js";import{G as t}from"./vue-CK_2_lpH.js";import{v as n,y as r}from"./base-CcsTREEi.js";function i(i){let a=n(),o=r();return t(()=>e(i(),{locale:a.value,timeZone:o.value}))}export{i as t};

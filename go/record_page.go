@@ -171,6 +171,9 @@ func (rp *RecordPage[D, M, U]) HeadingFunc(heading func(ctx context.Context, use
 // The ability over the request's user and a record that the engine holds, after the panel's grants under the name that
 // it declares, and the same as the panel lists it.
 func onHeldRecord[M any, U auth.Authenticatable, A ~func(record *M) auth.Ability[U]](ability A) (func(ctx context.Context, record any) error, *users.Named) {
+	if ability == nil {
+		return func(context.Context, any) error { return auth.Allow(false) }, users.Missing()
+	}
 	declared := users.DeclarationOf(ability)
 	named := users.NamedRecord("", declared)
 	if declared != nil {
@@ -251,7 +254,10 @@ func (rp *recordPage) navigationLabel(ctx context.Context) string {
 }
 
 func (rp *recordPage) bootFor() error {
-	var problems []error
+	problems := []error{
+		rp.visibleFor.Problem(fmt.Sprintf("its record page %q's VisibleFor", rp.title)),
+		rp.submitFor.Problem(fmt.Sprintf("its record page %q's SubmitFor", rp.title)),
+	}
 	if names.IsRecordSegment(rp.slug) {
 		problems = append(problems, fmt.Errorf("its record page %q has the slug %s, which a record's own path takes: give it another with Slug", rp.title, rp.slug))
 	}
@@ -356,7 +362,7 @@ func (rp *recordPage) saved(r *web.Request, before actionSnapshot, changes []Fie
 		return err
 	}
 
-	return dispatchWrite(withWritten(r, current), RecordUpdated{Panel: panelOf(r), Resource: res.Labels().Slug, Key: before.id, Title: title, Actor: auth.ID(r), Changes: written})
+	return dispatchWrite(withWritten(res.logged(r), current), RecordUpdated{Panel: panelOf(r), Resource: res.Labels().Slug, Key: before.id, Title: title, Actor: auth.ID(r), Changes: written})
 }
 
 // opens reports whether the user may open the page on record, of which the resource's policy lets them view.
@@ -397,6 +403,9 @@ func (pg *resourcePages) recordPage(r *web.Request, record, slug string, update 
 		return web.Fail(err)
 	}
 	if err := pg.authorize(r, schema.RecordAbilityView, found); err != nil {
+		return web.Fail(err)
+	}
+	if err := pg.resource.outsideTrash(found); err != nil {
 		return web.Fail(err)
 	}
 	frame, err := pg.recordFrame(r, found, record, slug, page.pageTitle(r))

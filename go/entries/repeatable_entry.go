@@ -104,7 +104,9 @@ func (e *RepeatableEntry) children(what string) (bind.Infolist, error) {
 			components = append(components, declared.build(item)...)
 		}
 
-		return form.New(components...).BindInfolistLayout(probe, what, e.columns)
+		items, err := form.New(components...).BindInfolistLayout(probe, what, e.columns)
+
+		return items, errors.Join(err, items.ConditionProblem(what))
 	})
 }
 

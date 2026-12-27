@@ -9,6 +9,7 @@ use crate::action::run::RunInput;
 use crate::action::undo;
 use crate::ai::{Operation, ResourceScope, Scope};
 use crate::http::precognition;
+use crate::offered;
 use crate::panel::AnyPanel;
 use crate::panel::ai::OpenRun;
 use crate::records::{
@@ -22,28 +23,27 @@ const NAMED_RECORDS: usize = 3;
 #[derive(Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub(super) struct Arguments {
-    /// The resource slug from describe-resources.
+    /// The resource that has the action. Leave it out for an action of the admin panel alone.
     resource: Option<String>,
     /// For a nested resource, the key of the parent record.
     parent: Option<Key>,
-    /// The action name from describe-resources.
+    /// The action's name from describe-resources.
     action: String,
-    /// Record keys for a record or bulk action.
+    /// The keys of the records.
     keys: Option<Vec<Key>>,
-    /// Choose keys or set all to select matching records, excluding the keys in except.
+    /// Records by their keys, or all that match but those in except.
     selection: Option<SelectionArgument>,
-    /// Action input following the schema in describe-resources.
+    /// Values as the action's schema in describe-resources gives them.
     #[serde(default)]
     input: Map<String, Value>,
-    /// The version from get-record.
+    /// The record's version, as it was read.
     version: Option<Value>,
     /// Record versions by key.
     #[serde(default)]
     versions: BTreeMap<String, Value>,
-    /// A relationship from describe-resources, whose related records in keys the action links to the record or
-    /// unlinks from it: attach, associate, detach or dissociate.
+    /// A relationship from describe-resources, whose action is attach, associate, detach or dissociate.
     relationship: Option<String>,
-    /// With relationship, the key of the resource's record whose relation changes.
+    /// With relationship, the key of the record whose relation changes.
     record: Option<Key>,
 }
 
@@ -53,14 +53,10 @@ struct SelectionArgument {
     keys: Option<Vec<Key>>,
     #[serde(default)]
     all: bool,
-    /// A tab from describe-resources, by name.
     tab: Option<String>,
-    /// A lens from describe-resources, by name, in place of a tab.
     lens: Option<String>,
-    /// Words that each record matches.
     #[schemars(length(max = 1000))]
     search: Option<String>,
-    /// Values by filter name, following the schemas in describe-resources.
     #[serde(default)]
     filters: Map<String, Value>,
     #[serde(default)]
@@ -188,7 +184,7 @@ async fn resource_action<U: PanelUser>(
         _ => Operation::Action(&name),
     };
     let resource = match toolbox.resource(&slug, parent, operation).await {
-        Err(Refusal::Tool(error)) if error.code == "not_found" => {
+        Err(Refusal::Tool(error)) if error.code == "not_found" && error.message != super::NO_RECORD => {
             return Err(misdirected(toolbox, &slug, &name, &run, names_nothing, error.into()).await);
         }
         resource => resource?,
@@ -204,8 +200,15 @@ async fn resource_action<U: PanelUser>(
     let records = toolbox.records(&*resource);
     let action = match records.action(&name, &run).await {
         Err(ResourceError::NotFound) => {
-            let refusal = unknown_action(&slug, &name, &run);
-            return Err(misdirected(toolbox, &slug, &name, &run, names_nothing, refusal).await);
+            return Err(misdirected(
+                toolbox,
+                &slug,
+                &name,
+                &run,
+                names_nothing,
+                super::unknown_resource(&slug),
+            )
+            .await);
         }
         action => action?,
     };
@@ -253,11 +256,17 @@ async fn resource_action<U: PanelUser>(
     let ran = records
         .run_action(&action, run, keys.clone(), input, toolbox.reads(&*resource))
         .await?;
-    if !approval.offers_undo() {
-        return reply(Some(&slug), &action, &keys, title, ran);
-    }
-    let (ran, offered) = undoable(toolbox, &*resource, &action, &keys, ran).await?;
-    match (reply(Some(&slug), &action, &keys, title, ran)?, offered) {
+    let (ran, offered) = if approval.offers_undo() {
+        undoable(toolbox, &*resource, &action, &keys, ran).await?
+    } else {
+        (ran, None)
+    };
+    let pages = match &ran {
+        RunResult::Queued { .. } => Vec::new(),
+        _ => toolbox.pages(&*resource, &keys).await?,
+    };
+    let pages = keys.iter().map(String::as_str).zip(pages).collect();
+    match (reply(Some(&slug), &action, &keys, title, ran, &pages)?, offered) {
         (Reply::Answer(answer), Some((toast, undo))) => Ok(Reply::Ran {
             answer,
             toast,
@@ -267,8 +276,8 @@ async fn resource_action<U: PanelUser>(
     }
 }
 
-// What the call of an action that doesn't run on the target of `run` gets in place of `refusal`: what the action runs on
-// when describe-resources lists it for the caller, and the same answer for a closed one as for an unknown one.
+// What the call of an action that doesn't run on the target of `run` gets in place of `refusal`: what the action runs on,
+// or for one that isn't open to the caller, closed or unknown, those that are.
 async fn misdirected<U: PanelUser>(
     toolbox: &Toolbox<'_, U>,
     slug: &str,
@@ -304,11 +313,15 @@ async fn misdirected<U: PanelUser>(
         Some(ActionTarget::Records) => invalid(&format!(
             "`{name}` runs on a selection of records: send their keys in `keys`, or a `selection`."
         )),
-        None => match toolbox.can(resource, Operation::Describe).await {
-            Ok(decision) if decision.is_allowed() => unknown_action(slug, name, run),
-            Ok(_) => refusal,
-            Err(error) => error.into(),
-        },
+        None if actions.is_empty() => refusal,
+        None => ToolError::new(
+            "not_found",
+            format!(
+                "No action `{name}` of `{slug}` is open to you.{}",
+                offered::names("actions", actions.iter().map(|action| &action.name))
+            ),
+        )
+        .into(),
     }
 }
 
@@ -416,20 +429,17 @@ async fn panel_action<U: PanelUser>(
         || arguments.selection.is_some()
         || arguments.version.is_some()
         || !arguments.versions.is_empty();
-    if has_records {
-        return Err(invalid(
-            "An action of the admin panel runs on no record: send it without `parent`, `keys`, `selection` or \
-             versions.",
-        ));
-    }
     let name = arguments.action;
     let opens = toolbox.actions.contains(&name.as_str());
-    let open = toolbox.panel.open_action(&name).filter(|_| opens).ok_or_else(|| {
-        ToolError::new(
-            "not_found",
-            format!("No action `{name}` of the admin panel is open to you: describe-resources lists those that are."),
-        )
-    })?;
+    let Some(open) = toolbox.panel.open_action(&name).filter(|_| opens) else {
+        return Err(unknown_panel_action(toolbox, &name).await?);
+    };
+    if has_records {
+        return Err(invalid(&format!(
+            "`{name}` is an action of the admin panel, which runs on no record: send it without `parent`, `keys`, \
+             `selection` or versions."
+        )));
+    }
     if !toolbox.has_every_action() {
         return Err(Refusal::StepUp(ResourceScope::every(Scope::Actions)));
     }
@@ -480,6 +490,7 @@ async fn panel_action<U: PanelUser>(
                     label,
                     records: 0,
                 },
+                &BTreeMap::new(),
             );
         }
         OpenRun::Ran(result) => *result,
@@ -491,7 +502,31 @@ async fn panel_action<U: PanelUser>(
         )
         .into());
     }
-    reply(None, &action, &[], None, RunResult::Ran(result))
+    reply(None, &action, &[], None, RunResult::Ran(result), &BTreeMap::new())
+}
+
+// Tells a call that leaves the resource out which one has the action.
+async fn unknown_panel_action<U: PanelUser>(toolbox: &Toolbox<'_, U>, name: &str) -> laravel::Result<Refusal> {
+    let mut slugs = Vec::new();
+    for resource in toolbox.reachable() {
+        if reached(toolbox, resource)
+            .await?
+            .iter()
+            .any(|action| action.name == name)
+        {
+            slugs.push(resource.identity().slug());
+        }
+    }
+    if !slugs.is_empty() {
+        return Ok(invalid(&format!(
+            "`{name}` is an action of `{}`: name the resource in `resource`.",
+            slugs.join("`, `")
+        )));
+    }
+    let open = panel_actions(toolbox).await?;
+    let actions = offered::names("actions", open.iter().map(|action| &action.name));
+    let message = format!("No action `{name}` of the admin panel is open to you.{actions}");
+    Ok(ToolError::new("not_found", message).into())
 }
 
 fn reply(
@@ -500,6 +535,7 @@ fn reply(
     keys: &[String],
     title: Option<String>,
     ran: RunResult,
+    pages: &BTreeMap<&str, Option<String>>,
 ) -> Result<Reply, Refusal> {
     let (outcomes, data) = match ran {
         RunResult::Queued { batch, label, records } => {
@@ -536,12 +572,17 @@ fn reply(
             (outcomes, data)
         }
     };
+    let outcomes = outcomes.into_iter().map(|mut outcome| {
+        let page = outcome["key"].as_str().and_then(|key| pages.get(key)?.clone());
+        outcome["url"] = json!(page);
+        super::truncated(outcome)
+    });
     Ok(Answer {
         about: format!("what the action `{}` did", action.name),
         value: super::payload(Output::Ran {
             resource: slug,
             action: &action.name,
-            outcomes: outcomes.into_iter().map(super::truncated).collect::<Vec<_>>(),
+            outcomes: outcomes.collect(),
             data: data.map(super::truncated),
         }),
     }
@@ -714,29 +755,14 @@ fn require_versions(action: &ExposedAction, run: &RunTarget, keys: &[String]) ->
             match missing.as_slice() {
                 [] => Ok(()),
                 missing => Err(invalid(&format!(
-                    "This action requires the `versions` of its records, as get-record gave them, and has none for \
-                     {}.",
+                    "This action requires the `versions` of its records, as list-records and get-record give them, and \
+                     has none for {}.",
                     missing.join(", ")
                 ))),
             }
         }
         RunTarget::Record { .. } | RunTarget::Resource => Ok(()),
     }
-}
-
-fn unknown_action(slug: &str, name: &str, run: &RunTarget) -> Refusal {
-    let what = match run {
-        RunTarget::Record { .. } => "on a record",
-        RunTarget::Resource => "on no record",
-        RunTarget::Records { .. } => "on a selection of records",
-    };
-    ToolError::new(
-        "not_found",
-        format!(
-            "No action `{name}` of `{slug}` that runs {what} is open to you: describe-resources lists those that are."
-        ),
-    )
-    .into()
 }
 
 fn invalid(message: &str) -> Refusal {

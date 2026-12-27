@@ -2,7 +2,7 @@
 
 use std::marker::PhantomData;
 
-use super::content;
+use super::{content, infolist_content};
 use crate::i18n::Label;
 use crate::schema::{self, Color, ColumnSpan, Responsive, Visibility};
 
@@ -72,6 +72,7 @@ impl TextSpec {
 }
 
 content!(Text, TextSpec, "text");
+infolist_content!(Text);
 
 /// An icon among a form's components, in the muted text's color unless [`color`](Self::color) sets
 /// one. It is decorative unless [`label`](Self::label) says what it means.
@@ -148,6 +149,7 @@ impl IconSpec {
 }
 
 content!(Icon, IconSpec, "icon");
+infolist_content!(Icon);
 
 /// An image among a form's components. It fills its column unless [`width`](Self::width) sets its
 /// size. [`new`](Self::new) takes its text alternative, and [`decorative`](Self::decorative) makes
@@ -240,6 +242,7 @@ impl ImageSpec {
 }
 
 content!(Image, ImageSpec, "image");
+infolist_content!(Image);
 
 /// A bulleted list of lines among a form's components, such as the steps that a page asks for.
 ///
@@ -297,6 +300,7 @@ impl UnorderedListSpec {
 }
 
 content!(UnorderedList, UnorderedListSpec, "list");
+infolist_content!(UnorderedList);
 
 #[cfg(test)]
 mod tests {

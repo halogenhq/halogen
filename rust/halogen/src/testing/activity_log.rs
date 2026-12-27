@@ -2,7 +2,7 @@ use serde::Serialize;
 
 use super::{IntoFieldPath, TestPanel};
 use crate::action::ActionName;
-use crate::activity_log::{ActivityQuery, StoredActivity, key_text, restore};
+use crate::activity_log::{ActivityQuery, StoredActivity, key_text, names, restore};
 use crate::events::{FieldChange, Origin};
 use crate::panel::Panels;
 use crate::{PanelUser, Resource};
@@ -166,12 +166,12 @@ async fn logged<U: PanelUser, R: Resource<U> + Default>(
         .activity_log
         .as_ref()
         .unwrap_or_else(|| panic!("the panel keeps no activity log: call `Panel::activity_log::<S>()`"));
-    let slug = R::default().identity().slug().to_owned();
+    let name = names::name_of(&panel, &R::default());
     let key = serde_json::to_value(key).unwrap_or_else(|error| panic!("the record's key doesn't serialize: {error}"));
-    let record = format!("the record `{}` of `{slug}`", key_text(&key));
+    let record = format!("the record `{}` of `{name}`", key_text(&key));
     let mut query = ActivityQuery {
         panel: panel.rows_place().key().to_owned(),
-        resources: vec![slug],
+        resources: vec![name],
         record_key: Some(key_text(&key)),
         limit: CHUNK,
         ..ActivityQuery::default()

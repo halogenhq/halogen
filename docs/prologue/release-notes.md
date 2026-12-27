@@ -14,6 +14,25 @@ This page lists the features of each minor release, with links to the pages that
 
 :php[The first release for Laravel PHP is 0.7.0. It has the features of the earlier releases too, apart from what a line says is for another language. ]Before you move to another minor release, follow its [upgrade guide](upgrade/index.md). [Support Policy](support-policy.md) tells you which releases receive fixes.
 
+## Halogen 0.8
+
+Version 0.8.0 came out on December 27, 2026. It runs on Laravel 0.7 in Rust and Go, and on Laravel 13.47 or later in PHP:
+
+- **AI sees what you open.** The assistant and the MCP server read no resource until you open it to them. One line may open the whole panel. Read [Resource Access](../ai-and-api/resource-access.md).
+- **Earlier conversations.** Users open, rename and delete their [conversations with the assistant](../ai-and-api/assistant.md#returning-to-a-conversation).
+- **A form that adds up its items.** A function on a repeater reads the items while someone types, and may set a field such as the [total of an order](../forms/repeater.md#showing-a-total).
+- **The largest and the smallest value.** A list may show the [date of a customer's last order](../tables/relationship-columns.md#adding-up-related-values), beside the counts, sums and averages.
+- **Amounts in the record's own currency.** :rust[`money_with`]:go[`MoneyFunc`]:php[`moneyUsing`] reads the currency of each [amount](../tables/text-column.md) from its record.
+- **Files in related lists.** The form of a [relation manager](../resources/managing-relationships.md) takes uploads, and users may [edit from the View page](../resources/managing-relationships.md#writing-from-the-view-page).
+- **Options as cards.** A [radio](../forms/radio.md#drawing-the-options-as-cards) and a [checkbox list](../forms/checkbox-list.md#drawing-the-options-as-cards) may draw each option with its icon and its description.
+- **Changes to items.** The [activity log](../resources/activity-log.md#items-and-related-records) shows which item of a list changed, and names the record of each entry.
+- **The password in a dialog.** An action that [asks for the password](../users/profile.md#password-confirmation) asks over the page, and keeps what the user typed.
+- **A guide on an empty panel.** A panel without a page shows how to add the first resource.
+- **Less to write in PHP.** Attributes set a resource's place in the menu, the panel discovers your classes, and a column takes the labels and colors of its enum.
+- **Clearer errors.** A panel that can't start names the part to fix and what to write instead.
+
+Follow [Upgrade to 0.8](upgrade/0-8.md) to move from 0.7.
+
 ## Halogen 0.7
 
 Version 0.7.0 came out on December 26, 2026. It runs on Laravel 0.5 in Rust and Go, and on Laravel 13.47 or later in PHP:

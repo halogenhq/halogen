@@ -183,7 +183,8 @@ final readonly class RecordNeighbours
         return $query;
     }
 
-    private static function most(ListTable $table): int
+    /** The most records that a list counts, where its own pages count all or none. */
+    public static function most(ListTable $table): int
     {
         return min($table->declared->countLimit ?? self::MAX_COUNTED, self::MAX_COUNTED);
     }

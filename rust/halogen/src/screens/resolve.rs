@@ -8,7 +8,7 @@ use crate::PanelUser;
 use crate::Resource;
 use crate::ai::Operation;
 use crate::ai::tools::{Refusal, Toolbox};
-use crate::records::{ListQuery, ResourceError, page_size};
+use crate::records::{ExposedSchema, ListQuery, MAX_PER_PAGE, ResourceError};
 use crate::resource::engine::aggregates::{Aggregated, Aggregation, Split};
 use crate::resource::member_record_view;
 use crate::schema::{
@@ -396,8 +396,7 @@ async fn table<U: PanelUser>(
         return Ok(None);
     }
     let shown = lens.as_ref().unwrap_or(&resource);
-    // A page size that the list doesn't offer takes the nearest that it does, as the HTTP API's.
-    let per_page = part.per_page.map(|asked| page_size(&schema, Some(u64::from(asked))));
+    let per_page = part.per_page.map(|asked| page_size(&schema, u64::from(asked)));
     let own = own_query(part, per_page);
     let defaults = TableDefaults::of_screen(shown.identity().model(), part.columns.clone());
     let page = table_page(toolbox.panel, toolbox.user, &**shown, defaults, &over(&own, query)).await?;
@@ -451,6 +450,14 @@ fn own_query(part: &ScreenTable, per_page: Option<u64>) -> String {
         }
     }
     query.finish()
+}
+
+// The page size of a table that the viewer pages on: the largest up to `asked` that the list offers, or its smallest.
+fn page_size(schema: &ExposedSchema, asked: u64) -> u64 {
+    let offered = || schema.page_sizes.iter().copied();
+    let wanted = asked.clamp(1, MAX_PER_PAGE);
+    let within = offered().filter(|&size| size <= wanted).max();
+    within.or_else(|| offered().min()).unwrap_or(wanted)
 }
 
 // `asked`, the table's own query string as the viewer pages, sorts, searches and filters it, over `own`: a key that it
@@ -536,7 +543,7 @@ async fn record<U: PanelUser>(
         }
     };
     let key = key_text(&part.key);
-    match member_record_view(toolbox.panel, toolbox.user, &resource, &key).await {
+    match member_record_view(toolbox.panel, toolbox.user, &*resource, &key).await {
         Ok(view) => {
             let data = ScreenPartData::Record(schema::ScreenRecordData { record: Box::new(view) });
             Ok(Some(Resolved::Data {

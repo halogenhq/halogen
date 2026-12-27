@@ -11,12 +11,13 @@ use crate::entries::PeekSpec;
 use crate::form::input::check_relationships;
 use crate::form::options::{form_option_labels, has_option_labels, related_resources};
 use crate::form::{Field, FormSpec, Operation, item_fields};
-use crate::macro_support::{table_for, untrashed_condition};
+use crate::macro_support::{counted_condition, table_for, untrashed_condition};
 use crate::resource::{BoxFuture, ErasedRecord, RecordOptions, UserTable};
 use crate::schema;
 use crate::schema::props::OptionLabels;
 use crate::table::TableSpec;
 use crate::table::columns::select_column::label_related_cells;
+use crate::tenancy::TenantOwnership;
 
 /// A panel's user with its type erased, as the engine hands it to the closures of a declaration.
 #[derive(Clone, Copy)]
@@ -66,6 +67,10 @@ pub trait Viewer: Send + Sync {
 
     /// The condition that keeps the records of `model` out of the trash, if their resource keeps one.
     fn untrashed(&self, model: TypeId) -> BoxFuture<'_, Option<Condition>>;
+
+    /// The condition that a total over the records of `model` filters by, in a list of records that the tenants own as
+    /// `listed` tells: out of the trash, and the current tenant's.
+    fn counted(&self, model: TypeId, listed: TenantOwnership) -> BoxFuture<'_, Option<Condition>>;
 
     /// Labels the cells of `table`'s relationship selects in a page of `records`.
     fn label_related_cells<'a>(&'a self, table: &'a TableSpec, records: &'a mut Value) -> BoxFuture<'a, ()>;
@@ -121,7 +126,11 @@ impl<U: PanelUser> Viewer for Option<&U> {
     }
 
     fn untrashed(&self, model: TypeId) -> BoxFuture<'_, Option<Condition>> {
-        Box::pin(untrashed_condition::<U>(model))
+        untrashed_condition::<U>(model)
+    }
+
+    fn counted(&self, model: TypeId, listed: TenantOwnership) -> BoxFuture<'_, Option<Condition>> {
+        counted_condition::<U>(model, listed)
     }
 
     fn label_related_cells<'a>(&'a self, table: &'a TableSpec, records: &'a mut Value) -> BoxFuture<'a, ()> {

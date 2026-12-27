@@ -1,6 +1,6 @@
 ---
 title: Themes
-description: Restyle a panel with a stylesheet of your own, install a theme that someone shared, or write one that any panel can use.
+description: Restyle a panel with a CSS file of your own, install a theme that someone shared, or write one that any panel can use.
 type: how-to
 api:
   rust: halogen::Theme
@@ -17,10 +17,53 @@ related:
 
 A theme is a stylesheet that changes how a panel looks, such as its corners, its spacing or the background of its cards. The pages keep working the same way.
 
-If you only want your own color, font or logo, set it on the panel instead, as shown in [Appearance](../panels/appearance.md). A theme is for one of these:
+If you only want your own color, font or logo, set it on the panel instead, as shown in [Appearance](../panels/appearance.md). To change more than that, choose one of these:
 
+- To write your own CSS, [add a CSS file](#adding-a-css-file) to your application. It needs no Node and no build.
 - To use a theme that someone shared, [install it](#installing-a-theme).
-- To write your own CSS, or use Tailwind classes in your own components, [compile a stylesheet](#compiling-your-own-stylesheet).
+- To use Tailwind classes in your own components, [compile a stylesheet](#compiling-your-own-stylesheet).
+- To use the same look in several applications, [write a theme to share](#write-a-theme-crate).
+
+## Adding a CSS file
+
+You may keep your company's look in one folder of `public/`, such as `public/brand/`. Put a CSS file there, with the fonts and images that it uses beside it:
+
+```css {title="public/brand/theme.css"}
+@font-face {
+    font-family: 'Lexend';
+    src: url('lexend.woff2') format('woff2');
+    font-weight: 100 900;
+    font-display: swap;
+}
+
+:root {
+    --font-sans: 'Lexend', sans-serif;
+    --radius: 0.75rem;
+    --card: #fffdf7;
+}
+
+.dark {
+    --card: #1d1b16;
+}
+```
+
+`@font-face` loads the font file. `100 900` is the range of weights in a variable font. If your font has one file for each weight, write one `@font-face` for each, with a single number.
+
+The other rules set the font, the corners and the background of cards. [Changing the look with CSS](#style) covers what else you may write.
+
+Then add the file to the panel using the :rust[`stylesheet`]:go[`Stylesheet`]:php[`stylesheet`] method:
+
+::include[../../rust/examples/shop/docs/extending/src/themes.rs#extending/themes/own]{meta='title="src/admin/mod.rs"'}
+
+::include[../../go/examples/shop/docs/extending/themes/own/panel.go#extending/themes/own]{meta='title="admin/panel.go"'}
+
+::include[../../php/examples/shop/docs/app/Themes/Own/AdminPanelProvider.php#extending/themes/own]{meta='title="app/Providers/AdminPanelProvider.php"'}
+
+The path starts at `public/`. The file loads after Halogen's own CSS, so your rules win.
+
+Set the main color with the :rust[`colors`]:go[`Colors`]:php[`colors`] method instead of in this file. Halogen then makes its lighter and darker shades and keeps text easy to read. The colors and [fonts](../panels/appearance.md#changing-the-fonts) that you set with methods win over the file.
+
+:rust[If the file is missing, the application doesn't start.]:go[If the file is missing, the application doesn't start.]:php[If the file is missing, the panel shows an error while `APP_DEBUG` is on.]
 
 ## Installing a theme
 
@@ -70,11 +113,22 @@ The file imports Halogen's stylesheet. Its `@source` lines tell Tailwind where y
 @source '../../../public/halogen';
 ```
 
-Keep the import first, and write your own CSS at the end of the file. Then compile it:
+Keep the import first, and write your own CSS at the end of the file.
+
+To compile it, add these two lines to the `scripts` of your `package.json`:
+
+```json {title="package.json"}
+"build:halogen-theme": "tailwindcss -i resources/css/halogen/theme.css -o public/build/halogen/theme.css --minify",
+"watch:halogen-theme": "tailwindcss -i resources/css/halogen/theme.css -o public/build/halogen/theme.css --watch"
+```
+
+Then run the first one:
 
 ```shell
-npx @tailwindcss/cli -i resources/css/halogen/theme.css -o public/build/halogen/theme.css --minify
+npm run build:halogen-theme
 ```
+
+While you work on the CSS, run `npm run watch:halogen-theme` instead. It compiles the file again after each change.
 
 The :rust[`theme`]:go[`Theme`]:php[`theme`] method loads the compiled file in place of Halogen's stylesheet. :rust[The command has already added it to your panel:]:go[Add it to your panel:]:php[Add it to your panel:]
 
@@ -84,15 +138,17 @@ The :rust[`theme`]:go[`Theme`]:php[`theme`] method loads the compiled file in pl
 
 ::include[../../php/examples/shop/docs/app/Themes/Compiled/AdminPanelProvider.php#extending/themes/4]{meta='title="app/Providers/AdminPanelProvider.php"'}
 
-Compile the file again after you update Halogen, or when a component uses a class for the first time. :rust[If the compiled file is missing, the application doesn't start.]:go[If the compiled file is missing, the application doesn't start.]:php[If the compiled file is missing, the panel shows an error while `APP_DEBUG` is on.]
+Compile the file again after you update Halogen, or when a component uses a class for the first time. Laravel's own `npm run build` empties `public/build`, so compile the file after it, as shown in [Deployment](../production/deployment.md#building-the-application). :rust[If the compiled file is missing, the application doesn't start.]:go[If the compiled file is missing, the application doesn't start.]:php[If the compiled file is missing, the panel shows an error while `APP_DEBUG` is on.]
 
 You may still add shared themes on top of this stylesheet with :rust[`theme_preset`]:go[`ThemePreset`]:php[`themePreset`]. If a theme also has an npm package, you may import its CSS after Halogen's instead. Then don't add it to the panel too.
 
 ## Changing the look with CSS [#style]
 
+These rules work the same in a CSS file, in a stylesheet that you compile and in a theme that you share.
+
 Halogen keeps its colors, corners and spacing in CSS variables, called [design tokens](design-tokens.md). When you change a token, every part that uses it changes too. This rule makes all corners rounder:
 
-```css {title="resources/css/halogen/theme.css"}
+```css {title="public/brand/theme.css"}
 :root {
     --radius: 0.75rem;
 }
@@ -102,7 +158,7 @@ Put the values of light mode under `:root` and those of dark mode under `.dark`.
 
 To change a single part of the panel, select its `data-halogen-*` attribute. These rules give a card a border in the primary color while the pointer is over it, and make the corners smaller in a compact panel:
 
-```css {title="resources/css/halogen/theme.css"}
+```css {title="public/brand/theme.css"}
 [data-halogen-card]:hover {
     border-color: var(--primary);
 }
@@ -229,8 +285,9 @@ These methods belong to the panel:
 
 | Option | Rust | Go | PHP | Does |
 |---|---|---|---|---|
+| CSS file | `stylesheet` | `Stylesheet` | `stylesheet` | Add a CSS file of the application after the panel's stylesheet. |
 | Installed theme | `theme_preset` | `ThemePreset` | `themePreset` | Add a theme on top of the panel's stylesheet. |
-| Your own stylesheet | `theme` | `Theme` | `theme` | Load a compiled file in place of Halogen's stylesheet. |
+| Compiled stylesheet | `theme` | `Theme` | `theme` | Load a compiled file in place of Halogen's stylesheet. |
 
 These belong to a theme that you share:
 

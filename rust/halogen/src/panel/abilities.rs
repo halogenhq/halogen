@@ -277,6 +277,8 @@ pub struct AbilityList<'p, U> {
     listed: Vec<Listed<'p, U>>,
     // The panel's resources, whose policies decide their relation managers' exports and imports.
     resources: &'p [Arc<dyn Resource<U>>],
+    // Each check without an `OWNER`: whose it is, before its subject.
+    unnamed: Vec<(&'static str, usize)>,
 }
 
 impl<U> std::fmt::Debug for AbilityList<'_, U> {
@@ -294,6 +296,7 @@ impl<'p, U: Send + Sync + 'static> AbilityList<'p, U> {
             subjects: vec![(AbilitySubject::Panel, Box::new(label))],
             listed: Vec::new(),
             resources: &[],
+            unnamed: Vec::new(),
         }
     }
 
@@ -327,6 +330,21 @@ impl<'p, U: Send + Sync + 'static> AbilityList<'p, U> {
         if let Some(ability) = ability {
             self.push(ability, decider, Some(Box::new(check)));
         }
+    }
+
+    /// Lists the own `authorize` of the type `decider`, which its `OWNER` names, or notes that nothing does. `part` is
+    /// what comes before the subject to say whose it is, such as "a handler of ", and empty for the subject's own.
+    pub(crate) fn own(
+        &mut self,
+        part: &'static str,
+        ability: Option<PolicyAbility>,
+        decider: TypeId,
+        check: impl Fn(&'p U) -> BoxFuture<'p, bool> + Send + Sync + 'p,
+    ) {
+        if ability.is_none() {
+            self.unnamed.push((part, self.subjects.len() - 1));
+        }
+        self.user(ability, Some(Decider::Type(decider)), check);
     }
 
     pub(crate) fn ability(&mut self, ability: Option<&'p BoxAbility<U>>) {
@@ -622,6 +640,23 @@ impl<U: PanelUser> AnyPanel<U> {
 /// name with different checks, which a role's grant of the name would both answer.
 pub(crate) fn problems<U: PanelUser>(panel: &AnyPanel<U>) -> Vec<String> {
     panel.listed().problems()
+}
+
+/// The pages, dashboards and handlers whose `authorize` the panel's hooks don't answer, for want of an `OWNER`: none in
+/// a panel without a hook.
+pub(crate) fn unnamed<U: PanelUser>(panel: &AnyPanel<U>) -> Vec<String> {
+    if panel.access.authorize_with.is_empty() {
+        return Vec::new();
+    }
+    let list = panel.listed();
+    let mut unnamed: Vec<String> = list
+        .unnamed
+        .iter()
+        .map(|(part, subject)| format!("{part}{}", described(&list.subjects[*subject].0)))
+        .collect();
+    // A page's handlers come one after the other.
+    unnamed.dedup();
+    unnamed
 }
 
 impl<U: Send + Sync + 'static> AnyPanel<U> {

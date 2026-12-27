@@ -102,6 +102,7 @@
                                     {
                                         "key": "$any",
                                         "title": "$any",
+                                        "url": "$any",
                                         "attributes": "$any",
                                         "version": "$any"
                                     }

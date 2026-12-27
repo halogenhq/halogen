@@ -1,3 +1,0 @@
-kind: Added
-body: 'A radio and a checkbox list can draw their options as cards with `cards()`, each with its icon and its description. Set the icons with `icons()`, or take them from your enum.'
-time: 2026-12-26T21:52:00.000000+07:00

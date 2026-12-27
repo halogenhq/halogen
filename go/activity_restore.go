@@ -19,7 +19,6 @@ import (
 
 	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/internal/icons"
-	"halogenhq.dev/halogen/internal/names"
 	"halogenhq.dev/halogen/internal/validate"
 	"halogenhq.dev/halogen/internal/wire"
 	"halogenhq.dev/halogen/schema"
@@ -219,7 +218,7 @@ func (pg *resourcePages) restoreOf(r *web.Request) (*activityRestore, error) {
 		return nil, err
 	}
 	restore := &activityRestore{record: record, key: fmt.Sprint(key)}
-	if len(found) != 1 || found[0].Resource != names.RegisteredSlug(res.Labels().Slug) || found[0].RecordKey != restore.key {
+	if len(found) != 1 || found[0].Resource != res.logName() || found[0].RecordKey != restore.key || pg.panel.isUncertain(found[0]) {
 		return nil, web.Errorf(http.StatusNotFound, "Not Found")
 	}
 	restore.entry = found[0]
@@ -399,7 +398,7 @@ func (pg *resourcePages) restoreValues(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	label := pg.resource.Labels().In(r).ModelLabel
-	mark := restoreMark{pg.panel.path, names.RegisteredSlug(pg.resource.Labels().Slug), restore.key, restore.entry.id}
+	mark := restoreMark{pg.panel.path, pg.resource.logName(), restore.key, restore.entry.id}
 	unchanged := false
 	err = db.Transaction(r, func(ctx context.Context) error {
 		// A save since the preview makes the restore stale, though the record holds the values that it restores.

@@ -277,7 +277,8 @@ final readonly class Palette
     private function result(Resource $resource, GlobalSearch $declared, Model $record): ?GlobalSearchResult
     {
         $page = $this->urls->page($resource, $record);
-        if ($page === null) {
+        $url = $declared->url !== null && ($page !== null || $resource->hasPages() && $this->access->reaches($resource, $record)) ? ($declared->url)($record) ?? $page : $page;
+        if ($url === null) {
             return null;
         }
         $title = $resource->resolveRecordTitle();
@@ -286,7 +287,7 @@ final readonly class Palette
             $declared->title !== null ? ($declared->title)($record)
                 : ($title === null || $this->tables->open($resource, [$title]) === [] ? null : $this->values->title($resource, $record))
                 ?? Words::text($resource->modelLabel()).' '.RecordKey::of($record->getKey()),
-            ($declared->url === null ? null : ($declared->url)($record)) ?? $page,
+            $url,
             $this->actions($resource, $declared, $record) ?: Absent::Property,
             array_map(fn (string $label, string $value): GlobalSearchResultDetail => new GlobalSearchResultDetail($label, $value), array_keys($details), $details) ?: Absent::Property,
         )]);

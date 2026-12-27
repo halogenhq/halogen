@@ -13,7 +13,6 @@ import (
 	"halogenhq.dev/halogen/accounts"
 	"halogenhq.dev/halogen/ai"
 	"halogenhq.dev/halogen/internal/bind"
-	"halogenhq.dev/halogen/internal/names"
 	"halogenhq.dev/halogen/tenancy"
 )
 
@@ -35,6 +34,63 @@ func loggedAs(ctx context.Context, event, batch string) context.Context {
 	return context.WithValue(ctx, loggedRunKey{}, loggedRun{event, cmp.Or(batch, loggedRunOf(ctx).batch)})
 }
 
+// The name in the log of the resource whose events name it by path, which for a nested one holds its parent record's key.
+type loggedResource struct {
+	path, name string
+}
+
+type loggedResourceKey struct{}
+
+// logged gives the events that the resource dispatches on ctx its name in the log.
+func (r *resource) logged(ctx context.Context) context.Context {
+	if r == nil {
+		return ctx
+	}
+
+	return context.WithValue(ctx, loggedResourceKey{}, loggedResource{r.listPath(), r.logName()})
+}
+
+func loggedNameOf(ctx context.Context, path string) string {
+	if logged, ok := ctx.Value(loggedResourceKey{}).(loggedResource); ok && logged.path == path {
+		return logged.name
+	}
+
+	return path
+}
+
+// logName is the slug, under the parent's for a nested resource, as meetups/agenda-items, which no other resource of
+// the panel has.
+func (r *resource) logName() string {
+	r = cmp.Or(r.activitySource, r)
+	parent := r.parent()
+	if parent == nil {
+		return r.labels.Slug
+	}
+
+	return parent.labels.Slug + "/" + cmp.Or(r.nested.slug, r.labels.Slug)
+}
+
+// lastParts are the names of the panel's other lists without the path before them, as agenda-items, which the entries of
+// earlier releases kept.
+func (p *panel) lastParts() map[string]bool {
+	parts := map[string]bool{}
+	for _, resource := range p.resources {
+		if path := resource.logName(); strings.Contains(path, "/") {
+			parts[path[strings.LastIndexByte(path, '/')+1:]] = true
+		}
+		for _, lens := range resource.lenses {
+			parts[lens.name] = true
+		}
+	}
+
+	return parts
+}
+
+// An entry of an earlier release has no title, and one whose name another list may have had tells of neither.
+func (p *panel) isUncertain(entry storedActivity) bool {
+	return !entry.titled && p.activity.lastParts[entry.Resource]
+}
+
 // The record event of these built-ins is their entry.
 func logsItsWrite(action string) bool {
 	switch bind.Builtin(action) {
@@ -51,12 +107,13 @@ func (p *panel) listenForActivity(app *laravel.Registrar) {
 	if p.activity.log == nil {
 		return
 	}
+	p.activity.lastParts = p.lastParts()
 	unlogged, logged := map[string]bool{}, map[string]*resource{}
 	for _, resource := range p.resources {
-		if slug := resource.Labels().Slug; resource.hasActivityLog() {
-			logged[slug] = resource
+		if name := resource.logName(); resource.hasActivityLog() {
+			logged[name] = resource
 		} else {
-			unlogged[slug] = true
+			unlogged[name] = true
 		}
 	}
 	for _, page := range p.pages {
@@ -75,13 +132,14 @@ func (p *panel) listenForActivity(app *laravel.Registrar) {
 		return p.activity.log.Record(ctx, activity)
 	}
 	write := func(ctx context.Context, panel, slug, actor, event string, key any, title, batch string, changes []FieldChange) error {
-		if resource, ok := logged[slug]; ok && panel == p.path && ctx.Value(panelKey{}) == p {
+		name := loggedNameOf(ctx, slug)
+		if resource, ok := logged[name]; ok && panel == p.path && ctx.Value(panelKey{}) == p {
 			var err error
-			if changes, err = resource.logged(ctx, changes); err != nil {
+			if changes, err = resource.loggedChanges(ctx, changes); err != nil {
 				return err
 			}
 		}
-		activity := Activity{Actor: actor, Panel: panel, Resource: names.RegisteredSlug(slug), RecordTitle: strings.TrimSpace(title), Event: event, Batch: batch, Changes: changes}
+		activity := Activity{Actor: actor, Panel: panel, Resource: name, RecordTitle: strings.TrimSpace(title), Event: event, Batch: batch, Changes: changes}
 		if key != nil {
 			activity.RecordKey = fmt.Sprint(key)
 		}
@@ -95,7 +153,7 @@ func (p *panel) listenForActivity(app *laravel.Registrar) {
 		return record(ctx, Activity{Actor: actor, Panel: panel, Resource: place, Event: action})
 	}
 	security := func(ctx context.Context, panel, slug, actor, event string, details ...FieldChange) error {
-		return record(ctx, Activity{Actor: actor, Panel: panel, Resource: names.RegisteredSlug(slug), Event: event, Changes: details})
+		return record(ctx, Activity{Actor: actor, Panel: panel, Resource: loggedNameOf(ctx, slug), Event: event, Changes: details})
 	}
 	app.Listeners(
 		laravel.ListenAtDispatch(func(ctx context.Context, e RecordCreated) error {
@@ -135,7 +193,7 @@ func (p *panel) listenForActivity(app *laravel.Registrar) {
 			return write(ctx, e.Panel, e.Resource, e.Actor, e.Action, e.Key, e.Title, e.Batch, withActionChanges(e.Changes, e.ActionChanges))
 		}),
 		laravel.ListenAtDispatch(func(ctx context.Context, e ResourceActionRan) error {
-			return ran(ctx, e.Panel, names.RegisteredSlug(e.Resource), e.Actor, e.Action)
+			return ran(ctx, e.Panel, loggedNameOf(ctx, e.Resource), e.Actor, e.Action)
 		}),
 		laravel.ListenAtDispatch(func(ctx context.Context, e PageActionRan) error {
 			return ran(ctx, e.Panel, e.Page, e.Actor, e.Action)

@@ -1307,7 +1307,7 @@ func (pg *resourcePages) formAction(r *web.Request) *web.Response {
 func (pg *resourcePages) formActionRan(r *web.Request, name string, record any) error {
 	slug := pg.resource.Labels().Slug
 	if record == nil {
-		return dispatchWrite(r, onResource(slug, name).ran(panelOf(r), name, auth.ID(r)))
+		return dispatchWrite(pg.resource.logged(r), onResource(slug, name).ran(panelOf(r), name, auth.ID(r)))
 	}
 	key, err := pg.resource.recordKeyOf(record)
 	if err != nil {
@@ -1318,7 +1318,7 @@ func (pg *resourcePages) formActionRan(r *web.Request, name string, record any) 
 		return err
 	}
 
-	return dispatchWrite(r, ActionRan{Panel: panelOf(r), Resource: slug, Key: key, Title: title, Action: name, Actor: auth.ID(r)})
+	return dispatchWrite(pg.resource.logged(r), ActionRan{Panel: panelOf(r), Resource: slug, Key: key, Title: title, Action: name, Actor: auth.ID(r)})
 }
 
 func (p *panel) runFormAction(r *web.Request, action bind.FormAction, reach reach, state map[string]jsontext.Value) (schema.FormActionResult, error) {

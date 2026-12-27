@@ -117,6 +117,10 @@ pub(super) fn tenancy(args: &Args, resource: &Ident, user: &syn::Path, lists_its
                 fn tenant_ownership() -> ::halogen::tenancy::TenantOwnership {
                     #ownership
                 }
+
+                fn tenant_reach() -> ::core::option::Option<fn() -> ::laravel::db::Condition> {
+                    ::core::option::Option::None
+                }
             },
             boot: TokenStream::new(),
             requires_subscription,
@@ -312,6 +316,14 @@ pub(super) fn tenancy(args: &Args, resource: &Ident, user: &syn::Path, lists_its
         fn tenant_condition() -> ::core::option::Option<::laravel::db::Condition> {
             let key = ::halogen::tenancy::key::<TenantModel>().ok()?;
             TenantOwner::condition(#owner, key)
+        }
+
+        /// The condition of the records that a list of the tenants' shared records counts: the request's tenant's, and
+        /// none when no tenant was identified.
+        fn tenant_reach() -> ::core::option::Option<fn() -> ::laravel::db::Condition> {
+            ::core::option::Option::Some(|| {
+                tenant_condition().unwrap_or_else(::halogen::macro_support::no_record::<ResourceModel>)
+            })
         }
 
         /// `query`, kept to the request's tenant's records, before the resource's `query` hook. It

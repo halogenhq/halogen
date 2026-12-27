@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"slices"
 	"strconv"
+	"strings"
 	"testing"
 
 	"go.laravel.com/db"
@@ -168,11 +169,16 @@ func TestAFilterOrASortThatTheListDoesntOfferIsNamedBack(t *testing.T) {
 		t.Errorf("the staff's tools are %v, not %v", staff.Tools, want)
 	}
 
-	mcp.Tool("list-records", map[string]any{"resource": "staff", "filters": map[string]any{"bio": "rust"}, "sort": "-bio"}).
-		AssertToolError("invalid").AssertStructured(map[string]any{"fields": map[string]any{
-		"filters.bio": []any{"`bio` isn't a filter of these records."},
-		"sort":        []any{"These records can't be sorted by `bio`."},
-	}})
+	refused := mcp.Tool("list-records", map[string]any{"resource": "staff", "filters": map[string]any{"bio": "rust"}, "sort": "-bio"}).
+		AssertToolError("invalid").Structured[struct {
+		Fields map[string][]string `json:"fields"`
+	}]().Fields
+	if want := "These records can't be sorted by `bio`. The sorts are `" + strings.Join(staff.Sorts, "`, `") + "`."; !slices.Equal(refused["sort"], []string{want}) {
+		t.Errorf("the sort's errors are %q, not %q", refused["sort"], want)
+	}
+	if filter := strings.Join(refused["filters.bio"], " "); !strings.HasPrefix(filter, "`bio` isn't a filter of these records. The filters are `") || !strings.Contains(filter, "`verified`") {
+		t.Errorf("the filter's error is %q", filter)
+	}
 	mcp.Tool("list-records", map[string]any{"resource": "staff", "filters": map[string]any{"verified": true}}).AssertOK()
 }
 

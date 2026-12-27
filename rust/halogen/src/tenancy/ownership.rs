@@ -7,6 +7,8 @@ use std::sync::{LazyLock, RwLock};
 
 use serde_json::Value;
 
+use crate::PanelUser;
+use crate::activity_log::names::name_of;
 use crate::form::FormSpec;
 use crate::panel::AnyPanel;
 use crate::resource::{BoxFuture, LensSpec};
@@ -292,14 +294,21 @@ pub(crate) fn panel_problems<U>(panel: &AnyPanel<U>) -> Vec<String> {
     problems(panel.tenancy.model(), &panel_resources(panel))
 }
 
-/// The resources of `panel`, by slug, whose records more than one tenant may reach.
-pub(crate) fn shared_resources<U>(panel: &AnyPanel<U>) -> Vec<String> {
+/// The resources of `panel`, by the name that the activity log gives them, whose records more than one tenant may reach.
+pub(crate) fn shared_resources<U: PanelUser>(panel: &AnyPanel<U>) -> Vec<String> {
     let resources = panel_resources(panel);
-    resources
+    panel
+        .resources
         .iter()
-        .filter(|resource| spans_tenants(resource.ownership, &resources))
-        .map(|resource| resource.slug.to_owned())
+        .zip(&resources)
+        .filter(|(_, listed)| spans_tenants(listed.ownership, &resources))
+        .map(|(resource, _)| name_of(panel, &**resource))
         .collect()
+}
+
+/// Whether more than one tenant may reach a record that they own in `panel` as `ownership` tells.
+pub(crate) fn spans_tenants_in<U>(panel: &AnyPanel<U>, ownership: TenantOwnership) -> bool {
+    spans_tenants(ownership, &panel_resources(panel))
 }
 
 // A store alone knows whose its records are, so it counts as shared.

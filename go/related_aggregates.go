@@ -10,6 +10,7 @@ import (
 	"go.laravel.com/model"
 
 	"halogenhq.dev/halogen/internal/bind"
+	"halogenhq.dev/halogen/internal/rows"
 )
 
 // Only WithCountWhere accepts a constraint. Use the same rows for a total's value and order.
@@ -19,9 +20,10 @@ func (r *resource) totals(ctx context.Context, aggregates []bind.Aggregate) bind
 	for _, a := range aggregates {
 		name := a.Field.Column
 		if panel != nil {
-			if related, ok := panel.resourceOf(modelOf(a.Relation.Related)); ok && related.hasSoftDeletes() {
-				rows := related.aggregateRows(a.Relation.Scope)
-				totals.Values[name], totals.Related[name] = a.Of(db.From(ctx).Dialect(), rows), rows
+			related, ok := panel.resourceOf(modelOf(a.Relation.Related))
+			if ok && (related.hasSoftDeletes() || r.countsTenants(related)) {
+				counted := r.countedRows(ctx, related, related.model.Scoped(related.model.Query(), a.Relation.Scope)).Select().Reorder()
+				totals.Values[name], totals.Related[name] = a.Of(db.From(ctx).Dialect(), counted), counted
 				continue
 			}
 		}
@@ -31,6 +33,26 @@ func (r *resource) totals(ctx context.Context, aggregates []bind.Aggregate) bind
 	}
 
 	return totals
+}
+
+// A record that several tenants reach may relate records of each of them. A tenant's own relates no other's.
+func (r *resource) countsTenants(related *resource) bool {
+	return related.resolved.ownedBy != nil && r.spansTenants()
+}
+
+// countedRows keeps of query, over the records of related, those that a total in r's list counts: out of the trash,
+// and the current tenant's.
+func (r *resource) countedRows(ctx context.Context, related *resource, query rows.Rows) rows.Rows {
+	query = related.untrashed(query)
+	if !r.countsTenants(related) {
+		return query
+	}
+	current, ok := tenantOf(ctx)
+	if !ok {
+		return query.WhereRaw("1 = 0")
+	}
+
+	return related.tenantScope(query, current.Key)
 }
 
 func (r *resource) scopedRows(ctx context.Context, scope string) *db.Query {
@@ -94,10 +116,6 @@ func (r *resource) entryAggregates(ctx context.Context, records []any, aggregate
 	}
 
 	return nil
-}
-
-func (r *resource) aggregateRows(scope string) *db.Query {
-	return r.untrashed(r.model.Scoped(r.model.Query(), scope)).Select().Reorder()
 }
 
 // One query fills the page's aggregate fields with their declared Go types.

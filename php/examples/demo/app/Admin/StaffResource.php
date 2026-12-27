@@ -162,10 +162,12 @@ final class StaffResource extends Resource
                     Section::make(__('API access'))->description(__("The magazine's API reads the token"))->icon(Icon::Lock)->visibleFor('manageApiTokens')->schema([
                         TextInput::make($user->api_token)
                             ->label(__('API token'))
+                            ->password()
+                            ->revealable()
                             ->nullable()
                             ->minLength(32)
                             ->maxLength(255)
-                            ->helperText(__('A regenerated token takes effect once saved'))
+                            ->helperText(__('Copy a regenerated token before you save: the form shows it once'))
                             ->suffixAction(RegenerateApiToken::class)
                             ->suffixAction(ClientAction::copy('Copy', $user->api_token)->label(__('Copy'))->icon(Icon::Copy)),
                     ]),

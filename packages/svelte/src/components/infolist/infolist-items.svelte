@@ -20,6 +20,7 @@
         isCustomLayout,
         isEntry,
         isLayout,
+        isStaticContent,
         placement,
         shownComponents,
     } from '@halogenhq/core';
@@ -28,6 +29,7 @@
     import { EntryView } from '@/components/entries/entry';
     import { GridLayout } from '@/components/fields/grid';
     import CustomLayoutView from '@/components/layouts/custom-layout.svelte';
+    import StaticContentView from '@/components/layouts/static-content.svelte';
     import UnknownComponent from '@/components/unknown-component.svelte';
     import { cn } from '@/lib/cn';
     import { styleOf } from '@/lib/style';
@@ -98,5 +100,8 @@
                 {/snippet}
             </EntryView>
         </div>
+    {:else if isStaticContent(component)}
+        {@const { className, style } = gridItem(columns, placement(component), fallback)}
+        <div class={cn('min-w-0', className)} style={styleOf(style)}><StaticContentView {component} /></div>
     {/if}
 {/each}

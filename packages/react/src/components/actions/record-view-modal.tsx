@@ -1,6 +1,7 @@
 import { recordTitle, type RecordView as View, modalWidth } from '@halogenhq/core';
 import { recordHeading } from '@halogenhq/core/action-items';
 import { useRef } from 'react';
+import { RecordViewBody } from '@/components/actions/record-view-body';
 import type { ViewModalProps } from '@/components/actions/view-modal';
 import {
     DIALOG_BODY,
@@ -9,10 +10,8 @@ import {
     SHEET_BODY,
 } from '@/components/patterns/responsive-dialog';
 import { SheetContent } from '@/components/patterns/sheet';
-import { RecordView } from '@/components/record-view';
 import { DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Sheet, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet';
-import { Skeleton } from '@/components/ui/skeleton';
 import { cn } from '@/lib/cn';
 import { useTranslator } from '@/lib/i18n';
 
@@ -30,18 +29,6 @@ export function RecordViewModal({ view, record, action, open, onOpenChange, fina
         (action && recordHeading(action, t, title)) ??
         (title === undefined ? t('resources.pages.view.breadcrumb') : t('resources.pages.view.title', { title }));
     const description = action?.modalDescription;
-    const body = (className: string) => (
-        <div className={className} aria-busy={!view || undefined}>
-            {view ? (
-                <RecordView {...view} fillsPage={false} />
-            ) : (
-                <>
-                    <span className="sr-only">{t('actions.modal.loading', { label: heading })}</span>
-                    <EntriesSkeleton />
-                </>
-            )}
-        </div>
-    );
 
     if (action?.slideOver) {
         const rtl = document.documentElement.dir === 'rtl';
@@ -60,7 +47,7 @@ export function RecordViewModal({ view, record, action, open, onOpenChange, fina
                         </SheetTitle>
                         {description && <SheetDescription>{description}</SheetDescription>}
                     </SheetHeader>
-                    {body(SHEET_BODY)}
+                    <RecordViewBody view={view} heading={heading} className={SHEET_BODY} />
                 </SheetContent>
             </Sheet>
         );
@@ -78,22 +65,8 @@ export function RecordViewModal({ view, record, action, open, onOpenChange, fina
                     </DialogTitle>
                     {description && <DialogDescription>{description}</DialogDescription>}
                 </DialogHeader>
-                {body(DIALOG_BODY)}
+                <RecordViewBody view={view} heading={heading} className={DIALOG_BODY} />
             </ResponsiveDialogContent>
         </ResponsiveDialog>
-    );
-}
-
-// The page of the list doesn't hold the record's entries, so a few stand for them.
-function EntriesSkeleton() {
-    return (
-        <div aria-hidden="true" className="flex flex-col gap-6">
-            {['w-1/2', 'w-3/4', 'w-1/3', 'w-2/3'].map((width) => (
-                <div key={width} className="flex flex-col gap-1">
-                    <Skeleton className="h-4 w-20" />
-                    <Skeleton className={cn('h-5', width)} />
-                </div>
-            ))}
-        </div>
     );
 }

@@ -487,6 +487,9 @@ pub trait ResourceSchema<U>: Send + Sync + Sealed {
     /// value alone tells.
     fn unread_filters(&self, answer: &TableAnswer, query: &TableQuery) -> Vec<String>;
 
+    /// Each filter of a relationship that the table declares, by name, with the model of the records that it offers.
+    fn filter_models(&self) -> Vec<(&'static str, TypeId)>;
+
     /// The schema of the resource's pages as `answer` says, the same for the same answer in one panel
     /// and locale, whoever asks for it. Its form is empty, since each page shows its own (see
     /// [`form_schema_for`](Self::form_schema_for)), and a relationship filter offers no record yet.
@@ -734,6 +737,9 @@ pub trait ResourceReads<U>: Send + Sync + Sealed {
         limit: u64,
     ) -> BoxFuture<'a, Vec<String>>;
 
+    /// The names of the filters of `query` whose value the list of `user` doesn't read, which a page ignores.
+    fn unread_filters<'a>(&'a self, user: &'a U, query: &'a TableQuery) -> BoxFuture<'a, Vec<String>>;
+
     /// The neighbours of the record whose key is `key`, the model's, in the list that `query` selects, for `user`
     /// or a guest: the nearest before and after it in the list's order whose View page, or edit page for an
     /// [`Operation::Edit`], the policy lets them open, and its place in the list, counted up to the table's
@@ -928,6 +934,9 @@ pub trait ResourceReads<U>: Send + Sync + Sealed {
         let _ = user;
         Box::pin(async move { Ok(vec![None; keys.len()]) })
     }
+
+    /// [`record_links`](Self::record_links) of the records whose route keys are `keys`.
+    fn page_links<'a>(&'a self, user: &'a U, keys: &'a [String]) -> BoxFuture<'a, Vec<Option<String>>>;
 
     /// For each of `keys`, JSON values of the model's key, the URL that answers a peek at its record,
     /// which [`viewable_records`](Self::viewable_records) gives `user`. None for any other, and by
@@ -1225,6 +1234,13 @@ pub trait ResourceAuthorization<U>: Send + Sync + Sealed {
         self.owner(user, ResourcePage::View(key))
     }
 
+    /// Whether `record` is in the resource's trash, where only the pages of the record itself open. False
+    /// for a resource without soft deletes, and for a relation manager.
+    fn is_in_trash(&self, record: &ErasedRecord<'_>) -> laravel::Result<bool> {
+        let _ = record;
+        Ok(false)
+    }
+
     /// The record whose route key is `key`, within the user's query scope, of which the policy is
     /// asked nothing, for a caller that asks it the ability that it needs, as an action that
     /// [`Panel::resources_with`](crate::Panel::resources_with) adds asks the one it names. A key
@@ -1244,6 +1260,20 @@ pub trait ResourceAuthorization<U>: Send + Sync + Sealed {
     /// `query`, a query of the resource's model, narrowed to the query scope of `user` or a guest, as
     /// a relation manager of the model reads its records.
     fn scope(&self, user: Option<&U>, query: ModelQuery) -> ModelQuery;
+
+    /// As [`scope`](Self::scope), for a relation manager of `owner` over a nested resource, which no parent record
+    /// binds: the records under `owner`, which the user has reached, or under another parent that the user reaches
+    /// through `parent`, the resource that it nests under.
+    fn scope_under(
+        &self,
+        user: Option<&U>,
+        query: ModelQuery,
+        parent: &dyn Resource<U>,
+        owner: &ErasedRecord<'_>,
+    ) -> ModelQuery {
+        let _ = (parent, owner);
+        self.scope(user, query)
+    }
 
     /// What the policy says of `ability` on `record`, a record of the resource's model, as a relation
     /// manager of the model checks its records. A record of another model is a `500`.
@@ -1571,8 +1601,10 @@ pub trait ResourceGlobalSearch<U>: Send + Sync + Sealed {
     /// each term in one of the searchable columns that `user` may see, then the resource's
     /// `modify_global_search_query`, up to its results limit, the closest to the search first and
     /// then those of the highest keys, and keeps each record that the policy lets `user` `view` or
-    /// `update`, linked to its Edit page, or else its View page, unless the resource's `global_search_result_url` gives another. A nested resource finds none here: its
-    /// records are found under their parent records, through [`search_nested`](Self::search_nested).
+    /// `update`, linked to its Edit page, or else its View page, unless the resource's
+    /// `global_search_result_url` gives another. A record without a page and without that URL is left
+    /// out. A nested resource finds none here: its records are found under their parent records,
+    /// through [`search_nested`](Self::search_nested).
     fn search<'a>(
         &'a self,
         user: &'a U,
@@ -1615,6 +1647,10 @@ pub trait ResourceTenancy: Send + Sync + Sealed {
     /// `without_tenant_scope`, declare it: the panel's boot checks it against the panel's tenants.
     fn tenant_ownership(&self) -> TenantOwnership;
 
+    /// The condition of the request's tenant's records, which a list of records that the tenants share counts of the
+    /// resource's. None for a resource that no tenant owns.
+    fn tenant_condition(&self) -> Option<laravel::db::Condition>;
+
     /// Whether the resource's pages and writes need the tenant's subscription, as
     /// `#[halogen::resource(.., requires_tenant_subscription = true)]` says, or `= false` as an
     /// exception under the panel's
@@ -1631,8 +1667,14 @@ pub trait ResourceActivityLog<U>: Send + Sync + Sealed {
 
     /// What `user` may reach of the records whose primary keys, as the activity log keeps them, are
     /// `keys`, in their order: the View page of each whose entries the policy's `view` and
-    /// `view_activity` let them read.
-    fn activity_reach<'a>(&'a self, user: &'a U, keys: &'a [String]) -> BoxFuture<'a, Vec<ActivityReach>>;
+    /// `view_activity` let them read. A record of a nested resource is one under a record of `parent`,
+    /// the resource that it nests under, whose policy lets `user` `view` it.
+    fn activity_reach<'a>(
+        &'a self,
+        user: &'a U,
+        keys: &'a [String],
+        parent: Option<&'a dyn Resource<U>>,
+    ) -> BoxFuture<'a, Vec<ActivityReach>>;
 
     /// Whether Restore puts back the old values that the records' timelines kept, as
     /// `#[halogen::resource(.., restorable)]` says.

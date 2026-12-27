@@ -15,10 +15,10 @@ Halogen 0.7.0 brings Laravel PHP beside Laravel Rust and Laravel Go, and Vue and
 | Step | What | Starts |
 |---|---|---|
 | 1 | [Halogen 0.7.0](#1-halogen-070), with Laravel PHP, Vue and Svelte, on Laravel 0.5 | released 2026-12-25 |
-| 2 | [Halogen 0.8.0](#2-halogen-080), on Laravel 0.6 | in progress |
+| 2 | [Halogen 0.8.0](#2-halogen-080), on Laravel 0.7 | in progress |
 | 3 | [Halogen 1.0](#3-halogen-10) | after a release candidate that others have used |
 
-Two lanes run beside every step: [the first hour and trust](#the-first-hour-and-trust), and [bugs and features](#bugs-and-features). A tag of Laravel 1.0 interrupts the first, because a Rust application on it can't use a Halogen built for 0.6.
+Two lanes run beside every step: [the first hour and trust](#the-first-hour-and-trust), and [bugs and features](#bugs-and-features). A tag of Laravel 1.0 interrupts the first, because a Rust application on it can't use a Halogen built for 0.7.
 
 ### 1. Halogen 0.7.0
 
@@ -28,7 +28,7 @@ It came out on 2026-12-25, and the eight official plugins' 0.3.0 on the day afte
 
 ### 2. Halogen 0.8.0
 
-Laravel Rust and Laravel Go released 0.6.0 on 2026-12-26, and 0.8.0 runs on it ([P82](phases/p82-laravel-0-5-and-1-0.md) T82.10). It also has the breaking changes of the review of that day ([D100](decisions.md#d100-080-takes-the-breaking-changes-that-a-review-of-every-language-found)), and the eight plugins at Halogen's version.
+Laravel Rust and Laravel Go released 0.6.0 on 2026-12-26 and 0.7.0 on the day after. 0.8.0 runs on 0.7, which `laravel new` installs ([P82](phases/p82-laravel-0-5-and-1-0.md) T82.10). It also has the breaking changes of the review of that day ([D100](decisions.md#d100-080-takes-the-breaking-changes-that-a-review-of-every-language-found)), and the eight plugins at Halogen's version.
 
 Taylor Otwell is [targeting January 4](https://x.com/taylorotwell/status/2130756601594478629) for the stable release of Laravel Rust and Go. That is a target, and "stable" most likely means 1.0. It starts the next minor of Halogen (T82.12).
 
@@ -74,7 +74,7 @@ Taylor Otwell is [targeting January 4](https://x.com/taylorotwell/status/2130756
 | 0.6.2 | 0.5 | Security fixes, with two advisories | 2026-12-24 |
 | 0.6.3 | 0.5 | Fixes in the panel's pages | 2026-12-24 |
 | 0.7.0 | 0.5, PHP 13.47 | Laravel PHP's first release, Vue and Svelte | 2026-12-25 |
-| 0.8.0 | 0.6, PHP 13.47 | The breaking changes of a review of every language | |
+| 0.8.0 | 0.7, PHP 13.47 | The breaking changes of a review of every language | |
 | 1.0.0 | 1.x | Step 3 | |
 
 The crates, the npm packages, the Go module, the Composer package and the official plugins share one version. Each Halogen minor supports one minor of Laravel Rust and Go, and one major of Laravel PHP ([D83](decisions.md), D98).

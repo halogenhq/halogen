@@ -19,6 +19,19 @@ export function runEntries({ mount }: EntriesOptions): void {
         const scene = stage(mount);
         const { requests, answers } = server();
 
+        it('shows a callout and a text among its entries, in the card that they share', async () => {
+            const components = [
+                { component: 'TextEntry', name: 'views', label: 'Views' },
+                { component: 'Callout', heading: 'Payment is late', status: 'warning' },
+                { component: 'Text', content: 'Ask the customer first.' },
+            ];
+            const infolist = { columns: { default: 1 }, components } as unknown as Infolist;
+            await scene.show({ infolist, record: { id: 1, views: 42 } });
+            expect(said(await get('note'))).toContain('Payment is late');
+            await find({ text: 'Ask the customer first.' });
+            await scene.audit();
+        });
+
         describe('an entry', () => {
             // The entry that shows `value`, in place of the infolist before it.
             const entry = async (component: object, value?: unknown, record: object = {}, props?: SceneProps) => {

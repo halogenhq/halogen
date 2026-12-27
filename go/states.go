@@ -134,7 +134,15 @@ func merged(patch, over schema.FormStatePatch) schema.FormStatePatch {
 // Keeps what the user may see and change of patch, and adds the drawings of the icons that it names.
 func (r reach) patch(patch schema.FormStatePatch) schema.FormStatePatch {
 	maps.DeleteFunc(patch.State, func(name string, _ jsontext.Value) bool { return !r.isSettable(name) })
+	r.access.Hide(patch.State)
 	maps.DeleteFunc(patch.Fields, func(name string, _ schema.FieldPatch) bool { return !r.isShown(name) })
+	// An empty map would tell that the hook changed what the user may not see.
+	if len(patch.State) == 0 {
+		patch.State = nil
+	}
+	if len(patch.Fields) == 0 {
+		patch.Fields = nil
+	}
 	patch.IconNodes = icons.Of(patch.Fields)
 
 	return patch

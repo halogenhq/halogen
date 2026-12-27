@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"reflect"
+	"slices"
 
 	"go.laravel.com/auth"
 
@@ -417,7 +418,7 @@ func (c *column[Self]) resolve(probe *bind.Probe) (source, schema.ColumnBase, er
 		base.Grow = new(true)
 	}
 
-	return shown, base, errors.Join(c.problems...)
+	return shown, base, errors.Join(append(slices.Clone(c.problems), c.visibleFor.Problem("the "+base.Name+" column's VisibleFor"))...)
 }
 
 type source struct {

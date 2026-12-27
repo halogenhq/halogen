@@ -1,0 +1,58 @@
+{
+    "$schema": "../case.schema.json",
+    "description": "The View of a manager's row shows the related record as its View page does, by the related resource's infolist and what the reader may see of it: the section editor's Reviews open a draft of theirs with its lazy sections beside it, without the fee that the admins alone see. A post that the editor doesn't review is not found there, though its own page is open to them.",
+    "persona": "editor",
+    "steps": [
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/staff/2/relations/reviewed_posts/4",
+                "query": { "operation": "view" }
+            },
+            "response": {
+                "status": 200,
+                "json": {
+                    "resource": {
+                        "slug": "posts",
+                        "infolist": { "$etc": true },
+                        "$etc": true
+                    },
+                    "record": { "id": 4, "title": "PostgreSQL 18 in practice", "fee": "$absent", "$etc": true },
+                    "lazyEntries": { "$etc": true },
+                    "$etc": true
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/staff/2/relations/reviewed_posts/4",
+                "query": { "operation": "view" },
+                "persona": "admin"
+            },
+            "response": {
+                "status": 200,
+                "json": {
+                    "record": { "id": 4, "fee": "$any", "$etc": true },
+                    "$etc": true
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/staff/2/relations/reviewed_posts/5",
+                "query": { "operation": "view" }
+            },
+            "response": { "status": 404 }
+        },
+        {
+            "request": { "method": "GET", "path": "/admin/forge/posts/5" },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/View",
+                "props": { "$etc": true }
+            }
+        }
+    ]
+}

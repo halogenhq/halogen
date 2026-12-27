@@ -455,6 +455,7 @@ func (e *entry[Self]) bind(probe *bind.Probe, place bind.EntryPlace) (bound, err
 	if !place.Infolist && (e.visibleFor != nil || e.visible != nil || e.suffixAction != nil || e.suffixURLAction != nil) {
 		problems = append(problems, fmt.Errorf("the %s entry's VisibleFor, VisibleFunc and suffix action apply on the View page: put it in the resource's Infolist, or hide it from the form with a layout's VisibleFor", name))
 	}
+	problems = append(problems, e.visibleFor.Problem("the "+name+" entry's VisibleFor"))
 	b.entry.VisibleFor = bind.AllOf(append(slices.Clone(place.VisibleFor), e.visibleFor)...)
 	visibleOn := slices.Clone(place.VisibleOn)
 	if e.visible != nil {

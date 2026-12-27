@@ -21,7 +21,7 @@ use crate::icon_nodes;
 use crate::macro_support::hooked;
 use crate::navigation::Badge;
 use crate::page::{AnyPage, Navigation, PageOptions, PanelPage, navigation};
-use crate::panel::{AbilityList, Decider};
+use crate::panel::AbilityList;
 use crate::render_hook;
 use crate::resource::BoxFuture;
 use crate::schema::{self, Width};
@@ -246,8 +246,7 @@ impl<P: CustomPage> AnyPage<P::User> for RegisteredPage<P> {
     }
 
     fn abilities<'p>(&'p self, list: &mut AbilityList<'p, P::User>) {
-        let decider = Some(Decider::Type(TypeId::of::<P>()));
-        list.user(self.ability(), decider, move |user| self.can_access(user));
+        list.own("", self.ability(), TypeId::of::<P>(), move |user| self.can_access(user));
         self.handlers.list_abilities(list);
         self.actions.list_abilities(list);
         for (_, form) in self.actions.modal_forms() {

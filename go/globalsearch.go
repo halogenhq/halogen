@@ -168,7 +168,9 @@ func (r *Resource[M, U]) GlobalSearchResultTitleFunc(title func(context.Context,
 	return r
 }
 
-// GlobalSearchResultURLFunc replaces a result's link when it returns a URL.
+// GlobalSearchResultURLFunc links a result to the URL that link returns, or to
+// the record's own page where it returns none. A record that the user may view
+// is a result by that URL without a page of its own too.
 func (r *Resource[M, U]) GlobalSearchResultURLFunc(link func(ctx context.Context, record *M) (string, error)) *Resource[M, U] {
 	r.engine.search.url = readOver(link)
 	return r
@@ -340,17 +342,28 @@ func (r *resource) searchGlobally(ctx context.Context, text string) (GlobalSearc
 }
 
 func (r *resource) searchResult(ctx context.Context, record any) (*GlobalSearchResult, error) {
+	s := &r.search
 	location, err := r.openURL(ctx, record)
-	if err != nil || location == "" {
+	if err != nil {
 		return nil, err
 	}
-	s := &r.search
+	if location == "" {
+		if s.url == nil {
+			return nil, nil
+		}
+		if reached, err := r.reaches(ctx, record); !reached {
+			return nil, err
+		}
+	}
 	if s.url != nil {
 		replaced, err := s.url(ctx, record)
 		if err != nil {
 			return nil, err
 		}
 		location = cmp.Or(replaced, location)
+	}
+	if location == "" {
+		return nil, nil
 	}
 	if !safeurl.IsSafe(location) {
 		laravel.Report(ctx, fmt.Errorf("halogen: %s returned an unsafe global search URL", r.labels.Slug))

@@ -467,6 +467,11 @@ impl<U: PanelUser> Assistant<U> {
         self
     }
 
+    // The names of the widgets that it offers.
+    pub(crate) fn widget_names(&self) -> Vec<&str> {
+        self.widgets.iter().map(|widget| widget.name()).collect()
+    }
+
     // The widget that the assistant offers under `name`.
     pub(crate) fn offered_widget(&self, name: &str) -> Option<&dyn LoneWidget<U>> {
         self.widgets

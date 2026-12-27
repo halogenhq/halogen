@@ -1,3 +1,0 @@
-kind: Added
-body: 'Lists, view pages and exports show the largest or smallest value of related records, such as the date of a customer''s last order: `TextColumn::max` and `min` in Rust and PHP, and `table.NewMaxTextColumn` and `NewMinTextColumn` in Go.'
-time: 2026-12-26T19:35:00.000000+07:00
