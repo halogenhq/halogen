@@ -36,7 +36,6 @@ use Illuminate\Database\Events\QueryExecuted;
 use Illuminate\Foundation\Application;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Schema;
 use Laravel\Pennant\Feature;
 use Laravel\Pennant\FeatureManager;
 use LogicException;
@@ -303,11 +302,11 @@ final class FeatureFlagsTest extends TestCase
 
     public function test_a_missing_table_is_told_of(): void
     {
-        Schema::drop('features');
+        config(['pennant.stores.database.table' => 'flags']);
 
         $page = $this->flags()->index()->assertCountTableRecords(6);
 
-        $this->assertStringContainsString('no [features] table', (string) json_encode($page->props));
+        $this->assertStringContainsString('no [flags] table', (string) json_encode($page->props));
         $this->assertSame([], $this->values('beta'));
     }
 

@@ -137,18 +137,25 @@ func createTables(ctx context.Context) error {
 			table.String("email")
 			table.BigInteger("team_id")
 		}),
+		// feature.CreateTable follows DB_FEATURE_TABLE, which a test points at no
+		// table.
+		schema.Create(ctx, "features", func(table *schema.Blueprint) {
+			table.ID()
+			table.String("name")
+			table.String("scope")
+			table.Text("value")
+			table.Timestamps()
+			table.Unique("name", "scope")
+		}),
 	)
 }
 
 func options(panels ...laravel.Package) laravel.Options {
 	return laravel.Options{
-		Drivers:  []db.Driver{sqlite.Driver, postgres.Driver, mysql.Driver},
-		Packages: panels,
-		Features: flags,
-		Migrations: []db.Migration{
-			{Name: "0001_01_01_000001_create_tables", Run: createTables},
-			{Name: "0001_01_01_000002_create_features_table", Run: feature.CreateTable},
-		},
+		Drivers:    []db.Driver{sqlite.Driver, postgres.Driver, mysql.Driver},
+		Packages:   panels,
+		Features:   flags,
+		Migrations: []db.Migration{{Name: "0001_01_01_000001_create_tables", Run: createTables}},
 	}
 }
 
@@ -163,15 +170,16 @@ type app struct {
 func newApp(t *testing.T) *app {
 	t.Helper()
 
-	return newAppOf(t, options(panel(plugin()), desk()), "")
+	return newAppOf(t, options(panel(plugin()), desk()), nil)
 }
 
-// newAppOf returns the application of options, whose flags are in store, on
-// SQLite in memory or on the database that DATABASE_URL names.
-func newAppOf(t *testing.T, options laravel.Options, store string) *app {
+// newAppOf returns the application of options with settings, on SQLite in memory
+// or on the database that DATABASE_URL names.
+func newAppOf(t *testing.T, options laravel.Options, settings map[string]string) *app {
 	t.Helper()
-	env := laraveltest.Env(map[string]string{"DATABASE_URL": cmp.Or(os.Getenv("DATABASE_URL"), "sqlite::memory:"), "FEATURE_STORE": store})
-	a := &app{Client: laraveltest.New(t, options, env, laraveltest.RefreshDatabase), t: t}
+	env := map[string]string{"DATABASE_URL": cmp.Or(os.Getenv("DATABASE_URL"), "sqlite::memory:"), "FEATURE_STORE": "database"}
+	maps.Copy(env, settings)
+	a := &app{Client: laraveltest.New(t, options, laraveltest.Env(env), laraveltest.RefreshDatabase), t: t}
 	a.staff = a.member("Grace Staff", "grace@staff.example")
 	a.ada = a.member("Ada Lovelace", "ada@reader.example")
 	a.linus = a.member("Linus Reader", "linus@reader.example")
@@ -417,7 +425,7 @@ func TestAFlagTakesTheRecordsOfItsOwnModelAlone(t *testing.T) {
 		}).
 		Form(func(t *team) *form.Form { return form.New(form.NewTextInput(&t.Name).Required()) }).
 		Table(func(t *team) *table.Table { return table.New(table.NewTextColumn(&t.Name)) })
-	a := newAppOf(t, options(panel(plugin().FeatureScope(func(t *team) *string { return &t.Name })).Resources(teams)), "")
+	a := newAppOf(t, options(panel(plugin().FeatureScope(func(t *team) *string { return &t.Name })).Resources(teams)), nil)
 	north := team{Name: "Ada's team"}
 	a.must(model.Create(a.Context(), &north))
 	picked := "1|" + strconv.FormatInt(north.ID, 10)
@@ -561,7 +569,7 @@ func (r remoteStore) Register(app *laravel.Registrar) error {
 
 func TestAStoreThatListsNoValuesStillTurnsAFlagOn(t *testing.T) {
 	remote := remoteStore{feature.NewMemoryStore()}
-	a := newAppOf(t, options(panel(plugin()), remote), "remote")
+	a := newAppOf(t, options(panel(plugin()), remote), map[string]string{"FEATURE_STORE": "remote"})
 	kept := func() string {
 		values, err := remote.Get(a.Context(), []string{"beta"}, []string{a.ada.FeatureScope()})
 		a.must(err)
@@ -585,7 +593,7 @@ func TestAStoreThatListsNoValuesStillTurnsAFlagOn(t *testing.T) {
 }
 
 func TestValuesInMemoryAreNotChanged(t *testing.T) {
-	a := newAppOf(t, options(panel(plugin())), "memory")
+	a := newAppOf(t, options(panel(plugin())), map[string]string{"FEATURE_STORE": "memory"})
 
 	page := a.ActingAs(&a.staff).Get(a.flag("read_only")).AssertOK().AssertSee("are in memory")
 	halogentest.AssertRecordActionHidden(t, page, "turn-on")
@@ -593,10 +601,9 @@ func TestValuesInMemoryAreNotChanged(t *testing.T) {
 }
 
 func TestAMissingTableIsToldOf(t *testing.T) {
-	a := newApp(t)
-	a.must(schema.Drop(a.Context(), "features"))
+	a := newAppOf(t, options(panel(plugin())), map[string]string{"DB_FEATURE_TABLE": "flags"})
 
-	page := a.ActingAs(&a.staff).Get("/admin/feature-flags").AssertOK().AssertSee("no [features] table")
+	page := a.ActingAs(&a.staff).Get("/admin/feature-flags").AssertOK().AssertSee("no [flags] table")
 	halogentest.ReadList(t, page).AssertCountTableRecords(5)
 	if rows := a.holders(a.flag("beta")); len(rows) > 0 {
 		t.Errorf("the page lists %v", rows)
@@ -667,6 +674,6 @@ func TestThePluginSpeaksVietnamese(t *testing.T) {
 			t.Errorf("nothing says %q", text)
 		}
 	}
-	a := newAppOf(t, options(panel(plugin()).Locale("vi")), "")
+	a := newAppOf(t, options(panel(plugin()).Locale("vi")), nil)
 	a.ActingAs(&a.staff).Get("/admin/feature-flags").AssertOK().AssertSee("Chưa được kiểm tra").AssertSee("Toàn ứng dụng")
 }
