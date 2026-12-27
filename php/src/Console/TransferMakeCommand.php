@@ -9,7 +9,6 @@ use Illuminate\Console\GeneratorCommand;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Str;
-use PhpToken;
 use ReflectionMethod;
 
 use function Laravel\Prompts\suggest;
@@ -21,7 +20,7 @@ use function Laravel\Prompts\suggest;
  */
 abstract class TransferMakeCommand extends GeneratorCommand
 {
-    use NamesModel, NamesPanel, ReadsText, ResolvesStubs;
+    use EditsResource, NamesModel, NamesPanel, ReadsText, ResolvesStubs;
 
     public function handle(): ?bool
     {
@@ -54,8 +53,7 @@ abstract class TransferMakeCommand extends GeneratorCommand
         if ($declared !== null) {
             $source = rtrim(substr($source, 0, $declared[0])).substr($source, $declared[1]);
         }
-        $end = strrpos($source, '}');
-        $source = rtrim(substr($source, 0, (int) $end))."\n\n{$body}\n".substr($source, (int) $end);
+        $source = self::append($source, $body);
         foreach ($imports as $import) {
             $source = self::import($source, $import);
         }
@@ -97,40 +95,5 @@ abstract class TransferMakeCommand extends GeneratorCommand
     protected function promptForMissingArgumentsUsing(): array
     {
         return ['model' => fn (): string => suggest("Which model's resource?", $this->possibleModels(), required: true)];
-    }
-
-    /** @return array{int, int}|null Where the method starts, with what stands above it, and where it ends. */
-    private static function find(string $source, string $method): ?array
-    {
-        $tokens = PhpToken::tokenize($source);
-        $at = 0;
-        while (! ($tokens[$at]->is(T_FUNCTION) && ($tokens[$at + 2] ?? null)?->is($method) === true)) {
-            if (++$at === count($tokens)) {
-                return null;
-            }
-        }
-        $start = $at;
-        while ($tokens[$start - 1]->is([T_WHITESPACE, T_DOC_COMMENT, T_COMMENT, T_PUBLIC, T_FINAL])) {
-            $start--;
-        }
-        $depth = 0;
-        foreach (array_slice($tokens, $at) as $token) {
-            $depth += match (true) {
-                $token->is(['{', T_CURLY_OPEN, T_DOLLAR_OPEN_CURLY_BRACES]) => 1,
-                $token->is('}') => -1,
-                default => 0,
-            };
-            if ($depth === 0 && $token->is('}')) {
-                return [$tokens[$start]->pos, $token->pos + 1];
-            }
-        }
-
-        return null;
-    }
-
-    /** @param class-string $class */
-    private static function import(string $source, string $class): string
-    {
-        return str_contains($source, "use {$class};") ? $source : (string) preg_replace('/^use /m', "use {$class};\nuse ", $source, 1);
     }
 }

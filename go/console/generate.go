@@ -2,7 +2,6 @@ package console
 
 import (
 	"context"
-	"flag"
 	"fmt"
 	"path/filepath"
 	"regexp"
@@ -17,11 +16,6 @@ import (
 
 	"halogenhq.dev/halogen/internal/names"
 )
-
-func generateFlag(flags *flag.FlagSet, generate *bool, usage string) {
-	flags.BoolVar(generate, "generate", false, usage)
-	flags.BoolVar(generate, "G", false, usage)
-}
 
 type generated struct {
 	fields  []string
@@ -72,6 +66,7 @@ type skippedColumn struct {
 	reason string
 }
 
+// The zero value is a table that can't be read.
 type tableInfo struct {
 	columns map[string]db.ColumnInfo
 	// The columns that a unique index of their own holds.
@@ -96,6 +91,16 @@ const maxCheckboxes = 6
 
 // The database or the framework writes them, so a form leaves them out.
 var unwritten = map[string]bool{"created_at": true, "updated_at": true, "deleted_at": true, "remember_token": true, "email_verified_at": true, "two_factor_confirmed_at": true}
+
+// tableOf is the model's table, or the zero value once it said what the generated code goes without.
+func tableOf(ctx context.Context, c *console.Console, name string, model modelStruct) tableInfo {
+	table, err := readTable(ctx, model.table)
+	if err != nil {
+		c.Warnf("The fields of %s go without the lengths, the unique checks and the long text that its table would give: %s.", name, err)
+	}
+
+	return table
+}
 
 func readTable(ctx context.Context, table string) (tableInfo, error) {
 	infos, err := schema.Columns(ctx, table)
@@ -135,7 +140,7 @@ func generate(models map[string]modelStruct, model modelStruct, table tableInfo,
 	var out generated
 	for _, field := range model.fields {
 		info, ok := table.columns[field.column]
-		if field.relation != "" || !ok || slices.Contains(filled, field.column) {
+		if field.relation != "" || !ok && table.columns != nil || slices.Contains(filled, field.column) {
 			continue
 		}
 		if field.column == "password" {
@@ -156,7 +161,7 @@ func generate(models map[string]modelStruct, model modelStruct, table tableInfo,
 		var input, column, filter string
 		// The panel refuses a form that leaves out a column that the model gives no default.
 		given := field.hasDefault || strings.HasPrefix(field.goType, "*")
-		required := !given || !info.Nullable && info.Default == nil
+		required := !given || ok && !info.Nullable && info.Default == nil
 		base := strings.TrimPrefix(field.goType, "*")
 		value, isJSON := field.json()
 		switch relation := relations[field.column]; {
