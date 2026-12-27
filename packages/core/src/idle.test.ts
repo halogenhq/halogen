@@ -81,7 +81,7 @@ describe('activity', () => {
             type();
             await pass(1);
         }
-        expect(sent).toEqual(['post /admin/idle', 'post /admin/idle']);
+        expect(sent).toEqual(['post /admin/idle', 'post /admin/idle', 'post /admin/idle']);
     });
 
     it('keeps a member who only types logged in', async () => {
@@ -93,14 +93,15 @@ describe('activity', () => {
         expect(sent.every((request) => request.startsWith('post'))).toBe(true);
     });
 
-    it('that comes after the last report counts before the warning', async () => {
+    it('within a minute of a report counts at the end of it, and not by the end of the limit', async () => {
         await pass(60);
         type();
         await pass(30);
         type();
-        await pass(LIMIT - 60 + 1);
+        await pass(30);
         expect(sent).toEqual(['post /admin/idle', 'post /admin/idle']);
-        expect(getIdleState()).toEqual({ phase: 'active' });
+        await pass(LIMIT - 60);
+        expect(getIdleState()).toMatchObject({ phase: 'warning', secondsLeft: 60 });
     });
 
     it('waits for a visit, which counts itself', async () => {
@@ -108,7 +109,7 @@ describe('activity', () => {
         vi.spyOn(await import('./writes'), 'isVisiting').mockReturnValueOnce(true);
         type();
         expect(sent).toEqual([]);
-        type();
+        await pass(1);
         expect(sent).toEqual(['post /admin/idle']);
     });
 
@@ -232,10 +233,25 @@ describe('the end', () => {
         expect(end).toHaveBeenCalledOnce();
     });
 
-    it('is told to the other tabs as the member logs out', () => {
-        const visit = { method: 'post', url: new URL('http://localhost/admin/logout'), completed: true };
-        document.dispatchEvent(new CustomEvent('inertia:finish', { detail: { visit } }));
-        expect(channel().sent).toEqual([{ type: 'ended' }]);
+    const logout = (event: 'start' | 'finish') => {
+        const visit = { method: 'post', url: new URL('http://localhost/admin/logout'), completed: event === 'finish' };
+        document.dispatchEvent(new CustomEvent(`inertia:${event}`, { detail: { visit } }));
+    };
+
+    it('is told to the other tabs as the login page takes the place of the panel', () => {
+        const { sent: told } = channel();
+        logout('start');
+        expect(told).toEqual([]);
+        stops.pop()?.();
+        expect(told).toEqual([{ type: 'ended' }]);
+    });
+
+    it('is told to nobody after a logout that failed', () => {
+        const { sent: told } = channel();
+        logout('start');
+        logout('finish');
+        stops.pop()?.();
+        expect(told).toEqual([]);
     });
 });
 
@@ -249,6 +265,13 @@ describe('a page that slept', () => {
         expect(getIdleState()).toEqual({ phase: 'checking' });
         await pass(0);
         expect(getIdleState()).toEqual({ phase: 'active' });
+        expect(sent).toEqual(['get /admin/idle']);
+    });
+
+    it('counts nothing that the member did before', async () => {
+        type();
+        sleep(600);
+        await pass(120);
         expect(sent).toEqual(['get /admin/idle']);
     });
 

@@ -1,7 +1,7 @@
 // `@halogenhq/core/idle`: keeps the member of a panel logged in while they are active, and warns them before the panel's
 // limit logs them out. The server alone keeps the time. What a tab knows of it is the last answer, so before the warning
 // and at the end it asks again, which finds what the member did in another tab or panel.
-import { HttpResponseError, router } from '@inertiajs/core';
+import { HttpResponseError, router, type PendingVisit } from '@inertiajs/core';
 import type { IdleStatus, Panel } from './contract.gen';
 import { endSession, hasUnsavedForm, isIdleLogout, leaveForLogin } from './session-ended';
 import { shownPanel } from './toast';
@@ -38,6 +38,7 @@ let askAgainAt = 0;
 let hasActed = false;
 let isAsking = false;
 let isReporting = false;
+let isLoggingOut = false;
 let tabs: BroadcastChannel | undefined;
 let stopFollowing: (() => void) | undefined;
 const listeners = new Set<() => void>();
@@ -159,6 +160,9 @@ function tick() {
     const now = Date.now();
     const hasSlept = now - tickedAt > ASLEEP;
     tickedAt = now;
+    // What the member did before that is too long ago to count now.
+    if (hasSlept) hasActed = false;
+    reportActivity();
     if (!panel?.idleTimeout) return;
     if (state.phase === 'checking') {
         if (now >= askAgainAt) void ask();
@@ -170,8 +174,13 @@ function tick() {
 function act() {
     if (!panel || state.phase !== 'active') return;
     hasActed = true;
-    // A visit is an activity itself, and a session that the browser's cookie holds takes one write at a time.
-    if (Date.now() - reportedAt >= REPORT_EVERY && !isVisiting()) void report();
+    reportActivity();
+}
+
+// At once, or a minute after the last report. A visit is an activity itself, and a session that the browser's cookie holds
+// takes one write at a time.
+function reportActivity() {
+    if (hasActed && Date.now() - reportedAt >= REPORT_EVERY && !isVisiting()) void report();
 }
 
 function hear({ data }: MessageEvent<Message>) {
@@ -186,6 +195,13 @@ function hear({ data }: MessageEvent<Message>) {
     deadline = Math.max(deadline, data.at + panel.idleTimeout * 1000);
     // A page that waits for the server's answer keeps waiting for it.
     if (state.phase === 'warning') showTimeLeft();
+}
+
+const isLogout = ({ method, url }: PendingVisit) => method === 'post' && url.pathname.endsWith('/logout');
+
+function tellLogout() {
+    if (isLoggingOut) tell({ type: 'ended' });
+    isLoggingOut = false;
 }
 
 export function stayLoggedIn(): void {
@@ -215,12 +231,18 @@ export function followIdle(): () => void {
     for (const name of ['visibilitychange', 'resume']) document.addEventListener(name, tick, { signal });
     const stops = [
         router.on('navigate', ({ detail: { page } }) => follow((page.props as { panel?: Panel }).panel)),
+        router.on('start', ({ detail: { visit } }) => {
+            isLoggingOut ||= isLogout(visit);
+        }),
+        // The logout leads out of the panel's pages.
+        router.on('location', tellLogout),
         router.on('finish', ({ detail: { visit } }) => {
-            const isLogout = visit.method === 'post' && visit.url.pathname.endsWith('/logout');
-            if (isLogout && visit.completed) tell({ type: 'ended' });
+            if (isLogout(visit)) isLoggingOut = false;
         }),
     ];
     const stop = () => {
+        // The login page takes the place of the panel's before the visit finishes.
+        tellLogout();
         clearInterval(timer);
         controller.abort();
         for (const each of stops) each();

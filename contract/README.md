@@ -153,7 +153,8 @@ A panel with an `idleTimeout` logs a member out after that many seconds without 
 
 - Every panel of the application counts the activity, and each checks its own limit, before it answers any request.
 - The count starts with the login. A login that only a "Remember me" cookie made has none, so a panel with a limit refuses it. Its login page has no "Remember me".
-- Past the limit, a request that keeps its page gets a `401` with the `reason` `idle`. Any other ends the login in this browser and goes on as a guest's: a visit leads to the login page, which has the `idleTimeout` that ended it and keeps no way back to the page.
+- Past the limit, a request that doesn't count gets a `401` with the `reason` `idle` and leaves the session as it is. Any other ends the login in this browser. A write gets the same `401`. A visit leads to the login page, which has the `idleTimeout` that ended the login and keeps no way back to the page.
+- The renderer sends `POST {path}/idle` at once, or a minute after the last one, so a login may end up to a minute after its limit.
 - An impersonation ends with the login of the user who started it.
 
 ## Encode a table query
