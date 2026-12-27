@@ -53,7 +53,7 @@ export const CLIENT_TOKENS: Record<string, `--${string}`> = {
     '--accent': '--color-background-secondary',
     '--foreground': '--color-text-primary',
     '--muted-foreground': '--color-text-secondary',
-    '--border': '--color-border-primary',
+    '--border': '--color-border-tertiary',
     '--ring': '--color-ring-primary',
     '--radius': '--border-radius-lg',
     '--font-sans': '--font-sans',

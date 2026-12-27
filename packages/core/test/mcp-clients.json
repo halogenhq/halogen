@@ -5,7 +5,7 @@
         "--color-background-secondary": "light-dark(#F5F4ED, #262624)",
         "--color-text-primary": "light-dark(#141413, #FAF9F5)",
         "--color-text-secondary": "light-dark(#3D3D3A, #C2C0B6)",
-        "--color-border-primary": "light-dark(#1F1E1D66, #DEDCD166)",
+        "--color-border-tertiary": "light-dark(#1F1E1D26, #DEDCD126)",
         "--color-ring-primary": "light-dark(#141413B2, #FAF9F5B2)"
     }
 }
