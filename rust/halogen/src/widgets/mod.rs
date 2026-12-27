@@ -40,7 +40,10 @@ pub use widget::CustomWidget;
 pub use widget::{
     Context, Data, Widget, WidgetConfiguration, WidgetContent, WidgetName, WidgetOptions, WidgetPage, Widgets,
 };
-pub(crate) use widget::{Location, placement_problems, prop_name, props, resource_props};
+pub(crate) use widget::{
+    Location, hidden_by_default_problem, hidden_by_default_problems, placement_problems, prop_name, props,
+    resource_props,
+};
 pub(crate) use widget::{LoneWidget, lone};
 
 pub use crate::schema::props::CalendarView;

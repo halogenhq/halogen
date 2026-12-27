@@ -78,6 +78,15 @@ impl BootChecks {
             resource.schema().header_widgets(),
             resource.schema().footer_widgets(),
         ));
+        self.problems.extend(crate::widgets::hidden_by_default_problems(
+            name,
+            resource
+                .schema()
+                .header_widgets()
+                .iter()
+                .chain(resource.schema().footer_widgets()),
+            "a dashboard",
+        ));
         self.unlabeled(name, &unlabeled(&schema), "Title");
         self.problems.extend(crate::action::key_binding::resource_problems(
             name,

@@ -51,6 +51,7 @@ pub mod csp;
 pub mod custom;
 mod custom_elements;
 mod dashboard;
+mod dashboard_layouts;
 mod database_notifications;
 #[cfg(feature = "dev-mcp")]
 pub(crate) mod dev_mcp;
@@ -119,12 +120,13 @@ pub use action::{
 pub use cluster::Cluster;
 pub use custom_elements::CustomElements;
 pub use dashboard::Dashboard;
+pub use dashboard_layouts::PlacedWidget;
 pub use database_notifications::{Database, DatabaseNotificationPage, NotifiableKey};
 pub use discussions::{DiscussionChannel, DiscussionReason};
 pub use halogen_macros::{
     AccessTokenStore, Action, ActivityLogStore, Blocks, Cluster, CollaborationDraftStore, ConversationStore,
-    DatabaseNotificationStore, DiscussionStore, HasColor, HasDescription, HasIcon, HasLabel, HasOptions, Input,
-    OauthStore, Row, SavedViewStore, ScreenStore, ability, page, relation_manager, resource,
+    DashboardLayoutStore, DatabaseNotificationStore, DiscussionStore, HasColor, HasDescription, HasIcon, HasLabel,
+    HasOptions, Input, OauthStore, Row, SavedViewStore, ScreenStore, ability, page, relation_manager, resource,
 };
 pub use halogen_schema as schema;
 pub use halogen_schema::{
