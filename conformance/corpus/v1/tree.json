@@ -115,10 +115,8 @@
                 }
             ],
             "props": {
-                "page": {
-                    "recordParents": {
-                        "2": "1"
-                    }
+                "recordParents": {
+                    "2": "1"
                 }
             }
         },
@@ -225,10 +223,8 @@
                 }
             ],
             "props": {
-                "page": {
-                    "recordParents": {
-                        "2": null
-                    }
+                "recordParents": {
+                    "2": null
                 }
             }
         },
@@ -354,10 +350,8 @@
                 }
             ],
             "props": {
-                "page": {
-                    "recordParents": {
-                        "2": "1"
-                    }
+                "recordParents": {
+                    "2": "1"
                 }
             },
             "click": {

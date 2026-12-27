@@ -33,6 +33,7 @@ const types = await compile(schema, 'case.schema', {
     Paginator,
     RecordActionState,
     RecordGroup,
+    RecordParents,
     RenderHook,
     RenderHookComponent,
     Resource,

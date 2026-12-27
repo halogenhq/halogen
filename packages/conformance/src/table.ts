@@ -903,6 +903,98 @@ export function runTable({ mount }: TableOptions): void {
             });
         });
 
+        describe('as a tree', () => {
+            const tree = {
+                tree: { maxDepth: 2 },
+                reorderable: true,
+                withoutPagination: true,
+                toolbarActions: [remove],
+            };
+            // The second under the first, and the third under a record that the list doesn't hold.
+            const parents = { '2': '1', '3': null };
+            const nest = (props: Parameters<typeof show>[1] = {}) => show(tree, { recordParents: parents, ...props });
+            const place = (element: HTMLElement) =>
+                ['aria-level', 'aria-posinset', 'aria-setsize', 'aria-expanded'].map((name) =>
+                    element.getAttribute(name),
+                );
+
+            it('nests its rows, and says which has a parent that the list lacks', async () => {
+                await nest({ rows: [records[1], records[0], records[2]] });
+                await get('treegrid', 'Posts');
+                expect(place(await row('Rust in production'))).toEqual(['1', '1', '2', 'true']);
+                expect(place(await row('Async traits'))).toEqual(['2', '1', '1', null]);
+                expect(place(await row('Zero-cost futures'))).toEqual(['1', '2', '2', null]);
+                within(await row('Zero-cost futures')).getByText('Parent not shown');
+                expect(screen.getAllByText('Parent not shown')).toHaveLength(1);
+                expect(screen.getAllByRole('row').slice(1).map(said)).toEqual([
+                    expect.stringContaining('Rust in production'),
+                    expect.stringContaining('Async traits'),
+                    expect.stringContaining('Zero-cost futures'),
+                ]);
+                await scene.audit();
+            });
+
+            it('opens and closes a branch from its button, and from its row with the arrows', async () => {
+                await nest();
+                await push('Hide what is under Rust in production');
+                expect(screen.queryByRole('row', { name: /Async traits/ })).toBeNull();
+                const news = await row('Rust in production');
+                expect(news.getAttribute('aria-expanded')).toBe('false');
+                focus(news);
+                await press(news, 'ArrowRight');
+                await row('Async traits');
+                await press(news, 'ArrowLeft');
+                expect(screen.queryByRole('row', { name: /Async traits/ })).toBeNull();
+                expect(visits).toEqual([]);
+            });
+
+            it('lists its records flat while a search or a sort shows them in another order', async () => {
+                await nest({ ...queried({ search: 'rust' }), recordParents: null });
+                await table();
+                expect(place(await row('Async traits'))).toEqual([null, null, null, null]);
+                expect(screen.queryByRole('button', { name: /what is under/ })).toBeNull();
+                expect((await get('button', 'Reorder records')).getAttribute('aria-disabled')).toBe('true');
+            });
+
+            const move = async (record: string, ...keys: string[]) => {
+                const handle = await get('button', `Reorder ${record}`);
+                focus(handle);
+                for (const key of [' ', ...keys, ' ']) await press(document.activeElement!, key);
+            };
+
+            it('sends the one row that moves, its parent and the row after it, and shows it at once', async () => {
+                await nest({ page: { recordVersions: { '2': 7 } } });
+                await push('Reorder records');
+                await move('Async traits', 'ArrowLeft');
+                await waitFor(() => expect(visits).toHaveLength(1));
+                const [{ method, path, data, options }] = visits;
+                expect([method, path]).toEqual(['post', '/admin/posts/reorderings']);
+                expect(data).toEqual({ key: '2', parent: null, before: null, version: 7 });
+                const page = { records: { data: records }, recordParents: parents };
+                expect(options.optimistic?.(page as never)).toMatchObject({ recordParents: { '3': null } });
+            });
+
+            it('keeps a row that the user may not update under its parent', async () => {
+                await nest({ page: { can: { '1': ['view', 'update'], '2': ['view'], '3': ['view'] } } });
+                await push('Reorder records');
+                await move('Async traits', 'ArrowLeft');
+                await find({ text: "You can't move Async traits to another parent." });
+                expect(visits).toEqual([]);
+            });
+
+            it('moves no row whose parent the list lacks, and says why', async () => {
+                await nest();
+                await push('Reorder records');
+                const handle = await get('button', 'Reorder Zero-cost futures');
+                expect(handle.getAttribute('aria-disabled')).toBe('true');
+                await click(handle);
+                await find({
+                    text: "The parent of Zero-cost futures isn't in this list. Change it in the record's form.",
+                });
+                await scene.audit();
+            });
+        });
+
         describe('on a board', () => {
             const board = [
                 { value: 'published', label: 'Published', total: 1 },
