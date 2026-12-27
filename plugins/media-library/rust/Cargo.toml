@@ -1,7 +1,7 @@
 [package]
 name = "halogen-media-library"
 version.workspace = true
-description = "Spatie's media library in a Halogen panel: a media field, thumbnails and a Media page."
+description = "Spatie's media library in a Halogen panel: a media field, the files in lists and on record pages, and a Media page."
 readme = "README.md"
 edition.workspace = true
 rust-version.workspace = true

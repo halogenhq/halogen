@@ -99,6 +99,122 @@
                     "name": "Gallery"
                 }
             ]
+        },
+        {
+            "name": "a lazy related value's images by their own names once the server loaded them, one without a picture as an icon, and those past the limit counted",
+            "resource": {
+                "v": 1,
+                "slug": "posts",
+                "modelLabel": "post",
+                "pluralModelLabel": "posts",
+                "navigationLabel": "Posts",
+                "recordRouteKeyName": "id",
+                "recordTitleAttribute": "title",
+                "form": {
+                    "columns": {},
+                    "components": []
+                },
+                "table": {
+                    "columns": [
+                        {
+                            "component": "TextColumn",
+                            "name": "title",
+                            "label": "Title",
+                            "sortable": false,
+                            "searchable": false,
+                            "toggleable": false,
+                            "card": "title"
+                        },
+                        {
+                            "component": "ImageColumn",
+                            "name": "photos",
+                            "label": "Photos",
+                            "sortable": false,
+                            "searchable": false,
+                            "toggleable": false,
+                            "card": "image",
+                            "lazy": true,
+                            "square": true,
+                            "limit": 2
+                        }
+                    ],
+                    "filters": [],
+                    "recordActions": [],
+                    "toolbarActions": [],
+                    "headerActions": [],
+                    "createAnother": true,
+                    "paginationPageOptions": [
+                        10,
+                        25,
+                        50,
+                        100
+                    ],
+                    "defaultPaginationPageOption": 10,
+                    "maxSelectableRecords": 1000,
+                    "filtersLayout": "dropdown",
+                    "filtersFormColumns": {
+                        "default": 1,
+                        "md": 2,
+                        "2xl": 3,
+                        "4xl": 4
+                    },
+                    "filtersFormWidth": "sm"
+                }
+            },
+            "records": [
+                {
+                    "id": 1,
+                    "title": "Rust in production"
+                },
+                {
+                    "id": 2,
+                    "title": "Draft: async traits"
+                }
+            ],
+            "expect": [
+                {
+                    "role": "img",
+                    "name": "The main hall"
+                },
+                {
+                    "text": "floor-plan.pdf"
+                },
+                {
+                    "text": {
+                        "message": "table.list.more.one",
+                        "replace": {
+                            "count": "1"
+                        }
+                    }
+                },
+                {
+                    "text": {
+                        "message": "values.empty"
+                    }
+                }
+            ],
+            "props": {
+                "lazyStates": {
+                    "1": {
+                        "photos": [
+                            {
+                                "name": "The main hall",
+                                "url": "/storage/hall.jpg"
+                            },
+                            {
+                                "name": "floor-plan.pdf"
+                            },
+                            {
+                                "name": "The stage",
+                                "url": "/storage/stage.jpg"
+                            }
+                        ]
+                    },
+                    "2": {
+                        "photos": []
+                    }
+                }
+            }
         }
     ]
 }

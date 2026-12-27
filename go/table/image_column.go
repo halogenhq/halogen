@@ -1,8 +1,10 @@
 package table
 
 import (
+	"context"
 	"errors"
 	"fmt"
+	"reflect"
 
 	"halogenhq.dev/halogen/i18n"
 	"halogenhq.dev/halogen/internal/bind"
@@ -28,6 +30,7 @@ type ImageColumn struct {
 	builtin schema.ImageColumn
 	storage *files.Storage
 	list    bool
+	named   bool
 	ring    int64
 }
 
@@ -36,6 +39,34 @@ type ImageColumn struct {
 func NewImageColumn[V any](field *V) *ImageColumn {
 	c := &ImageColumn{}
 	c.column = newColumn(c, field)
+
+	return c
+}
+
+// NewRelatedImageColumn returns a column of the images that value, a plugin's
+// form.RelatedValue, loads for the records of a page, under name, with one
+// Load for the page, such as the media of a collection. Each image's own name
+// is its text alternative, and a file without a picture shows as an icon:
+//
+//	table.NewRelatedImageColumn("photos", photos()).Square().Limit(3)
+//
+// The column is lazy, as [NewRelatedTextColumn]'s is, and loads the images
+// itself, so give it the field's VisibleFor.
+func NewRelatedImageColumn[M any, I schema.Pictured](name string, value RelatedLoader[M, []I]) *ImageColumn {
+	c := &ImageColumn{named: true}
+	c.column = newColumn(c, nil)
+	c.kind, c.name, c.model, c.computed = kindComputed, name, reflect.TypeFor[M](), reflect.TypeFor[[]schema.NamedImage]()
+	c.state = func(context.Context, any) any { return nil }
+	load := loadRelated(value)
+	c.load = func(ctx context.Context, records []any) ([]any, error) {
+		values, err := load(ctx, records)
+		for at, value := range values {
+			items, _ := value.([]I)
+			values[at] = files.NamedImages(items)
+		}
+
+		return values, err
+	}
 
 	return c
 }
@@ -199,7 +230,7 @@ func (c *ImageColumn) bind(probe *bind.Probe) (bound, error) {
 	name := shown.field.Column
 	var problems []error
 	switch described, decorative := c.builtin.Alt != nil, c.builtin.Decorative != nil; {
-	case !described && !decorative:
+	case !described && !decorative && !c.named:
 		problems = append(problems, fmt.Errorf("the %s column's images have no text alternative: call Alt, or Decorative for images that the row already describes", name))
 	case described && decorative:
 		problems = append(problems, fmt.Errorf("the %s column's images have a text alternative and are decorative: keep one", name))
@@ -210,11 +241,18 @@ func (c *ImageColumn) bind(probe *bind.Probe) (bound, error) {
 	if c.ring > maxRing {
 		problems = append(problems, fmt.Errorf("the %s column's ring is %d pixels wide: a stacked image's ring is at most %d", name, c.ring, maxRing))
 	}
-	if c.builtin.Openable != nil && c.storage == nil {
+	switch {
+	case c.named && (c.builtin.Openable != nil || c.storage != nil):
+		problems = append(problems, fmt.Errorf("the %s column's images come with their own URLs, which it reads from no disk: leave out Disk, Visibility and Openable", name))
+	case c.builtin.Openable != nil && c.storage == nil:
 		problems = append(problems, fmt.Errorf("the %s column opens its images' files, which it reads from no disk: call Disk", name))
 	}
 	image := c.builtin
 	image.ColumnBase = base
+	if c.named {
+		image.Lazy = new(true)
+		shown.computed.Lazy = true
+	}
 
 	return bound{base: &image.ColumnBase, label: c.shownLabel(), source: shown, image: true, storage: c.storage, opensImages: c.builtin.Openable != nil, builtin: schema.BuiltinColumn{ImageColumn: &image}}, errors.Join(problems...)
 }

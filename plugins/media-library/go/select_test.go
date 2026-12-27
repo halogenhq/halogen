@@ -18,7 +18,7 @@ func withTalks(_ testing.TB, options *laravel.Options) {
 	options.Packages = []laravel.Package{library(), panel(medialibrary.New[user]()).Resources(talks())}
 }
 
-func TestTheSelectsTableShowsTheThumbnails(t *testing.T) {
+func TestTheSelectsTableShowsTheImages(t *testing.T) {
 	client := newApp(t, medialibrary.New[user](), laraveltest.OptionFunc(withTalks))
 	b := browser(client, &ada)
 	harbour := createWithPhotos(t, client, b, "boat.png")
@@ -27,9 +27,9 @@ func TestTheSelectsTableShowsTheThumbnails(t *testing.T) {
 	if len(table.Options) != 1 || table.Options[0].Label != harbour.Title {
 		t.Fatalf("the table offers %v", table.Options)
 	}
-	shown := string(table.Records.Paginator.Data[0]["thumbnails"])
+	shown := string(table.Records.Paginator.Data[0]["photos"])
 	if !strings.Contains(shown, `"name":"boat.png"`) || !strings.Contains(shown, `"url":"`) {
-		t.Errorf("the row's thumbnails are %s", shown)
+		t.Errorf("the row's photos are %s", shown)
 	}
 }
 

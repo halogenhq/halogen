@@ -23,6 +23,7 @@ import (
 
 	"halogenhq.dev/halogen/form"
 	"halogenhq.dev/halogen/i18n"
+	"halogenhq.dev/halogen/schema"
 )
 
 const mediaUploadComponent = "MediaUpload"
@@ -99,7 +100,9 @@ type MediaUploadProps struct {
 // ExistingNewest and ExistingTooMany, whose forms a | separates.
 type MediaUploadLabels struct {
 	Drop        i18n.Label `json:"drop"`
+	Browse      i18n.Label `json:"browse"`
 	MaxSize     i18n.Label `json:"maxSize"`
+	MaxFiles    i18n.Label `json:"maxFiles"`
 	Rename      i18n.Label `json:"rename"`
 	Uploading   i18n.Label `json:"uploading"`
 	Remove      i18n.Label `json:"remove"`
@@ -141,14 +144,16 @@ type MediaUploadLabels struct {
 // mediaUploadLabels returns the plugin's words, for a collection of one
 // file when single.
 func mediaUploadLabels(single bool) MediaUploadLabels {
-	drop, existing := "Drop files here, or choose them.", "Choose existing files"
+	drop, maxSize, existing := "Drop files here, or", "up to :size each", "Choose existing files"
 	if single {
-		drop, existing = "Drop a file here, or choose one.", "Choose an existing file"
+		drop, maxSize, existing = "Drop a file here, or", "up to :size", "Choose an existing file"
 	}
 
 	return MediaUploadLabels{
 		Drop:        i18n.LabelOf(drop),
-		MaxSize:     i18n.LabelOf("Up to :size each."),
+		Browse:      i18n.LabelOf("browse"),
+		MaxSize:     i18n.LabelOf(maxSize),
+		MaxFiles:    i18n.LabelOf("up to :count files"),
 		Rename:      i18n.LabelOf("Name of :name"),
 		Uploading:   i18n.LabelOf("Uploading :name"),
 		Remove:      i18n.LabelOf("Remove :name"),
@@ -227,6 +232,11 @@ func (i MediaItem) IsNew() bool {
 	return i.Upload != "" || i.Existing != ""
 }
 
+// NamedImage is what an image column or entry shows of the item.
+func (i MediaItem) NamedImage() schema.NamedImage {
+	return schema.NamedImage{Name: i.Name, URL: i.URL}
+}
+
 // UnmarshalJSONFrom reads an item that is either a kept media, with what the
 // field loads for showing it, or a new file, with its name and crop alone.
 func (i *MediaItem) UnmarshalJSONFrom(dec *jsontext.Decoder) error {
@@ -259,6 +269,9 @@ type Crop struct {
 	Width  uint32 `json:"width"`
 	Height uint32 `json:"height"`
 }
+
+// The existing files that one save copies.
+const mostCopied = 500
 
 // Spatie's key for the manipulations of every conversion of a media, and its
 // crop by pixels of the original, whose arguments are width, height, x and y.
@@ -339,9 +352,20 @@ func (c *MediaCollection[M]) Load(ctx context.Context, records []*M) ([][]MediaI
 // write: a blank or long name, an empty crop, a UUID that names none of
 // record's media in the collection, as any does on a create, or names one
 // twice, an upload that isn't there, and an existing file that the user may
-// not choose, chose twice or that the collection doesn't take.
+// not choose, chose twice or that the collection doesn't take. More than 500
+// existing files are refused as a whole, before it reads any.
 func (c *MediaCollection[M]) Check(ctx context.Context, record *M, items []MediaItem, check *form.Check) error {
 	var invalid validation.Errors
+	existing := 0
+	for _, item := range items {
+		if item.Existing != "" {
+			existing++
+		}
+	}
+	if existing > mostCopied {
+		invalid.Add(check.Field, lang.Get(ctx, "Choose at most :count existing files.", "count", mostCopied))
+		return inputError(invalid)
+	}
 	owned, err := c.owned(ctx, record, items)
 	if err != nil {
 		return err

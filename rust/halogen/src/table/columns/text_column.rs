@@ -360,7 +360,7 @@ impl<M, V> TextColumn<M, V, Loaded> {
     {
         let mut column = Self::of(Column::computed(name), None);
         column.spec.builtin.lazy = true;
-        column.spec.loader = Some(related_loader(value));
+        column.spec.loader = Some(related_loader(value, |value| value));
         column
     }
 }

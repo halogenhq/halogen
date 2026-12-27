@@ -420,6 +420,8 @@ The application may check its own panel in the same way, using [:rust[`on_boot`]
 
 ## Adding JavaScript to the plugin
 
+Many plugins need none. If yours stores a value for each record, first try a field of the panel, such as a [tags input](../forms/tags-input.md#store-related-values) or a [checkbox list](../forms/checkbox-list.md#store-related-values), with a [related value](../customization/custom-components.md#storing-a-value-in-another-table) that loads and saves it. The field looks and works like every other one, in every renderer. If no field fits, write a [custom element](../customization/custom-elements.md).
+
 A plugin carries its built files :rust[inside the crate]:go[inside the module]:php[with its code], so the application has nothing to copy to `public`. :rust[Embed the directory]:go[Embed the directory]:php[Name the directory that they are in], and name the file that registers your components:
 
 ::include[../../rust/examples/shop/docs/extending/src/asset_modules.rs#extending/asset-modules/2]{meta='title="src/admin/plugins/stock_alerts.rs"'}
@@ -435,6 +437,33 @@ In a package, name the directory with `__DIR__.'/../dist'`. Anyone may read the 
 :::
 
 In a plugin, :rust[`schema`]:go[`Schema`]:php[`schema`] is required. Give it the same number as the plugin. The panel loads the file on the pages that use one of its components. If the module lists none, the panel loads it on every page.
+
+### Bundling a library
+
+An element in plain JavaScript needs no build. If yours imports a library, such as [Lit](../customization/custom-elements.md#using-a-library) or one that draws maps, build it into your module. Install the library and Vite in the directory of your sources:
+
+```shell
+npm install --save-dev lit vite
+```
+
+Then name the file that registers your elements, and leave out the two packages that the panel shares:
+
+```ts {title="ui/vite.config.ts"}
+import { defineConfig } from 'vite';
+
+export default defineConfig({
+    build: {
+        manifest: 'manifest.json',
+        license: { fileName: 'licenses.md' },
+        lib: { entry: 'src/stock-alerts.js', formats: ['es'], fileName: () => 'stock-alerts.js' },
+        rolldownOptions: {
+            external: ['@halogenhq/core', '@halogenhq/core/registry'],
+        },
+    },
+});
+```
+
+`npx vite build` writes the module to `dist`, with a file of its own for each element that you import when a page needs it. Ship the whole directory. `licenses.md` holds the licenses of the packages in it, which most of them ask you to include. The [element contract](../shared/element-contract.md#building-with-vite) explains the other settings.
 
 ### Styling the plugin
 

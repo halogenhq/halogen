@@ -120,6 +120,9 @@ final class Infolists
                     ImageEntry::make($post->cover)->alt("The post's cover")->size(160),
                     ImageEntry::make($post->gallery)->decorative()->circular()->stacked()->limit(2),
                 ]),
+                Infolist::make([
+                    ImageEntry::loaded('photos', fn (): array => [])->size(40)->square()->wrap(),
+                ]),
             ],
             'openable-images' => [
                 Infolist::make([

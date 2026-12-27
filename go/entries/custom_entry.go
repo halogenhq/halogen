@@ -54,7 +54,7 @@ func NewComputedCustomEntry[M, V any](name, component string, state func(ctx con
 // collection's thumbnails. The record that the View page reads holds the
 // value, for a user who sees the field:
 //
-//	entries.NewRelatedCustomEntry(&m.Photos, "MediaThumbnails")
+//	entries.NewRelatedCustomEntry(&m.Photos, "PhotoStrip")
 func NewRelatedCustomEntry[V any](field *V, component string) *CustomEntry {
 	e := &CustomEntry{component: component}
 	e.ofRelated(e, e.bindEntry, field)

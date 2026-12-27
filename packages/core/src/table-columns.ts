@@ -19,10 +19,13 @@ export function isCustomColumn(column: Column): column is CustomColumn {
     return !isBuiltinColumn(column) && column.custom === 'column';
 }
 
-// A column whose values may arrive after the rows: a text column or a host's.
-export type LazyColumn = Extract<BuiltinColumn, { component: 'TextColumn' }> | CustomColumn;
+const LAZY = ['TextColumn', 'ImageColumn', 'SparklineColumn'] as const satisfies readonly BuiltinColumn['component'][];
+
+// A column whose values may arrive after the rows: one of `LAZY` or a host's.
+export type LazyColumn = Extract<BuiltinColumn, { component: (typeof LAZY)[number] }> | CustomColumn;
 
 // The list's page asks for a lazy column's values once its table shows.
 export function isLazyColumn(column: Column): column is LazyColumn & { lazy: true } {
-    return (column.component === 'TextColumn' || isCustomColumn(column)) && (column as LazyColumn).lazy === true;
+    const mayWait = (LAZY as readonly string[]).includes(column.component) || isCustomColumn(column);
+    return mayWait && (column as LazyColumn).lazy === true;
 }

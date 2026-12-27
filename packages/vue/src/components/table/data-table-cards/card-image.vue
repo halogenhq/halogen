@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { imagesOf, openLabel } from '@halogenhq/core/files';
+import { imageAlt, imagesOf, openLabel } from '@halogenhq/core/files';
 import type { ImageColumn } from '@halogenhq/core/table';
 import { computed, ref } from 'vue';
 import { OPENS_IMAGE } from '@/components/columns/image-column';
@@ -13,11 +13,12 @@ const { column, value } = defineProps<{ column: ImageColumn; value: unknown }>()
 const t = useTranslator();
 const failed = ref<string | null>(null);
 const images = computed(() => imagesOf(value));
-const file = computed(() => images.value[0]?.file);
-const url = computed(() => images.value[0]?.url ?? column.defaultUrl ?? null);
-const files = computed(() => images.value.flatMap((image) => image.file ?? []));
+const image = computed(() => images.value.find((shown) => shown.url));
+const file = computed(() => image.value?.file);
+const url = computed(() => image.value?.url ?? column.defaultUrl ?? null);
+const files = computed(() => images.value.flatMap((shown) => shown.file ?? []));
 const { opener, viewer: Viewer } = useFileViewer(files);
-const alt = computed(() => (column.decorative ? '' : (column.alt ?? '')));
+const alt = computed(() => imageAlt(column, image.value?.name));
 const box = computed(() => {
     const height = column.size ?? 40;
     return { width: `${column.imageWidth ?? height}px`, height: `${height}px` };

@@ -25,7 +25,7 @@ A custom component has two halves:
 
 Halogen shows the label, the help text and the errors, validates the value and saves it with the form.
 
-This page starts with a field. [Columns and entries](#drawing-a-column-or-an-entry), [filters](#drawing-a-filter) and [layouts](#drawing-a-layout) work in the same way. To use the panel's own buttons and menus in your component, see [Panel Controls](panel-controls.md). To write plain JavaScript without a build step, see [Custom Elements](custom-elements.md).
+This page starts with a field. [Columns and entries](#drawing-a-column-or-an-entry), [filters](#drawing-a-filter) and [layouts](#drawing-a-layout) work in the same way. To use the panel's own buttons and menus in your component, see [Panel Controls](panel-controls.md). To write a component that works with every renderer, see [Custom Elements](custom-elements.md).
 
 ## Creating a field
 
@@ -628,8 +628,8 @@ These belong to a value that you [store in another table](#storing-a-value-in-an
 |---|---|---|---|---|
 | Field | `CustomField::related` | `form.NewRelatedCustomField` | `CustomField::related` | Edit the value in your component. |
 | Panel's own field | `CheckboxList::related`, `TagsInput::related` | `form.NewRelatedCheckboxList`, `form.NewRelatedTagsInput` | `CheckboxList::related`, `TagsInput::related` | Edit the value without JavaScript. |
-| Column | `TextColumn::related`, `CustomColumn::related` | `table.NewRelatedTextColumn`, `table.NewRelatedCustomColumn` | `TextColumn::loaded`, `CustomColumn::loaded` | Show the value in a table. |
-| Entry | `TextEntry::related`, `CustomEntry::related` | `entries.NewRelatedTextEntry`, `entries.NewRelatedCustomEntry` | `TextEntry::loaded`, `CustomEntry::loaded` | Show the value on the View page. |
+| Column | `TextColumn::related`, `ImageColumn::related`, `CustomColumn::related` | `table.NewRelatedTextColumn`, `table.NewRelatedImageColumn`, `table.NewRelatedCustomColumn` | `TextColumn::loaded`, `ImageColumn::loaded`, `CustomColumn::loaded` | Show the value in a table. |
+| Entry | `TextEntry::related`, `ImageEntry::related`, `CustomEntry::related` | `entries.NewRelatedTextEntry`, `entries.NewRelatedImageEntry`, `entries.NewRelatedCustomEntry` | `TextEntry::loaded`, `ImageEntry::loaded`, `CustomEntry::loaded` | Show the value on the View page. |
 | Load and save | `load`, `save` | `Load`, `Save` | `cast`, `load`, `save` | Read and write your table. |
 | Validation | `check` | `RelatedChecker` | `check` | Refuse a value. |
 | Version | `version` | `RelatedVersioner` | `version` | Decide when two values are the same. |

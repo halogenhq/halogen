@@ -60,9 +60,9 @@ func NewComputedCustomColumn[M, V any](name, component string, state func(ctx co
 // NewRelatedCustomColumn returns a column of what value, a plugin's
 // form.RelatedValue, loads for the records of a page, under name, whose
 // cells the component registered as component draws, such as a media
-// collection's thumbnails, which the plugin keeps in rows of its own:
+// collection as a strip, which the plugin keeps in rows of its own:
 //
-//	table.NewRelatedCustomColumn[models.Meetup, []string]("photos", "MediaThumbnails", photos)
+//	table.NewRelatedCustomColumn[models.Meetup, []string]("photos", "PhotoStrip", photos)
 //
 // The column is lazy, as [NewRelatedTextColumn]'s is: the cell shows a
 // placeholder until the table shows and asks for its page's values, which

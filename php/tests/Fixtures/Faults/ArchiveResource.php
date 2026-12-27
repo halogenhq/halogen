@@ -41,6 +41,7 @@ final class ArchiveResource extends Resource
             IconColumn::exists($post->comments)->sortable(),
             ImageColumn::make($post->fee),
             ImageColumn::make($post->id)->alt('Cover')->decorative()->limit(0),
+            ImageColumn::loaded('photos', fn (): array => [])->disk('public'),
             TextColumn::make($post->published_at)->sortable(),
         ])->filters([
             DateFilter::make($post->title),

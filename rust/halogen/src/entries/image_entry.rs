@@ -1,15 +1,17 @@
 use std::marker::PhantomData;
 
-use serde_json::Value;
+use serde::de::DeserializeOwned;
+use serde_json::{Map, Value};
 
 use super::{EntryBase, EntrySpec, entry, entry_component};
 use crate::file_details::openable_images;
-use crate::form::{FileStorage, FileVisibility, List};
+use crate::form::{FileStorage, FileVisibility, List, RelatedValue};
 use crate::i18n::Label;
 use crate::model_column::{FilePath, Marker, ModelColumn};
-use crate::resource::BoxFuture;
-use crate::schema;
-use crate::table::{Described, Undescribed};
+use crate::resource::{BoxFuture, ErasedRecord};
+use crate::schema::{self, props::NamedImage};
+use crate::table::columns::image_column::named_images;
+use crate::table::{Described, Loaded, StoredImages, Undescribed};
 
 /// Shows the image at the record's URL in a column, or the images of a list of URLs, as an
 /// [`ImageColumn`](crate::table::ImageColumn) does. `V` is the column's value type: an image's URL,
@@ -36,6 +38,7 @@ struct ImageEntrySpec {
     alt: Option<Label>,
     storage: Option<FileStorage>,
     checks_file_existence: bool,
+    named: Option<fn(Value) -> laravel::Result<Value>>,
 }
 
 impl<M, V, A> std::fmt::Debug for ImageEntry<M, V, A> {
@@ -58,6 +61,7 @@ impl<M, V> ImageEntry<M, V> {
                 alt: None,
                 storage: None,
                 checks_file_existence: false,
+                named: None,
             },
             model: PhantomData,
         }
@@ -84,32 +88,45 @@ impl<M, V> ImageEntry<M, V> {
     }
 }
 
-impl<M, V, A> ImageEntry<M, V, A> {
-    /// Crops the images to circles.
-    pub fn circular(mut self) -> Self {
-        self.spec.builtin.circular = true;
-        self
+impl<M> ImageEntry<M, Vec<String>, Loaded> {
+    /// Shows the images of the related value `R` that the form's field `name` keeps in rows of its own, as a plugin's
+    /// field does, such as the media of a collection: `ImageEntry::related::<MediaCollection<Meetup>>("photos")`. The
+    /// View page loads them through the field, for a user who sees the field. Each image's name is its text
+    /// alternative, and a file without a picture shows as an icon.
+    pub fn related<R>(name: &'static str) -> Self
+    where
+        R: RelatedValue<M>,
+        R::Value: IntoIterator<Item: Into<NamedImage>>,
+    {
+        Self {
+            spec: ImageEntrySpec {
+                entry: EntryBase::new(name),
+                builtin: schema::ImageEntry::default(),
+                alt: None,
+                storage: None,
+                checks_file_existence: false,
+                named: Some(name_images::<R::Value>),
+            },
+            model: PhantomData,
+        }
     }
 
-    /// Crops the images to squares.
-    pub fn square(mut self) -> Self {
-        self.spec.builtin.square = true;
+    /// Marks the images as decorative, whose names then go unread.
+    pub fn decorative(mut self) -> Self {
+        self.spec.builtin.decorative = true;
         self
     }
+}
 
-    /// Sets the height of each image, in CSS pixels. It defaults to 128.
-    pub fn size(mut self, pixels: u16) -> Self {
-        self.spec.builtin.size = Some(pixels);
-        self
-    }
+fn name_images<V>(value: Value) -> laravel::Result<Value>
+where
+    V: IntoIterator<Item: Into<NamedImage>> + DeserializeOwned,
+{
+    let images: Option<V> = serde_json::from_value(value)?;
+    Ok(serde_json::to_value(images.map(named_images))?)
+}
 
-    /// Sets the width of each image, in CSS pixels. Without one, an image keeps its aspect ratio at
-    /// its height.
-    pub fn image_width(mut self, pixels: u16) -> Self {
-        self.spec.builtin.image_width = Some(pixels);
-        self
-    }
-
+impl<M, V, A: StoredImages> ImageEntry<M, V, A> {
     /// Reads the images from the disk named `disk`: the column holds their paths, which the View page
     /// shows by their URLs. The files of the disk named `public` have public URLs, and any other
     /// disk's have signed URLs that last 30 minutes, unless [`visibility`](Self::visibility) says
@@ -142,6 +159,33 @@ impl<M, V, A> ImageEntry<M, V, A> {
     /// panel refuses to boot when the entry names neither a disk nor a [`visibility`](Self::visibility).
     pub fn check_file_existence(mut self) -> Self {
         self.spec.checks_file_existence = true;
+        self
+    }
+}
+
+impl<M, V, A> ImageEntry<M, V, A> {
+    /// Crops the images to circles.
+    pub fn circular(mut self) -> Self {
+        self.spec.builtin.circular = true;
+        self
+    }
+
+    /// Crops the images to squares.
+    pub fn square(mut self) -> Self {
+        self.spec.builtin.square = true;
+        self
+    }
+
+    /// Sets the height of each image, in CSS pixels. It defaults to 128.
+    pub fn size(mut self, pixels: u16) -> Self {
+        self.spec.builtin.size = Some(pixels);
+        self
+    }
+
+    /// Sets the width of each image, in CSS pixels. Without one, an image keeps its aspect ratio at
+    /// its height.
+    pub fn image_width(mut self, pixels: u16) -> Self {
+        self.spec.builtin.image_width = Some(pixels);
         self
     }
 
@@ -235,6 +279,14 @@ impl EntrySpec for ImageEntrySpec {
             .collect()
     }
 
+    fn state(&self, record: &ErasedRecord<'_>, attributes: &Map<String, Value>) -> laravel::Result<Value> {
+        let value = self.entry.value(record, attributes);
+        match self.named {
+            Some(named) => named(value),
+            None => Ok(value),
+        }
+    }
+
     fn opens_files(&self) -> bool {
         self.builtin.openable
     }
@@ -286,6 +338,7 @@ impl EntrySpec for ImageEntrySpec {
 
 entry!([V, A] ImageEntry<M, V, A>);
 entry_component!([V] ImageEntry<M, V, Described>);
+entry_component!([] ImageEntry<M, Vec<String>, Loaded>);
 
 #[cfg(test)]
 mod tests {
@@ -295,6 +348,7 @@ mod tests {
     use crate::entries::tests::record;
     use crate::model_column::fixtures::Post;
     use crate::ready::ready;
+    use crate::table::columns::image_column::tests::Photos;
 
     #[test]
     fn an_image_is_described_or_decorative() {
@@ -352,6 +406,23 @@ mod tests {
         ready(cover.resolve(&mut state, true)).unwrap();
         assert_eq!(state, json!("https://example.com/cover.png"));
         assert_eq!(cover.state(&record(&Post), &Map::new()).unwrap(), Value::Null);
+    }
+
+    #[test]
+    fn a_related_value_shows_its_images_by_their_names() {
+        let photos = ImageEntry::<Post, _, _>::related::<Photos>("photos")
+            .size(40)
+            .square()
+            .wrap()
+            .spec;
+        let Value::Object(attributes) = json!({ "photos": [{ "file": "hall.png", "media": 3 }] }) else {
+            unreachable!()
+        };
+        let state = photos.state(&record(&Post), &attributes).unwrap();
+        assert_eq!(state, json!([{ "name": "hall.png" }]));
+        assert_eq!(photos.state(&record(&Post), &Map::new()).unwrap(), Value::Null);
+        let photos = serde_json::to_value(photos.to_builtin()).unwrap();
+        assert!(photos.get("alt").is_none() && photos.get("decorative").is_none());
     }
 
     #[test]

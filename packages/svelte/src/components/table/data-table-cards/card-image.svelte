@@ -1,5 +1,5 @@
 <script lang="ts">
-    import { imagesOf, openLabel } from '@halogenhq/core/files';
+    import { imageAlt, imagesOf, openLabel } from '@halogenhq/core/files';
     import type { ImageColumn } from '@halogenhq/core/table';
     import { OPENS_IMAGE } from '@/components/columns/image-column';
     import OpenedFile from '@/components/files/opened-file.svelte';
@@ -13,11 +13,12 @@
     const t = useTranslator();
     let failed = $state<string | null>(null);
     const images = $derived(imagesOf(value));
-    const file = $derived(images[0]?.file);
-    const url = $derived(images[0]?.url ?? column.defaultUrl ?? null);
-    const files = $derived(images.flatMap((image) => image.file ?? []));
+    const image = $derived(images.find((shown) => shown.url));
+    const file = $derived(image?.file);
+    const url = $derived(image?.url ?? column.defaultUrl ?? null);
+    const files = $derived(images.flatMap((shown) => shown.file ?? []));
     const viewer = useFileViewer(() => files);
-    const alt = $derived(column.decorative ? '' : (column.alt ?? ''));
+    const alt = $derived(imageAlt(column, image?.name));
     const box = $derived.by(() => {
         const height = column.size ?? 40;
         return `width: ${column.imageWidth ?? height}px; height: ${height}px`;

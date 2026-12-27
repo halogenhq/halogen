@@ -261,7 +261,7 @@ mod tests {
     #[test]
     fn a_lazy_custom_column_says_so() {
         let json = round_trip(CustomColumn {
-            component: "MediaThumbnails".into(),
+            component: "PhotoStrip".into(),
             column: column("photos"),
             custom: Custom::Column,
             props: json!(null),

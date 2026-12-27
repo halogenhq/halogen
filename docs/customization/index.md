@@ -30,12 +30,14 @@ If your content needs its own address, add a [custom page](../panels/custom-page
 
 ## Drawing a part yourself
 
+A field of Halogen may fit even if no column holds its value. A [related value](custom-components.md#storing-a-value-in-another-table) loads and saves it in your own code, and you write no JavaScript.
+
 When no field, column or filter fits your data, you may write a [custom component](custom-components.md). For a field, you draw the control, and Halogen adds the label, validates the value and saves it.
 
 You may write a component in one of two ways:
 
 - **For your panel's [renderer](../getting-started/installation.md#choosing-a-renderer).** The renderer is the package that draws the panel with React, Vue or Svelte. You write the component in the same framework, and may use [the panel's own controls](panel-controls.md) and Tailwind classes. This is the best choice for your own application.
-- **As a [custom element](custom-elements.md).** This is plain JavaScript without a build step. It works with every renderer, which makes it the best choice for a plugin that you share.
+- **As a [custom element](custom-elements.md).** You write it in plain JavaScript without a build step, or with a small library that you bundle. It works with every renderer, which makes it the best choice for a plugin that you share.
 
 ## Sharing your changes
 

@@ -295,7 +295,7 @@ func meetupInfolist(m *models.Meetup) *entries.Infolist {
 		entries.NewTextEntry(&m.Hashtags).Badge().Placeholder("No hashtags"),
 		entries.NewTextEntry(&m.Keywords).Separator(",").Badge().Color(schema.ColorGray).
 			Placeholder("No keywords"),
-		medialibrary.NewMediaThumbnailsEntry(&m.Photos).Label("Photos").ColumnSpanFull(),
+		entries.NewRelatedImageEntry(&m.Photos).Square().Wrap().ColumnSpanFull(),
 		// An organiser checks each deck, by its speaker's own name for it,
 		// before the event page links to it.
 		entries.NewFileEntry(&m.Slides).Disk("public").FileNames(&m.SlideNames).Placeholder("No slides").ColumnSpanFull(),
@@ -332,7 +332,7 @@ func meetupTable(m *models.Meetup) *table.Table {
 	return table.New(
 		// The night's first photos beside its title, as the event page leads
 		// with them.
-		medialibrary.NewMediaThumbnailsColumn("thumbnails", thumbnails()).Label("Photos").Toggleable(),
+		table.NewRelatedImageColumn("photos", meetupPhotos()).ImageSize(32).Limit(3).Toggleable(),
 		table.NewTextColumn(&m.Title).Sortable().Searchable().CardTitle(),
 		table.NewTextColumn(&m.Kind).
 			Badge().

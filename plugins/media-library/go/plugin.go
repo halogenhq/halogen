@@ -1,7 +1,7 @@
 // Package medialibrary is Spatie's media library in a Halogen panel: a field
 // that uploads, orders, renames, crops and deletes the media of one
-// collection of a record, thumbnails for a record's list and View page, and
-// a Media page over every collection.
+// collection of a record, their images in a record's list and on its View
+// page, and a Media page over every collection.
 //
 // The field keeps its value in Spatie's media table, through Halogen's
 // related value, over a field of the model that no column holds:
@@ -55,7 +55,7 @@ var dist embed.FS
 var bundle, _ = fs.Sub(dist, "dist")
 
 // Plugin is Spatie's media library in the panels whose users are U: the
-// field's and the thumbnails' elements, and the Media page. Its setters hold
+// field's element and the Media page. Its setters hold
 // what an application decides in code for one panel.
 type Plugin[U MediaUser] struct {
 	cluster       *halogen.Cluster
@@ -142,7 +142,7 @@ func (p *Plugin[U]) Install(app *laravel.Registrar) error {
 func (p *Plugin[U]) Register(panel *halogen.Panel[U]) {
 	p.panel = panel
 	module := halogen.NewEmbeddedAssetModule(halogen.CustomElements{}, "media-library-panel", bundle, "media-library.js").
-		Components(mediaUploadComponent, mediaThumbnailsComponent).
+		Components(mediaUploadComponent).
 		Stylesheets("media-library.css").
 		Schema(1)
 	panel.AssetModules(module).Resources(mediaResource[U](p))
@@ -159,7 +159,7 @@ func (p *Plugin[U]) Boot(_ *laravel.Registrar, panel halogen.PanelInfo) error {
 	return nil
 }
 
-// settings is what the field, the thumbnails and the Media page read of the
+// settings is what the field and the Media page read of the
 // panel's plugin, whatever the panel's user type.
 type settings interface {
 	pagePreview() string

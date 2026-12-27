@@ -204,3 +204,63 @@ pub mod openable {
         ])
     }
 }
+
+pub mod related {
+    //#region tables/image-column/related
+    use std::collections::HashMap;
+
+    use halogen::NamedImage;
+    use halogen::form::{Change, Read, RelatedValue, Save};
+    use halogen::table::{ImageColumn, Table, TextColumn};
+    use laravel::http::client;
+
+    use crate::models::Product;
+
+    pub fn table(table: Table<Product>) -> Table<Product> {
+        table.columns((
+            TextColumn::new(Product::name),
+            ImageColumn::related("studio_photos", StudioPhotos)
+                .square()
+                .limit(3),
+        ))
+    }
+
+    /// The photos that the studio keeps of each product.
+    pub struct StudioPhotos;
+
+    impl RelatedValue<Product> for StudioPhotos {
+        type Value = Vec<NamedImage>;
+
+        async fn load(
+            &self,
+            products: &[&Product],
+            _read: &Read,
+        ) -> laravel::Result<Vec<Vec<NamedImage>>> {
+            let slugs: Vec<&str> = products
+                .iter()
+                .map(|product| product.slug.as_str())
+                .collect();
+            let mut photos: HashMap<String, Vec<NamedImage>> =
+                client::post("https://api.studio.example/photos")
+                    .json(slugs)
+                    .ensure_successful()
+                    .await?
+                    .json()?;
+            Ok(products
+                .iter()
+                .map(|product| photos.remove(&product.slug).unwrap_or_default())
+                .collect())
+        }
+
+        // The studio changes the photos itself.
+        async fn save(
+            &self,
+            _product: &Product,
+            _photos: Vec<NamedImage>,
+            _save: &Save<'_>,
+        ) -> laravel::Result<Option<Change>> {
+            Ok(None)
+        }
+    }
+    //#endregion tables/image-column/related
+}

@@ -6,8 +6,9 @@ namespace Halogen\MediaLibrary;
 
 use Halogen\CurrentPanel;
 use Halogen\Eloquent\Column;
-use Halogen\Entries\CustomEntry;
+use Halogen\Entries\ImageEntry;
 use Halogen\Files\FileVisibility;
+use Halogen\Files\NamedImage;
 use Halogen\Form\CustomField;
 use Halogen\Form\RuleKind;
 use Halogen\RelatedValues\Change;
@@ -17,7 +18,7 @@ use Halogen\RelatedValues\Option;
 use Halogen\RelatedValues\RelatedValue;
 use Halogen\RelatedValues\Save;
 use Halogen\RelatedValues\SearchesOptions;
-use Halogen\Table\CustomColumn;
+use Halogen\Table\ImageColumn;
 use Illuminate\Contracts\JsonSchema\JsonSchema;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
@@ -53,6 +54,9 @@ final class MediaCollection extends RelatedValue implements SearchesOptions
     private const int MOST_FOUND = 51;
 
     private const int MOST_CHECKED = 500;
+
+    /** The existing files that one save copies. */
+    private const int MOST_COPIED = 500;
 
     private ?string $preview = null;
 
@@ -154,16 +158,16 @@ final class MediaCollection extends RelatedValue implements SearchesOptions
             : __('The :attribute field holds at most :count files.', ['count' => $limit]));
     }
 
-    /** The media as thumbnails. Give it the field's `visibleFor()`. */
-    public function column(string $name, ?int $limit = null): CustomColumn
+    /** The previews of the media. Give it the field's `visibleFor()`. */
+    public function column(string $name): ImageColumn
     {
-        return CustomColumn::loaded($name, MediaLibrary::THUMBNAILS, fn (Collection $records): iterable => $this->thumbnails($records, $limit));
+        return ImageColumn::loaded($name, $this->images(...));
     }
 
-    /** The media as thumbnails. Give it the field's `visibleFor()`. */
-    public function entry(string $name): CustomEntry
+    /** The previews of the media. Give it the field's `visibleFor()`. */
+    public function entry(string $name): ImageEntry
     {
-        return CustomEntry::loaded($name, MediaLibrary::THUMBNAILS, fn (Collection $records): iterable => $this->thumbnails($records));
+        return ImageEntry::loaded($name, $this->images(...));
     }
 
     public function cast(): string
@@ -189,8 +193,11 @@ final class MediaCollection extends RelatedValue implements SearchesOptions
 
     public function check(?Model $record, mixed $value, Check $check): void
     {
-        $held = $record === null ? new Records : $this->of($record);
         $items = array_map(MediaItem::from(...), array_values($value));
+        if (count(array_filter(array_column($items, 'existing'))) > self::MOST_COPIED) {
+            throw ValidationException::withMessages([$check->field => __('Choose at most :count existing files.', ['count' => self::MOST_COPIED])]);
+        }
+        $held = $record === null ? new Records : $this->of($record);
         $sources = $this->sources($items);
         $kept = [];
         $chosen = [];
@@ -481,14 +488,13 @@ final class MediaCollection extends RelatedValue implements SearchesOptions
 
     /**
      * @param  Collection<int, covariant Model>  $records
-     * @return iterable<array-key, list<array{url: string|null, name: string}>>
+     * @return iterable<array-key, list<NamedImage>>
      */
-    private function thumbnails(Collection $records, ?int $limit = null): iterable
+    private function images(Collection $records): iterable
     {
         $links = new Links($this->visibility);
 
-        return $this->held($records)->map(fn (Collection $media): array => array_values($media->take($limit ?? $media->count())
-            ->map(fn (Media $one): array => ['url' => $links->preview($one, $this->preview), 'name' => $one->name])->all()));
+        return $this->held($records)->map(fn (Collection $media): array => array_values($media->map(fn (Media $one): NamedImage => new NamedImage($one->name, $links->preview($one, $this->preview)))->all()));
     }
 
     private static function owner(Model $record): Model&HasMedia
@@ -531,8 +537,10 @@ final class MediaCollection extends RelatedValue implements SearchesOptions
             'editable' => $this->hasImageEditor && $isOfImages,
             'existing' => $this->mayChoose(),
             'labels' => [
-                'drop' => $limit === 1 ? __('Drop a file here, or choose one.') : __('Drop files here, or choose them.'),
-                'maxSize' => __('Up to :size each.'),
+                'drop' => $limit === 1 ? __('Drop a file here, or') : __('Drop files here, or'),
+                'browse' => __('browse'),
+                'maxSize' => $limit === 1 ? __('up to :size') : __('up to :size each'),
+                'maxFiles' => __('up to :count files'),
                 'rename' => __('Name of :name'),
                 'uploading' => __('Uploading :name'),
                 'remove' => __('Remove :name'),

@@ -7,13 +7,12 @@ use spatie_medialibrary::{Collection, MediaLibrary};
 
 use crate::field::{MediaUploadLabels, MediaUploadProps};
 
-/// One collection of a record's media, as Spatie's [`Collection`] defines it, which a [`MediaUpload`] field writes and
-/// [`Thumbnails`] reads. Its MIME types and its `single_file` or `only_keep_latest` limit come from the definition, so
+/// One collection of a record's media, as Spatie's [`Collection`] defines it, which a [`MediaUpload`] field writes and an
+/// image column and entry show. Its MIME types and its `single_file` or `only_keep_latest` limit come from the definition, so
 /// those rules live in one place: hand Spatie's library the same definition for what runs outside the field, such as
 /// `media-library:regenerate`.
 ///
 /// [`MediaUpload`]: crate::MediaUpload
-/// [`Thumbnails`]: crate::Thumbnails
 pub struct MediaCollection<M> {
     pub(crate) collection: Collection,
     pub(crate) preview: Option<String>,

@@ -5,6 +5,7 @@ use super::{EntryBase, is_false};
 /// An entry that shows the image at its value's URL, or the images of a list of URLs, as an
 /// [`ImageColumn`](super::ImageColumn) does. Each image has `alt` as its text alternative, or is
 /// `decorative` and has none.
+/// The value may be a list of [`NamedImage`](crate::props::NamedImage)s, whose own names describe them.
 #[serde_with::skip_serializing_none]
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]

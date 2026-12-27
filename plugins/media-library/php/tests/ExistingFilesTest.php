@@ -125,6 +125,16 @@ final class ExistingFilesTest extends TestCase
         $this->assertSame(0, $this->pier->media()->count());
     }
 
+    public function test_a_save_takes_at_most_500_existing_files_in_one_field(): void
+    {
+        $boat = $this->photo($this->harbour, 'Boat');
+        $save = fn (int $count): mixed => $this->meetups()->update($this->pier, ['title' => 'Pier day', 'papers' => array_fill(0, $count, $this->copyOf($boat))]);
+
+        $save(501)->assertInvalid(['papers' => 'Choose at most 500 existing files.'])->assertValid('papers.0');
+        $save(500)->assertInvalid(['papers.0' => self::GONE])->assertValid('papers');
+        $this->assertSame(0, $this->pier->media()->count());
+    }
+
     public function test_a_save_may_choose_the_file_that_it_takes_out(): void
     {
         $boat = $this->photo($this->pier, 'Boat');

@@ -5,7 +5,7 @@ use crate::form::tuples;
 use crate::i18n::Label;
 use crate::schema::{self, Alignment, ColumnLayout, ContainerSize};
 use crate::table::{
-    ColorColumn, ColumnSpec, Described, IconColumn, ImageColumn, IntoColumns, ProgressColumn, SparklineColumn,
+    ColorColumn, ColumnSpec, Described, IconColumn, ImageColumn, IntoColumns, Loaded, ProgressColumn, SparklineColumn,
     TableColumn, TextColumn,
 };
 
@@ -257,6 +257,12 @@ column_parts!(TextColumn<V, S>, IconColumn<V, S>, ProgressColumn<V, S>, Sparklin
 column_parts!(HostColumn<V, S>);
 
 impl<M: 'static, V: 'static> LayoutComponent<M> for ImageColumn<M, V, Described> {
+    fn into_part(self) -> Part<M> {
+        PartSpec::Column(Box::new(self).into_spec()).into()
+    }
+}
+
+impl<M: 'static> LayoutComponent<M> for ImageColumn<M, Vec<String>, Loaded> {
     fn into_part(self) -> Part<M> {
         PartSpec::Column(Box::new(self).into_spec()).into()
     }

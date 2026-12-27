@@ -126,20 +126,25 @@ The window follows the Media page, which lists every file. A hook in `Panel.Auth
 
 In a panel with tenants, the window shows the files of every tenant, as the Media page does. `AcrossTenants()` accepts both.
 
-## Show thumbnails
+## Show the images
+
+Use Halogen's image column and entry. Each file's name is its text, and a file that a browser doesn't draw shows as an icon.
 
 On the record page, pass the pointer that the field takes:
 
 ```go
-entries.New(entries.NewTextEntry(&m.Title), medialibrary.NewMediaThumbnailsEntry(&m.Photos))
+entries.New(
+	entries.NewTextEntry(&m.Title),
+	entries.NewRelatedImageEntry(&m.Photos).Square().Wrap(),
+)
 ```
 
-In a list, pass the collection. This one shows up to three thumbnails for each record:
+In a list, pass the collection. This one shows up to three images for each record:
 
 ```go
 table.New(
 	table.NewTextColumn(&m.Title),
-	medialibrary.NewMediaThumbnailsColumn("photos", medialibrary.NewThumbnails(photos).Limit(3)),
+	table.NewRelatedImageColumn("photos", photos).Square().Limit(3),
 )
 ```
 
@@ -180,7 +185,7 @@ Spatie's own settings, such as `MEDIA_DISK`, `MEDIA_MAX_FILE_SIZE` and `MEDIA_QU
 
 ## Tenants
 
-A record's files follow the record, so the field and the thumbnails are safe in a panel with tenants.
+A record's files follow the record, so the field, the column and the entry are safe in a panel with tenants.
 
 The Media page isn't split by tenant. A panel with tenants doesn't start until you accept this with `AcrossTenants()`. Use it only where everyone who can open the page may see the files of every tenant:
 
@@ -242,4 +247,4 @@ Ask in [Discussions](https://github.com/halogenhq/halogen/discussions) or report
 
 ## License
 
-[MIT](../LICENSE)
+[MIT](../LICENSE). The upload field is built with [Lit](https://lit.dev) and draws [Lucide](https://lucide.dev)'s icons, whose licenses are in [`dist/licenses.md`](dist/licenses.md).

@@ -27,7 +27,7 @@ import (
 // deletes the rest, and leaves no file when it rolls back. Its check refuses
 // another record's media, its edit page's version leaves out the links, and
 // its words read in English in a panel of another locale. A column reads a
-// page's thumbnails with one query, and a private collection's files go out
+// page's images with one query, and a private collection's files go out
 // at links that expire.
 
 func crop(width, height, x, y float64) []spatie.Manipulation {
@@ -231,7 +231,7 @@ func TestAPrivateCollectionsEditPageSavesAfterItsLinksChange(t *testing.T) {
 }
 
 func TestAPanelShowsTheFieldsWordsInItsLocaleOrElseInEnglish(t *testing.T) {
-	for locale, want := range map[string]string{"vi": "Thả tệp vào đây, hoặc chọn tệp.", "fr": "Drop files here, or choose them."} {
+	for locale, want := range map[string]string{"vi": "Thả các tệp vào đây, hoặc", "fr": "Drop files here, or"} {
 		inLocale := laraveltest.OptionFunc(func(_ testing.TB, options *laravel.Options) {
 			options.Packages[len(options.Packages)-1] = panel(medialibrary.New[user]()).Translations(locale, []byte("{}")).Locale(locale)
 		})
@@ -257,7 +257,7 @@ func TestAPanelInVietnameseNamesTheFieldByItsLabelInItsLimitsMessage(t *testing.
 		AssertUnprocessable().AssertInvalidMessage("photos", "Trường gallery chỉ chứa tối đa 3 tệp.")
 }
 
-func TestTheThumbnailsColumnReadsAPageWithOneQuery(t *testing.T) {
+func TestTheImageColumnReadsAPageWithOneQuery(t *testing.T) {
 	var queries atomic.Int64
 	counted := laraveltest.OptionFunc(func(_ testing.TB, options *laravel.Options) {
 		options.QueryListener = func(_ context.Context, query db.ExecutedQuery) {
@@ -274,8 +274,8 @@ func TestTheThumbnailsColumnReadsAPageWithOneQuery(t *testing.T) {
 	list := editor.Get("/admin/meetups").AssertOK()
 	queries.Store(0)
 	list.ReloadOnly("lazyStates").
-		AssertProp("lazyStates."+strconv.FormatInt(stage.ID, 10)+".thumbnails.0.name", "stage.png").
-		AssertProp("lazyStates."+strconv.FormatInt(hall.ID, 10)+".thumbnails.0.name", "hall.png")
+		AssertProp("lazyStates."+strconv.FormatInt(stage.ID, 10)+".photos.0.name", "stage.png").
+		AssertProp("lazyStates."+strconv.FormatInt(hall.ID, 10)+".photos.0.name", "hall.png")
 	if got := queries.Load(); got != 1 {
 		t.Errorf("the column read the media with %d queries", got)
 	}
@@ -290,20 +290,15 @@ func TestTheViewPageShowsThePhotos(t *testing.T) {
 	halogentest.ReadInfolist(t, page).AssertInfolistEntryExists("photos")
 }
 
-func TestTheFieldsAndTheColumnsPropsAreWhatTheirSchemasDescribe(t *testing.T) {
+func TestTheFieldsPropsAreWhatTheirSchemaDescribes(t *testing.T) {
 	client := newApp(t, medialibrary.New[user]())
 	editor := browser(client, &ada)
 	m := createWithPhotos(t, client, editor, "stage.png")
-	described := func(name string) []byte {
-		schema, err := os.ReadFile("resources/js/halogen/" + name + ".schema.json")
-		if err != nil {
-			t.Fatal(err)
-		}
-		return schema
+	described, err := os.ReadFile("resources/js/halogen/media-upload.schema.json")
+	if err != nil {
+		t.Fatal(err)
 	}
 
 	page := editor.Get(record(m) + "/edit").AssertOK()
-	halogentest.AssertCustomProps(t, "MediaUpload", described("media-upload"), page.Prop[any]("resource"))
-	list := halogentest.LoadTable(t, editor.Get("/admin/meetups").AssertOK())
-	halogentest.AssertCustomProps(t, "MediaThumbnails", described("media-thumbnails"), list.Prop[any]("resource"))
+	halogentest.AssertCustomProps(t, "MediaUpload", described, page.Prop[any]("resource"))
 }

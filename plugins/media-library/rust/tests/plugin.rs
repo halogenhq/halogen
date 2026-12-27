@@ -74,7 +74,7 @@ async fn the_panel_lists_the_plugin_s_abilities_by_name(_app: Application) -> la
         ("RenameMedia::authorize", true),
         ("RegenerateConversions::authorize", true),
     ];
-    // The meetups' own policy alone: the field and the thumbnails check nothing of their own.
+    // The meetups' own policy alone: the field and the image column check nothing of their own.
     let meetups = [
         ("MeetupPolicy::view_any", false),
         ("MeetupPolicy::create", false),
