@@ -1,6 +1,7 @@
 package halogen
 
 import (
+	"cmp"
 	"context"
 	"encoding/json/jsontext"
 	"encoding/json/v2"
@@ -9,6 +10,7 @@ import (
 	"maps"
 	"net/http"
 	"net/url"
+	"path"
 	"slices"
 	"strconv"
 	"strings"
@@ -433,12 +435,14 @@ func (pg *resourcePages) action(r *web.Request) *web.Response {
 }
 
 type pendingDownload struct {
-	Owner    string         `json:"owner"`
-	Resource string         `json:"resource"`
-	Key      string         `json:"key"`
-	Action   string         `json:"action"`
-	Input    jsontext.Value `json:"input"`
-	Version  string         `json:"version,omitzero"`
+	Owner string `json:"owner"`
+	// The address that the link is under, which names what the action runs on.
+	Path     string                    `json:"path"`
+	Action   string                    `json:"action"`
+	Input    map[string]jsontext.Value `json:"input"`
+	Version  string                    `json:"version,omitzero"`
+	Keys     []string                  `json:"keys,omitzero"`
+	Versions map[string]any            `json:"versions,omitzero"`
 }
 
 const downloadLifetime = 5 * time.Minute
@@ -460,22 +464,26 @@ func claimOnce(ctx context.Context, key string, lifetime time.Duration) error {
 	return cache.Forget(ctx, key)
 }
 
-func (pg *resourcePages) pendDownload(r *web.Request, run actionRun, key string) *web.Response {
-	input, err := json.Marshal(run.values)
-	if err != nil {
-		return web.Fail(err)
+// The link is beside the address of the run that it is for: /{record}/action-downloads/{token} for one on a record,
+// /actions/downloads/{token} or /bulk-actions/downloads/{token} for one on no record or on a selection.
+func pendDownload(r *web.Request, run actionRun) *web.Response {
+	at := path.Dir(r.URL.EscapedPath())
+	if run.action.Kind == bind.ActionRecord {
+		at = path.Dir(at) + "/action-downloads"
+	} else {
+		at += "/downloads"
 	}
 	token := str.Random(40)
-	slug := pg.resource.Labels().Slug
-	pending := pendingDownload{Owner: auth.ID(r), Resource: slug, Key: key, Action: run.action.Schema.Name, Input: input, Version: run.version}
-	sealed, err := crypt.Encrypt(r, pending)
+	sealed, err := crypt.Encrypt(r, pendingDownload{
+		Owner: auth.ID(r), Path: at, Action: r.PathValue("action"), Input: run.values, Version: run.version, Keys: run.on.keys, Versions: run.versions,
+	})
 	if err == nil {
 		err = cache.Put(r, downloadKey(token), sealed, downloadLifetime)
 	}
 	if err != nil {
 		return web.Fail(err)
 	}
-	location, err := urls.TemporarySignedRoute(r, pg.routeName("action-downloads"), downloadLifetime, pg.routeParams(r, "record", key, "downloads", "action-downloads", "token", token)...)
+	location, err := urls.TemporarySignedURL(r, at+"/"+token, downloadLifetime, nil)
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -484,54 +492,160 @@ func (pg *resourcePages) pendDownload(r *web.Request, run actionRun, key string)
 }
 
 // The link works once, for the user who ran the action, and what it runs is authorized and throttled again.
-func (pg *resourcePages) actionDownload(r *web.Request) *web.Response {
+func claimDownload(r *web.Request) (pendingDownload, error) {
 	if !r.HasValidSignature() {
-		return web.Abort(http.StatusForbidden)
+		return pendingDownload{}, web.Errorf(http.StatusForbidden, "Forbidden")
 	}
 	key := downloadKey(r.PathValue("token"))
 	sealed, _, err := cache.Get[string](r, key)
 	if err != nil {
-		return web.Fail(err)
+		return pendingDownload{}, err
 	}
 	pending, err := crypt.Decrypt[pendingDownload](r, sealed)
-	switch {
-	case err != nil || pending.Owner != auth.ID(r) || pending.Resource != pg.resource.Labels().Slug || pending.Key != r.PathValue("record"):
-		return web.Abort(http.StatusNotFound)
+	if err != nil || pending.Owner != auth.ID(r) || pending.Path != path.Dir(r.URL.EscapedPath()) {
+		return pendingDownload{}, web.Errorf(http.StatusNotFound, "Not Found")
 	}
-	if err := claimOnce(r, key, downloadLifetime); err != nil {
+
+	return pending, claimOnce(r, key, downloadLifetime)
+}
+
+// download runs the action that pending waits to run.
+func (pg *resourcePages) download(r *web.Request, action *bind.Action, pending pendingDownload, on func(run actionRun) actionRun) (runAnswer, error) {
+	run, err := pg.prepare(r, on(actionRun{
+		action: action, values: pending.Input, version: pending.Version, versions: pending.Versions, session: upload.SessionOf(r), batch: str.ULID(),
+	}))
+	if err != nil {
+		return runAnswer{}, err
+	}
+
+	return pg.run(r, run)
+}
+
+// answerFile answers with the file of a run, or goes back with the toast that says why it made none.
+func (p *panel) answerFile(r *web.Request, result *bind.Result) *web.Response {
+	switch {
+	case result != nil && result.Download != nil:
+		return result.Download
+	case result == nil || result.Notification == nil && result.Partial == nil:
+		return web.Fail(errors.New("a download action answered without a file: return action.Download, or a toast that says why"))
+	}
+
+	return p.respond(r, result)
+}
+
+func (pg *resourcePages) resourceDownload(r *web.Request) *web.Response {
+	return pg.downloadAlone(r, pg.recordLessAction, func(action *bind.Action, _ string) runPlace {
+		return onResource(pg.resource.Labels().Slug, action.Schema.Name)
+	})
+}
+
+func (pg *resourcePages) actionDownload(r *web.Request) *web.Response {
+	key := r.PathValue("record")
+	pending, err := claimDownload(r)
+	if err != nil {
 		return web.Fail(err)
 	}
 	action, ok := pg.recordAction(pending.Action)
 	if !ok || !action.Downloads {
 		return web.Abort(http.StatusNotFound)
 	}
-	record, err := pg.resource.find(r, pending.Key)
+	record, err := pg.resource.find(r, key)
 	if err != nil {
 		return web.Fail(err)
 	}
 	if err := pg.offers(r, action, record); err != nil {
 		return web.Fail(err)
 	}
-	if err := pg.throttleRun(r, action, pending.Key); err != nil {
+	if err := pg.throttleRun(r, action, key); err != nil {
 		return web.Fail(err)
 	}
-	run := actionRun{action: action, version: pending.Version, session: upload.SessionOf(r)}
-	if run.values, err = validate.Members(pending.Input); err == nil {
-		run, err = pg.prepare(r, run)
+	ran, err := pg.download(r, action, pending, func(run actionRun) actionRun { return run.onRecord(key, record) })
+	if err != nil {
+		return pg.actionFailed(r, err)
 	}
+
+	return pg.panel.answerFile(r, ran.result)
+}
+
+// downloadAlone answers the link of an action that takes no record, which find finds and which runs at its place.
+func (pg *resourcePages) downloadAlone(r *web.Request, find func(name string) (*bind.Action, bool), at func(action *bind.Action, sent string) runPlace) *web.Response {
+	pending, err := claimDownload(r)
 	if err != nil {
 		return web.Fail(err)
 	}
-	ran, err := pg.run(r, run.onRecord(pending.Key, record))
-	result := ran.result
-	switch {
-	case err != nil:
+	action, ok := find(pending.Action)
+	if !ok || !action.Downloads {
+		return web.Abort(http.StatusNotFound)
+	}
+	if err := pg.offers(r, action, nil); err != nil {
+		return web.Fail(err)
+	}
+	place := at(action, pending.Action)
+	if err := pg.throttle(r, action.RateLimit, place.scope); err != nil {
+		return web.Fail(err)
+	}
+	ran, err := pg.download(r, action, pending, func(run actionRun) actionRun { return run.at(place) })
+	if err != nil {
 		return pg.actionFailed(r, err)
-	case result == nil || result.Download == nil:
-		return web.Fail(errors.New("a download action answered without a file: return action.Download"))
 	}
 
-	return result.Download
+	return pg.panel.answerFile(r, ran.result)
+}
+
+func (pg *resourcePages) bulkDownload(r *web.Request) *web.Response {
+	if err := pg.resource.authorizeViewAny(r); err != nil {
+		return web.Fail(err)
+	}
+	pending, err := claimDownload(r)
+	if err != nil {
+		return web.Fail(err)
+	}
+	action, ok := findAction(pg.placed(placeToolbar), pending.Action)
+	if !ok || action.Kind != bind.ActionBulk || !action.Downloads {
+		return web.Abort(http.StatusNotFound)
+	}
+	if err := pg.throttleRun(r, action, ""); err != nil {
+		return web.Fail(err)
+	}
+	ran, err := pg.download(r, action, pending, func(run actionRun) actionRun { return run.onKeys(pending.Keys) })
+	if err != nil {
+		return web.Fail(err)
+	}
+	if !slices.ContainsFunc(ran.outcomes, isLeft) {
+		return pg.panel.answerFile(r, ran.result)
+	}
+	if err := pg.bulkToast(r, action, ran.outcomes); err != nil {
+		return web.Fail(err)
+	}
+
+	return web.Back()
+}
+
+func isLeft(outcome schema.RecordOutcome) bool {
+	return outcome.Outcome != schema.OutcomeSucceeded
+}
+
+// linkToFile sends the browser to the file of the selected records that the user may take, with a toast of those that it
+// leaves out.
+func (pg *resourcePages) linkToFile(r *web.Request, run actionRun, keys []string) *web.Response {
+	outcomes, taken, err := pg.chosen(r, run, keys)
+	if err != nil {
+		return web.Fail(err)
+	}
+	if len(taken) == 0 || len(taken) < len(keys) {
+		if err := pg.bulkToast(r, run.action, outcomes); err != nil {
+			return web.Fail(err)
+		}
+	}
+	if len(taken) == 0 {
+		return web.Back()
+	}
+	kept := make([]string, 0, len(taken))
+	for _, i := range slices.Sorted(maps.Keys(taken)) {
+		kept = append(kept, keys[i])
+	}
+
+	return pendDownload(r, run.onKeys(kept))
 }
 
 // No transaction holds the run: the action opens its own when its writes need one.
@@ -836,8 +950,11 @@ func (pg *resourcePages) bulkAction(r *web.Request) *web.Response {
 	if keys == nil {
 		return web.Back()
 	}
-	if err := pg.throttleRun(r, action, ""); err != nil {
-		return web.Fail(err)
+	// A download counts as its link runs it.
+	if !action.Downloads {
+		if err := pg.throttleRun(r, action, ""); err != nil {
+			return web.Fail(err)
+		}
 	}
 	run, err := sentRun(r, action)
 	if err == nil {
@@ -849,6 +966,9 @@ func (pg *resourcePages) bulkAction(r *web.Request) *web.Response {
 	run.versions, run.batch = selection.Versions, str.ULID()
 	if isQueued(action) {
 		return pg.queue(r, run, queuedBulk, keys)
+	}
+	if action.Downloads {
+		return pg.linkToFile(r, run, keys)
 	}
 	ctx, tell := gather(pg.collectUndo(r, action))
 	defer tell()
@@ -1029,27 +1149,37 @@ func (pg *resourcePages) runOn(r *web.Request, run actionRun, key string) (*stri
 	return title, pg.runOnRecord(r, run, key, record)
 }
 
-func (pg *resourcePages) runOnRecord(r *web.Request, run actionRun, key string, record any) error {
-	action, batch := run.action, run.batch
+// refusal is why a run on a selection leaves the record out, or nil for one that it takes.
+func (pg *resourcePages) refusal(r *web.Request, run actionRun, key string, record any) (refusal, err error) {
+	action := run.action
 	if sent, ok := run.versions[key]; ok && requiresVersion(action) {
 		version, err := pg.resource.recordVersion(r, record)
 		if err != nil {
-			return err
+			return nil, err
 		}
 		if version.String() != versionText(sent) {
-			return &bind.Skip{Reason: pg.panel.trans(r, "bulk_actions.changed_since_selected", nil)}
+			return &bind.Skip{Reason: pg.panel.trans(r, "bulk_actions.changed_since_selected", nil)}, nil
 		}
 	}
 	if (action.Visible != nil && !action.Visible(r, record)) || (action.Disabled != nil && action.Disabled(r, record)) {
-		return &rejected{}
+		return &rejected{}, nil
 	}
 	denial, err := denialOf(pg.authorizeAction(r, action, record))
 	if err != nil {
-		return err
+		return nil, err
 	}
 	if denial != nil {
 		message, _ := denialMessage(denial)
-		return &rejected{message: message}
+		return &rejected{message: message}, nil
+	}
+
+	return nil, nil
+}
+
+func (pg *resourcePages) runOnRecord(r *web.Request, run actionRun, key string, record any) error {
+	action, batch := run.action, run.batch
+	if refusal, err := pg.refusal(r, run, key, record); refusal != nil || err != nil {
+		return cmp.Or(err, refusal)
 	}
 	slug := pg.resource.Labels().Slug
 	before := snapshotOf(pg.resource, record)

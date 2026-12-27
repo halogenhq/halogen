@@ -559,6 +559,7 @@ final readonly class PanelRoutes
             'bulk-action' => $router->post("{$slug}/bulk-actions/{action}", BulkActionController::class)->middleware([$throttle, HandlePrecognitiveRequests::class]),
             'bulk-action.form-state' => $router->post("{$slug}/bulk-actions/{action}/form-state", [ActionController::class, 'bulkFormState'])->middleware($throttle),
             'bulk-action-options' => $router->get("{$slug}/bulk-actions/{action}/fields/{field}/options", [ActionController::class, 'bulkOptions']),
+            'bulk-action-download' => $router->get("{$slug}/bulk-actions/downloads/{token}", [BulkActionController::class, 'download']),
             'filter-options' => $router->get("{$slug}/filters/{filter}/options", [OptionsController::class, 'filter']),
             'filter-field-options' => $router->get("{$slug}/filters/{filter}/fields/{field}/options", [OptionsController::class, 'filterField']),
             // An import writes the resource's records, whichever list it opens from.
@@ -633,7 +634,9 @@ final readonly class PanelRoutes
             'resource-action' => $router->post("{$slug}/actions/{action}", [ActionController::class, 'resource'])->middleware($live),
             'resource-action.form-state' => $router->post("{$slug}/actions/{action}/form-state", [ActionController::class, 'formState'])->middleware($throttle),
             'resource-action-options' => $router->get("{$slug}/actions/{action}/fields/{field}/options", [ActionController::class, 'options']),
+            'resource-action-download' => $router->get("{$slug}/actions/downloads/{token}", [ActionController::class, 'resourceDownload']),
             'bulk-action-options' => $router->get("{$slug}/bulk-actions/{action}/fields/{field}/options", [ActionController::class, 'bulkOptions']),
+            'bulk-action-download' => $router->get("{$slug}/bulk-actions/downloads/{token}", [BulkActionController::class, 'download']),
         ];
         if (DiscussionAccess::has($panel, $resource)) {
             $routes += self::discussion($router, "{$slug}/{record}");
@@ -681,6 +684,7 @@ final readonly class PanelRoutes
             'resource-action' => $router->post("{$slug}/actions/{action}", [ActionController::class, 'resource'])->middleware([...$live, ...(is_a($class, MultiFactorAuthenticationProvider::class, true) ? [ConfirmBeforeFactorChange::class] : [])]),
             'resource-action.form-state' => $router->post("{$slug}/actions/{action}/form-state", [ActionController::class, 'formState'])->middleware($throttle),
             'resource-action-options' => $router->get("{$slug}/actions/{action}/fields/{field}/options", [ActionController::class, 'options']),
+            ...($page instanceof PanelActionsPage ? [] : ['resource-action-download' => $router->get("{$slug}/actions/downloads/{token}", [ActionController::class, 'resourceDownload'])]),
         ] : [];
         if ($page instanceof Page) {
             $routes['index'] = $router->get($slug, [PageController::class, 'show']);

@@ -22,7 +22,7 @@ final class Export extends Action
 
     public function definition(Definition $action): Definition
     {
-        return $action->downloads()->rateLimit(Limit::perMinute(1))
+        return $action->downloads()->rateLimit(Limit::perMinute(1))->extraFooterAction(Proof::class)
             ->schema(VisitInput::class, fn (Columns $input): array => [TextInput::make($input->url)->required()]);
     }
 

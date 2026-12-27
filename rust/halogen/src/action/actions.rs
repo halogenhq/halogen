@@ -546,6 +546,10 @@ impl<U: Send + Sync + 'static> ActionsSpec<U> {
         self.actions().any(|action| action.replica().is_some())
     }
 
+    pub(crate) fn download_names(&self) -> impl Iterator<Item = &str> {
+        self.actions().flat_map(RecordAction::download_names)
+    }
+
     pub(crate) fn offers_impersonation(&self) -> bool {
         self.actions().any(RecordAction::impersonates)
     }

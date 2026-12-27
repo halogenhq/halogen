@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use Halogen\Action\Definition;
 use Halogen\AssetModule;
 use Halogen\Dashboard;
 use Halogen\Declarations;
@@ -207,6 +208,12 @@ it('lists what keeps an export and an import from their files', function () {
         ->and(app(TransferProblems::class)->declared($panel->databaseNotifications()->definition(), $resources))->toBe([
             "The files of exports and imports are on [public], a public disk, where anyone reads them. Name a private one with `fileDisk()`, or with the panel's `filesDisk()`.",
         ]);
+});
+
+it('refuses a download from the user menu', function () {
+    $panel = Panel::make('faulty')->renderer(PlainRenderer::class)->accessFor('open-admin')
+        ->userMenuItems([MenuItem::action(PurgeCache::using(fn (Definition $action): Definition => $action->downloads()))]);
+    expect(implode(panelProblems($panel)))->toContain("[purge-cache] downloads a file, which an action of a menu can't.");
 });
 
 it('lists what queued actions lack around them', function () {

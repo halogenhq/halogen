@@ -263,7 +263,7 @@ impl<U: PanelUser> ResourceActions<U> for DeclaredResource<'_, U> {
                 .await?;
             let uploads = UploadTarget::ResourceAction(self.slug().to_owned(), action.name().to_owned());
             let result = trace.write(action.run(user, input, Some(&uploads))).await?;
-            if !result.is_pending_queue() {
+            if !result.is_pending_queue() && !result.is_pending_download() {
                 ran_on_resource(user, self.slug(), action.name()).await?;
             }
             Ok(result)

@@ -6,6 +6,7 @@ use Halogen\Events\BulkActionRan;
 use Halogen\Tests\DeskTestCase;
 use Halogen\Tests\Fixtures\Models\Post;
 use Halogen\Tests\Fixtures\Models\Status;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Exceptions;
@@ -42,8 +43,8 @@ it('asks for each record, and says what it left', function () {
     $posts = [article(['title' => 'One']), article(['title' => 'Skipped']), article(['title' => 'Failing']), article(['title' => 'Out', 'status' => Status::Published]), article(['title' => 'Secret']), article(['title' => 'Two'])];
     actingAs(user('admin'));
     $props = wire(propsOf(get('/desk/stories'), 'ResourcesIndexProps'));
-    expect(data_get($props, "bulkActions.{$posts[0]->id}"))->toBe(['publish-selected', 'publish-together', 'digest', 'delete'])
-        ->and(data_get($props, "bulkActions.{$posts[3]->id}"))->toBe(['publish-together', 'digest', 'delete'])
+    expect(data_get($props, "bulkActions.{$posts[0]->id}"))->toBe(['publish-selected', 'publish-together', 'digest', 'clippings', 'delete'])
+        ->and(data_get($props, "bulkActions.{$posts[3]->id}"))->toBe(['publish-together', 'digest', 'clippings', 'delete'])
         ->and(data_get($props, "recordVersions.{$posts[0]->id}"))->toBeString();
 
     runOn('publish-selected', ['keys' => keysOf(...$posts), 'input' => []])->assertStatus(302)->assertRedirect('/desk/stories?page=1');
@@ -68,7 +69,7 @@ it('writes every record or none', function () {
     expect(toasted())->toBe([
         'status' => 'danger',
         'title' => 'Held back.',
-        'body' => 'Skipped skipped: Already in print. Failing failed: The feed is down. 2 not attempted: The feed is down.',
+        'body' => '2 not attempted: The feed is down. Skipped skipped: Already in print. Failing failed: The feed is down.',
     ])->and(published())->toBe([]);
 
     runOn('publish-together', ['keys' => keysOf($posts[0], $posts[3])]);
@@ -99,6 +100,51 @@ it('runs once on the records that the user may run it on', function () {
         ->and(Post::query()->where('title', 'like', 'fail%')->exists())->toBeFalse();
     runOn('digest', ['keys' => keysOf(...$posts), 'input' => ['url' => 'quiet']]);
     expect(toasted()['title'])->toBe('Digest: done for 2, skipped 1');
+});
+
+it('makes one file of the records that the user may take, and says which it left', function () {
+    $ran = [];
+    Event::listen(function (BulkActionRan $event) use (&$ran): void {
+        $ran[] = [$event->action, $event->batch];
+    });
+    $posts = [article(['title' => 'One']), article(['title' => 'Two']), article(['title' => 'Secret'])];
+    actingAs(user('admin'));
+    $linkOf = fn (TestResponse $run): string => (string) $run->assertStatus(409)->headers->get('X-Inertia-Location');
+
+    runOn('clippings', ['keys' => keysOf(...$posts), 'input' => ['url' => '']])->assertSessionHasErrors(['url']);
+    $link = $linkOf(runOn('clippings', ['keys' => keysOf(...$posts), 'input' => ['url' => 'a secret']]));
+    expect(toasted())->toBe(['status' => 'warning', 'title' => 'Clippings: done for 2, skipped 1', 'body' => '1 skipped.'])->and($ran)->toBe([]);
+    $kept = Cache::get('halogen-download:'.hash('sha256', (string) preg_replace('~^.*/downloads/(\w+)\?.*$~', '$1', $link)));
+    expect(is_string($kept) && ! str_contains($kept, 'a secret'))->toBeTrue();
+    get(str_replace('signature=', 'signature=0', $link))->assertForbidden();
+    expect(get($link)->assertOk()->assertDownload('clippings.txt')->streamedContent())->toBe('One,Two: a secret')
+        ->and(array_column($ran, 0))->toBe(['clippings', 'clippings'])->and(array_unique(array_column($ran, 1)))->toHaveCount(1);
+    get($link)->assertNotFound();
+
+    $link = $linkOf(runOn('clippings', ['all' => true, 'input' => ['url' => 'x']], '?search=o'));
+    article(['title' => 'Too late']);
+    expect(Session::has('inertia.flash_data'))->toBeFalse()->and(get($link)->streamedContent())->toBe('One,Two: x');
+});
+
+it('makes no file where no record is left, or one was refused since', function () {
+    Exceptions::fake();
+    $posts = [article(['title' => 'One']), article(['title' => 'Two']), article(['title' => 'Secret'])];
+    actingAs(user('admin'));
+    $link = fn (string $url): string => (string) runOn('clippings', ['keys' => keysOf($posts[0], $posts[1]), 'input' => ['url' => $url]])->assertStatus(409)->headers->get('X-Inertia-Location');
+
+    runOn('clippings', ['keys' => keysOf($posts[2]), 'input' => ['url' => 'x']])->assertRedirect('/desk/stories?page=1');
+    expect(toasted())->toBe(['status' => 'danger', 'title' => 'Clippings: done for 0, skipped 1', 'body' => '1 skipped.']);
+
+    get($link('fail'))->assertRedirect('/desk/stories?page=1');
+    expect(toasted()['body'])->toBe('One, Two failed: The printer is down.');
+    get($link('told'))->assertRedirect('/desk/stories?page=1');
+    expect(toasted())->toBe(['status' => 'danger', 'title' => 'Nothing to print.']);
+    get($link('none'))->assertServerError();
+
+    $late = $link('x');
+    $posts[1]->delete();
+    get($late)->assertRedirect('/desk/stories?page=1');
+    expect(toasted())->toBe(['status' => 'danger', 'title' => 'Clippings: done for 0, skipped 2', 'body' => 'One not attempted. 1 skipped.']);
 });
 
 it('answers an action that the toolbar does not hold as missing', function () {

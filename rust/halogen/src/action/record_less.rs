@@ -11,6 +11,7 @@ use serde_json::{Map, Value};
 use super::badges::ReadBadge;
 use super::builtin::assert_not_builtin;
 use super::definition::{self, ActionSpec, Authorization, Denied, UserBadgeFn, Words};
+use super::result::is_downloading;
 use super::run::{
     ModalAccess, RunInput, check_modal, input_json_schema, modal_access, modal_with, throttle, validated,
     validated_with_files,
@@ -96,6 +97,7 @@ pub struct RecordLessAction<U> {
     ability: Option<BoxAbility<U>>,
     destructive: bool,
     without_database_transactions: bool,
+    downloads: bool,
     run: super::queued::RunOptions,
 }
 
@@ -176,6 +178,7 @@ impl<U: Send + Sync + 'static> RecordLessAction<U> {
             ability: parts.ability,
             destructive: false,
             without_database_transactions: false,
+            downloads: false,
             run: super::queued::RunOptions::default(),
         }
     }
@@ -217,12 +220,17 @@ impl<U: Send + Sync + 'static> RecordLessAction<U> {
             ability: None,
             destructive: definition.destructive,
             without_database_transactions: definition.without_database_transactions,
+            downloads: definition.downloads,
             run: definition.run,
         }
     }
 
     pub(crate) fn leaves_transactions(&self) -> bool {
         self.without_database_transactions
+    }
+
+    pub(crate) fn is_download(&self) -> bool {
+        self.downloads
     }
 
     pub(super) fn with_runner(mut self, runner: Box<dyn Runner<U>>) -> Self {
@@ -397,7 +405,8 @@ impl<U: Send + Sync + 'static> RecordLessAction<U> {
     /// Validates `input` against the action's modal, whose files were uploaded for `uploads`, decodes
     /// it into the action's input and runs the action. Call [`authorize`](Self::authorize) first. A
     /// queued action's run outside its job stops once the input is valid, with the
-    /// [pending run](ActionResult::is_pending_queue) that the job runs with.
+    /// [pending run](ActionResult::is_pending_queue) that the job runs with, and a download's outside
+    /// its link with the [pending download](ActionResult::is_pending_download).
     pub(crate) async fn run(
         &self,
         user: &U,
@@ -412,6 +421,10 @@ impl<U: Send + Sync + 'static> RecordLessAction<U> {
                 label: self.label_text(),
                 options: self.run.clone(),
             }));
+        }
+        if self.downloads && !is_downloading() {
+            validated(self.form.as_ref(), user, input.clone()).await?;
+            return Ok(ActionResult::pending_download(input.values));
         }
         let (values, files) = validated_with_files(self.form.as_ref(), user, input, uploads).await?;
         let run = match runner.run(user, values) {
@@ -466,6 +479,10 @@ impl<U: PanelUser> RecordLessAction<U> {
             return Ok(());
         }
         crate::accounts::confirmation::require::<U>(&self.schema, None, check).await?;
+        // The run of a download's link counts, which makes the file.
+        if self.downloads && !is_downloading() {
+            return Ok(());
+        }
         throttle(
             self.rate_limit.as_ref(),
             user,

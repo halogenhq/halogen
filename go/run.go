@@ -226,7 +226,8 @@ func (pg *resourcePages) runAlone(r *web.Request, run actionRun, place runPlace,
 		return dispatchWrite(pg.resource.logged(r), place.ran(panelOf(r), run.action.Schema.Name, auth.ID(r)))
 	}
 	var err error
-	if place.transacts {
+	// A file streams once the transaction would be over.
+	if place.transacts && !run.action.Downloads {
 		err = pg.runTransaction(r, run.action, false, handle)
 	} else {
 		err = handle(r)
@@ -243,8 +244,11 @@ func (pg *resourcePages) answerAlone(r *web.Request, action *bind.Action, place 
 	if answer := pg.asked(r, action); answer != nil {
 		return answer
 	}
-	if err := pg.throttle(r, action.RateLimit, place.scope); err != nil {
-		return web.Fail(err)
+	// A download counts as its link runs it.
+	if !action.Downloads {
+		if err := pg.throttle(r, action.RateLimit, place.scope); err != nil {
+			return web.Fail(err)
+		}
 	}
 	run, err := sentRun(r, action)
 	if err == nil {
@@ -255,6 +259,9 @@ func (pg *resourcePages) answerAlone(r *web.Request, action *bind.Action, place 
 	}
 	if isQueued(action) && place.queued != "" {
 		return pg.queueAlone(r, run, place)
+	}
+	if action.Downloads {
+		return pendDownload(r, run)
 	}
 	ran, err := pg.run(r, run.at(place))
 	if err != nil {
@@ -300,7 +307,7 @@ func (pg *resourcePages) answerOnRecord(r *web.Request, action *bind.Action, key
 		return pg.queue(r, run, queuedRecord, []string{key})
 	}
 	if action.Downloads {
-		return pg.pendDownload(r, run, key)
+		return pendDownload(r, run)
 	}
 	r = pg.collectUndo(r, action)
 	running, span := newTrace(pg.resource, action.Schema.Name).start(r, "write")

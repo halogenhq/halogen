@@ -579,7 +579,9 @@ impl<M: 'static, I: 'static> ActionDefinition<M, I> {
     /// [`ActionResult::download`](super::ActionResult::download), such as a statement that it writes
     /// as it streams. The run's request checks and validates the input as any run does, then sends
     /// the browser to a one-time link for the user, where the action runs and streams its file while
-    /// the page stays as it is. Only a record action downloads.
+    /// the page stays as it is. A record action, a [`ResourceAction`](super::ResourceAction), a
+    /// [`PageAction`](super::PageAction) and a [`BulkCollectionAction`](super::BulkCollectionAction)
+    /// download.
     pub fn downloads(mut self) -> Self {
         self.spec.downloads = true;
         self

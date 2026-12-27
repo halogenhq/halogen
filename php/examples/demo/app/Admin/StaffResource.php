@@ -6,6 +6,7 @@ namespace App\Admin;
 
 use App\Admin\Actions\ChangeRole;
 use App\Admin\Actions\DownloadFeeStatement;
+use App\Admin\Actions\DownloadFeeStatements;
 use App\Admin\Actions\RegenerateApiToken;
 use App\Admin\Actions\ResetMultiFactorAuthentication;
 use App\Admin\Pages\AccessPage;
@@ -20,6 +21,7 @@ use DateTimeZone;
 use Halogen\Action\ActionGroup;
 use Halogen\Action\ClientAction;
 use Halogen\Action\DeleteAction;
+use Halogen\Action\DeleteBulkAction;
 use Halogen\Action\EditAction;
 use Halogen\Action\ImpersonateAction;
 use Halogen\Action\SaveSectionAction;
@@ -227,7 +229,8 @@ final class StaffResource extends Resource
                 ->queryUsing(fn (Builder $query, array $zones) => in_array(self::NEWSROOM, $zones, true)
                     ? $query->whereIn('timezone', $zones)->orWhereNull('timezone')
                     : $query->whereIn('timezone', $zones)),
-        ])->recordActions([ActionGroup::make([ViewAction::make(), EditAction::make(), ChangeRole::class, DownloadFeeStatement::class, ResetMultiFactorAuthentication::class, ImpersonateAction::make(), DeleteAction::make()])]);
+        ])->recordActions([ActionGroup::make([ViewAction::make(), EditAction::make(), ChangeRole::class, DownloadFeeStatement::class, ResetMultiFactorAuthentication::class, ImpersonateAction::make(), DeleteAction::make()])])
+            ->toolbarActions([DownloadFeeStatements::class, DeleteBulkAction::make()]);
     }
 
     /** What a colleague changed, as the editor-in-chief reads it before their review. */

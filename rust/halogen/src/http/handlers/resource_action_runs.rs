@@ -1,6 +1,7 @@
 use laravel::prelude::*;
 use serde_json::{Map, Value};
 
+use super::action_runs::{DOWNLOAD_LIFETIME_MINUTES, PendingDownload};
 use super::bulk_action_runs::queued_response;
 use super::page_action_runs::respond;
 use crate::PanelId;
@@ -32,5 +33,43 @@ pub(crate) async fn store<U: PanelUser, I: PanelId>(
         let queued = resource.actions().queue_run(&user, run).await;
         return queued_response(&panel, &pending.label, None, queued);
     }
+    if !checks
+        && let Ok(result) = &mut ran
+        && let Some(input) = result.take_pending_download()
+    {
+        let pending = PendingDownload {
+            path: format!("{slug}/actions"),
+            action,
+            input,
+            ..PendingDownload::default()
+        };
+        let token = pending.keep(&user).await?;
+        let lifetime = DOWNLOAD_LIFETIME_MINUTES.minutes();
+        let params = crate::tenancy::with_tenant([("resource", slug), ("token", token)]);
+        let link = laravel::url::temporary_signed_route(downloads::show::<U, I>, lifetime, params)?;
+        return Ok(laravel::inertia::location(link)?.into_response());
+    }
     respond(&*panel, ran)
+}
+
+pub(crate) mod downloads {
+    use super::*;
+    use crate::action::start_download;
+    use crate::http::handlers::page_action_runs::respond_file;
+
+    pub(crate) async fn show<U: PanelUser, I: PanelId>(
+        panel: Inject<Panel<U, I>>,
+        Authenticated(user): Authenticated<U>,
+        Params(Segments((slug, token))): Params<Segments<(String, String)>>,
+    ) -> laravel::Result<Response> {
+        let pending = PendingDownload::claim(&user, &format!("{slug}/actions"), &token).await?;
+        let resource = &panel.resource_at(&user, &slug).await?;
+        start_download();
+        let input = RunInput::new(pending.input);
+        let ran = resource
+            .actions()
+            .run_record_less_action(&user, &pending.action, input)
+            .await;
+        respond_file(&*panel, ran)
+    }
 }

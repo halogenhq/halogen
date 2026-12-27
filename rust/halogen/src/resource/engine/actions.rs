@@ -15,7 +15,9 @@ use crate::action::changes;
 use crate::action::queued::{self, TimeBudget};
 use crate::action::run::RunInput;
 use crate::action::undo::keep_version;
-use crate::action::{ActionResult, BulkCheck, BulkOutcome, DeleteAction, RecordAction, RecordOutcome, Replica, Skip};
+use crate::action::{
+    ActionResult, BulkCheck, BulkOutcome, DeleteAction, RecordAction, RecordOutcome, Replica, Skip, is_downloading,
+};
 use crate::activity_log::runs::Written;
 use crate::events::{ActionRan, BulkActionRan, Origin};
 use crate::form::{FieldAccess, StoredFiles, UploadTarget, detach_files};
@@ -484,6 +486,8 @@ trait BulkRuns: Send + Sync {
 
     fn is_all_records(&self) -> bool;
 
+    fn is_download(&self) -> bool;
+
     fn leaves_transactions(&self) -> bool;
 
     fn outcome(&self, keys: &[String]) -> BulkOutcome;
@@ -654,6 +658,10 @@ impl<U: PanelUser> BulkRuns for BulkRun<'_, U> {
         self.is_all_records()
     }
 
+    fn is_download(&self) -> bool {
+        self.is_download()
+    }
+
     fn leaves_transactions(&self) -> bool {
         self.leaves_transactions()
     }
@@ -688,6 +696,13 @@ impl<U: PanelUser> BulkRuns for BulkRun<'_, U> {
                 return Ok(Attempt::Rejected(rejected));
             }
             if together {
+                if self.is_all_records() && self.requires_version() {
+                    let sent = self.sent_version(key);
+                    let current = running.engine.edit_form().version_beside(record, sent).await?;
+                    if let Err(stale) = self.check_version(key, current.as_ref()).await {
+                        return Ok(Attempt::Ran(Err(stale)));
+                    }
+                }
                 return Ok(Attempt::Held);
             }
             if budget.is_spent() {
@@ -733,6 +748,10 @@ impl<U: PanelUser> BulkRuns for BulkRun<'_, U> {
                 records.push(record);
                 ran_on.push(key.clone());
             }
+            // One left the user's reach since the first look, so the file has none.
+            if self.is_download() && records.len() < keys.len() {
+                return Ok((Vec::new(), ActionResult::none()));
+            }
             let result = trace.write(self.run_all(&mut records)).await?;
             for (before, record) in before.iter().zip(&records) {
                 running.ran(self.name(), before, record).await?;
@@ -758,7 +777,8 @@ pub struct Selected<'a> {
 /// once its input passes the action's modal. Each record gets its own transaction, which
 /// `database_transactions` turns off, unless the run is atomic or takes the records together. A run
 /// during the request stops between two records once it has spent its time, and the outcome tells what
-/// it didn't get to.
+/// it didn't get to. A download's run, outside its link, only tells which records the file would take,
+/// with the [pending download](ActionResult::is_pending_download) that the link runs with.
 pub fn run_bulk<'a, U: PanelUser>(
     engine: Box<dyn ResourceEngine + 'a>,
     user: &'a U,
@@ -770,8 +790,13 @@ pub fn run_bulk<'a, U: PanelUser>(
         let Selected { keys, versions, input } = selected;
         action.throttle(user, engine.slug(), input.check.as_ref()).await?;
         let names_viewed = input.names_viewed;
+        let pending = (action.is_download() && !is_downloading()).then(|| input.values.clone());
         let run = action.prepare(user, input).await?.versions(versions);
-        run_on_keys(&*engine, &run, keys, database_transactions, names_viewed).await
+        let mut outcome = run_on_keys(&*engine, &run, keys, database_transactions, names_viewed).await?;
+        if let Some(input) = pending {
+            outcome.result = Some(ActionResult::pending_download(input));
+        }
+        Ok(outcome)
     })
 }
 
@@ -908,8 +933,22 @@ fn run_on_keys<'a>(
         if allowed.is_empty() {
             return Ok(outcome);
         }
+        if run.is_download() {
+            if !is_downloading() {
+                for key in &allowed {
+                    outcome.set(key, None, RecordOutcome::Succeeded);
+                }
+                return Ok(outcome);
+            }
+            // The toast of the click named the records of the file, so it has all of them or none.
+            if allowed.len() < keys.len() {
+                return Ok(outcome);
+            }
+        }
         queued::records_started();
         if run.is_all_records() {
+            // A file streams once the transaction would be over.
+            let database_transactions = database_transactions && !run.is_download();
             run_all(running, run, &allowed, database_transactions, &mut outcome).await;
             queued::records_ended(&outcome).await;
             return Ok(outcome);

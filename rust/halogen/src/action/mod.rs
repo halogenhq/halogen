@@ -145,7 +145,7 @@ pub use self::record::{ActionState, RecordAction};
 pub use self::record_less::{RecordLessAction, ResourceAction};
 pub use self::restore::{RestoreAction, RestoreBulkAction};
 pub use self::result::{ActionResult, ActionStep};
-pub(crate) use self::result::{PendingQueue, start_download};
+pub(crate) use self::result::{PendingQueue, is_downloading, start_download};
 pub use self::run::ActionsAccess;
 pub(crate) use self::url::UrlActionSpec;
 pub use self::url::{ResourceUrlAction, UrlAction};

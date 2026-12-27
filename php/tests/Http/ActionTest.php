@@ -329,6 +329,30 @@ it('downloads a file once, for the user who ran the action', function () {
     get((string) $again->headers->get('X-Inertia-Location'))->assertStatus(429);
 });
 
+it('downloads a file from the footer of another action', function () {
+    $post = article(['title' => 'One']);
+    actingAs(user('admin'));
+    $url = (string) run($post, 'export.proof')->assertStatus(409)->headers->get('X-Inertia-Location');
+
+    expect(get($url)->assertOk()->assertDownload('proof.txt')->streamedContent())->toBe('One');
+});
+
+it('downloads a file of no record, or goes back with the toast that says why there is none', function () {
+    actingAs(user('admin'));
+    $link = fn (): string => (string) run('', 'print-index', [])->assertStatus(409)->headers->get('X-Inertia-Location');
+    $url = $link();
+    from('/desk/stories/create')->get($url)->assertRedirect('/desk/stories/create');
+    expect(toasted()['title'])->toBe('The desk is empty.');
+
+    article(['title' => 'One']);
+    expect(get($url = $link())->assertOk()->assertDownload('index.txt')->streamedContent())->toBe('One');
+    get($url)->assertNotFound();
+    $other = $link();
+    Session::flush();
+    actingAs(user('admin', 'other@example.com'));
+    get($other)->assertNotFound();
+});
+
 it('runs an action of the resource on no record', function () {
     Event::fake([ResourceActionRan::class]);
     article();

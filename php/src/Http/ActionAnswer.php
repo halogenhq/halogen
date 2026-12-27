@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Halogen\Http;
 
 use Halogen\Action\ActionResult;
+use Halogen\Action\BoundAction;
 use Halogen\PanelResources;
 use Halogen\Resource;
 use Illuminate\Database\Eloquent\Model;
@@ -52,6 +53,22 @@ final readonly class ActionAnswer
         }
 
         return $result->isExternal ? Inertia::location($url) : redirect(self::keepQuery($request, $url));
+    }
+
+    /**
+     * The file of a run that downloads, or the toast that says why it made none.
+     *
+     * @param  \Halogen\Resource<Model>  $resource
+     */
+    public function file(Request $request, Resource $resource, BoundAction $action, ?ActionResult $result, ?Model $record = null): Response
+    {
+        if ($result?->download !== null) {
+            return $result->download;
+        }
+
+        return $result?->notification === null
+            ? throw new LogicException("[{$action->name}] answered without a file: return ActionResult::download(), or a toast that says why.")
+            : $this->of($request, $resource, $result, record: $record);
     }
 
     /** @param \Halogen\Resource<Model> $resource */

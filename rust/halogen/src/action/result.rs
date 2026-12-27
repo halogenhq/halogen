@@ -185,9 +185,10 @@ impl ActionResult {
     }
 
     /// Answers with `download`, a file that the browser saves while the page stays, such as a
-    /// statement that `laravel::http::Download::stream` writes as it sends it. Only a record action
-    /// whose definition [`downloads`](super::ActionDefinition::downloads) may answer with one: the panel
-    /// fails the run of any other with a `500`. A download shows no toast.
+    /// statement that `laravel::http::Download::stream` writes as it sends it. Only an action whose
+    /// definition [`downloads`](super::ActionDefinition::downloads) may answer with one: the panel
+    /// fails the run of any other with a `500`. A download shows no toast. A run that finds nothing to
+    /// put in its file answers with a toast instead.
     pub fn download(download: Download) -> Self {
         Self {
             download: Some(download),
@@ -276,7 +277,7 @@ impl ActionResult {
         self
     }
 
-    pub(super) fn pending_download(input: Map<String, Value>) -> Self {
+    pub(crate) fn pending_download(input: Map<String, Value>) -> Self {
         Self {
             pending_download: Some(input),
             ..Self::none()
@@ -312,6 +313,21 @@ impl ActionResult {
 
     pub(crate) fn take_download(&mut self) -> Option<Download> {
         self.download.take()
+    }
+
+    // What a download's link answers: the file, or the page it came from, with the toast that says why there is none.
+    pub(crate) fn respond_file(mut self, panel: &dyn Translate) -> laravel::Result<laravel::http::Response> {
+        use laravel::http::IntoResponse;
+
+        if let Some(download) = self.take_download() {
+            return Ok(download.into_response());
+        }
+        if self.notification.is_none() && self.partial.is_none() {
+            return Err(laravel::Error::msg(
+                "a download action answered without a file: return `ActionResult::download`, or a toast that says why",
+            ));
+        }
+        self.respond(panel, None)
     }
 
     pub(crate) fn into_visit(self, panel: &dyn Translate) -> laravel::Result<(Option<Notification>, Option<String>)> {
@@ -449,7 +465,7 @@ pub(crate) fn start_download() {
     laravel::context::add_hidden(DOWNLOADING, true);
 }
 
-pub(super) fn is_downloading() -> bool {
+pub(crate) fn is_downloading() -> bool {
     laravel::context::Context::current().is_some() && laravel::context::get_hidden::<bool>(DOWNLOADING) == Some(true)
 }
 
