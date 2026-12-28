@@ -32,7 +32,7 @@ use crate::plugin::{PluginSection, Target};
 use crate::resource::{BoxFuture, Resource};
 use crate::schema;
 use crate::table::{PaginationMode, SearchMode};
-use crate::{Panel, PanelId, PanelUser};
+use crate::PanelUser;
 
 mod advisories;
 pub(crate) mod readiness;
