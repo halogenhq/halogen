@@ -241,8 +241,8 @@ These messages are about saving related records in the same form:
 | `an action's input has no table` | Do the same for a field in a modal. |
 | `under the name of its field` … `version` | Rename the field. The page uses this name to notice other people's changes. |
 | `has no` … `submit` … `to save` | Add the function that saves the page, or remove the version. |
-| `a page serves no option form` | Remove the form that adds an option. It works only in a resource. |
-| `form opens no option form` | Remove it from the relation manager too. |
+| `a page serves no option form` | Remove `create_option_form` and `edit_option_form`. A page can't open them. |
+| `modal opens no option form` | Do the same for an action of a page, a dashboard or the user menu. |
 | `takes the path of one of the record's own routes` | Choose another slug. The record uses this one, such as `actions`. |
 | `sub-navigation lists` … `twice` | List each page once. |
 

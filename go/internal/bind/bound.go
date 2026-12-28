@@ -1113,6 +1113,10 @@ func (m SelectModals) Any() bool {
 	return m != SelectModals{}
 }
 
+func (m SelectModals) optionForm() bool {
+	return m.CreateOptionForm || m.EditOptionForm
+}
+
 // NamedSort is a sort that no column holds, which Order gives the list's
 // query, of Callback's model, in a direction.
 type NamedSort struct {

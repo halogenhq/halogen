@@ -5,11 +5,11 @@ declare(strict_types=1);
 namespace Halogen\Http\Controllers;
 
 use Halogen\Files\RecordFiles;
-use Halogen\Form\OfferedRecords;
+use Halogen\Http\ActionAnswer;
 use Halogen\Http\ActionSchema;
+use Halogen\Http\AskedSelect;
 use Halogen\Http\Catalog;
 use Halogen\Http\FormChoices;
-use Halogen\Http\ListQuery;
 use Halogen\Http\OptionSave;
 use Halogen\Http\RecordForm;
 use Halogen\Http\RecordValues;
@@ -18,7 +18,6 @@ use Halogen\Http\RelatedRecords;
 use Halogen\Http\StaleRecord;
 use Halogen\Icons\IconDrawings;
 use Halogen\PanelResources;
-use Halogen\Resource;
 use Halogen\Schema\Absent;
 use Halogen\Schema\Map;
 use Halogen\Schema\Operation;
@@ -41,26 +40,21 @@ use Symfony\Component\HttpKernel\Exception\ConflictHttpException;
  */
 final readonly class OptionFormController
 {
-    /** @var \Halogen\Resource<Model> */
-    private Resource $resource;
-
     public function __construct(
         private PanelResources $resources,
         private FormChoices $choices,
+        private ActionAnswer $answer,
         private RelatedRecords $related,
         private ActionSchema $actionSchema,
         private RecordForm $form,
         private RecordValues $values,
         private RecordWriter $writer,
         private RecordFiles $files,
-        #[RouteParameter('resource')] string $resource,
-    ) {
-        $this->resource = $resources->get($resource);
-    }
+    ) {}
 
-    public function create(Request $request, string $field): JsonResponse
+    public function create(AskedSelect $asked): JsonResponse
     {
-        [$offered, $related] = $this->opened($request, $field, 'createOptionForm');
+        [$offered, $related] = $asked->opened('createOptionForm');
         $form = $offered->createForm() ?? $related->resolveForm();
         $fields = $this->form->fields($related, null, $offered->createForm());
 
@@ -84,9 +78,9 @@ final readonly class OptionFormController
         return $this->choose($save, $this->writer->create($save->related, $attributes, $save->offered->createForm()));
     }
 
-    public function edit(Request $request, string $field, string $key): JsonResponse
+    public function edit(AskedSelect $asked, #[RouteParameter('key')] string $key): JsonResponse
     {
-        [$offered, $related] = $this->opened($request, $field, 'editOptionForm');
+        [$offered, $related] = $asked->opened('editOptionForm');
         $record = $this->choices->editable($offered, $related, $key);
         $fields = $this->form->fields($related, $record);
         $values = $this->values->form($related, $record, $fields);
@@ -117,21 +111,12 @@ final readonly class OptionFormController
         }
     }
 
-    /**
-     * @param  'createOptionForm'|'editOptionForm'  $modal
-     * @return array{OfferedRecords, \Halogen\Resource<Model>}
-     */
-    private function opened(Request $request, string $field, string $modal): array
-    {
-        return $this->choices->opened($this->resource, $field, FormChoices::operation($this->resource, $request), $modal, ListQuery::text($request->query('parent')));
-    }
-
     private function choose(OptionSave $save, Model $record): Response
     {
         $option = $this->related->option($save->offered, $record->refresh());
         Inertia::flash('option', json_decode((string) json_encode($option, JSON_THROW_ON_ERROR), true));
 
-        return redirect()->back(fallback: $this->resources->url($this->resource, 'index'));
+        return $this->answer->back($save->asked->resource);
     }
 
     /** @param array<string, string> $names */

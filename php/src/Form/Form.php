@@ -13,7 +13,6 @@ use Halogen\Schema\Component;
 use Halogen\Schema\Expr;
 use Halogen\Schema\Form as Schema;
 use Halogen\Schema\Map;
-use Halogen\Schema\Operation;
 use Halogen\Schema\OptionModals;
 use Halogen\Schema\Status;
 use Halogen\Schema\Width;
@@ -176,11 +175,32 @@ final class Form
      *
      * @internal
      *
+     * @param  (Closure(Field, OfferedRecords): OptionModals)|null  $grant  What the user may open beside each choice of related records.
      * @return list<Component>
      */
-    public function draw(ShownForm $form): array
+    public function draw(ShownForm $form, ?Closure $grant = null): array
     {
+        if ($grant !== null && ! $form->isLocked) {
+            self::grant($form->fields(), $grant);
+        }
+
         return $form->draw($this->components);
+    }
+
+    /**
+     * @param  list<Field>  $fields
+     * @param  Closure(Field, OfferedRecords): OptionModals  $grant
+     */
+    private static function grant(array $fields, Closure $grant): void
+    {
+        foreach ($fields as $field) {
+            if ($field instanceof OpensRecords) {
+                $field->grant($grant);
+            }
+            foreach ($field instanceof ListField && $field->isWritable() ? $field->itemForms() : [] as $item) {
+                self::grant($item->fields, $grant);
+            }
+        }
     }
 
     /**
@@ -190,15 +210,8 @@ final class Form
      */
     public function toSchema(ShownForm $form, ?Closure $grant = null): Schema
     {
-        if ($grant !== null && ! $form->isLocked) {
-            foreach ($form->fields() as $field) {
-                if ($field instanceof OpensRecords) {
-                    $field->grant($grant);
-                }
-            }
-        }
         $isTranslatable = array_any($form->fields(), fn (Field $field): bool => $field->isTranslatable());
-        $components = $this->draw($form);
+        $components = $this->draw($form, $grant);
         $notice = $form->lockReason === null ? [] : $form->draw([Callout::make($form->lockReason)->status(Status::Warning)]);
 
         return new Schema(
@@ -238,7 +251,7 @@ final class Form
     {
         $set = [];
         foreach ($fields as $field) {
-            if (in_array($field->name(), $button->names(), true) && ($field->writesOn(Operation::Create) || $field->writesOn(Operation::Edit))) {
+            if (in_array($field->name(), $button->names(), true) && $field->isWritable()) {
                 $set[$field->name()] = $field;
             }
         }

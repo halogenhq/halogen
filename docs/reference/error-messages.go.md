@@ -262,8 +262,9 @@ These messages are about saving related records in the same form:
 | `action's modal` … `unique rule` | Do the same for a field in a modal. |
 | `under the name of its field` … `version` | Rename the field. The page uses this name to notice other people's changes. |
 | `has no SubmitFunc` | Add the function that saves the page, or remove the version. |
-| `can't open a modal from` | Remove the form that adds an option. It works only in a resource. |
-| `can't open an option form` | Remove it from the relation manager too. |
+| `can't open a modal from` | Remove the option forms and the table of the select. A page and a filter can't open them. |
+| `can't open an option form` | Do the same for an action of a page, a dashboard or the user menu. |
+| `can't open a table from` | Remove `TableSelect`. An item and a modal can't open the table. |
 | `which a record's own path takes` | Choose another slug. The record uses this one, such as `actions`. |
 | `sub-navigation lists` … `twice` | List each page once. |
 

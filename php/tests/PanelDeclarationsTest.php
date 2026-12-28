@@ -164,7 +164,7 @@ it('lists what keeps a dashboard from its place, its filters or its widgets', fu
 
     expect(panelProblems($panel))->toBe([
         'Faulty\BrokenDashboard::columns() has a grid of 0, 2 columns: give 1 to 255.',
-        'Faulty\BrokenDashboard::filtersForm(): [author_id] opens a form or a table of its options, which only the form of a resource does. Drop createOptionForm(), editOptionForm() and tableSelect().',
+        'Faulty\BrokenDashboard::filtersForm(): [author_id] opens a form or a table of its options, which a page can\'t. Drop createOptionForm(), editOptionForm() and tableSelect().',
         'Faulty\BrokenDashboard::filtersForm(): [limit] runs afterStateUpdated(), and filters are in the page\'s URL alone.',
         'Faulty\BrokenDashboard::filtersForm(): [cover] uploads a file, and filters are in the page\'s URL alone.',
         'Faulty\BrokenDashboard::filtersForm(): Select [author_id]: the panel has no resource of Halogen\Tests\Fixtures\Models\User, whose query and policy say which records it offers. Create one with `php artisan make:halogen-resource Halogen/Tests/Fixtures/Models/User --panel=faulty`.',

@@ -1006,7 +1006,7 @@ it('reports what a layout over one related record cannot hold', function () {
                 TextInput::make($gig->promoter_id)->integer()->nullable(),
                 Group::belongsTo($gig->hall, fn (Columns $hall): array => [
                     TextInput::make($hall->name)->required()->distinct()->suffixAction(ShortenTitle::class),
-                    Select::records($hall->band_id, Festival\Band::class, fn (Columns $band) => $band->name)->ignoreRecord()->createOptionForm(),
+                    Select::records($hall->band_id, Festival\Band::class, fn (Columns $band) => $band->name)->ignoreRecord()->tableSelect(),
                     TextInput::make($hall->email)->currentPassword(),
                     TextInput::make($hall->plan)->visibleFor('sing'),
                     Group::belongsTo($hall->band, fn (Columns $band): array => [TextInput::make($band->name)->required()]),
@@ -1029,13 +1029,13 @@ it('reports what a layout over one related record cannot hold', function () {
     expect(array_map(fn (string $problem): string => str_replace('Halogen\Tests\Fixtures\Festival\\', '', substr($problem, (int) strpos($problem, '(): ') + 4)), $problems))->toBe([
         "Related record [hall]: a layout edits the related record of [band], which only the form of a resource's own create and edit pages can. Edit it there, or in its own resource.",
         "Related record [hall]: only the form of a resource's create and edit pages, and that of a FormPage, runs actions on what it holds. Remove them.",
+        'Related record [hall]: [band_id] opens a table of its options, which only a field of the form itself does. Drop tableSelect().',
         "Related record [hall]: Select [band_id] offers records of Band, which the form doesn't edit: drop `ignoreRecord()`.",
         'Related record [hall]: TextInput [email] takes the current password without masking it: call `password()` too.',
         'Related record [hall]: TextInput [email] asks for the current password, which only the form itself does.',
         'Related record [hall]: TextInput [plan] asks for the ability [sing], which HallPolicy lacks.',
         'Related record [hall]: Related record [band] edits the related record, and a field writes [band_id], which relates another. Keep one of the two.',
         'Related record [hall]: [name] is `distinct()` among the items of a list, and one record is none.',
-        'Related record [hall]: [band_id] opens a form or a table of its options, which only a field of the form itself does.',
         'Related record [hall] may be hidden on the create page, and [hall_id] takes no null.',
         "Related record [promoter]: a step runs afterValidation(), which only the form's own wizard does.",
         'Related record [promoter] edits the related record, and a field writes [promoter_id], which relates another. Keep one of the two.',
@@ -1142,7 +1142,6 @@ it('names what a relation manager can\'t relate, show or run', function () {
         'Relates::table() recordActions: [replicate] copies a record through its resource\'s create. Place it on the related resource\'s own pages.',
         'Relates::headerActions(): [attach] needs a join table, and articles() is a HasMany.',
         'Relates::joinRowForm(): articles() has no join table.',
-        'Relates::form(): [author_id] opens an option form, which a relation manager\'s form can\'t. Drop createOptionForm() and editOptionForm().',
         'RelatesOne needs a HasMany, MorphMany, BelongsToMany, MorphToMany or HasManyThrough relation, and publication() is a BelongsTo.',
     ]);
 });

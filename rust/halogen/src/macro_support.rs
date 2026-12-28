@@ -76,7 +76,7 @@ pub use crate::resource::engine::list::Listed;
 pub use crate::resource::engine::list::{expansion, index, matching_keys, summaries, tab_counts};
 pub use crate::resource::engine::managers::{
     BoundRelation, LINKED, ManagesRelation, RelatedResource, add_join_rows, join_row_problems, join_row_schema,
-    link_actions, link_problems, needs_update, option_form_problems, page_keys, related_resource, validate_join_row,
+    link_actions, link_problems, needs_update, page_keys, related_resource, validate_join_row,
 };
 pub use crate::resource::engine::model::ModelFacts;
 pub use crate::resource::engine::options::{
@@ -130,7 +130,8 @@ use laravel::config::queue::ConnectionConfig;
 use serde_json::{Map, Value};
 
 use crate::events::{ActionRan, FieldChange, Origin, PANEL, RecordUpdated};
-use crate::form::{Field, FieldAccess, FormData, FormValue, Operation, SelectModals};
+use crate::form::options::grant_select_modals;
+use crate::form::{Field, FieldAccess, FormData, FormValue, Operation};
 use crate::http::memo;
 use crate::model_column::ModelColumn;
 use crate::resource::{Asker, ErasedRecord, UserTable};
@@ -407,7 +408,7 @@ pub async fn record_form<U: PanelUser>(
         access.narrow(&related);
         return Ok(Some(locked_by(form, access, reason)));
     }
-    let mut access = FieldAccess::clone(&*field_access(resource, form, user).await?);
+    let mut access = FieldAccess::clone(&*field_access(form, user).await?);
     access.narrow(&related);
     Ok(Some((form.to_schema_for(&access), access)))
 }
@@ -420,7 +421,7 @@ pub(crate) async fn record_form_access<U: PanelUser>(
     user: &U,
     record: &ErasedRecord<'_>,
 ) -> laravel::Result<FieldAccess> {
-    let mut access = FieldAccess::clone(&*field_access(resource, edit.form, user).await?);
+    let mut access = FieldAccess::clone(&*field_access(edit.form, user).await?);
     access.narrow(&related_access(resource, edit, user, Some(record)).await?);
     Ok(access)
 }
@@ -575,25 +576,17 @@ pub fn pageless_write_problems(resource: &str, ai: &Exposure, api: &Exposure, ha
 
 /// The form of `resource` as `user` may see it, with the modals of its relationship selects that the
 /// related models' resources let them open.
-pub async fn form_for<U: PanelUser>(
-    resource: &dyn Resource<U>,
-    form: &FormSpec,
-    user: &U,
-) -> laravel::Result<(schema::Form, FieldAccess)> {
-    let access = form_access(resource, form, user).await?;
+pub async fn form_for<U: PanelUser>(form: &FormSpec, user: &U) -> laravel::Result<(schema::Form, FieldAccess)> {
+    let access = form_access(form, user).await?;
     Ok((form.to_schema_for(&access), FieldAccess::clone(&access)))
 }
 
 /// What `user` may do with the fields of `form`, the form of `resource`, with the modals of its
 /// relationship selects that the related models' resources let them open. The policies answer once
 /// per request.
-pub async fn form_access<U: PanelUser>(
-    resource: &dyn Resource<U>,
-    form: &FormSpec,
-    user: &U,
-) -> laravel::Result<Arc<FieldAccess>> {
+pub async fn form_access<U: PanelUser>(form: &FormSpec, user: &U) -> laravel::Result<Arc<FieldAccess>> {
     let access = async {
-        let mut access = FieldAccess::clone(&*field_access(resource, form, user).await?);
+        let mut access = FieldAccess::clone(&*field_access(form, user).await?);
         form.start_for(user, &mut access).await?;
         Ok::<_, laravel::Error>(Arc::new(access))
     };
@@ -601,14 +594,10 @@ pub async fn form_access<U: PanelUser>(
 }
 
 /// [`form_access`] without the values that the create page starts with.
-pub async fn field_access<U: PanelUser>(
-    resource: &dyn Resource<U>,
-    form: &FormSpec,
-    user: &U,
-) -> laravel::Result<Arc<FieldAccess>> {
+pub async fn field_access<U: PanelUser>(form: &FormSpec, user: &U) -> laravel::Result<Arc<FieldAccess>> {
     let access = async {
         let mut access = form.field_access(user).await?;
-        grant_select_modals(resource, form, user, &mut access).await?;
+        grant_select_modals(form, user, &mut access).await?;
         Ok::<_, laravel::Error>(Arc::new(access))
     };
     memo::once_borrowed(("fields", form.id, Asker::of(Some(user))?), access).await
@@ -627,13 +616,12 @@ pub async fn table_for<U: PanelUser>(table: &TableSpec, user: Option<&U>) -> lar
 /// each value that `decode` reads as its column's, for a field that a create writes and that the user
 /// may see and change. Any other value is left out.
 pub async fn fill_access<U: PanelUser>(
-    resource: &dyn Resource<U>,
     form: &FormSpec,
     user: &U,
     fill: Map<String, Value>,
     decode: fn(&str, Value) -> Option<Value>,
 ) -> laravel::Result<FieldAccess> {
-    let shown = form_access(resource, form, user).await?;
+    let shown = form_access(form, user).await?;
     let mut access = FieldAccess::clone(&shown);
     for (name, value) in fill {
         let mut fields = form.fields().filter(|field| field.name() == name).peekable();
@@ -651,64 +639,6 @@ pub async fn fill_access<U: PanelUser>(
         }
     }
     Ok(access)
-}
-
-/// Grants `user` the modals of the relationship selects of `form` that they may change, as the panel's
-/// resource of each related model allows: creating a record under its `create`, editing the chosen
-/// one, which its `update` decides per record, and choosing from its table. A user whom the related
-/// resource doesn't allow to `view_any` gets none, as the select offers them no record.
-async fn grant_select_modals<U: PanelUser>(
-    resource: &dyn Resource<U>,
-    form: &FormSpec,
-    user: &U,
-    access: &mut FieldAccess,
-) -> laravel::Result<()> {
-    let fields: Vec<_> = form
-        .fields()
-        .filter(|field| !access.is_locked(field.name()))
-        .filter_map(|field| Some((field.name(), field.relationship()?)))
-        .filter(|(_, options)| options.opens_modals())
-        .collect();
-    let morphs: Vec<_> = form
-        .fields()
-        .filter(|field| !access.is_locked(field.name()))
-        .filter_map(|field| Some((field.name(), field.morph()?)))
-        .filter(|(_, morph)| morph.types.iter().any(|(_, options)| options.opens_modals()))
-        .collect();
-    if fields.is_empty() && morphs.is_empty() {
-        return Ok(());
-    }
-    let panel = crate::panel::current::<U>().await?;
-    // Each type's records are its own resource's, which decides its modals as a select's related resource does.
-    for (field, morph) in morphs {
-        for (kind, options) in morph.types.iter().filter(|(_, options)| options.opens_modals()) {
-            let Some(related) = options.model().and_then(|model| panel.resource_of(model)) else {
-                continue;
-            };
-            if !related.authorization().can_view_any(Some(user)).await? {
-                continue;
-            }
-            let modals = SelectModals {
-                create_option_form: options.has_create_option_form()
-                    && related.authorization().can_create(user).await?,
-                edit_option_form: options.has_edit_option_form(),
-                table_select: options.has_table_select(),
-            };
-            access.grant_type_modals(field, kind, modals);
-        }
-    }
-    for (field, options) in fields {
-        let Some(related) = panel.related(Some(user), resource, field).await? else {
-            continue;
-        };
-        let modals = SelectModals {
-            create_option_form: options.has_create_option_form() && related.authorization().can_create(user).await?,
-            edit_option_form: options.has_edit_option_form(),
-            table_select: options.has_table_select(),
-        };
-        access.grant_select_modals(field, modals);
-    }
-    Ok(())
 }
 
 /// `value`, as a query string sends it, as the JSON of a value of the column, when it is one.

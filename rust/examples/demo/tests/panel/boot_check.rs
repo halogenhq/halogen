@@ -12,7 +12,7 @@ use std::panic::{AssertUnwindSafe, catch_unwind};
 
 use app::admin::actions::{ClearMyDrafts, SubmitForReview};
 use app::admin::panel;
-use app::admin::resources::{IssueResource, PostResource, StaffResource, SubscriberResource};
+use app::admin::resources::{IssueResource, PostResource, SubscriberResource};
 use app::admin::widgets::NextMeetupData;
 use app::models::{Category, CategoryPolicy, Post, PostPolicy, Tag, User};
 use app::write::Write;
@@ -488,7 +488,7 @@ fn actions_of_one_page_on_one_key_binding_fail_the_boot_naming_both() {
     );
 }
 
-/// Lists a category's posts, whose form there creates a tag and edits the author as the post's own does.
+/// Lists a category's posts, whose form there creates a tag through a form that leaves its handle out.
 #[halogen::resource(model = Category, policy = CategoryPolicy, without_tenant_scope, user = User, slug = "filed-categories")]
 impl halogen::ResourceHooks for FiledCategoryResource {
     fn form(form: Form<Category>) -> Form<Category> {
@@ -512,11 +512,8 @@ impl halogen::RelationManagerHooks for FiledPostsRelationManager {
     fn form(form: Form<Post>) -> Form<Post> {
         form.components((
             TextInput::new(Post::title).required(),
-            Select::relationship(Post::user_id, User::name)
-                .required()
-                .edit_option_form(),
-            Select::relationship(Post::reviewer_id, User::name).table_select::<StaffResource>(),
-            Select::belongs_to_many(Post::tags, Tag::name).create_option_form(),
+            Select::belongs_to_many(Post::tags, Tag::name)
+                .create_option_form_with(|tag: Form<Tag>| tag.components([TextInput::new(Tag::name).required()])),
         ))
     }
 
@@ -526,16 +523,11 @@ impl halogen::RelationManagerHooks for FiledPostsRelationManager {
 }
 
 #[test]
-fn an_option_form_in_a_relation_managers_form_fails_the_boot_naming_its_select() {
+fn a_relation_managers_create_form_that_leaves_out_a_required_column_fails_the_boot() {
     let report = boot_report(&panel().resource::<FiledCategoryResource>());
-    for select in ["user_id", "tags"] {
-        let problem = format!(
-            "FiledPostsRelationManager's form opens no option form: drop `create_option_form` and `edit_option_form` \
-             from its `{select}` select, which the resource's form can have"
-        );
-        assert!(report.contains(&problem), "{report}");
-    }
-    assert!(!report.contains("`reviewer_id`"), "{report}");
+    let problem = "the `filed-categories` resource's relation manager of `posts`'s `tags` creates a record through a \
+                   form that the `tags` resource can't save: it leaves out `handle`";
+    assert!(report.contains(problem), "{report}");
 }
 
 /// A page with a module that lists the next meetup alone, as after a component was registered in

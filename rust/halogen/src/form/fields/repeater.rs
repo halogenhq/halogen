@@ -209,8 +209,8 @@ impl<M, I: 'static> Repeater<M, I> {
     /// # Panics
     ///
     /// When a field of the item form is `unique`, which only a model's column can be, or shows a
-    /// form action, which runs on a form's own state, when it is a select with option forms or a
-    /// table, which only a form's own fields can be, or a has-many repeater in the items of a repeater that isn't
+    /// form action, which runs on a form's own state, when it is a select with a table to choose
+    /// from, which only a form's own fields can be, or a has-many repeater in the items of a repeater that isn't
     /// one itself, when a step of its wizard has an
     /// [`after_validation`](crate::form::Step::after_validation), which only a form's own wizard
     /// runs, or when its expressions read one another in a cycle, so that the panel fails to boot.
@@ -629,7 +629,7 @@ pub(crate) enum ItemsAre {
     Record,
 }
 
-// Only a form's own fields can have option forms, a table to choose from, form actions or an `after_validation`, which
+// Only a form's own fields can have a table to choose from, form actions or an `after_validation`, which
 // run on the form's own state, and edit a related record in a layout. Only those and a related record's can be `unique`.
 #[track_caller]
 pub(crate) fn check_item_form(form: &FormSpec, items: &str, are: ItemsAre) {
@@ -647,8 +647,8 @@ pub(crate) fn check_item_form(form: &FormSpec, items: &str, are: ItemsAre) {
             Some("`distinct`, which compares the items of a list")
         } else if is_has_many(item) && are == ItemsAre::Values {
             Some("a has-many repeater: only a form's own fields or a has-many repeater's items can")
-        } else if item.record_options().any(RecordOptions::opens_modals) {
-            Some("a select with option forms or a table, which only a form's own fields open")
+        } else if item.record_options().any(RecordOptions::has_table_select) {
+            Some("a select with a table to choose from, which only a form's own fields open")
         } else if item.morph().is_some() && are == ItemsAre::Record {
             Some("a `MorphToSelect`'s, which only a form's own fields and a list's items are")
         } else {
@@ -1108,7 +1108,7 @@ impl fmt::Debug for Items {
     }
 }
 
-fn item_key(list: &str, block: Option<&str>) -> String {
+pub(crate) fn item_key(list: &str, block: Option<&str>) -> String {
     match block {
         Some(block) => format!("{list}.{block}"),
         None => list.to_owned(),

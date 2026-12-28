@@ -334,10 +334,10 @@ var schemaAnswers = laravel.OnceFor(func(ctx context.Context, view schemaView) (
 		answer.Added.RecordActions, answer.Added.ToolbarActions = nil, nil
 		return answer, nil
 	}
-	if answer.RecordActions, err = answerActions(ctx, d.recordActions); err != nil {
+	if answer.RecordActions, err = answerActions(grantingModals(ctx), d.recordActions); err != nil {
 		return nil, err
 	}
-	if answer.ToolbarActions, err = answerActions(ctx, d.toolbarActions); err != nil {
+	if answer.ToolbarActions, err = answerActions(grantingModals(ctx), d.toolbarActions); err != nil {
 		return nil, err
 	}
 	if answer.Unordered, err = view.resource.isUnordered(ctx); err != nil {
@@ -501,8 +501,6 @@ type formAnswer struct {
 	Adjusted bind.Adjusted             `json:"adjusted"`
 	Access   bind.Access               `json:"access"`
 	Defaults map[string]jsontext.Value `json:"defaults,omitempty"`
-	// The modals of the relationship selects, on their components.
-	Grants bind.Adjusted `json:"grants,omitzero"`
 	// The panel's content locales as the request labels them, for a form with a translatable field.
 	Locales *schema.FormLocales `json:"locales,omitzero"`
 	// The save buttons that the user's abilities allow, before Access.
@@ -516,7 +514,7 @@ func answerForm(ctx context.Context, resource *resource) (formAnswer, error) {
 	if answer.Access, err = resource.fieldAccess(ctx); err != nil {
 		return formAnswer{}, err
 	}
-	if answer.Adjusted, err = bind.ResolveAdjustments(ctx, d.adjustments); err != nil {
+	if answer.Adjusted, err = bind.ResolveAdjustments(grantingModals(ctx), d.adjustments); err != nil {
 		return formAnswer{}, err
 	}
 	if answer.Defaults, err = bind.ResolveDefaults(ctx, d.inputs); err != nil {
@@ -528,33 +526,13 @@ func answerForm(ctx context.Context, resource *resource) (formAnswer, error) {
 	if locales, ok := bind.ContentLocalesOf(ctx); ok && len(bind.Translatable(d.inputs)) > 0 {
 		answer.Locales = &locales
 	}
-	var grants []bind.Adjustment
-	for _, adjustment := range d.adjustments {
-		if adjustment.Select == nil {
-			continue
-		}
-		modals, err := resource.selectModals(ctx, answer.Access, *adjustment.Select)
-		if err != nil {
-			return formAnswer{}, err
-		}
-		granted := make(map[string]bind.SelectModals, len(modals))
-		for kind, of := range modals {
-			granted[kind] = of.grant
-		}
-		grants = append(grants, bind.Adjustment{Path: adjustment.Path, Props: func(context.Context) (map[string]any, error) { return bind.ModalProps(granted), nil }})
-	}
-	answer.Grants, err = bind.ResolveAdjustments(ctx, grants)
 
-	return answer, err
+	return answer, nil
 }
 
 func (a formAnswer) form(declared schema.Form) (schema.Form, error) {
-	// The components that an adjustment drops would move the others from their places.
-	form, err := a.Grants.Form(declared)
+	form, err := a.Adjusted.Form(declared)
 	if err != nil {
-		return schema.Form{}, err
-	}
-	if form, err = a.Adjusted.Form(form); err != nil {
 		return schema.Form{}, err
 	}
 	form = bind.Fill(a.Access.Form(form), a.Defaults)
@@ -564,7 +542,7 @@ func (a formAnswer) form(declared schema.Form) (schema.Form, error) {
 }
 
 func (a formAnswer) locked(inputs []bind.Input) formAnswer {
-	a.Access, a.Grants, a.SaveButtons = a.Access.LockAll(inputs), bind.Adjusted{}, nil
+	a.Access, a.SaveButtons = a.Access.LockAll(inputs), nil
 
 	return a
 }

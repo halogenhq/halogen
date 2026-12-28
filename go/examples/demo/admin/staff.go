@@ -367,7 +367,9 @@ func StaffPosts(posts *Resource[models.Post]) *halogen.RelationManager[models.Us
 				form.NewTextInput(&p.Title).Required().MaxLength(255),
 				form.NewSelect(&p.Stage).EnumOptions(workflow...).Default(models.StagePitch),
 				form.NewSelect(&p.CategoryID).Relationship(&p.Category, &p.Category.Name).Label("Category"),
-				form.NewBelongsToManySelect(&p.Tags, func(t *models.Tag) *string { return &t.Name }),
+				// An editor who files a writer's pitch tags it with a topic the
+				// magazine hasn't covered yet.
+				form.NewBelongsToManySelect(&p.Tags, func(t *models.Tag) *string { return &t.Name }).CreateOptionForm(),
 			)
 		}).
 		Table(func(p *models.Post) *table.Table {

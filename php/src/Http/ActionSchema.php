@@ -49,7 +49,7 @@ use Illuminate\Database\Eloquent\Model;
 #[Scoped]
 final readonly class ActionSchema
 {
-    public function __construct(private ResourceAccess $access, private FormAccess $fields, private ResourceActions $actions, private RecordForm $form) {}
+    public function __construct(private ResourceAccess $access, private FormAccess $fields, private ResourceActions $actions, private RecordForm $form, private FormChoices $choices) {}
 
     /**
      * @param  \Halogen\Resource<*>  $resource
@@ -224,10 +224,10 @@ final readonly class ActionSchema
         if ($resource instanceof ManagedResource && $bound->definition instanceof LinkAction) {
             $records = $form->draw(array_values(array_filter($fields, fn (Field $field): bool => $field instanceof RecordsSelect)));
 
-            return $records === [] ? [] : [...$records, ...$resource->registered->manager->joinRowForm()?->draw($form) ?? []];
+            return $records === [] ? [] : [...$records, ...$resource->registered->manager->joinRowForm()?->draw($form, $this->choices->grant()) ?? []];
         }
 
-        return $bound->form?->draw($form) ?? [];
+        return $bound->form?->draw($form, $this->choices->grant()) ?? [];
     }
 
     /** @param \Halogen\Resource<*> $resource */

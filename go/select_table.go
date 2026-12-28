@@ -15,7 +15,11 @@ import (
 
 // The user must see the select, be allowed to change it and list the related records, or it is a 403.
 func (pg *resourcePages) fieldTable(r *web.Request) *web.Response {
-	modals, err := pg.resource.selectModalsAsked(r)
+	access, err := pg.resource.fieldAccess(r)
+	if err != nil {
+		return web.Fail(err)
+	}
+	modals, _, err := pg.panel.selectModalsOf(r, pg.resource.resolved.inputs, access)
 	if err != nil {
 		return web.Fail(err)
 	}

@@ -346,8 +346,7 @@ func uploadProblem(action *bind.Action) string {
 	return ""
 }
 
-// The upload route takes files only for a resource's own actions, and only a resource's own forms run form actions and
-// serve option forms.
+// The upload route takes files only for a resource's own actions, and only a resource's own forms run form actions.
 func (r *resource) managedProblems() error {
 	var problems []error
 	for place := range places {
@@ -362,11 +361,6 @@ func (r *resource) managedProblems() error {
 	}
 	if problem := bind.FormActionsProblem(r.resolved.actions.form, "its form"); problem != nil {
 		problems = append(problems, problem)
-	}
-	for _, input := range r.resolved.inputs {
-		if slices.ContainsFunc(input.Selects(), func(of bind.Input) bool { return of.Modals.CreateOptionForm || of.Modals.EditOptionForm }) {
-			problems = append(problems, fmt.Errorf("its form can't open an option form from the %s select, which only a resource's form does: drop CreateOptionForm, CreateOptionFormWith and EditOptionForm", input.Field.Column))
-		}
 	}
 	if problem := r.managedRelatedProblem(); problem != nil {
 		problems = append(problems, problem)
@@ -482,7 +476,7 @@ type actionAnswer struct {
 }
 
 func actionSchema(ctx context.Context, items []bind.ActionItem) ([]schema.ActionItem, error) {
-	answers, err := answerActions(ctx, items)
+	answers, err := answerActions(grantingModals(ctx), items)
 	if err != nil {
 		return nil, err
 	}

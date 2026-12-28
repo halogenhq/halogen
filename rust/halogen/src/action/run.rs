@@ -17,15 +17,15 @@ use crate::accounts::confirmation;
 use crate::entries::InfolistAccess;
 use crate::events::{ActionRan, BulkActionRan, PageActionRan, PanelActionRan, ResourceActionRan};
 use crate::form::input::{check_relationships, stop_precognition_after_step};
-use crate::form::options::{form_option_labels, related_models, related_resources};
+use crate::form::options::{form_option_labels, grant_select_modals, related_models, related_resources, selects};
 use crate::form::{
-    Field, FieldAccess, FormSpec, ItemKeys, Operation, StoredFiles, UploadTarget, has_uploads, save_buttons_problem,
+    FieldAccess, FormSpec, ItemKeys, Operation, StoredFiles, UploadTarget, has_uploads, save_buttons_problem,
     store_files,
 };
 use crate::http::precognition::Precognition;
 use crate::macro_support::{dispatch_write, hooked, written_by};
 use crate::panel::{self, AnyPanel};
-use crate::resource::{BoxFuture, ErasedRecord, RecordOptions};
+use crate::resource::{BoxFuture, ErasedRecord};
 use crate::schema::{self, props::OptionLabels};
 use crate::{PanelUser, PolicyAbility};
 
@@ -174,12 +174,25 @@ pub(crate) fn check_modal(name: &str, form: Option<&FormSpec>) {
             field.name(),
         );
     }
-    let opens_modals = |field: &&Field| field.record_options().any(RecordOptions::opens_modals);
-    if let Some(field) = form.fields().find(opens_modals) {
+    if let Some((select, _)) = selects(form.fields()).find(|(_, options)| options.has_table_select()) {
         panic!(
-            "the action `{name}`'s modal opens no other: drop `create_option_form`, `edit_option_form` and \
-             `table_select` from its `{}` select, which the resource's form can have",
-            field.name(),
+            "the action `{name}`'s modal opens no table to choose from: drop `table_select` from its `{select}` select, \
+             which the resource's form can have",
+        );
+    }
+}
+
+/// Refuses the option forms of an action that runs outside a resource, whose modal has no route for them.
+#[track_caller]
+pub(crate) fn assert_no_option_forms(name: &str, form: Option<&FormSpec>) {
+    if let Some((select, _)) = form
+        .into_iter()
+        .flat_map(|form| selects(form.fields()))
+        .find(|(_, options)| options.opens_option_form())
+    {
+        panic!(
+            "the action `{name}`'s modal opens no option form: drop `create_option_form` and `edit_option_form` from \
+             its `{select}` select, which only the actions of a resource and of a relation manager can have",
         );
     }
 }
@@ -214,7 +227,11 @@ pub(crate) async fn modal_access<U: Send + Sync + 'static>(
     user: &U,
 ) -> laravel::Result<FieldAccess> {
     match form {
-        Some(form) => form.access(user).await,
+        Some(form) => {
+            let mut access = form.access(user).await?;
+            grant_select_modals(form, user, &mut access).await?;
+            Ok(access)
+        }
         None => Ok(FieldAccess::default()),
     }
 }

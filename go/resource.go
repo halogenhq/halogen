@@ -214,10 +214,7 @@ type resolution struct {
 	exposures    [bind.Interfaces]bind.Exposure
 	export       *bind.Exporter
 	imports      *bind.Importer
-	// createForms are the related resources that create a select's records
-	// through its CreateOptionFormWith, by that form.
-	createForms map[*bind.Form]*resource
-	lensLists   []*resource
+	lensLists    []*resource
 	// lensOf is the resource that a lens lists, whose own list has none.
 	lensOf *resource
 }

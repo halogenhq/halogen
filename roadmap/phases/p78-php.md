@@ -600,7 +600,7 @@ Libraries outside Laravel, chosen on evidence by the wave that needs them: `leag
 - **`Group` and `Fieldset` edit one related record** (P32 T32.6) through `belongsTo()` and `hasOne()`. Its values are an object under the relation's name, or `null` where there is none. One transaction writes both records, that of a belongs-to first.
 - **The related resource's policy decides.** A user who may not update the record reads its fields, and one who may not view it sees no layout. A create is a 403 where the record can't do without a related one that the user may not create. A related record in the trash, of another tenant or outside its resource's query hides the layout, so no save puts another in its place.
 - **A form names the related record that it was filled from.** Where another save put a different one in its place, nothing is written and the user gets the conflict.
-- **The boot check refuses the layout** in a list's item, an action's modal, a relation manager, a simple resource and a page, and refuses in it another such layout, `distinct()`, an action, an option form and a select that links several records.
+- **The boot check refuses the layout** in a list's item, an action's modal, a relation manager, a simple resource and a page, and refuses in it another such layout, `distinct()`, an action, a table to choose from and a select that links several records.
 - **The join row of a relation manager** is such a layout in the related record's modals, as `join_row`. The row has no policy: the owner's and the related record's decide.
 - **In The Forge:** a post's text and its signed preview on the website, a meetup's blurb, lineup and agenda, both Add speakers, an issue's note and sections, a comment's Markdown and a beat's Edit modal. `php/examples/demo/tests/EditorsTest.php` covers what the HTTP cases don't.
 - **Left:** two people in one text (T78.38).
@@ -624,7 +624,7 @@ Libraries outside Laravel, chosen on evidence by the wave that needs them: `leag
 - **The owner comes first.** It is found in its own scope and asked its policy before anything of the relation is read. A related record outside the relation is a 404. A link asks both sides, and each write locks its rows and asks again in its transaction.
 - **A refused link** goes back with a toast. A record that the select doesn't offer is a 422 on `records`.
 - **A manager is a class** that extends `RelationManager<Owner, Related>`. `relationship()` names the relation from the owner's columns, so analysis checks it.
-- **The boot check** refuses what a manager can't run: `ReplicateAction`, a download and a select's option form.
+- **The boot check** refuses what a manager can't run: `ReplicateAction` and a download.
 - **The test kit** starts at `$this->panel('admin', $tenant)`. `resource()` and `relationManager()` visit pages, validate, write and run actions, and what a page shows is asserted on it. A failed assertion says what the page has. Fields' conditions are read as the browser reads them.
 - **Not in PHP:** a relation that links one record twice.
 - **In The Forge:** the posts, reviews and beats of the staff, a post's comments, tags and issues, a meetup's issues, a section's comments and a venue's meetups.

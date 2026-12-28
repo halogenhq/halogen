@@ -55,6 +55,9 @@ final readonly class ItemProblems
             $this->check->forms->form($here, $related, $item->form, isItem: true);
             foreach ($item->form->fields as $field) {
                 $of = "{$here}: ".DeclarationCheck::kindOf($field);
+                if (array_any(OptionSettings::of($field), fn (OptionSettings $settings): bool => $settings->opensTable)) {
+                    $this->check->problems[] = "{$here}: [{$field->name()}] opens a table of its options, which only a field of the form itself does. Drop tableSelect().";
+                }
                 if ($isRelated) {
                     $this->check->fields->item($related, $of, $field, $item->form->fields);
                     $refused = match (true) {
@@ -95,11 +98,9 @@ final readonly class ItemProblems
         $relation = $record->relation === null ? null : (new ($record->relation->model()))->{$record->relation->relation()}();
         $form = $record->itemForms()[0]->form;
         foreach ($form->fields as $field) {
-            $settings = $field instanceof ChoosesRecords ? $field->relatedRecords()?->settings : null;
             $refused = match (true) {
                 $field->isDistinct => 'is `distinct()` among the items of a list, and one record is none.',
                 $field instanceof MorphKey => 'chooses the model of its record too, which only a field of the form itself does.',
-                $settings !== null && ($settings->createsOption || $settings->editsOption || $settings->opensTable) => 'opens a form or a table of its options, which only a field of the form itself does.',
                 $relation instanceof HasOne && $field->name() === $relation->getForeignKeyName() => 'is the key that the relation sets. Remove the field.',
                 default => null,
             };
@@ -193,7 +194,6 @@ final readonly class ItemProblems
             $field->column instanceof RelatedColumn, $field instanceof MorphKey => 'reads a relation, and an item in a column has none.',
             $field->isWriteOnly() || RecordForm::isCurrentPassword($field) => 'is never shown again, so the next save would lose it: keep it on the record.',
             $field->column->isInput => 'is a value that no item keeps.',
-            $field instanceof ChoosesRecords && $field->relatedRecords()?->settings->createForm !== null => 'creates its options in a form, which only a field of the form itself opens.',
             default => null,
         };
         $column = $field->column;

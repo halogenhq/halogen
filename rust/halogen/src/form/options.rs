@@ -5,14 +5,15 @@ use laravel::pagination::Paginator;
 use serde::Serialize;
 use serde_json::{Map, Value};
 
+use crate::form::fields::repeater::item_key;
 use crate::form::{
-    Field, FieldAccess, FormSpec, item_form_fields, item_search_result_labels, located, search_result_labels,
-    search_results, shown_item_fields,
+    Field, FieldAccess, FormSpec, Items, SelectModals, item_form_fields, item_search_result_labels, located,
+    search_result_labels, search_results, shown_item_fields,
 };
 use crate::icon_nodes;
 use crate::model_type::ModelType;
 use crate::panel::AnyPanel;
-use crate::resource::RecordOptions;
+use crate::resource::{BoxFuture, RecordOptions};
 use crate::schema::props::{OptionLabel, OptionLabels};
 use crate::schema::{CheckboxListOptions, Icon, IconNodes, IconOptions, Operation, SelectOption};
 use crate::{PanelUser, Resource};
@@ -171,13 +172,88 @@ pub(crate) fn icon_labels<'a>(
     labels
 }
 
+/// Grants `user` the modals of the relationship selects of `form`, and of its items', that they may change, as the
+/// panel's resource of each related model allows: creating a record under its `create`, editing the chosen one, which its
+/// `update` decides per record, and choosing from its table. A user whom the related resource doesn't allow to
+/// `view_any` gets none, as the select offers them no record.
+pub(crate) async fn grant_select_modals<U: Send + Sync + 'static>(
+    form: &FormSpec,
+    user: &U,
+    access: &mut FieldAccess,
+) -> laravel::Result<()> {
+    if !selects(form.fields()).any(|(_, options)| options.opens_modals()) {
+        return Ok(());
+    }
+    grant_modals(&*crate::panel::current::<U>().await?, form, user, access).await
+}
+
+/// The records that each select of `fields`, and of their items, offers, with the select's path.
+pub(crate) fn selects<'a>(
+    fields: impl IntoIterator<Item = &'a Field>,
+) -> impl Iterator<Item = (String, &'a RecordOptions)> {
+    fields
+        .into_iter()
+        .flat_map(|field| std::iter::once((field.name().to_owned(), field)).chain(item_form_fields([field])))
+        .flat_map(|(path, field)| field.record_options().map(move |options| (path.clone(), options)))
+}
+
+fn grant_modals<'a, U: Send + Sync + 'static>(
+    panel: &'a AnyPanel<U>,
+    form: &'a FormSpec,
+    user: &'a U,
+    access: &'a mut FieldAccess,
+) -> BoxFuture<'a, ()> {
+    Box::pin(async move {
+        for field in form.fields() {
+            if access.is_locked(field.name()) {
+                continue;
+            }
+            if let Some(options) = field.relationship() {
+                let modals = modals_of(panel, user, options).await?;
+                access.grant_select_modals(field.name(), modals);
+            }
+            for (kind, options) in field.morph().into_iter().flat_map(|morph| &morph.types) {
+                let modals = modals_of(panel, user, options).await?;
+                access.grant_type_modals(field.name(), kind, modals);
+            }
+            for kind in field.items().into_iter().flat_map(Items::kinds) {
+                let key = item_key(field.name(), kind.block);
+                let mut items = access.items.remove(&key).unwrap_or_default();
+                grant_modals(panel, kind.form, user, &mut items).await?;
+                if items != FieldAccess::default() {
+                    access.items.insert(key, items);
+                }
+            }
+        }
+        Ok(())
+    })
+}
+
+async fn modals_of<U: Send + Sync + 'static>(
+    panel: &AnyPanel<U>,
+    user: &U,
+    options: &RecordOptions,
+) -> laravel::Result<SelectModals> {
+    if !options.opens_modals() {
+        return Ok(SelectModals::default());
+    }
+    let Some(related) = viewable(Some(panel), user, options).await? else {
+        return Ok(SelectModals::default());
+    };
+    Ok(SelectModals {
+        create_option_form: options.has_create_option_form() && related.authorization().can_create(user).await?,
+        edit_option_form: options.has_edit_option_form(),
+        table_select: options.has_table_select(),
+    })
+}
+
 /// Why a form of filters, which no record keeps, can't serve what `field` chooses from.
 pub(crate) fn unserved_choice(field: &Field) -> Option<&'static str> {
     if field.is_unique() {
         Some("a `unique` rule needs a table")
     } else if field.relationship().is_some_and(|options| options.model().is_none()) {
         Some("its related model is unknown, so no resource can serve its options")
-    } else if field.record_options().any(RecordOptions::opens_modals) {
+    } else if selects([field]).any(|(_, options)| options.opens_modals()) {
         Some(
             "filters serve no option form and no table to choose from: drop `create_option_form`, `edit_option_form` \
              and `table_select`",

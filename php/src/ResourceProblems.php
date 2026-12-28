@@ -9,6 +9,8 @@ use Halogen\Eloquent\MisplacedColumn;
 use Halogen\Eloquent\ValueKind;
 use Halogen\Export\Exporter;
 use Halogen\Form\FileUpload;
+use Halogen\Form\FormTree;
+use Halogen\Form\OptionSettings;
 use Halogen\Http\PageResource;
 use Halogen\Http\RecordForm;
 use Halogen\Imports\Importer;
@@ -188,6 +190,11 @@ final readonly class ResourceProblems
                 foreach ($declared->options->fields as $field) {
                     if ($field instanceof FileUpload || RecordForm::isCurrentPassword($field)) {
                         $this->check->problems[] = "{$at}: options() asks for [{$field->name()}], and a queue keeps neither a file nor a password.";
+                    }
+                }
+                foreach (FormTree::declared($declared->options->fields) as $place => $field) {
+                    if (array_any(OptionSettings::of($field), fn (OptionSettings $settings): bool => $settings->createsOption || $settings->editsOption)) {
+                        $this->check->problems[] = "{$at}: options() can't open an option form from [{$place}]. Drop createOptionForm() and editOptionForm().";
                     }
                 }
             }

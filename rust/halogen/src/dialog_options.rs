@@ -8,7 +8,7 @@ use laravel::validation::InvalidInput;
 use serde_json::{Map, Value};
 
 use crate::action::Input;
-use crate::action::run::{RunInput, assert_no_uploads, check_modal, validated};
+use crate::action::run::{RunInput, assert_no_option_forms, assert_no_uploads, check_modal, validated};
 use crate::form::{Form, FormComponent, FormSpec, IntoComponents};
 
 // The options that a user chose, as their input.
@@ -28,6 +28,7 @@ impl OptionsForm {
         let mut form: FormSpec = Form::<I>::new().into();
         form.add(components.into_components());
         check_modal(action, Some(&form));
+        assert_no_option_forms(action, Some(&form));
         assert_no_uploads(action, Some(&form), "an export's and an import's options");
         Self {
             form: Arc::new(form),

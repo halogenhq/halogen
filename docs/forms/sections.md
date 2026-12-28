@@ -174,7 +174,7 @@ The panel doesn't start if the fields of a related record include:
 - another related record
 - a field with :rust[`distinct`]:go[`Distinct`]:php[`distinct`]
 - a [form action](form-actions.md)
-- a select that creates or edits records, or picks them from a table
+- a select that picks records from a table
 - :rust[a `MorphToSelect`]:go[a `form.NewMorphToSelect`]:php[a `MorphToSelect`]
 - a wizard step with :rust[`after_validation`]:go[`AfterValidation`]:php[`afterValidation`]
 

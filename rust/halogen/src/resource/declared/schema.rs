@@ -441,11 +441,11 @@ impl<U: PanelUser> ResourceSchema<U> for DeclaredResource<'_, U> {
     }
 
     fn form_access<'a>(&'a self, user: &'a U) -> BoxFuture<'a, Arc<FieldAccess>> {
-        Box::pin(form_access(self, &self.parts.form, user))
+        Box::pin(form_access(&self.parts.form, user))
     }
 
     fn field_access<'a>(&'a self, user: &'a U) -> BoxFuture<'a, Arc<FieldAccess>> {
-        Box::pin(field_access(self, &self.parts.form, user))
+        Box::pin(field_access(&self.parts.form, user))
     }
 
     fn record_form_access<'a>(&'a self, user: &'a U, record: &'a ErasedRecord<'a>) -> BoxFuture<'a, FieldAccess> {
@@ -467,7 +467,7 @@ impl<U: PanelUser> ResourceSchema<U> for DeclaredResource<'_, U> {
 
     fn create_form_access<'a>(&'a self, user: &'a U, fill: Map<String, Value>) -> BoxFuture<'a, FieldAccess> {
         Box::pin(async move {
-            let access = fill_access(self, &self.parts.form, user, fill, self.parts.facts.decode).await?;
+            let access = fill_access(&self.parts.form, user, fill, self.parts.facts.decode).await?;
             create_access(self, &self.edit_form(), user, access).await
         })
     }
@@ -482,7 +482,7 @@ impl<U: PanelUser> ResourceSchema<U> for DeclaredResource<'_, U> {
         form: &'a FormSpec,
     ) -> BoxFuture<'a, (schema::Form, FieldAccess)> {
         Box::pin(async move {
-            let (_, access) = form_for(self, form, user).await?;
+            let (_, access) = form_for(form, user).await?;
             let access = create_access(self, &self.edit_form(), user, access).await?;
             Ok((form.to_schema_for(&access), access))
         })
@@ -668,7 +668,7 @@ impl<U: PanelUser> ResourceSchema<U> for DeclaredResource<'_, U> {
                 records: &records,
                 toolbar: &parts.toolbar_actions,
             };
-            let access = form_access(self, &parts.form, user).await?;
+            let access = form_access(&parts.form, user).await?;
             let table = table_for(self.table(), Some(user)).await?;
             let schema = exposed_schema(&parts.form, &access, &table, actions, user, exposure).await?;
             Ok(if parts.writes.version_check {

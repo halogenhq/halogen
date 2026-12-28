@@ -50,7 +50,7 @@ final readonly class SelectTableController
     public function __invoke(Request $request, #[RouteParameter('resource')] string $resource, string $field): JsonResponse
     {
         $asking = $this->resources->get($resource);
-        [$offered, $related] = $this->choices->opened($asking, $field, FormChoices::operation($asking, $request), 'tableSelect', ListQuery::text($request->query('parent')));
+        [$offered, $related] = $this->choices->opened($this->choices->field($asking, $field, FormChoices::operation($asking, $request)), 'tableSelect', ListQuery::text($request->query('parent')));
 
         return $this->answer($request, $offered, $related);
     }

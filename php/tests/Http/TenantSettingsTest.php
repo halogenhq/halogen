@@ -279,7 +279,7 @@ it('asks a tenant to pay for a choice wherever the panel offers it, and for noth
                 TextInput::make($issue->title)->required(),
                 Repeater::hasMany($issue->articles, fn (Columns $article): array => [
                     TextInput::make($article->title)->required(),
-                    Select::relationship($article->author->name)->required()->createOptionForm()->tableSelect(),
+                    Select::relationship($article->author->name)->required()->createOptionForm(),
                 ]),
             ]);
         }
@@ -302,7 +302,6 @@ it('asks a tenant to pay for a choice wherever the panel offers it, and for noth
         $desk = "/desk/{$publication->slug}";
         foreach ([
             "{$desk}/issues/fields/articles.author_id/options",
-            "{$desk}/issues/fields/articles.author_id/table",
             "{$desk}/issues/fields/articles.author_id/option-form",
             "{$desk}/issues/{$issue->id}/relations/articles/fields/author_id/options",
             "{$desk}/articles/filters/author/options",

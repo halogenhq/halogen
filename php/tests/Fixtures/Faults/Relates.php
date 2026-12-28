@@ -34,7 +34,7 @@ final class Relates extends RelationManager
 
     public function form(Columns $columns): Form
     {
-        return Form::make([Select::relationship($columns->author->name)->createOptionForm(), TextInput::make($columns->titel)]);
+        return Form::make([Select::relationship($columns->author->name), TextInput::make($columns->titel)]);
     }
 
     public function table(Columns $columns): Table

@@ -89,7 +89,7 @@ A few things need a resource's own form:
 
 - An input has no table, so :rust[`unique`]:go[`Unique`]:php[`unique`] can't know where to look. Name the column with :rust[`unique_in`]:go[`UniqueIn`]:php[`uniqueIn`] instead.
 - [Form actions](../forms/form-actions.md) don't work in a modal.
-- A select can't create or edit its options there, so leave out :rust[`create_option_form`]:go[`CreateOptionForm`]:php[`createOptionForm`], :rust[`edit_option_form`]:go[`EditOptionForm`]:php[`editOptionForm`] and :rust[`table_select`]:go[`TableSelect`]:php[`tableSelect`].
+- A select can't choose from a table there, so leave out :rust[`table_select`]:go[`TableSelect`]:php[`tableSelect`]. It may [create and edit its options](../forms/relationship-select.md#where-a-select-may-open-a-form) in the actions of a resource and of a relation manager.
 
 ### Filling in the current values
 

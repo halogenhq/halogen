@@ -9,7 +9,7 @@ use serde_json::{Map, Value};
 
 use super::badges::ActionBadges;
 use super::record_less::{RecordLessAction, Runner};
-use super::run::{RunInput, ran_on_page};
+use super::run::{RunInput, assert_no_option_forms, ran_on_page};
 use super::trigger::{Trigger, trigger_methods, trigger_style_methods};
 use super::{
     ActionDefinition, ActionName, ActionResult, Input, assert_not_builtin, assert_same_panel, overlaps, shows_in,
@@ -447,6 +447,7 @@ fn typed<A: PageAction<P>, P: PanelPage>(
 ) -> RecordLessAction<P::User> {
     assert_not_builtin(TypeId::of::<A>(), A::NAME);
     let definition = configure(A::definition(ActionDefinition::new()));
+    assert_no_option_forms(A::NAME, definition.spec.form.as_ref());
     let action = RecordLessAction::defined(A::NAME, type_name::<A>(), definition.spec);
     action.with_runner(Box::new(Typed::<A, P>(PhantomData)))
 }

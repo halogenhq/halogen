@@ -27,6 +27,7 @@ use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Facades\Session;
 use Illuminate\Support\Facades\Storage;
 
 use function Halogen\Form\field;
@@ -724,4 +725,18 @@ it("writes the items of a relation manager's form, and answers its editor on the
     $band->forceFill(['secret' => true])->save();
     getJson("{$relation}/fields/programme/mentions")->assertNotFound();
     postJson("{$relation}/fields/programme/blocks/band-card", ['name' => 'Ada'])->assertNotFound();
+});
+
+it('creates and edits an option of a block', function () {
+    $form = data_get(wire(propsOf(get('/festival/festivals/create'), 'ResourcesCreateProps')), 'resource.form');
+    expect((string) json_encode($form))->toContain('"createOptionForm":true,"editOptionForm":true');
+    $url = '/festival/festivals/fields/sections.story.band_id/option-form';
+
+    getJson($url)->assertOk()->assertJsonPath('heading', 'Create band');
+    postJson($url, ['name' => 'Muse'])->assertStatus(302);
+    $band = Band::query()->sole();
+    expect(Session::get('inertia.flash_data.option'))->toBe(['label' => 'Muse', 'value' => (string) $band->id]);
+    patchJson("{$url}/{$band->id}", ['name' => 'Blur'])->assertStatus(302);
+    expect($band->refresh()->name)->toBe('Blur');
+    getJson('/festival/festivals/fields/sections.heading.band_id/option-form')->assertNotFound();
 });

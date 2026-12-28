@@ -69,9 +69,8 @@ final readonly class FormProblems
             }
         }
         foreach ($resource instanceof PageResource ? $form->fields : [] as $field) {
-            $settings = $field instanceof ChoosesRecords ? $field->relatedRecords()?->settings : null;
-            if ($settings !== null && ($settings->createsOption || $settings->editsOption || $settings->opensTable)) {
-                $this->check->problems[] = "{$at}: [{$field->name()}] opens a form or a table of its options, which only the form of a resource does. Drop createOptionForm(), editOptionForm() and tableSelect().";
+            if (array_any(OptionSettings::of($field), fn (OptionSettings $settings): bool => $settings->opensModal())) {
+                $this->check->problems[] = "{$at}: [{$field->name()}] opens a form or a table of its options, which a page can't. Drop createOptionForm(), editOptionForm() and tableSelect().";
             }
         }
         $isOfRecords = ! $isModal && ! $isItem && ! $resource instanceof PageResource && ($isPage || $resource instanceof ManagedResource);
@@ -194,7 +193,7 @@ final readonly class FormProblems
             }
             foreach ($button->names() as $name) {
                 $fields = array_filter($form->fields, fn (Field $field): bool => DeclarationCheck::isNamed($field) && $field->name() === $name);
-                $written = array_filter($fields, fn (Field $field): bool => $field->writesOn(Operation::Create) || $field->writesOn(Operation::Edit));
+                $written = array_filter($fields, fn (Field $field): bool => $field->isWritable());
                 if ($written === []) {
                     $this->check->problems[] = $fields === []
                         ? "{$of} sets [{$name}], which the form has no field for. Add one: Hidden::make() shows nothing."

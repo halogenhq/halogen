@@ -401,6 +401,7 @@
                                                         {
                                                             "name": "user_id",
                                                             "component": "Select",
+                                                            "createOptionForm": true,
                                                             "$etc": true
                                                         }
                                                     ],
