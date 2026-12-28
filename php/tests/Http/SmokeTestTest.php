@@ -2,19 +2,19 @@
 
 declare(strict_types=1);
 
-use Halogen\Tests\Fixtures\Harbor\Pier;
-use Halogen\Tests\Fixtures\Harbor\PierResource;
-use Halogen\Tests\HarborTestCase;
+use Halogen\Tests\Fixtures\Marina\Pier;
+use Halogen\Tests\Fixtures\Marina\PierResource;
+use Halogen\Tests\MarinaTestCase;
 use Illuminate\Support\Facades\File;
 use PHPUnit\Framework\ExpectationFailedException;
 
 use function Pest\Laravel\actingAs;
 
-uses(HarborTestCase::class);
+uses(MarinaTestCase::class);
 
 it('tries every page and write of a resource, and what it refuses', function () {
-    /** @var HarborTestCase $this */
-    $piers = $this->panel('harbor')->resource(PierResource::class);
+    /** @var MarinaTestCase $this */
+    $piers = $this->panel('marina')->resource(PierResource::class);
     [$admin, $visitor, $second] = [user('admin'), user('visitor', 'visitor@example.com'), user('admin', 'second@example.com')];
     $factory = fn (): Pier => Pier::create(['name' => 'North', 'berths' => 4]);
 
@@ -27,11 +27,11 @@ it('tries every page and write of a resource, and what it refuses', function () 
 });
 
 it('keeps what a role sees of a resource in a file', function () {
-    /** @var HarborTestCase $this */
+    /** @var MarinaTestCase $this */
     $path = base_path('tests/snapshots/piers.visitor.json');
     File::delete($path);
     actingAs(user('visitor'));
-    $piers = $this->panel('harbor')->resource(PierResource::class);
+    $piers = $this->panel('marina')->resource(PierResource::class);
 
     expect(fn () => $piers->assertSchemaSnapshot('visitor'))->toThrow(ExpectationFailedException::class, 'is written. Review it');
     $piers->assertSchemaSnapshot('visitor');

@@ -89,7 +89,7 @@ use Halogen\Tests\Fixtures\Desk\StoryTrend;
 use Halogen\Tests\Fixtures\Faults;
 use Halogen\Tests\Fixtures\Faults\LedgerResource;
 use Halogen\Tests\Fixtures\Festival;
-use Halogen\Tests\Fixtures\Harbor;
+use Halogen\Tests\Fixtures\Marina;
 use Halogen\Tests\Fixtures\Models\Comment;
 use Halogen\Tests\Fixtures\Models\Meetup;
 use Halogen\Tests\Fixtures\Models\Member;
@@ -1257,9 +1257,9 @@ it('refuses two widgets of a name on one page, one that nobody can add, and an a
 });
 
 it('lists what no bar fills, no sparkline draws and no card shows', function () {
-    $boats = new /** @extends resource<Harbor\Boat> */ class extends Resource
+    $boats = new /** @extends resource<Marina\Boat> */ class extends Resource
     {
-        protected string $model = Harbor\Boat::class;
+        protected string $model = Marina\Boat::class;
 
         public function form(Columns $boat): Form
         {
@@ -1273,7 +1273,7 @@ it('lists what no bar fills, no sparkline draws and no card shows', function () 
 
         public function infolist(Columns $boat): Infolist
         {
-            $pier = new Columns(Harbor\Pier::class);
+            $pier = new Columns(Marina\Pier::class);
 
             return Infolist::make([
                 ProgressEntry::make($boat->weight),
@@ -1283,23 +1283,23 @@ it('lists what no bar fills, no sparkline draws and no card shows', function () 
                 SparklineEntry::loaded('tides', fn (): array => [])->last(3),
                 TextEntry::make($boat->name)->peek(),
                 TextEntry::relationship($boat->owner->name)->peek(),
-                TextEntry::relationship($boat->pier->name)->peekUsing(Harbor\Boat::class, fn (Columns $of): array => [$of->name, 'weight']),
+                TextEntry::relationship($boat->pier->name)->peekUsing(Marina\Boat::class, fn (Columns $of): array => [$of->name, 'weight']),
             ]);
         }
     };
-    $problems = problems(fn (Declarations $declarations) => $declarations->check([$boats, new Harbor\PierResource]));
+    $problems = problems(fn (Declarations $declarations) => $declarations->check([$boats, new Marina\PierResource]));
 
     expect(array_values(array_filter(array_map(fn (string $problem): string => (string) preg_replace('/^.*?::(?=infolist)/s', '', $problem), $problems), fn (string $problem): bool => str_starts_with($problem, 'infolist'))))->toBe([
         'infolist(): ProgressEntry [weight] has nothing that fills its bar: set it with maxValue(), max() or maxUsing().',
         'infolist(): ProgressEntry [id] has a maxValue() that no bar fills at: give it a number above zero.',
         'infolist(): ProgressEntry [id] has a threshold below 0%.',
-        'infolist(): ProgressEntry [pier_id]: max() names a column of Halogen\Tests\Fixtures\Harbor\Pier, and the bar shows one of Halogen\Tests\Fixtures\Harbor\Boat.',
+        'infolist(): ProgressEntry [pier_id]: max() names a column of Halogen\Tests\Fixtures\Marina\Pier, and the bar shows one of Halogen\Tests\Fixtures\Marina\Boat.',
         'infolist(): SparklineEntry [pier_trend_created_at] draws a HasMany, a MorphMany or a relation through a join table, and pier() is a BelongsTo.',
         "infolist(): SparklineEntry [tides] loads its numbers, which per(), last(), sum(), avg(), min() and max() don't change.",
         'infolist(): TextEntry [name] peeks at no related record: peek() and peekUsing() need a column of a relation to one record.',
         "infolist(): TextEntry [owner__name] peeks at a User, and the panel has no resource of it with an infolist, or only one nested under a parent. Give the model's resource an infolist().",
         "infolist(): TextEntry [pier__name] chooses what it peeks at of another model than the related record's.",
-        'infolist(): TextEntry [pier__name] peeks at [weight], and Halogen\Tests\Fixtures\Harbor\PierResource::infolist() has no such entry.',
+        'infolist(): TextEntry [pier__name] peeks at [weight], and Halogen\Tests\Fixtures\Marina\PierResource::infolist() has no such entry.',
     ]);
 });
 

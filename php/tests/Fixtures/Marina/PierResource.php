@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Halogen\Tests\Fixtures\Harbor;
+namespace Halogen\Tests\Fixtures\Marina;
 
 use Halogen\Action\DeleteAction;
 use Halogen\Action\EditAction;

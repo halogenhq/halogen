@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Halogen\Tests\Fixtures\Harbor;
+namespace Halogen\Tests\Fixtures\Marina;
 
 use Halogen\Eloquent\Column;
 use Halogen\Eloquent\Columns;
