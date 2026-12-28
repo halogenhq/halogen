@@ -36,6 +36,7 @@ export function errorDescription(t: Translator, { status, message }: PageError):
 }
 
 // The errors of the fields that a request sends under `name`, by the fields' own names, as an export's options'.
+/** @internal */
 export function errorsUnder(errors: Record<string, string>, name: string): Record<string, string> {
     const under = Object.entries(errors).filter(([path]) => path.startsWith(`${name}.`));
     return Object.fromEntries(under.map(([path, message]) => [path.slice(name.length + 1), message]));
@@ -45,6 +46,7 @@ export function errorsUnder(errors: Record<string, string>, name: string): Recor
 const refusedBeforePanel = [405, 413, 423, 503];
 
 // None when the panel leaves such failures to Inertia's error dialog.
+/** @internal */
 export function refusalToast(panel: Panel | undefined, t: Translator, status: number): Notification | undefined {
     if (!panel || panel.withoutErrorNotifications || !refusedBeforePanel.includes(status)) return undefined;
     const worded = panel.errorNotifications?.[status];
@@ -83,6 +85,7 @@ export function errorToasts(errors: Record<string, string>, t: Translator): Noti
 
 // The `onHttpException` of a write that the page shows before the server answers: its refusal shows as a toast rather
 // than as the error page. `followSession` answers an ended session.
+/** @internal */
 export function keepPageOnRefusal(
     t: Translator,
     notify: (notification: Notification) => void,

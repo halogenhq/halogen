@@ -1,3 +1,5 @@
+/** @module @internal */
+
 import type { PageHeading } from './contract.gen';
 import type { LayoutProps } from './types';
 

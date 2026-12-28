@@ -1,3 +1,5 @@
+/** @module @internal */
+
 // `@halogenhq/core/markdown-edit`: what a tool of the Markdown editor writes into its text.
 import type { MarkdownEditorTool } from './contract.gen';
 

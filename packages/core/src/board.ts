@@ -1,3 +1,5 @@
+/** @module @internal */
+
 // `@halogenhq/core/board`: a list's board, whose cards the user moves between columns, on UI SDK's `createTransfer`. Only
 // the board's chunk imports it.
 

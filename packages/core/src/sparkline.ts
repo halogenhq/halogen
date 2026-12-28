@@ -1,4 +1,6 @@
-export type Sparkline = { points: number[]; min: number; max: number; last: number };
+/** @module @internal */
+
+type Sparkline = { points: number[]; min: number; max: number; last: number };
 
 // The line of `value`, an array of numbers, or null where there is none to draw.
 export function sparkline(value: unknown): Sparkline | null {

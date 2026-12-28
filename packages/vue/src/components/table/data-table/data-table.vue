@@ -27,6 +27,7 @@ provide(SUMMARIES, () => summaries);
         <ClientDataTable v-bind="list">
             <template v-if="$slots.actions" #actions><slot name="actions" /></template>
             <template v-if="$slots.header" #header><slot name="header" /></template>
+            <template v-if="$slots.headingEnd" #headingEnd><slot name="headingEnd" /></template>
             <template v-if="$slots.expansion" #expansion="scope"><slot name="expansion" v-bind="scope" /></template>
         </ClientDataTable>
         <template #fallback><DataTableLoading :resource="list.resource" /></template>
@@ -34,6 +35,7 @@ provide(SUMMARIES, () => summaries);
     <ListTable v-else v-bind="list">
         <template v-if="$slots.actions" #actions><slot name="actions" /></template>
         <template v-if="$slots.header" #header><slot name="header" /></template>
+        <template v-if="$slots.headingEnd" #headingEnd><slot name="headingEnd" /></template>
         <template v-if="$slots.expansion" #expansion="scope"><slot name="expansion" v-bind="scope" /></template>
     </ListTable>
 </template>

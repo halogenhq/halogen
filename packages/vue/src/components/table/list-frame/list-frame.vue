@@ -36,7 +36,6 @@ const { resource, embedded, isCard, headingLevel } = defineProps<{
     // A phone's window, where the tabs that the page counts stand with their counts alone.
     narrow: boolean;
     headingLevel?: HeadingLevel;
-    range?: string;
     savedViews: SavedViews | null | undefined;
     url: string;
     // The query's tab, or the table's default, or its first, and from a click on another, that one.
@@ -47,6 +46,8 @@ const { resource, embedded, isCard, headingLevel } = defineProps<{
 const emit = defineEmits<{ layout: [layout: TableLayout]; tab: [name: string] }>();
 defineSlots<{
     default?: () => unknown;
+    // At the end of the heading's line in an embedded card.
+    headingEnd?: () => unknown;
     // The saved views' menu, at the end of the tabs' row.
     viewsMenu?: () => unknown;
     sidebar?: () => unknown;
@@ -133,11 +134,11 @@ const headsCard = computed(() => embedded && isCard);
             </Tabs>
             <template v-else>
                 <div
-                    v-if="headsCard && isHeaded"
+                    v-if="headsCard && (isHeaded || $slots.headingEnd)"
                     class="flex items-baseline gap-4 p-4 [&+*_[data-slot=list-card-band]:first-child]:pt-0"
                 >
                     <div class="flex min-w-0 flex-1 flex-col gap-0.5"><ListHeading v-bind="heading" in-card /></div>
-                    <p v-if="range" class="shrink-0 text-sm text-muted-foreground tabular-nums">{{ range }}</p>
+                    <slot name="headingEnd" />
                 </div>
                 <RenderHook v-if="!embedded" hook="listRecordsTabsEnd" />
                 <ListBody :is-card="isCard" :side="side">

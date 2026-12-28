@@ -102,7 +102,8 @@ export function useRowsContext(
                 options.rules.allows(record, 'update'),
             clicks: !options.reordering && options.rules.clicks(record, canSelect),
             opens: options.reordering ? null : options.rules.rowAction(record),
-            expanded: expansion.isExpanded(row.id),
+            expands: expansion.rowExpands(record),
+            expanded: expansion.rowExpands(record) && expansion.isExpanded(row.id),
             tree: options.nesting?.place(row.id) ?? null,
         };
     };
@@ -254,9 +255,6 @@ export function useRowsContext(
             };
         },
         columnAction,
-        get expands() {
-            return expansion.expands;
-        },
         get infolist() {
             return expansion.infolist;
         },

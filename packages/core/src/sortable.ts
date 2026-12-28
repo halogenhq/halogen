@@ -1,3 +1,5 @@
+/** @module @internal */
+
 // `@halogenhq/core/sortable`: a list whose items the user reorders, on UI SDK's `createReorder`. Only the list fields'
 // chunks import it, so the shell leaves it out.
 

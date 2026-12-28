@@ -62,8 +62,8 @@
         namespace,
         prop: '',
         withoutPagination: !data.paginated || hasOnePage(data.records),
-        range: inAnswer && !data.paginated ? tableRange(data, t) : undefined,
         withoutToolbar: inAnswer,
+        isCard: !inAnswer,
         isOnCard: inAnswer,
         isNarrow: inAnswer && isNarrow,
         rows: 'page',
@@ -74,12 +74,16 @@
         source,
         // An answer's parts sit under its screen's title, as the other parts' headings do.
         headingLevel: inAnswer ? 'h5' : 'h2',
-        actionsAbove: true,
     });
 </script>
 
+<!-- What an answer without a pager shows of its records is beside its heading. -->
+{#snippet range()}
+    <p class="shrink-0 text-sm text-muted-foreground tabular-nums">{tableRange(data, t)}</p>
+{/snippet}
+
 {#snippet openList()}
-    <Button variant="outline">
+    <Button variant="ghost" size="sm" class="-my-1 -me-2.75">
         {#snippet render({ props, state, children })}
             <Link {...props} href={listUrl!}>{@render children?.(state)}</Link>
         {/snippet}
@@ -96,6 +100,12 @@
         query={data.query}
         summaries={data.summaries}
         {embedded}
-        actions={listUrl && !inAnswer ? openList : undefined}
+        headingEnd={inAnswer
+            ? resource.table.heading && !data.paginated
+                ? range
+                : undefined
+            : listUrl
+              ? openList
+              : undefined}
     />
 </div>

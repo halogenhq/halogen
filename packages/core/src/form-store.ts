@@ -177,6 +177,7 @@ export function fieldReader(getSnapshot: () => FormSnapshot): FormStore['getFiel
 
 // The store as `form` has it, for what reads it by its methods. That is the store itself but while a part takes over what
 // the server drew, which the form may have changed since.
+/** @internal */
 export function storeAt(store: FormStore, form: FormSnapshot): FormStore {
     if (form === store.getSnapshot()) return store;
     const getSnapshot = () => form;

@@ -1,14 +1,17 @@
 import type { PageComponent, RenderHook, RenderHookComponent } from './contract.gen';
 
 // The page's component and the slug of its resource, if any, which a render hook's component names its pages by.
+/** @internal */
 export type Place = { component: string; resource: string | undefined };
 
+/** @internal */
 export function placeOf({ component, props }: { component: string; props: object }): Place {
     const { resource } = props as { resource?: { slug?: string } };
     return { component, resource: resource?.slug };
 }
 
 // The render hooks' components that `place` shows.
+/** @internal */
 export function renderHooksAt(hooks: RenderHookComponent[] | undefined, { component, resource }: Place) {
     return (hooks ?? []).filter(
         (item) =>
@@ -19,6 +22,7 @@ export function renderHooksAt(hooks: RenderHookComponent[] | undefined, { compon
 
 // Whether every page that has the place shows it above its content, so that the props which each visit computes for it
 // come with the page, in `pageHookProps`. Any other place's load once it shows, in `renderHookProps`.
+/** @internal */
 export function isAboveContent(hook: RenderHook): boolean {
     return ABOVE_CONTENT.includes(hook);
 }
@@ -96,6 +100,7 @@ const CLASSES: Record<RenderHook, string | null> = {
     tenantMenuItemsAfter: 'flex flex-col gap-1',
 };
 
+/** @internal */
 export function renderHookClass(hook: RenderHook): string | null {
     return CLASSES[hook];
 }

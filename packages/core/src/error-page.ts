@@ -1,3 +1,5 @@
+/** @module @internal */
+
 // `@halogenhq/core/error-page`: what the page of a failed visit says, and where it leads on.
 
 import type { ErrorDenial, NavigationItem, PageError, SharedProps } from './contract.gen';

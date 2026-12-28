@@ -133,25 +133,25 @@
                             },
                             {
                                 "event": "approve-selected",
-                                "label": "Approved on 3 records",
+                                "label": "Approved with 2 other records",
                                 "actor": "Minh Nguyen (Editor)",
-                                "record": "Comment by Hoa Ngo on The case for property-based testing",
+                                "record": "Comment by Lucas Martin on The case for property-based testing",
                                 "record_key": "149",
                                 "$etc": true
                             },
                             {
                                 "event": "approve-selected",
-                                "label": "Approved on 3 records",
+                                "label": "Approved with 2 other records",
                                 "actor": "Minh Nguyen (Editor)",
-                                "record": "Comment by Arjun Mehta on The case for property-based testing",
+                                "record": "Comment by Son Duong on The case for property-based testing",
                                 "record_key": "119",
                                 "$etc": true
                             },
                             {
                                 "event": "approve-selected",
-                                "label": "Approved on 3 records",
+                                "label": "Approved with 2 other records",
                                 "actor": "Minh Nguyen (Editor)",
-                                "record": "Comment by Hoa Ngo on The case for property-based testing",
+                                "record": "Comment by Mai Anh Dang on The case for property-based testing",
                                 "record_key": "89",
                                 "$etc": true
                             },

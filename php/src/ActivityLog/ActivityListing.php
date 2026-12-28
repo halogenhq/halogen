@@ -312,7 +312,7 @@ final class ActivityListing
             'record_kind' => $named === null ? null : $kind,
             'record_key' => $entry->record_key,
             'event' => $entry->event,
-            'label' => $read->batchSize === Absent::Property ? $label : Catalog::fill(Catalog::current()->choice('activity.batch', $read->batchSize), ['label' => $label]),
+            'label' => is_int($read->batchSize) && $read->batchSize > 1 ? Catalog::fill(Catalog::current()->choice('activity.with_others', $read->batchSize - 1), ['label' => $label]) : $label,
             'entry' => $read,
         ]);
     }

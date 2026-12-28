@@ -32,6 +32,7 @@ export type RowState = {
     clicks: boolean;
     // The action that a click runs, in a relation manager.
     opens: string | null;
+    expands: boolean;
     expanded: boolean;
     // Where the row stands in a table that shows as a tree.
     tree: TreePlace | null;
@@ -77,7 +78,6 @@ export type RowsContext = {
     // `null` where the user may not change the record.
     edit: (row: RowState, column: string) => CellEdit | null;
     columnAction: (row: RowState, name: string) => ColumnAction | null;
-    readonly expands: boolean;
     readonly infolist: Infolist | undefined;
     // The list's address, under which a record's `expansion` answers.
     readonly listBase: string;

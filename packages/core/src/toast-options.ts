@@ -4,6 +4,7 @@ import { UNDO_ACTION, forgetUndo, undoUrl } from './undo';
 
 // Another button than the notification's own actions, the ID of the toast that this one takes the place of, the background
 // run whose progress it shows, and what runs once the user closes it.
+/** @internal */
 export type ToastNotification = Notification & {
     id?: string;
     button?: ToastButton;
@@ -21,6 +22,7 @@ const TYPES = { success: 'success', warning: 'warning', danger: 'error', info: '
 // the user closes it, as a persistent one does, and one that repeats its words takes the place of the first. A toast that
 // offers to undo a run forgets the undo on the server once it closes without the user picking Undo, which `onAction` of
 // its actions tells. A run's toast stays until the run's end takes its place.
+/** @internal */
 export function toastOptions(notification: ToastNotification) {
     const { id, status, title, body, bodyHtml, duration, actions, button, run, onClose } = notification;
     const undo = undoUrl({ actions });

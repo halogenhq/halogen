@@ -1,3 +1,5 @@
+/** @module @internal */
+
 // `@halogenhq/core/discussions`: what a page's discussion asks the server for, how its messages group into threads one
 // reply deep, the mentions that its composer holds, and the message that each user saw last, which the unread count
 // starts after. Only the discussion's button and sheet import it, so it is an entry of its own, which the panel's
@@ -81,7 +83,7 @@ function messageUrl(url: string, id: string): string {
 }
 
 // The replies are oldest first.
-export interface DiscussionThreadItem {
+interface DiscussionThreadItem {
     message: DiscussionMessage;
     replies: DiscussionMessage[];
 }

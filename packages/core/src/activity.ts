@@ -1,3 +1,5 @@
+/** @module @internal */
+
 // `@halogenhq/core/activity`: what an entry of a record's activity says.
 import type { ActivityChange, ActivityEntry } from './contract.gen';
 import type { Translator } from './i18n';
@@ -19,9 +21,10 @@ export function actorName(entry: ActivityEntry, t: Translator): string {
     }
 }
 
-// With a bulk run's record count.
+// With how many other records its bulk run wrote.
 export function activityLabel(entry: ActivityEntry, t: Translator): string {
-    return entry.batchSize == null ? entry.label : t('activity.batch', { label: entry.label, count: entry.batchSize });
+    const others = (entry.batchSize ?? 1) - 1;
+    return others < 1 ? entry.label : t('activity.with_others', { label: entry.label, count: others });
 }
 
 // In characters. A longer value shows behind a toggle.

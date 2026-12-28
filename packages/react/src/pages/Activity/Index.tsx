@@ -2,14 +2,12 @@ import type { ActivityEntry, ActivityIndexProps, ResourceRecord, SharedProps } f
 import { ActivityChanges } from '@/components/activity/activity-changes';
 import { DataTable } from '@/components/table/data-table';
 import AppLayout from '@/layouts/app-layout';
-import { EmptyState } from '@/components/patterns/empty-state';
-import { useTranslator } from '@/lib/i18n';
 import type { PageLayout } from '@/types';
 
 type Props = ActivityIndexProps;
 
 // A row leads to its record's View page, or nowhere once the record is gone, and expands to the fields that its entry
-// changed.
+// changed, if any.
 export default function Index({ resource, records, can, recordUrls, query }: Props) {
     return (
         <DataTable
@@ -19,23 +17,17 @@ export default function Index({ resource, records, can, recordUrls, query }: Pro
             recordUrls={recordUrls}
             query={query}
             renderExpansion={entryChanges}
+            canExpand={hasChanges}
         />
     );
 }
 
-function entryChanges(record: ResourceRecord) {
-    return <EntryChanges entry={record.entry as ActivityEntry} />;
-}
+const hasChanges = (record: ResourceRecord) => (record.entry as ActivityEntry).changes.length > 0;
 
-function EntryChanges({ entry }: { entry: ActivityEntry }) {
-    const t = useTranslator();
+function entryChanges(record: ResourceRecord) {
     return (
         <div className="px-4 py-3 group-data-[slot=item]/card:px-0 group-data-[slot=item]/card:pb-1">
-            {entry.changes.length > 0 ? (
-                <ActivityChanges changes={entry.changes} />
-            ) : (
-                <EmptyState size="compact" title={t('activity.no_changes')} titleAs="p" />
-            )}
+            <ActivityChanges changes={(record.entry as ActivityEntry).changes} />
         </div>
     );
 }

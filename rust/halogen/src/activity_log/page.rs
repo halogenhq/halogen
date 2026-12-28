@@ -668,10 +668,10 @@ fn row<U: PanelUser>(
         record_key: entry.record_key.clone(),
         event: entry.event.clone(),
         label: match entry.batch_size {
-            Some(count) => panel
-                .trans_choice("activity.batch", count as usize)
+            Some(count @ 2..) => panel
+                .trans_choice("activity.with_others", count as usize - 1)
                 .replace(":label", &entry.label),
-            None => entry.label.clone(),
+            _ => entry.label.clone(),
         },
         entry,
     })

@@ -147,7 +147,7 @@ it('logs a run by its action, with one batch for the records that it took', func
         ->and($log[2]->changes[0])->toEqual(['field' => 'title', 'old' => 'Rust, live', 'new' => null]);
 
     $rows = activity(['filter' => ['event' => ['delete', 'publish']]]);
-    expect(data_get($rows, 'records.data.*.label'))->toBe(['Deleted on 2 records', 'Deleted on 2 records', 'Ran Publish'])
+    expect(data_get($rows, 'records.data.*.label'))->toBe(['Deleted with 1 other record', 'Deleted with 1 other record', 'Ran Publish'])
         ->and(data_get($rows, 'records.data.0.entry'))->toMatchArray(['kind' => 'bulkAction', 'batchSize' => 2])
         ->and(data_get($rows, 'records.data.2.entry.kind'))->toBe('action');
 });

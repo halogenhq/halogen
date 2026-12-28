@@ -1,3 +1,5 @@
+/** @module @internal */
+
 // `@halogenhq/core/form-layout`: what a form's layouts show of its state: which of them hide, the headings of their
 // sections and the counts of their tabs. Only the form's renderer imports it, so it is an entry of its own.
 import {

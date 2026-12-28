@@ -1,3 +1,5 @@
+/** @module @internal */
+
 export { cellDescription, forValue, isBlank, valueText } from './cell-values';
 export { type CellEdit, type CellWrite, cellWrite } from './cell-write';
 export {
@@ -22,7 +24,6 @@ export { type ListSession, type ListSessionOptions, createListSession, shownTab,
 export { type EmbeddedRows, type RowTarget, rowTarget } from './record';
 export { isEditableColumn, isCustomColumn } from './table-columns';
 export {
-    type TableColumns,
     ACTIONS,
     EXPAND,
     SELECT,
@@ -49,7 +50,6 @@ export {
 export { type GroupedRows, groupRows, joinGroups, groupId, groupTitle } from './table-group';
 export {
     LAZY,
-    type LazyStates,
     awaitsLazyState,
     type LazyStateRows,
     withLazyStates,
@@ -83,7 +83,6 @@ export {
 } from './blank-list';
 export { focusList, focusNeighbour, takeBackFocus } from './list-focus';
 export {
-    type RecordMove,
     type RecordTree,
     type TreePlace,
     inTreeOrder,
@@ -95,7 +94,7 @@ export {
 } from './tree-rows';
 export { searchPlaceholder, searchDebounce } from './table-search';
 export { groupSummaryPlace, summarizers, summaryTexts, type SummaryText } from './table-summary';
-export { type AllSummariesOptions, createAllSummaries } from './all-summaries';
+export { createAllSummaries } from './all-summaries';
 export { bulkActionUrl, bulkSelection } from './bulk-actions';
 export { bulkExport, bulkRun, offeredBulkActions, selectionWords } from './bulk-run';
 export { type CellLayout, CELL, HEAD_SURFACE, PINNED_CELL, SELECT_CELL, cellStyles } from './cell-styles';

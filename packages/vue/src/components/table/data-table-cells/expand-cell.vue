@@ -16,7 +16,7 @@ const row = useRow();
 </script>
 
 <template>
-    <PartSuspense>
+    <PartSuspense v-if="row().expands">
         <ExpandToggle
             :expanded="row().expanded"
             :controls="rows.expansionId(row().key)"

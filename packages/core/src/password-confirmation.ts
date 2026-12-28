@@ -1,3 +1,5 @@
+/** @module @internal */
+
 // `@halogenhq/core/password-confirmation`: asks the user to confirm it's them before the run of an action that requires
 // it goes out. The server decides on every run, whatever this says.
 import { HttpCancelledError, HttpResponseError, router } from '@inertiajs/core';

@@ -115,7 +115,13 @@ const fileProps = computed(() => {
     if (infinite.value || props.embedded?.source) return null;
     return props.embedded?.prop ? [props.embedded.prop] : RECORD_PROPS;
 });
-const expansion = useRowExpansion({ resource, embedded: () => isEmbedded.value, isDrawn: !!slots.expansion });
+const expansion = useRowExpansion({
+    resource,
+    records: () => props.records,
+    embedded: () => isEmbedded.value,
+    isDrawn: !!slots.expansion,
+    canExpand: (record) => props.canExpand?.(record) !== false,
+});
 
 // The server names the view that a calendar shows, which the address holds only when the user chose it.
 const choseView = computed(
@@ -458,7 +464,6 @@ const selectsPage = computed(
         :is-flush="embedded?.isOnCard"
         :narrow="narrow"
         :heading-level="embedded?.headingLevel"
-        :range="embedded?.range"
         :saved-views="views"
         :url="url"
         :tab="pending.tab ?? shown"
@@ -472,6 +477,7 @@ const selectsPage = computed(
                 <template #fallback><Skeleton aria-hidden="true" class="h-8 w-28" /></template>
             </PartSuspense>
         </template>
+        <template v-if="$slots.headingEnd" #headingEnd><slot name="headingEnd" /></template>
         <template v-if="side" #sidebar>
             <PartSuspense>
                 <FiltersPanel v-bind="filters" />

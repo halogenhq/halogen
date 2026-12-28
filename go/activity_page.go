@@ -555,8 +555,8 @@ func (l *activityListing) row(ctx context.Context, stored storedActivity, entry 
 	if entry.Actor != nil {
 		row.Actor, row.UserID = new(l.panel.actorName(ctx, entry)), &stored.Actor
 	}
-	if entry.BatchSize != nil {
-		row.Label = strings.ReplaceAll(l.panel.transChoice(ctx, "activity.batch", int(*entry.BatchSize)), ":label", entry.Label)
+	if entry.BatchSize != nil && *entry.BatchSize > 1 {
+		row.Label = strings.ReplaceAll(l.panel.transChoice(ctx, "activity.with_others", int(*entry.BatchSize)-1), ":label", entry.Label)
 	}
 	data, err := json.Marshal(row)
 	if err != nil {

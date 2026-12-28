@@ -135,6 +135,7 @@ export function ListTable({
     embedded,
     editInModal,
     renderExpansion,
+    canExpand,
     client,
 }: ListProps & { client?: ClientTable }) {
     const panel = usePanel();
@@ -156,7 +157,14 @@ export function ListTable({
     const joined = infinite || !!embedded?.source;
     const prop = embedded?.prop;
     const fileProps = useMemo(() => (joined ? null : prop ? [prop] : RECORD_PROPS), [joined, prop]);
-    const expansion = useRowExpansion({ resource, base: listBase, embedded: !!embedded, renderExpansion });
+    const expansion = useRowExpansion({
+        resource,
+        records,
+        base: listBase,
+        embedded: !!embedded,
+        renderExpansion,
+        canExpand,
+    });
     const { expands } = expansion;
     // The server names the view that a calendar shows, which the address holds only when the user chose it.
     const choseView = query.calendar === undefined || resolveUrl(url).searchParams.has('calendar');
@@ -637,7 +645,7 @@ export function ListTable({
             isFlush={embedded?.isOnCard}
             narrow={narrow}
             headingLevel={embedded?.headingLevel}
-            range={embedded?.range}
+            headingEnd={embedded?.headingEnd}
             savedViews={views}
             url={url}
             onLayout={setLayout}

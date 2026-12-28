@@ -15,6 +15,9 @@
 // open [Component], [Column] and [Filter], whose props pass through as JSON, as a plugin's
 // component does. A value that stays opaque, such as a record's attribute, is a jsontext.Value.
 //
+// A release may add an optional field to any type here, and a constant to an enum, so name the fields
+// of a literal.
+//
 // It also holds the enums that a builder takes and the server alone reads, such as [FileVisibility],
 // so that no builder imports another for them.
 //

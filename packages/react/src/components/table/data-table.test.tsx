@@ -932,6 +932,25 @@ describe('what a list lines up', () => {
         expect(inside.closest<HTMLElement>('.group\\/toolbar')!.className).toMatch(/hidden @xl\/list:grid/);
     });
 
+    it('gives an arrow to the rows that have something to show, and no column to a page without one', async () => {
+        renderTable(
+            undefined,
+            {},
+            {
+                renderExpansion: () => <p>What changed</p>,
+                canExpand: ({ id }) => id === 1,
+            },
+        );
+        const [arrow, ...others] = await screen.findAllByRole('button', { name: /^Show more of/ });
+        expect(others).toEqual([]);
+        fireEvent.click(arrow);
+        expect(screen.getByText('What changed')).toBeTruthy();
+        const columns = screen.getAllByRole('columnheader').length;
+        cleanup();
+        renderTable(undefined, {}, { renderExpansion: () => null, canExpand: () => false });
+        expect(screen.getAllByRole('columnheader')).toHaveLength(columns - 1);
+    });
+
     it("keeps a card's avatar, its list and its images as boxes, and its other text as lines", async () => {
         onPhone();
         const tags = { ...column('title', 'Title'), card: 'title', avatar: true };

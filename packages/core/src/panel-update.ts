@@ -19,6 +19,7 @@ const listeners = new Set<() => void>();
 type ShowToast = (toast: Notification & { id: string; button: ToastButton }) => void;
 
 // The renderer follows the version before its app starts, and a second call returns the first one's stop.
+/** @internal */
 export function followVersion(show: ShowToast): () => void {
     if (stopFollowing) return stopFollowing;
     const tell = () => {
@@ -71,20 +72,24 @@ export function followVersion(show: ShowToast): () => void {
     return stop;
 }
 
+/** @internal */
 export function isPanelUpdated(): boolean {
     return updated;
 }
 
+/** @internal */
 export function subscribeToPanelUpdate(listener: () => void): () => void {
     listeners.add(listener);
     return () => listeners.delete(listener);
 }
 
+/** @internal */
 export function describeUpdate(t: Translator): string {
     return t(hasUnsavedForm() ? 'errors.descriptions.updated_unsaved' : 'errors.descriptions.updated');
 }
 
 // Whether a write's redirect is loading another page of the updated panel, which leaves nothing unsaved behind.
+/** @internal */
 export function isLeavingForUpdate(): boolean {
     return landsElsewhere;
 }

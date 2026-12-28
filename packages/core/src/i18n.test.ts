@@ -43,8 +43,8 @@ describe('translator', () => {
     });
 
     it("picks a plural message's form by the count's category in the locale", () => {
-        expect(t('activity.batch', { label: 'Published', count: 1 })).toBe('Published on 1 record');
-        expect(t('activity.batch', { label: 'Published', count: 3 })).toBe('Published on 3 records');
+        expect(t('activity.with_others', { label: 'Published', count: 1 })).toBe('Published with 1 other record');
+        expect(t('activity.with_others', { label: 'Published', count: 3 })).toBe('Published with 3 other records');
         expect(t('table.pagination.range', { from: 1, to: 1, count: 1 })).toBe('1 to 1 of 1');
     });
 

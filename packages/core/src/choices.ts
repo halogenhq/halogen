@@ -1,3 +1,5 @@
+/** @module @internal */
+
 // `@halogenhq/core/choices`: the values and the options of a select's control and of a list of checkboxes.
 import type { CheckboxListOptions, OptionGroup, SelectOption } from './contract.gen';
 import { foldSearch } from './search-fold';
@@ -47,7 +49,7 @@ export function toggleKeys(checked: string[], keys: string[]): string[] {
 }
 
 // An option with those under it, as a tree's control takes them.
-export type OptionNode = { value: string; label: string; children?: OptionNode[] };
+type OptionNode = { value: string; label: string; children?: OptionNode[] };
 
 // Each option goes under the one whose value is its `parent`.
 export function nestOptions(options: SelectOption[]): OptionNode[] {
