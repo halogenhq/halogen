@@ -97,7 +97,8 @@ Tests embed the bundle, the stubs, the catalogs, Lucide's drawings, The Forge's 
 |---|---|---|
 | Compile errors in `tests/ui/*.stderr` | `TRYBUILD=overwrite`, on the pinned toolchain and lock file alone | Review the wording, then commit |
 | Rust's `tests/snapshots/<slug>.<role>.json`, Go's `testdata/snapshots/<slug>.<role>.json` | `assert_schema_snapshot` and `AssertSchemaSnapshot`, which rewrite a missing or stale one and fail | Review the diff, rerun, commit |
-| The corpus, the HTTP cases, the previews | Nobody: every implementation only reads them | Change the case by hand, from the contract |
+| The builders' part of `conformance/previews` | `HALOGEN_WRITE_SCENES=1` on [Rust's preview tests](references/samples-and-previews.md#change-a-scene) | Review the diff against the contract, then commit |
+| The corpus, the HTTP cases | Nobody: every implementation only reads them | Change the case by hand, from the contract |
 
 ## A change to the wire
 
