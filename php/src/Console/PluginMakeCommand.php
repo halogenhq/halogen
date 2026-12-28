@@ -8,6 +8,7 @@ use Halogen\HookComponent;
 use Halogen\Panel;
 use Halogen\RendererBundle;
 use Halogen\Schema\RenderHook;
+use Halogen\Testing\ContractValidator;
 use Illuminate\Console\Command;
 use Illuminate\Contracts\Console\PromptsForMissingInput;
 use Illuminate\Filesystem\Filesystem;
@@ -93,6 +94,7 @@ final class PluginMakeCommand extends Command implements PromptsForMissingInput
             $this->option('element')
                 ? "Draw the plugin's own components in [resources/halogen/{$kebab}], and name each in the module's components()."
                 : "Build the plugin's components for the [{$panel->renderer->id}] renderer into [resources/halogen/{$kebab}/{$kebab}.js], and name each in the module's components().",
+            ...($this->option('element') && ! ContractValidator::isInstalled() ? ['Run [composer require --dev opis/json-schema], with which the plugin\'s test checks the props of its components.'] : []),
         ]);
 
         return true;

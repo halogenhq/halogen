@@ -22,11 +22,7 @@ Your application's tests are in the `tests` directory, and its `New` function st
 :::
 
 :::php
-A new application runs its tests on SQLite in memory, so they leave your PostgreSQL database alone. Halogen's test helpers check each page against a JSON schema, and need a package for it:
-
-```sh
-composer require opis/json-schema --dev
-```
+A new application runs its tests on SQLite in memory, so they leave your PostgreSQL database alone.
 :::
 
 ### Checking that the panel starts

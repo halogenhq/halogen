@@ -52,6 +52,8 @@ php artisan make:halogen-resource Visit </dev/null | tee "$RUNNER_TEMP/visits.tx
 grep 'php artisan make:halogen-resource User' "$RUNNER_TEMP/visits.txt"
 php artisan test
 
+# What the plugin's test checks the props of its components with.
+composer require --dev opis/json-schema </dev/null
 while read -r command; do
   # shellcheck disable=SC2086
   php artisan $command </dev/null
