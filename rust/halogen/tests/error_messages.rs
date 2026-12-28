@@ -374,11 +374,16 @@ async fn late() -> laravel::Result<inertia::Page> {
     ))
 }
 
+async fn gone() -> laravel::Result<&'static str> {
+    Err(laravel::abort(410))
+}
+
 fn failing_routes() -> Application {
     let panel = Panel::new(any_user::<User>).renderer::<Fixture>().routes(|route| {
         route.get("/broken", broken);
         route.get("/panics", panics);
         route.get("/late", late);
+        route.get("/gone", gone);
     });
     support::configure(panel).with_env("APP_DEBUG", "false").create()
 }
@@ -389,7 +394,7 @@ async fn an_error_page_has_the_id_of_a_request_that_the_server_failed(app: Appli
         ("/admin/broken", 500, Some("edge-1")),
         ("/admin/panics", 500, Some("edge-1")),
         ("/admin/late", 500, Some("edge-1")),
-        ("/admin/missing", 404, None),
+        ("/admin/gone", 410, None),
     ] {
         println!("{path}");
         let page = app.get(path).header("x-request-id", "edge-1").await;
