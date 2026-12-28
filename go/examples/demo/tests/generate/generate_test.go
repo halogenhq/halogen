@@ -1,4 +1,6 @@
-package console
+// Package generate runs Halogen's generators on The Forge's own models
+// and tables.
+package generate
 
 import (
 	"fmt"
@@ -13,6 +15,26 @@ import (
 	"demo/tests"
 )
 
+func read(t *testing.T, base, path string) string {
+	t.Helper()
+	data, err := os.ReadFile(filepath.Join(base, path))
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	return string(data)
+}
+
+func assertHolds(t *testing.T, source string, wants ...string) {
+	t.Helper()
+	for _, want := range wants {
+		if !strings.Contains(source, want) {
+			t.Errorf("the file doesn't hold %s:\n%s", want, source)
+		}
+	}
+}
+
+// In a package of its own, as a server database seeds once a package.
 func TestGenerateReadsTheMagazinesOwnModelsAndTables(t *testing.T) {
 	base := t.TempDir()
 	if err := os.WriteFile(filepath.Join(base, "go.mod"), []byte("module demo\n\ngo 1.27\n"), 0o644); err != nil {
