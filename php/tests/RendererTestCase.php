@@ -70,7 +70,7 @@ abstract class RendererTestCase extends TestCase
     #[Test]
     public function it_shares_its_modules_with_those_of_the_host(): void
     {
-        $bundle = app()->make(static::renderer())->bundle();
+        $bundle = (new (static::renderer()))->bundle();
         foreach ($bundle->shared() as $file) {
             $this->get("/vendor/halogen-{$bundle->id}/{$file}")->assertOk()->assertHeader('Content-Type', 'text/javascript; charset=utf-8');
         }
