@@ -1,8 +1,7 @@
 use std::marker::PhantomData;
 
-use laravel::validation::{self, InputValue, Message, Rule, RuleError, ValidationRule};
+use laravel::validation::Rule;
 
-use crate::form::word;
 use crate::form::{Field, FormValue, RuleKind, field};
 use crate::model_column::{ModelColumn, Text};
 use crate::schema;
@@ -72,10 +71,10 @@ impl<M> OneTimeCodeInput<M> {
             self.spec.field.name()
         );
         self.spec.length = length;
-        self.spec
-            .field
-            .rules_mut()
-            .replace(RuleKind::Digits, Rule::custom(Digits(usize::from(length))));
+        let rules = self.spec.field.rules_mut();
+        rules.remove(RuleKind::Digits);
+        rules.add_keyed(RuleKind::Digits, "validation.string", Rule::string());
+        rules.add(RuleKind::Digits, Rule::digits(usize::from(length)));
         self
     }
 
@@ -99,26 +98,19 @@ impl OneTimeCodeInputSpec {
 
 field!(OneTimeCodeInput, OneTimeCodeInputSpec);
 
-#[derive(Debug, Clone, Copy)]
-struct Digits(usize);
-
-impl ValidationRule for Digits {
-    async fn validate(&self, field: &validation::Field<'_>) -> Result<(), RuleError> {
-        match field.value.map(InputValue::as_str) {
-            None | Some(Some("")) => Ok(()),
-            Some(Some(text)) if text.len() == self.0 && text.bytes().all(|byte| byte.is_ascii_digit()) => Ok(()),
-            _ => Err(field.reject(Message::new(word("validation.digits").await).with("digits", self.0.to_string()))),
-        }
-    }
-}
-
 #[cfg(test)]
 mod tests {
-    use serde_json::json;
+    use laravel::validation::ValidationError;
+    use serde_json::{Map, Value, json};
 
     use super::*;
-    use crate::form::FormComponentSpec;
+    use crate::form::{Form, FormComponentSpec, Operation};
     use crate::model_column::fixtures::Post;
+    use crate::ready::ready;
+
+    fn no_unique(_: &'static str) -> Rule {
+        unreachable!("no field is unique")
+    }
 
     #[test]
     fn a_code_sends_its_length_and_whether_it_submits_once_full() {
@@ -146,8 +138,20 @@ mod tests {
     }
 
     #[test]
-    fn a_new_length_replaces_the_digits_rule() {
-        let code = OneTimeCodeInput::new(Post::TITLE).length(4);
-        assert_eq!(code.spec.field.rules().len(), 1);
+    fn a_code_is_text_of_as_many_digits_as_its_boxes() {
+        let form: Form<Post> = Form::new().components((OneTimeCodeInput::new(Post::TITLE).length(4),));
+        let errors = |code: Value| {
+            let input = Map::from_iter([("title".to_owned(), code)]);
+            match ready(form.spec.rules(Operation::Edit, no_unique).validate(&input)) {
+                Ok(()) => Vec::new(),
+                Err(ValidationError::Invalid(invalid)) => invalid.errors()["title"].clone(),
+                Err(error) => panic!("validation failed to run: {error:?}"),
+            }
+        };
+        assert!(errors(json!("0012")).is_empty());
+        for code in ["012", "00123", "12ab", "１２３４"] {
+            assert_eq!(errors(json!(code)), ["The title field must be 4 digits."], "{code}");
+        }
+        assert_eq!(errors(json!(1234)), ["The title field must be a string."]);
     }
 }
