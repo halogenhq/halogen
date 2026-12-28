@@ -130,8 +130,8 @@ final class FeatureFlagsTest extends TestCase
         $this->assertFalse(Feature::for($this->ada)->active('beta'));
         $entry = ActivityLogEntry::query()->where('event', 'turn-off-for')->sole();
         $this->assertSame(['feature-flags', 'beta'], [$entry->resource, $entry->record_key]);
-        $this->assertStringContainsString('Linus Reader', (string) json_encode($entry->changes));
-        $this->assertStringContainsString('"old":"On","new":"Off"', (string) json_encode($entry->changes));
+        // MySQL reorders the keys of an object in a JSON column, which `assertEquals` leaves out of account.
+        $this->assertEquals([['field' => 'value', 'label' => 'Linus Reader', 'old' => 'On', 'new' => 'Off']], $entry->changes);
     }
 
     public function test_the_picker_offers_only_whom_the_user_may_view(): void
@@ -160,8 +160,8 @@ final class FeatureFlagsTest extends TestCase
 
         $this->assertSame([], $this->statesOf('new-editor'));
         $this->assertSame(['On'], $this->statesOf('beta'));
-        $this->assertStringContainsString('"field":"off","old":1,"new":0', (string) json_encode(ActivityLogEntry::query()->where('event', 'forget-stored')->sole()->changes));
-        $this->assertStringContainsString('"field":"on","old":1,"new":0', (string) json_encode(ActivityLogEntry::query()->where('event', 'turn-off-stored')->sole()->changes));
+        $this->assertContainsEquals(['field' => 'off', 'label' => 'Off', 'old' => 1, 'new' => 0], ActivityLogEntry::query()->where('event', 'forget-stored')->sole()->changes);
+        $this->assertContainsEquals(['field' => 'on', 'label' => 'On', 'old' => 1, 'new' => 0], ActivityLogEntry::query()->where('event', 'turn-off-stored')->sole()->changes);
     }
 
     public function test_a_flag_of_the_whole_application_needs_no_picker(): void
