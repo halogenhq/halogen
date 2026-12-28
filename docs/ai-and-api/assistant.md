@@ -1,18 +1,6 @@
 ---
 title: Assistant
 description: Add a side panel where your team asks about records in their own words and approves each change before it runs.
-type: how-to
-related:
-  - ai-and-api/resource-access
-  - ai-and-api/assistant-screens
-  - shared/assistant-protocol
-  - testing/plugins-and-apis
-prerequisites:
-  - ai-and-api/index
-api:
-  rust: halogen::assistant::Assistant
-  go: halogenhq.dev/halogen/assistant.Assistant
-  php: Halogen\Assistant\Assistant
 ---
 
 ## Introduction

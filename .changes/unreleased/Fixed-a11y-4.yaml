@@ -1,3 +1,0 @@
-kind: Fixed
-body: 'A click on the current tab of a page that has tabs gives its heading the keyboard focus and tells a screen reader its title.'
-time: 2026-12-28T02:13:00+07:00

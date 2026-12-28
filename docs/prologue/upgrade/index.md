@@ -1,16 +1,6 @@
 ---
 title: Upgrade Guide
 description: Choose the guides you need, prepare your application and check each step before your users return.
-type: how-to
-related:
-  - prologue/upgrade/0-9
-  - prologue/upgrade/0-7
-  - prologue/upgrade/0-6
-  - prologue/upgrade/0-5
-  - prologue/upgrade/0-4
-  - prologue/support-policy
-  - testing/index
-  - production/deployment
 ---
 
 ## Introduction

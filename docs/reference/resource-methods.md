@@ -1,17 +1,6 @@
 ---
 title: Resource Methods
 description: Look up every option of a resource and the page that explains it.
-type: reference
-related:
-  - resources/index
-  - reference/panel-methods
-  - reference/method-names
-  - resources/custom-data-sources
-filament: Resource
-api:
-  rust: halogen::ResourceHooks
-  go: halogenhq.dev/halogen.Resource
-  php: Halogen\Resource
 ---
 
 ## Introduction

@@ -1,16 +1,6 @@
 ---
 title: Radio
 description: Let your team choose one option from a short list that is always in view.
-type: reference
-related:
-  - forms/toggle-buttons
-  - forms/select
-  - forms/checkbox-list
-  - forms/fields
-filament: Radio
-api:
-  rust: halogen::form::Radio
-  go: halogenhq.dev/halogen/form.Radio
 ---
 
 ## Introduction

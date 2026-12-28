@@ -1,14 +1,6 @@
 ---
 title: Enums
 description: Give each value of an enum a label, a color, an icon and a description, and show them across the panel.
-type: how-to
-related:
-  - forms/select
-  - forms/toggle-buttons
-  - tables/text-column
-  - tables/filters
-  - panels/appearance
-filament: HasLabel
 ---
 
 ## Introduction

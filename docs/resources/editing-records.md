@@ -1,13 +1,6 @@
 ---
 title: Editing Records
 description: Change the Edit page, save a section on its own and handle two people editing the same record.
-type: how-to
-related:
-  - resources/creating-records
-  - resources/viewing-records
-  - resources/lifecycle-hooks
-  - forms/drafts-and-autosave
-filament: EditRecord
 ---
 
 ## Introduction

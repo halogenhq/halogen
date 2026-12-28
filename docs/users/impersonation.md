@@ -1,12 +1,6 @@
 ---
 title: Impersonation
 description: Let an admin open the panel as a colleague, and return to their own account when they are done.
-type: how-to
-related:
-  - users/authorization
-  - users/profile
-  - reference/events
-  - testing/actions-and-accounts
 ---
 
 ## Introduction

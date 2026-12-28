@@ -1,14 +1,6 @@
 ---
 title: Company Login
 description: Set up single sign-on (SSO) with the accounts of your company, and give each person the role of their group.
-type: how-to
-prerequisites:
-  - users/social-login
-related:
-  - users/login
-  - users/policies
-  - users/multi-factor-authentication
-  - getting-started/installation
 ---
 
 ## Introduction

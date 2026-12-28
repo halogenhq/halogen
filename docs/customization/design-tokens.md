@@ -1,12 +1,6 @@
 ---
 title: Design Tokens & CSS
 description: Find the CSS variable that sets a color, a corner or a space, and the attribute that selects each part of the panel.
-type: reference
-related:
-  - customization/themes
-  - customization/custom-components
-  - panels/appearance
-  - shared/renderer-contract
 ---
 
 ## Introduction

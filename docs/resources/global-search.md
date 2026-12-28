@@ -1,13 +1,6 @@
 ---
 title: Global Search
 description: Let your team find a record from any page by typing part of its name in the command palette.
-type: how-to
-related:
-  - panels/command-palette
-  - tables/searching
-  - resources/labels-and-urls
-  - resources/nested-resources
-filament: getGloballySearchableAttributes
 ---
 
 ## Introduction

@@ -14,7 +14,8 @@ Each minor release of Halogen runs on one minor release of Laravel Rust and Lara
 
 | Halogen | Laravel Rust | Laravel Go | Laravel PHP | Support | Docs |
 |---|---|---|---|---|---|
-| 0.8 | 0.7 | 0.7 | 13.47 or a later 13 release | Supported | [0.8.0](https://github.com/halogenhq/halogen/tree/v0.8.0/docs) |
+| 0.9 | 0.7 | 0.7 | 13.47 or a later 13 release | Supported | [0.9.0](https://github.com/halogenhq/halogen/tree/v0.9.0/docs) |
+| 0.8 | 0.7 | 0.7 | 13.47 or a later 13 release | Security fixes until January 28, 2027 | [0.8.0](https://github.com/halogenhq/halogen/tree/v0.8.0/docs) |
 | 0.7 | 0.5 | 0.5 | 13.47 or a later 13 release | Security fixes until January 26, 2027 | [0.7.0](https://github.com/halogenhq/halogen/tree/v0.7.0/docs) |
 | 0.6 | 0.5 | 0.5 | None | Security fixes until January 25, 2027 | [0.6.3](https://github.com/halogenhq/halogen/tree/v0.6.3/docs) |
 | 0.5 | 0.4 | 0.4 | None | Ended | [0.5.1](https://github.com/halogenhq/halogen/tree/v0.5.1/docs) |
@@ -105,6 +106,8 @@ Halogen consists of several packages, which are released together with one versi
 | npm | `@halogenhq/core`, `@halogenhq/conformance`, and the renderers `@halogenhq/react`, `@halogenhq/vue` and `@halogenhq/svelte` |
 | Every language | The official plugins, such as Tags, from 0.8. Halogen 0.7 takes their version 0.3 |
 
+To see which version your application has, run `php artisan about --only=halogen`. Add it when you [report a bug](https://github.com/halogenhq/halogen/issues/new?template=bug-report.yml). The command also lists your panels and their renderer, and tells you whether the panels are cached.
+
 Each release has a tag, `vX.Y.Z`. The Go module has a tag of its own on the same commit, `go/vX.Y.Z`, and you ask for `vX.Y.Z` in your `go.mod`.
 
 A tag never changes. If a release is broken, a later version corrects it, and that version also retracts the broken one for Go. To use a development version from `main`, take all packages from the same commit.
@@ -132,18 +135,7 @@ The version stays the same when Halogen adds tokens, hooks, values or states. It
 
 ## Reading the changelog
 
-The [changelog](https://github.com/halogenhq/halogen/blob/main/CHANGELOG.md) lists every change of a release. The same text is on the page of the [releases](https://github.com/halogenhq/halogen/releases):
-
-| Release | Changes |
-|---|---|
-| 0.8 | [0.8.0](https://github.com/halogenhq/halogen/blob/main/CHANGELOG.md#080---2026-12-27) |
-| 0.7 | [0.7.0](https://github.com/halogenhq/halogen/blob/main/CHANGELOG.md#070---2026-12-26) |
-| 0.6 | [0.6.3](https://github.com/halogenhq/halogen/blob/main/CHANGELOG.md#063---2026-12-24), [0.6.2](https://github.com/halogenhq/halogen/blob/main/CHANGELOG.md#062---2026-12-24), [0.6.1](https://github.com/halogenhq/halogen/blob/main/CHANGELOG.md#061---2026-12-24), [0.6.0](https://github.com/halogenhq/halogen/blob/main/CHANGELOG.md#060---2026-12-23) |
-| 0.5 | [0.5.1](https://github.com/halogenhq/halogen/blob/main/CHANGELOG.md#051---2026-12-22), [0.5.0](https://github.com/halogenhq/halogen/blob/main/CHANGELOG.md#050---2026-12-21) |
-| 0.4 | [0.4.1](https://github.com/halogenhq/halogen/blob/main/CHANGELOG.md#041---2026-12-17), [0.4.0](https://github.com/halogenhq/halogen/blob/main/CHANGELOG.md#040---2026-12-17) |
-| 0.3 | [0.3.0](https://github.com/halogenhq/halogen/blob/main/CHANGELOG.md#030---2026-12-15) |
-| 0.2 | [0.2.0](https://github.com/halogenhq/halogen/blob/main/CHANGELOG.md#020---2026-12-10) |
-| 0.1 | [0.1.0](https://github.com/halogenhq/halogen/blob/main/CHANGELOG.md#010---2026-12-08) |
+The [changelog](https://github.com/halogenhq/halogen/blob/main/CHANGELOG.md) lists every change of a release. The same text is on the page of the [releases](https://github.com/halogenhq/halogen/releases).
 
 This documentation has two versions. Read `0.x` for the latest release, and `main` for what is in development. For an older release, open its docs from the [table above](#laravel-versions).
 

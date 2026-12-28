@@ -82,6 +82,7 @@ pub use crate::resource::engine::model::ModelFacts;
 pub use crate::resource::engine::options::{
     can_choose, link_options, linkable, offer_related, record_options, record_options_for, reported_titles,
 };
+pub use crate::resource::engine::order::ShownRelated;
 pub use crate::resource::engine::records::Records;
 pub use crate::resource::engine::related::related_problems;
 pub use crate::resource::engine::relations::{
@@ -329,21 +330,32 @@ pub(crate) fn untrashed_condition<U: PanelUser>(
     })
 }
 
+/// The condition that keeps the current tenant's records of `model`, in a list of records that the tenants own as `listed`
+/// tells. None when one tenant alone reaches each record, which relates no other's.
+pub(crate) fn tenant_condition<U: PanelUser>(
+    model: std::any::TypeId,
+    listed: TenantOwnership,
+) -> BoxFuture<'static, Option<laravel::db::Condition>> {
+    Box::pin(async move {
+        let panel = crate::panel::current::<U>().await?;
+        Ok(panel
+            .resource_of(model)
+            .and_then(|resource| resource.tenancy())
+            .and_then(|tenancy| tenancy.tenant_condition())
+            .filter(|_| crate::tenancy::spans_tenants_in(&panel, listed)))
+    })
+}
+
 /// The condition that a total over the records of `model` filters by, in a list of records that the tenants own as
-/// `listed` tells: out of the trash, as [`untrashed_condition`] tells, and the current tenant's. A record that one tenant
-/// alone reaches relates no other's.
+/// `listed` tells: out of the trash, as [`untrashed_condition`] tells, and the current tenant's, as
+/// [`tenant_condition`] tells.
 pub(crate) fn counted_condition<U: PanelUser>(
     model: std::any::TypeId,
     listed: TenantOwnership,
 ) -> BoxFuture<'static, Option<laravel::db::Condition>> {
     Box::pin(async move {
         let untrashed = untrashed_condition::<U>(model).await?;
-        let panel = crate::panel::current::<U>().await?;
-        let tenant = panel
-            .resource_of(model)
-            .and_then(|resource| resource.tenancy())
-            .and_then(|tenancy| tenancy.tenant_condition())
-            .filter(|_| crate::tenancy::spans_tenants_in(&panel, listed));
+        let tenant = tenant_condition::<U>(model, listed).await?;
         Ok(match (untrashed, tenant) {
             (Some(untrashed), Some(tenant)) => Some(untrashed & tenant),
             (untrashed, tenant) => untrashed.or(tenant),

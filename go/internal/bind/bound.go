@@ -609,6 +609,8 @@ type Table struct {
 	// related records' own, by their names: a slice's for a relationship to
 	// several records.
 	RelatedTypes map[string]reflect.Type
+	// Of the related records that the list shows, as Showing sets it.
+	shownRows func(column RelatedColumn) *db.Query
 	// Computed are the columns whose values a function computes from each
 	// record.
 	Computed []Computed
@@ -768,6 +770,63 @@ func (t *Table) Searched() Searched {
 	}
 
 	return searched
+}
+
+// Showing returns t with every relationship of the list kept to the rows of
+// its related table that rows returns, nil for all of them.
+func (t *Table) Showing(rows func(column RelatedColumn) *db.Query) *Table {
+	shown := *t
+	shown.shownRows = rows
+	shown.SearchRelated = shown.Shown(t.SearchRelated)
+	shown.Individual = maps.Clone(t.Individual)
+	for name, searched := range shown.Individual {
+		searched.Related = shown.Shown(searched.Related)
+		shown.Individual[name] = searched
+	}
+	shown.Related = maps.Clone(t.Related)
+	for name, column := range shown.Related {
+		column.Rows = rows(column)
+		shown.Related[name] = column
+	}
+	shown.Groups = slices.Clone(t.Groups)
+	for i, group := range shown.Groups {
+		if group.Related != nil {
+			shown.Groups[i].Related = &shown.Shown([]RelatedColumn{*group.Related})[0]
+		}
+	}
+
+	return &shown
+}
+
+// Shown returns columns kept to the related records that the list shows.
+func (t *Table) Shown(columns []RelatedColumn) []RelatedColumn {
+	columns = slices.Clone(columns)
+	if t.shownRows != nil {
+		for i, column := range columns {
+			columns[i].Rows = t.shownRows(column)
+		}
+	}
+
+	return columns
+}
+
+// constraintsShown returns constraints with those on a relationship kept to the related records that the list shows.
+func (t *Table) constraintsShown(constraints []Constraint) []Constraint {
+	constraints = slices.Clone(constraints)
+	for i, constraint := range constraints {
+		if constraint.Related != nil {
+			constraints[i].Related = nil
+			if related := t.Shown([]RelatedColumn{*constraint.Related})[0]; related.Rows != nil {
+				constraints[i].Related = &related
+			}
+		}
+		constraints[i].Groups = slices.Clone(constraint.Groups)
+		for at, group := range constraint.Groups {
+			constraints[i].Groups[at] = t.constraintsShown(group)
+		}
+	}
+
+	return constraints
 }
 
 // Trigrams returns the columns that the table's search finds through a trigram
@@ -1256,13 +1315,16 @@ type JoinRowColumn struct {
 }
 
 // Relations returns the relationships whose related records the list loads
-// for its columns.
-func (t *Table) Relations() []string {
+// for its columns and for the group that query opens.
+func (t *Table) Relations(query schema.TableQuery) []string {
 	var relations []string
 	for _, column := range t.Related {
 		if !slices.Contains(relations, column.Relation) {
 			relations = append(relations, column.Relation)
 		}
+	}
+	if group, ok := t.OpenGroup(query); ok && group.Related != nil && !slices.Contains(relations, group.Related.Relation) {
+		relations = append(relations, group.Related.Relation)
 	}
 	slices.Sort(relations)
 

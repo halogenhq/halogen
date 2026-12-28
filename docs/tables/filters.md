@@ -1,13 +1,6 @@
 ---
 title: Filters
 description: Narrow a table by a choice, a date, a yes or no question or a condition you write.
-type: reference
-related:
-  - tables/query-builder
-  - tables/searching
-  - tables/tabs-and-saved-views
-  - resources/deleting-records
-filament: Filter
 ---
 
 ## Introduction [#tablefilters]

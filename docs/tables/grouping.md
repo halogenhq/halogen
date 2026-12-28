@@ -1,11 +1,6 @@
 ---
 title: Grouping
 description: Put records with the same value, day or related record together under a heading.
-type: how-to
-related:
-  - tables/summaries
-  - tables/sorting-and-pagination
-  - tables/relationship-columns
 ---
 
 ## Introduction [#grouping]

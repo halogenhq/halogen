@@ -1,12 +1,6 @@
 ---
 title: AI Coding Agents
 description: Give your coding agent the docs of your version and a way to inspect your panel.
-type: how-to
-related:
-  - getting-started/installation
-  - ai-and-api/mcp-server
-  - production/health-checks
-  - testing/index
 ---
 
 ## Introduction

@@ -14,6 +14,7 @@ use crate::resource::Declared;
 use crate::resource::engine::deletes::{DeleteWrite, RecordDelete, deleted_twice};
 use crate::resource::engine::facts::RecordFacts;
 use crate::resource::engine::list::{Listed, Page};
+use crate::resource::engine::order::ShownRelated;
 use crate::resource::engine::records::Records;
 use crate::resource::engine::source::{ModelSource, RecordSource};
 use crate::resource::engine::viewer::Viewer;
@@ -327,6 +328,7 @@ impl<R: StoreResource> RecordSource for StoreSource<'_, R> {
                 page_summaries,
                 all_summaries,
                 options: Vec::new(),
+                related: ShownRelated::default(),
             })
         })
     }

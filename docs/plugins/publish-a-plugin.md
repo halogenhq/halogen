@@ -1,12 +1,6 @@
 ---
 title: Publishing a Plugin
 description: Turn a plugin into a package that works in other applications, test it, release it and add it to the plugin directory.
-type: how-to
-related:
-  - plugins/build-a-plugin
-  - plugins/index
-  - customization/themes
-  - testing/plugins-and-apis
 ---
 
 ## Introduction

@@ -1,12 +1,6 @@
 ---
 title: Testing
 description: Set up a test database, open a page as each role and check your whole panel with a few lines.
-type: how-to
-related:
-  - testing/resources
-  - testing/actions-and-accounts
-  - testing/plugins-and-apis
-  - production/health-checks
 ---
 
 ## Introduction

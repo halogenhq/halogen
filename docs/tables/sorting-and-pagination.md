@@ -1,12 +1,6 @@
 ---
 title: Sorting & Pagination
 description: Choose the order of your records and how many appear on each page.
-type: how-to
-related:
-  - tables/searching
-  - tables/grouping
-  - tables/columns
-  - production/performance
 ---
 
 ## Introduction

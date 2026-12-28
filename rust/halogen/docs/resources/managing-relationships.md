@@ -101,7 +101,7 @@ You must also register a resource for the related model in the panel. The manage
 
 The attribute also accepts `user`, `input`, `version`, `database_transactions`, `without_version_check` and `without_projection`. They do the same as [on a resource](index.md). To rename the related records in buttons and messages, call `model_label` and `plural_model_label` on the manager's table.
 
-A relationship select in the form may [choose from a table](../forms/relationship-select.md#choosing-a-record-from-a-table). It can't create or edit an option there. Only a resource's own form can.
+A relationship select in the form may [create and edit its options](../forms/relationship-select.md#creating-a-record-from-the-select), and [choose from a table](../forms/relationship-select.md#choosing-a-record-from-a-table).
 
 ### Taking files
 
@@ -121,7 +121,7 @@ fn form(form: Form<Product>) -> Form<Product> {
 
 Put the file field in the related resource's form too, so its files are deleted when someone deletes the record on that resource's own page.
 
-The modals of the manager's own actions take no file. If you need one there, or a select that creates its options, use a nested resource and [show its list on the parent's page](nested-resources.md#list-the-records-in-a-relation-manager).
+The modals of the manager's own actions take no file. If you need one there, use a nested resource and [show its list on the parent's page](nested-resources.md#list-the-records-in-a-relation-manager).
 
 ## Deciding who can use a manager
 

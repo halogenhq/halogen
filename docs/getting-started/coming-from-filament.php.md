@@ -1,13 +1,6 @@
 ---
 title: Coming From Filament
 description: Run Halogen beside your Filament panel, and move one resource at a time.
-type: how-to
-related:
-  - getting-started/beside-laravel-php
-  - reference/filament-map
-  - reference/method-names
-  - users/policies
-  - testing/index
 ---
 
 ## Introduction

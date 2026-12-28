@@ -1,3 +1,0 @@
-kind: Added
-body: '**PHP:** `php artisan about` shows the version of Halogen, the panels with their renderer, and whether they are cached.'
-time: 2026-12-28T17:10:00.000000+07:00

@@ -1,12 +1,6 @@
 ---
 title: Assistant Protocol
 description: Send a message to the assistant, read its answer as it arrives, and let the user approve what it wants to change.
-type: reference
-related:
-  - shared/routes
-  - shared/page-props
-  - ai-and-api/assistant
-  - ai-and-api/assistant-screens
 ---
 
 ## Introduction

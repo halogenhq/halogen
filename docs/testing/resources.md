@@ -1,13 +1,6 @@
 ---
 title: Testing Resources
 description: Test the lists, forms, permissions, exports, pages and widgets of your panel as each role.
-type: how-to
-related:
-  - testing/index
-  - testing/actions-and-accounts
-  - users/authorization
-  - forms/validation
-  - resources/exporting
 ---
 
 ## Introduction

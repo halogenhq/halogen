@@ -38,11 +38,7 @@ type Listing struct {
 // default sort's, then key's, in the direction of the level before it, so
 // that a page holds the same records each time.
 func List(ctx context.Context, q rows.Rows, table *Table, query schema.TableQuery, key string, totals Totals) (Listing, error) {
-	relations := table.Relations()
-	if group, ok := table.OpenGroup(query); ok && group.Related != nil && !slices.Contains(relations, group.Related.Relation) {
-		relations = append(relations, group.Related.Relation)
-	}
-	if len(relations) > 0 {
+	if relations := table.Relations(query); len(relations) > 0 {
 		q = q.With(relations...)
 	}
 	q = WithAggregates(q, table.Aggregates, totals)
@@ -320,7 +316,7 @@ func Narrow(ctx context.Context, q rows.Rows, table *Table, query schema.TableQu
 		if err != nil {
 			return nil, err
 		}
-		q = Constrain(ctx, q, constraints)
+		q = Constrain(ctx, q, table.constraintsShown(constraints))
 	}
 	if query.Tab != nil {
 		if tab, ok := table.OpenTab(*query.Tab); ok {

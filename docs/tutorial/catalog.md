@@ -1,12 +1,6 @@
 ---
 title: Building the Catalog
 description: Set up a store's admin panel and give it products, categories and two roles.
-type: tutorial
-related:
-  - getting-started/quickstart
-  - tutorial/customers-and-orders
-  - resources/index
-  - users/policies
 ---
 
 ## Introduction

@@ -1,12 +1,6 @@
 ---
 title: Records & Queries
 description: Read the rows of a list, turn its pages, and read or write the search, filters and order in its URL.
-type: reference
-related:
-  - shared/page-props
-  - shared/routes
-  - shared/broadcasts
-  - resources/listing-records
 ---
 
 ## Introduction

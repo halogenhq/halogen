@@ -101,18 +101,17 @@ func searchedRelation(probe *bind.Probe, ptr any) (bind.RelatedColumn, bool, err
 	if relation.Kind != "belongs_to" {
 		return bind.RelatedColumn{}, true, fmt.Errorf("the global search looks through a belongs_to relationship, but %s is a %s", relation.Name, relation.Kind)
 	}
-	column, err := bind.ColumnOf(relation.Related, name)
+	field, err := bind.ColumnOf(relation.Related, name)
 	if err != nil {
 		return bind.RelatedColumn{}, true, err
 	}
-	if bind.ValueType(column.Type).Kind() != reflect.String {
-		return bind.RelatedColumn{}, true, fmt.Errorf("the global search looks in text, but the %s column of %s is a %s", name, relation.Name, column.Type)
+	if bind.ValueType(field.Type).Kind() != reflect.String {
+		return bind.RelatedColumn{}, true, fmt.Errorf("the global search looks in text, but the %s column of %s is a %s", name, relation.Name, field.Type)
 	}
+	column, err := probe.RelatedColumnOf(relation, name)
+	column.Text = true
 
-	return bind.RelatedColumn{
-		Relation: relation.Name, Kind: relation.Kind, Table: bind.TableOf(relation.Related), Key: relation.OwnerKey,
-		Owner: probe.Table(), ForeignKey: relation.ForeignKey, Column: name, Text: true,
-	}, true, nil
+	return column, true, err
 }
 
 // GlobalSearchResultsLimit sets the maximum number of matches, ten by
@@ -267,7 +266,7 @@ func (r *resource) searchRecords(ctx context.Context, text string) ([]foundRecor
 	s := &r.search
 	searched := *list
 	searched.Searchable = slices.DeleteFunc(slices.Clone(s.columns), func(name string) bool { return slices.Contains(hidden, name) })
-	searched.SearchRelated = slices.DeleteFunc(slices.Clone(s.related), func(c bind.RelatedColumn) bool {
+	searched.SearchRelated = slices.DeleteFunc(list.Shown(s.related), func(c bind.RelatedColumn) bool {
 		return slices.Contains(hidden, c.Name()) || r.keptOut(ctx).Holds(c.Name())
 	})
 	if len(searched.Searchable)+len(searched.SearchRelated) == 0 {

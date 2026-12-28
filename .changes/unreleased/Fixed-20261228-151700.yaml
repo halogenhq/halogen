@@ -1,3 +1,0 @@
-kind: Fixed
-body: '**Forms:** A form action that sets a translatable field in the browser writes the language that shows, and keeps the others.'
-time: 2026-12-28T15:17:00.000000+07:00

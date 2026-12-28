@@ -1,16 +1,6 @@
 ---
 title: Sparkline Column
 description: Draw how a record's numbers change over time as a small line in its row.
-type: reference
-related:
-  - tables/columns
-  - tables/progress-column
-  - tables/relationship-columns
-  - widgets/charts
-api:
-  rust: halogen::table::SparklineColumn
-  go: halogenhq.dev/halogen/table.SparklineColumn
-  php: Halogen\Table\SparklineColumn
 ---
 
 ## Introduction

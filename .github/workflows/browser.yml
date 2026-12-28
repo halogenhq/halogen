@@ -134,6 +134,7 @@ jobs:
         with:
           name: ${{ matrix.part == 'trace' && format('trace-{0}-{1}', matrix.language, matrix.renderer) || format('blob-{0}-{1}', inputs.browser, strategy.job-index) }}
           path: ${{ matrix.part == 'trace' && 'conformance/browser/test-results/trace-*.json' || 'conformance/browser/blob-report' }}
+          retention-days: 14
 
   # One HTML report of the shards of a failed run.
   report:

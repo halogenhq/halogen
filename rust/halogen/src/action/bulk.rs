@@ -15,8 +15,8 @@ use super::queued::{QueuedRun, assert_queueable};
 use super::record_less::{RecordLessAction, ResourceAction};
 use super::result::is_downloading;
 use super::run::{
-    ActionsAccess, ModalAccess, RunInput, assert_no_uploads, check_modal, failed, input_json_schema, modal_access,
-    modal_with, throttle, validated,
+    ActionsAccess, ModalAccess, RunInput, assert_no_uploads, blank_passwords, check_modal, failed, input_json_schema,
+    modal_access, modal_with, throttle, validated,
 };
 use super::trigger::{Trigger, trigger_methods, trigger_style_methods};
 use super::{
@@ -1378,6 +1378,11 @@ impl<U: Send + Sync + 'static> BulkRecordAction<U> {
         self.all_records
     }
 
+    /// `input` as a run that waits for its job or its download's link keeps it.
+    pub(crate) fn kept(&self, input: Map<String, Value>) -> Map<String, Value> {
+        blank_passwords(self.form.as_ref(), input)
+    }
+
     /// `run`, a queued run of the action, planned for it: in chunks of a hundred keys, one job
     /// each, or for a [`BulkCollectionAction`] and an [`atomic`](ActionDefinition::atomic) action,
     /// which take the whole selection in one transaction, in one job, with the titles of its
@@ -1388,7 +1393,8 @@ impl<U: Send + Sync + 'static> BulkRecordAction<U> {
         } else {
             BULK_CHUNK
         };
-        run.planned(chunk, self.titles.success.as_ref(), self.titles.failure.as_ref())
+        run.with_input(|input| self.kept(input))
+            .planned(chunk, self.titles.success.as_ref(), self.titles.failure.as_ref())
             .options(self.run.clone())
     }
 

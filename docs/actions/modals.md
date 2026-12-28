@@ -1,18 +1,6 @@
 ---
 title: Modals
 description: Ask your team to confirm an action, fill in a few fields or enter a password before it runs.
-type: how-to
-related:
-  - actions/index
-  - actions/results-and-undo
-  - forms/index
-  - forms/validation
-  - users/profile
-filament: Action
-api:
-  rust: halogen::ActionDefinition
-  go: halogenhq.dev/halogen/action.Definition
-  php: Halogen\Action\Definition
 ---
 
 ## Introduction

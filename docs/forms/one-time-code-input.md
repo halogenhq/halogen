@@ -1,14 +1,6 @@
 ---
 title: One-Time Code
 description: Ask for a code one digit at a time and submit the form when the last box fills.
-type: reference
-related:
-  - forms/fields
-  - forms/validation
-  - actions/modals
-api:
-  rust: halogen::form::OneTimeCodeInput
-  go: halogenhq.dev/halogen/form.OneTimeCodeInput
 ---
 
 ## Introduction

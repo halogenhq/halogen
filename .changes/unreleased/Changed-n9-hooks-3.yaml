@@ -1,3 +1,0 @@
-kind: Changed
-body: '**Rust:** `PanelColumn::toggled_hidden_by_default` is `toggleable_hidden_by_default`, as on every column.'
-time: 2026-12-28T05:12:00.000000+07:00

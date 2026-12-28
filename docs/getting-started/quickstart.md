@@ -1,13 +1,6 @@
 ---
 title: Quickstart
 description: Add a product list and form to your panel, from the database table to a passing test.
-type: tutorial
-related:
-  - getting-started/installation
-  - tutorial/catalog
-  - resources/index
-  - forms/index
-  - tables/index
 ---
 
 ## Introduction

@@ -180,7 +180,7 @@ impl halogen::Page for ReceiveStockPage {
 
 The panel must have a resource for the related records, categories in this case. If only some rows count for the unique check, use `unique_in_where`.
 
-You may search in such a select. You can't create or edit an option from it, or choose from a table, because `create_option_form`, `edit_option_form` and `table_select` only work in the form of a resource.
+You may search in such a select. You can't create or edit an option from it, or choose from a table, because `create_option_form`, `edit_option_form` and `table_select` don't work on a page.
 
 ## Choosing who may open and save
 

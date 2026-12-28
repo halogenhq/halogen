@@ -25,6 +25,10 @@ type length struct {
 	Words int `json:"words"`
 }
 
+type signature struct {
+	Password string `json:"password"`
+}
+
 func (l loudness) of(text string) string {
 	if l.Loud {
 		return strings.ToUpper(text)
@@ -98,6 +102,11 @@ func TestAnExportRefusesAColumnWhoseOptionsItDoesntAskFor(t *testing.T) {
 		"the export's title column reads export.loudness, which the dialog doesn't ask for: add its fields with Options": reads,
 		"the export's title column reads export.loudness, but the dialog's Options ask for export.length": func(a *article) *Exporter {
 			return reads(a).Options(func(in *length) []form.Component { return []form.Component{form.NewTextInput(&in.Words)} })
+		},
+		"its options' password field takes the current password, which a queue doesn't keep": func(a *article) *Exporter {
+			return New(NewColumn(&a.Title)).Options(func(in *signature) []form.Component {
+				return []form.Component{form.NewTextInput(&in.Password).Password().CurrentPassword()}
+			})
 		},
 	} {
 		if _, err := exporterOf(t, build); err == nil || !strings.Contains(err.Error(), want) {

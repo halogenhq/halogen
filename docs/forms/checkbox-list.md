@@ -1,16 +1,6 @@
 ---
 title: Checkbox List
 description: Let your team check several options from a list that is always in view.
-type: reference
-related:
-  - forms/select
-  - forms/relationship-select
-  - forms/toggle-buttons
-  - forms/fields
-filament: CheckboxList
-api:
-  rust: halogen::form::CheckboxList
-  go: halogenhq.dev/halogen/form.CheckboxList
 ---
 
 ## Introduction

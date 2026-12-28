@@ -603,7 +603,7 @@ The two tools were tried against the real repository on 2026-12-11, on the crite
 
 Craft wins on five criteria and covers the sixth with Cargo's own command; release-please would change Halogen's commit style and still not write the Cargo workspace. Halogen's commit subjects stay imperative. The flow is the one this decision asks for: a manual prepare, CI on the release branch, then a publish that the status check gates. Craft's `crates` target reading only a root manifest is an upstream gap: when a Craft release takes the workspace's path, the workflow's `cargo publish` step becomes the target (D38's rule for a tool Halogen builds on).
 
-The repository `halogenhq/halogen` is public. All work lands through pull requests to `main`, each of which merges by auto-merge once `ci`, the only required check, passes (D72, D73). The release branch passes the same check, with the night's round, before publication.
+The repository `halogenhq/halogen` is public. All work lands through pull requests to `main`, whose only required check is `ci` (D72, D73). The release branch passes the same check, with the night's round, before publication.
 
 Why previews before 1.0: the Laravel editions move weekly, a host needs a Halogen that builds on its edition's current minor, which 0.1.0, on laravel-rust `^0.2`, stopped doing at laravel-rust 0.3.0, and a project that ships often earns the trust that a complete one only promises. The gate governs what v1 promises, not visibility. Until the maintainer published 0.1.0 on 2026-12-08 and opened the repository, this decision kept both the packages and the repository private until the gate.
 
@@ -753,14 +753,14 @@ On 2026-12-14, P73 T73.5 applies the maintainer's 2026-12-13 directive to remove
 
 Within Halogen, `form`, `table`, `entries`, `action` and `widgets` import only `schema`, `i18n` and internal packages. A builder can name a wire value without pulling in the panel.
 
-### D72: CI decides merges
+### D72: CI decides releases
 
-On 2026-12-14 the maintainer decided that a pull request merges when CI passes. Each pull request turns auto-merge on, and GitHub merges it once `ci`, the only required check (D73), passes. A ruleset on `main` requires that check, and Halogen Bot, which commits the build output after each merge, is on its bypass list.
+On 2026-12-14 the maintainer decided that CI, and not a round of suites on his machine, says whether a change holds. On 2026-12-27 he decided that a finished pull request merges without waiting for it. A ruleset on `main` requires `ci`, the only required check (D73). The administrator may bypass it, and so may Halogen Bot, which commits the build output. The repository has auto-merge off. A red `main` is fixed before the next merge, since every pull request opened meanwhile fails with it. A release waits for `ci`.
 
 The maintainer's machine runs no heavy process. Before a push, an agent runs what is cheap there and dear in CI: the formatter, `cargo clippy` on the changed crates in place of `cargo check`, golangci-lint on the changed Go packages, and `npm run check` with `npm run types:check`. Formats, lints and types made 89 of CI's jobs red in the 22 hours to 2026-12-17 01:44 UTC. One test of the change may follow. The builds, the suites and the browser are CI's (D97). A release branch passes `ci`, with the night's round, before `craft publish` releases it.
 
 Amends:
-- **D8:** CI decides when a pull request merges and when a release is published.
+- **D8:** CI decides when a release is published.
 
 ### D73: One check gathers CI
 
@@ -822,7 +822,7 @@ Why: each slow path has one root cause in how Halogen declares its data, cuts it
 ### D75: Each Halogen minor names the Laravel minor it requires
 
 The maintainer tied Halogen's minor to Laravel's on 2026-12-16, the day Laravel announced 0.4.0 for both editions, and untied the numbers on 2026-12-20 (D83):
-- **Each Halogen minor names one Laravel minor,** which its upgrade guide and the compatibility pages state: Halogen 0.4 and 0.5 run on Laravel 0.4, Halogen 0.6 and 0.7 on Laravel 0.5 (D98), and Halogen 0.8 on Laravel 0.7. Halogen's number doesn't follow Laravel's.
+- **Each Halogen minor names one Laravel minor,** which its upgrade guide and the compatibility pages state: Halogen 0.4 and 0.5 run on Laravel 0.4, Halogen 0.6 and 0.7 on Laravel 0.5 (D98), and Halogen 0.8 and 0.9 on Laravel 0.7. Halogen's number doesn't follow Laravel's.
 - **Each Laravel minor starts a Halogen minor,** since it can break a host. The commit that moves `main` onto it writes the next minor's development version (D81).
 - **Between two minors, patches.** Halogen's own work ships without breaks. A change that breaks a host waits for the next minor, and no feature reserves a number.
 - **One Laravel minor per Halogen minor:** `laravel-rust = "0.4.0"` and `go.laravel.com v0.4.0` for 0.5. A range over two minors can resolve two copies of Laravel whose types don't match, and one source can't compile on both.
@@ -1000,7 +1000,7 @@ Removed:
 
 Reports:
 - **The bench,** run by hand, fails only when a request fails. Its comparison with a baseline and its query plans are in its report.
-- **The links on the web,** in the night's round, are a report in the job's summary. The offline check of the docs' links stays a gate.
+- **The links on the web,** in the night's round, are a report, whose job is red for a dead one and leaves the run green. The offline check of the docs' links stays a gate.
 
 Loosened:
 - **Query counts** hold that a page's queries don't grow with its rows, as Filament's `RecordTest` does, in place of an exact list or number. The policy's calls once per record stay exact.
@@ -1035,7 +1035,7 @@ On 2026-12-21 the maintainer asked to "simplify full docs": restructure them, re
   - the options table, which is the only list of options;
   - a section named for a task in words, only where a row isn't enough.
 
-  A setter's grammar variants share one row, and one page explains the grammar. The common field and column options live once, on their basics pages. Testing goes to the Test and deploy section. A page's related pages come from its front matter.
+  A setter's grammar variants share one row, and one page explains the grammar. The common field and column options live once, on their basics pages. Testing goes to the Test and deploy section. A page's front matter is its title and description, since nothing reads more.
 
 - **Each kind of detail has one home.** Security reasoning goes on one page, with a warning only where an option can expose or lose data. Wire detail goes on the shared contract pages. Rationale goes on one explanation page per section. Edge cases go in collapsed blocks. Benchmarks go to the bench report.
 - **Signatures stay in docs.rs and pkg.go.dev.** The hand-written API listings go: the testing reference, the server API and the plugin reference. The docs keep only what an API page can't show: what an option does in the panel, which combinations compile, the Filament name and a live preview.
@@ -1095,7 +1095,7 @@ Amends D79, whose first point tied Halogen's 1.0 to Laravel's, and D85's order f
 
 On 2026-12-25 the maintainer decided:
 - **Halogen 0.7.0 runs on Laravel Rust 0.5, Laravel Go 0.5 and Laravel PHP 13.47 or later 13 releases.** It is the first release for Laravel PHP and the first with the Vue and Svelte renderers.
-- **The next Laravel release goes to the next minor,** 0.8.0, as soon as Laravel tags it. It was 0.6.0, on 2026-12-26, so Laravel 1.0 goes to the minor after.
+- **The next Laravel release goes to the next minor,** 0.8.0, as soon as Laravel tags it. It was 0.6.0, on 2026-12-26. 0.9.0 stays on 0.7 with features of its own, so Laravel 1.0 goes to the minor after it.
 - **A Halogen minor names one major of Laravel PHP,** with the oldest minor it runs on, since a minor of Laravel PHP doesn't break a host.
 
 Why: the PHP package and both renderers are written, and Laravel 1.0 has a target and no tag. Waiting would hold finished work for a date that Halogen doesn't set.

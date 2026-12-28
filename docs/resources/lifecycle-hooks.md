@@ -1,13 +1,6 @@
 ---
 title: Lifecycle Hooks
 description: Change form values, stop a write or replace the way a resource creates, saves and deletes records.
-type: how-to
-related:
-  - resources/creating-records
-  - resources/editing-records
-  - resources/deleting-records
-  - reference/events
-  - tables/reordering
 ---
 
 ## Introduction

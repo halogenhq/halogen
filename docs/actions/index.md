@@ -1,18 +1,6 @@
 ---
 title: Actions
 description: Write an action, choose where its button goes, customize how it looks and decide who may run it.
-type: explanation
-related:
-  - actions/built-in-actions
-  - actions/modals
-  - actions/results-and-undo
-  - resources/listing-records
-  - users/authorization
-filament: Action
-api:
-  rust: halogen::action::Action
-  go: halogenhq.dev/halogen/action.Record
-  php: Halogen\Action\Action
 ---
 
 ## Introduction

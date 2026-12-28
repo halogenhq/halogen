@@ -1,12 +1,6 @@
 ---
 title: Reordering
 description: Let your team put records in order and save each one's position in a column.
-type: how-to
-related:
-  - tables/sorting-and-pagination
-  - tables/layout
-  - tables/custom-data
-  - resources/lifecycle-hooks
 ---
 
 ## Introduction

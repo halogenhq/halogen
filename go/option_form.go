@@ -194,6 +194,11 @@ func grantingModals(ctx context.Context) context.Context {
 		modals, err := panel.selectModals(ctx, field)
 		granted := make(map[string]bind.SelectModals, len(modals))
 		for kind, of := range modals {
+			if err := panel.refusesReached(ctx, of.related); web.StatusOf(err) == http.StatusPaymentRequired {
+				continue
+			} else if err != nil {
+				return nil, err
+			}
 			granted[kind] = of.grant
 		}
 		return granted, err
@@ -269,6 +274,9 @@ func (pg *resourcePages) optionForm(r *web.Request, inputs []bind.Input, access 
 	}
 	if !granted {
 		return web.Abort(http.StatusForbidden)
+	}
+	if err := pg.panel.refusesReached(r, related); err != nil {
+		return web.Fail(err)
 	}
 	// The related resource is the panel's, of its users.
 	form := optionForm{&resourcePages{panel: pg.panel, resource: related}, chosen}

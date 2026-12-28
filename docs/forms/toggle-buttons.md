@@ -1,16 +1,6 @@
 ---
 title: Toggle Buttons
 description: Show each option as a button that your team can press, with its own color and icon.
-type: reference
-related:
-  - forms/radio
-  - forms/checkbox-list
-  - forms/toggle
-  - forms/fields
-filament: ToggleButtons
-api:
-  rust: halogen::form::ToggleButtons
-  go: halogenhq.dev/halogen/form.ToggleButtons
 ---
 
 ## Introduction

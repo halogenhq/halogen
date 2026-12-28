@@ -1,17 +1,6 @@
 ---
 title: Tables
 description: Build a table your team can search, sort and filter on a resource's list page.
-type: explanation
-related:
-  - tables/columns
-  - tables/searching
-  - tables/relationship-columns
-  - tables/filters
-filament: Table
-api:
-  rust: halogen::table::Table
-  go: halogenhq.dev/halogen/table.Table
-  php: Halogen\Table\Table
 ---
 
 ## Introduction

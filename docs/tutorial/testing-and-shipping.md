@@ -1,12 +1,6 @@
 ---
 title: Testing and Shipping
 description: Test the store as each role, check its database and put it on a server.
-type: tutorial
-related:
-  - tutorial/actions-and-dashboard
-  - testing/index
-  - production/health-checks
-  - production/deployment
 ---
 
 ## Introduction

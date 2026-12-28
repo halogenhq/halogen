@@ -1,18 +1,6 @@
 ---
 title: Dashboards
 description: Arrange widgets on your panel's home page and on pages of their own, with shared filters and actions.
-type: how-to
-related:
-  - widgets
-  - widgets/stats
-  - widgets/charts
-  - resources/record-pages
-  - testing/resources
-filament: Dashboard
-api:
-  rust: halogen::Dashboard
-  go: halogenhq.dev/halogen.Dashboard
-  php: Halogen\Dashboard
 ---
 
 ## Introduction

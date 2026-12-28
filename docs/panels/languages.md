@@ -1,16 +1,6 @@
 ---
 title: Languages & Time Zones
 description: Translate the panel, let users choose their language, and show dates and numbers the way they expect.
-type: how-to
-related:
-  - forms/translatable-fields
-  - panels/navigation
-  - panels/notifications
-  - shared/catalog-and-icons
-filament: Panel
-api:
-  rust: halogen::i18n
-  go: halogenhq.dev/halogen/i18n
 ---
 
 ## Introduction

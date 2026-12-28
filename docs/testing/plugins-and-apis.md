@@ -1,13 +1,6 @@
 ---
 title: Testing Plugins & APIs
 description: Test a plugin, the MCP server and the HTTP API, and script what the assistant's model answers.
-type: how-to
-related:
-  - testing/index
-  - plugins/build-a-plugin
-  - ai-and-api/mcp-server
-  - ai-and-api/http-api
-  - ai-and-api/assistant
 ---
 
 ## Introduction

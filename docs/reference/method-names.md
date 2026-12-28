@@ -1,13 +1,6 @@
 ---
 title: Method Names
 description: Learn how Halogen names its methods, so that you can guess the one you need.
-type: reference
-related:
-  - forms/fields
-  - forms/conditional-fields
-  - users/authorization
-  - reference/panel-methods
-  - reference/resource-methods
 ---
 
 ## Introduction
