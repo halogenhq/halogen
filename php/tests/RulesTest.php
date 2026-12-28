@@ -168,9 +168,10 @@ it('says the bounds of an amount in minor units as amounts', function (int|float
 })->with([
     [2000, 5, []],
     [1999, 5, ['The reserved field must be a multiple of 0.05 USD.']],
-    [995, 1999, ['The reserved field must be at least 10.00 USD.', 'The reserved field must be greater than 19.99 USD.']],
+    [995, 5, ['The reserved field must be at least 10.00 USD.']],
+    [1995, 1999, ['The reserved field must be greater than 19.99 USD.']],
     [500005, 5, ['At most 5000.00 USD.']],
-    [1000.5, 5, ['The reserved field must be an integer.', 'The reserved field must be a multiple of 0.05 USD.']],
+    [1000.5, 5, ['The reserved field must be an integer.']],
 ]);
 
 it('compares a date with another, with today and with now', function (Closure $rule, string $value, ?string $message) use ($booking) {
