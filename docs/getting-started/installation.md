@@ -28,7 +28,7 @@ The installer writes the panel for you, and the panel's frontend is already buil
 
 ## Requirements
 
-Halogen 0.8 needs:
+Halogen runs on macOS, Linux and Windows. Halogen 0.8 needs:
 
 :::rust
 - Rust 1.99 or later
