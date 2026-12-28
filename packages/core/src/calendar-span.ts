@@ -1,3 +1,4 @@
+import { addDays, addMonths, formatDate, formatDateRange, startOfWeek } from '@ui-sdk/core/date';
 import type { Calendar, CalendarView, Records, ResourceRecord } from './contract.gen';
 import { MIDNIGHT, partsOf, wireOf } from './date-time';
 
@@ -12,35 +13,20 @@ export type CalendarStep = { days?: number; minutes?: number };
 // The time of a day that a new record starts at when the user selects days alone, and how long it takes.
 const SLOT = { start: '09:00:00', minutes: 60 };
 
-function plainDate(date: string, { months = 0, days = 0 }: { months?: number; days?: number }): string {
-    const [year, month, day] = date.split('-').map(Number);
-    return new Date(Date.UTC(year, month - 1 + months, day + days)).toISOString().slice(0, 10);
-}
-
 // The date that the next period of the view shows, or the one before it.
 export function steppedDate(view: CalendarView, date: string, by: 1 | -1): string {
-    if (view === 'week') return plainDate(date, { days: 7 * by });
-    if (view === 'day') return plainDate(date, { days: by });
-    return plainDate(`${date.slice(0, 8)}01`, { months: by });
-}
-
-// Node's ICU puts thin spaces around a range's dash where Chrome's puts plain ones, and the browser hydrates what the
-// server wrote.
-function rangeText(format: Intl.DateTimeFormat, start: Date, end: Date): string {
-    return format.formatRange(start, end).replaceAll('\u2009', ' ');
+    if (view === 'week') return addDays(date, 7 * by);
+    if (view === 'day') return addDays(date, by);
+    return addMonths(`${date.slice(0, 8)}01`, by);
 }
 
 export function periodTitle(view: CalendarView, date: string, weekStart: number, locale: string): string {
-    const at = (day: string) => new Date(`${day}T00:00:00Z`);
-    const format = (options: Intl.DateTimeFormatOptions) =>
-        new Intl.DateTimeFormat(locale, { ...options, timeZone: 'UTC' });
-    if (view === 'day') return format({ dateStyle: 'full' }).format(at(date));
+    if (view === 'day') return formatDate(date, locale, { dateStyle: 'full' });
     if (view === 'week') {
-        const first = plainDate(date, { days: -((at(date).getUTCDay() - weekStart + 7) % 7) });
-        const day = format({ day: 'numeric', month: 'short', year: 'numeric' });
-        return rangeText(day, at(first), at(plainDate(first, { days: 6 })));
+        const first = startOfWeek(date, weekStart);
+        return formatDateRange(first, addDays(first, 6), locale);
     }
-    return format({ month: 'long', year: 'numeric' }).format(at(date));
+    return formatDate(date, locale, { month: 'long', year: 'numeric' });
 }
 
 // None for a record without a start, which the server leaves out.
@@ -49,14 +35,6 @@ export function spanOf(calendar: Calendar, record: ResourceRecord): CalendarSpan
     if (typeof start !== 'string') return null;
     const end = calendar.end && record[calendar.end];
     return { start, end: typeof end === 'string' ? end : null };
-}
-
-export function dayAfter(date: string): string {
-    return plainDate(date, { days: 1 });
-}
-
-export function dayBefore(date: string): string {
-    return plainDate(date, { days: -1 });
 }
 
 // The moment `step` later on the clock of the time zone, so that a move across a daylight saving change keeps the time
@@ -160,7 +138,9 @@ export function spanWords(calendar: Calendar, { start, end }: CalendarSpan, zone
         ...(!calendar.withoutTime && { timeStyle: 'short' }),
         timeZone: zone,
     });
-    return end ? rangeText(format, at(start), at(end)) : format.format(at(start));
+    // Node's ICU puts thin spaces around a range's dash where Chrome's puts plain ones, and the browser hydrates what the
+    // server wrote.
+    return end ? format.formatRange(at(start), at(end)).replaceAll('\u2009', ' ') : format.format(at(start));
 }
 
 // A moment that the calendar's grid hands over, with its text in the calendar's zone, as the wire holds it.
@@ -177,7 +157,7 @@ export function placedSpan(
     const end = event.end && momentOf(calendar, event.end, event.endStr);
     return {
         start: momentOf(calendar, event.start!, event.startStr),
-        end: end && calendar.withoutTime ? dayBefore(end) : end,
+        end: end && calendar.withoutTime ? addDays(end, -1) : end,
     };
 }
 
