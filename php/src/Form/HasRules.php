@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Halogen\Form;
 
+use Brick\Math\BigDecimal;
 use Closure;
 use Halogen\Action\Input;
 use Halogen\Eloquent\Column;
@@ -225,13 +226,13 @@ trait HasRules
     /** @param Column<Model|Input, mixed> $column */
     public function same(Column $column): static
     {
-        return $this->beside($column, RuleKind::Same, static fn (mixed $own, mixed $other): bool => ! Condition::equals($own, $other));
+        return $this->beside($column, RuleKind::Same, static fn (mixed $own, mixed $other, bool $isNumber, bool $besideNumber): bool => ! self::isSame($own, $other, $isNumber, $besideNumber));
     }
 
     /** @param Column<Model|Input, mixed> $column */
     public function different(Column $column): static
     {
-        return $this->beside($column, RuleKind::Different, Condition::equals(...));
+        return $this->beside($column, RuleKind::Different, self::isSame(...));
     }
 
     /**
@@ -292,7 +293,7 @@ trait HasRules
      * A rule that compares the field's value with another field's.
      *
      * @param  Column<Model|Input, mixed>  $column
-     * @param  Closure(mixed, mixed): bool  $refuses
+     * @param  Closure(mixed, mixed, bool, bool): bool  $refuses  Takes both values, and whether each field holds a number.
      */
     protected function beside(Column $column, RuleKind $kind, Closure $refuses, mixed $value = null, string $form = ''): static
     {
@@ -300,7 +301,7 @@ trait HasRules
 
         return $this->ruleOf(static fn (SubmittedForm $submitted, self $field): Closure => static function (string $attribute, mixed $own, Closure $fail) use ($submitted, $field, $column, $kind, $refuses, $value, $form): void {
             $other = $submitted->values->get($column->name());
-            if (! $refuses($own, $other)) {
+            if (! $refuses($own, $other, $field->isNumber(), $submitted->isNumber($column->name()))) {
                 return;
             }
             [$label, $text] = [$submitted->label($column->name()), self::text($value ?? $other)];
@@ -320,6 +321,25 @@ trait HasRules
     protected static function isEmpty(mixed $value): bool
     {
         return $value === null || $value === [] || is_string($value) && trim($value) === '';
+    }
+
+    // The browser sends a decimal that the user types as a number, and one that they leave as the text of the model's cast,
+    // so the fields tell a number from a text.
+    private static function isSame(mixed $own, mixed $other, bool $isNumber, bool $besideNumber): bool
+    {
+        [$a, $b] = $isNumber && $besideNumber ? [self::decimal($own), self::decimal($other)] : [null, null];
+
+        return $a !== null && $b !== null
+            ? $a->isEqualTo($b)
+            : $isNumber === $besideNumber && Condition::equals($own, $other);
+    }
+
+    private static function decimal(mixed $value): ?BigDecimal
+    {
+        // A cast to a string rounds to 14 digits.
+        $text = is_float($value) ? json_encode($value) : $value;
+
+        return (is_int($text) || is_string($text)) && preg_match('/^[+-]?[0-9]+(\.[0-9]+)?$/D', (string) $text) === 1 ? BigDecimal::of($text) : null;
     }
 
     private function addRequiredWhen(Expr $condition): static

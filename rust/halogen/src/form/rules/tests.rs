@@ -1,9 +1,12 @@
 use laravel::http::StatusCode;
+use laravel::numeric::Decimal;
 use laravel::validation::{self, InvalidInput, Message, Rule, RuleError, Rules, ValidationError, ValidationRule};
+use serde::Deserialize;
 use serde_json::{Map, Value, json};
 
 use super::field_rules::UUID;
 use super::*;
+use crate::action::InputField;
 use crate::form::{
     Checkbox, DateTimePicker, Form, IconPicker, Operation, Radio, Select, TextInput, Textarea, Toggle, field,
 };
@@ -195,6 +198,62 @@ fn validated(form: &Form<Post>, operation: Operation, value: Value) -> Result<Va
             .keys()
             .cloned()
             .collect()),
+    }
+}
+
+#[test]
+fn a_rule_over_another_field_answers_the_shared_cases() {
+    #[derive(Deserialize)]
+    struct Vectors {
+        cases: Vec<Case>,
+    }
+    #[derive(Deserialize)]
+    struct Case {
+        name: String,
+        rule: String,
+        field: Compared,
+        other: Compared,
+        passes: bool,
+    }
+    #[derive(Deserialize)]
+    struct Compared {
+        kind: String,
+        value: Option<Value>,
+    }
+    macro_rules! input {
+        ($form:expr, $name:literal, $kind:expr, $rule:expr) => {
+            match $kind {
+                "number" => input!($form, $name, f64: $rule),
+                "decimal" => input!($form, $name, Decimal: $rule),
+                _ => input!($form, $name, String: $rule),
+            }
+        };
+        ($form:expr, $name:literal, $value:ty: $rule:expr) => {{
+            let input = TextInput::new(InputField::<Post, Option<$value>>::new($name));
+            let other = InputField::<Post, Option<String>>::new("other");
+            $form.components((match $rule {
+                "same" => input.same(other),
+                "different" => input.different(other),
+                _ => input,
+            },))
+        }};
+    }
+    let vectors: Vectors =
+        serde_json::from_str(include_str!("../../../../../conformance/vectors/rule-cases.json")).unwrap();
+    for case in vectors.cases {
+        let form = input!(
+            Form::<Post>::new(),
+            "field",
+            case.field.kind.as_str(),
+            case.rule.as_str()
+        );
+        let form = input!(form, "other", case.other.kind.as_str(), "");
+        let sent = [("field", case.field.value), ("other", case.other.value)];
+        let sent = sent
+            .into_iter()
+            .filter_map(|(name, value)| Some((name.to_owned(), value?)));
+        let refused = validated(&form, Operation::Create, Value::Object(sent.collect()));
+        assert_eq!(refused.is_ok(), case.passes, "{}: {}", case.rule, case.name);
     }
 }
 

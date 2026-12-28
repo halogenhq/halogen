@@ -979,6 +979,16 @@ abstract class Field
         };
     }
 
+    /**
+     * Whether it holds a number, which may travel as text.
+     *
+     * @internal
+     */
+    public function isNumber(): bool
+    {
+        return $this->kind() === ValueKind::Number;
+    }
+
     protected function kind(): ?ValueKind
     {
         $cast = $this->cast();

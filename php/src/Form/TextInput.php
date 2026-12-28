@@ -546,7 +546,8 @@ final class TextInput extends Field
         }
     }
 
-    private function isNumber(): bool
+    /** @internal */
+    public function isNumber(): bool
     {
         return in_array($this->mode(), [InputMode::Numeric, InputMode::Decimal], true);
     }

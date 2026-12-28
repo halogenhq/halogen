@@ -108,7 +108,7 @@ final readonly class FormRules
         $fields = array_diff_key($fields, array_flip($states->excluded));
         $sent = array_intersect_key($sent, $fields);
         $labels = array_map(fn (Field $field): string => $field->attribute(), $fields);
-        $submitted = new SubmittedForm($sent, $stored, $labels, $kept, $translatable, $around);
+        $submitted = new SubmittedForm($sent, $stored, $labels, $kept, $translatable, $around, $fields);
 
         foreach ($fields as $name => $field) {
             $at = $path.$name;

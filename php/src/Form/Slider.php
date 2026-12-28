@@ -95,6 +95,12 @@ final class Slider extends Field
     }
 
     /** @internal */
+    public function isNumber(): bool
+    {
+        return ! $this->isRange;
+    }
+
+    /** @internal */
     public function dehydrate(mixed $value): mixed
     {
         return is_array($value) ? array_map(fn (mixed $end): mixed => is_numeric($end) ? $end + 0 : $end, $value) : $value;

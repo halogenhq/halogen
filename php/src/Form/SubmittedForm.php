@@ -24,8 +24,9 @@ final readonly class SubmittedForm
      * @param  list<array<string, mixed>>  $kept  The stored values whose choices the form may keep.
      * @param  list<string>  $translatable  The fields that hold a value for each language.
      * @param  ?self  $around  The form that an item is of.
+     * @param  array<string, Field>  $fields
      */
-    public function __construct(private array $sent, private array $stored, private array $labels, public array $kept = [], array $translatable = [], private ?self $around = null)
+    public function __construct(private array $sent, private array $stored, private array $labels, public array $kept = [], array $translatable = [], private ?self $around = null, private array $fields = [])
     {
         $this->values = new FormValues($sent + array_intersect_key($stored, $labels), $translatable, Translations::current()->first(), $around?->values);
     }
@@ -41,6 +42,11 @@ final readonly class SubmittedForm
     public function isSent(string $field): bool
     {
         return array_key_exists($field, $this->sent);
+    }
+
+    public function isNumber(string $field): bool
+    {
+        return isset($this->fields[$field]) && $this->fields[$field]->isNumber();
     }
 
     public function label(string $field): string
