@@ -58,14 +58,15 @@ const hasDescription = () => !!description || !!slots.description;
                 </h1>
                 <!--
                     Level with a title of one line and its description, and there too beside a title that wraps, so that
-                    the links to the next record keep their place.
+                    the links to the next record keep their place. A phone has no room for the menu beside the tools
+                    that arrange a dashboard.
                 -->
                 <div
                     v-if="$slots.actions"
                     data-slot="page-actions"
                     :class="
                         cn(
-                            'flex max-w-full min-w-0 items-center justify-end gap-2 flex-wrap empty:hidden sm:col-start-2 sm:row-span-2 sm:row-start-1 sm:self-start [&>[role=group]]:min-w-0 [&>[role=group]]:flex-auto sm:[&>[role=group]]:basis-(--toolbar-width) [&>[role=group]]:justify-end',
+                            'flex max-w-full min-w-0 items-center justify-end gap-2 flex-wrap empty:hidden sm:col-start-2 sm:row-span-2 sm:row-start-1 sm:self-start [&>[role=group]]:min-w-0 [&>[role=group]]:flex-auto sm:[&>[role=group]]:basis-(--toolbar-width) [&>[role=group]]:justify-end max-sm:has-data-customizing:**:data-toolbar-more:hidden',
                             hasDescription() && 'sm:min-h-15',
                         )
                     "

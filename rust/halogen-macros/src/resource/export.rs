@@ -61,24 +61,30 @@ pub(super) fn export_code(declaration: &Declaration, exchange: &Exchange) -> Exp
     let export_plan = format_ident!("{resource}ExportPlan");
     let export_chunk = format_ident!("{resource}ExportChunk");
     let export_finished = format_ident!("{resource}ExportFinished");
+    let export_finish = format_ident!("{resource}ExportFinish");
     let items = exchange.export.as_ref().map(|_| {
         quote! {
             impl ::halogen::export::ExportJobs for #resource {
                 type Plan = #export_plan;
                 type Chunk = #export_chunk;
                 type Finished = #export_finished;
+                type Finish = #export_finish;
             }
 
             /// The job that a queued export starts with, which freezes its records' keys and queues
-            /// the batch that writes them, or, when it fails, tells the user who asked for the export
-            /// and deletes the keys that it froze.
+            /// the batch that writes them, or, when it fails, queues the job that tells the user who
+            /// asked for the export.
             #[derive(::core::clone::Clone, ::laravel::queue::Queueable)]
             pub struct #export_plan {
                 user: #user,
                 export: ::halogen::export::QueuedExport,
             }
 
-            #[::laravel::queue::job(timeout = ::halogen::macro_support::PLAN_TIMEOUT)]
+            #[::laravel::queue::job(
+                tries = 3,
+                backoff = ::halogen::macro_support::RETRY_AFTER,
+                timeout = ::halogen::macro_support::PLAN_TIMEOUT,
+            )]
             impl #export_plan {
                 async fn handle(self) -> ::laravel::Result<()> {
                     self.export.plan(&self.user).await
@@ -86,10 +92,7 @@ pub(super) fn export_code(declaration: &Declaration, exchange: &Exchange) -> Exp
 
                 async fn failed(self, error: &::laravel::Error) -> ::laravel::Result<()> {
                     let _ = error;
-                    let cleaned = self.export.clean_up().await;
-                    let notification = self.export.fail::<#user>().await?;
-                    (&Notifies(&self.user)).send(self.export.followed(), notification).await?;
-                    cleaned
+                    #export_finish::queue(self.user, self.export, true).await
                 }
             }
 
@@ -101,15 +104,19 @@ pub(super) fn export_code(declaration: &Declaration, exchange: &Exchange) -> Exp
                 chunk: u64,
             }
 
-            #[::laravel::queue::job]
+            #[::laravel::queue::job(
+                tries = 3,
+                backoff = ::halogen::macro_support::RETRY_AFTER,
+                timeout = ::halogen::macro_support::CHUNK_TIMEOUT,
+            )]
             impl #export_chunk {
                 async fn handle(self) -> ::laravel::Result<()> {
                     self.export.write_chunk(&self.user, self.chunk).await
                 }
             }
 
-            /// The callback of a queued export's batch, which writes the file and notifies the user who
-            /// asked for it, and once every job has run, deletes the jobs' parts.
+            /// The callback of a queued export's batch. It runs once and its error is only logged, so it
+            /// queues the job that the queue tries again.
             #[derive(::core::clone::Clone, ::laravel::queue::Queueable)]
             pub struct #export_finished {
                 user: #user,
@@ -119,24 +126,68 @@ pub(super) fn export_code(declaration: &Declaration, exchange: &Exchange) -> Exp
             #[::laravel::queue::callback]
             impl #export_finished {
                 async fn then(self) -> ::laravel::Result<()> {
-                    // The file's format is one of the export's, which the resource declares.
-                    let resource = #resource::new();
-                    let action = #parts
-                        .export
-                        .as_ref()
-                        .ok_or_else(|| ::laravel::Error::msg("the resource no longer has an export"))?;
-                    let notification = self.export.finish::<#user>(action).await?;
-                    (&Notifies(&self.user)).send(self.export.followed(), notification).await
+                    #export_finish::queue(self.user, self.export, false).await
                 }
 
                 async fn catch(self, error: &::laravel::Error) -> ::laravel::Result<()> {
                     let _ = error;
-                    let notification = self.export.fail::<#user>().await?;
-                    (&Notifies(&self.user)).send(self.export.followed(), notification).await
+                    #export_finish::queue(self.user, self.export, true).await
+                }
+            }
+
+            /// The last job of a queued export, which writes the file and links the user who asked for
+            /// it to it, or tells them that the export failed, and then deletes the jobs' parts.
+            #[derive(::core::clone::Clone, ::laravel::queue::Queueable)]
+            pub struct #export_finish {
+                user: #user,
+                export: ::halogen::export::QueuedExport,
+                has_failed: bool,
+            }
+
+            impl #export_finish {
+                async fn queue(
+                    user: #user,
+                    export: ::halogen::export::QueuedExport,
+                    has_failed: bool,
+                ) -> ::laravel::Result<()> {
+                    let finish = Self { user, export, has_failed };
+                    ::halogen::macro_support::enqueue(::laravel::queue::dispatch(finish)).await?;
+                    ::core::result::Result::Ok(())
+                }
+            }
+
+            #[::laravel::queue::job(
+                tries = 3,
+                backoff = ::halogen::macro_support::RETRY_AFTER,
+                timeout = ::halogen::macro_support::PLAN_TIMEOUT,
+            )]
+            impl #export_finish {
+                async fn handle(self) -> ::laravel::Result<()> {
+                    if self.export.is_told().await? {
+                        return ::core::result::Result::Ok(());
+                    }
+                    let notification = if self.has_failed {
+                        self.export.fail::<#user>().await?
+                    } else {
+                        // The file's format is one of the export's, which the resource declares.
+                        let resource = #resource::new();
+                        let action = #parts
+                            .export
+                            .as_ref()
+                            .ok_or_else(|| ::laravel::Error::msg("the resource no longer has an export"))?;
+                        self.export.finish::<#user>(action).await?
+                    };
+                    (&Notifies(&self.user)).send(self.export.followed(), notification).await?;
+                    self.export.clean_up().await;
+                    ::core::result::Result::Ok(())
                 }
 
-                async fn finally(self) -> ::laravel::Result<()> {
-                    self.export.clean_up().await
+                async fn failed(self, error: &::laravel::Error) -> ::laravel::Result<()> {
+                    let _ = error;
+                    if self.has_failed {
+                        return ::core::result::Result::Ok(());
+                    }
+                    Self::queue(self.user, self.export, true).await
                 }
             }
         }
@@ -179,9 +230,9 @@ pub(super) fn export_code(declaration: &Declaration, exchange: &Exchange) -> Exp
                         .name(export.batch_name())
                         .then(finished())
                         .catch(finished())
-                        .finally(finished())
                         .await?;
-                    export.follow_batch::<#user>(batch).await
+                    export.follow_batch::<#user>(batch).await;
+                    ::core::result::Result::Ok(())
                 })
             }
         }

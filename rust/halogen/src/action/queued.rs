@@ -57,8 +57,10 @@ pub const RUN_TIMEOUT: Duration = Duration::from_secs(24 * 60 * 60 + 60);
 pub trait QueuedActions {
     /// A job of a queued run: one chunk of its records, or the whole run of an action on no record.
     type Job: laravel::queue::Job + Clone;
-    /// The batch's `finally` callback, which notifies the user who ran the action.
+    /// The batch's `finally` callback, which queues the last job.
     type Finished: laravel::queue::Callback + Clone;
+    /// The last job, which notifies the user who ran the action.
+    type Finish: laravel::queue::Job + Clone;
 }
 
 /// Queues `run`, a queued action's run that the request checked, as a batch of the panel's
@@ -780,19 +782,24 @@ fn ran_once<U: PanelUser>(
 pub async fn finish_run<U: PanelUser + Receives<Database> + Sync>(
     user: &U,
     run: &QueuedRun,
-    batch: &Batch,
+    progress: u8,
+    is_cancelled: bool,
 ) -> laravel::Result<()> {
+    run.release().await?;
+    if followed::is_told(&run.id).await? {
+        return Ok(());
+    }
     run.workplace.enter();
     let panel = crate::panel::current::<U>().await?;
     let mut outcome = BulkOutcome::new(&run.keys);
     let (mut toast, mut missing) = (None, false);
-    let not_run = if batch.is_cancelled() {
+    let not_run = if is_cancelled {
         panel.trans("actions.queued.cancelled", &[])
     } else {
         panel.trans("actions.queued.not_run", &[])
     };
     for chunk in 0..run.chunks() {
-        let outcomes: Option<Outcomes> = cache::pull(&run.outcome_key(chunk)).await?;
+        let outcomes: Option<Outcomes> = cache::get(&run.outcome_key(chunk)).await?;
         let Some(outcomes) = outcomes else {
             missing = true;
             for key in run.chunk_keys(chunk) {
@@ -802,7 +809,7 @@ pub async fn finish_run<U: PanelUser + Receives<Database> + Sync>(
         };
         // A worker that died left the outcomes of the records that ended.
         let ended: HashSet<&str> = outcomes.records.iter().map(|record| record.key.as_str()).collect();
-        let reason = if batch.is_cancelled() {
+        let reason = if is_cancelled {
             not_run.clone()
         } else {
             panel.trans("actions.queued.out_of_time", &[])
@@ -844,13 +851,18 @@ pub async fn finish_run<U: PanelUser + Receives<Database> + Sync>(
             outcome.summary(&panel, &run.action, &run.label)
         }
     };
-    run.release().await?;
     let followed = FollowedRun {
-        progress: (run.chunks() > 1).then(|| batch.progress()),
-        is_cancelled: batch.is_cancelled(),
+        progress: (run.chunks() > 1).then_some(progress),
+        is_cancelled,
         ..run.followed()
     };
-    followed::end_run(user, followed, notification).await
+    followed::end_run(user, followed, notification).await?;
+    for chunk in 0..run.chunks() {
+        if let Err(error) = cache::forget(&run.outcome_key(chunk)).await {
+            laravel::report(error);
+        }
+    }
+    Ok(())
 }
 
 fn record_outcome(outcome: schema::Outcome, reason: Option<String>) -> RecordOutcome {

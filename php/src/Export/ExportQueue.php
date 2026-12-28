@@ -50,7 +50,9 @@ final readonly class ExportQueue
             ->then(static function () use ($run): void {
                 FinishExport::dispatch($run);
             })
-            ->catch(static fn (Batch $batch) => app(self::class)->fail($run))
+            ->catch(static function () use ($run): void {
+                FinishExport::dispatch($run, hasFailed: true);
+            })
             ->dispatch();
         $users->batched($run->origin, $run->id, $batch->id);
     }
@@ -93,8 +95,9 @@ final readonly class ExportQueue
     {
         $this->resume($run, function (Resource $resource, Exporter $exporter, Sheet $sheet, Authenticatable $user) use ($run): void {
             $files = $this->files($run);
-            // Another try wrote the file and told the user.
-            if ($files->disk()->directoryMissing($run->parts())) {
+            if ($this->app->make(UserRuns::class)->isTold($run->id)) {
+                $this->forgetParts($run);
+
                 return;
             }
             $written = 0;
@@ -110,16 +113,16 @@ final readonly class ExportQueue
                 ->status(Status::Success)
                 ->body(fn (): string => Catalog::current()->choice('exports.completed.body', $written))
                 ->actions([NotificationAction::make(fn (): string => Catalog::current()->message('exports.completed.download'))->url(route($name, $parameters, absolute: $isAbsolute))->openUrlInNewTab()->markAsRead()]));
-            $files->disk()->deleteDirectory($run->parts());
+            $this->forgetParts($run);
         });
     }
 
-    /** Leaves nothing of the export, and tells its user, whom the panel may refuse by now. */
+    /** Tells the user, whom the panel may refuse by now, and leaves nothing of the export. */
     public function fail(ExportRun $run): void
     {
-        $files = $this->files($run)->disk();
-        $files->deleteDirectory($run->parts());
-        $files->delete($run->file());
+        if ($this->app->make(UserRuns::class)->isTold($run->id)) {
+            return;
+        }
         try {
             $this->session->asUser($run->origin, fn (Authenticatable $user) => $this->tell($run, $user, Notification::make(fn (): string => Catalog::current()->message('exports.failed.title'))
                 ->status(Status::Danger)
@@ -127,6 +130,14 @@ final readonly class ExportQueue
         } catch (AuthorizationException) {
             // The user is gone.
         }
+        $this->forgetParts($run);
+        rescue(fn (): bool => $this->files($run)->disk()->delete($run->file()));
+    }
+
+    /** The user is told by now, and `halogen:prune` deletes what a disk that is down keeps. */
+    private function forgetParts(ExportRun $run): void
+    {
+        rescue(fn (): bool => $this->files($run)->disk()->deleteDirectory($run->parts()));
     }
 
     /** @return Generator<int, list<Cell>> */

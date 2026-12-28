@@ -193,18 +193,17 @@ func (j exportPlan[U]) Resource() string { return j.Export.Origin.Resource }
 // JobName names the job for the panel's user type.
 func (exportPlan[U]) JobName() string { return jobName[U]("halogen.exports.plan") }
 
-// JobOptions gives the plan its timeout.
-func (exportPlan[U]) JobOptions() queue.Options { return queue.Options{Timeout: exportPlanTimeout} }
+// JobOptions retries the plan, and gives it time for a long list.
+func (exportPlan[U]) JobOptions() queue.Options { return exportOptions(exportPlanTimeout) }
 
-// Handle plans the export and queues its batch.
+// Handle plans the export and queues its batch, unless an earlier try did.
 func (j exportPlan[U]) Handle(ctx context.Context) error {
 	return j.Export.plan(ctx, users.Held(j.User))
 }
 
-// Failed deletes the frozen ranges and tells the user that the export
-// failed, whether the panel still admits them or not.
+// Failed queues the job that tells the user that the export failed.
 func (j exportPlan[U]) Failed(ctx context.Context, _ error) error {
-	return j.Export.abandon(ctx, users.Held(j.User))
+	return abandonExport(ctx, j.Export, j.User)
 }
 
 type exportRange[U auth.Authenticatable] struct {
@@ -218,6 +217,9 @@ func (j exportRange[U]) Resource() string { return j.Export.Origin.Resource }
 
 // JobName names the job for the panel's user type.
 func (exportRange[U]) JobName() string { return jobName[U]("halogen.exports.range") }
+
+// JobOptions retries the range, whose part a second try writes again.
+func (exportRange[U]) JobOptions() queue.Options { return exportOptions(exportRangeTimeout) }
 
 // Handle writes the range's part of the file.
 func (j exportRange[U]) Handle(ctx context.Context) error {
@@ -243,17 +245,14 @@ func (j exportDone[U]) Then(ctx context.Context) error {
 	return err
 }
 
-// Catch queues the job that deletes what the export wrote and tells the
-// user that it failed.
+// Catch queues the job that tells the user that the export failed.
 func (j exportDone[U]) Catch(ctx context.Context, _ error) error {
-	_, err := queue.Dispatch(ctx, exportFinish[U]{Export: j.Export, Abandoned: true, User: j.User})
-
-	return err
+	return abandonExport(ctx, j.Export, j.User)
 }
 
 type exportFinish[U auth.Authenticatable] struct {
 	Export queuedExport `json:"export"`
-	// Abandoned says that the batch failed.
+	// Abandoned says that an earlier job failed for good.
 	Abandoned bool `json:"abandoned,omitzero"`
 	User      *U   `json:"user" queue:"model"`
 }
@@ -266,12 +265,10 @@ func (exportFinish[U]) JobName() string { return jobName[U]("halogen.exports.fin
 
 // JobOptions retries the job, and gives it the plan's timeout, since it
 // writes the whole file.
-func (exportFinish[U]) JobOptions() queue.Options {
-	return queue.Options{Tries: finishTries, Backoff: []time.Duration{finishBackoff}, Timeout: exportPlanTimeout}
-}
+func (exportFinish[U]) JobOptions() queue.Options { return exportOptions(exportPlanTimeout) }
 
-// Handle writes the file and sends its link, or deletes what a failed
-// export wrote and tells the user.
+// Handle writes the file and sends its link, or tells the user that the
+// export failed and deletes what it wrote.
 func (j exportFinish[U]) Handle(ctx context.Context) error {
 	if j.Abandoned {
 		return jobError(j.Export.abandon(ctx, users.Held(j.User)))
@@ -280,15 +277,24 @@ func (j exportFinish[U]) Handle(ctx context.Context) error {
 	return j.Export.finish(ctx, users.Held(j.User))
 }
 
-// Failed deletes what the export wrote and tells the user that it failed,
-// whether the panel still admits them or not, once the file can't be
-// written.
+// Failed queues the job that tells the user that the export failed, once
+// the file can't be written.
 func (j exportFinish[U]) Failed(ctx context.Context, _ error) error {
 	if j.Abandoned {
 		return nil
 	}
 
-	return jobError(j.Export.abandon(ctx, users.Held(j.User)))
+	return abandonExport(ctx, j.Export, j.User)
+}
+
+func exportOptions(timeout time.Duration) queue.Options {
+	return queue.Options{Tries: finishTries, Backoff: []time.Duration{finishBackoff}, Timeout: timeout}
+}
+
+func abandonExport[U auth.Authenticatable](ctx context.Context, export queuedExport, user *U) error {
+	_, err := queue.Dispatch(ctx, exportFinish[U]{Export: export, Abandoned: true, User: user})
+
+	return err
 }
 
 // Each step is recorded, so the run resumes at the batch it waited for, and the files go last, once the user is told.

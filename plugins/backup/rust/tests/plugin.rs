@@ -535,6 +535,9 @@ async fn back_up_now_makes_a_backup_on_its_queue_one_at_a_time(app: Application)
         app.job(job).await.assert_succeeded();
     }
     app.callback(finished).finally().await?;
+    app.job(queue.queued_run_finish::<DatabaseNotification>())
+        .await
+        .assert_succeeded();
     notifications.assert_database_notification_sent::<Notification>(&ada, |notification| {
         notification.title == "The backup finished." && notification.status == Status::Success
     });
@@ -561,6 +564,9 @@ async fn a_member_starts_five_backups_an_hour_at_most(app: Application) -> larav
         back_up().await.assert_redirect();
         let (_, finished) = queue.queued_run::<StaffBackups, DatabaseNotification, Staffer>();
         app.callback(finished).finally().await?;
+        app.job(queue.queued_run_finish::<DatabaseNotification>())
+            .await
+            .assert_succeeded();
     }
     back_up().await.assert_status(429);
     Ok(())
@@ -587,6 +593,9 @@ async fn a_backup_that_finds_another_running_makes_none(app: Application) -> lar
     .await?
     .expect("the lock");
     app.callback(finished).finally().await?;
+    app.job(queue.queued_run_finish::<DatabaseNotification>())
+        .await
+        .assert_succeeded();
     notifications.assert_database_notification_sent::<Notification>(&ada, |notification| {
         notification.title == "No backup was made: another one was running." && notification.status == Status::Warning
     });
@@ -620,6 +629,9 @@ async fn back_up_now_that_fails_says_so_and_leaves_the_error_to_the_log(app: App
         app.job(job).await.assert_succeeded();
     }
     app.callback(finished).finally().await?;
+    app.job(queue.queued_run_finish::<DatabaseNotification>())
+        .await
+        .assert_succeeded();
     notifications.assert_database_notification_sent::<Notification>(&ada, |notification| {
         notification.title == "The backup failed."
             && notification.body.as_deref() == Some("The log has the error.")

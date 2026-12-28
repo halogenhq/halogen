@@ -13,10 +13,21 @@ const t = useTranslator();
 </script>
 
 <template>
-    <Button variant="outline" :class="cn(count === 0 && '@max-sm/list:w-8 @max-sm/list:px-0', className)">
+    <Button
+        variant="outline"
+        :class="
+            cn(
+                count === 0 &&
+                    '@max-sm/list:w-8 @max-sm/list:px-0 max-sm:in-data-[slot=page-actions]:aspect-square max-sm:in-data-[slot=page-actions]:px-0',
+                className,
+            )
+        "
+    >
         <AliasedIcon alias="tablesFiltersTriggerButton" :fallback="FilterIcon" aria-hidden="true" />
-        <!-- A phone's toolbar keeps the funnel and the count, whose room its search takes. -->
-        <span class="@max-sm/list:sr-only">{{ t('table.filters.label') }}</span>
+        <!-- A phone keeps the funnel and the count, whose room the list's search or the page's title takes. -->
+        <span class="@max-sm/list:sr-only max-sm:in-data-[slot=page-actions]:sr-only">{{
+            t('table.filters.label')
+        }}</span>
         <!-- Named "Filters 2", its label and its count as they show (WCAG 2.5.3); the flex layout drops the space. -->
         <template v-if="count > 0">{{ ' ' }}<Badge variant="secondary">{{ count }}</Badge></template>
     </Button>

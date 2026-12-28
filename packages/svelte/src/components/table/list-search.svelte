@@ -1,4 +1,5 @@
 <script lang="ts">
+    import { isComposing } from '@halogenhq/core';
     import SearchIcon from '@lucide/svelte/icons/search';
     import XIcon from '@lucide/svelte/icons/x';
     import { useShortcutHint } from '@ui-sdk/svelte/shortcuts';
@@ -41,7 +42,7 @@
 
     function onKeydown(event: KeyboardEvent & { currentTarget: HTMLInputElement }) {
         onkeydown?.(event);
-        if (event.key !== 'Escape' || value === '') return;
+        if (event.key !== 'Escape' || value === '' || isComposing(event)) return;
         event.preventDefault();
         event.stopPropagation();
         onClear();
