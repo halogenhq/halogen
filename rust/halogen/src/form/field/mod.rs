@@ -763,11 +763,6 @@ impl Field {
         self.rules.rules(self.is_required(), None, None)
     }
 
-    /// The rules that validate the field's input on `operation`'s page, as [`rules`](Self::rules).
-    pub fn rules_on(&self, operation: Operation) -> Vec<Rule> {
-        self.rules.rules(self.is_required_on(operation), None, None)
-    }
-
     pub(crate) fn base(&self) -> FieldBase {
         let required = [Operation::Create, Operation::Edit]
             .into_iter()
