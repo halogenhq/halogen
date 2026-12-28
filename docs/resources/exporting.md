@@ -265,11 +265,13 @@ This needs [database notifications](../panels/notifications.md) on the panel. Wi
 A background export runs as a [batch of jobs](https://laravel.com/docs/queues#job-batching). Laravel's own migration of the `jobs` table creates the `job_batches` table too. If your application doesn't have it, run `php artisan make:queue-batches-table` and migrate.
 :::
 
+If a worker stops halfway, such as during a deployment, the queue runs its job again, three times at most. Your team always gets the file, or a message that the export failed.
+
 ### Changing the limits
 
 By default, an export with more than 50,000 records moves to the background. You may change this number using :rust[`max_rows`]:go[`MaxRows`]:php[`maxRows`].
 
-A direct download stops after five minutes, and the browser marks it as failed. You may change this time using :rust[`timeout`]:go[`Timeout`]:php[`timeout`]:
+A direct download stops after five minutes, and the browser marks it as failed. You may change this time, :php[which is in seconds, ]using :rust[`timeout`]:go[`Timeout`]:php[`timeout`]:
 
 ::include[../../rust/examples/shop/docs/resources-data/src/exports.rs#resources/exporting/limits]{meta='title="src/admin/resources/products.rs"'}
 
@@ -278,7 +280,9 @@ A direct download stops after five minutes, and the browser marks it as failed. 
 ::include[../../php/examples/shop/docs/app/Exports/Limits/ProductResource.php#resources/exporting/limits]{meta='title="app/Admin/ProductResource.php"'}
 
 :::php
-The timeout is in seconds. It also applies to each job of an export in the background, so keep the `retry_after` of your queue connection above it. Otherwise, a second worker may start the same job.
+The time also applies to each job of an export in the background. It has to be shorter than the `retry_after` of your queue connection, after which Laravel hands the job to another worker. Otherwise, the panel's test fails.
+
+If you don't set a time, each job may run for five minutes, or until five seconds before `retry_after`. Laravel's default is 90 seconds, so raise it if your team exports several hundred thousand records.
 :::
 
 ### Always using the queue

@@ -2,12 +2,17 @@
 
 declare(strict_types=1);
 
+use Halogen\Export\FinishExport;
+use Halogen\Runs\FinishAction;
 use Halogen\Tests\Fixtures\Depot\Order;
 use Halogen\Tests\Fixtures\Newsroom\Editor;
 use Halogen\Tests\Fixtures\Newsroom\Publication;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Queue\Middleware\WithoutOverlapping;
 use Illuminate\Support\Facades\Artisan;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Queue;
 use Illuminate\Testing\TestResponse;
 use OpenSpout\Common\Entity\Cell;
 use OpenSpout\Common\Entity\Row;
@@ -81,6 +86,33 @@ function work(): void
 function workOnce(): void
 {
     Artisan::call('queue:work', ['--once' => true, '--sleep' => 0, '--memory' => 4096]);
+}
+
+/**
+ * A worker is killed as it runs the job that waits, whose lock it leaves.
+ *
+ * @param  class-string  $job
+ */
+function diesAtWork(string $job): void
+{
+    $command = unserialize(textOf(data_get(Queue::pop()?->payload(), 'data.command')));
+    assert($command instanceof FinishExport || $command instanceof FinishAction);
+    expect($command)->toBeInstanceOf($job);
+    [$middleware] = $command->middleware();
+    assert($middleware instanceof WithoutOverlapping);
+    expect(Cache::lock($middleware->getLockKey($command), $middleware->expiresAfter)->get())->toBeTrue();
+}
+
+/** The next notification isn't stored. */
+function failsToTell(): void
+{
+    $hasFailed = false;
+    DB::connection()->beforeExecuting(function (string $query) use (&$hasFailed): void {
+        if (! $hasFailed && str_starts_with($query, 'insert into') && str_contains($query, 'notifications')) {
+            $hasFailed = true;
+            throw new RuntimeException('The database went away.');
+        }
+    });
 }
 
 /** @return list<array<string, mixed>> */
