@@ -12,9 +12,13 @@ const SCOPES = {
 
 // The client's home page. The client names it itself, so it counts only at the host that the user is asked to trust.
 export function clientSite({ clientUri, host }: OauthClientInfo): string | undefined {
-    if (!clientUri || !URL.canParse(clientUri)) return undefined;
-    const site = new URL(clientUri);
-    return site.protocol === 'https:' && site.host === host ? site.href : undefined;
+    if (!clientUri) return undefined;
+    try {
+        const site = new URL(clientUri);
+        return site.protocol === 'https:' && site.host === host ? site.href : undefined;
+    } catch {
+        return undefined;
+    }
 }
 
 // The wire name for a scope that this renderer doesn't know yet.

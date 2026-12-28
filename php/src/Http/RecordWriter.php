@@ -73,7 +73,7 @@ final readonly class RecordWriter
      * @param  \Halogen\Resource<Model>  $resource
      * @param  array<string, mixed>  $attributes
      * @param  ?Form  $form  The form that took them, where it isn't the resource's own.
-     * @param  (Closure(Model): Model)|null  $write  The button's own write, in place of the resource's.
+     * @param  (Closure(Model, array<string, mixed>): Model)|null  $write  The button's own write, in place of the resource's.
      * @param  (Closure(Model): void)|null  $beside  Writes what else a copy takes of its source.
      */
     public function create(Resource $resource, array $attributes, ?Form $form = null, ?Closure $write = null, ?Closure $beside = null): Model
@@ -93,7 +93,8 @@ final readonly class RecordWriter
             $record->forceFill([...$columns, ...$keys, ...($resource instanceof ManagedResource ? $resource->foreignKey() : $resource->parentKey())]);
             $this->tenant->fill($resource, $record);
             $resource->beforeCreate($record);
-            $record = $write === null ? $resource->createRecord($record) : $write($record);
+            $inputs = $this->inputs($resource, $attributes);
+            $record = $write === null ? $resource->createRecord($record, $inputs) : $write($record, $inputs);
             $record->exists || throw new LogicException('The create of '.$resource::class.' returned a record that it had not saved.');
             $this->tenant->attach($resource, $record);
             if ($resource instanceof ManagedResource) {
@@ -180,7 +181,7 @@ final readonly class RecordWriter
      * @param  ?CellWrite  $cell  The cell of the list that writes them, in place of the form.
      * @param  list<string>  $imported  The fields that an import writes, which the page may only show.
      * @param  string|null  $restoredFrom  The entry of the activity log whose earlier values the request puts back.
-     * @param  (Closure(Model): mixed)|null  $write  The button's own write, in place of the resource's.
+     * @param  (Closure(Model, array<string, mixed>): mixed)|null  $write  The button's own write, in place of the resource's.
      * @param  bool  $isWhole  Whether the values are those of a whole form, which leaves no required field out.
      * @param  SaveButton|null  $button  The one beside the form's own save that sent them.
      *
@@ -216,7 +217,8 @@ final readonly class RecordWriter
             $resource->beforeSave($record);
             $version = $this->count($resource, $record);
             try {
-                $write === null ? $resource->saveRecord($record) : $write($record);
+                $inputs = $this->inputs($resource, $attributes);
+                $write === null ? $resource->saveRecord($record, $inputs) : $write($record, $inputs);
             } catch (StaleSave $stale) {
                 throw $this->conflict($resource, StoredRecord::of($stale->current));
             }
@@ -664,7 +666,7 @@ final readonly class RecordWriter
             $record->setAttribute($column, $positions[$at]);
             $version = $this->count($resource, $record);
             if ($resource->replacesSave()) {
-                $resource->saveRecord($record);
+                $resource->saveRecord($record, []);
                 $record->refresh();
                 $this->settle($resource, $record, $stored[$at]);
             }
@@ -797,10 +799,20 @@ final readonly class RecordWriter
      */
     private function hand(Resource $resource, Model $record, #[SensitiveParameter] array $attributes): void
     {
-        $inputs = array_intersect_key($attributes, array_flip($this->form->inputs($resource)));
+        $inputs = $this->inputs($resource, $attributes);
         if ($inputs !== []) {
             $resource->onInputs($record, $inputs);
         }
+    }
+
+    /**
+     * @param  \Halogen\Resource<Model>  $resource
+     * @param  array<string, mixed>  $attributes
+     * @return array<string, mixed>
+     */
+    private function inputs(Resource $resource, #[SensitiveParameter] array $attributes): array
+    {
+        return array_intersect_key($attributes, array_flip($this->form->inputs($resource)));
     }
 
     /**

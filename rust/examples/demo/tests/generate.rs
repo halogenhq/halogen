@@ -38,7 +38,8 @@ async fn a_resource_reads_the_tables_and_fills_the_list_and_json_columns_in(app:
     let base = base();
     for (file, contents) in [
         ("rustfmt.toml", "max_width = 120\n"),
-        ("src/lib.rs", "pub mod models;\n"),
+        ("src/lib.rs", "pub mod admin;\npub mod models;\n"),
+        ("src/admin/mod.rs", "pub mod resources;\n\nuse halogen::Panel;\n"),
         (
             "src/models/mod.rs",
             "mod agenda_item;\nmod meetup;\nmod user;\nmod venue;\n\npub use agenda_item::{AgendaItem, \
@@ -90,6 +91,11 @@ async fn a_resource_reads_the_tables_and_fills_the_list_and_json_columns_in(app:
     ] {
         has(&venues, &line);
     }
+
+    // A resource gets a manager of the records that a resource of their own bounds.
+    app.command("make:halogen-resource AgendaItem")
+        .await
+        .assert_successful();
 
     // The cancellation's reason is `text`, which the form edits in a textarea and the list leaves out, and the
     // description is the editor's document.

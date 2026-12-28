@@ -280,18 +280,15 @@ pub(crate) fn make(
             trait_path: "halogen::custom::CustomPage",
         };
         module.register(&project, &admin, &registration, &mut notes)?;
-        notes.push(Note::Warn(match module {
-            Module::Extensions(_) => format!(
-                "Describe `{props}` in resources/js/halogen/{kebab}.schema.json, from which `npx json2ts -i \
-                 'resources/js/halogen/*.schema.json' -o resources/js/halogen --unreachableDefinitions` generates its \
-                 TypeScript, and run `npm run build:halogen` to build {EXTENSIONS}."
-            ),
-            Module::Elements => format!(
-                "Describe `{props}` in resources/js/halogen/{kebab}.schema.json, from which `npx json2ts -i \
-                 'resources/js/halogen/*.schema.json' -o resources/js/halogen --unreachableDefinitions` generates its \
-                 TypeScript. {ELEMENTS} registers the page."
-            ),
-        }));
+        let registered = match module {
+            Module::Extensions(_) => format!(", and run `npm run build:halogen` to build {EXTENSIONS}"),
+            Module::Elements => format!(". {ELEMENTS} registers the page"),
+        };
+        notes.push(Note::Warn(format!(
+            "Describe `{props}` in resources/js/halogen/{kebab}.schema.json, from which `{}` generates its \
+             TypeScript{registered}.",
+            module.types_command()
+        )));
     }
     Ok(notes)
 }

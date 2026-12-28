@@ -6,5 +6,9 @@ parameters:
     parseModelCastsMethod: true
     paths:
         - .
+    # Its faults are the boot's to find.
+    excludePaths:
+        - Seat.php
+        - SeatResource.php
     databaseMigrationsPath:
         - %currentWorkingDirectory%/tests/Fixtures/database/migrations

@@ -274,7 +274,7 @@ pub mod default_2 {
             //#region forms/date-time-picker/5
             // A phone order is placed as the call ends.
             DateTimePicker::new(Order::placed_at)
-                .default_with(|_: &User| Timestamp::now()),
+                .default_with(async |_: &User| Ok(Timestamp::now())),
             //#endregion forms/date-time-picker/5
         ])
     }

@@ -492,7 +492,7 @@ impl FormSpec {
         state: Map<String, Value>,
     ) -> laravel::Result<FormStatePatch> {
         let fields: Vec<_> = self.fields().collect();
-        update_state(&fields, &self.access(user).await?, operation, field, state, user).await
+        update_state(&fields, &self.field_access(user).await?, operation, field, state, user).await
     }
 }
 

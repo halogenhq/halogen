@@ -42,9 +42,9 @@ final class PostResource extends Resource
     }
 
     /** The desk files a story once, whoever sends it again. */
-    public function createRecord(Model $record): Model
+    public function createRecord(Model $record, array $inputs): Model
     {
-        return Post::query()->where('title', $record->title)->first() ?? parent::createRecord($record->forceFill(['author_id' => Auth::id()]));
+        return Post::query()->where('title', $record->title)->first() ?? parent::createRecord($record->forceFill(['author_id' => Auth::id()]), $inputs);
     }
 
     public function form(Columns $post): Form

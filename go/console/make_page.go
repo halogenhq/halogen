@@ -221,7 +221,7 @@ func (m *makePageCommand) makeCustom(ctx context.Context, c *console.Console, ba
 		return err
 	}
 	c.Infof("List it with `.CustomPages(halogen.NewCustomPage(%sPage{}))` on the panel, and load the module with `%s`.", name, load)
-	c.Warnf("Describe `%sProps` in %s, from which `npx json2ts -i 'resources/js/halogen/*.schema.json' -o resources/js/halogen` generates its TypeScript.", name, filepath.ToSlash(schema))
+	c.Warnf("Describe `%sProps` in %s, from which `%s` generates its TypeScript.", name, filepath.ToSlash(schema), target.typesCommand())
 
 	return nil
 }

@@ -150,6 +150,7 @@ async fn a_sign_up_sheet_imported_in_vietnamese_reports_in_it(app: Application) 
         .tenant(&forge)
         .import::<SubscriberResource>("Email,First name\r\nlan@example.com,Lan\r\n", ImportMapping::new())
         .acting_as_past_challenge(&moderator)
+        .from(&app.halogen().tenant(&forge).index_url::<SubscriberResource>())
         .follow_redirects()
         .await
         .assert_halogen()

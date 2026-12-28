@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { nestOptions, optionAncestors, toKeys } from './choices';
+import { findOptions, nestOptions, optionAncestors, toggleKeys, toKeys } from './choices';
 
 describe('a tree of options', () => {
     const categories = [
@@ -24,6 +24,47 @@ describe('a tree of options', () => {
     it('names the options above the chosen one', () => {
         expect(optionAncestors(categories, '3')).toEqual(['2', '1']);
         expect(optionAncestors(categories, null)).toEqual([]);
+    });
+});
+
+describe('findOptions', () => {
+    const cities = {
+        options: [{ value: 'hn', label: 'Hà Nội' }],
+        optionGroups: [
+            {
+                label: 'Posts',
+                options: [
+                    { value: 'create', label: 'Create', description: 'PostPolicy::create' },
+                    { value: 'delete', label: 'Delete', description: 'PostPolicy::delete' },
+                ],
+            },
+            { label: 'Comments', options: [{ value: 'reply', label: 'Create' }] },
+        ],
+    };
+    const found = (search: string, descriptions?: Record<string, string>) => {
+        const { options, optionGroups } = findOptions(cities, search, descriptions);
+        return [...options, ...optionGroups.flatMap((group) => group.options)].map((option) => option.value);
+    };
+
+    it('reads the label, the description and the heading, folded', () => {
+        expect(found(' ')).toEqual(['hn', 'create', 'delete', 'reply']);
+        expect(found('ha noi')).toEqual(['hn']);
+        expect(found('policy::d')).toEqual(['delete']);
+        expect(found('COMMENTS')).toEqual(['reply']);
+        expect(found('capital', { hn: 'The capital' })).toEqual(['hn']);
+        expect(findOptions(cities, 'reply').optionGroups).toEqual([]);
+    });
+
+    it('finds an option by words from several of them', () => {
+        expect(found('create posts')).toEqual(['create']);
+        expect(found('create venues')).toEqual([]);
+    });
+});
+
+describe('toggleKeys', () => {
+    it('checks the rest, then unchecks them all, and leaves the others', () => {
+        expect(toggleKeys(['hidden', 'a'], ['a', 'b'])).toEqual(['hidden', 'a', 'b']);
+        expect(toggleKeys(['hidden', 'a', 'b'], ['a', 'b'])).toEqual(['hidden']);
     });
 });
 

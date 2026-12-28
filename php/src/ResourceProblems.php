@@ -18,6 +18,7 @@ use Halogen\Table\Tab as ListTab;
 use Halogen\Tenancy\TenantOwnership;
 use Illuminate\Database\Eloquent\Model;
 use LogicException;
+use ReflectionProperty;
 use TypeError;
 
 /**
@@ -59,6 +60,23 @@ final readonly class ResourceProblems
         $this->check->fields->each($resource, 'table', fn (): array => [...($table = $resource->resolveTable())->columns, ...$table->filters]);
         $this->check->tables->list($resource);
         $this->check->actions->actions($resource);
+    }
+
+    /**
+     * Every other check reads the model's columns, which Laravel can't do by a key that isn't text.
+     *
+     * @param  \Halogen\Resource<Model>  $resource
+     */
+    public function hasKey(Resource $resource): bool
+    {
+        // A model over a key of several columns names none, or gets an array from a package.
+        $key = (new ReflectionProperty(Model::class, 'primaryKey'))->getValue(new ($resource->model()));
+        if (is_string($key) && $key !== '') {
+            return true;
+        }
+        $this->check->problems[] = DeclarationCheck::at($resource).": {$resource->model()} has no key of one column, by which the panel finds a record. Add a column such as an ID to its table, and name it in \$primaryKey.";
+
+        return false;
     }
 
     /** @param \Halogen\Resource<Model> $resource */

@@ -1,0 +1,3 @@
+kind: Fixed
+body: 'In PHP, the test of a panel names a resource whose model has no primary key, or one of several columns, instead of failing with a type error.'
+time: 2026-12-28T06:50:31.000000+07:00

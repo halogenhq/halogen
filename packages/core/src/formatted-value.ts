@@ -7,10 +7,10 @@ export type ValueOptions = { locale: string; timeZone?: string; now?: number };
 const byteUnits = ['byte', 'kilobyte', 'megabyte', 'gigabyte', 'terabyte', 'petabyte'] as const;
 
 const durationUnits = [
-    ['days', 24 * 60 * 60],
-    ['hours', 60 * 60],
-    ['minutes', 60],
-    ['seconds', 1],
+    ['day', 24 * 60 * 60],
+    ['hour', 60 * 60],
+    ['minute', 60],
+    ['second', 1],
 ] as const;
 
 // A moment, a size or a length of time as a stat sends it, in `locale` and a moment in `timeZone`. Null when the value
@@ -50,14 +50,14 @@ export function formatBytes(bytes: number, locale: string) {
     }).format(bytes / 1000 ** power);
 }
 
-// In its largest unit and the one below it, as in "2 hr, 5 min", or in milliseconds under a second.
+// In its largest unit and the one below it, as in "2 hr, 5 min", or in milliseconds under a second. `Intl.DurationFormat`
+// would write the same, but the oldest browsers that a panel supports have none.
 function formatDuration(seconds: number, locale: string) {
-    const format = new Intl.DurationFormat(locale, { style: 'short' });
+    const write = (count: number, unit: string) =>
+        new Intl.NumberFormat(locale, { style: 'unit', unit, unitDisplay: 'short' }).format(count);
     if (seconds < 1) {
         const milliseconds = Math.round(seconds * 1000);
-        return milliseconds > 0
-            ? format.format({ milliseconds })
-            : new Intl.DurationFormat(locale, { style: 'short', secondsDisplay: 'always' }).format({ seconds: 0 });
+        return milliseconds > 0 ? write(milliseconds, 'millisecond') : write(0, 'second');
     }
     let left = Math.floor(seconds);
     const parts = durationUnits.map(([unit, size]) => {
@@ -66,7 +66,8 @@ function formatDuration(seconds: number, locale: string) {
         return [unit, count] as const;
     });
     const largest = parts.findIndex(([, count]) => count > 0);
-    const shown: Partial<Record<Intl.DurationFormatUnit, number>> = {};
-    for (const [unit, count] of parts.slice(largest, largest + 2)) shown[unit] = count;
-    return format.format(shown);
+    const shown = parts.slice(largest, largest + 2).filter(([, count]) => count > 0);
+    return new Intl.ListFormat(locale, { type: 'unit', style: 'short' }).format(
+        shown.map(([unit, count]) => write(count, unit)),
+    );
 }

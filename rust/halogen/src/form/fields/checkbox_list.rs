@@ -9,7 +9,7 @@ use serde_json::Value;
 
 use super::select::{as_text, cards_problem, labelled, options_problem};
 use crate::form::field::DisabledFn;
-use crate::form::{Field, FormValue, List, MAX_ITEMS_FOR_PROCESSING, Offer, RelatedValue, field};
+use crate::form::{DefaultWith, Field, FormValue, List, MAX_ITEMS_FOR_PROCESSING, Offer, RelatedValue, field};
 use crate::i18n::{KeyLabels, Label};
 use crate::model_column::ModelColumn;
 use crate::options::{EnumColumn, HasIcon, enum_options};
@@ -233,11 +233,15 @@ impl<M, V: FormValue> CheckboxList<M, V> {
     }
 
     /// Sets the value the create page starts with for the user who opens it, which `default` gives,
-    /// as in `default_with(|user: &User| user.topics.clone())`. A create also writes it when the input leaves
-    /// the field out, as with [`default`](Self::default).
+    /// as in `default_with(async |user: &User| Ok(user.topics.clone()))`. A create also writes it
+    /// when the input leaves the field out, as with [`default`](Self::default).
     ///
-    /// A value that isn't one the column takes is a server error when the page opens.
-    pub fn default_with<U, I, O>(mut self, default: impl Fn(&U) -> I + Send + Sync + 'static) -> Self
+    /// A value that isn't one the column takes is a server error when the page opens. An error of
+    /// `default` answers the page.
+    pub fn default_with<U, I, O>(
+        mut self,
+        default: impl for<'a> DefaultWith<'a, U, Value = I> + Send + Sync + 'static,
+    ) -> Self
     where
         U: Send + Sync + 'static,
         I: IntoIterator<Item = O>,
@@ -288,7 +292,7 @@ impl<M, V> CheckboxList<M, V> {
         self
     }
 
-    /// Offers to check or uncheck every option at once.
+    /// Offers to check or uncheck every option at once, and those of each group.
     pub fn bulk_toggleable(mut self) -> Self {
         self.spec.bulk_toggleable = true;
         self
@@ -301,7 +305,8 @@ impl<M, V> CheckboxList<M, V> {
         self
     }
 
-    /// Adds a search box above the options, which shows only those whose label holds what is typed.
+    /// Adds a search box above the options, which shows only those whose label, description or heading holds each word
+    /// that is typed.
     pub fn searchable(mut self) -> Self {
         self.spec.searchable = true;
         self

@@ -23,9 +23,11 @@ use Halogen\Tests\Fixtures\Academy\Course;
 use Halogen\Tests\Fixtures\Academy\CourseLessons;
 use Halogen\Tests\Fixtures\Academy\CourseResource;
 use Halogen\Tests\Fixtures\Academy\Exercise;
+use Halogen\Tests\Fixtures\Academy\ExerciseResource;
 use Halogen\Tests\Fixtures\Academy\Lesson;
 use Halogen\Tests\Fixtures\Academy\LessonResource;
 use Halogen\Tests\Fixtures\Newsroom\Publication;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Context;
 use Illuminate\Support\Facades\Session;
 
@@ -82,6 +84,33 @@ it('hands the inputs that no record holds to the resource, and leads a create wh
     $created = teach("courses/{$course->id}/exercises", ['title' => 'Arpeggios']);
     expect(Exercise::query()->where('title', 'Arpeggios')->sole()->id)->toBe((int) basename((string) $created->headers->get('Location')));
     teach("courses/{$course->id}/exercises?_another=1", ['title' => 'Trills'])->assertRedirect("/academy/forge/courses/{$course->id}/exercises/create");
+});
+
+it('hands them to the writes that a resource replaces', function () {
+    app()->instance(ExerciseResource::class, new class extends ExerciseResource
+    {
+        public function createRecord(Model $exercise, array $inputs): Model
+        {
+            Context::push('written', $inputs);
+
+            return parent::createRecord($exercise, $inputs);
+        }
+
+        public function saveRecord(Model $exercise, array $inputs): void
+        {
+            Context::push('written', $inputs);
+            parent::saveRecord($exercise, $inputs);
+        }
+    });
+    $course = course(academy());
+
+    teach("courses/{$course->id}/exercises", ['title' => 'Scales', 'remind' => false]);
+    $exercise = Exercise::query()->sole();
+    teach("courses/{$course->id}/exercises/{$exercise->id}", ['title' => 'Chords', 'remind' => true], 'patch');
+    teach("courses/{$course->id}/exercises/{$exercise->id}", ['title' => 'Arpeggios'], 'patch');
+
+    expect(Context::get('written'))->toBe([['remind' => false], ['remind' => true], []])
+        ->and($exercise->refresh()->title)->toBe('Arpeggios');
 });
 
 it('names the record in the trash that another belongs to, where it was shown before', function () {

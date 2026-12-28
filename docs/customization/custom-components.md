@@ -57,11 +57,9 @@ It prints the `assetModules` line, which you [add to your panel](#registering-th
 
 For a table column, add `--column`. For an infolist entry, add `--entry`. For a filter or a layout, you write the server half yourself.
 
-Then install the packages that build the component and its types:
+The first component also gets a build of its own. The command writes `vite.halogen.config.ts`, adds the scripts that build your components to `package.json`, and prints an `npm install` line with the packages that you still need. Run that line, and not one of your own, since your application's Vite must keep its version.
 
-::include[../../packages/{renderer}/samples/customization/custom-components/install.{ext}]
-
-In Vue, the build needs TypeScript 5 or 6 to read the types of your props, so the command installs version 6.
+In Vue, the build needs TypeScript 5 or 6 to read the types of your props. `@halogenhq/vue` brings it, unless your application has another version.
 
 ### Describing the field on the server
 
@@ -173,8 +171,10 @@ The command also creates a JSON Schema that describes the props and the value. K
 You may generate TypeScript types from the schema:
 
 ```shell
-npx json2ts -i 'resources/js/halogen/*.schema.json' -o resources/js/halogen --unreachableDefinitions
+npm run types:halogen
 ```
+
+Run it again after you change a schema. It writes a `.schema.d.ts` file beside each one.
 
 Your component shows `field.value`, and calls `field.onChange` when the user changes it:
 
@@ -253,9 +253,32 @@ npm run build:halogen
 
 While you work on a component, run `npm run watch:halogen` instead. It builds the file again after each change.
 
+The command that wrote your first component also added this build to the end of Laravel's `npm run build`, which empties `public/build`. If the `build` script does more than run Vite, the command leaves it alone and tells you what to add:
+
+```json {title="package.json"}
+"build": "node prepare.js && vite build --mode staging && npm run build:halogen"
+```
+
 Each build empties `public/build/halogen-extensions`, so don't keep other files there. When you deploy, include the whole directory with its `manifest.json`:rust[, and restart the application]:go[, and restart the application]. The panel uses this file to tell browsers when your components have changed.
 
 If your components use Tailwind classes, also [compile a stylesheet](themes.md#compiling-your-own-stylesheet) that includes them.
+
+### Using a library
+
+Your component may use any npm package that runs in a browser, such as one that draws charts. Install it, and import it in your component:
+
+```shell
+npm install recharts
+```
+
+The build puts the library in the file of the component that imports it, so a page only loads it when it shows that component. A library for your framework runs on the panel's own copy of React, Vue or Svelte.
+
+If you import CSS, or write a `<style>` block in Vue or Svelte, the build collects it in `public/build/halogen-extensions/style.css`. [Load this file](#loading-a-stylesheet) in your panel with the path `/build/halogen-extensions/style.css`.
+
+The build needs Vite 8 or later, which Laravel's starter kits have. Two lines of `vite.halogen.config.ts` make libraries work, so keep them if you change the file:
+
+- `esmExternalRequirePlugin` lists the packages that the panel shares. Many libraries load React or Vue with `require`, which a browser doesn't have, and the plugin turns that into an `import`. Don't list a package in `rolldownOptions.external` too, because the plugin then skips it.
+- `define` replaces `process.env.NODE_ENV`, which many libraries read and a browser doesn't have either.
 
 ### Loading more than one module [#targets]
 

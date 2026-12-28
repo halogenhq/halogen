@@ -66,6 +66,12 @@ test.describe('the header of a dashboard on a phone', () => {
         await expect(done).toBeVisible();
         await expect(filters, 'the tools take the place of the filters').toBeHidden();
         expect(await besideTitle(page), 'the tools stand beside the title').toBeGreaterThanOrEqual(8);
+        const handle = await page
+            .getByRole('button', { name: /^Reorder / })
+            .first()
+            .boundingBox();
+        const tools = await done.boundingBox();
+        expect(handle!.y, "the first widget's handle stands under the tools").toBeGreaterThan(tools!.y + tools!.height);
 
         await done.tap();
         await expect(filters).toBeVisible();

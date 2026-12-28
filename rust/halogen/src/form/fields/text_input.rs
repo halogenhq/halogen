@@ -6,7 +6,7 @@ use laravel::validation::Rule;
 use serde_json::{Number, Value};
 
 use crate::form::rules::text_rules;
-use crate::form::{Field, FormValue, RuleKind, derived, field, trimmed};
+use crate::form::{DefaultWith, Field, FormValue, RuleKind, derived, field, trimmed};
 use crate::i18n::Label;
 use crate::model_column::{Marker, ModelColumn, Numeric, Text, TextInputValue};
 use crate::schema::{self, Autocapitalize, Autocomplete, Icon, InputMode, TextInputType};
@@ -541,11 +541,15 @@ impl<M, V, S> TextInput<M, V, S> {
     }
 
     /// Sets the value the create page starts with for the user who opens it, which `default` gives,
-    /// as in `default_with(|user: &User| user.name.clone())`. A create also writes it when the input leaves
-    /// the field out, as with [`default`](Self::default).
+    /// as in `default_with(async |user: &User| Ok(user.name.clone()))`. A create also writes it
+    /// when the input leaves the field out, as with [`default`](Self::default).
     ///
-    /// A value that isn't one the column takes is a server error when the page opens.
-    pub fn default_with<U, D>(mut self, default: impl Fn(&U) -> D + Send + Sync + 'static) -> Self
+    /// A value that isn't one the column takes is a server error when the page opens. An error of
+    /// `default` answers the page.
+    pub fn default_with<U, D>(
+        mut self,
+        default: impl for<'a> DefaultWith<'a, U, Value = D> + Send + Sync + 'static,
+    ) -> Self
     where
         U: Send + Sync + 'static,
         D: TextInputDefault<V>,

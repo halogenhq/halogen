@@ -171,8 +171,10 @@ type cardPart struct {
 	Type    schema.ScreenPartKind `json:"type,omitzero"`
 	Error   string                `json:"error,omitzero"`
 	Figures []screenFigure        `json:"figures,omitzero"`
-	Records []cardRow             `json:"records,omitzero"`
-	Record  *cardRow              `json:"record,omitzero"`
+	// NotDrawn are the columns that the table was asked for and a card has no code to draw.
+	NotDrawn []string  `json:"notDrawn,omitempty"`
+	Records  []cardRow `json:"records,omitzero"`
+	Record   *cardRow  `json:"record,omitzero"`
 }
 
 type cardRow struct {
@@ -219,7 +221,11 @@ func (s *mcpServer) showScreen(r *web.Request, arguments jsontext.Value) (mcpwir
 		if err != nil {
 			return mcpwire.Result{}, err
 		}
-		told, err := toldOf(fmt.Sprintf("parts[%d]", i), part.view.Type, data)
+		var asked []string
+		if table := screen.Parts[i].Table; table != nil {
+			asked = table.Columns
+		}
+		told, err := toldOf(fmt.Sprintf("parts[%d]", i), part.view.Type, asked, data)
 		if err != nil {
 			return mcpwire.Result{}, err
 		}
@@ -261,8 +267,9 @@ func (s *mcpServer) fitted(r *web.Request, card schema.McpScreen, answer cardAns
 	}
 }
 
-// toldOf is what the model reads of a part's data: a stat's value, a table's count and records, or a record.
-func toldOf(at string, kind schema.ScreenPartKind, data schema.ScreenPartData) (cardPart, error) {
+// toldOf is what the model reads of a part's data: a stat's value, a table's count and records, with the columns of
+// asked that it leaves out, or a record.
+func toldOf(at string, kind schema.ScreenPartKind, asked []string, data schema.ScreenPartData) (cardPart, error) {
 	told := cardPart{Path: at, Type: kind}
 	switch {
 	case data.Stats != nil:
@@ -290,6 +297,7 @@ func toldOf(at string, kind schema.ScreenPartKind, data schema.ScreenPartData) (
 			}
 			names[name] = true
 		}
+		told.NotDrawn = slices.DeleteFunc(slices.Clone(asked), func(name string) bool { return names[name] })
 		told.Records = []cardRow{}
 		for _, row := range recordRows(table.Records) {
 			told.Records = append(told.Records, cardRow{Key: queryText(row[table.Resource.RecordRouteKeyName])})

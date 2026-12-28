@@ -2765,7 +2765,7 @@
                     "type": "object",
                     "properties": {
                         "bulkToggleable": {
-                            "description": "Whether the list offers to check or uncheck every option at once.",
+                            "description": "Whether the list offers to check or uncheck every option at once, and those of each group.",
                             "type": "boolean"
                         },
                         "cards": {
@@ -2834,7 +2834,7 @@
                             "description": "The relationship whose related records are the options, when the field edits one."
                         },
                         "searchable": {
-                            "description": "Whether a search box above the options shows only those whose label holds what is typed.",
+                            "description": "Whether a search box above the options shows only those whose label, description or heading holds\neach word that is typed.",
                             "type": "boolean"
                         }
                     }

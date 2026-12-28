@@ -15,7 +15,11 @@ use Illuminate\Support\Str;
  */
 trait WritesComponents
 {
-    use NamesPanel, ReadsText, ResolvesStubs, WritesFiles;
+    use NamesPanel, ReadsText, ResolvesStubs, WritesScripts;
+
+    private const string TYPES = 'json2ts -i "resources/js/halogen/*.schema.json" -o resources/js/halogen --unreachableDefinitions';
+
+    private const string TYPES_PACKAGE = 'json-schema-to-typescript';
 
     private ?RendererBundle $renderer = null;
 
@@ -88,12 +92,13 @@ trait WritesComponents
         if (! str_contains($source, $call)) {
             $this->put($module, ModuleSource::register($source, $function, $call));
         }
-        if ($isNew && $this->renderer !== null) {
-            $this->writeBuild($this->renderer, $module);
+        if ($this->renderer !== null) {
+            $isNew ? $this->writeBuild($this->renderer, $module) : $this->writeScripts(['types:halogen' => self::TYPES], null, [self::TYPES_PACKAGE]);
         }
+        $types = $this->renderer === null ? 'npx --package '.self::TYPES_PACKAGE.' '.self::TYPES : 'npm run types:halogen';
         $this->components->bulletList([
             "Load the module with [->assetModules([AssetModule::make('{$url}')->".($isPage ? 'pages' : 'components')."(['{$name}'])])] on the panel, or add ['{$name}'] to the one that loads it.",
-            'Describe the props in [resources/js/halogen/'.Str::kebab($name).".schema.json], from which [npx json2ts -i 'resources/js/halogen/*.schema.json' -o resources/js/halogen --unreachableDefinitions] writes their TypeScript, and check them in a test with [HalogenPage::assertCustomProps()].",
+            'Describe the props in [resources/js/halogen/'.Str::kebab($name).".schema.json], from which [{$types}] writes their TypeScript, and check them in a test with [HalogenPage::assertCustomProps()].",
         ]);
     }
 
@@ -103,14 +108,11 @@ trait WritesComponents
         if (! $this->files->exists($this->laravel->basePath('vite.halogen.config.ts'))) {
             $this->put('vite.halogen.config.ts', $config);
         }
-        $package = $this->laravel->basePath('package.json');
-        $manifest = $this->files->exists($package) ? $this->files->get($package) : null;
         $build = 'vite build --config vite.halogen.config.ts';
-        $scripts = PackageScripts::add($manifest, ['build:halogen' => $build, 'watch:halogen' => "{$build} --watch"]);
-        if ($scripts !== $manifest) {
-            $this->put('package.json', $scripts);
-        }
-        $packages = implode(' ', array_unique([$renderer->package, ...ModuleSource::packages($config)]));
-        $this->components->bulletList(["Install what the build needs with [npm install --save-dev {$packages}], and build the module with [npm run build:halogen]."]);
+        $this->writeScripts(
+            ['build:halogen' => $build, 'watch:halogen' => "{$build} --watch", 'types:halogen' => self::TYPES],
+            'build:halogen',
+            [$renderer->package, ...ModuleSource::packages($config), self::TYPES_PACKAGE],
+        );
     }
 }

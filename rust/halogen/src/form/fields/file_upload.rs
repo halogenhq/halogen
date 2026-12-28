@@ -1813,7 +1813,7 @@ impl FormSpec {
         operation: Operation,
     ) -> laravel::Result<FileRules> {
         let fields: Vec<_> = self.fields().collect();
-        upload_rules(&fields, &self.access(user).await?, path, operation)
+        upload_rules(&fields, &self.field_access(user).await?, path, operation)
     }
 }
 

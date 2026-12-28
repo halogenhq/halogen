@@ -469,7 +469,7 @@ impl halogen::StoreHooks for RetitledTicketResource {
 }
 
 /// Files `ticket` under the subject of `data`, as retitled, in place of the store's update.
-async fn retitle(ticket: Ticket, data: FormData<Ticket>, _user: &User) -> laravel::Result<Ticket> {
+async fn retitle(ticket: Ticket, data: FormData<Ticket>, _input: &(), _user: &User) -> laravel::Result<Ticket> {
     let desk = laravel::resolve::<Desk>().await?;
     let subject = format!("{TAG}retitled: {}", data.get(Ticket::subject).unwrap_or_default());
     let mut tickets = desk.tickets.lock().unwrap();
@@ -516,6 +516,26 @@ impl halogen::StoreHooks for MisplacedTicketResource {
     fn index_header_actions(actions: Actions<Self>) -> Actions<Self> {
         actions.add::<Close>()
     }
+}
+
+/// The tickets whose edit action takes an extra input, which no store's form has.
+#[halogen::resource(store = Desk, policy = TicketPolicy, user = User, slug = "misread-tickets", simple, without_view_page)]
+impl halogen::StoreHooks for MisreadTicketResource {
+    fn form(form: Form<Ticket>) -> Form<Ticket> {
+        form.components((TextInput::new(Ticket::subject).required(),))
+    }
+
+    fn table(table: Table<Ticket>) -> Table<Ticket> {
+        table.columns((TextColumn::new(Ticket::reference),))
+    }
+
+    fn record_actions(actions: Actions<Self>) -> Actions<Self> {
+        actions.add_with::<EditAction>(EditAction::save_with(misread))
+    }
+}
+
+async fn misread(ticket: Ticket, _data: FormData<Ticket>, _input: &String, _user: &User) -> laravel::Result<Ticket> {
+    Ok(ticket)
 }
 
 /// Opens a closed ticket again, as the reader saw it.
@@ -1049,4 +1069,17 @@ async fn a_conflict_holds_the_values_as_the_edit_page_shows_them(app: Applicatio
     let kept = app.resolve::<Desk>().await.ticket("T-1").expect("the ticket");
     assert_eq!(kept.subject, format!("{TAG}A missing issue"));
     Ok(())
+}
+
+#[test]
+fn a_panel_refuses_a_store_whose_edit_action_takes_an_extra_input() {
+    let panel = Panel::new(any_user::<User>).renderer::<Fixture>();
+    let report = boot_report(&panel.resource::<MisreadTicketResource>());
+    assert!(
+        report.contains(
+            "MisreadTicketResource's `EditAction::save_with` takes a `&alloc::string::String`, but a store's form has no \
+             extra input: take a `&()`"
+        ),
+        "{report}"
+    );
 }

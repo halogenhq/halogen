@@ -607,6 +607,8 @@ export function runFields({ mount }: FieldsOptions): void {
                 const search = await get('searchbox', 'Search Title');
                 await type(search, 'pub');
                 expect(screen.getAllByRole('checkbox').map(checked)).toEqual(['true']);
+                await type(search, 'can see');
+                expect(screen.getAllByRole('checkbox').map(checked)).toEqual(['true']);
                 await type(search, 'zzz');
                 expect(announced()).toContain('No options match');
                 await form.audit();
@@ -636,6 +638,41 @@ export function runFields({ mount }: FieldsOptions): void {
                 await type(await get('searchbox'), 'news');
                 expect(screen.queryByRole('group', { name: 'Paper' })).toBeNull();
                 expect(screen.getAllByRole('checkbox')).toHaveLength(1);
+                await type(await get('searchbox'), 'paper');
+                expect(await get('checkbox', 'Print')).toBeTruthy();
+                expect(screen.getAllByRole('checkbox')).toHaveLength(1);
+                await form.audit();
+            });
+
+            it('checks or unchecks the options of a group at once, as the search leaves them', async () => {
+                await form.field(
+                    {
+                        ...list,
+                        options: [{ value: 'web', label: 'Website' }],
+                        optionGroups: [
+                            {
+                                label: 'Email',
+                                options: [
+                                    { value: 'newsletter', label: 'Newsletter' },
+                                    { value: 'digest', label: 'Weekly digest' },
+                                    { value: 'alerts', label: 'Alerts' },
+                                ],
+                            },
+                            { label: 'Paper', options: [{ value: 'print', label: 'Print' }] },
+                        ],
+                        disabledOptions: ['alerts', 'print'],
+                        searchable: true,
+                    },
+                    ['web', 'digest'],
+                );
+                expect(screen.queryByRole('button', { name: 'Select all Paper' })).toBeNull();
+                await click(await get('button', 'Select all Email'));
+                expect(await form.written()).toEqual(['web', 'digest', 'newsletter']);
+                await click(await get('button', 'Deselect all Email'));
+                expect(await form.written()).toEqual(['web']);
+                await type(await get('searchbox'), 'digest');
+                await click(await get('button', 'Select all Email'));
+                expect(await form.written()).toEqual(['web', 'digest']);
                 await form.audit();
             });
 

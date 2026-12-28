@@ -169,8 +169,9 @@ pub mod default_2 {
     pub fn form(form: Form<Order>) -> Form<Order> {
         form.components([
             //#region forms/text-input/textarea-12
-            Textarea::new(Order::notes)
-                .default_with(|user: &User| format!("Taken by {} by phone.", user.name)),
+            Textarea::new(Order::notes).default_with(async |user: &User| {
+                Ok(format!("Taken by {} by phone.", user.name))
+            }),
             //#endregion forms/text-input/textarea-12
         ])
     }

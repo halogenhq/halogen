@@ -209,7 +209,7 @@ where
                     PanelColumn::new("post", post_titles::<U, R>)
                         .label("Post")
                         .placeholder("Added by an editor")
-                        .toggled_hidden_by_default(),
+                        .toggleable_hidden_by_default(),
                 )
             })
             .page_with::<CheckLinkPage<U>>(move |page| page.placement(&placement))

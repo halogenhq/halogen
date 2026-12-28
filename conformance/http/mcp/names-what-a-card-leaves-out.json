@@ -1,0 +1,134 @@
+{
+    "$schema": "../case.schema.json",
+    "description": "A card draws no image, so the answer names the avatar that the client asked for beside the columns that the card shows. The model can then say so, in place of a card that seems to have it.",
+    "steps": [
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/posts",
+                "persona": "admin"
+            },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Index",
+                "props": {
+                    "$etc": true
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/confirm-password",
+                "persona": "admin",
+                "json": {
+                    "recovery_code": "forgeadmin-singlecode"
+                }
+            },
+            "response": {
+                "status": 201
+            }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/access-tokens",
+                "persona": "admin",
+                "json": {
+                    "name": "Reading assistant",
+                    "scopes": ["read"],
+                    "expiresInDays": 30
+                }
+            },
+            "response": {
+                "status": 200,
+                "json": {
+                    "plainText": {
+                        "$capture": "editor"
+                    },
+                    "$etc": true
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/mcp",
+                "headers": {
+                    "authorization": "Bearer {editor}",
+                    "accept": "application/json, text/event-stream",
+                    "mcp-protocol-version": "2026-07-28",
+                    "mcp-method": "tools/call",
+                    "mcp-name": "show-screen"
+                },
+                "json": {
+                    "jsonrpc": "2.0",
+                    "id": 1,
+                    "method": "tools/call",
+                    "params": {
+                        "name": "show-screen",
+                        "arguments": {
+                            "title": "Writers",
+                            "parts": [
+                                {
+                                    "type": "table",
+                                    "resource": "staff",
+                                    "search": "author@example.com",
+                                    "columns": ["name", "avatar", "role"]
+                                }
+                            ]
+                        },
+                        "_meta": {
+                            "io.modelcontextprotocol/protocolVersion": "2026-07-28",
+                            "io.modelcontextprotocol/clientCapabilities": {
+                                "extensions": {
+                                    "io.modelcontextprotocol/ui": {
+                                        "mimeTypes": ["text/html;profile=mcp-app"]
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            },
+            "response": {
+                "status": 200,
+                "json": {
+                    "jsonrpc": "2.0",
+                    "id": 1,
+                    "result": {
+                        "structuredContent": {
+                            "title": "Writers",
+                            "parts": [
+                                {
+                                    "path": "parts[0]",
+                                    "type": "table",
+                                    "figures": [
+                                        {
+                                            "label": "$any",
+                                            "value": 1
+                                        }
+                                    ],
+                                    "notDrawn": ["avatar"],
+                                    "records": [
+                                        {
+                                            "key": "3",
+                                            "attributes": {
+                                                "name": "An Pham",
+                                                "role": {
+                                                    "value": "author",
+                                                    "label": "Author"
+                                                }
+                                            }
+                                        }
+                                    ]
+                                }
+                            ]
+                        },
+                        "$etc": true
+                    }
+                }
+            }
+        }
+    ]
+}

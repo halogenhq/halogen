@@ -39,7 +39,7 @@ abstract class WireTestCase extends PanelTestCase
     protected function defineEnvironment($app): void
     {
         parent::defineEnvironment($app);
-        config(['auth.providers.users.model' => Editor::class, 'queue.batching.database' => config('database.default')]);
+        config(['auth.providers.users.model' => Editor::class, 'queue.batching.database' => config('database.default'), 'cache.stores.file.driver' => 'array']);
     }
 
     protected function getPackageProviders($app): array
