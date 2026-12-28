@@ -29,11 +29,11 @@
     import { useTranslator } from '@/lib/i18n';
 
     // A member sees the page inside the panel's layout, whose header says the message; anyone else on a page of its own.
-    let { error, denial, description, loadFailed }: Props = $props();
+    let { error, denial, description, requestId, loadFailed }: Props = $props();
     const page = usePage<Partial<SharedProps>>();
     const t = useTranslator();
     const panel = $derived(page.props.panel);
-    const failed = $derived({ error, denial, description, loadFailed });
+    const failed = $derived({ error, denial, description, requestId, loadFailed });
     const title = $derived(errorTitle(t, failed));
     const member = $derived(isMember(page.props));
     const ways = $derived(waysOn(page.props, t, failed));

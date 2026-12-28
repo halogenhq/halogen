@@ -26,6 +26,7 @@ function renderError(
     user: object | null,
     error = { status: 404, message: '' },
     denial?: object,
+    requestId?: string,
 ) {
     const props = {
         panel: {
@@ -40,8 +41,8 @@ function renderError(
     };
     vi.mocked(usePage).mockReturnValue({ props } as unknown as ReturnType<typeof usePage>);
     return {
-        ...render(<ErrorPage error={error} denial={denial} />),
-        layout: ErrorPage.layout({ ...props, error, denial } as never),
+        ...render(<ErrorPage error={error} denial={denial} requestId={requestId} />),
+        layout: ErrorPage.layout({ ...props, error, denial, requestId } as never),
     };
 }
 
@@ -115,6 +116,16 @@ describe('the error page', () => {
         const { container } = render(<p>{layout.description}</p>);
         expect(container.textContent).toBe('Products is hidden from you. Check ProductPolicy::view_any.');
         expect(container.querySelector('code')?.textContent).toBe('ProductPolicy::view_any');
+    });
+
+    it("gives the ID that the server's log has of a failure, as code", () => {
+        const error = { status: 500, message: 'Server Error' };
+        renderError({}, null, error, undefined, '4bf92f');
+        expect(screen.getByText('4bf92f').tagName).toBe('CODE');
+        expect(screen.getByRole('main').textContent).toContain('Try again later. Request ID: 4bf92f');
+        cleanup();
+        const { layout } = renderError({ navigation: products }, { id: 1, name: 'Ada' }, error, undefined, '4bf92f');
+        expect(render(<p>{layout.description}</p>).container.textContent).toBe('Try again later. Request ID: 4bf92f');
     });
 
     it('fills the button that leads to a page that works, and outlines the other', () => {

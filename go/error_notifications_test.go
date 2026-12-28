@@ -9,7 +9,9 @@ import (
 
 	laravel "go.laravel.com"
 	"go.laravel.com/auth"
+	"go.laravel.com/inertia"
 	"go.laravel.com/laraveltest"
+	"go.laravel.com/routing"
 	"go.laravel.com/web"
 	"go.laravel.com/webtest"
 
@@ -66,6 +68,7 @@ func TestAFailedSubmitGoesBackWithAToastInThePanelsWordingOfItsStatus(t *testing
 		"a conflict, in its own words":     {web.Errorf(http.StatusConflict, "Someone else saved first."), false, worded, "Someone else saved first.", nil},
 	} {
 		page := preferencesFailing(t, test.failure, test.debug, test.configure).
+			WithHeader("X-Request-Id", "edge-1").
 			From("/admin/preferences").
 			PatchJSON("/admin/preferences", map[string]any{"theme": "dark"}).
 			AssertOK().
@@ -75,6 +78,11 @@ func TestAFailedSubmitGoesBackWithAToastInThePanelsWordingOfItsStatus(t *testing
 			page.AssertFlashMissing("toasts.0.body")
 		} else {
 			page.AssertFlash("toasts.0.body", test.body)
+		}
+		if test.failure == locked {
+			page.AssertFlash("toasts.0.requestId", "edge-1")
+		} else {
+			page.AssertFlashMissing("toasts.0.requestId")
 		}
 		if t.Failed() {
 			t.Fatalf("%s: the toast is wrong", name)
@@ -86,9 +94,31 @@ func TestAPanelWithoutErrorNotificationsAnswersAFailureAsTheFrameworkDoes(t *tes
 	without := func(panel *halogen.Panel[staffer]) *halogen.Panel[staffer] { return panel.WithoutErrorNotifications() }
 
 	preferencesFailing(t, errors.New("the preferences table is locked"), false, without).
+		WithHeader("X-Request-Id", "edge-1").
 		From("/admin/preferences").
 		PatchJSON("/admin/preferences", map[string]any{"theme": "dark"}).
-		AssertStatus(http.StatusInternalServerError)
+		AssertStatus(http.StatusInternalServerError).
+		AssertProp("requestId", "edge-1")
+}
+
+func TestAnErrorPageShowsTheIDOfARequestThatTheServerFailed(t *testing.T) {
+	renderer := halogentest.NewFixtureRenderer()
+	panel := halogen.NewPanel("admin", func() auth.Ability[staffer] { return func(context.Context, *staffer) error { return nil } }).
+		Renderer(renderer).
+		Routes(func(route *routing.Router) {
+			route.Get("/broken", func(*web.Request) *web.Response { return web.Fail(errors.New("the disk is full")) })
+			route.Get("/panics", func(*web.Request) *web.Response { panic("the disk is full") })
+			route.Get("/gone", func(*web.Request) *web.Response { return web.Abort(http.StatusGone) })
+			route.Get("/late", func(*web.Request) *web.Response {
+				return inertia.Render("Late", inertia.Props{"figures": func(context.Context) (int, error) { return 0, errors.New("the disk is full") }})
+			})
+		})
+	client := laraveltest.New(t, laravel.Options{Packages: []laravel.Package{panel}}, laraveltest.Env(map[string]string{"APP_DEBUG": "false"})).
+		WithHeader("X-Request-Id", "edge-1")
+	for _, path := range []string{"/admin/broken", "/admin/panics", "/admin/late"} {
+		client.Get(path).AssertStatus(http.StatusInternalServerError).AssertProp("requestId", "edge-1")
+	}
+	client.Get("/admin/gone").AssertStatus(http.StatusGone).AssertPropMissing("requestId")
 }
 
 func TestThePanelSharesItsErrorNotifications(t *testing.T) {

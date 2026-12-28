@@ -111,6 +111,14 @@ describe('errorParts', () => {
         );
     });
 
+    it("gives the ID that the server's log has of a failure", () => {
+        expect(errorParts(t, { error: { status: 500, message: 'Server Error' }, requestId: '4bf92f' })).toEqual([
+            { text: 'Try again later. ', isCode: false },
+            { text: 'Request ID: ', isCode: false },
+            { text: '4bf92f', isCode: true },
+        ]);
+    });
+
     it('says of a resource outside its page what hides it', () => {
         expect(denialParts(t, { label: 'Products', policyMethod: 'ProductPolicy::view_any' })).toEqual([
             { text: 'Products is hidden from you. Check ', isCode: false },

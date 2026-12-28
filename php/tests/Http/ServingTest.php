@@ -18,8 +18,11 @@ use Halogen\Tests\Fixtures\Newsroom\Editor;
 use Illuminate\Contracts\Foundation\Application;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Context;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Route;
+use Illuminate\Testing\TestResponse;
+use Inertia\Testing\AssertableInertia;
 
 use function Pest\Laravel\from;
 use function Pest\Laravel\get;
@@ -153,4 +156,22 @@ it('words the failure of a save as the panel says', function () {
 
     glossary(fn (Panel $panel) => $panel->withoutErrorNotifications(), 'strict');
     from('/strict/terms')->patch("/strict/terms/{$term->id}", ['name' => 'Rule'], ['X-Inertia' => 'true', 'X-Inertia-Version' => version('strict')])->assertForbidden();
+});
+
+it('gives a failure of the server the ID that its lines in the log have', function () {
+    config(['app.debug' => false]);
+    Term::updating(fn (): never => throw new RuntimeException('the disk is full'));
+    glossary(fn (Panel $panel) => $panel);
+    glossary(fn (Panel $panel) => $panel->withoutErrorNotifications(), 'strict');
+    $term = Term::query()->create(['name' => 'Dash']);
+    $save = fn (string $panel, string $id): TestResponse => from("/{$panel}/terms")->patch("/{$panel}/terms/{$term->id}", ['name' => 'Rule'], ['X-Inertia' => 'true', 'X-Inertia-Version' => version($panel), 'X-Request-Id' => $id]);
+
+    $save('glossary', 'edge-1.a:b_c')->assertRedirect('/glossary/terms')->assertHeader('X-Request-Id', 'edge-1.a:b_c')->assertInertiaFlash('toasts.0.requestId', 'edge-1.a:b_c');
+    expect(Context::get('request_id'))->toBe('edge-1.a:b_c');
+
+    $page = $save('strict', "forged\nline")->assertStatus(500);
+    $id = $page->headers->get('X-Request-Id');
+    expect($id)->toMatch('/\A[0-9a-f]{32}\z/')->and($page->json('props.requestId'))->toBe($id)->and(Context::get('request_id'))->toBe($id);
+
+    get('/glossary/terms/0/edit', ['X-Request-Id' => 'edge-2'])->assertNotFound()->assertHeader('X-Request-Id', 'edge-2')->assertInertia(fn (AssertableInertia $page) => $page->missing('requestId'));
 });

@@ -5,7 +5,7 @@ import { h } from 'vue';
 import ErrorText from '@/components/error-text.vue';
 import type { LayoutProps } from '@/types';
 
-type Props = Pick<ErrorProps, 'error' | 'denial'> & Pick<FailedPage, 'description' | 'loadFailed'>;
+type Props = Pick<ErrorProps, 'error' | 'denial' | 'requestId'> & Pick<FailedPage, 'description' | 'loadFailed'>;
 
 // A member's page is in the panel's layout, and anyone else's in none (`app.ts`), so this gives the props alone.
 export function errorLayout(props: Props & SharedProps): LayoutProps {
@@ -31,10 +31,10 @@ import { useTranslator } from '@/lib/i18n';
 
 // A member sees the page inside the panel's layout, whose header says the message; anyone else on a page of its own.
 defineOptions({ layout: (props: Props & SharedProps) => errorLayout(props) });
-const { error, denial, description, loadFailed } = defineProps<Props>();
+const { error, denial, description, requestId, loadFailed } = defineProps<Props>();
 const page = usePage();
 const t = useTranslator();
-const failed = computed(() => ({ error, denial, description, loadFailed }));
+const failed = computed(() => ({ error, denial, description, requestId, loadFailed }));
 const title = computed(() => errorTitle(t, failed.value));
 const member = computed(() => isMember(page.props));
 const ways = computed(() => waysOn(page.props, t, failed.value));

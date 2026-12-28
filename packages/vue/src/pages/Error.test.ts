@@ -29,6 +29,7 @@ async function renderError(
     user: object | null,
     error = { status: 404, message: '' },
     denial?: object,
+    requestId?: string,
 ) {
     const props = {
         panel: {
@@ -43,8 +44,8 @@ async function renderError(
     };
     showPage('/admin/missing', props);
     return {
-        ...(await render(() => h(ErrorPage, { error, denial }))),
-        layout: errorLayout({ ...props, error, denial } as never),
+        ...(await render(() => h(ErrorPage, { error, denial, requestId }))),
+        layout: errorLayout({ ...props, error, denial, requestId } as never),
     };
 }
 
@@ -118,6 +119,13 @@ describe('the error page', () => {
         const { container } = await render(() => h('p', [layout.description]));
         expect(container.textContent).toBe('Products is hidden from you. Check ProductPolicy::view_any.');
         expect(container.querySelector('code')?.textContent).toBe('ProductPolicy::view_any');
+    });
+
+    it("gives the ID that the server's log has of a failure, as code", async () => {
+        const error = { status: 500, message: 'Server Error' };
+        await renderError({}, null, error, undefined, '4bf92f');
+        expect(screen.getByText('4bf92f').tagName).toBe('CODE');
+        expect(screen.getByRole('main').textContent).toContain('Try again later. Request ID: 4bf92f');
     });
 
     it('fills the button that leads to a page that works, and outlines the other', async () => {

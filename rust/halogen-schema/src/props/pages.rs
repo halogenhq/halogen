@@ -124,6 +124,10 @@ pub struct ErrorProps {
     /// The failure.
     #[serde(default)]
     pub error: PageError,
+    /// The ID of the request, which each line that it wrote to the server's log has and its `X-Request-Id` header
+    /// holds. Only where the server failed, with a status from `500` on.
+    #[serde(default, rename = "requestId", skip_serializing_if = "Option::is_none")]
+    pub request_id: Option<String>,
 }
 
 /// What a refused page of a resource asked of the policy.

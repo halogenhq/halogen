@@ -14,11 +14,13 @@
         toastTranslator,
         type Status,
     } from '@halogenhq/core';
+    import { requestIdParts } from '@halogenhq/core/error-page';
     import CircleCheckIcon from '@lucide/svelte/icons/circle-check';
     import InfoIcon from '@lucide/svelte/icons/info';
     import LoaderCircleIcon from '@lucide/svelte/icons/loader-circle';
     import OctagonXIcon from '@lucide/svelte/icons/octagon-x';
     import TriangleAlertIcon from '@lucide/svelte/icons/triangle-alert';
+    import ErrorText from '@/components/error-text.svelte';
     import { FollowedRun } from '@/components/queued-runs';
     import {
         Toast,
@@ -67,7 +69,7 @@
     pendingAnnouncement={t('controls.pending')}
 >
     {#snippet children(toast)}
-        {@const { status, color, icon, iconColor, actions, run } = toast.data as ToastData}
+        {@const { status, color, icon, iconColor, actions, run, requestId } = toast.data as ToastData}
         {@const StatusIcon = statuses[status]}
         <Toast
             data-halogen-toast={status}
@@ -94,6 +96,9 @@
                     {:else}
                         <!-- The muted gray loses 4.5:1 against a tinted background. -->
                         <ToastDescription class={cn(color && 'text-foreground/80')} />
+                    {/if}
+                    {#if requestId}
+                        <p class="text-xs text-muted-foreground"><ErrorText parts={requestIdParts(t, requestId)} /></p>
                     {/if}
                     <!-- A space between the two would keep `empty:` from matching. -->
                     <div class="mt-1 flex flex-wrap items-center gap-x-4 gap-y-1 empty:hidden">

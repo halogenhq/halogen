@@ -1504,6 +1504,10 @@
                         "error": {
                             "$ref": "#/$defs/PageError",
                             "description": "The failure."
+                        },
+                        "requestId": {
+                            "description": "The ID of the request, which each line that it wrote to the server's log has and its `X-Request-Id` header holds.\nOnly where the server failed, with a status from `500` on.",
+                            "type": "string"
                         }
                     },
                     "required": [

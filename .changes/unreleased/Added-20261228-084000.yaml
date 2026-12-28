@@ -1,0 +1,3 @@
+kind: Added
+body: '**Panels:** the error page and the toast of a failed save show the ID that the server''s log has of the request, for a status from `500` on. In PHP, the panel gives each request the ID, keeps an `X-Request-Id` that arrives and logs it as `request_id`.'
+time: 2026-12-28T08:40:00.000000+07:00

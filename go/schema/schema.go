@@ -1190,6 +1190,9 @@ type Notification struct {
 	// IconNodes is the drawings of the icons that the notification names, when it arrives on its own
 	// rather than in a list, which carries its notifications'.
 	IconNodes IconNodes `json:"iconNodes,omitzero"`
+	// RequestID is the ID of the request that failed on the server, which each line that it wrote to the
+	// server's log has.
+	RequestID *string `json:"requestId,omitzero"`
 	// Status is how the notification shows: its color and icon.
 	Status Status `json:"status"`
 	// Title is the notification's heading.

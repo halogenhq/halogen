@@ -15,6 +15,7 @@ use halogen::{
     Status, any_user,
 };
 use laravel::auth::Access;
+use laravel::inertia::{self, props};
 use laravel::testing::TestResponse;
 use laravel::testing::prelude::*;
 use serde::Serialize;
@@ -331,6 +332,64 @@ async fn a_servers_error_tells_the_user_nothing_of_itself(app: Application) {
         let page = run.acting_as(&EDITOR).from("/admin/stock").follow_redirects().await;
         let text = page.text();
         assert!(!text.contains("stock_levels"), "{text}");
+    }
+}
+
+#[laravel::test(app = in_production)]
+async fn a_failed_saves_toast_has_the_id_of_its_request(app: Application) {
+    let panel = app.halogen::<User>();
+    for (key, id) in [("broken", json!("edge-1")), ("tea", Value::Null)] {
+        let page = panel
+            .update_raw::<StockResource>(key, json!({ "name": key }))
+            .header("x-request-id", "edge-1")
+            .acting_as(&EDITOR)
+            .from("/admin/stock")
+            .follow_redirects()
+            .await;
+        assert_eq!(
+            json!(page.assert_inertia().page())["flash"]["toasts"][0]["requestId"],
+            id,
+            "{key}"
+        );
+    }
+}
+
+async fn broken() -> laravel::Result<&'static str> {
+    Err(failure("broken"))
+}
+
+async fn panics() -> laravel::Result<&'static str> {
+    panic!("the stock_levels table is locked")
+}
+
+async fn late() -> laravel::Result<inertia::Page> {
+    Ok(inertia::render(
+        "Late",
+        props! { figures => inertia::lazy(async || Err::<i64, _>(failure("broken"))) },
+    ))
+}
+
+fn failing_routes() -> Application {
+    let panel = Panel::new(any_user::<User>).renderer::<Fixture>().routes(|route| {
+        route.get("/broken", broken);
+        route.get("/panics", panics);
+        route.get("/late", late);
+    });
+    support::configure(panel).with_env("APP_DEBUG", "false").create()
+}
+
+#[laravel::test(app = failing_routes)]
+async fn an_error_page_has_the_id_of_a_request_that_the_server_failed(app: Application) {
+    for (path, status, id) in [
+        ("/admin/broken", 500, Some("edge-1")),
+        ("/admin/panics", 500, Some("edge-1")),
+        ("/admin/late", 500, Some("edge-1")),
+        ("/admin/missing", 404, None),
+    ] {
+        println!("{path}");
+        let page = app.get(path).header("x-request-id", "edge-1").await;
+        page.assert_status(status);
+        assert_eq!(page.assert_inertia().page().props["requestId"].as_str(), id);
     }
 }
 

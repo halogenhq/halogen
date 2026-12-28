@@ -93,6 +93,7 @@ func (p *panel) failure(r *web.Request, err error) *web.Response {
 		if config.From(r).App.Debug {
 			toast.Body(err.Error())
 		}
+		toast.toast.RequestID = new(r.ID())
 	default:
 		toast = NewNotification(web.PublicMessage(r, err))
 	}
