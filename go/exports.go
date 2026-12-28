@@ -30,7 +30,6 @@ import (
 	"go.laravel.com/str"
 	"go.laravel.com/task"
 	"go.laravel.com/urls"
-	"go.laravel.com/validation"
 	"go.laravel.com/web"
 
 	"halogenhq.dev/halogen/i18n"
@@ -286,7 +285,7 @@ func exportStartKey(at origin, body exportRequest) string {
 func (r *resource) chooseExport(ctx context.Context, p *panel, body exportRequest) (bind.Sheet, bind.ExportFormat, error) {
 	format, ok := r.resolved.export.Format(body.Format)
 	if !ok {
-		return nil, nil, exportInvalid("format", p.trans(ctx, "exports.format.unknown", nil))
+		return nil, nil, refusedInput("format", p.trans(ctx, "exports.format.unknown", nil))
 	}
 	sheet, err := r.userSheet(ctx, body.Options)
 	if err != nil {
@@ -295,19 +294,12 @@ func (r *resource) chooseExport(ctx context.Context, p *panel, body exportReques
 	chosen, unknown, ok := sheet.Select(body.Columns)
 	switch {
 	case unknown != "":
-		return nil, nil, exportInvalid("columns", p.trans(ctx, "exports.columns.unknown", map[string]string{"column": unknown}))
+		return nil, nil, refusedInput("columns", p.trans(ctx, "exports.columns.unknown", map[string]string{"column": unknown}))
 	case !ok:
-		return nil, nil, exportInvalid("columns", p.trans(ctx, "exports.columns.required", nil))
+		return nil, nil, refusedInput("columns", p.trans(ctx, "exports.columns.required", nil))
 	}
 
 	return chosen, format, nil
-}
-
-func exportInvalid(field, message string) error {
-	var invalid validation.Errors
-	invalid.Add(field, message)
-
-	return &web.InputError{Fields: invalid}
 }
 
 func (r *resource) userSheet(ctx context.Context, options jsontext.Value) (bind.Sheet, error) {

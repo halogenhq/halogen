@@ -132,7 +132,7 @@ func (g Group) Day(ctx context.Context, key string) (first, last any, ok bool) {
 
 func (g Group) title(ctx context.Context, writer *wire.Writer, record any, value jsontext.Value, key string) (*string, error) {
 	for _, label := range g.Labels {
-		if sameJSON(label.JSON, value) {
+		if SameJSON(label.JSON, value) {
 			return new(label.Label.Message(ctx)), nil
 		}
 	}

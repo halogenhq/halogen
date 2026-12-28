@@ -883,9 +883,9 @@ func (pg *resourcePages) throttle(r *web.Request, limit *bind.RateLimit, scope s
 			}
 			return err
 		}
-		seconds := max((tooMany.RetryAfter+time.Second-1)/time.Second, 1)
+		seconds := strconv.FormatInt(wholeSeconds(tooMany.RetryAfter), 10)
 		NewNotification(pg.panel.trans(r, "actions.throttled.title", nil)).
-			Body(pg.panel.trans(r, "actions.throttled.body", map[string]string{"seconds": strconv.FormatInt(int64(seconds), 10)})).
+			Body(pg.panel.trans(r, "actions.throttled.body", map[string]string{"seconds": seconds})).
 			Status(schema.StatusDanger).
 			send(r)
 	}

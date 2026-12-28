@@ -626,11 +626,23 @@ func fixed(number jsontext.Value, places int) string {
 	return text
 }
 
-func sameJSON(a, b jsontext.Value) bool {
+// SameJSON reports whether a and b are JSON of the same value.
+func SameJSON(a, b jsontext.Value) bool {
 	var left, right any
 	if json.Unmarshal(a, &left) != nil || json.Unmarshal(b, &right) != nil {
 		return false
 	}
 
 	return reflect.DeepEqual(left, right)
+}
+
+// ValueText returns the text of a value, which a record carries as JSON: a
+// string's own, and any other's JSON, as a number's.
+func ValueText(value jsontext.Value) string {
+	var text string
+	if json.Unmarshal(value, &text) == nil {
+		return text
+	}
+
+	return string(value)
 }

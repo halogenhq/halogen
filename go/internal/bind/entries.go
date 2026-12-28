@@ -208,7 +208,7 @@ func HideRefused(entries []Entry, record any, whole, values schema.ResourceRecor
 		}
 		var items []any
 		var wholes []schema.ResourceRecord
-		if (own || sameJSON(values[entry.Name], whole[entry.Name])) && json.Unmarshal(whole[entry.Name], &wholes) == nil {
+		if (own || SameJSON(values[entry.Name], whole[entry.Name])) && json.Unmarshal(whole[entry.Name], &wholes) == nil {
 			var err error
 			if items, err = entry.Repeated(record, whole); err != nil {
 				return err

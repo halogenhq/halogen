@@ -10,11 +10,11 @@ import (
 	"time"
 
 	"go.laravel.com/auth"
-	"go.laravel.com/date"
 	"go.laravel.com/db"
 	"go.laravel.com/web"
 
 	"halogenhq.dev/halogen/internal/bind"
+	"halogenhq.dev/halogen/internal/dialect"
 	"halogenhq.dev/halogen/internal/rows"
 	"halogenhq.dev/halogen/schema"
 )
@@ -219,7 +219,7 @@ func (r *resource) deleteModel(ctx context.Context, record any) error {
 	if !r.hasSoftDeletes() {
 		return r.model.Delete(ctx, record)
 	}
-	return r.model.Update(ctx, record, db.Values{r.trash.column: date.Now(ctx).UTC().Truncate(db.From(ctx).TimePrecision())})
+	return r.model.Update(ctx, record, db.Values{r.trash.column: dialect.Now(ctx)})
 }
 
 func (r *resource) authorizeRestore(ctx context.Context, record any) error {

@@ -14,6 +14,7 @@ import (
 	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/internal/localize"
 	"halogenhq.dev/halogen/internal/messages"
+	"halogenhq.dev/halogen/internal/upload"
 	"halogenhq.dev/halogen/schema"
 )
 
@@ -274,7 +275,7 @@ func (r *resource) translate(ctx context.Context, record, stored any, written *w
 		}
 		column := reflect.ValueOf(record).Elem().FieldByIndex(input.Field.Index)
 		// A copy of the stored record shares its map, which the driver mustn't change.
-		if err := setDecoded(column, held); err != nil {
+		if err := upload.SetPlain(column, held); err != nil {
 			return fmt.Errorf("halogen: the %s field's translations: %w", input.Field.Column, err)
 		}
 		sent, err := decodedMap(written.of(input.Field).Interface())
@@ -318,20 +319,6 @@ func decodedMap(value any) (map[string]any, error) {
 	}
 
 	return decoded, nil
-}
-
-func setDecoded(target reflect.Value, value any) error {
-	encoded, err := json.Marshal(value)
-	if err != nil {
-		return err
-	}
-	decoded := reflect.New(target.Type())
-	if err := json.Unmarshal(encoded, decoded.Interface()); err != nil {
-		return err
-	}
-	target.Set(decoded.Elem())
-
-	return nil
 }
 
 func isBlank(value any) bool {

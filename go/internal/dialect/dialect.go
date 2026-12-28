@@ -5,15 +5,23 @@
 package dialect
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
 	"strings"
 	"time"
 
+	"go.laravel.com/date"
 	"go.laravel.com/db"
 
 	"halogenhq.dev/halogen/schema"
 )
+
+// Now returns the time in UTC at the precision that ctx's connection stores, so
+// that a time reads back as it was written.
+func Now(ctx context.Context) time.Time {
+	return date.Now(ctx).UTC().Truncate(db.From(ctx).TimePrecision())
+}
 
 // Not a backslash, which MySQL's string literals read as an escape of their own, so one clause runs on every engine.
 const likeEscape = "!"

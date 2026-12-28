@@ -213,9 +213,12 @@ func refusalOf(denied auth.Authenticatable) LoginFailure {
 }
 
 func (p *panel) throttled(ctx context.Context, wait time.Duration) string {
-	seconds := max((wait+time.Second-1)/time.Second, 1)
+	return p.transChoice(ctx, "auth.throttled", int(wholeSeconds(wait)))
+}
 
-	return p.transChoice(ctx, "auth.throttled", int(seconds))
+// wholeSeconds is wait rounded up, and at least one second.
+func wholeSeconds(wait time.Duration) int64 {
+	return int64(max((wait+time.Second-1)/time.Second, 1))
 }
 
 func (p *panel) logout(r *web.Request) *web.Response {
