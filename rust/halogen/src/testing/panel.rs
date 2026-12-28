@@ -1508,7 +1508,14 @@ impl<U, M: ModelResource> TestRelationManager<'_, U, M> {
     /// Creates a related record from the form's `input`, as the create modal does.
     #[track_caller]
     pub fn store(&self, input: FormData<M::Model>) -> TestRequest {
-        self.app.post(self.url("")).json(input.into_values())
+        self.store_raw(input.into_values())
+    }
+
+    /// Creates a related record from `input`, as JSON, which needn't be what the form sends: the values of its extra
+    /// input too.
+    #[track_caller]
+    pub fn store_raw(&self, input: impl Serialize) -> TestRequest {
+        self.app.post(self.url("")).json(input)
     }
 
     /// Changes a live field of the create modal's form, whose state before the change is `input`,

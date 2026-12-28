@@ -3,8 +3,8 @@
 //! relation. The Forge links nothing through a polymorphic join table, and its section comments leave the create out,
 //! so fixture models show what the boot takes and refuses.
 
-use halogen::action::{Actions, AttachAction, CreateAction, DetachAction};
-use halogen::form::{Form, TextInput};
+use halogen::action::{Actions, AttachAction, CreateAction, DetachAction, EditAction};
+use halogen::form::{Form, FormData, TextInput};
 use halogen::relation_manager::{HeaderActions, RelationManagers};
 use halogen::table::{Table, TextColumn};
 use halogen::testing::assert_panel_boots;
@@ -223,6 +223,51 @@ impl halogen::RelationManagerHooks for StockedTomesRelationManager {
     }
 }
 
+#[halogen::resource(model = Room, policy = RoomPolicy, user = User, slug = "misread-rooms")]
+impl halogen::ResourceHooks for MisreadRoomResource {
+    fn form(form: Form<Room>) -> Form<Room> {
+        form.components((TextInput::new(Room::name).required(),))
+    }
+
+    fn table(table: Table<Room>) -> Table<Room> {
+        table.columns((TextColumn::new(Room::name),))
+    }
+
+    fn relation_managers(managers: RelationManagers<Self>) -> RelationManagers<Self> {
+        managers.add::<MisreadLabelsRelationManager>()
+    }
+}
+
+/// Labels whose buttons write with an extra input that their form doesn't have.
+#[halogen::relation_manager(relationship = Room::labels, record_title_attribute = Label::name, user = User)]
+impl halogen::RelationManagerHooks for MisreadLabelsRelationManager {
+    fn form(form: Form<Label>) -> Form<Label> {
+        form.components((TextInput::new(Label::name).required(),))
+    }
+
+    fn table(table: Table<Label>) -> Table<Label> {
+        table.columns((TextColumn::new(Label::name),))
+    }
+
+    fn join_row_form(form: Form<Labelling>) -> Form<Labelling> {
+        form.components((TextInput::new(Labelling::color).required(),))
+    }
+
+    fn header_actions(actions: HeaderActions<Self>) -> HeaderActions<Self> {
+        actions
+            .add_with::<CreateAction>(CreateAction::create_with(
+                async |_: FormData<Label>, _: &String, _: &User| Err(laravel::abort(500)),
+            ))
+            .add::<AttachAction>()
+    }
+
+    fn record_actions(actions: Actions<Self>) -> Actions<Self> {
+        actions.add_with::<EditAction>(EditAction::save_with(
+            async |label: Label, _: FormData<Label>, _: &String, _: &User| Ok(label),
+        ))
+    }
+}
+
 fn panel() -> Panel<User> {
     Panel::new(any_user::<User>)
         .renderer::<Fixture>()
@@ -245,4 +290,18 @@ fn a_panel_refuses_a_create_through_a_has_many_through_relation() {
         ),
         "{report}"
     );
+}
+
+#[test]
+fn a_panel_refuses_a_buttons_write_that_takes_another_extra_input() {
+    let report = boot_report(&panel().resource::<MisreadRoomResource>());
+    for button in ["CreateAction::create_with", "EditAction::save_with"] {
+        assert!(
+            report.contains(&format!(
+                "MisreadLabelsRelationManager's `{button}` takes a `&alloc::string::String`, but its form's extra input \
+                 is `()`"
+            )),
+            "{report}"
+        );
+    }
 }

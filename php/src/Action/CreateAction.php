@@ -13,12 +13,12 @@ final class CreateAction extends BuiltinAction
     public private(set) ?Closure $write = null;
 
     /**
-     * Writes what this button creates, in place of the manager's `createRecord()`. It takes the filled record, and returns the
-     * one that it saved.
+     * Writes what this button creates, in place of the manager's `createRecord()`. It takes the filled record and the
+     * form's extra input by name, and returns the one that it saved.
      *
      * @template TModel of Model
      *
-     * @param  Closure(TModel): TModel  $write
+     * @param  Closure(TModel, array<string, mixed>): TModel  $write
      */
     public function createUsing(Closure $write): self
     {
