@@ -79,7 +79,7 @@ DATABASE_URL='sqlite:///tmp/halogen_demo.sqlite?mode=rwc' cargo test -p halogen-
 - The posts' full-text search tests skip MySQL and MariaDB, whose index sees only committed rows (U49).
 - Before you inspect the batch of a queued export, run `app.job(queue.queued_export_plan::<R, _>())` from the queue fake.
 
-A pull request runs the tests on PostgreSQL 19. The night, `.github/workflows/nightly.yml`, adds PostgreSQL 15, MySQL 8.4 and 9.7, MariaDB 10.11 and 12.3, and SQLite.
+A pull request runs the tests on PostgreSQL 19. The night, `.github/workflows/nightly.yml`, adds PostgreSQL 15, MySQL 8.4, MariaDB 10.11 and SQLite, and a release MySQL 9.7 and MariaDB 12.3 too.
 
 To test in a browser, see [Running the browser scenarios](../../../examples/forge/README.md#running-the-browser-scenarios).
 

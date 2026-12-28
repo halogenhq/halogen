@@ -778,10 +778,11 @@ Amends:
 
 ### D97: CI is three workflows of tests, decided by paths
 
-On 2026-12-24 the maintainer asked for a standard CI/CD without bloat: analyse, clean up, remove. On 2026-12-26 the night was split into what a release waits for and a report.
+On 2026-12-24 the maintainer asked for a standard CI/CD without bloat: analyse, clean up, remove. On 2026-12-26 the night was split into what a release waits for and a report. On 2026-12-28 the ordinary night dropped what other runs test already.
 - **`ci.yml`** holds the jobs of a pull request, of a push to `main` and of a push to a line such as `release/0.6`. Changed paths decide them on a pull request and on `main`. On `main` they count from its last green run, not from the push: a push that replaces a waiting one tests both, and an area that failed stays in the runs until it passes. A line runs them all but the browser suite.
 - **`nightly.yml`** runs each night on `main`, by hand on any branch, and on a push to `release/X.Y.Z`. It has two parts:
   - **What a release waits for:** `ci.yml`'s jobs, the other engines, the frameworks' oldest and latest versions, the browser suite in Chromium against every Forge with the trace, the first installs, the breaking changes within a major, the packages and a generated plugin. The last job joins them. It is named `ci` too, so a release reads one check whichever workflows its line has.
+  - **An ordinary night leaves out** `ci.yml`'s jobs, which each push to `main` runs, the newest MySQL and MariaDB, the Go and PHP Forges with Vue and Svelte, and both in WebKit. A renderer's fault doesn't depend on the language, nor a language's on the renderer. The `packages` job checks the dependencies' advisories in its place, since those come with no push. `release/X.Y.Z` runs everything, and so does a run by hand with `full`.
   - **A report,** which that job leaves out: WebKit, the frameworks' `0.x` and the links on the web. WebKit joins the first part once it passes three nights in a row, since its failures were real faults that Safari's users meet.
 - **`browser.yml`** is the suite that both call, in one browser, with a matrix of languages, renderers and shards. It runs on the runner, where installing the browsers takes less than pulling Playwright's image.
 - **The browser suite on a pull request** runs against the Rust Forge, in Chromium. Changed paths pick its renderers: a renderer's package runs that one, core, the contract and the suite itself run all three, and a backend or The Forge runs React. A push to `main` doesn't run it, and the night covers what two merges break together.
@@ -794,7 +795,7 @@ Why: over 300 runs, 58 of the 164 on pull requests did nothing and 51 were cance
 
 Amends:
 - **D72:** the browser suite starts by the paths that a pull request changes, with no label.
-- **D73:** the workflows, and what each event runs. A night still tests what a release waits for.
+- **D73:** the workflows, and what each event runs. The push of a release tests all that it waits for.
 - **D75:** `nightly.yml` tests the frameworks' `0.x`, each night.
 - **D86:** no reusable workflow for each language.
 - **D87 and D88:** the trace is in the night's round, and the bench is run by hand.

@@ -1,8 +1,8 @@
 name: ci
 
 # A pull request, and a push to main, run the jobs of the areas that they change. A push to a line such as release/0.6
-# runs them all, and so does nightly.yml, which calls this file. The browser suite runs on a pull request here, and each
-# night. `ci` is the only required check (D97).
+# runs them all, and so does nightly.yml for a release, which calls this file. The browser suite runs on a pull request
+# here, and each night. `ci` is the only required check (D97).
 
 on:
   pull_request:
