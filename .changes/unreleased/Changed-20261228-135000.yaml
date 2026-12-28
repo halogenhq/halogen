@@ -1,0 +1,3 @@
+kind: Changed
+body: '**PHP:** A test that runs an action by its class, on a resource, a relation manager or a page that doesn''t place it, says where to add it. It failed with a bare `404`.'
+time: 2026-12-28T12:50:00.000000+07:00

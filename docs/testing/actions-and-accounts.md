@@ -70,6 +70,10 @@ To run the action on every row that the list matches, use `callBulkActionOnMatch
 
 If an action runs without a record, use :rust[`call_resource_action`]:go[`CallResourceAction`]:php[`callResourceAction`]. :rust[For an action in the header of a page, use `call_page_action`.]:go[For an action in the header of a page, use `CallAction` with the page's address.]:php[For an action in the header of a page, use `callPageAction` on `$this->panel()`. It takes the class of the page first.]
 
+:::php
+If your test names the class of an action that isn't on the resource or the page, it stops with a message that says where to add it.
+:::
+
 :::rust
 Some actions [only run on the version that the user saw](../actions/index.md). Send this version with `versions`.
 :::

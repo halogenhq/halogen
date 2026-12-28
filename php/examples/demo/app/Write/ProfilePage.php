@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace App\Write;
 
 use App\Models\User;
-use Halogen\Action\Input;
 use Halogen\Attributes\Slug;
 use Halogen\Eloquent\Columns;
 use Halogen\Form\AiAccess;
@@ -47,7 +46,7 @@ final class ProfilePage extends FormPage
         return $this->user === null ? null : new Byline($this->user->name);
     }
 
-    public function submit(Input $data): Notification
+    public function submit(Byline $data): Notification
     {
         $this->user?->forceFill(['name' => $data->name])->save();
 

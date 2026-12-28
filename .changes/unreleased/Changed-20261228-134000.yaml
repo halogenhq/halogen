@@ -1,0 +1,3 @@
+kind: Changed
+body: '**PHP:** `submit()` and `redirectUrl()` of a `FormPage`, and `mount()`, `heading()` and `submit()` of a record page, name your own data class and model, and `submit()` may return nothing. The panel checks them as it starts.'
+time: 2026-12-28T12:40:00.000000+07:00

@@ -5,12 +5,10 @@ declare(strict_types=1);
 namespace Halogen\Tests\Fixtures\Harbour;
 
 use Halogen\Accounts\EmailChange;
-use Halogen\Action\Input;
 use Halogen\Eloquent\Columns;
 use Halogen\Form\Form;
 use Halogen\Form\TextInput;
 use Halogen\FormPage;
-use Halogen\Notification;
 use Illuminate\Support\Facades\Auth;
 use RuntimeException;
 
@@ -42,7 +40,7 @@ final class ProfilePage extends FormPage
         return new ProfileData($sailor->name, $sailor->email);
     }
 
-    public function submit(Input $data): ?Notification
+    public function submit(ProfileData $data): void
     {
         $sailor = $this->sailor();
         EmailChange::request($sailor, $data->email);
@@ -50,8 +48,6 @@ final class ProfilePage extends FormPage
         if (self::$fails) {
             throw new RuntimeException('The disk is full.');
         }
-
-        return null;
     }
 
     private function sailor(): Sailor

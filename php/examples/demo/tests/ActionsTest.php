@@ -2,18 +2,29 @@
 
 declare(strict_types=1);
 
+use App\Admin\Actions\ApproveSelected;
+use App\Admin\Actions\ClearMyDrafts;
+use App\Admin\Actions\MarkAsSpam;
+use App\Admin\Actions\Publish;
+use App\Admin\Actions\PublishSelected;
+use App\Admin\Actions\RemindPendingReaders;
+use App\Admin\Pages\SettingsPage;
 use App\Admin\Plural;
+use App\Admin\PostResource;
+use App\Admin\RelationManagers\PostTags;
 use App\Enums\CommentStatus;
 use App\Enums\Role;
 use App\Enums\Stage;
 use App\Models\Comment;
 use App\Models\Meetup;
 use App\Models\Post;
+use App\Models\Tag;
 use App\Notifications\TestEmail;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Notification as NotificationFacade;
+use Tests\TestCase;
 
 use function Pest\Laravel\get;
 use function Pest\Laravel\getJson;
@@ -154,4 +165,24 @@ it('pins a venue where OpenStreetMap finds its address', function () {
     $run($address)->assertServiceUnavailable();
     $run(['city' => 'Hanoi'])->assertUnprocessable();
     Http::assertSent(fn (Request $request): bool => $request['countrycodes'] === 'vn' && $request->hasHeader('User-Agent', config()->string('app.name').' ('.config()->string('app.url').')'));
+});
+
+it('tells a test that names an action which its page doesn\'t place where to add it', function () {
+    /** @var TestCase $this */
+    actAs(Role::Admin);
+    $desk = forge($this);
+    $posts = $desk->resource(PostResource::class);
+    $post = Post::query()->firstOrFail();
+    $tags = $posts->relationManager(PostTags::class, $post);
+    $says = fn (string $class, string $action, string $place): LogicException => new LogicException("{$class} places no action {$action} {$place}.");
+
+    expect(fn () => $posts->callAction(MarkAsSpam::class, $post))->toThrow($says(PostResource::class, MarkAsSpam::class, 'on a record: add it to recordActions(), viewHeaderActions() or editHeaderActions()'))
+        ->and(fn () => $posts->callAction(PublishSelected::class, $post))->toThrow($says(PostResource::class, PublishSelected::class, 'on a record: add it to recordActions(), viewHeaderActions() or editHeaderActions()'))
+        ->and(fn () => $posts->callBulkAction(ApproveSelected::class, [$post]))->toThrow($says(PostResource::class, ApproveSelected::class, 'on a selection: add it to toolbarActions()'))
+        ->and(fn () => $posts->callResourceAction(RemindPendingReaders::class))->toThrow($says(PostResource::class, RemindPendingReaders::class, 'above its list: add it to indexHeaderActions() or toolbarActions()'))
+        ->and(fn () => $tags->callAction(MarkAsSpam::class, Tag::query()->firstOrFail()))->toThrow($says(PostTags::class, MarkAsSpam::class, 'on a record: add it to recordActions()'))
+        ->and(fn () => $desk->callPageAction(SettingsPage::class, ClearMyDrafts::class))->toThrow($says(SettingsPage::class, ClearMyDrafts::class, 'in its header: add it to headerActions()'));
+
+    $posts->callAction(Publish::class, 0)->assertNotFound();
+    $posts->callAction('mark-as-spam', $post)->assertNotFound();
 });
