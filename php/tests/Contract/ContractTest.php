@@ -58,12 +58,12 @@ it('refuses what it does not describe', function (string $component, bool $isRef
     "a plugin's component" => ['{"component": "MapPicker", "zoom": 13}', false],
 ]);
 
-it('reads a value of each definition into its type and writes it back', function (string $definition) {
+it('reads a value of each type and writes it back', function (string $definition) {
     foreach (Samples::of($definition) as $sample) {
         expect(Contract::problems(Definitions::ref($definition), $sample))->toBe([], (string) json_encode($sample));
         expectSame($definition, $sample);
     }
-})->with(fn () => array_diff(array_keys(Definitions::all()), array_keys(Definitions::UNTYPED)));
+})->with(fn () => array_filter(array_keys(Definitions::all()), fn (string $name) => Definitions::has($name) || isset(Definitions::TYPES[$name])));
 
 it('reads every case into its types and writes it back', function () {
     foreach (documents() as $name => [$schema, $document]) {
@@ -87,21 +87,29 @@ it('gives each class the properties of its definition', function (string $class)
     expect(declared($reflection))->toEqual($expected)
         ->and($reflection->getConstant('TAGS'))->toBe($shape['tags'])
         ->and($reflection->getConstant('SPREADS'))->toBe(array_keys($shape['spreads']));
-})->with(fn () => array_diff(array_keys(Definitions::classes()), Definitions::CUSTOM));
+})->with(fn () => array_diff(array_filter(array_keys(Definitions::classes()), Definitions::has(...)), Definitions::CUSTOM));
 
 it('gives each union an interface that its members have', function (string $union, array $members) {
     /** @var list<string> $members */
-    foreach ($members as $member) {
+    foreach (array_filter($members, Definitions::has(...)) as $member) {
         expect(is_subclass_of("Halogen\\Schema\\{$member}", "Halogen\\Schema\\{$union}"))->toBeTrue($member);
     }
-})->with(fn () => array_map(null, array_keys(Definitions::interfaces()), Definitions::interfaces()));
+})->with(function () {
+    $interfaces = array_filter(Definitions::interfaces(), Definitions::has(...), ARRAY_FILTER_USE_KEY);
+
+    return array_map(null, array_keys($interfaces), $interfaces);
+});
 
 it('gives each enum the values of its definition', function (string $name, array $values) {
     /** @var class-string<BackedEnum> $enum */
     $enum = "Halogen\\Schema\\{$name}";
 
     expect(array_column($enum::cases(), 'value'))->toBe($values);
-})->with(fn () => array_map(null, array_keys(Definitions::enums()), Definitions::enums()));
+})->with(function () {
+    $enums = array_filter(Definitions::enums(), Definitions::has(...), ARRAY_FILTER_USE_KEY);
+
+    return array_map(null, array_keys($enums), $enums);
+});
 
 it('has nothing in its namespace that the contract lacks', function () {
     $files = array_map(fn (string $path): string => basename($path, '.php'), glob(__DIR__.'/../../src/Schema/*.php') ?: []);

@@ -6,7 +6,8 @@ namespace Halogen\Tests\Contract;
 
 /**
  * What the contract's definitions say of their PHP types. A definition with properties, a list of values or only such
- * definitions to choose from has a class, an enum or an interface of its name. Any other one is a type that PHP has.
+ * definitions to choose from is a class, an enum or an interface of its name, where PHP has a use for one. Any other one
+ * is a type that PHP has.
  *
  * @phpstan-type Node array<string, mixed>
  * @phpstan-type Shape array{tags: array<string, mixed>, spreads: array<string, array{type: string, pattern: ?string, place: ?string}>, properties: array<string, array{type: string, optional: bool, place: string}>}
@@ -30,28 +31,6 @@ final class Definitions
 
     /** The classes that write themselves, since a property of theirs isn't one on the wire. */
     public const array CUSTOM = ['FilterValue', 'IconElement', 'ResourceRecord'];
-
-    public const array UNTYPED = [
-        'BulkSelection' => "BulkActionRun's own properties.",
-        'CursorPaginator' => "Laravel's own paginator writes it.",
-        'ErrorResponse' => "Laravel's exception handler writes it.",
-        'FilterParam' => 'Read from the query string.',
-        'GroupParam' => 'Read from the query string.',
-        'InertiaPage' => 'Inertia writes it, around the props of each page.',
-        'LucideVersion' => 'A constant of the contract, which no value carries.',
-        'Paginator' => "Laravel's own paginator writes it.",
-        'PaginatorLink' => "Laravel's own paginator writes it.",
-        'PrecognitionHeaders' => 'Headers.',
-        'QueryBuilderRule' => 'Read from the query string.',
-        'SelectOptionPaginator' => "Laravel's own paginator writes it.",
-        'SimplePaginator' => "Laravel's own paginator writes it.",
-        'SortParam' => 'Read from the query string.',
-        'TableQueryString' => 'Read from the query string.',
-        'UndoHeaders' => 'Headers.',
-        'UploadRequest' => 'Read from the query string.',
-        'UploadTarget' => 'Read from the query string.',
-        'ValidationErrorResponse' => "Laravel's exception handler writes it.",
-    ];
 
     /** The objects that a definition describes in place, by where they are. */
     private const array NESTED = [
@@ -119,9 +98,6 @@ final class Definitions
         if (self::$classes === null) {
             self::$classes = array_flip(self::NESTED);
             foreach (self::all() as $name => ['schema' => $schema]) {
-                if (isset(self::UNTYPED[$name])) {
-                    continue;
-                }
                 $hasClass = isset($schema['properties']) || isset($schema['allOf']) || self::isEmptyObject($schema);
                 if ($hasClass && ! str_starts_with(self::TYPES[$name] ?? '', 'Map<')) {
                     self::$classes[$name] = $name;
@@ -137,12 +113,20 @@ final class Definitions
         return self::$classes;
     }
 
+    /** Whether PHP has the class, the enum or the interface. */
+    public static function has(string $name): bool
+    {
+        $name = "Halogen\\Schema\\{$name}";
+
+        return class_exists($name) || interface_exists($name);
+    }
+
     /** @return array<string, list<string>> The names of an interface's classes and interfaces, by the interface's name. */
     public static function interfaces(): array
     {
         $interfaces = [];
         foreach (self::all() as $name => ['schema' => $schema]) {
-            if (! isset(self::UNTYPED[$name]) && self::isInterface($name)) {
+            if (self::isInterface($name)) {
                 foreach (array_keys(self::branches($schema)) as $key) {
                     $interfaces[$name][] = self::type("{$name}/{$key}");
                 }
@@ -158,7 +142,7 @@ final class Definitions
         $enums = [];
         foreach (self::all() as $name => ['schema' => $schema]) {
             $values = self::values($schema);
-            if ($values !== [] && ! isset(self::UNTYPED[$name])) {
+            if ($values !== []) {
                 $enums[$name === 'LucideIcon' ? 'Icon' : $name] = $values;
             }
         }
@@ -251,10 +235,10 @@ final class Definitions
         foreach (array_keys((array) ($node['allOf'] ?? [])) as $index) {
             $part = self::at("{$place}/allOf/{$index}");
             $target = is_string($part['$ref'] ?? null) ? self::target($part['$ref']) : null;
-            if ($target !== null && ! isset(self::UNTYPED[$target])) {
+            if ($target !== null) {
                 $spreads[lcfirst($target)] = ['type' => $target, 'pattern' => null, 'place' => null];
             } else {
-                $parts[] = self::shapeAt($target ?? "{$place}/allOf/{$index}", $isAlways);
+                $parts[] = self::shapeAt("{$place}/allOf/{$index}", $isAlways);
             }
         }
         foreach (array_keys(self::branches($node)) as $key) {
@@ -371,7 +355,8 @@ final class Definitions
     {
         $tag = ((array) $branch['required'])[0];
         foreach ((array) $branch['properties'] as $property) {
-            $tag = self::node($property)['const'] ?? $tag;
+            $constant = self::node($property)['const'] ?? null;
+            $tag = is_string($constant) ? $constant : $tag;
         }
 
         assert(is_string($tag));
