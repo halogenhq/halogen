@@ -9,7 +9,6 @@ use app::admin::resources::{CommentResource, PostResource, StaffResource, Subscr
 use app::models::{ActivityEntry, Post, Role, Subscriber, User};
 use halogen::action::DeleteAction;
 use halogen::activity_log::NewActivity;
-use halogen::events::Origin;
 use halogen::form::{Form, TextInput};
 use halogen::store::ActivityLogStore;
 use halogen::table::{Table, TextColumn};

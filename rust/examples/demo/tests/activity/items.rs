@@ -4,7 +4,7 @@
 use app::admin::resources::{MeetupResource, PostResource};
 use app::models::{ActivityEntry, AgendaItem, Meetup, Post, Role, Stage, Tag, User};
 use halogen::activity_log::NewActivity;
-use halogen::events::{FieldChange, Origin};
+use halogen::events::FieldChange;
 use halogen::schema::SelectOption;
 use halogen::store::ActivityLogStore;
 use halogen::testing::prelude::*;

@@ -55,8 +55,6 @@ mod search_sort_filter_list {
 
 mod test_table_another_source {
     //#region test-and-deploy/test-resources/tables-3
-    use std::collections::BTreeMap;
-
     use app::models::User;
     use halogen::table::{
         SortDirection, SourcePage, SourceQuery, Table, TableSource, TextColumn,
