@@ -1,5 +1,6 @@
 /** @module @internal */
 
+import { addDays, addMonths, startOfWeek } from '@ui-sdk/core/date';
 import type { DateRange, FilterValue } from './contract.gen';
 import type { MessageKey } from './i18n';
 
@@ -32,55 +33,43 @@ export function joinEnd(date: string | null, time: string | null): string {
     return time ? `${date}T${time.slice(0, 5)}` : date;
 }
 
-// The panel shows dates in its time zone, whose today may not be the browser's.
-export function todayIn(timeZone: string, now: Date = new Date()): string {
-    const parts = new Intl.DateTimeFormat('en-US', {
-        timeZone,
-        year: 'numeric',
-        month: '2-digit',
-        day: '2-digit',
-    }).formatToParts(now);
-    const part = (type: Intl.DateTimeFormatPartTypes) => parts.find((piece) => piece.type === type)?.value ?? '';
-    return `${part('year')}-${part('month')}-${part('day')}`;
-}
-
 // The days of a named range, both ends included, as `conformance/vectors/date-ranges.json` has them.
 function rangeDays(range: DateRange, today: string, weekStart: number): [string, string] {
-    const [year, month, day] = today.split('-').map(Number);
-    const date = (y: number, m: number, d: number) => new Date(Date.UTC(y, m - 1, d)).toISOString().slice(0, 10);
-    const week = day - ((new Date(today).getUTCDay() - weekStart + 7) % 7);
-    const quarter = month - ((month - 1) % 3);
+    const week = startOfWeek(today, weekStart);
+    const [year, month] = today.split('-');
+    const first = `${year}-${month}-01`;
+    const quarter = addMonths(first, -((Number(month) - 1) % 3));
     switch (range) {
         case 'today':
             return [today, today];
         case 'yesterday':
-            return [date(year, month, day - 1), date(year, month, day - 1)];
+            return [addDays(today, -1), addDays(today, -1)];
         case 'last_7_days':
-            return [date(year, month, day - 6), today];
+            return [addDays(today, -6), today];
         case 'last_30_days':
-            return [date(year, month, day - 29), today];
+            return [addDays(today, -29), today];
         case 'next_7_days':
-            return [today, date(year, month, day + 6)];
+            return [today, addDays(today, 6)];
         case 'next_30_days':
-            return [today, date(year, month, day + 29)];
+            return [today, addDays(today, 29)];
         case 'this_week':
-            return [date(year, month, week), date(year, month, week + 6)];
+            return [week, addDays(week, 6)];
         case 'last_week':
-            return [date(year, month, week - 7), date(year, month, week - 1)];
+            return [addDays(week, -7), addDays(week, -1)];
         case 'this_month':
-            return [date(year, month, 1), date(year, month + 1, 0)];
+            return [first, addDays(addMonths(first, 1), -1)];
         case 'last_month':
-            return [date(year, month - 1, 1), date(year, month, 0)];
+            return [addMonths(first, -1), addDays(first, -1)];
         case 'this_quarter':
-            return [date(year, quarter, 1), date(year, quarter + 3, 0)];
+            return [quarter, addDays(addMonths(quarter, 3), -1)];
         case 'last_quarter':
-            return [date(year, quarter - 3, 1), date(year, quarter, 0)];
+            return [addMonths(quarter, -3), addDays(quarter, -1)];
         case 'this_year':
-            return [date(year, 1, 1), date(year, 12, 31)];
+            return [`${year}-01-01`, `${year}-12-31`];
         case 'before_today':
-            return ['', date(year, month, day - 1)];
+            return ['', addDays(today, -1)];
         case 'after_today':
-            return [date(year, month, day + 1), ''];
+            return [addDays(today, 1), ''];
     }
 }
 

@@ -1,5 +1,5 @@
 <script lang="ts">
-    import { isComposing } from '@halogenhq/core';
+    import { isComposing } from '@ui-sdk/core';
     import SearchIcon from '@lucide/svelte/icons/search';
     import XIcon from '@lucide/svelte/icons/x';
     import { useShortcutHint } from '@ui-sdk/svelte/shortcuts';

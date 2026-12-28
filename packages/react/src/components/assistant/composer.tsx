@@ -1,4 +1,4 @@
-import { isComposing, type ConversationMessageWrite, type MessageStatus } from '@halogenhq/core';
+import type { ConversationMessageWrite, MessageStatus } from '@halogenhq/core';
 import {
     contextOfferId,
     contextOffers,
@@ -8,6 +8,7 @@ import {
     takeQuestions,
 } from '@halogenhq/core/assistant-context';
 import { MESSAGE_LIMIT } from '@halogenhq/core/assistant';
+import { isComposing } from '@ui-sdk/core';
 import { ArrowUpIcon, CheckIcon, SquareIcon } from 'lucide-react';
 import { useEffect, useId, useState, useSyncExternalStore, type FormEvent, type KeyboardEvent, type Ref } from 'react';
 import { Button } from '@/components/patterns/button';
@@ -45,7 +46,7 @@ export function Composer({ ref, status, reading, onSend, onStop }: Props) {
         setText('');
     };
     const keys = (event: KeyboardEvent<HTMLTextAreaElement>) => {
-        if (isComposing(event.nativeEvent)) return;
+        if (isComposing(event)) return;
         if (event.key === 'Enter' && !event.shiftKey) {
             send(event);
         } else if (event.key === 'Escape' && !event.currentTarget.closest('[role="dialog"]')) {

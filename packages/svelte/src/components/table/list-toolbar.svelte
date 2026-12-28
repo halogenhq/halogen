@@ -23,7 +23,6 @@
     import PauseIcon from '@lucide/svelte/icons/pause';
     import { Button } from '@/components/patterns/button';
     import {
-        isComposing,
         userStorageKey,
         type BulkActionNames,
         type Column,
@@ -46,6 +45,7 @@
         showsCards,
         type Selection,
     } from '@halogenhq/core/table';
+    import { isComposing } from '@ui-sdk/core';
     import { getContext, type Snippet } from 'svelte';
     import type { RunnerState } from '@/components/actions/action-runner';
     import { FiltersTrigger } from '@/components/filters/filters-button';

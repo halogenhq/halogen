@@ -3,19 +3,11 @@ import { RANGE_LABELS } from '@halogenhq/core/date-filter';
 </script>
 
 <script setup lang="ts">
-import {
-    DATE_RANGES,
-    dateRange,
-    joinEnd,
-    namedRange,
-    splitEnd,
-    toDateRange,
-    todayIn,
-} from '@halogenhq/core/date-filter';
+import { DATE_RANGES, dateRange, joinEnd, namedRange, splitEnd, toDateRange } from '@halogenhq/core/date-filter';
 import type { DateRange } from '@halogenhq/core';
 import type { FilterOf } from '@halogenhq/core/filters';
 import { CalendarIcon, CheckIcon } from '@lucide/vue';
-import { firstDayOfWeek } from '@ui-sdk/core/date';
+import { firstDayOfWeek, todayDate } from '@ui-sdk/core/date';
 import {
     createDatePickerController,
     DatePicker,
@@ -45,7 +37,7 @@ const locale = useFormattingLocale();
 const controller = createDatePickerController();
 const row = useTemplateRef('row');
 const id = useId();
-const today = computed(() => todayIn(timeZone.value));
+const today = computed(() => todayDate(timeZone.value));
 const range = computed(() => {
     const [from, until] = dateRange(value, today.value, firstDayOfWeek(locale.value)).map(splitEnd);
     return { from, until };

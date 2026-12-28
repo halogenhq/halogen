@@ -1,7 +1,6 @@
 import { router, type PageProps } from '@inertiajs/core';
+import { addDays } from '@ui-sdk/core/date';
 import {
-    dayAfter,
-    dayBefore,
     daysSlot,
     dayText,
     keyStep,
@@ -117,7 +116,7 @@ export function calendarRows<Row extends CalendarRow>({
                         id: row.key,
                         title: titleOf(row),
                         start: span.start,
-                        end: (calendar.withoutTime ? span.end && dayAfter(span.end) : span.end) ?? undefined,
+                        end: (calendar.withoutTime ? span.end && addDays(span.end, 1) : span.end) ?? undefined,
                         allDay: !!calendar.withoutTime,
                         url,
                         interactive: !!url || previews(row),
@@ -188,7 +187,7 @@ export function selectedSlot(
     { start, startStr, end, endStr, allDay }: SelectedDates,
     zone: string,
 ): CalendarSpan {
-    if (allDay) return daysSlot(calendar, startStr.slice(0, 10), dayBefore(endStr.slice(0, 10)), zone);
+    if (allDay) return daysSlot(calendar, startStr.slice(0, 10), addDays(endStr.slice(0, 10), -1), zone);
     return { start: momentOf(calendar, start, startStr), end: momentOf(calendar, end, endStr) };
 }
 

@@ -1,9 +1,11 @@
-import { firstDayOfWeek } from '@ui-sdk/core/date';
-import { describe, expect, it } from 'vitest';
+import { firstDayOfWeek, todayDate } from '@ui-sdk/core/date';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import vectors from '../../../conformance/vectors/date-ranges.json';
-import { DATE_RANGES, dateRange, joinEnd, namedRange, splitEnd, todayIn, toDateRange } from './date-filter';
+import { DATE_RANGES, dateRange, joinEnd, namedRange, splitEnd, toDateRange } from './date-filter';
 
 describe('a date filter', () => {
+    afterEach(() => vi.useRealTimers());
+
     it('read and write a date range with open ends and times', () => {
         expect(dateRange('2026-01-01..', '2026-03-01', 1)).toEqual(['2026-01-01', '']);
         expect(dateRange(undefined, '2026-03-01', 1)).toEqual(['', '']);
@@ -16,17 +18,11 @@ describe('a date filter', () => {
         expect(joinEnd(null, '09:00')).toBe('');
     });
 
-    it('knows today in the panel’s zone', () => {
-        const now = new Date('2026-03-01T20:00:00Z');
-        expect(todayIn('UTC', now)).toBe('2026-03-01');
-        expect(todayIn('Asia/Ho_Chi_Minh', now)).toBe('2026-03-02');
-    });
-
     it.each(vectors.cases)(
         'gives the days of $range at $now in $timezone and $locale',
         ({ now, timezone, locale, range, from, until }) => {
-            const today = todayIn(timezone, new Date(now));
-            expect(dateRange(range, today, firstDayOfWeek(locale))).toEqual([from ?? '', until ?? '']);
+            vi.useFakeTimers({ now: new Date(now) });
+            expect(dateRange(range, todayDate(timezone), firstDayOfWeek(locale))).toEqual([from ?? '', until ?? '']);
         },
     );
 

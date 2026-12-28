@@ -1,5 +1,4 @@
 import {
-    isComposing,
     userStorageKey,
     type BulkActionNames,
     type Column,
@@ -22,6 +21,7 @@ import {
     showsCards,
     type Selection,
 } from '@halogenhq/core/table';
+import { isComposing } from '@ui-sdk/core';
 import {
     useEffect,
     useEffectEvent,
@@ -166,7 +166,7 @@ export function ListToolbar({
         onBlur: onBlur ? () => onSearch(drafts) : undefined,
         onKeyDown: onBlur
             ? (event: KeyboardEvent<HTMLInputElement>) =>
-                  event.key === 'Enter' && !isComposing(event.nativeEvent) && onSearch(drafts)
+                  event.key === 'Enter' && !isComposing(event) && onSearch(drafts)
             : undefined,
     });
     // At once, since nothing more is coming.
