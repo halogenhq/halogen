@@ -70,7 +70,7 @@ export function Toaster() {
                     <Toast
                         data-halogen-toast={status}
                         data-halogen-color={color ?? undefined}
-                        className={cn(TOP, color && colorClass(color, 'surface'))}
+                        className={cn(TOP, color && colorClass(color, 'floating'))}
                     >
                         <ToastContent className="items-start">
                             <span
