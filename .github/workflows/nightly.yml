@@ -473,7 +473,7 @@ jobs:
           git push --quiet "$RUNNER_TEMP/php" "$commit:refs/heads/commit"
           cd "$RUNNER_TEMP/php"
           git checkout --quiet commit
-          roave-backward-compatibility-check --install-development-dependencies "--from=$release" "--to=$commit" 2>&1 | tee "$REPORT"
+          roave-backward-compatibility-check "--from=$release" "--to=$commit" 2>&1 | tee "$REPORT"
         env:
           RELEASE: ${{ steps.release.outputs.tag }}
           GIT_AUTHOR_NAME: ci
