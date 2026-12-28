@@ -110,6 +110,7 @@ jobs:
               - '.changes/**'
               - '.changie.yaml'
               - '.github/{SECURITY,CONTRIBUTING}.md'
+              - 'lychee.toml'
               - 'examples/shop/**'
               - '{rust,go,php}/examples/shop/**'
               - 'packages/*/samples/**'
@@ -531,7 +532,8 @@ jobs:
           exit "$status"
         working-directory: plugins
 
-  # The structure, samples, links and anchors of each language's pages. `nightly.yml` reads the links on the web.
+  # The links offline, then the structure, includes and anchors of each language's pages, which lychee can't read from the
+  # site's heading IDs and language blocks.
   docs:
     needs: changes
     if: contains(fromJSON(needs.changes.outputs.jobs), 'docs')
@@ -543,6 +545,14 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      - uses: lycheeverse/lychee-action@e7477775783ea5526144ba13e8db5eec57747ce8 # v2.9.0
+        with:
+          lycheeVersion: v0.24.2
+          args: >-
+            --config lychee.toml --offline
+            --remap 'https://github.com/halogenhq/halogen/blob/main file://${{ github.workspace }}'
+            --remap 'https://github.com/halogenhq/halogen/tree/main file://${{ github.workspace }}'
+            'docs/**/*.md' '**/README.md' CHANGELOG.md .github/SECURITY.md .github/CONTRIBUTING.md
       - uses: ./.github/actions/setup-node
       - run: npm ci --ignore-scripts
       - run: npm run test:docs

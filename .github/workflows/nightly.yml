@@ -670,7 +670,7 @@ jobs:
       parts: '["1/1"]'
       copies: nightly-copies
 
-  # The links on the web and to the repository's files. A report: a site that is down for a night fails nothing.
+  # The docs' links on the web, which ci.yml checks offline. A report: a site that is down for a night fails nothing.
   links:
     continue-on-error: true
     runs-on: ubuntu-latest

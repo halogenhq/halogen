@@ -64,7 +64,7 @@ Before a push, run the format, the lint and the types of what you changed, as `A
 | `go-test` | Two legs. The first takes `go test ./...` and `go test -tags halogen_dev_mcp ./console` in `go/`, then the Go Forge, whose cases that read the docs run with the tag, and its Redirects on PostgreSQL 19. Shop's takes `go test ./...` on SQLite, `./tests/smoke` on PostgreSQL and its golangci-lint |
 | `php-lint` | Pint over `php/`, then `composer validate --strict`, PHPStan and `composer audit` in the package, the PHP Forge and Shop |
 | `php-test` | On PostgreSQL 19, in a process for each core, each with a database of its own: `vendor/bin/testbench package:test --parallel` in the package, `vendor/bin/pest --parallel` in the PHP Forge and `php artisan test --parallel` in Shop. `pest --parallel` gives the processes one database wherever Testbench is installed |
-| `docs` | `npm run test:docs`, each language's rendering of the pages against its Shop, `node scripts/docs.mjs` and `npm run changelog:check` |
+| `docs` | lychee offline with `lychee.toml`, `npm run test:docs`, each language's rendering of the pages against its Shop, `node scripts/docs.mjs` and `npm run changelog:check` |
 | `browser` | `browser.yml` against the Rust Forge, in Chromium, with the renderers whose filters in `changes` match: the one whose package changed, all three for core, the contract or the suite, and React for a backend or The Forge |
 
 Read the job for the exact flags. `rust-test` installs cargo-nextest, and `rust-lint` cargo-deny and cargo-machete, at the versions that it pins. Go's tools are in `go/tools/go.mod`, from which CI takes golangci-lint's version and runs govulncheck.
