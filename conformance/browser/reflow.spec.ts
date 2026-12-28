@@ -2,8 +2,8 @@
 // of The Forge that the admin reaches, and for each that the editor reaches in Vietnamese, whose labels run longer, at
 // 320, 390 and 768 px with touch and at 1024, 1280, 1440 and 1920 px with a mouse. WCAG's reflow asks for 320 px, which
 // is also a 1280 px window at 400%. Beside them: the sidebar, the phone's top bar, a list's controls at 320 px, the
-// meetups' calendar on a phone, the comment queue's row (U19), a fieldset's legend, a row's main action, and the panel's
-// details at 1440 px in both densities and at 390 px with touch. It changes nothing.
+// meetups' calendar and a field in two languages on a phone, the comment queue's row (U19), a fieldset's legend, a
+// row's main action, and the panel's details at 1440 px in both densities and at 390 px with touch. It changes nothing.
 import type { Browser, Locator, Page } from '@playwright/test';
 
 import {
@@ -489,6 +489,25 @@ test("the top bar stays on screen and an issue's tools fit a phone", async ({ pa
     await page.keyboard.press('Escape');
     const edit = page.getByRole('group', { name: 'Page actions' }).getByRole('link', { name: 'Edit', exact: true });
     await expect(edit, 'the main action stays beside the menu').toBeInViewport({ ratio: 1 });
+});
+
+test("an issue's preheader in two languages holds a phone's width, one under the other", async ({ browser }) => {
+    const context = await browser.newContext({ viewport: { width: 320, height: 844 }, isMobile: true, hasTouch: true });
+    const page = await context.newPage();
+    await signIn(page, 'admin');
+    await page.goto('/admin/forge/issues/6/edit');
+    await page.getByRole('button', { name: 'Show two languages', exact: true }).click();
+    const [english, vietnamese] = ['English', 'Vietnamese'].map((language) =>
+        page.getByLabel(`Preheader (${language})`, { exact: true }),
+    );
+    for (const width of [320, 390]) {
+        await page.setViewportSize({ width, height: 844 });
+        await soft.poll(() => layout(page), { message: `both languages at ${width}px` }).toEqual([]);
+        const [above, below] = [(await english.boundingBox())!, (await vietnamese.boundingBox())!];
+        soft(below.x, `they share an edge at ${width}px`).toBe(above.x);
+        soft(below.y, `the second is under the first at ${width}px`).toBeGreaterThan(above.y + above.height);
+    }
+    await context.close();
 });
 
 test("the meetups' calendar holds a phone's width with its month and its views", async ({ browser }) => {
