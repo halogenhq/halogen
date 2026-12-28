@@ -424,7 +424,9 @@ final class Dialect
      * clock that the stretches describe, or of the column's own without any: an offset for each stretch reads alike on every
      * engine, where SQLite knows no zone by its name and MySQL only those that its server has loaded.
      *
-     * @param  Builder<*>  $query
+     * @template TModel of Model
+     *
+     * @param  Builder<TModel>  $query
      * @param  list<array{string, int}>  $stretches  The time after the last of each, and how many seconds the clock is ahead.
      * @return array{Sql, list<string>}
      */
