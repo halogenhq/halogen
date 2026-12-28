@@ -34,8 +34,12 @@
             @unless ($paint->has('withoutTopbar'))
                 <div class="header"></div>
             @endunless
-            <div class="content">
-                <div class="bar title"></div>
+            <div class="content" @style(["max-width: var(--container-{$paint->width}, none)" => $paint->width !== ''])>
+                @if ($paint->title !== '')
+                    <div class="title"><bdi>{{ $paint->title }}</bdi></div>
+                @else
+                    <div class="bar title"></div>
+                @endif
                 <div class="bar" style="height: 2rem; max-width: 24rem"></div>
                 <div class="bar" style="height: 20rem"></div>
             </div>

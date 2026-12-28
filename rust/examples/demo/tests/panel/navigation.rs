@@ -254,6 +254,19 @@ async fn the_first_paint_draws_the_posts_icon_and_shows_categories_under_them(ap
 }
 
 #[laravel::test]
+async fn the_first_paint_titles_the_posts_list(app: Application) -> laravel::Result<()> {
+    let masthead = Masthead::hire().await?;
+    let html = app
+        .get("/admin/forge/posts")
+        .acting_as_past_challenge(&masthead.editor)
+        .await
+        .assert_ok()
+        .text();
+    assert!(html.contains(r#"<div class="title"><bdi>Posts</bdi></div>"#), "{html}");
+    Ok(())
+}
+
+#[laravel::test]
 async fn the_palette_offers_create_for_what_each_role_may_create(app: Application) -> laravel::Result<()> {
     let masthead = Masthead::hire().await?;
     let creatable = |page: &AssertableHalogenPage| -> Vec<(String, String)> {

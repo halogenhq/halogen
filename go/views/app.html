@@ -26,9 +26,10 @@
             the page already holds, with placeholders where the page will be, at the places the app draws them: the
             sidebar's width, its brand and tenant rows, the dashboard and the items without a group, then each group,
             folded as the server starts it, each item's icon from the drawings beside the navigation, or its place
-            where the renderer or the host's asset module draws it, the top bar's height and the page's padding. The
-            renderer draws into #app, which hides it. Its rules read only the tokens of Halogen's core, which every
-            renderer's stylesheet and a host's theme carry, and the widths that the panel sets.
+            where the renderer or the host's asset module draws it, the top bar's height, the page's width and
+            padding, and its title where a prop holds it. The renderer draws into #app, which hides it. Its rules read
+            only the tokens of Halogen's core, which every renderer's stylesheet and a host's theme carry, and the
+            widths that the panel sets.
         */}}
         <style nonce="{{cspNonce}}">
             #app:not(:empty) ~ [data-halogen-shell] { display: none; }
@@ -52,7 +53,8 @@
             [data-halogen-shell="app"] .sidebar + .main { margin-block: var(--shell-inset, 0px); margin-inline-end: var(--shell-inset, 0px); border-radius: var(--shell-radius, 0px); box-shadow: 0 1px 3px 0 rgb(0 0 0 / 0.1), 0 1px 2px -1px rgb(0 0 0 / 0.1); }
             [data-halogen-shell="app"] .header { height: var(--header-height); border-bottom: 1px solid var(--border); }
             [data-halogen-shell="app"] .content { display: flex; flex-direction: column; gap: 0.75rem; max-width: 80rem; margin-inline: auto; padding: 1rem 0.75rem; }
-            [data-halogen-shell="app"] .title { width: 12rem; height: 2.125rem; }
+            [data-halogen-shell="app"] .title { font-size: 1.75rem; line-height: 2.125rem; font-weight: 600; letter-spacing: -0.025em; overflow-wrap: anywhere; }
+            [data-halogen-shell="app"] .bar.title { width: 12rem; height: 2.125rem; }
             [data-halogen-shell="auth"] { align-items: flex-start; justify-content: center; padding: 7.5rem 1.25rem 1.5rem; }
             [data-halogen-shell="auth"] .card { display: flex; flex-direction: column; gap: 1.25rem; box-sizing: border-box; width: 100%; max-width: 24rem; }
             [data-halogen-shell="auth"] h1 { margin: 0 0 0.25rem; font-size: 1.5rem; line-height: 2rem; font-weight: 600; letter-spacing: -0.025em; }
@@ -66,7 +68,7 @@
             [data-halogen-shell="auth"] .error { margin: 0; color: var(--destructive); font-weight: 400; }
             [data-halogen-shell="auth"] button { height: 2.5rem; border: 0; border-radius: var(--radius); background: var(--primary); color: var(--primary-foreground); font: inherit; font-weight: 500; cursor: pointer; }
             @media (min-width: 40rem) { [data-breakpoint="sm"] { --shell-docked: flex; --shell-inset: 0.5rem; --shell-radius: calc(var(--radius) * 1.4); } }
-            @media (min-width: 40rem) { [data-halogen-shell="app"] .content { gap: 1.5rem; padding: 1.5rem; } [data-halogen-shell="app"] .title { height: 2.25rem; } }
+            @media (min-width: 40rem) { [data-halogen-shell="app"] .content { gap: 1.5rem; padding: 1.5rem; } [data-halogen-shell="app"] .title { font-size: 1.875rem; line-height: 2.25rem; } [data-halogen-shell="app"] .bar.title { height: 2.25rem; } }
             @media (min-width: 40rem) { :where([data-halogen-shell="auth"]) { background: var(--sidebar); } [data-halogen-shell="auth"] { padding: calc(13svh + 3.5rem) 1.5rem 1.5rem; } [data-halogen-shell="auth"] .card { padding: 1.5rem; border-radius: calc(var(--radius) * 1.4); background: var(--card); box-shadow: 0 0 0 1px color-mix(in oklab, var(--foreground) 10%, transparent); } }
             @media (pointer: coarse) { [data-halogen-shell="auth"] :is(input:not([type="checkbox"]), button) { height: 2.75rem; } }
             @media (min-width: 48rem) { [data-breakpoint="md"] { --shell-docked: flex; --shell-inset: 0.5rem; --shell-radius: calc(var(--radius) * 1.4); } }
@@ -110,8 +112,12 @@
             {{- end}}
             <div class="main">
                 {{- if $shell.WithTopbar}}<div class="header"></div>{{end}}
-                <div class="content">
+                <div class="content"{{with $shell.ContentWidth}} style="max-width: var(--container-{{.}}, none)"{{end}}>
+                    {{- with $shell.Title}}
+                    <div class="title"><bdi>{{.}}</bdi></div>
+                    {{- else}}
                     <div class="bar title"></div>
+                    {{- end}}
                     <div class="bar" style="height: 2rem; max-width: 24rem"></div>
                     <div class="bar" style="height: 20rem"></div>
                 </div>
