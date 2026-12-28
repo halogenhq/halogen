@@ -4,7 +4,7 @@ use ::inertia::ssr::HttpGateway;
 use laravel::http::Request;
 use laravel::inertia::{self, Config, IntoProp, LiveListener, Props, RootPage, props};
 use laravel::view::Html;
-use serde_json::Value;
+use serde_json::{Map, Value};
 
 use crate::accounts::impersonation::Impersonation;
 use crate::accounts::{confirmation, idle};
@@ -64,6 +64,10 @@ impl<U: PanelUser, P: PanelId> inertia::Middleware for HandleInertiaRequests<U, 
                 view.with_html(name, Html::raw(attribute(&self.0.trans(key, &[]))))
             })
             .with_html("login_idle", Html::raw(attribute(&self.idle_reason(page))))
+            .with_html(
+                "page_title",
+                Html::raw(attribute(title(&page.page().component, &page.page().props))),
+            )
             .with_html("class", Html::raw(class))
             .with_html("fonts", url("fonts.css"))
             .with_html("stylesheet", self.stylesheets(&renderer, &shown))
@@ -507,6 +511,28 @@ fn shell(component: &str) -> &'static str {
     }
 }
 
+// The page's title, from the first of its props that holds it. Empty where the renderer words it, and on a page that
+// the renderer narrows to its form, where the title would move.
+fn title<'a>(component: &str, props: &'a Map<String, Value>) -> &'a str {
+    let places: &[(&str, &str)] = match component {
+        "Halogen/Dashboard" => &[("dashboard", "/title")],
+        "Halogen/Screens/Show" => &[("view", "/title")],
+        "Halogen/Activity/Index" => &[("resource", "/navigationLabel")],
+        "Halogen/Resources/Related" => &[("title", "")],
+        "Halogen/Resources/Index" => &[
+            ("heading", "/heading"),
+            ("heading", "/title"),
+            ("resource", "/navigationLabel"),
+        ],
+        _ => &[],
+    };
+    places
+        .iter()
+        .filter_map(|(prop, path)| props.get(*prop)?.pointer(path)?.as_str())
+        .find(|title| !title.is_empty())
+        .unwrap_or_default()
+}
+
 fn links(kind: &str, urls: &[String]) -> Html {
     let nonce = laravel::view::csp_nonce()
         .map(|nonce| format!(r#" nonce="{}""#, attribute(&nonce)))
@@ -555,6 +581,8 @@ fn database_notifications<U: PanelUser>(
 
 #[cfg(test)]
 mod tests {
+    use serde_json::json;
+
     use super::*;
 
     #[test]
@@ -568,5 +596,30 @@ mod tests {
         assert_eq!(shell("Halogen/Auth/Login"), "auth");
         assert_eq!(shell("Halogen/OAuth/Authorize"), "auth");
         assert_eq!(shell("Halogen/Error"), "");
+    }
+
+    #[test]
+    fn a_page_is_titled_by_the_prop_that_holds_its_title() {
+        let titled = |component: &str, props: Value| title(component, props.as_object().unwrap()).to_owned();
+        let resource = json!({ "navigationLabel": "Posts", "modelLabel": "post" });
+
+        assert_eq!(
+            titled("Halogen/Dashboard", json!({ "dashboard": { "title": "Newsroom" } })),
+            "Newsroom"
+        );
+        assert_eq!(
+            titled("Halogen/Resources/Index", json!({ "resource": resource })),
+            "Posts"
+        );
+        let heading = json!({ "title": "Posts of the week", "heading": "This week" });
+        assert_eq!(
+            titled(
+                "Halogen/Resources/Index",
+                json!({ "resource": resource, "heading": heading })
+            ),
+            "This week"
+        );
+        assert_eq!(titled("Halogen/Resources/Create", json!({ "resource": resource })), "");
+        assert_eq!(titled("Reports/Show", json!({ "title": "Reports" })), "");
     }
 }
