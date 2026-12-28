@@ -124,6 +124,13 @@ it('refuses an idle timeout that the session would not live to', function () {
         ->and(AccountProblems::of(lounge()->idleTimeout(901)->definition()))->toBe(['idleTimeout(): the session ends after 15 minutes, before the limit. Raise SESSION_LIFETIME or lower the limit.']);
 });
 
+it('reads a session lifetime that the environment gives as text', function () {
+    config(['session.lifetime' => '15']);
+
+    expect(AccountProblems::of(lounge()->idleTimeout(900)->definition()))->toBe([])
+        ->and(AccountProblems::of(lounge()->idleTimeout(901)->definition()))->toHaveCount(1);
+});
+
 it('refuses a panel without a password login beside what needs one, and says what to leave out', function (Closure $panel, string $setter) {
     $built = $panel(lounge()->socialLogin([SocialProvider::make('github')])->withoutPasswordLogin());
     assert($built instanceof Panel);

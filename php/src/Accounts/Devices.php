@@ -11,6 +11,7 @@ use Halogen\PanelDefinition;
 use Halogen\Schema\Absent;
 use Halogen\Schema\Device;
 use Halogen\Schema\DevicesState;
+use Halogen\Support\ConfiguredNumber;
 use Halogen\Support\Dispatch;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Database\DatabaseManager;
@@ -69,7 +70,7 @@ final readonly class Devices
     /** @return array{list<Device>, int} */
     private function items(Request $request, Authenticatable $user): array
     {
-        $since = CarbonImmutable::now()->subMinutes(config()->integer('session.lifetime'))->getTimestamp();
+        $since = CarbonImmutable::now()->subMinutes(ConfiguredNumber::of('session.lifetime', 120))->getTimestamp();
         $others = $this->others($request, $user)->where('last_activity', '>', $since);
         $rows = (clone $others)->orderByDesc('last_activity')->limit(self::SHOWN - 1)->get(['ip_address', 'user_agent', 'last_activity']);
         $items = [self::device((string) $request->userAgent(), $request->ip(), CarbonImmutable::now(), true)];
