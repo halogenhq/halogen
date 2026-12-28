@@ -225,13 +225,13 @@ trait HasRules
     /** @param Column<Model|Input, mixed> $column */
     public function same(Column $column): static
     {
-        return $this->beside($column, RuleKind::Same, static fn (mixed $own, mixed $other): bool => ! Condition::equals($own, $other));
+        return $this->beside($column, RuleKind::Same, static fn (mixed $own, mixed $other): bool => ! self::isSame($own, $other));
     }
 
     /** @param Column<Model|Input, mixed> $column */
     public function different(Column $column): static
     {
-        return $this->beside($column, RuleKind::Different, Condition::equals(...));
+        return $this->beside($column, RuleKind::Different, self::isSame(...));
     }
 
     /**
@@ -320,6 +320,12 @@ trait HasRules
     protected static function isEmpty(mixed $value): bool
     {
         return $value === null || $value === [] || is_string($value) && trim($value) === '';
+    }
+
+    // Unlike a condition, Laravel's `same` keeps a text apart from the number that it reads as.
+    private static function isSame(mixed $own, mixed $other): bool
+    {
+        return is_string($own) === is_string($other) && Condition::equals($own, $other);
     }
 
     private function addRequiredWhen(Expr $condition): static
