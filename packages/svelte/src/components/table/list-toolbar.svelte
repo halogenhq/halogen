@@ -23,6 +23,7 @@
     import PauseIcon from '@lucide/svelte/icons/pause';
     import { Button } from '@/components/patterns/button';
     import {
+        isComposing,
         userStorageKey,
         type BulkActionNames,
         type Column,
@@ -164,7 +165,12 @@
     }
     const search = () => onSearch(drafts);
     const committing = $derived(
-        onBlur ? { onblur: search, onkeydown: (event: KeyboardEvent) => void (event.key === 'Enter' && search()) } : {},
+        onBlur
+            ? {
+                  onblur: search,
+                  onkeydown: (event: KeyboardEvent) => void (event.key === 'Enter' && !isComposing(event) && search()),
+              }
+            : {},
     );
     // At once, since nothing more is coming.
     function clearSearch() {

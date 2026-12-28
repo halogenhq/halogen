@@ -3,6 +3,7 @@ import { router } from '@inertiajs/react';
 import { useState, type ReactNode } from 'react';
 import { FormRenderer } from '@/components/form/form-renderer';
 import { FilterButton } from '@/components/patterns/filter-button';
+import { useIsPageHeader } from '@/components/patterns/page-header';
 import { SubmitButton } from '@/components/submit-button';
 import { Button } from '@/components/patterns/button';
 import { FieldGroup } from '@/components/ui/field';
@@ -61,12 +62,14 @@ export function DashboardFilters(props: Props) {
 export function DashboardFilterTrigger(props: Props) {
     const t = useTranslator();
     const phone = useIsBelow('sm');
+    const size = useIsPageHeader() ? 'lg' : 'default';
     const [open, setOpen] = useState(false);
     const active = Object.keys(applied(props.values)).length;
     return (
-        <div className="flex min-w-0 flex-col gap-2">
+        // The tools that arrange the dashboard take its place on a phone.
+        <div className="flex min-w-0 flex-col gap-2 max-sm:has-[~[data-customizing]]:hidden">
             <Popover presentation={phone ? 'sheet' : 'popover'} open={open} onOpenChange={setOpen}>
-                <PopoverTrigger render={<FilterButton count={active} className="self-start" />} />
+                <PopoverTrigger render={<FilterButton count={active} size={size} className="self-start" />} />
                 <PopoverContent align="start" className="responsive-dialog w-80 max-w-(--available-width) p-4">
                     <div className="flex items-center justify-between gap-2">
                         <PopoverTitle>{t('table.filters.label')}</PopoverTitle>
