@@ -11,7 +11,7 @@ use Illuminate\Support\Str;
 
 final class ThemeMakeCommand extends Command
 {
-    use WritesPackages;
+    use WritesPackages, WritesScripts;
 
     protected $signature = 'make:halogen-theme
     {name? : With --package, the theme, such as Soft}
@@ -57,12 +57,10 @@ final class ThemeMakeCommand extends Command
             return false;
         }
         $package = $panel->renderer->package;
-        $build = 'npx @tailwindcss/cli -i '.self::ENTRY.' -o public/build/halogen/theme.css --minify';
-        $this->put(self::ENTRY, strtr($this->files->get($this->rendererStub($panel->renderer, 'theme.css')), ['{{ stylesheet }}' => "{$package}/app.css", '{{ build }}' => $build]));
-        $this->components->bulletList([
-            "Install what the build needs with [npm install --save-dev tailwindcss @tailwindcss/cli {$package}], and build the theme with [{$build}].",
-            "Load it with [->theme('/build/halogen/theme.css')] on the panel.",
-        ]);
+        $this->put(self::ENTRY, strtr($this->files->get($this->rendererStub($panel->renderer, 'theme.css')), ['{{ stylesheet }}' => "{$package}/app.css", '{{ build }}' => 'npm run build:halogen-theme']));
+        $build = 'tailwindcss -i '.self::ENTRY.' -o public/build/halogen/theme.css';
+        $this->writeScripts(['build:halogen-theme' => "{$build} --minify", 'watch:halogen-theme' => "{$build} --watch"], 'build:halogen-theme', ['tailwindcss', '@tailwindcss/cli', $package]);
+        $this->components->bulletList(["Load it with [->theme('/build/halogen/theme.css')] on the panel."]);
 
         return true;
     }

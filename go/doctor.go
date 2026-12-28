@@ -6,7 +6,6 @@ import (
 	"database/sql"
 	"fmt"
 	"log/slog"
-	"net/http"
 	"reflect"
 	"runtime/debug"
 	"slices"
@@ -14,20 +13,16 @@ import (
 
 	"go.laravel.com/config"
 	"go.laravel.com/db"
-	"go.laravel.com/middleware"
-	"go.laravel.com/routing"
 	"go.laravel.com/str"
-	"go.laravel.com/web"
 
 	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/internal/doctor"
 	"halogenhq.dev/halogen/internal/files"
 	"halogenhq.dev/halogen/internal/inspection"
-	"halogenhq.dev/halogen/internal/maintenance"
 )
 
-// Each request inspects every resource's table and writes to the files disk.
-var readinessThrottle = middleware.ThrottlePerMinute(6).WithBucket("halogen.ready")
+// The minor of Laravel that this minor of Halogen runs on, as go.mod requires it.
+const laravelMinor = "v0.7"
 
 // ID returns the panel's ID, such as admin.
 func (p *Panel[U]) ID() string {
@@ -40,39 +35,6 @@ func (p *panel) ID() string {
 
 func (p *panel) UserType() reflect.Type {
 	return p.users.Type()
-}
-
-// ReadinessRoute answers GET {path}/ready with the checks of halogen:doctor:
-// 503 Service Unavailable when a table or a column that the panel reads is
-// missing, or its files disk can't be written to, and 204 No Content
-// otherwise. The command alone tells what is wrong, and what is only advice.
-// A deploy's readiness probe reads it. Each request inspects every
-// resource's table, without counting its rows, and writes a file, so a probe
-// asks seldom, and the route allows 6 requests a minute.
-func (p *Panel[U]) ReadinessRoute() *Panel[U] {
-	p.engine.readiness = true
-
-	return p
-}
-
-// A probe has no session, so the route is outside the panel's stack, and answers only whether the checks pass.
-func (p *panel) readinessRoute(route *routing.Router) {
-	if !p.readiness {
-		return
-	}
-	route.Get(p.basePath()+"/ready", p.ready).Name("halogen."+p.id+".ready").Middleware(readinessThrottle, web.MiddlewareFunc(maintenance.Report))
-}
-
-func (p *panel) ready(r *web.Request) *web.Response {
-	report, err := p.checkup(r.Context(), false)
-	if err != nil {
-		return web.Fail(err)
-	}
-	if !report.IsReady() {
-		return web.NoContent().WithStatus(http.StatusServiceUnavailable)
-	}
-
-	return web.NoContent()
 }
 
 // Checkup checks each of the panel's resources against its model's table,
@@ -116,6 +78,12 @@ func (p *panel) doctorFindings(ctx context.Context, counts bool) ([]doctor.Findi
 	}
 	if p.allowsPublicFilesDisk {
 		findings = append(findings, doctor.Advice("AllowPublicFilesDisk lets anyone with a link download the uploads, exports and failed import rows."))
+	}
+	if version := builtVersion("go.laravel.com"); version != "" && !strings.HasPrefix(version, laravelMinor+".") {
+		findings = append(findings, doctor.Advice(fmt.Sprintf("The application is built with Laravel %s, while its Halogen runs on Laravel %s: upgrade the two together.", strings.TrimPrefix(version, "v"), strings.TrimPrefix(laravelMinor, "v"))))
+	}
+	if !isDevelopment {
+		findings = append(findings, p.productionFindings(ctx)...)
 	}
 	if connection, ok := cfg.Queue.Connections[cfg.Queue.Default]; ok && connection.Driver == "sync" && !isDevelopment {
 		findings = append(findings, doctor.Advice(fmt.Sprintf("The default queue `%s` is `sync`, so queued actions, exports, imports and notifications run inside the request.", cfg.Queue.Default)))
@@ -166,6 +134,25 @@ func (p *panel) doctorFindings(ctx context.Context, counts bool) ([]doctor.Findi
 	}
 
 	return findings, nil
+}
+
+func (p *panel) productionFindings(ctx context.Context) []doctor.Finding {
+	cfg := config.From(ctx)
+	var findings []doctor.Finding
+	if cfg.App.Debug {
+		findings = append(findings, doctor.Advice("`APP_DEBUG` is on, so an error shows its details to whoever meets it: set it to `false`."))
+	}
+	if cfg.Cache.Store == "discard" {
+		findings = append(findings, doctor.Advice("The default cache store `discard` keeps nothing, so no login is throttled, and a queued action says that it didn't run: set `CACHE_STORE` to a store that the servers share, such as `database`."))
+	}
+	if (len(p.discussions.mailed) > 0 || p.passwordReset || p.account.emailVerification) && cfg.Mail.Mailer == "log" {
+		findings = append(findings, doctor.Advice("The default mailer `log` sends nothing, so nobody gets the panel's emails: set `MAIL_MAILER` to one that delivers."))
+	}
+	if (p.ai.mcp != nil || p.ai.oauth != nil) && !strings.HasPrefix(cfg.App.URL, "https://") {
+		findings = append(findings, doctor.Advice(fmt.Sprintf("`APP_URL` is `%s`, and apps connect to the panel's servers at that address alone: set it to the public one, with `https`.", cfg.App.URL)))
+	}
+
+	return findings
 }
 
 // Whether the panel has an assistant or an MCP server that opens no action, and resources that all stay closed to it.
@@ -245,6 +232,22 @@ func builtModules() []*debug.Module {
 	}
 
 	return append([]*debug.Module{&info.Main}, info.Deps...)
+}
+
+// The version of the module at path that the binary holds, or nothing for a directory's or one that the build didn't record.
+func builtVersion(path string) string {
+	for _, module := range builtModules() {
+		if module.Path != path {
+			continue
+		}
+		if module.Replace != nil {
+			return module.Replace.Version
+		}
+
+		return module.Version
+	}
+
+	return ""
 }
 
 // The longest prefix of the type's package wins, since a module may hold another.

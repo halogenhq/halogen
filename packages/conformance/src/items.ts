@@ -246,6 +246,8 @@ export function runItems({ mount }: ItemsOptions): void {
                 await push('Open actions for Ada');
                 expect((await get('menuitem', 'Move down')).getAttribute('aria-disabled')).toBe('true');
                 await click(await get('menuitem', 'Move up'));
+                const menu = await get('button', 'Open actions for Ada');
+                await waitFor(() => expect(document.activeElement).toBe(menu));
                 expect(await form.written()).toEqual([ada, { ...grace, name: 'Grace Hopper' }]);
             });
 

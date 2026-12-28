@@ -907,6 +907,8 @@ export function runTable({ mount }: TableOptions): void {
                 await click(await start());
                 await choose('Rust in production', 'Move down');
                 await warned('Dropped Rust in production at position 2 of 3');
+                const menu = await get('button', 'Open actions for Rust in production');
+                await waitFor(() => expect(document.activeElement).toBe(menu));
                 await waitFor(() => expect(visits).toHaveLength(1));
                 expect([visits[0].method, visits[0].path]).toEqual(['post', '/admin/posts/reorderings']);
                 expect(visits[0].data).toMatchObject({ keys: ['2', '1', '3'], key: '1' });

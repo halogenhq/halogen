@@ -449,19 +449,25 @@ npm install --save-dev lit vite
 Then name the file that registers your elements, and leave out the two packages that the panel shares:
 
 ```ts {title="ui/vite.config.ts"}
-import { defineConfig } from 'vite';
+import { defineConfig, esmExternalRequirePlugin } from 'vite';
 
 export default defineConfig({
+    plugins: [esmExternalRequirePlugin({ external: ['@halogenhq/core', '@halogenhq/core/registry'] })],
+    define: { 'process.env.NODE_ENV': '"production"' },
     build: {
         manifest: 'manifest.json',
         license: { fileName: 'licenses.md' },
-        lib: { entry: 'src/stock-alerts.js', formats: ['es'], fileName: () => 'stock-alerts.js' },
-        rolldownOptions: {
-            external: ['@halogenhq/core', '@halogenhq/core/registry'],
+        lib: {
+            entry: 'src/stock-alerts.js',
+            formats: ['es'],
+            fileName: () => 'stock-alerts.js',
+            cssFileName: 'style',
         },
     },
 });
 ```
+
+`define` is for libraries that read `process.env.NODE_ENV`, which a browser doesn't have. If you import CSS, it goes to `style.css`, which you [load with the JavaScript](#styling-the-plugin). The build needs Vite 8 or later.
 
 `npx vite build` writes the module to `dist`, with a file of its own for each element that you import when a page needs it. Ship the whole directory. `licenses.md` holds the licenses of the packages in it, which most of them ask you to include. The [element contract](../shared/element-contract.md#building-with-vite) explains the other settings.
 
@@ -752,7 +758,7 @@ These help you write one:
 | Lists | `resources_with` | `ResourcesFunc` | `resourcesUsing` | Add columns, filters and actions to other resources. |
 | Configured resource | `configured_resource`, `with_configuration` | `Placement` | The plugin in its constructor | Add a resource with a setting. |
 | Panel | `AnyPanel` | `Info` | `PanelInfo`, in `onBoot` | Read what the panel has. |
-| Records | `AnyPanel::records` | `Records` | `Resource::scopedQuery` | Read records as the user. |
+| Records | `AnyPanel::records` | `Records` | `Resource::scopedQuery` | :rust[Read records as the user, with the resource's policy.]:go[Read records as the user, with the resource's policy.]:php[Query the records of a resource in the open tenant. It doesn't ask the policy.] |
 | Current plugin | `halogen::plugin`, `halogen::plugin_now` | `halogen.PluginOf` | A parameter of its class | Read the settings of the open panel. |
 | Current panel | `halogen::panel` | `CurrentPanel` | `CurrentPanel::id`, `CurrentPanel::is` | Know which panel is open. |
 | Files | `AssetModule::embedded` | `NewEmbeddedAssetModule` | `AssetModule::embedded` | Load JavaScript from the plugin. |

@@ -41,13 +41,13 @@ The props of your own components have types too:
 | `CustomPageProps<P>` | A page. |
 | `RenderHookProps<P>` | A render hook. |
 
-You may [generate `P` and `V`](../customization/custom-components.md#draw) from the JSON Schema beside the component. Install `json-schema-to-typescript`, and run its command:
+You may [generate `P` and `V`](../customization/custom-components.md#draw) from the JSON Schema beside the component, using the script that `make:halogen-component` writes:
 
 ```sh
-npx json2ts -i 'resources/js/halogen/*.schema.json' -o resources/js/halogen --unreachableDefinitions
+npm run types:halogen
 ```
 
-Without `--unreachableDefinitions`, the type of the value is missing. The value may always be `null`, so check for it. For a custom element, use the matching type, such as `HalogenFieldElement`.
+The script runs `json2ts`, from the package `json-schema-to-typescript`. Without `--unreachableDefinitions`, the type of the value is missing. The value may always be `null`, so check for it. For a custom element, use the matching type, such as `HalogenFieldElement`.
 
 ### Typing Inertia's props [#inertias-page-types]
 

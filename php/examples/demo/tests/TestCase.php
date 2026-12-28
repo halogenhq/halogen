@@ -7,6 +7,7 @@ namespace Tests;
 use Halogen\Files\Uploads;
 use Halogen\Testing\InteractsWithPanels;
 use Illuminate\Contracts\Auth\Authenticatable;
+use Illuminate\Contracts\Config\Repository;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Foundation\Testing\RefreshDatabaseState;
@@ -36,7 +37,11 @@ abstract class TestCase extends BaseTestCase
             $_SERVER[$name] = $value;
         }
 
-        return parent::createApplication();
+        $app = parent::createApplication();
+        // The readiness route keeps its result in files, which outlive a test.
+        $app->make(Repository::class)->set('cache.stores.file.driver', 'array');
+
+        return $app;
     }
 
     /** An admin and an editor have a second factor, which a test of another page takes as passed. */

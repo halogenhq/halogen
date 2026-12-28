@@ -86,23 +86,22 @@ Halogen's stylesheet only contains the Tailwind classes that Halogen's component
 :::rust
 ```shell
 laravel make:halogen-theme
-npm install --save-dev tailwindcss @tailwindcss/cli @halogenhq/{renderer}
 ```
 :::
 
 :::go
 ```shell
 laravel make:halogen-theme
-npm install --save-dev tailwindcss @tailwindcss/cli @halogenhq/{renderer}
 ```
 :::
 
 :::php
 ```shell
 php artisan make:halogen-theme
-npm install --save-dev tailwindcss @tailwindcss/cli @halogenhq/{renderer}
 ```
 :::
+
+It also adds two scripts to your `package.json`, and prints an `npm install` line with the packages that you still need.
 
 The file imports Halogen's stylesheet. Its `@source` lines tell Tailwind where your components are:
 
@@ -115,14 +114,7 @@ The file imports Halogen's stylesheet. Its `@source` lines tell Tailwind where y
 
 Keep the import first, and write your own CSS at the end of the file.
 
-To compile it, add these two lines to the `scripts` of your `package.json`:
-
-```json {title="package.json"}
-"build:halogen-theme": "tailwindcss -i resources/css/halogen/theme.css -o public/build/halogen/theme.css --minify",
-"watch:halogen-theme": "tailwindcss -i resources/css/halogen/theme.css -o public/build/halogen/theme.css --watch"
-```
-
-Then run the first one:
+Compile it using the first script:
 
 ```shell
 npm run build:halogen-theme
@@ -138,7 +130,7 @@ The :rust[`theme`]:go[`Theme`]:php[`theme`] method loads the compiled file in pl
 
 ::include[../../php/examples/shop/docs/app/Themes/Compiled/AdminPanelProvider.php#extending/themes/4]{meta='title="app/Providers/AdminPanelProvider.php"'}
 
-Compile the file again after you update Halogen, or when a component uses a class for the first time. Laravel's own `npm run build` empties `public/build`, so compile the file after it, as shown in [Deployment](../production/deployment.md#building-the-application). :rust[If the compiled file is missing, the application doesn't start.]:go[If the compiled file is missing, the application doesn't start.]:php[If the compiled file is missing, the panel shows an error while `APP_DEBUG` is on.]
+Compile the file again after you update Halogen, or when a component uses a class for the first time. Laravel's own `npm run build` compiles it too, as shown in [Deployment](../production/deployment.md#building-the-application). :rust[If the compiled file is missing, the application doesn't start.]:go[If the compiled file is missing, the application doesn't start.]:php[If the compiled file is missing, the panel shows an error while `APP_DEBUG` is on.]
 
 You may still add shared themes on top of this stylesheet with :rust[`theme_preset`]:go[`ThemePreset`]:php[`themePreset`]. If a theme also has an npm package, you may import its CSS after Halogen's instead. Then don't add it to the panel too.
 
