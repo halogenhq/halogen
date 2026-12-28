@@ -5,7 +5,8 @@
 // name filled in (P72, audit 11), and saving it keeps the post's title, chooses the tag and gives the focus back to
 // the field, as cancelling does; a meetup card's block applies into the editor without leaving the page. No page with
 // such a dialog open holds a form inside another. A comment's post is chosen from the posts' own table too, which
-// searches in its dialog without a visit.
+// searches in its dialog without a visit. The modal of an action and that of a relation manager stay open under the
+// option form of their selects, and choose what it saves.
 import type { Page } from '@playwright/test';
 import { expect, records, SELECT_RECORD, staff, test, toast } from './support';
 
@@ -111,4 +112,55 @@ test("a comment's post chosen from the posts' table fills the field", async ({ p
     await expect(page.getByRole('combobox', { name: 'Post', exact: true })).toHaveValue('React 19 in practice');
     await expect(page, 'the search stays out of the URL').toHaveURL('/admin/forge/comments/create');
     await expect(page.getByLabel('Author name', { exact: true }), 'the form keeps its values').toHaveValue('Ada');
+});
+
+test("a staff member invited from an action's modal is the author it chooses", async ({ page, run }) => {
+    const name = `Successor ${run}`;
+    await page.goto('/admin/forge/posts?search=React+19');
+    const menu = records(page.getByRole('table', { name: 'Posts', exact: true }))
+        .first()
+        .getByRole('button', { name: 'Open actions' });
+    await menu.click();
+    await page.getByRole('menuitem', { name: 'Change author' }).click();
+    const modal = page.getByRole('dialog', { name: 'Change author' });
+    const author = modal.getByRole('combobox', { name: 'New author' });
+    await author.fill(name);
+    await expect(page.getByRole('option', { name: `Create “${name}”` })).toBeVisible();
+    await author.press('Enter');
+    const invite = page.getByRole('dialog', { name: 'Create staff member' });
+    await expect(invite.getByLabel('Name', { exact: true }), 'the option form takes the name typed').toHaveValue(name);
+    expect(await nestedForms(page), "the option form sits outside the modal's").toBe(0);
+
+    await invite.getByRole('button', { name: 'Create', exact: true }).click();
+    await expect(invite.getByText(/field is required/).first(), 'the errors show in the option form').toBeVisible();
+    await invite.getByLabel('Email', { exact: true }).fill(`successor-${run}@example.com`);
+    await invite.getByRole('button', { name: 'Create', exact: true }).click();
+
+    await expect(invite, 'the save closes the option form').toHaveCount(0);
+    await expect(modal, "and the action's modal stays open").toBeVisible();
+    await expect(author, 'with the new author chosen').toHaveValue(name);
+});
+
+test("a tag created from a relation manager's form is one that the post takes", async ({ page, run }) => {
+    const tag = `Pitched${run}`;
+    await page.goto('/admin/forge/staff?search=author%40example.com');
+    await records(page.getByRole('table', { name: 'Staff', exact: true }))
+        .first()
+        .getByRole('link')
+        .first()
+        .click();
+    await page.waitForURL(/\/admin\/forge\/staff\/\d+\/edit/);
+    const managers = page.getByRole('region', { name: 'Related records' });
+    await managers.scrollIntoViewIfNeeded();
+    await managers.getByRole('tabpanel').getByRole('button', { name: 'New' }).click();
+    const pitch = page.getByRole('dialog').filter({ has: page.getByLabel('Title', { exact: true }) });
+    await pitch.getByLabel('Title', { exact: true }).fill(`Pitched ${run}`);
+
+    const dialog = await createFromTags(page, tag);
+    await dialog.getByRole('button', { name: 'Create', exact: true }).click();
+    await expect(dialog, 'the save closes the option form').toHaveCount(0);
+    await expect(pitch.getByLabel('Title', { exact: true }), 'the post keeps its title').toHaveValue(`Pitched ${run}`);
+    await expect(pitch.getByRole('button', { name: `Remove ${tag}` }), 'the new tag is chosen').toHaveCount(1);
+    await pitch.getByRole('button', { name: 'Create', exact: true }).click();
+    await toast(page, 'Created').first().waitFor();
 });
