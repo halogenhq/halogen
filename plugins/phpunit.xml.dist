@@ -3,6 +3,7 @@
     <testsuites>
         <testsuite name="plugins">
             <directory>*/php/tests</directory>
+            <file>WordsTest.php</file>
         </testsuite>
     </testsuites>
     <source>

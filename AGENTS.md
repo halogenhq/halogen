@@ -136,7 +136,7 @@ Backup, Feature flags, Health, Maps, Media library, Operations, Permissions, Set
 | `<name>/php`, `<name>/composer.json` | The package `halogen/<name>` |
 | `<name>/ui` | The elements of a plugin that has some, an npm workspace. CI copies its build into each language |
 | `<name>/.github` | What the [plugin directory](https://github.com/halogenhq/plugins) reads: each package's plugin, for its check |
-| `composer.json`, `phpunit.xml.dist`, `phpstan.neon.dist` | The project that tests the PHP packages, over path repositories |
+| `composer.json`, `phpunit.xml.dist`, `phpstan.neon.dist`, `WordsTest.php` | The project that tests the PHP packages, over path repositories, and its test of their translations |
 
 - **They have Halogen's version** and its changelog. Each crate takes `version.workspace`, and a release writes the version into each `go.mod`.
 - **`halogenhq/halogen-<name>` is a read-only copy,** from which Go's proxy and Packagist serve the plugin. A release pushes one commit and its tags there. Never push to it, and never change its address, a crate's name or a module's path.

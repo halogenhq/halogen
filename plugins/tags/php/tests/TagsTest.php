@@ -250,18 +250,6 @@ final class TagsTest extends TestCase
         $this->assertNotSame($tags->version(['Go']), $tags->version(['Rust']));
     }
 
-    public function test_every_text_has_its_vietnamese(): void
-    {
-        $catalog = json_decode((string) file_get_contents(__DIR__.'/../lang/vi.json'), true);
-        $this->assertIsArray($catalog);
-        foreach (glob(__DIR__.'/../src/*.php') ?: [] as $file) {
-            preg_match_all("/__\\('((?:[^'\\\\]|\\\\.)*)'/", (string) file_get_contents($file), $found);
-            foreach ($found[1] as $text) {
-                $this->assertArrayHasKey(stripslashes($text), $catalog);
-            }
-        }
-    }
-
     /** What the list's columns load after the page. */
     /** @param class-string<TopicResource|MeetupResource> $resource */
     private function of(Publication $publication, string $resource): ResourceTester

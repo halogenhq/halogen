@@ -330,19 +330,6 @@ final class FeatureFlagsTest extends TestCase
         $this->assertSame(['On'], $this->statesOf('beta'));
     }
 
-    public function test_the_plugin_speaks_vietnamese(): void
-    {
-        $words = json_decode((string) file_get_contents(__DIR__.'/../lang/vi.json'), true);
-        $this->assertIsArray($words);
-        $said = [];
-        foreach (glob(__DIR__.'/../src/*.php') ?: [] as $file) {
-            preg_match_all('/(?:__|trans\(\)->string)\(\'((?:[^\'\\\\]|\\\\.)*)\'/', (string) file_get_contents($file), $found);
-            $said = [...$said, ...array_map(stripslashes(...), $found[1])];
-        }
-
-        $this->assertEqualsCanonicalizing(array_values(array_unique($said)), array_keys($words));
-    }
-
     protected function keepsValuesElsewhere(Application $app): void
     {
         $app->make('config')->set(['pennant.stores.remote' => ['driver' => 'remote'], 'pennant.default' => 'remote']);
