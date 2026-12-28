@@ -56,7 +56,7 @@ Your form and table methods receive the columns of the model. Take each one as a
 Halogen may call these methods once or many times in a request. Only describe the form or table in them, and don't write a record or send an email there.
 :::
 
-If your records aren't in your database, you may use a [record store](custom-data-sources.md) instead of a model.
+The key of a model may be a number, a UUID, a ULID or text. [Model Keys and Connections](models.md) has the details, and covers database views too. If your records aren't in your database, you may use a [record store](custom-data-sources.md) instead of a model.
 
 ## Generating a resource
 

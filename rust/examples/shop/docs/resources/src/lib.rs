@@ -16,4 +16,5 @@ mod admin {
 
 pub mod definition;
 pub mod index;
+pub mod model_keys;
 pub mod pages;
