@@ -12,6 +12,8 @@ import { HttpResponseError, router } from '@inertiajs/core';
 import { fireEvent, screen, waitFor, within } from '@testing-library/dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
+    choose,
+    chooseFiles,
     click,
     described,
     find,
@@ -700,6 +702,67 @@ export function runActions({ mount }: ActionsOptions): void {
                 expect(runs()[0].data).toMatchObject({ options: { campaign: 'spring' } });
                 await runs()[0].options.onError!({ 'options.campaign': 'The campaign is over.' }, {} as never);
                 await dialog.findByText('The campaign is over.');
+            });
+
+            describe('imports a file, and', () => {
+                const importing = simple('import', 'Import', { resourceAction: true });
+                const importer = {
+                    maxRows: 10_000,
+                    columns: [
+                        { name: 'title', label: 'Title', requiredMapping: true, example: 'Rust in production' },
+                        { name: 'published_at', label: 'First published' },
+                    ],
+                };
+                const csv = (text: string) => new File([text], 'posts.csv', { type: 'text/csv' });
+                const open = async (more: object = {}) => {
+                    const table = { importer: { ...importer, ...more } } as unknown as Partial<Resource['table']>;
+                    await index(table, { actionStates: { import: {} } }, [importing]);
+                    await push('Import');
+                    return within(await get('dialog', 'Import posts'));
+                };
+
+                it('lists the columns that it may hold until the user chooses it', async () => {
+                    const dialog = await open();
+                    const browse = dialog.getByRole('button', { name: 'File: browse' });
+                    expect(described(browse)).toBe('CSV or Excel (.xlsx), up to 10,000 rows');
+                    const columns = within(dialog.getByRole('group', { name: 'Columns that the file holds' }));
+                    expect(columns.getAllByRole('term').map(said)).toEqual(['Title', 'First published']);
+                    expect(columns.getAllByRole('definition').map(said)).toEqual([
+                        'Required · for example Rust in production',
+                        'Optional',
+                    ]);
+                    await scene.audit();
+                    await chooseFiles(csv('title\nHello\n'));
+                    await dialog.findByText('posts.csv');
+                    expect(dialog.queryByRole('group', { name: 'Columns that the file holds' })).toBeNull();
+                });
+
+                it('fills each column from the header that names it, or from the one that the user picks', async () => {
+                    const dialog = await open();
+                    const file = csv('title,Went live\nHello,2026-12-01\n');
+                    await chooseFiles(file);
+                    expect(said(await dialog.findByRole('combobox', { name: /^Title/ }))).toBe('title');
+                    await scene.audit();
+                    await choose('First published', 'Went live');
+                    await click(dialog.getByRole('button', { name: 'Import' }));
+                    const [run] = runs();
+                    expect(run.path).toBe('/admin/posts/imports');
+                    expect(run.data).toEqual({ file, mapping: { title: 'title', published_at: 'Went live' } });
+                    await run.options.onError!({ 'mapping.title': 'The title is too long.' }, {} as never);
+                    await dialog.findByText('The title is too long.');
+                });
+
+                it('sends its options as JSON beside it', async () => {
+                    const options = [
+                        { component: 'Toggle', name: 'send_confirmation', label: 'Send the email', required: false },
+                    ];
+                    const dialog = await open({ options });
+                    await click(await dialog.findByRole('switch', { name: 'Send the email' }));
+                    await chooseFiles(csv('title\nHello\n'));
+                    await dialog.findByText('posts.csv');
+                    await click(dialog.getByRole('button', { name: 'Import' }));
+                    expect(runs()[0].data).toMatchObject({ options: '{"send_confirmation":true}' });
+                });
             });
 
             it('folds the default group into one More menu before the destructive ones, and keeps a labelled one', async () => {

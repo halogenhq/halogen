@@ -57,21 +57,6 @@ registerHalogenComponent('RenderHookNotice', () =>
 afterEach(cleanup);
 
 describe('RenderHook', () => {
-    it("renders the hook's components in order with their props, and tells an unregistered one", async () => {
-        vi.spyOn(window, 'reportError').mockImplementation(() => {});
-        await render(() => h(RenderHook, { hook: 'sidebarNavEnd' }));
-        expect(await screen.findByText('Old URLs redirect')).toBeTruthy();
-        expect(screen.queryByText('Elsewhere')).toBeNull();
-        expect(screen.getByRole('alert').textContent).toContain('RenderHookMissing');
-    });
-
-    it('renders a scoped component on the pages of its resources and of its page types alone', async () => {
-        await render(() => h(RenderHook, { hook: 'pageHeaderHeadingAfter' }));
-        expect(await screen.findByText('On the edit page of posts')).toBeTruthy();
-        expect(screen.queryByText('On tags')).toBeNull();
-        expect(screen.queryByText('On lists')).toBeNull();
-    });
-
     it("waits for the module of a component that the page's modules didn't load, then draws it", async () => {
         let arrive = () => {};
         const loading = new Promise<void>((done) => (arrive = done));
@@ -90,11 +75,6 @@ describe('RenderHook', () => {
         });
         expect(await screen.findByText('Arrived with its module')).toBeTruthy();
         expect(screen.queryByRole('alert')).toBeNull();
-    });
-
-    it('renders nothing for a hook without components', async () => {
-        const { container } = await render(() => h(RenderHook, { hook: 'loginFormAfter' }));
-        expect(container.innerHTML).toBe('');
     });
 
     it('spaces what a place holds, except outside the layout', async () => {

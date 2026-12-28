@@ -2,7 +2,7 @@ import type { HttpRequestConfig } from '@inertiajs/core';
 import { fireEvent, screen, waitFor, within } from '@testing-library/dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { formPage } from './form-page';
-import { click, find, get, press, said, settle } from './harness';
+import { chooseFiles, chooser, click, find, get, press, said, settle } from './harness';
 import type { Mount } from './scene';
 
 const upload = { component: 'FileUpload' };
@@ -11,18 +11,6 @@ const files = { ...upload, multiple: true };
 
 const image = (name: string, size = 1) => new File(['x'.repeat(size)], name, { type: 'image/png' });
 const pdf = (name: string) => new File(['pdf'], name, { type: 'application/pdf' });
-
-// The browser's file dialog, which has no role, gives the input its files.
-const chooser = () =>
-    waitFor(() => {
-        const input = document.querySelector<HTMLInputElement>('input[type=file]');
-        if (!input) throw new Error('The page takes no file');
-        return input;
-    });
-async function choose(...chosen: File[]) {
-    fireEvent.change(await chooser(), { target: { files: chosen } });
-    await settle();
-}
 
 export type UploadsOptions = {
     // Renders each case's scene.
@@ -71,7 +59,7 @@ export function runUploads({ mount }: UploadsOptions): void {
             const release = hold();
             await form.field(cover);
             expect((await chooser()).accept).toBe('image/*');
-            await choose(image('cover.png'));
+            await chooseFiles(image('cover.png'));
             await get('progressbar', 'Uploading cover.png');
             expect(sent().map(query)).toEqual([{ resource: 'posts', record: '1', field: 'title' }]);
             expect(fileOf(sent()[0]).name).toBe('cover.png');
@@ -92,7 +80,7 @@ export function runUploads({ mount }: UploadsOptions): void {
             const slides = { ...files, name: 'slides', label: 'Slides', required: false };
             const sessions = { component: 'Repeater', default: [], columns: {}, children: [slides] };
             await form.field(sessions, [{ slides: [] }]);
-            await choose(pdf('deck.pdf'));
+            await chooseFiles(pdf('deck.pdf'));
             await find({ text: 'deck.pdf' });
             expect(sent().map((request) => query(request).field)).toEqual(['title.slides']);
             expect(await form.written()).toEqual([{ slides: ['t-deck.pdf'] }]);
@@ -107,17 +95,17 @@ export function runUploads({ mount }: UploadsOptions): void {
 
         it('keeps a file outside its sizes, or of another type, from uploading, and says why', async () => {
             await form.field({ ...cover, minSize: 1, maxSize: 2 });
-            await choose(image('large.png', 4096));
+            await chooseFiles(image('large.png', 4096));
             await find({ text: 'The file is over 2 kB. Choose a smaller one.' });
             await click(await get('button', 'Remove large.png'));
-            await choose(image('small.png'));
+            await chooseFiles(image('small.png'));
             await find({ text: 'The file is smaller than 1 kB' });
             expect(sent()).toEqual([]);
             await form.clear();
 
             serve();
             await form.field({ ...files, acceptedFileTypes: ['application/pdf'] }, []);
-            await choose(new File(['txt'], 'notes.txt', { type: 'text/plain' }), pdf('deck.pdf'));
+            await chooseFiles(new File(['txt'], 'notes.txt', { type: 'text/plain' }), pdf('deck.pdf'));
             await find({ text: "Can't use notes.txt. Choose another type of file." });
             await waitFor(() => expect(sent().map((request) => fileOf(request).name)).toEqual(['deck.pdf']));
         });
@@ -125,10 +113,10 @@ export function runUploads({ mount }: UploadsOptions): void {
         it('drops the file that a single file field refused once another takes its place', async () => {
             serve();
             await form.field(cover);
-            await choose(image('large.png', 4096));
+            await chooseFiles(image('large.png', 4096));
             const refused = 'The file is over 1 kB. Choose a smaller one.';
             await find({ text: refused });
-            await choose(image('new.png'));
+            await chooseFiles(image('new.png'));
             await find({ text: 'new.png' });
             expect(screen.queryByText('large.png')).toBeNull();
             expect(screen.queryByText(refused)).toBeNull();
@@ -169,7 +157,7 @@ export function runUploads({ mount }: UploadsOptions): void {
                 [{ ...files, appendFiles: true }, ['a.pdf', 't-b.pdf']],
             ] as const) {
                 await form.field(field, ['a.pdf']);
-                await choose(pdf('b.pdf'));
+                await chooseFiles(pdf('b.pdf'));
                 await find({ text: 'b.pdf' });
                 expect(await form.written()).toEqual(order);
                 await form.clear();
@@ -181,7 +169,7 @@ export function runUploads({ mount }: UploadsOptions): void {
             await form.field({ ...files, minFiles: 2, maxFiles: 3, maxParallelUploads: 1 }, ['a.pdf']);
             const [least] = await find({ text: 'At least 2 files' });
             expect(said(least.parentElement)).toContain('up to 3 files');
-            await choose(pdf('b.pdf'), pdf('c.pdf'), pdf('d.pdf'));
+            await chooseFiles(pdf('b.pdf'), pdf('c.pdf'), pdf('d.pdf'));
             expect(screen.queryByText('d.pdf')).toBeNull();
             expect(sent()).toHaveLength(1);
             // The list is full, so the drop zone is gone while the two upload.
@@ -220,7 +208,7 @@ export function runUploads({ mount }: UploadsOptions): void {
             const release = hold();
             await form.field(cover, 'covers/old.png');
             expect(said(await get('button', 'Title: Replace'))).toBe('Replace');
-            await choose(image('new.png'));
+            await chooseFiles(image('new.png'));
             await waitFor(() => expect(sent()).toHaveLength(1));
             // While the new file uploads, the zone takes no other.
             expect(screen.queryByText('Replace')).toBeNull();
@@ -278,7 +266,7 @@ export function runUploads({ mount }: UploadsOptions): void {
 
         it('opens the image editor for an image, and skipping it uploads nothing', async () => {
             await form.field({ ...upload, image: true, imageEditor: true, avatar: true });
-            await choose(image('me.png'));
+            await chooseFiles(image('me.png'));
             const dialog = await get('dialog', 'Crop me.png');
             expect(dialog.querySelector('img')?.getAttribute('src')).toBe('blob:photo');
             expect(screen.getByText('Cropping me.png').getAttribute('role')).toBe('status');

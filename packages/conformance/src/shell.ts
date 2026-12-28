@@ -1,26 +1,25 @@
-import type { NavigationGroup, Notification, PanelTenant, Resource, TenantItem } from '@halogenhq/core';
+import type { Notification, PanelTenant, TenantItem } from '@halogenhq/core';
+import { HttpNetworkError } from '@inertiajs/core';
 import { screen, waitFor, within } from '@testing-library/dom';
-import { afterEach, describe, expect, it, vi } from 'vitest';
-import { click, described, find, get, press, recordVisits, said, server, settle, stage, type } from './harness';
-import { posts, records } from './posts';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import {
+    announced,
+    click,
+    described,
+    find,
+    get,
+    press,
+    recordVisits,
+    said,
+    server,
+    settle,
+    stage,
+    type,
+} from './harness';
+import { member, newsroom, panelPage } from './panel-page';
 import type { Mount } from './scene';
 import { scenePage } from './scene-page';
 
-// The newsroom's desk, with Categories under Posts.
-const newsroom: NavigationGroup = {
-    label: 'Newsroom',
-    items: [
-        {
-            label: 'Articles',
-            url: '/admin/posts',
-            icon: 'newspaper',
-            activePattern: '/admin/posts*',
-            children: [{ label: 'Categories', url: '/admin/categories', activePattern: '/admin/categories*' }],
-        },
-        { label: 'Comments', url: '/admin/comments', icon: 'message-square', activePattern: '/admin/comments*' },
-    ],
-};
-const member = { id: 1, name: 'Linh Tran', email: 'linh@example.com' };
 const anvil: TenantItem = { name: 'The Anvil', url: 'https://example.com/admin/anvil/posts' };
 const forge: PanelTenant = {
     name: 'The Forge',
@@ -47,32 +46,8 @@ export type ShellOptions = {
 // for, and fails as `runCorpus` does, on a console error or an axe violation.
 export function runShell({ mount }: ShellOptions): void {
     describe('the panel', { timeout: 20_000 }, () => {
-        const scene = stage(mount);
-        const visits = recordVisits();
-        server();
-
-        afterEach(() => {
-            localStorage.clear();
-            document.cookie = 'sidebar_state=; max-age=0; path=/';
-        });
-
-        type Shown = { page?: 'index' | 'view'; url?: string; user?: typeof member | null; props?: object };
-
-        // A list, or a record's page, in the panel that `panel` adds to, in place of the page before it.
-        const show = async (panel: object = {}, { page = 'index', url, user = null, props }: Shown = {}) => {
-            await scene.clear();
-            const shell = { withoutNavigation: false, withoutTopbar: false, navigation: [newsroom], sidebar: {} };
-            const shown = {
-                resource: { ...posts, infolist: { columns: {}, components: [] } } as unknown as Resource,
-                headerActions: [],
-                props: { page: { panel: { ...shell, ...panel }, auth: { user }, ...(url && { url }), ...props } },
-            };
-            await scene.show(
-                page === 'index'
-                    ? { ...shown, resourcePage: 'index', records }
-                    : { ...shown, resourcePage: 'view', record: records[0] },
-            );
-        };
+        const scene = panelPage(mount);
+        const { show, visits } = scene;
         const onPhone = () => vi.spyOn(window, 'innerWidth', 'get').mockReturnValue(390);
         const navigation = async () => within(await get('navigation', 'Navigation'));
         const banner = async () => within(await get('banner'));
@@ -405,6 +380,82 @@ export function runShell({ mount }: ShellOptions): void {
                 expect(within(menu.getByRole('list', { name: 'Switch to' })).getAllByRole('link')).toHaveLength(1);
                 await type(menu.getByRole('searchbox'), 'nothing');
                 expect(said(menu.getByRole('status'))).toBe('No tenant matches');
+            });
+        });
+
+        describe('follows the network, and', () => {
+            // The notifications speak the language of the visit that showed the page.
+            beforeEach(() => {
+                const page = scenePage({ toasts: [] });
+                document.dispatchEvent(new CustomEvent('inertia:navigate', { detail: { page } }));
+            });
+            const listUrl = new URL('/admin/posts?page=2', location.href);
+            // Whether the panel said what became of a visit that the network failed, in place of Inertia's own dialog.
+            const fail = async (visit: object, meanwhile = () => {}) => {
+                const detail = {
+                    visit: { url: listUrl, only: [], except: [], prefetch: false, async: false, ...visit },
+                };
+                document.dispatchEvent(new CustomEvent('inertia:start', { detail }));
+                meanwhile();
+                const error = new CustomEvent('inertia:networkError', {
+                    cancelable: true,
+                    detail: { error: new HttpNetworkError('Network error', listUrl.href) },
+                });
+                document.dispatchEvent(error);
+                document.dispatchEvent(new CustomEvent('inertia:finish', { detail }));
+                await settle();
+                return error.defaultPrevented;
+            };
+            const UNSAVED = "The server couldn't be reached, so nothing was saved";
+            const UNLOADED = "The page couldn't load. Check your connection and try again.";
+
+            it('says that the browser is offline for as long as it is', async () => {
+                const goes = async (event: 'online' | 'offline') => {
+                    vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(event === 'online');
+                    window.dispatchEvent(new Event(event));
+                    await settle();
+                };
+                const offline = "You're offline. Nothing can be saved until the connection is back.";
+                await show();
+                expect(announced()).not.toContain(offline);
+                await goes('offline');
+                await waitFor(() => expect(announced()).toContain(offline));
+                await scene.audit();
+                await goes('online');
+                await waitFor(() => expect(announced()).not.toContain(offline));
+            });
+
+            it('offers to load a page again that it failed', async () => {
+                await show();
+                expect(await fail({ method: 'get' })).toBe(true);
+                await find({ text: UNLOADED });
+                await click(await get('button', 'Try again'));
+                await waitFor(() =>
+                    expect(visits.map(({ path, query }) => `${path}?${query}`)).toEqual(['/admin/posts?page=2']),
+                );
+            });
+
+            it('says that a write was not saved, an optimistic one and one beside a reload too', async () => {
+                const reload = { url: listUrl, method: 'get', async: true, prefetch: false };
+                const beside = () =>
+                    void document.dispatchEvent(new CustomEvent('inertia:start', { detail: { visit: reload } }));
+                for (const [visit, meanwhile] of [
+                    [{ method: 'post' }],
+                    [{ method: 'patch', async: true }],
+                    [{ method: 'patch' }, beside],
+                ] as const) {
+                    await show();
+                    expect(await fail(visit, meanwhile)).toBe(true);
+                    await find({ text: UNSAVED });
+                    expect(screen.queryByRole('button', { name: 'Try again' }), 'it may not be safe twice').toBeNull();
+                }
+            });
+
+            it('says nothing of a reload in the background, and leaves a prefetch alone', async () => {
+                await show();
+                expect(await fail({ method: 'get', async: true })).toBe(true);
+                expect(await fail({ method: 'get', prefetch: true })).toBe(false);
+                expect(screen.queryByText(UNLOADED)).toBeNull();
             });
         });
 

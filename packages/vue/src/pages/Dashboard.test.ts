@@ -1,9 +1,8 @@
 // @vitest-environment jsdom
 import type { DashboardProps, SharedProps } from '@halogenhq/core';
 import { customizeDashboard } from '@halogenhq/core/dashboard-layout';
-import { router } from '@inertiajs/vue3';
 import { fireEvent, screen, within } from '@testing-library/vue';
-import { afterEach, beforeEach, describe, expect, it, vi, type MockInstance } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { h, nextTick, type VNodeChild } from 'vue';
 import { cleanup, render, showPage } from '@/test/draw';
 import { after } from '@/test/after';
@@ -14,84 +13,7 @@ import { english } from '@/test/catalog';
 
 afterEach(cleanup);
 
-const props: DashboardProps = {
-    dashboard: { title: 'Metrics', url: '/admin/insights/metrics', widgets: [] },
-    breadcrumbs: [{ title: 'Insights', url: 'http://localhost/admin/insights' }, { title: 'Metrics' }],
-    subNavigation: [
-        { label: 'Metrics', url: 'http://localhost/admin/insights/metrics', isActive: true },
-        { label: 'Reports', url: 'http://localhost/admin/insights/reports' },
-    ],
-} as unknown as DashboardProps;
-
 const layoutOf = (props: DashboardProps & SharedProps) => pageLayoutOf(Dashboard, props);
-
-describe('a dashboard in a cluster', () => {
-    it("draws the cluster's sub-navigation beside its widgets and its breadcrumbs in the header", async () => {
-        showPage('/admin/insights/metrics', {
-            panel: { path: '/admin', locale: 'en', catalogUrl: english },
-            subNavigationBadges: { 'http://localhost/admin/insights/reports': { label: '3' } },
-        });
-        await render(() => h(Dashboard, props));
-        const nav = screen.getByRole('navigation', { name: 'Pages' });
-        expect(
-            within(nav)
-                .getAllByRole('tab')
-                .map((tab) => tab.textContent?.trim()),
-        ).toEqual(['Metrics', 'Reports 3']);
-        expect(within(nav).getByRole('tab', { current: 'page' }).textContent?.trim()).toBe('Metrics');
-
-        const layout = layoutOf({ ...props, panel: { catalogUrl: english } } as unknown as DashboardProps &
-            SharedProps);
-        expect(layout.title).toBe('Metrics');
-        expect(layout.breadcrumbs).toEqual([
-            { title: 'Insights', href: 'http://localhost/admin/insights' },
-            { title: 'Metrics', href: undefined },
-        ]);
-    });
-});
-
-describe("a dashboard's remembered filters", () => {
-    const KEY = 'halogen:dashboard:7:/admin';
-    const RANGE = 'filters%5Brange%5D=30';
-    let visit: MockInstance<typeof router.visit>;
-    beforeEach(() => {
-        visit = vi.spyOn(router, 'visit').mockImplementation(() => {});
-    });
-    afterEach(() => {
-        visit.mockRestore();
-        localStorage.clear();
-        window.history.replaceState(null, '', '/');
-    });
-
-    async function draw(url: string, dashboard: object, filterErrors?: Record<string, string>) {
-        window.history.replaceState(null, '', url);
-        showPage(url, { panel: { path: '/admin', locale: 'en', catalogUrl: english }, auth: { user: { id: 7 } } });
-        const props = { dashboard: { title: 'Home', url: '/admin', widgets: [], ...dashboard }, filterErrors };
-        await render(() => h(Dashboard, props as unknown as DashboardProps));
-    }
-
-    it('are what it last showed, which a link carries and a redirect to the bare page returns to', async () => {
-        await draw(`/admin?${RANGE}&range=ignored`, { persistFilters: true });
-        expect(visit).not.toHaveBeenCalled();
-        expect(localStorage.getItem(KEY)).toBe(RANGE);
-        cleanup();
-
-        await draw('/admin', { persistFilters: true });
-        expect(visit.mock.calls.map(([url]) => url)).toEqual([`/admin?${RANGE}`]);
-        expect(localStorage.getItem(KEY)).toBe(RANGE);
-    });
-
-    it('leave out the ones that failed, and are none of a dashboard that keeps none', async () => {
-        localStorage.setItem(KEY, RANGE);
-        await draw('/admin?filters%5Brange%5D=never', { persistFilters: true }, { range: 'Pick a range.' });
-        expect(localStorage.getItem(KEY)).toBe(RANGE);
-        cleanup();
-
-        await draw('/admin', {});
-        expect(visit).not.toHaveBeenCalled();
-        expect(localStorage.getItem(KEY)).toBeNull();
-    });
-});
 
 describe("a dashboard's filters", () => {
     const filters = {
@@ -195,26 +117,6 @@ describe("a dashboard's filters", () => {
         vi.restoreAllMocks();
     });
 
-    it('offers Reset only once a filter is set, and Apply always', async () => {
-        await draw(layoutOf({ ...page({ filters }), filters: {} }).headerFilters);
-        expect(screen.getByRole('button', { name: 'Apply' })).toHaveProperty('disabled', false);
-        expect(screen.queryByRole('button', { name: 'Reset' })).toBeNull();
-    });
-
-    it('discards unapplied edits on Reset even when the server returns the same defaults', async () => {
-        mockPage();
-        const visit = vi.spyOn(router, 'get').mockImplementation(() => {});
-        try {
-            await draw(layoutOf(page({ filters })).headerFilters);
-            await fireEvent.input(screen.getByRole('textbox'), { target: { value: 'draft' } });
-            await fireEvent.click(screen.getByRole('button', { name: 'Reset' }));
-            expect(visit).toHaveBeenCalledWith('/admin', { filters: {} }, expect.anything());
-            expect(screen.getByRole('textbox')).toHaveProperty('value', 'rust');
-        } finally {
-            visit.mockRestore();
-        }
-    });
-
     it('preserves the modal trigger for focus restoration when applied values change', async () => {
         mockPage();
         const props = page({ filters, filtersInModal: true });
@@ -222,24 +124,6 @@ describe("a dashboard's filters", () => {
         const trigger = screen.getByRole('button', { name: /^Filters/ });
         await rerender(() => layoutOf({ ...props, filters: {} }).actions);
         expect(screen.getByRole('button', { name: 'Filters' })).toBe(trigger);
-    });
-
-    it("opens from a Filters button in the page header when they're in a modal", async () => {
-        mockPage();
-        await draw(layoutOf(page({ filters, filtersInModal: true })).actions);
-        expect(screen.getByRole('button', { name: /^Filters/ })).not.toBeNull();
-        expect(screen.queryByRole('form')).toBeNull();
-    });
-
-    // The header's toolbar measures the room the header gives it, so the button sits inside it, as a Discussion does.
-    it("puts the Filters button in the header's toolbar beside the dashboard's actions", async () => {
-        mockPage();
-        const remove = { name: 'remove-bounced', label: 'Remove bounced readers', requiresConfirmation: true };
-        const props = page({ filters, filtersInModal: true, headerActions: [remove] });
-        await render(() => layoutOf({ ...props, actionStates: { 'remove-bounced': {} } } as typeof props).actions);
-        const toolbar = await screen.findByRole('group', { name: 'Page actions' });
-        expect(within(toolbar).getByRole('button', { name: /^Filters/ })).not.toBeNull();
-        expect(within(toolbar).getByRole('button', { name: 'Remove bounced readers' })).not.toBeNull();
     });
 });
 

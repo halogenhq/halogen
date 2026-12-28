@@ -16,7 +16,7 @@ Use the same version as `@halogenhq/core`.
 
 ## Test a renderer
 
-Write one `mount` function for your renderer. It gets a scene and an HTML element, draws the scene in the element and returns a function that removes it. `scenePage`, from `@halogenhq/conformance/scene`, gives the URL and the props of the page that a scene stands on.
+Write one `mount` function for your renderer. It gets a scene and an HTML element, draws the scene in the element and returns a function that removes it. `scenePage`, from `@halogenhq/conformance/scene`, gives the component, the URL and the props of the page that a scene stands on.
 
 Then run each suite in a Vitest file of its own:
 
@@ -47,7 +47,9 @@ runTable({ mount });
 | `runActions`  | How an action runs from a button, a dialog, a link and a selection               |
 | `runNetwork`  | A dialog whose code the network dropped opens again from its button              |
 | `runWidgets`  | Figures and charts, and the widgets over a list                                  |
-| `runShell`    | The sidebar, the top bar, the menus and the notifications                        |
+| `runShell`    | The sidebar, the top bar, the menus, the notifications and a lost connection     |
+| `runPalette`  | What the command palette offers, finds and runs                                  |
+| `runPages`    | A record's title, tabs and neighbours, a dashboard's filters and a failed page   |
 
 `runCorpus` also takes `lucide`, the exact version of the icon package that your renderer uses.
 

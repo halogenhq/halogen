@@ -180,6 +180,55 @@ export function runEntries({ mount }: EntriesOptions): void {
             });
         });
 
+        describe('a repeatable entry', () => {
+            const comments = {
+                component: 'RepeatableEntry',
+                name: 'comments',
+                label: 'Comments',
+                columns: {},
+                placeholder: 'No comments yet',
+                children: [{ component: 'TextEntry', name: 'body', label: 'Body' }],
+            };
+            const item = (body: string, urls: object = {}) => ({ values: { body }, urls });
+            const show = async (component: object, record: object, lazyEntries?: object) => {
+                await scene.clear();
+                const infolist = { columns: {}, components: [component] };
+                await scene.show({
+                    resourcePage: 'view',
+                    resource: { ...posts, infolist } as unknown as Resource,
+                    record: { id: 1, title: 'Rust in production', ...record },
+                    headerActions: [],
+                    props: { page: { lazyEntries } },
+                });
+            };
+
+            it('shows its entries for each of its records, or its placeholder', async () => {
+                await show(comments, { comments: [item('First!', { body: '/comments/1' }), item('Second')] });
+                await find({ text: 'Second' });
+                expect(screen.getAllByRole('group', { name: 'Body' }).map(said)).toEqual([
+                    expect.stringMatching(/^Body ?First!$/),
+                    expect.stringMatching(/^Body ?Second$/),
+                ]);
+                expect((await get('link', 'First!')).getAttribute('href')).toBe('/comments/1');
+                await scene.audit();
+                await show(comments, { comments: [] });
+                await find({ text: 'No comments yet' });
+            });
+
+            it('waits in a lazy section, whose heading counts its records once they load', async () => {
+                const children = [{ ...comments, hiddenLabel: true }];
+                const section = { component: 'Section', heading: 'Comments', lazy: 'comments', children };
+                await show(section, {});
+                await get('heading', 'Comments');
+                await find({ text: 'Loading Comments…' });
+                await scene.audit();
+                await show(section, {}, { comments: { values: { comments: [item('One'), item('Two')] }, urls: {} } });
+                await get('heading', /^Comments ?2$/);
+                await find({ text: 'Two' });
+                expect(screen.queryByText('Loading Comments…')).toBeNull();
+            });
+        });
+
         describe('a field', () => {
             const field = async (component: object, value: unknown) => {
                 await scene.clear();

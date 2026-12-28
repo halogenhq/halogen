@@ -8,6 +8,7 @@ import PasswordConfirmationPrompt from '@/components/password-confirmation-promp
 import { toaster } from '@/components/toaster.vue';
 import Toasts from '@/components/toasts.vue';
 import { cleanup, render, showPage } from '@/test/draw';
+import { page } from '@/test/page';
 
 vi.mock('@inertiajs/vue3', async (original) => {
     const { page } = await import('@/test/page');
@@ -40,8 +41,9 @@ afterEach(() => {
 // pages draw it with (`preview/scene-view.vue`), beside the app's toasts, on a page without a server. A
 // notification's scene has its own toaster, which the app's would double.
 export async function mount(scene: Scene, container: HTMLElement) {
-    const { url, props } = scenePage(scene);
+    const { component, url, props } = scenePage(scene);
     showPage(url, props);
+    page.component = component;
     const hasToaster = isScene(scene, 'notification');
     const parts = () => [h(SceneView, { scene }), hasToaster ? null : h(Toasts), h(PasswordConfirmationPrompt)];
     await render(parts, container);
