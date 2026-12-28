@@ -61,6 +61,12 @@ yrs = "0.28.2"
 match_bool = "warn"
 self_named_module_files = "warn"
 
+# What docs/prologue/support-policy.md lets a release add: a field, and an enum's case wherever it stands.
+[workspace.metadata.cargo-semver-checks.lints]
+constructible_struct_adds_field = "allow"
+enum_no_repr_variant_discriminant_changed = "allow"
+enum_variant_added = "allow"
+
 # CI's builds: the dev profile without debug info, which keeps the workspace's test binaries within a hosted runner's
 # memory and disk.
 [profile.ci]

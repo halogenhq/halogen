@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- What docs/prologue/support-policy.md lets a release add. -->
+<roave-bc-check>
+    <baseline>
+        <ignored-regex>#\[BC\] ADDED: Case .+ was added#</ignored-regex>
+    </baseline>
+</roave-bc-check>

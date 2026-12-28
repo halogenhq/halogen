@@ -402,6 +402,7 @@ jobs:
         shell: bash
     env:
       REPORT: ${{ github.workspace }}/breaking.txt
+      NO_COLOR: 1
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -426,11 +427,16 @@ jobs:
         with:
           tool: cargo-semver-checks@0.52.0
           fallback: none
-      # `minor` holds each version to what a minor may change. `halogen-macros` has no API that the tool reads.
+      # `minor` holds each version to what a minor may change. The tool reads no macros, and names no dependency's feature,
+      # so both manifests get the database driver that an application picks.
       - if: matrix.api == 'rust'
         continue-on-error: ${{ steps.release.outputs.same-major == 'false' }}
         run: |
-          cargo semver-checks --release-type minor --baseline-version "${RELEASE#v}" --color never \
+          git worktree add "$RUNNER_TEMP/release" "$RELEASE"
+          for rust in . "$RUNNER_TEMP/release/rust"; do
+            cargo add --manifest-path "$rust/halogen/Cargo.toml" laravel-rust --features database-postgres
+          done
+          cargo semver-checks --release-type minor --baseline-root "$RUNNER_TEMP/release/rust" --color never \
             -p halogen -p halogen-schema -p halogen-react -p halogen-vue -p halogen-svelte 2>&1 | tee "$REPORT"
         working-directory: rust
         env:
@@ -438,15 +444,15 @@ jobs:
 
       - if: matrix.api == 'go'
         uses: ./.github/actions/setup-go
-      # apidiff ends with 0 whatever it finds.
+      # apidiff ends with 0 whatever it finds, and tells of a struct that a field took its `==` from, which a release may add.
       - if: matrix.api == 'go'
         continue-on-error: ${{ steps.release.outputs.same-major == 'false' }}
         run: |
           apidiff=(go tool -modfile="$GITHUB_WORKSPACE/go/tools/go.mod" apidiff -m)
           git worktree add "$RUNNER_TEMP/release" "$RELEASE"
           (cd "$RUNNER_TEMP/release/go" && "${apidiff[@]}" -w "$RUNNER_TEMP/release.zip" halogenhq.dev/halogen)
-          "${apidiff[@]}" -incompatible "$RUNNER_TEMP/release.zip" halogenhq.dev/halogen | tee "$REPORT"
-          test ! -s "$REPORT"
+          "${apidiff[@]}" -incompatible "$RUNNER_TEMP/release.zip" halogenhq.dev/halogen > "$RUNNER_TEMP/changes.txt"
+          ! grep -v ': old is comparable, new is not$' "$RUNNER_TEMP/changes.txt" | tee "$REPORT"
         working-directory: go
         env:
           RELEASE: ${{ steps.release.outputs.tag }}
@@ -467,7 +473,7 @@ jobs:
           git push --quiet "$RUNNER_TEMP/php" "$commit:refs/heads/commit"
           cd "$RUNNER_TEMP/php"
           git checkout --quiet commit
-          roave-backward-compatibility-check --install-development-dependencies --from "$release" --to "$commit" 2>&1 | tee "$REPORT"
+          roave-backward-compatibility-check --install-development-dependencies "--from=$release" "--to=$commit" 2>&1 | tee "$REPORT"
         env:
           RELEASE: ${{ steps.release.outputs.tag }}
           GIT_AUTHOR_NAME: ci
@@ -484,7 +490,7 @@ jobs:
         continue-on-error: ${{ steps.release.outputs.same-major == 'false' }}
         run: |
           git checkout "$RELEASE" -- conformance/corpus/v1 conformance/contract/v1 conformance/assistant/streams ':!conformance/assistant/streams/case.schema.json'
-          npm test --workspace @halogenhq/conformance -- contract.test.ts --testNamePattern 'validates|is a stream case' 2>&1 | tee "$REPORT"
+          npm test --workspace @halogenhq/conformance -- contract.test.ts --testNamePattern 'validates|is a stream case' --reporter dot 2>&1 | tee "$REPORT"
         env:
           RELEASE: ${{ steps.release.outputs.tag }}
 
