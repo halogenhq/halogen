@@ -1,3 +1,0 @@
-kind: Changed
-body: 'A stat''s month and year to date start at midnight in the user''s time zone, as the days of a list do, so their figures can change.'
-time: 2026-12-27T01:03:00.000000+07:00

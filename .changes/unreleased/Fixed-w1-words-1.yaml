@@ -1,3 +1,0 @@
-kind: Fixed
-body: 'The upgrade guides have you make their migrations with `make:migration`, so they run after the one that creates the table. With the names that the 0.8 guide gave, `migrate` could fail on an empty database. The [guide](https://halogenhq.dev/php/docs/0.x/prologue/upgrade/0-8#adding-the-title-to-the-activity-log) says what to do if you used one.'
-time: 2026-12-28T05:20:00+07:00

@@ -61,6 +61,7 @@ type Rows interface {
 	OrWhereRaw(sql string, args ...any) Rows
 	WhereFullText(text db.FullText) Rows
 	WhereExists(sub *db.Query) Rows
+	WhereNotExists(sub *db.Query) Rows
 	// WhereSub compares the one value that sub reads with value.
 	WhereSub(sub *db.Query, operator string, value any) Rows
 	WhereRelation(relation, column, operator string, value any) Rows
@@ -206,6 +207,10 @@ func (q of[M]) WhereFullText(text db.FullText) Rows {
 
 func (q of[M]) WhereExists(sub *db.Query) Rows {
 	return Of(q.query.WhereExists(sub))
+}
+
+func (q of[M]) WhereNotExists(sub *db.Query) Rows {
+	return Of(q.query.WhereNotExists(sub))
 }
 
 func (q of[M]) WhereSub(sub *db.Query, operator string, value any) Rows {

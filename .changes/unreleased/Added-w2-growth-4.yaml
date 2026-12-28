@@ -1,3 +1,0 @@
-kind: Added
-body: '**Rust:** `RecordUpdated::fixture()`, on every event of the panel, builds the event that the test of a listener needs.'
-time: 2026-12-28T07:03:00.000000+07:00

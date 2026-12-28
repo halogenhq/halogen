@@ -799,7 +799,7 @@ pub fn run_bulk<'a, U: PanelUser>(
         let run = action.prepare(user, input).await?.versions(versions);
         let mut outcome = run_on_keys(&*engine, &run, keys, database_transactions, names_viewed).await?;
         if let Some(input) = pending {
-            outcome.result = Some(ActionResult::pending_download(input));
+            outcome.result = Some(ActionResult::pending_download(action.kept(input)));
         }
         Ok(outcome)
     })

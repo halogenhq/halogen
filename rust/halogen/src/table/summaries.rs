@@ -435,6 +435,7 @@ impl TableSpec {
         model: &ModelFacts,
         records: ModelQuery,
         column: &str,
+        blank: Condition,
         groups: &[(Value, bool)],
     ) -> laravel::Result<Vec<ColumnSummaries>> {
         let columns = self.summarized_columns();
@@ -470,7 +471,7 @@ impl TableSpec {
             )
         };
         let of_values = summed(records.clone(), false, column.clone().eq(value.clone()));
-        let of_none = summed(records.filter(column.clone().is_null()), true, value.is_null());
+        let of_none = summed(records.filter(blank), true, key.clone().is_not_null());
         let queries: Vec<Builder> = of_values.into_iter().chain(of_none).collect();
         if queries.is_empty() {
             return Ok(vec![ColumnSummaries::new(); groups.len()]);

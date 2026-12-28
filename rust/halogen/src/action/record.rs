@@ -16,8 +16,8 @@ use super::result::{ActionResult, PendingQueue, is_downloading};
 #[cfg(feature = "dev-mcp")]
 use super::run::declared_input;
 use super::run::{
-    ModalAccess, RunInput, Runner, Typed, check_modal, input_json_schema, modal_access, modal_with, option_labels,
-    throttle, validated, validated_with_files,
+    ModalAccess, RunInput, Runner, Typed, blank_passwords, check_modal, input_json_schema, modal_access, modal_with,
+    option_labels, throttle, validated, validated_with_files, without_password,
 };
 use super::url::{UrlAbility, UrlActionSpec, safe_url};
 use super::{ActionOf, Footer};
@@ -379,7 +379,7 @@ impl<U: Send + Sync + 'static> RecordAction<U> {
     ) -> laravel::Result<Value> {
         let run = self.running()?;
         let footer = run.footer(name)?;
-        let values = validated(run.form.as_ref(), user, RunInput::new(input)).await?;
+        let values = without_password(run.form.as_ref(), user, RunInput::new(input)).await?;
         (footer.fill)(record, user, values)
     }
 
@@ -585,10 +585,10 @@ impl<U: Send + Sync + 'static> RecordAction<U> {
                 input.insert(field.to_owned(), keys);
             }
             let pending = if downloads {
-                ActionResult::pending_download(input)
+                ActionResult::pending_download(blank_passwords(form, input))
             } else {
                 ActionResult::pending_queue(PendingQueue {
-                    input,
+                    input: blank_passwords(form, input),
                     label: self.label_text(),
                     options: self.run.clone(),
                 })

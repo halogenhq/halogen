@@ -135,7 +135,7 @@ Declare the answers as a :rust[struct]:go[struct]:php[class that implements `Inp
 
 ::include[../../php/examples/shop/docs/app/Exports/PriceList/ProductResource.php#resources/exports/9]{meta='title="app/Admin/ProductResource.php"'}
 
-The fields are validated before the export starts. They can't include a file upload.
+The fields are validated before the export starts. They can't include a file upload or the user's current password.
 
 ## Choosing the format
 

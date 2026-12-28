@@ -111,6 +111,9 @@ type Constraint struct {
 	// Scope, for ConstraintScope, narrows the list's query for the request
 	// on ctx.
 	Scope func(ctx context.Context, query rows.Rows) rows.Rows
+	// Related, for ConstraintHas and ConstraintDoesntHave, is the relationship
+	// with the related records that count, nil for every one that it relates.
+	Related *RelatedColumn
 	// Groups, for ConstraintAny, are the groups of constraints of which a
 	// record passes every one of any.
 	Groups [][]Constraint
@@ -242,9 +245,17 @@ func Constrain(ctx context.Context, q rows.Rows, constraints []Constraint) rows.
 				return g.Where(constraint.Column, "<", constraint.Values[0]).OrWhere(constraint.Column, ">", constraint.Values[1])
 			})
 		case ConstraintHas:
-			q = q.Has(constraint.Column)
+			if constraint.Related != nil {
+				q = q.WhereExists(constraint.Related.related(db.From(ctx).Dialect()))
+			} else {
+				q = q.Has(constraint.Column)
+			}
 		case ConstraintDoesntHave:
-			q = q.DoesntHave(constraint.Column)
+			if constraint.Related != nil {
+				q = q.WhereNotExists(constraint.Related.related(db.From(ctx).Dialect()))
+			} else {
+				q = q.DoesntHave(constraint.Column)
+			}
 		case ConstraintAny:
 			q = q.WhereGroup(func(either rows.Rows) rows.Rows {
 				for _, group := range constraint.Groups {
@@ -294,9 +305,11 @@ type RelatedColumn struct {
 	// Model is the related records' type, which may embed their model beside
 	// a join row.
 	Model reflect.Type
-	// Trash is the column that holds when a related record was deleted, for
-	// a search to leave out those in the trash, or "" to look in them all.
-	Trash string
+	// Scope names the related model's query scope that Rows keep, if any.
+	Scope string
+	// Rows are the rows of the related table that the list shows, nil for all
+	// of them.
+	Rows *db.Query
 }
 
 // JoinTable is the table between a list's records and their related records,
@@ -386,12 +399,23 @@ const relatedAlias = "halogen_related"
 // many-to-many or a through relationship.
 func (c RelatedColumn) holding(d db.Dialect, word string) (*db.Query, string) {
 	clause, value := dialect.Contains(d, relatedAlias+"."+c.Column, word, !c.Exact)
-	related := db.Table(c.Table+" as "+relatedAlias).WhereRaw(clause, value)
-	if c.Trash != "" {
-		related = related.WhereNull(relatedAlias + "." + c.Trash)
+
+	return c.reached(d, c.shown().WhereRaw(clause, value))
+}
+
+func (c RelatedColumn) shown() *db.Query {
+	if c.Rows != nil {
+		return db.TableSub(c.Rows, relatedAlias)
 	}
 
-	return c.reached(d, related)
+	return db.Table(c.Table + " as " + relatedAlias)
+}
+
+// The related rows that the list shows of the record of the query that it is a subquery of.
+func (c RelatedColumn) related(d db.Dialect) *db.Query {
+	q, owner := c.reached(d, c.shown())
+
+	return q.WhereColumn(owner, "=", c.Owner+"."+c.ForeignKey).SelectRaw("1")
 }
 
 // The rows of related, under relatedAlias, that the relationship relates to a record of the list, with the column that
@@ -937,6 +961,10 @@ func (s Searched) closest(ctx context.Context, search string) []orderTerm {
 		return nil
 	}
 	var args []any
+	joins := make([]*orderJoin, len(s.Related))
+	for i, column := range s.Related {
+		joins[i] = column.join()
+	}
 	either := func(place dialect.Place) string {
 		var clauses []string
 		add := func(clause string, value any) {
@@ -951,17 +979,15 @@ func (s Searched) closest(ctx context.Context, search string) []orderTerm {
 				add(dialect.MatchesText(d, dialect.JSONText(d, s.Table+"."+name, locale), term, !slices.Contains(s.Exact, name), place))
 			}
 		}
-		for _, column := range s.Related {
-			clause, value := dialect.Matches(d, relatedAlias+"."+column.Column, term, !column.Exact, place)
-			add("exists (select 1 from "+d.Quote(column.Table)+" as "+d.Quote(relatedAlias)+" where "+
-				d.Quote(relatedAlias+"."+column.Key)+" = "+d.Quote(column.Owner+"."+column.ForeignKey)+" and "+clause+")", value)
+		for i, column := range s.Related {
+			add(dialect.Matches(d, joins[i].alias+"."+relatedValue, term, !column.Exact, place))
 		}
 
 		return strings.Join(clauses, " or ")
 	}
 	sql := "case when " + either(dialect.Entirely) + " then 0 when " + either(dialect.AtStart) + " then 1 else 2 end"
 
-	return []orderTerm{{sql: sql, args: args}}
+	return []orderTerm{{sql: sql, args: args, joins: joins}}
 }
 
 // The most relevant to a full-text search first, and the records that its index doesn't find after them. The scores of

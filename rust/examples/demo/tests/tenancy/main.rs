@@ -12,3 +12,4 @@ mod membership;
 mod ownership;
 mod pivot;
 mod profile;
+mod related_records;

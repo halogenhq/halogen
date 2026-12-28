@@ -3,7 +3,7 @@ use serde_json::Value;
 
 use super::ResourceEngine;
 use super::model::ModelFacts;
-use super::order::{RelatedTrash, Sort};
+use super::order::{ShownRelated, Sort};
 use super::pages::by_keys;
 use super::query::ModelQuery;
 use super::records::Records;
@@ -31,20 +31,20 @@ pub fn export<'a>(
         let rows = Trace::new(engine.slug(), "export").query(matching.count()).await?;
         // Pages rather than a cursor, which reads no relation and holds its connection until it ends, so that the
         // relation columns load with each page.
-        let trash = RelatedTrash::read(model, viewer).await?;
-        let sort = Sort::of(model, &table, &request.query, trash)?;
+        let related = ShownRelated::read(model, viewer).await?;
+        let sort = Sort::of(model, &table, &request.query, related.clone())?;
         let pages = sorted_pages(
             Pages {
                 model,
                 matching,
                 shown: shown.clone(),
-                trash: sort.trash.clone(),
+                related: related.clone(),
                 slug: engine.slug().to_owned(),
             },
             sort,
             action.row_cap(),
         );
-        let attributes = localized_attributes(model, &sheet, shown).await;
+        let attributes = localized_attributes(model, &sheet, shown, related).await;
         Ok(action.prepare((sheet, format), rows, request, pages, attributes))
     })
 }
@@ -57,8 +57,8 @@ pub fn plan_export<'a>(engine: Box<dyn ResourceEngine + 'a>, export: QueuedExpor
         let table = viewer.table(engine.table()).await?;
         let mut request = export.request().clone();
         request.query = validate_filters(&table, request.query, viewer).await?;
-        let trash = RelatedTrash::read(model, viewer).await?;
-        let sort = Sort::of(model, &table, &request.query, trash)?;
+        let related = ShownRelated::read(model, viewer).await?;
+        let sort = Sort::of(model, &table, &request.query, related)?;
         let matching = exported(&*engine, &table, &request).await?;
         let keys = sort.apply(matching)?.select_column(model.key_column());
         export.freeze(model.stream_keys(&keys)).await
@@ -79,15 +79,16 @@ pub fn export_chunk<'a>(
         let shown = sheet.names();
         let mut request = export.request().clone();
         request.query = validate_filters(&table, request.query, viewer).await?;
+        let related = ShownRelated::read(model, viewer).await?;
         let pages = Pages {
             model,
             matching: exported(&*engine, &table, &request).await?,
             shown: shown.clone(),
-            trash: RelatedTrash::read(model, viewer).await?,
+            related: related.clone(),
             slug: engine.slug().to_owned(),
         };
         let pages = frozen_pages(pages, export.keys(chunk).await?);
-        let attributes = localized_attributes(model, &sheet, shown).await;
+        let attributes = localized_attributes(model, &sheet, shown, related).await;
         export.write_part(chunk, sheet, pages, attributes).await
     })
 }
@@ -98,6 +99,7 @@ async fn localized_attributes(
     model: &'static ModelFacts,
     sheet: &Sheet,
     shown: Vec<&'static str>,
+    related: ShownRelated,
 ) -> impl Fn(&ErasedRecord<'_>) -> laravel::Result<Value> + Send + 'static {
     let localized = sheet.localized_columns();
     let driver = if localized.is_empty() {
@@ -106,7 +108,7 @@ async fn localized_attributes(
         translatable::driver().await
     };
     move |record: &ErasedRecord<'_>| {
-        let mut attributes = model.shown_attributes(record, &shown)?;
+        let mut attributes = model.shown_attributes(record, &shown, &related)?;
         if let (Some(driver), Value::Object(attributes)) = (&driver, &mut attributes) {
             translatable::localize(attributes, record, &localized, &**driver)?;
         }
@@ -132,12 +134,12 @@ async fn exported(
 }
 
 // What the pages of an export read: the records of `matching`, with the relations of the `shown` columns and their
-// aggregates without the related records in `trash`.
+// aggregates of the records that `related` leaves.
 struct Pages {
     model: &'static ModelFacts,
     matching: ModelQuery,
     shown: Vec<&'static str>,
-    trash: RelatedTrash,
+    related: ShownRelated,
     slug: String,
 }
 
@@ -161,9 +163,9 @@ fn sorted_pages(pages: Pages, sort: Sort<'static>, row_cap: u64) -> BoxStream<'s
 // out of the user's scope or of the export's filters now, is left out.
 fn frozen_pages(pages: Pages, keys: Vec<Value>) -> BoxStream<'static, laravel::Result<Records>> {
     Box::pin(try_stream! {
-        let Pages { model, matching, shown, trash, slug } = pages;
+        let Pages { model, matching, shown, related, slug } = pages;
         for wanted in keys.chunks(CHUNK_SIZE as usize) {
-            let records = model.with_relations(matching.clone(), &shown, &trash);
+            let records = model.with_relations(matching.clone(), &shown, &related);
             yield Trace::new(&slug, "export").query(by_keys(model, records, wanted)).await?;
         }
     })
