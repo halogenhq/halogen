@@ -315,7 +315,7 @@ Most fields work inside an item, with a few exceptions:
 
 - A field :php[of a JSON column ]can't use the :rust[`unique`]:go[`Unique`]:php[`unique`] rule. To keep the items of one list different, see [requiring different values](#requiring-different-values).
 - A field can't have a form action that runs on the server.
-- :rust[A select can't create or edit its options, or choose them from a table.]:go[A select can't create or edit its options, or choose them from a table.]:php[A select of a JSON column can't read a relationship or create its options. Choose a record with `Select::records`.]
+- A select can't choose from a [table](relationship-select.md#choosing-a-record-from-a-table). It may still [create and edit its options](relationship-select.md#where-a-select-may-open-a-form).:php[ In a JSON column, use `Select::records`, since the items have no relationship to read.]
 - The items of a JSON column can't hold a repeater of related records.
 
 A JSON column is saved as a whole. If the user may not see or change one field of the items, they can't edit the list.

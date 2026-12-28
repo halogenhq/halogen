@@ -111,7 +111,7 @@ A page isn't tied to a model, so Halogen can't tell which table a field belongs 
 
 The panel must have a resource for the related records, categories in this case. If only some rows count for the unique check, use :rust[`unique_in_where`]:go[`UniqueInWhere`]:php[`uniqueInWhere`].
 
-You may search in such a select. You can't create or edit an option from it, or choose from a table, because :rust[`create_option_form`]:go[`CreateOptionForm`]:php[`createOptionForm`], :rust[`edit_option_form`]:go[`EditOptionForm`]:php[`editOptionForm`] and :rust[`table_select`]:go[`TableSelect`]:php[`tableSelect`] only work in the form of a resource.
+You may search in such a select. You can't create or edit an option from it, or choose from a table, because :rust[`create_option_form`]:go[`CreateOptionForm`]:php[`createOptionForm`], :rust[`edit_option_form`]:go[`EditOptionForm`]:php[`editOptionForm`] and :rust[`table_select`]:go[`TableSelect`]:php[`tableSelect`] don't work on a page.
 
 ## Choosing who may open and save [#access]
 
