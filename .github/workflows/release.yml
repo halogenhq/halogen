@@ -337,7 +337,16 @@ jobs:
               "https://crates.io/api/v1/crates/$name/$version")
             case "$status" in
               200) echo "crates.io has $name $version" ;;
-              404) packages+=(-p "$name") ;;
+              404)
+                # Trusted publishing can't create a crate, so its owner publishes the first version by hand.
+                known=$(curl -sS -o /dev/null -w '%{http_code}' -A 'halogen-release (https://github.com/halogenhq/halogen)' \
+                  "https://crates.io/api/v1/crates/$name")
+                case "$known" in
+                  200) packages+=(-p "$name") ;;
+                  404) echo "::warning::crates.io doesn't have $name. Publish its first version by hand." ;;
+                  *) echo "crates.io answered $known for $name" >&2; exit 1 ;;
+                esac
+                ;;
               *) echo "crates.io answered $status for $name $version" >&2; exit 1 ;;
             esac
           done <<< "$crates"
