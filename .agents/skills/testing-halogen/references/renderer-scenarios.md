@@ -29,6 +29,7 @@ Look for the scenario in the suites first. Add to it before you write another.
 | `runShell` | The panel around the page, its notifications and a lost connection |
 | `runPalette` | The command palette |
 | `runPages` | What a record's page and a dashboard have around their content, and a page that fails |
+| `runAccounts` | The pages on which a user logs in, confirms, consents and keeps their account, and a page with the host's form |
 
 Each renderer binds a suite in `src/conformance/<area>.test.ts`, which holds one call. `src/test/mount-scene` gives the `mount` that they all share: it draws a scene with the renderer's components on a page without a server. A suite that you add gets a binding in all three, an export in `src/index.ts` and a row in the package's README and in `docs/shared/index.md`.
 
@@ -52,11 +53,11 @@ The helpers are in `harness.ts`:
 | `said`, `described`, `announced` | What an element says, what describes it and what the live regions read out |
 | `inVietnamese`, `sayVietnamese` | A panel in another language, and its words |
 
-`formPage(mount)` of `form-page.ts` draws a create or edit page. `saved()` gives the values as the form's own save sends them, so read a field through it. `posts.ts` has the list that the tables and the actions use.
+`formPage(mount)` of `form-page.ts` draws a create or edit page. `saved()` gives the values as the form's own save sends them, so read a field through it. `posts.ts` has the list that the tables and the actions use. `panelPage(mount)` of `panel-page.ts` draws a resource's page in the whole panel. A scene with a `component`, such as `Halogen/Auth/Login`, draws any other page, with its props in `props.page`.
 
 Some things to know:
 
-- The page's address is `props.page.url`, not `history`.
+- The page's address is `props.page.url`, not `history`. A scene with a `component` has it in `address`, since its page may have a `url` prop.
 - Buttons in a list share one tooltip. For what describes one, use the `description` option of a role query.
 - jsdom has no layout. Mock `window.innerWidth` for a phone, and leave the rest to the browser suite.
 - Call `audit` once for each state that looks different, while its dialog or list is open.

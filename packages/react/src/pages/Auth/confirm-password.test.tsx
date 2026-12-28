@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import type { AuthConfirmPasswordProps, SharedProps } from '@halogenhq/core';
 import * as inertia from '@inertiajs/react';
-import { router, usePage } from '@inertiajs/react';
+import { usePage } from '@inertiajs/react';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import ConfirmPassword from '@/pages/Auth/ConfirmPassword';
@@ -21,11 +21,6 @@ const props = (overrides: Partial<AuthConfirmPasswordProps> = {}): AuthConfirmPa
     ...overrides,
 });
 
-const description = (page: AuthConfirmPasswordProps) => {
-    const [, layout] = ConfirmPassword.layout(page) as unknown as [unknown, { description: string }];
-    return layout.description;
-};
-
 beforeEach(() => {
     vi.mocked(usePage).mockReturnValue({ props: shared } as unknown as ReturnType<typeof usePage>);
 });
@@ -36,12 +31,6 @@ afterEach(() => {
 });
 
 describe('the confirm page', () => {
-    it('asks a user without a second factor for their password', () => {
-        render(<ConfirmPassword {...props()} />);
-        expect(screen.getByLabelText('Password')).toBeTruthy();
-        expect(description(props())).toBeUndefined();
-    });
-
     it("takes a recovery code from a user without their app's phone, under its own instruction alone", () => {
         const describe = vi.spyOn(inertia, 'setLayoutProps');
         const restore = vi.spyOn(inertia, 'resetLayoutProps');
@@ -62,15 +51,5 @@ describe('the confirm page', () => {
         fireEvent.click(screen.getByRole('button', { name: 'Use a code' }));
         expect(screen.queryByLabelText('Recovery code')).toBeNull();
         expect(restore).toHaveBeenCalledOnce();
-    });
-
-    it('has a user with neither a password nor a second factor log in again', () => {
-        const post = vi.spyOn(router, 'post').mockImplementation(() => {});
-        const page = props({ hasPassword: false });
-        render(<ConfirmPassword {...page} />);
-        expect(description(page)).toBe('Your account has no password. Log in again to continue.');
-        expect(screen.queryByLabelText('Password')).toBeNull();
-        fireEvent.click(screen.getByRole('button', { name: 'Log in again' }));
-        expect(post).toHaveBeenCalledWith('/admin/logout', {}, expect.any(Object));
     });
 });

@@ -50,6 +50,7 @@ runTable({ mount });
 | `runShell`    | The sidebar, the top bar, the menus, the notifications and a lost connection     |
 | `runPalette`  | What the command palette offers, finds and runs                                  |
 | `runPages`    | A record's title, tabs and neighbours, a dashboard's filters and a failed page   |
+| `runAccounts` | Logging in, passwords, second factors, consent and the user's profile            |
 
 `runCorpus` also takes `lucide`, the exact version of the icon package that your renderer uses.
 

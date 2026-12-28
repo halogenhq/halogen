@@ -7,6 +7,7 @@ import type {
     ListScene,
     MenuScene,
     NotificationScene,
+    PageScene,
     RenderHookScene,
     ResourcePageScene,
     Scene,
@@ -23,6 +24,7 @@ export type ScenesByKind = {
     customPage: CustomPageScene;
     action: ActionScene;
     resourcePage: ResourcePageScene;
+    page: PageScene;
     notification: NotificationScene;
     menu: MenuScene;
 };
@@ -37,6 +39,7 @@ export function sceneKind(scene: Scene): SceneKind {
     if ('menu' in scene) return 'menu';
     if ('actions' in scene) return 'action';
     if ('resourcePage' in scene) return 'resourcePage';
+    if ('component' in scene) return 'page';
     if ('form' in scene) return 'form';
     if ('infolist' in scene) return 'infolist';
     if ('resource' in scene) return 'list';

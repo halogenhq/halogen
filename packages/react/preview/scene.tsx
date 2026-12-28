@@ -19,11 +19,20 @@ import {
     type ListScene,
     type MenuScene,
     type NotificationScene,
-    type ResourcePageScene,
+    scenePage,
     type Scene,
 } from '@halogenhq/conformance/scene';
 import { usePage } from '@inertiajs/react';
-import { useEffect, useEffectEvent, useRef, useState, type ComponentType, type ReactNode } from 'react';
+import {
+    createElement,
+    lazy,
+    useEffect,
+    useEffectEvent,
+    useRef,
+    useState,
+    type ComponentType,
+    type ReactNode,
+} from 'react';
 import { Loading, Suspense } from '@/components/suspense';
 import { useActionRunner } from '@/components/actions/action-runner';
 import { ActionTrigger } from '@/components/actions/action-trigger';
@@ -43,13 +52,9 @@ import { Widgets } from '@/components/widgets/widget';
 import { useFormStore } from '@/hooks/use-form-store';
 import AppLayout from '@/layouts/app-layout';
 import { useTranslator } from '@/lib/i18n';
+import { halogenPage } from '@/lib/panel-app';
 import { PanelProvider } from '@/lib/panel-context';
 import { toast } from '@/lib/toast';
-import DashboardPage from '@/pages/Dashboard';
-import Create from '@/pages/Resources/Create';
-import Edit from '@/pages/Resources/Edit';
-import Index from '@/pages/Resources/Index';
-import View from '@/pages/Resources/View';
 import type { LayoutProps, PageLayout } from '@/types';
 
 /*
@@ -91,7 +96,6 @@ function SceneContent({ scene }: { scene: Scene }) {
     if (isScene(scene, 'notification')) return <Toasts scene={scene} />;
     if (isScene(scene, 'menu')) return <Menu scene={scene} />;
     if (isScene(scene, 'action')) return <ActionPage scene={scene} />;
-    if (isScene(scene, 'resourcePage')) return <ResourcePage scene={scene} />;
     if (isScene(scene, 'form')) return <FormPage scene={scene} />;
     if (isScene(scene, 'infolist')) {
         return (
@@ -106,9 +110,9 @@ function SceneContent({ scene }: { scene: Scene }) {
     }
     if (isScene(scene, 'list')) return <ListPage scene={scene} />;
     if (isScene(scene, 'widgets')) return <Widgets widgets={scene.widgets} />;
-    if (isScene(scene, 'dashboard')) return <DashboardView />;
     if (isScene(scene, 'renderHook')) return <RenderHook hook={scene.hook} />;
-    return <CustomPage scene={scene} />;
+    if (isScene(scene, 'customPage')) return <CustomPage scene={scene} />;
+    return <WholePage scene={scene} />;
 }
 
 // Where the top bar places it.
@@ -414,35 +418,33 @@ function ActionPage({ scene: { actions, open, resource, record } }: { scene: Act
     );
 }
 
-const RESOURCE_PAGES = {
-    index: Index,
-    create: Create,
-    edit: Edit,
-    view: View,
-} as unknown as Record<
-    ResourcePageScene['resourcePage'],
-    ComponentType<Record<string, unknown>> & { layout: (props: never) => PageLayout }
->;
+type Page = ComponentType<Record<string, unknown>> & { layout: (props: never) => PageLayout };
 
-function ResourcePage({ scene }: { scene: ResourcePageScene }) {
-    const props = usePage().props as unknown as Record<string, unknown>;
-    const Page = RESOURCE_PAGES[scene.resourcePage];
-    const [, layout] = Page.layout(props as never);
-    return (
-        <AppLayout {...layout}>
-            <Page {...props} />
-        </AppLayout>
-    );
+const wholePages = new Map<string, ComponentType>();
+
+// The page that Inertia renders as `name`, in its layout, with the props of the scene's page.
+function wholePage(name: string): ComponentType {
+    const made = wholePages.get(name);
+    if (made) return made;
+    const WholePage = lazy(async () => {
+        const Page = (await halogenPage(name)) as unknown as Page;
+        function InLayout() {
+            const props = usePage().props as unknown as Record<string, unknown>;
+            const [Layout, layout] = Page.layout(props as never) as [ComponentType<LayoutProps>, LayoutProps];
+            return (
+                <Layout {...layout}>
+                    <Page {...props} />
+                </Layout>
+            );
+        }
+        return { default: InLayout };
+    });
+    wholePages.set(name, WholePage);
+    return WholePage;
 }
 
-function DashboardView() {
-    const props = usePage().props as unknown as Parameters<typeof DashboardPage.layout>[0];
-    const [, layout] = DashboardPage.layout(props);
-    return (
-        <AppLayout {...layout}>
-            <DashboardPage {...props} />
-        </AppLayout>
-    );
+function WholePage({ scene }: { scene: Scene }) {
+    return <Suspense>{createElement(wholePage(scenePage(scene).component))}</Suspense>;
 }
 
 // `bottom-4` and `top-4` in the toaster's region.
