@@ -11,6 +11,7 @@ const ROLES: Parameters<typeof colorClass>[1][] = [
     'tint',
     'tintOver',
     'surface',
+    'floating',
     'event',
     'mark',
     'solid',
@@ -50,6 +51,7 @@ describe('the colour map', () => {
             if (color === 'gray') continue;
             expect(colorClass(color, 'subtle')).toContain('text-(--tone-text)');
             expect(colorClass(color, 'surface')).toContain('text-(--tone-text)');
+            expect(colorClass(color, 'floating')).toContain('text-(--tone-text)');
         }
     });
 

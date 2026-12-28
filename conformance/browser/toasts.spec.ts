@@ -18,6 +18,8 @@ test("a create shows its own toast and its hook's together", async ({ page, run 
     await expect(toast(page, 'Subscriber created'), "the create's toast shows").toBeVisible();
     const sent = toast(page, 'Confirmation email sent');
     await expect(sent, "the hook's toast shows beside it").toBeVisible();
+    // UI SDK up to 0.1.0-beta.26 can wait for a height transition for ever and freeze the page (vercel-labs/ui#2443).
+    await expect(sent, "a toast's height changes at once").not.toHaveCSS('transition-property', /height|all/);
     // The bold address is an element of its own, which the Markdown's `**` became.
     await expect(sent.getByText(email, { exact: true }), 'its Markdown body renders').toBeVisible();
 });
