@@ -8,6 +8,7 @@ use Halogen\Accounts\MultiFactor\SecondFactors;
 use Halogen\Action\BoundAction;
 use Halogen\Http\Catalog;
 use Halogen\PanelDefinition;
+use Halogen\Support\ConfiguredNumber;
 use Halogen\Tenancy\CurrentTenant;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Http\Request;
@@ -76,7 +77,7 @@ final readonly class PasswordConfirmation
         }
         $age = now()->getTimestamp() - $confirmed['at'];
 
-        return $age >= 0 && $age < ($this->panel->accounts->confirmationSeconds ?? config()->integer('auth.password_timeout', 10800));
+        return $age >= 0 && $age < ($this->panel->accounts->confirmationSeconds ?? ConfiguredNumber::of('auth.password_timeout', 10800));
     }
 
     public function confirm(Request $request): void
