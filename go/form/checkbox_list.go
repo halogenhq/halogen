@@ -229,7 +229,8 @@ func (c *CheckboxList) allValues() []string {
 	return values
 }
 
-// BulkToggleable offers to check or uncheck every option at once.
+// BulkToggleable offers to check or uncheck every option at once, and those of
+// each group.
 func (c *CheckboxList) BulkToggleable() *CheckboxList {
 	c.bulkToggleable = true
 
@@ -237,7 +238,7 @@ func (c *CheckboxList) BulkToggleable() *CheckboxList {
 }
 
 // Searchable shows a search box above the options, which shows only those
-// whose label holds what is typed.
+// whose label, description or heading holds each word that is typed.
 func (c *CheckboxList) Searchable() *CheckboxList {
 	c.searchable = true
 
