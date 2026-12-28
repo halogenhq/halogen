@@ -246,7 +246,7 @@ async fn restored_from<U>(
 }
 
 pub(crate) struct Narrowing<'a> {
-    model_label: String,
+    pub(super) model_label: String,
     // The fields that the form and the record's pages declare, whoever sees them.
     declared: Vec<&'a Field>,
     fields: Vec<Shown>,
