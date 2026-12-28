@@ -563,7 +563,7 @@ func (p *panel) managerProblems(booted map[*resource]bool) []error {
 			manager := entry.manager
 			related, ok := p.resourceOf(manager.relatedModel())
 			if !ok {
-				problems = append(problems, manager.site.At(fmt.Errorf("halogen: the %s panel's %s resource's %s relation manager: the panel has no resource of %s, whose policy and scope bound the manager's records: register one", p.id, resource.Labels().Slug, manager.name(), manager.relatedModel().Name())))
+				problems = append(problems, manager.site.At(fmt.Errorf("halogen: the %s panel's %s resource's %s relation manager: the panel has no resource of %s: %s, whose policy and scope bound the manager's records", p.id, resource.Labels().Slug, manager.name(), manager.relatedModel().Name(), p.withResourceOf(manager.relatedModel()))))
 				continue
 			}
 			if !booted[related] {

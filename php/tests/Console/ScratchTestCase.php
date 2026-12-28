@@ -5,10 +5,16 @@ declare(strict_types=1);
 namespace Halogen\Tests\Console;
 
 use Halogen\HalogenServiceProvider;
+use Halogen\Panel;
+use Halogen\Panels;
+use Halogen\Resource;
 use Halogen\Testing\InteractsWithPanels;
+use Halogen\Tests\Fixtures\Admin\PlainRenderer;
 use Halogen\Tests\RefreshesDatabase;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Filesystem\Filesystem;
 use Illuminate\Support\Composer;
+use Illuminate\Support\Str;
 use Illuminate\Testing\PendingCommand;
 use Inertia\ServiceProvider;
 use Orchestra\Testbench\TestCase;
@@ -68,6 +74,27 @@ abstract class ScratchTestCase extends TestCase
         assert(is_subclass_of($class, $of));
 
         return $class;
+    }
+
+    /** Gives the application a model of its own, whose classes no other test has loaded. */
+    public static function model(string $name, string $table, string $methods = ''): void
+    {
+        (new Filesystem)->put(app_path("Models/{$name}.php"), "<?php\n\nnamespace App\Models;\n\nclass {$name} extends \Illuminate\Database\Eloquent\Model\n{\n    public \$timestamps = false;\n\n    protected \$table = '{$table}';\n\n{$methods}}\n");
+    }
+
+    /**
+     * Gives the application a panel with a generated resource of each model.
+     *
+     * @param  class-string<Model>  ...$models
+     */
+    public static function panelOf(string $id, string ...$models): void
+    {
+        $resources = [];
+        foreach ($models as $model) {
+            self::command('make:halogen-resource', ['model' => class_basename($model), '--panel' => $id, '--no-interaction' => true])->assertSuccessful();
+            $resources[] = self::written('App\\'.Str::studly($id).'\\'.class_basename($model).'Resource', Resource::class);
+        }
+        app(Panels::class)->add(Panel::make($id)->renderer(PlainRenderer::class)->accessFor('open')->resources($resources)->definition());
     }
 
     protected function setUp(): void

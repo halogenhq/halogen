@@ -126,9 +126,34 @@ function caseAnswer(array $answer): PromiseInterface
     return Http::response($body, $answer['status'], ['Content-Type' => 'text/event-stream']);
 }
 
+/**
+ * The request without what the SDK writes in its own way, to the same effect.
+ *
+ * @param  array<array-key, mixed>  $body
+ * @return array<array-key, mixed>
+ */
+function asCases(array $body): array
+{
+    if (in_array($body['tool_choice'] ?? null, ['auto', ['type' => 'auto']], true)) {
+        unset($body['tool_choice']);
+    }
+    if (($body['include'] ?? null) === ['reasoning.encrypted_content']) {
+        unset($body['include']);
+    }
+    if (is_array($body['tools'] ?? null)) {
+        $body['tools'] = array_map(fn (mixed $tool): mixed => is_array($tool) ? array_diff_key($tool, ['eager_input_streaming' => true]) : $tool, $body['tools']);
+    }
+    if (data_get($body, 'input.0.role') === 'system') {
+        $instructions = ['role' => 'developer', 'content' => [['type' => 'input_text', 'text' => data_get($body, 'input.0.content')]]];
+        $body['input'] = [$instructions, ...array_slice((array) $body['input'], 1)];
+    }
+
+    return $body;
+}
+
 it('reads each provider as its cases say', function (string $wire, array $case) {
     Sleep::fake();
-    /** @var array{provider: array<string, mixed>, request: array{model?: string, instructions?: string, messages: list<array<string, mixed>>, tools?: list<array{name: string, description: string, parameters: array<string, mixed>}>}, answers: list<array<string, mixed>>, events: list<array<string, mixed>>, error?: array{status?: int, hides?: list<string>}, sends?: mixed} $case */
+    /** @var array{provider: array<string, mixed>, request: array{model?: string, instructions?: string, max_tokens?: int, messages: list<array<string, mixed>>, tools?: list<array{name: string, description: string, parameters: array<string, mixed>}>}, answers: list<array<string, mixed>>, events: list<array<string, mixed>>, error?: array{status?: int, hides?: list<string>}, sends?: array{method: string, url: string, headers: array<string, string>, body: array<string, mixed>}} $case */
     $answers = array_map(caseAnswer(...), $case['answers']);
     Http::fake(function () use (&$answers) {
         return array_shift($answers) ?? throw new RuntimeException('The wire asked once too often.');
@@ -143,6 +168,7 @@ it('reads each provider as its cases say', function (string $wire, array $case) 
             caseMessages($case['request']['messages']),
             array_map(fn (array $tool): ModelTool => new ModelTool($tool['name'], $tool['description'], $tool['parameters']), $case['request']['tools'] ?? []),
             $heard,
+            $case['request']['max_tokens'] ?? null,
         );
     } catch (ProviderFailed $exception) {
         $failure = $exception;
@@ -152,6 +178,13 @@ it('reads each provider as its cases say', function (string $wire, array $case) 
     $counted = fn (array $event): array => array_diff_key($event, array_flip(['cache_read_input_tokens', 'cache_write_input_tokens', 'reasoning_tokens']));
     expect($heard->events)->toBe($expected->whereIn('type', ['text_delta', 'usage'])->map($counted)->values()->all());
     Http::assertSentCount(count($case['answers']));
+    if (isset($case['sends'])) {
+        ['url' => $url, 'body' => $body] = $case['sends'];
+        Http::recorded()->each(function (array $exchange) use ($url, $body): void {
+            [$request] = $exchange;
+            expect($request->url())->toBe($url)->and(asCases($request->data()))->toEqual($body);
+        });
+    }
 
     if (isset($case['error'])) {
         assert($failure instanceof ProviderFailed);

@@ -17,6 +17,7 @@ use crate::form::{FileRules, Form, FormInput, FormSpec, ItemKeys, Operation, Sto
 use crate::http::user_decisions::decided_once;
 use crate::i18n::Label;
 use crate::macro_support::hooked;
+use crate::model_type::ModelType;
 use crate::navigation::Badge;
 use crate::panel::{AbilityList, AnyPanel, Decider};
 use crate::resource::engine::record_files::FileHolders;
@@ -611,7 +612,7 @@ impl<P: Page> AnyPage<P::User> for Registered<P> {
         })
     }
 
-    fn related_models(&self) -> Vec<(&'static str, TypeId)> {
+    fn related_models(&self) -> Vec<(&'static str, ModelType)> {
         related_models(&self.form)
     }
 

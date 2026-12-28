@@ -21,7 +21,7 @@ func createOAuthTables(ctx context.Context) error {
 	}
 	if err := schema.Create(ctx, "halogen_oauth_consents", func(table *schema.Blueprint) {
 		table.ULID("id").Primary()
-		table.{{.UserKey}}("user_id").Constrained().CascadeOnDelete()
+		table.{{.UserKey}}("user_id").{{.UserReference}}.CascadeOnDelete()
 		table.ForeignULID("oauth_client_id").References("halogen_oauth_clients").CascadeOnDelete()
 		table.String("resource")
 		table.JSON("scopes")
@@ -34,7 +34,7 @@ func createOAuthTables(ctx context.Context) error {
 	}
 	if err := schema.Create(ctx, "halogen_oauth_authorization_codes", func(table *schema.Blueprint) {
 		table.ULID("id").Primary()
-		table.{{.UserKey}}("user_id").Constrained().CascadeOnDelete()
+		table.{{.UserKey}}("user_id").{{.UserReference}}.CascadeOnDelete()
 		table.ForeignULID("oauth_client_id").References("halogen_oauth_clients").CascadeOnDelete()
 		table.String("code_hash").Length(64).Unique()
 		table.Text("redirect_uri")
@@ -48,7 +48,7 @@ func createOAuthTables(ctx context.Context) error {
 	}
 	if err := schema.Create(ctx, "halogen_oauth_tokens", func(table *schema.Blueprint) {
 		table.ULID("id").Primary()
-		table.{{.UserKey}}("user_id").Constrained().CascadeOnDelete()
+		table.{{.UserKey}}("user_id").{{.UserReference}}.CascadeOnDelete()
 		table.ForeignULID("oauth_client_id").References("halogen_oauth_clients").CascadeOnDelete()
 		table.String("token_hash").Length(64).Unique()
 		table.String("refresh_token_hash").Length(64).Nullable().Unique()
@@ -66,7 +66,7 @@ func createOAuthTables(ctx context.Context) error {
 
 	return schema.Create(ctx, "halogen_oauth_identities", func(table *schema.Blueprint) {
 		table.ULID("id").Primary()
-		table.{{.UserKey}}("user_id").Constrained().CascadeOnDelete()
+		table.{{.UserKey}}("user_id").{{.UserReference}}.CascadeOnDelete()
 		table.String("issuer")
 		table.String("tenant").Nullable()
 		table.String("subject")

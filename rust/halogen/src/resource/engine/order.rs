@@ -36,8 +36,8 @@ impl RelatedTrash {
             if let Some(relation) = model.relation(name) {
                 conditions.push(Related {
                     relation: name,
-                    untrashed: viewer.untrashed(relation.related).await?,
-                    counted: viewer.counted(relation.related, model.tenant_ownership).await?,
+                    untrashed: viewer.untrashed(relation.related.into()).await?,
+                    counted: viewer.counted(relation.related.into(), model.tenant_ownership).await?,
                 });
             }
         }

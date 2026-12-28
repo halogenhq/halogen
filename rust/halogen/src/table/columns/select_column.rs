@@ -428,7 +428,11 @@ mod tests {
         let options = author.spec.relationship().expect("the related records");
         assert_eq!(options.title(), "name");
         assert_eq!(options.limit(), OPTIONS_LIMIT);
-        assert_eq!(options.model(), Some(std::any::TypeId::of::<User>()));
+        assert!(
+            options
+                .model()
+                .is_some_and(|model| model == std::any::TypeId::of::<User>())
+        );
         let author = schema(author);
         assert_eq!(author["relationship"], json!({ "titleAttribute": "name" }));
         assert_eq!(author["searchableOptions"], json!(true));

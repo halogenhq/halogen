@@ -229,7 +229,7 @@ func (p *panel) linkProblems(owner string, links []bind.RelatedLink) []error {
 	var problems []error
 	for _, link := range links {
 		if _, ok := p.linkedResourceOf(link.Model); !ok {
-			problems = append(problems, fmt.Errorf("halogen: %s: its %s column can't link to its related record: the panel has no resource of %s, or only one nested under a parent record. Add the model's resource, whose policy decides the page that the cell opens, or drop URLToRelated", owner, link.Name, link.Model))
+			problems = append(problems, fmt.Errorf("halogen: %s: its %s column can't link to its related record: the panel has no resource of %s, or only one nested under a parent record. Drop URLToRelated, and add it back once `%s` wrote the resource, whose policy decides the page that the cell opens", owner, link.Name, link.Model, p.resourceCommand(link.Model)))
 		}
 	}
 

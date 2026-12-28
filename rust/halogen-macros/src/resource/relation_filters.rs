@@ -30,11 +30,11 @@ pub(super) fn relation_filters(
         .collect();
     let selects = relationships.iter().map(|Relationship { key, related }| {
         quote_spanned!(related.span()=>
-            (::laravel::model::Column::name(&ResourceModel::#key), ::core::any::TypeId::of::<#related>())
+            (::laravel::model::Column::name(&ResourceModel::#key), ::halogen::macro_support::ModelType::of::<#related>())
         )
     });
     let filters = relation_filters.iter().zip(&names).map(|(Relationship { related, .. }, name)| {
-        quote_spanned!(related.span()=> (#name, ::core::any::TypeId::of::<#related>()))
+        quote_spanned!(related.span()=> (#name, ::halogen::macro_support::ModelType::of::<#related>()))
     });
     RelationFilters {
         types: selects.chain(filters).collect(),

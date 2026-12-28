@@ -54,6 +54,7 @@ use crate::action::{ActionName, RecordLessAction, ReplicateAction};
 use crate::form::{OPTIONS_LIMIT, Operation};
 use crate::i18n::Label;
 use crate::model_column::{HasQuery, ModelColumn, Searchable};
+use crate::model_type::ModelType;
 use crate::page::NestedResource;
 use crate::panel::AnyPanel;
 use crate::resource::engine::managers::{BoundRelation, LINKED, ManagesRelation, RelatedResource};
@@ -235,7 +236,7 @@ pub(crate) async fn bind_on<'a, U: PanelUser>(
 pub(crate) async fn related_for<'a, U: PanelUser>(
     panel: &'a AnyPanel<U>,
     user: &U,
-    model: std::any::TypeId,
+    model: ModelType,
 ) -> laravel::Result<RelatedResource<'a, U>> {
     let related = panel.managed_resource_of(model).ok_or_else(|| laravel::abort(404))?;
     if !related.resource.authorization().can_view_any(Some(user)).await? {
@@ -1191,8 +1192,8 @@ mod tests {
             TypeId::of::<Tag>()
         }
 
-        fn related_model(&self) -> TypeId {
-            TypeId::of::<Tag>()
+        fn related_model(&self) -> ModelType {
+            ModelType::of::<Tag>()
         }
 
         fn problems(&self) -> &[String] {

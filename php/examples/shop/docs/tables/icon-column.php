@@ -65,7 +65,13 @@ return [
         // #region tables/icon-column/1
         IconColumn::make($order->status)
             ->icons(OrderStatus::icons())
-            ->colors(OrderStatus::colors()),
+            ->colors([
+                'pending' => Color::Warning,
+                'processing' => Color::Info,
+                'shipped' => Color::Primary,
+                'delivered' => Color::Success,
+                'cancelled' => Color::Danger,
+            ]),
         // #endregion tables/icon-column/1
     ]),
     'tables/icon-column/4' => Table::make([
@@ -105,7 +111,13 @@ return [
         // An open order placed more than two days ago turns red.
         IconColumn::make($order->status)
             ->icons(OrderStatus::icons())
-            ->colors(OrderStatus::colors())
+            ->colors([
+                'pending' => Color::Warning,
+                'processing' => Color::Info,
+                'shipped' => Color::Primary,
+                'delivered' => Color::Success,
+                'cancelled' => Color::Danger,
+            ])
             ->colorUsing(fn (Order $order): ?Color => $order->status->isOpen() && $order->placed_at < now()->subDays(2) ? Color::Danger : null),
         // #endregion tables/icon-column/12
     ]),

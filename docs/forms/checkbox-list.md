@@ -41,16 +41,10 @@ If your options are an enum, you don't need to write the labels again. :rust[The
 
 ::include[../../php/examples/shop/docs/forms/checkbox-list.php#forms/checkbox-list/4]{meta='title="app/Admin/CustomerResource.php"'}
 
-:::rust
-The enum must derive `HasOptions`, which lists its variants, and `HasLabel`, which gives each one a label. The options appear in the order of the variants in your enum.
-:::
-
-:::go
-The options appear in the order you pass the constants. Each label comes from the enum's `Label` method.
-:::
+The options appear in the order :rust[of the variants in your enum]:go[you pass the constants]:php[of the cases in your enum]. The [enums page](../resources/enums.md) shows how to write the labels.
 
 :::php
-In your model, cast the column with `AsEnumCollection::of(Newsletter::class)`. The options appear in the order of the cases in your enum. By default, each label is the case's name in words, so `NewArrivals` reads "New arrivals". For other words, implement the `HasLabel` interface on your enum.
+In your model, cast the column with `AsEnumCollection::of(Newsletter::class)`.
 :::
 
 ### Grouping options
@@ -188,15 +182,15 @@ You may give each option a card of its own using the :rust[`cards`]:go[`Cards`]:
 A click anywhere on a card checks its option or clears it.
 
 :::rust
-The enum must derive `HasIcon`. If your options aren't an enum, pass pairs to the `icons` method instead. An icon needs `cards`, so the panel refuses to start if you leave it out.
+The [enums page](../resources/enums.md#choosing-the-icons) shows how to give each variant an icon. If your options aren't an enum, pass pairs to the `icons` method instead. An icon needs `cards`, so the panel refuses to start if you leave it out.
 :::
 
 :::go
-Each key is an option's value. If your enum has an `Icon` method, pass its constants to `EnumIcons` instead. An icon needs `Cards`, so the panel refuses to start if you leave it out.
+Each key is an option's value. If your [enum has icons](../resources/enums.md#choosing-the-icons), pass its constants to `EnumIcons` instead. An icon needs `Cards`, so the panel refuses to start if you leave it out.
 :::
 
 :::php
-Each key is an option's value. If your enum implements `HasIcon`, `CheckboxList::enum` puts its icons on the cards without this call. An icon needs `cards`, so the panel refuses to start if you leave it out.
+Each key is an option's value. The cards show the icons of an [enum that has them](../resources/enums.md#choosing-the-icons) without this call. An icon needs `cards`, so the panel refuses to start if you leave it out.
 :::
 
 ## Arranging the options in columns

@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace Docs\Tutorial\OrderPages;
 
 use App\Admin\RelationManagers\OrderItems;
-use App\Enums\OrderStatus;
 use App\Models\Order;
 use Docs\Tutorial\Orders\OrderResource as OrderList;
 use Halogen\Action\ActionGroup;
@@ -49,8 +48,7 @@ class OrderResource extends OrderList
                 ]),
                 Section::make('Status')->withoutGrow()->schema([
                     TextEntry::enum($order->status)
-                        ->badge()
-                        ->colors(OrderStatus::colors()),
+                        ->badge(),
                     TextEntry::make($order->shipped_at)->label('Shipped')->since()->placeholder('Not shipped'),
                 ]),
             ]),

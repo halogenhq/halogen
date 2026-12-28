@@ -238,6 +238,7 @@ Each is a Cargo feature of the `halogen` crate:
 | `xlsx` | On | Excel files in [exports](../resources/exporting.md#choosing-the-format) and [imports](../resources/importing.md#reading-excel-workbooks). |
 | `generators` | On | The [commands](commands.md) that write files. |
 | `passkeys` | On | [Passkeys](../users/multi-factor-authentication.md#offering-passkeys). |
+| `phone` | On | The [phone input](../forms/phone-input.md). |
 | `search` | Off | Searching a table [through your search engine](../tables/searching.md#engine). |
 | `dev-mcp` | Off | The server for [coding agents](../getting-started/ai-coding-agents.md). |
 | `testing` | Off | `FakeIdentityProvider` for your tests, and `FakeAuthenticator` if `passkeys` is on too. |
@@ -268,6 +269,7 @@ The `halogentest` package checks each response in your tests without any setup. 
 | Feature | Package |
 |---|---|
 | Excel files in [exports](../resources/exporting.md#choosing-the-format) and [imports](../resources/importing.md#reading-excel-workbooks) | `openspout/openspout`, 5.16.1 or later |
+| [Phone inputs](../forms/phone-input.md) | `giggsey/libphonenumber-for-php-lite` |
 | [Live updates](../panels/realtime.md) | `laravel/reverb` |
 | An application that [stays in memory](../production/performance.md#caching-the-panels-files) | `laravel/octane` |
 | Files in an S3 bucket | `league/flysystem-aws-s3-v3` |

@@ -319,9 +319,11 @@ The command reads the columns of your table, so run your migrations first. It fi
 By default, the policy it writes refuses everyone. If you choose everyone, [say who may do what](../users/policies.md) before you deploy.
 :::
 
+If your model belongs to another one, the form and the filters offer its records, for which your panel needs a resource of that model too. Without one, the form has a text field for the key. The command then prints the command that writes the missing resource, and the code to put in place of the field.
+
 ### make:halogen-relation-manager
 
-This command writes a [relation manager](../resources/managing-relationships.md). Give it the model and the name of the relationship:
+This command writes a [relation manager](../resources/managing-relationships.md). Give it the model and the name of the relationship. Your panel needs a resource of the related model first. Without one, the command stops and tells you how to create it:
 
 :::rust
 ```sh
@@ -331,6 +333,10 @@ laravel make:halogen-relation-manager Customer orders
 It reads the related model and its table, and fills in the fields, the columns and the filters.
 
 It works with `has_one`, `has_many`, `has_many_through`, `morph_many`, `belongs_to_many`, `morph_to_many` and `morphed_by_many`.
+
+| Option | Does |
+|---|---|
+| `--panel` | Write it for another panel, as in `--panel Wholesale`. The default is the admin panel. |
 :::
 
 :::go

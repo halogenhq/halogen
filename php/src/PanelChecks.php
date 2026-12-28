@@ -12,6 +12,7 @@ use Halogen\Assistant\AssistantProblems;
 use Halogen\Attributes\AttributeProblems;
 use Halogen\Authorization\AbilityList;
 use Halogen\Collaboration\CollaborationProblems;
+use Halogen\Eloquent\UserTable;
 use Halogen\GlobalSearch\PaletteProblems;
 use Halogen\Http\AssetModules;
 use Halogen\Http\DashboardLayouts;
@@ -95,6 +96,6 @@ final readonly class PanelChecks
      */
     public function tables(PanelDefinition $panel, array $resources): array
     {
-        return [...CollaborationProblems::migrated($panel, $resources), ...ProgramProblems::migrated($panel), ...AssistantProblems::migrated($panel), ...$this->notifications->problems($panel), ...$this->transfers->migrated($panel, $resources), ...$this->activity->migrated($panel), ...DashboardLayouts::migrated($panel)];
+        return [...CollaborationProblems::migrated($panel, $resources), ...ProgramProblems::migrated($panel), ...AssistantProblems::migrated($panel), ...$this->notifications->problems($panel), ...$this->transfers->migrated($panel, $resources), ...$this->activity->migrated($panel), ...DashboardLayouts::migrated($panel), ...UserTable::problems($panel)];
     }
 }

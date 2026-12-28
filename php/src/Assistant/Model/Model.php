@@ -7,7 +7,7 @@ namespace Halogen\Assistant\Model;
 use Illuminate\Contracts\Events\Dispatcher;
 use Illuminate\Support\Str;
 use Laravel\Ai\Attributes\CacheInstructions;
-use Laravel\Ai\Attributes\CacheToolDefinitions;
+use Laravel\Ai\Attributes\CacheMessages;
 use Laravel\Ai\Contracts\Gateway\StepTextGateway;
 use Laravel\Ai\Contracts\Providers\TextProvider;
 use Laravel\Ai\Enums\Lab;
@@ -67,7 +67,7 @@ final readonly class Model
         }
         $events = $gateway->generateStreamStep(
             (string) Str::uuid7(), $this->provider, $model, $instructions, $messages, $tools, null,
-            new TextGenerationOptions(maxTokens: $maxTokens, cacheInstructions: new CacheInstructions, cacheToolDefinitions: new CacheToolDefinitions),
+            new TextGenerationOptions(maxTokens: $maxTokens, cacheInstructions: new CacheInstructions, cacheMessages: new CacheMessages),
             null, new StepContext,
         );
         foreach ($events as $event) {

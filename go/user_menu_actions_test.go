@@ -137,7 +137,7 @@ func TestAUserMenusActionsThatItCantRunStopTheBoot(t *testing.T) {
 		"halogen: the admin panel's user menu has the action clear-drafts twice: show it once",
 		"halogen: the admin panel's user menu has the action back-up, which downloads a file: only an action of a page does",
 		"halogen: the admin panel's user menu: a user menu item runs an action and leads to a URL: give it one of them",
-		"halogen: the admin panel's user menu: the pick-author action's author_id field relates to halogen_test.user, which the panel has no resource of: add that model's resource, whose query scope and policy bound the records it offers",
+		"halogen: the admin panel's user menu: the pick-author action's author_id field relates to halogen_test.user, which the panel has no resource of: take it out, run `laravel make:halogen-resource user` and put it back beside that resource, whose query scope and policy bound the records it offers",
 	} {
 		if !strings.Contains(message, problem) {
 			t.Errorf("the boot error doesn't say %q:\n%s", problem, message)

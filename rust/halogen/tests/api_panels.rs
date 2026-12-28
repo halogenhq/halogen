@@ -397,7 +397,8 @@ fn a_panel_s_action_that_relates_to_a_model_without_a_resource_fails_to_boot() {
     let report = boot_report(&panel);
     assert!(
         report.contains(
-            "the panel's action `lend-book` relates its `book_id` to a model that the panel has no resource for"
+            "the panel's action `lend-book` relates its `book_id` to `Book`, which the panel has no resource for: take it out, run `laravel \
+             make:halogen-resource Book` and put it back"
         ),
         "{report}"
     );
