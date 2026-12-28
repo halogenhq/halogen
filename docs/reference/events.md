@@ -1,17 +1,6 @@
 ---
 title: Events
 description: Look up each event a panel dispatches, what it holds and when your listener runs.
-type: reference
-related:
-  - resources/activity-log
-  - resources/lifecycle-hooks
-  - production/health-checks
-  - testing/actions-and-accounts
-  - shared/broadcasts
-api:
-  rust: halogen::events
-  go: halogenhq.dev/halogen.RecordUpdated
-  php: Halogen\Events\RecordUpdated
 ---
 
 ## Introduction

@@ -109,8 +109,6 @@ pub struct ActivityEntry {
     /// The slug of the resource or of the page that the entry happened on, when it has one: a record's
     /// resource, a saved page, or the resource or page whose action ran on no record.
     pub resource: Option<String>,
-    /// What one record of the resource is called, such as "post", or the title of the page.
-    pub resource_label: Option<String>,
     /// The record's key, when the entry has a record.
     pub record_key: Option<String>,
     /// The record's View page, when the record still exists and the viewer may view it.

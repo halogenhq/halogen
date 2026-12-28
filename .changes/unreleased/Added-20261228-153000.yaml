@@ -1,3 +1,0 @@
-kind: Added
-body: '`runPalette` and `runPages` of `@halogenhq/conformance` check a renderer''s command palette and what its pages have around their content. `scenePage` also gives the page''s `component`.'
-time: 2026-12-28T15:30:00.000000+07:00

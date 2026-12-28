@@ -67,10 +67,10 @@ func TestARunsModalValidatesAsTheRunAsks(t *testing.T) {
 	other := validate.Precognition{Only: []string{"other"}, Named: true}
 	ctx := validate.WithPrecognition(requestContext(), other)
 
-	if _, err := modalInput(ctx, ping, map[string]jsontext.Value{}, nil); web.StatusOf(err) != http.StatusUnprocessableEntity {
+	if _, err := modalInput(ctx, actionRun{action: ping}); web.StatusOf(err) != http.StatusUnprocessableEntity {
 		t.Errorf("a run without its partner answers %v, not a 422", err)
 	}
-	if _, err := modalInput(ctx, ping, map[string]jsontext.Value{}, &other); err != nil {
+	if _, err := modalInput(ctx, actionRun{action: ping, check: &other}); err != nil {
 		t.Errorf("a check of another field answers %v", err)
 	}
 }

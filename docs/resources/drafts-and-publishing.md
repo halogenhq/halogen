@@ -1,15 +1,6 @@
 ---
 title: Drafts & Publishing
 description: Keep a record as a draft and publish it with a button that sets its status.
-type: how-to
-related:
-  - resources/creating-records
-  - resources/editing-records
-  - forms/drafts-and-autosave
-  - tables/tabs-and-saved-views
-api:
-  rust: halogen::form::SaveButton
-  go: halogenhq.dev/halogen/form.SaveButton
 ---
 
 ## Introduction

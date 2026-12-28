@@ -1,13 +1,6 @@
 ---
 title: Creating Records
 description: Choose the fields, buttons, confirmation and destination for someone adding a record.
-type: how-to
-related:
-  - resources/listing-records
-  - resources/editing-records
-  - resources/lifecycle-hooks
-  - forms/validation
-filament: CreateRecord
 ---
 
 ## Introduction

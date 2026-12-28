@@ -1,12 +1,6 @@
 ---
 title: Sections, Tabs & Wizards
 description: Group fields under a heading, split them into tabs or ask for them step by step.
-type: reference
-related:
-  - forms/layout
-  - forms/conditional-fields
-  - forms/form-actions
-  - resources/editing-records
 ---
 
 ## Introduction

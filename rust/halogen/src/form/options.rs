@@ -240,6 +240,9 @@ async fn modals_of<U: Send + Sync + 'static>(
     let Some(related) = viewable(Some(panel), user, options).await? else {
         return Ok(SelectModals::default());
     };
+    if panel.refused_offer(related).await?.is_some() {
+        return Ok(SelectModals::default());
+    }
     Ok(SelectModals {
         create_option_form: options.has_create_option_form() && related.authorization().can_create(user).await?,
         edit_option_form: options.has_edit_option_form(),

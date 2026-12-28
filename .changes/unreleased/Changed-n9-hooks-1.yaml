@@ -1,3 +1,0 @@
-kind: Changed
-body: '**Rust and PHP:** `create_record` and `save_record`, PHP''s `createRecord` and `saveRecord`, receive the form''s extra input, and so do the functions of a button''s `create_with` and `save_with`, PHP''s `createUsing` and `saveUsing`. Add the argument to yours.'
-time: 2026-12-28T05:10:00.000000+07:00

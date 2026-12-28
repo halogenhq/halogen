@@ -246,7 +246,7 @@ async fn restored_from<U>(
 }
 
 pub(crate) struct Narrowing<'a> {
-    model_label: String,
+    pub(super) model_label: String,
     // The fields that the form and the record's pages declare, whoever sees them.
     declared: Vec<&'a Field>,
     fields: Vec<Shown>,
@@ -766,7 +766,6 @@ pub(crate) fn entry<U: PanelUser>(
         label,
         actor,
         origin: origin(stored.origin),
-        resource_label: narrowing.map(|narrowing| narrowing.model_label.clone()),
         resource: stored.resource,
         record_key: stored.record_key,
         record_url,

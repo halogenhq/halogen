@@ -1,12 +1,6 @@
 ---
 title: Panel Controls
 description: Build your components from the buttons, sections, forms and hooks that the panel itself uses.
-type: reference
-related:
-  - customization/custom-components
-  - panels/custom-pages
-  - customization/design-tokens
-  - shared/javascript-packages
 ---
 
 ## Introduction

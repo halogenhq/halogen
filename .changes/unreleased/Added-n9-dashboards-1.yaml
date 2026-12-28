@@ -1,3 +1,0 @@
-kind: Added
-body: 'Each user may arrange a dashboard: move, widen, remove and add its widgets, by mouse, touch or keyboard. Turn it on with `dashboard_layouts` in Rust, `DashboardLayouts` in Go and `dashboardLayouts` in PHP, after `halogen:install --dashboard-layouts`.'
-time: 2026-12-27T18:40:00.000000+07:00

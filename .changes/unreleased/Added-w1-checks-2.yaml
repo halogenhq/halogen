@@ -1,3 +1,0 @@
-kind: Added
-body: '**Doctor:** `halogen:doctor` reports `APP_DEBUG`, a cache that keeps nothing and, in Rust and Go, a mailer that sends nothing and an `APP_URL` without `https`. In Go, it also reports another minor of Laravel than Halogen runs on.'
-time: 2026-12-28T05:20:01+07:00

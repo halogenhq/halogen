@@ -4,7 +4,9 @@ import (
 	"cmp"
 	"context"
 	"encoding/json/jsontext"
+	"maps"
 	"reflect"
+	"slices"
 	"strings"
 
 	"go.laravel.com/auth"
@@ -34,6 +36,8 @@ type actionRun struct {
 	batch string
 	// A job has no request that waits for it.
 	queued bool
+	// Whether another request takes the user's current password, which this run's values then lack.
+	confirmed bool
 	// Whether a queued run keeps the records' titles from the program that asks for it.
 	withoutTitles bool
 	// keep stores what the records of a queued run on a selection came to so far, before it runs on another.
@@ -104,7 +108,7 @@ func sentRun(r *web.Request, action *bind.Action) (actionRun, error) {
 
 // prepare validates the run's values into its input.
 func (pg *resourcePages) prepare(ctx context.Context, run actionRun) (actionRun, error) {
-	input, err := modalInput(ctx, run.action, run.values, run.check)
+	input, err := modalInput(ctx, run)
 	if err != nil {
 		return run, err
 	}
@@ -113,15 +117,23 @@ func (pg *resourcePages) prepare(ctx context.Context, run actionRun) (actionRun,
 	return run, err
 }
 
-// modalInput validates values, the input of action's modal, as a create of its fields, and returns the action's input
-// that they fill. A Precognition request validates what asked names alone.
-func modalInput(ctx context.Context, action *bind.Action, values map[string]jsontext.Value, asked *validate.Precognition) (any, error) {
+// modalInput validates the run's values as a create of the modal's fields, and returns the action's input that they
+// fill. A Precognition request validates what its check names alone.
+func modalInput(ctx context.Context, run actionRun) (any, error) {
+	action := run.action
 	if action.NewInput == nil {
 		return nil, nil
 	}
 	input := action.NewInput()
 	if len(action.Inputs) > 0 {
-		checked, err := validate.Check(ctx, validate.Form{Inputs: action.Inputs, Operation: schema.OperationCreate, Values: values, Asked: asked})
+		sent := validate.Form{Inputs: action.Inputs, Operation: schema.OperationCreate, Values: run.values, Asked: run.check}
+		if run.confirmed {
+			sent.Inputs = withoutCurrentPasswords(action.Inputs)
+		}
+		checked, err := validate.Check(ctx, sent)
+		if err == nil && run.check == nil {
+			err = checkCurrentPasswords(ctx, sent.Fields(checked.Validated), run.values)
+		}
 		if err != nil {
 			return nil, err
 		}
@@ -131,6 +143,23 @@ func modalInput(ctx context.Context, action *bind.Action, values map[string]json
 	}
 
 	return reflect.ValueOf(input).Elem().Interface(), nil
+}
+
+func withoutCurrentPasswords(inputs []bind.Input) []bind.Input {
+	return slices.DeleteFunc(slices.Clone(inputs), func(input bind.Input) bool { return input.CurrentPassword })
+}
+
+// keptValues returns values, a form's of inputs, as what outlives their request keeps them: without the user's current
+// password.
+func keptValues(inputs []bind.Input, values map[string]jsontext.Value) map[string]jsontext.Value {
+	kept := maps.Clone(values)
+	for _, input := range inputs {
+		if input.CurrentPassword {
+			delete(kept, input.Field.Column)
+		}
+	}
+
+	return kept
 }
 
 // A runPlace is what offers an action that takes no record.

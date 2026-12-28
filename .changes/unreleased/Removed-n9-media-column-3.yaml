@@ -1,3 +1,0 @@
-kind: Removed
-body: 'The `halogen-chip` class, and `halogen-input` on a group. See the [upgrade guide](https://halogenhq.dev/rust/docs/0.x/prologue/upgrade/0-9#replacing-the-chips-of-your-elements).'
-time: 2026-12-28T01:12:00.000000+07:00

@@ -1,16 +1,6 @@
 ---
 title: Repeater
 description: Let your team edit a list of items, each with the same fields, from a JSON column or related records.
-type: reference
-related:
-  - forms/builder
-  - forms/tags-input
-  - forms/relationship-select
-  - resources/managing-relationships
-filament: Repeater
-api:
-  rust: halogen::form::Repeater
-  go: halogenhq.dev/halogen/form.Repeater
 ---
 
 ## Introduction

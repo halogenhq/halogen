@@ -1,12 +1,6 @@
 ---
 title: Drafts & Autosave
 description: Keep unsaved changes, warn before leaving a form and save it automatically.
-type: how-to
-related:
-  - resources/editing-records
-  - resources/creating-records
-  - forms/validation
-  - panels/index
 ---
 
 ## Introduction

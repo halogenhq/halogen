@@ -1,12 +1,6 @@
 ---
 title: Layout
 description: Arrange fields in columns, put a sidebar beside them and add notes between them.
-type: reference
-related:
-  - forms/sections
-  - forms/fields
-  - forms/conditional-fields
-  - infolists/entries
 ---
 
 ## Introduction

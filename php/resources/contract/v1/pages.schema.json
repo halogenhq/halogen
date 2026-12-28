@@ -173,10 +173,6 @@
                     "description": "The slug of the resource or of the page that the entry happened on, when it has one, a nested resource's under its parent's, as `meetups/agenda-items`: a record's resource, a saved page, or the resource or page whose action ran on no record.",
                     "type": "string"
                 },
-                "resourceLabel": {
-                    "description": "What one record of the resource is called, such as \"post\", or the title of the page.",
-                    "type": "string"
-                },
                 "restoreUrl": {
                     "description": "Where Restore previews the entry's restorable changes, `GET` with `field` for one of them, and puts their old values back, `POST` with an `ActivityRestoreWrite`: present when the viewer may restore one of them.",
                     "type": "string"

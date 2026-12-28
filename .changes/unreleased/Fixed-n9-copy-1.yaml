@@ -1,3 +1,0 @@
-kind: Fixed
-body: '**Actions:** An action that asks for confirmation shows why the server refused it. The dialog stayed open and said nothing when a copy failed validation, such as one with a code that another record has.'
-time: 2026-12-27T15:10:00.000000+07:00

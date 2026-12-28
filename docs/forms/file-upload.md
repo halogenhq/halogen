@@ -1,16 +1,6 @@
 ---
 title: File Upload
 description: Let your team upload files and images, and choose where to keep them.
-type: reference
-related:
-  - forms/hidden
-  - forms/rich-editor
-  - forms/validation
-  - production/queues-and-files
-filament: FileUpload
-api:
-  rust: halogen::form::FileUpload
-  go: halogenhq.dev/halogen/form.FileUpload
 ---
 
 ## Introduction

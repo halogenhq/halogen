@@ -1,12 +1,6 @@
 ---
 title: Tenant Domains & Billing
 description: Let users open and edit their stores, give each store its own domain, and ask it to subscribe.
-type: how-to
-related:
-  - users/tenancy
-  - users/profile
-  - panels/navigation
-  - testing/actions-and-accounts
 ---
 
 ## Introduction

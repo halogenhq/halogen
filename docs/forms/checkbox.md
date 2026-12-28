@@ -1,16 +1,6 @@
 ---
 title: Checkbox
 description: Let your team answer yes or no with a checkbox, or confirm a statement.
-type: reference
-related:
-  - forms/toggle
-  - forms/checkbox-list
-  - forms/fields
-  - forms/validation
-filament: Checkbox
-api:
-  rust: halogen::form::Checkbox
-  go: halogenhq.dev/halogen/form.Checkbox
 ---
 
 ## Introduction

@@ -1,12 +1,6 @@
 ---
 title: Tree
 description: Show each record under its parent, and let your team put records in order and move them from one parent to another.
-type: how-to
-related:
-  - tables/reordering
-  - tables/grouping
-  - forms/relationship-select
-  - resources/lifecycle-hooks
 ---
 
 ## Introduction

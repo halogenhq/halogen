@@ -1,12 +1,6 @@
 ---
 title: Catalog & Icons
 description: Load the translated messages of a panel, fill in their placeholders, and draw the icons that the server names.
-type: reference
-related:
-  - shared/page-props
-  - shared/javascript-packages
-  - shared/renderer-contract
-  - panels/languages
 ---
 
 ## Introduction

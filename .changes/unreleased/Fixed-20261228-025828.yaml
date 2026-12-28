@@ -1,3 +1,0 @@
-kind: Fixed
-body: '**OAuth:** The page that connects an app says why it refused the app, such as details that it could not read at the app''s host. If the host cannot be reached, the page answers `503` and the log has the reason.'
-time: 2026-12-28T02:58:28.608776+07:00

@@ -21,7 +21,6 @@ final readonly class ActivityEntry extends WireObject
         public string|Absent $recordKey = Absent::Property,
         public string|Absent $recordUrl = Absent::Property,
         public string|Absent $resource = Absent::Property,
-        public string|Absent $resourceLabel = Absent::Property,
         public string|Absent $restoreUrl = Absent::Property,
         public ActivityRestoredFrom|Absent $restoredFrom = Absent::Property,
     ) {}

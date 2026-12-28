@@ -1,16 +1,6 @@
 ---
 title: Themes
 description: Restyle a panel with a CSS file of your own, install a theme that someone shared, or write one that any panel can use.
-type: how-to
-api:
-  rust: halogen::Theme
-  go: halogenhq.dev/halogen.Theme
-  php: Halogen\Theme
-related:
-  - customization/design-tokens
-  - customization/custom-components
-  - panels/appearance
-  - plugins/publish-a-plugin
 ---
 
 ## Introduction

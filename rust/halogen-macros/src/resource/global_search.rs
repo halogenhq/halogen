@@ -167,6 +167,8 @@ pub(super) fn global_search(
     };
     let searched = |limit: TokenStream| {
         quote! {
+            let viewer = ::core::option::Option::Some(user);
+            let related = ::halogen::macro_support::ShownRelated::read(model_facts(), &viewer).await?;
             let records = ::halogen::ModelQuery::new(builder);
             let records = ::halogen::macro_support::global_searched(
                 model_facts(),
@@ -175,6 +177,7 @@ pub(super) fn global_search(
                 &global,
                 &columns,
                 search,
+                &related,
             );
             let builder = records.await?.downcast::<ResourceModel>();
             let records = ::halogen::ModelQuery::new(#modify);
@@ -185,6 +188,7 @@ pub(super) fn global_search(
                 &global,
                 &columns,
                 search,
+                &related,
             )?;
             let builder = records.downcast::<ResourceModel>().limit(#limit);
         }

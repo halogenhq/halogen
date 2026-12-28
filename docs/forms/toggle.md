@@ -1,16 +1,6 @@
 ---
 title: Toggle
 description: Let your team turn a setting on or off with a switch.
-type: reference
-related:
-  - forms/checkbox
-  - forms/toggle-buttons
-  - forms/fields
-  - forms/validation
-filament: Toggle
-api:
-  rust: halogen::form::Toggle
-  go: halogenhq.dev/halogen/form.Toggle
 ---
 
 ## Introduction

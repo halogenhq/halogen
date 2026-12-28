@@ -64,7 +64,7 @@ func CustomerTable(o *models.Order) *table.Table {
 
 ```
 
-If a record has no related record, the cell shows a dash. You may also [link the name to the customer's page](columns.md#url_to_related).
+If a record has no related record, the cell shows a dash. A list that tenants share shows the related records of the current tenant, and a dash for any other. It searches, sorts and groups by what it shows. You may also [link the name to the customer's page](columns.md#url_to_related).
 
 You may make the column `Searchable`, as in the first example. If each record belongs to one related record, as an order belongs to a customer, it may be `Sortable` too. With [cursor pagination](sorting-and-pagination.md#keep-a-cursor-stable), neither the foreign key nor the related column may be empty.
 

@@ -1,13 +1,6 @@
 ---
 title: Personal Data
 description: See what the panel stores about people, choose how long it stays, and find or remove one person.
-type: how-to
-related:
-  - production/queues-and-files
-  - production/security
-  - users/profile
-  - resources/activity-log
-  - ai-and-api/assistant
 ---
 
 ## Introduction

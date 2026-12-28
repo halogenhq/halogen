@@ -5327,10 +5327,6 @@ export interface ActivityEntry {
      */
     resource?: string;
     /**
-     * What one record of the resource is called, such as "post", or the title of the page.
-     */
-    resourceLabel?: string;
-    /**
      * Where Restore previews the entry's restorable changes, `GET` with `field` for one of them, and puts their old values back, `POST` with an `ActivityRestoreWrite`: present when the viewer may restore one of them.
      */
     restoreUrl?: string;

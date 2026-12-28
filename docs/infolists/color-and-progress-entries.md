@@ -1,16 +1,6 @@
 ---
 title: Color & Progress Entries
 description: Show a swatch beside each color, or a bar that fills as a number nears its target.
-type: reference
-related:
-  - infolists/entries
-  - tables/color-column
-  - tables/progress-column
-  - forms/color-picker
-filament: ColorEntry
-api:
-  rust: halogen::entries::ProgressEntry
-  go: halogenhq.dev/halogen/entries.ProgressEntry
 ---
 
 ## Introduction

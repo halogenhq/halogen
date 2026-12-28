@@ -12,40 +12,55 @@ use crate::model_database::translation;
 use crate::resource::TableQuery;
 use crate::table::{Collation, Column, Nulls, RelationValue, SortCallback, SortTarget, TableSpec};
 
-// The conditions on the records that the table's relation columns show or count, by relation: out of the trash of the
-// related model's resource in the panel and, of what a total counts, the current tenant's.
-#[derive(Clone, Default)]
-pub(crate) struct RelatedTrash(Vec<Related>);
+/// The conditions on the related records that a list shows and totals, by relation: those out of the trash of the
+/// related model's resource in the panel and, in a list that tenants share, the current tenant's.
+#[derive(Clone, Debug, Default)]
+pub struct ShownRelated(Vec<Related>);
 
-#[derive(Clone)]
+#[derive(Clone, Debug)]
 struct Related {
     relation: &'static str,
-    untrashed: Option<Condition>,
+    is_belongs_to: bool,
+    shown: Option<Condition>,
     counted: Option<Condition>,
 }
 
-impl RelatedTrash {
-    pub(crate) async fn read(model: &ModelFacts, viewer: &dyn Viewer) -> laravel::Result<Self> {
-        let mut read = Vec::new();
-        let mut conditions = Vec::new();
-        for name in model.relation_columns.iter().map(|column| column.relation()) {
-            if read.contains(&name) {
-                continue;
-            }
-            read.push(name);
-            if let Some(relation) = model.relation(name) {
-                conditions.push(Related {
-                    relation: name,
-                    untrashed: viewer.untrashed(relation.related.into()).await?,
-                    counted: viewer.counted(relation.related.into(), model.tenant_ownership).await?,
-                });
-            }
+impl ShownRelated {
+    /// Those of the relations of `model` for `viewer`.
+    ///
+    /// # Errors
+    ///
+    /// Fails when no panel serves the request.
+    pub async fn read(model: &ModelFacts, viewer: &dyn Viewer) -> laravel::Result<Self> {
+        let mut rows = Vec::new();
+        for relation in &model.relations {
+            let counted = viewer.counted(relation.related.into(), model.tenant_ownership).await?;
+            let is_belongs_to = model.foreign_key(relation.name()).is_some();
+            rows.push(Related {
+                relation: relation.name(),
+                is_belongs_to,
+                // A `#[belongs_to]` relation names its record in the trash too.
+                shown: if is_belongs_to {
+                    viewer
+                        .of_tenant(relation.related.into(), model.tenant_ownership)
+                        .await?
+                } else {
+                    counted.clone()
+                },
+                counted,
+            });
         }
-        Ok(Self(conditions))
+        Ok(Self(rows))
     }
 
-    pub(crate) fn of(&self, relation: &str) -> Option<Condition> {
-        self.find(relation)?.untrashed.clone()
+    pub(crate) fn shown(&self, relation: &str) -> Option<Condition> {
+        self.find(relation)?.shown.clone()
+    }
+
+    // Whether the list may leave out the record that the `#[belongs_to]` relation `relation` names.
+    pub(crate) fn may_hide(&self, relation: &str) -> bool {
+        self.find(relation)
+            .is_some_and(|related| related.is_belongs_to && related.shown.is_some())
     }
 
     pub(crate) fn counted(&self, relation: &str) -> Option<Condition> {
@@ -65,11 +80,14 @@ impl RelatedTrash {
 pub(crate) struct Sort<'m> {
     model: &'m ModelFacts,
     levels: Vec<Level>,
-    pub(super) trash: RelatedTrash,
+    pub(super) related: ShownRelated,
     driver: Driver,
     // The translatable columns, which order by their value in the request's content locale.
     translated: Vec<&'static str>,
     locale: Option<String>,
+    // The foreign key that a group by a related record orders by, with the group's column, whose joined table holds the
+    // key of the record that the list shows, or NULL.
+    grouped: Option<(&'static str, &'static str)>,
 }
 
 #[derive(Clone)]
@@ -106,7 +124,7 @@ impl<'m> Sort<'m> {
         model: &'m ModelFacts,
         table: &TableSpec,
         query: &TableQuery,
-        trash: RelatedTrash,
+        related: ShownRelated,
     ) -> laravel::Result<Self> {
         let driver = model.connection()?.driver();
         // A cursor compares the columns as they are, so a cursor-paginated table orders by them alone, never by an
@@ -120,6 +138,7 @@ impl<'m> Sort<'m> {
             })
         };
         let mut levels = Vec::new();
+        let mut grouped = None;
         if let Some(group) = table.group_order(query) {
             let direction = direction(group.descending);
             let level = |name: &str, ordering, by| Level {
@@ -135,6 +154,10 @@ impl<'m> Sort<'m> {
             // Two related records of one title are two groups.
             if let Some(foreign) = group.relation.and_then(|relation| model.foreign_key(relation)) {
                 levels.push(level(foreign.name, None, By::Column));
+                grouped = group
+                    .relation
+                    .filter(|relation| related.may_hide(relation))
+                    .map(|_| (foreign.name, group.column));
             }
         }
         // A full-text search orders what its index finds by relevance while the list asks for no sort, and the table's
@@ -199,10 +222,11 @@ impl<'m> Sort<'m> {
         Ok(Self {
             model,
             levels,
-            trash,
+            related,
             driver,
             translated,
             locale: crate::form::translatable::shown(),
+            grouped,
         })
     }
 
@@ -311,9 +335,19 @@ impl<'m> Sort<'m> {
             direction: level.direction,
             nulls: nulls.unwrap_or_else(|| engine_nulls(self.driver, level.direction)),
             is_nullable: self.model.is_nullable(&level.name)
+                || self.may_hide(&level.name)
                 || self.translation(&level.name).is_some()
                 || self.model.is_undeclared_optional_key(&level.name),
         }
+    }
+
+    // Whether the column `name` reads a related record that the list may leave out.
+    fn may_hide(&self, name: &str) -> bool {
+        self.grouped.is_some_and(|(foreign, _)| foreign == name)
+            || self
+                .model
+                .related_column(name)
+                .is_some_and(|(_, relation, _)| self.related.may_hide(relation.name()))
     }
 
     // The records of the first label first, each label's a run of its own.
@@ -343,8 +377,11 @@ impl<'m> Sort<'m> {
             .model
             .foreign_key(relation.name())
             .map_or("", |foreign| foreign.name);
-        let values =
-            db::table(relation.related_table).select((db::col(relation.related_key).alias(RELATED_KEY), column.name()));
+        let mut values = db::table(relation.related_table);
+        if let Some(shown) = self.related.shown(relation.name()) {
+            values = values.filter(shown);
+        }
+        let values = values.select((db::col(relation.related_key).alias(RELATED_KEY), column.name()));
         query.left_join(
             db::sub(values, shown.key()),
             db::col(format!("{}.{RELATED_KEY}", shown.key())).eq(self.model.column(foreign)),
@@ -354,13 +391,16 @@ impl<'m> Sort<'m> {
     // What a sort by the column `name` orders by: a relationship's joined column, a total's subquery, or the model's
     // column.
     fn target(&self, name: &str, ordering: Option<Ordering>) -> Expr {
+        if let Some((_, group)) = self.grouped.filter(|(foreign, _)| *foreign == name) {
+            return db::col(format!("{group}.{RELATED_KEY}"));
+        }
         if let Some((shown, _, column)) = self.model.related_column(name) {
             return self.collated(&format!("{}.{}", shown.key(), column.name()), name, ordering);
         }
         if let Some(shown) = self.model.table_column(name)
             && let Some(relation) = self.model.relation(shown.relation())
         {
-            let counted = self.trash.counted(relation.name());
+            let counted = self.related.counted(relation.name());
             if matches!(shown.value, RelationValue::Count) {
                 return relation.count(counted);
             }

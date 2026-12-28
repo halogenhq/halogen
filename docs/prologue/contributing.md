@@ -1,11 +1,6 @@
 ---
 title: Contributing
 description: Report a bug, suggest a feature or change Halogen's code, and run the checks before you open a pull request.
-type: how-to
-related:
-  - prologue/support-policy
-  - shared/schema
-  - shared/index
 ---
 
 ## Introduction
@@ -41,6 +36,12 @@ A good way to learn an area is to follow one value. Start at the builder that a 
 | `examples/shop` in `rust`, `go` and `php` | Shop, the store that the samples of this documentation come from |
 
 ## Making a change [#develop]
+
+Fork the repository, and clone your fork without the old versions of its files. The history holds many builds of the renderers, and Git gets an old file once a command asks for it:
+
+```sh
+git clone --filter=blob:none https://github.com/<your-name>/halogen
+```
 
 Create a branch with a name in lowercase, and write a test that fails first. Take the expected result from the [rules of the contract](https://github.com/halogenhq/halogen/blob/main/contract/README.md), and not from what one language does today.
 

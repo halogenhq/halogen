@@ -1,17 +1,6 @@
 ---
 title: Charts
 description: Draw lines, bars, shares and points, from your own numbers or straight from your records.
-type: reference
-related:
-  - widgets
-  - widgets/stats
-  - widgets/dashboards
-  - testing/resources
-filament: ChartWidget
-api:
-  rust: halogen::widgets::ChartWidget
-  go: halogenhq.dev/halogen/widgets.Chart
-  php: Halogen\Widgets\ChartWidget
 ---
 
 ## Introduction

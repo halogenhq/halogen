@@ -1,15 +1,6 @@
 ---
 title: Color Column
 description: Show a swatch beside each color and let your team copy the values.
-type: reference
-related:
-  - tables/columns
-  - tables/image-column
-  - tables/text-column
-filament: ColorColumn
-api:
-  rust: halogen::table::ColorColumn
-  go: halogenhq.dev/halogen/table.ColorColumn
 ---
 
 ## Introduction

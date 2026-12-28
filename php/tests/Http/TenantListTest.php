@@ -4,7 +4,15 @@ declare(strict_types=1);
 
 use Halogen\Eloquent\Columns;
 use Halogen\Eloquent\Relation;
+use Halogen\GlobalSearch\GlobalSearch;
+use Halogen\Table\Count;
+use Halogen\Table\Group;
+use Halogen\Table\QueryBuilder;
+use Halogen\Table\RelationshipConstraint;
+use Halogen\Table\Table;
+use Halogen\Table\TextColumn;
 use Halogen\Tests\Fixtures\Newsroom\Article;
+use Halogen\Tests\Fixtures\Newsroom\ArticleResource;
 use Halogen\Tests\Fixtures\Newsroom\StaffResource;
 use Halogen\Tests\Fixtures\Newsroom\Tag;
 use Halogen\Tests\NewsroomTestCase;
@@ -182,3 +190,69 @@ it("sorts by the totals of the open tenant's records alone", function (bool $isO
         expect(array_map(fn (mixed $row): array => [data_get($row, 'id'), data_get($row, 'articles_sum_position')], $rows))->toBe($totals);
     }
 })->with(['the staff that all share' => [false], 'the staff of a join table' => [true]]);
+
+it("shows a related record of another tenant's as an empty cell, and neither finds, filters nor groups by it", function () {
+    app()->bind(ArticleResource::class, fn () => new class extends ArticleResource
+    {
+        public function isScopedToTenant(): bool
+        {
+            return false;
+        }
+
+        public function table(Columns $article): Table
+        {
+            return Table::make([
+                TextColumn::make($article->title)->sortable()->summarize(Count::make()),
+                TextColumn::relationship($article->issue->title)->searchable()->sortable(),
+            ])->groups([Group::relationship($article->issue->title)])
+                ->filters([QueryBuilder::make()->constraints([RelationshipConstraint::make($article->issue)])]);
+        }
+    });
+    [$forge, $anvil] = [publication('forge'), publication('anvil')];
+    actingAs($editor = editor($forge, $anvil));
+    [$steel, $copper, $zinc] = [issue($forge, 'Steel'), issue($anvil, 'Copper'), issue($anvil, 'Zinc')];
+    foreach (['A' => $steel, 'B' => $copper, 'C' => $zinc, 'D' => $steel] as $title => $issue) {
+        Article::query()->create(['issue_id' => $issue->id, 'author_id' => $editor->id, 'title' => $title]);
+    }
+    $props = fn (string $query): array => wire(propsOf(get("/newsroom/forge/articles?{$query}"), 'ResourcesIndexProps'));
+    $titles = fn (string $query): array => (array) data_get($props($query), 'records.data.*.title');
+    $builder = fn (string $operator): string => "filter[builder][0][constraint]=issue&filter[builder][0][operator]={$operator}&sort=title";
+
+    expect(data_get($props('sort=title'), 'records.data.*.issue__title'))->toBe(['Steel', null, null, 'Steel'])
+        ->and($titles('search=steel&sort=title'))->toBe(['A', 'D'])
+        ->and($titles('search=copper'))->toBe([])
+        ->and($titles($builder('is_filled')))->toBe(['A', 'D'])
+        ->and($titles($builder('is_filled.inverse')))->toBe(['B', 'C'])
+        ->and($titles('sort=issue__title,-title'))->toBe(['D', 'A', 'C', 'B'])
+        ->and($titles('group=issue__title&sort=title'))->toBe(['A', 'D', 'B', 'C']);
+    $groups = (array) data_get($props('group=issue__title&sort=title'), 'groups');
+    expect(array_map(fn (mixed $group): array => [data_get($group, 'key'), data_get($group, 'title'), data_get($group, 'count'), data_get($group, 'summaries.title.count')], $groups))
+        ->toBe([[(string) $steel->id, 'Steel', 2, 2], [null, null, 2, 2]]);
+});
+
+it("finds and ranks in the palette by the open tenant's related records alone", function () {
+    app()->bind(ArticleResource::class, fn () => new class extends ArticleResource
+    {
+        public function isScopedToTenant(): bool
+        {
+            return false;
+        }
+
+        public function globalSearch(Columns $article): GlobalSearch
+        {
+            return GlobalSearch::make([$article->title, $article->issue->title])->rankResults();
+        }
+    });
+    [$forge, $anvil] = [publication('forge'), publication('anvil')];
+    actingAs($editor = editor($forge, $anvil));
+    [$steel, $nhom] = [issue($forge, 'Steel'), issue($anvil, 'Nhom')];
+    foreach (['Anh' => $steel, 'Binh' => $nhom, 'Khanh' => $steel] as $title => $issue) {
+        Article::query()->create(['issue_id' => $issue->id, 'author_id' => $editor->id, 'title' => $title]);
+    }
+    $found = fn (string $search): array => (array) data_get(getJson("/newsroom/forge/global-search?search={$search}")->assertOk()->json(), '*.results.*.title');
+
+    // Binh's own issue begins with the first search.
+    expect($found('nh'))->toBe(['Khanh', 'Binh', 'Anh'])
+        ->and($found('nhom'))->toBe([])
+        ->and($found('steel'))->toBe(['Khanh', 'Anh']);
+});

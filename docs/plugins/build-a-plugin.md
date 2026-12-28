@@ -1,17 +1,6 @@
 ---
 title: Building a Plugin
 description: Put pages, buttons, widgets and settings in one plugin, and let each panel decide where they appear.
-type: how-to
-api:
-  rust: halogen::Plugin
-  go: halogenhq.dev/halogen.Plugin
-  php: Halogen\Plugin
-related:
-  - plugins/index
-  - plugins/publish-a-plugin
-  - customization/render-hooks
-  - customization/custom-components
-  - testing/plugins-and-apis
 ---
 
 ## Introduction

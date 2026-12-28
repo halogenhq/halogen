@@ -1,13 +1,6 @@
 ---
 title: How It Works
 description: Follow a page from its address to the browser, and a save from the form to the database.
-type: explanation
-related:
-  - panels/index
-  - resources/index
-  - resources/lifecycle-hooks
-  - users/authorization
-  - shared/schema
 ---
 
 ## Introduction

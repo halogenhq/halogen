@@ -1,17 +1,6 @@
 ---
 title: Bulk Actions
 description: Run an action on every record your team selects, and report which ones stayed behind.
-type: how-to
-related:
-  - actions/index
-  - actions/queued-actions
-  - actions/results-and-undo
-  - resources/listing-records
-  - users/authorization
-filament: BulkAction
-api:
-  rust: halogen::BulkAction
-  go: halogenhq.dev/halogen/action.Bulk
 ---
 
 ## Introduction

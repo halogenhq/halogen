@@ -2,4 +2,4 @@ node_modules/
 dist/
 .secrets.env
 container/app/
-.cloudflare/output/
+.cloudflare/

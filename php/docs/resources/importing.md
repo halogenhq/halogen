@@ -108,7 +108,7 @@ This needs OpenSpout 5.16.1 or later, which you add to your application:
 composer require openspout/openspout:^5.16.1
 ```
 
-Without it, the import takes CSV files, and tells the user why it refuses a workbook. Halogen also refuses workbooks with an older version, because it has a [known security problem](https://github.com/advisories/GHSA-84qc-g7hh-cwgg). This includes an application with a Filament 5 panel, which uses OpenSpout 4.
+Without it, the import takes CSV files, and tells the user why it refuses a workbook. Halogen also refuses workbooks with an older version, because it has a [known security problem](https://github.com/openspout/openspout/security/advisories/GHSA-84qc-g7hh-cwgg). This includes an application with a Filament 5 panel, which uses OpenSpout 4.
 
 ## Matching the file's headers
 
@@ -319,6 +319,8 @@ public function import(Columns $product): Importer
         ]);
 }
 ```
+
+The fields can't include a file upload or the user's current password.
 
 ## Importing related records
 

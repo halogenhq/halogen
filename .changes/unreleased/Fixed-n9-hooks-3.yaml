@@ -1,3 +1,0 @@
-kind: Fixed
-body: '**Rust:** A relation manager that names its `foreign_key` or `morph_to` compiles without warnings, whatever its actions are.'
-time: 2026-12-28T08:10:00.000000+07:00

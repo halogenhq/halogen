@@ -1,3 +1,0 @@
-kind: Changed
-body: '**Panel:** A Tailwind class that you put on a button, a toggle, a tab, a list of options or an input group wins over the panel''s own focus, color and height.'
-time: 2026-12-27T23:39:01.000000+07:00

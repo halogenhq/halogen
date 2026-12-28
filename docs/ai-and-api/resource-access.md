@@ -1,18 +1,6 @@
 ---
 title: Choosing What AI Can Do
 description: Choose which records, fields and actions the assistant and AI apps can use.
-type: how-to
-related:
-  - ai-and-api/assistant
-  - ai-and-api/mcp-server
-  - ai-and-api/http-api
-  - testing/plugins-and-apis
-prerequisites:
-  - ai-and-api/index
-api:
-  rust: halogen::ai::AiAccess
-  go: halogenhq.dev/halogen/ai.Access
-  php: Halogen\Ai\AiAccess
 ---
 
 ## Introduction

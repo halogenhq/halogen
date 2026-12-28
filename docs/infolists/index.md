@@ -1,16 +1,6 @@
 ---
 title: Infolists
 description: Choose what your team reads on a record's View page, in a confirmation or beside the fields of a form.
-type: explanation
-related:
-  - infolists/entries
-  - infolists/text-entry
-  - resources/viewing-records
-  - forms/sections
-filament: Infolist
-api:
-  rust: halogen::entries::Infolist
-  go: halogenhq.dev/halogen/entries.Infolist
 ---
 
 ## Introduction

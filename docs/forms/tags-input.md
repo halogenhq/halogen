@@ -1,17 +1,6 @@
 ---
 title: Tags Input
 description: Let your team type a list of short words, such as labels or keywords.
-type: reference
-related:
-  - forms/select
-  - forms/checkbox-list
-  - forms/relationship-select
-  - forms/key-value
-  - forms/validation
-filament: TagsInput
-api:
-  rust: halogen::form::TagsInput
-  go: halogenhq.dev/halogen/form.TagsInput
 ---
 
 ## Introduction

@@ -1,15 +1,6 @@
 ---
 title: Code & Key-Value Entries
 description: Show JSON with its syntax highlighted, or a product's specifications as a table of two columns.
-type: reference
-related:
-  - infolists/entries
-  - forms/key-value
-  - infolists/text-entry
-filament: KeyValueEntry
-api:
-  rust: halogen::entries::KeyValueEntry
-  go: halogenhq.dev/halogen/entries.KeyValueEntry
 ---
 
 ## Introduction

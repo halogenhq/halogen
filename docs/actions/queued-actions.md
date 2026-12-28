@@ -1,17 +1,6 @@
 ---
 title: Queued Actions
 description: Run a long action in the background, show its progress and limit how often it may run.
-type: how-to
-related:
-  - actions/index
-  - actions/bulk-actions
-  - panels/notifications
-  - production/queues-and-files
-  - testing/actions-and-accounts
-filament: Action
-api:
-  rust: halogen::ActionDefinition::queued
-  go: halogenhq.dev/halogen/action.Definition.Queued
 ---
 
 ## Introduction
@@ -112,11 +101,11 @@ A run that is waiting counts too. Each panel and each [tenant](../users/tenancy.
 Some time may pass between the click and the job. Halogen checks access and the input before it queues anything, then checks access again inside the job. If the user has lost access to an order by then, the action leaves that order alone.
 
 :::rust
-The input waits in your queue as plain text, and stays there if the job fails. Don't ask for a password or another secret in a queued action.
+The input waits in your queue as plain text, and stays there if the job fails. Don't ask for an API key or another secret in a queued action. If a field asks for the user's [current password](../forms/text-input.md#checking-the-current-password), Halogen checks it before it queues the action, and the job gets an empty one.
 :::
 
 :::go
-The input waits in your queue as plain text, and stays there if the job fails. Don't ask for a password or another secret in a queued action.
+The input waits in your queue as plain text, and stays there if the job fails. Don't ask for an API key or another secret in a queued action. If a field asks for the user's [current password](../forms/text-input.md#checking-the-current-password), Halogen checks it before it queues the action, and the job gets an empty one.
 :::
 
 :::php

@@ -1,12 +1,6 @@
 ---
 title: Tabs & Saved Views
 description: Give a queue its own tab and let people save the way they like to see a list.
-type: how-to
-related:
-  - tables/filters
-  - tables/searching
-  - tables/sorting-and-pagination
-  - resources/listing-records
 ---
 
 ## Introduction
