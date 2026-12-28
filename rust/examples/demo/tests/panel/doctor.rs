@@ -7,6 +7,7 @@
 //! a note, which stops no release. The route holds traffic for a missing table alone, and counts no
 //! rows.
 
+use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 
 use app::admin::resources::PostResource;
@@ -26,6 +27,7 @@ use halogen_tags::TagsPlugin;
 use halogen_translatable::Translatable;
 use laravel::db;
 use laravel::http::client;
+use laravel::storage;
 use laravel::testing::prelude::*;
 use serde_json::{Value, json};
 
@@ -293,6 +295,86 @@ async fn readiness_counts_no_rows(app: Application) -> laravel::Result<()> {
         })
         .collect();
     assert!(read.is_empty(), "{read:#?}");
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_server_keeps_what_it_told_a_probe_for_ten_seconds(app: Application) -> laravel::Result<()> {
+    let queries = Arc::new(AtomicUsize::new(0));
+    let ran = Arc::clone(&queries);
+    db::listen(move |_| {
+        ran.fetch_add(1, Ordering::Relaxed);
+    });
+    let probe = || async {
+        app.get("/admin/ready").await.assert_no_content();
+    };
+    tokio::join!(probe(), probe(), probe(), probe(), probe(), probe(), probe(), probe());
+    let once = queries.swap(0, Ordering::Relaxed);
+    app.travel(11.seconds());
+    probe().await;
+    assert!(once > 0);
+    assert_eq!(queries.load(Ordering::Relaxed), once);
+
+    laravel::db::default_connection()?
+        .schema()
+        .drop("notifications")
+        .await?;
+    probe().await;
+    app.travel(11.seconds());
+    app.get("/admin/ready").await.assert_status(503);
+    Ok(())
+}
+
+// `refresh_database` refuses any environment but `testing`, and the settings need no table.
+fn in_production(envs: [(&'static str, &'static str); 5]) -> Application {
+    app::configure()
+        .for_testing(env!("CARGO_MANIFEST_DIR"))
+        .with_envs([("APP_ENV", "production"), ("OTEL_SDK_DISABLED", "true")])
+        .with_envs(envs)
+        .create()
+}
+
+fn with_settings_that_break_it() -> Application {
+    in_production([
+        ("APP_DEBUG", "true"),
+        ("CACHE_STORE", "discard"),
+        ("MAIL_MAILER", "log"),
+        ("APP_URL", "http://forge.example.com"),
+        ("RESEND_API_KEY", "key"),
+    ])
+}
+
+#[laravel::test(app = with_settings_that_break_it)]
+async fn the_settings_that_break_a_production_panel_are_flagged(app: Application) -> laravel::Result<()> {
+    storage::fake("local")?;
+    app.command("halogen:doctor")
+        .await
+        .assert_error_output_contains("`APP_DEBUG` is on")
+        .assert_error_output_contains("The default cache store `discard` keeps nothing")
+        .assert_error_output_contains("The default mailer `log` sends nothing")
+        .assert_error_output_contains("`APP_URL` is `http://forge.example.com`");
+    Ok(())
+}
+
+fn ready_for_production() -> Application {
+    in_production([
+        ("APP_DEBUG", "false"),
+        ("CACHE_STORE", "database"),
+        ("MAIL_MAILER", "resend"),
+        ("APP_URL", "https://forge.example.com"),
+        ("RESEND_API_KEY", "key"),
+    ])
+}
+
+#[laravel::test(app = ready_for_production)]
+async fn settings_that_serve_a_production_panel_are_not(app: Application) -> laravel::Result<()> {
+    storage::fake("local")?;
+    app.command("halogen:doctor")
+        .await
+        .assert_error_output_missing("APP_DEBUG")
+        .assert_error_output_missing("keeps nothing")
+        .assert_error_output_missing("sends nothing")
+        .assert_error_output_missing("APP_URL");
     Ok(())
 }
 

@@ -175,8 +175,7 @@ final readonly class PanelRoutes
             $this->on($panel->host(), fn () => $this->oauth->register($panel));
         }
         if ($panel->hasReadinessRoute) {
-            $this->on($host, fn (Router $router) => $router->get("{$panel->path}/ready", ReadinessController::class)->defaults('panel', $panel->id)->name("halogen.{$panel->id}.ready")
-                ->middleware(ThrottleRequests::using('halogen.ready')));
+            $this->on($host, fn (Router $router) => $router->get("{$panel->path}/ready", ReadinessController::class)->defaults('panel', $panel->id)->name("halogen.{$panel->id}.ready"));
         }
         if ($panel->renderer === null) {
             return;

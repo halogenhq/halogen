@@ -1022,7 +1022,7 @@ Run it every hour from your schedule:
 
 ::include[../../php/examples/shop/docs/routes/prune.php#reference/commands/19]{meta='title="routes/console.php"'}
 
-:rust[If one part fails, the command goes on with the others and exits with `1` at the end. If it can't delete the record of an import's rows, it keeps the files of old exports and imports until the next run.]:go[If one part fails, the command goes on with the others and exits with `1` at the end. If it can't delete the record of an import's rows, it keeps the files of old exports and imports until the next run.]:php[It prints how much it deleted for each panel.] See [what the cleanup deletes](../production/queues-and-files.md#schedule-halogenprune), and after how long.
+If one part fails, the command goes on with the others and exits with `1` at the end. If it can't delete the record of an import's rows, it keeps the files of old exports and imports until the next run. See [what the cleanup deletes](../production/queues-and-files.md#schedule-halogenprune), and after how long.
 
 ## Running the panel in production
 

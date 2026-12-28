@@ -1,0 +1,38 @@
+{
+    "$schema": "../case.schema.json",
+    "description": "A load balancer asks the readiness route every few seconds from one address, and each of its probes gets an answer.",
+    "steps": [
+        {
+            "request": { "method": "GET", "path": "/admin/ready", "ip": "2001:db8:0:1::1" },
+            "response": { "status": 204 }
+        },
+        {
+            "request": { "method": "GET", "path": "/admin/ready", "ip": "2001:db8:0:1::1" },
+            "response": { "status": 204 }
+        },
+        {
+            "request": { "method": "GET", "path": "/admin/ready", "ip": "2001:db8:0:1::1" },
+            "response": { "status": 204 }
+        },
+        {
+            "request": { "method": "GET", "path": "/admin/ready", "ip": "2001:db8:0:1::1" },
+            "response": { "status": 204 }
+        },
+        {
+            "request": { "method": "GET", "path": "/admin/ready", "ip": "2001:db8:0:1::1" },
+            "response": { "status": 204 }
+        },
+        {
+            "request": { "method": "GET", "path": "/admin/ready", "ip": "2001:db8:0:1::1" },
+            "response": { "status": 204 }
+        },
+        {
+            "request": { "method": "GET", "path": "/admin/ready", "ip": "2001:db8:0:1::1" },
+            "response": { "status": 204 }
+        },
+        {
+            "request": { "method": "GET", "path": "/admin/ready", "ip": "2001:db8:0:1::1" },
+            "response": { "status": 204 }
+        }
+    ]
+}

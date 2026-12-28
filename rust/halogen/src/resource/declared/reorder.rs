@@ -239,7 +239,7 @@ impl<U: PanelUser> DeclaredResource<'_, U> {
                     return Ok(Reordering::Changed);
                 }
                 // A cell's write leaves out a field that the user may not write, and says nothing.
-                if self.form_access(user).await?.is_locked(tree.parent) {
+                if self.field_access(user).await?.is_locked(tree.parent) {
                     return Err(laravel::abort(403));
                 }
                 let values = Map::from_iter([(tree.parent.to_owned(), parent)]);

@@ -332,7 +332,7 @@ impl<'a> Narrowing<'a> {
         resource: &'a dyn Resource<U>,
         user: &U,
     ) -> laravel::Result<Self> {
-        let access = resource.schema().form_access(user).await?;
+        let access = resource.schema().field_access(user).await?;
         let form = resource.schema().form_schema_for(&access);
         let mut fields = Vec::new();
         for component in &form.components {

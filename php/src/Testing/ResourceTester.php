@@ -67,7 +67,7 @@ final class ResourceTester
 
     public function show(Model|int|string $record): HalogenPage
     {
-        return $this->panel->get($this->path(WireNames::key($record)));
+        return $this->panel->get($this->path(WireNames::segment($record)));
     }
 
     /** On a simple resource, the modal of the list. */
@@ -104,7 +104,7 @@ final class ResourceTester
     /** @param array<string, mixed> $values */
     public function update(Model|int|string $record, array $values): PanelResponse
     {
-        return $this->panel->write('PATCH', $this->path(WireNames::key($record)), $values, $this->form($record));
+        return $this->panel->write('PATCH', $this->path(WireNames::segment($record)), $values, $this->form($record));
     }
 
     /**
@@ -114,7 +114,7 @@ final class ResourceTester
      */
     public function autosave(Model|int|string $record, array $values): PanelResponse
     {
-        return $this->panel->write('PATCH', $this->path(WireNames::key($record)).'?_autosave=1', $values, $this->form($record));
+        return $this->panel->write('PATCH', $this->path(WireNames::segment($record)).'?_autosave=1', $values, $this->form($record));
     }
 
     /**
@@ -124,7 +124,7 @@ final class ResourceTester
      */
     public function updateColumn(Column|RelatedColumn|string $column, mixed $value, Model|int|string $record, ?string $version = null): PanelResponse
     {
-        return $this->panel->write('PATCH', $this->path(WireNames::key($record).'/columns/'.WireNames::column($column)), ['value' => $value, ...($version === null ? [] : ['version' => $version])], $this->path());
+        return $this->panel->write('PATCH', $this->path(WireNames::segment($record).'/columns/'.WireNames::column($column)), ['value' => $value, ...($version === null ? [] : ['version' => $version])], $this->path());
     }
 
     /**
@@ -153,7 +153,7 @@ final class ResourceTester
      */
     public function validate(array $values, Model|int|string|null $record = null, array $only = []): PanelResponse
     {
-        return $this->panel->validate($record === null ? 'POST' : 'PATCH', $this->path($record === null ? '' : WireNames::key($record)), $values, array_map(WireNames::column(...), $only));
+        return $this->panel->validate($record === null ? 'POST' : 'PATCH', $this->path($record === null ? '' : WireNames::segment($record)), $values, array_map(WireNames::column(...), $only));
     }
 
     /**
@@ -175,7 +175,7 @@ final class ResourceTester
      */
     public function callAction(string $action, Model|int|string $record, array $input = [], ?string $version = null): PanelResponse
     {
-        $path = WireNames::key($record).'/actions/'.WireNames::action($action);
+        $path = WireNames::segment($record).'/actions/'.WireNames::action($action);
 
         return $this->panel->write('POST', $this->path($version === null ? $path : "{$path}?".http_build_query(['version' => $version])), $input, $this->list());
     }
@@ -188,7 +188,7 @@ final class ResourceTester
      */
     public function actionModal(string $action, Model|int|string $record): TestResponse
     {
-        return $this->panel->fetch($this->path(WireNames::key($record).'/action-modal?'.http_build_query(['action' => WireNames::action($action)])));
+        return $this->panel->fetch($this->path(WireNames::segment($record).'/action-modal?'.http_build_query(['action' => WireNames::action($action)])));
     }
 
     /**
@@ -203,7 +203,7 @@ final class ResourceTester
     {
         $query = ['action' => WireNames::footer($parent, $action), 'input' => json_encode((object) $input, JSON_THROW_ON_ERROR)];
 
-        return $this->panel->fetch($this->path(WireNames::key($record).'/action-modal?'.http_build_query($query)));
+        return $this->panel->fetch($this->path(WireNames::segment($record).'/action-modal?'.http_build_query($query)));
     }
 
     /**
@@ -285,7 +285,7 @@ final class ResourceTester
     {
         $found = array_find(app(RelationManagers::class)->of($this->resource), fn (RegisteredManager $one): bool => ($one->manager instanceof NestedManager ? $one->manager->nested : $one->manager) instanceof $manager);
 
-        return new RelationManagerTester($this->panel, $found ?? throw new LogicException($this->resource::class." has no relation manager {$manager}."), $this->path(WireNames::key($owner)));
+        return new RelationManagerTester($this->panel, $found ?? throw new LogicException($this->resource::class." has no relation manager {$manager}."), $this->path(WireNames::segment($owner)));
     }
 
     /**
@@ -413,7 +413,7 @@ final class ResourceTester
     /** @return TestResponse<Response> The newest messages of the record's discussion. */
     public function discussion(Model|int|string $record): TestResponse
     {
-        return $this->panel->fetch($this->path(WireNames::key($record).'/discussion'));
+        return $this->panel->fetch($this->path(WireNames::segment($record).'/discussion'));
     }
 
     /**
@@ -426,7 +426,7 @@ final class ResourceTester
     {
         $keys = array_map(fn (Model|int|string $user): mixed => $user instanceof Model ? $user->getKey() : $user, $mentions);
 
-        return $this->panel->post($this->path(WireNames::key($record).'/discussion'), ['body' => $body, 'mentions' => $keys, 'parentId' => $replyTo, ...$asksAssistant ? ['asksAssistant' => true] : []]);
+        return $this->panel->post($this->path(WireNames::segment($record).'/discussion'), ['body' => $body, 'mentions' => $keys, 'parentId' => $replyTo, ...$asksAssistant ? ['asksAssistant' => true] : []]);
     }
 
     /**
@@ -437,7 +437,7 @@ final class ResourceTester
      */
     public function askAgain(Model|int|string $record, string $answer): TestResponse
     {
-        return $this->panel->post($this->path(WireNames::key($record)."/discussion/{$answer}/answer"), []);
+        return $this->panel->post($this->path(WireNames::segment($record)."/discussion/{$answer}/answer"), []);
     }
 
     /**
@@ -447,7 +447,7 @@ final class ResourceTester
      */
     public function deleteMessage(Model|int|string $record, string $message): TestResponse
     {
-        return $this->panel->delete($this->path(WireNames::key($record)."/discussion/{$message}"));
+        return $this->panel->delete($this->path(WireNames::segment($record)."/discussion/{$message}"));
     }
 
     /**
@@ -475,7 +475,7 @@ final class ResourceTester
     /** @param Column<*, mixed>|RelatedColumn<*, mixed>|string $field */
     private function document(Model|int|string $record, Column|RelatedColumn|string $field): string
     {
-        return $this->path(WireNames::key($record).'/fields/'.WireNames::column($field).'/collaboration');
+        return $this->path(WireNames::segment($record).'/fields/'.WireNames::column($field).'/collaboration');
     }
 
     /** @param array<string, mixed> $selection */
@@ -486,9 +486,7 @@ final class ResourceTester
 
     private function form(Model|int|string $record): string
     {
-        $key = WireNames::key($record);
-
-        return $this->path($this->resource->isSimple() ? '?'.http_build_query(['edit' => $key]) : "{$key}/edit");
+        return $this->path($this->resource->isSimple() ? '?'.http_build_query(['edit' => WireNames::key($record)]) : WireNames::segment($record).'/edit');
     }
 
     /** @param class-string<RecordPage<*, *>> $page */
@@ -497,7 +495,7 @@ final class ResourceTester
         /** @var RecordPage<Model, Input> $own */
         $own = app()->make($page);
 
-        return $this->path(WireNames::key($record)."/{$own->slug()}");
+        return $this->path(WireNames::segment($record)."/{$own->slug()}");
     }
 
     private function list(string $path = ''): string

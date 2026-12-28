@@ -43,10 +43,10 @@ function countedCourses(Closure $save): void
             return [];
         }
 
-        public function saveRecord(Model $course): void
+        public function saveRecord(Model $course, array $inputs): void
         {
             $this->saves++;
-            $this->save === null ? parent::saveRecord($course) : ($this->save)($course);
+            $this->save === null ? parent::saveRecord($course, $inputs) : ($this->save)($course);
         }
 
         public function table(Columns $course): Table

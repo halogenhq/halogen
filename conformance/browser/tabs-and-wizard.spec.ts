@@ -70,7 +70,7 @@ test("the staff form's tabs and the issue wizard", async ({ page, errors, run })
     const rejected = await validate(page);
     expect(rejected.status(), 'the server rejects the step').toBe(422);
     expect(rejected.headers()['precognition'], 'the answer is a Precognition answer').toBe('true');
-    await page.getByText('The number field is required.').waitFor();
+    await page.getByText('The subject field is required.').waitFor();
     expect(precognition, 'the step makes one Precognition request').toHaveLength(1);
     const only = precognition[0].headers()['precognition-validate-only'].split(',');
     expect(only, "it validates the step's fields").toEqual(expect.arrayContaining(['number', 'subject']));

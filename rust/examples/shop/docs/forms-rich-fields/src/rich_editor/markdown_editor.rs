@@ -115,7 +115,7 @@ pub fn default_with(form: Form<Order>) -> Form<Order> {
     form.components([
         //#region forms/rich-editor/markdown-editor-7
         MarkdownEditor::new(Order::notes)
-            .default_with(|user: &User| format!("Taken by {}.", user.name)),
+            .default_with(async |user: &User| Ok(format!("Taken by {}.", user.name))),
         //#endregion forms/rich-editor/markdown-editor-7
     ])
 }

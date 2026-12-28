@@ -1331,7 +1331,7 @@ async fn update_record<U: PanelUser>(
             Ok(saved)
         }
         Ok(Update::Conflict(mut conflict)) => {
-            let access = resource.schema().form_access(user).await?;
+            let access = resource.schema().field_access(user).await?;
             access.unseen().leave_out_of(&mut conflict.theirs);
             inertia::flash("conflict", conflict)?;
             return Ok(Redirect::back().into_response());

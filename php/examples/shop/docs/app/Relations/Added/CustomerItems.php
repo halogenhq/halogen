@@ -51,7 +51,7 @@ class CustomerItems extends RelationManager
     }
 
     #[\Override]
-    public function createRecord(Model $item): OrderItem
+    public function createRecord(Model $item, array $inputs): OrderItem
     {
         $item->saveOrFail();
 

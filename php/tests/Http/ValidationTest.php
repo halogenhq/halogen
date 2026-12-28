@@ -108,6 +108,13 @@ it('takes what the rules leave free', function () {
     ])->and(data_get(propsOf(get("/community/bookings/{$stored->id}/edit"), 'ResourcesEditProps'), 'record.price'))->toBe(20);
 });
 
+it('leaves a record whose key is 0 the value that it has', function () {
+    booking(['id' => 0, 'code' => 'first']);
+
+    patchJson('/community/bookings/0', ['title' => 'Moved', 'code' => 'first'])->assertSessionHasNoErrors()->assertRedirect();
+    expect(Booking::query()->findOrFail(0)->title)->toBe('Moved');
+});
+
 it('keeps the zero in front of a whole number that the column holds as text', function () {
     postJson('/community/bookings', ['title' => 'Meetup', 'postal_code' => '018989'])->assertSessionHasNoErrors()->assertRedirect();
 

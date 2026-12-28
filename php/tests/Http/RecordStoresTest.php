@@ -158,6 +158,17 @@ it('creates, updates and deletes a record of a store', function () {
     Event::assertDispatched(RecordDeleted::class, fn (RecordDeleted $event): bool => ! $event->record->exists);
 });
 
+it('reaches a record whose key has the marks of an address', function () {
+    /** @var KioskTestCase $this */
+    FlyerStore::print('gala #50%?');
+    $flyers = $this->flyers();
+
+    expect($flyers->show('gala #50%?')->prop('record.name'))->toBe('gala #50%?');
+    $flyers->update('gala #50%?', flyerForm('gala #50%?', 'Mine'))->assertRedirect('/kiosk/flyers/gala%20%2350%25%3F/edit');
+    $flyers->callAction('delete', 'gala #50%?')->assertRedirect();
+    expect(FlyerStore::$flyers)->toBe([]);
+});
+
 it('asks the policy about each write', function () {
     /** @var KioskTestCase $this */
     FlyerStore::print('gala');

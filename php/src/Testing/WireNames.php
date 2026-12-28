@@ -55,6 +55,12 @@ final class WireNames
         return is_scalar($key) ? (string) $key : '';
     }
 
+    /** The key as a part of an address, where a slash or a question mark would end it. */
+    public static function segment(Model|int|string $record): string
+    {
+        return rawurlencode(self::key($record));
+    }
+
     /** The value of a select's option. */
     public static function option(Model|int|string $record): string
     {

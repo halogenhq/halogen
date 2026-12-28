@@ -454,17 +454,13 @@ fn mount<U: PanelUser, I: PanelId>(route: &mut Router, panel: &Panel<U, I>) {
     crate::api::routes::routes::<U, I>(route, panel);
 
     // A probe has no session, and only learns whether the checks pass and the panel isn't down.
-    if panel.http.has_readiness_route {
+    if panel.http.readiness.is_some() {
         route
             .get(
                 &format!("{}/ready", panel.url_prefix()),
-                crate::console::doctor::ready::<U, I>,
+                crate::console::doctor::readiness::ready::<U, I>,
             )
-            .middleware(
-                MiddlewareGroup::new()
-                    .with(Throttle::per_minute(6).bucket("halogen.ready"))
-                    .with(ReportMaintenance),
-            );
+            .middleware(MiddlewareGroup::new().with(ReportMaintenance));
     }
 
     // A panel without pages serves its MCP server, its API and its probe alone.

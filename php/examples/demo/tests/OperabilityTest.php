@@ -35,6 +35,7 @@ use Tests\OctaneWorker;
 use function Pest\Laravel\actingAs;
 use function Pest\Laravel\artisan;
 use function Pest\Laravel\get;
+use function Pest\Laravel\travel;
 
 /** @return array{sql: string, questions: list<string>} The queries and the abilities behind a reload of the props. */
 function reloadOf(string $path, string $component, string ...$only): array
@@ -175,6 +176,7 @@ it('is ready once the database has what the panel reads', function () {
     get('/admin/ready')->assertNoContent();
 
     Schema::table('categories', fn (Blueprint $table) => $table->renameColumn('name', 'title'));
+    travel(11)->seconds();
     get('/admin/ready')->assertStatus(503);
     expect(Artisan::call('halogen:doctor'))->toBe(0)->and(Artisan::output())->toContain('has no column [name]')
         ->and(Artisan::call('halogen:doctor', ['--strict' => true]))->toBe(1);

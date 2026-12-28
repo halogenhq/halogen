@@ -1,0 +1,3 @@
+kind: Fixed
+body: '**Laravel PHP:** `halogen:prune` goes on when one of its parts fails, such as a disk that is down, and exits with a failure at the end.'
+time: 2026-12-28T05:20:02+07:00

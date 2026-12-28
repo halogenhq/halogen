@@ -38,7 +38,7 @@ final class TagResource extends Resource
 
     // #region resources/lifecycle-hooks/save
     #[\Override]
-    public function saveRecord(Model $tag): void
+    public function saveRecord(Model $tag, array $inputs): void
     {
         if ($tag->isDirty('name')) {
             $tag->slug = Str::slug($tag->name);

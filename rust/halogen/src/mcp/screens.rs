@@ -196,6 +196,8 @@ struct ToldPart {
     error: Option<&'static str>,
     #[serde(skip_serializing_if = "Vec::is_empty")]
     figures: Vec<Figure>,
+    #[serde(rename = "notDrawn", skip_serializing_if = "Vec::is_empty")]
+    not_drawn: Vec<String>,
     #[serde(flatten)]
     told: Map<String, Value>,
 }
@@ -220,6 +222,7 @@ pub(super) async fn call<U: PanelUser>(
     let mut resolved = Vec::with_capacity(parts.len());
     for (index, part) in parts.into_iter().enumerate() {
         let told = part.as_ref().and_then(|part| part.told.clone());
+        let not_drawn = part.as_ref().map(|part| part.not_drawn.clone());
         let shown = part.map(|part| part.shown);
         answer.parts.push(ToldPart {
             path: format!("parts[{index}]"),
@@ -227,6 +230,7 @@ pub(super) async fn call<U: PanelUser>(
                 Some(Resolved::Data { figures, .. }) => figures.clone(),
                 _ => Vec::new(),
             },
+            not_drawn: not_drawn.unwrap_or_default(),
             told: told.into_iter().map(|(name, value)| (name.to_owned(), value)).collect(),
             ..ToldPart::default()
         });

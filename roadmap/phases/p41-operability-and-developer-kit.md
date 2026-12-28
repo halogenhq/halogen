@@ -44,7 +44,7 @@
   - The notifications table is checked through `DatabaseNotificationStore::has_table`, which `#[halogen::database_notification]` generates.
   - A `.unique()` field needs a unique index on its column alone, since a composite one, such as `(tenant_id, slug)`, allows a value once per tenant; one with a `unique_where` is left to its partial or composite index, and a searched column is flagged only on a table of 100,000 rows or more, since a contains search reads every row whatever its B-tree index.
   - `local` and `testing` count as development for the `any_user` and `sync` queue lints. An allow-all `view_panel` other than `any_user` can't be told from the code without a user to ask, so only `any_user` is flagged.
-  - The readiness route is `Panel::readiness_route()`, `GET {panel}/ready`: `204` or `503`, without the problems, throttled to 6 requests a minute, since each request counts every resource's rows.
+  - The readiness route is `Panel::readiness_route()`, `GET {panel}/ready`: `204` or `503`, without the problems. A check inspects every resource's table and writes a file, so each server keeps its result for ten seconds, the requests that come during a check wait for it, and no probe is throttled. Maintenance is asked each time.
   - Not built: aggregate, filter, manager and cascade keys of other tables. The doctor checks each resource's own table, whose relation keys cover a manager's and a filter's lookups on the owner side; the related table's keys are checked when its own resource is.
 
 **T41.3 notes**

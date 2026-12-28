@@ -75,7 +75,12 @@ async fn a_step_is_validated_alone_and_writes_nothing(app: Application) -> larav
     let editor = staff(Role::Editor).await?;
     let store = |input: Value| app.halogen().tenant(&forge).store_raw::<IssueResource>(input);
 
-    let response = step(store(json!({ "subject": "" })), &editor, "number,subject").await;
+    let response = step(
+        store(json!({ "number": null, "subject": "" })),
+        &editor,
+        "number,subject",
+    )
+    .await;
     assert_invalid(&response, &["number", "subject"]);
     assert_eq!(
         response.json()["errors"]["subject"],
@@ -178,7 +183,11 @@ async fn steps_are_throttled_but_saves_are_not(app: Application) -> laravel::Res
     // The limit refills one step a second, so a slow run would earn the 61st back.
     app.freeze_time();
     let editor = staff(Role::Editor).await?;
-    let store = || app.halogen().tenant(&forge).store::<IssueResource>(FormData::new());
+    let store = || {
+        app.halogen()
+            .tenant(&forge)
+            .store::<IssueResource>(FormData::new().set(Issue::number, 0))
+    };
     for _ in 0..60 {
         step(store(), &editor, "number").await.assert_status(422);
     }

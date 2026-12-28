@@ -18,6 +18,8 @@ pub(crate) struct CardPart {
     pub(crate) shown: Resolved,
     /// The rows of a table, by the member that holds them, or its record.
     pub(crate) told: Option<(&'static str, Value)>,
+    /// The columns that a table was asked for and leaves out.
+    pub(crate) not_drawn: Vec<String>,
     /// The page of the panel that shows the same.
     pub(crate) url: Option<String>,
 }
@@ -57,6 +59,7 @@ pub(crate) async fn resolve<U: PanelUser>(
             ScreenPart::Stats(part) => stats(toolbox, part, &path, &mut faults).await?.map(|shown| CardPart {
                 shown,
                 told: None,
+                not_drawn: Vec::new(),
                 url: None,
             }),
             _ => None,
@@ -115,6 +118,7 @@ async fn table<U: PanelUser>(
     });
     Ok(Some(CardPart {
         told: Some(("records", Value::Array(table.told()))),
+        not_drawn: table.not_drawn,
         shown: Resolved::Data {
             data: ScreenPartData::Table(schema::ScreenTableData {
                 table: Box::new(table.data),
@@ -160,6 +164,7 @@ async fn record<U: PanelUser>(
     Ok(Some(CardPart {
         url: toolbox.page(&*resource, &key).await?,
         told: Some(("record", told)),
+        not_drawn: Vec::new(),
         shown: Resolved::Data {
             data: ScreenPartData::Record(schema::ScreenRecordData { record: Box::new(view) }),
             figures: Vec::new(),

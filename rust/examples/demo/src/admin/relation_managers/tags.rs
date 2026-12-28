@@ -54,7 +54,7 @@ impl halogen::RelationManagerHooks for TagsRelationManager {
 impl TagsRelationManager {
     /// An editor retagging a post types the tag they mean: one that the post's title has by that handle, or
     /// else by that name, is the tag they get, rather than a second one.
-    async fn reuse_tag(data: FormData<Tag>, _user: &User) -> laravel::Result<Tag> {
+    async fn reuse_tag(data: FormData<Tag>, _input: &(), _user: &User) -> laravel::Result<Tag> {
         let publication = halogen::tenancy::key::<Publication>()?;
         let name = data.get(Tag::name).unwrap_or_default();
         let handle = data.get(Tag::handle).unwrap_or_default().to_lowercase();

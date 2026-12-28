@@ -299,13 +299,14 @@ final class Stat
     }
 
     /**
-     * The color of the bar from a share of the target up, in percent.
+     * Colors the bar from a share of the target up, in percent. The highest that the figure reaches wins.
      *
+     * @param  array<int, Color|CustomColor>  $colors  By the share, as `[50 => Color::Warning]`.
      * @return $this
      */
-    public function threshold(int $from, Color|CustomColor $color): self
+    public function thresholds(array $colors): self
     {
-        $this->thresholds[$from] = $color;
+        $this->thresholds = $colors + $this->thresholds;
 
         return $this;
     }
@@ -317,7 +318,7 @@ final class Stat
      */
     public function lowerIsBetter(): self
     {
-        return $this->threshold(75, Color::Warning)->threshold(100, Color::Danger);
+        return $this->thresholds([75 => Color::Warning, 100 => Color::Danger]);
     }
 
     /** @internal */

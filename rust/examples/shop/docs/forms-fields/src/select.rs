@@ -184,15 +184,15 @@ pub mod default_2 {
         form.components([
             //#region forms/select/10
             // Admins enter the orders that a customer pays by invoice, already paid.
-            Select::new(Order::status)
-                .enum_options()
-                .default_with(|user: &User| {
-                    if user.is_admin() {
+            Select::new(Order::status).enum_options().default_with(
+                async |user: &User| {
+                    Ok(if user.is_admin() {
                         OrderStatus::Processing
                     } else {
                         OrderStatus::Pending
-                    }
-                }),
+                    })
+                },
+            ),
             //#endregion forms/select/10
         ])
     }
