@@ -1,0 +1,3 @@
+kind: Added
+body: '`npm run types:halogen` writes the TypeScript of your components'' props from their JSON Schema. `make:halogen-component` and `make:halogen-page` add the script.'
+time: 2026-12-28T06:03:00.000000+07:00

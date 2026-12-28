@@ -1,0 +1,174 @@
+{
+    "description": "What a generator writes to the application's `package.json`, and what it leaves to a person. A `component` is the first one of a panel, with the build of its module, a `next` one finds that build and needs only its types, and a `theme` is the panel's stylesheet. Vite empties `public/build` in each build of the application, so `build` and `build:ssr` end with the script that builds the panel's files, once. A script whose last command isn't a build that the generator knows stays as it is, and is in `unchained`. Where Vite+ is installed there is no `vite` command, so `vp` builds. `install` names the packages that the manifest lacks: installing one that it lists would move it to another version. The renderer's package is `@acme/renderer`, and its build imports `@acme/plugin` and `vite`.",
+    "cases": [
+        {
+            "name": "an application without a manifest",
+            "for": "component",
+            "manifest": null,
+            "written": {
+                "private": true,
+                "type": "module",
+                "scripts": {
+                    "build": "npm run build:halogen",
+                    "build:halogen": "vite build --config vite.halogen.config.ts",
+                    "watch:halogen": "vite build --config vite.halogen.config.ts --watch",
+                    "types:halogen": "json2ts -i \"resources/js/halogen/*.schema.json\" -o resources/js/halogen --unreachableDefinitions"
+                }
+            },
+            "unchained": [],
+            "install": ["@acme/renderer", "@acme/plugin", "vite", "json-schema-to-typescript"]
+        },
+        {
+            "name": "an application that Vite builds",
+            "for": "component",
+            "manifest": { "scripts": { "dev": "vite", "build": "vite build" }, "devDependencies": { "vite": "^8.0.0" } },
+            "written": {
+                "scripts": {
+                    "dev": "vite",
+                    "build": "vite build && npm run build:halogen",
+                    "build:halogen": "vite build --config vite.halogen.config.ts",
+                    "watch:halogen": "vite build --config vite.halogen.config.ts --watch",
+                    "types:halogen": "json2ts -i \"resources/js/halogen/*.schema.json\" -o resources/js/halogen --unreachableDefinitions"
+                },
+                "devDependencies": { "vite": "^8.0.0" }
+            },
+            "unchained": [],
+            "install": ["@acme/renderer", "@acme/plugin", "json-schema-to-typescript"]
+        },
+        {
+            "name": "an application that Vite+ builds, for the browser and for the server",
+            "for": "component",
+            "manifest": {
+                "scripts": { "build": "vp build", "build:ssr": "vp build && vp build --ssr" },
+                "dependencies": { "@acme/plugin": "^6.0.0", "vite": "npm:@voidzero-dev/vite-plus-core@8.3.8001" },
+                "devDependencies": { "vite-plus": "1.8.0" }
+            },
+            "written": {
+                "scripts": {
+                    "build": "vp build && npm run build:halogen",
+                    "build:ssr": "vp build && vp build --ssr && npm run build:halogen",
+                    "build:halogen": "vp build --config vite.halogen.config.ts",
+                    "watch:halogen": "vp build --config vite.halogen.config.ts --watch",
+                    "types:halogen": "json2ts -i \"resources/js/halogen/*.schema.json\" -o resources/js/halogen --unreachableDefinitions"
+                },
+                "dependencies": { "@acme/plugin": "^6.0.0", "vite": "npm:@voidzero-dev/vite-plus-core@8.3.8001" },
+                "devDependencies": { "vite-plus": "1.8.0" }
+            },
+            "unchained": [],
+            "install": ["@acme/renderer", "json-schema-to-typescript"]
+        },
+        {
+            "name": "a build that checks the types first, and one for the server that runs it",
+            "for": "component",
+            "manifest": { "scripts": { "build": "tsc --noEmit && vite build", "build:ssr": "npm run build && vite build --ssr" } },
+            "written": {
+                "scripts": {
+                    "build": "tsc --noEmit && vite build && npm run build:halogen",
+                    "build:ssr": "npm run build && vite build --ssr",
+                    "build:halogen": "vite build --config vite.halogen.config.ts",
+                    "watch:halogen": "vite build --config vite.halogen.config.ts --watch",
+                    "types:halogen": "json2ts -i \"resources/js/halogen/*.schema.json\" -o resources/js/halogen --unreachableDefinitions"
+                }
+            },
+            "unchained": [],
+            "install": ["@acme/renderer", "@acme/plugin", "vite", "json-schema-to-typescript"]
+        },
+        {
+            "name": "scripts that the generator doesn't know",
+            "for": "component",
+            "manifest": { "scripts": { "build": "node build.js", "build:ssr": "vite build; vite build --ssr" } },
+            "written": {
+                "scripts": {
+                    "build": "node build.js",
+                    "build:ssr": "vite build; vite build --ssr",
+                    "build:halogen": "vite build --config vite.halogen.config.ts",
+                    "watch:halogen": "vite build --config vite.halogen.config.ts --watch",
+                    "types:halogen": "json2ts -i \"resources/js/halogen/*.schema.json\" -o resources/js/halogen --unreachableDefinitions"
+                }
+            },
+            "unchained": ["build", "build:ssr"],
+            "install": ["@acme/renderer", "@acme/plugin", "vite", "json-schema-to-typescript"]
+        },
+        {
+            "name": "an application that builds the panel's files itself",
+            "for": "component",
+            "manifest": {
+                "scripts": {
+                    "build": "vite build && pnpm run build:halogen && node notify.js",
+                    "build:halogen": "vite build --config halogen.config.js",
+                    "types:halogen": "node types.js"
+                }
+            },
+            "written": {
+                "scripts": {
+                    "build": "vite build && pnpm run build:halogen && node notify.js",
+                    "build:halogen": "vite build --config halogen.config.js",
+                    "types:halogen": "node types.js",
+                    "watch:halogen": "vite build --config vite.halogen.config.ts --watch"
+                }
+            },
+            "unchained": [],
+            "install": ["@acme/renderer", "@acme/plugin", "vite", "json-schema-to-typescript"]
+        },
+        {
+            "name": "another component",
+            "for": "next",
+            "manifest": {
+                "scripts": { "build": "vite build", "build:halogen": "vite build --config vite.halogen.config.ts" },
+                "devDependencies": { "@acme/renderer": "^0.8.0" }
+            },
+            "written": {
+                "scripts": {
+                    "build": "vite build",
+                    "build:halogen": "vite build --config vite.halogen.config.ts",
+                    "types:halogen": "json2ts -i \"resources/js/halogen/*.schema.json\" -o resources/js/halogen --unreachableDefinitions"
+                },
+                "devDependencies": { "@acme/renderer": "^0.8.0" }
+            },
+            "unchained": [],
+            "install": ["json-schema-to-typescript"]
+        },
+        {
+            "name": "a theme beside a component",
+            "for": "theme",
+            "manifest": {
+                "scripts": { "build": "vp build && npm run build:halogen", "build:halogen": "vp build --config vite.halogen.config.ts" },
+                "devDependencies": { "@acme/renderer": "^0.9.0", "tailwindcss": "^4.0.0", "vite-plus": "1.8.0" }
+            },
+            "written": {
+                "scripts": {
+                    "build": "vp build && npm run build:halogen && npm run build:halogen-theme",
+                    "build:halogen": "vp build --config vite.halogen.config.ts",
+                    "build:halogen-theme": "tailwindcss -i resources/css/halogen/theme.css -o public/build/halogen/theme.css --minify",
+                    "watch:halogen-theme": "tailwindcss -i resources/css/halogen/theme.css -o public/build/halogen/theme.css --watch"
+                },
+                "devDependencies": { "@acme/renderer": "^0.9.0", "tailwindcss": "^4.0.0", "vite-plus": "1.8.0" }
+            },
+            "unchained": [],
+            "install": ["@tailwindcss/cli"]
+        },
+        {
+            "name": "a component beside a theme",
+            "for": "component",
+            "manifest": {
+                "scripts": {
+                    "build": "npm run build:halogen-theme",
+                    "build:halogen-theme": "tailwindcss -i resources/css/halogen/theme.css -o public/build/halogen/theme.css --minify"
+                },
+                "devDependencies": { "@acme/plugin": "^6.0.0", "@acme/renderer": "^0.9.0", "json-schema-to-typescript": "^17.0.0", "vite": "^8.0.0" }
+            },
+            "written": {
+                "scripts": {
+                    "build": "npm run build:halogen-theme && npm run build:halogen",
+                    "build:halogen-theme": "tailwindcss -i resources/css/halogen/theme.css -o public/build/halogen/theme.css --minify",
+                    "build:halogen": "vite build --config vite.halogen.config.ts",
+                    "watch:halogen": "vite build --config vite.halogen.config.ts --watch",
+                    "types:halogen": "json2ts -i \"resources/js/halogen/*.schema.json\" -o resources/js/halogen --unreachableDefinitions"
+                },
+                "devDependencies": { "@acme/plugin": "^6.0.0", "@acme/renderer": "^0.9.0", "json-schema-to-typescript": "^17.0.0", "vite": "^8.0.0" }
+            },
+            "unchained": [],
+            "install": []
+        }
+    ]
+}

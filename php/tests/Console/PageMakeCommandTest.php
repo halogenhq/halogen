@@ -56,7 +56,8 @@ it('writes a custom page with its component, its schema and the build of the mod
     app(Panels::class)->add(panelAt());
     File::put(base_path('package.json'), "{\n  \"private\": true,\n  \"scripts\": {\n    \"build\": \"vite build\"\n  },\n  \"dependencies\": {}\n}\n");
     ScratchTestCase::command('make:halogen-page', ['name' => 'TeamCalendar', '--custom' => true])
-        ->expectsOutputToContain('npm install --save-dev @acme/plain vite')
+        ->expectsOutputToContain('npm install --save-dev @acme/plain vite json-schema-to-typescript')
+        ->expectsOutputToContain('from which [npm run types:halogen] writes their TypeScript')
         ->expectsOutputToContain("->assetModules([AssetModule::make('/build/halogen-extensions/extensions.js')->pages(['TeamCalendar'])])")
         ->assertSuccessful();
 
@@ -71,7 +72,7 @@ it('writes a custom page with its component, its schema and the build of the mod
 
             JS)
         ->and(File::get(base_path('vite.halogen.config.ts')))->toContain("entry: 'resources/js/halogen-extensions.ts'", "outDir: 'public/build/halogen-extensions'", "external: ['@halogenhq/core', '@halogenhq/core/registry', '@inertiajs/core', '@tiptap/core', 'plain']")
-        ->and(File::get(base_path('package.json')))->toBe("{\n  \"private\": true,\n  \"scripts\": {\n    \"build\": \"vite build\",\n    \"build:halogen\": \"vite build --config vite.halogen.config.ts\",\n    \"watch:halogen\": \"vite build --config vite.halogen.config.ts --watch\"\n  },\n  \"dependencies\": {}\n}\n");
+        ->and(File::get(base_path('package.json')))->toBe("{\n  \"private\": true,\n  \"scripts\": {\n    \"build\": \"vite build && npm run build:halogen\",\n    \"build:halogen\": \"vite build --config vite.halogen.config.ts\",\n    \"watch:halogen\": \"vite build --config vite.halogen.config.ts --watch\",\n    \"types:halogen\": \"json2ts -i \\\"resources/js/halogen/*.schema.json\\\" -o resources/js/halogen --unreachableDefinitions\"\n  },\n  \"dependencies\": {}\n}\n");
 });
 
 it('refuses two kinds, a component of no custom page and what exists', function () {

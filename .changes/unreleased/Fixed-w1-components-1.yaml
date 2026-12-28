@@ -1,0 +1,3 @@
+kind: Fixed
+body: 'A component may import an npm library that calls `require` or reads `process.env.NODE_ENV`, such as Recharts. The `vite.halogen.config.ts` that `make:halogen-component` writes makes them run in the browser.'
+time: 2026-12-28T06:00:00.000000+07:00
