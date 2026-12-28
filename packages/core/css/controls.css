@@ -89,6 +89,7 @@
         [data-slot='input-group'] > input,
         [data-slot='password-input'],
         [data-slot='combobox-chips'],
+        [data-slot='time-input'],
         [data-slot='tabs-tab'],
         [role='menuitem'],
         [role='menuitemcheckbox'],

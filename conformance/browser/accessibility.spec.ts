@@ -353,7 +353,7 @@ function faintIndicators(page: Page, selectors: string[], focus = false) {
                 ) {
                     const frame =
                         node.matches(':is([role="group"], [role="toolbar"]):not([aria-label], [aria-labelledby])') ||
-                        node.matches('[data-slot="input-group"]');
+                        node.matches('[data-slot="time-input"]');
                     if (frame && Number.parseFloat(getComputedStyle(node).borderTopWidth) > 0) return node;
                 }
                 return null;
