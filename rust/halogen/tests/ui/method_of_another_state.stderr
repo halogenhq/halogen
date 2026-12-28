@@ -1,0 +1,58 @@
+error[E0599]: no method named `copyable` found for struct `halogen::form::TextInput<Post, String, Masked>` in the current scope
+  --> tests/ui/method_of_another_state.rs:12:48
+   |
+12 |         TextInput::new(Post::token).password().copyable(),
+   |                                                ^^^^^^^^ method not found in `halogen::form::TextInput<Post, String, Masked>`
+   |
+   = note: the method was found for `halogen::form::TextInput<M, V>`
+
+error[E0599]: no method named `revealable` found for struct `halogen::form::TextInput<Post, String>` in the current scope
+  --> tests/ui/method_of_another_state.rs:13:37
+   |
+13 |         TextInput::new(Post::token).revealable(),
+   |                                     ^^^^^^^^^^ method not found in `halogen::form::TextInput<Post, String>`
+   |
+   = note: the method was found for `halogen::form::TextInput<M, V, Masked>`
+
+error[E0599]: no method named `current_password` found for struct `halogen::form::TextInput<Post, String>` in the current scope
+  --> tests/ui/method_of_another_state.rs:14:37
+   |
+14 |         TextInput::new(Post::token).current_password(),
+   |                                     ^^^^^^^^^^^^^^^^
+   |
+help: there is a method `password` with a similar name
+   |
+14 -         TextInput::new(Post::token).current_password(),
+14 +         TextInput::new(Post::token).password(),
+   |
+
+error[E0599]: no method named `hidden_button_labels` found for struct `halogen::form::ToggleButtons<Post, String>` in the current scope
+  --> tests/ui/method_of_another_state.rs:16:42
+   |
+16 |         ToggleButtons::new(Post::access).hidden_button_labels(),
+   |                                          ^^^^^^^^^^^^^^^^^^^^
+   |
+help: there is a method `hidden_label` with a similar name
+   |
+16 -         ToggleButtons::new(Post::access).hidden_button_labels(),
+16 +         ToggleButtons::new(Post::access).hidden_label(),
+   |
+
+error[E0599]: no method named `options` found for struct `halogen::form::Select<Post, i64, User>` in the current scope
+  --> tests/ui/method_of_another_state.rs:19:57
+   |
+19 |         Select::relationship(Post::user_id, User::name).options([(1, "One")]),
+   |                                                         ^^^^^^^
+   |
+help: there is a method `options_limit` with a similar name
+   |
+19 |         Select::relationship(Post::user_id, User::name).options_limit([(1, "One")]),
+   |                                                                ++++++
+
+error[E0599]: no method named `ignore_record` found for struct `halogen::form::Select<Post, i64, User>` in the current scope
+  --> tests/ui/method_of_another_state.rs:20:57
+   |
+20 |         Select::relationship(Post::user_id, User::name).ignore_record(),
+   |                                                         ^^^^^^^^^^^^^ method not found in `halogen::form::Select<Post, i64, User>`
+   |
+   = note: the method was found for `halogen::form::Select<M, V, M>`
