@@ -66,6 +66,8 @@ const ExportRangeRows = 10_000
 // list's keys for.
 const exportPlanTimeout = 30 * time.Minute
 
+const exportRangeTimeout = 5 * time.Minute
+
 const exportChunk = 500
 
 // A minute, for one user.
@@ -775,7 +777,6 @@ func (r *resource) frozenSheet(ctx context.Context, export *queuedExport) (bind.
 	return chosen, nil
 }
 
-// The parts go last, so a retry after the notification only deletes them.
 func (r *resource) finishExport(ctx context.Context, p *panel, export *queuedExport) error {
 	if err := r.authorizeExport(ctx); err != nil {
 		return err
@@ -790,14 +791,6 @@ func (r *resource) finishExport(ctx context.Context, p *panel, export *queuedExp
 	}
 	format := r.resolved.export.Formats[at]
 	disk := r.exportFiles(p).Use(ctx)
-	notified := export.work() + "/notified"
-	done, err := disk.Exists(ctx, notified)
-	switch {
-	case err != nil:
-		return err
-	case done:
-		return disk.DeleteDirectory(ctx, export.work())
-	}
 	headers, protected := sheet.Headers()
 	// The plan's keys count the records that a range no longer found too.
 	written := 0
@@ -828,32 +821,38 @@ func (r *resource) finishExport(ctx context.Context, p *panel, export *queuedExp
 	if err := p.tellRun(ctx, export.Origin, export.ID, notification); err != nil {
 		return err
 	}
-	if err := disk.Put(ctx, notified, nil); err != nil {
-		return err
+	// The user has their file, and the panel's prune deletes what stays of its parts.
+	if err := disk.DeleteDirectory(ctx, export.work()); err != nil {
+		laravel.Report(ctx, err)
 	}
 
-	return disk.DeleteDirectory(ctx, export.work())
+	return nil
 }
 
 func failExport(ctx context.Context, p *panel, resource *resource, export *queuedExport) error {
-	disk := resource.exportFiles(p).Use(ctx)
-	if err := disk.DeleteDirectory(ctx, export.work()); err != nil {
-		return err
-	}
-	if err := disk.Delete(ctx, export.file()); err != nil {
-		return err
-	}
 	notification := NewNotification(p.trans(ctx, "exports.failed.title", nil)).
 		Body(p.trans(ctx, "exports.failed.body", nil)).
 		Status(schema.StatusDanger)
+	if err := p.tellRun(ctx, export.Origin, export.ID, notification); err != nil {
+		return err
+	}
+	// Last, since the disk may be what failed.
+	disk := resource.exportFiles(p).Use(ctx)
+	if err := errors.Join(disk.DeleteDirectory(ctx, export.work()), disk.Delete(ctx, export.file())); err != nil {
+		laravel.Report(ctx, err)
+	}
 
-	return p.tellRun(ctx, export.Origin, export.ID, notification)
+	return nil
 }
 
 func (e *queuedExport) plan(ctx context.Context, user auth.Authenticatable) error {
 	p, resource, ctx, err := resume(ctx, e.Origin, user, bind.BuiltinExport)
 	if err != nil {
 		return jobError(err)
+	}
+	// An earlier try queued the ranges.
+	if isPlanned, err := p.hasBatch(ctx, e.Origin, e.ID); err != nil || isPlanned {
+		return err
 	}
 	if err := resource.planExport(ctx, p, e); err != nil {
 		return jobError(err)
@@ -882,6 +881,9 @@ func (e *queuedExport) writeRange(ctx context.Context, user auth.Authenticatable
 }
 
 func (e *queuedExport) finish(ctx context.Context, user auth.Authenticatable) error {
+	if isTold, err := isToldRun(ctx, e.ID); err != nil || isTold {
+		return err
+	}
 	p, resource, ctx, err := resume(ctx, e.Origin, user, bind.BuiltinExport)
 	if err != nil {
 		return jobError(err)
@@ -890,8 +892,11 @@ func (e *queuedExport) finish(ctx context.Context, user auth.Authenticatable) er
 	return jobError(resource.finishExport(ctx, p, e))
 }
 
-// A failed export's ranges go and its user hears of it, whether the panel still admits them or not.
+// The user hears of it whether the panel still admits them or not.
 func (e *queuedExport) abandon(ctx context.Context, user auth.Authenticatable) error {
+	if isTold, err := isToldRun(ctx, e.ID); err != nil || isTold {
+		return err
+	}
 	p, resource, req, err := restore(ctx, e.Origin, user)
 	if err != nil {
 		return err

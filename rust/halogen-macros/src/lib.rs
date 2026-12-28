@@ -360,9 +360,9 @@ fn rejected(error: syn::Error, item: proc_macro2::TokenStream) -> proc_macro2::T
 ///
 /// `user` is the panel's user model, `crate::models::User` by default.
 ///
-/// It also writes the queued actions' job and batch callback, `DatabaseNotificationQueuedRun`
-/// and `DatabaseNotificationQueuedRunFinished` for this model, which carry the user and tell them
-/// how the run went. Read
+/// It also writes the queued actions' job, batch callback and last job, `DatabaseNotificationQueuedRun`,
+/// `DatabaseNotificationQueuedRunFinished` and `DatabaseNotificationQueuedRunFinish` for this model,
+/// which carry the user and tell them how the run went. Read
 /// [Database notifications](https://halogenhq.dev/rust/docs/0.x/panels/notifications#database).
 #[proc_macro_derive(DatabaseNotificationStore, attributes(database_notification))]
 pub fn database_notification_store(item: TokenStream) -> TokenStream {

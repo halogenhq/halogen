@@ -16,12 +16,10 @@ import (
 
 // makeExporterCommand is make:halogen-exporter, which writes the export of a
 // model's resource: a CSV file of the records that its list selects, or
-// with --xlsx an Excel workbook, and with --generate a column for each of
-// the model's own columns.
+// with --xlsx an Excel workbook.
 type makeExporterCommand struct {
 	dir      string
 	workbook bool
-	generate bool
 }
 
 // Name returns the command's name.
@@ -37,12 +35,10 @@ func (*makeExporterCommand) Arguments() []laravel.Argument {
 	return []laravel.Argument{{Name: "MODEL", Description: "The model whose resource exports, such as Post", Required: true}}
 }
 
-// Flags declares --dir, the panel's package directory, --xlsx and
-// --generate, -G for short.
+// Flags declares --dir, the panel's package directory, and --xlsx.
 func (m *makeExporterCommand) Flags(flags *flag.FlagSet) {
 	flags.StringVar(&m.dir, "dir", panelDir, "The panel's package directory")
 	flags.BoolVar(&m.workbook, "xlsx", false, "Write an Excel workbook, which the queue writes, beside the CSV file")
-	generateFlag(flags, &m.generate, "Export each of the model's own columns beside the table's")
 }
 
 // Run writes the export.
@@ -63,7 +59,7 @@ func (m *makeExporterCommand) Run(ctx context.Context, c *console.Console) error
 	if err != nil {
 		return err
 	}
-	data, err := exporterData(models, model, m.generate)
+	data, err := exporterData(models, model)
 	if err != nil {
 		return err
 	}
@@ -88,24 +84,14 @@ func (m *makeExporterCommand) Run(ctx context.Context, c *console.Console) error
 	return nil
 }
 
-func exporterData(models map[string]modelStruct, model string, generate bool) (map[string]any, error) {
-	read, ok := models[model]
-	if !ok {
+func exporterData(models map[string]modelStruct, model string) (map[string]any, error) {
+	if _, ok := models[model]; !ok {
 		return nil, fmt.Errorf("the models package declares no %s struct", model)
-	}
-	var columns []string
-	if generate {
-		for _, field := range read.fields {
-			if field.relation == "" && field.column != "id" && field.column != "password" && !field.hidden && !unwritten[field.column] {
-				columns = append(columns, fmt.Sprintf("export.NewColumn(&p.%s)", field.name))
-			}
-		}
 	}
 
 	return map[string]any{
 		"Model":    model,
 		"Function": model + "Export",
 		"Label":    strings.ToLower(str.Headline(model)),
-		"Columns":  columns,
 	}, nil
 }

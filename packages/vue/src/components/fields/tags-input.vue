@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { colorClass, fieldUrl, isBlankText, type SplitKey, type TagsInput } from '@halogenhq/core';
+import { colorClass, fieldUrl, isBlankText, isComposing, type SplitKey, type TagsInput } from '@halogenhq/core';
 import { suggestedTags, typedTags } from '@halogenhq/core/tags';
 import { announce } from '@ui-sdk/core';
 import type { ComboboxQueryChangeReason, ListAnnouncement } from '@ui-sdk/vue/combobox';
@@ -82,7 +82,7 @@ function add(typed: string) {
 }
 
 function split(event: KeyboardEvent) {
-    if (!editable.value || event.isComposing || !component.splitKeys?.includes(event.key as SplitKey)) return;
+    if (!editable.value || isComposing(event) || !component.splitKeys?.includes(event.key as SplitKey)) return;
     const isTab = event.key === 'Tab';
     if (isTab && isBlankText(query.value)) return;
     const unknown = add(query.value);

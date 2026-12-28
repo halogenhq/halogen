@@ -1,4 +1,4 @@
-// Package admin holds what make:halogen-resource Customer --generate writes
+// Package admin holds what make:halogen-resource Customer writes
 // over Shop's customers, of the page "Resources" (docs/resources/index.md).
 package admin
 

@@ -284,6 +284,9 @@ async fn the_api_an_ai_client_and_a_queued_run_take_the_photos_too(app: Applicat
         app.job(job).await.assert_succeeded();
     }
     app.callback(finished).finally().await?;
+    app.job(queue.queued_run_finish::<DatabaseNotification>())
+        .await
+        .assert_succeeded();
     for (_, photo) in &halls[2..] {
         public.assert_missing(photo).await;
     }

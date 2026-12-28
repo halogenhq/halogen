@@ -58,7 +58,7 @@ while read -r command; do
 done <<'COMMANDS'
 halogen:install --activity-log --discussions --collaboration --ai --assistant
 make:halogen-resource User
-make:halogen-exporter User --generate --xlsx
+make:halogen-exporter User --xlsx
 make:halogen-importer User
 vendor:publish --tag=halogen-migrations
 migrate
@@ -93,6 +93,7 @@ grep 'Plugins\\Notices::make()' app/Providers/AdminPanelProvider.php
 sed -i '/function table(/,/^    }/s/^        \]);$/        ])->recordActions([Actions\\Welcome::class]);/' app/Admin/UserResource.php
 grep 'recordActions(\[Actions\\Welcome::class\])' app/Admin/UserResource.php
 sed -i 's/return false;/return true;/' app/Policies/UserPolicy.php
+sed -i '/markTestSkipped/d' tests/Feature/Admin/UserResourceTest.php
 
 test -s phpstan.neon
 vendor/bin/phpstan analyse --no-progress --memory-limit=1G
@@ -119,4 +120,6 @@ sed -i \
   -e 's|^    - vendor/nesbot.*$|&\n    - vendor/halogen/halogen/extension.neon|' \
   -e 's|^    level: 7$|&\n    parseModelCastsMethod: true|' phpstan.neon
 vendor/bin/phpstan analyse --no-progress --memory-limit=1G
+# The first run writes the resource's schema for review. The second checks it.
+php artisan test || test -s tests/snapshots/users.user.json
 php artisan test

@@ -23,6 +23,8 @@ func (operator) AuthIdentifier() string    { return "" }
 func (operator) AuthPassword() string      { return "" }
 func (operator) AuthRememberToken() string { return "" }
 
+const blogPost = "package models\n\ntype BlogPost struct {\n\tID int64\n\tTitle string\n\tSummary *string\n}\n"
+
 func application(t *testing.T) (*laraveltest.Client, string) {
 	t.Helper()
 	panel := halogen.NewPanel[operator]("admin", func() auth.Ability[operator] { return func(context.Context, *operator) error { return nil } }).Renderer(halogentest.NewFixtureRenderer())
@@ -407,6 +409,7 @@ func TestMakeResourceWritesItsSmokeAndSnapshotTests(t *testing.T) {
 		t.Fatal(err)
 	}
 
+	put(t, base, "models/blog_post.go", blogPost)
 	client.Command("make:halogen-resource BlogPost", laraveltest.Answer("Who may view, create, update and delete blog posts?", "Everyone who may open the panel")).AssertSuccessful().
 		AssertErrorOutputContains("`ViewAnyBlogPost`, `CreateBlogPost`, `UpdateBlogPost`, `DeleteBlogPost` let every panel user in: narrow them to the application's rules before you deploy.").
 		AssertErrorOutputContains("Created `admin/blog_posts_test.go`, whose first run writes the schema's snapshot for you to review and commit.").
@@ -428,9 +431,12 @@ func TestMakeResourceWritesItsSmokeAndSnapshotTests(t *testing.T) {
 
 func TestMakeResourceWritesAPolicyThatRefusesEveryoneWithoutAnAnswer(t *testing.T) {
 	client, base := application(t)
+	put(t, base, "models/blog_post.go", blogPost)
 	client.Command("make:halogen-resource BlogPost --view").AssertSuccessful().
+		AssertErrorOutputContains("The fields of BlogPost go without the lengths, the unique checks and the long text that its table would give").
 		AssertErrorOutputContains("Nobody passes `ViewAnyBlogPost`, `CreateBlogPost`, `UpdateBlogPost`, `DeleteBlogPost`, `ViewBlogPost` until you write the rules.").
 		AssertErrorOutputContains("Its tests are skipped while the policy refuses everyone: write the policy, then remove `t.Skip`.")
+	assertHolds(t, read(t, base, "admin/blog_posts.go"), "form.NewTextInput(&p.Title).Required(),\n\t\tform.NewTextInput(&p.Summary),\n", "table.NewTextColumn(&p.Title).Searchable().Sortable(),")
 	policy := read(t, base, "policies/blog_post.go")
 	assertHolds(t, policy, `return auth.Deny("Nobody may list blog posts yet.")`)
 	if strings.Contains(policy, "return nil") || strings.Count(policy, "auth.Deny(") != 5 {
@@ -496,6 +502,7 @@ func TestTheHomeOpensOnTheFiguresOfThePanelsRecords(t *testing.T) {
 	client, base := application(t)
 	client.Command("halogen:install --renderer react").AssertSuccessful()
 	for _, model := range []string{"Order", "Customer"} {
+		put(t, base, "models/"+strings.ToLower(model)+".go", "package models\n\ntype "+model+" struct {\n\tID int64\n}\n")
 		client.Command("make:halogen-resource " + model).AssertSuccessful()
 	}
 

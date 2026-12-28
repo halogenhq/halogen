@@ -1,5 +1,5 @@
 // Package console runs Halogen's generators on an application of their own,
-// whose tables a database holds, as --generate reads them.
+// whose tables a database holds.
 package console
 
 import (
@@ -85,7 +85,7 @@ func TestMakeResourceWritesItsOptionsAndTheManagersOfItsRelations(t *testing.T) 
 		Packages:   []laravel.Package{console.New[models.User](), panel},
 	}, laraveltest.Env(map[string]string{"APP_BASE_PATH": base, "DATABASE_URL": cmp.Or(os.Getenv("DATABASE_URL"), "sqlite::memory:")}), laraveltest.RefreshDatabase)
 
-	client.Command("make:halogen-resource Author -G --simple --view").AssertSuccessful().
+	client.Command("make:halogen-resource Author --simple --view").AssertSuccessful().
 		AssertErrorOutputContains("Relation manager created at `admin/author_posts.go`.")
 	assertHolds(t, read(t, base, "admin/authors.go"),
 		"Simple().",
@@ -103,21 +103,16 @@ func TestMakeResourceWritesItsOptionsAndTheManagersOfItsRelations(t *testing.T) 
 
 	client.Command("make:halogen-relation-manager Author Posts --dir desk").AssertFailed().
 		AssertErrorOutputContains("the panel has no resource of Post, whose policy and scope bound the manager's records: run `laravel make:halogen-resource Post --dir desk` first")
-	client.Command("make:halogen-resource Author -G --dir desk").AssertSuccessful().
+	client.Command("make:halogen-resource Author --dir desk").AssertSuccessful().
 		AssertErrorOutputContains("The panel has no resource of Post, so the resource has no manager of Posts. Run `laravel make:halogen-resource Post --dir desk`, then `laravel make:halogen-relation-manager Author Posts --dir desk`.")
 	if source := read(t, base, "desk/authors.go"); strings.Contains(source, "RelationManagers(") {
 		t.Errorf("the resource lists a manager that the panel can't boot with:\n%s", source)
 	}
 
-	// The tags have no table, so the command stops before it writes the manager of the authors.
-	client.Command("make:halogen-resource Draft --generate").AssertFailed().AssertErrorOutputContains("the database has no tags table: run the migrations first")
-	for _, file := range []string{"admin/draft_authors.go", "admin/drafts.go"} {
-		if _, err := os.Stat(filepath.Join(base, file)); err == nil {
-			t.Errorf("the command left %s behind", file)
-		}
-	}
-	client.Command("make:halogen-relation-manager Draft Tags").AssertSuccessful()
-	assertHolds(t, read(t, base, "admin/draft_tags.go"), "return form.New()", `table.NewTextColumn(&r.ID).Label("ID").Sortable(),`)
+	client.Command("make:halogen-resource Draft").AssertSuccessful().
+		AssertErrorOutputContains("The fields of Tag go without the lengths, the unique checks and the long text that its table would give: the database has no tags table: run the migrations first.")
+	assertHolds(t, read(t, base, "admin/draft_tags.go"), "form.NewTextInput(&r.Name).Required(),", `table.NewTextColumn(&r.ID).Label("ID").Sortable(),`)
+	client.Command("make:halogen-resource Draft --generate").AssertFailed()
 
 	client.Command("make:halogen-resource --all").AssertSuccessful().
 		AssertErrorOutputContains("Resource created at `admin/tags.go`.").

@@ -88,7 +88,7 @@ The factory file imports `strings`, `go.laravel.com/factory` and your `models` p
 
 ## Generating the resource
 
-A [resource](../resources/index.md) gives a model its pages in the panel. :rust[The command reads your model and its table, and writes the fields and columns for you.]:go[With the `--generate` flag, the command reads your model and its table, and writes the fields and columns for you.]:php[The command reads your model and its table, and writes the fields and columns for you.] It leaves out of the form what a user never fills in, such as the ID and the dates:
+A [resource](../resources/index.md) gives a model its pages in the panel. The command reads your model and its table, and writes the fields and columns for you. It leaves out of the form what a user never fills in, such as the ID and the dates:
 
 :::rust
 ```sh
@@ -98,7 +98,7 @@ laravel make:halogen-resource Product
 
 :::go
 ```sh
-laravel make:halogen-resource Product --generate
+laravel make:halogen-resource Product
 ```
 :::
 
@@ -117,7 +117,7 @@ The command writes the resource in `admin/products.go` and a test, and adds `Res
 :::
 
 :::php
-The command writes the resource in `app/Admin/ProductResource.php`, where your panel finds it. The model has no policy, so the command asks who may manage the products and writes the answer in `app/Policies/ProductPolicy.php`. Choose **Everyone who may open the panel**.
+The command writes the resource in `app/Admin/ProductResource.php`, where your panel finds it, and a test. The model has no policy, so the command asks who may manage the products and writes the answer in `app/Policies/ProductPolicy.php`. Choose **Everyone who may open the panel**.
 :::
 
 Start your application with :rust[`laravel dev`]:go[`laravel dev`]:php[`php artisan serve`], open `/admin` and choose **Products**. The list is empty, and the form already works.
