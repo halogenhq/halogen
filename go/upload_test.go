@@ -3,12 +3,14 @@ package halogen
 import (
 	"context"
 	"encoding/json/jsontext"
+	"errors"
 	"strconv"
 	"strings"
 	"testing"
 
 	"go.laravel.com/auth"
 	"go.laravel.com/config"
+	"go.laravel.com/web"
 
 	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/internal/files"
@@ -82,5 +84,18 @@ func TestAPublicFilesDiskStopsTheBootWithoutItsOptIn(t *testing.T) {
 	}
 	if problems := panel.FilesDisk("archive").engine.filesDiskProblems(filesystems); len(problems) != 1 || !strings.Contains(problems[0].Error(), "archive, which the configuration's Filesystems.Disks doesn't have") {
 		t.Errorf("the problems are %v", problems)
+	}
+}
+
+func TestAPanicInADisksReadIsTheListsError(t *testing.T) {
+	r := &resource{model: rows.ModelOf[story](), records: tableRecords{}, users: users.Of[storyUser](), resolved: resolution{routeKey: "id"}}
+	r.resolved.list.Images = []bind.ImageColumn{{Name: "cover", Storage: files.Storage{Disk: "public"}}}
+	records := &schema.Records{Simple: &schema.SimplePaginator{Data: []schema.ResourceRecord{{"id": jsontext.Value(`1`), "cover": jsontext.Value(`"covers/a.png"`)}}}}
+
+	// The storage panics without an application on the context.
+	err := r.imageURLs(context.Background(), records, nil)
+
+	if _, ok := errors.AsType[*web.PanicError](err); !ok {
+		t.Errorf("the list answers %v", err)
 	}
 }

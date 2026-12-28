@@ -17,8 +17,8 @@ import (
 	"go.laravel.com/crypt"
 	"go.laravel.com/date"
 	"go.laravel.com/storage"
+	"go.laravel.com/task"
 	"go.laravel.com/web"
-	"golang.org/x/sync/errgroup"
 
 	"halogenhq.dev/halogen/schema"
 )
@@ -181,18 +181,9 @@ type Named struct {
 // AllDetails returns the [Storage.Details] of each of files, in order, a few
 // at a time.
 func (s Storage) AllDetails(ctx context.Context, files []Named) ([]schema.FileDetails, error) {
-	details := make([]schema.FileDetails, len(files))
-	reads, ctx := errgroup.WithContext(ctx)
-	reads.SetLimit(concurrentReads)
-	for i, file := range files {
-		reads.Go(func() error {
-			var err error
-			details[i], err = s.Details(ctx, file.Path, file.Name)
-			return err
-		})
-	}
-
-	return details, reads.Wait()
+	return task.Map(ctx, files, concurrentReads, func(ctx context.Context, file Named) (schema.FileDetails, error) {
+		return s.Details(ctx, file.Path, file.Name)
+	})
 }
 
 // OpenableImages returns the images at paths as an entry or a column that

@@ -9,7 +9,6 @@ import (
 	"reflect"
 	"slices"
 	"strings"
-	"sync"
 	"time"
 
 	laravel "go.laravel.com"
@@ -539,37 +538,21 @@ type search[T any] struct {
 // searchAll answers what the searches find, in their order, four of them at once. One that runs over the two seconds
 // that they share finds nothing.
 func searchAll[T any](ctx context.Context, searches []search[T]) ([]T, error) {
-	ctx, cancel := context.WithTimeout(ctx, 2*time.Second)
-	defer cancel()
-	found := make([]T, len(searches))
-	failures := make([]error, len(searches))
-	var wg sync.WaitGroup
-	slots := make(chan struct{}, 4)
-	for i, search := range searches {
-		slots <- struct{}{}
-		wg.Go(func() {
-			defer func() { <-slots }()
-			var result T
-			// A panic of the application's code on this goroutine would end the process.
-			err := task.Run(ctx, func(ctx context.Context) (err error) {
-				result, err = search.find(ctx)
-				return err
-			})
-			if ctx.Err() == context.DeadlineExceeded {
-				slog.WarnContext(ctx, "Global search timed out", search.kind, search.name)
-				return
-			}
-			found[i], failures[i] = result, err
-		})
-	}
-	wg.Wait()
-	for _, err := range failures {
-		if err != nil {
-			return nil, err
-		}
-	}
+	deadline := time.Now().Add(2 * time.Second)
 
-	return found, nil
+	return task.Map(ctx, searches, 4, func(ctx context.Context, search search[T]) (T, error) {
+		ctx, cancel := context.WithDeadline(ctx, deadline)
+		defer cancel()
+		// A panic of a search that ran out of time is no failure either.
+		found, err := task.Go(ctx, search.find).Wait()
+		if ctx.Err() == context.DeadlineExceeded {
+			slog.WarnContext(ctx, "Global search timed out", search.kind, search.name)
+			var nothing T
+			return nothing, nil
+		}
+
+		return found, err
+	})
 }
 
 func (r *resource) scopedKeys(ctx context.Context, column string) any {
