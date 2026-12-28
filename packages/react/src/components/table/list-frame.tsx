@@ -44,7 +44,8 @@ type Props = {
     isFlush?: boolean;
     narrow: boolean;
     headingLevel?: HeadingLevel;
-    range?: string;
+    // At the end of the heading's line in an embedded card.
+    headingEnd?: ReactNode;
     savedViews: SavedViews | null | undefined;
     url: string;
     onLayout: (layout: TableLayout) => void;
@@ -69,7 +70,7 @@ export function ListFrame({
     isFlush,
     narrow,
     headingLevel: Heading = 'h2',
-    range,
+    headingEnd,
     savedViews,
     url,
     onLayout,
@@ -199,15 +200,13 @@ export function ListFrame({
                 ) : (
                     <>
                         {/* The toolbar follows at once where it shows, and the rows otherwise. */}
-                        {headsCard && (heading || described) && (
+                        {headsCard && (heading || described || headingEnd) && (
                             <div className="flex items-baseline gap-4 p-4 [&+*_[data-slot=list-card-band]:first-child]:pt-0">
                                 <div className="flex min-w-0 flex-1 flex-col gap-0.5">
                                     {heading && <Heading className="text-sm font-medium">{heading}</Heading>}
                                     {described}
                                 </div>
-                                {range && (
-                                    <p className="shrink-0 text-sm text-muted-foreground tabular-nums">{range}</p>
-                                )}
+                                {headingEnd}
                             </div>
                         )}
                         {!embedded && <RenderHook hook="listRecordsTabsEnd" />}

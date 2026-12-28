@@ -637,7 +637,7 @@ export function ListTable({
             isFlush={embedded?.isOnCard}
             narrow={narrow}
             headingLevel={embedded?.headingLevel}
-            range={embedded?.range}
+            headingEnd={embedded?.headingEnd}
             savedViews={views}
             url={url}
             onLayout={setLayout}

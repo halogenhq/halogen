@@ -118,6 +118,7 @@
         embedded,
         actions,
         header,
+        headingEnd,
         expansion: drawExpansion,
     }: ListProps & DataTableSlots & { client?: ClientTable } = $props();
     const id = $props.id();
@@ -631,7 +632,7 @@
     isFlush={embedded?.isOnCard}
     {narrow}
     headingLevel={embedded?.headingLevel}
-    range={embedded?.range}
+    {headingEnd}
     savedViews={views}
     {url}
     tab={pending.current.tab ?? shown}
