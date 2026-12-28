@@ -49,8 +49,12 @@ func (p *panel) developmentOrigin() origin {
 	}
 }
 
+// What developing marks: the panel as its code declares it, which no user looks at.
+type declaredKey struct{}
+
 func (p *panel) developing(ctx context.Context) context.Context {
 	ctx = p.languages.carry(p.developmentOrigin().enter(ctx))
+	ctx = context.WithValue(ctx, declaredKey{}, true)
 
 	return context.WithValue(p.forms(ctx, ""), panelKey{}, p)
 }
