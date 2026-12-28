@@ -36,6 +36,10 @@ const (
 // which package collaboration implements over the application's database:
 // one draft per document, which holds the Yjs document's state, every update
 // merged into it.
+//
+// An application may implement one of its own. Halogen adds no method to it:
+// what a later release asks of a store is an interface of its own, which a
+// store may implement too.
 type CollaborationDraftStore interface {
 	// Find returns the document's draft, or nil.
 	Find(ctx context.Context, document collaboration.Document) (*collaboration.Draft, error)

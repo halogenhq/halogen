@@ -406,12 +406,9 @@ async fn quarter_screen(forge: &Publication, admin: &User) -> laravel::Result<()
     let screen = crate::admin::assistant::screen(title)
         .ok_or_else(|| laravel::Error::msg(format!("the script shows no screen “{title}”")))?;
     let place = format!("/admin/{}", forge.id);
-    let saved = NewScreen {
-        title: title.to_owned(),
-        screen,
-        shared: true,
-        pinned: true,
-    };
+    let mut saved = NewScreen::new(title, screen);
+    saved.shared = true;
+    saved.pinned = true;
     <Screen as ScreenStore<User>>::create(admin, &place, saved).await?;
     Ok(())
 }

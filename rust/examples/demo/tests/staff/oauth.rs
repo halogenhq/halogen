@@ -553,11 +553,7 @@ async fn a_panel_lists_revokes_and_refreshes_its_own_connections_alone(app: Appl
 
     let client = <OauthClient as OauthStore<User>>::client(&client_id).await?.unwrap();
     let read = || "read".parse::<Grant>().unwrap();
-    let consent = Consent {
-        resource: DESK_MCP.to_owned(),
-        grant: read(),
-        issuer: None,
-    };
+    let consent = Consent::new(DESK_MCP, read());
     <OauthClient as OauthStore<User>>::save_consent(&linh, &client.id, consent).await?;
     let desk = Oauth::<User>::of::<OauthClient>()
         .issue(&linh, &client, read(), DESK_MCP, false)
@@ -1065,15 +1061,14 @@ async fn a_refresh_token_replayed_while_it_rotates_leaves_no_replacement_active(
     // One request rotates the refresh token and holds its transaction open, its replacement stored,
     // while the same refresh token comes again.
     let rotation = laravel::db::transaction(async |_| {
-        let replacement = OauthTokenRow {
-            client: original.oauth_client_id.to_string(),
-            token_hash: "a".repeat(64),
-            refresh_token_hash: Some("b".repeat(64)),
-            grant: original.scopes.0.clone(),
-            resource: MCP.to_owned(),
-            expires_at: laravel::now().timestamp() + ACCESS_TOKEN_LIFETIME,
-            refresh_expires_at: None,
-        };
+        let mut replacement = OauthTokenRow::new(
+            original.oauth_client_id.to_string(),
+            "a".repeat(64),
+            original.scopes.0.clone(),
+            MCP,
+            laravel::now().timestamp() + ACCESS_TOKEN_LIFETIME,
+        );
+        replacement.refresh_token_hash = Some("b".repeat(64));
         let replacement = <OauthClient as OauthStore<User>>::rotate_token(&original.id.to_string(), &linh, replacement)
             .await?
             .expect("the first rotation");

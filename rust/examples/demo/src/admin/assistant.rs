@@ -323,11 +323,11 @@ fn answer(messages: &[Message], role: crate::models::Role) -> laravel::Result<Ve
             count.and_then(|count| count.as_u64()) != Some(0)
         })
         .map(|(index, call)| {
-            Ok(ToolCall {
-                id: format!("call_{index}"),
-                name: call.tool.clone(),
-                arguments: resolved(&call.input, &outputs)?,
-            })
+            Ok(ToolCall::new(
+                format!("call_{index}"),
+                call.tool.clone(),
+                resolved(&call.input, &outputs)?,
+            ))
         })
         .collect::<laravel::Result<_>>()?;
     if let Some(none) = step.none.as_ref().filter(|_| calls.is_empty()) {
@@ -484,12 +484,9 @@ fn finish(text: String, calls: Vec<ToolCall>) -> Vec<StepEvent> {
     } else {
         FinishReason::ToolCalls
     };
-    events.push(StepEvent::Finish(StepResponse {
-        text,
-        tool_calls: calls,
-        finish_reason,
-        ..StepResponse::default()
-    }));
+    events.push(StepEvent::Finish(
+        StepResponse::new(finish_reason).text(text).tool_calls(calls),
+    ));
     events
 }
 
@@ -545,23 +542,18 @@ mod tests {
 
     // A step's results, with the outputs and the user's declines that `results` gives each call.
     fn results(results: &[(Value, bool)]) -> Message {
-        Message {
-            role: Role::Tool,
-            content: results
+        Message::new(
+            Role::Tool,
+            results
                 .iter()
                 .enumerate()
                 .map(|(index, (output, denied))| {
-                    ContentPart::ToolResult(ToolResult {
-                        id: format!("call_{index}"),
-                        name: "run-action".to_owned(),
-                        output: output.to_string(),
-                        failed: false,
-                        denied: *denied,
-                    })
+                    let mut result = ToolResult::new(format!("call_{index}"), "run-action", output.to_string());
+                    result.denied = *denied;
+                    ContentPart::ToolResult(result)
                 })
                 .collect(),
-            replay_blocks: Vec::new(),
-        }
+        )
     }
 
     #[laravel::test(app = crate::testing::create)]
@@ -579,11 +571,7 @@ mod tests {
 
     #[laravel::test(app = crate::testing::create)]
     fn the_closing_words_take_the_plural_form_of_their_count(_app: laravel::Application) {
-        let answered = Message {
-            role: Role::Assistant,
-            content: Vec::new(),
-            replay_blocks: Vec::new(),
-        };
+        let answered = Message::new(Role::Assistant, Vec::new());
         let published = |count: u64| {
             let messages = [
                 Message::user("Publish the ready ones"),
@@ -606,11 +594,7 @@ mod tests {
                 .iter()
                 .map(|count| (json!({ "count": count, "records": [] }), false))
                 .collect();
-            let asked = Message {
-                role: Role::Assistant,
-                content: Vec::new(),
-                replay_blocks: Vec::new(),
-            };
+            let asked = Message::new(Role::Assistant, Vec::new());
             answer(&[Message::user(question), asked, results(&read)], role).unwrap()
         };
         let nothing = after("Publish the ready ones", Staff::Editor, &[0]);
@@ -630,19 +614,11 @@ mod tests {
     #[laravel::test(app = crate::testing::create)]
     fn a_refused_call_ends_the_script_with_what_its_code_means_and_not_its_message(_app: laravel::Application) {
         let refused = |error: Value| {
+            let mut result = ToolResult::new("call_0", "list-records", error.to_string());
+            result.failed = true;
             let messages = [
                 Message::user("Approve the pending comments that aren't spam"),
-                Message {
-                    role: Role::Tool,
-                    content: vec![ContentPart::ToolResult(ToolResult {
-                        id: "call_0".to_owned(),
-                        name: "list-records".to_owned(),
-                        output: error.to_string(),
-                        failed: true,
-                        denied: false,
-                    })],
-                    replay_blocks: Vec::new(),
-                },
+                Message::new(Role::Tool, vec![ContentPart::ToolResult(result)]),
             ];
             text_of(&answer(&messages, Staff::Moderator).unwrap())
         };

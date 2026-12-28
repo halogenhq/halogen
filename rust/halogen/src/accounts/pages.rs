@@ -121,6 +121,7 @@ pub trait ResetPassword: Send + Sync + 'static {
 
 /// The fields of the login form, which [`Login::form`] lays out: each is a field of the form's data
 /// `D`, and may take any other method of its builder.
+#[non_exhaustive]
 pub struct LoginFields<D> {
     /// The user's login, such as their email address, which the panel's user type names.
     pub login: TextInput<D, String>,
@@ -157,6 +158,7 @@ impl<D: 'static> IntoComponents<dyn FormComponent<D>> for LoginFields<D> {
 }
 
 /// The fields of the form that asks for a reset link, which [`RequestPasswordReset::form`] lays out.
+#[non_exhaustive]
 pub struct RequestPasswordResetFields<D> {
     /// The email address of the account whose password to reset, whatever the panel's users log in with.
     pub email: TextInput<D, String>,
@@ -185,6 +187,7 @@ impl<D: 'static> IntoComponents<dyn FormComponent<D>> for RequestPasswordResetFi
 }
 
 /// The fields of the form that sets a new password, which [`ResetPassword::form`] lays out.
+#[non_exhaustive]
 pub struct ResetPasswordFields<D> {
     /// The email address that the link was sent to, read-only, from the link.
     pub email: TextInput<D, String>,

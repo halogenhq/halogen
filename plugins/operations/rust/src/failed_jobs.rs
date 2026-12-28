@@ -85,10 +85,7 @@ impl<U: OperationsUser> TableSource<U> for FailedJobs {
 
     async fn records(&self, query: &SourceQuery, _user: &U) -> laravel::Result<SourcePage<FailedJob>> {
         let Some(jobs) = failed_jobs()? else {
-            return Ok(SourcePage {
-                rows: Vec::new(),
-                total: Some(0),
-            });
+            return Ok(SourcePage::new(Vec::new()).total(0));
         };
         let jobs = match &query.search {
             Some(search) => jobs.filter(col("queue").contains(search) | col("error").contains(search)),
@@ -102,10 +99,7 @@ impl<U: OperationsUser> TableSource<U> for FailedJobs {
             })
         });
         let records: Vec<Record> = jobs.offset(query.offset()).limit(query.per_page).get().await?;
-        Ok(SourcePage {
-            rows: records.into_iter().map(FailedJob::from).collect(),
-            total: Some(total),
-        })
+        Ok(SourcePage::new(records.into_iter().map(FailedJob::from).collect()).total(total))
     }
 }
 

@@ -26,7 +26,7 @@ use crate::schema::{ActionModal, OptionForm, SelectOption, SelectTable};
 ///     .await
 ///     .assert_upload_token();
 /// ```
-pub trait AssertsHalogenJson {
+pub trait AssertsHalogenJson: super::sealed::Sealed {
     /// Reads the options that a relationship select's or a page's option search answers, as
     /// [`TestPanel::options`](super::TestPanel::options) asks for them.
     ///

@@ -106,14 +106,7 @@ async fn publish_selected_reports_each_selected_post(app: Application) -> larave
             && event.key == json!(ready.id)
             && event.actor == json!(author.id)
             && event.action == "publish-selected"
-            && event.change("published")
-                == Some(&FieldChange {
-                    field: "published".into(),
-                    label: None,
-                    old: json!(false),
-                    new: json!(true),
-                    ..FieldChange::default()
-                })
+            && event.change("published") == Some(&FieldChange::new("published", json!(false), json!(true)))
     });
     assert_eq!(
         events.dispatched::<BulkActionRan>().len(),

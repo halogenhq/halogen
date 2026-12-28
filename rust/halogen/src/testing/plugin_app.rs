@@ -16,6 +16,7 @@ use crate::{Panel, PanelId, PanelUser};
 /// beside it under `tests/`, as Rust's orphan rule allows for a type of the test's own. It serializes
 /// and deserializes, so a job that carries the user, as a resource's queued work may, runs with it.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[non_exhaustive]
 pub struct FixtureUser {
     /// The user's key, which the session holds.
     pub id: i64,

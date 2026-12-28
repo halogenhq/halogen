@@ -78,10 +78,8 @@ impl TableSource<User> for Desk {
 
     async fn records(&self, _query: &SourceQuery, _user: &User) -> laravel::Result<SourcePage<Ticket>> {
         let rows = self.tickets.lock().unwrap().clone();
-        Ok(SourcePage {
-            total: Some(rows.len() as u64),
-            rows,
-        })
+        let total = rows.len() as u64;
+        Ok(SourcePage::new(rows).total(total))
     }
 }
 

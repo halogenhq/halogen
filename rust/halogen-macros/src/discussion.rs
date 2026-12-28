@@ -66,7 +66,7 @@ pub(crate) fn expand(item: TokenStream) -> syn::Result<TokenStream> {
     Ok(quote! {
         impl ::halogen::store::DiscussionStore<#user> for #ident {
             async fn post(message: #store::NewMessage) -> ::laravel::Result<::std::string::String> {
-                let #store::NewMessage { author, panel, context_type, context_key, parent, body, mentions } = message;
+                let #store::NewMessage { author, panel, context_type, context_key, parent, body, mentions, .. } = message;
                 let user_id: ::core::option::Option<#user_key> = ::halogen::json::from_value(author)?;
                 let parent_id: ::core::option::Option<#model_key> = match parent {
                     ::core::option::Option::Some(parent) => {
@@ -132,7 +132,7 @@ pub(crate) fn expand(item: TokenStream) -> syn::Result<TokenStream> {
             }
 
             async fn start_answer(answer: #store::NewAnswer) -> ::laravel::Result<::std::string::String> {
-                let #store::NewAnswer { asker, panel, context_type, context_key, question, thread } = answer;
+                let #store::NewAnswer { asker, panel, context_type, context_key, question, thread, .. } = answer;
                 let user_id: ::core::option::Option<#user_key> = ::halogen::json::from_value(asker)?;
                 let question: #model_key = ::halogen::macro_support::parse_key(&question)?;
                 let parent_id: ::core::option::Option<#model_key> =
@@ -278,26 +278,29 @@ pub(crate) fn expand(item: TokenStream) -> syn::Result<TokenStream> {
             ::core::result::Result::Ok(
                 messages
                     .into_iter()
-                    .map(|message| #store::StoredMessage {
-                        id: ::std::string::ToString::to_string(&message.id),
-                        parent: message.parent_id.as_ref().map(::std::string::ToString::to_string),
-                        author: users
+                    .map(|message| {
+                        let mut stored = #store::StoredMessage::new(
+                            ::std::string::ToString::to_string(&message.id),
+                            message.body,
+                            ::std::string::ToString::to_string(&message.created_at),
+                        );
+                        stored.parent = message.parent_id.as_ref().map(::std::string::ToString::to_string);
+                        stored.author = users
                             .iter()
                             .find(|user| {
                                 ::core::option::Option::Some(#user_meta.key.get(user)) == message.user_id.as_ref()
                             })
-                            .cloned(),
-                        answer: ::halogen::macro_support::stored_answer(
+                            .cloned();
+                        stored.answer = ::halogen::macro_support::stored_answer(
                             message.answers_id.as_ref().map(::std::string::ToString::to_string),
                             message.answer_status.as_deref(),
                             message.answer_read.map(|read| read.0),
                             &message.created_at,
-                        ),
-                        body: message.body,
-                        mentions: message.mentions.0,
-                        created_at: ::std::string::ToString::to_string(&message.created_at),
-                        edited_at: message.edited_at.as_ref().map(::std::string::ToString::to_string),
-                        deleted_at: message.deleted_at.as_ref().map(::std::string::ToString::to_string),
+                        );
+                        stored.mentions = message.mentions.0;
+                        stored.edited_at = message.edited_at.as_ref().map(::std::string::ToString::to_string);
+                        stored.deleted_at = message.deleted_at.as_ref().map(::std::string::ToString::to_string);
+                        stored
                     })
                     .collect(),
             )

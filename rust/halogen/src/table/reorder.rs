@@ -5,6 +5,7 @@ use crate::{ModelColumn, Position};
 /// The column that keeps a [reorderable](Table::reorderable) table's order, and the direction its
 /// positions run in.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct ReorderColumn {
     /// The model column that holds each record's position.
     pub column: &'static str,

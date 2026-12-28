@@ -16,6 +16,7 @@ pub const MAX_CLIENT_SIDE_RECORDS: u64 = 1000;
 
 /// How a table moves between pages, as Filament's `PaginationMode` names it.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum PaginationMode {
     /// Numbered pages with a total, read from `page`.
     #[default]

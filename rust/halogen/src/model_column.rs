@@ -307,6 +307,7 @@ impl<M: Model> HasQuery for M {
 
 /// What a relation column shows of the records that its relation relates.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum RelationValue {
     /// The value of the related record's column with this name.
     Column(&'static str),

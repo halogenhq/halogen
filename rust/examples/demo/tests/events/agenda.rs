@@ -419,13 +419,9 @@ async fn the_records_that_a_save_writes_are_in_its_changes(app: Application) -> 
     let item =
         |minutes: i32| json!([{ "id": doors, "title": "Doors open", "starts_at": "18:30:00", "minutes": minutes }]);
     assert_write_event::<RecordUpdated>(&events, |event| {
-        event.changes.contains(&FieldChange {
-            field: "agenda_items".into(),
-            label: None,
-            old: item(15),
-            new: item(30),
-            ..FieldChange::default()
-        })
+        event
+            .changes
+            .contains(&FieldChange::new("agenda_items", item(15), item(30)))
     });
     Ok(())
 }

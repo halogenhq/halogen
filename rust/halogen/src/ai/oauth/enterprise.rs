@@ -88,6 +88,7 @@ const MAX_LOGGED_ISSUER: usize = 255;
 /// HALOGEN_MCP_IDP_ALGORITHMS=RS256,ES256
 /// ```
 #[derive(Debug, Clone, Section)]
+#[non_exhaustive]
 pub struct EnterpriseAuthorization {
     /// The identity provider's issuer identifier (RFC 8414), which an ID-JAG's `iss` must be. The
     /// grant is off without it.
@@ -172,6 +173,7 @@ struct TrustedIssuer {
 
 /// A token request with the grant type [`JWT_BEARER`], as the token endpoint read it.
 #[derive(Debug, Clone, Copy)]
+#[non_exhaustive]
 pub struct AssertionRequest<'a> {
     /// The request's `assertion`: the ID-JAG.
     pub assertion: &'a str,
@@ -186,8 +188,22 @@ pub struct AssertionRequest<'a> {
     pub resource: &'a str,
 }
 
+impl<'a> AssertionRequest<'a> {
+    /// The request of the client `client_id`, which gives itself no other name.
+    pub const fn new(assertion: &'a str, client_id: &'a str, issuer: &'a str, resource: &'a str) -> Self {
+        Self {
+            assertion,
+            client_id,
+            client_name: client_id,
+            issuer,
+            resource,
+        }
+    }
+}
+
 /// An ID-JAG that [`validate`] accepted.
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct IdentityAssertion {
     /// The identity provider's issuer identifier.
     pub issuer: String,
@@ -219,6 +235,7 @@ impl IdentityAssertion {
 /// A user at the identity provider: unique by its issuer, its tenant for a multi-tenant issuer, and
 /// its subject (the draft's section 6.3).
 #[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[non_exhaustive]
 pub struct EnterpriseIdentity {
     /// The identity provider's issuer identifier.
     pub issuer: String,
@@ -228,11 +245,23 @@ pub struct EnterpriseIdentity {
     pub subject: String,
 }
 
+impl EnterpriseIdentity {
+    /// The user `subject` of the identity provider `issuer`, one of a single tenant.
+    pub fn new(issuer: impl Into<String>, subject: impl Into<String>) -> Self {
+        Self {
+            issuer: issuer.into(),
+            tenant: None,
+            subject: subject.into(),
+        }
+    }
+}
+
 /// What [`exchange`] grants: the user the client acts as, and what it may do. The token endpoint
 /// issues an access token for it that is short-lived, audience-restricted to `resource` (the
 /// extension's section 5.1), and has no refresh token (the draft's section 4.4.4), and its response
 /// names the grant as its `scope`.
 #[derive(Debug, Clone)]
+#[non_exhaustive]
 pub struct EnterpriseGrant<U> {
     /// The user the client acts as.
     pub user: U,
@@ -248,6 +277,7 @@ pub struct EnterpriseGrant<U> {
 
 /// The OAuth error of a refused grant (RFC 6749, section 5.2).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum RefusalError {
     /// Enterprise-managed authorization is off.
     UnsupportedGrantType,
@@ -287,6 +317,7 @@ impl RefusalError {
 /// Why the token endpoint refused an ID-JAG, which its error response and
 /// [`AiGrantRefused`] carry, never the assertion.
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct Refusal {
     /// The OAuth error.
     pub error: RefusalError,

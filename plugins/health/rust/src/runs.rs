@@ -122,10 +122,7 @@ impl<U: HealthUser> TableSource<U> for HealthRuns {
             .iter()
             .map(|run| HealthRun::new(run.id, &run.snapshot()?))
             .collect::<laravel::Result<_>>()?;
-        Ok(SourcePage {
-            rows,
-            total: Some(total),
-        })
+        Ok(SourcePage::new(rows).total(total))
     }
 }
 

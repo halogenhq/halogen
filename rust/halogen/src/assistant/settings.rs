@@ -20,6 +20,7 @@ use super::providers::{Anthropic, OpenAi, OpenAiCompatible, shown_url};
 /// | `openai` | `OPENAI_API_KEY`, `OPENAI_MODEL`, `OPENAI_BASE_URL` | `gpt-6.2-sol` |
 /// | `ollama` | `OLLAMA_URL`, `OLLAMA_MODEL`, `OLLAMA_API_KEY` | None: the host names one |
 #[derive(Clone, Section)]
+#[non_exhaustive]
 pub struct Settings {
     /// The provider: `anthropic`, `openai` or `ollama`.
     #[env("AI_PROVIDER")]

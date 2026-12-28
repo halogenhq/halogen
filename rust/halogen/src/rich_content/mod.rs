@@ -294,6 +294,7 @@ pub trait RichContentSource {
 
 /// Rich content as its column holds it.
 #[derive(Debug, Clone, Copy)]
+#[non_exhaustive]
 pub enum Source<'a> {
     /// HTML.
     Html(&'a str),

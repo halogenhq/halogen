@@ -249,6 +249,7 @@ pub(crate) async fn related_for<'a, U: PanelUser>(
 /// relation's name, its label and its icon, or a [`RelationGroup`]'s, with its managers.
 #[derive(Debug, Clone, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
+#[non_exhaustive]
 pub struct RelationManagerTab {
     /// The relation's name, or the group's, which is also the tab's key.
     pub name: String,
@@ -609,6 +610,7 @@ impl<R: ModelResource> RelationGroup<R> {
 
 /// One of a relation manager's header actions, which its table shows in the panel's own words.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum ManagerAction {
     /// Creates a related record in a modal of the manager's form, with the owner's key filled in.
     Create,

@@ -61,12 +61,7 @@ pub mod reading {
     pub async fn pending_orders(user: &User) -> laravel::Result<Vec<String>> {
         let panel = halogen::panel::<User>().await?;
         let orders = panel.records(user, "orders").await?;
-        let page = orders
-            .list(ListQuery {
-                tab: Some("pending".to_owned()),
-                ..ListQuery::default()
-            })
-            .await?;
+        let page = orders.list(ListQuery::new().tab("pending")).await?;
         Ok(page.records.into_iter().map(|order| order.key).collect())
     }
     //#endregion reference/panel-methods/records

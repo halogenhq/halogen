@@ -11,7 +11,7 @@ use crate::accounts::confirmation::{CONFIRMED, Confirmed};
 ///
 /// It seeds the session with the framework's `with_session`, at the clock's time, which a test moves
 /// past the panel's timeout with `app.travel(..)`.
-pub trait ConfirmsPasswords: Sized {
+pub trait ConfirmsPasswords: super::sealed::Sealed + Sized {
     /// Marks the request's session as having confirmed that it's `user` now.
     fn with_password_confirmed<U: Authenticatable>(self, user: &U) -> Self;
 }

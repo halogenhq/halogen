@@ -50,10 +50,7 @@ impl TableSource<User> for Stock {
 
     async fn records(&self, _query: &SourceQuery, _user: &User) -> laravel::Result<SourcePage<Product>> {
         let rows = ["tea", "broken"].map(|name| Product { name: name.to_owned() });
-        Ok(SourcePage {
-            rows: rows.into(),
-            total: Some(2),
-        })
+        Ok(SourcePage::new(rows.into()).total(2))
     }
 }
 

@@ -8,6 +8,7 @@ use crate::{PanelUser, RecordAbility, Resource};
 /// What an AI client asks to do with a resource, which the panel checks against the resource's AI
 /// access, the credential's grant and the user's policies.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum Operation<'a> {
     /// Read the resource's description: its fields, filters, sorts and actions.
     Describe,

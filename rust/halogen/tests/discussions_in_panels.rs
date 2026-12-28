@@ -99,17 +99,11 @@ impl Messages {
     }
 
     fn stored((message, id): (NewMessage, String)) -> StoredMessage<User> {
-        StoredMessage {
-            id,
-            parent: message.parent,
-            author: USERS.into_iter().find(|user| message.author == user.id),
-            body: message.body,
-            mentions: message.mentions,
-            created_at: "2026-12-09T09:00:00Z".to_owned(),
-            edited_at: None,
-            deleted_at: None,
-            answer: None,
-        }
+        let mut stored = StoredMessage::new(id, message.body, "2026-12-09T09:00:00Z");
+        stored.parent = message.parent;
+        stored.author = USERS.into_iter().find(|user| message.author == user.id);
+        stored.mentions = message.mentions;
+        stored
     }
 }
 

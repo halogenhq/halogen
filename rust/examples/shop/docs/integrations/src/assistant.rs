@@ -151,7 +151,8 @@ pub mod paused {
     use std::future::Future;
 
     use halogen::assistant::{
-        Assistant, StepEvent, StepRequest, StepResponse, StepStream, TextProvider,
+        Assistant, FinishReason, StepEvent, StepRequest, StepResponse, StepStream,
+        TextProvider,
     };
 
     use crate::models::User;
@@ -170,10 +171,7 @@ pub mod paused {
                 StepEvent::TextDelta {
                     delta: notice.clone(),
                 },
-                StepEvent::Finish(StepResponse {
-                    text: notice,
-                    ..StepResponse::default()
-                }),
+                StepEvent::Finish(StepResponse::new(FinishReason::Stop).text(notice)),
             ];
             async move {
                 Ok(

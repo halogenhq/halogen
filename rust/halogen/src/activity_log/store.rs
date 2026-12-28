@@ -72,6 +72,7 @@ pub trait ActivityLogStore<U>: Send + Sync + 'static {
 
 /// An entry to write: who did what to which record of which panel, and through what.
 #[derive(Debug, Clone, PartialEq)]
+#[non_exhaustive]
 pub struct NewActivity {
     /// The actor's key, as JSON: `null` without one.
     pub user: Value,
@@ -102,8 +103,83 @@ pub struct NewActivity {
     pub restored_from: Option<String>,
 }
 
+impl NewActivity {
+    /// An entry of `event`, such as an action's wire name, in the log of the panel at `panel`: the panel's own, without
+    /// an actor, a record or a tenant unless they are set.
+    pub fn new(panel: impl Into<String>, event: impl Into<String>) -> Self {
+        Self {
+            user: Value::Null,
+            origin: Origin::Panel,
+            panel: panel.into(),
+            resource: None,
+            record_key: None,
+            record_title: None,
+            event: event.into(),
+            batch: None,
+            tenant: None,
+            changes: Vec::new(),
+            restored_from: None,
+        }
+    }
+
+    /// Sets the [`user`](Self::user), by key.
+    pub fn user(mut self, user: impl Into<Value>) -> Self {
+        self.user = user.into();
+        self
+    }
+
+    /// Sets the [`origin`](Self::origin), such as [`Origin::current`].
+    pub fn origin(mut self, origin: Origin) -> Self {
+        self.origin = origin;
+        self
+    }
+
+    /// Sets the [`resource`](Self::resource) or the page, by slug.
+    pub fn resource(mut self, resource: impl Into<String>) -> Self {
+        self.resource = Some(resource.into());
+        self
+    }
+
+    /// Sets the [`record_key`](Self::record_key), as [`key_text`] writes it.
+    pub fn record_key(mut self, key: impl ToString) -> Self {
+        self.record_key = Some(key.to_string());
+        self
+    }
+
+    /// Sets the [`record_title`](Self::record_title).
+    pub fn record_title(mut self, title: impl Into<Option<String>>) -> Self {
+        self.record_title = title.into();
+        self
+    }
+
+    /// Sets the [`batch`](Self::batch).
+    pub fn batch(mut self, batch: impl Into<String>) -> Self {
+        self.batch = Some(batch.into());
+        self
+    }
+
+    /// Sets the [`tenant`](Self::tenant), by key.
+    pub fn tenant(mut self, tenant: impl ToString) -> Self {
+        self.tenant = Some(tenant.to_string());
+        self
+    }
+
+    /// Sets the [`changes`](Self::changes).
+    pub fn changes(mut self, changes: impl IntoIterator<Item = FieldChange>) -> Self {
+        self.changes = changes.into_iter().collect();
+        self
+    }
+
+    /// Sets [`restored_from`](Self::restored_from).
+    pub fn restored_from(mut self, entry: impl Into<String>) -> Self {
+        self.restored_from = Some(entry.into());
+        self
+    }
+}
+
 /// The record whose timeline a View page shows.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct ActivityRecord<'a> {
     /// The panel's path.
     pub panel: &'a str,
@@ -113,8 +189,16 @@ pub struct ActivityRecord<'a> {
     pub key: &'a str,
 }
 
+impl<'a> ActivityRecord<'a> {
+    /// The record of `resource` whose key is `key`, in the panel at `panel`.
+    pub const fn new(panel: &'a str, resource: &'a str, key: &'a str) -> Self {
+        Self { panel, resource, key }
+    }
+}
+
 /// What the Activity page reads: the entries of a panel, filtered, newest first, before an entry.
 #[derive(Debug, Clone, Default, PartialEq)]
+#[non_exhaustive]
 pub struct ActivityQuery {
     /// The panel's path.
     pub panel: String,
@@ -151,6 +235,7 @@ pub struct ActivityQuery {
 
 /// An entry as the store reads it, with its actor's user when the account still exists.
 #[derive(Debug, Clone, PartialEq)]
+#[non_exhaustive]
 pub struct StoredActivity<U> {
     /// The entry's ID, a ULID.
     pub id: String,
@@ -180,13 +265,42 @@ pub struct StoredActivity<U> {
     pub created_at: String,
 }
 
+impl<U> StoredActivity<U> {
+    /// The entry `id` of `event`, which happened at `created_at`: the panel's own, with nothing else set.
+    pub fn new(id: impl Into<String>, event: impl Into<String>, created_at: impl Into<String>) -> Self {
+        Self {
+            id: id.into(),
+            actor: None,
+            origin: Origin::Panel,
+            resource: None,
+            record_key: None,
+            record_title: None,
+            event: event.into(),
+            batch: None,
+            batch_size: None,
+            tenant: None,
+            changes: Vec::new(),
+            restored_from: None,
+            created_at: created_at.into(),
+        }
+    }
+}
+
 /// A page of a record's timeline, with the cursors of an infinite scroll prop.
 #[derive(Debug, Clone, PartialEq)]
+#[non_exhaustive]
 pub struct ActivityTimelinePage<U> {
     /// The page's entries, newest first.
     pub entries: Vec<StoredActivity<U>>,
     /// The page's cursors, as a cursor paginator's `scroll_metadata` gives them.
     pub scroll: ScrollMetadata,
+}
+
+impl<U> ActivityTimelinePage<U> {
+    /// The page of `entries`, with its cursors.
+    pub const fn new(entries: Vec<StoredActivity<U>>, scroll: ScrollMetadata) -> Self {
+        Self { entries, scroll }
+    }
 }
 
 pub(crate) trait PruneActivity: Send + Sync {

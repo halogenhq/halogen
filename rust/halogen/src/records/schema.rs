@@ -15,6 +15,7 @@ use crate::table::{Column, PaginationMode};
 /// What [`UserRecords`](super::UserRecords) takes and offers for one user, from the resource's typed
 /// form, table and actions. Every JSON Schema is 2020-12, inline.
 #[derive(Debug, Clone, PartialEq)]
+#[non_exhaustive]
 pub struct ExposedSchema {
     /// The form's fields that the user may see. The HTTP API and the tools for AI leave out those that
     /// the resource keeps from them.
@@ -53,6 +54,7 @@ pub struct ExposedSchema {
 
 /// A field of an [`ExposedSchema`].
 #[derive(Debug, Clone, PartialEq)]
+#[non_exhaustive]
 pub struct ExposedField {
     /// The field's name, its column's.
     pub name: &'static str,
@@ -64,6 +66,7 @@ pub struct ExposedField {
 
 /// An action of an [`ExposedSchema`].
 #[derive(Debug, Clone, PartialEq)]
+#[non_exhaustive]
 pub struct ExposedAction {
     /// The action's wire name.
     pub name: String,
@@ -156,6 +159,7 @@ fn modal_fields(component: &crate::schema::Component, fields: &mut Vec<crate::sc
 
 /// What an [`ExposedAction`] runs on.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum ActionTarget {
     /// One record.
     Record,

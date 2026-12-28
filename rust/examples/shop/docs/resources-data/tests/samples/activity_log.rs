@@ -20,19 +20,17 @@ mod record_background_work {
     impl RequestProductIndex {
         async fn handle(self) -> laravel::Result<()> {
             let product = Product::find(self.product_id).await?;
-            ActivityEntry::record(NewActivity {
-                user: laravel::context::get_hidden::<Value>(ACTOR).unwrap_or_default(),
-                origin: Origin::current(),
-                panel: laravel::context::get_hidden::<String>(PANEL).unwrap_or_default(),
-                resource: Some("products".to_owned()),
-                record_key: Some(self.product_id.to_string()),
-                record_title: product.map(|product| product.name),
-                event: "index_requested".to_owned(),
-                batch: None,
-                tenant: None,
-                changes: Vec::new(),
-                restored_from: None,
-            })
+            ActivityEntry::record(
+                NewActivity::new(
+                    laravel::context::get_hidden::<String>(PANEL).unwrap_or_default(),
+                    "index_requested",
+                )
+                .user(laravel::context::get_hidden::<Value>(ACTOR).unwrap_or_default())
+                .origin(Origin::current())
+                .resource("products")
+                .record_key(self.product_id)
+                .record_title(product.map(|product| product.name)),
+            )
             .await
         }
     }

@@ -105,6 +105,7 @@ pub trait TableSource<U>: Send + Sync + 'static {
 
 /// What a [`TableSource`] reads: the list's query, of which the table keeps only what it offers.
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct SourceQuery {
     /// The search, trimmed, when the table searches.
     pub search: Option<String>,
@@ -118,6 +119,19 @@ pub struct SourceQuery {
     pub page: u64,
     /// How many rows a page holds, one of those that the table offers.
     pub per_page: u64,
+}
+
+impl Default for SourceQuery {
+    /// The first page of the table as it opens, of ten rows.
+    fn default() -> Self {
+        Self {
+            search: None,
+            sort: Vec::new(),
+            filters: BTreeMap::new(),
+            page: 1,
+            per_page: 10,
+        }
+    }
 }
 
 impl SourceQuery {
@@ -186,12 +200,26 @@ impl SourceQuery {
 /// A page of a [`TableSource`]'s rows, with the number of rows of every page when the source knows
 /// it.
 #[derive(Debug, Clone, PartialEq)]
+#[non_exhaustive]
 pub struct SourcePage<R> {
     /// The page's rows, in the query's order.
     pub rows: Vec<R>,
     /// The number of rows on every page, which the pagination counts its pages from. Without it, the
     /// pagination offers the next page while this one is full.
     pub total: Option<u64>,
+}
+
+impl<R> SourcePage<R> {
+    /// The page of `rows`, of a source that doesn't count its rows.
+    pub const fn new(rows: Vec<R>) -> Self {
+        Self { rows, total: None }
+    }
+
+    /// Sets the [`total`](Self::total).
+    pub fn total(mut self, total: impl Into<Option<u64>>) -> Self {
+        self.total = total.into();
+        self
+    }
 }
 
 impl<R: Row> SourcePage<R> {

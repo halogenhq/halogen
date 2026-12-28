@@ -27,10 +27,7 @@ impl TableSource<User> for MediaStore {
     const SEARCHABLE: bool = true;
 
     async fn records(&self, _query: &SourceQuery, _user: &User) -> laravel::Result<SourcePage<MediaFile>> {
-        Ok(SourcePage {
-            rows: Vec::new(),
-            total: Some(0),
-        })
+        Ok(SourcePage::new(Vec::new()).total(0))
     }
 }
 

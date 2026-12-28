@@ -232,16 +232,16 @@ fn buckets<const N: usize>(
     values
         .into_iter()
         .zip(0..)
-        .map(|(aggregate, bucket)| TrendValue {
-            start: match interval {
+        .map(|(aggregate, bucket)| {
+            let start = match interval {
                 Interval::Month => first + bucket.months(),
                 _ => first + bucket.weeks(),
             }
             .to_zoned_datetime(TimeZone::UTC)
-            .expect("a day in UTC"),
-            interval,
-            aggregate,
-            partial: bucket == N as i64 - 1,
+            .expect("a day in UTC");
+            let mut value = TrendValue::new(start, interval, aggregate);
+            value.partial = bucket == N as i64 - 1;
+            value
         })
         .collect()
 }

@@ -87,12 +87,10 @@ impl TableSource<User> for Merchants {
     const SORTABLE: &'static [&'static str] = &["name"];
 
     async fn records(&self, _query: &SourceQuery, _user: &User) -> laravel::Result<SourcePage<Merchant>> {
-        Ok(SourcePage {
-            rows: vec![Merchant {
-                name: "forge".to_owned(),
-            }],
-            total: Some(1),
-        })
+        Ok(SourcePage::new(vec![Merchant {
+            name: "forge".to_owned(),
+        }])
+        .total(1))
     }
 }
 

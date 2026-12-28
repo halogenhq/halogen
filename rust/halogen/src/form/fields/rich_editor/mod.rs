@@ -325,6 +325,7 @@ impl Content {
 
 /// A node that a floating toolbar shows beside, by the node the cursor is in.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum RichEditorNode {
     /// A paragraph.
     Paragraph,
@@ -409,6 +410,7 @@ impl ToolbarButtonGroup {
 /// A button of a rich editor's toolbar, or a dropdown of buttons, which
 /// [`toolbar_buttons`](RichEditor::toolbar_buttons) takes.
 #[derive(Debug, Clone)]
+#[non_exhaustive]
 pub enum ToolbarItem {
     /// A button.
     Tool(RichEditorTool),

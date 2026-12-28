@@ -19,7 +19,7 @@
 //! its own, checks its plugin with [`assert_plugin_conforms`], or with [`assert_plugin_conforms_in`] as
 //! a panel of any ID and tenant adds it, and runs its feature tests in [`plugin_app`] as a
 //! [`FixtureUser`], a theme crate checks its theme with [`assert_theme_conforms`], and an icon set's crate checks
-//! its set with [`assert_icon_set_conforms`].
+//! its set with [`assert_icon_set_conforms`]. A listener's test builds the event that it hears with [`EventFixture`].
 //!
 //! The [`prelude`] brings the traits whose methods the tests call, as the framework's own test
 //! prelude does, and [`FormData`]; the types and the functions are imported by their path:
@@ -114,6 +114,19 @@ use crate::PanelUser;
 use laravel::Application;
 use laravel::testing::{TestRequest, TestResponse};
 
+// Its implementors are the framework's types and Halogen's, so that a trait may gain an assertion.
+mod sealed {
+    pub trait Sealed {}
+
+    impl Sealed for laravel::Application {}
+    impl Sealed for laravel::broadcast::BroadcastFake {}
+    impl Sealed for laravel::mail::MailFake {}
+    impl Sealed for laravel::notification::NotificationFake {}
+    impl Sealed for laravel::queue::QueueFake {}
+    impl Sealed for laravel::testing::TestRequest {}
+    impl Sealed for laravel::testing::TestResponse {}
+}
+
 pub use self::access_tokens::TestAccessToken;
 pub use self::activity_log::{ActivityEvent, LoggedActivity};
 pub use self::api::{ApiRequest, AssertsApi, TestApi};
@@ -131,7 +144,7 @@ pub use self::discussions::{
     MessageInput,
 };
 pub use self::email_change::ReadsEmailChangeLinks;
-pub use self::events::{assert_security_event, assert_write_event};
+pub use self::events::{EventFixture, assert_security_event, assert_write_event};
 #[cfg(all(any(test, feature = "testing"), feature = "passkeys"))]
 pub use self::fake_authenticator::FakeAuthenticator;
 #[cfg(any(test, feature = "testing"))]
@@ -180,14 +193,14 @@ pub mod prelude {
         AssertsApi, AssertsCollaboration, AssertsDatabaseNotifications, AssertsDiscussionAnswers,
         AssertsDiscussionBroadcasts, AssertsDiscussionMail, AssertsDiscussionNotifications, AssertsGlobalSearch,
         AssertsHalogenBroadcasts, AssertsHalogenJson, AssertsHalogenPages, AssertsImpersonation, AssertsPrecognition,
-        AssertsQueuedActions, AssertsQueuedExports, ConfirmsPasswords, FakesAssistant, ImpersonatesUsers,
+        AssertsQueuedActions, AssertsQueuedExports, ConfirmsPasswords, EventFixture, FakesAssistant, ImpersonatesUsers,
         InteractsWithHalogen, MakesPrecognitiveRequests, PassesMultiFactorChallenges, ReadsEmailAuthenticationCodes,
         ReadsEmailChangeLinks, RunsImportWorkflows, SubmitsHalogenForms,
     };
 }
 
 /// Sends requests to a panel: `app.halogen().index::<PostResource>()`.
-pub trait InteractsWithHalogen {
+pub trait InteractsWithHalogen: sealed::Sealed {
     /// The panel [`Admin`](crate::Admin), at the path that it registered. Call
     /// [`TestPanel::panel`] for another, as in `app.halogen().panel::<Write>()`.
     fn halogen<U: PanelUser>(&self) -> TestPanel<'_, U>;
@@ -200,7 +213,7 @@ impl InteractsWithHalogen for Application {
 }
 
 /// Asserts on a Halogen page: `response.assert_halogen().resource::<PostResource>()`.
-pub trait AssertsHalogenPages {
+pub trait AssertsHalogenPages: sealed::Sealed {
     /// Reads the response's Inertia page, as `assert_inertia` does, for Halogen's assertions. Its
     /// [`component`](AssertableHalogenPage::component) needn't have a page file in the host's
     /// `resources/js/pages`, because Halogen's pages are in its own bundle.
@@ -247,7 +260,7 @@ fn halogen_page(response: &TestResponse, is_partial: bool) -> AssertableHalogenP
 }
 
 /// Sends a write as the panel's forms do.
-pub trait SubmitsHalogenForms {
+pub trait SubmitsHalogenForms: sealed::Sealed {
     /// Sends the request as an Inertia form submission from `page`, such as `/admin/posts/create`.
     /// A validation error then redirects back to `page` with the error bag, instead of answering
     /// with `422` and the errors as JSON. Call it after the request's body is set.

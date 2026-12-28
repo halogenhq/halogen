@@ -26,7 +26,7 @@ use crate::export::{ExportJobs, batch_name};
 ///
 /// Without the fake, the tests' `sync` queue runs the plan, the batch's jobs and its callback during
 /// the request, so a test asserts on the file and the notification instead.
-pub trait AssertsQueuedExports {
+pub trait AssertsQueuedExports: super::sealed::Sealed {
     /// The job that plans the export of `R`'s list that was queued last, which laravel-rust's
     /// `app.job(..)` runs, as a worker would: it freezes the keys of the list's records, in its
     /// order, and queues the batch that writes them.

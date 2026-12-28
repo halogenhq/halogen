@@ -67,25 +67,31 @@ pub(crate) fn expand(item: TokenStream) -> syn::Result<TokenStream> {
     };
 
     let to_client = quote! {
-        |row: #clients| #oauth::OauthClient {
-            id: ::std::string::ToString::to_string(&row.id),
-            client_id: row.client_id,
-            name: row.name,
-            client_uri: row.client_uri,
-            logo_uri: row.logo_uri,
-            redirect_uris: row.redirect_uris.0,
-            is_registered: row.is_registered,
+        |row: #clients| {
+            let mut client = #oauth::OauthClient::new(
+                ::std::string::ToString::to_string(&row.id),
+                row.client_id,
+                row.name,
+                row.redirect_uris.0,
+            );
+            client.client_uri = row.client_uri;
+            client.logo_uri = row.logo_uri;
+            client.is_registered = row.is_registered;
+            client
         }
     };
     let to_token = quote! {
-        |row: #tokens| #oauth::OauthToken {
-            id: ::std::string::ToString::to_string(&row.id),
-            client: ::std::string::ToString::to_string(&row.oauth_client_id),
-            grant: row.scopes.0,
-            resource: row.resource,
-            expires_at: row.expires_at,
-            refresh_expires_at: row.refresh_expires_at,
-            revoked_at: row.revoked_at,
+        |row: #tokens| {
+            let mut token = #oauth::OauthToken::new(
+                ::std::string::ToString::to_string(&row.id),
+                ::std::string::ToString::to_string(&row.oauth_client_id),
+                row.scopes.0,
+                row.resource,
+                row.expires_at,
+            );
+            token.refresh_expires_at = row.refresh_expires_at;
+            token.revoked_at = row.revoked_at;
+            token
         }
     };
     // A token's row with its user, or none when the user no longer exists.
@@ -94,7 +100,7 @@ pub(crate) fn expand(item: TokenStream) -> syn::Result<TokenStream> {
             #some(row) => {
                 let user = #token_user;
                 let token = #to_token;
-                #ok(user.map(|user| #oauth::OauthCredential { user, token: token(row) }))
+                #ok(user.map(|user| #oauth::OauthCredential::new(user, token(row))))
             }
             #none => #ok(#none),
         }
@@ -114,7 +120,7 @@ pub(crate) fn expand(item: TokenStream) -> syn::Result<TokenStream> {
             }
 
             async fn save_client(row: #oauth::OauthClientRow) -> ::laravel::Result<#oauth::OauthClient> {
-                let #oauth::OauthClientRow { client_id, name, client_uri, logo_uri, redirect_uris, is_registered } = row;
+                let #oauth::OauthClientRow { client_id, name, client_uri, logo_uri, redirect_uris, is_registered, .. } = row;
                 let redirect_uris = ::laravel::db::Json(redirect_uris);
                 let existing = #clients::query().filter(#clients::client_id.eq(client_id.as_str())).first().await?;
                 let saved = match existing {
@@ -144,15 +150,15 @@ pub(crate) fn expand(item: TokenStream) -> syn::Result<TokenStream> {
                 resource: &str,
             ) -> ::laravel::Result<::core::option::Option<#oauth::Consent>> {
                 let consent = #consent_at.first().await?;
-                #ok(consent.map(|consent| #oauth::Consent {
-                    resource: consent.resource,
-                    grant: consent.scopes.0,
-                    issuer: consent.issuer,
+                #ok(consent.map(|row| {
+                    let mut consent = #oauth::Consent::new(row.resource, row.scopes.0);
+                    consent.issuer = row.issuer;
+                    consent
                 }))
             }
 
             async fn save_consent(user: &#user, client: &str, consent: #oauth::Consent) -> ::laravel::Result<()> {
-                let #oauth::Consent { resource: server, grant, issuer } = consent;
+                let #oauth::Consent { resource: server, grant, issuer, .. } = consent;
                 let scopes = ::laravel::db::Json(grant);
                 let resource = server.as_str();
                 if #consent_at.first().await?.is_some() {
@@ -184,13 +190,14 @@ pub(crate) fn expand(item: TokenStream) -> syn::Result<TokenStream> {
                     .filter_map(|row| {
                         let id = ::std::string::ToString::to_string(&row.oauth_client_id);
                         let client = clients.iter().find(|client| client.id == id)?;
-                        #some(#oauth::ConnectedClient {
-                            client: ::core::clone::Clone::clone(client),
-                            resource: row.resource,
-                            grant: row.scopes.0,
-                            issuer: row.issuer,
-                            connected_at: row.created_at,
-                        })
+                        let mut connected = #oauth::ConnectedClient::new(
+                            ::core::clone::Clone::clone(client),
+                            row.resource,
+                            row.scopes.0,
+                            row.created_at,
+                        );
+                        connected.issuer = row.issuer;
+                        #some(connected)
                     })
                     .collect())
             }
@@ -249,7 +256,7 @@ pub(crate) fn expand(item: TokenStream) -> syn::Result<TokenStream> {
 
             async fn create_code(user: &#user, row: #oauth::AuthorizationCodeRow) -> ::laravel::Result<()> {
                 let #oauth::AuthorizationCodeRow {
-                    code_hash, client, redirect_uri, code_challenge, grant, resource, expires_at,
+                    code_hash, client, redirect_uri, code_challenge, grant, resource, expires_at, ..
                 } = row;
                 let user_id = #user_key;
                 let oauth_client_id = ::halogen::macro_support::parse_key::<<#clients as ::laravel::model::Model>::Key>(&client)?;
@@ -276,23 +283,23 @@ pub(crate) fn expand(item: TokenStream) -> syn::Result<TokenStream> {
                     return #ok(#none);
                 }
                 let user = #token_user;
-                #ok(user.map(|user| #oauth::AuthorizationCode {
-                    user,
-                    row: #oauth::AuthorizationCodeRow {
-                        code_hash: row.code_hash,
-                        client: ::std::string::ToString::to_string(&row.oauth_client_id),
-                        redirect_uri: row.redirect_uri,
-                        code_challenge: row.code_challenge,
-                        grant: row.scopes.0,
-                        resource: row.resource,
-                        expires_at: row.expires_at,
-                    },
+                #ok(user.map(|user| {
+                    let row = #oauth::AuthorizationCodeRow::new(
+                        row.code_hash,
+                        ::std::string::ToString::to_string(&row.oauth_client_id),
+                        row.redirect_uri,
+                        row.code_challenge,
+                        row.scopes.0,
+                        row.resource,
+                        row.expires_at,
+                    );
+                    #oauth::AuthorizationCode::new(user, row)
                 }))
             }
 
             async fn create_token(user: &#user, row: #oauth::OauthTokenRow) -> ::laravel::Result<#oauth::OauthToken> {
                 let #oauth::OauthTokenRow {
-                    client, token_hash, refresh_token_hash, grant, resource, expires_at, refresh_expires_at,
+                    client, token_hash, refresh_token_hash, grant, resource, expires_at, refresh_expires_at, ..
                 } = row;
                 let user_id = #user_key;
                 let oauth_client_id = ::halogen::macro_support::parse_key::<<#clients as ::laravel::model::Model>::Key>(&client)?;

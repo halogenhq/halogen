@@ -37,6 +37,10 @@
 //!
 //! Each `has_table`, which `halogen:doctor` asks, defaults to the model's table on the model's
 //! connection.
+//!
+//! A host may implement any of them itself, over tables of its own or another service. The derives and such a
+//! store follow one rule: a method that a trait gains after its first release has a default body, which leaves
+//! out what the store can't answer, so that a store written before it still compiles.
 
 pub(crate) mod declaration;
 mod engine;
@@ -66,6 +70,7 @@ use crate::table::{Row, SourceOffer, TableSource, TableSpec};
 
 /// What a [`RecordStore`] can do besides listing its records.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum Capability {
     /// It finds a record by its key, which the View and edit pages and every record action read.
     Find,
@@ -279,10 +284,7 @@ mod tests {
         const SORTABLE: &'static [&'static str] = &["path", "size"];
 
         async fn records(&self, _query: &SourceQuery, _user: &()) -> laravel::Result<SourcePage<Image>> {
-            Ok(SourcePage {
-                rows: Vec::new(),
-                total: Some(0),
-            })
+            Ok(SourcePage::new(Vec::new()).total(0))
         }
     }
 
@@ -303,10 +305,7 @@ mod tests {
         type Row = Image;
 
         async fn records(&self, _query: &SourceQuery, _user: &()) -> laravel::Result<SourcePage<Image>> {
-            Ok(SourcePage {
-                rows: Vec::new(),
-                total: None,
-            })
+            Ok(SourcePage::new(Vec::new()))
         }
     }
 

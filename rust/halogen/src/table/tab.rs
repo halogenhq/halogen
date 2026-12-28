@@ -48,6 +48,7 @@ impl<M> std::fmt::Debug for Tab<M> {
 
 /// What [`Tab::constraint`] keeps of a column's values `V`.
 #[derive(Debug, Clone, PartialEq)]
+#[non_exhaustive]
 pub enum Is<V> {
     /// No value.
     Null,
