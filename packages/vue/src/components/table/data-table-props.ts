@@ -91,6 +91,8 @@ export type ListProps = {
     // The page's other props that read the list's query, such as its widgets', which each change of it reloads.
     queryProps?: string[];
     embedded?: EmbeddedTable;
+    // Which of the rows that the `expansion` slot draws have something to show. All, unless it says.
+    canExpand?: (record: ResourceRecord) => boolean;
     // A simple resource's rows open the list's modal through a partial reload of `only`, not the edit page.
     editInModal?: { url: (record: ResourceRecord) => string; only: string[] };
 };

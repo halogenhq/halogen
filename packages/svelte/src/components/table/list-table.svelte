@@ -119,6 +119,7 @@
         actions,
         header,
         expansion: drawExpansion,
+        canExpand,
     }: ListProps & DataTableSlots & { client?: ClientTable } = $props();
     const id = $props.id();
     const panel = usePanel();
@@ -151,12 +152,16 @@
         get resource() {
             return resource.current;
         },
+        get records() {
+            return records;
+        },
         get embedded() {
             return isEmbedded;
         },
         get isDrawn() {
             return !!drawExpansion;
         },
+        canExpand: (record) => canExpand?.(record) !== false,
     });
 
     // The server names the view that a calendar shows, which the address holds only when the user chose it.

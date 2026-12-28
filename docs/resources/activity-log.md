@@ -271,7 +271,9 @@ The item is a normal link, so pass the page's ability to `VisibleFor`. Otherwise
 The item is a normal link, so pass the page's ability to `visibleFor`. Otherwise, everyone sees a link that some of them can't open.
 :::
 
-A row says what happened, such as "Marked as spam". It names the record, such as "Comment by Arjun Mehta", with its kind under it, then the person and the time. A click on the row opens the record, as long as it exists and the user may view it.
+A row says what happened, such as "Marked as spam". It names the record, such as "Comment by Arjun Mehta", with its kind under it, then the person and the time. A click on the row opens the record, as long as it exists and the user may view it. If the entry changed fields that the user may see, an arrow at the start of the row shows their values before and after.
+
+A bulk action writes an entry for each record. Each names its own record and counts the others, such as "Approved with 2 other records".
 
 ### Finding an entry
 

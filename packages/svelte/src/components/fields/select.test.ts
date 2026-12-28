@@ -75,6 +75,23 @@ describe('SelectField', () => {
         expect(screen.getByRole('option', { name: /Bao/ }).querySelector('svg')).toBeTruthy();
     });
 
+    it("keeps a picture's place on the options without one, in a list that has one", async () => {
+        const people = [
+            { value: '1', label: 'Ann', image: '/storage/ann.png' },
+            { value: '2', label: 'Bao' },
+        ];
+        const place = async (options: typeof people) => {
+            renderSelect(null, { ...reviewer, options, searchable: true });
+            await fireEvent.keyDown(screen.getByRole('combobox'), { key: 'ArrowDown' });
+            const bao = await screen.findByRole('option', { name: 'Bao' });
+            const found = bao.querySelector('.size-6');
+            cleanup();
+            return found;
+        };
+        expect(await place(people)).toBeTruthy();
+        expect(await place(people.slice(1))).toBeNull();
+    });
+
     it('says that a list without a search has no options', async () => {
         renderSelect(null, { ...reviewer, options: [], emptyMessage: 'No reviewers yet.' });
         await fireEvent.keyDown(screen.getByRole('combobox'), { key: 'ArrowDown' });

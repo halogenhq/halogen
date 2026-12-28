@@ -244,9 +244,10 @@ export function Chips({
 }
 
 export function SelectOptions({ choice, isDisabled }: { choice: Choice; isDisabled: (key: string) => boolean }) {
+    const isPictured = choice.options.some(({ image }) => image);
     const item = (option: SelectOption) => (
         <SelectItem key={option.value} value={option.value} disabled={isDisabled(option.value)}>
-            <OptionContent option={option} />
+            <OptionContent option={option} isPictured={isPictured} />
         </SelectItem>
     );
     if (choice.options.length === 0) {
@@ -295,9 +296,10 @@ export function Options({
 }) {
     const t = useTranslator();
     const { messages } = choice;
+    const isPictured = options.some(({ image }) => image);
     const item = (option: SelectOption) => (
         <ComboboxItem key={option.value} value={option.value} label={option.label} disabled={isDisabled(option.value)}>
-            <OptionContent option={option} />
+            <OptionContent option={option} isPictured={isPictured} />
         </ComboboxItem>
     );
     return (
@@ -335,11 +337,21 @@ export function Options({
     );
 }
 
-function OptionContent({ option }: { option: SelectOption }) {
-    if (!option.image && !option.icon && !option.description) return option.label;
+type OptionContentProps = {
+    option: SelectOption;
+    // Whether an option of the list has a picture, whose place the others keep empty.
+    isPictured: boolean;
+};
+
+function OptionContent({ option, isPictured }: OptionContentProps) {
+    if (!isPictured && !option.icon && !option.description) return option.label;
     return (
         <span className="flex min-w-0 items-center gap-2">
-            {option.image && <img src={option.image} alt="" className="size-6 shrink-0 rounded-full object-cover" />}
+            {option.image ? (
+                <img src={option.image} alt="" className="size-6 shrink-0 rounded-full object-cover" />
+            ) : (
+                isPictured && <span className="size-6 shrink-0" />
+            )}
             {option.icon && <Icon name={option.icon} aria-hidden="true" className="size-4 shrink-0" />}
             <span className="flex min-w-0 flex-col">
                 <span>{option.label}</span>

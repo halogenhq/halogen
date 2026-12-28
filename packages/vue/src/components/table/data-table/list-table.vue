@@ -115,7 +115,13 @@ const fileProps = computed(() => {
     if (infinite.value || props.embedded?.source) return null;
     return props.embedded?.prop ? [props.embedded.prop] : RECORD_PROPS;
 });
-const expansion = useRowExpansion({ resource, embedded: () => isEmbedded.value, isDrawn: !!slots.expansion });
+const expansion = useRowExpansion({
+    resource,
+    records: () => props.records,
+    embedded: () => isEmbedded.value,
+    isDrawn: !!slots.expansion,
+    canExpand: (record) => props.canExpand?.(record) !== false,
+});
 
 // The server names the view that a calendar shows, which the address holds only when the user chose it.
 const choseView = computed(
