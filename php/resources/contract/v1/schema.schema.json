@@ -6986,6 +6986,10 @@
                     "$ref": "./icons.schema.json#/$defs/IconNodes",
                     "description": "The drawings of the icons that the notification names, when it arrives on its own rather than in\na list, which carries its notifications'."
                 },
+                "requestId": {
+                    "description": "The ID of the request that failed on the server, which each line that it wrote to the server's log has.",
+                    "type": "string"
+                },
                 "status": {
                     "$ref": "#/$defs/Status",
                     "description": "How the notification shows: its color and icon."

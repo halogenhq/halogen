@@ -360,6 +360,32 @@ If you prefer a full error page when a save fails, use :rust[`without_error_noti
 
 ::include[../../php/examples/shop/docs/app/Panels/Snippets.php#panels/index/without-error-notifications]{meta='title="app/Providers/AdminPanelProvider.php"'}
 
+### Finding a failure in your logs
+
+If the server itself fails, with a status of `500` or more, the message and the error page end with the ID of the request. Every line that the request writes to your log has the same ID, so a user can send it to you and you can search for it:
+
+:::rust
+```text
+ERROR request{id=4bf92f3577b34da6a3ce929d0e0e4736 method=PATCH path=/admin/products/7}: laravel::errors: the disk is full
+```
+:::
+
+:::go
+```text
+level=ERROR msg="the disk is full" method=PATCH path=/admin/products/7 request_id=4bf92f3577b34da6a3ce929d0e0e4736
+```
+:::
+
+:::php
+```text
+production.ERROR: the disk is full {"userId":3,"exception":"…"} {"request_id":"4bf92f3577b34da6a3ce929d0e0e4736"}
+```
+:::
+
+The response has the ID too, in its `X-Request-Id` header. If your load balancer sends that header with a request, the panel keeps its ID, as long as it has at most 128 letters, digits and `-`, `_`, `.` or `:`.:php[ The ID is in Laravel's context as `request_id`, so the jobs that the request dispatches log it as well.]
+
+An error that the user can solve, such as a missing record or a refusal, shows no ID.
+
 ### Changing the refusal page
 
 A user who opens a page they may not see gets an error page. You may use it to tell them whom to ask. This text appears when the refusal has no message of its own, and `APP_DEBUG` is off:

@@ -273,7 +273,7 @@ These are the answers that you may receive in place of the usual one:
 | `423` | The user must confirm who they are first. If the answer has `Retry-After`, another request is using the session, so try again. |
 | `429` | Too many requests. `Retry-After` says how many seconds to wait. |
 
-When a visit fails, the server answers with the page `Halogen/Error`. For a `429`, stay on the page and show the toasts of the answer, so the user loses nothing. `refusalToast` in core returns a toast for the other refusals that shouldn't replace the page, or nothing when the error page should show. The HTTP API uses another format, [problem details](https://github.com/halogenhq/halogen/blob/main/contract/v1/errors.schema.json).
+When a visit fails, the server answers with the page `Halogen/Error`. From `500` on, the page and the toast of a failed save have a `requestId`, the ID that the server's log has of the request. Show it, so a user can send it to the people who run the panel. For a `429`, stay on the page and show the toasts of the answer, so the user loses nothing. `refusalToast` in core returns a toast for the other refusals that shouldn't replace the page, or nothing when the error page should show. The HTTP API uses another format, [problem details](https://github.com/halogenhq/halogen/blob/main/contract/v1/errors.schema.json).
 
 ### Validation errors
 

@@ -71,6 +71,7 @@ mod tests {
             duration: None,
             actions: Vec::new(),
             icon_nodes: IconNodes::new(),
+            request_id: None,
         }
     }
 

@@ -15,8 +15,10 @@ import {
     toastTranslator,
     type Status,
 } from '@halogenhq/core';
+import { requestIdParts } from '@halogenhq/core/error-page';
 import { CircleCheckIcon, InfoIcon, LoaderCircleIcon, OctagonXIcon, TriangleAlertIcon } from '@lucide/vue';
 import { computed } from 'vue';
+import ErrorText from '@/components/error-text.vue';
 import { FollowedRun } from '@/components/queued-runs';
 import {
     Toast,
@@ -96,6 +98,9 @@ const dataOf = (item: { data?: unknown }) => item.data as ToastData;
                         <FollowedRun v-if="dataOf(item).run" :id="dataOf(item).run!" :t="t" />
                         <!-- The muted gray loses 4.5:1 against a tinted background. -->
                         <ToastDescription v-else :class="cn(dataOf(item).color && 'text-foreground/80')" />
+                        <p v-if="dataOf(item).requestId" class="text-xs text-muted-foreground">
+                            <ErrorText :parts="requestIdParts(t, dataOf(item).requestId!)" />
+                        </p>
                         <div class="mt-1 flex flex-wrap items-center gap-x-4 gap-y-1 empty:hidden">
                             <component :is="dataOf(item).actions" v-if="dataOf(item).actions" />
                             <ToastAction />

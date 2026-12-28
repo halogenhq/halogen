@@ -4,6 +4,7 @@ pub(crate) mod memo;
 pub(crate) mod middleware;
 pub(crate) mod partial;
 pub(crate) mod precognition;
+pub(crate) mod request_id;
 pub(crate) mod routes;
 pub(crate) mod user_decisions;
 

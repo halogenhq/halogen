@@ -12,6 +12,8 @@ export type FailedPage = {
     denial?: ErrorDenial;
     // What the page says in place of its status's message, as for a host's page that doesn't render.
     description?: string;
+    // The server's, on the page of its own failure.
+    requestId?: string;
     // A page whose code failed to load says so in place of its status, and offers to load it again.
     loadFailed?: boolean;
 };
@@ -22,7 +24,10 @@ export function errorTitle(t: Translator, { error, loadFailed }: FailedPage): st
 
 export type ErrorPart = { text: string; isCode: boolean };
 
-export function errorParts(t: Translator, { error, denial, description }: FailedPage): ErrorPart[] {
+export function errorParts(t: Translator, { error, denial, description, requestId }: FailedPage): ErrorPart[] {
+    if (requestId !== undefined) {
+        return [{ text: `${asSentence(errorDescription(t, error))} `, isCode: false }, ...requestIdParts(t, requestId)];
+    }
     if (description !== undefined || !denial) {
         return [{ text: description ?? errorDescription(t, error), isCode: false }];
     }
@@ -33,7 +38,7 @@ export function errorParts(t: Translator, { error, denial, description }: Failed
 // the method in debug alone, without telling whether it refused or something asked before it.
 export function denialParts(t: Translator, { label, policyMethod }: ErrorDenial, message = ''): ErrorPart[] {
     const hidden = label ? t('errors.hidden.resource', { label }) : t('errors.hidden.page');
-    const said = message ? message.replace(/[^.!?…]$/, '$&.') : hidden;
+    const said = message ? asSentence(message) : hidden;
     if (!policyMethod) return [{ text: `${said} ${t('errors.hidden.no_policy')}`, isCode: false }];
     const [before = '', after = ''] = t('errors.hidden.check', { policy: '\0' }).split('\0');
     return [
@@ -42,6 +47,18 @@ export function denialParts(t: Translator, { label, policyMethod }: ErrorDenial,
         { text: after, isCode: false },
     ];
 }
+
+// What a user tells whoever reads the log, which has the ID on each line of the request.
+export function requestIdParts(t: Translator, id: string): ErrorPart[] {
+    const [before = '', after = ''] = t('errors.request_id', { id: '\0' }).split('\0');
+    return [
+        { text: before, isCode: false },
+        { text: id, isCode: true },
+        ...(after ? [{ text: after, isCode: false }] : []),
+    ];
+}
+
+const asSentence = (text: string) => text.replace(/[^.!?…]$/, '$&.');
 
 export type WayOn = { label: string } & (
     | { to: 'panel'; url: string }
