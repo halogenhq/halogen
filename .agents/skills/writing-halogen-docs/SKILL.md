@@ -108,7 +108,7 @@ Pass the constants in the order you want to show them.
 :::
 ```
 
-Use adjacent spans for names and short phrases. Use blocks for sentences, lists and steps that differ. Keep H2 and H3 headings outside blocks, since every rendering needs the same headings in the same order. Put a `:::warning` inside a longer fence, such as `::::go`. Never nest language directives.
+Use adjacent spans for names and short phrases. Use blocks for sentences, lists and steps that differ. Keep H2 and H3 headings outside blocks, since every rendering needs the same headings in the same order. In an upgrade guide, put a section that not every language needs whole in a block of each language that does, its heading included. Never write one that says there is nothing to change. Put a `:::warning` inside a longer fence, such as `::::go`. Never nest language directives.
 
 ### Renderers
 

@@ -12,7 +12,7 @@ related:
 
 ## Introduction
 
-Your records are yours to manage. This page covers the copies and traces that the panel itself keeps, such as who changed a customer's address and what it was before.
+Your records are yours to manage. This page covers the copies and traces that the panel itself keeps, such as who changed a customer's address and what it was before. You need it when a person asks for their data, or asks you to erase it, under a law such as the GDPR.
 
 ## Setting how long to keep data
 
