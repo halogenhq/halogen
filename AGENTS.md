@@ -35,7 +35,7 @@ Every toolchain reads the neutral files in place. A package that needs to ship o
 | `conformance/parity` | What builder parity allows: `known-missing.json`, the corpus files that a language doesn't build yet with the phase that will, and `accepted.json`, the differences kept on purpose with their reason |
 | `conformance/http` | The HTTP cases by area, described by `case.schema.json`: each Forge answers them as a persona of its `Role`. `walks/` visits every page of each resource. Every Shop runs `home/`, the home of a panel without a dashboard and the login of one that refuses its user, `smoke/`, which walks each resource, and `samples/`, the docs' samples that need a database |
 | `conformance/dev-mcp` | The development server's tools (`server.json`), the calls that every Forge answers the same (`cases.json`) and the docs search's rule with its cases (`search.json`) |
-| `conformance/previews` | The frozen scenes of the docs' live previews. Every Shop builds each and compares; nothing writes them |
+| `conformance/previews` | The frozen scenes of the docs' live previews. Every Shop builds each and compares. [A command](.agents/skills/testing-halogen/references/samples-and-previews.md#change-a-scene) writes the builders' part, and a person reviews its diff |
 | `conformance/assistant` | `streams/`, what a run streams and the message that core builds of it; `providers/<wire>/`, what each provider sends and reads on its wire; `instructions.json` and `show-screen.json`, what the assistant tells the model and the tool that shows a screen; and `script.json`, The Forge's scripted provider, which `script.schema.json` describes |
 | `conformance/browser` | The browser suite: Playwright scenarios, accessibility and the MCP conformance suite's authorization-server scenarios, against the Forge that `HALOGEN_LANGUAGE` names |
 | `examples/forge` | What every Forge shares: the [coverage map](examples/forge/coverage-map.md), the components and theme for each renderer (`frontend`), the props' schemas, the words, the media of the seed, the public files, the house style's source and the Redirects plugin's frontend |
@@ -195,7 +195,7 @@ Consult `.agents/skills/halogen-components/references/vocabulary.md` for Halogen
 
 ### Docs and skills
 
-Every pass starts with a blank file. Rewrite the whole page as one account of the current state, including during review, a code change or conflict resolution. Never patch or append. Keep release history in git and the [changelog](#changelog). Use the present tense. Never use "now", "new", "no longer" or "previously".
+A page reads as one text about the current state. Fix a small thing in place, where it belongs in the text, and read the page through after. Rewrite the page when its subject or its order changes. Never append a paragraph at its end. Keep release history in git and the [changelog](#changelog). Use the present tense. Never use "now", "new", "no longer" or "previously".
 
 Apply this rule to `docs/**`, READMEs, GitHub community files and templates, every `AGENTS.md`, the root skills and the skills that each implementation ships.
 

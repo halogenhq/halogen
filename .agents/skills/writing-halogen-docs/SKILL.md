@@ -7,7 +7,7 @@ description: Write or review Halogen's docs. Covers the voice, how detailed a pa
 
 Halogen's docs read like Laravel's. A developer who has never seen a method can read one short paragraph, copy the code under it and know what they will get. [Select](../../../docs/forms/select.md) is the model for a component's page. Read it before you write.
 
-**Every pass starts with a blank file.** Read the old page, each backend's code and the tests first. Then write the whole page as one account of how the feature works. Never patch or append, including during review, a code change or conflict resolution.
+**A page reads as one text.** Read it, each backend's code and the tests first. Fix a small thing in place, where it belongs in the text, and read the page through after. Rewrite the page from a blank file when its subject or its order changes. Never append a paragraph at its end.
 
 ## Voice
 
