@@ -766,7 +766,6 @@ pub(crate) fn entry<U: PanelUser>(
         label,
         actor,
         origin: origin(stored.origin),
-        resource_label: narrowing.map(|narrowing| narrowing.model_label.clone()),
         resource: stored.resource,
         record_key: stored.record_key,
         record_url,

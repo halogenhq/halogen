@@ -1,0 +1,3 @@
+kind: Removed
+body: 'The `resourceLabel` of an entry of the activity log. No renderer read it, and the Activity page keeps it in `record_kind`.'
+time: 2026-12-28T22:20:00.000000+07:00

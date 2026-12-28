@@ -652,7 +652,7 @@ fn row<U: PanelUser>(
     url: Option<String>,
 ) -> laravel::Result<ActivityRow> {
     let entry = timeline::entry(panel, entry, narrowing, opened, url)?;
-    let kind = entry.resource_label.as_deref().map(Str::upper_first);
+    let kind = narrowing.map(|narrowing| Str::upper_first(&narrowing.model_label));
     let (record, record_kind) = match title.or_else(|| entry.record_key.clone()) {
         Some(record) => (Some(record), kind),
         None => (kind, None),
