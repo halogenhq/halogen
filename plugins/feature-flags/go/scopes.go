@@ -7,12 +7,11 @@ import (
 	"reflect"
 	"strconv"
 	"strings"
-	"unicode"
-	"unicode/utf8"
 
 	"go.laravel.com/db"
 	"go.laravel.com/feature"
 	"go.laravel.com/model"
+	"go.laravel.com/str"
 
 	"halogenhq.dev/halogen"
 )
@@ -70,10 +69,7 @@ func (s *scopeOf[M, S, U]) reads(resource halogen.PanelResource[U]) {
 func (s *scopeOf[M, S, U]) hasResource() bool { return s.resource != nil }
 
 func (s *scopeOf[M, S, U]) label(ctx context.Context) string {
-	label := s.resource.Labels().In(ctx).ModelLabel
-	first, size := utf8.DecodeRuneInString(label)
-
-	return string(unicode.ToUpper(first)) + label[size:]
+	return str.UpperFirst(s.resource.Labels().In(ctx).ModelLabel)
 }
 
 func (*scopeOf[M, S, U]) takes() reflect.Type { return reflect.TypeFor[S]() }

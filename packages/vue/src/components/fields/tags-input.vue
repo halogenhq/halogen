@@ -1,7 +1,7 @@
 <script setup lang="ts">
-import { colorClass, fieldUrl, isBlankText, isComposing, type SplitKey, type TagsInput } from '@halogenhq/core';
+import { colorClass, fieldUrl, isBlankText, type SplitKey, type TagsInput } from '@halogenhq/core';
 import { suggestedTags, typedTags } from '@halogenhq/core/tags';
-import { announce } from '@ui-sdk/core';
+import { announce, isComposing } from '@ui-sdk/core';
 import type { ComboboxQueryChangeReason, ListAnnouncement } from '@ui-sdk/vue/combobox';
 import { computed, ref } from 'vue';
 import type { ControlEmits, ControlProps } from '@/components/fields/props';

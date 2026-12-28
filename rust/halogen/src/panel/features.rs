@@ -3,7 +3,8 @@ use std::time::Duration;
 
 use laravel::mail::Address;
 use laravel::notification::Receives;
-use laravel::time::ZonedDateTimeArithmetic;
+use laravel::time::tz::TimeZone;
+use laravel::time::{ExactDuration, Timestamp, ZonedDateTimeArithmetic};
 
 use super::{AnyPanel, Panel};
 use crate::PanelUser;
@@ -150,10 +151,7 @@ impl<U: PanelUser, I: PanelId> Panel<U, I> {
     pub fn activity_log_retention(mut self, retention: impl Into<ZonedDateTimeArithmetic>) -> Self {
         let retention = retention.into();
         self.checks.sets("activity_log_retention");
-        assert!(
-            !crate::time::exact(retention).is_zero(),
-            "the activity log's retention isn't positive"
-        );
+        assert!(is_positive(retention), "the activity log's retention isn't positive");
         match &mut self.features.activity_log {
             Some(log) => log.retention = Some(retention),
             None => self
@@ -183,8 +181,8 @@ impl<U: PanelUser, I: PanelId> Panel<U, I> {
     /// How long the palette waits for the user to stop typing before it searches the records: 500 ms
     /// unless set, as Filament's. The panel fails to boot when `debounce` is over 5 seconds, which
     /// no typing waits for.
-    pub fn global_search_debounce(mut self, debounce: impl Into<ZonedDateTimeArithmetic>) -> Self {
-        let debounce = crate::time::exact(debounce);
+    pub fn global_search_debounce(mut self, debounce: impl Into<ExactDuration>) -> Self {
+        let debounce = *debounce.into();
         self.checks.sets("global_search_debounce");
         if debounce > Duration::from_secs(5) {
             self.checks
@@ -319,7 +317,7 @@ impl<U: PanelUser, I: PanelId> Panel<U, I> {
         let retention = retention.into();
         self.checks.sets("collaboration_draft_retention");
         assert!(
-            !crate::time::exact(retention).is_zero(),
+            is_positive(retention),
             "the collaborative drafts' retention isn't positive"
         );
         match &mut self.features.collaboration_drafts {
@@ -426,6 +424,11 @@ pub(crate) fn problems<U: 'static>(panel: &AnyPanel<U>) -> Vec<String> {
         }
     }
     problems
+}
+
+fn is_positive(length: ZonedDateTimeArithmetic) -> bool {
+    let start = Timestamp::UNIX_EPOCH.to_zoned_datetime(TimeZone::UTC);
+    start.checked_add(length).map_or(true, |end| end > start)
 }
 
 #[cfg(test)]

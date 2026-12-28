@@ -314,8 +314,12 @@ impl FieldRules {
     }
 
     pub(crate) fn replace(&mut self, kind: RuleKind, rule: Rule) {
-        self.rules.retain(|(known, _, _)| *known != Some(kind));
+        self.remove(kind);
         self.add(kind, rule);
+    }
+
+    pub(crate) fn remove(&mut self, kind: RuleKind) {
+        self.rules.retain(|(known, _, _)| *known != Some(kind));
     }
 
     pub(crate) fn input_mode(&mut self, mode: InputMode) {
@@ -615,30 +619,6 @@ fn decimal(value: &InputValue) -> Option<Decimal> {
     match value.as_number() {
         Some(number) => number.as_str().parse().ok(),
         None => value.as_str()?.trim().parse().ok(),
-    }
-}
-
-// laravel-rust's `ip` takes either version.
-#[derive(Debug, Clone, Copy)]
-pub(crate) enum IpVersion {
-    V4,
-    V6,
-}
-
-impl ValidationRule for IpVersion {
-    async fn validate(&self, field: &validation::Field<'_>) -> Result<(), RuleError> {
-        let text = field.value.filter(|value| !value.is_null()).map(InputValue::as_str);
-        let valid = match (self, text) {
-            (_, None) => true,
-            (Self::V4, Some(Some(text))) => text.parse::<std::net::Ipv4Addr>().is_ok(),
-            (Self::V6, Some(Some(text))) => text.parse::<std::net::Ipv6Addr>().is_ok(),
-            _ => false,
-        };
-        match (valid, self) {
-            (true, _) => Ok(()),
-            (false, Self::V4) => Err(field.reject(Message::new(word("validation.ipv4").await))),
-            (false, Self::V6) => Err(field.reject(Message::new(word("validation.ipv6").await))),
-        }
     }
 }
 

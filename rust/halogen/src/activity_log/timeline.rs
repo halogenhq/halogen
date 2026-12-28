@@ -5,6 +5,7 @@ use std::collections::BTreeMap;
 use std::sync::Arc;
 
 use laravel::inertia::{self, Props, ProvidesScrollMetadata, ScrollMetadata};
+use laravel::str::Str;
 use serde::Serialize;
 use serde_json::{Map, Value};
 
@@ -833,12 +834,7 @@ fn details<U: PanelUser>(panel: &AnyPanel<U>, changes: &[FieldChange]) -> Vec<sc
 }
 
 fn headline(name: &str) -> String {
-    let words = name.replace(['_', '-'], " ");
-    let mut chars = words.chars();
-    chars
-        .next()
-        .map(|first| first.to_uppercase().chain(chars).collect())
-        .unwrap_or_default()
+    name.replace(['_', '-'], " ").upper_first()
 }
 
 #[cfg(test)]

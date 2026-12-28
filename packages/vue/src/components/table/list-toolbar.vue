@@ -15,7 +15,6 @@ const ListLayoutSwitch = lazyPart(() => import('@/components/table/list-layout-s
 import { PauseIcon } from '@lucide/vue';
 import { Button } from '@/components/patterns/button';
 import {
-    isComposing,
     userStorageKey,
     type BulkActionNames,
     type Column,
@@ -38,6 +37,7 @@ import {
     showsCards,
     type Selection,
 } from '@halogenhq/core/table';
+import { isComposing } from '@ui-sdk/core';
 import { computed, inject, shallowRef, useTemplateRef, watch } from 'vue';
 import type { ActionRunner } from '@/components/actions/action-runner';
 import { FiltersTrigger } from '@/components/filters/filters-button';

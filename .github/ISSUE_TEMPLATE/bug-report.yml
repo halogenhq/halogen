@@ -25,6 +25,7 @@ body:
     id: halogen-version
     attributes:
       label: Halogen version or commit
+      description: In PHP, `php artisan about --only=halogen` prints it.
     validations:
       required: true
   - type: input

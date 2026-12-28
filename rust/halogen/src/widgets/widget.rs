@@ -9,7 +9,7 @@ use laravel::db::Builder;
 use laravel::http::Request;
 use laravel::inertia::{self, LiveListener, Props};
 use laravel::model::Model;
-use laravel::time::ZonedDateTimeArithmetic;
+use laravel::time::{ExactDuration, ZonedDateTimeArithmetic};
 use serde::Serialize;
 use serde_json::{Map, Value};
 
@@ -424,8 +424,8 @@ impl<U: Send + Sync + 'static> WidgetOptions<U> {
 
     /// Reloads the widget's data every `interval` while the page is open. A widget that reloads
     /// [`live`](Self::live) polls only where the panel reaches no Reverb server.
-    pub fn poll(mut self, interval: impl Into<ZonedDateTimeArithmetic>) -> Self {
-        let interval = crate::time::exact(interval);
+    pub fn poll(mut self, interval: impl Into<ExactDuration>) -> Self {
+        let interval = *interval.into();
         self.poll = Some(interval);
         self
     }
