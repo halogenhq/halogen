@@ -2,8 +2,11 @@
 
 declare(strict_types=1);
 
+use App\Admin\OrderResource;
+use App\Admin\ProductResource;
 use App\Models\Customer;
 use App\Models\Order;
+use App\Models\Product;
 use Carbon\CarbonImmutable;
 use Carbon\WeekDay;
 use Docs\Widgets\Written\OrdersPerDay;
@@ -18,6 +21,7 @@ use Halogen\Widgets\Chart;
 use Halogen\Widgets\Context;
 use Halogen\Widgets\Dataset;
 use Halogen\Widgets\EmptyState;
+use Halogen\Widgets\ListUrl;
 use Halogen\Widgets\Partition;
 use Halogen\Widgets\Trend;
 
@@ -145,6 +149,34 @@ return [
 
         return Chart::pie()->partition('Orders', $methods);
         // #endregion widgets/charts/options
+    },
+    'widgets/charts/trend-links' => function () use ($context): Chart {
+        // #region widgets/charts/trend-links
+        $order = new Columns(Order::class);
+        $days = Trend::of($context->scope(Order::query()), $order->placed_at)
+            ->last(14)
+            ->urlUsing(fn (string $days): ListUrl => ListUrl::to(OrderResource::class)->filter($order->placed_at, $days))
+            ->count();
+
+        return Chart::bar()->trend('Orders', $days);
+        // #endregion widgets/charts/trend-links
+    },
+    'widgets/charts/partition-links' => function () use ($context): Chart {
+        // #region widgets/charts/partition-links
+        $product = new Columns(Product::class);
+        $statuses = Partition::by($context->scope(Product::query()), $product->status)
+            ->urlUsing(fn (string $status): ListUrl => ListUrl::to(ProductResource::class)->filter($product->status, $status))
+            ->count();
+
+        return Chart::pie()->partition('Products', $statuses);
+        // #endregion widgets/charts/partition-links
+    },
+    'widgets/charts/dataset-links' => function (): Chart {
+        // #region widgets/charts/dataset-links
+        return Chart::bar()
+            ->labels(['Pending', 'Lost'])
+            ->dataset(Dataset::make('Orders', [12, 3])->urls([ListUrl::to(OrderResource::class)->tab('pending'), null]));
+        // #endregion widgets/charts/dataset-links
     },
     'widgets/charts/booleans' => function () use ($context): Chart {
         // #region widgets/charts/booleans
