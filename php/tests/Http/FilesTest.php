@@ -226,7 +226,8 @@ it('serves no link that the panel did not write, or that is over', function () {
     get('/archive/uploads/pdf')->assertNotFound();
     travel(29)->minutes();
     get($url)->assertOk();
-    travel(6)->minutes();
+    // The link still works in the second it ends, 35 minutes on at the latest.
+    travel(7)->minutes();
     get($url)->assertNotFound();
 });
 

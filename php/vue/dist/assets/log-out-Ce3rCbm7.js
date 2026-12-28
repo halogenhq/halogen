@@ -1,1 +1,0 @@
-import{Ys as e}from"./app-BBAmeRMG.js";function t(t){e.post(`${t}/logout`,{},{onSuccess:()=>e.flushAll()})}export{t};
