@@ -123,6 +123,8 @@ The commit that starts a minor on `main` sets `extra.branch-alias` in `php/compo
 
 npm and crates.io take the job's OIDC token through trusted publishing, which each package names `release.yml` and its `release` environment for.
 
+A crate's first version is published by hand, since trusted publishing can't create a crate. The job leaves out a crate that crates.io doesn't have and warns. Once the release is out, run `cargo publish --locked --features laravel-rust/database-postgres -p <crate>` in `rust/` at `vX.Y.Z` with your own token, and name `release.yml` and the `release` environment as the crate's trusted publisher. Submit the plugin's repository to Packagist then too.
+
 #### When `publish` fails
 
 Dispatch it again as long as no npm package is out. The crates' step skips what crates.io has, and nothing else is published before Craft's npm target. npm refuses a version that it has, so after the first npm package, finish by hand. The failed step's log names each target that Craft completed.
