@@ -1,5 +1,6 @@
 <script lang="ts">
     import MoreHorizontalIcon from '@lucide/svelte/icons/more-horizontal';
+    import { keepFocus } from '@ui-sdk/core';
     import type { Snippet } from 'svelte';
     import { Button } from '@/components/patterns/button';
     import { DropdownMenu, DropdownMenuContent, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
@@ -10,11 +11,21 @@
     let { title, children }: { title: string; children: Snippet } = $props();
     const t = useTranslator();
     const phone = useIsBelow(() => 'sm');
+    let trigger: HTMLElement | undefined;
+
+    function hold(element: HTMLElement) {
+        trigger = element;
+        return () => (trigger = undefined);
+    }
+    // A row that moves takes its menu's button along in the page, which drops the focus that the closing menu gave back.
+    function keep(open: boolean) {
+        if (!open) keepFocus(() => trigger);
+    }
 </script>
 
 <div class="flex justify-end">
-    <DropdownMenu presentation={phone.current ? 'sheet' : 'popover'}>
-        <DropdownMenuTrigger>
+    <DropdownMenu presentation={phone.current ? 'sheet' : 'popover'} onOpenChange={keep}>
+        <DropdownMenuTrigger {@attach hold}>
             {#snippet render({ props })}
                 <Button variant="ghost" size="icon-sm" {...props} aria-label={t('table.actions.open_for', { title })}>
                     <MoreHorizontalIcon aria-hidden="true" />
