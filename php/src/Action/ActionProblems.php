@@ -9,6 +9,7 @@ use Halogen\Action\Page as HeaderPage;
 use Halogen\Authorization\AbilityProblems;
 use Halogen\DeclarationCheck;
 use Halogen\Eloquent\MisplacedColumn;
+use Halogen\Form\OptionSettings;
 use Halogen\Form\RelatedRecord;
 use Halogen\Form\Repeater;
 use Halogen\Http\NoRecord;
@@ -176,6 +177,9 @@ final readonly class ActionProblems
             $this->check->forms->form($at, $resource, $action->form, isModal: true);
         }
         foreach ($action->fields as $field) {
+            if (array_any(OptionSettings::of($field), fn (OptionSettings $settings): bool => $settings->opensTable) && ! $resource instanceof PageResource) {
+                $this->check->problems[] = "{$at}: [{$field->name()}] opens a table of its options, which only a field of a resource's form or of a relation manager's does. Drop tableSelect().";
+            }
             $this->check->fields->input($resource, "{$at}: ".DeclarationCheck::kindOf($field)." [{$field->name()}]", $action->own()->input ?? NoInput::class, $action->fields, $field);
         }
         foreach ($action->footers as $footer) {

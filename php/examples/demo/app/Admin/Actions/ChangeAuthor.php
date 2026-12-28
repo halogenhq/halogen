@@ -32,8 +32,9 @@ final class ChangeAuthor extends Action
             ->label(__('Change author'))
             ->pastLabel(__('Changed the author'))
             ->icon(Icon::UserPen)
+            // An admin who hands a leaver's posts over invites their successor first.
             ->schema(ChangeAuthorInput::class, fn (Columns $input, Columns $post): array => [
-                Select::relationship($post->user->name)->label(__('New author'))->required(),
+                Select::relationship($post->user->name)->label(__('New author'))->required()->createOptionForm(),
             ])
             ->fillUsing(fn (Post $post): ChangeAuthorInput => new ChangeAuthorInput($post->user_id))
             ->modalHeading(__('Change author'))

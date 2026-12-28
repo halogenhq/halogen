@@ -117,7 +117,7 @@ it('answers nothing of a record under another parent', function () {
 
     $record = array_filter(statusesUnder($go), fn (string $name): bool => in_array($name, ['show', 'edit', 'update', 'record-view', 'action-modal', 'action-download'], true) || str_starts_with($name, 'record-action'), ARRAY_FILTER_USE_KEY);
     // A save goes back to what the user typed with a toast.
-    expect(array_diff($record, [404]))->toBe(['update' => 303])->and($record)->toHaveCount(9);
+    expect(array_diff($record, [404]))->toBe(['update' => 303, 'record-action-option-form.store' => 302, 'record-action-option-form.update' => 303])->and($record)->toHaveCount(13);
     handOut($go, '&record=intro')->assertNotFound();
     teach("courses/{$go->id}/lessons/bulk-actions/delete", ['keys' => ['intro'], 'input' => []]);
     expect(toasted())->toMatchArray(['status' => 'danger']);

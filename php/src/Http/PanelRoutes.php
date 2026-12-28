@@ -577,6 +577,7 @@ final readonly class PanelRoutes
             'bulk-action.form-state' => $router->post("{$slug}/bulk-actions/{action}/form-state", [ActionController::class, 'bulkFormState'])->middleware($throttle),
             'bulk-action-options' => $router->get("{$slug}/bulk-actions/{action}/fields/{field}/options", [ActionController::class, 'bulkOptions']),
             'bulk-action-download' => $router->get("{$slug}/bulk-actions/downloads/{token}", [BulkActionController::class, 'download']),
+            ...self::optionForms($router, 'bulk-action-', "{$slug}/bulk-actions/{action}/", ['runsOnSelection' => true]),
             'filter-options' => $router->get("{$slug}/filters/{filter}/options", [OptionsController::class, 'filter']),
             'filter-field-options' => $router->get("{$slug}/filters/{filter}/fields/{field}/options", [OptionsController::class, 'filterField']),
             // An import writes the resource's records, whichever list it opens from.
@@ -630,10 +631,10 @@ final readonly class PanelRoutes
             'bulk-action' => $router->post("{$slug}/bulk-actions/{action}", BulkActionController::class)->middleware($live),
             'bulk-action.form-state' => $router->post("{$slug}/bulk-actions/{action}/form-state", [ActionController::class, 'bulkFormState'])->middleware($throttle),
             'field-options' => $router->get("{$slug}/fields/{field}/options", [OptionsController::class, 'field']),
-            'option-form' => $router->get("{$slug}/fields/{field}/option-form", [OptionFormController::class, 'create']),
-            'option-form.store' => $router->post("{$slug}/fields/{field}/option-form", [OptionFormController::class, 'store'])->middleware($live),
-            'option-form.edit' => $router->get("{$slug}/fields/{field}/option-form/{key}", [OptionFormController::class, 'edit']),
-            'option-form.update' => $router->patch("{$slug}/fields/{field}/option-form/{key}", [OptionFormController::class, 'update'])->middleware($live),
+            ...self::optionForms($router, '', "{$slug}/"),
+            ...self::optionForms($router, 'record-action-', "{$slug}/{record}/actions/{action}/"),
+            ...self::optionForms($router, 'resource-action-', "{$slug}/actions/{action}/"),
+            ...self::optionForms($router, 'bulk-action-', "{$slug}/bulk-actions/{action}/", ['runsOnSelection' => true]),
             'field-table' => $router->get("{$slug}/fields/{field}/table", SelectTableController::class),
             'field-mentions' => $router->get("{$slug}/fields/{field}/mentions", [EditorController::class, 'mentions']),
             'block-form' => $router->get("{$slug}/fields/{field}/blocks/{block}", [EditorController::class, 'form']),
@@ -797,6 +798,29 @@ final readonly class PanelRoutes
     }
 
     /**
+     * The option forms of the selects of a form, which is the resource's own or that of an action's modal.
+     *
+     * @param  array<string, mixed>  $defaults
+     * @return array<string, Route>
+     */
+    private static function optionForms(Router $router, string $verb, string $form, array $defaults = []): array
+    {
+        $path = "{$form}fields/{field}/option-form";
+        $live = [ThrottleRequests::using(LiveRequests::LIMITER), HandlePrecognitiveRequests::class];
+        $routes = [
+            "{$verb}option-form" => $router->get($path, [OptionFormController::class, 'create']),
+            "{$verb}option-form.store" => $router->post($path, [OptionFormController::class, 'store'])->middleware($live),
+            "{$verb}option-form.edit" => $router->get("{$path}/{key}", [OptionFormController::class, 'edit']),
+            "{$verb}option-form.update" => $router->patch("{$path}/{key}", [OptionFormController::class, 'update'])->middleware($live),
+        ];
+        foreach ($routes as $route) {
+            $route->setDefaults($defaults);
+        }
+
+        return $routes;
+    }
+
+    /**
      * What the options of an export or an import ask for.
      *
      * @param  'export'|'import'  $transfer
@@ -835,6 +859,10 @@ final readonly class PanelRoutes
             'store' => $router->post('/', [RelationManagerController::class, 'store'])->middleware($live),
             'form-state' => $router->post('form-state', [FormStateController::class, 'change'])->middleware($throttle),
             'field-options' => $router->get('fields/{field}/options', [OptionsController::class, 'field']),
+            ...self::optionForms($router, '', ''),
+            ...self::optionForms($router, 'bulk-action-', 'bulk-actions/{action}/', ['runsOnSelection' => true]),
+            ...self::optionForms($router, 'resource-action-', 'actions/{action}/'),
+            ...self::optionForms($router, 'record-action-', '{record}/actions/{action}/'),
             'field-table' => $router->get('fields/{field}/table', SelectTableController::class),
             'field-mentions' => $router->get('fields/{field}/mentions', [EditorController::class, 'mentions']),
             'block-form' => $router->get('fields/{field}/blocks/{block}', [EditorController::class, 'form']),

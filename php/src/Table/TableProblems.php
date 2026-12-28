@@ -16,6 +16,7 @@ use Halogen\Files\HoldsFiles;
 use Halogen\Form\ChoosesRecords;
 use Halogen\Form\Field;
 use Halogen\Form\ListField;
+use Halogen\Form\OptionSettings;
 use Halogen\Form\TreeSelect;
 use Halogen\Http\ListSearch;
 use Halogen\Relations\ManagedResource;
@@ -347,9 +348,8 @@ final readonly class TableProblems
             if ($field instanceof HoldsFiles || $field instanceof ListField || $field->isWriteOnly() || $field->afterStateUpdated !== null) {
                 $this->check->problems[] = "{$of} asks the server as the user fills it in, and a filter has only its own values.";
             }
-            $settings = $field instanceof ChoosesRecords ? $field->relatedRecords()?->settings : null;
-            if ($settings !== null && ($settings->createsOption || $settings->editsOption || $settings->opensTable)) {
-                $this->check->problems[] = "{$of} opens a form or a table of its options, which only the form of a resource does. Drop createOptionForm(), editOptionForm() and tableSelect().";
+            if (array_any(OptionSettings::of($field), fn (OptionSettings $settings): bool => $settings->opensModal())) {
+                $this->check->problems[] = "{$of} opens a form or a table of its options, which a filter can't. Drop createOptionForm(), editOptionForm() and tableSelect().";
             }
         }
         array_push($this->check->problems, ...array_map(fn (string $problem): string => "{$at}: {$problem}", InputClass::problems($filter->inputClass(), $form->fields)));

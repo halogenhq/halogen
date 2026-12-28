@@ -41,7 +41,7 @@ class GigResource extends Resource
                     ->set($gig->title, "{$state->get($gig->title)} at {$state->get($hall->name)}")),
                 TextInput::make($hall->email)->email()->required()->unique(),
                 TextInput::make($hall->door_code)->visibleFor('open'),
-                Select::records($hall->band_id, Band::class, fn (Columns $band) => $band->name)->searchable()->nullable(),
+                Select::records($hall->band_id, Band::class, fn (Columns $band) => $band->name)->searchable()->nullable()->createOptionForm()->editOptionForm(),
                 FileUpload::make($hall->plan)->disk('local')->directory('plans')->image()->openable(),
             ]),
             Fieldset::belongsTo($gig->promoter, fn (Columns $promoter): array => [TextInput::make($promoter->name)->required()]),

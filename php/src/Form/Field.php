@@ -672,6 +672,12 @@ abstract class Field
         return ! $this->isLocked && $this->takesOn($operation);
     }
 
+    /** @internal Whether the create page or the edit page writes it. */
+    public function isWritable(): bool
+    {
+        return $this->writesOn(Operation::Create) || $this->writesOn(Operation::Edit);
+    }
+
     /** @internal Whether the page shows what a hook sets in the field, which a save of a read-only one leaves out. */
     public function isSetOn(Operation $operation): bool
     {

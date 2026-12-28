@@ -12,6 +12,7 @@ use Halogen\Tests\Fixtures\Festival\Rider;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
+use Illuminate\Support\Facades\Session;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Testing\TestResponse;
 use Symfony\Component\HttpFoundation\Response;
@@ -74,6 +75,18 @@ describe('the form', function () {
             ->and(data_get($page, 'resource.form.components.1.relationship'))->toBe(['key' => 'id', 'label' => 'Hall', 'name' => 'hall'])
             ->and(data_get($page, 'resource.form.components.2.label'))->toBe('Promoter')
             ->and(data_get($page, 'resource.form.components.3.relationship.label'))->toBe('Technical rider');
+    });
+
+    it('creates and edits an option of the related record', function () {
+        expect(shownFields(data_get(gigPage(gig()), 'resource.form.components.1.children'))['band_id'])->toMatchArray(['createOptionForm' => true, 'editOptionForm' => true]);
+        $url = '/festival/gigs/fields/hall.band_id/option-form';
+
+        getJson($url)->assertOk()->assertJsonPath('heading', 'Create band');
+        postJson($url, ['name' => 'Muse'])->assertStatus(302);
+        $band = Band::query()->sole();
+        expect(Session::get('inertia.flash_data.option'))->toBe(['label' => 'Muse', 'value' => (string) $band->id]);
+        patchJson("{$url}/{$band->id}", ['name' => 'Blur'])->assertStatus(302);
+        expect($band->refresh()->name)->toBe('Blur');
     });
 
     it('names the options and the files of the related record by their places', function () {

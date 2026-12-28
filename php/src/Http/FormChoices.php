@@ -73,7 +73,7 @@ final readonly class FormChoices
         $chain = self::chain($resource->resolveForm()->fields, $name, $operation) ?: throw new NotFoundHttpException;
         foreach ($chain as $field) {
             // A field that the policy decides on each record is on some record's page.
-            if (! self::isOpen($field) || ! $this->access->mayLetEdit($resource, $field)) {
+            if (! $field->isWritable() || ! $this->access->mayLetEdit($resource, $field)) {
                 throw new AuthorizationException;
             }
             // The policy of the related records decides on their fields.
@@ -85,12 +85,29 @@ final readonly class FormChoices
         return $chain[count($chain) - 1];
     }
 
+    /**
+     * A field that the user may choose in, of the modal of an action that they may run.
+     *
+     * @param  list<Field>  $fields  Those that they see.
+     *
+     * @throws AuthorizationException
+     */
+    public static function inModal(array $fields, string $name): Field
+    {
+        $chain = self::chain($fields, $name, Operation::Create);
+        if ($chain === [] || array_any($chain, fn (Field $field): bool => ! $field->writesOn(Operation::Create))) {
+            throw new AuthorizationException;
+        }
+
+        return $chain[count($chain) - 1];
+    }
+
     /** @return Closure(Field, OfferedRecords): OptionModals */
     public function grant(): Closure
     {
         return function (Field $field, OfferedRecords $offered): OptionModals {
             $settings = $offered->settings;
-            $related = self::isOpen($field) && ($settings->createsOption || $settings->editsOption || $settings->opensTable) ? $this->related->resourceOf($offered) : null;
+            $related = $field->isWritable() && ($settings->createsOption || $settings->editsOption || $settings->opensTable) ? $this->related->resourceOf($offered) : null;
 
             return $related === null ? new OptionModals : new OptionModals(
                 createOptionForm: $settings->createsOption && $related->isPlaced() && $this->access->allows($related, 'create') ?: Absent::Property,
@@ -103,16 +120,14 @@ final readonly class FormChoices
     /**
      * The related records of the field and their resource, where the user may open the modal.
      *
-     * @param  \Halogen\Resource<Model>  $resource
      * @param  'createOptionForm'|'editOptionForm'|'tableSelect'  $modal
      * @param  ?string  $type  The morph name of the records of a polymorphic relation's field.
      * @return array{OfferedRecords, \Halogen\Resource<Model>}
      *
      * @throws AuthorizationException
      */
-    public function opened(Resource $resource, string $name, Operation $operation, string $modal, ?string $type): array
+    public function opened(Field $field, string $modal, ?string $type): array
     {
-        $field = $this->field($resource, $name, $operation);
         $offered = $field instanceof ChoosesRecords ? $field->relatedRecords($type) : null;
         // A field of one model has no type, and a URL that names one asks for another field's records.
         if ($offered === null || $type !== null && ! $field instanceof MorphKey) {
@@ -145,10 +160,5 @@ final readonly class FormChoices
     {
         return $field instanceof ChoosesRecords && $field->relatedRecords() !== null || $field instanceof RichEditor
             || $field->related instanceof OffersOptions || FieldOptions::offers($field);
-    }
-
-    private static function isOpen(Field $field): bool
-    {
-        return $field->writesOn(Operation::Create) || $field->writesOn(Operation::Edit);
     }
 }

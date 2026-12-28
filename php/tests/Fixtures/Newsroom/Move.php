@@ -21,7 +21,7 @@ final class Move extends Action
     public function definition(Definition $action): Definition
     {
         return $action->schema(MoveInput::class, fn (Columns $input, Columns $article): array => [
-            Select::relationship($article->issue->title),
+            Select::relationship($article->issue->title)->createOptionForm()->editOptionForm(),
             TextInput::make($input->number),
         ]);
     }

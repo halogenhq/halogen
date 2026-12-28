@@ -44,4 +44,19 @@ final class OptionSettings
 
     /** @var array<string, true> The setters that the host called, which need related records. */
     public array $called = [];
+
+    /** @return list<self> Those of each model that the field chooses records of. */
+    public static function of(object $field): array
+    {
+        return array_map(fn (OfferedRecords $offered): self => $offered->settings, match (true) {
+            $field instanceof MorphKey => array_values($field->types),
+            $field instanceof ChoosesRecords => array_filter([$field->relatedRecords()]),
+            default => [],
+        });
+    }
+
+    public function opensModal(): bool
+    {
+        return $this->createsOption || $this->editsOption || $this->opensTable;
+    }
 }
