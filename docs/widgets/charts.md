@@ -161,7 +161,9 @@ The current step isn't over yet, so the chart draws a lighter bar, or a dashed l
 
 You may also use the result without a chart. Each item has its value in :rust[`aggregate`]:go[`Aggregate`]:php[`value`], and its :rust[`label()`]:go[`Label()`]:php[`label()`] method returns the date, such as `2026-12-03`. For an hour or a minute, it returns the time in UTC, such as `2026-12-03T10:00:00Z`.
 
-:rust[Halogen groups the records by UTC time.]:go[Halogen groups the records by UTC time.]:php[Halogen groups the records by the `timezone` of your `config/app.php`, which is UTC by default.] For steps of an hour or a minute, the user sees the labels in their own time zone.
+A day, a week, a month and a year start at midnight in the [user's time zone](../panels/languages.md#time-zones), as the ranges of a stat do. A chart per month and a stat beside it therefore count the same records for this month. Two users in different zones may see different figures for the same day.
+
+When the clocks change, a day has 23 or 25 hours, and each record still counts once. A column that holds a date without a time isn't converted.
 
 ### Choosing the dates
 

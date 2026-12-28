@@ -6,6 +6,7 @@ package dialect
 
 import (
 	"encoding/json"
+	"fmt"
 	"strings"
 	"time"
 
@@ -270,31 +271,75 @@ var bucketLayouts = map[schema.Interval]string{
 	schema.IntervalYear:   "2006",
 }
 
+// Stretch is a span of moments over which a clock keeps its offset from UTC.
+type Stretch struct {
+	// Until is the moment after its last.
+	Until time.Time
+	// Offset is how many seconds the clock is ahead of UTC.
+	Offset int
+}
+
 // Bucket returns the SQL of the key of the bucket of interval that holds
-// column's moment, column being SQL already, in the engine's own function.
-// A week's buckets are days, which the caller gathers from its first day.
-func Bucket(d db.Dialect, interval schema.Interval, column string) string {
+// column's moment, column being SQL already, in the engine's own function,
+// with the values that it binds. A week's buckets are days, which the caller
+// gathers from its first day. The bucket is one of the clock that stretches
+// describe, or of the column's own without any: an offset for each stretch
+// reads alike on every engine, where SQLite knows no zone by its name and
+// MySQL only those that its server has loaded.
+func Bucket(d db.Dialect, interval schema.Interval, column string, stretches []Stretch) (string, []any) {
 	switch d {
 	case db.Postgres:
+		offset, args := offsetAt(column, stretches, "interval '%d seconds'")
+		if offset != "" {
+			column += " + " + offset
+		}
 		return "to_char(" + column + ", '" + map[schema.Interval]string{
 			schema.IntervalMinute: "YYYY-MM-DD HH24:MI", schema.IntervalHour: "YYYY-MM-DD HH24",
 			schema.IntervalDay: "YYYY-MM-DD", schema.IntervalMonth: "YYYY-MM", schema.IntervalYear: "YYYY",
-		}[interval] + "')"
+		}[interval] + "')", args
 	case db.SQLite:
+		offset, args := offsetAt(column, stretches, "'%d seconds'")
+		if offset != "" {
+			column += ", " + offset
+		}
 		return "strftime('" + map[schema.Interval]string{
 			schema.IntervalMinute: "%Y-%m-%d %H:%M", schema.IntervalHour: "%Y-%m-%d %H",
 			schema.IntervalDay: "%Y-%m-%d", schema.IntervalMonth: "%Y-%m", schema.IntervalYear: "%Y",
-		}[interval] + "', " + column + ")"
+		}[interval] + "', " + column + ")", args
+	}
+	offset, args := offsetAt(column, stretches, "%d")
+	if offset != "" {
+		column += " + interval (" + offset + ") second"
 	}
 
 	return "date_format(" + column + ", '" + map[schema.Interval]string{
 		schema.IntervalMinute: "%Y-%m-%d %H:%i", schema.IntervalHour: "%Y-%m-%d %H",
 		schema.IntervalDay: "%Y-%m-%d", schema.IntervalMonth: "%Y-%m", schema.IntervalYear: "%Y",
-	}[interval] + "')"
+	}[interval] + "')", args
 }
 
-// ParseBucket returns the first moment of the bucket of interval whose key
-// [Bucket] wrote as key, in UTC.
+// offsetAt returns the SQL of the offset at column's moment, each written as
+// seconds has it.
+func offsetAt(column string, stretches []Stretch, seconds string) (string, []any) {
+	if len(stretches) == 0 {
+		return "", nil
+	}
+	last := len(stretches) - 1
+	sql, args := fmt.Sprintf(seconds, stretches[last].Offset), make([]any, 0, last)
+	if last == 0 {
+		return sql, args
+	}
+	var cases strings.Builder
+	for _, stretch := range stretches[:last] {
+		cases.WriteString(" when " + column + " < ? then " + fmt.Sprintf(seconds, stretch.Offset))
+		args = append(args, stretch.Until)
+	}
+
+	return "case" + cases.String() + " else " + sql + " end", args
+}
+
+// ParseBucket returns the start of the bucket of interval whose key [Bucket]
+// wrote as key, by its clock, as a time in UTC.
 func ParseBucket(interval schema.Interval, key string) (time.Time, error) {
 	return time.ParseInLocation(bucketLayouts[interval], key, time.UTC)
 }

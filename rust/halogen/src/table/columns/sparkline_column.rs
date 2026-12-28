@@ -11,6 +11,7 @@ use crate::resource::{BoxFuture, ErasedRecord};
 use crate::schema::{self, Color};
 use crate::sparkline::{RelatedRows, RelatedTrend, Trended, trend_setters, write_points};
 use crate::table::{Column, ColumnSpec, Loaded, TableColumn, column};
+use crate::widgets::Moment;
 
 /// Draws a record's numbers, in the order of time, as a line without axes: how its related records
 /// come in, or numbers that another service holds.
@@ -60,7 +61,7 @@ impl<M: Send + Sync + 'static, N: 'static> SparklineColumn<M, N, Trended> {
         D::Value: DateTime,
     {
         let column = Column::relation(RelationSource::of::<R>(RelationValue::Trend(date.name())));
-        let trend = RelatedTrend::new::<M, R, Q, N>(relation, date.name());
+        let trend = RelatedTrend::new::<M, R, Q, N>(relation, date.name(), Moment::of::<D::Value>);
         Self::of(column, Source::Trend(trend))
     }
 }

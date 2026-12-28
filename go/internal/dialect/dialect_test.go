@@ -1,8 +1,10 @@
 package dialect_test
 
 import (
+	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"go.laravel.com/db"
 
@@ -119,20 +121,44 @@ func TestEachEngineSortsTextInItsCollation(t *testing.T) {
 	}
 }
 
-func TestEachEngineKeysABucketAsParseBucketReadsIt(t *testing.T) {
+func TestEachEngineKeysABucketByTheOffsetOfItsStretch(t *testing.T) {
+	change := time.Date(2026, time.March, 8, 7, 0, 0, 0, time.UTC)
+	winter, summer := dialect.Stretch{Until: change, Offset: -18000}, dialect.Stretch{Until: change.AddDate(0, 1, 0), Offset: -14400}
 	for _, c := range []struct {
-		dialect db.Dialect
-		want    string
+		dialect                   db.Dialect
+		plain, shifted, byStretch string
 	}{
-		{db.Postgres, `to_char(created_at, 'YYYY-MM')`},
-		{db.MySQL, `date_format(created_at, '%Y-%m')`},
-		{db.MariaDB, `date_format(created_at, '%Y-%m')`},
-		{db.SQLite, `strftime('%Y-%m', created_at)`},
+		{
+			db.Postgres, `to_char(at, 'YYYY-MM')`, `to_char(at + interval '-18000 seconds', 'YYYY-MM')`,
+			`to_char(at + case when at < ? then interval '-18000 seconds' else interval '-14400 seconds' end, 'YYYY-MM')`,
+		},
+		{
+			db.MySQL, `date_format(at, '%Y-%m')`, `date_format(at + interval (-18000) second, '%Y-%m')`,
+			`date_format(at + interval (case when at < ? then -18000 else -14400 end) second, '%Y-%m')`,
+		},
+		{
+			db.MariaDB, `date_format(at, '%Y-%m')`, `date_format(at + interval (-18000) second, '%Y-%m')`,
+			`date_format(at + interval (case when at < ? then -18000 else -14400 end) second, '%Y-%m')`,
+		},
+		{
+			db.SQLite, `strftime('%Y-%m', at)`, `strftime('%Y-%m', at, '-18000 seconds')`,
+			`strftime('%Y-%m', at, case when at < ? then '-18000 seconds' else '-14400 seconds' end)`,
+		},
 	} {
-		if got := dialect.Bucket(c.dialect, schema.IntervalMonth, "created_at"); got != c.want {
-			t.Errorf("%s: %s, not %s", c.dialect, got, c.want)
+		for _, k := range []struct {
+			stretches []dialect.Stretch
+			want      string
+			args      []any
+		}{{nil, c.plain, nil}, {[]dialect.Stretch{winter}, c.shifted, nil}, {[]dialect.Stretch{winter, summer}, c.byStretch, []any{change}}} {
+			got, args := dialect.Bucket(c.dialect, schema.IntervalMonth, "at", k.stretches)
+			if got != k.want || !slices.Equal(args, k.args) {
+				t.Errorf("%s: %s with %v, not %s with %v", c.dialect, got, args, k.want, k.args)
+			}
 		}
 	}
+}
+
+func TestABucketsKeyIsReadInUTC(t *testing.T) {
 	start, err := dialect.ParseBucket(schema.IntervalHour, "2026-12-12 09")
 	if err != nil || start.Hour() != 9 || start.Day() != 12 || start.Location().String() != "UTC" {
 		t.Errorf("the hour's bucket starts at %v, %v", start, err)

@@ -226,7 +226,7 @@ A period may be one of these:
 
 The ranges need :rust[`compare_previous`]:go[`ComparePrevious`]:php[`comparePrevious`], and its number of days must be one of them. That one is chosen at first.
 
-The month, the quarter and the year start at midnight in the [user's time zone](../panels/languages.md#time-zones). Halogen compares each with the same part of the one before. A number of days counts back from the current time, 24 hours for each day.
+The month, the quarter and the year start at midnight in the [user's time zone](../panels/languages.md#time-zones). Halogen compares each with the same part of the one before. A [trend](charts.md#trends) per month or per year starts its steps at the same moments, so its last step shows the same figure as the stat. A number of days counts back from the current time, 24 hours for each day.
 
 The choice goes into the address, such as `shop-overview[range]=mtd`, and only this widget reloads. If several stats of an overview have ranges, they share the choice. A stat that doesn't offer the chosen range keeps its own.
 

@@ -60,6 +60,7 @@ use laravel::auth::{Access, Authenticatable};
 use laravel::db::{self, Json};
 use laravel::hash::PasswordHash;
 use laravel::model::model;
+use laravel::time::tz::TimeZone;
 use laravel::time::{Timestamp, Weekday, civil};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
@@ -3639,7 +3640,9 @@ impl HasOptions for Window {
 /// The week of a trend that starts on Monday `day` of November 2026.
 fn week(day: i8, aggregate: f64, partial: bool) -> TrendValue {
     TrendValue {
-        start: civil::date(2026, 11, day).at(0, 0, 0, 0),
+        start: civil::date(2026, 11, day)
+            .to_zoned_datetime(TimeZone::UTC)
+            .expect("a day in UTC"),
         interval: Interval::Week,
         aggregate,
         partial,

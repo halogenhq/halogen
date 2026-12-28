@@ -77,8 +77,8 @@ func (e *SparklineEntry) Max[R, V any](column func(record *R) *V) *SparklineEntr
 }
 
 // Per buckets the related records per interval, a day unless set. A week
-// starts on Monday, and the buckets follow the date column's time in UTC, as
-// a widgets.Trend's do.
+// starts on Monday, and a day at midnight in the time zone that the page
+// shows its dates in, as a widgets.Trend's does.
 func (e *SparklineEntry) Per(interval schema.Interval) *SparklineEntry {
 	return e.trended("Per", func(trend *sparkline.Trend) { trend.Per(interval) })
 }

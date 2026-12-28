@@ -12,7 +12,7 @@ use super::conditions::untyped;
 use crate::form::FormValue;
 use crate::model_column::DateTime;
 use crate::model_database::is_null;
-use crate::widgets::{Grouped, Groups, Number, Summable};
+use crate::widgets::{Grouped, Groups, Held, Moment, Number, Summable};
 
 pub(super) type Literal = fn(Value) -> Option<Expr>;
 
@@ -35,8 +35,9 @@ pub struct ColumnFact {
 pub enum ColumnKind {
     /// A number of this kind, which `sum`, `avg`, `min` and `max` take.
     Number(Number),
-    /// A date or a moment, by which a trend buckets the records and a comparison picks the days.
-    Date,
+    /// A date or a moment, by which a trend buckets the records and a comparison picks the days, with
+    /// how the column holds a moment.
+    Date(Held),
     /// Values that name groups, with how a group by the column reads them.
     Grouped(Groups, Decoded),
     /// Anything else, which only `count` reads, without a column.
@@ -234,7 +235,7 @@ pub trait DateColumn {
 
 impl<T: DateTime> DateColumn for &&&ColumnType<T> {
     fn kind(&self) -> ColumnKind {
-        ColumnKind::Date
+        ColumnKind::Date(Moment::of::<T>)
     }
 }
 

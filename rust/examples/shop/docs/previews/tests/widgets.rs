@@ -14,13 +14,11 @@ use common::{Parts, Scene, run, widget_scene};
 use halogen::i18n::Label;
 use halogen::schema::NumberFormat;
 use halogen::testing::prelude::*;
-use halogen::widgets::{
-    ChartWidget, Context, Curve, Interval, TableWidget, TrendValue, Widget, WidgetName,
-    Widgets,
-};
+use halogen::widgets::{ChartWidget, Context, Curve, Interval, TableWidget, TrendValue, Widget, WidgetName, Widgets};
 use halogen::{Dashboard, Panel, PanelPage};
 use halogen_react::React;
 use laravel::testing::prelude::*;
+use laravel::time::tz::TimeZone;
 use laravel::time::{Timestamp, ToSpan, civil};
 use serde_json::{Value, json};
 use tables::calendar::put_a_calendar_on_a_dashboard::Sales;
@@ -40,82 +38,31 @@ fn main() -> ExitCode {
 
 fn scenes() -> Vec<(&'static str, Scene)> {
     vec![
-        (
-            "widgets/charts/2",
-            widget_scene(charts::chart_kinds::chart()),
-        ),
-        (
-            "widgets/charts/4",
-            widget_scene(charts::chart_kinds_3::chart()),
-        ),
-        (
-            "widgets/charts/5",
-            widget_scene(charts::category_data::chart()),
-        ),
-        (
-            "widgets/charts/9",
-            widget_scene(charts::value_formatting::chart()),
-        ),
-        (
-            "widgets/charts/10",
-            widget_scene(charts::drawing_size_lines::chart()),
-        ),
-        (
-            "widgets/charts/11",
-            widget_scene(charts::empty_content::chart()),
-        ),
+        ("widgets/charts/2", widget_scene(charts::chart_kinds::chart())),
+        ("widgets/charts/4", widget_scene(charts::chart_kinds_3::chart())),
+        ("widgets/charts/5", widget_scene(charts::category_data::chart())),
+        ("widgets/charts/9", widget_scene(charts::value_formatting::chart())),
+        ("widgets/charts/10", widget_scene(charts::drawing_size_lines::chart())),
+        ("widgets/charts/11", widget_scene(charts::empty_content::chart())),
         ("widgets/charts/area", widget_scene(charts::areas::chart())),
-        (
-            "widgets/charts/slices",
-            widget_scene(charts::slices::chart()),
-        ),
-        (
-            "widgets/charts/polar-area",
-            widget_scene(charts::polar_areas::chart()),
-        ),
-        (
-            "widgets/charts/radar",
-            widget_scene(charts::radars::chart()),
-        ),
-        (
-            "widgets/charts/bubbles",
-            widget_scene(charts::bubbles::chart()),
-        ),
-        (
-            "widgets/charts/stacked",
-            widget_scene(charts::stacked::chart()),
-        ),
-        (
-            "widgets/charts/horizontal",
-            widget_scene(charts::horizontal::chart()),
-        ),
-        (
-            "widgets/charts/curve",
-            widget_scene(charts::curves::chart()),
-        ),
-        (
-            "widgets/charts/locale",
-            widget_scene(charts::locales::chart()),
-        ),
-        (
-            "widgets/charts/collapsible",
-            widget_scene(charts::collapsible::chart()),
-        ),
+        ("widgets/charts/slices", widget_scene(charts::slices::chart())),
+        ("widgets/charts/polar-area", widget_scene(charts::polar_areas::chart())),
+        ("widgets/charts/radar", widget_scene(charts::radars::chart())),
+        ("widgets/charts/bubbles", widget_scene(charts::bubbles::chart())),
+        ("widgets/charts/stacked", widget_scene(charts::stacked::chart())),
+        ("widgets/charts/horizontal", widget_scene(charts::horizontal::chart())),
+        ("widgets/charts/curve", widget_scene(charts::curves::chart())),
+        ("widgets/charts/locale", widget_scene(charts::locales::chart())),
+        ("widgets/charts/collapsible", widget_scene(charts::collapsible::chart())),
         ("widgets/charts/1", widget_scene(revenue_per_week())),
         ("widgets/charts/6", widget_scene(new_customers())),
         ("widgets/charts/7", widget_scene(customers_by_country())),
         ("widgets/charts/12", widget_scene(revenue_by_period())),
         ("widgets/stats/2", widget_scene(stats::cards::overview())),
-        (
-            "widgets/stats/4",
-            widget_scene(stats::supplied_values::stat()),
-        ),
+        ("widgets/stats/4", widget_scene(stats::supplied_values::stat())),
         ("widgets/stats/9", widget_scene(stats::money::stat())),
         ("widgets/stats/10", widget_scene(stats::icons::stat())),
-        (
-            "widgets/stats/11",
-            widget_scene(stats::descriptions::stat()),
-        ),
+        ("widgets/stats/11", widget_scene(stats::descriptions::stat())),
         ("widgets/stats/13", widget_scene(stats::colors::stat())),
         ("widgets/stats/14", widget_scene(stats::links::stat())),
         (
@@ -140,22 +87,14 @@ fn scenes() -> Vec<(&'static str, Scene)> {
         ),
         (
             "widgets/stats/description-values",
-            widget_scene(stats::description_values::stat(moment(
-                "2026-12-22T08:45:00Z",
-            ))),
+            widget_scene(stats::description_values::stat(moment("2026-12-22T08:45:00Z"))),
         ),
-        (
-            "widgets/stats/sparkline",
-            widget_scene(stats::sparkline_points::stat()),
-        ),
+        ("widgets/stats/sparkline", widget_scene(stats::sparkline_points::stat())),
         (
             "widgets/stats/target-colors",
             widget_scene(stats::target_colors::stat()),
         ),
-        (
-            "widgets/stats/thresholds",
-            widget_scene(stats::thresholds::stat()),
-        ),
+        ("widgets/stats/thresholds", widget_scene(stats::thresholds::stat())),
         (
             "widgets/stats/empty-state",
             widget_scene(stats::empty_overview::overview()),
@@ -183,10 +122,7 @@ fn scenes() -> Vec<(&'static str, Scene)> {
         ("widgets/stats/ranges", seeded::<stats::ranges::W>()),
         ("widgets/stats/targets", seeded::<stats::targets::W>()),
         ("widgets/charts/3", seeded::<OrdersByStatus>()),
-        (
-            "widgets/charts/8",
-            seeded::<charts::partitions::UnitsByProduct>(),
-        ),
+        ("widgets/charts/8", seeded::<charts::partitions::UnitsByProduct>()),
         (
             "widgets/dashboards/table-widgets-1",
             table::<dashboards::orders_to_pack::OrdersToPack>(),
@@ -223,11 +159,7 @@ fn moment(text: &str) -> Timestamp {
 
 /// The buckets that a scene draws, the last of them still open. A trend's labels follow the
 /// clock, so the four charts below draw these as their samples draw the query's.
-fn buckets<const N: usize>(
-    first: civil::Date,
-    interval: Interval,
-    values: [f64; N],
-) -> Vec<TrendValue> {
+fn buckets<const N: usize>(first: civil::Date, interval: Interval, values: [f64; N]) -> Vec<TrendValue> {
     values
         .into_iter()
         .zip(0..)
@@ -236,7 +168,8 @@ fn buckets<const N: usize>(
                 Interval::Month => first + bucket.months(),
                 _ => first + bucket.weeks(),
             }
-            .to_datetime(civil::Time::midnight()),
+            .to_zoned_datetime(TimeZone::UTC)
+            .expect("a day in UTC"),
             interval,
             aggregate,
             partial: bucket == N as i64 - 1,
@@ -249,8 +182,8 @@ fn revenue_per_week() -> ChartWidget {
         civil::date(2026, 8, 31),
         Interval::Week,
         [
-            2180.0, 2253.0, 2513.0, 3338.0, 3010.0, 3317.0, 2984.0, 3252.0, 4100.0,
-            3798.0, 3733.0, 3954.0, 5127.0, 4041.0, 4552.0, 3120.0,
+            2180.0, 2253.0, 2513.0, 3338.0, 3010.0, 3317.0, 2984.0, 3252.0, 4100.0, 3798.0, 3733.0, 3954.0, 5127.0,
+            4041.0, 4552.0, 3120.0,
         ],
     );
     ChartWidget::area()
@@ -285,8 +218,7 @@ fn revenue_by_period() -> ChartWidget {
         civil::date(2026, 9, 21),
         Interval::Week,
         [
-            3338.0, 3010.0, 3317.0, 2984.0, 3252.0, 4100.0, 3798.0, 3733.0, 3954.0,
-            5127.0, 4041.0, 4552.0, 3120.0,
+            3338.0, 3010.0, 3317.0, 2984.0, 3252.0, 4100.0, 3798.0, 3733.0, 3954.0, 5127.0, 4041.0, 4552.0, 3120.0,
         ],
     );
     ChartWidget::line()
@@ -333,16 +265,11 @@ where
 
 /// A widget that reads Shop's seed, whose figures don't follow the clock.
 fn seeded<W: Widget<User = User, Filters = ()>>() -> Scene {
-    answered(
-        app::admin::panel().dashboard::<Shown<W>>(),
-        async |app, admin| {
-            let mut data = content::<W>(app, admin, "").await;
-            from_the_root(&mut data);
-            [("data".to_owned(), json!({ "preview": data }))]
-                .into_iter()
-                .collect()
-        },
-    )
+    answered(app::admin::panel().dashboard::<Shown<W>>(), async |app, admin| {
+        let mut data = content::<W>(app, admin, "").await;
+        from_the_root(&mut data);
+        [("data".to_owned(), json!({ "preview": data }))].into_iter().collect()
+    })
 }
 
 /// The scene names its icons, whose drawings the previews' frame loads, and its links start
@@ -369,25 +296,22 @@ fn from_the_root(data: &mut Value) {
 /// A table widget. Its records change with the clock, so the test compares the table that it
 /// asks for on its first page of ten: its columns, its query and whether it has a pager.
 fn table<W: Widget<User = User, Filters = ()>>() -> Scene {
-    answered(
-        app::admin::panel().dashboard::<Shown<W>>(),
-        async |app, admin| {
-            let name = <W as WidgetName>::NAME;
-            let query = format!("{name}%5Bpage%5D=1&{name}%5Bper_page%5D=10");
-            let data = content::<W>(app, admin, &query).await;
-            [
-                (
-                    "data/preview/resource/table/columns",
-                    &data["resource"]["table"]["columns"],
-                ),
-                ("data/preview/query", &data["query"]),
-                ("data/preview/paginated", &data["paginated"]),
-            ]
-            .map(|(part, value)| (part.to_owned(), value.clone()))
-            .into_iter()
-            .collect()
-        },
-    )
+    answered(app::admin::panel().dashboard::<Shown<W>>(), async |app, admin| {
+        let name = <W as WidgetName>::NAME;
+        let query = format!("{name}%5Bpage%5D=1&{name}%5Bper_page%5D=10");
+        let data = content::<W>(app, admin, &query).await;
+        [
+            (
+                "data/preview/resource/table/columns",
+                &data["resource"]["table"]["columns"],
+            ),
+            ("data/preview/query", &data["query"]),
+            ("data/preview/paginated", &data["paginated"]),
+        ]
+        .map(|(part, value)| (part.to_owned(), value.clone()))
+        .into_iter()
+        .collect()
+    })
 }
 
 /// A calendar widget, over the resource that its sample gives a calendar. Its days are today's
@@ -400,17 +324,13 @@ fn calendar() -> Scene {
         .resource::<ProductResource>();
     answered(panel, async |app, admin| {
         let data = content::<Sales>(app, admin, "").await;
-        [
-            "resource/table/columns",
-            "resource/table/calendar",
-            "query/calendar",
-        ]
-        .into_iter()
-        .map(|part| {
-            let value = data.pointer(&format!("/{part}")).cloned();
-            (format!("data/preview/{part}"), value.unwrap_or(Value::Null))
-        })
-        .collect()
+        ["resource/table/columns", "resource/table/calendar", "query/calendar"]
+            .into_iter()
+            .map(|part| {
+                let value = data.pointer(&format!("/{part}")).cloned();
+                (format!("data/preview/{part}"), value.unwrap_or(Value::Null))
+            })
+            .collect()
     })
 }
 
@@ -474,10 +394,7 @@ fn shown<D: Dashboard<User = User>>(part: &'static str, pointer: &'static str) -
 }
 
 /// The parts that `answer` reads from the pages of `panel` as an admin.
-fn answered(
-    panel: Panel<User>,
-    answer: impl AsyncFnOnce(&Application, &User) -> Parts + Send + 'static,
-) -> Scene {
+fn answered(panel: Panel<User>, answer: impl AsyncFnOnce(&Application, &User) -> Parts + Send + 'static) -> Scene {
     Scene::Page(Box::new(move |_| {
         let runtime = tokio::runtime::Builder::new_current_thread()
             .enable_all()

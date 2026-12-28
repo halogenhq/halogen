@@ -6,7 +6,9 @@ namespace App\Admin\Widgets;
 
 use App\Admin\Dashboards\DashboardFilters;
 use App\Models\Post;
+use Carbon\CarbonImmutable;
 use Halogen\Eloquent\Columns;
+use Halogen\I18n\Timezone;
 use Halogen\Widgets\Chart;
 use Halogen\Widgets\ChartWidget;
 use Halogen\Widgets\Context;
@@ -31,7 +33,8 @@ final class PostsByCategory extends ChartWidget
         $posts = $context->scope(Post::query())->where('published', true);
         if ($filters->hasDays()) {
             [$from, $to] = $filters->days();
-            $posts->where('published_at', '>=', $from)->where('published_at', '<', $to->addDay());
+            $start = fn (CarbonImmutable $day): CarbonImmutable => $day->shiftTimezone(Timezone::current())->startOfDay()->utc();
+            $posts->where('published_at', '>=', $start($from))->where('published_at', '<', $start($to->addDay()));
         }
         $sections = $filters->category_id === null
             ? Partition::by($posts, $post->category->name)

@@ -15,7 +15,6 @@ import (
 
 	"halogenhq.dev/halogen/i18n"
 	"halogenhq.dev/halogen/internal/bind"
-	"halogenhq.dev/halogen/internal/localize"
 	"halogenhq.dev/halogen/internal/messages"
 	"halogenhq.dev/halogen/internal/names"
 	"halogenhq.dev/halogen/internal/rows"
@@ -205,7 +204,7 @@ func (s *StatAggregate[M]) stat(ctx context.Context, a aggregate) (*Stat, error)
 	value, comparison, err := rows.Compared(ctx, a.Aggregate, period, func(from, to time.Time) rows.Source {
 		if s.compare.ofDays {
 			zone := i18n.Timezone(ctx)
-			return s.query.WhereGe(s.compare.date, firstDay(from, zone)).WhereLt(s.compare.date, firstDay(to, zone))
+			return s.query.WhereGe(s.compare.date, rows.FirstDay(from, zone)).WhereLt(s.compare.date, rows.FirstDay(to, zone))
 		}
 		return s.query.WhereGe(s.compare.date, from).WhereLt(s.compare.date, to)
 	})
@@ -229,19 +228,10 @@ func holdsDays[T Moment]() bool {
 	return false
 }
 
-// firstDay returns the first day of zone that starts at a moment or later.
-func firstDay(at time.Time, zone *time.Location) date.Date {
-	day := date.Of(at.In(zone))
-	if localize.At(day.In(time.UTC), zone).Before(at) {
-		return day.AddDays(1)
-	}
-
-	return day
-}
-
-// TrendValue is a bucket of a trend: its first moment, in UTC, its
-// interval, the aggregate over its rows, 0 for a bucket without any, and
-// whether it holds the current moment, so that it is still filling.
+// TrendValue is a bucket of a trend: its first moment, in the time zone that
+// the page shows its dates in, its interval, the aggregate over its rows, 0
+// for a bucket without any, and whether it holds the current moment, so that
+// it is still filling.
 type TrendValue struct {
 	Start     time.Time
 	Interval  schema.Interval
@@ -256,19 +246,22 @@ func (v TrendValue) Label() string {
 		return v.Start.UTC().Format("2006-01-02T15:04:05Z")
 	}
 
-	return v.Start.UTC().Format(time.DateOnly)
+	return v.Start.Format(time.DateOnly)
 }
 
 // Trend is an aggregate of a query's rows per minute, hour, day, week, month
 // or year of a date column, over the last buckets up to the current one, or
-// between two dates, in UTC, which its terminal call computes:
+// between two dates, which its terminal call computes:
 //
 //	widgets.NewTrend(posts, func(p *models.Post) **time.Time { return &p.PublishedAt }).Per(schema.IntervalWeek).Count(ctx)
 //
-// A bucket without rows is 0.
+// A bucket without rows is 0. A day, a week, a month and a year start at a
+// midnight of the time zone that the page shows its dates in, as the ranges
+// of a stat do.
 type Trend[M any] struct {
 	query    *model.Builder[M]
 	date     string
+	ofDays   bool
 	calendar rows.Calendar
 	last     int
 	from, to *date.Date
@@ -281,7 +274,7 @@ type Trend[M any] struct {
 func NewTrend[M any, T Moment](query *model.Builder[M], date func(m *M) *T) *Trend[M] {
 	column, err := columnOf(date)
 
-	return &Trend[M]{query: query, date: column, calendar: rows.Calendar{Interval: schema.IntervalDay, WeekStart: time.Monday}, last: 30, problem: err}
+	return &Trend[M]{query: query, date: column, ofDays: holdsDays[T](), calendar: rows.Calendar{Interval: schema.IntervalDay, WeekStart: time.Monday}, last: 30, problem: err}
 }
 
 // Per buckets the rows per interval, a day unless set.
@@ -354,14 +347,14 @@ func (t *Trend[M]) get(ctx context.Context, a aggregate) ([]TrendValue, error) {
 	if !t.calendar.IsValid() {
 		return nil, fmt.Errorf("a trend per %q: give Per one of the intervals of schema.Interval", t.calendar.Interval)
 	}
-	now := date.Now(ctx).UTC()
-	from, to := t.calendar.Last(now, t.last)
+	now := date.Now(ctx).In(i18n.Timezone(ctx))
+	span := t.calendar.Last(now, t.last)
 	if t.from != nil {
-		from, to = t.calendar.Between(*t.from, *t.to)
+		span = t.calendar.Between(*t.from, *t.to, now)
 	}
-	points, err := rows.Trend(ctx, a.Aggregate, t.calendar, func(from, to time.Time) rows.Source {
+	points, err := rows.Trend(ctx, a.Aggregate, span, rows.Dated{Date: t.date, OfDays: t.ofDays, Within: func(from, to any) rows.Source {
 		return t.query.WhereGe(t.date, from).WhereLt(t.date, to)
-	}, t.date, from, to, now)
+	}})
 	if err != nil {
 		return nil, err
 	}

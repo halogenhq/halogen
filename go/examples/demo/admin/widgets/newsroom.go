@@ -12,6 +12,7 @@ import (
 	"go.laravel.com/lang"
 	"go.laravel.com/model"
 
+	"halogenhq.dev/halogen/i18n"
 	"halogenhq.dev/halogen/schema"
 	"halogenhq.dev/halogen/widgets"
 
@@ -30,9 +31,9 @@ type DashboardFilters struct {
 }
 
 // Days returns the first and the last day that the filters cover, today in
-// UTC and the 29 days before it unless set.
+// the reader's time zone and the 29 days before it unless set.
 func (f *DashboardFilters) Days(ctx context.Context) (date.Date, date.Date) {
-	to := date.Today(ctx)
+	to := date.TodayIn(ctx, i18n.Timezone(ctx))
 	if f.To != nil {
 		to = *f.To
 	}
@@ -106,10 +107,12 @@ func (WriterFees) Heading(ctx context.Context, _ *widgets.Context[models.User, D
 	return lang.Get(ctx, "Writer fees this month")
 }
 
-// Content sums the fees in VND since the first of the month in UTC.
+// Content sums the fees in VND since the first of the month in the
+// reader's time zone.
 func (WriterFees) Content(ctx context.Context, c *widgets.Context[models.User, DashboardFilters]) (*widgets.StatsOverview, error) {
-	today := date.Today(ctx)
-	month := time.Date(today.Year, today.Month, 1, 0, 0, 0, 0, time.UTC)
+	zone := i18n.Timezone(ctx)
+	today := date.TodayIn(ctx, zone)
+	month := today.AddDays(1 - today.Day).In(zone).UTC()
 	published := func() *model.Builder[models.Post] {
 		return c.Scope(model.Query[models.Post]()).WhereEq("published", true).WhereGe("published_at", month)
 	}
@@ -147,8 +150,8 @@ func (PostsByCategory) Content(ctx context.Context, c *widgets.Context[models.Us
 	posts := c.Scope(model.Query[models.Post]()).WhereEq("published", true)
 	if filters.From != nil || filters.To != nil {
 		from, to := filters.Days(ctx)
-		posts = posts.WhereGe("published_at", time.Date(from.Year, from.Month, from.Day, 0, 0, 0, 0, time.UTC)).
-			WhereLt("published_at", time.Date(to.Year, to.Month, to.Day+1, 0, 0, 0, 0, time.UTC))
+		zone := i18n.Timezone(ctx)
+		posts = posts.WhereGe("published_at", from.In(zone).UTC()).WhereLt("published_at", to.AddDays(1).In(zone).UTC())
 	}
 	partition := widgets.NewPartition(posts, func(p *models.Post) **models.Category { return &p.Category })
 	if filters.CategoryID != nil {

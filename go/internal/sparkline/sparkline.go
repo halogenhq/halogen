@@ -99,6 +99,6 @@ func (t *Trend) Bind(probe *bind.Probe) (bind.Trend, error) {
 
 	return bind.Trend{
 		Field:    bind.Field{Column: name, Type: reflect.TypeFor[[]float64]()},
-		Relation: relation, Date: t.date, Aggregate: aggregate, Calendar: t.calendar, Last: t.last, Related: t.related,
+		Relation: relation, Date: t.date, OfDays: rows.IsDay(date.Type), Aggregate: aggregate, Calendar: t.calendar, Last: t.last, Related: t.related,
 	}, errors.Join(problems...)
 }

@@ -1,6 +1,5 @@
 use std::any::TypeId;
 
-use laravel::time::Timestamp;
 use laravel::validation::InvalidInput;
 use serde_json::Value;
 
@@ -15,7 +14,7 @@ use crate::schema::{Interval, StatComparison, StatRange};
 use crate::table::TableSpec;
 use crate::trace::Trace;
 use crate::widgets::{
-    Aggregate, Function, GroupRow, Groups, Moment, OTHER, PartitionValue, TrendValue, arranged, compared, last_buckets,
+    Aggregate, Function, GroupRow, Groups, Held, OTHER, PartitionValue, TrendValue, arranged, compared, last_buckets,
     zero_for_no_sum,
 };
 
@@ -123,11 +122,11 @@ struct Named {
 enum NamedSplit {
     Whole,
     Recent {
-        date: &'static str,
+        date: (&'static str, Held),
         days: u32,
     },
     Time {
-        date: &'static str,
+        date: (&'static str, Held),
         interval: Interval,
         last: u32,
     },
@@ -187,7 +186,7 @@ impl Named {
             },
         };
         let date = |name: &str, invalid: &mut InvalidInput| match column("date", name, invalid) {
-            Some((name, ColumnKind::Date)) => Some(name),
+            Some((name, ColumnKind::Date(moment))) => Some((name, moment)),
             Some(_) => {
                 invalid.add("date", format!("`{name}` isn't a date column."));
                 None
@@ -259,13 +258,9 @@ async fn run(engine: &dyn ResourceEngine, matching: ModelQuery, named: Named) ->
             comparison: None,
         },
         NamedSplit::Recent { date, days } => {
-            let (value, comparison) = compared(
-                aggregate,
-                date,
-                Moment::of::<Timestamp>,
-                StatRange::days(days),
-                |within| model.aggregate(matching.clone(), aggregate, Some(within)),
-            )
+            let (value, comparison) = compared(aggregate, date.0, date.1, StatRange::days(days), |within| {
+                model.aggregate(matching.clone(), aggregate, Some(within))
+            })
             .await?;
             Aggregated::Figure {
                 value,
@@ -273,8 +268,8 @@ async fn run(engine: &dyn ResourceEngine, matching: ModelQuery, named: Named) ->
             }
         }
         NamedSplit::Time { date, interval, last } => {
-            let buckets = last_buckets(interval, last, aggregate.function, |grain, from, to| {
-                model.trend(matching, aggregate, date, grain, from, to)
+            let buckets = last_buckets(interval, last, date, aggregate.function, |buckets| {
+                model.trend(matching, aggregate, buckets)
             });
             Aggregated::Trend(buckets.await?)
         }

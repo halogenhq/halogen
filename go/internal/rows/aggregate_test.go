@@ -3,12 +3,15 @@ package rows
 import (
 	"encoding/json/v2"
 	"os"
+	"slices"
 	"strconv"
 	"testing"
 	"time"
 
+	"go.laravel.com/date"
 	"go.laravel.com/numeric"
 
+	"halogenhq.dev/halogen/internal/dialect"
 	"halogenhq.dev/halogen/schema"
 )
 
@@ -85,14 +88,24 @@ func TestADecimalAverageRoundsATieAwayFromZero(t *testing.T) {
 	}
 }
 
+func newYork(t *testing.T) *time.Location {
+	t.Helper()
+	zone, err := time.LoadLocation("America/New_York")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	return zone
+}
+
 func TestAWeeklyTrendStartsOnMondayFillsEmptyWeeksAndMarksTheCurrentOnePartial(t *testing.T) {
 	calendar := Calendar{Interval: schema.IntervalWeek, WeekStart: time.Monday}
-	now := time.Date(2026, time.December, 2, 15, 0, 0, 0, time.UTC)
-	from, to := calendar.Last(now, 3)
-	if want := time.Date(2026, time.November, 16, 0, 0, 0, 0, time.UTC); !from.Equal(want) {
+	span := calendar.Last(time.Date(2026, time.December, 2, 15, 0, 0, 0, time.UTC), 3)
+	from, to := span.Bounds(false)
+	if want := time.Date(2026, time.November, 16, 0, 0, 0, 0, time.UTC); from != want {
 		t.Fatalf("the trend starts on %s, not %s", from, want)
 	}
-	if want := time.Date(2026, time.December, 7, 0, 0, 0, 0, time.UTC); !to.Equal(want) {
+	if want := time.Date(2026, time.December, 7, 0, 0, 0, 0, time.UTC); to != want {
 		t.Fatalf("the trend ends before %s, not %s", to, want)
 	}
 	days := []bucket{
@@ -100,7 +113,7 @@ func TestAWeeklyTrendStartsOnMondayFillsEmptyWeeksAndMarksTheCurrentOnePartial(t
 		{start: time.Date(2026, time.November, 19, 0, 0, 0, 0, time.UTC), value: numeric.FromInt(1)},
 		{start: time.Date(2026, time.December, 1, 0, 0, 0, 0, time.UTC), value: numeric.FromInt(4)},
 	}
-	points := fill(Aggregate{Function: FunctionCount}, calendar, from, to, now, days)
+	points := span.fill(Aggregate{Function: FunctionCount}, days, false)
 	want := []Point{
 		{Start: time.Date(2026, time.November, 16, 0, 0, 0, 0, time.UTC), Aggregate: 3},
 		{Start: time.Date(2026, time.November, 23, 0, 0, 0, 0, time.UTC)},
@@ -112,6 +125,55 @@ func TestAWeeklyTrendStartsOnMondayFillsEmptyWeeksAndMarksTheCurrentOnePartial(t
 	for i, point := range points {
 		if !point.Start.Equal(want[i].Start) || point.Aggregate != want[i].Aggregate || point.Partial != want[i].Partial {
 			t.Errorf("week %d is %+v, not %+v", i, point, want[i])
+		}
+	}
+}
+
+func TestAColumnOfMomentsShiftsByTheOffsetOfEachStretch(t *testing.T) {
+	zone := newYork(t)
+	now := time.Date(2026, time.November, 20, 15, 0, 0, 0, time.UTC)
+	stretches := Calendar{Interval: schema.IntervalMonth}.Last(now.In(zone), 2).stretches()
+	want := []dialect.Stretch{
+		{Until: time.Date(2026, time.November, 1, 6, 0, 0, 0, time.UTC), Offset: -4 * 3600},
+		{Until: time.Date(2026, time.December, 1, 5, 0, 0, 0, time.UTC), Offset: -5 * 3600},
+	}
+	if !slices.Equal(stretches, want) {
+		t.Errorf("the stretches are %v, not %v", stretches, want)
+	}
+	// New York's hours are UTC's, and a clock that keeps to UTC shifts nothing.
+	if hours := (Calendar{Interval: schema.IntervalHour}).Last(now.In(zone), 48).stretches(); hours != nil {
+		t.Errorf("the hours shift by %v", hours)
+	}
+}
+
+func TestAColumnOfDaysKeepsItsOwn(t *testing.T) {
+	zone := newYork(t)
+	span := Calendar{Interval: schema.IntervalDay}.Last(time.Date(2026, time.December, 1, 3, 0, 0, 0, time.UTC).In(zone), 2)
+	from, to := span.Bounds(true)
+	if from != (date.Date{Year: 2026, Month: time.November, Day: 29}) || to != (date.Date{Year: 2026, Month: time.December, Day: 1}) {
+		t.Errorf("the days go from %v to %v", from, to)
+	}
+	points := span.fill(Aggregate{Function: FunctionCount}, []bucket{{start: time.Date(2026, time.November, 30, 0, 0, 0, 0, time.UTC), value: numeric.FromInt(3)}}, true)
+	if len(points) != 2 || points[0].Aggregate != 0 || points[1].Aggregate != 3 || points[1].Start.Format(time.DateOnly) != "2026-11-30" || !points[1].Partial {
+		t.Errorf("the points are %+v", points)
+	}
+	if span.shifts(true) != nil {
+		t.Error("a column of days shifts")
+	}
+}
+
+func TestAColumnOfDaysStartsARangeOnTheFirstDayThatStartsWithinIt(t *testing.T) {
+	for at, want := range map[string]date.Date{
+		"2026-12-01T05:00:00Z": {Year: 2026, Month: time.December, Day: 1},
+		"2026-12-01T05:00:01Z": {Year: 2026, Month: time.December, Day: 2},
+		"2026-12-01T04:59:59Z": {Year: 2026, Month: time.December, Day: 1},
+	} {
+		moment, err := time.Parse(time.RFC3339, at)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := FirstDay(moment, newYork(t)); got != want {
+			t.Errorf("the first day from %s is %v, not %v", at, got, want)
 		}
 	}
 }

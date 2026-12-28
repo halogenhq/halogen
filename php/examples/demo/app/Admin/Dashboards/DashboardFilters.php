@@ -6,6 +6,7 @@ namespace App\Admin\Dashboards;
 
 use Carbon\CarbonImmutable;
 use Halogen\Action\Input;
+use Halogen\I18n\Timezone;
 
 final readonly class DashboardFilters implements Input
 {
@@ -18,7 +19,7 @@ final readonly class DashboardFilters implements Input
     /** @return array{CarbonImmutable, CarbonImmutable} The first and the last day: the last 30, unless one is set. */
     public function days(): array
     {
-        $to = $this->to ?? CarbonImmutable::today();
+        $to = $this->to ?? CarbonImmutable::today(Timezone::current());
         $from = $this->from ?? $to->subDays(29);
 
         return [$from->min($to), $to];

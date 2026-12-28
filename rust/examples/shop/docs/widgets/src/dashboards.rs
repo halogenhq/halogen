@@ -126,7 +126,8 @@ pub mod register_dashboards {
 
 pub mod report_filters {
     //#region widgets/dashboards/4
-    use laravel::time::{ToSpan, civil, today};
+    use halogen::i18n::timezone;
+    use laravel::time::{ToSpan, civil};
     use serde::{Deserialize, Serialize};
 
     /// What the reports count, from the query string, as `filters[from]=2026-11-01`.
@@ -144,7 +145,9 @@ pub mod report_filters {
     impl ReportFilters {
         /// The days that the filters name, or else the last 30.
         pub fn days(&self) -> laravel::Result<(civil::Date, civil::Date)> {
-            let to = self.to.unwrap_or_else(today);
+            let to = self
+                .to
+                .unwrap_or_else(|| laravel::now().with_time_zone(timezone()).date());
             let from = match self.from {
                 Some(from) => from.min(to),
                 None => to.checked_sub(29.days())?,

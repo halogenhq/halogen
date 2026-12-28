@@ -167,7 +167,7 @@ To take the whole row at every size, use the :rust[`column_span_full`]:go[`Colum
 
 ## Sharing filters between widgets
 
-If several widgets answer the same question, you may put one set of filters above them. First, write a :rust[type]:go[type]:php[class] for the values. In this example, the team may choose the days and a category:
+If several widgets answer the same question, you may put one set of filters above them. First, write a :rust[type]:go[type]:php[class] for the values. In this example, the team may choose the days and a category. Without a choice, the days end today in the user's [time zone](../panels/languages.md#time-zones):
 
 ::include[../../rust/examples/shop/docs/widgets/src/dashboards.rs#widgets/dashboards/4]{meta='title="src/admin/widgets/report_filters.rs"'}
 
