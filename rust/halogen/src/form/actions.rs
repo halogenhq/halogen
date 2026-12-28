@@ -127,6 +127,10 @@ impl FormComponentSpec for FormActionsSpec {
         }
     }
 
+    fn visibilities(&self) -> Vec<&Visibility> {
+        vec![&self.visibility]
+    }
+
     fn form_actions(&self) -> Vec<&FormActionEntry> {
         self.actions.iter().collect()
     }

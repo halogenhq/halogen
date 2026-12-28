@@ -839,6 +839,16 @@ impl Field {
             || self.required_when.is_some()
     }
 
+    /// The names that the field reads in its conditions and its options.
+    pub(crate) fn names_read(&self) -> Vec<&str> {
+        let mut names = self.excluded_by();
+        if let Some(expr) = &self.required_when {
+            fields_read(expr, &mut names);
+        }
+        names.extend(self.options_from().into_iter().flat_map(OptionsFrom::parents));
+        names
+    }
+
     pub(crate) fn excluded_by(&self) -> Vec<&str> {
         let mut names = Vec::new();
         for expr in [&self.visible_when, &self.hidden_when, &self.disabled_when]

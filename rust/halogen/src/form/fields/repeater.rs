@@ -1,6 +1,7 @@
 // One file, since each part walks the same items.
 
 use std::any::Any;
+use std::collections::BTreeSet;
 use std::fmt;
 use std::marker::PhantomData;
 use std::sync::Arc;
@@ -20,7 +21,7 @@ use crate::form::json_schema::{array_of, schema};
 use crate::form::save_buttons_problem;
 use crate::form::with_attribute;
 use crate::form::{
-    Field, FieldAccess, Form, FormComponent, FormSpec, FormValue, Operation, Responsive, RuleKind, field,
+    Field, FieldAccess, Form, FormComponent, FormSpec, FormValue, OUTER, Operation, Responsive, RuleKind, field,
     fields_of_page,
 };
 use crate::i18n::Label;
@@ -837,6 +838,18 @@ impl Items {
         Some((kind, values))
     }
 
+    /// The names that the items read of the form around them, by that form's own.
+    pub(crate) fn names_read_around(&self) -> BTreeSet<&str> {
+        self.kinds()
+            .into_iter()
+            .flat_map(|kind| {
+                let own = kind.form.fields().flat_map(Field::names_read);
+                own.chain(kind.form.names_read_by_items())
+            })
+            .filter_map(|name| name.strip_prefix(OUTER))
+            .collect()
+    }
+
     pub(crate) fn item_path(&self, list: &str, index: usize) -> String {
         if self.is_one() {
             return list.to_owned();
@@ -1004,6 +1017,7 @@ impl Items {
         field: &Field,
         operation: Operation,
         value: &mut Value,
+        around: &Map<String, Value>,
         access: &FieldAccess,
         errors: &mut InvalidInput,
     ) -> laravel::Result<()> {
@@ -1019,6 +1033,7 @@ impl Items {
             };
             let values = match item.take() {
                 Value::Object(values) => {
+                    let values = with_around(values, self.form.values_key(), around);
                     let access = self.item_access(field.name(), &values, access);
                     self.form.validate(operation, values, &path, access, errors).await?
                 }
@@ -1214,7 +1229,7 @@ impl FormSpec {
                     }
                 }
                 self.check_disabled_options(&item, access, &mut item_errors, &wording);
-                self.resolve_items(operation, &mut item, access, &mut item_errors)
+                self.resolve_items(operation, &states, &mut item, access, &mut item_errors)
                     .await?;
                 item
             }
@@ -1238,17 +1253,52 @@ impl FormSpec {
     pub(crate) async fn resolve_items(
         &self,
         operation: Operation,
+        states: &FieldStates,
         input: &mut Map<String, Value>,
         access: &FieldAccess,
         errors: &mut InvalidInput,
     ) -> laravel::Result<()> {
         for field in self.fields() {
             if let (Some(items), Some(value)) = (field.items(), input.get_mut(field.name())) {
-                items.resolve(field, operation, value, access, errors).await?;
+                items
+                    .resolve(field, operation, value, &states.around, access, errors)
+                    .await?;
             }
         }
         Ok(())
     }
+
+    /// The names that the items of the form's lists read of it, by the form's own.
+    pub(crate) fn names_read_by_items(&self) -> BTreeSet<&str> {
+        self.fields()
+            .filter_map(Field::items)
+            .flat_map(Items::names_read_around)
+            .collect()
+    }
+}
+
+// `item` with what it reads of the form around it, whatever a client sent under those names.
+fn with_around(
+    mut item: Map<String, Value>,
+    values_key: Option<&str>,
+    around: &Map<String, Value>,
+) -> Map<String, Value> {
+    let values = match values_key {
+        // A block without values has them all empty.
+        Some(key) => match item.entry(key).or_insert(Value::Null) {
+            data @ Value::Null => {
+                *data = Value::Object(Map::new());
+                data.as_object_mut()
+            }
+            data => data.as_object_mut(),
+        },
+        None => Some(&mut item),
+    };
+    if let Some(values) = values {
+        values.retain(|name, _| !name.starts_with(OUTER));
+        values.extend(around.iter().map(|(name, value)| (name.clone(), value.clone())));
+    }
+    item
 }
 
 fn check_counts<'a>(
@@ -1318,6 +1368,35 @@ pub(crate) struct ItemField<'a> {
     pub(crate) path: String,
     pub(crate) item: String,
     pub(crate) values: &'a Map<String, Value>,
+    // The item whose list holds this one: none in a list of the form's own.
+    around: Option<Arc<ItemAround<'a>>>,
+}
+
+struct ItemAround<'a> {
+    item: String,
+    values: &'a Map<String, Value>,
+    around: Option<Arc<ItemAround<'a>>>,
+}
+
+impl<'a> ItemField<'a> {
+    /// The value that the item reads under `name`: its own, or with `../` that of the item around it or of the form,
+    /// which `form` gives. A value that an item leaves out is that of its related record, which `stored` finds.
+    pub(crate) fn read(
+        &self,
+        name: &str,
+        form: impl Fn(&str) -> Option<&'a Value>,
+        stored: impl Fn(&str) -> Option<&'a Map<String, Value>>,
+    ) -> Option<&'a Value> {
+        let (mut name, mut item, mut values, mut around) = (name, self.item.as_str(), self.values, &self.around);
+        while let Some(outer) = name.strip_prefix(OUTER) {
+            name = outer;
+            let Some(level) = around else {
+                return form(name);
+            };
+            (item, values, around) = (&level.item, level.values, &level.around);
+        }
+        values.get(name).or_else(|| stored(item)?.get(name))
+    }
 }
 
 pub(crate) fn item_fields<'a>(
@@ -1325,7 +1404,7 @@ pub(crate) fn item_fields<'a>(
     values: &'a Map<String, Value>,
 ) -> Vec<ItemField<'a>> {
     let mut found = Vec::new();
-    collect_item_fields(fields, values, &|fields| fields, "", "", &mut found);
+    collect_item_fields(fields, values, &|fields| fields, "", None, &mut found);
     found
 }
 
@@ -1344,7 +1423,7 @@ pub(crate) fn shown_item_fields<'a>(
             fields
         },
         "",
-        "",
+        None,
         &mut found,
     );
     found
@@ -1362,7 +1441,7 @@ pub(crate) fn item_fields_of_page<'a>(
         values,
         &|fields| fields_of_page(fields, operation),
         "",
-        "",
+        None,
         &mut found,
     );
     found
@@ -1373,7 +1452,7 @@ fn collect_item_fields<'a>(
     values: &'a Map<String, Value>,
     keep: &dyn Fn(Vec<&'a Field>) -> Vec<&'a Field>,
     path: &str,
-    item: &str,
+    around: Option<&Arc<ItemAround<'a>>>,
     found: &mut Vec<ItemField<'a>>,
 ) {
     for field in keep(fields.into_iter().collect()) {
@@ -1389,23 +1468,25 @@ fn collect_item_fields<'a>(
                 Some(block) => format!("{list_path}.{block}."),
                 None => format!("{list_path}."),
             };
-            let item_path = items.item_path(&format!("{item}{}", field.name()), index);
+            let list = match around {
+                Some(around) => format!("{}.{}", around.item, field.name()),
+                None => field.name().to_owned(),
+            };
+            let item = Arc::new(ItemAround {
+                item: items.item_path(&list, index),
+                values: item_values,
+                around: around.cloned(),
+            });
             for item_field in keep(kind.form.fields().collect()) {
                 found.push(ItemField {
                     field: item_field,
                     path: format!("{kind_path}{}", item_field.name()),
-                    item: item_path.clone(),
+                    item: item.item.clone(),
                     values: item_values,
+                    around: around.cloned(),
                 });
             }
-            collect_item_fields(
-                kind.form.fields(),
-                item_values,
-                keep,
-                &kind_path,
-                &format!("{item_path}."),
-                found,
-            );
+            collect_item_fields(kind.form.fields(), item_values, keep, &kind_path, Some(&item), found);
         }
     }
 }
@@ -1419,9 +1500,10 @@ mod tests {
     use crate::action::InputField;
     use crate::entries::TextEntry;
     use crate::form::{
-        FileUpload, FormComponentSpec, FormState, Section, Select, Step, TextInput, Toggle, Wizard, field,
+        Callout, FileUpload, FormComponentSpec, FormState, Section, Select, Step, TextInput, Toggle, Wizard, field,
+        outer_field,
     };
-    use crate::model_column::fixtures::Post;
+    use crate::model_column::fixtures::{Comment, Post};
     use crate::ready::ready;
 
     #[derive(Debug, PartialEq, Serialize, Deserialize)]
@@ -1578,6 +1660,131 @@ mod tests {
                 ),
             ]
         );
+    }
+
+    #[test]
+    fn an_item_reads_what_the_form_around_it_submits() {
+        let form = Form::<Post>::new().components((
+            TextInput::new(Post::TITLE),
+            Toggle::new(Post::PUBLISHED).visible_when(field(Post::TITLE).filled()),
+            Repeater::new(Members).schema(|item| {
+                item.components((
+                    TextInput::new(Member::NAME),
+                    Select::new(Member::ROLE)
+                        .options([("member", "Member"), ("owner", "Owner")])
+                        .visible_when(outer_field(Post::TITLE).filled()),
+                    TextInput::new(Member::EMAIL).required_when(outer_field(Post::PUBLISHED).is_true()),
+                ))
+            }),
+        ));
+        assert_eq!(form.spec.check(&[]), Ok(()));
+        let schema = serde_json::to_value(form.spec.components[2].to_schema()).unwrap();
+        assert_eq!(
+            schema["children"][2]["requiredWhen"],
+            json!({ "op": "isTrue", "field": "../published" })
+        );
+        assert_eq!(
+            errors(validate(
+                &form,
+                json!({ "title": "Hello", "published": true, "members": [member("Ann")] })
+            )),
+            [(
+                "members.0.email".to_owned(),
+                vec!["The email field is required.".to_owned()]
+            )]
+        );
+        // A field that a condition hides reads as null, and nothing that a client sends stands in for it.
+        let forged = json!({ "name": "Ann", "role": "owner", "../published": true, "../title": "Hello" });
+        let written = validate(&form, json!({ "published": true, "members": [forged] })).unwrap();
+        assert_eq!(Value::Object(written), json!({ "members": [{ "name": "Ann" }] }));
+    }
+
+    #[test]
+    fn an_edit_reads_the_records_value_that_it_leaves_out() {
+        let form = Form::<Post>::new().components((
+            Toggle::new(Post::PUBLISHED),
+            Repeater::new(Members).schema(|item| {
+                item.components((
+                    TextInput::new(Member::NAME),
+                    TextInput::new(Member::EMAIL).required_when(outer_field(Post::PUBLISHED).is_true()),
+                ))
+            }),
+        ));
+        let record = input(json!({ "published": true, "members": [] }));
+        let result = ready(form.spec.validate(
+            Operation::Edit,
+            input(json!({ "members": [{ "name": "Ann" }] })),
+            Some(&record),
+            |_| -> Rule { unreachable!("no field is unique") },
+        ));
+        assert_eq!(errors(result)[0].0, "members.0.email");
+    }
+
+    #[test]
+    fn a_nested_item_reads_the_forms_further_out() {
+        let form = Form::<Post>::new().components((
+            Toggle::new(Post::PUBLISHED),
+            Repeater::has_many(Post::comments).schema(|comment| {
+                comment.components((
+                    TextInput::new(Comment::VOTES),
+                    Repeater::has_many(Comment::replies).schema(|reply| {
+                        reply.components((
+                            TextInput::new(Post::TITLE).required_when(outer_field(Post::PUBLISHED).outer().is_true()),
+                            TextInput::new(Post::BODY).required_when(outer_field(Comment::VOTES).gt(1)),
+                        ))
+                    }),
+                ))
+            }),
+        ));
+        assert_eq!(form.spec.check(&[]), Ok(()));
+        let fields = |published: bool, votes: i32| -> Vec<String> {
+            let reply = json!({ "title": null, "body": null });
+            let input = json!({ "published": published, "comments": [{ "votes": votes, "replies": [reply] }] });
+            match validate(&form, input) {
+                Ok(_) => Vec::new(),
+                error => errors(error).into_iter().map(|(field, _)| field).collect(),
+            }
+        };
+        let (title, body) = ("comments.0.replies.0.title", "comments.0.replies.0.body");
+        assert_eq!(fields(false, 1), Vec::<String>::new());
+        assert_eq!(fields(true, 1), [title]);
+        assert_eq!(fields(false, 2), [body]);
+        assert_eq!(fields(true, 2), [title, body]);
+    }
+
+    #[test]
+    fn an_item_reads_a_field_that_the_form_around_it_has() {
+        let problem = |form: Form<Post>| form.spec.check(&[]).unwrap_err().to_string();
+        let with = |name: TextInput<Member, String>| Repeater::new(Members).schema(|item| item.components((name,)));
+        let name = || TextInput::new(Member::NAME);
+        assert_eq!(
+            problem(Form::new().components((with(name().visible_when(outer_field(Post::PUBLISHED).is_true())),))),
+            "`name` reads `../published` with `outer_field`, but the form around it has no such field: read a field \
+             of the form that holds the item's list, and call `outer()` once for each form further out"
+        );
+        let far = name().visible_when(outer_field(Post::PUBLISHED).outer().is_true());
+        assert!(
+            problem(Form::new().components((Toggle::new(Post::PUBLISHED), with(far))))
+                .contains("`../../published` with `outer_field`, but no form is that far around it")
+        );
+        let own = name().visible_when(outer_field(Members).count_gt(1));
+        assert!(
+            problem(Form::new().components((with(own),)))
+                .contains("`../members` with `outer_field`, but that field holds")
+        );
+        assert!(
+            problem(
+                Form::new().components((Toggle::new(Post::PUBLISHED).visible_when(outer_field(Post::TITLE).filled()),))
+            )
+            .contains("no form is that far around it")
+        );
+        let callout = Repeater::new(Members).schema(|item| {
+            item.components((
+                name(),
+                Callout::new("Online").visible_when(outer_field(Post::PUBLISHED).is_true()),
+            ))
+        });
+        assert!(problem(Form::new().components((callout,))).starts_with("`members` reads `../published`"));
     }
 
     #[test]

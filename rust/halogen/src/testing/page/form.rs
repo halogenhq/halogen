@@ -3,7 +3,7 @@ use std::collections::HashSet;
 use serde_json::{Map, Value};
 
 use super::{AssertableHalogenPage, PageOf};
-use crate::form::FormData;
+use crate::form::{FormData, OUTER};
 use crate::schema::{Expr, Operation};
 use crate::testing::IntoFieldPath;
 use crate::{IntoModelColumns, ModelResource, Page};
@@ -203,6 +203,7 @@ pub(super) struct FormState<'a> {
     operation: Operation,
     components: &'a Value,
     values: Map<String, Value>,
+    around: Map<String, Value>,
     pub(super) fields: Vec<&'a Value>,
     disabled: HashSet<&'a str>,
     pub(super) submitted: Map<String, Value>,
@@ -211,6 +212,16 @@ pub(super) struct FormState<'a> {
 
 impl<'a> FormState<'a> {
     pub(super) fn new(components: &'a Value, operation: Operation, record: Option<&Map<String, Value>>) -> Self {
+        Self::of_item(components, operation, record, Map::new())
+    }
+
+    // `around` holds what the forms around the item submit, each name with a `../` for each form out.
+    pub(super) fn of_item(
+        components: &'a Value,
+        operation: Operation,
+        record: Option<&Map<String, Value>>,
+        around: Map<String, Value>,
+    ) -> Self {
         let fields = shown_fields(components, Some(operation));
         let disabled = fields
             .iter()
@@ -221,6 +232,7 @@ impl<'a> FormState<'a> {
             operation,
             components,
             values: initial_values(&fields, record),
+            around,
             fields,
             disabled,
             submitted: Map::new(),
@@ -247,6 +259,7 @@ impl<'a> FormState<'a> {
                 .values
                 .iter()
                 .filter(|(name, _)| !locked(name))
+                .chain(&self.around)
                 .map(|(name, value)| (name.clone(), value.clone()))
                 .collect();
             let next: HashSet<&'a str> = self
@@ -298,16 +311,22 @@ impl<'a> FormState<'a> {
             Some(record) if related_name(list).is_some() => std::slice::from_ref(record),
             _ => &[],
         };
+        let around: Map<String, Value> = self
+            .submitted
+            .iter()
+            .map(|(name, value)| (format!("{OUTER}{name}"), value.clone()))
+            .collect();
+        let form = |item| Self::of_item(children, self.operation, item, around.clone());
         let mut items = held
             .iter()
             .filter_map(|item| match block {
                 Some(block) => item["data"].as_object().filter(|_| item["type"] == block),
                 None => item.as_object(),
             })
-            .map(|item| Self::new(children, self.operation, Some(item)))
+            .map(|item| form(Some(item)))
             .peekable();
         if items.peek().is_none() {
-            return holds(&Self::new(children, self.operation, None), path);
+            return holds(&form(None), path);
         }
         items.all(|item| holds(&item, path))
     }

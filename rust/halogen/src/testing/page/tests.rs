@@ -3,6 +3,7 @@ use serde_json::json;
 use super::form::{FormState, field_paths, find_field, number_value};
 use super::*;
 use crate::action::InputField;
+use crate::form::OUTER;
 use crate::schema::{Color, Status};
 use crate::testing::EntryName;
 
@@ -393,6 +394,25 @@ fn a_field_of_a_lists_items_is_hidden_and_disabled_over_its_items_values() {
 }
 
 #[test]
+fn a_field_of_a_lists_items_reads_the_forms_around_it() {
+    let components = json!([
+        { "component": "Toggle", "name": "online" },
+        { "component": "Repeater", "name": "rooms", "children": [
+            { "component": "TextInput", "name": "floor", "hiddenWhen": { "op": "isTrue", "field": "../online" } },
+            { "component": "Repeater", "name": "seats", "children": [
+                { "component": "TextInput", "name": "row", "disabledWhen": { "op": "isTrue", "field": "../../online" } },
+            ] },
+        ] },
+    ]);
+    for online in [true, false] {
+        let record = json!({ "online": online, "rooms": [{ "seats": [{}] }] });
+        let form = FormState::new(&components, Operation::Edit, record.as_object());
+        assert_eq!(form.is_hidden("rooms.floor"), online);
+        assert_eq!(form.is_disabled("rooms.seats.row"), online);
+    }
+}
+
+#[test]
 fn a_list_that_the_page_hides_or_disables_does_so_to_its_items_fields() {
     let item = json!([{ "component": "TextInput", "name": "name" }]);
     let components = json!([
@@ -480,7 +500,9 @@ fn expressions_settle_as_the_shared_cases_do() {
     .unwrap();
     for case in fixture.cases {
         let components = Value::Array(case.fields);
-        let form = FormState::new(&components, Operation::Create, Some(&case.values));
+        let around = case.values.iter().filter(|(name, _)| name.starts_with(OUTER));
+        let around = around.map(|(name, value)| (name.clone(), value.clone())).collect();
+        let form = FormState::of_item(&components, Operation::Create, Some(&case.values), around);
         let names = |filter: &dyn Fn(&str) -> bool| -> Vec<String> {
             form.fields
                 .iter()
