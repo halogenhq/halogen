@@ -1,0 +1,3 @@
+kind: Changed
+body: '**HTTP API, MCP and assistant:** In Rust and Go, an image or a file on a private disk reads as the path that its column holds, in a list and in a record. The panel''s own pages keep their links.'
+time: 2026-12-28T08:38:22.011345+07:00

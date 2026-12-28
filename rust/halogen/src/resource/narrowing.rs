@@ -125,6 +125,11 @@ impl Narrowing {
         self.interface == Some(crate::records::Interface::Api)
     }
 
+    /// Whether a client outside the panel's pages reads the list.
+    pub(crate) fn is_of_client(&self) -> bool {
+        self.interface.is_some()
+    }
+
     /// The size of the page that a request for `asked` records reads of `table`: one that it offers, or for a client,
     /// as many as it asks for up to its most.
     pub(crate) fn per_page(&self, table: &TableSpec, asked: Option<u64>) -> u64 {

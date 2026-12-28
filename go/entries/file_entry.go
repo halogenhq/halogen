@@ -111,8 +111,8 @@ func fileDetails(storage files.Storage, names string, state func(context.Context
 			return []schema.FileDetails{}, err
 		}
 		value, err := state(ctx, record, attributes)
-		if err != nil {
-			return nil, err
+		if err != nil || storage.IsPath(ctx) {
+			return value, err
 		}
 		if value, err = decoded(value); err != nil {
 			return nil, err

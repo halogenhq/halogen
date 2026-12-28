@@ -254,7 +254,7 @@ pub(crate) async fn records_of<R: Row>(
         rows.push(values);
     }
     let mut records = source_page(rows, page.total, asked.page, asked.per_page, page_name)?;
-    resolve_image_urls(table, &mut records, R::KEY, can).await?;
+    resolve_image_urls(table, &mut records, R::KEY, can, false).await?;
     table.render_values(&mut records);
     Ok(records)
 }

@@ -13,6 +13,7 @@ Bugs and features that no release has yet. Take a bug before a feature, and the 
 | Feature | Why | Size | Phase |
 |---|---|---|---|
 | Sort by a related total with the framework's own filtered aggregate, in Rust | A list on SQLite sorts slowly by a sum, an average, a maximum or a minimum of a related resource with soft deletes, once it has thousands of records. Laravel Rust orders by a filtered count alone, and [rust#1536](https://github.com/laravel/rust-framework/issues/1536), which asked for the others, closed as not planned. If they come, Halogen's own subquery in `RelationFact::total` goes. The Forge would use it for what each writer was paid | S | |
+| The HTTP API serves a record's private file to whoever may view the record | A script reads the path of an image or a file on a private disk, and has nowhere to download it. Until then the application adds a route of its own, which takes the record's key, asks the token and the policy and answers with the file, as the HTTP API page shows. `representation` can't sign a link, since it gets no context in Go and can't await in Rust | M | |
 
 ## Refused
 

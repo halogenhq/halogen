@@ -2,7 +2,7 @@ use std::marker::PhantomData;
 
 use serde_json::{Map, Value, json};
 
-use super::{EntryBase, EntrySpec, entry, entry_component};
+use super::{EntryBase, EntrySpec, PrivateFiles, entry, entry_component};
 use crate::file_details::all_file_details;
 use crate::form::{FileStorage, FileVisibility, FormValue};
 use crate::model_column::{FileNames, FilePath, Marker, ModelColumn};
@@ -131,7 +131,11 @@ impl EntrySpec for FileEntrySpec {
             .names
             .and_then(|names| attributes.get(names))
             .unwrap_or(&Value::Null);
-        let paths = match self.entry.value(record, attributes) {
+        let value = self.entry.value(record, attributes);
+        if self.has_private_files() && PrivateFiles::of(record) == PrivateFiles::Paths {
+            return Ok(value);
+        }
+        let paths = match value {
             Value::Array(paths) => paths,
             path => vec![path],
         };
@@ -150,10 +154,12 @@ impl EntrySpec for FileEntrySpec {
     }
 
     /// Puts what the browser may know of each file in place of its path.
-    fn resolve<'a>(&'a self, state: &'a mut Value, private_files: bool) -> BoxFuture<'a, ()> {
+    fn resolve<'a>(&'a self, state: &'a mut Value, private_files: PrivateFiles) -> BoxFuture<'a, ()> {
         Box::pin(async move {
-            if !private_files && self.has_private_files() {
-                *state = Value::Array(Vec::new());
+            if self.has_private_files() && private_files != PrivateFiles::Links {
+                if private_files == PrivateFiles::Hidden {
+                    *state = Value::Array(Vec::new());
+                }
                 return Ok(());
             }
             let files = state.as_array().map(Vec::as_slice).unwrap_or_default();
@@ -182,6 +188,7 @@ entry_component!([V] FileEntry<M, V>);
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::entries::reading_paths;
     use crate::entries::tests::record;
     use crate::model_column::fixtures::Post;
 
@@ -202,6 +209,19 @@ mod tests {
             json!([{ "path": "a.pdf", "name": "Slides.pdf" }])
         );
         assert_eq!(state(json!({ "tags": null })), json!([]));
+    }
+
+    #[tokio::test]
+    async fn a_program_reads_the_paths_of_private_files_and_the_details_of_public_ones() {
+        let attributes = json!({ "tags": ["a.pdf"] }).as_object().unwrap().clone();
+        for (disk, read) in [
+            ("local", json!(["a.pdf"])),
+            ("public", json!([{ "path": "a.pdf", "name": null }])),
+        ] {
+            let entry = FileEntry::new(Post::TAGS).disk(disk).spec;
+            let state = reading_paths(async { entry.state(&record(&Post), &attributes) }).await;
+            assert_eq!(state.unwrap(), read, "{disk}");
+        }
     }
 
     #[test]
