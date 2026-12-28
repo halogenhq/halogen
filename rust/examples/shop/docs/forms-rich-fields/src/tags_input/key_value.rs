@@ -75,8 +75,7 @@ pub mod support_hours {
             //#region forms/tags-input/key-value-support-hours
             KeyValue::new(Setting::support_hours)
                 .key_label("Days")
-                .value_label("Hours")
-                .reorderable_with_buttons(),
+                .value_label("Hours"),
             //#endregion forms/tags-input/key-value-support-hours
         ])
     }

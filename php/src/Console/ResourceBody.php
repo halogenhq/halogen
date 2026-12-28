@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Halogen\Console;
 
 use BackedEnum;
+use Closure;
 use Halogen\Eloquent\ModelCast;
 use Halogen\Eloquent\ValueKind;
 use Halogen\Form\Checkbox;
@@ -36,7 +37,7 @@ use ReflectionNamedType;
 final class ResourceBody
 {
     // The database or the framework writes them.
-    private const array UNWRITTEN = ['created_at', 'updated_at', 'deleted_at', 'remember_token', 'email_verified_at'];
+    private const array UNWRITTEN = ['created_at', 'updated_at', 'deleted_at', 'remember_token', 'email_verified_at', 'two_factor_confirmed_at'];
 
     private const array NAMED = [
         Checkbox::class, DateTimePicker::class, IconColumn::class, Operation::class, Select::class, SelectFilter::class, TernaryFilter::class, Textarea::class, TextColumn::class, TextInput::class, TimePicker::class,
@@ -56,6 +57,9 @@ final class ResourceBody
     /** @var list<string> What the resource leaves out, and why. */
     public private(set) array $skipped = [];
 
+    /** @var array<string, array{Model, string}> The related model of each key that no select writes, for want of its resource, and the select's argument. */
+    public private(set) array $unlisted = [];
+
     public readonly ?string $title;
 
     /** Whether the database holds the title as the text that the user reads. */
@@ -70,12 +74,16 @@ final class ResourceBody
     /** @var list<string> */
     private readonly array $unique;
 
-    /** @param list<string> $filled Columns that the form and the table have no need of, since a relation fills them in. */
-    public function __construct(private readonly Model $model, private readonly string $variable, array $filled = [])
+    /**
+     * @param  Closure(Model): bool  $isListed  Whether the panel has a resource of the model.
+     * @param  list<string>  $filled  Columns that the form and the table have no need of, since a relation fills them in.
+     * @param  string|null  $title  The column that labels a record, rather than the one that its name gives away.
+     */
+    public function __construct(private readonly Model $model, private readonly string $variable, private readonly Closure $isListed, array $filled = [], ?string $title = null)
     {
         $schema = $model->getConnection()->getSchemaBuilder();
         $columns = $schema->getColumns($model->getTable());
-        $this->title = self::titleOf($model);
+        $this->title = $title ?? self::titleOf($model);
         $this->isTitleSearchable = $this->title !== null && in_array(ModelCast::of($model, $this->title), [null, 'string'], true)
             && array_any($columns, fn (array $column): bool => $column['name'] === $this->title && ValueKind::ofColumn($column) === ValueKind::Text);
         $this->unique = array_merge([], ...array_map(
@@ -180,19 +188,22 @@ final class ResourceBody
         $name = $column['name'];
         $nullable = $column['nullable'] ? '->nullable()' : '';
         $title = self::titleOf($relation->getRelated());
+        $isText = ModelCast::of($this->model, $name) === null && $relation->getRelated()->getKeyType() === 'string';
+        $key = $this->call(TextInput::class, $at).($isText || ModelCast::of($this->model, $name) !== null ? '' : '->integer()').$nullable;
         if ($title === null) {
-            $isText = ModelCast::of($this->model, $name) === null && $relation->getRelated()->getKeyType() === 'string';
-
-            return [
-                $this->call(TextInput::class, $at).($isText || ModelCast::of($this->model, $name) !== null ? '' : '->integer()').$nullable,
-                $this->call(TextColumn::class, $at).'->sortable()',
-            ];
+            return [$key, $this->call(TextColumn::class, $at).'->sortable()'];
         }
         $at = self::property($this->variable, $relation->getRelationName())."->{$title}";
+        $shown = $this->call(TextColumn::class, $at, 'relationship');
+        if (! ($this->isListed)($relation->getRelated())) {
+            $this->unlisted[$name] = [$relation->getRelated(), $at];
+
+            return [$key, $shown];
+        }
 
         $this->filters[] = $this->call(SelectFilter::class, $at, 'relationship');
 
-        return [$this->call(Select::class, $at, 'relationship').$nullable, $this->call(TextColumn::class, $at, 'relationship')];
+        return [$this->call(Select::class, $at, 'relationship').$nullable, $shown];
     }
 
     /**

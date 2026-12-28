@@ -66,12 +66,16 @@ By default, each heading shows the value from the database. You may write your o
 
 ::include[../../php/examples/shop/docs/tables/grouping.php#tables/grouping/labels]{meta='title="app/Admin/OrderResource.php"'}
 
+:::rust
+If the column holds an [enum](../resources/enums.md), pass its labels, as in `.labels(OrderStatus::options())`.
+:::
+
 :::go
-If your enum has a `Label` method, `EnumLabels` reads the headings from it, as in `EnumLabels(models.OrderStatuses...)`.
+If the column holds an [enum](../resources/enums.md), `EnumLabels` reads the headings from it, as in `EnumLabels(models.OrderStatuses...)`.
 :::
 
 :::php
-If your model casts the column to an enum, `Group::enum` names a heading after each case, as in `Group::enum($order->status)`. The groups follow the order of the cases.
+If the column holds an [enum](../resources/enums.md), `Group::enum` names a heading after each case, as in `Group::enum($order->status)`. The groups follow the order of the cases.
 :::
 
 The groups follow the order of your list. Any value that isn't on the list comes last, under its own name.

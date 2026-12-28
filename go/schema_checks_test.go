@@ -143,7 +143,7 @@ func TestAPanelRefusesASelectOfRecordsThatItHasNoResourceOf(t *testing.T) {
 		Table(func(p *plaque) *table.Table { return table.New(table.NewTextColumn(&p.Label)) })
 
 	message := boot(t, halogen.NewPanel("admin", everyone).Resources(plaques))
-	if want := "the admin panel's plaques resource: its shelf_id field relates to halogen_test.shelf, which the panel has no resource of: add that model's resource, whose query scope and policy bound the records it offers and writes"; !strings.Contains(message, want) {
+	if want := "the admin panel's plaques resource: its shelf_id field relates to halogen_test.shelf, which the panel has no resource of: take it out, run `laravel make:halogen-resource shelf` and put it back beside that resource, whose query scope and policy bound the records it offers and writes"; !strings.Contains(message, want) {
 		t.Errorf("the boot error doesn't say %q:\n%s", want, message)
 	}
 	if message := boot(t, halogen.NewPanel("admin", everyone).Resources(plaques, shelves())); strings.Contains(message, "relates to") {
@@ -222,7 +222,7 @@ func TestAPanelRefusesARepeaterOfRecordsThatItHasNoResourceOf(t *testing.T) {
 	})
 
 	message := boot(t, halogen.NewPanel("admin", everyone).Resources(stocked))
-	if want := "the admin panel's shelves resource: its books repeater writes the records of halogen_test.book, which the panel has no resource of: add that model's resource, whose policy decides who writes them"; !strings.Contains(message, want) {
+	if want := "the admin panel's shelves resource: its books repeater writes the records of halogen_test.book, which the panel has no resource of: take it out, run `laravel make:halogen-resource book` and put it back beside that resource, whose policy decides who writes them"; !strings.Contains(message, want) {
 		t.Errorf("the boot error doesn't say %q:\n%s", want, message)
 	}
 	if want := "its form's books repeater: an item could leave out title, whose column book requires"; !strings.Contains(message, want) {

@@ -46,6 +46,15 @@ type credited struct {
 	Blocks  db.JSON[[]storyBlock] `json:"blocks"`
 }
 
+type moved struct {
+	ID      int64                 `json:"id"`
+	Credits db.JSON[[]credit]     `json:"credits"`
+	Blocks  db.JSON[[]storyBlock] `json:"blocks"`
+	Links   db.JSON[[][2]string]  `json:"links"`
+	Gallery db.JSON[[]string]     `json:"gallery"`
+	Tags    db.JSON[[]string]     `json:"tags"`
+}
+
 type storyBlock struct {
 	Type string `json:"type"`
 	Data any    `json:"data"`
@@ -276,7 +285,6 @@ func listModes(t testing.TB) []conformance.Parts {
 			Grid(2).
 			ItemLabel(name).
 			ItemNumbers().
-			ReorderableWithButtons().
 			RequiresDeleteConfirmation().
 			ExtraItemActions(func(c *credit) []form.Action {
 				return []form.Action{action.NewCopyClientAction("Copy name", &c.Name)}
@@ -300,13 +308,28 @@ func listModes(t testing.TB) []conformance.Parts {
 				return []form.Component{form.NewTextInput(&q.Text)}
 			})).
 			AddBetween().
-			ReorderableWithButtons().
 			RequiresDeleteConfirmation())
 	})
 	reordered := formOf(t, func(p *presented) *form.Form {
 		return form.New(
-			form.NewFileUpload(&p.Gallery).ReorderableWithButtons(),
-			form.NewTagsInput(&p.Tags).ReorderableWithButtons(),
+			form.NewFileUpload(&p.Gallery).Reorderable(),
+			form.NewTagsInput(&p.Tags).Reorderable(),
+		)
+	})
+	handles := formOf(t, func(m *moved) *form.Form {
+		return form.New(
+			form.NewRepeater(&m.Credits).
+				Schema(func(c *credit) []form.Component { return []form.Component{form.NewTextInput(&c.Name)} }).
+				ItemLabel(name).
+				WithoutReorderingButtons(),
+			form.NewBuilder(&m.Blocks).
+				Block(form.NewBuilderBlock("quote", func(q *quote) []form.Component {
+					return []form.Component{form.NewTextInput(&q.Text)}
+				})).
+				WithoutReorderingButtons(),
+			form.NewKeyValue(&m.Links).WithoutReorderingButtons(),
+			form.NewFileUpload(&m.Gallery).Reorderable().WithoutReorderingButtons(),
+			form.NewTagsInput(&m.Tags).Reorderable().WithoutReorderingButtons(),
 		)
 	})
 
@@ -317,5 +340,6 @@ func listModes(t testing.TB) []conformance.Parts {
 		{Form: new(started)},
 		{Form: new(blocks)},
 		{Form: new(reordered)},
+		{Form: new(handles)},
 	}
 }

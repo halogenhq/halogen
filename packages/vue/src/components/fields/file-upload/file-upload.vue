@@ -194,8 +194,10 @@ function add(files: File[]) {
 }
 function edited(crop: ImageCrop | null) {
     const [current, ...rest] = editing.value;
-    editing.value = rest;
-    if (current && crop) void upload(current.file, crop);
+    void keepFocus(() => {
+        editing.value = rest;
+        if (current && crop) void upload(current.file, crop);
+    });
 }
 function remove(item: string) {
     const preview = uploaded.get(item)?.preview;
@@ -216,6 +218,7 @@ const hinted = computed(() => {
 const listed = computed(() => items.value.length > 0 || pending.value.length > 0 || editing.value.length > 0);
 const zone = computed(() => ({
     id,
+    label: component.label,
     multiple: !!component.multiple,
     accept: accepted(component.acceptedFileTypes ?? [], !!component.image),
     room: room.value,

@@ -1,4 +1,4 @@
-import { readLayout, userStorageKey, writeJson, type Resource, type TableLayout } from '@halogenhq/core';
+import { readLayout, userStorageKey, writeLayout, type Resource, type TableLayout } from '@halogenhq/core';
 import { tableColumns } from '@halogenhq/core/table';
 import { computed, onMounted, shallowRef, watch, type ComputedRef } from 'vue';
 import { useAuth, usePanel } from '@/lib/panel-context';
@@ -31,7 +31,11 @@ export function useTableLayout({ resource, base, namespace, narrow, expands }: O
     const setLayout = (next: LayoutUpdate) => {
         layout.value = typeof next === 'function' ? next(layout.value) : next;
     };
-    onMounted(() => watch([layoutKey, layout], ([key, kept]) => writeJson(key, kept), { immediate: true }));
+    onMounted(() =>
+        watch([layoutKey, layout], ([key, kept]) => writeLayout(key, resource.value.table.columns, kept), {
+            immediate: true,
+        }),
+    );
 
     const schemaColumns = computed(() => new Map(resource.value.table.columns.map((column) => [column.name, column])));
     const columns = computed(() =>

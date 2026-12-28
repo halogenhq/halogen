@@ -1,5 +1,6 @@
 <?php
 
+use Halogen\Eloquent\UserTable;
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
@@ -11,7 +12,7 @@ return new class extends Migration
         Schema::create('halogen_conversations', function (Blueprint $table): void {
             $table->ulid('id')->primary();
             $table->string('panel');
-            $table->foreignId('user_id')->constrained()->cascadeOnDelete();
+            $table->foreignIdFor(UserTable::Conversations->userModel(), 'user_id')->constrained()->cascadeOnDelete();
             $table->text('title');
             $table->ulid('running_message_id')->nullable();
             $table->timestamp('last_message_at');
@@ -37,7 +38,7 @@ return new class extends Migration
         Schema::create('halogen_conversation_tokens', function (Blueprint $table): void {
             $table->id();
             $table->string('panel');
-            $table->foreignId('user_id')->constrained()->cascadeOnDelete();
+            $table->foreignIdFor(UserTable::ConversationTokens->userModel(), 'user_id')->constrained()->cascadeOnDelete();
             $table->date('day');
             $table->unsignedBigInteger('tokens')->default(0);
             $table->unique(['user_id', 'panel', 'day']);
@@ -46,7 +47,7 @@ return new class extends Migration
         Schema::create('halogen_screens', function (Blueprint $table): void {
             $table->ulid('id')->primary();
             $table->string('panel');
-            $table->foreignId('user_id')->constrained()->cascadeOnDelete();
+            $table->foreignIdFor(UserTable::Screens->userModel(), 'user_id')->constrained()->cascadeOnDelete();
             $table->text('title');
             $table->longText('screen');
             $table->boolean('shared')->default(false);

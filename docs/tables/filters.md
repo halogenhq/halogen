@@ -40,7 +40,7 @@ A select filter keeps the records with the chosen value. Pass the choices to the
 
 ::include[../../php/examples/shop/docs/tables/filters.php#tables/filters/select-filter-3]{meta='title="app/Admin/OrderResource.php"'}
 
-If the column holds an enum, use :rust[`enum_options`]:go[`EnumOptions`]:php[`SelectFilter::enum`] to offer its values with their labels:
+If the column holds an [enum](../resources/enums.md), use :rust[`enum_options`]:go[`EnumOptions`]:php[`SelectFilter::enum`] to offer its values with their labels:
 
 ::include[../../rust/examples/shop/docs/tables-filters/src/filters/select_filter.rs#tables/filters/select-filter-enum]{meta='title="src/admin/resources/orders.rs"'}
 

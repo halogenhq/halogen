@@ -23,9 +23,9 @@ use Symfony\Component\HttpFoundation\Response;
 final class SettingsTest extends TestCase
 {
     // Short, since the text of a trace cuts a longer argument.
-    private const string OLD = 'sk_old_4821';
+    private const string OLD = 'sk_live_old_4821';
 
-    private const string NEW = 'sk_new_7315';
+    private const string NEW = 'sk_live_new_7315';
 
     public function test_the_panels_boot(): void
     {
@@ -82,13 +82,13 @@ final class SettingsTest extends TestCase
 
         $this->save(['provider' => 'adyen', 'mode' => 'test', 'api_key' => self::NEW]);
 
-        $this->assertStringNotContainsString('sk_', (string) DB::table('settings')->pluck('payload'));
+        $this->assertStringNotContainsString('sk_live_', (string) DB::table('settings')->pluck('payload'));
         $cached = Cache::get('settings.'.PaymentSettings::class);
         $this->assertStringContainsString('adyen', $cached);
-        $this->assertStringNotContainsString('sk_', $cached);
+        $this->assertStringNotContainsString('sk_live_', $cached);
         $entry = ActivityLogEntry::query()->where('event', 'page_saved')->sole();
         $this->assertTrue($entry->changed('api_key'));
-        $this->assertStringNotContainsString('sk_', (string) json_encode($entry->toArray()));
+        $this->assertStringNotContainsString('sk_live_', (string) json_encode($entry->toArray()));
     }
 
     public function test_a_save_that_another_overtook_writes_nothing(): void
@@ -99,7 +99,7 @@ final class SettingsTest extends TestCase
         $stale = $this->patch('/admin/payments', ['provider' => 'adyen', 'mode' => 'test', 'version' => $version]);
 
         $stale->assertInertiaFlash('conflict.version', $this->version());
-        $this->assertStringNotContainsString('sk_', (string) json_encode(session()->all()));
+        $this->assertStringNotContainsString('sk_live_', (string) json_encode(session()->all()));
         $this->assertSame(['stripe', 'First'], [(new PaymentSettings)->provider, (new PaymentSettings)->note]);
     }
 
@@ -131,7 +131,7 @@ final class SettingsTest extends TestCase
         $this->actingAs(Member::named('Viewer'));
 
         $this->panel()->get('payments')->assertMissingProp('page.submit')->assertProp('record.provider', 'stripe')->assertMissingProp('record.version');
-        $this->patch('/admin/payments', ['provider' => 'adyen', 'mode' => 'test', 'api_key' => self::NEW])->assertForbidden()->assertDontSee('sk_');
+        $this->patch('/admin/payments', ['provider' => 'adyen', 'mode' => 'test', 'api_key' => self::NEW])->assertForbidden()->assertDontSee('sk_live_');
 
         $this->assertSame('stripe', $this->settings()->provider);
     }
@@ -188,7 +188,7 @@ final class SettingsTest extends TestCase
 
         $log = (string) file_get_contents((string) $file);
         $this->assertStringContainsString('Refused.', $log);
-        $this->assertStringNotContainsString('sk_', $log);
+        $this->assertStringNotContainsString('sk_live_', $log);
     }
 
     public function test_each_tenant_has_settings_of_its_own(): void
@@ -261,7 +261,7 @@ final class SettingsTest extends TestCase
     /** @param TestResponse<Response> $response */
     private function assertHoldsNone(TestResponse $response): void
     {
-        foreach (['sk_', 'stripe', 'webhook_secret', 'api_key'] as $held) {
+        foreach (['sk_live_', 'stripe', 'webhook_secret', 'api_key'] as $held) {
             $this->assertStringNotContainsString($held, (string) $response->getContent());
         }
     }

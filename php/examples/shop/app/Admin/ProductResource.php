@@ -65,7 +65,6 @@ final class ProductResource extends Resource
                 ->maxLength(160)
                 ->columnSpanFull(),
             ToggleButtons::enum($product->status)
-                ->colors(ProductStatus::colors())
                 ->icons(ProductStatus::icons())
                 ->default(ProductStatus::Draft)
                 ->grouped(),
@@ -109,7 +108,7 @@ final class ProductResource extends Resource
                 ->placeholder('No summary')
                 ->columnSpanFull(),
             // #endregion forms/translatable-fields/entry
-            TextEntry::enum($product->status)->badge()->colors(ProductStatus::colors()),
+            TextEntry::enum($product->status)->badge(),
             TextEntry::relationship($product->category->name)->label('Category'),
             TextEntry::make($product->sku)->label('SKU')->copyable(),
             TextEntry::make($product->price)->money('USD'),
@@ -144,7 +143,6 @@ final class ProductResource extends Resource
                 ->visibleFor('create'),
             TextColumn::enum($product->status)
                 ->badge()
-                ->colors(ProductStatus::colors())
                 ->sortable(),
             IconColumn::boolean($product->featured),
         ])->filters([

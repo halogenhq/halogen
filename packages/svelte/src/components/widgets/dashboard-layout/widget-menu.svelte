@@ -57,7 +57,9 @@
     }
     function resize(chosen: unknown) {
         const choice = widths.choices.find(({ value }) => value === chosen);
-        if (choice) arrange(resizeWidget(widget.name, choice.span));
+        if (!choice) return;
+        arrange(resizeWidget(widget.name, choice.span));
+        announce(t('widgets.layout.resized', { label, width: choice.label }));
     }
     function remove() {
         next = menuBeside(trigger);

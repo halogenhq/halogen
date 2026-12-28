@@ -272,7 +272,7 @@ The :rust[`delete_record`]:go[`DeleteRecordFunc`]:php[`deleteRecord`] method rep
 
 ### Changing one action
 
-You may also replace the write of a single button. In a [relation manager](managing-relationships.md), use :rust[`CreateAction::create_with`]:go[`CreateFunc`]:php[`CreateAction::createUsing`] for the create button and :rust[`EditAction::save_with`]:go[`SaveFunc`]:php[`EditAction::saveUsing`] for the Edit modal.
+You may also replace the write of a single button. In a [relation manager](managing-relationships.md), use :rust[`CreateAction::create_with`]:go[`CreateFunc`]:php[`CreateAction::createUsing`] for the create button and :rust[`EditAction::save_with`]:go[`SaveFunc`]:php[`EditAction::saveUsing`] for the Edit modal. :rust[The function takes what `create_record` or `save_record` takes, the extra input included.]:go[The function reads the extra input using `form.Extra`.]:php[The function takes what `createRecord` or `saveRecord` takes, the extra input included.]
 
 Here the manager makes a slug when your team adds a tag to a product. Renaming the tag from the product keeps its slug:
 

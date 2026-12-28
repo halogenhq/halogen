@@ -12,6 +12,7 @@ enum Newsletter: string
     case Offers = 'offers';
     case BackInStock = 'back_in_stock';
 
+    // #region resources/enums/descriptions
     /** @return array<string, string> What each newsletter holds, by value. */
     public static function descriptions(): array
     {
@@ -21,6 +22,7 @@ enum Newsletter: string
             self::BackInStock->value => 'A product the customer looked at is in stock again.',
         ];
     }
+    // #endregion resources/enums/descriptions
 
     /** @return array<string, Icon> */
     public static function icons(): array

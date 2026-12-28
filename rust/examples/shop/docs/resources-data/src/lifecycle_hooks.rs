@@ -536,7 +536,11 @@ pub mod tags {
     }
 
     impl TagsRelationManager {
-        async fn create_tag(data: FormData<Tag>, _user: &User) -> laravel::Result<Tag> {
+        async fn create_tag(
+            data: FormData<Tag>,
+            _input: &(),
+            _user: &User,
+        ) -> laravel::Result<Tag> {
             let name = data.get(Tag::name).unwrap_or_default();
             let slug = name.slug();
             create!(Tag { name, slug }).await
@@ -545,6 +549,7 @@ pub mod tags {
         async fn rename_tag(
             mut tag: Tag,
             data: FormData<Tag>,
+            _input: &(),
             _user: &User,
         ) -> laravel::Result<Tag> {
             if let Some(name) = data.get(Tag::name) {

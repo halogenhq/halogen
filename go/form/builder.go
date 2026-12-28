@@ -121,10 +121,11 @@ func (b *Builder) WithoutReordering() *Builder {
 	return b
 }
 
-// ReorderableWithButtons gives each block buttons that move it up and down
-// too.
-func (b *Builder) ReorderableWithButtons() *Builder {
-	b.withoutReordering, b.reorderableWithButtons = false, true
+// WithoutReorderingButtons leaves out the buttons that move each block up and
+// down, so that its handle
+// alone moves it.
+func (b *Builder) WithoutReorderingButtons() *Builder {
+	b.withoutReorderingButtons = true
 
 	return b
 }
@@ -260,7 +261,7 @@ func (b *Builder) bind(probe *bind.Probe) (schema.Component, []bind.Input, error
 	}
 	b.flags(&listFlags{
 		addBetween: &builder.AddBetween, withoutAdding: &builder.WithoutAdding, withoutDeleting: &builder.WithoutDeleting,
-		withoutReordering: &builder.WithoutReordering, reorderableWithButtons: &builder.ReorderableWithButtons,
+		withoutReordering: &builder.WithoutReordering, withoutReorderingButtons: &builder.WithoutReorderingButtons,
 		requiresDeleteConfirmation: &builder.RequiresDeleteConfirmation, cloneable: &builder.Cloneable,
 		collapsible: &builder.Collapsible, collapsed: &builder.Collapsed,
 	})

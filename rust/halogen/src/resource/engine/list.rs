@@ -277,11 +277,11 @@ async fn link_related_cells(
             .map(|record| model.related_key(&record, name))
             .collect::<laravel::Result<Vec<Value>>>()?;
         if column.links_related() {
-            let links = engine.viewer().record_links(relation.related, &keys).await?;
+            let links = engine.viewer().record_links(relation.related.into(), &keys).await?;
             set_in_cells(rows, name, "url", links);
         }
         if let Some(peek) = column.peek() {
-            let peeks = engine.viewer().peek_links(relation.related, peek, &keys).await?;
+            let peeks = engine.viewer().peek_links(relation.related.into(), peek, &keys).await?;
             set_in_cells(rows, name, "peek", peeks);
         }
     }

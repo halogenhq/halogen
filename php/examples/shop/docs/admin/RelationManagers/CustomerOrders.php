@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace App\Admin\RelationManagers;
 
 // #region resources/relation-managers/3
-use App\Enums\OrderStatus;
 use App\Models\Customer;
 use App\Models\Order;
 use Halogen\Eloquent\Columns;
@@ -46,8 +45,7 @@ class CustomerOrders extends RelationManager
         return Table::make([
             TextColumn::make($order->number)->prefix('#')->searchable(),
             TextColumn::enum($order->status)
-                ->badge()
-                ->colors(OrderStatus::colors()),
+                ->badge(),
             TextColumn::make($order->total)->money('USD'),
             TextColumn::make($order->placed_at)->dateTime()->sortable(),
         ]);

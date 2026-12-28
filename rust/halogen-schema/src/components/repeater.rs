@@ -41,9 +41,9 @@ pub struct Repeater {
     /// Keeps the list in its original order.
     #[serde(default, skip_serializing_if = "is_false")]
     pub without_reordering: bool,
-    /// Whether each item also has buttons that move it up and down.
+    /// Whether the handle alone moves an item, without the buttons that move it up and down.
     #[serde(default, skip_serializing_if = "is_false")]
-    pub reorderable_with_buttons: bool,
+    pub without_reordering_buttons: bool,
     /// Whether deleting an item asks the user to confirm first.
     #[serde(default, skip_serializing_if = "is_false")]
     pub requires_delete_confirmation: bool,
@@ -156,7 +156,7 @@ mod tests {
             "withoutAdding",
             "withoutDeleting",
             "withoutReordering",
-            "reorderableWithButtons",
+            "withoutReorderingButtons",
             "cloneable",
             "collapsed",
             "minItems",
@@ -181,7 +181,7 @@ mod tests {
             default_items: Some(2),
             item_numbers: true,
             add_between: true,
-            reorderable_with_buttons: true,
+            without_reordering_buttons: true,
             requires_delete_confirmation: true,
             compact: true,
             table: vec![RepeaterColumn {
@@ -197,7 +197,7 @@ mod tests {
             (&json!(2), &json!(true))
         );
         assert_eq!(
-            (&lines["addBetween"], &lines["reorderableWithButtons"]),
+            (&lines["addBetween"], &lines["withoutReorderingButtons"]),
             (&json!(true), &json!(true))
         );
         assert_eq!(

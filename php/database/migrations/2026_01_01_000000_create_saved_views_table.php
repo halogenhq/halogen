@@ -1,5 +1,6 @@
 <?php
 
+use Halogen\Eloquent\UserTable;
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
@@ -10,7 +11,7 @@ return new class extends Migration
     {
         Schema::create('saved_views', function (Blueprint $table): void {
             $table->ulid('id')->primary();
-            $table->foreignId('user_id')->constrained()->cascadeOnDelete();
+            $table->foreignIdFor(UserTable::SavedViews->userModel(), 'user_id')->constrained()->cascadeOnDelete();
             $table->string('panel');
             $table->string('resource');
             $table->string('name');

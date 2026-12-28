@@ -1,4 +1,4 @@
-import { readLayout, userStorageKey, writeJson, type Resource, type TableLayout } from '@halogenhq/core';
+import { readLayout, userStorageKey, writeLayout, type Resource, type TableLayout } from '@halogenhq/core';
 import { tableColumns } from '@halogenhq/core/table';
 import { untrack } from 'svelte';
 import { useAuth, usePanel } from '@/lib/panel-context.svelte';
@@ -30,7 +30,7 @@ export function useTableLayout(options: Options) {
             readLayout(layoutKey, options.resource.table.columns, options.resource.table.density ?? undefined),
         ),
     );
-    $effect(() => writeJson(layoutKey, layout));
+    $effect(() => writeLayout(layoutKey, options.resource.table.columns, layout));
 
     const schemaColumns = $derived(new Map(options.resource.table.columns.map((column) => [column.name, column])));
     const columns = $derived(

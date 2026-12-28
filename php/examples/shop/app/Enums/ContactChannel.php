@@ -14,6 +14,7 @@ enum ContactChannel: string implements HasIcon, HasLabel
     case Sms = 'sms';
     case Phone = 'phone';
 
+    // #region resources/enums/labels
     public function label(): string
     {
         return match ($this) {
@@ -22,6 +23,7 @@ enum ContactChannel: string implements HasIcon, HasLabel
             self::Phone => 'Phone',
         };
     }
+    // #endregion resources/enums/labels
 
     public function icon(): Icon
     {

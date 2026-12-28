@@ -9,6 +9,7 @@ use super::model::ModelFacts;
 use super::query::ModelQuery;
 use super::search::filtered;
 use crate::macro_support::validate_filters;
+use crate::offered::unread_column;
 use crate::resource::{BoxFuture, TableQuery};
 use crate::schema::{Interval, StatComparison, StatRange};
 use crate::table::TableSpec;
@@ -145,20 +146,15 @@ enum NamedSplit {
 impl Named {
     fn of(model: &ModelFacts, table: &TableSpec, aggregation: &Aggregation) -> laravel::Result<Self> {
         let mut invalid = InvalidInput::new();
-        let seen = |name: &str| {
-            table
-                .iter_columns()
-                .any(|column| column.name() == name)
-                .then(|| model.aggregated_column(name))
-                .flatten()
-        };
+        let seen: Vec<(&'static str, ColumnKind)> = table
+            .iter_columns()
+            .filter_map(|column| model.aggregated_column(column.name()))
+            .collect();
         let column = |field: &str, name: &str, invalid: &mut InvalidInput| {
-            let found = seen(name);
+            let found = seen.iter().copied().find(|(seen, _)| *seen == name);
             if found.is_none() {
-                invalid.add(
-                    field,
-                    format!("These records have no column `{name}` that you may read."),
-                );
+                let names: Vec<&str> = seen.iter().map(|(name, _)| *name).collect();
+                invalid.add(field, unread_column(name, &names));
             }
             found
         };
@@ -245,7 +241,7 @@ fn related(model: &ModelFacts, table: &TableSpec, by: &str) -> Option<NamedSplit
     });
     is_shown.then(|| NamedSplit::Related {
         foreign_key: foreign_key.name,
-        related: relation.related,
+        related: relation.related.into(),
         key: relation.row_key(),
     })
 }
@@ -370,7 +366,12 @@ mod tests {
 
     #[test]
     fn a_column_that_the_table_doesnt_show_is_refused_as_one_that_doesnt_exist() {
-        let unknown = |name: &str| vec![format!("These records have no column `{name}` that you may read.")];
+        let unknown = |name: &str| {
+            vec![format!(
+                "These records have no column `{name}` that you may read. The columns are `votes`, `title`, `is_featured`, \
+                 `deleted_at`."
+            )]
+        };
         assert_eq!(
             faults(Function::Sum, Some("author_id"), by("fee")),
             [
@@ -420,7 +421,7 @@ mod tests {
         let invalid = error.downcast_ref::<InvalidInput>().expect("an invalid input");
         assert_eq!(
             invalid.errors()["by"],
-            ["These records have no column `author` that you may read."]
+            ["These records have no column `author` that you may read. The columns are `votes`."]
         );
     }
 

@@ -151,6 +151,7 @@
                 <FieldLabel for={`${id}-file`}>{t('imports.dialog.file')}</FieldLabel>
                 <FileDropZone
                     id={`${id}-file`}
+                    label={t('imports.dialog.file')}
                     multiple={false}
                     accept={ACCEPT}
                     room={1}

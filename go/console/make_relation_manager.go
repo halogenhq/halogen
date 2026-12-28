@@ -20,13 +20,10 @@ import (
 // belongs_to_many, morph_to_many or morphed_by_many relation of a model of
 // the application's models package, under its resource's edit page, with the
 // rows' edit and delete, or for a relation with a join table their attach and
-// detach. With --generate, its form, its table and its filters come from the
-// related model and its table in the database, as make:halogen-resource
-// writes a resource's, and otherwise it has an empty form and the key's
-// column.
+// detach. Its form, its table and its filters come from the related model and
+// its table in the database, as make:halogen-resource writes a resource's.
 type makeRelationManagerCommand struct {
-	dir      string
-	generate bool
+	dir string
 }
 
 // Name returns the command's name.
@@ -46,11 +43,9 @@ func (*makeRelationManagerCommand) Arguments() []laravel.Argument {
 	}
 }
 
-// Flags declares --dir, the panel's package directory, and --generate, -G
-// for short.
+// Flags declares --dir, the panel's package directory.
 func (m *makeRelationManagerCommand) Flags(flags *flag.FlagSet) {
 	flags.StringVar(&m.dir, "dir", panelDir, "The panel's package directory")
-	generateFlag(flags, &m.generate, "Write the form's fields, the table's columns and its filters from the related model and its table in the database")
 }
 
 // Run writes the relation manager.
@@ -73,14 +68,22 @@ func (m *makeRelationManagerCommand) Run(ctx context.Context, c *console.Console
 	if err != nil {
 		return err
 	}
-	manager, err := newRelationManager(ctx, models, owner, relation, m.generate)
+	panel, err := readResources(base, m.dir)
 	if err != nil {
 		return err
 	}
+	manager, err := newRelationManager(models, owner, relation, panel)
+	if err != nil {
+		return err
+	}
+	if !panel.have(manager.related) {
+		return fmt.Errorf("the panel has no resource of %s, whose policy and scope bound the manager's records: run `%s` first", manager.related, panel.command("halogen-resource", manager.related))
+	}
+	manager.fill(ctx, c, models)
 	if err := manager.write(c, base, module, m.dir); err != nil {
 		return err
 	}
-	c.Infof("List it with `.RelationManagers(%s())` on the %s resource, beside a resource of the related model in the panel.", manager.function, strings.ToLower(str.Headline(owner)))
+	c.Infof("List it with `.RelationManagers(%s())` on the %s resource.", manager.function, strings.ToLower(str.Headline(owner)))
 
 	return nil
 }
@@ -89,10 +92,12 @@ type relationManagerStub struct {
 	function, related, title string
 	many                     bool
 	owner, relation          string
+	filled                   []string
 	body                     generated
+	panel                    resources
 }
 
-func newRelationManager(ctx context.Context, models map[string]modelStruct, owner, relation string, fill bool) (*relationManagerStub, error) {
+func newRelationManager(models map[string]modelStruct, owner, relation string, panel resources) (*relationManagerStub, error) {
 	model, ok := models[owner]
 	if !ok {
 		return nil, fmt.Errorf("the models package declares no %s struct", owner)
@@ -115,7 +120,8 @@ func newRelationManager(ctx context.Context, models map[string]modelStruct, owne
 		relation: relation,
 		related:  field.goType,
 		many:     field.isJoined(),
-		body:     generated{columns: []string{`table.NewTextColumn(&r.ID).Label("ID").Sortable()`}},
+		panel:    panel,
+		filled:   field.filled(),
 	}
 	// An Order's Items take the name of the OrderItem resource.
 	for name := range models {
@@ -127,15 +133,13 @@ func newRelationManager(ctx context.Context, models map[string]modelStruct, owne
 	if title, ok := related.titleField(); ok {
 		manager.title = title.name
 	}
-	if fill {
-		table, err := readTable(ctx, related.table)
-		if err != nil {
-			return nil, err
-		}
-		manager.body = generate(models, related, table, "r", field.filled()...)
-	}
 
 	return manager, nil
+}
+
+func (m *relationManagerStub) fill(ctx context.Context, c *console.Console, models map[string]modelStruct) {
+	related := models[m.related]
+	m.body = generate(models, related, modelTable(ctx, c, m.related, related), m.panel, "r", m.filled...)
 }
 
 func (m *relationManagerStub) write(c *console.Console, base, module, dir string) error {
@@ -155,7 +159,7 @@ func (m *relationManagerStub) create(c *console.Console, base string, file draft
 	if err := file.create(base); err != nil {
 		return err
 	}
-	m.body.report(c, m.related)
+	m.body.report(c, m.related, m.panel)
 	c.Successf("Relation manager created at `%s`.", filepath.ToSlash(file.file))
 	if m.title == "" {
 		c.Warnf("%s has no name or title column to show its records by: name one with RecordTitleAttribute before adding an attach or an associate.", m.related)

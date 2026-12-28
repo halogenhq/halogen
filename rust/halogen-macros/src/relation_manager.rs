@@ -1208,8 +1208,8 @@ pub(crate) fn kind(args: &Args, context: &Context, manager: &Manager) -> syn::Re
                 ::core::any::TypeId::of::<OwnerModel>()
             }
 
-            fn related_model(&self) -> ::core::any::TypeId {
-                ::core::any::TypeId::of::<ResourceModel>()
+            fn related_model(&self) -> ::halogen::macro_support::ModelType {
+                ::halogen::macro_support::ModelType::of::<ResourceModel>()
             }
 
             fn problems(&self) -> &[::std::string::String] {
@@ -1261,7 +1261,7 @@ pub(crate) fn kind(args: &Args, context: &Context, manager: &Manager) -> syn::Re
                 self.parts.list_abilities(list)
             }
 
-            fn related_links(&self) -> ::std::vec::Vec<(&'static str, ::core::any::TypeId)> {
+            fn related_links(&self) -> ::std::vec::Vec<(&'static str, ::halogen::macro_support::ModelType)> {
                 ::halogen::macro_support::related_links(&self.parts.table, model_facts())
             }
 

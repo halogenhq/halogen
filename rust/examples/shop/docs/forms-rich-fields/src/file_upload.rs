@@ -217,7 +217,7 @@ pub mod crop_and_resize {
 pub mod reorderable {
     use crate::models::Product;
     use halogen::form::{FileUpload, Form};
-    fn form(form: Form<Product>) -> Form<Product> {
+    pub fn form(form: Form<Product>) -> Form<Product> {
         form.components([
             //#region forms/file-upload/reorderable
             FileUpload::new(Product::images).reorderable(),
@@ -226,13 +226,15 @@ pub mod reorderable {
     }
 }
 
-pub mod reorderable_with_buttons {
+pub mod without_reordering_buttons {
     use crate::models::Product;
     use halogen::form::{FileUpload, Form};
     pub fn form(form: Form<Product>) -> Form<Product> {
         form.components([
             //#region forms/file-upload/5
-            FileUpload::new(Product::images).reorderable_with_buttons(),
+            FileUpload::new(Product::images)
+                .reorderable()
+                .without_reordering_buttons(),
             //#endregion forms/file-upload/5
         ])
     }

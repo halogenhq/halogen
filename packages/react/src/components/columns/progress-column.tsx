@@ -45,7 +45,7 @@ export function ProgressColumnCell({
         <div className={cn('inline-flex flex-col', CELL_ITEMS)}>
             {link ? link(content) : content}
             <span data-cell-description="" className={cn('text-xs text-muted-foreground', CELL_DESCRIPTION)}>
-                {description}
+                <bdi>{description}</bdi>
             </span>
         </div>
     );

@@ -505,11 +505,11 @@ func TestPairsAndListsInAJSONColumnBindAsTheirValues(t *testing.T) {
 	}
 }
 
-func TestPairsInAListKeepTheirOrderAndMoveWithButtons(t *testing.T) {
+func TestPairsInAListKeepTheirOrder(t *testing.T) {
 	bound := mustBindIssue(t, func(i *issue) *form.Form {
-		return form.New(form.NewKeyValue(&i.Links).ReorderableWithButtons(), form.NewKeyValue(&i.Sources))
+		return form.New(form.NewKeyValue(&i.Links).WithoutReorderingButtons(), form.NewKeyValue(&i.Sources))
 	})
-	if props := component(t, bound, 0); props["reorderable"] != true || props["reorderableWithButtons"] != true {
+	if props := component(t, bound, 0); props["reorderable"] != true || props["withoutReorderingButtons"] != true {
 		t.Errorf("the list's pairs reorder with %v", props)
 	}
 	if props := component(t, bound, 1); props["reorderable"] != nil {
@@ -526,9 +526,9 @@ func TestPairsInAListKeepTheirOrderAndMoveWithButtons(t *testing.T) {
 	if got := column.Interface().(db.JSON[[][2]string]).V; !reflect.DeepEqual(got, pairs) {
 		t.Errorf("the pairs are written as %v", got)
 	}
-	_, err := bindIssue(t, func(i *issue) *form.Form { return form.New(form.NewKeyValue(&i.Sources).ReorderableWithButtons()) })
-	if err == nil || !strings.Contains(err.Error(), "keeps its pairs in no order") {
-		t.Errorf("a map's rows move with buttons: %v", err)
+	_, err := bindIssue(t, func(i *issue) *form.Form { return form.New(form.NewKeyValue(&i.Sources).WithoutReorderingButtons()) })
+	if err == nil || !strings.Contains(err.Error(), "whose pairs keep no order") {
+		t.Errorf("a map leaves out buttons that it hasn't: %v", err)
 	}
 }
 

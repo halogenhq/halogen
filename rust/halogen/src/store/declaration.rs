@@ -458,12 +458,18 @@ fn problems<R: StoreResource>(
     let edit = BuiltinActionName::Edit.as_str();
     let replaced = record_lists
         .iter()
-        .any(|actions| actions.find(edit).is_ok_and(|action| action.replaced_save().is_some()));
-    if replaced && !R::SIMPLE {
-        problems.push(format!(
-            "{name}'s `EditAction::save_with` replaces nothing: its `EditAction` opens the edit page, which saves \
-             through the store's `update`"
-        ));
+        .find_map(|actions| actions.find(edit).ok()?.replaced_save());
+    if let Some(write) = replaced {
+        if !R::SIMPLE {
+            problems.push(format!(
+                "{name}'s `EditAction::save_with` replaces nothing: its `EditAction` opens the edit page, which saves \
+                 through the store's `update`"
+            ));
+        } else if let Some(taken) = write.mismatched_input::<()>() {
+            problems.push(format!(
+                "{name}'s `EditAction::save_with` takes a `&{taken}`, but a store's form has no extra input: take a `&()`"
+            ));
+        }
     }
     problems.extend(exposure_problems(name, parts));
     problems.extend(page_problems(name, parts));

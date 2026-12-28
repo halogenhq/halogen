@@ -42,6 +42,7 @@ use crate::global_search::SearchText;
 use crate::i18n::Label;
 use crate::import::{ImportedRow, Importer, QueuedImport};
 use crate::macro_support::FormActionEntry;
+use crate::model_type::ModelType;
 use crate::navigation::{Badge, NavigationParent};
 use crate::page::SubNavigationPage;
 use crate::panel::AbilityList;
@@ -375,7 +376,7 @@ pub trait ResourceSchema<U>: Send + Sync + Sealed {
     /// The relationships of the form's selects, of its has-many repeaters and of the table's filters,
     /// with their related models' `TypeId`s: a select's by its foreign key column, and a repeater's
     /// and a filter's by its relation.
-    fn relationships(&self) -> Vec<(&'static str, TypeId)>;
+    fn relationships(&self) -> Vec<(&'static str, ModelType)>;
 
     /// The form's fields that write no column, which the resource's hooks read.
     fn extra_inputs(&self) -> Vec<&'static str> {
@@ -384,7 +385,7 @@ pub trait ResourceSchema<U>: Send + Sync + Sealed {
 
     /// The relations of the infolist's relationship entries, by name, with their related models'
     /// `TypeId`s, through whose resources the View page loads them.
-    fn entry_relations(&self) -> Vec<(&'static str, TypeId)> {
+    fn entry_relations(&self) -> Vec<(&'static str, ModelType)> {
         Vec::new()
     }
 
@@ -396,7 +397,7 @@ pub trait ResourceSchema<U>: Send + Sync + Sealed {
 
     /// The table's columns that link their related record, by name, with their related models'
     /// `TypeId`s, through whose resources the list links them.
-    fn related_links(&self) -> Vec<(&'static str, TypeId)> {
+    fn related_links(&self) -> Vec<(&'static str, ModelType)> {
         Vec::new()
     }
 
@@ -488,7 +489,7 @@ pub trait ResourceSchema<U>: Send + Sync + Sealed {
     fn unread_filters(&self, answer: &TableAnswer, query: &TableQuery) -> Vec<String>;
 
     /// Each filter of a relationship that the table declares, by name, with the model of the records that it offers.
-    fn filter_models(&self) -> Vec<(&'static str, TypeId)>;
+    fn filter_models(&self) -> Vec<(&'static str, ModelType)>;
 
     /// The schema of the resource's pages as `answer` says, the same for the same answer in one panel
     /// and locale, whoever asks for it. Its form is empty, since each page shows its own (see

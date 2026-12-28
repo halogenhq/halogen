@@ -159,7 +159,8 @@ pub mod related {
             let mut keys = Vec::with_capacity(names.len());
             for name in names {
                 let slug = name.slug();
-                let tag = match Tag::query().filter(Tag::slug.eq(&slug)).first().await? {
+                let named = Tag::name.eq(&name) | Tag::slug.eq(&slug);
+                let tag = match Tag::query().filter(named).first().await? {
                     Some(tag) => tag,
                     None => Tag::create().slug(slug).name(name).await?,
                 };
@@ -308,13 +309,15 @@ pub mod reorderable {
     }
 }
 
-pub mod reorderable_buttons {
+pub mod without_reordering_buttons {
     use crate::models::Customer;
     use halogen::form::{Form, TagsInput};
     pub fn form(form: Form<Customer>) -> Form<Customer> {
         form.components([
             //#region forms/tags-input/10
-            TagsInput::new(Customer::tags).reorderable_with_buttons(),
+            TagsInput::new(Customer::tags)
+                .reorderable()
+                .without_reordering_buttons(),
             //#endregion forms/tags-input/10
         ])
     }

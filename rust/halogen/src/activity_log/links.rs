@@ -1,7 +1,6 @@
 // What a relation manager attached to its owner's record through a join table and detached from it, which the owner's
 // entries keep under the manager's prop, by the related records' keys.
 
-use std::any::TypeId;
 use std::collections::{BTreeMap, HashMap, HashSet};
 
 use laravel::event::Event;
@@ -11,6 +10,7 @@ use super::items::Shown;
 use super::store::key_text;
 use crate::events::{FieldChange, Origin};
 use crate::macro_support::{dispatch_write, written_by};
+use crate::model_type::ModelType;
 use crate::panel::AnyPanel;
 use crate::relation_manager::prop_name;
 use crate::resource::ErasedRecord;
@@ -88,7 +88,7 @@ pub async fn tell_links<U: PanelUser>(
 /// A relation manager whose related records the viewer lists.
 pub(super) struct ShownManager {
     label: String,
-    related: TypeId,
+    related: ModelType,
     has_visibility: bool,
 }
 

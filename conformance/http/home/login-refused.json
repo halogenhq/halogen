@@ -1,0 +1,29 @@
+{
+    "$schema": "../case.schema.json",
+    "description": "In debug mode, the login of a panel whose access rule refuses the user says so once their password is right. A wrong password reads as it always does.",
+    "env": { "APP_DEBUG": "true" },
+    "steps": [
+        {
+            "request": {
+                "method": "POST",
+                "path": "/safe/login",
+                "json": { "email": "staff@example.com", "password": "wrong" }
+            },
+            "response": {
+                "status": 422,
+                "json": { "message": "$any", "errors": { "email": ["Your login details are wrong. Check them and try again."] } }
+            }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/safe/login",
+                "json": { "email": "staff@example.com", "password": "password" }
+            },
+            "response": {
+                "status": 422,
+                "json": { "message": "$any", "errors": { "email": ["Your password is right, but the panel's access rule refuses you. Outside debug mode, this reads as a wrong password."] } }
+            }
+        }
+    ]
+}

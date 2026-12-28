@@ -20,7 +20,6 @@
         block,
         id,
         index,
-        count,
         heading,
         itemKey,
         instructions,
@@ -38,7 +37,6 @@
         block?: BuilderBlock;
         id: string;
         index: number;
-        count: number;
         heading: string;
         itemKey: string;
         // Those of the list's handles, in a list that reorders.
@@ -76,12 +74,10 @@
 {#snippet icon()}<Icon name={block!.icon!} aria-hidden="true" class="size-4 text-muted-foreground" />{/snippet}
 {#snippet actions()}
     <ItemActions
-        {index}
-        {count}
+        {itemKey}
         {heading}
         {can}
         confirm={!!component.requiresDeleteConfirmation}
-        onMove={(to) => edit.move(index, to)}
         {onClone}
         onRemove={() => edit.remove(index, heading)}
     >

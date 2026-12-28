@@ -957,10 +957,7 @@ fn key_value() -> Vec<Built> {
         ),
         Built::form(
             Form::<Post>::new()
-                .components((KeyValue::new(Post::links)
-                    .key_label("Outlet")
-                    .value_label("Link")
-                    .reorderable_with_buttons(),))
+                .components((KeyValue::new(Post::links).key_label("Outlet").value_label("Link"),))
                 .to_schema(),
         ),
     ]
@@ -1494,7 +1491,6 @@ fn list_modes() -> Vec<Built> {
                     .grid(2)
                     .item_label(Credit::name)
                     .item_numbers()
-                    .reorderable_with_buttons()
                     .requires_delete_confirmation()
                     .extra_item_actions([ClientAction::copy("Copy name", Credit::name)]),))
                 .to_schema(),
@@ -1522,15 +1518,34 @@ fn list_modes() -> Vec<Built> {
                         block.components((TextInput::new(Quote::text),))
                     })
                     .add_between()
-                    .reorderable_with_buttons()
                     .requires_delete_confirmation(),))
                 .to_schema(),
         ),
         Built::form(
             Form::<Post>::new()
                 .components((
-                    FileUpload::new(Post::gallery).reorderable_with_buttons(),
-                    TagsInput::new(Post::tags).reorderable_with_buttons(),
+                    FileUpload::new(Post::gallery).reorderable(),
+                    TagsInput::new(Post::tags).reorderable(),
+                ))
+                .to_schema(),
+        ),
+        Built::form(
+            Form::<Post>::new()
+                .components((
+                    Repeater::new(Post::credits)
+                        .schema(|item: Form<Credit>| item.components((TextInput::new(Credit::name),)))
+                        .item_label(Credit::name)
+                        .without_reordering_buttons(),
+                    Builder::new(Post::blocks)
+                        .block(ContentBlock::quote, |block| {
+                            block.components((TextInput::new(Quote::text),))
+                        })
+                        .without_reordering_buttons(),
+                    KeyValue::new(Post::links).without_reordering_buttons(),
+                    FileUpload::new(Post::gallery)
+                        .reorderable()
+                        .without_reordering_buttons(),
+                    TagsInput::new(Post::tags).reorderable().without_reordering_buttons(),
                 ))
                 .to_schema(),
         ),
@@ -3469,10 +3484,6 @@ fn repeated_setters() -> Vec<Built> {
                     .suggestions(["rust"])
                     .suggestions(["ops"])
                     .default(["rust"]),
-                Repeater::new(Post::credits)
-                    .without_reordering()
-                    .reorderable_with_buttons()
-                    .schema(|item: Form<Credit>| item.components((TextInput::new(Credit::name).required(),))),
             ))
             .to_schema(),
     )]

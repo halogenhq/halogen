@@ -194,8 +194,10 @@
     }
     function edited(crop: ImageCrop | null) {
         const [current, ...rest] = editing;
-        editing = rest;
-        if (current && crop) void upload(current.file, crop);
+        void keepFocus(() => {
+            editing = rest;
+            if (current && crop) void upload(current.file, crop);
+        });
     }
     function remove(item: string) {
         const preview = uploaded.get(item)?.preview;
@@ -238,6 +240,7 @@
     {#if !locked && room > 0}
         <FileDropZone
             {id}
+            label={component.label}
             multiple={!!component.multiple}
             accept={accepted(component.acceptedFileTypes ?? [], !!component.image)}
             {room}

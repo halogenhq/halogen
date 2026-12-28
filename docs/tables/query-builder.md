@@ -101,7 +101,7 @@ A select constraint offers the values and labels you pass to :rust[`options`]:go
 
 ::include[../../php/examples/shop/docs/tables/query-builder.php#tables/query-builder/select]{meta='title="app/Admin/OrderResource.php"'}
 
-If the column holds an enum, you may offer all of its values :rust[by passing `OrderStatus::options()`, as the first example does]:go[using `EnumOptions`, as the first example does]:php[using `SelectConstraint::enum`, as the first example does].
+If the column holds an [enum](../resources/enums.md), you may offer all of its values :rust[by passing `OrderStatus::options()`, as the first example does]:go[using `EnumOptions`, as the first example does]:php[using `SelectConstraint::enum`, as the first example does].
 
 ## Relationship constraint
 

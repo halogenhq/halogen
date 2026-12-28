@@ -90,5 +90,5 @@
 </script>
 
 <InputGroup aria-disabled={disabled || undefined} class={disabled ? 'h-auto opacity-50' : 'h-auto'}>
-    <div {@attach start} class="min-h-(--code-editor-min-height) w-full min-w-0 text-sm"></div>
+    <div {@attach start} dir="ltr" class="min-h-(--code-editor-min-height) w-full min-w-0 text-sm"></div>
 </InputGroup>

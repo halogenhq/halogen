@@ -47,7 +47,7 @@ function press({ key }: KeyboardEvent) {
         :role="rows === undefined ? 'img' : 'application'"
         :aria-label="name"
         :tabindex="rows === undefined ? undefined : 0"
-        class="absolute inset-0 outline-hidden"
+        class="absolute inset-0 outline-none"
         @mousemove="point($event, $event.currentTarget)"
         @mouseleave="hover = undefined"
         @touchmove.passive="point($event.touches[0], $event.currentTarget)"

@@ -32,18 +32,16 @@
     const instructions = $props.id();
 </script>
 
-{#snippet chips(keys: string[], chosen: string[])}
+{#snippet chips(keys: string[])}
     {#each keys as key (key)}
         {@const name = nameOf(key)}
         <ValueChip
             value={key}
-            {chosen}
             {name}
             removeLabel={removeLabel?.(name)}
             class={className}
             buttons={reorderable && buttons}
             instructions={reorderable ? instructions : undefined}
-            {onReorder}
         >
             {@render text(key)}
         </ValueChip>
@@ -55,10 +53,10 @@
         {@const chosen = value as string[]}
         {#if reorderable}
             <SortableList keys={chosen} orientation="grid" class="contents" {onReorder}>
-                {#snippet children(order)}{@render chips(order, chosen)}{/snippet}
+                {#snippet children(order)}{@render chips(order)}{/snippet}
             </SortableList>
         {:else}
-            {@render chips(chosen, chosen)}
+            {@render chips(chosen)}
         {/if}
     {/snippet}
 </ComboboxValue>

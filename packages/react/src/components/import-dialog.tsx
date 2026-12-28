@@ -120,6 +120,7 @@ export function ImportDialog({ action, importer, url, resourceUrl, slug, label, 
                         <FieldLabel htmlFor={`${id}-file`}>{t('imports.dialog.file')}</FieldLabel>
                         <FileDropZone
                             id={`${id}-file`}
+                            label={t('imports.dialog.file')}
                             multiple={false}
                             accept={ACCEPT}
                             room={1}

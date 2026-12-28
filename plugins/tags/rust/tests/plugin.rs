@@ -382,7 +382,7 @@ async fn the_field_finds_its_types_tags_and_the_list_and_view_page_show_their_na
         .await
         .assert_ok()
         .assert_exact_json(json!([{ "value": "Rust", "label": "Rust" }]));
-    app.get("/admin/meetups/fields/topics/options?values[]=Rust&values[]=Rusty admin")
+    app.get("/admin/meetups/fields/topics/options?values[]=Rust&values[]=Rusty%20admin")
         .acting_as(&bao())
         .await
         .assert_exact_json(json!([{ "value": "Rust", "label": "Rust" }]));
@@ -434,7 +434,7 @@ async fn a_filter_keeps_the_meetups_with_any_or_every_chosen_topic(app: Applicat
         .acting_as(&bao())
         .await
         .assert_ok()
-        .assert_exact_json(json!([{ "value": "Rust", "label": "Rust" }]));
+        .assert_exact_json(json!([{ "value": rust.id.to_string(), "label": "Rust" }]));
     app.get(format!(
         "/admin/meetups/filters/topics/options?values[]={}&values[]={}",
         go.id, admin.id

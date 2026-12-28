@@ -87,7 +87,7 @@
             ]
         },
         {
-            "name": "numbered cards in a grid, moved by buttons too, deleted once confirmed, with an action of their own",
+            "name": "numbered cards in a grid, deleted once confirmed, with an action of their own",
             "operation": "edit",
             "form": {
                 "columns": {
@@ -120,7 +120,6 @@
                         },
                         "itemLabel": "name",
                         "itemNumbers": true,
-                        "reorderableWithButtons": true,
                         "requiresDeleteConfirmation": true,
                         "grid": {
                             "default": 1,
@@ -302,7 +301,6 @@
                             }
                         ],
                         "addBetween": true,
-                        "reorderableWithButtons": true,
                         "requiresDeleteConfirmation": true
                     }
                 ]
@@ -339,7 +337,7 @@
             ]
         },
         {
-            "name": "files and tags that the user reorders by handle and by buttons",
+            "name": "files and tags that the user reorders",
             "operation": "edit",
             "form": {
                 "columns": {
@@ -349,7 +347,6 @@
                 "components": [
                     {
                         "component": "FileUpload",
-                        "reorderableWithButtons": true,
                         "name": "gallery",
                         "label": "Gallery",
                         "required": false,
@@ -359,7 +356,6 @@
                     },
                     {
                         "component": "TagsInput",
-                        "reorderableWithButtons": true,
                         "name": "tags",
                         "label": "Tags",
                         "required": false,
@@ -394,6 +390,140 @@
                 {
                     "role": "button",
                     "name": "Move web back"
+                }
+            ]
+        },
+        {
+            "name": "lists whose handles alone move their items",
+            "operation": "edit",
+            "form": {
+                "columns": {
+                    "default": 1,
+                    "md": 2
+                },
+                "components": [
+                    {
+                        "component": "Repeater",
+                        "name": "credits",
+                        "label": "Credits",
+                        "required": false,
+                        "default": [],
+                        "children": [
+                            {
+                                "component": "TextInput",
+                                "required": false,
+                                "name": "name",
+                                "label": "Name"
+                            }
+                        ],
+                        "columns": {
+                            "default": 1
+                        },
+                        "itemLabel": "name",
+                        "withoutReorderingButtons": true
+                    },
+                    {
+                        "component": "Builder",
+                        "name": "blocks",
+                        "label": "Blocks",
+                        "required": false,
+                        "default": [],
+                        "blocks": [
+                            {
+                                "name": "quote",
+                                "label": "Quote",
+                                "columns": {
+                                    "default": 1
+                                },
+                                "children": [
+                                    {
+                                        "component": "TextInput",
+                                        "required": false,
+                                        "name": "text",
+                                        "label": "Text"
+                                    }
+                                ]
+                            }
+                        ],
+                        "withoutReorderingButtons": true
+                    },
+                    {
+                        "component": "KeyValue",
+                        "name": "links",
+                        "label": "Links",
+                        "required": false,
+                        "default": [],
+                        "reorderable": true,
+                        "withoutReorderingButtons": true
+                    },
+                    {
+                        "component": "FileUpload",
+                        "name": "gallery",
+                        "label": "Gallery",
+                        "required": false,
+                        "default": [],
+                        "multiple": true,
+                        "reorderable": true,
+                        "withoutReorderingButtons": true
+                    },
+                    {
+                        "component": "TagsInput",
+                        "name": "tags",
+                        "label": "Tags",
+                        "required": false,
+                        "default": [],
+                        "reorderable": true,
+                        "withoutReorderingButtons": true
+                    }
+                ]
+            },
+            "record": {
+                "credits": [
+                    {
+                        "name": "Ada"
+                    }
+                ],
+                "blocks": [
+                    {
+                        "type": "quote",
+                        "data": {
+                            "text": "Ship it."
+                        }
+                    }
+                ],
+                "links": [
+                    [
+                        "Rust blog",
+                        "https://blog.rust-lang.org"
+                    ]
+                ],
+                "gallery": [
+                    "a.png"
+                ],
+                "tags": [
+                    "rust"
+                ]
+            },
+            "expect": [
+                {
+                    "role": "button",
+                    "name": "Reorder Ada"
+                },
+                {
+                    "role": "button",
+                    "name": "Reorder Quote 1"
+                },
+                {
+                    "role": "button",
+                    "name": "Reorder Rust blog"
+                },
+                {
+                    "role": "button",
+                    "name": "Reorder a.png"
+                },
+                {
+                    "role": "button",
+                    "name": "Reorder rust"
                 }
             ]
         }

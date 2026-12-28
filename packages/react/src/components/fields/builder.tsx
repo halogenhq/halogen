@@ -101,8 +101,8 @@ export function BuilderField({ component, context, id, error, disabled }: ListFi
                             context={context}
                             block={block}
                             id={`${id}.${index}`}
+                            itemKey={key}
                             index={index}
-                            count={count}
                             heading={headingOf(index)}
                             handle={
                                 sortable && (
@@ -188,8 +188,8 @@ type BlockItemProps = {
     // Nothing for a type that the builder doesn't declare.
     block?: BuilderBlock;
     id: string;
+    itemKey: string;
     index: number;
-    count: number;
     heading: string;
     handle: ReactNode;
     collapsed: boolean;
@@ -206,8 +206,8 @@ function BlockItem({
     context,
     block,
     id,
+    itemKey,
     index,
-    count,
     heading,
     handle,
     collapsed,
@@ -245,8 +245,8 @@ function BlockItem({
             errorId={errorId(id)}
             actions={
                 <ItemActions
+                    itemKey={itemKey}
                     index={index}
-                    count={count}
                     heading={heading}
                     can={can}
                     edit={edit}

@@ -137,7 +137,7 @@ func TestAPanelRefusesALayoutOverARelatedRecordWhereNoPolicyCanDecideIt(t *testi
 		return []form.Component{form.NewGroup().Relationship(&p.Seal, motif)}
 	}
 	for want, resources := range map[string][]halogen.PanelResource[user]{
-		"its seal relationship's layout writes a record of halogen_test.seal, which the panel has no resource of: add that model's resource": {crates(sealed)},
+		"its seal relationship's layout writes a record of halogen_test.seal, which the panel has no resource of: take it out, run `laravel make:halogen-resource seal` and put it back beside that resource": {crates(sealed)},
 		"its form edits the seal relationship's record, but the one modal of a simple resource can't follow each record's policy: give the resource its own create and edit pages, or edit the record in its own resource": {
 			seals(), crates(sealed).Simple(),
 		},

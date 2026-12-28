@@ -47,6 +47,9 @@ it('writes numbers to number inputs, and text to the others', () => {
         ).toBe(true);
         expect(Number(values.latitude)).toBeCloseTo(20, 4);
         expect(pin(element)).not.toBeNull();
+        expect(element.querySelector(':scope > [role=status]')!.textContent).toBe(
+            `Location: ${values.latitude}, ${values.longitude}`,
+        );
     }
 });
 
@@ -117,7 +120,7 @@ it('asks for no tile until the map is on the screen', () => {
 it('says that the map is missing once no tile loads', () => {
     const { element } = pick({ latitude: 21, longitude: 105 });
     scrollToMaps();
-    const status = getByRole(element, 'status');
+    const status = getByRole(map(element), 'status');
     expect(status.textContent).toBe('');
     fireEvent.error(element.querySelector('img.leaflet-tile')!);
     expect(status.textContent).toBe("The map can't load.");

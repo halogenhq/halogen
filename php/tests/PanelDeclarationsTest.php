@@ -6,6 +6,7 @@ use Halogen\Action\Definition;
 use Halogen\AssetModule;
 use Halogen\Dashboard;
 use Halogen\Declarations;
+use Halogen\Export\Exporter;
 use Halogen\Http\AssetModules;
 use Halogen\InvalidDeclarations;
 use Halogen\Navigation\MenuItem;
@@ -152,7 +153,7 @@ it('lists what keeps a dashboard from its place, its filters or its widgets', fu
         'Faulty\BrokenDashboard::filtersForm(): [author_id] opens a form or a table of its options, which only the form of a resource does. Drop createOptionForm(), editOptionForm() and tableSelect().',
         'Faulty\BrokenDashboard::filtersForm(): [limit] runs afterStateUpdated(), and filters are in the page\'s URL alone.',
         'Faulty\BrokenDashboard::filtersForm(): [cover] uploads a file, and filters are in the page\'s URL alone.',
-        'Faulty\BrokenDashboard::filtersForm(): Select [author_id]: the panel has no resource of Halogen\Tests\Fixtures\Models\User, whose query and policy say which records it offers.',
+        'Faulty\BrokenDashboard::filtersForm(): Select [author_id]: the panel has no resource of Halogen\Tests\Fixtures\Models\User, whose query and policy say which records it offers. Create one with `php artisan make:halogen-resource Halogen/Tests/Fixtures/Models/User --panel=faulty`.',
         'Faulty\BrokenDashboard::filtersForm(): Faulty\BrokenFilters takes a value that its field has no default for, and the page opens without one. Let it be null, or give it a default.',
         'Faulty\BrokenDashboard::widgets(): PendingComments and PendingComments are both [pending-comments] on one page, which keeps their state by it. Drop one, or give it a `name()` of its own.',
         'Faulty\BrokenDashboard::widgets(): PendingComments asks for the ability [see-comments], which no gate has. Name the model whose policy to ask.',
@@ -234,6 +235,17 @@ it('lists what queued actions lack around them', function () {
         ->and(implode(panelProblems($panel()->databaseNotifications())))->not->toContain('recount');
     config(['queue.connections.database.retry_after' => 60]);
     expect(implode(panelProblems($panel()->databaseNotifications())))->toContain("[recount] may run for 60 seconds, and the queue [database] takes its job for lost after 60: raise the connection's `retry_after`.");
+});
+
+it('keeps the jobs of an export within what their connection waits', function () {
+    config(['queue.default' => 'database', 'queue.connections.database.retry_after' => 90]);
+    $panel = fn (): Panel => Panel::make('faulty')->renderer(PlainRenderer::class)->accessFor('open-admin')->tenant(Publication::class)->resources([BrokenOrderResource::class]);
+    expect(Exporter::make()->jobTimeout())->toBe(85)
+        ->and(Exporter::make()->timeout(80)->jobTimeout())->toBe(80)
+        ->and(panelProblems($panel()->databaseNotifications()))->toContain(BrokenOrderResource::class."::export() may run for 90 seconds, and the queue [database] takes its job for lost after 90: raise the connection's `retry_after`.")
+        ->and(implode(panelProblems($panel())))->not->toContain('takes its job for lost');
+    config(['queue.connections.database.retry_after' => 3_600]);
+    expect(Exporter::make()->jobTimeout())->toBe(300);
 });
 
 it('lists what keeps a list or a widget from following a change', function () {

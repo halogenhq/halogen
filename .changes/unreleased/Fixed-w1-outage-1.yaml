@@ -1,0 +1,3 @@
+kind: Fixed
+body: '**Queues:** An export and the end of a queued action survive a worker that stops halfway. The queue tries each job again, and the user always gets the file or a message, once.'
+time: 2026-12-28T05:10:00+07:00

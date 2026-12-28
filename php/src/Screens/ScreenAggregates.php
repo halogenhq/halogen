@@ -252,11 +252,15 @@ final readonly class ScreenAggregates
      */
     private function seen(Exposed $at, ListTable $table, string $name, string $path): Column
     {
-        $found = $at->representation() !== null ? null : array_find($table->columns, fn (TableColumn $column): bool => $column->name() === $name)?->column;
+        $seen = [];
+        foreach ($at->representation() === null ? $table->columns : [] as $shown) {
+            $column = $shown->column;
+            if ($column instanceof Column && $this->tables->open($at->resource, [$column]) !== []) {
+                $seen[$column->name()] = $column;
+            }
+        }
 
-        return $found instanceof Column && $this->tables->open($at->resource, [$found]) !== []
-            ? $found
-            : throw Unreadable::at($path, "These records have no column `{$name}` that you may read.");
+        return $seen[$name] ?? throw Unreadable::at($path, Unreadable::column($name, array_keys($seen)));
     }
 
     /** @param Column<Model, mixed> $column */

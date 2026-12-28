@@ -52,10 +52,9 @@ use crate::{Icon, schema};
 /// relationship select, whose options the panel serves by the field's path, the list's name, the
 /// type of block and the field's name, as `content.story.post_id`, and fields with policies.
 ///
-/// The user drags a block by its handle to move it, or moves it from the keyboard, as screen
-/// readers hear, and [`reorderable_with_buttons`](Self::reorderable_with_buttons) adds buttons that
-/// move it up and down. [`add_between`](Self::add_between) offers the picker between each two
-/// blocks, so that a block goes where it belongs.
+/// The user drags a block by its handle to move it, moves it from the keyboard, as screen readers
+/// hear, or presses the buttons that move it up and down. [`add_between`](Self::add_between) offers
+/// the picker between each two blocks, so that a block goes where it belongs.
 pub struct Builder<M, E> {
     spec: BuilderSpec,
     model: PhantomData<fn() -> (M, E)>,
@@ -72,7 +71,7 @@ struct BuilderSpec {
     without_adding: bool,
     without_deleting: bool,
     without_reordering: bool,
-    reorderable_with_buttons: bool,
+    without_reordering_buttons: bool,
     requires_delete_confirmation: bool,
     cloneable: bool,
     collapsible: bool,
@@ -94,7 +93,7 @@ impl<M, E> std::fmt::Debug for Builder<M, E> {
             .field("without_adding", &self.spec.without_adding)
             .field("without_deleting", &self.spec.without_deleting)
             .field("without_reordering", &self.spec.without_reordering)
-            .field("reorderable_with_buttons", &self.spec.reorderable_with_buttons)
+            .field("without_reordering_buttons", &self.spec.without_reordering_buttons)
             .field("requires_delete_confirmation", &self.spec.requires_delete_confirmation)
             .field("cloneable", &self.spec.cloneable)
             .field("collapsible", &self.spec.collapsible)
@@ -129,7 +128,7 @@ impl<M, E: Blocks> Builder<M, E> {
                 without_adding: false,
                 without_deleting: false,
                 without_reordering: false,
-                reorderable_with_buttons: false,
+                without_reordering_buttons: false,
                 requires_delete_confirmation: false,
                 cloneable: false,
                 collapsible: false,
@@ -242,16 +241,16 @@ impl<M, E> Builder<M, E> {
     }
 
     /// Keeps the user from moving blocks, which they can by default: by dragging a block's handle,
-    /// or from the keyboard, with Space on the handle, the arrow keys and Space again.
+    /// from the keyboard, with Space on the handle, the arrow keys and Space again, or with the
+    /// buttons that move it up and down.
     pub fn without_reordering(mut self) -> Self {
         self.spec.without_reordering = true;
         self
     }
 
-    /// Adds buttons that move each block up and down, beside its handle.
-    pub fn reorderable_with_buttons(mut self) -> Self {
-        self.spec.without_reordering = false;
-        self.spec.reorderable_with_buttons = true;
+    /// Leaves out the buttons that move each block up and down, so that its handle alone moves it.
+    pub fn without_reordering_buttons(mut self) -> Self {
+        self.spec.without_reordering_buttons = true;
         self
     }
 
@@ -321,7 +320,7 @@ impl BuilderSpec {
             without_adding: self.without_adding,
             without_deleting: self.without_deleting,
             without_reordering: self.without_reordering,
-            reorderable_with_buttons: self.reorderable_with_buttons,
+            without_reordering_buttons: self.without_reordering_buttons,
             requires_delete_confirmation: self.requires_delete_confirmation,
             cloneable: self.cloneable,
             collapsible: self.collapsible,
@@ -735,19 +734,19 @@ mod tests {
     fn its_ordering_and_adding_options_reach_the_schema() {
         let builder = content()
             .add_between()
-            .reorderable_with_buttons()
+            .without_reordering_buttons()
             .requires_delete_confirmation();
         let schema = serde_json::to_value(builder.spec.to_schema()).unwrap();
         assert_eq!(
             (
                 &schema["addBetween"],
-                &schema["reorderableWithButtons"],
+                &schema["withoutReorderingButtons"],
                 &schema["requiresDeleteConfirmation"]
             ),
             (&json!(true), &json!(true), &json!(true))
         );
         let plain = serde_json::to_value(content().spec.to_schema()).unwrap();
-        for key in ["addBetween", "reorderableWithButtons"] {
+        for key in ["addBetween", "withoutReorderingButtons"] {
             assert!(plain.get(key).is_none(), "{key}");
         }
     }
