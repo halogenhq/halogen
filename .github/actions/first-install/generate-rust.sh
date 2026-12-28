@@ -25,8 +25,8 @@ use super::User;
 
 #[model]
 pub struct Visit {
-    pub id: i64,
-    pub user_id: i64,
+    pub id: u64,
+    pub user_id: u64,
     pub page: String,
 
     #[belongs_to]
