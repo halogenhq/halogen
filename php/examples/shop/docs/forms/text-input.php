@@ -13,6 +13,7 @@ use Docs\Models\GatewaySettings;
 use Docs\Models\Gift;
 use Docs\Models\Listing;
 use Docs\Models\Quote;
+use Docs\Models\Refund;
 use Docs\Models\Shipment;
 use Halogen\Eloquent\Columns;
 use Halogen\Form\Form;
@@ -32,6 +33,7 @@ $supplier = new Columns(Supplier::class);
 $address = new Columns(Address::class);
 $gift = new Columns(Gift::class);
 $quote = new Columns(Quote::class);
+$refund = new Columns(Refund::class);
 $gateway = new Columns(GatewaySettings::class);
 $listing = new Columns(Listing::class);
 $shipment = new Columns(Shipment::class);
@@ -110,6 +112,11 @@ return [
         // #region forms/text-input/25
         TextInput::make($quote->amount)->required()->suffix('VND')->moneyMask(precision: 0),
         // #endregion forms/text-input/25
+    ]),
+    'forms/text-input/minor-units' => Form::make([
+        // #region forms/text-input/minor-units
+        TextInput::make($refund->amount)->money('USD')->minorUnits()->minValue(50)->required(),
+        // #endregion forms/text-input/minor-units
     ]),
     'forms/text-input/pattern' => Form::make([
         // #region forms/text-input/pattern

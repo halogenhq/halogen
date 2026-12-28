@@ -1,0 +1,3 @@
+kind: Fixed
+body: '**Money:** a View page without an infolist shows the value of a money input as an amount of its currency.'
+time: 2026-12-28T07:11:00.000000+07:00

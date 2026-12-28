@@ -1,14 +1,13 @@
 <script setup lang="ts">
+import { errorId, fieldWidth, formatPattern, textValue, type TextInput } from '@halogenhq/core';
 import {
-    errorId,
-    fieldWidth,
-    formatMoney,
-    formatPattern,
-    parseMoney,
-    textValue,
-    type TextInput,
-} from '@halogenhq/core';
-import { currencyAffix, numberInputText, readNumber } from '@halogenhq/core/number-input';
+    amountInputMode,
+    amountOf,
+    currencyAffix,
+    numberInputText,
+    readNumber,
+    stepOf,
+} from '@halogenhq/core/number-input';
 import type { FormDataConvertible } from '@inertiajs/core';
 import { stepBy, stepFromKey } from '@ui-sdk/core/number';
 import { computed } from 'vue';
@@ -47,12 +46,9 @@ const hasActions = useHasAffixActions(
     () => component.suffixActions,
 );
 
-const read = (text: string) =>
-    money.value ? parseMoney(text, money.value) : readNumber(text, locale.value, component.currency);
-const show = (written: FormDataConvertible) =>
-    money.value ? formatMoney(written, money.value) : numberInputText(written, locale.value, component.currency);
+const show = (written: FormDataConvertible) => numberInputText(written, locale.value, component);
 const number = useTypedText(() => value, show);
-const text = computed(() => (value == null ? '' : String(value)));
+const text = computed(() => (value == null ? '' : String(amountOf(value, component))));
 const shown = computed(() =>
     isNumber.value ? number.text.value : isPassword.value ? (typeof value === 'string' ? value : '') : text.value,
 );
@@ -74,16 +70,12 @@ const control = computed(() => ({
     maxlength: component.maxLength ?? undefined,
     minlength: component.minLength ?? undefined,
     pattern: component.pattern ?? undefined,
-    inputmode: money.value
-        ? money.value.precision > 0
-            ? ('decimal' as const)
-            : ('numeric' as const)
-        : (component.inputMode ?? (isNumber.value ? ('decimal' as const) : undefined)),
+    inputmode: amountInputMode(component) ?? component.inputMode ?? (isNumber.value ? ('decimal' as const) : undefined),
     list: listId.value,
     role: spins.value ? 'spinbutton' : undefined,
-    'aria-valuenow': spins.value && typeof value === 'number' ? value : undefined,
-    'aria-valuemin': spins.value ? (component.minValue ?? undefined) : undefined,
-    'aria-valuemax': spins.value ? (component.maxValue ?? undefined) : undefined,
+    'aria-valuenow': spins.value && typeof value === 'number' ? amountOf(value, component) : undefined,
+    'aria-valuemin': spins.value ? amountOf(component.minValue, component) : undefined,
+    'aria-valuemax': spins.value ? amountOf(component.maxValue, component) : undefined,
     autocapitalize: component.autocapitalize ?? undefined,
     autocomplete: component.autocomplete ?? (isPassword.value ? 'new-password' : undefined),
     'aria-invalid': !!error,
@@ -94,7 +86,7 @@ function type(typed: string) {
     if (!isNumber.value) {
         return emit('change', textValue(component, shape.value ? formatPattern(typed, shape.value) : typed));
     }
-    const next = read(typed);
+    const next = readNumber(typed, locale.value, component);
     number.write(typed, next);
     emit('change', next);
 }
@@ -104,11 +96,11 @@ function onKeydown(event: KeyboardEvent) {
     const move = spins.value && !component.readOnly ? stepFromKey(event, { arrows: 'vertical' }) : null;
     if (!move?.direction) return;
     event.preventDefault();
-    const { minValue, maxValue, step } = component;
+    const { minValue, maxValue } = component;
     // Text whose digits a number would round, or that isn't one, stays as it is.
     const from = typeof value === 'string' ? readNumber(value) : value;
     if (typeof from === 'string') return;
-    const range = { min: minValue ?? -Infinity, max: maxValue ?? Infinity, step: step ?? 1 };
+    const range = { min: minValue ?? -Infinity, max: maxValue ?? Infinity, step: stepOf(component) };
     const next = stepBy(typeof from === 'number' ? from : (minValue ?? 0), move, range);
     number.write(show(next), next);
     emit('change', next);

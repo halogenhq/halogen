@@ -475,6 +475,26 @@ pub mod mask {
     //#endregion forms/text-input/25
 }
 
+pub mod minor_units {
+    use halogen::form::{Form, TextInput};
+
+    #[derive(halogen::Input, serde::Serialize, serde::Deserialize)]
+    pub struct Refund {
+        amount: i64,
+    }
+
+    pub fn form(form: Form<Refund>) -> Form<Refund> {
+        form.components([
+            //#region forms/text-input/minor-units
+            TextInput::new(Refund::amount)
+                .money("USD")
+                .minor_units()
+                .min_value(50),
+            //#endregion forms/text-input/minor-units
+        ])
+    }
+}
+
 pub mod datalist {
     use halogen::form::{Form, TextInput};
 

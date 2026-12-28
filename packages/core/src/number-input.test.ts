@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { currencyAffix, numberInputText, readNumber } from './number-input';
+import type { TextInput } from './contract.gen';
+import vector from '../../../conformance/vectors/minor-amounts.json';
+import { amountInputMode, amountOf, currencyAffix, numberInputText, readNumber, stepOf } from './number-input';
 
 describe('number inputs', () => {
     it.each([
@@ -16,9 +18,9 @@ describe('number inputs', () => {
     });
 
     it('read the locale’s decimal and grouping separators, and an amount’s symbol', () => {
-        expect(readNumber('2.500.000', 'vi', 'VND')).toBe(2500000);
-        expect(readNumber('2.500.000 ₫', 'vi', 'VND')).toBe(2500000);
-        expect(readNumber('₫2,500,000', 'en', 'VND')).toBe(2500000);
+        expect(readNumber('2.500.000', 'vi', { currency: 'VND' })).toBe(2500000);
+        expect(readNumber('2.500.000 ₫', 'vi', { currency: 'VND' })).toBe(2500000);
+        expect(readNumber('₫2,500,000', 'en', { currency: 'VND' })).toBe(2500000);
         expect(readNumber('1,5', 'vi')).toBe(1.5);
         expect(readNumber('1,234.5', 'en')).toBe(1234.5);
         expect(readNumber('-3', 'en')).toBe(-3);
@@ -29,7 +31,7 @@ describe('number inputs', () => {
         expect(readNumber('9,007,199,254,740,993', 'en')).toBe('9007199254740993');
         expect(readNumber('9.007.199.254.740.993', 'vi')).toBe('9007199254740993');
         expect(readNumber('-9.223.372.036.854.775.808', 'vi')).toBe('-9223372036854775808');
-        expect(readNumber('18.446.744.073.709.551.615 ₫', 'vi', 'VND')).toBe('18446744073709551615');
+        expect(readNumber('18.446.744.073.709.551.615 ₫', 'vi', { currency: 'VND' })).toBe('18446744073709551615');
         expect(readNumber('9.007.199.254.740.993,00', 'vi')).toBe('9007199254740993');
         expect(readNumber('٩٠٠٧١٩٩٢٥٤٧٤٠٩٩٣', 'ar-EG')).toBe('9007199254740993');
         expect(readNumber('99.999.999.999.999,99', 'vi')).toBe('99999999999999.99');
@@ -40,14 +42,14 @@ describe('number inputs', () => {
         expect(readNumber('  ', 'vi')).toBeNull();
         expect(readNumber('\u0085', 'vi')).toBeNull();
         expect(readNumber('\ufeff', 'vi')).toBe('\ufeff');
-        expect(readNumber('abc', 'vi', 'VND')).toBe('abc');
+        expect(readNumber('abc', 'vi', { currency: 'VND' })).toBe('abc');
         expect(readNumber('2.500.000', 'en')).toBe('2.500.000');
     });
 
     it('show an amount grouped at its currency’s places, and any other number as it is typed', () => {
-        expect(numberInputText(2500000, 'vi', 'VND')).toBe('2.500.000');
-        expect(numberInputText(2500000, 'en', 'VND')).toBe('2,500,000');
-        expect(numberInputText(1234.5, 'de', 'EUR')).toBe('1.234,50');
+        expect(numberInputText(2500000, 'vi', { currency: 'VND' })).toBe('2.500.000');
+        expect(numberInputText(2500000, 'en', { currency: 'VND' })).toBe('2,500,000');
+        expect(numberInputText(1234.5, 'de', { currency: 'EUR' })).toBe('1.234,50');
         expect(numberInputText(2026, 'en')).toBe('2026');
         expect(numberInputText(1.5, 'vi')).toBe('1,5');
         expect(numberInputText('12345678901234567.89', 'en'), 'a decimal keeps its digits').toBe(
@@ -57,6 +59,49 @@ describe('number inputs', () => {
         expect(numberInputText('\u00851.5\u0085', 'en')).toBe('1.5');
         expect(numberInputText('\ufeff1.5', 'en')).toBe('\ufeff1.5');
         expect(numberInputText('abc', 'en')).toBe('abc');
+    });
+
+    it.each(vector.cases)('show $value in the minor unit of $currency as $amount, and read it back', (shared) => {
+        const { currency, value, amount } = shared;
+        const input = { currency, minorUnits: true };
+        const shown = numberInputText(value, 'en', input);
+        expect(shown.replaceAll(',', '')).toBe(amount);
+        expect(readNumber(shown, 'en', input)).toBe(value);
+        expect(readNumber(numberInputText(value, 'vi', input), 'vi', input)).toBe(value);
+        expect(String(amountOf(String(value), input))).toBe(amount);
+        expect(amountOf(value, input)).toBe(typeof value === 'number' ? Number(amount) : amount);
+    });
+
+    it('read an amount to a whole minor unit without a float’s error, whatever its separators', () => {
+        const read = (text: string, currency: string, mask?: TextInput['mask']) =>
+            readNumber(text, 'en', { currency, minorUnits: true, mask });
+        expect(read('$1,234.5', 'USD')).toBe(123450);
+        expect(read('1.15', 'USD')).toBe(115);
+        expect(read('19.999', 'USD')).toBe(2000);
+        expect(read('-0.004', 'USD')).toBe(0);
+        expect(read('0.0000001', 'USD')).toBe(0);
+        expect(read('1250.5', 'JPY')).toBe(1251);
+        expect(read('1.2345', 'KWD')).toBe(1235);
+        expect(read('12,345.67', 'IDR'), 'of which Intl shows no digits').toBe(1234567);
+        expect(read('', 'USD')).toBeNull();
+        expect(read('abc', 'USD')).toBe('abc');
+        const euro = { money: { thousands: '.', decimal: ',', precision: 2 } };
+        expect(read('1.234,50', 'EUR', euro)).toBe(123450);
+        expect(numberInputText(123450, 'en', { currency: 'EUR', minorUnits: true, mask: euro })).toBe('1.234,50');
+    });
+
+    it('ask for a keyboard with a decimal point where the amount has digits after it, whatever the column holds', () => {
+        expect(amountInputMode({ currency: 'USD', minorUnits: true })).toBe('decimal');
+        expect(amountInputMode({ currency: 'JPY', minorUnits: true })).toBe('numeric');
+        expect(amountInputMode({ currency: 'USD' })).toBeUndefined();
+    });
+
+    it('step an amount by one of its currency, unless the field says otherwise', () => {
+        expect(stepOf({ currency: 'USD', minorUnits: true })).toBe(100);
+        expect(stepOf({ currency: 'JPY', minorUnits: true })).toBe(1);
+        expect(stepOf({ currency: 'KWD', minorUnits: true })).toBe(1000);
+        expect(stepOf({ currency: 'USD', minorUnits: true, step: 25 })).toBe(25);
+        expect(stepOf({ currency: 'USD' })).toBe(1);
     });
 
     it('put the currency’s symbol where the locale writes it', () => {

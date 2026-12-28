@@ -4,6 +4,7 @@ import {
     type EntryComponent,
     type IconEntry,
     iconLabel,
+    inputFormat,
     type KeyValueEntry,
     type OptionLabel,
     type PresentedField,
@@ -11,7 +12,6 @@ import {
     type TextEntry,
 } from '@halogenhq/core';
 import { editorUrl } from '@halogenhq/core/rich-content';
-import { isBlank } from '@halogenhq/core/table';
 import { BrowserSuspense } from '@/components/suspense';
 import type { TextFormat } from '@/components/columns/text-column';
 import { EntryView } from '@/components/entries/entry';
@@ -45,7 +45,7 @@ export function FieldValue({
     const source = 'optionsSource' in component ? component.optionsSource : undefined;
     switch (component.component) {
         case 'TextInput':
-            return text({}, affixed(component, value));
+            return text(inputFormat(component));
         case 'Select':
         case 'Radio':
         case 'ToggleButtons':
@@ -134,13 +134,6 @@ export function FieldValue({
         default:
             return text({});
     }
-}
-
-// A unit in words stands apart from its number, as in "14 min", and a symbol doesn't, as in "14%".
-function affixed(component: Extract<PresentedField, { component: 'TextInput' }>, value: unknown): unknown {
-    if (isBlank(value)) return value;
-    const { prefix = '', suffix = '' } = component;
-    return `${prefix}${String(value)}${/^\p{L}/u.test(suffix) ? '\u00a0' : ''}${suffix}`;
 }
 
 function chosen(

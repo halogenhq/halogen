@@ -49,7 +49,7 @@ impl FormSpec {
                     return locale_rules(rules, field, required, wording);
                 }
                 let rules = rules
-                    .field(name, field_rules.rules(required, Some(wording)))
+                    .field(name, field_rules.rules(required, Some(wording), Some(input)))
                     .label(name, field_rules.attribute(&field.label()));
                 let rules = if field_rules.each.is_empty() {
                     rules
@@ -145,7 +145,7 @@ pub(crate) fn locale_rules_in(
         rules
             .field(
                 path.clone(),
-                field_rules.rules(required.contains(&locale.code), Some(wording)),
+                field_rules.rules(required.contains(&locale.code), Some(wording), None),
             )
             .label(path.clone(), format!("{attribute} ({})", locale.label))
             .nullable(path)

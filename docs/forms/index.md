@@ -73,7 +73,7 @@ The condition reads the saved order. While it holds, your team may read the edit
 
 When someone submits the form, Halogen leaves out the fields they may not change. It then trims the text, runs the functions you set to convert values, and [validates](validation.md) the result. This is why a rule such as `unique` checks a product code without the spaces around it.
 
-You may also [change a value](conditional-fields.md#transforming-values) after it's validated, just before it's saved. If the form shows dollars and the column holds cents, convert the value both ways.
+You may also [change a value](conditional-fields.md#transforming-values) after it's validated, just before it's saved. You don't need this for an amount stored in cents: a [money input](text-input.md#saving-amounts-in-cents) converts it for you.
 
 To change several fields together, use the [hooks](../resources/lifecycle-hooks.md) of the resource:
 

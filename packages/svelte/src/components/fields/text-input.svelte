@@ -1,15 +1,13 @@
 <script lang="ts">
+    import { errorId, fieldWidth, formatPattern, textValue, type FieldProps, type TextInput } from '@halogenhq/core';
     import {
-        errorId,
-        fieldWidth,
-        formatMoney,
-        formatPattern,
-        parseMoney,
-        textValue,
-        type FieldProps,
-        type TextInput,
-    } from '@halogenhq/core';
-    import { currencyAffix, numberInputText, readNumber } from '@halogenhq/core/number-input';
+        amountInputMode,
+        amountOf,
+        currencyAffix,
+        numberInputText,
+        readNumber,
+        stepOf,
+    } from '@halogenhq/core/number-input';
     import type { FormDataConvertible } from '@inertiajs/core';
     import { stepBy, stepFromKey } from '@ui-sdk/core/number';
     import { FieldHeading, FieldHelperText, useLabelInside } from '@/components/fields/field-label';
@@ -55,12 +53,9 @@
         () => component.suffixActions,
     );
 
-    const read = (text: string) =>
-        money ? parseMoney(text, money) : readNumber(text, locale.current, component.currency);
-    const show = (written: FormDataConvertible) =>
-        money ? formatMoney(written, money) : numberInputText(written, locale.current, component.currency);
+    const show = (written: FormDataConvertible) => numberInputText(written, locale.current, component);
     const number = useTypedText(() => value, show);
-    const text = $derived(value == null ? '' : String(value));
+    const text = $derived(value == null ? '' : String(amountOf(value, component)));
     const shown = $derived(isNumber ? number.current : isPassword ? (typeof value === 'string' ? value : '') : text);
 
     const hasBox = $derived(
@@ -79,16 +74,12 @@
         maxlength: component.maxLength ?? undefined,
         minlength: component.minLength ?? undefined,
         pattern: component.pattern ?? undefined,
-        inputmode: money
-            ? money.precision > 0
-                ? ('decimal' as const)
-                : ('numeric' as const)
-            : (component.inputMode ?? (isNumber ? ('decimal' as const) : undefined)),
+        inputmode: amountInputMode(component) ?? component.inputMode ?? (isNumber ? ('decimal' as const) : undefined),
         list: listId,
         role: spins ? 'spinbutton' : undefined,
-        'aria-valuenow': spins && typeof value === 'number' ? value : undefined,
-        'aria-valuemin': spins ? (component.minValue ?? undefined) : undefined,
-        'aria-valuemax': spins ? (component.maxValue ?? undefined) : undefined,
+        'aria-valuenow': spins && typeof value === 'number' ? amountOf(value, component) : undefined,
+        'aria-valuemin': spins ? amountOf(component.minValue, component) : undefined,
+        'aria-valuemax': spins ? amountOf(component.maxValue, component) : undefined,
         autocapitalize: component.autocapitalize ?? undefined,
         autocomplete: (component.autocomplete ?? (isPassword ? 'new-password' : undefined)) as 'on' | undefined,
         'aria-invalid': !!error,
@@ -98,7 +89,7 @@
 
     function type(typed: string) {
         if (!isNumber) return onChange(textValue(component, shape ? formatPattern(typed, shape) : typed));
-        const next = read(typed);
+        const next = readNumber(typed, locale.current, component);
         number.write(typed, next);
         onChange(next);
     }
@@ -108,11 +99,11 @@
         const move = spins && !component.readOnly ? stepFromKey(event, { arrows: 'vertical' }) : null;
         if (!move?.direction) return;
         event.preventDefault();
-        const { minValue, maxValue, step } = component;
+        const { minValue, maxValue } = component;
         // Text whose digits a number would round, or that isn't one, stays as it is.
         const from = typeof value === 'string' ? readNumber(value) : value;
         if (typeof from === 'string') return;
-        const range = { min: minValue ?? -Infinity, max: maxValue ?? Infinity, step: step ?? 1 };
+        const range = { min: minValue ?? -Infinity, max: maxValue ?? Infinity, step: stepOf(component) };
         const next = stepBy(typeof from === 'number' ? from : (minValue ?? 0), move, range);
         number.write(show(next), next);
         onChange(next);
