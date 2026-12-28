@@ -133,9 +133,9 @@ const hasActions = computed(() => Object.keys(state.actions).length > 0);
                 </dl>
             </div>
         </div>
-        <div v-if="rows.expands || rows.hasHooks" class="flex items-center justify-end gap-1">
+        <div v-if="state.expands || rows.hasHooks" class="flex items-center justify-end gap-1">
             <RowHooks />
-            <ExpandCell v-if="rows.expands" inline />
+            <ExpandCell inline />
         </div>
         <RowExpansionPanel />
         <div :class="CHECKBOX"><SelectRowCheckbox /></div>

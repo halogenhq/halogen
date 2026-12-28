@@ -1,3 +1,5 @@
+/** @module @internal */
+
 // `@halogenhq/core/list-fields`: what a repeater's and a builder's items may do and are named.
 import type { BuilderBlock, Repeater } from './contract.gen';
 import type { FormValues } from './form-values';

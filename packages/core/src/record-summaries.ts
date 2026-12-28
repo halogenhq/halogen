@@ -1,3 +1,5 @@
+/** @module @internal */
+
 import type { Column, ColumnSummaries, IconColumn, TextColumn } from './contract.gen';
 import { summarizers } from './table-summary';
 

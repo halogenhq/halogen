@@ -59,6 +59,14 @@ Never edit `contract.gen.ts`. A definition's `title` names its type, and `testin
 
 `packages/core/src/index.ts` lists the exports of the main entry, which loads with the shell. Everything that a lazy part alone needs goes in an entry of its own.
 
+**An export is a promise** that holds until the next major, unless it has `@internal`.
+
+- In the main entry, what a component or a plugin may use comes first and the renderers' part after it. Put `/** @internal */` above the declaration of the second kind. The build keeps it in the types.
+- `/** @module @internal */` heads an entry that only renderers import. An entry with both kinds marks each declaration.
+- What gets a promise is on `docs/shared/javascript-packages.md`, in the table of its section `#internal`. Add it there, or mark it.
+- Export only what a renderer, a suite or a host imports. A test imports the rest from its own module.
+- Nothing in a renderer's `index.ts` is internal.
+
 | Modules | Responsibility |
 |---|---|
 | `contract.gen.ts`, `types.ts`, `broadcast-events.ts`, `version.ts` | The wire's types, Inertia's augmentation, the broadcasts' names |
@@ -229,7 +237,7 @@ The panel's AI (P56), on when `Panel.assistant` is in the shared props. Its abse
 A screen is a page that the assistant composed, kept as queries and resolved for each viewer (`contract/v1/screens.schema.json`).
 
 - **`ScreenView`** (`components/screens/screen-view.tsx`) draws `ScreenView`'s parts in order, by type: figures as `StatsOverview`, a chart, a table, a record's view, a host's widget, Markdown through `renderAnswer`, and a notice where a part is closed to the viewer. Each loads its data from its own `dataUrl` (`screenPartData`). Widths are `full`, `half` and `third` on a container-first grid, so a screen in the side panel stacks.
-- **A table part** pages, sorts, searches and filters in place through `EmbeddedTable.source`, the table that loads on no page's props, as a select's table does. Its rows open their records, and **Open the list** carries its query.
+- **A table part** pages, sorts, searches and filters in place through `EmbeddedTable.source`, the table that loads on no page's props, as a select's table does. Its rows open their records. On a page it lies on a card, as a dashboard's does, and **Open the list** ends its heading's line with the same query.
 - **In a conversation,** `ScreenOutput` draws `show-screen`'s screen at the panel's width, with **Open as a page** and **Save**, and **Replace** on the page of the user's own screen.
 - **The pages** are `Halogen/Screens/Index`, the user's screens and the shared ones, and `Halogen/Screens/Show`, whose `ScreenActions` refresh, save a conversation's screen, save a copy of another user's, and give its owner share, pin, rename and delete, through `./screens`. A copy is a visit, whose `303` leads to it. Another user's screen keeps the words that the model wrote for its owner, so its header's description names the owner and the day it was saved, while its figures are the viewer's.
 
@@ -271,8 +279,7 @@ Three things still need an order, which `writes.ts` keeps for the router's visit
 | `requestJson(config)` | A JSON request, with `errorMessage`, `fieldErrors`, `isUnauthenticated` and `isConfirmationRequired` to read its failure |
 | `visitConfirmation(url, data)` | A JSON write that the server refused until the user confirms who they are: asks for it again as a visit, which leads to the confirm page. A form with changes asks before it leaves |
 | `confirmFirst(action, run, { onWaiting, signal })`, of `./password-confirmation` | Before the run of an action that requires a confirmation. It asks the server, opens the renderer's dialog if the user has to answer, and runs once. Leaving the page or aborting `signal`, which a modal does as it closes, ends the question with its requests, and a late answer does nothing. `postRun` and the form session call it |
-| `requestStream(method, url)`, of `./assistant` | A request whose answer is a stream, with the panel's session and CSRF token, which the conversation reads |
-| `withRecordPatch`, `withRecordsPatch`, `withRecordOrder` | An optimistic visit's records |
+| `withRecordOrder` | An optimistic visit's records in their new order. Core patches the rows of a cell and of an action itself |
 | `failed(page)` | Whether a visit that succeeded flashed a refusal |
 
 `usePolling` is the one way to poll, in every renderer: it rests between two reloads, stops during a write and yields to one. `useIsWriting` and `useIsVisiting` read the counts.

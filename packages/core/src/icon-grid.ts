@@ -1,3 +1,5 @@
+/** @module @internal */
+
 // `@halogenhq/core/icon-grid`: the grid that an icon picker chooses from, whose rows render as they scroll into view.
 // Only the picker's chunk imports it, so the shell leaves it out.
 
@@ -14,7 +16,7 @@ import {
     type VirtualItem,
 } from '@ui-sdk/core';
 
-export type IconGridOptions = {
+type IconGridOptions = {
     // How many icons the grid holds, which grows as more load.
     count: number;
     columns: number;

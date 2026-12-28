@@ -1,3 +1,5 @@
+/** @module @internal */
+
 // `@halogenhq/core/assistant-context`: what a page offers to share with a message, which the pages make as they show,
 // apart from the shell's entry, and the assistant's composer reads.
 import type { FormField } from './components';
@@ -6,7 +8,7 @@ import type { FormValues } from './form-values';
 import { isSecret } from './remember';
 
 // What a page offers to share with a message, which the composer shows as a chip.
-export type ContextOffer = {
+type ContextOffer = {
     type: SharedContext['type'];
     // What it is of: a resource's slug, and a record's key or a screen's ID. The user's choice to share it holds for
     // these alone.

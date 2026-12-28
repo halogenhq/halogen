@@ -1,3 +1,5 @@
+/** @module @internal */
+
 // Keep the locale parser with the inputs so that reading a stored form value doesn't load it.
 import { parseNumber } from '@ui-sdk/core/number';
 import { decimalParts, decimalText, digitsAt, divided, minorDigits, plainNumber, readDigits } from './format';

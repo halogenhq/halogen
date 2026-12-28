@@ -7,6 +7,7 @@ const none: Catalog = {};
 
 // Loads the module at a page's `panel.catalogUrl` once. A renderer waits for it before it renders the page, whose first
 // render then has its words. One that fails to load is asked for again by the next page.
+/** @internal */
 export function loadCatalog(url: string): Promise<void> {
     if (catalogs.has(url)) return Promise.resolve();
     let load = loads.get(url);
@@ -21,6 +22,7 @@ export function loadCatalog(url: string): Promise<void> {
 }
 
 // Gives the messages at `url` without a server, as a test or a preview does.
+/** @internal */
 export function registerCatalog(url: string, messages: Catalog): void {
     catalogs.set(url, messages);
 }

@@ -6,6 +6,7 @@ import OptionContent from './option-content.vue';
 
 const { choice } = defineProps<{ choice: Choice; isDisabled: (key: string) => boolean }>();
 const groups = computed(() => choice.groups ?? [{ label: '', items: choice.options }]);
+const isPictured = computed(() => choice.options.some(({ image }) => image));
 </script>
 
 <template>
@@ -19,7 +20,7 @@ const groups = computed(() => choice.groups ?? [{ label: '', items: choice.optio
                 :value="option.value"
                 :disabled="isDisabled(option.value)"
             >
-                <OptionContent :option="option" />
+                <OptionContent :option="option" :is-pictured="isPictured" />
             </SelectItem>
         </template>
         <SelectGroup v-else class="p-0 not-first:mt-1.5">
@@ -30,7 +31,7 @@ const groups = computed(() => choice.groups ?? [{ label: '', items: choice.optio
                 :value="option.value"
                 :disabled="isDisabled(option.value)"
             >
-                <OptionContent :option="option" />
+                <OptionContent :option="option" :is-pictured="isPictured" />
             </SelectItem>
         </SelectGroup>
     </template>

@@ -1,3 +1,5 @@
+/** @module @internal */
+
 import { isBuiltinFilterName } from './components';
 import { isObject, sameJson } from './json';
 import { dateEnds, namedRange, RANGE_LABELS } from './date-filter';
@@ -17,8 +19,6 @@ import type {
     SelectFilter,
     Table,
 } from './contract.gen';
-
-export { isBuiltinFilterName } from './components';
 
 export type FilterOf<C extends BuiltinFilter['component']> = Extract<BuiltinFilter, { component: C }>;
 
@@ -108,7 +108,7 @@ export function changedFilters(applied: Record<string, FilterValue>, draft: Reco
 }
 
 // `part` is `null` for the filters that no part names.
-export type FiltersFormPart = { part: FiltersFormComponent | null; filters: Filter[] };
+type FiltersFormPart = { part: FiltersFormComponent | null; filters: Filter[] };
 
 // The filters that no part names come last, in the table's order. A part without a filter to show is left out.
 export function filtersFormParts(filters: Filter[], schema: FiltersFormComponent[] | undefined): FiltersFormPart[] {
@@ -298,7 +298,7 @@ export function indicatorOf(filter: Filter, value: FilterValue, labels: Record<s
 // By filter name, then by value.
 export type FilterLabels = Record<string, Record<string, string>>;
 
-export type FilterLabelsOptions = {
+type FilterLabelsOptions = {
     filters: Filter[];
     values: Record<string, FilterValue>;
     // The list's URL, under which `filters/{name}/options` answers the labels of a filter's chosen records.

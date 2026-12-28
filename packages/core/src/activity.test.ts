@@ -7,9 +7,10 @@ const t = ((key: string, values: Record<string, unknown> = {}) =>
     [key, ...Object.values(values)].join(' ')) as unknown as Translator;
 
 describe('activityLabel', () => {
-    it("counts a bulk run's records", () => {
+    it('counts the other records of a bulk run', () => {
         const entry = { label: 'Publish', batchSize: 3 } as ActivityEntry;
-        expect(activityLabel(entry, t)).toBe('activity.batch Publish 3');
+        expect(activityLabel(entry, t)).toBe('activity.with_others Publish 2');
+        expect(activityLabel({ ...entry, batchSize: 1 }, t)).toBe('Publish');
         expect(activityLabel({ ...entry, batchSize: undefined }, t)).toBe('Publish');
     });
 });

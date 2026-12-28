@@ -9,6 +9,7 @@ const BLOCK_END = /<\/(?:p|h[1-6]|li|pre|summary|tr)>/i;
 
 // The words of a rich editor's value, its HTML or its document, a line for each block of text, and one for a table's
 // row. Text alone, for what holds the room of the editor until it loads: no markup of the value is drawn.
+/** @internal */
 export function richTextLines(value: unknown): TextLine[] {
     if (typeof value !== 'string') return linesOf(value);
     const rows = value.replace(CELL, (cell) => ` ${withoutTags(cell)}`);

@@ -1,3 +1,5 @@
+/** @module @internal */
+
 // `@halogenhq/core/action-run`: how the actions of a page run, which a renderer's triggers and modals bind to.
 import { router, type FormDataConvertible, type OptimisticCallback } from '@inertiajs/core';
 import { finalFocus, NOWHERE, originOf, restoreFocus } from './action-focus';

@@ -18,15 +18,17 @@
     const row = useRow();
 </script>
 
-<Suspense>
-    <ExpandToggle
-        expanded={row().expanded}
-        controls={rows.expansionId(row().key)}
-        title={row().title}
-        {inline}
-        onToggle={() => rows.toggleExpanded(row().key)}
-    />
-    {#snippet fallback()}
-        <Skeleton class={inline ? 'size-6' : 'size-7'} />
-    {/snippet}
-</Suspense>
+{#if row().expands}
+    <Suspense>
+        <ExpandToggle
+            expanded={row().expanded}
+            controls={rows.expansionId(row().key)}
+            title={row().title}
+            {inline}
+            onToggle={() => rows.toggleExpanded(row().key)}
+        />
+        {#snippet fallback()}
+            <Skeleton class={inline ? 'size-6' : 'size-7'} />
+        {/snippet}
+    </Suspense>
+{/if}

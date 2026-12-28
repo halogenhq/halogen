@@ -81,7 +81,7 @@ const startsWithControl = computed(() => {
                     )
                 "
             >
-                <ExpandCell v-if="rows.expands" inline />
+                <ExpandCell inline />
                 <div v-if="hasActionBeside" data-beside-menu="" :class="BESIDE_MENU">
                     <ActionsCell place="primary" />
                 </div>

@@ -16,7 +16,7 @@ export type Loader<C = unknown> = () => Promise<{ default: C }>;
 export type IconNode = [tag: string, attributes: Record<string, string | number>][];
 
 // `load` imports the module that defines the tag with `customElements.define`.
-export type HalogenElement = { tag: string; load: () => Promise<unknown> };
+type HalogenElement = { tag: string; load: () => Promise<unknown> };
 
 const components = new Map<string, Loader>();
 const pages = new Map<string, Loader>();
@@ -80,23 +80,28 @@ export function registerHalogenEditorExtensions(name: string, load: Loader<unkno
     editorExtensions.set(name, () => loadShown(load));
 }
 
+/** @internal */
 export function registeredEditorExtensions(name: string): Loader<unknown[]> | undefined {
     return editorExtensions.get(name);
 }
 
+/** @internal */
 export function registeredComponent(name: string): Loader | undefined {
     return components.get(name);
 }
 
+/** @internal */
 export function registeredPage(name: string): Loader | undefined {
     return pages.get(name);
 }
 
 // A component or a page.
+/** @internal */
 export function registeredElement(name: string): HalogenElement | undefined {
     return elements.get(name);
 }
 
+/** @internal */
 export function registeredIcon(name: string): IconNode | undefined {
     return icons.get(name);
 }
@@ -105,6 +110,7 @@ const defined = new Map<string, Promise<string | undefined>>();
 
 // Resolves to the tag once the platform has it, or to `undefined` when the module fails to load or defines no such tag.
 // The same promise answers every call, so a renderer may suspend on it.
+/** @internal */
 export function defineHalogenElement(name: string): Promise<string | undefined> {
     let tag = defined.get(name);
     if (!tag) {
@@ -152,6 +158,7 @@ function namedComponents(value: unknown, found: Set<string>) {
 // component that it shows, in its props or in one of the render hooks on it. The shared `panel` names every render
 // hook, so only the hooks that the page shows count. A component that a later response brings waits for its own
 // module (`moduleLoading`).
+/** @internal */
 export function modulesOf(page: { component: string; props: object }): AssetModule[] {
     const { panel, ...props } = page.props as {
         panel?: { assetModules?: AssetModule[]; renderHooks?: RenderHookComponent[] };
@@ -208,12 +215,14 @@ function loadModule({ url, stylesheets = [] }: AssetModule): Promise<void> {
 
 // Imports each module once, with its stylesheets. One that fails to load is reported, and its components and pages
 // render as missing (`describeMissing`), so that the rest of the panel works.
+/** @internal */
 export function loadAssetModules(modules: AssetModule[]): Promise<void> {
     return Promise.all(modules.map(loadModule)).then(() => undefined);
 }
 
 // The load of the module that lists `name` and hasn't loaded yet, as when a partial reload brings a component that the
 // page didn't show. The same promise answers every call, so a renderer may suspend on it.
+/** @internal */
 export function moduleLoading(name: string, modules: AssetModule[]): Promise<void> | undefined {
     const module = modules.find(
         (module) => !settled.has(module.url) && (module.components?.includes(name) || module.pages?.includes(name)),
@@ -222,12 +231,14 @@ export function moduleLoading(name: string, modules: AssetModule[]): Promise<voi
 }
 
 // Whether loading again may bring the host's component `name`, which shows as missing.
+/** @internal */
 export function hasFailedModule(name: string, modules: AssetModule[]): boolean {
     return defined.has(name) || modules.some((module) => failed.has(module.url));
 }
 
 // Loads what failed of the component `name` again: the asset modules, and the code of its custom element, which
 // `defineHalogenElement` then asks for anew. Resolves once the modules have loaded or failed again.
+/** @internal */
 export function retryHostPart(name: string, modules: AssetModule[]): Promise<void> {
     const element = elements.get(name);
     if (!element || !customElements.get(element.tag)) defined.delete(name);
@@ -244,6 +255,7 @@ const reported = new Set<string>();
 
 // What the notice or the error page in the place of the host's component says. `isBroken` means that its own code
 // failed to load. The console names the component and its modules, for the developer alone.
+/** @internal */
 export function describeMissing(t: Translator, name: string, modules: AssetModule[], isBroken = false): string {
     if (isBroken) return t('errors.descriptions.component_failed');
     if (!modules.some((module) => failed.has(module.url)) && !reported.has(name)) {

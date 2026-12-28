@@ -6,11 +6,14 @@
 
     let { choice, isDisabled }: { choice: Choice; isDisabled: (key: string) => boolean } = $props();
     const groups = $derived(choice.groups ?? [{ label: '', items: choice.options }]);
+    const isPictured = $derived(choice.options.some(({ image }) => image));
 </script>
 
 {#snippet items(options: SelectOption[])}
     {#each options as option (option.value)}
-        <SelectItem value={option.value} disabled={isDisabled(option.value)}><OptionContent {option} /></SelectItem>
+        <SelectItem value={option.value} disabled={isDisabled(option.value)}>
+            <OptionContent {option} {isPictured} />
+        </SelectItem>
     {/each}
 {/snippet}
 

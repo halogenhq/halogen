@@ -40,7 +40,7 @@ const { view, place } = defineProps<{
         </div>
     </template>
     <div v-else class="@container">
-        <div class="grid grid-cols-1 gap-6 @2xl:grid-cols-6">
+        <div class="grid grid-cols-1 gap-4 max-sm:gap-3 @2xl:grid-cols-6">
             <div v-for="(part, index) in view.parts" :key="index" :class="cn('min-w-0', WIDTHS[part.width ?? 'full'])">
                 <ScreenPart :part="part" :index="index" :place="place" />
             </div>

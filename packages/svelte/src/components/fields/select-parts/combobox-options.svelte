@@ -37,12 +37,13 @@
     } = $props();
     const t = useTranslator();
     const groups = $derived(choice.groups ?? [{ label: '', items: options }]);
+    const isPictured = $derived(options.some(({ image }) => image));
 </script>
 
 {#snippet items(options: SelectOption[])}
     {#each options as option (option.value)}
         <ComboboxItem value={option.value} label={option.label} disabled={isDisabled(option.value)}>
-            <OptionContent {option} />
+            <OptionContent {option} {isPictured} />
         </ComboboxItem>
     {/each}
 {/snippet}

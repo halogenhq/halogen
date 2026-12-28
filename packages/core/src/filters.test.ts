@@ -16,7 +16,6 @@ import {
     filtersInlineFrom,
     indicatorOf,
     isBuiltinFilter,
-    isBuiltinFilterName,
     isCollapsible,
     isCustomFilter,
     opensFilters,
@@ -30,6 +29,7 @@ import {
     toList,
     type FilterOf,
 } from './filters';
+import { isBuiltinFilterName } from './components';
 import type { MessageKey } from './i18n';
 import type { Filter } from './contract.gen';
 

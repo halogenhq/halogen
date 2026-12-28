@@ -60,6 +60,7 @@ export type RowState = {
     clicks: boolean;
     // The action that a click runs, in a relation manager.
     opens: string | null;
+    expands: boolean;
     expanded: boolean;
     // Where the row stands in a table that shows as a tree.
     tree: TreePlace | null;
@@ -103,7 +104,6 @@ export type RowsContextValue = {
     edit: (row: RowState, column: string) => CellEdit | null;
     columnAction: (row: RowState, name: string, selected?: SelectedRecords) => ColumnAction | null;
     readsSelection: (action: string) => boolean;
-    expands: boolean;
     expandToggle: (row: RowState, inline?: boolean) => ReactNode;
     expansion: (row: RowState) => ReactNode;
     // Behind the whole row, or over the opaque surface that a pinned cell or a row that moves has of its own.

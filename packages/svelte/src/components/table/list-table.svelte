@@ -118,7 +118,9 @@
         embedded,
         actions,
         header,
+        headingEnd,
         expansion: drawExpansion,
+        canExpand,
     }: ListProps & DataTableSlots & { client?: ClientTable } = $props();
     const id = $props.id();
     const panel = usePanel();
@@ -151,12 +153,16 @@
         get resource() {
             return resource.current;
         },
+        get records() {
+            return records;
+        },
         get embedded() {
             return isEmbedded;
         },
         get isDrawn() {
             return !!drawExpansion;
         },
+        canExpand: (record) => canExpand?.(record) !== false,
     });
 
     // The server names the view that a calendar shows, which the address holds only when the user chose it.
@@ -631,7 +637,7 @@
     isFlush={embedded?.isOnCard}
     {narrow}
     headingLevel={embedded?.headingLevel}
-    range={embedded?.range}
+    {headingEnd}
     savedViews={views}
     {url}
     tab={pending.current.tab ?? shown}

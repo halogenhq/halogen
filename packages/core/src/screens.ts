@@ -1,3 +1,5 @@
+/** @module @internal */
+
 // `@halogenhq/core/screens`: the data of each part of a screen that the assistant composed, which loads apart from the
 // screen, under the part's own query. The screens' writes are the panel's visits.
 import type { ScreenPartData, TableWidgetData } from './contract.gen';

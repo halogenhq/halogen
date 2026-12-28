@@ -121,10 +121,10 @@ export const BoardCard = memo(
                         )}
                     </div>
                 </div>
-                {(rows.expands || hooks) && (
+                {(state.expands || hooks) && (
                     <div className="flex items-center justify-end gap-1">
                         {hooks}
-                        {rows.expands && rows.expandToggle(state, true)}
+                        {rows.expandToggle(state, true)}
                     </div>
                 )}
                 {rows.expansion(state)}

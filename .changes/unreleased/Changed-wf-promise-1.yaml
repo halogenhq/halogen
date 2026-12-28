@@ -1,0 +1,3 @@
+kind: Changed
+body: 'The exports of `@halogenhq/core` that only a renderer runs are marked `@internal` and may change in any release. The page [JavaScript Packages](https://halogenhq.dev/docs/0.x/shared/javascript-packages#internal) lists what a component or a plugin may rely on.'
+time: 2026-12-28T10:30:00.000000+07:00

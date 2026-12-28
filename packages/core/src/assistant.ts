@@ -30,15 +30,14 @@ import { afterWrites, errorMessage, isUnauthenticated, requestJson } from './wri
 export { blocksOf, showsProgress } from './assistant-blocks';
 export {
     CONVERSATION_TITLE_LIMIT,
-    conversationUrl,
     createConversationList,
     deleteConversation,
     listConversations,
     renameConversation,
 } from './assistant-history';
-export { createMessageReader, readChunks, requestStream } from './assistant-stream';
 
 // The longest message that the server takes, in characters.
+/** @internal */
 export const MESSAGE_LIMIT = 10_000;
 
 // The tools that write, each after the user's approval.
@@ -74,6 +73,7 @@ type ArgumentRow = { name: string; value: string };
 
 // A call's arguments as rows of a name and a value, which a step shows before their JSON. A nested value is named by its
 // path, as the server names a fault, `parts[1].date`, and a list of plain values is one row.
+/** @internal */
 export function argumentRows(input: unknown): ArgumentRow[] {
     const rows: ArgumentRow[] = [];
     const add = (name: string, value: unknown) => {
@@ -108,6 +108,7 @@ export function stepLine(t: Translator, line: string, undone: UndoneRun | undefi
 }
 
 // The milliseconds until a step's Undo ends.
+/** @internal */
 export function undoTimeLeft({ expiresAt }: ToolUndo, now: number): number {
     return Math.max(0, Date.parse(expiresAt) - now);
 }

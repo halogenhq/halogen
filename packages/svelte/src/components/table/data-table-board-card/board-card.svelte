@@ -141,12 +141,10 @@
             {/if}
         </div>
     </div>
-    {#if rows.expands || rows.hasHooks}
+    {#if row.expands || rows.hasHooks}
         <div class="flex items-center justify-end gap-1">
             <RowHooks />
-            {#if rows.expands}
-                <ExpandCell inline />
-            {/if}
+            <ExpandCell inline />
         </div>
     {/if}
     <RowExpansionPanel />

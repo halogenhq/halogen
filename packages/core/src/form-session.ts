@@ -79,6 +79,7 @@ import type {
 } from './contract.gen';
 
 // How long after the last change the draft is remembered, since each write clones and encrypts the whole page.
+/** @internal */
 export const DRAFT_PAUSE = 500;
 
 // Where a save goes, which Precognition asks too, with `wrap` placing the values in a larger body.
@@ -147,6 +148,7 @@ type Submission = {
 // A form over Inertia's core router and `http`, as Inertia's adapters build their form helpers: an edit sends back the
 // version of the record it started from, and when another save changed the record since, the server writes nothing and
 // flashes a `conflict` (D24), which the form merges, saving again when no field conflicts.
+/** @internal */
 export function createFormSession(initial: FormSessionOptions): FormSession {
     let options = initial;
     const shown = keepLast(shownFields);

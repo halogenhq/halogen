@@ -17,7 +17,7 @@ Import them from the npm package of your panel's renderer. This widget lists the
 
 ::include[../../packages/{renderer}/samples/customization/panel-controls/halogen/components/low-stock.{ext}]{meta='title="resources/js/halogen/components/low-stock.{ext}"'}
 
-Every name on this page is an export of that package. Don't bundle the package with your components, since the panel provides its own copy. The Vite file that the commands write already leaves it out.
+Every name on this page is an export of that package, and all its exports follow the [support policy](../prologue/support-policy.md#additions). Don't bundle the package with your components, since the panel provides its own copy. The Vite file that the commands write already leaves it out.
 
 ## Using them in your framework [#frameworks]
 

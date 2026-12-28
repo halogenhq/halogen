@@ -1,6 +1,7 @@
 // What a host's components compose inside the panel, as its own pages do: the patterns, the primitives, the form renderer
 // with its store and the hooks. What the shell and the lists keep to themselves stays out, and what no renderer owns,
 // such as the schema's types, the formatters and the registry, is `@halogenhq/core`'s.
+// Halogen promises every name here.
 
 export { default as FormRenderer } from '@/components/form/form-renderer.vue';
 export { default as UnknownComponent } from '@/components/unknown-component.vue';

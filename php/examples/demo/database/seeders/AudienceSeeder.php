@@ -31,6 +31,12 @@ final class AudienceSeeder extends Seeder
         'Ngo', 'Duong', 'Ly', 'Tan', 'Lim', 'Wong', 'Singh', 'Kumar', 'Silva', 'Garcia', 'Muller', 'Smith',
     ];
 
+    /**
+     * How many readers join on a day, by how long ago it was in the 28 days between two issues: most as one goes out and
+     * readers pass it on, and some more with a big story.
+     */
+    private const array SIGN_UPS = [5, 2, 1, 0, 2, 2, 1, 0, 0, 1, 4, 2, 1, 1, 0, 1, 1, 1, 3, 1, 0, 1, 1, 0, 2, 3, 4, 5];
+
     private const array EDITIONS = ['weekly', 'releases', 'events', 'careers'];
 
     /** A draft's preheader waits for its Vietnamese. */
@@ -199,12 +205,28 @@ final class AudienceSeeder extends Seeder
     private function subscribers(Publication $publication, int $count): array
     {
         $rows = [];
+        $daysAgo = $this->joinedDaysAgo();
         foreach (range(0, $count - 1) as $index) {
-            $joined = $this->at(-365 + intdiv($index * 365, 500), $index % 14 + 1, $index % 60);
+            $joined = $this->at(-$daysAgo[499 - $index], $index % 14 + 1, $index % 60);
             $rows[] = $this->subscriber($publication, $index, $joined);
         }
 
         return $rows;
+    }
+
+    /**
+     * How many days ago each of 500 readers joined, the newest first: fewer the longer ago.
+     *
+     * @return list<int>
+     */
+    private function joinedDaysAgo(): array
+    {
+        $days = [];
+        for ($day = 1; count($days) < 500; $day++) {
+            array_push($days, ...array_fill(0, intdiv(self::SIGN_UPS[$day % 28] * (730 - $day) + 365, 730), $day));
+        }
+
+        return $days;
     }
 
     /**
@@ -228,8 +250,10 @@ final class AudienceSeeder extends Seeder
     /** @return array<string, mixed> */
     private function subscriber(Publication $publication, int $index, Carbon $joined): array
     {
-        $first = self::FIRST_NAMES[$index % 20];
-        $last = self::LAST_NAMES[intdiv($index, 20)];
+        // Past the first 40, whom the HTTP cases find by name, the names come in no order.
+        $named = $index < 40 ? $index : 40 + ($index - 40) * 187 % 460;
+        $first = self::FIRST_NAMES[$named % 20];
+        $last = self::LAST_NAMES[intdiv($named, 20)];
         $status = match (true) {
             $index % 10 === 1 => SubscriberStatus::Unsubscribed,
             $index % 10 === 3 => SubscriberStatus::Pending,

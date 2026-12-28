@@ -31,6 +31,7 @@ function recordsOwner(page: PanelOwner) {
 }
 
 // None when the last record was opened by another user, or in another tenant or panel, whose URLs differ.
+/** @internal */
 export function recentRecords(page: PanelOwner): RecentRecord[] {
     const owner = recordsOwner(page);
     const stored = readJson<Stored>(STORAGE);
@@ -38,6 +39,7 @@ export function recentRecords(page: PanelOwner): RecentRecord[] {
 }
 
 // `path` is the panel's.
+/** @internal */
 export function recentRecordUrl(path: string, record: RecentRecord) {
     return `${path}/${record.slug}/${encodeURIComponent(record.key)}${record.edit ? '/edit' : ''}`;
 }
@@ -48,6 +50,7 @@ type RecordPage = {
 };
 
 // For the command palette and the default home, when the page is a record's View or Edit page.
+/** @internal */
 export function rememberRecord({ component, props }: RecordPage) {
     const { resource, record } = props;
     const edit = component === 'Halogen/Resources/Edit';
