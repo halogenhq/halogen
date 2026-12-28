@@ -46,7 +46,7 @@ pub fn app_authentication_code<U: HasAppAuthentication>(user: &U) -> String {
 /// the user in with `acting_as` and seeds the session with the framework's `with_session`, so that
 /// the request reaches the page. [`TestFormAction`](super::TestFormAction) and
 /// [`TestFormState`](super::TestFormState) have the same method.
-pub trait PassesMultiFactorChallenges: Sized {
+pub trait PassesMultiFactorChallenges: super::sealed::Sealed + Sized {
     /// Sends the request as `user`, past their challenge.
     fn acting_as_past_challenge<U: Authenticatable>(self, user: &U) -> Self;
 }
@@ -62,7 +62,7 @@ impl PassesMultiFactorChallenges for TestRequest {
 
 /// Reads the codes of a panel's email authentication from `mail::fake()`, which records the
 /// [`EmailAuthenticationCode`]s that the challenge and the profile queue.
-pub trait ReadsEmailAuthenticationCodes {
+pub trait ReadsEmailAuthenticationCodes: super::sealed::Sealed {
     /// The last code queued to `user`, which replaced any before it, as the challenge's code field
     /// takes it.
     ///

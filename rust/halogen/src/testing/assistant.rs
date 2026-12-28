@@ -27,7 +27,7 @@ use crate::{PanelUser, Resource};
 
 /// Answers for every panel's assistant with a script, in place of a provider: no network and no
 /// key. `app.fake_assistant()` swaps it in.
-pub trait FakesAssistant {
+pub trait FakesAssistant: super::sealed::Sealed {
     /// A fake provider that answers each step with the next [`Reply`] of its
     /// [`script`](FakeAssistant::script). A step that no reply answers fails its answer, and the
     /// test once the fake goes, so that nothing is prompted that the test didn't write.

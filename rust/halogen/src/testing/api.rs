@@ -314,7 +314,7 @@ impl<'r, 'a: 'r, U: PanelUser, T: 'r> IntoFuture for ApiRequest<'r, 'a, U, T> {
 
 /// Assertions on the answers of the panel's HTTP API, whose errors are RFC 9457's problem details.
 /// Each validates the problem against Halogen's contract.
-pub trait AssertsApi {
+pub trait AssertsApi: super::sealed::Sealed {
     /// Asserts that the answer is a problem of `status`, `application/problem+json`, whose
     /// `errors` name the input at `pointer`, such as `/title` or an action's `/input/note`.
     fn assert_problem(&self, status: u16, pointer: &str) -> &Self;

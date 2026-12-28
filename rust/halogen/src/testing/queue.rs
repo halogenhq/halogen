@@ -35,7 +35,7 @@ const BATCH_PREFIX: &str = "halogen.action.";
 ///
 /// Without the fake, the tests' `sync` queue runs a run's jobs and its callback during the request,
 /// so a test asserts on the records and the notification instead.
-pub trait AssertsQueuedActions {
+pub trait AssertsQueuedActions: super::sealed::Sealed {
     /// Assert that a run of the action `A` was queued, from any resource.
     ///
     /// # Panics
@@ -187,7 +187,7 @@ fn action_batches(queue: &QueueFake) -> Vec<(String, usize)> {
 ///     .await;
 /// run.assert_waiting_for(&import.batch_token(0));
 /// ```
-pub trait RunsImportWorkflows {
+pub trait RunsImportWorkflows: super::sealed::Sealed {
     /// The run of `import` as `user` on `R`'s import workflow, about to start: awaiting it advances
     /// the run until it finishes or waits for a batch.
     fn run_import_workflow<R: DurableImport>(&self, user: R::User, import: QueuedImport) -> TestWorkflow<R::Workflow>;
