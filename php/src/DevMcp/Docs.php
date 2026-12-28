@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Halogen\DevMcp;
 
 use Illuminate\Container\Attributes\Singleton;
+use Illuminate\Support\Str;
 
 /**
  * The docs of this version, searched and read as `conformance/dev-mcp/search.json` says.
@@ -26,6 +27,8 @@ final class Docs
 
     private const int LEAD = 60;
 
+    private const array ASIDE = ['shared/', 'prologue/upgrade/'];
+
     /** @var list<Entry> Each section, with what every word that it holds counts there. */
     private array $entries {
         get => $this->entries ??= $this->index();
@@ -36,7 +39,7 @@ final class Docs
         get => $this->pages ??= $this->load();
     }
 
-    /** @param string|null $path The docs' copy, for a test of another. */
+    /** @param string|null $path The docs' directory, for a test of others. */
     public function __construct(private readonly ?string $path = null) {}
 
     /** @return list<array{page: string, title: string, heading: string, excerpt: string}> */
@@ -55,7 +58,8 @@ final class Docs
         foreach ($this->entries as $at => $entry) {
             $held = array_intersect_key($entry['places'], $rarity);
             if ($held !== [] && ($page === null || $entry['page']['page'] === $page || str_starts_with($entry['page']['page'], "{$page}/"))) {
-                $scores[$at] = count($held) * array_sum(array_map(fn (int|string $word, int $place): int => $rarity[$word] * $place, array_keys($held), $held));
+                $score = count($held) * array_sum(array_map(fn (int|string $word, int $place): int => $rarity[$word] * $place, array_keys($held), $held));
+                $scores[$at] = Str::startsWith($entry['page']['page'], self::ASIDE) ? $score : 2 * $score;
             }
         }
         arsort($scores);
@@ -103,14 +107,47 @@ final class Docs
     /** @return list<Page> */
     private function load(): array
     {
-        $path = $this->path ?? dirname(__DIR__, 2).'/resources/dev-mcp/docs.json';
-        if (! is_file($path)) {
+        $path = $this->path ?? dirname(__DIR__, 2).'/docs';
+        if (! is_file("{$path}/README.md")) {
             throw new Refusal('This build of Halogen holds no docs. Read them at https://halogenhq.dev.');
         }
-        /** @var array{pages: list<Page>} $docs */
-        $docs = json_decode((string) file_get_contents($path), true, flags: JSON_THROW_ON_ERROR);
+        $pages = [];
+        foreach (explode("\n", (string) file_get_contents("{$path}/README.md")) as $line) {
+            if (str_starts_with($line, '- [')) {
+                $file = Str::before(Str::after($line, ']('), ')');
+                $sections = self::sections((string) file_get_contents("{$path}/{$file}"));
+                $pages[] = ['page' => Str::chopEnd(Str::chopEnd($file, '.md'), '/index'), 'title' => $sections[0]['heading'], 'sections' => $sections];
+            }
+        }
 
-        return $docs['pages'];
+        return $pages;
+    }
+
+    /** @return non-empty-list<Section> */
+    private static function sections(string $markdown): array
+    {
+        // A page starts with its title.
+        $lines = explode("\n", $markdown);
+        $section = ['depth' => 1, 'heading' => substr(array_shift($lines), 2), 'markdown' => ''];
+        $sections = [];
+        $fence = 0;
+        foreach ($lines as $line) {
+            $text = trim($line);
+            $backticks = strspn($text, '`');
+            if ($fence > 0) {
+                $fence = $backticks >= $fence && $backticks === strlen($text) ? 0 : $fence;
+            } elseif ($backticks >= 3) {
+                $fence = $backticks;
+            } elseif (preg_match('/^(#{1,6}) (.+)$/', $line, $heading) === 1) {
+                $sections[] = $section;
+                $section = ['depth' => strlen($heading[1]), 'heading' => $heading[2], 'markdown' => ''];
+
+                continue;
+            }
+            $section['markdown'] .= "{$line}\n";
+        }
+
+        return array_map(fn (array $section): array => [...$section, 'markdown' => trim($section['markdown'])], [...$sections, $section]);
     }
 
     /** @return list<Entry> */

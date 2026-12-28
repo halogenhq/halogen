@@ -30,12 +30,13 @@ runs:
         path: released
         persist-credentials: false
     - uses: ./.github/actions/setup-node
-    # The pages with their samples, as `halogen:mcp` reads them. This run's copies hold the commit's.
+    # The pages with their samples, as the package ships them, by this commit's script. This run's copies hold the commit's.
     - if: inputs.halogen == 'released'
       shell: bash
       working-directory: released
       run: |
         npm ci --ignore-scripts
+        cp ../scripts/docs.mjs ../scripts/docs-pages.mjs ../scripts/copies.json scripts
         node scripts/docs.mjs
     # The Rust release that the crates are built with, in place of the runner's.
     - if: inputs.language == 'rust'
@@ -47,7 +48,7 @@ runs:
     - shell: bash
       env:
         APP_LANGUAGE: ${{ inputs.language }}
-        PAGES: ${{ github.workspace }}/${{ inputs.halogen == 'released' && 'released/' || '' }}${{ fromJSON('{"rust":"rust/halogen/resources/dev-mcp/docs.json","go":"go/internal/devmcp/resources/docs.json","php":"php/resources/dev-mcp/docs.json"}')[inputs.language] }}
+        PAGES: ${{ github.workspace }}/${{ inputs.halogen == 'released' && 'released/' || '' }}${{ fromJSON('{"rust":"rust/halogen/docs","go":"go/docs","php":"php/docs"}')[inputs.language] }}
         HALOGEN: ${{ inputs.halogen == 'commit' && github.workspace || '' }}
       run: |
         mkdir first-install

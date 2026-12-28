@@ -99,9 +99,9 @@
     {
         "source": "docs",
         "targets": {
-            "rust": "rust/halogen/resources/dev-mcp/docs.json",
-            "go": "go/internal/devmcp/resources/docs.json",
-            "php": "php/resources/dev-mcp/docs.json"
+            "rust": "rust/halogen/docs",
+            "go": "go/docs",
+            "php": "php/docs"
         },
         "writer": "ci",
         "build": "node scripts/docs.mjs"

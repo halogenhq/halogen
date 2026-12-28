@@ -2,7 +2,6 @@ package devmcp
 
 import (
 	"cmp"
-	"errors"
 	"fmt"
 	"io/fs"
 	"math/bits"
@@ -23,21 +22,18 @@ const (
 
 // Searched and read as conformance/dev-mcp/search.json says.
 type library struct {
-	Pages []page `json:"pages"`
-
-	index func() []entry
+	pages   []page
+	entries []entry
 }
 
 type page struct {
-	Page     string    `json:"page"`
-	Title    string    `json:"title"`
-	Sections []section `json:"sections"`
+	path, title string
+	sections    []section
 }
 
 type section struct {
-	Depth    int    `json:"depth"`
-	Heading  string `json:"heading"`
-	Markdown string `json:"markdown"`
+	depth             int
+	heading, markdown string
 }
 
 type entry struct {
@@ -64,30 +60,82 @@ type document struct {
 }
 
 var docs = sync.OnceValues(func() (*library, error) {
-	docs := &library{}
-	err := decode("docs.json", docs)
-	if errors.Is(err, fs.ErrNotExist) {
+	if development.Docs == nil {
 		return nil, development.Refusal("This build of Halogen holds no docs. Read them at https://halogenhq.dev.")
 	}
-	docs.indexed()
+	files, err := development.Docs()
+	if err != nil {
+		return nil, err
+	}
 
-	return docs, err
+	return open(files)
 })
 
-func (l *library) indexed() {
-	l.index = sync.OnceValue(l.entries)
+// open reads the pages that the README.md of files lists.
+func open(files fs.FS) (*library, error) {
+	index, err := fs.ReadFile(files, "README.md")
+	if err != nil {
+		return nil, err
+	}
+	docs := &library{}
+	for line := range strings.Lines(string(index)) {
+		if !strings.HasPrefix(line, "- [") {
+			continue
+		}
+		_, linked, _ := strings.Cut(line, "](")
+		file, _, _ := strings.Cut(linked, ")")
+		markdown, err := fs.ReadFile(files, file)
+		if err != nil {
+			return nil, err
+		}
+		sections := sectionsOf(string(markdown))
+		path := strings.TrimSuffix(strings.TrimSuffix(file, ".md"), "/index")
+		docs.pages = append(docs.pages, page{path: path, title: sections[0].heading, sections: sections})
+	}
+	docs.entries = entriesOf(docs.pages)
+
+	return docs, nil
 }
 
-func (l *library) entries() []entry {
+func sectionsOf(markdown string) []section {
+	var sections []section
+	fence := 0
+	for line := range strings.Lines(markdown) {
+		text := strings.TrimSpace(line)
+		backticks := len(text) - len(strings.TrimLeft(text, "`"))
+		switch {
+		case fence > 0:
+			if backticks >= fence && backticks == len(text) {
+				fence = 0
+			}
+		case backticks >= 3:
+			fence = backticks
+		default:
+			marks, heading, _ := strings.Cut(line, " ")
+			if marks != "" && len(marks) <= 6 && strings.Trim(marks, "#") == "" {
+				sections = append(sections, section{depth: len(marks), heading: strings.TrimSpace(heading)})
+				continue
+			}
+		}
+		sections[len(sections)-1].markdown += line
+	}
+	for i := range sections {
+		sections[i].markdown = strings.TrimSpace(sections[i].markdown)
+	}
+
+	return sections
+}
+
+func entriesOf(pages []page) []entry {
 	var entries []entry
-	for at, page := range l.Pages {
-		ofPage := wordSet(page.Page, page.Title)
-		for i, section := range page.Sections {
+	for at, page := range pages {
+		ofPage := wordSet(page.path, page.title)
+		for i, section := range page.sections {
 			ofText := map[string]int{}
-			for _, word := range words([]rune(section.Markdown)) {
+			for _, word := range words([]rune(section.markdown)) {
 				ofText[word.text]++
 			}
-			entries = append(entries, entry{page: at, section: i, ofPage: ofPage, ofHeading: wordSet(section.Heading), ofText: ofText})
+			entries = append(entries, entry{page: at, section: i, ofPage: ofPage, ofHeading: wordSet(section.heading), ofText: ofText})
 		}
 	}
 
@@ -116,7 +164,7 @@ func (l *library) search(query, under string) (matches, error) {
 	if len(sought) == 0 {
 		return matches{}, development.Refusal("`query` holds no word to look for.")
 	}
-	entries := l.index()
+	entries := l.entries
 	rarity := make([]int, len(sought))
 	for i, word := range sought {
 		holding := 0
@@ -135,7 +183,7 @@ func (l *library) search(query, under string) (matches, error) {
 	}
 	var found []scored
 	for _, entry := range entries {
-		if under != "" && !isUnder(l.Pages[entry.page].Page, under) {
+		if under != "" && !isUnder(l.pages[entry.page].path, under) {
 			continue
 		}
 		held, score := 0, 0
@@ -145,9 +193,14 @@ func (l *library) search(query, under string) (matches, error) {
 				score += place * rarity[i]
 			}
 		}
-		if held > 0 {
-			found = append(found, scored{entry, held * score})
+		if held == 0 {
+			continue
 		}
+		score *= held
+		if !isAside(l.pages[entry.page].path) {
+			score *= 2
+		}
+		found = append(found, scored{entry, score})
 	}
 	slices.SortStableFunc(found, func(a, b scored) int { return cmp.Compare(b.score, a.score) })
 	answer := matches{Matches: []pageMatch{}}
@@ -157,9 +210,9 @@ func (l *library) search(query, under string) (matches, error) {
 		if ofPage[entry.page] > maxMatchesOfPage {
 			continue
 		}
-		page := l.Pages[entry.page]
-		section := page.Sections[entry.section]
-		answer.Matches = append(answer.Matches, pageMatch{page.Page, page.Title, section.Heading, excerpt(section.Markdown, sought)})
+		page := l.pages[entry.page]
+		section := page.sections[entry.section]
+		answer.Matches = append(answer.Matches, pageMatch{page.path, page.title, section.heading, excerpt(section.markdown, sought)})
 		if len(answer.Matches) == maxMatches {
 			break
 		}
@@ -169,36 +222,42 @@ func (l *library) search(query, under string) (matches, error) {
 }
 
 func (l *library) read(path, heading string) (document, error) {
-	at := slices.IndexFunc(l.Pages, func(page page) bool { return page.Page == path })
+	at := slices.IndexFunc(l.pages, func(page page) bool { return page.path == path })
 	if at < 0 {
 		return document{}, development.Refusal(fmt.Sprintf("The docs have no page `%s`. Find one with `search-docs`.", path))
 	}
-	page := l.Pages[at]
-	sections := page.Sections
+	page := l.pages[at]
+	sections := page.sections
 	if heading != "" {
-		start := slices.IndexFunc(sections, func(section section) bool { return strings.EqualFold(section.Heading, heading) })
+		start := slices.IndexFunc(sections, func(section section) bool { return strings.EqualFold(section.heading, heading) })
 		if start < 0 {
 			var headings []string
 			for _, section := range sections {
-				headings = append(headings, section.Heading)
+				headings = append(headings, section.heading)
 			}
 			return document{}, development.Refusal(fmt.Sprintf("`%s` has no section `%s`. Its sections: %s.", path, heading, strings.Join(headings, "; ")))
 		}
 		end := start + 1
-		for end < len(sections) && sections[end].Depth > sections[start].Depth {
+		for end < len(sections) && sections[end].depth > sections[start].depth {
 			end++
 		}
 		sections = sections[start:end]
 	}
 	var blocks []string
 	for _, section := range sections {
-		blocks = append(blocks, strings.Repeat("#", section.Depth)+" "+section.Heading)
-		if section.Markdown != "" {
-			blocks = append(blocks, section.Markdown)
+		blocks = append(blocks, strings.Repeat("#", section.depth)+" "+section.heading)
+		if section.markdown != "" {
+			blocks = append(blocks, section.markdown)
 		}
 	}
 
-	return document{page.Page, page.Title, strings.Join(blocks, "\n\n")}, nil
+	return document{page.path, page.title, strings.Join(blocks, "\n\n")}, nil
+}
+
+// The pages for the authors of renderers and the guides from one minor to the
+// next, which most searches don't mean.
+func isAside(page string) bool {
+	return strings.HasPrefix(page, "shared/") || strings.HasPrefix(page, "prologue/upgrade/")
 }
 
 func isUnder(page, path string) bool {
