@@ -14,7 +14,6 @@ import (
 	"go.laravel.com/config"
 	"go.laravel.com/db"
 	"go.laravel.com/str"
-	"golang.org/x/mod/semver"
 
 	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/internal/doctor"
@@ -80,7 +79,7 @@ func (p *panel) doctorFindings(ctx context.Context, counts bool) ([]doctor.Findi
 	if p.allowsPublicFilesDisk {
 		findings = append(findings, doctor.Advice("AllowPublicFilesDisk lets anyone with a link download the uploads, exports and failed import rows."))
 	}
-	if version := builtVersion("go.laravel.com"); version != "" && semver.MajorMinor(version) != laravelMinor {
+	if version := builtVersion("go.laravel.com"); version != "" && !strings.HasPrefix(version, laravelMinor+".") {
 		findings = append(findings, doctor.Advice(fmt.Sprintf("The application is built with Laravel %s, while its Halogen runs on Laravel %s: upgrade the two together.", strings.TrimPrefix(version, "v"), strings.TrimPrefix(laravelMinor, "v"))))
 	}
 	if !isDevelopment {
