@@ -1,4 +1,5 @@
 import {
+    isComposing,
     userStorageKey,
     type BulkActionNames,
     type Column,
@@ -164,7 +165,8 @@ export function ListToolbar({
         onValueChange: (value: string) => setDrafts((current) => ({ ...current, [name]: value })),
         onBlur: onBlur ? () => onSearch(drafts) : undefined,
         onKeyDown: onBlur
-            ? (event: KeyboardEvent<HTMLInputElement>) => event.key === 'Enter' && onSearch(drafts)
+            ? (event: KeyboardEvent<HTMLInputElement>) =>
+                  event.key === 'Enter' && !isComposing(event.nativeEvent) && onSearch(drafts)
             : undefined,
     });
     // At once, since nothing more is coming.

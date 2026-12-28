@@ -7,7 +7,15 @@
 </script>
 
 <script lang="ts">
-    import { colorClass, fieldUrl, isBlankText, type FieldProps, type SplitKey, type TagsInput } from '@halogenhq/core';
+    import {
+        colorClass,
+        fieldUrl,
+        isBlankText,
+        isComposing,
+        type FieldProps,
+        type SplitKey,
+        type TagsInput,
+    } from '@halogenhq/core';
     import { suggestedTags, typedTags } from '@halogenhq/core/tags';
     import { useRelatedSearch } from '@/components/fields/select-relationship';
     import { ComboboxEmpty } from '@/components/patterns/combobox-empty';
@@ -90,7 +98,7 @@
     }
 
     function split(event: KeyboardEvent) {
-        if (!editable || event.isComposing || !component.splitKeys?.includes(event.key as SplitKey)) return;
+        if (!editable || isComposing(event) || !component.splitKeys?.includes(event.key as SplitKey)) return;
         const isTab = event.key === 'Tab';
         if (isTab && isBlankText(query)) return;
         const unknown = add(query);
