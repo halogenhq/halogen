@@ -12,9 +12,10 @@ on:
 
 permissions: {}
 
-# A new commit replaces a pull request's run. On a branch the run in progress ends, and the newest push waits.
+# A new commit replaces a pull request's run. On a branch the run in progress ends, and the newest push waits. A workflow
+# that calls this file has a group for each run, since github.workflow is the caller's name here.
 concurrency:
-  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.workflow == 'ci' && github.ref || github.run_id }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
