@@ -153,18 +153,7 @@ The version stays the same when Halogen adds tokens, hooks, values or states. It
 
 ## Reading the changelog [#changelog]
 
-The [changelog](https://github.com/halogenhq/halogen/blob/main/CHANGELOG.md) lists every change of a release. The same text is on the page of the [releases](https://github.com/halogenhq/halogen/releases):
-
-| Release | Changes |
-|---|---|
-| 0.8 | [0.8.0](https://github.com/halogenhq/halogen/blob/main/CHANGELOG.md#080---2026-12-27) |
-| 0.7 | [0.7.0](https://github.com/halogenhq/halogen/blob/main/CHANGELOG.md#070---2026-12-26) |
-| 0.6 | [0.6.3](https://github.com/halogenhq/halogen/blob/main/CHANGELOG.md#063---2026-12-24), [0.6.2](https://github.com/halogenhq/halogen/blob/main/CHANGELOG.md#062---2026-12-24), [0.6.1](https://github.com/halogenhq/halogen/blob/main/CHANGELOG.md#061---2026-12-24), [0.6.0](https://github.com/halogenhq/halogen/blob/main/CHANGELOG.md#060---2026-12-23) |
-| 0.5 | [0.5.1](https://github.com/halogenhq/halogen/blob/main/CHANGELOG.md#051---2026-12-22), [0.5.0](https://github.com/halogenhq/halogen/blob/main/CHANGELOG.md#050---2026-12-21) |
-| 0.4 | [0.4.1](https://github.com/halogenhq/halogen/blob/main/CHANGELOG.md#041---2026-12-17), [0.4.0](https://github.com/halogenhq/halogen/blob/main/CHANGELOG.md#040---2026-12-17) |
-| 0.3 | [0.3.0](https://github.com/halogenhq/halogen/blob/main/CHANGELOG.md#030---2026-12-15) |
-| 0.2 | [0.2.0](https://github.com/halogenhq/halogen/blob/main/CHANGELOG.md#020---2026-12-10) |
-| 0.1 | [0.1.0](https://github.com/halogenhq/halogen/blob/main/CHANGELOG.md#010---2026-12-08) |
+The [changelog](https://github.com/halogenhq/halogen/blob/main/CHANGELOG.md) lists every change of a release. The same text is on the page of the [releases](https://github.com/halogenhq/halogen/releases).
 
 This documentation has two versions. Read `0.x` for the latest release, and `main` for what is in development. For an older release, open its docs from the [table above](#laravel-versions).
 

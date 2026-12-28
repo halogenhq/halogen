@@ -37,6 +37,12 @@ A good way to learn an area is to follow one value. Start at the builder that a 
 
 ## Making a change [#develop]
 
+Fork the repository, and clone your fork without the old versions of its files. The history holds many builds of the renderers, and Git gets an old file once a command asks for it:
+
+```sh
+git clone --filter=blob:none https://github.com/<your-name>/halogen
+```
+
 Create a branch with a name in lowercase, and write a test that fails first. Take the expected result from the [rules of the contract](https://github.com/halogenhq/halogen/blob/main/contract/README.md), and not from what one language does today.
 
 The right place for the test depends on what you change:

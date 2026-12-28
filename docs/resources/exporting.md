@@ -164,7 +164,7 @@ Workbooks need OpenSpout 5.16.1 or later, which you add to your application:
 composer require openspout/openspout:^5.16.1
 ```
 
-Halogen refuses an older version, because it has a [known security problem](https://github.com/advisories/GHSA-84qc-g7hh-cwgg). An export to Excel then fails until you update the package or take `Xlsx` off the `formats`.
+Halogen refuses an older version, because it has a [known security problem](https://github.com/openspout/openspout/security/advisories/GHSA-84qc-g7hh-cwgg). An export to Excel then fails until you update the package or take `Xlsx` off the `formats`.
 
 If your application also has a Filament 5 panel, it uses OpenSpout 4. Offer CSV alone until Filament accepts OpenSpout 5.
 :::
