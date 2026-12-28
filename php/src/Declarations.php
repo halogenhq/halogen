@@ -98,6 +98,9 @@ final class Declarations
     /** @param \Halogen\Resource<Model> $resource */
     private static function resource(DeclarationCheck $check, Resource $resource): void
     {
+        if (! $check->resources->hasKey($resource)) {
+            return;
+        }
         $check->abilities->policy($resource);
         $check->resources->tenant($resource);
         $check->resources->nesting($resource);

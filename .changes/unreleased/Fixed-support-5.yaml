@@ -1,0 +1,3 @@
+kind: Fixed
+body: 'In PHP, the test kit reaches a record whose key has a character such as `?`, `#` or `%`.'
+time: 2026-12-28T06:50:31.000000+07:00

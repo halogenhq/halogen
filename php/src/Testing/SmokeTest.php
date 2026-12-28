@@ -132,7 +132,7 @@ final readonly class SmokeTest
         if ($edit !== null && in_array('update', $denied, true)) {
             $this->unwritten($this->tester->update($record, $edit->input()), 'an update by a user who may not');
             if (! $this->resource->isSimple()) {
-                $this->shuts("{$this->resource->path()}/".WireNames::key($record).'/edit', 'the edit page, to a user who may not open it');
+                $this->shuts("{$this->resource->path()}/".WireNames::segment($record).'/edit', 'the edit page, to a user who may not open it');
             }
         }
         if (in_array('delete', $denied, true)) {
