@@ -1,7 +1,7 @@
 # P82: Laravel 0.5, 0.7 and 1.0
 
 - **Status:** in progress
-- **Source:** Laravel 0.5.0's changelogs and upgrade guides, `roadmap/research/roadmap-2026-12-22.md`
+- **Source:** Laravel 0.5.0's changelogs and upgrade guides
 - **Milestone:** 0.6.0, 0.8.0 (D98), then 0.10.0 on Laravel 1.0
 - **Depends on:** #1042 for T82.1 and what follows
 - **Goal:** each Laravel release has a Halogen that runs on it within days, and Halogen drops what Laravel gives.

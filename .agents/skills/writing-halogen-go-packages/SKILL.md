@@ -7,7 +7,7 @@ description: Use when working on Halogen's Go module in go/, from Laravel packag
 
 Start with a call a host can make in `halogenhq.dev/halogen`. Trace what its builder records, what the panel resolves at boot and what a request supplies. These have different lifetimes. A resource can have two registrations, two users can see different actions on one registration, and one request can check a form and then save it.
 
-Work from `go/` unless a path starts at the repository root. Run `.agents/skills/writing-laravel-go-apps/scripts/docs-path.sh` there for the resolved framework's guides. Check its public source beside them and cite the file and line for the behaviour you depend on. Start with `packages.md` for registration, `routing.md` and `middleware.md` for requests, and `inertia.md`, `validation.md` and `database.md` for the page and its writes. The LG entries in `roadmap/upstream.md` record framework gaps. See `roadmap/spike/s6-go-edition.md` for the Go implementation's design.
+Work from `go/` unless a path starts at the repository root. Run `.agents/skills/writing-laravel-go-apps/scripts/docs-path.sh` there for the resolved framework's guides. Check its public source beside them and cite the file and line for the behaviour you depend on. Start with `packages.md` for registration, `routing.md` and `middleware.md` for requests, and `inertia.md`, `validation.md` and `database.md` for the page and its writes. The LG entries in `roadmap/upstream.md` record framework gaps.
 
 ## Find the declaration and its callers
 

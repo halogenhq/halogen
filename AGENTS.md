@@ -8,7 +8,7 @@ Halogen is the admin panel framework for Laravel, in every language that Laravel
 - Every backend and renderer must pass the cases in `conformance/`. The data is independent of the language and renderer.
 - Each backend embeds a renderer's prebuilt npm bundle so the host can serve the panel without Node. The panel selects and registers its renderer: React (`@halogenhq/react`), Vue (`@halogenhq/vue`) or Svelte (`@halogenhq/svelte`). The three draw the same panel, so a change to one goes into all three. Put framework-independent code in `@halogenhq/core` (D57).
 
-Rust, Go and PHP ship together. `roadmap/README.md` says what comes in which order, `roadmap/phases/README.md` lists the phases (P-numbers), and `roadmap/decisions.md` is the authority for decisions (D-numbers).
+Rust, Go and PHP ship together. `roadmap/README.md` says what comes in which order, `roadmap/phases/README.md` lists the open phases (P-numbers), and `roadmap/decisions.md` is the authority for decisions (D-numbers).
 
 ## Languages
 
@@ -46,7 +46,7 @@ Every toolchain reads the neutral files in place. A package that needs to ship o
 | `plugins` | The [official plugins](#the-official-plugins), one directory each |
 | `docs` | Each page once, in `<section>/<page>.md`, rendered for each language (D89). `meta.json` orders the sections and each section's `meta.json` its pages. `shared/` has its own sidebar and names no language. `known-missing.json` lists the pages and sections that a language doesn't render yet, each with its task |
 | `.changes` | The [changelog](#changelog): an entry a file in `unreleased/`, a file for each release, and `header.md`. `.changie.yaml` holds the format |
-| `roadmap` | The roadmap, the phases' specs, the decisions, the research and the spikes' records |
+| `roadmap` | The roadmap, the open phases' specs, the backlog, what waits on Laravel and the decisions |
 | `.agents/skills` | Halogen's [skills](#skills). Each language's directory holds its framework's |
 | `.claude/references` | Clones of the reference repositories, ignored by git |
 

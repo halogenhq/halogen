@@ -167,7 +167,7 @@ const plan = await agent(
   `Plan Halogen roadmap phase(s) ${P} on branch ${branch}.
 ${RULES}
 1. Read AGENTS.md, roadmap/README.md and each spec: ${ids.map((id) => `${REPO}/roadmap/phases/${id.toLowerCase()}-*.md`).join(', ')}.
-2. Check each phase's dependencies are done (README status column). If not, list blockers and stop.
+2. Check that the phases its spec depends on are done: roadmap/phases/README.md lists those that aren't. If one isn't, list blockers and stop.
 3. If ${branch} is missing, create it from ${base} without checking it out (git branch ${branch} ${base}). Return its commit, git -C ${REPO} rev-parse ${branch}, as baseSha.
 4. Collect every task not marked done${only ? ` whose id is in ${JSON.stringify(only)}` : ''}.
 5. Order the tasks into as few waves as possible. Waves run one after another, so each extra wave adds its slowest lane to the phase's time:
@@ -354,7 +354,7 @@ ${demoGaps}
 4. Run the full checks once, after all fixes: ${CHECKS}. Before that, run only the tests that cover each fix (filtered cargo test, the Vitest files).${fast ? '' : ' If your fixes touched packages/core, packages/react or rust/halogen/src/http, run only the E2E specs that cover them on a free port >= 8001; the orchestrator runs the full E2E before the pull request.'}
 5. Record the status:
    - in each spec (${specs}), mark a task done when it is merged and the checks pass (lanes reported ${JSON.stringify(doneTasks)}), otherwise blocked with a one-line reason;
-   - set each phase's status, in its spec header and in roadmap/phases/README.md, to review when all its tasks are done, otherwise in progress.
+   - set each phase's status in its spec header, to review when all its tasks are done, otherwise in progress, and what is left of it in roadmap/phases/README.md.
 Commit on ${branch}.`,
   { label: `fix:${P}`, phase: 'Fix', schema: FINISH, isolation: 'worktree' },
 )

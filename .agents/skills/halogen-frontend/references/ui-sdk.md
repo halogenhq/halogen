@@ -5,7 +5,7 @@ Halogen is built on UI SDK the way that UI SDK documents it. Read the `ui-sdk` s
 ## Find the part
 
 1. Open `node_modules/@ui-sdk/react/docs/llms.txt`, or `vue`'s or `svelte`'s, which ship the same parts under the same subpaths, then the component's page: its composition, its API, its state attributes and the reasons of its change callback.
-2. No page? Look the behaviour up in the skill's `references/build-interface.md`. A listbox, menu, dialog, tab list, slider, toolbar, tree, live region or measured popup written by hand needs a reason that the review can check. `roadmap/research/ui-sdk-conformance-2026-12-10.md` has the ones that Halogen accepts.
+2. No page? Look the behaviour up in the skill's `references/build-interface.md`. A listbox, menu, dialog, tab list, slider, toolbar, tree, live region or measured popup written by hand needs a reason that the review can check. Halogen accepts two: the panel's own pagination, since UI SDK's numbers pages from a `pageCount` that simple and cursor paginators lack, and the searchable tenant menu as a popover of links and buttons, since a menu's pointer focus takes the text field's input.
 3. Still missing? Name its WAI-ARIA pattern and build a primitive in core, by `references/create-component.md`: `definePrimitive` over the public blocks, such as `createRovingFocus`, `createReorder` or `createFocusRecovery`. `sortable.ts`, `rows.ts` and `board.ts` are examples. The renderer draws one with `createParts`.
 4. When the docs and the declarations leave a question open, answer it with a small test, never from `dist/*.js`.
 
