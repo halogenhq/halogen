@@ -475,7 +475,7 @@ func pendDownload(r *web.Request, run actionRun) *web.Response {
 	}
 	token := str.Random(40)
 	sealed, err := crypt.Encrypt(r, pendingDownload{
-		Owner: auth.ID(r), Path: at, Action: r.PathValue("action"), Input: run.values, Version: run.version, Keys: run.on.keys, Versions: run.versions,
+		Owner: auth.ID(r), Path: at, Action: r.PathValue("action"), Input: keptValues(run.action.Inputs, run.values), Version: run.version, Keys: run.on.keys, Versions: run.versions,
 	})
 	if err == nil {
 		err = cache.Put(r, downloadKey(token), sealed, downloadLifetime)
@@ -512,7 +512,7 @@ func claimDownload(r *web.Request) (pendingDownload, error) {
 // download runs the action that pending waits to run.
 func (pg *resourcePages) download(r *web.Request, action *bind.Action, pending pendingDownload, on func(run actionRun) actionRun) (runAnswer, error) {
 	run, err := pg.prepare(r, on(actionRun{
-		action: action, values: pending.Input, version: pending.Version, versions: pending.Versions, session: upload.SessionOf(r), batch: str.ULID(),
+		action: action, values: pending.Input, version: pending.Version, versions: pending.Versions, session: upload.SessionOf(r), batch: str.ULID(), confirmed: true,
 	}))
 	if err != nil {
 		return runAnswer{}, err

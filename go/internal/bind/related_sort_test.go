@@ -53,10 +53,10 @@ func TestARelatedColumnIsJoinedOnceWhateverReadsIt(t *testing.T) {
 		terms = append(terms, table.sortTerms(d, schema.SortLevel{Name: "writer__name"}, "", Totals{})...)
 		var joins []orderJoin
 		for _, term := range terms {
-			if term.join == nil {
+			if len(term.joins) != 1 {
 				t.Fatalf("%s orders by %+v, which reads no join", d, term)
 			}
-			joins = append(joins, orderJoin{alias: term.join.alias, key: term.join.key, column: term.join.column})
+			joins = append(joins, orderJoin{alias: term.joins[0].alias, key: term.joins[0].key, column: term.joins[0].column})
 		}
 		joins = slices.Compact(joins)
 		want := orderJoin{alias: "writer__name", key: "halogen_related_key", column: "stories.writer_id"}
@@ -72,7 +72,7 @@ func TestARelatedColumnIsJoinedOnceWhateverReadsIt(t *testing.T) {
 func TestAListByARelatedColumnAlsoReadsFromItsEnd(t *testing.T) {
 	terms := relatedTerms(db.Postgres, storiesByWriter().Related["writer__name"], ordering{nullable: true}, true)
 	backward, ok := reversed(terms)
-	if !ok || backward[0].descending || backward[0].nulls != "nulls first" || backward[0].join != terms[0].join {
+	if !ok || backward[0].descending || backward[0].nulls != "nulls first" || !slices.Equal(backward[0].joins, terms[0].joins) {
 		t.Errorf("the writers from the end are %+v", backward)
 	}
 }
@@ -82,7 +82,7 @@ func TestACursorSortsByARelatedColumnsJoinedValueAsAColumn(t *testing.T) {
 	table := storiesByWriter()
 	table.Cursor = true
 	terms := table.sortTerms(db.MySQL, schema.SortLevel{Name: "writer__name", Descending: true}, "", Totals{})
-	if len(terms) != 1 || terms[0].column != "writer__name.halogen_related_value" || terms[0].sql != "" || !terms[0].descending || terms[0].join == nil {
+	if len(terms) != 1 || terms[0].column != "writer__name.halogen_related_value" || terms[0].sql != "" || !terms[0].descending || len(terms[0].joins) != 1 {
 		t.Fatalf("a cursor sorts by the writer's name with %+v", terms)
 	}
 	if _, ok := joined(db.Table("stories"), terms); !ok {
@@ -121,11 +121,11 @@ func TestAListSortsByATotalOfItsRelatedRecords(t *testing.T) {
 	} {
 		related := map[string]*db.Query{c.name: db.Table("posts").WhereNull("deleted_at")}
 		terms := table.sortTerms(c.dialect, schema.SortLevel{Name: c.name, Descending: c.descending}, "", Totals{Related: related})
-		if _, ok := joined(db.Table("users"), terms); !ok || terms[0].join.alias != c.name || terms[0].join.column != "users.id" {
-			t.Errorf("%s joins %+v", c.name, terms[0].join)
+		if _, ok := joined(db.Table("users"), terms); !ok || terms[0].joins[0].alias != c.name || terms[0].joins[0].column != "users.id" {
+			t.Errorf("%s joins %+v", c.name, terms[0].joins)
 		}
 		for i := range terms {
-			terms[i].join = nil
+			terms[i].joins = nil
 		}
 		if !reflect.DeepEqual(terms, c.want) {
 			t.Errorf("%s by %s: %+v, not %+v", c.dialect, c.name, terms, c.want)

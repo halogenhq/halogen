@@ -1112,7 +1112,7 @@ impl FormInput {
     }
 }
 
-async fn check_current_passwords<U: Send + Sync + 'static>(
+pub(crate) async fn check_current_passwords<U: Send + Sync + 'static>(
     fields: Vec<&Field>,
     user: &U,
     input: &Map<String, Value>,

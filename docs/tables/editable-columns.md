@@ -1,12 +1,6 @@
 ---
 title: Editable Columns
 description: Let your team change a value in the list with a toggle, checkbox, select or text input.
-type: reference
-related:
-  - tables/columns
-  - forms/toggle
-  - forms/select
-  - forms/text-input
 ---
 
 ## Introduction

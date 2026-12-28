@@ -1,17 +1,6 @@
 ---
 title: Custom Components
 description: Draw your own field, column, entry, filter or layout, and let Halogen validate and save its value.
-type: how-to
-api:
-  rust: halogen::custom
-  go: halogenhq.dev/halogen/form.CustomField
-  php: Halogen\Form\CustomField
-related:
-  - customization/panel-controls
-  - customization/custom-elements
-  - customization/render-hooks
-  - forms/fields
-  - plugins/build-a-plugin
 ---
 
 ## Introduction

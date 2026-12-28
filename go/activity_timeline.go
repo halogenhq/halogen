@@ -593,7 +593,6 @@ func (p *panel) activityEntry(ctx context.Context, stored storedActivity, pr *ac
 	}
 	isSecurity := stored.RecordKey == "" && slices.Contains(securityEvents, stored.Event)
 	if pr != nil && !isSecurity {
-		e.ResourceLabel = &pr.label
 		e.Changes = pr.changes(stored.Changes, opens)
 	}
 	kind, isWrite := writeKindOf(stored.Event)

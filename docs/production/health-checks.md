@@ -1,13 +1,6 @@
 ---
 title: Health Checks
 description: Check your panels against the database, tell a load balancer when a server is ready and see what happens in production.
-type: how-to
-related:
-  - production/deployment
-  - production/queues-and-files
-  - production/performance
-  - reference/commands
-  - reference/events
 ---
 
 ## Introduction

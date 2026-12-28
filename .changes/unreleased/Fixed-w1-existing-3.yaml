@@ -1,3 +1,0 @@
-kind: Fixed
-body: '**Laravel PHP:** `make:halogen-widget` writes a class that loads when its name is one that Halogen has, such as `StatsOverview`, `Chart` or `Trend`.'
-time: 2026-12-28T04:02:00.000000+07:00

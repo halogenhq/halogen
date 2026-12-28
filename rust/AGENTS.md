@@ -9,7 +9,7 @@ What is particular to the Rust implementation. The [root guide](../AGENTS.md) ho
 | `halogen` | Panel, resources, builders, HTTP layer, console commands, the assistant and its screens (`assistant`, `screens`), the development server (`dev_mcp`, behind the `dev-mcp` feature) and the test kit (`halogen::testing`). `resources/agents` holds the skills that it ships, and `docs` CI's copy of the docs, which `dev_mcp` reads |
 | `halogen-schema` | The wire's serde types |
 | `halogen-macros` | `#[halogen::resource]`, `#[halogen::page]` and the derives |
-| `halogen-react` | The React renderer's crate, with its bundle in `dist/` and its generator stubs in `stubs/`. A panel selects it with `.renderer::<React>()` |
+| `halogen-react`, `halogen-vue`, `halogen-svelte` | A crate for each renderer, with its bundle in `dist/` and its generator stubs in `stubs/`. A panel selects one with `.renderer::<React>()` |
 | `examples/demo` | The Forge, the reference application, with its Redirects plugin and the benchmark. It reads what every Forge shares from [`examples/forge`](../examples/forge/README.md) |
 | `examples/shop` | Shop, the guide's application. `docs/*` are crates of their own that hold the samples of the docs, one for each section |
 | `../plugins/*/rust` | The [official plugins](../AGENTS.md#the-official-plugins)' crates, members of this workspace |

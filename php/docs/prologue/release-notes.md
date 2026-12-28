@@ -8,6 +8,27 @@ This page lists the features of each minor release, with links to the pages that
 
 The first release for Laravel PHP is 0.7.0. It has the features of the earlier releases too, apart from what a line says is for another language. Before you move to another minor release, follow its [upgrade guide](upgrade/index.md). [Support Policy](support-policy.md) tells you which releases receive fixes.
 
+## Halogen 0.9
+
+Version 0.9.0 came out on December 29, 2026. It runs on Laravel 0.7 in Rust and Go, and on Laravel 13.47 or later in PHP, as 0.8 does:
+
+- **A dashboard for each user.** Users may [arrange a dashboard](../widgets/dashboards.md#layouts): move, widen, remove and add its widgets.
+- **Records in a tree.** A table may show each record [under its parent](../tables/tree.md). Your team drags a record to another place or another parent.
+- **Dates that move.** A [date filter](../tables/filters.md#date-filter) keeps a range such as "Last 7 days" by its name, so a link and a saved view follow today.
+- **Sorting by a total.** A list may [sort by a sum, an average](../tables/relationship-columns.md#sorting-by-a-total), or the smallest or largest value of its related records.
+- **More ways to save.** A form may have [buttons beside its own save](../resources/creating-records.md#adding-your-own-buttons), such as "Publish", that set some of its fields.
+- **Money in cents.** A [money input](../forms/text-input.md#saving-amounts-in-cents) edits an amount that its column keeps in cents.
+- **Two languages side by side.** A translator [reads one language](../forms/translatable-fields.md#showing-two-languages) while they write the other.
+- **Copies with their items.** A copy of a record may take [the items of its repeaters](../actions/built-in-actions.md#copying-the-items-of-a-repeater).
+- **Devices and idle users.** A profile lists the [devices](../users/profile.md#devices) that the user is logged in on. A panel may [log out users](../users/login.md#idle-timeout) who do nothing for a while.
+- **Company login.** A panel may [leave out the password](../users/login.md#logging-in-without-a-password), and take the [accounts of your company](../users/company-login.md) alone.
+- **The assistant in a discussion.** Your team may [ask it about a record](../panels/collaboration.md#assistant), and everyone who can open the record reads the answer.
+- **Cards in an AI app.** An app such as Claude may show a table, a figure or a record of your panel [as a card in the chat](../ai-and-api/mcp-server.md#cards).
+- **A file for a selection.** An action on several records may [answer with one file](../actions/results-and-undo.md#one-file-for-a-selection).
+- **Two more plugins.** [Feature flags](https://halogenhq.dev/plugins/feature-flags) turns the flags of your code on and off. [Maps](https://halogenhq.dev/plugins/maps) puts places on a map.
+
+Follow [Upgrade to 0.9](upgrade/0-9.md) to move from 0.8.
+
 ## Halogen 0.8
 
 Version 0.8.0 came out on December 27, 2026. It runs on Laravel 0.7 in Rust and Go, and on Laravel 13.47 or later in PHP:

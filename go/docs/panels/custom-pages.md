@@ -182,7 +182,7 @@ func ReceiveStockPage() *halogen.Page[Arrival, models.User] {
 
 The panel must have a resource for the related records, categories in this case. If only some rows count for the unique check, use `UniqueInWhere`.
 
-You may search in such a select. You can't create or edit an option from it, or choose from a table, because `CreateOptionForm`, `EditOptionForm` and `TableSelect` only work in the form of a resource.
+You may search in such a select. You can't create or edit an option from it, or choose from a table, because `CreateOptionForm`, `EditOptionForm` and `TableSelect` don't work on a page.
 
 ## Choosing who may open and save
 

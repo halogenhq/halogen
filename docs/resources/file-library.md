@@ -1,15 +1,6 @@
 ---
 title: File Library
 description: Keep pictures and files in folders, and let many records use the same one.
-type: how-to
-prerequisites:
-  - resources/index
-  - forms/relationship-select
-related:
-  - forms/file-upload
-  - tables/image-column
-  - resources/deleting-records
-  - users/authorization
 ---
 
 ## Introduction

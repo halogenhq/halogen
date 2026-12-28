@@ -1655,7 +1655,7 @@ func (r *resource) index(req *web.Request, scoped rows.Rows, query schema.TableQ
 	if err := r.loadAggregates(req, items, list.Aggregates, totals.Values); err != nil {
 		return recordList{}, err
 	}
-	if err := r.leaveOutRelatedTrash(req, items, list.Relations()); err != nil {
+	if err := r.keepShown(req, items, list.Relations(query)); err != nil {
 		return recordList{}, err
 	}
 	trends, err := r.listTrends(req, items, list.Trends)

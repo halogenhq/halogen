@@ -1,12 +1,6 @@
 ---
 title: Error Messages
 description: Find what a message means when your application doesn't compile or your panel doesn't start.
-type: reference
-related:
-  - getting-started/how-it-works
-  - testing/index
-  - production/health-checks
-  - reference/configuration
 ---
 
 ## Introduction

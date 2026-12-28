@@ -1,17 +1,6 @@
 ---
 title: Panels
 description: Create a panel, choose who may open it, and add pages, middleware and routes to it.
-type: explanation
-related:
-  - panels/navigation
-  - panels/custom-pages
-  - panels/appearance
-  - users/index
-  - reference/panel-methods
-filament: Panel
-api:
-  rust: halogen::Panel
-  go: halogenhq.dev/halogen.Panel
 ---
 
 ## Introduction

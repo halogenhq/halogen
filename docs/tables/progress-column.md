@@ -1,15 +1,6 @@
 ---
 title: Progress Column
 description: Compare a number with a target and change the bar's color as it fills.
-type: reference
-related:
-  - tables/columns
-  - tables/relationship-columns
-  - tables/text-column
-api:
-  rust: halogen::table::ProgressColumn
-  go: halogenhq.dev/halogen/table.ProgressColumn
-  php: Halogen\Table\ProgressColumn
 ---
 
 ## Introduction

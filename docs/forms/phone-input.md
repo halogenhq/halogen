@@ -1,15 +1,6 @@
 ---
 title: Phone Input
 description: Let your team enter a phone number of any country, and save it in one format.
-type: reference
-related:
-  - forms/fields
-  - forms/text-input
-  - tables/text-column
-  - infolists/text-entry
-api:
-  rust: halogen::form::PhoneInput
-  go: halogenhq.dev/halogen/form.PhoneInput
 ---
 
 ## Introduction

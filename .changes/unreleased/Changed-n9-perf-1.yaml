@@ -1,3 +1,0 @@
-kind: Changed
-body: 'In PHP, a write of the items of a relationship asks the policy to `create` them once, and not for each item.'
-time: 2026-12-28T02:01:00.000000+07:00

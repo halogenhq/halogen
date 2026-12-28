@@ -123,7 +123,7 @@ A run that is waiting counts too. Each panel and each [tenant](../users/tenancy.
 
 Some time may pass between the click and the job. Halogen checks access and the input before it queues anything, then checks access again inside the job. If the user has lost access to an order by then, the action leaves that order alone.
 
-The input waits in your queue as plain text, and stays there if the job fails. Don't ask for a password or another secret in a queued action.
+The input waits in your queue as plain text, and stays there if the job fails. Don't ask for an API key or another secret in a queued action. If a field asks for the user's [current password](../forms/text-input.md#checking-the-current-password), Halogen checks it before it queues the action, and the job gets an empty one.
 
 The whole job stops in these cases:
 

@@ -11,7 +11,7 @@ use super::cursor::CursorPage;
 use super::finders::find;
 use super::model::ModelFacts;
 use super::options::{choosable, labelled};
-use super::order::{RelatedTrash, Sort};
+use super::order::{ShownRelated, Sort};
 use super::pages::{Listing, NumberedPage, counts};
 use super::query::ModelQuery;
 use super::record_navigation::count_limit;
@@ -67,12 +67,13 @@ async fn paginate(
             .index_attributes()
             .map(|names| row_attributes(source.record().route_key, engine.title_attribute(), table, names)),
         shown: table.iter_columns().map(Column::name).collect(),
+        related: &listed.related,
     };
     let rows = rows.read(&listed.records).await?;
     let scroll = listed.page.scroll();
     let mut row_attributes = rows.rows;
     if let Some(model) = source.query().map(ModelSource::model) {
-        link_related_cells(engine, model, table, &listed.records, &mut row_attributes).await?;
+        link_related_cells(engine, model, table, &listed, &mut row_attributes).await?;
     }
     let mut records = listed.page.fill(row_attributes)?;
     let of_client = narrowing.is_of_client();
@@ -130,6 +131,8 @@ pub struct Listed {
     pub(crate) all_summaries: Option<ColumnSummaries>,
     // The option of each record, for a relationship select's table.
     pub(crate) options: Vec<SelectOption>,
+    // The related records that the relations loaded.
+    pub(crate) related: ShownRelated,
 }
 
 // The page of a model's records that the table's search, filters, sort and page select within `narrowing`, with its
@@ -167,12 +170,12 @@ pub(super) async fn model_page(
     if let Some(group) = table.group_order(query).filter(|group| group.relation.is_some()) {
         loaded.push(group.column);
     }
-    let trash = RelatedTrash::read(model, engine.viewer()).await?;
+    let related = ShownRelated::read(model, engine.viewer()).await?;
     let listing = Listing {
         model,
-        matching: model.with_relations(narrowing.narrow(matching), &loaded, &trash),
-        reachable: model.with_relations(source.scoped(), &loaded, &trash),
-        sort: Sort::of(model, table, query, trash)?,
+        matching: model.with_relations(narrowing.narrow(matching), &loaded, &related),
+        reachable: model.with_relations(source.scoped(), &loaded, &related),
+        sort: Sort::of(model, table, query, related.clone())?,
     };
     let (records, page, board_columns) = match table.board_of(query).filter(|_| narrowing.is_of_page()) {
         Some(board) => {
@@ -204,7 +207,7 @@ pub(super) async fn model_page(
         }
         _ => None,
     };
-    let (mut groups, sampled) = record_groups(engine.slug(), model, table, query, &records)?;
+    let (mut groups, sampled) = record_groups(engine.slug(), model, table, query, &records, &related)?;
     let (mut page_summaries, mut all_summaries) = (None, None);
     if narrowing.should_summarize() && table.has_summaries() {
         if page.is_one_of_several() {
@@ -218,7 +221,7 @@ pub(super) async fn model_page(
         if narrowing.is_of_widget() {
             all_summaries = Some(table.summarize(model, matching).await?);
         } else if let Some(groups) = &mut groups {
-            summarize_groups(model, table, query, matching, groups, &sampled).await?;
+            summarize_groups(model, table, query, matching, groups, &sampled, &related).await?;
         }
     }
     let options = match narrowing.choices() {
@@ -236,6 +239,7 @@ pub(super) async fn model_page(
         page_summaries,
         all_summaries,
         options,
+        related,
     })
 }
 
@@ -262,7 +266,7 @@ async fn link_related_cells(
     engine: &dyn ResourceEngine,
     model: &ModelFacts,
     table: &TableSpec,
-    records: &Records,
+    listed: &Listed,
     rows: &mut [Value],
 ) -> laravel::Result<()> {
     for column in table
@@ -273,9 +277,10 @@ async fn link_related_cells(
         let Some((_, relation, _)) = model.related_column(name) else {
             continue;
         };
-        let keys = records
+        let keys = listed
+            .records
             .iter(engine.slug())
-            .map(|record| model.related_key(&record, name))
+            .map(|record| model.related_key(&record, name, &listed.related))
             .collect::<laravel::Result<Vec<Value>>>()?;
         if column.links_related() {
             let links = engine.viewer().record_links(relation.related.into(), &keys).await?;
@@ -445,6 +450,7 @@ struct RowsOf<'e> {
     // None carries the whole record.
     attributes: Option<Vec<&'static str>>,
     shown: Vec<&'static str>,
+    related: &'e ShownRelated,
 }
 
 // The rows of a page, with what goes beside them by route key.
@@ -546,7 +552,7 @@ impl RowsOf<'_> {
     fn row(&self, record: &ErasedRecord<'_>) -> laravel::Result<Value> {
         let source = self.engine.source();
         let relations = match source.query().map(ModelSource::model) {
-            Some(model) => model.relation_values(record, &self.shown)?,
+            Some(model) => model.relation_values(record, &self.shown, self.related)?,
             None => Map::new(),
         };
         let facts = source.record();
@@ -555,6 +561,11 @@ impl RowsOf<'_> {
             None => {
                 let mut row = facts.json(record)?;
                 if let Value::Object(attributes) = &mut row {
+                    if let Some(source) = source.query() {
+                        for relation in source.model().hidden_relations(record, &self.shown, self.related) {
+                            attributes.remove(relation);
+                        }
+                    }
                     attributes.extend(relations);
                 }
                 row
@@ -585,30 +596,34 @@ fn record_states(
 type PageGroups = (Option<Vec<RecordGroup>>, Vec<(Value, bool)>);
 
 // The groups of a page's `records` when `query` groups them: each run of records with one value of the group's column,
-// or for a group by a related record, of its foreign key. With each comes the key of its first record, and whether it is
-// the group of the records without a value.
+// or for a group by a related record, of the key of the one that `related` leaves. With each comes the key of its first
+// record, and whether it is the group of the records without a value.
 fn record_groups(
     slug: &str,
     model: &ModelFacts,
     table: &TableSpec,
     query: &TableQuery,
     records: &Records,
+    related: &ShownRelated,
 ) -> laravel::Result<PageGroups> {
     let Some(group) = table.group_order(query) else {
         return Ok((None, Vec::new()));
     };
-    let foreign = group.relation.and_then(|relation| model.foreign_key(relation));
+    let is_related = group
+        .relation
+        .is_some_and(|relation| model.foreign_key(relation).is_some());
     let values = records
         .iter(slug)
-        .map(|record| match foreign {
-            Some(foreign) => {
-                let title = model.relation_values(&record, &[group.column])?.remove(group.column);
+        .map(|record| {
+            if is_related {
+                let title = model
+                    .relation_values(&record, &[group.column], related)?
+                    .remove(group.column);
                 Ok((
-                    model.record().attribute(&record, foreign.name)?,
+                    model.related_key(&record, group.column, related)?,
                     title.unwrap_or(Value::Null),
                 ))
-            }
-            None => {
+            } else {
                 let value = model.record().attribute(&record, group.column)?;
                 Ok((value.clone(), value))
             }
@@ -635,6 +650,7 @@ async fn summarize_groups(
     matching: ModelQuery,
     groups: &mut [RecordGroup],
     sampled: &[(Value, bool)],
+    related: &ShownRelated,
 ) -> laravel::Result<()> {
     let Some(group) = table.summarized_group(query) else {
         return Ok(());
@@ -643,14 +659,19 @@ async fn summarize_groups(
         table.summarize_days(model, matching, group, groups).await?
     } else {
         // A group by a related record holds the records of one foreign key.
-        let column = match group.relation() {
+        let (column, shown) = match group.relation() {
             Some(relation) => match model.foreign_key(relation) {
-                Some(foreign) => foreign.name,
+                Some(foreign) => (foreign.name, related.shown(relation)),
                 None => return Ok(()),
             },
-            None => group.name(),
+            None => (group.name(), None),
         };
-        table.summarize_groups(model, matching, column, sampled).await?
+        // The records whose related record the list leaves out are those of the group without one.
+        let blank = match group.relation().and_then(|relation| model.relation(relation)) {
+            Some(relation) if shown.is_some() => relation.is_unrelated(shown),
+            _ => model.column(column).is_null(),
+        };
+        table.summarize_groups(model, matching, column, blank, sampled).await?
     };
     for (group, summaries) in groups.iter_mut().zip(summaries) {
         group.summaries = summaries

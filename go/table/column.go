@@ -515,7 +515,7 @@ func (c *column[Self]) relatedSource(probe *bind.Probe, relation bind.Relation) 
 	if err != nil && c.searchable {
 		return source{}, err
 	}
-	column.Relation, column.Column = relation.Name, c.relatedColumn
+	column.Relation, column.Kind, column.Model, column.Column = relation.Name, relation.Kind, relation.Related, c.relatedColumn
 
 	shown := related.Type
 	if probe.Type().FieldByIndex(relation.Index).Type.Kind() == reflect.Slice {

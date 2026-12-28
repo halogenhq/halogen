@@ -1,17 +1,6 @@
 ---
 title: Stats
 description: Show single figures side by side, with a comparison, a small line, a goal or a link to the records.
-type: reference
-related:
-  - widgets
-  - widgets/charts
-  - widgets/dashboards
-  - testing/resources
-filament: StatsOverviewWidget
-api:
-  rust: halogen::widgets::StatsOverviewWidget
-  go: halogenhq.dev/halogen/widgets.StatsOverview
-  php: Halogen\Widgets\StatsOverviewWidget
 ---
 
 ## Introduction

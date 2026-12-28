@@ -235,7 +235,7 @@ fn chosen_from<'a>(
         .ok_or_else(|| laravel::abort(403))
 }
 
-// The resource of the select's records, when it declares the modal and the user may `view_any` them.
+// The resource of the select's records, when it declares the modal and offers the user them.
 pub(super) async fn related_to<'p, U: PanelUser>(
     panel: &'p AnyPanel<U>,
     user: &U,
@@ -247,9 +247,7 @@ pub(super) async fn related_to<'p, U: PanelUser>(
         .filter(|_| is_declared)
         .and_then(|model| panel.resource_of(model))
         .ok_or_else(|| laravel::abort(403))?;
-    if !related.authorization().can_view_any(Some(user)).await? {
-        return Err(laravel::abort(403));
-    }
+    panel.authorize_offered(user, &**related).await?;
     Ok(&**related)
 }
 

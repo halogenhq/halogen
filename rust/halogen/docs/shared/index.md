@@ -236,7 +236,7 @@ A placeholder has two braces and a space on each side, as in `{{ name }}`.
 
 `@halogenhq/conformance` has the tests that every renderer must pass. They draw real pages with your components and check what a user would see. They run in Vitest with jsdom.
 
-First write a `mount` function. It receives a scene and an HTML element. Draw the scene in the element with your own components, and return a function that removes it. Both may be asynchronous. `scenePage`, from `@halogenhq/conformance/scene`, gives the URL and the props of the page that a scene stands on. Then pass `mount` to each suite:
+First write a `mount` function. It receives a scene and an HTML element. Draw the scene in the element with your own components, and return a function that removes it. Both may be asynchronous. `scenePage`, from `@halogenhq/conformance/scene`, gives the component, the URL and the props of the page that a scene stands on. Then pass `mount` to each suite:
 
 ```ts {title="src/corpus.test.ts"}
 // @vitest-environment jsdom
@@ -267,13 +267,16 @@ Each suite covers a part of the panel:
 | `runElements` | Custom elements receive their properties, fields keep their labels, filters send their changes, layouts place their children and pages change the header. |
 | `runFields`, `runSelects`, `runDates`, `runUploads`, `runItems` | Each kind of field shows its value, takes what the user types or picks, and sends it in the right form. |
 | `runForms`, `runLayouts` | Fields hide and change as others do, errors get the focus, and tabs and wizard steps open in order. |
-| `runList` | Sorting, search, filters, tabs and pages ask the server for the right props. Selected rows are kept, including the ones that a user leaves out of all rows. |
+| `runList` | Sorting, search, filters, tabs and pages ask the server for the right props. The browser remembers the last query, and a list without records says why. Selected rows are kept, including the ones that a user leaves out of all rows. |
 | `runTable`, `runFilters`, `runColumns` | Rows, groups, pages, summaries, the board and the phone's cards work, filters are filled and cleared, and cells can be edited. |
-| `runEntries` | Each entry shows its value on a View page. |
+| `runEntries` | Each entry shows its value on a View page, and a lazy section shows a placeholder until its entries load. |
 | `runActions` | A confirmed action runs once. Cancel gives the focus back. A modal reads its record again each time, and a link to an action opens the modal without running it. An action that requires a confirmation asks over its modal, and then runs once with what the user typed. |
 | `runNetwork` | A dialog that the network dropped opens again from its button. |
 | `runWidgets` | Figures, charts and the widgets over a list show their data and reload alone. |
-| `runShell` | The sidebar, the top bar, the menus and the notifications work with the mouse and the keyboard. |
+| `runShell` | The sidebar, the top bar, the menus and the notifications work with the mouse and the keyboard. The panel says when the browser is offline and when a visit fails. |
+| `runPalette` | The command palette offers the pages, the actions and the user's last records, finds records on the server and opens what the user picks. |
+| `runPages` | A record's page has its title, its tabs and links to the records beside it. A dashboard applies and resets its filters. A page that fails to draw keeps the panel around it. |
+| `runAccounts` | The user logs in with a password, a passkey or another login, resets a password, confirms who they are, lets a client in, edits the profile and deletes the account. A page with a form asks which value to keep when someone else saved first. |
 
 Replace navigation and network requests with stubs, and restore them after each test. The [React](https://github.com/halogenhq/halogen/blob/main/packages/react/src/test/mount-scene.tsx), [Vue](https://github.com/halogenhq/halogen/blob/main/packages/vue/src/test/mount-scene.ts) and [Svelte](https://github.com/halogenhq/halogen/blob/main/packages/svelte/src/test/mount-scene.ts) renderers have a complete `mount` function.
 

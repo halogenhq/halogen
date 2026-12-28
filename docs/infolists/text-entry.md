@@ -1,17 +1,6 @@
 ---
 title: Text Entry
 description: Show a record's text, dates, amounts and lists, or a value from related records and other services.
-type: reference
-related:
-  - infolists/entries
-  - infolists/icon-entry
-  - tables/text-column
-  - forms/translatable-fields
-  - panels/languages
-filament: TextEntry
-api:
-  rust: halogen::entries::TextEntry
-  go: halogenhq.dev/halogen/entries.TextEntry
 ---
 
 ## Introduction

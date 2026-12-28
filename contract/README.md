@@ -259,7 +259,7 @@ A link from a list to a record's Edit or View page has the list's query under on
 
 | Key | What it holds |
 |---|---|
-| `list` | The query string of the list's table without its page, encoded as one value, as in `list=tab%3Dpending%26sort%3D-created_at`. It is empty for a list as it opens. |
+| `list` | The query string of the list's table without `page` and `per_page`, encoded as one value, as in `list=tab%3Dpending%26sort%3D-created_at`. It is empty for a list as it opens. |
 | `lens`, inside `list` | The lens whose list it is |
 
 The backend reads `list` as it reads the list's own address, with the same limits and for the same user. The page then has the optional prop `recordNavigation`.

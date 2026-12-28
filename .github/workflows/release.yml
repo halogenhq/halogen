@@ -77,6 +77,7 @@ jobs:
         with:
           ref: ${{ inputs.base }}
           fetch-depth: 0
+          filter: blob:none
           token: ${{ steps.bot.outputs.token }} # zizmor: ignore[artipacked] craft prepare pushes with it
       - uses: ./.github/actions/halogen-bot
         with:
@@ -256,10 +257,11 @@ jobs:
         with:
           ref: release/${{ inputs.version }}
           fetch-depth: 0
+          filter: blob:none
           persist-credentials: false
       # Craft's own status check reads only the first page of a commit's check runs, which nightly.yml's jobs outgrow.
       # `ci` is nightly.yml's, or ci.yml's on a line whose workflows are older.
-      # The lines 0.5 and 0.6 release no PHP package.
+      # The line 0.6 releases no PHP package.
       - name: Check that the release commit passed its checks
         id: checks
         env:
@@ -269,7 +271,7 @@ jobs:
           sha=$(git rev-parse HEAD)
           checks=(ci pack module)
           case "$VERSION" in
-            0.5.* | 0.6.*) ;;
+            0.6.*) ;;
             *) checks+=(composer) ;;
           esac
           for check in "${checks[@]}"; do
@@ -285,7 +287,7 @@ jobs:
           VERSION: ${{ inputs.version }}
         run: |
           case "$VERSION" in
-            0.5.* | 0.6.*) names='' ;;
+            0.6.*) names='' ;;
             *) names=$(for manifest in $(git ls-files php/composer.json ':(glob)plugins/*/composer.json'); do
                  echo "halogen-$(basename "$(dirname "$manifest")")"
                done) ;;
@@ -335,7 +337,16 @@ jobs:
               "https://crates.io/api/v1/crates/$name/$version")
             case "$status" in
               200) echo "crates.io has $name $version" ;;
-              404) packages+=(-p "$name") ;;
+              404)
+                # Trusted publishing can't create a crate, so its owner publishes the first version by hand.
+                known=$(curl -sS -o /dev/null -w '%{http_code}' -A 'halogen-release (https://github.com/halogenhq/halogen)' \
+                  "https://crates.io/api/v1/crates/$name")
+                case "$known" in
+                  200) packages+=(-p "$name") ;;
+                  404) echo "::warning::crates.io doesn't have $name. Publish its first version by hand." ;;
+                  *) echo "crates.io answered $known for $name" >&2; exit 1 ;;
+                esac
+                ;;
               *) echo "crates.io answered $status for $name $version" >&2; exit 1 ;;
             esac
           done <<< "$crates"
@@ -390,6 +401,7 @@ jobs:
         with:
           ref: v${{ inputs.version }}
           fetch-depth: 0
+          filter: blob:none
           persist-credentials: false
       - id: bot
         uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3.5.0

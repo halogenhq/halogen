@@ -1,16 +1,6 @@
 ---
 title: Password Reset
 description: Email a link to someone who forgot their password, and change the two pages that lead to a new one.
-type: how-to
-related:
-  - users/login
-  - users/registration
-  - users/profile
-  - ai-and-api/access-tokens
-  - reference/events
-api:
-  rust: halogen::Panel::password_reset
-  go: halogenhq.dev/halogen.Panel.PasswordReset
 ---
 
 ## Introduction

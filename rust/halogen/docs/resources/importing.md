@@ -269,6 +269,8 @@ fn import(action: ImportAction<Product>) -> ImportAction<Product> {
 }
 ```
 
+The fields can't include a file upload or the user's current password.
+
 ## Importing related records
 
 A [relation manager](managing-relationships.md) has its own `import`. The rows belong to the owner your team has open, so the file needs no customer column:

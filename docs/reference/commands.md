@@ -1,13 +1,6 @@
 ---
 title: Commands
 description: Look up every Halogen command, the files it writes and the options it takes.
-type: reference
-related:
-  - getting-started/installation
-  - reference/configuration
-  - customization/index
-  - plugins/build-a-plugin
-  - production/health-checks
 ---
 
 ## Introduction

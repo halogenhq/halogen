@@ -236,6 +236,8 @@ func pricesImport(p *models.Product) *imports.Importer {
 
 If the form has fields that the model doesn't, use `ImportWithExtra` with the same input type as `FormWithExtra`. Set those fields using `FillOnCreate` or `FillOnCreateFunc`. They can't come from a column of the file.
 
+The fields can't include a file upload or the user's current password.
+
 ## Importing related records
 
 A [relation manager](managing-relationships.md) has its own `Import`. The rows belong to the owner your team has open, so the file needs no customer column:

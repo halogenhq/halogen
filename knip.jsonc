@@ -49,7 +49,7 @@
                 "mcp/*.{ts,vue}",
                 "samples/**/*.{ts,vue}"
             ],
-            "vite": { "config": ["vite.lib.config.ts", "vite.mcp.config.ts", "vite.preview.config.ts", "vite.ssr.config.ts"] },
+            "vite": { "config": ["vite.lib.config.ts", "vite.mcp.config.ts", "vite.ssr.config.ts"] },
             "ignoreDependencies": ["@tiptap/extension-bubble-menu"]
         },
         // The entries are listed as React's are.
@@ -62,7 +62,7 @@
                 "mcp/*.{ts,svelte}",
                 "samples/**/*.{ts,svelte}"
             ],
-            "vite": { "config": ["vite.config.ts", "vite.mcp.config.ts", "vite.preview.config.ts", "vite.ssr.config.ts"] }
+            "vite": { "config": ["vite.config.ts", "vite.mcp.config.ts", "vite.ssr.config.ts"] }
         },
         // Tailwind's docs install `tailwindcss` beside its CLI, which a theme's CSS imports.
         "examples/forge/frontend": {

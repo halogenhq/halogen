@@ -1,16 +1,6 @@
 ---
 title: Repeatable Entry
 description: Show each related record or stored item with entries of its own, one below another, side by side or in a table.
-type: reference
-related:
-  - infolists/entries
-  - infolists/text-entry
-  - forms/repeater
-  - resources/managing-relationships
-filament: RepeatableEntry
-api:
-  rust: halogen::entries::RepeatableEntry
-  go: halogenhq.dev/halogen/entries.RepeatableEntry
 ---
 
 ## Introduction

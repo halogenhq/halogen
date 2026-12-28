@@ -1,16 +1,6 @@
 ---
 title: Custom Elements
 description: Write a component that works in every panel, in plain JavaScript or with a small library such as Lit.
-type: how-to
-api:
-  rust: halogen::CustomElements
-  go: halogenhq.dev/halogen.CustomElements
-  php: Halogen\AssetModule
-related:
-  - customization/custom-components
-  - customization/render-hooks
-  - shared/element-contract
-  - plugins/build-a-plugin
 ---
 
 ## Introduction

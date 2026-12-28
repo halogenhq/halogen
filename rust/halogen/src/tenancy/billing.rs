@@ -79,7 +79,7 @@ impl TenantBilling {
     }
 }
 
-impl<U: PanelUser> AnyPanel<U> {
+impl<U: Send + Sync + 'static> AnyPanel<U> {
     /// Whether one of `reached`, the resources that a page or a call reaches, needs the tenant's subscription.
     pub(crate) fn needs_subscription(&self, reached: &[&dyn Resource<U>]) -> bool {
         let requires = self.tenancy.requires_subscription;

@@ -786,8 +786,14 @@ func (c *RelationshipConstraint) bindConstraint(probe *bind.Probe) (schema.Query
 	if relation.Kind == "belongs_to" {
 		foreignKey = relation.ForeignKey
 	}
+	constraint := bind.Constraint{Column: relation.Name, Op: bind.ConstraintHas}
+	// A morph-to relates records of several tables, which the constraint counts whole.
+	if related, err := probe.RelatedColumnOf(relation, ""); err == nil {
+		related.Scope = relation.Scope
+		constraint.Related = &related
+	}
 
 	return shown, boundConstraint{name: relation.Name, foreignKey: foreignKey, operators: operators, apply: func(_ context.Context, operator schema.QueryOperator, _ schema.FilterValue) (bind.Constraint, bool) {
-		return bind.Constraint{Column: relation.Name, Op: bind.ConstraintHas}, operator == schema.QueryOperatorIsFilled
+		return constraint, operator == schema.QueryOperatorIsFilled
 	}}, nil
 }

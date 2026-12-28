@@ -46,7 +46,7 @@ class CustomerResource extends Resource
 
 And this is the same list in Halogen:
 
-```go title="admin/customers.go"
+```go title="admin/customers.go" preview="A list of three customers with their email under the name and how many orders each has placed."
 import (
 	"halogenhq.dev/halogen"
 	"halogenhq.dev/halogen/form"

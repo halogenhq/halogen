@@ -2,17 +2,23 @@ use laravel::db::{self, Condition, Expr};
 use serde_json::Value;
 
 use super::model::ModelFacts;
+use super::order::ShownRelated;
 use crate::table::Constraint;
 
 // The condition of a filter's `constraint` on the model's columns and relations, or `None` for a value that its column
 // can't take, and for a closure's or a query's, which the list applies itself. A query builder's group of rules is `None` when one
 // of its rules is.
 pub(crate) fn condition(model: &ModelFacts, constraint: Constraint) -> Option<Condition> {
+    condition_among(model, constraint, &ShownRelated::default())
+}
+
+// `condition`, of the records that `rows` leaves of each relation.
+pub(crate) fn condition_among(model: &ModelFacts, constraint: Constraint, rows: &ShownRelated) -> Option<Condition> {
     let literal = |name, value| model.literal(name, value);
     let all = |constraints: Vec<Constraint>| -> Option<Vec<Condition>> {
         constraints
             .into_iter()
-            .map(|constraint| condition(model, constraint))
+            .map(|constraint| condition_among(model, constraint, rows))
             .collect()
     };
     Some(match constraint {
@@ -33,11 +39,11 @@ pub(crate) fn condition(model: &ModelFacts, constraint: Constraint) -> Option<Co
         Constraint::Contains(name, text) => model.column(name).contains(text),
         Constraint::StartsWith(name, text) => model.column(name).starts_with(text),
         Constraint::EndsWith(name, text) => model.column(name).ends_with(text),
-        Constraint::Related(name, keys) => related(model, name, &keys)?,
-        Constraint::Unrelated(name) => model.relation(name)?.is_unrelated(),
+        Constraint::Related(name, keys) => relates_keys(model, name, &keys)?,
+        Constraint::Unrelated(name) => model.relation(name)?.is_unrelated(rows.shown(name)),
         Constraint::All(constraints) => db::all(all(constraints)?),
         Constraint::Any(constraints) => db::any(all(constraints)?),
-        Constraint::Not(constraint) => !condition(model, *constraint)?,
+        Constraint::Not(constraint) => !condition_among(model, *constraint, rows)?,
         Constraint::Query(..) | Constraint::Keys(..) | Constraint::Trashed(..) | Constraint::Untranslated(..) => {
             return None;
         }
@@ -46,7 +52,7 @@ pub(crate) fn condition(model: &ModelFacts, constraint: Constraint) -> Option<Co
 
 // The condition that the relation `name` relates the record of one of `keys`, or `None` when none of them is a key of
 // the related model's.
-pub(crate) fn related(model: &ModelFacts, name: &str, keys: &[Value]) -> Option<Condition> {
+pub(crate) fn relates_keys(model: &ModelFacts, name: &str, keys: &[Value]) -> Option<Condition> {
     let relation = model.relation(name)?;
     let keys = relation.decode_keys(keys);
     (!keys.is_empty()).then(|| relation.relates(relation.key().is_in(keys)))

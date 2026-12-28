@@ -1,12 +1,6 @@
 ---
 title: Forms
 description: Build a resource form and follow a field from the moment the form opens until the record is saved.
-type: explanation
-related:
-  - forms/fields
-  - forms/validation
-  - forms/conditional-fields
-  - forms/layout
 ---
 
 ## Defining a form

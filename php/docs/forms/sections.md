@@ -229,7 +229,7 @@ The panel doesn't start if the fields of a related record include:
 - another related record
 - a field with `distinct`
 - a [form action](form-actions.md)
-- a select that creates or edits records, or picks them from a table
+- a select that picks records from a table
 - a `MorphToSelect`
 - a wizard step with `afterValidation`
 
