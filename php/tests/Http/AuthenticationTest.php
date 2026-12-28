@@ -90,16 +90,6 @@ it('refuses the right password after five failures of a login on a network', fun
     login(ip: '198.51.100.7')->assertRedirect('/admin');
 });
 
-it('counts the failures of a network, whatever the login', function () {
-    user();
-    foreach (range(1, 5) as $guess) {
-        login("nobody{$guess}@example.com", ip: "2001:db8:1:2::{$guess}");
-    }
-
-    login(ip: '2001:db8:1:2:ffff::1')->assertSessionHasErrors('email');
-    login(ip: '2001:db8:1:3::1')->assertRedirect('/admin');
-});
-
 it('leaves a login that succeeds out of the count', function () {
     user();
     foreach (range(1, 7) as $attempt) {

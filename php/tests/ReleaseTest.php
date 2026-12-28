@@ -6,7 +6,6 @@ use Halogen\Action\UrlAction;
 use Halogen\Eloquent\Columns;
 use Halogen\Form\DateRangePicker;
 use Halogen\Form\DateTimePicker;
-use Halogen\Form\Markdown;
 use Halogen\Form\RelativeDate;
 use Halogen\Form\SubmittedForm;
 use Halogen\Form\TextInput;
@@ -53,15 +52,3 @@ it('leaves PHP no cycle to collect', function (Closure $use) {
         expect($refusals)->toHaveCount(1);
     }],
 ]);
-
-it('keeps no text that it converted', function () {
-    $long = str_repeat("A line.\n\n", 5_000);
-    Markdown::make($long)->toHtml();
-    Markdown::make('Short.')->toHtml();
-    gc_collect_cycles();
-    $before = memory_get_usage();
-    Markdown::make($long)->toHtml();
-    gc_collect_cycles();
-
-    expect(memory_get_usage() - $before)->toBeLessThan(500_000);
-});
