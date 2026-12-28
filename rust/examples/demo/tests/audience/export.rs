@@ -518,6 +518,7 @@ async fn an_exported_workbook_is_downloaded_from_any_page_for_a_minute(app: Appl
     create!(Subscriber::factory() { email: "ann@example.com", first_name: "Ann" })
         .recycle(&forge)
         .await?;
+    app.freeze_time();
     app.halogen()
         .tenant(&forge)
         .export::<SubscriberResource>()
