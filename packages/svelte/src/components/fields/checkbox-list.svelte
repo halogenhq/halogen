@@ -2,12 +2,13 @@
     import {
         errorId,
         fieldUrl,
-        trim,
         type CheckboxList,
         type CheckboxListOptions,
         type FieldProps,
         type SelectOption,
     } from '@halogenhq/core';
+    import { findOptions, toggleKeys } from '@halogenhq/core/choices';
+    import type { ComponentProps } from 'svelte';
     import { FieldHeading, FieldHelperText, LEGEND_ROW } from '@/components/fields/field-label';
     import { Button } from '@/components/patterns/button';
     import { FieldDescription, FieldError, FieldSet } from '@/components/ui/field';
@@ -47,50 +48,48 @@
     });
 
     let search = $state('');
-    const query = $derived(trim(search).toLocaleLowerCase());
-    const matches = (options: SelectOption[]) =>
-        query ? options.filter((option) => option.label.toLocaleLowerCase().includes(query)) : options;
-    const options = $derived(matches(source.options ?? []));
-    const groups = $derived(
-        (source.optionGroups ?? [])
-            .map((group) => ({ ...group, options: matches(group.options) }))
-            .filter((group) => group.options.length > 0),
-    );
+    const { options, optionGroups: groups } = $derived(findOptions(source, search, component.descriptions));
     const shown = $derived([...options, ...groups.flatMap((group) => group.options)]);
     const disabledOptions = $derived(new Set(source.disabledOptions));
     const checked = $derived(Array.isArray(value) ? value.map(String) : []);
-    const enabled = $derived(
-        shown.filter((option) => !disabledOptions.has(option.value)).map((option) => option.value),
-    );
-    const allChecked = $derived(enabled.length > 0 && enabled.every((key) => checked.includes(key)));
-    const selectsAll = $derived(!!component.bulkToggleable && enabled.length > 0 && component.maxItems == null);
+    const enabled = (options: SelectOption[]) =>
+        options.map((option) => option.value).filter((key) => !disabledOptions.has(key));
+    const selectsAll = (options: SelectOption[]) =>
+        !!component.bulkToggleable && enabled(options).length > 0 && component.maxItems == null;
 
     function onCheck(key: string, on: boolean) {
         const others = checked.filter((other) => other !== key);
         onChange(on ? [...others, key] : others);
     }
 
-    function checkAll() {
-        onChange(
-            allChecked
-                ? checked.filter((key) => !enabled.includes(key))
-                : [...checked, ...enabled.filter((key) => !checked.includes(key))],
-        );
-    }
-
     const list = $derived({ component, id, checked, disabledOptions, invalid: !!error, disabled, onCheck, onBlur });
 </script>
 
-<FieldSet
-    data-invalid={!!error}
-    class={cn(selectsAll && [LEGEND_ROW, 'justify-between [&>:not(legend,button)]:basis-full'])}
->
-    <FieldHeading {id} {component} legendId={`${id}-legend`} />
-    {#if selectsAll}
-        <Button type="button" variant="link" size="sm" class="-my-1.5 px-0" {disabled} onclick={checkAll}>
-            {allChecked ? t('forms.fields.checkbox_list.deselect_all') : t('forms.fields.checkbox_list.select_all')}
+{#snippet selectAll(options: SelectOption[], buttonProps?: ComponentProps<typeof Button>)}
+    {#if selectsAll(options)}
+        {@const keys = enabled(options)}
+        <Button
+            type="button"
+            variant="link"
+            size="sm"
+            class="-my-1.5 px-0"
+            {disabled}
+            onclick={() => onChange(toggleKeys(checked, keys))}
+            {...buttonProps}
+        >
+            {keys.every((key) => checked.includes(key))
+                ? t('forms.fields.checkbox_list.deselect_all')
+                : t('forms.fields.checkbox_list.select_all')}
         </Button>
     {/if}
+{/snippet}
+
+<FieldSet
+    data-invalid={!!error}
+    class={cn(selectsAll(shown) && [LEGEND_ROW, 'justify-between [&>:not(legend,button)]:basis-full'])}
+>
+    <FieldHeading {id} {component} legendId={`${id}-legend`} />
+    {@render selectAll(shown)}
     {#if component.searchable}
         <Input
             bind:value={search}
@@ -110,24 +109,32 @@
     >
         {#if options.length > 0}<CheckboxOptions {...list} {options} from={0} />{/if}
         {#each groups as group, index (index)}
+            {@const headingId = `${id}-group-${index}`}
+            {@const buttonId = `${headingId}-all`}
             <div class="flex flex-col gap-2">
-                <p id={`${id}-group-${index}`} class="text-sm font-medium text-muted-foreground">{group.label}</p>
+                <div class="flex items-baseline justify-between gap-4">
+                    <p id={headingId} class="text-sm font-medium text-muted-foreground">{group.label}</p>
+                    {@render selectAll(group.options, {
+                        id: buttonId,
+                        'aria-labelledby': `${buttonId} ${headingId}`,
+                    })}
+                </div>
                 <CheckboxOptions
                     {...list}
                     options={group.options}
                     from={shown.indexOf(group.options[0])}
                     role="group"
-                    aria-labelledby={`${id}-group-${index}`}
+                    aria-labelledby={headingId}
                 />
             </div>
         {/each}
     </div>
-    {#if query && shown.length === 0}
+    {#if search.trim() && shown.length === 0}
         <FieldDescription role="status">{t('forms.fields.checkbox_list.empty')}</FieldDescription>
     {/if}
     {#if failed}
         <FieldDescription role="alert">{t('forms.fields.select.failed')}</FieldDescription>
-    {:else if loads && !loaded.loading && !query && shown.length === 0}
+    {:else if loads && !loaded.loading && !search.trim() && shown.length === 0}
         <FieldDescription>{t('forms.fields.select.empty')}</FieldDescription>
     {/if}
     <FieldHelperText {id} {component} {value} />

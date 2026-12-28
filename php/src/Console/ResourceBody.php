@@ -77,12 +77,13 @@ final class ResourceBody
     /**
      * @param  Closure(Model): bool  $isListed  Whether the panel has a resource of the model.
      * @param  list<string>  $filled  Columns that the form and the table have no need of, since a relation fills them in.
+     * @param  string|null  $title  The column that labels a record, rather than the one that its name gives away.
      */
-    public function __construct(private readonly Model $model, private readonly string $variable, private readonly Closure $isListed, array $filled = [])
+    public function __construct(private readonly Model $model, private readonly string $variable, private readonly Closure $isListed, array $filled = [], ?string $title = null)
     {
         $schema = $model->getConnection()->getSchemaBuilder();
         $columns = $schema->getColumns($model->getTable());
-        $this->title = self::titleOf($model);
+        $this->title = $title ?? self::titleOf($model);
         $this->isTitleSearchable = $this->title !== null && in_array(ModelCast::of($model, $this->title), [null, 'string'], true)
             && array_any($columns, fn (array $column): bool => $column['name'] === $this->title && ValueKind::ofColumn($column) === ValueKind::Text);
         $this->unique = array_merge([], ...array_map(

@@ -1,12 +1,6 @@
 <script setup lang="ts">
-import {
-    fieldUrl,
-    errorId,
-    trim,
-    type CheckboxList,
-    type CheckboxListOptions,
-    type SelectOption,
-} from '@halogenhq/core';
+import { fieldUrl, errorId, type CheckboxList, type CheckboxListOptions, type SelectOption } from '@halogenhq/core';
+import { findOptions, toggleKeys } from '@halogenhq/core/choices';
 import { computed, ref } from 'vue';
 import CheckboxOptions from '@/components/fields/checkbox-options.vue';
 import { FieldHeading, FieldHelperText, LEGEND_ROW } from '@/components/fields/field-label';
@@ -41,37 +35,24 @@ const source = computed((): Partial<CheckboxListOptions> => {
 });
 
 const search = ref('');
-const query = computed(() => trim(search.value).toLocaleLowerCase());
-const matches = (options: SelectOption[]) =>
-    query.value ? options.filter((option) => option.label.toLocaleLowerCase().includes(query.value)) : options;
-const options = computed(() => matches(source.value.options ?? []));
-const groups = computed(() =>
-    (source.value.optionGroups ?? [])
-        .map((group) => ({ ...group, options: matches(group.options) }))
-        .filter((group) => group.options.length > 0),
-);
-const shown = computed(() => [...options.value, ...groups.value.flatMap((group) => group.options)]);
+const found = computed(() => findOptions(source.value, search.value, component.descriptions));
+const shown = computed(() => [...found.value.options, ...found.value.optionGroups.flatMap((group) => group.options)]);
 const disabledOptions = computed(() => new Set(source.value.disabledOptions));
 const checked = computed(() => (Array.isArray(value) ? value.map(String) : []));
-const enabled = computed(() =>
-    shown.value.filter((option) => !disabledOptions.value.has(option.value)).map((option) => option.value),
-);
-const allChecked = computed(
-    () => enabled.value.length > 0 && enabled.value.every((key) => checked.value.includes(key)),
-);
-const selectsAll = computed(() => !!component.bulkToggleable && enabled.value.length > 0 && component.maxItems == null);
+const enabled = (options: SelectOption[]) =>
+    options.map((option) => option.value).filter((key) => !disabledOptions.value.has(key));
+const selectsAll = (options: SelectOption[]) =>
+    !!component.bulkToggleable && enabled(options).length > 0 && component.maxItems == null;
+const selectAllLabel = (options: SelectOption[]) =>
+    enabled(options).every((key) => checked.value.includes(key))
+        ? t('forms.fields.checkbox_list.deselect_all')
+        : t('forms.fields.checkbox_list.select_all');
 
 const check = (key: string, on: boolean) => {
     const others = checked.value.filter((other) => other !== key);
     emit('change', on ? [...others, key] : others);
 };
-const checkAll = () =>
-    emit(
-        'change',
-        allChecked.value
-            ? checked.value.filter((key) => !enabled.value.includes(key))
-            : [...checked.value, ...enabled.value.filter((key) => !checked.value.includes(key))],
-    );
+const checkAll = (options: SelectOption[]) => emit('change', toggleKeys(checked.value, enabled(options)));
 
 const list = computed(() => ({ component, id, checked: checked.value, disabledOptions: disabledOptions.value }));
 </script>
@@ -79,19 +60,19 @@ const list = computed(() => ({ component, id, checked: checked.value, disabledOp
 <template>
     <FieldSet
         :data-invalid="!!error"
-        :class="cn(selectsAll && [LEGEND_ROW, 'justify-between [&>:not(legend,button)]:basis-full'])"
+        :class="cn(selectsAll(shown) && [LEGEND_ROW, 'justify-between [&>:not(legend,button)]:basis-full'])"
     >
         <FieldHeading :id="id" :component="component" :legend-id="`${id}-legend`" />
         <Button
-            v-if="selectsAll"
+            v-if="selectsAll(shown)"
             type="button"
             variant="link"
             size="sm"
             class="-my-1.5 px-0"
             :disabled="disabled"
-            @click="checkAll"
+            @click="checkAll(shown)"
         >
-            {{ allChecked ? t('forms.fields.checkbox_list.deselect_all') : t('forms.fields.checkbox_list.select_all') }}
+            {{ selectAllLabel(shown) }}
         </Button>
         <Input
             v-if="component.searchable"
@@ -110,17 +91,34 @@ const list = computed(() => ({ component, id, checked: checked.value, disabledOp
             class="flex flex-col gap-4"
         >
             <CheckboxOptions
-                v-if="options.length > 0"
+                v-if="found.options.length > 0"
                 v-bind="list"
-                :options="options"
+                :options="found.options"
                 :from="0"
                 :invalid="!!error"
                 :disabled="disabled"
                 @check="check"
                 @blur="emit('blur')"
             />
-            <div v-for="(group, index) in groups" :key="index" class="flex flex-col gap-2">
-                <p :id="`${id}-group-${index}`" class="text-sm font-medium text-muted-foreground">{{ group.label }}</p>
+            <div v-for="(group, index) in found.optionGroups" :key="index" class="flex flex-col gap-2">
+                <div class="flex items-baseline justify-between gap-4">
+                    <p :id="`${id}-group-${index}`" class="text-sm font-medium text-muted-foreground">
+                        {{ group.label }}
+                    </p>
+                    <Button
+                        v-if="selectsAll(group.options)"
+                        :id="`${id}-group-${index}-all`"
+                        type="button"
+                        variant="link"
+                        size="sm"
+                        class="-my-1.5 px-0"
+                        :aria-labelledby="`${id}-group-${index}-all ${id}-group-${index}`"
+                        :disabled="disabled"
+                        @click="checkAll(group.options)"
+                    >
+                        {{ selectAllLabel(group.options) }}
+                    </Button>
+                </div>
                 <CheckboxOptions
                     v-bind="list"
                     :options="group.options"
@@ -134,11 +132,11 @@ const list = computed(() => ({ component, id, checked: checked.value, disabledOp
                 />
             </div>
         </div>
-        <FieldDescription v-if="query && shown.length === 0" role="status">
+        <FieldDescription v-if="search.trim() && shown.length === 0" role="status">
             {{ t('forms.fields.checkbox_list.empty') }}
         </FieldDescription>
         <FieldDescription v-if="failed" role="alert">{{ t('forms.fields.select.failed') }}</FieldDescription>
-        <FieldDescription v-else-if="loads && !loaded.loading.value && !query && shown.length === 0">
+        <FieldDescription v-else-if="loads && !loaded.loading.value && !search.trim() && shown.length === 0">
             {{ t('forms.fields.select.empty') }}
         </FieldDescription>
         <FieldHelperText :id="id" :component="component" :value="value" />

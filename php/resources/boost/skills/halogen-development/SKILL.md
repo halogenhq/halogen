@@ -63,7 +63,7 @@ Models, migrations, queues, mail and the framework's other topics belong to Lara
 - **An action is a class** that extends `Action`, `BulkAction` or `ResourceAction`. Its `handle(Order $order, ShipInput $input)` names your own types, and leaves out what it doesn't use. A resource names it by its class, `MarkAsShipped::class`, and so do its tests.
 - **A policy is required.** An ability that the model's policy has no method for is refused, so a resource without one shows nothing. Deny there. Hiding a field or an action from the page isn't a permission.
 
-`php artisan make:halogen-resource Product` writes a resource from the model's table. The other generators are `make:halogen-*`, each with `--help`. Prefer one to a file from scratch.
+`php artisan make:halogen-resource Product` writes a resource from the model's table, with its test, its relation managers and a policy that refuses everyone until you write it. The other generators are `make:halogen-*`, each with `--help`. Prefer one to a file from scratch.
 
 ## Read a setter's name
 

@@ -36,7 +36,7 @@ func (p *panel) homeGuide(r *web.Request) *schema.HomeGuide {
 		AccessFile:       file,
 		DashboardCommand: "laravel make:halogen-dashboard Overview --home",
 		DocsURL:          "https://halogenhq.dev/go/docs/0.x/getting-started/quickstart",
-		ResourceCommand:  "laravel make:halogen-resource Product --generate",
+		ResourceCommand:  "laravel make:halogen-resource Product",
 	}
 	if dir := path.Dir(file); dir != "admin" {
 		guide.ResourceCommand += " --dir " + dir

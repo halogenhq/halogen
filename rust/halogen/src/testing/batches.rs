@@ -20,8 +20,8 @@ use crate::export::{ExportJobs, batch_name};
 /// for job in jobs {
 ///     app.job(job).await.assert_succeeded();
 /// }
-/// app.callback(finished.clone()).then().await?;
-/// app.callback(finished).finally().await?;
+/// app.callback(finished).then().await?;
+/// app.job(queue.queued_export_finish::<SubscriberResource, _>()).await.assert_succeeded();
 /// ```
 ///
 /// Without the fake, the tests' `sync` queue runs the plan, the batch's jobs and its callback during
@@ -52,6 +52,15 @@ pub trait AssertsQueuedExports {
     ///
     /// Panics when no export of `R`'s list was queued.
     fn queued_export<R: Resource<U> + ExportJobs + Default, U>(&self) -> (Vec<R::Chunk>, R::Finished);
+
+    /// The last job of the export of `R`'s list whose callback ran last, which laravel-rust's
+    /// `app.job(..)` runs: after `then()`, it writes the file and sends its link, and after `catch()`,
+    /// it tells the user that the export failed.
+    ///
+    /// # Panics
+    ///
+    /// Panics when no callback of an export of `R`'s list ran.
+    fn queued_export_finish<R: Resource<U> + ExportJobs + Default, U>(&self) -> R::Finish;
 }
 
 impl AssertsQueuedExports for QueueFake {
@@ -102,6 +111,17 @@ impl AssertsQueuedExports for QueueFake {
             .collect();
         let finished = batch.then().get::<R::Finished>(0).expect("the batch has its callback");
         (chunks, R::Finished::clone(&finished))
+    }
+
+    #[track_caller]
+    fn queued_export_finish<R: Resource<U> + ExportJobs + Default, U>(&self) -> R::Finish {
+        let finish = self.pushed::<R::Finish>().pop().unwrap_or_else(|| {
+            panic!(
+                "expected the callback of an export of `{}` to have run: run it with `app.callback(finished).then()`",
+                R::default().identity().slug()
+            )
+        });
+        R::Finish::clone(finish.job())
     }
 }
 
