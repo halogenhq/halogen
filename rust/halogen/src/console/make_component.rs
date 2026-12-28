@@ -668,13 +668,20 @@ mod tests {
             "npm install --save-dev @halogenhq/fixture vite json-schema-to-typescript\nnpm run build:halogen".into()
         )));
 
+        // Once the application has them, the note is the build's alone.
+        let installed = project.read("package.json").replacen(
+            '{',
+            "{\n  \"devDependencies\": {\"@halogenhq/fixture\": \"*\", \"json-schema-to-typescript\": \"*\", \"vite\": \"*\"},",
+            1,
+        );
+        std::fs::write(project.0.join("package.json"), installed).unwrap();
         let notes = make(&project.0, &module, "MapPicker", Kind::Field, true).unwrap();
         assert_eq!(project.read(EXTENSIONS).matches("'MapPicker'").count(), 1);
         assert!(
             !notes
                 .iter()
                 .any(|note| matches!(note, Note::Snippet(title, _) if title.starts_with("Install"))),
-            "the module exists now"
+            "{notes:?}"
         );
     }
 
