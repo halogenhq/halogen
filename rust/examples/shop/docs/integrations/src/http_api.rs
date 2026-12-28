@@ -286,7 +286,7 @@ pub mod files {
         let product = Product::find_or_fail(id).await?;
         user.authorize(ProductPolicy::view, &product).await?;
         let manual = product.manual.ok_or_else(|| laravel::abort(404))?;
-        Ok(storage::disk("local")?.download(&manual)?)
+        storage::disk("local")?.download(&manual)
     }
     //#endregion integrations/http-api/files
 }
