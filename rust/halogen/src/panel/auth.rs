@@ -6,7 +6,7 @@ use laravel::auth::MustVerifyEmail;
 use laravel::config::Config;
 use laravel::mail::Address;
 use laravel::rate_limit::Limit;
-use laravel::time::ZonedDateTimeArithmetic;
+use laravel::time::ExactDuration;
 
 use super::{AnyPanel, LOGIN_PAGE, Panel};
 use crate::PanelUser;
@@ -421,8 +421,8 @@ impl<U: PanelUser, I: PanelId> Panel<U, I> {
     ///
     /// When `limit` is shorter than two minutes, so that the panel fails to build.
     #[track_caller]
-    pub fn idle_timeout(mut self, limit: impl Into<ZonedDateTimeArithmetic>) -> Self {
-        let limit = crate::time::exact(limit);
+    pub fn idle_timeout(mut self, limit: impl Into<ExactDuration>) -> Self {
+        let limit = *limit.into();
         assert!(
             limit.as_secs() >= idle::SHORTEST_SECONDS,
             "the idle timeout of {limit:?} is under two minutes, and the panel warns the user a minute before"
@@ -450,8 +450,8 @@ impl<U: PanelUser, I: PanelId> Panel<U, I> {
     ///
     /// When `timeout` is shorter than a second, so that the panel fails to build.
     #[track_caller]
-    pub fn password_confirmation(mut self, timeout: impl Into<ZonedDateTimeArithmetic>) -> Self {
-        let timeout = crate::time::exact(timeout);
+    pub fn password_confirmation(mut self, timeout: impl Into<ExactDuration>) -> Self {
+        let timeout = *timeout.into();
         assert!(
             timeout.as_secs() >= 1,
             "the password confirmation's timeout of {timeout:?} isn't positive"
@@ -474,8 +474,8 @@ impl<U: PanelUser, I: PanelId> Panel<U, I> {
     ///
     /// When `budget` is shorter than a millisecond, so that the panel fails to build.
     #[track_caller]
-    pub fn timebox(mut self, budget: impl Into<ZonedDateTimeArithmetic>) -> Self {
-        let budget = crate::time::exact(budget);
+    pub fn timebox(mut self, budget: impl Into<ExactDuration>) -> Self {
+        let budget = *budget.into();
         assert!(
             budget >= Duration::from_millis(1),
             "the timebox of {budget:?} isn't positive"

@@ -7,6 +7,7 @@ use laravel::db::{Json, col};
 use laravel::hash::PasswordHash;
 use laravel::model::{Column, CreateBuilder, Model, Morph, MorphType, Relation};
 use laravel::numeric::Decimal;
+use laravel::str::Str;
 use laravel::time::{Timestamp, civil};
 use laravel::validation::{DatabaseRules, Exists, Rule, Unique};
 use serde::Serialize;
@@ -1127,16 +1128,11 @@ impl Code for Option<serde_json::Value> {
 }
 
 pub(crate) fn label_for(name: &str) -> String {
-    let words = name
-        .split('_')
+    name.split('_')
         .filter(|word| !word.is_empty())
         .collect::<Vec<_>>()
-        .join(" ");
-    let mut chars = words.chars();
-    match chars.next() {
-        Some(first) => first.to_uppercase().chain(chars).collect(),
-        None => String::new(),
-    }
+        .join(" ")
+        .upper_first()
 }
 
 #[cfg(test)]

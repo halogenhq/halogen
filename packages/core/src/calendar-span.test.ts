@@ -38,6 +38,10 @@ describe('the period', () => {
         expect(periodTitle('week', '2026-12-30', 1, 'en')).toBe('Dec 28, 2026 – Jan 3, 2027');
         expect(periodTitle('day', '2026-12-24', 1, 'en')).toBe('Thursday, December 24, 2026');
     });
+
+    it('is titled by the calendar of the grid where the locale has its own', () => {
+        expect(periodTitle('month', '2026-12-24', 6, 'fa')).toBe('دسامبر ۲۰۲۶');
+    });
 });
 
 describe('a move', () => {

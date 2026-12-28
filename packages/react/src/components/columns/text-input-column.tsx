@@ -1,5 +1,6 @@
-import { colorClass, isBlankText, isComposing, type Color, type TextInputColumn } from '@halogenhq/core';
+import { colorClass, isBlankText, type Color, type TextInputColumn } from '@halogenhq/core';
 import { readNumber } from '@halogenhq/core/number-input';
+import { isComposing } from '@ui-sdk/core';
 import { useState, type KeyboardEvent } from 'react';
 import { CellControl, useCellWrite } from '@/components/columns/cell-write';
 import type { ColumnCellProps } from '@/components/columns/column-cell';
@@ -29,7 +30,7 @@ export function TextInputColumnCell({ column, value, write }: ColumnCellProps<Te
         save(next);
     };
     const onKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
-        if (isComposing(event.nativeEvent)) return;
+        if (isComposing(event)) return;
         if (event.key === 'Enter') commit();
         if (event.key === 'Escape') setDraft(shown);
     };

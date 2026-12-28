@@ -1,5 +1,5 @@
+import { isComposing } from '@ui-sdk/core';
 import { useShortcutHint } from '@ui-sdk/react/shortcuts';
-import { isComposing } from '@halogenhq/core';
 import { SearchIcon, XIcon } from 'lucide-react';
 import { useRef, type ComponentProps } from 'react';
 import { AliasedIcon } from '@/components/icon';
@@ -45,7 +45,7 @@ export function ListSearch({ value, onValueChange, onClear, hasShortcut, onKeyDo
                 value={value}
                 onValueChange={onValueChange}
                 onKeyDown={(event) => {
-                    if (isComposing(event.nativeEvent)) return;
+                    if (isComposing(event)) return;
                     if (event.key !== 'Escape' || value === '') return onKeyDown?.(event);
                     event.preventDefault();
                     event.stopPropagation();

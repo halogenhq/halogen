@@ -3,9 +3,16 @@ package files
 import (
 	"encoding/hex"
 	"encoding/json/v2"
+	"net/http"
 	"os"
 	"testing"
 	"time"
+
+	laravel "go.laravel.com"
+	"go.laravel.com/config"
+	"go.laravel.com/laraveltest"
+	"go.laravel.com/routing"
+	"go.laravel.com/web"
 
 	"halogenhq.dev/halogen/schema"
 )
@@ -67,4 +74,20 @@ func TestALinkEndsOnAMultipleOfFiveMinutes(t *testing.T) {
 			t.Errorf("a link signed at %s ends at %s, not at %s", c.Now, end, c.ExpiresAt)
 		}
 	}
+}
+
+func TestAPanicInADisksReadFailsTheRequestAlone(t *testing.T) {
+	client := laraveltest.New(t, laravel.Options{Routes: laravel.Routes{Health: "/up", Web: func(route *routing.Router, _ *config.Config) {
+		route.Get("/files", func(r *web.Request) *web.Response {
+			// The storage panics over a disk that the application doesn't have.
+			details, err := Storage{Disk: "archive"}.AllDetails(r, []Named{{Path: "covers/a.pdf"}, {Path: "covers/b.pdf"}})
+			if err != nil {
+				return web.Fail(err)
+			}
+			return web.JSON(details)
+		})
+	}}})
+
+	client.Get("/files").AssertStatus(http.StatusInternalServerError)
+	client.Get("/up").AssertOK()
 }

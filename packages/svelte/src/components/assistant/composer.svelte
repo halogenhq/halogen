@@ -1,5 +1,5 @@
 <script lang="ts">
-    import { isComposing, type ConversationMessageWrite, type MessageStatus } from '@halogenhq/core';
+    import type { ConversationMessageWrite, MessageStatus } from '@halogenhq/core';
     import { MESSAGE_LIMIT } from '@halogenhq/core/assistant';
     import {
         contextOfferId,
@@ -9,6 +9,7 @@
         subscribeToContextOffers,
         takeQuestions,
     } from '@halogenhq/core/assistant-context';
+    import { isComposing } from '@ui-sdk/core';
     import ArrowUpIcon from '@lucide/svelte/icons/arrow-up';
     import CheckIcon from '@lucide/svelte/icons/check';
     import SquareIcon from '@lucide/svelte/icons/square';

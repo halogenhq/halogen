@@ -7,6 +7,7 @@ use halogen::{AnyPanel, ErasedRecord, PanelUser, RecordLink, ResourceIdentity};
 use laravel::db::col;
 use laravel::feature::{AnyFlag, HasFeatures};
 use laravel::model::{Column, Model};
+use laravel::str::Str;
 use serde_json::Value;
 
 use crate::state::State;
@@ -155,12 +156,7 @@ impl<U: FeatureFlagsUser> FeatureFlags<U> {
     /// What a flag of the scope is for, as its model's resource says it.
     pub(crate) fn label(&self, panel: &AnyPanel<U>, at: usize) -> String {
         let label = resource_of(panel, self.scopes[at].model()).map(|resource| resource.model_label());
-        let label = label.unwrap_or_default();
-        let mut letters = label.chars();
-        letters
-            .next()
-            .map(|first| first.to_uppercase().chain(letters).collect())
-            .unwrap_or_default()
+        label.unwrap_or_default().upper_first()
     }
 }
 

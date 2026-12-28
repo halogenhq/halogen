@@ -15,10 +15,10 @@ import (
 	"go.laravel.com/inertia"
 	"go.laravel.com/rate"
 	"go.laravel.com/routing"
+	"go.laravel.com/task"
 	"go.laravel.com/validation"
 	"go.laravel.com/validation/rule"
 	"go.laravel.com/web"
-	"golang.org/x/sync/errgroup"
 
 	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/internal/files"
@@ -478,13 +478,9 @@ func (r *resource) imageURLs(ctx context.Context, records *schema.Records, reada
 // their key under the column key.
 func imageURLs(ctx context.Context, images []bind.ImageColumn, key string, records *schema.Records, readable map[string]bool) error {
 	// An openable image costs a read of its disk.
-	rows, ctx := errgroup.WithContext(ctx)
-	rows.SetLimit(concurrentRows)
-	for _, row := range recordRows(*records) {
-		rows.Go(func() error { return rowImageURLs(ctx, images, row, readable[keyOf(row[key])]) })
-	}
-
-	return rows.Wait()
+	return task.Each(ctx, recordRows(*records), concurrentRows, func(ctx context.Context, row schema.ResourceRecord) error {
+		return rowImageURLs(ctx, images, row, readable[keyOf(row[key])])
+	})
 }
 
 const concurrentRows = 8

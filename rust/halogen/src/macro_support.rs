@@ -465,8 +465,8 @@ pub fn read_model(table: &mut TableSpec, model: &ModelFacts) {
 }
 
 /// The milliseconds of a resource's `autosave` delay, as its schema carries them.
-pub fn milliseconds(delay: impl Into<laravel::time::ZonedDateTimeArithmetic>) -> u32 {
-    u32::try_from(crate::time::exact(delay).as_millis()).unwrap_or(u32::MAX)
+pub fn milliseconds(delay: impl Into<laravel::time::ExactDuration>) -> u32 {
+    u32::try_from(delay.into().as_millis()).unwrap_or(u32::MAX)
 }
 
 /// The schema of a resource's `table`, whose records' title is the column `title`, which heads each

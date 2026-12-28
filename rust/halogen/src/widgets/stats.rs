@@ -1,7 +1,7 @@
 use std::any::TypeId;
 use std::marker::PhantomData;
 
-use laravel::time::{Timestamp, ZonedDateTimeArithmetic};
+use laravel::time::{ExactDuration, Timestamp};
 use serde::Serialize;
 use serde_json::Value;
 
@@ -132,8 +132,8 @@ impl Formatted {
 
     /// A length of time, such as a `std::time::Duration` or `90.seconds()` with
     /// `laravel::time::ToSpan` imported, in its two largest units, as in "1 min, 30 sec".
-    pub fn duration(length: impl Into<ZonedDateTimeArithmetic>) -> Self {
-        let length = crate::time::exact(length);
+    pub fn duration(length: impl Into<ExactDuration>) -> Self {
+        let length = *length.into();
         Self(schema::FormattedValue {
             value: match length.subsec_nanos() {
                 0 => length.as_secs().into(),
