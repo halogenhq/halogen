@@ -5,7 +5,8 @@ use serde_json::{Map, Value, json};
 use super::{Answer, Refusal, Toolbox, allowed, run_action, unknown_resource};
 use crate::ai::{Operation, Tool};
 use crate::records::{ActionTarget, Interface};
-use crate::schema::{Table, TableGroup};
+use crate::resource::TableAnswer;
+use crate::schema::TableGroup;
 use crate::{PanelUser, Resource};
 
 #[derive(Deserialize, JsonSchema)]
@@ -192,7 +193,7 @@ async fn describe<U: PanelUser>(toolbox: &Toolbox<'_, U>, resource: &dyn Resourc
             lenses.push(json!({
                 "name": lens.name(),
                 "label": lens.label(),
-                "columns": columns(&shown.schema().declared().table, &schema.columns),
+                "columns": columns(&*shown, &schema.columns),
                 "filters": schema.filters,
                 "sorts": schema.sorts,
                 "groups": groups(&schema.groups),
@@ -214,7 +215,7 @@ async fn describe<U: PanelUser>(toolbox: &Toolbox<'_, U>, resource: &dyn Resourc
         "fields": fields,
         "tabs": tabs,
         "lenses": lenses,
-        "columns": columns(&declared.table, &schema.columns),
+        "columns": columns(resource, &schema.columns),
         "filters": schema.filters,
         "sorts": schema.sorts,
         "groups": groups(&schema.groups),
@@ -294,10 +295,13 @@ async fn reached_slug<'r, U: PanelUser>(
     Ok(decision.is_allowed().then_some(slug))
 }
 
-// The columns of `table` that `read` names, in the list's order. A screen names one by them: a program can't tell from
-// the fields whether a list shows an author as `user_id` or as `user__name`.
-fn columns(table: &Table, read: &[&str]) -> Vec<Value> {
-    table
+// The columns of the list that `read` names, in the list's order. A screen names one by them: a program can't tell from
+// the fields whether a list shows an author as `user_id` or as `user__name`. The declared table leaves out the columns
+// that only some users see.
+fn columns<U>(resource: &dyn Resource<U>, read: &[&str]) -> Vec<Value> {
+    resource
+        .schema()
+        .table_schema_for(&TableAnswer::default())
         .columns
         .iter()
         .filter(|column| read.contains(&column.name.as_str()))

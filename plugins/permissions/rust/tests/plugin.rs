@@ -11,7 +11,7 @@ use halogen::form::{Form, TextInput};
 use halogen::table::{Table, TextColumn};
 use halogen::testing::prelude::*;
 use halogen::testing::{assert_plugin_conforms, assert_plugin_conforms_in, plugin_app};
-use halogen::{HasTenants, Panel, PanelId, PanelUser, Tenant, ability, any_user};
+use halogen::{HasTenants, NavigationItem, Panel, PanelId, PanelUser, Tenant, ability, any_user};
 use halogen_permissions::spatie_permission::{
     GrantModel, Identifier, PermissionRegistrar, Registrar, Role, RoleModel, Subject, TeamRole,
 };
@@ -648,7 +648,7 @@ async fn the_matrix_groups_the_panels_abilities_under_their_labels(app: Applicat
 
     let groups = options["optionGroups"].as_array().expect("the options are grouped");
     let labels: Vec<&str> = groups.iter().filter_map(|group| group["label"].as_str()).collect();
-    assert_eq!(labels, ["posts", "members", "roles"]);
+    assert_eq!(labels, ["Posts", "Members", "Roles"]);
     assert_eq!(
         groups[0]["options"][0],
         json!({ "value": "PostPolicy::view_any", "label": "List", "description": "PostPolicy::view_any" })
@@ -678,6 +678,30 @@ async fn the_matrix_groups_the_panels_abilities_under_their_labels(app: Applicat
     Ok(())
 }
 
+/// The newsroom with a link in its sidebar for whom the posts' policy lets write.
+fn create_with_a_link() -> Application {
+    let link = NavigationItem::new("New post")
+        .url("/admin/posts/create")
+        .visible_for(ability!(PostPolicy::create));
+    configure(newsroom().navigation_item(link)).create()
+}
+
+#[laravel::test(app = create_with_a_link)]
+async fn an_ability_of_another_policy_names_what_it_is_about(app: Application) -> laravel::Result<()> {
+    let bao = bao().await?;
+    let options = app
+        .get("/admin/roles/fields/abilities/options")
+        .acting_as(&bao)
+        .await
+        .assert_ok()
+        .json();
+    assert_eq!(
+        options["optionGroups"][0]["options"],
+        json!([{ "value": "PostPolicy::create", "label": "Create posts", "description": "PostPolicy::create" }])
+    );
+    Ok(())
+}
+
 #[laravel::test(app = create)]
 async fn names_that_the_panel_no_longer_checks_show_apart_and_can_be_removed(app: Application) -> laravel::Result<()> {
     let bao = bao().await?;
@@ -693,7 +717,11 @@ async fn names_that_the_panel_no_longer_checks_show_apart_and_can_be_removed(app
     assert_eq!(last["label"], "No longer checked");
     assert_eq!(
         last["options"],
-        json!([{ "value": "ArchivePolicy::restore", "label": "ArchivePolicy::restore" }])
+        json!([{
+            "value": "ArchivePolicy::restore",
+            "label": "Restore archive",
+            "description": "ArchivePolicy::restore"
+        }])
     );
 
     app.patch(format!("/admin/roles/{}", writers.id))

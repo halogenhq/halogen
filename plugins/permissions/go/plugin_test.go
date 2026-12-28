@@ -106,6 +106,7 @@ func postsResource() *halogen.Resource[post, user] {
 	return panels.NewResource[post]().
 		WithoutTenantScope().
 		Policy(halogen.Policy[post, user]{
+			Owner:   "PostPolicy",
 			ViewAny: everyone,
 			View:    everyoneOn[post],
 			Create:  everyone,
