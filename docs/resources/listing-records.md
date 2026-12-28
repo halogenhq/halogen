@@ -167,7 +167,7 @@ In this example, your team can flag any record for an admin, and the customers l
 
 ::include[../../php/examples/shop/docs/app/SeveralLists/FlagForAdmin.php#resources/pages/6]{meta='title="app/Admin/Actions/FlagForAdmin.php"'}
 
-:rust[`add_column`]:go[`AddColumn`]:php[`addColumns`] adds the column, and :rust[`PanelColumn::new`]:go[`NewPanelColumn`]:php[`TextColumn::loaded`] loads its values for a whole page of records at once. Your function receives the :rust[route keys of the listed records and returns a value for each]:go[route keys of the listed records and returns a value for each]:php[listed records and returns the value of each by its key]. The :rust[`label`]:go[`Label`]:php[`label`] method sets the heading, and :rust[`placeholder`]:go[`Placeholder`]:php[`placeholder`] shows a zero when there is no value. The :rust[`toggleable`]:go[`Toggleable`]:php[`toggleable`] method lets the user hide the column, and :rust[`toggled_hidden_by_default`]:go[`ToggleableHiddenByDefault`]:php[`toggleableHiddenByDefault`] starts with it hidden.
+:rust[`add_column`]:go[`AddColumn`]:php[`addColumns`] adds the column, and :rust[`PanelColumn::new`]:go[`NewPanelColumn`]:php[`TextColumn::loaded`] loads its values for a whole page of records at once. Your function receives the :rust[route keys of the listed records and returns a value for each]:go[route keys of the listed records and returns a value for each]:php[listed records and returns the value of each by its key]. The :rust[`label`]:go[`Label`]:php[`label`] method sets the heading, and :rust[`placeholder`]:go[`Placeholder`]:php[`placeholder`] shows a zero when there is no value. The :rust[`toggleable`]:go[`Toggleable`]:php[`toggleable`] method lets the user hide the column, and :rust[`toggleable_hidden_by_default`]:go[`ToggleableHiddenByDefault`]:php[`toggleableHiddenByDefault`] starts with it hidden.
 
 :::php
 You may add any column that you'd put in a `table` method.
@@ -239,7 +239,7 @@ These methods arrange the list and extend the resources on a panel.
 | Repeat entry | `without_create_another` | `WithoutCreateAnother` | `withoutCreateAnother` | Hide **Create and add another**. |
 | Several resources | `resources_with` | `ResourcesFunc` | `resourcesUsing` | Extend each resource on the panel. |
 | Column | `add_column`, `PanelColumn::new` | `AddColumn`, `NewPanelColumn` | `addColumns`, `TextColumn::loaded` | Load values for the listed records. |
-| Visibility | `toggleable`, `toggled_hidden_by_default` | `Toggleable`, `ToggleableHiddenByDefault` | `toggleable`, `toggleableHiddenByDefault` | Let users choose when the column appears. |
+| Visibility | `toggleable`, `toggleable_hidden_by_default` | `Toggleable`, `ToggleableHiddenByDefault` | `toggleable`, `toggleableHiddenByDefault` | Let users choose when the column appears. |
 | List action | `add_header_action`, `PanelResourceAction` | `AddHeaderAction`, `NewPanelResourceAction` | `addHeaderActions`, `ResourceAction` | Act on a list. |
 | Record action | `add_record_action`, `add_record_header_action`, `PanelRecordAction` | `AddRecordAction`, `AddRecordHeaderAction`, `NewPanelRecordAction` | `addRecordActions`, `addRecordHeaderActions`, `Action` | Act on a row or record page. |
 | Selection | `add_bulk_action`, `PanelBulkAction`, `atomic` | `AddBulkAction`, `NewPanelBulkAction`, `Atomic` | `addBulkActions`, `BulkAction`, `atomic` | Act on the selected records, all or none if you choose. |

@@ -19,6 +19,7 @@ use Halogen\Tests\Fixtures\Newsroom\Series;
 use Halogen\Tests\Fixtures\Newsroom\SeriesResource;
 use Halogen\Tests\NewsroomTestCase;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Facades\Context;
 use Illuminate\Support\Facades\DB;
 
 uses(NewsroomTestCase::class);
@@ -38,29 +39,29 @@ function serialized(bool $hasButtons): Issue
 
         public function form(Columns $series): Form
         {
-            return Form::make([TextInput::make($series->title)->required()]);
+            return Form::make([TextInput::make($series->title)->required(), TextInput::make($series->input('note'))]);
         }
 
         public function headerActions(Columns $series): array
         {
-            return [$this->hasButtons ? CreateAction::make()->createUsing(fn (Series $one): Series => $this->write($one, 'created by the button')) : CreateAction::make()];
+            return [$this->hasButtons ? CreateAction::make()->createUsing(fn (Series $one, array $inputs): Series => $this->write($one, 'created by the button', $inputs)) : CreateAction::make()];
         }
 
         public function table(Columns $series): Table
         {
             return Table::make([TextColumn::make($series->title)])->recordActions($this->hasButtons
-                ? [EditAction::make()->saveUsing(fn (Series $one): Series => $this->write($one, 'saved by the button')), DeleteAction::make()->deleteUsing(fn (Series $one): bool => $one->update(['title' => 'Emptied by the button']))]
+                ? [EditAction::make()->saveUsing(fn (Series $one, array $inputs): Series => $this->write($one, 'saved by the button', $inputs)), DeleteAction::make()->deleteUsing(fn (Series $one): bool => $one->update(['title' => 'Emptied by the button']))]
                 : [EditAction::make(), DeleteAction::make()]);
         }
 
-        public function createRecord(Model $series): Model
+        public function createRecord(Model $series, array $inputs): Model
         {
-            return $this->write($series, 'created by the manager');
+            return $this->write($series, 'created by the manager', $inputs);
         }
 
-        public function saveRecord(Model $series): void
+        public function saveRecord(Model $series, array $inputs): void
         {
-            $this->write($series, 'saved by the manager');
+            $this->write($series, 'saved by the manager', $inputs);
         }
 
         public function createdNotification(Model $series, Notification $notification): Notification
@@ -73,8 +74,10 @@ function serialized(bool $hasButtons): Issue
             return null;
         }
 
-        private function write(Series $series, string $by): Series
+        /** @param  array<string, mixed>  $inputs */
+        private function write(Series $series, string $by, array $inputs): Series
         {
+            Context::push('written', $inputs);
             $series->fill(['title' => "{$series->title}, {$by}"])->saveOrFail();
 
             return $series;
@@ -88,7 +91,7 @@ function serialized(bool $hasButtons): Issue
         }
 
         // The manager's own save doesn't come here.
-        public function saveRecord(Model $series): void
+        public function saveRecord(Model $series, array $inputs): void
         {
             throw new LogicException('Not this one.');
         }
@@ -109,6 +112,21 @@ it('writes through the manager, or through one button in its place', function (b
     relate("{$path}/{$series->id}/actions/delete")->assertSessionHasNoErrors();
     expect($series->refresh()->title)->toBe($hasButtons ? 'Emptied by the button' : 'Emptied by the resource');
 })->with([[false, 'manager'], [true, 'button']]);
+
+it('hands the form\'s extra input to createUsing(), or to the manager\'s createRecord()', function (bool $hasButtons) {
+    $issue = serialized($hasButtons);
+
+    relate("issues/{$issue->id}/relations/series", ['title' => 'Crabs', 'note' => 'Weekly'])->assertSessionHasNoErrors();
+    expect(Context::get('written'))->toBe([['note' => 'Weekly']]);
+})->with([true, false]);
+
+it('hands the form\'s extra input to saveUsing(), or to the manager\'s saveRecord()', function (bool $hasButtons) {
+    $issue = serialized($hasButtons);
+    $series = series($issue, 'Crabs');
+
+    relate("issues/{$issue->id}/relations/series/{$series->id}", ['title' => 'Gophers', 'note' => 'Monthly'], 'patch')->assertSessionHasNoErrors();
+    expect(Context::get('written'))->toBe([['note' => 'Monthly']]);
+})->with([true, false]);
 
 it('keeps the related policy and the owner around the writes of the host\'s', function () {
     $issue = serialized(hasButtons: true);

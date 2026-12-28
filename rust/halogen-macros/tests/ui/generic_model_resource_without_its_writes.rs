@@ -40,7 +40,7 @@ impl<U: LabelUser, L: LabelModel> halogen::ResourceHooks for LabelResource<U, L>
         table
     }
 
-    async fn create_record(data: FormData<L>, _user: &U) -> laravel::Result<L> {
+    async fn create_record(data: FormData<L>, _input: &(), _user: &U) -> laravel::Result<L> {
         L::create_label(data.get(L::NAME).unwrap_or_default()).await
     }
 }

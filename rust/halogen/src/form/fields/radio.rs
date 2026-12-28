@@ -7,7 +7,7 @@ use serde::de::DeserializeOwned;
 use serde_json::Value;
 
 use super::select::{as_text, cards_problem, labelled, options_problem};
-use crate::form::{Field, FormValue, field};
+use crate::form::{DefaultWith, Field, FormValue, field};
 use crate::i18n::{KeyLabels, Label};
 use crate::model_column::{Boolean, ModelColumn};
 use crate::options::{EnumColumn, HasIcon, enum_options};
@@ -196,11 +196,15 @@ impl<M, V: FormValue> Radio<M, V> {
     }
 
     /// Sets the value the create page starts with for the user who opens it, which `default` gives,
-    /// as in `default_with(|user: &User| user.visibility)`. A create also writes it when the input leaves
-    /// the field out, as with [`default`](Self::default).
+    /// as in `default_with(async |user: &User| Ok(user.visibility))`. A create also writes it when
+    /// the input leaves the field out, as with [`default`](Self::default).
     ///
-    /// A value that isn't one the column takes is a server error when the page opens.
-    pub fn default_with<U, O>(mut self, default: impl Fn(&U) -> O + Send + Sync + 'static) -> Self
+    /// A value that isn't one the column takes is a server error when the page opens. An error of
+    /// `default` answers the page.
+    pub fn default_with<U, O>(
+        mut self,
+        default: impl for<'a> DefaultWith<'a, U, Value = O> + Send + Sync + 'static,
+    ) -> Self
     where
         U: Send + Sync + 'static,
         O: Serialize,

@@ -44,7 +44,7 @@ final class OrderResource extends Resource
 
     /** An order entered by the team takes the next number, as the store's own orders do. */
     #[\Override]
-    public function createRecord(Model $order): Model
+    public function createRecord(Model $order, array $inputs): Model
     {
         $last = Order::query()->latest('id')->first();
         $order->number = (string) ((int) ($last->number ?? 10_000) + 1);

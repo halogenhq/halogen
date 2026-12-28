@@ -115,6 +115,11 @@ return [
         DateTimePicker::make($order->placed_at)->defaultUsing(fn () => now()),
         // #endregion forms/field-basics/18
     ]),
+    'forms/fields/default-query' => Form::make([
+        // #region forms/fields/default-query
+        TextInput::make($category->position)->defaultUsing(fn (): int => Category::query()->count() + 1),
+        // #endregion forms/fields/default-query
+    ]),
     'forms/field-basics/19' => Form::make([
         // #region forms/field-basics/19
         DateTimePicker::make($order->shipped_at)->hiddenOn(Operation::Create),

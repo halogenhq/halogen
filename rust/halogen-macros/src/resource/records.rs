@@ -97,7 +97,7 @@ pub(super) fn record_writes(parts: RecordWrites) -> TokenStream {
                 #relate_data
                 let data = tenant_data(data)?;
                 let values = ::halogen::macro_support::form_values(data);
-                let record: ResourceModel = using.call(::core::stringify!(#resource), values, user).await?.downcast()?;
+                let record: ResourceModel = using.call(::core::stringify!(#resource), values, input, user).await?.downcast()?;
                 #relate_created
                 return ::core::result::Result::Ok(record);
             }
@@ -109,8 +109,10 @@ pub(super) fn record_writes(parts: RecordWrites) -> TokenStream {
         async fn write_translations(
             record: &mut ResourceModel,
             form: ::halogen::macro_support::FormInput,
+            input: &#input,
             user: &#user,
         ) -> ::laravel::Result<()> {
+            let _ = input;
             #model_translations
         }
 
@@ -128,7 +130,7 @@ pub(super) fn record_writes(parts: RecordWrites) -> TokenStream {
                 let values = ::halogen::macro_support::form_values(form.take_data::<ResourceModel>());
                 form.finish()?;
                 let saved = ::halogen::ErasedRecord::owned(::core::stringify!(#resource), ::core::clone::Clone::clone(&*record));
-                *record = using.call(saved, values, user).await?.downcast()?;
+                *record = using.call(saved, values, input, user).await?.downcast()?;
                 #increment_saved
                 return ::core::result::Result::Ok(());
             }

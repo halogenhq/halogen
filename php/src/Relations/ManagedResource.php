@@ -242,9 +242,9 @@ final class ManagedResource extends Resource
         $this->host->beforeCreate($record);
     }
 
-    public function createRecord(Model $record): Model
+    public function createRecord(Model $record, #[SensitiveParameter] array $inputs): Model
     {
-        return $this->host->createRecord($record);
+        return $this->host->createRecord($record, $inputs);
     }
 
     public function afterCreate(Model $record): void
@@ -257,9 +257,9 @@ final class ManagedResource extends Resource
         $this->host->beforeSave($record);
     }
 
-    public function saveRecord(Model $record): void
+    public function saveRecord(Model $record, #[SensitiveParameter] array $inputs): void
     {
-        $this->host->saveRecord($record);
+        $this->host->saveRecord($record, $inputs);
     }
 
     public function afterSave(Model $record): void

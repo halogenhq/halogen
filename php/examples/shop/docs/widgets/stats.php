@@ -179,8 +179,7 @@ return [
         Stat::make('Packed today', 34)
             ->target(60)
             ->color(Color::Danger)
-            ->threshold(50, Color::Warning)
-            ->threshold(90, Color::Success),
+            ->thresholds([50 => Color::Warning, 90 => Color::Success]),
         // #endregion widgets/stats/thresholds
     ]),
     'widgets/stats/target-colors' => fn (): StatsOverview => StatsOverview::make([

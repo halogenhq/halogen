@@ -233,7 +233,7 @@ pub mod add_actions_columns_every {
                         .label("Changes")
                         .placeholder("0")
                         .toggleable()
-                        .toggled_hidden_by_default(),
+                        .toggleable_hidden_by_default(),
                 )
             })
     }

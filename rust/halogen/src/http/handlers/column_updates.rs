@@ -23,7 +23,7 @@ pub(crate) async fn update<U: PanelUser, I: PanelId>(
     if resource.schema().is_table_read_only(&user).await? {
         return Err(laravel::abort(403));
     }
-    let access = resource.schema().form_access(&user).await?;
+    let access = resource.schema().field_access(&user).await?;
     if access.is_locked(&column) {
         return Err(laravel::abort(403));
     }
@@ -101,7 +101,7 @@ pub(crate) async fn options<U: PanelUser, I: PanelId>(
     if resource.schema().is_table_read_only(&user).await? {
         return Err(laravel::abort(403));
     }
-    let access = resource.schema().form_access(&user).await?;
+    let access = resource.schema().field_access(&user).await?;
     if access.is_locked(&column) {
         return Err(laravel::abort(403));
     }

@@ -105,7 +105,7 @@ final class RoleResource extends Resource
         ])->defaultSort($role->name)->recordActions([EditAction::make(), DeleteAction::make()]);
     }
 
-    public function createRecord(Model $record): Model
+    public function createRecord(Model $record, array $inputs): Model
     {
         try {
             /** @var Role $role */

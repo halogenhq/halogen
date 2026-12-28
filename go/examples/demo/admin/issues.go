@@ -72,7 +72,7 @@ func Issues() *Resource[models.Issue] {
 				Step(form.NewStep("Compose").
 					Icon(schema.IconPenLine).
 					Schema(
-						form.NewTextInput(&i.Number).Required().MinValue(1).Unique().DisabledOn(schema.OperationEdit),
+						form.NewTextInput(&i.Number).DefaultFunc(nextNumber).Required().MinValue(1).Unique().DisabledOn(schema.OperationEdit),
 						form.NewTextInput(&i.Subject).Required().MaxLength(150),
 						form.NewTextInput(&i.Preheader).
 							Translatable().
@@ -519,6 +519,17 @@ func sections(i *models.Issue) *form.Builder {
 		MaxItems(20).
 		Cloneable().
 		Collapsed()
+}
+
+// nextNumber is the number after the title's last issue.
+func nextNumber(ctx context.Context) (int32, error) {
+	title, _ := tenancy.Key[int64](ctx)
+	last, err := model.Query[models.Issue]().WhereEq("publication_id", title).Max[*int32](ctx, "number")
+	if err != nil || last == nil {
+		return 1, err
+	}
+
+	return *last + 1, nil
 }
 
 func nextMondayMorning(context.Context) (*time.Time, error) {

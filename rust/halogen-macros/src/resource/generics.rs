@@ -605,11 +605,11 @@ mod tests {
     #[test]
     fn a_resource_over_the_hosts_model_writes_through_its_hooks_alone() {
         let writes = quote!(
-            async fn create_record(data: FormData<L>, user: &U) -> laravel::Result<L> {
+            async fn create_record(data: FormData<L>, _input: &(), user: &U) -> laravel::Result<L> {
                 L::create_label(data).await
             }
 
-            async fn save_record(label: L, data: FormData<L>, user: &U) -> laravel::Result<L> {
+            async fn save_record(label: L, data: FormData<L>, _input: &(), user: &U) -> laravel::Result<L> {
                 L::save_label(label, data).await
             }
         );
@@ -658,7 +658,7 @@ mod tests {
             "{message}"
         );
         let creates = quote!(
-            async fn create_record(data: FormData<L>, user: &U) -> laravel::Result<L> {
+            async fn create_record(data: FormData<L>, _input: &(), user: &U) -> laravel::Result<L> {
                 L::create_label(data).await
             }
         );

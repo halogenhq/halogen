@@ -44,7 +44,7 @@ impl Unseen {
         let declared = schema.declared();
         // The declared table lacks the columns that it shows to some users alone.
         let table = schema.table_schema_for(&TableAnswer::default());
-        let form = schema.form_schema_for(&*schema.form_access(user).await?);
+        let form = schema.form_schema_for(&*schema.field_access(user).await?);
         let shown = schema.schema_for(&schema.schema_answer(Some(user)).await?);
         let mut hidden = Self::default();
         hidden.add(Self::between(&declared.form, &form)?);

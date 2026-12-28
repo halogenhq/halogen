@@ -26,7 +26,7 @@ pub use actions::FormActions;
 pub use defaults::FormDefaults;
 pub(crate) use expr::FieldStates;
 pub use expr::{Expression, FieldRef, IntoOperand, Ordered, TextOperand, field};
-pub use field::Field;
+pub use field::{DefaultWith, Field};
 pub(crate) use field::{OPERATIONS, derived, field, trimmed};
 pub use fields::builder::{Block, BlockList, Blocks, Builder};
 pub use fields::checkbox::Checkbox;
@@ -999,7 +999,7 @@ mod tests {
 
     #[test]
     fn a_default_with_the_user_starts_their_create_page_and_fills_a_create() {
-        let views = |editor: &Editor| if editor.admin { 100 } else { 1 };
+        let views = async |editor: &Editor| Ok(if editor.admin { 100 } else { 1 });
         let form = Form::<Post>::new().components((
             TextInput::new(Post::TITLE).required(),
             Select::new(Post::VIEWS)
@@ -1050,7 +1050,8 @@ mod tests {
 
     #[test]
     fn a_default_with_another_user_type_or_column_is_a_server_error() {
-        let form = Form::<Post>::new().components((Select::new(Post::VIEWS).default_with(|_: &Editor| "many"),));
+        let form =
+            Form::<Post>::new().components((Select::new(Post::VIEWS).default_with(async |_: &Editor| Ok("many")),));
         assert_eq!(
             ready(form.spec.access(&Editor { admin: true })).unwrap_err().status(),
             500
@@ -1059,11 +1060,25 @@ mod tests {
     }
 
     #[test]
+    fn a_default_that_fails_answers_the_page_alone() {
+        let form = Form::<Post>::new().components((TextInput::new(Post::TITLE)
+            .default_with(async |_: &Editor| Err::<String, _>(laravel::abort_with(503, "The desk is closed."))),));
+        let editor = Editor { admin: true };
+        assert_eq!(ready(form.spec.access(&editor)).unwrap_err().status(), 503);
+        assert_eq!(
+            ready(form.spec.field_access(&editor)).unwrap().default_of("title"),
+            None,
+            "a request that shows no form asks for no default"
+        );
+    }
+
+    #[test]
     fn every_field_takes_a_default_per_user() {
         let form = Form::<Post>::new().components((
-            TextInput::new(Post::TITLE).default_with(|editor: &Editor| if editor.admin { "Notes" } else { "Draft" }),
-            Toggle::new(Post::PUBLISHED).default_with(|editor: &Editor| editor.admin),
-            DateTimePicker::new(Post::EXPIRES_ON).default_with(|_: &Editor| civil::date(2026, 12, 7)),
+            TextInput::new(Post::TITLE)
+                .default_with(async |editor: &Editor| Ok(if editor.admin { "Notes" } else { "Draft" })),
+            Toggle::new(Post::PUBLISHED).default_with(async |editor: &Editor| Ok(editor.admin)),
+            DateTimePicker::new(Post::EXPIRES_ON).default_with(async |_: &Editor| Ok(civil::date(2026, 12, 7))),
         ));
         let access = ready(form.spec.access(&Editor { admin: true })).unwrap();
         assert_eq!(access.default_of("title"), Some(&json!("Notes")));

@@ -34,9 +34,9 @@ final class SeriesTags extends RelationManager
             ->afterStateUpdated(fn (FormState $state) => $state->set($columns->name, trim((string) $state->get($columns->name), '#')))]);
     }
 
-    public function createRecord(Model $record): Model
+    public function createRecord(Model $record, array $inputs): Model
     {
-        return Tag::query()->where('name', Str::slug($record->name))->first() ?? parent::createRecord($record);
+        return Tag::query()->where('name', Str::slug($record->name))->first() ?? parent::createRecord($record, $inputs);
     }
 
     public function table(Columns $columns): Table

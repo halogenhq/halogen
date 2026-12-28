@@ -9,8 +9,8 @@ use serde_json::{Map, Value};
 use crate::form::field::{FieldAbility, NewTags};
 use crate::form::related::offer_options;
 use crate::form::{
-    Field, FieldAccess, FormSpec, FormValue, MAX_ITEMS_FOR_PROCESSING, Operation, RelatedValue, RuleKind, field,
-    fields_of_page, item_fields, item_fields_of_page, trimmed, with_attribute, word,
+    DefaultWith, Field, FieldAccess, FormSpec, FormValue, MAX_ITEMS_FOR_PROCESSING, Operation, RelatedValue, RuleKind,
+    field, fields_of_page, item_fields, item_fields_of_page, trimmed, with_attribute, word,
 };
 use crate::i18n::Label;
 use crate::model_column::{ModelColumn, Text, TextList};
@@ -237,10 +237,13 @@ impl<M> TagsInput<M> {
         self
     }
 
-    /// Sets the tags the create page starts with for the user who opens it, which `default` gives, as
-    /// in `default_with(|user: &User| [user.team.clone()])`. A create also writes them when the input
-    /// leaves the field out, as with [`default`](Self::default).
-    pub fn default_with<U, I, T>(mut self, default: impl Fn(&U) -> I + Send + Sync + 'static) -> Self
+    /// Sets the tags the create page starts with for the user who opens it, which `default` gives,
+    /// as in `default_with(async |user: &User| Ok([user.team.clone()]))`. A create also writes them
+    /// when the input leaves the field out, as with [`default`](Self::default).
+    pub fn default_with<U, I, T>(
+        mut self,
+        default: impl for<'a> DefaultWith<'a, U, Value = I> + Send + Sync + 'static,
+    ) -> Self
     where
         U: Send + Sync + 'static,
         I: IntoIterator<Item = T>,

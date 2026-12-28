@@ -1,0 +1,3 @@
+kind: Added
+body: '**Rust:** A test creates a record in a relation manager from any JSON with `store_raw`, as it updates one with `update_raw`.'
+time: 2026-12-28T07:20:00.000000+07:00

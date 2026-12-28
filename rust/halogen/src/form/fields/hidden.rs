@@ -2,7 +2,7 @@ use std::marker::PhantomData;
 
 use serde::Serialize;
 
-use crate::form::{Field, FormValue, OPERATIONS, field};
+use crate::form::{DefaultWith, Field, FormValue, OPERATIONS, field};
 use crate::model_column::ModelColumn;
 use crate::schema;
 
@@ -63,7 +63,7 @@ impl<M, V: FormValue> Hidden<M, V> {
     {
         let mut hidden = Self::new(column);
         let name = hidden.spec.field.name();
-        let fill = field::UserDefault::new(name, fill, |value: O| Some(V::encode(value.into())));
+        let fill = field::UserFill::new(name, fill, |value: O| Some(V::encode(value.into())));
         hidden.spec.field.set_fill_on_create(fill);
         for operation in OPERATIONS {
             hidden.spec.field.hide_on(operation);
@@ -88,11 +88,15 @@ impl<M, V: FormValue> Hidden<M, V> {
     }
 
     /// Sets the value the create page starts with for the user who opens it, which `default` gives,
-    /// as in `default_with(|user: &User| user.team_id)`. A create also writes it when the input leaves
-    /// the field out, as with [`default`](Self::default).
+    /// as in `default_with(async |user: &User| Ok(user.team_id))`. A create also writes it when the
+    /// input leaves the field out, as with [`default`](Self::default).
     ///
-    /// A value that isn't one the column takes is a server error when the page opens.
-    pub fn default_with<U, O>(mut self, default: impl Fn(&U) -> O + Send + Sync + 'static) -> Self
+    /// A value that isn't one the column takes is a server error when the page opens. An error of
+    /// `default` answers the page.
+    pub fn default_with<U, O>(
+        mut self,
+        default: impl for<'a> DefaultWith<'a, U, Value = O> + Send + Sync + 'static,
+    ) -> Self
     where
         U: Send + Sync + 'static,
         O: Serialize,
