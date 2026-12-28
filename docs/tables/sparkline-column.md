@@ -59,7 +59,7 @@ By default, the line has a point for each of the last 30 days. You may choose a 
 
 ::include[../../php/examples/shop/docs/tables/sparkline-column.php#tables/sparkline-column/weeks]{meta='title="app/Admin/CustomerResource.php"'}
 
-The last point is the current week, so it may still grow. A week without orders is 0. Weeks start on Monday, and every period follows :rust[UTC]:go[UTC]:php[your application's time zone].
+The last point is the current week, so it may still grow. A week without orders is 0. Weeks start on Monday, and every day, week, month or year starts at midnight in the [user's time zone](../panels/languages.md#time-zones).
 
 ## Adding up a value
 

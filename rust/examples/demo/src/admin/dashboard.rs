@@ -2,13 +2,13 @@ use std::time::Duration;
 
 use halogen::action::{PageAction, PageActions};
 use halogen::form::{DateRangePicker, Form, Select};
-use halogen::i18n::Label;
+use halogen::i18n::{Label, timezone};
 use halogen::widgets::{ContainerSize, Widgets};
 use halogen::{Action, ActionDefinition, ActionResult, Dashboard, Icon, PanelPage, ability};
 use halogen_health::HealthSummary;
 use laravel::auth::Access;
 use laravel::lang;
-use laravel::time::{ToSpan, civil, today};
+use laravel::time::{Timestamp, ToSpan, civil};
 use serde::{Deserialize, Serialize};
 
 use crate::admin::navigation::Desk;
@@ -25,7 +25,7 @@ use crate::models::{
 pub struct DashboardFilters {
     /// The first day: 29 days before the last, unless set.
     pub from: Option<civil::Date>,
-    /// The last day: today, unless set.
+    /// The last day: today in the reader's time zone, unless set.
     pub to: Option<civil::Date>,
     /// The section whose posts the charts count, by subsection: every section, unless set.
     pub category_id: Option<i64>,
@@ -34,13 +34,20 @@ pub struct DashboardFilters {
 impl DashboardFilters {
     /// The days that the filters name, or else the last 30.
     pub fn days(&self) -> laravel::Result<(civil::Date, civil::Date)> {
-        let to = self.to.unwrap_or_else(today);
+        let to = self
+            .to
+            .unwrap_or_else(|| laravel::now().with_time_zone(timezone()).date());
         let from = match self.from {
             Some(from) => from.min(to),
             None => to.checked_sub(29.days())?,
         };
         Ok((from, to))
     }
+}
+
+/// The first moment of `day` in the reader's time zone.
+pub fn start_of_day(day: civil::Date) -> laravel::Result<Timestamp> {
+    Ok(day.to_zoned_datetime(timezone())?.start_of_day()?.timestamp())
 }
 
 /// The days on one calendar, from and to, which ends no earlier than it starts.

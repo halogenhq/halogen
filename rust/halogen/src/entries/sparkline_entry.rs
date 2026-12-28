@@ -15,6 +15,7 @@ use crate::resource::{BoxFuture, ErasedRecord};
 use crate::schema::{self, Color};
 use crate::sparkline::{RelatedRows, RelatedTrend, Trended, trend_setters, write_points};
 use crate::table::Loaded;
+use crate::widgets::Moment;
 
 /// Draws the record's numbers on its View page as a line without axes, as a
 /// [`SparklineColumn`](crate::table::SparklineColumn) does.
@@ -59,7 +60,7 @@ impl<M: Send + Sync + 'static, N: 'static> SparklineEntry<M, N, Trended> {
         D: ModelColumn<N>,
         D::Value: DateTime,
     {
-        let trend = RelatedTrend::new::<M, R, Q, N>(relation, date.name());
+        let trend = RelatedTrend::new::<M, R, Q, N>(relation, date.name(), Moment::of::<D::Value>);
         let aggregate = (TypeId::of::<R>(), RelationValue::Trend(date.name()));
         Self::of(EntryBase::new(""), Source::Trend(trend), Some(aggregate))
     }

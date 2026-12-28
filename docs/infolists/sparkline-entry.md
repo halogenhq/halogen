@@ -55,7 +55,7 @@ By default, the line has a point for each of the last 30 days:
 
 If your customers order less often, a day is too short to show a pattern. You may choose a longer step using :rust[`per`]:go[`Per`]:php[`per`] and the number of points using :rust[`last`]:go[`Last`]:php[`last`]. The first example on this page draws 12 months, so it covers a year. A point may also stand for a minute, an hour, a week or a year.
 
-The last point is the current day or month, so it may still grow. A period without orders is 0. Weeks start on Monday, and every period follows :rust[UTC]:go[UTC]:php[your application's time zone].
+The last point is the current day or month, so it may still grow. A period without orders is 0. Weeks start on Monday, and every day, week, month or year starts at midnight in the [user's time zone](../panels/languages.md#time-zones).
 
 ## Adding up a value
 

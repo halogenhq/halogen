@@ -11,6 +11,7 @@ import (
 	"go.laravel.com/date"
 	"go.laravel.com/db"
 
+	"halogenhq.dev/halogen/i18n"
 	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/internal/rows"
 	"halogenhq.dev/halogen/schema"
@@ -95,8 +96,8 @@ func trendPoints(ctx context.Context, trend bind.Trend, related *db.Query, recor
 	if err != nil {
 		return nil, err
 	}
-	now := date.Now(ctx).UTC()
-	source := rows.Owned{Query: query, Owner: remote, Date: table + trend.Date}
+	span := trend.Calendar.Last(date.Now(ctx).In(i18n.Timezone(ctx)), trend.Last)
+	source := rows.Owned{Query: query, Owner: remote, Date: table + trend.Date, OfDays: trend.OfDays}
 	if trend.Aggregate.Column != "" {
 		source.Value = table + trend.Aggregate.Column
 	}
@@ -106,7 +107,7 @@ func trendPoints(ctx context.Context, trend bind.Trend, related *db.Query, recor
 		for i, record := range chunk {
 			keys[i] = reflect.ValueOf(record).Elem().FieldByIndex(key.Index).Interface()
 		}
-		found, err := rows.OwnedTrends(ctx, trend.Aggregate, trend.Calendar, source, keys, trend.Last, now)
+		found, err := rows.OwnedTrends(ctx, trend.Aggregate, span, source, keys)
 		if err != nil {
 			return nil, fmt.Errorf("the %s sparkline: %w", trend.Field.Column, err)
 		}

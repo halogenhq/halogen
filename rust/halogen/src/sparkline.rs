@@ -10,7 +10,7 @@ use serde_json::Value;
 use crate::form::relation_name;
 use crate::resource::{ErasedRecord, ModelQuery, RecordFn};
 use crate::schema::Interval;
-use crate::widgets::{Aggregate, TrendTable, Trends};
+use crate::widgets::{Aggregate, Held, TrendTable, Trends};
 
 /// The type of a [`SparklineColumn`](crate::table::SparklineColumn) or a
 /// [`SparklineEntry`](crate::entries::SparklineEntry) that its `trend` makes, of the records that a
@@ -83,7 +83,7 @@ impl std::fmt::Debug for RelatedTrend {
 }
 
 impl RelatedTrend {
-    pub(crate) fn new<M, R, Q, N>(relation: R, date: &'static str) -> Self
+    pub(crate) fn new<M, R, Q, N>(relation: R, date: &'static str, moment: Held) -> Self
     where
         M: Send + Sync + 'static,
         R: Fn(&M) -> Q + Send + Sync + 'static,
@@ -100,6 +100,7 @@ impl RelatedTrend {
             trends: Trends {
                 aggregate: Aggregate::count(),
                 date,
+                moment,
                 interval: Interval::Day,
                 last: 30,
             },
@@ -222,7 +223,8 @@ macro_rules! trend_setters {
             }
 
             /// Buckets the related records per `interval`, a day unless set. A week starts on Monday, and
-            /// the buckets follow the date column's time in UTC, as a [`Trend`](crate::widgets::Trend)'s do.
+            /// a day at midnight in the time zone that the page shows its dates in, as a
+            /// [`Trend`](crate::widgets::Trend)'s does.
             pub fn per(mut self, interval: $crate::schema::Interval) -> Self {
                 self.trends().interval = interval;
                 self

@@ -16,6 +16,7 @@ import (
 	"go.laravel.com/validation"
 	"go.laravel.com/web"
 
+	"halogenhq.dev/halogen/i18n"
 	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/internal/rows"
 	"halogenhq.dev/halogen/schema"
@@ -86,6 +87,8 @@ func (e exposed) aggregating(r *web.Request, query url.Values, asked aggregation
 	if len(invalid) > 0 {
 		return nil, invalid, nil
 	}
+	_, dateType, ok := res.shownColumn(seen.settings.Columns, asked.date)
+	ofDays := ok && rows.IsDay(dateType)
 
 	return func(r *web.Request) (aggregated, error) {
 		r = e.within(r)
@@ -97,6 +100,9 @@ func (e exposed) aggregating(r *web.Request, query url.Values, asked aggregation
 			return aggregated{}, err
 		}
 		calendar := rows.Calendar{Interval: asked.interval, WeekStart: time.Monday}
+		dated := rows.Dated{Date: asked.date, OfDays: ofDays, Within: func(from, to any) rows.Source {
+			return matching.Where(asked.date, ">=", from).Where(asked.date, "<", to)
+		}}
 		switch {
 		case groups.relation != nil:
 			read, err := rows.KeyGroups(r, a, matching, groups.relation.ForeignKey)
@@ -140,15 +146,15 @@ func (e exposed) aggregating(r *web.Request, query url.Values, asked aggregation
 			return aggregated{groups: values, format: format}, nil
 		case asked.date != "" && asked.days > 0:
 			value, comparison, err := rows.Compared(r, a, schema.StatRangeDays(asked.days), func(from, to time.Time) rows.Source {
-				return matching.Where(asked.date, ">=", from).Where(asked.date, "<", to)
+				if ofDays {
+					zone := i18n.Timezone(r)
+					return dated.Within(rows.FirstDay(from, zone), rows.FirstDay(to, zone))
+				}
+				return dated.Within(from, to)
 			})
 			return aggregated{value: value, comparison: comparison, format: format}, err
 		case asked.date != "":
-			now := date.Now(r).UTC()
-			from, to := calendar.Last(now, max(asked.last, 1))
-			points, err := rows.Trend(r, a, calendar, func(from, to time.Time) rows.Source {
-				return matching.Where(asked.date, ">=", from).Where(asked.date, "<", to)
-			}, asked.date, from, to, now)
+			points, err := rows.Trend(r, a, calendar.Last(date.Now(r).In(i18n.Timezone(r)), max(asked.last, 1)), dated)
 			return aggregated{points: points, format: format}, err
 		}
 		value, _, err := rows.Value(r, a, matching)

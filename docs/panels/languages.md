@@ -333,7 +333,7 @@ Your database should store times in UTC. By default, Halogen shows them in :rust
 
 ::include[../../php/examples/shop/docs/app/Languages/Snippets.php#panels/languages/time-zones-1]{meta='title="app/Providers/AdminPanelProvider.php"'}
 
-Tables, forms, filters and exports then use this zone. What you store doesn't change. A date without a time, such as a birthday, isn't converted.
+Tables, forms, filters, exports and the days of your charts then use this zone. What you store doesn't change. A date without a time, such as a birthday, isn't converted.
 
 If your team works from several places, you may use the zone of each user with :rust[`timezone_with`]:go[`TimezoneFunc`]:php[`timezoneUsing`]:
 

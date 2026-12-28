@@ -149,24 +149,7 @@ func TestAStatCoversTheRangeThatTheUserPicksAmongItsOwn(t *testing.T) {
 	}
 }
 
-func TestAColumnOfDaysStartsARangeOnTheFirstDayThatStartsWithinIt(t *testing.T) {
-	newYork, err := time.LoadLocation("America/New_York")
-	if err != nil {
-		t.Fatal(err)
-	}
-	for at, want := range map[string]date.Date{
-		"2026-12-01T05:00:00Z": {Year: 2026, Month: time.December, Day: 1},
-		"2026-12-01T05:00:01Z": {Year: 2026, Month: time.December, Day: 2},
-		"2026-12-01T04:59:59Z": {Year: 2026, Month: time.December, Day: 1},
-	} {
-		moment, err := time.Parse(time.RFC3339, at)
-		if err != nil {
-			t.Fatal(err)
-		}
-		if got := firstDay(moment, newYork); got != want {
-			t.Errorf("the first day from %s is %v, not %v", at, got, want)
-		}
-	}
+func TestAColumnOfDaysIsToldFromOneOfMoments(t *testing.T) {
 	if !holdsDays[date.Date]() || !holdsDays[*date.Date]() || holdsDays[*time.Time]() {
 		t.Error("a column of days isn't told from one of moments")
 	}
