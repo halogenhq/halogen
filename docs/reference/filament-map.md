@@ -5,9 +5,9 @@ description: Look up a name you know from Filament and find the Halogen name for
 
 ## Introduction
 
-If you know :rust[[Filament 6](https://filamentphp.com/docs/6.x)]:go[[Filament 6](https://filamentphp.com/docs/6.x)]:php[[Filament 5](https://filamentphp.com/docs/5.x)], you know most of Halogen's names too. Search this page for a Filament name to find the Halogen name beside it.
+If you know :rust[[Filament 6](https://github.com/filamentphp/filament/tree/6.x/docs)]:go[[Filament 6](https://github.com/filamentphp/filament/tree/6.x/docs)]:php[[Filament 5](https://filamentphp.com/docs/5.x)], you know most of Halogen's names too. Search this page for a Filament name to find the Halogen name beside it.
 
-For a guided start, read [Coming from Filament](../getting-started/coming-from-filament.rust.md). To see how the names are made, read [Method names](method-names.md).
+For a guided start, read [Coming from Filament](../getting-started/coming-from-filament.md). To see how the names are made, read [Method names](method-names.md).
 
 ## First examples
 
