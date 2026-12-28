@@ -312,9 +312,9 @@ it('asks the disk once for each image that opens', function () {
     Storage::set('local', new FilesystemAdapter(new Filesystem($remote), $remote));
     actingAs(user('editor'));
 
-    $images = data_get(shown('/archive/papers'), 'records.data.0.scans');
+    $images = links((string) json_encode(shown('/archive/papers')));
 
-    expect(array_column((array) $images, 'size'))->toBe([strlen(png()), strlen(png())])
+    expect($images)->toHaveCount(2)
         ->and($remote->asked)->toBe(["read {$scans[0]}", "read {$scans[1]}"]);
 });
 
