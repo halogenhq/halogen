@@ -62,7 +62,7 @@ func (r *resource) lazyStates(req *web.Request, query schema.TableQuery, keys []
 		if err := r.loadAggregates(req, found, list.Aggregates, totals.Values); err != nil {
 			return nil, err
 		}
-		if err := r.leaveOutRelatedTrash(req, found, list.Relations()); err != nil {
+		if err := r.keepShown(req, found, list.Relations(query)); err != nil {
 			return nil, err
 		}
 		records = found

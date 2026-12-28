@@ -46,7 +46,6 @@ impl PanelId for Press {
     tenant = Publication,
     tenant_ownership_relationship = Category::publication_id,
     slug = "sections",
-    without_create_page,
     requires_tenant_subscription = true
 )]
 impl halogen::ResourceHooks for SectionResource {
@@ -111,9 +110,10 @@ impl Action for GiveBeat {
 
     fn definition(definition: ActionDefinition<User, GiveBeatInput>) -> ActionDefinition<User, GiveBeatInput> {
         definition.schema((
-            Select::relationship(GiveBeatInput::category_id, Category::name),
-            Repeater::new(GiveBeatInput::others)
-                .schema(|beat: Form<Beat>| beat.components((Select::relationship(Beat::category_id, Category::name),))),
+            Select::relationship(GiveBeatInput::category_id, Category::name).create_option_form(),
+            Repeater::new(GiveBeatInput::others).schema(|beat: Form<Beat>| {
+                beat.components((Select::relationship(Beat::category_id, Category::name).create_option_form(),))
+            }),
         ))
     }
 
@@ -129,7 +129,9 @@ impl Action for GiveBeat {
 #[halogen::relation_manager(relationship = User::posts, record_title_attribute = Post::title, user = User)]
 impl halogen::RelationManagerHooks for ArticlesRelationManager {
     fn form(form: Form<Post>) -> Form<Post> {
-        form.components((Select::relationship(Post::category_id, Category::name).table_select::<SectionResource>(),))
+        form.components((Select::relationship(Post::category_id, Category::name)
+            .create_option_form()
+            .table_select::<SectionResource>(),))
     }
 
     fn table(table: Table<Post>) -> Table<Post> {
@@ -200,6 +202,9 @@ async fn what_needs_the_subscription_is_no_option_without_it(app: Application) -
             format!("{writer}/actions/give-beat/fields/others.category_id/options"),
             format!("{writer}/relations/posts/fields/category_id/options"),
             format!("{writer}/relations/posts/fields/category_id/table"),
+            format!("{writer}/actions/give-beat/fields/category_id/option-form"),
+            format!("{writer}/actions/give-beat/fields/others.category_id/option-form"),
+            format!("{writer}/relations/posts/fields/category_id/option-form"),
         ] {
             let answer = app
                 .get(&path)

@@ -152,18 +152,11 @@ func (g *Group) bind(probe *bind.Probe, nullable []string) (schema.TableGroup, b
 		if relation.Kind != "belongs_to" {
 			return schema.TableGroup{}, bind.Group{}, fmt.Errorf("the table's group by the %s relationship needs a belongs_to relationship, not a %s one", relation.Name, relation.Kind)
 		}
-		related, err := bind.ColumnOf(relation.Related, column)
+		related, err := relatedColumn(probe, named, column)
 		if err != nil {
 			return schema.TableGroup{}, bind.Group{}, fmt.Errorf("the table's group by the %s relationship: %w", relation.Name, err)
 		}
-		bound = bind.Group{
-			Name:   relation.Name + "__" + column,
-			Column: relation.ForeignKey,
-			Related: &bind.RelatedColumn{
-				Relation: relation.Name, Table: bind.TableOf(relation.Related), Key: relation.OwnerKey,
-				Owner: probe.Table(), ForeignKey: relation.ForeignKey, Column: column, Text: isText(related.Type),
-			},
-		}
+		bound = bind.Group{Name: related.Name(), Column: relation.ForeignKey, Related: &related}
 		label, g.attribute = bind.Field{Column: relation.Name}.Label(), relation.Name
 	} else {
 		field, err := probe.Resolve(g.ptr)
