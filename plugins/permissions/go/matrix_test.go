@@ -9,7 +9,9 @@ import (
 	spatie "github.com/spatie/laravel-permission-go"
 
 	"halogenhq.dev/halogen"
+	"halogenhq.dev/halogen/ability"
 	"halogenhq.dev/halogen/halogentest"
+	"halogenhq.dev/halogen/navigation"
 )
 
 // abilitiesOf returns the names that the role whose key is id grants in the
@@ -106,10 +108,10 @@ func TestTheMatrixGroupsThePanelsAbilitiesUnderTheirLabels(t *testing.T) {
 	for _, group := range matrix.OptionGroups {
 		labels = append(labels, group.Label)
 	}
-	if want := []string{"roles", "users", "posts"}; !slices.Equal(labels, want) {
+	if want := []string{"Roles", "Users", "Posts"}; !slices.Equal(labels, want) {
 		t.Errorf("the matrix's groups are %v", labels)
 	}
-	posts := matrix.group("posts")
+	posts := matrix.group("Posts")
 	for name, label := range map[string]string{"PostPolicy::view_any": "List", "PostPolicy::update": "Edit", "PostPolicy::delete": "Delete"} {
 		if posts[name] != label {
 			t.Errorf("%s reads %q", name, posts[name])
@@ -127,6 +129,18 @@ func TestTheMatrixGroupsThePanelsAbilitiesUnderTheirLabels(t *testing.T) {
 	}
 }
 
+var createPost = ability.New("PostPolicy", "create", func(context.Context, *user) error { return nil })
+
+func TestAnAbilityOfAnotherPolicyNamesWhatItIsAbout(t *testing.T) {
+	client := newApp(t, panel().NavigationItems(navigation.NewItem("New post").URL("/admin/posts/create").VisibleFor(createPost)))
+	seed(t, client.Context(), "admin")
+
+	matrix := client.ActingAs(&ada).GetJSON("/admin/roles/fields/abilities/options").AssertOK().JSON[options]()
+	if first := matrix.OptionGroups[0]; len(first.Options) != 1 || first.Options[0].Value != "PostPolicy::create" || first.Options[0].Label != "Create posts" {
+		t.Errorf("the panel's group is %+v", first)
+	}
+}
+
 func TestNamesThatThePanelNoLongerChecksShowApartAndCanBeRemoved(t *testing.T) {
 	client := newApp(t, panel())
 	ctx := client.Context()
@@ -136,7 +150,7 @@ func TestNamesThatThePanelNoLongerChecksShowApartAndCanBeRemoved(t *testing.T) {
 
 	matrix := client.ActingAs(&ada).GetJSON("/admin/roles/fields/abilities/options?record=" + key(legacy.ID)).AssertOK().JSON[options]()
 	last := matrix.OptionGroups[len(matrix.OptionGroups)-1]
-	if last.Label != "No longer checked" || len(last.Options) != 1 || last.Options[0].Value != "ArticlePolicy::view_any" || last.Options[0].Label != "List" {
+	if last.Label != "No longer checked" || len(last.Options) != 1 || last.Options[0].Value != "ArticlePolicy::view_any" || last.Options[0].Label != "List article" {
 		t.Errorf("the last group is %+v", last)
 	}
 	client.ActingAs(&ada).WithoutRedirects().PatchJSON(url, map[string]any{"name": "legacy", "abilities": []string{"PostPolicy::view_any"}}).AssertFound()

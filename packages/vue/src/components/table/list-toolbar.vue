@@ -15,6 +15,7 @@ const ListLayoutSwitch = lazyPart(() => import('@/components/table/list-layout-s
 import { PauseIcon } from '@lucide/vue';
 import { Button } from '@/components/patterns/button';
 import {
+    isComposing,
     userStorageKey,
     type BulkActionNames,
     type Column,
@@ -147,7 +148,12 @@ watch([drafts, onBlur, () => searchDebounce(resource.table)], ([typed, waits, de
 const type = (name: string, value: string) => (drafts.value = { ...drafts.value, [name]: value });
 const search = () => emit('search', drafts.value);
 const committing = computed(() =>
-    onBlur.value ? { onBlur: search, onKeydown: (event: KeyboardEvent) => event.key === 'Enter' && search() } : {},
+    onBlur.value
+        ? {
+              onBlur: search,
+              onKeydown: (event: KeyboardEvent) => event.key === 'Enter' && !isComposing(event) && search(),
+          }
+        : {},
 );
 // At once, since nothing more is coming.
 function clearSearch() {

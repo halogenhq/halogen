@@ -166,6 +166,8 @@ You may write a module by hand and serve it as it is. If you build it, use these
 - Build in library mode, as an ES module, into a folder of its own. Vite empties the folder first.
 - Leave the [shared packages](renderer-contract.md#the-import-map) out of the build. If a module brings its own copy of the registry, the panel never sees what it registers.
 - Bundle every other package that you import, such as Lit. The panel has no address for it, so an import of its name fails in the browser.
+- Replace `process.env.NODE_ENV` with `"production"` using `define`. Vite leaves it in a library's build, and a browser has no `process`.
+- If a package loads a shared one with `require`, list the shared packages in Vite's `esmExternalRequirePlugin` instead of `rolldownOptions.external`. It turns the call into an `import`.
 - Keep the name of the entry the same in every build. Let Vite put a hash in the names of the other files.
 - Write `manifest.json` beside the entry.
 

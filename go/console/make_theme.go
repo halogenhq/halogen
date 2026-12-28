@@ -80,13 +80,20 @@ func (m *makeThemeCommand) Run(ctx context.Context, c *console.Console) error {
 	if err != nil {
 		return err
 	}
-	build := "npx @tailwindcss/cli -i " + themeEntry + " -o " + themeOutput + " --minify"
-	theme := renderStub(stub, map[string]string{"stylesheet": renderer.Bundle().Stylesheet, "build": build})
+	theme := renderStub(stub, map[string]string{"stylesheet": renderer.Bundle().Stylesheet, "build": "npm run build:halogen-theme"})
 	if err := create(filepath.Join(base, themeEntry), []byte(theme)); err != nil {
 		return err
 	}
 	c.Successf("Theme created at `%s`.", themeEntry)
-	c.Infof("Install Tailwind beside the renderer's package, then compile the theme into the public directory: `npm install --save-dev tailwindcss @tailwindcss/cli %s && %s`.", renderer.Bundle().Package, build)
+	build := "tailwindcss -i " + themeEntry + " -o " + themeOutput
+	scripts := packageScripts{
+		scripts:  [][2]string{{"build:halogen-theme", build + " --minify"}, {"watch:halogen-theme", build + " --watch"}},
+		build:    "build:halogen-theme",
+		packages: []string{"tailwindcss", "@tailwindcss/cli", renderer.Bundle().Package},
+	}
+	if err := scripts.write(c, base); err != nil {
+		return err
+	}
 	c.Infof("Load it with `.Theme(%q)` on the panel.", themeURL)
 
 	return nil

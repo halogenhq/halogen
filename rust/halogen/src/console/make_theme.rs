@@ -8,6 +8,7 @@ use super::edit;
 use super::make_plugin::{
     CrateOptions, HALOGEN_MINOR, copy_rustfmt, dependabot_with_ui, last_segment, part, repository_files, ui_files,
 };
+use super::package_scripts::PackageScripts;
 use super::project::{Edit, Flags, Note, PANEL, Project, report};
 use super::unreleased::Unreleased;
 use crate::renderer::PanelRenderer;
@@ -62,14 +63,16 @@ pub(super) async fn make_theme(
 
 /// Writes the theme's entry under the project at `base`, from the `renderer`'s template, which imports
 /// the renderer's stylesheet, and loads the compiled theme in the panel unless it loads one already.
-fn make(base: &Path, renderer: &PanelRenderer, force: bool) -> Result<Vec<Note>, String> {
+pub(super) fn make(base: &Path, renderer: &PanelRenderer, force: bool) -> Result<Vec<Note>, String> {
     let project = Project { base };
     project.refuse_existing(ENTRY, force)?;
-    let build = format!("npx @tailwindcss/cli -i {ENTRY} -o {OUTPUT} --minify");
     let theme = project.render_for(
         renderer,
         "theme.css",
-        &[("stylesheet", renderer.stylesheet), ("build", &build)],
+        &[
+            ("stylesheet", renderer.stylesheet),
+            ("build", "npm run build:halogen-theme"),
+        ],
     );
     project.write(ENTRY, &theme)?;
     let mut notes = vec![Note::Done(format!("Created {ENTRY}."))];
@@ -86,13 +89,16 @@ fn make(base: &Path, renderer: &PanelRenderer, force: bool) -> Result<Vec<Note>,
     } else {
         notes.push(Note::Snippet(format!("Load the theme in the panel in {PANEL}"), call));
     }
-    notes.push(Note::Snippet(
-        "Install Tailwind beside the renderer's package, then compile the theme into the public directory".into(),
-        format!(
-            "npm install --save-dev tailwindcss @tailwindcss/cli {}\n{build}",
-            renderer.package
-        ),
-    ));
+    let build = format!("tailwindcss -i {ENTRY} -o {OUTPUT}");
+    let scripts = PackageScripts {
+        scripts: &[
+            ("build:halogen-theme", format!("{build} --minify")),
+            ("watch:halogen-theme", format!("{build} --watch")),
+        ],
+        build: Some("build:halogen-theme"),
+        packages: &["tailwindcss", "@tailwindcss/cli", renderer.package],
+    };
+    scripts.write(&project, &mut notes)?;
     Ok(notes)
 }
 
@@ -301,7 +307,7 @@ mod tests {
         // The renderer's template, with the command that builds it.
         let theme = project.read(ENTRY);
         assert!(theme.contains("@import '@halogenhq/fixture/app.css';"), "{theme}");
-        assert!(theme.contains(&format!("-i {ENTRY} -o {OUTPUT}")), "{theme}");
+        assert!(theme.contains("`npm run build:halogen-theme`"), "{theme}");
         assert!(project.read(PANEL).contains(
             "        .resource::<resources::PostResource>()\n        .theme(\"/build/halogen/theme.css\")\n"
         ));

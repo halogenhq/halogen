@@ -1,0 +1,3 @@
+kind: Added
+body: '`make:halogen-theme` adds the scripts `build:halogen-theme` and `watch:halogen-theme` to `package.json`.'
+time: 2026-12-28T06:04:00.000000+07:00

@@ -1,0 +1,3 @@
+kind: Changed
+body: 'The commands that create a component, a page or a stylesheet add its build to the application''s `npm run build`. A deployment needs no second command.'
+time: 2026-12-28T06:01:00.000000+07:00

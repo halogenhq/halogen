@@ -177,7 +177,7 @@ A [queued action](../actions/queued-actions.md) runs later, in the background. T
 A bulk action has one job for every 100 records. It has a single job if it [changes all records or none](../actions/bulk-actions.md#changing-all-records-or-none), or takes the whole selection at once. The notification comes from the last step, after all the jobs.
 
 :::rust
-For an action of a page, use `queued_page_run`. For an action of a relation manager, use `queued_relation_manager_run`.
+For an action of a page, use `queued_page_run`. For an action of a relation manager, use `queued_relation_manager_run`. The callback of each queues the last step, which `queued_run_finish` returns.
 :::
 
 :::go
@@ -541,7 +541,7 @@ If a store [has to pay](../users/tenant-domains-and-billing.md) first, the panel
 | Message | `assert_notified`, `assert_notification`, `assert_not_notified`, `assert_partial` | `AssertNotified`, `AssertNotification`, `AssertNotNotified`, `Toasts` | `assertNotified`, `assertNotification`, `assertNotNotified`, `assertSaved` | Check the message after a request. |
 | Stopped action | `assert_action_halted` | `AssertActionHalted` | `assertActionHalted` | Check that the action stopped. |
 | Undo | `undo_url`, `undo`, `forget_undo`, `toast_action_url`, `assert_no_toast_action` | `UndoURL`, `ToastActionURL`, `AssertNoToastAction` | `undoUrl`, `toastActionUrl`, `assertNoToastAction` | Test the buttons in a message. |
-| Queued action | `assert_action_queued`, `assert_bulk_batch`, `queued_run`, `queued_page_run`, `queued_relation_manager_run` | `AssertActionQueued`, `AssertBulkBatch`, `QueuedRun`, `QueuedRelationManagerRun`, `QueuedRunFinish`, `RunBatchFinally`, `AssertQueuedOutcome` | `assertActionQueued` | Run an action's jobs in the test. |
+| Queued action | `assert_action_queued`, `assert_bulk_batch`, `queued_run`, `queued_page_run`, `queued_relation_manager_run`, `queued_run_finish` | `AssertActionQueued`, `AssertBulkBatch`, `QueuedRun`, `QueuedRelationManagerRun`, `QueuedRunFinish`, `RunBatchFinally`, `AssertQueuedOutcome` | `assertActionQueued` | Run an action's jobs in the test. |
 | Events | `assert_write_event`, `assert_security_event` | `AssertWriteEvent`, `AssertActionEvent`, `AssertSecurityEvent` | `Event::assertDispatched` | Check an event. |
 | Activity log | `assert_activity_logged`, `assert_activity_not_logged` | `AssertActivityLogged`, `AssertActivityNotLogged`, `AssertActivityQueued` | `assertActivityLogged`, `assertActivityNotLogged` | Check the log of a record. |
 | Bell | `assert_database_notification_sent`, `assert_database_notification_not_sent` | `AssertDatabaseNotificationSent`, `AssertDatabaseNotificationNotSent` | `assertDatabaseNotificationSent`, `assertDatabaseNotificationNotSent` | Check a stored notification. |

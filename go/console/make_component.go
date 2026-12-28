@@ -162,7 +162,7 @@ func (m *makeComponentCommand) Run(ctx context.Context, c *console.Console) erro
 	if renderer != nil {
 		built = ", run `npm run build:halogen`"
 	}
-	c.Warnf("Describe `%sProps` in %s, from which `npx json2ts -i 'resources/js/halogen/*.schema.json' -o resources/js/halogen --unreachableDefinitions` generates its TypeScript%s, and check its props with `halogentest.AssertCustomProps`.", name, filepath.ToSlash(schema), built)
+	c.Warnf("Describe `%sProps` in %s, from which `%s` generates its TypeScript%s, and check its props with `halogentest.AssertCustomProps`.", name, filepath.ToSlash(schema), target.typesCommand(), built)
 
 	return nil
 }

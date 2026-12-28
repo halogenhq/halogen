@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { isComposing } from '@halogenhq/core';
 import { SearchIcon, XIcon } from '@lucide/vue';
 import { useShortcutHint } from '@ui-sdk/vue/shortcuts';
 import { computed, useTemplateRef } from 'vue';
@@ -30,7 +31,7 @@ useKeyBindings(() =>
 const showsKey = computed(() => hasShortcut && singleKeys.value);
 
 function onEscape(event: KeyboardEvent) {
-    if (value.value === '') return;
+    if (value.value === '' || isComposing(event)) return;
     event.preventDefault();
     event.stopPropagation();
     emit('clear');

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { ConversationMessageWrite, MessageStatus } from '@halogenhq/core';
+import { isComposing, type ConversationMessageWrite, type MessageStatus } from '@halogenhq/core';
 import { MESSAGE_LIMIT } from '@halogenhq/core/assistant';
 import {
     contextOfferId,
@@ -50,7 +50,8 @@ function send() {
 }
 function keys(event: KeyboardEvent) {
     const target = event.currentTarget as HTMLElement;
-    if (event.key === 'Enter' && !event.shiftKey && !event.isComposing) {
+    if (isComposing(event)) return;
+    if (event.key === 'Enter' && !event.shiftKey) {
         event.preventDefault();
         send();
     } else if (event.key === 'Escape' && !target.closest('[role="dialog"]')) {

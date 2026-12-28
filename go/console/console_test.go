@@ -393,14 +393,15 @@ func TestTheRelationManagerStubRendersGoForEachRelation(t *testing.T) {
 			"ToolbarActions(action.NewDetachBulkAction())",
 		},
 	} {
-		manager, err := newRelationManager(t.Context(), read, "Ship", relation, resources{}, false)
+		manager, err := newRelationManager(read, "Ship", relation, resources{})
 		if err != nil {
 			t.Fatal(err)
 		}
+		manager.body = generated{columns: []string{`table.NewTextColumn(&r.ID).Label("ID").Sortable()`}}
 		assertRenders(t, manager, want...)
 	}
 
-	crew, err := newRelationManager(t.Context(), read, "Ship", "Crew", resources{}, false)
+	crew, err := newRelationManager(read, "Ship", "Crew", resources{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -419,7 +420,7 @@ func TestTheRelationManagerStubRendersGoForEachRelation(t *testing.T) {
 	if source := assertRenders(t, crew, "RecordActions(action.NewEditAction(), action.NewDetachAction())"); strings.Contains(source, "NewAttachAction") {
 		t.Errorf("the manager attaches records that it can't show:\n%s", source)
 	}
-	if _, err := newRelationManager(t.Context(), read, "Ship", "Port", resources{}, false); err == nil || !strings.Contains(err.Error(), "isn't a relation whose records a manager lists") {
+	if _, err := newRelationManager(read, "Ship", "Port", resources{}); err == nil || !strings.Contains(err.Error(), "isn't a relation whose records a manager lists") {
 		t.Errorf("a belongs_to manager is %v", err)
 	}
 }
@@ -427,7 +428,7 @@ func TestTheRelationManagerStubRendersGoForEachRelation(t *testing.T) {
 func TestAManagerOfAMorphManyOrAThroughLeavesWhatItsRelationFillsToIt(t *testing.T) {
 	read := readShip(t)
 
-	entries, err := newRelationManager(t.Context(), read, "Ship", "Entries", resources{}, false)
+	entries, err := newRelationManager(read, "Ship", "Entries", resources{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -440,7 +441,7 @@ func TestAManagerOfAMorphManyOrAThroughLeavesWhatItsRelationFillsToIt(t *testing
 	}
 
 	// The cargo reached through the crew comes with no create of its own.
-	cargo, err := newRelationManager(t.Context(), read, "Ship", "Cargo", resources{}, false)
+	cargo, err := newRelationManager(read, "Ship", "Cargo", resources{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -448,7 +449,7 @@ func TestAManagerOfAMorphManyOrAThroughLeavesWhatItsRelationFillsToIt(t *testing
 		t.Errorf("a through manager creates:\n%s", source)
 	}
 
-	pennants, err := newRelationManager(t.Context(), read, "Ship", "Pennants", resources{}, false)
+	pennants, err := newRelationManager(read, "Ship", "Pennants", resources{})
 	if err != nil {
 		t.Fatal(err)
 	}

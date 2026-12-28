@@ -117,6 +117,9 @@ mod run_queued_action {
             app.job(job).await.assert_succeeded();
         }
         app.callback(finished).finally().await?;
+        app.job(queue.queued_run_finish::<DatabaseNotification>())
+            .await
+            .assert_succeeded();
 
         let archived = Product::find_or_fail(product.id).await?;
         assert_eq!(archived.status, ProductStatus::Archived);

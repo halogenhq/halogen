@@ -60,7 +60,7 @@ A component's generator writes three files and a registration:
 
 - the Rust type in `src/admin/components/`, its props' schema in `resources/js/halogen/{name}.schema.json`, and the component, from the renderer's stub or as a custom element with `--element`;
 - the registration in `resources/js/halogen-extensions.ts`, or in `public/halogen/elements.js` for an element, with the panel's `.asset_module(..)`;
-- and the first time, `vite.halogen.config.ts` with the `build:halogen` and `watch:halogen` scripts. It leaves the `npm install` to the developer and prints it.
+- and the first time, `vite.halogen.config.ts`. `console/package_scripts.rs` adds the `build:halogen`, `watch:halogen` and `types:halogen` scripts and puts the build at the end of the application's `build`, by the cases of `conformance/vectors/package-scripts.json`. It leaves the `npm install` to the developer and prints it.
 
 ## Stubs
 

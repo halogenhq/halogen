@@ -1,5 +1,12 @@
 <script lang="ts">
-    import { colorClass, isBlankText, type Color, type ResourceRecord, type TextInputColumn } from '@halogenhq/core';
+    import {
+        colorClass,
+        isBlankText,
+        isComposing,
+        type Color,
+        type ResourceRecord,
+        type TextInputColumn,
+    } from '@halogenhq/core';
     import { readNumber } from '@halogenhq/core/number-input';
     import type { CellWrite } from '@halogenhq/core/table';
     import { CellControl, useCellWrite } from '@/components/columns/cell-write';
@@ -25,9 +32,10 @@
         cell.save(isNumber && !blank ? readNumber(draft) : draft);
     }
 
-    function onkeydown({ key }: KeyboardEvent) {
-        if (key === 'Enter') commit();
-        if (key === 'Escape') draft = shown;
+    function onkeydown(event: KeyboardEvent) {
+        if (isComposing(event)) return;
+        if (event.key === 'Enter') commit();
+        if (event.key === 'Escape') draft = shown;
     }
 
     const iconClass = (color: Color | null | undefined) => (color ? colorClass(color, 'solidText') : undefined);

@@ -4,6 +4,7 @@ import FiltersForm from './filters-form.vue';
 import { visit, type DashboardFiltersProps } from './props';
 import { Button } from '@/components/patterns/button';
 import { FilterButton } from '@/components/patterns/filter-button';
+import { useIsPageHeader } from '@/components/patterns/page-header';
 import { Popover, PopoverContent, PopoverTitle, PopoverTrigger } from '@/components/ui/popover';
 import { applied } from './filters-row';
 import { useIsBelow } from '@/lib/use-breakpoint';
@@ -14,6 +15,7 @@ const props = defineProps<DashboardFiltersProps>();
 
 const t = useTranslator();
 const phone = useIsBelow('sm');
+const size = useIsPageHeader() ? 'lg' : 'default';
 const open = ref(false);
 const active = computed(() => Object.keys(applied(props.values)).length);
 
@@ -24,11 +26,12 @@ function reset() {
 </script>
 
 <template>
-    <div class="flex min-w-0 flex-col gap-2">
+    <!-- The tools that arrange the dashboard take its place on a phone. -->
+    <div class="flex min-w-0 flex-col gap-2 max-sm:has-[~[data-customizing]]:hidden">
         <Popover v-model:open="open" :presentation="phone ? 'sheet' : 'popover'">
             <PopoverTrigger>
                 <template #render="{ props: trigger }">
-                    <FilterButton v-bind="trigger" :count="active" class="self-start" />
+                    <FilterButton v-bind="trigger" :count="active" :size="size" class="self-start" />
                 </template>
             </PopoverTrigger>
             <PopoverContent align="start" class="responsive-dialog w-80 max-w-(--available-width) p-4">

@@ -23,7 +23,7 @@
                 },
                 "go": {
                     "replace": {
-                        "/props/guide/resourceCommand": "laravel make:halogen-resource Product --generate --dir home",
+                        "/props/guide/resourceCommand": "laravel make:halogen-resource Product --dir home",
                         "/props/guide/dashboardCommand": "laravel make:halogen-dashboard Overview --home --dir home",
                         "/props/guide/accessFile": "home/home_test.go",
                         "/props/guide/docsUrl": "https://halogenhq.dev/go/docs/0.x/getting-started/quickstart"

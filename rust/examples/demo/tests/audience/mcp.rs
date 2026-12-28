@@ -156,6 +156,9 @@ async fn a_finished_task_reports_each_record_s_outcome(app: Application) -> lara
     }
     let _notifications = notification::fake();
     app.callback(finished).finally().await?;
+    app.job(queued.queued_run_finish::<DatabaseNotification>())
+        .await
+        .assert_succeeded();
 
     let result = mcp.task(&task).await.assert_ok().result();
     assert_eq!(result["status"], "completed", "{result}");

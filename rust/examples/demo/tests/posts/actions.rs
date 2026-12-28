@@ -1222,6 +1222,9 @@ async fn a_queued_atomic_run_past_its_timeout_publishes_nothing(app: Application
         );
     }
     app.callback(finished).failed_jobs(1).finally().await?;
+    app.job(queue.queued_run_finish::<DatabaseNotification>())
+        .await
+        .assert_succeeded();
 
     for post in &posts {
         assert!(
@@ -1278,6 +1281,9 @@ async fn a_queued_run_past_its_timeout_reports_the_records_that_it_wrote(app: Ap
         assert!(app.job(job).await.error().is_some());
     }
     app.callback(finished).failed_jobs(1).finally().await?;
+    app.job(queue.queued_run_finish::<DatabaseNotification>())
+        .await
+        .assert_succeeded();
 
     assert_eq!(published(&posts).await?, 1);
     notifications.assert_database_notification_sent::<Notification>(&editor, |notification| {
@@ -1309,6 +1315,9 @@ async fn a_queued_run_whose_worker_died_reports_the_records_that_it_wrote(app: A
         assert!(tokio::time::timeout(killed, app.job(job)).await.is_err());
     }
     app.callback(finished).failed_jobs(1).finally().await?;
+    app.job(queue.queued_run_finish::<DatabaseNotification>())
+        .await
+        .assert_succeeded();
 
     assert_eq!(published(&posts).await?, 1);
     notifications.assert_database_notification_sent::<Notification>(&editor, |notification| {
