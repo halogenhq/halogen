@@ -125,6 +125,9 @@ jobs:
       # A report, but for a page that the server renders, which must paint its content with the document.
       - if: matrix.part == 'trace'
         run: npm run trace --workspace halogen-browser
+      # The Forge writes its errors to a file, and Playwright only says that it didn't answer.
+      - if: failure()
+        run: tail -n 60 /tmp/halogen-browser-*.log || true
       # A blob holds the failed tests' traces.
       - if: ${{ !cancelled() }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
