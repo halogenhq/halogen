@@ -1,3 +1,0 @@
-kind: Fixed
-body: A password change in one panel leaves the users of a panel with another user type logged in.
-time: 2026-12-27T15:40:00+07:00

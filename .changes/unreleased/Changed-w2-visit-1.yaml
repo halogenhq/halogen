@@ -1,3 +1,0 @@
-kind: Changed
-body: The first visit to a dashboard, a list or a saved screen shows the title of the page before the panel's script runs. On a slow phone that is more than 1.5 seconds sooner.
-time: 2026-12-28T11:30:00.000000+07:00

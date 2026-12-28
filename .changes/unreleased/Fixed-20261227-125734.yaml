@@ -1,3 +1,0 @@
-kind: Fixed
-body: '**Accounts:** A user without a password can change their email address: the profile leaves out the current password and asks them to confirm that it''s them.'
-time: 2026-12-27T12:57:34.040142+07:00

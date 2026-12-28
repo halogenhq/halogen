@@ -1,3 +1,0 @@
-kind: Fixed
-body: '**Forms:** `same` and `different` compare two number fields by value, whether a decimal arrives as a number or as text. In Go and PHP, a text field with 5 differs from a number field with 5, as it does in Rust.'
-time: 2026-12-28T17:25:00.000000+07:00
