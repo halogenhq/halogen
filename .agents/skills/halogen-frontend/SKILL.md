@@ -31,7 +31,7 @@ One npm workspace with one lock file covers `packages/*`, `examples/forge/fronte
 
 - Vite and Vitest resolve `@halogenhq/core` through the `@halogenhq/source` condition, so the renderer sees an edit to core without a build.
 - Format from inside the package, so that `npx oxfmt` reads its `.oxfmtrc.json`.
-- `npm run watch --workspace @halogenhq/react` builds the panel into `packages/react/dist/panel` on each change. `npm run preview --workspace @halogenhq/vue`, or `@halogenhq/svelte`, serves each frozen scene beside React's drawing of it. To see a change in The Forge, run `npm run copies`, which builds it whole and copies it into every backend, then set `APP_DEBUG=true` in `rust/examples/demo/.env`, which serves the crate's bundle from disk, or build the Go Forge again, which embeds it. `npm run copies:restore` puts the committed copies back.
+- `npm run watch --workspace @halogenhq/react` builds the panel into `packages/react/dist/panel` on each change. To see a change in The Forge, run `npm run copies`, which builds it whole and copies it into every backend, then set `APP_DEBUG=true` in `rust/examples/demo/.env`, which serves the crate's bundle from disk, or build the Go Forge again, which embeds it. `npm run copies:restore` puts the committed copies back.
 
 ## The framework boundary
 
@@ -406,7 +406,7 @@ Core's `lang/en.json` and `lang/vi.json` hold Halogen's messages. The Forge's ow
 
 ## Checks
 
-The root's `npm run check` runs the neutrality check, Knip, the generated props of the demo, its plugin and Shop, then each workspace's `check`. It reads the built bundle, so CI runs it after `npm run copies`. The local rule is D72's: the formatter and the linter of the files you changed, or one test.
+The root's `npm run check` runs the neutrality check, Knip, the generated props of the demo, its plugin and Shop, then each workspace's `check`. It needs no build. CI also runs `bundle:check`, which reads the bundle that `npm run copies` builds. The local rule is D72's: the formatter and the linter of the files you changed, or one test.
 
 | Check | What it holds |
 |---|---|
