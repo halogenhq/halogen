@@ -10,7 +10,7 @@ use std::sync::{LazyLock, Mutex, PoisonError};
 
 use halogen::accounts::social::Provider;
 use halogen::accounts::{HasSocialLogin, NewAccount, Registration};
-use halogen::action::PanelAction;
+use halogen::action::{PageAction, PageActions, PanelAction};
 use halogen::events::{
     AuthorizationDenied, Lockout, LoggedIn, LoggedOutForInactivity, LoginFailed, LoginFailure,
     PasswordConfirmationFailed, PasswordConfirmed, PasswordResetRequested,
@@ -26,14 +26,14 @@ use laravel::auth::{
 };
 use laravel::foundation::ApplicationBuilder;
 use laravel::hash::{Password, PasswordHash};
-use laravel::http::Request;
+use laravel::http::{Download, Request};
 use laravel::mail::Address;
 use laravel::prelude::{Json, Redirect, Router};
 use laravel::rate_limit::Limit;
 use laravel::session::Session;
 use laravel::testing::prelude::*;
 use laravel::testing::{TestRequest, TestResponse};
-use laravel::{cache, event, mail, task};
+use laravel::{cache, event, mail, stream, task};
 use serde::{Deserialize, Serialize};
 
 pub mod support;
@@ -249,6 +249,87 @@ impl PanelAction<Member> for LogOutOtherDevices {
     }
 }
 
+#[derive(Input, Serialize, Deserialize)]
+struct Leaving {
+    password: String,
+}
+
+/// Asks for the member's password in its modal.
+#[derive(Action)]
+struct LeaveTeam;
+
+impl PanelAction<Member> for LeaveTeam {
+    type Input = Leaving;
+
+    fn definition(definition: ActionDefinition<(), Leaving>) -> ActionDefinition<(), Leaving> {
+        definition.schema([TextInput::new(Leaving::password)
+            .password()
+            .current_password()
+            .required()])
+    }
+
+    async fn authorize(_user: &Member) -> laravel::Result<Access> {
+        Ok(Access::allow())
+    }
+
+    async fn handle(_user: &Member, _input: Leaving) -> laravel::Result<ActionResult> {
+        Ok(ActionResult::success("Left."))
+    }
+}
+
+struct Payslips;
+
+impl PanelPage for Payslips {
+    type User = Member;
+    const SLUG: &'static str = "payslips";
+
+    fn title() -> Label {
+        "Payslips".into()
+    }
+}
+
+impl Page for Payslips {
+    type Data = ();
+
+    async fn authorize(_member: &Member) -> laravel::Result<Access> {
+        Ok(Access::allow())
+    }
+
+    fn components(form: Form<()>) -> Form<()> {
+        form
+    }
+
+    fn header_actions(actions: PageActions<Self>) -> PageActions<Self> {
+        actions.add::<DownloadPayslip>()
+    }
+}
+
+/// Asks for the member's password before it links to the file.
+#[derive(Action)]
+struct DownloadPayslip;
+
+impl PageAction<Payslips> for DownloadPayslip {
+    type Input = Leaving;
+
+    fn definition(definition: ActionDefinition<(), Leaving>) -> ActionDefinition<(), Leaving> {
+        definition.downloads().schema([TextInput::new(Leaving::password)
+            .password()
+            .current_password()
+            .required()])
+    }
+
+    async fn authorize(_member: &Member) -> laravel::Result<Access> {
+        Ok(Access::allow())
+    }
+
+    async fn handle(_member: &Member, input: Leaving) -> laravel::Result<ActionResult> {
+        Ok(ActionResult::download(Download::stream(
+            "payslip.txt",
+            stream::iter([format!("June, for [{}]", input.password)]),
+        )))
+    }
+}
+
 /// The application's single sign-on.
 async fn single_sign_on(auth: Auth<Member>, session: Session) -> laravel::Result<Redirect> {
     auth.login(&sam()).await?;
@@ -297,7 +378,11 @@ fn admin() -> Panel<Member> {
         .timebox(1.millisecond())
         .password_reset()
         .password_confirmation(15.minutes())
-        .user_menu_items([MenuItem::action::<LogOutOtherDevices>()])
+        .user_menu_items([
+            MenuItem::action::<LogOutOtherDevices>(),
+            MenuItem::action::<LeaveTeam>(),
+        ])
+        .page::<Payslips>()
         .registration::<Register>()
         .social_login([Provider::github()])
 }
@@ -792,6 +877,46 @@ async fn a_recent_login_confirms_its_a_member_without_a_password_alone(app: Appl
             .await
             .assert_invalid(&["password"]);
     }
+}
+
+#[laravel::test(app = create)]
+async fn an_action_takes_the_current_password_alone(app: Application) {
+    app.freeze_time();
+    let ada = login(&app, "ada", "password").await;
+    let leave = |password: &str| {
+        app.post("/admin/user-menu/actions/leave-team")
+            .with_cookies_from(&ada)
+            .json(json!({ "password": password }))
+    };
+
+    leave("password").await.assert_redirect();
+    for _ in 0..4 {
+        leave("wrong").await.assert_invalid(&["password"]);
+    }
+    leave("password").await.assert_status(429);
+    app.travel(1.minutes());
+    leave("password").await.assert_redirect();
+}
+
+#[laravel::test(app = create)]
+async fn a_downloads_link_neither_asks_for_the_current_password_again_nor_holds_it(app: Application) {
+    app.freeze_time();
+    let ada = login(&app, "ada", "password").await;
+    let download = |password: &str| {
+        app.post("/admin/payslips/actions/download-payslip")
+            .with_cookies_from(&ada)
+            .json(json!({ "password": password }))
+    };
+
+    for _ in 0..4 {
+        download("wrong").await.assert_invalid(&["password"]);
+    }
+    let linked = download("password").await;
+    linked.assert_redirect();
+    let link = linked.header("location").expect("the file's link").to_owned();
+    let file = app.get(&link).with_cookies_from(&ada).await;
+    file.assert_ok();
+    assert_eq!(file.text(), "June, for []");
 }
 
 /// The value of the cookie that remembers ada on the site, for a browser whose session ended.

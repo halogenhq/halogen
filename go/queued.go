@@ -197,7 +197,7 @@ func (pg *resourcePages) queued(r *web.Request, err error, back *web.Response) *
 // names the page's path, and runs on no resource.
 func (pg *resourcePages) enqueue(r *web.Request, asked actionRun, kind queuedKind, keys []string, page string) (string, string, error) {
 	action := asked.action
-	input, err := json.Marshal(asked.values)
+	input, err := json.Marshal(keptValues(action.Inputs, asked.values))
 	if err != nil {
 		return "", "", err
 	}
@@ -488,7 +488,7 @@ func (pg *resourcePages) runQueued(r *web.Request, queued *queuedRun, keep func(
 	if err != nil {
 		return queuedOutcomes{}, err
 	}
-	run := actionRun{values: values, version: queued.Version, versions: queued.Versions, batch: queued.ID, queued: true, keep: keep}
+	run := actionRun{values: values, version: queued.Version, versions: queued.Versions, batch: queued.ID, queued: true, confirmed: true, keep: keep}
 	var ok bool
 	switch queued.Kind {
 	case queuedRecord:

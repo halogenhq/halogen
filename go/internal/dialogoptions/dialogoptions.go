@@ -41,6 +41,9 @@ func Bind[I any](transfer, label string, build func(in *I) []form.Component) (*b
 		if upload.TakesUploads(field) {
 			problems = append(problems, fmt.Errorf("its options' %s field takes files, which the dialog uploads none of", field.Field.Column))
 		}
+		if field.CurrentPassword {
+			problems = append(problems, fmt.Errorf("its options' %s field takes the current password, which a queue doesn't keep", field.Field.Column))
+		}
 	}
 	options := &bind.DialogOptions{
 		Action: &bind.Action{
