@@ -92,7 +92,8 @@ export const servers: Extract<PlaywrightTestConfig['webServer'], unknown[]> = se
               timeout: 60_000,
           },
           {
-              command: `${forge.console} migrate:fresh --seed --force && ${forge.serve(port)} 2> "${process.env.SERVER_LOG}"`,
+              // Playwright prints what goes to stderr, which says how far a seed that never ends got.
+              command: `${forge.console} migrate:fresh --seed --force >&2 && ${forge.serve(port)} 2> "${process.env.SERVER_LOG}"`,
               cwd: forge.app,
               url: `${baseURL}/admin/login`,
               // Without Node on its PATH, which proves that the host needs none. The seed's passwords hash with
