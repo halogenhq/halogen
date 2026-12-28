@@ -92,6 +92,6 @@ final class Radio extends Field
     /** @internal */
     public function problems(): array
     {
-        return [...$this->optionProblems(['descriptions' => $this->descriptions, 'icons' => $this->icons]), ...$this->cardProblems()];
+        return $this->optionProblems(['descriptions' => $this->descriptions, 'icons' => $this->icons]);
     }
 }

@@ -154,9 +154,14 @@ impl<M: 'static> Table<M> {
     }
 
     /// Sets the page size of a request that asks for none, or for one that the table doesn't offer,
-    /// in place of the first of the [`paginated`](Self::paginated) sizes. The panel fails to boot
-    /// when it isn't one of them.
+    /// in place of the first of the [`paginated`](Self::paginated) sizes, which it joins.
+    ///
+    /// # Panics
+    ///
+    /// When `size` is 0.
+    #[track_caller]
     pub fn default_pagination_page_option(mut self, size: u64) -> Self {
+        assert!(size > 0, "a page size can't be 0");
         self.spec.pagination.default_option = Some(size);
         self
     }
@@ -186,6 +191,32 @@ impl<M: 'static> Table<M> {
     }
 }
 
+/// Adds `size` to the page sizes, before the first that is larger.
+pub(crate) fn join_size(sizes: &mut Vec<u64>, size: u64) {
+    if !sizes.contains(&size) {
+        let at = sizes.iter().position(|&offered| offered > size).unwrap_or(sizes.len());
+        sizes.insert(at, size);
+    }
+}
+
+impl Pagination {
+    fn sizes(&self) -> Vec<u64> {
+        let mut sizes = self.options.clone();
+        if let Some(size) = self.default_option {
+            join_size(&mut sizes, size);
+        }
+        sizes
+    }
+
+    /// Shows every record on one page, unless the table pages by a cursor, which its boot check then refuses.
+    pub(super) fn show_one_page(&mut self) {
+        if !self.mode.is_cursor() {
+            self.paginated = false;
+            self.mode = PaginationMode::Simple;
+        }
+    }
+}
+
 impl TableSpec {
     /// Whether the browser sorts and searches the table's records (see
     /// `client_side`).
@@ -206,7 +237,7 @@ impl TableSpec {
 
     /// The page sizes that the per-page selector offers, with "All"'s last when the table offers it.
     pub fn pagination_page_options(&self) -> Vec<u64> {
-        let mut options = self.pagination.options.clone();
+        let mut options = self.pagination.sizes();
         let all = self.pagination.max_selectable_records;
         if self.pagination.all_option && !options.contains(&all) {
             options.push(all);
@@ -235,16 +266,7 @@ impl TableSpec {
         let pagination = &self.pagination;
         let cap = pagination.max_selectable_records;
         let mut problems = Vec::new();
-        if let Some(size) = pagination.default_option
-            && !pagination.options.contains(&size)
-        {
-            problems.push(format!(
-                "{owner}'s default page size, {size}, isn't one of its page sizes {:?}: add it to `paginated`, or \
-                 remove `default_pagination_page_option`",
-                pagination.options
-            ));
-        }
-        for size in pagination.options.iter().filter(|&&size| size > cap) {
+        for size in pagination.sizes().into_iter().filter(|&size| size > cap) {
             problems.push(format!(
                 "{owner} can't show {size} records a page: no page may hold more than the {cap} that a selection \
                  may. Lower the page size or raise `max_selectable_records`"
@@ -258,12 +280,6 @@ impl TableSpec {
                     PaginationMode::Infinite => "infinite_scroll()",
                     _ => "cursor_paginate()",
                 },
-            ));
-        }
-        if self.lazy_loaded && pagination.mode == PaginationMode::Infinite {
-            problems.push(format!(
-                "{owner} can't load its records after its page and scroll infinitely, which appends each page's \
-                 records to those it holds: remove `lazy_loaded()` or `infinite_scroll()`"
             ));
         }
         if !pagination.client_side {
@@ -376,17 +392,18 @@ mod tests {
     }
 
     #[test]
-    fn a_default_page_size_outside_the_sizes_fails_the_boot() {
-        let unlisted_default = Table::<Post>::new()
-            .paginated([5, 15])
-            .default_pagination_page_option(25);
-        assert_eq!(
-            unlisted_default.spec.list_problems("Posts"),
-            [
-                "Posts's default page size, 25, isn't one of its page sizes [5, 15]: add it to `paginated`, or remove \
-              `default_pagination_page_option`"
-            ]
-        );
+    fn a_default_page_size_joins_the_sizes() {
+        let sizes = |size| {
+            let spec = Table::<Post>::new()
+                .paginated([5, 15])
+                .default_pagination_page_option(size)
+                .spec;
+            assert_eq!(spec.per_page(None), size);
+            (spec.pagination_page_options(), spec.list_problems("Posts").len())
+        };
+        assert_eq!(sizes(25), (vec![5, 15, 25], 0));
+        assert_eq!(sizes(10), (vec![5, 10, 15], 0));
+        assert_eq!(sizes(MAX_SELECTABLE_RECORDS + 1).1, 1);
     }
 
     #[test]
@@ -450,25 +467,14 @@ mod tests {
     }
 
     #[test]
-    fn a_lazily_loaded_table_doesnt_scroll_infinitely() {
-        let problems = Table::<Post>::new()
-            .lazy_loaded()
-            .infinite_scroll()
-            .spec
-            .pagination_problems("Subscribers");
-        assert_eq!(
-            problems,
-            [
-                "Subscribers can't load its records after its page and scroll infinitely, which appends each page's \
-              records to those it holds: remove `lazy_loaded()` or `infinite_scroll()`"
-            ]
-        );
+    fn a_table_that_scrolls_infinitely_loads_its_first_records_with_the_page() {
+        assert!(Table::<Post>::new().lazy_loaded().to_schema().lazy_loaded);
         assert!(
-            Table::<Post>::new()
+            !Table::<Post>::new()
                 .lazy_loaded()
-                .spec
-                .pagination_problems("Subscribers")
-                .is_empty()
+                .infinite_scroll()
+                .to_schema()
+                .lazy_loaded
         );
     }
 

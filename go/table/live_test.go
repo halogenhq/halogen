@@ -1,7 +1,6 @@
 package table_test
 
 import (
-	"strings"
 	"testing"
 	"time"
 
@@ -14,7 +13,7 @@ type storyFiled struct{}
 
 func (storyFiled) BroadcastOn() []broadcast.Channel { return nil }
 
-func TestAPollingToggleNeedsAPoll(t *testing.T) {
+func TestAPollingToggleShowsOnATableThatPolls(t *testing.T) {
 	bound, err := bindTable(t, func(s *story) *table.Table {
 		return table.New(table.NewTextColumn(&s.Title)).Poll(30 * time.Second).PollingToggle()
 	})
@@ -25,11 +24,14 @@ func TestAPollingToggleNeedsAPoll(t *testing.T) {
 		t.Errorf("the table polls %v with the toggle %v", bound.Schema.PollingInterval, bound.Schema.PollingToggle)
 	}
 
-	_, err = bindTable(t, func(s *story) *table.Table {
+	bound, err = bindTable(t, func(s *story) *table.Table {
 		return table.New(table.NewTextColumn(&s.Title)).PollingToggle()
 	})
-	if err == nil || !strings.Contains(err.Error(), "the table's PollingToggle toggles nothing: add Poll to the table") {
-		t.Errorf("a toggle without a poll binds with %v", err)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if bound.Schema.PollingToggle != nil {
+		t.Error("a table that doesn't poll shows the toggle")
 	}
 }
 

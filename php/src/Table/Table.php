@@ -58,7 +58,9 @@ final class Table
     public private(set) array $toolbarActions;
 
     /** @var list<Sort> */
-    public private(set) array $defaultSort = [];
+    public private(set) array $defaultSort = [] {
+        get => $this->defaultSort === [] && $this->position !== null ? [Sort::ascending($this->position)] : $this->defaultSort;
+    }
 
     /**
      * What the list's search looks in besides its searchable columns.
@@ -108,7 +110,10 @@ final class Table
     public private(set) ?RecordActionsPosition $recordActionsPosition = null;
 
     /** @internal */
-    public private(set) Pagination $pagination = Pagination::Numbered;
+    public private(set) Pagination $pagination = Pagination::Numbered {
+        // Pages would leave records out of the order that the user sends, and children away from their parents.
+        get => ($this->position !== null || $this->parent !== null) && ! $this->pagination->isByCursor() ? Pagination::None : $this->pagination;
+    }
 
     /**
      * @internal
@@ -581,6 +586,7 @@ final class Table
         return $this;
     }
 
+    /** The page size that the table starts with, which joins the sizes to choose from. */
     public function defaultPaginationPageOption(int $size): self
     {
         $this->defaultPageSize = $size;
@@ -919,7 +925,7 @@ final class Table
 
     /**
      * Lets a user whom the policy's `reorder` allows put the records in order, which the column keeps from one on. The table
-     * sorts by the column alone, on one page. With tree(), each record has its position among those under the same parent.
+     * sorts by the column, on one page. With tree(), each record has its position among those under the same parent.
      *
      * @param  ModelColumn<Model, int>  $position
      */
@@ -957,12 +963,18 @@ final class Table
         return $this->parent === null ? null : Tree::of($this->parent, $this->maxDepth);
     }
 
-    /** Reads the records after the page shows, for a table whose query is slow. */
+    /** Reads the records after the page shows, for a table whose query is slow. An infinite scroll reads its first with the page. */
     public function lazyLoaded(): self
     {
         $this->isLazyLoaded = true;
 
         return $this;
+    }
+
+    /** @internal */
+    public function isDeferred(): bool
+    {
+        return $this->isLazyLoaded && $this->pagination !== Pagination::Scroll;
     }
 
     /** Lets the user select rows without a bulk action, for an action of the row that reads the selection. */
@@ -1199,7 +1211,38 @@ final class Table
      */
     public function pageSizes(): array
     {
-        return $this->offersAllRecords ? array_values(array_unique([...array_filter($this->pageSizes, fn (int $size): bool => $size < $this->maxSelectableRecords), $this->maxSelectableRecords])) : $this->pageSizes;
+        $sizes = $this->offeredSizes();
+
+        return $this->offersAllRecords ? array_values(array_unique([...array_filter($sizes, fn (int $size): bool => $size < $this->maxSelectableRecords), $this->maxSelectableRecords])) : $sizes;
+    }
+
+    /** @return list<int> */
+    private function offeredSizes(): array
+    {
+        return $this->defaultPageSize === null ? $this->pageSizes : self::joined($this->pageSizes, $this->defaultPageSize);
+    }
+
+    /**
+     * @param  list<int>  $sizes
+     * @return list<int> The sizes with this one among them, before the first that is larger.
+     */
+    private static function joined(array $sizes, int $size): array
+    {
+        if (in_array($size, $sizes, true)) {
+            return $sizes;
+        }
+        $before = array_find_key($sizes, fn (int $offered): bool => $offered > $size) ?? count($sizes);
+
+        return [...array_slice($sizes, 0, $before), $size, ...array_slice($sizes, $before)];
+    }
+
+    /** @internal The table with a page size of its widget among its own. */
+    public function offering(int $size): self
+    {
+        $table = clone $this;
+        $table->pageSizes = self::joined($this->pageSizes, $size);
+
+        return $table;
     }
 
     /** @internal How many records a page holds, where the query string asks for a size that the table may not offer. */
@@ -1228,49 +1271,41 @@ final class Table
     public function problems(): array
     {
         $tabs = array_map(fn (Tab $tab): string => $tab->name, $this->tabs);
-        $smallest = $this->pageSizes === [] ? 0 : min($this->pageSizes);
-        $largest = $this->pageSizes === [] ? 0 : max($this->pageSizes);
+        $sizes = $this->pageSizes === [] ? [0] : $this->offeredSizes();
+        [$smallest, $largest] = [min($sizes), max($sizes)];
         $groups = array_map(fn (Group $group): string => $group->name(), $this->groups);
         $laidOut = array_merge([], ...array_map(fn (FiltersFormPart $part): array => $part->names(), $this->filtersFormSchema));
         $unknown = array_diff($laidOut, array_map(fn (Filter $filter): string => $filter->name, $this->filters));
-        $promoted = count(array_filter($this->filters, fn (Filter $filter): bool => $filter->isPromoted));
 
         return array_keys(array_filter([
             'paginated() needs a size of one record at least.' => $smallest < 1,
             "a page of {$largest} records is more than the {$this->maxSelectableRecords} that a selection takes. Lower it, or raise maxSelectableRecords()." => $largest > $this->maxSelectableRecords,
-            "defaultPaginationPageOption() [{$this->defaultPageSize}] is none of the page sizes." => $this->defaultPageSize !== null && ! in_array($this->defaultPageSize, $this->pageSizes, true),
             'a column has a heading of a ColumnGroup, and a card has none. Keep the group, or the cards.' => $this->showsCards() && array_any($this->laid, fn (Laid $part): bool => $part instanceof ColumnGroup),
             'expandSingle() and a click that expands need what a row opens on: call expand().' => $this->expansion === null && ($this->expandsSingle || $this->recordClick === RecordClick::Expand),
             'expand() takes entries that no fields are among.' => $this->expansion?->hasFields() ?? false,
-            'pollingToggle() needs a poll() to pause.' => $this->pausesPolling && $this->pollingSeconds === null,
             'searchDebounce() is under zero.' => $this->searchDebounce !== null && $this->searchDebounce < 0,
             'allPaginationPageOption() needs pages to choose.' => $this->offersAllRecords && $this->pagination === Pagination::None,
             'extremePaginationLinks() needs numbered pages.' => $this->hasExtremeLinks && $this->pagination !== Pagination::Numbered,
             'emptyState() takes the place of the heading, the description, the icon and the actions of the empty list.' => $this->emptyState !== null
                 && ($this->emptyStateHeading !== null || $this->emptyStateDescription !== null || $this->emptyStateIcon !== null || $this->emptyStateActions !== []),
             'poll() needs a second at least.' => $this->pollingSeconds !== null && $this->pollingSeconds < 1,
-            // A list has room for this many beside its search.
-            "{$promoted} filters are promoted(). Keep three at most." => $promoted > 3,
-            'a filter is promoted(), and filtersLayout() shows it on the page already.' => $promoted > 0 && ! in_array($this->filtersLayout, [FiltersLayout::Dropdown, FiltersLayout::Modal], true),
             "filtersFormMaxHeight() [{$this->filtersFormMaxHeight}] is no height such as 24rem or 60vh." => $this->filtersFormMaxHeight !== null && preg_match('/^(?=.*[1-9])\d+(\.\d+)?(px|rem|em|vh|dvh|svh)$/D', $this->filtersFormMaxHeight) !== 1,
             'filtersFormSchema() lays a filter out twice.' => count(array_unique($laidOut)) < count($laidOut),
             'filtersFormSchema() names '.implode(' and ', $unknown).', which no filter is.' => $unknown !== [],
             'board() loads more of each column on its own, and calendar() every record of its days. Drop them, or the pages by cursor.' => ($this->board !== null || $this->calendar !== null) && $this->pagination->isByCursor(),
-            'reorderable() needs defaultSort() by its column alone.' => $this->position !== null && array_map(fn (Sort $level): ?string => $level->column?->name(), $this->defaultSort) !== [$this->position->name()],
-            'reorderable() needs every record on one page: call withoutPagination().' => $this->position !== null && $this->pagination !== Pagination::None,
+            'reorderable() lists the records by its column alone. Drop defaultSort(), or sort by that column.' => $this->position !== null && array_map(fn (Sort $level): ?string => $level->column?->name(), $this->defaultSort) !== [$this->position->name()],
+            'reorderable() shows every record on one page. Drop the pages by cursor.' => $this->position !== null && $this->pagination !== Pagination::None,
             'reorderable() orders the whole list, and only() keeps some of it off the board. Drop only().' => $this->position !== null && ($this->board->leavesOut ?? false),
             'reorderable() orders the whole list, and a group has an order of its own. Drop the groups.' => $this->position !== null && $this->groups !== [],
-            'maxDepth() counts the levels of a tree: call tree().' => $this->maxDepth !== null && $this->parent === null,
             "maxDepth() [{$this->maxDepth}] leaves no level." => $this->maxDepth !== null && $this->maxDepth < 1,
             "tree() needs a BelongsTo of the model to itself, which [{$this->parent?->name()}] isn't." => $this->parent !== null && $this->nesting() === null,
-            'tree() needs every record on one page: call withoutPagination().' => $this->parent !== null && $this->pagination !== Pagination::None,
+            'tree() shows every record on one page. Drop the pages by cursor.' => $this->parent !== null && $this->pagination !== Pagination::None,
             'tree() shows every record under its parent, and a tab shows some of them. Drop the tabs.' => $this->parent !== null && $this->tabs !== [],
             'tree() puts each record under its parent, and a group under its own heading. Drop the groups.' => $this->parent !== null && $this->groups !== [],
             'tree() nests rows, and a card has none. Drop the layout of cards.' => $this->parent !== null && $this->showsCards(),
             'tree() opens what stands under a row, and expand() the row itself. Drop one.' => $this->parent !== null && $this->expansion !== null,
             'reorderable() puts the records of a tree in order under each parent, and board() in one order of its own. Drop one.' => $this->parent !== null && $this->position !== null && $this->board !== null,
-            'infiniteScroll() loads its first records with the page. Drop lazyLoaded().' => $this->pagination === Pagination::Scroll && $this->isLazyLoaded,
-            'countLimit() needs numbered pages, and one record at least.' => $this->countLimit !== null && ($this->countLimit < 1 || $this->pagination !== Pagination::Numbered),
+            'countLimit() counts one record at least.' => $this->countLimit !== null && $this->countLimit < 1,
             'searchMode(SearchMode::Engine) needs the keys that the engine finds: call searchEngine().' => $this->searchMode === SearchMode::Engine && $this->searchEngine === null,
             'searchEngine() and searchMode() say two ways to search. Keep one.' => $this->searchMode !== SearchMode::Engine && $this->searchEngine !== null,
             'searchUsing() searches on its own. Drop searchMode() and searchEngine().' => $this->searchedUsing !== null && $this->searchMode !== SearchMode::Contains,

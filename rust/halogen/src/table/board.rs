@@ -445,14 +445,7 @@ mod tests {
 
     #[test]
     fn a_reorderable_board_shows_every_value() {
-        let reorderable = |board| {
-            Table::<Post>::new()
-                .without_pagination()
-                .default_sort(Post::VIEWS, SortDirection::Asc)
-                .reorderable(Post::VIEWS)
-                .board(board)
-                .spec
-        };
+        let reorderable = |board| Table::<Post>::new().reorderable(Post::VIEWS).board(board).spec;
         assert!(reorderable(Board::new(Stage)).board_problems("Posts").is_empty());
         let some = reorderable(Board::new(Stage).columns([Status::Draft]));
         assert_eq!(some.board_problems("Posts").len(), 1);

@@ -379,7 +379,7 @@ If your team runs an action all day, you may give it a shortcut using :rust[`key
 
 ::include[../../php/examples/shop/docs/app/Actions/Shortcut/MarkAsShipped.php#actions/index/key-bindings]{meta='title="app/Admin/Actions/MarkAsShipped.php"'}
 
-The shortcut works in a page's header and on the focused row of a list. See [the command palette](../panels/command-palette.md#key-bindings) for the keys you may use and the ones Halogen keeps.
+The shortcut works in a page's header and on the focused row of a list, but not on selected records. See [the command palette](../panels/command-palette.md#key-bindings) for the keys you may use and the ones Halogen keeps.
 
 ## Hiding and disabling an action
 

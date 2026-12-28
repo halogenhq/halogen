@@ -184,7 +184,7 @@ You may give each option a card of its own using the :rust[`cards`]:go[`Cards`]:
 A click anywhere on a card checks its option or clears it.
 
 :::rust
-The [enums page](../resources/enums.md#choosing-the-icons) shows how to give each variant an icon. If your options aren't an enum, pass pairs to the `icons` method instead. An icon needs `cards`, so the panel refuses to start if you leave it out.
+The [enums page](../resources/enums.md#choosing-the-icons) shows how to give each variant an icon. If your options aren't an enum, pass pairs to the `icons` method instead. Only cards show an icon.
 :::
 
 :::go
@@ -192,7 +192,7 @@ Each key is an option's value. If your [enum has icons](../resources/enums.md#ch
 :::
 
 :::php
-Each key is an option's value. The cards show the icons of an [enum that has them](../resources/enums.md#choosing-the-icons) without this call, and `withoutIcons` leaves them out. An icon needs `cards`, so the panel refuses to start if you leave it out.
+Each key is an option's value. The cards show the icons of an [enum that has them](../resources/enums.md#choosing-the-icons) without this call, and `withoutIcons` leaves them out. Only cards show an icon.
 :::
 
 ## Arranging the options in columns

@@ -179,15 +179,10 @@ impl<U: PanelUser, I: PanelId> Panel<U, I> {
     }
 
     /// How long the palette waits for the user to stop typing before it searches the records: 500 ms
-    /// unless set, as Filament's. The panel fails to boot when `debounce` is over 5 seconds, which
-    /// no typing waits for.
+    /// unless set.
     pub fn global_search_debounce(mut self, debounce: impl Into<ExactDuration>) -> Self {
         let debounce = *debounce.into();
         self.checks.sets("global_search_debounce");
-        if debounce > Duration::from_secs(5) {
-            self.checks
-                .problem("the global search can't wait more than 5 seconds for the typing to stop".to_owned());
-        }
         if let Some(search) = &mut self.features.global_search {
             search.debounce = debounce;
         }
@@ -437,21 +432,8 @@ mod tests {
     use crate::panel::tests::User;
 
     #[test]
-    fn the_global_search_waits_at_most_five_seconds_and_keeps_a_key_binding() {
-        use std::time::Duration;
-
+    fn the_global_search_keeps_a_key_binding() {
         let panel = || Panel::new(crate::any_user::<User>);
-        assert!(
-            panel()
-                .global_search_debounce(Duration::from_secs(5))
-                .checks
-                .problems
-                .is_empty()
-        );
-        assert_eq!(
-            panel().global_search_debounce(Duration::from_secs(6)).checks.problems,
-            ["the global search can't wait more than 5 seconds for the typing to stop"]
-        );
         assert_eq!(
             panel().global_search_key_bindings([]).checks.problems,
             ["the global search needs a key binding that opens the palette"]

@@ -746,7 +746,6 @@ abstract class Field
             'counts its characters after its label: do it under the input, with `belowContent()`.' => array_any($this->afterLabel, fn (Slot $slot): bool => $slot->countsCharacters()),
             'waits to send its state, and has no `afterStateUpdated()` that reads it.' => $this->live !== null && $this->afterStateUpdated === null,
             'saves a section: move SaveSectionAction to a section\'s footer.' => array_any($this->actions(), fn (Item|string $action): bool => $action instanceof SaveSectionAction),
-            'gives its hint\'s icon a tooltip without a `hintIcon()`.' => $this->hintIconTooltip !== null && $this->hintIcon === null,
         ]));
     }
 

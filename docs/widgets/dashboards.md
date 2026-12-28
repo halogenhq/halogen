@@ -490,7 +490,7 @@ The table starts with the sort of the list. You may choose another using the :ru
 
 ### Limiting the rows
 
-You may set the number of rows on each page using the :rust[`per_page`]:go[`PerPage`]:php[`perPage`] method. Choose a size that the resource offers, because any other makes the widget fail when it loads:
+You may set the number of rows on each page using the :rust[`per_page`]:go[`PerPage`]:php[`perPage`] method. A size that the resource doesn't offer joins the others, but it can't be larger than the table's [selection limit](../tables/sorting-and-pagination.md#limiting-bulk-selection):
 
 ::include[../../rust/examples/shop/docs/widgets/src/dashboards.rs#widgets/dashboards/table-widgets-6]{meta='title="src/admin/widgets/orders.rs"'}
 

@@ -22,8 +22,8 @@ func (t *Table) WithoutSplitSearchTerms() *Table {
 
 func (t *Table) cursorProblem(list *bind.Table) error {
 	var problems []error
-	if t.infiniteScroll && (t.lazyLoaded || !list.Cursor) {
-		problems = append(problems, errors.New("InfiniteScroll needs cursor pages loaded with the list: remove LazyLoaded or SimplePaginate"))
+	if t.infiniteScroll && !list.Cursor {
+		problems = append(problems, errors.New("InfiniteScroll pages by cursor: remove SimplePaginate"))
 	}
 	if list.Cursor {
 		for _, group := range list.Groups {

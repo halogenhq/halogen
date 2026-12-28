@@ -152,7 +152,7 @@ final readonly class ResourceController
         $row = $scrolls && $request->headers->has(Header::PARTIAL_COMPONENT) ? ListQuery::text($request->query('row')) : null;
         $query = ListQuery::read($request, $table);
         $list = new RecordList($this->resource, $table, $query->ofPage($table), $this->access, $this->values, $this->states, $this->actions->ofRows($this->resource), $toolbar, row: $row);
-        $read = fn (Closure $prop): Closure|DeferProp => $table->declared->isLazyLoaded ? Inertia::defer($prop) : $prop;
+        $read = fn (Closure $prop): Closure|DeferProp => $table->declared->isDeferred() ? Inertia::defer($prop) : $prop;
         // The next page's join those above them.
         $ofRows = fn (Closure $prop): Closure|DeferProp|MergeProp => $scrolls ? Inertia::merge($prop) : $read($prop);
         $isLazy = LazyValues::columns($table) !== [];

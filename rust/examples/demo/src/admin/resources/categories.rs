@@ -1,7 +1,7 @@
 use halogen::action::{ActionGroup, Actions, ClientAction, DeleteAction, EditAction, UrlAction, ViewAction};
 use halogen::ai::AiAccess;
 use halogen::form::{ColorPicker, Derive, Form, IconPicker, RuleKind, Select, TextInput};
-use halogen::table::{ColorColumn, IconColumn, SortDirection, SparklineColumn, Table, TextColumn};
+use halogen::table::{ColorColumn, IconColumn, SparklineColumn, Table, TextColumn};
 use halogen::widgets::Interval;
 use halogen::{Icon, SubNavigation};
 
@@ -89,7 +89,6 @@ impl halogen::ResourceHooks for CategoryResource {
                     .label("Posts per week"),
             ))
             .client_side()
-            .default_sort(Category::position, SortDirection::Asc)
             .reorderable(Category::position)
             .tree(Category::parent_id)
             .max_depth(2)

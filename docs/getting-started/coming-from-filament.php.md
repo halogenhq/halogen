@@ -320,7 +320,7 @@ You may write the class with `php artisan make:halogen-action`. Then place it wi
 
 Before your team uses a resource in the new panel, let these check it:
 
-1. Run `php artisan halogen:doctor`. It lists what a resource declares and the panel can't draw, the methods that a policy lacks and the keys without an index.
+1. Run `php artisan halogen:doctor`. It lists what a resource declares and the panel can't draw, the methods that a policy lacks and the unique fields without a unique index.
 2. Run the generated tests. They open every page of a resource, save a record, delete it and create it again. If they skip a resource, write its policy and remove the `markTestSkipped` line. The test kit needs one more package:
 
    ```sh

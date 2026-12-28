@@ -138,7 +138,6 @@ PHPStan also refuses a field that doesn't suit the type of its column, such as a
 | `returns something else than ActionResult` | Return an `ActionResult`, or nothing. |
 | `two actions are` | Give one of them another `name`. |
 | `binds` … `Give it another key` | Choose another shortcut. The panel uses `mod+k`, `?` and `mod+s` itself, and `j` and `k` on the pages of a record. |
-| `has a key binding, which runs nothing on a selection` | Remove the shortcut. An action on selected records can't have one. |
 | `acts as the user of a row` | Turn on `impersonation` on the panel, and use the action on the resource of your users. |
 | `takes one` | A policy method that decides about a page takes only the user. Remove its record. |
 | `names a column of` … `A modal's field fills the action's input` | Take the column from the first argument of the function, not from the model. |

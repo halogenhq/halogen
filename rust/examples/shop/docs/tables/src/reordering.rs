@@ -3,7 +3,7 @@
 pub mod make_table_reorderable {
     //#region tables/reordering/1
     use halogen::form::{Form, TextInput};
-    use halogen::table::{SortDirection, Table, TextColumn};
+    use halogen::table::{Table, TextColumn};
 
     use crate::models::{Category, CategoryPolicy};
 
@@ -20,8 +20,6 @@ pub mod make_table_reorderable {
         fn table(table: Table<Category>) -> Table<Category> {
             table
                 .columns([TextColumn::new(Category::name)])
-                .without_pagination()
-                .default_sort(Category::position, SortDirection::Asc)
                 .reorderable(Category::position)
         }
     }
@@ -54,8 +52,6 @@ pub mod count_positions_down {
     fn table(table: Table<Category>) -> Table<Category> {
         table
             .columns([TextColumn::new(Category::name)])
-            .without_pagination()
-            .default_sort(Category::position, SortDirection::Desc)
             .reorderable(Category::position)
             .reorder_direction(SortDirection::Desc)
     }
@@ -65,7 +61,7 @@ pub mod count_positions_down {
 pub mod run_code_around_write {
     use halogen::Notification;
     use halogen::form::{Form, TextInput};
-    use halogen::table::{SortDirection, Table, TextColumn};
+    use halogen::table::{Table, TextColumn};
 
     use crate::models::{Category, CategoryPolicy, User};
 
@@ -77,8 +73,6 @@ pub mod run_code_around_write {
         fn table(table: Table<Category>) -> Table<Category> {
             table
                 .columns([TextColumn::new(Category::name)])
-                .without_pagination()
-                .default_sort(Category::position, SortDirection::Asc)
                 .reorderable(Category::position)
         }
         //#region tables/reordering/4

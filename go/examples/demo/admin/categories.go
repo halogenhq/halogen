@@ -92,7 +92,6 @@ func Categories() *Resource[models.Category] {
 				table.NewCountTextColumn(&c.Posts).Label("Posts").Sortable(),
 				table.NewSparklineColumn(&c.Posts, func(p *models.Post) **time.Time { return &p.PublishedAt }).Per(schema.IntervalWeek).Last(12).Label("Posts per week"),
 			).ClientSide().
-				DefaultSortBy(table.NewSort(&c.Position, table.SortDirectionAsc)).
 				Reorderable(&c.Position).
 				Tree(&c.Parent).
 				MaxDepth(2)

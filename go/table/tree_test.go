@@ -33,21 +33,21 @@ func TestATreeNamesWhatItLacks(t *testing.T) {
 		build func(s *rack) *table.Table
 		want  []string
 	}{
-		{func(s *rack) *table.Table { return shelves(s).WithoutPagination().Tree(&s.Under).MaxDepth(3) }, nil},
-		{func(s *rack) *table.Table { return shelves(s).MaxDepth(3) }, []string{"its MaxDepth counts the levels of a tree"}},
-		{func(s *rack) *table.Table { return shelves(s).WithoutPagination().Tree(&s.Store) }, []string{"its Tree: rack's store isn't a belongs_to relationship of rack to itself"}},
+		{func(s *rack) *table.Table { return shelves(s).Tree(&s.Under).MaxDepth(3) }, nil},
+		{func(s *rack) *table.Table { return shelves(s).MaxDepth(3) }, nil},
+		{func(s *rack) *table.Table { return shelves(s).Tree(&s.Store) }, []string{"its Tree: rack's store isn't a belongs_to relationship of rack to itself"}},
 		{func(s *rack) *table.Table {
-			return shelves(s).Tree(&s.Under).MaxDepth(0).Groups(table.NewGroup(&s.Aisle)).ContentGrid(2).Tabs(table.NewTab("a")).
+			return shelves(s).CursorPaginate().Tree(&s.Under).MaxDepth(0).Groups(table.NewGroup(&s.Aisle)).ContentGrid(2).Tabs(table.NewTab("a")).
 				Expand(entries.New(entries.NewTextEntry(&s.Aisle)))
-		}, []string{"its MaxDepth(0) leaves no level", "its Tree needs every record on one page", "and a tab shows some of them", "and a group under its own heading", "and a card has none", "and Expand the row itself"}},
+		}, []string{"its MaxDepth(0) leaves no level", "its Tree shows every record on one page", "and a tab shows some of them", "and a group under its own heading", "and a card has none", "and Expand the row itself"}},
 		{func(s *rack) *table.Table {
-			return shelves(s).WithoutPagination().Tree(&s.Under).Reorderable(&s.Position).Board(table.NewBoard(&s.StoreID).Relationship(&s.Store, &s.Store.Name))
+			return shelves(s).Tree(&s.Under).Reorderable(&s.Position).Board(table.NewBoard(&s.StoreID).Relationship(&s.Store, &s.Store.Name))
 		}, []string{"and its Board in one order of its own"}},
 	} {
 		probe, s := bindProbe[rack]()
 		bound, err := test.build(s).BindTable(probe, "")
 		if len(test.want) == 0 {
-			if err != nil || bound.Tree.Parent.Column != "under_id" || bound.Tree.MaxDepth != 3 || *bound.Schema.Tree.MaxDepth != 3 {
+			if err != nil || bound.Tree.Parent.Column != "under_id" || bound.Tree.MaxDepth != 3 || *bound.Schema.Tree.MaxDepth != 3 || bound.Schema.WithoutPagination == nil {
 				t.Errorf("the table shows its records as %+v, %v", bound.Tree, err)
 			}
 			continue

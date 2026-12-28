@@ -32,7 +32,6 @@ func Categories() *halogen.Resource[models.Category, models.User] {
 		}).
 		Table(func(c *models.Category) *table.Table {
 			return table.New(table.NewTextColumn(&c.Name)).
-				WithoutPagination().
 				DefaultSort(&c.Position, table.SortDirectionAsc).
 				Tree(&c.Parent)
 		})
@@ -46,8 +45,6 @@ func Categories() *halogen.Resource[models.Category, models.User] {
 // menu, and from one parent to another.
 func MenuTable(c *models.Category) *table.Table {
 	return table.New(table.NewTextColumn(&c.Name)).
-		WithoutPagination().
-		DefaultSort(&c.Position, table.SortDirectionAsc).
 		Tree(&c.Parent).
 		Reorderable(&c.Position)
 }
@@ -59,8 +56,6 @@ func MenuTable(c *models.Category) *table.Table {
 // TwoLevelsTable keeps the menu at two levels.
 func TwoLevelsTable(c *models.Category) *table.Table {
 	return table.New(table.NewTextColumn(&c.Name)).
-		WithoutPagination().
-		DefaultSort(&c.Position, table.SortDirectionAsc).
 		Tree(&c.Parent).
 		MaxDepth(2).
 		Reorderable(&c.Position)

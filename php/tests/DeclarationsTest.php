@@ -236,7 +236,6 @@ it('lists what contradicts in a list', function () {
         'table(): two columns are [byline].',
         'table(): paginated() needs a size of one record at least.',
         'table(): a page of 5000 records is more than the 1000 that a selection takes. Lower it, or raise maxSelectableRecords().',
-        'table(): defaultPaginationPageOption() [25] is none of the page sizes.',
         'table(): poll() needs a second at least.',
         'table(): two tabs have one name.',
         'table(): defaultTab() [drafts] is none of the tabs.',
@@ -557,7 +556,6 @@ it('reports options, bounds and standards that a field cannot keep', function ()
         "Select [seats] offers [many], which the model's cast can't hold.",
         "CheckboxList [rooms] disables [3], which it doesn't offer.",
         "CheckboxList [rooms] has `descriptions()` for [2], which it doesn't offer.",
-        'CheckboxList [rooms] has `icons()`, which only cards show: call `cards()`.',
         'Radio [noise] offers nothing: call `options()`.',
         'ToggleButtons [languages] hides the labels of its buttons, which then need `icons()` and `tooltips()` for every option.',
         'TagsInput [keywords] separates its tags with nothing but space, which a tag may hold.',
@@ -760,7 +758,7 @@ it('lists what keeps an action from its place or from a run', function () {
                 UrlAction::make('Read'),
                 DeleteBulkAction::make(),
             ])->toolbarActions([
-                Desk\PublishSelected::using(fn (Definition $action): Definition => $action->downloads()->keyBindings(KeyBinding::make(Key::A))->modalHeadingUsing(fn (): string => 'Publish')->optimisticUsing(fn (): RowPatch => RowPatch::make())),
+                Desk\PublishSelected::using(fn (Definition $action): Definition => $action->downloads()->modalHeadingUsing(fn (): string => 'Publish')->optimisticUsing(fn (): RowPatch => RowPatch::make())),
                 UrlAction::make('Guide')->url('/guide'),
             ]);
         }
@@ -810,7 +808,6 @@ it('lists what keeps an action from its place or from a run', function () {
         "the list's [retitle] binds enter, which presses the focused button. Give it another key.",
         "the list's [recall] binds mod+shift+p, which runs [retitle]. Give it another key.",
         "the list's [Publish now] binds mod+shift+p, which runs [recall]. Give it another key.",
-        "the toolbar's [publish-selected] has a key binding, which runs nothing on a selection. Remove it.",
     ]);
 });
 
@@ -1146,12 +1143,12 @@ it('names what a relation manager can\'t relate, show or run', function () {
     ]);
 });
 
-it('refuses a write that a button could not run, and a pause of no poll', function () {
+it('refuses a write that a button could not run', function () {
     $issues = new class extends IssueResource
     {
         public function table(Columns $issue): Table
         {
-            return Table::make([TextColumn::make($issue->title)])->pollingToggle()
+            return Table::make([TextColumn::make($issue->title)])
                 ->recordActions([EditAction::make()->saveUsing(fn (Issue $one): bool => $one->saveOrFail()), DeleteAction::make()->deleteUsing(fn (Issue $one): bool => (bool) $one->delete())])
                 ->toolbarActions([]);
         }
@@ -1169,7 +1166,6 @@ it('refuses a write that a button could not run, and a pause of no poll', functi
     $problems = problems(fn (Declarations $declarations) => $declarations->checkWithSchema([$issues, new ArticleResource, new StaffResource], Panel::make('desk')->renderer(PlainRenderer::class)->accessFor('open-desk')->databaseNotifications()->tenant(Publication::class)->definition()));
 
     expect(array_map(fn (string $problem): string => str_replace($issues::class, 'It', $problem), $problems))->toBe([
-        'It::table(): pollingToggle() needs a poll() to pause.',
         'It::table() recordActions: [edit] opens the edit page, whose form saves through the resource. Move saveUsing() to It::saveRecord().',
         'It: its Delete buttons share one URL, and deleteUsing() differs between them. Give each the same closure, or the resource a deleteRecord().',
     ]);

@@ -9,6 +9,7 @@ import (
 // LazyLoaded loads the list's records after its page, which paints the
 // table's frame and placeholders of its rows at once and asks for the
 // records right after, for a table whose query stays slow after indexing.
+// A list with InfiniteScroll loads its first records with the page.
 // A relation manager's tab loads its records as it opens, so a manager's
 // table can't.
 func (t *Table) LazyLoaded() *Table {

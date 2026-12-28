@@ -1,5 +1,5 @@
 //! `halogen:mcp`, the development server that a coding agent reads The Forge through: the calls that every
-//! Forge answers the same, what the doctor tool finds once an index is gone, and no tool in production.
+//! Forge answers the same, what the doctor tool finds once a unique index is gone, and no tool in production.
 
 use std::path::Path;
 
@@ -19,13 +19,11 @@ async fn each_tool_answers_as_every_implementation_does(app: Application) {
 }
 
 #[laravel::test]
-async fn the_doctor_tool_finds_a_writers_posts_without_an_index(app: Application) -> laravel::Result<()> {
-    // MySQL keeps a foreign key's index, so the key goes too.
+async fn the_doctor_tool_finds_tags_without_their_unique_index(app: Application) -> laravel::Result<()> {
     laravel::db::default_connection()?
         .schema()
-        .alter("posts", |table| {
-            table.drop_foreign(["user_id"]);
-            table.drop_index(["user_id", "published"]);
+        .alter("post_tags", |table| {
+            table.drop_unique(["publication_id", "name"]);
         })
         .await?;
 
@@ -34,23 +32,23 @@ async fn the_doctor_tool_finds_a_writers_posts_without_an_index(app: Application
         .call("doctor", json!({}))
         .await
         .expect("a report");
-    let posts = report["panels"]
+    let tags = report["panels"]
         .as_array()
         .into_iter()
         .flatten()
         .filter(|panel| panel["id"] == "admin")
         .filter_map(|panel| panel["resources"].as_array())
         .flatten()
-        .find(|resource| resource["slug"] == "posts")
-        .expect("the posts' report");
+        .find(|resource| resource["slug"] == "tags")
+        .expect("the tags' report");
     assert!(
-        posts["findings"]
+        tags["findings"]
             .as_array()
             .into_iter()
             .flatten()
             .filter_map(Value::as_str)
-            .any(|finding| finding.starts_with("`posts.user_id` is a relation's key with no index")),
-        "{posts}"
+            .any(|finding| finding.starts_with("`post_tags.name` is `.unique()` with no unique index")),
+        "{tags}"
     );
     Ok(())
 }

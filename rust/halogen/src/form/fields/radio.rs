@@ -6,7 +6,7 @@ use serde::Serialize;
 use serde::de::DeserializeOwned;
 use serde_json::Value;
 
-use super::select::{as_text, cards_problem, labelled, options_problem};
+use super::select::{as_text, labelled, options_problem};
 use crate::form::{DefaultWith, Field, FormValue, field};
 use crate::i18n::{KeyLabels, Label};
 use crate::model_column::{Boolean, ModelColumn};
@@ -341,8 +341,7 @@ impl RadioSpec {
         ];
         let sources = "`options`, `enum_options` or `boolean`";
         let given = self.fixed || self.boolean;
-        let problem = options_problem(&self.field, given, sources, &self.values(), details)
-            .or_else(|| cards_problem(&self.field, self.cards, &self.icons));
+        let problem = options_problem(&self.field, given, sources, &self.values(), details);
         self.field.set_option_problem(problem);
     }
 
@@ -371,7 +370,11 @@ impl RadioSpec {
                 .map(|(value, text)| (value.clone(), text.text()))
                 .collect(),
             cards: self.cards,
-            icons: self.icons.clone(),
+            icons: if self.cards {
+                self.icons.clone()
+            } else {
+                BTreeMap::new()
+            },
             boolean: self.boolean,
             inline: self.inline,
             columns: self.columns,
@@ -511,13 +514,8 @@ mod tests {
         assert_eq!(shown["cards"], true);
         assert_eq!(shown["icons"], json!({ "private": "lock" }));
 
-        let check = |radio| Form::<Post>::new().components((radio,)).spec.check(&[]);
-        let icons = [(Visibility::Private, Icon::Lock)];
-        assert_eq!(check(visibility().icons(icons).cards()), Ok(()));
-        assert_eq!(
-            check(visibility().icons([(Visibility::Private, Icon::Lock)])),
-            Err(SchemaError::IconsWithoutCards { field: ["visibility"] })
-        );
+        let plain = schema(visibility().icons([(Visibility::Private, Icon::Lock)]));
+        assert!(plain.get("icons").is_none(), "a plain radio button draws no icon");
     }
 
     #[test]

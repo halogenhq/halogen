@@ -11,7 +11,6 @@ use Halogen\Table\TextColumn;
 $category = new Columns(Category::class);
 
 $countingDown = Table::make([TextColumn::make($category->name)])
-    ->withoutPagination()
     ->defaultSort($category->position, SortDirection::Descending)
     ->reorderable($category->position);
 // #endregion tables/reordering/3

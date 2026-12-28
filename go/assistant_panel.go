@@ -47,9 +47,6 @@ func (p *panel) assistantProblems() []error {
 	if err := settings.ShareScreens.Problem("its assistant's ShareScreensFor"); err != nil {
 		problem("%w", err)
 	}
-	if len(settings.Suggestions) > maxSuggestions {
-		problem("its assistant offers %d suggestions, and an empty conversation shows %d at most: keep the questions that matter most", len(settings.Suggestions), maxSuggestions)
-	}
 	if settings.MaxSteps < 1 || settings.MaxSteps > mostSteps {
 		problem("its assistant takes %d steps at most, and a run takes from 1 to %d", settings.MaxSteps, mostSteps)
 	}

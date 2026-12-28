@@ -386,7 +386,7 @@ pub mod add_save_counter_2 {
 pub mod menu {
     use crate::models::{Category, CategoryPolicy, User};
     use halogen::form::{Form, TextInput};
-    use halogen::table::{SortDirection, Table, TextColumn};
+    use halogen::table::{Table, TextColumn};
     use laravel::{cache, db};
 
     #[halogen::resource(model = Category, policy = CategoryPolicy)]
@@ -398,8 +398,6 @@ pub mod menu {
         fn table(table: Table<Category>) -> Table<Category> {
             table
                 .columns([TextColumn::new(Category::name)])
-                .without_pagination()
-                .default_sort(Category::position, SortDirection::Asc)
                 .reorderable(Category::position)
         }
 

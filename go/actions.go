@@ -237,11 +237,6 @@ func (r *resource) keyBindingProblems() []error {
 		return found
 	}
 	problems := keyBindingClashes("list", append(schemas(placeRecord, placeIndexHeader), flatActions(r.resolved.declared.Table.HeaderActions)...), nil)
-	for _, action := range schemas(placeToolbar) {
-		if action.KeyBindings != nil {
-			problems = append(problems, fmt.Errorf("its toolbar's %s action has key bindings, which no shortcut runs: an action of the toolbar runs on the selected records, so remove them", action.Name))
-		}
-	}
 	onRecord := map[string]string{}
 	if r.hasRecordNavigation() {
 		onRecord = map[string]string{"j": "opens the next record", "k": "opens the previous record"}

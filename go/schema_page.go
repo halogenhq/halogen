@@ -470,9 +470,6 @@ func (pg *schemaPage) boot() error {
 	if pg.submit == nil && pg.version != nil {
 		problems = append(problems, fmt.Errorf("%s has no SubmitFunc, so it has no save to check: remove its VersionFunc", pg.place(pg.slug)))
 	}
-	if pg.submit == nil && len(pg.headerActions) == 0 && pg.unlogged {
-		problems = append(problems, fmt.Errorf("%s has no SubmitFunc and no HeaderActions, so the activity log records nothing of it: remove its WithoutActivityLog", pg.place(pg.slug)))
-	}
 	if pg.version != nil && slices.ContainsFunc(pg.inputs, func(input bind.Input) bool { return input.Field.Column == versionKey }) {
 		problems = append(problems, fmt.Errorf("%s has a VersionFunc, whose version its form sends under the name of its field version: rename the field", pg.place(pg.slug)))
 	}

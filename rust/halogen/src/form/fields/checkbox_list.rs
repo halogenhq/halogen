@@ -7,7 +7,7 @@ use serde::Serialize;
 use serde::de::DeserializeOwned;
 use serde_json::Value;
 
-use super::select::{as_text, cards_problem, labelled, options_problem};
+use super::select::{as_text, labelled, options_problem};
 use crate::form::field::DisabledFn;
 use crate::form::{DefaultWith, Field, FormValue, List, MAX_ITEMS_FOR_PROCESSING, Offer, RelatedValue, field};
 use crate::i18n::{KeyLabels, Label};
@@ -490,8 +490,7 @@ impl CheckboxListSpec {
             "`options`, `enum_options` or `option_groups`",
             &values,
             details,
-        )
-        .or_else(|| cards_problem(&self.field, self.cards, &self.icons));
+        );
         self.field.set_option_problem(problem);
     }
 
@@ -524,7 +523,11 @@ impl CheckboxListSpec {
                 .map(|(value, text)| (value.clone(), text.text()))
                 .collect(),
             cards: self.cards,
-            icons: self.icons.clone(),
+            icons: if self.cards {
+                self.icons.clone()
+            } else {
+                BTreeMap::new()
+            },
             // The request's `FieldAccess` gives those of `disabled_options_with`.
             disabled_options: Vec::new(),
             min_items: self.min_items,

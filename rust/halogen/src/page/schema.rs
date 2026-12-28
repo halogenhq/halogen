@@ -345,12 +345,6 @@ impl<P: Page> Registered<P> {
                 "{name} has a `version`, which its form sends under the name of its field `version`: rename the field"
             ));
         }
-        if !P::HAS_SUBMIT && !P::HAS_ACTIVITY_LOG && self.actions.is_empty() {
-            problems.push(format!(
-                "{name} has no `submit` and no header actions, so the activity log records nothing of it: remove its \
-                 `without_activity_log`"
-            ));
-        }
         if !P::HAS_SUBMIT {
             problems.extend(live_fields_problem(&self.form, &format!("{name}'s read-only form")));
             problems.extend(after_validation_problem(

@@ -12,7 +12,7 @@ mod filter;
 pub(crate) mod filters;
 mod group;
 mod layout;
-mod pagination;
+pub(crate) mod pagination;
 mod query;
 pub(crate) mod reorder;
 pub(crate) mod saved_view;
@@ -177,7 +177,7 @@ pub struct Table<M> {
 
 impl<M> From<Table<M>> for TableSpec {
     fn from(table: Table<M>) -> Self {
-        table.spec
+        table.spec.in_order()
     }
 }
 

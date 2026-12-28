@@ -80,9 +80,8 @@ func (t *TableWidget[M]) DefaultSort[V any](field func(p *M) *V, direction table
 }
 
 // PerPage shows perPage records a page rather than the table's default
-// size. It must be one of the page sizes that the resource's table offers,
-// which its Paginated sets: a size that it doesn't offer fails the widget's
-// data, rather than show the default size unnoticed.
+// size. The size joins those that the table offers. One over the table's
+// MaxSelectableRecords fails the widget's data.
 func (t *TableWidget[M]) PerPage(perPage int) *TableWidget[M] {
 	t.defaults.PerPage = perPage
 
