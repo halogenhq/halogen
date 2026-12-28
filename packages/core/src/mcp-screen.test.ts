@@ -44,12 +44,14 @@ describe("a card's document", () => {
         const refused = connectToMcpClient(App, { v: 'a1' }).answer;
         answered(undefined, true);
         expect(await refused).toEqual({ status: 'failed' });
+        expect(document.documentElement.classList.contains('dark')).toBe(true);
     });
 
     it("follows the client's theme and variables, one change at a time", () => {
         const { style, classList } = document.documentElement;
         applyHostContext({ theme: 'dark', styles: { variables: { '--color-text-primary': '#eee' } as never } });
         applyHostContext({ theme: 'light' });
+        expect(classList.contains('dark')).toBe(false);
         expect(style.getPropertyValue('--foreground')).toBe('#eee');
         expect(style.getPropertyValue('--card')).toBe('');
     });

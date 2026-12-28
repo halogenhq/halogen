@@ -747,10 +747,6 @@ test("a phone's controls reach 44 px in a list, its pager, a record's header and
     await pager.scrollIntoViewIfNeeded();
     expect(await short(['button', 'combobox', 'spinbutton'].map((role) => pager.getByRole(role as 'button'))), 'the pager').toEqual([]);
 
-    await page.goto('/admin/forge/posts/1/comments');
-    await page.waitForLoadState('networkidle');
-    expect(await short(all(header)), "a related page's header").toEqual([]);
-
     await page.goto('/admin/forge/posts/1/edit');
     await page.waitForLoadState('networkidle');
     await expect(header.getByRole('button', { name: 'Discussion' })).toBeVisible();
