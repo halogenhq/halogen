@@ -23,11 +23,11 @@ mod table;
 mod widget;
 
 pub use aggregate::{
-    Aggregate, AggregateQuery, Aggregates, Function, GroupRow, Grouped, Groups, Moment, Number, Partition,
-    PartitionLabels, PartitionValue, StatAggregate, Summable, Trend, TrendRow, TrendValue, Within,
+    Aggregate, AggregateQuery, Aggregates, Buckets, Function, GroupRow, Grouped, Groups, Moment, Number, Partition,
+    PartitionLabels, PartitionValue, StatAggregate, Stretch, Summable, Trend, TrendRow, TrendValue, Within,
 };
 pub(crate) use aggregate::{
-    OTHER, TrendTable, Trends, arranged, compared, decimal_average, grouped, last_buckets, other, ranked,
+    Held, OTHER, TrendTable, Trends, arranged, compared, decimal_average, grouped, last_buckets, other, ranked,
     zero_for_no_sum,
 };
 pub use calendar::CalendarWidget;

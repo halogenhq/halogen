@@ -1,8 +1,7 @@
 use halogen::widgets::{ChartWidget, Context, Partition, Widget};
 use laravel::lang;
-use laravel::time::{Timestamp, civil};
 
-use crate::admin::dashboard::DashboardFilters;
+use crate::admin::dashboard::{DashboardFilters, start_of_day};
 use crate::models::{Category, Post, User};
 
 /// The published posts of each section that has any, or of each subsection of the section that the
@@ -30,7 +29,7 @@ impl Widget for PostsByCategory {
             (None, None) => None,
             _ => {
                 let (from, to) = filters.days()?;
-                Some((start_of(from)?, start_of(to.tomorrow()?)?))
+                Some((start_of_day(from)?, start_of_day(to.tomorrow()?)?))
             }
         };
         let posts = context.scope::<Post>(Post::query()).filter(Post::published.eq(true));
@@ -56,8 +55,4 @@ impl Widget for PostsByCategory {
         };
         Ok(ChartWidget::doughnut().partition(lang::get!("Posts"), &groups))
     }
-}
-
-fn start_of(day: civil::Date) -> laravel::Result<Timestamp> {
-    Ok(day.at(0, 0, 0, 0).in_tz("UTC")?.timestamp())
 }

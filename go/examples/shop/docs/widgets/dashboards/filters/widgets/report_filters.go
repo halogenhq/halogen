@@ -8,6 +8,8 @@ import (
 
 	"go.laravel.com/date"
 
+	"halogenhq.dev/halogen/i18n"
+
 	"shop/models"
 )
 
@@ -26,7 +28,7 @@ type ReportFilters struct {
 
 // Days returns the days that the filters name, or else the last 30.
 func (f *ReportFilters) Days(ctx context.Context) (date.Date, date.Date) {
-	to := date.Today(ctx)
+	to := date.TodayIn(ctx, i18n.Timezone(ctx))
 	if f.To != nil {
 		to = *f.To
 	}

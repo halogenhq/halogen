@@ -67,7 +67,13 @@ final class Moments
     /** As Eloquent writes it, in the application's time zone. SQLite compares it as text, so it has no more digits than that. */
     public static function stored(Model $model, DateTimeInterface $at): string
     {
-        return (string) $model->fromDateTime(Date::instance($at)->setTimezone(new DateTimeZone(config()->string('app.timezone'))));
+        return self::text($model, Date::instance($at)->setTimezone(new DateTimeZone(config()->string('app.timezone'))));
+    }
+
+    /** The date and time that a moment shows, in the format that the model stores. */
+    public static function text(Model $model, DateTimeInterface $at): string
+    {
+        return (string) $model->fromDateTime($at);
     }
 
     // The first day that starts no earlier.

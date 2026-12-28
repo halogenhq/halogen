@@ -25,11 +25,10 @@ use crate::model_column::RelationValue;
 use crate::model_database::{connection_of, text_matches, translation_matches, untranslated};
 use crate::resource::attributes::attribute_of;
 use crate::resource::{BoxFuture, ErasedRecord, decode_key, parse_key};
-use crate::schema::Interval;
 use crate::table::search::Place;
 use crate::table::{MAX_RELATED_MATCHES, SearchMode};
 use crate::tenancy::TenantOwnership;
-use crate::widgets::{Aggregate, Aggregates, GroupRow, TrendRow, Within, grouped};
+use crate::widgets::{Aggregate, Aggregates, Buckets, GroupRow, TrendRow, Within, grouped};
 
 /// What the engine knows of a resource's model: its records, its table, the columns and the relations
 /// that the resource's declarations name, and how its keys read in a query. `#[halogen::resource]`
@@ -102,15 +101,7 @@ trait TypedModel: Send + Sync {
 
     fn aggregate(&self, query: ModelQuery, aggregate: Aggregate, within: Option<Within>) -> BoxFuture<'static, Value>;
 
-    fn trend(
-        &self,
-        query: ModelQuery,
-        aggregate: Aggregate,
-        date: &'static str,
-        interval: Interval,
-        from: Timestamp,
-        to: Timestamp,
-    ) -> BoxFuture<'static, Vec<TrendRow>>;
+    fn trend(&self, query: ModelQuery, aggregate: Aggregate, buckets: Buckets) -> BoxFuture<'static, Vec<TrendRow>>;
 
     fn group(
         &self,
@@ -254,16 +245,8 @@ impl<M: Model + Serialize + RouteModel<Key: IntoExpr + Decode + Serialize>> Type
         M::aggregate(query.downcast::<M>(), aggregate, within)
     }
 
-    fn trend(
-        &self,
-        query: ModelQuery,
-        aggregate: Aggregate,
-        date: &'static str,
-        interval: Interval,
-        from: Timestamp,
-        to: Timestamp,
-    ) -> BoxFuture<'static, Vec<TrendRow>> {
-        M::trend(query.downcast::<M>(), aggregate, date, interval, from, to)
+    fn trend(&self, query: ModelQuery, aggregate: Aggregate, buckets: Buckets) -> BoxFuture<'static, Vec<TrendRow>> {
+        M::trend(query.downcast::<M>(), aggregate, buckets)
     }
 
     fn group(
@@ -705,17 +688,14 @@ impl ModelFacts {
         self.queries.aggregate(query, aggregate, within)
     }
 
-    // The rows of each bucket of `interval` of `date` between `from` and `to`, as a typed `Trend` reads them.
+    // The rows of each of `buckets`, as a typed `Trend` reads them.
     pub(crate) fn trend(
         &self,
         query: ModelQuery,
         aggregate: Aggregate,
-        date: &'static str,
-        interval: Interval,
-        from: Timestamp,
-        to: Timestamp,
+        buckets: Buckets,
     ) -> BoxFuture<'static, Vec<TrendRow>> {
-        self.queries.trend(query, aggregate, date, interval, from, to)
+        self.queries.trend(query, aggregate, buckets)
     }
 
     // The rows of each value of `column`, which `key` reads, as a typed `Partition` by the column's values reads them.

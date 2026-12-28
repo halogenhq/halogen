@@ -6,3 +6,4 @@ mod support;
 
 mod dashboard;
 mod settings;
+mod trend_buckets;

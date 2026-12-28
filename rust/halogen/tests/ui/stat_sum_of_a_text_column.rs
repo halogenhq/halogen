@@ -4,10 +4,9 @@ use halogen::ModelColumn;
 use halogen::json::Value;
 use halogen::macro_support::{BoxFuture, HasQuery};
 use halogen::widgets::{
-    Aggregate, AggregateQuery, Aggregates, GroupRow, Interval, PartitionLabels, Stat, TrendRow, Within,
+    Aggregate, AggregateQuery, Aggregates, Buckets, GroupRow, PartitionLabels, Stat, TrendRow, Within,
 };
 use laravel::db::Decode;
-use laravel::time::Timestamp;
 
 /// A stand-in model, whose columns' constants have the shape of `laravel::model::Column<M, T>`.
 pub struct Post;
@@ -55,14 +54,7 @@ impl Aggregates for Post {
         unimplemented!()
     }
 
-    fn trend(
-        _: Posts,
-        _: Aggregate,
-        _: &'static str,
-        _: Interval,
-        _: Timestamp,
-        _: Timestamp,
-    ) -> BoxFuture<'static, Vec<TrendRow>> {
+    fn trend(_: Posts, _: Aggregate, _: Buckets) -> BoxFuture<'static, Vec<TrendRow>> {
         unimplemented!()
     }
 

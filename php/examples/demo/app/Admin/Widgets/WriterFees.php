@@ -7,6 +7,7 @@ namespace App\Admin\Widgets;
 use App\Admin\Dashboards\DashboardFilters;
 use App\Models\Post;
 use Halogen\Eloquent\Columns;
+use Halogen\I18n\Timezone;
 use Halogen\Schema\Color;
 use Halogen\Widgets\Context;
 use Halogen\Widgets\Stat;
@@ -23,7 +24,7 @@ final class WriterFees extends StatsOverviewWidget
 
     public function content(Context $context): StatsOverview
     {
-        $published = $context->scope(Post::query())->where('published', true)->where('published_at', '>=', now()->startOfMonth());
+        $published = $context->scope(Post::query())->where('published', true)->where('published_at', '>=', now(Timezone::current())->startOfMonth()->utc());
         $fee = (new Columns(Post::class))->fee;
 
         return StatsOverview::make([

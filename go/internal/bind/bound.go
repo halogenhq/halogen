@@ -1210,9 +1210,11 @@ type ImageColumn struct {
 // Trend describes what a sparkline draws of a relationship's records: an
 // aggregate of them per bucket of their date column, up to the current one.
 type Trend struct {
-	Field     Field
-	Relation  Relation
-	Date      string
+	Field    Field
+	Relation Relation
+	Date     string
+	// OfDays is whether Date holds days rather than moments.
+	OfDays    bool
 	Aggregate rows.Aggregate
 	Calendar  rows.Calendar
 	Last      int
