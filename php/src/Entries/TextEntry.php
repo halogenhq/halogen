@@ -29,6 +29,7 @@ use Halogen\Schema\TextEntry as Schema;
 use Halogen\Support\FormatsText;
 use Halogen\Support\PeeksAtRelated;
 use Halogen\Support\ShowsEnum;
+use Halogen\Support\WithoutIcons;
 use Halogen\Table\Computed;
 use Illuminate\Database\Eloquent\Collection as EloquentCollection;
 use Illuminate\Database\Eloquent\Model;
@@ -36,7 +37,7 @@ use Illuminate\Support\Collection;
 
 final class TextEntry extends Entry
 {
-    use FormatsText, PeeksAtRelated, ShowsEnum;
+    use FormatsText, PeeksAtRelated, ShowsEnum, WithoutIcons;
 
     private Color|CustomColor|null $iconColor = null;
 

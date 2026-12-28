@@ -21,6 +21,7 @@ use Halogen\Schema\Select as Schema;
 use Halogen\Schema\SelectOption;
 use Halogen\Schema\SelectPosition;
 use Halogen\Support\Codes;
+use Halogen\Support\WithoutIcons;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
@@ -30,7 +31,7 @@ use Illuminate\Support\Collection;
 final class Select extends Field implements ChoosesRecords, OpensRecords
 {
     /** @use OffersRecords<TRelated> */
-    use FindsOptions, OffersRecords, TakesOptionGroups, TakesOptions, TakesSeveral {
+    use FindsOptions, OffersRecords, TakesOptionGroups, TakesOptions, TakesSeveral, WithoutIcons {
         TakesOptions::validationRules as private optionRules;
         TakesOptions::dehydrate as private dehydrateOption;
     }
