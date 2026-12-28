@@ -129,8 +129,9 @@ pub async fn audience() -> laravel::Result<()> {
     super::publications().await?;
     let (forge, anvil) = (title("forge").await?, title("anvil").await?);
 
+    let sign_ups = sign_ups();
     let subscribers = (0..500)
-        .map(|index| subscriber(&forge, index, forge_joined(index)?))
+        .map(|index| subscriber(&forge, index, forge_joined(index, &sign_ups)?))
         .collect::<laravel::Result<Vec<_>>>()?;
     Subscriber::insert(subscribers).await?;
 
@@ -190,7 +191,7 @@ pub async fn audience() -> laravel::Result<()> {
     }
 
     let readers = (0..60)
-        .map(|index| subscriber(&anvil, index, joined(index)?))
+        .map(|index| subscriber(&anvil, index, joined(index, &sign_ups)?))
         .collect::<laravel::Result<Vec<_>>>()?;
     Subscriber::insert(readers).await?;
     for (number, (subject, english, vietnamese, intro, leads_with)) in (1..).zip(ANVIL_ISSUES) {
@@ -277,25 +278,38 @@ async fn planning_thread(issue: &Issue) -> laravel::Result<()> {
     Ok(())
 }
 
-/// When the `index`th reader of a title joined: over the last year, the newest last.
-fn joined(index: usize) -> laravel::Result<Timestamp> {
-    at(
-        -365 + (index as i64 * 365) / 500,
-        (index % 14) as i8 + 1,
-        (index % 60) as i8,
-    )
+/// How many readers join on a day, by how long ago it was in the 28 days between two issues: most as one
+/// goes out and readers pass it on, and some more with a big story.
+const SIGN_UPS: [i64; 28] = [
+    5, 2, 1, 0, 2, 2, 1, 0, 0, 1, 4, 2, 1, 1, 0, 1, 1, 1, 3, 1, 0, 1, 1, 0, 2, 3, 4, 5,
+];
+
+/// How many days ago each of 500 readers joined, the newest first: fewer the longer ago.
+fn sign_ups() -> Vec<i64> {
+    (1..)
+        .flat_map(|day: i64| {
+            let readers = (SIGN_UPS[(day % 28) as usize] * (730 - day) + 365) / 730;
+            (0..readers).map(move |_| day)
+        })
+        .take(500)
+        .collect()
+}
+
+/// When the `index`th reader of a title joined, the newest last.
+fn joined(index: usize, sign_ups: &[i64]) -> laravel::Result<Timestamp> {
+    at(-sign_ups[499 - index], (index % 14) as i8 + 1, (index % 60) as i8)
 }
 
 /// When The Forge's `index`th reader joined. Its first readers subscribed in its launch year, 2024, at
 /// the edges of the year in Hanoi, which a year's filter in the panel's zone and one in UTC count
 /// apart: 14 as the year began, 14 in its last minute and 7 as 2025 began. The rest joined over the
 /// last year.
-fn forge_joined(index: usize) -> laravel::Result<Timestamp> {
+fn forge_joined(index: usize, sign_ups: &[i64]) -> laravel::Result<Timestamp> {
     let moment = match index {
         0..14 => "2024-01-01T00:00:00+07:00",
         14..28 => "2024-12-31T23:59:00+07:00",
         28..35 => "2025-01-01T00:00:00+07:00",
-        _ => return joined(index),
+        _ => return joined(index, sign_ups),
     };
     Ok(moment.parse()?)
 }
@@ -303,7 +317,13 @@ fn forge_joined(index: usize) -> laravel::Result<Timestamp> {
 /// The `index`th subscriber of `publication`, who joined at `joined`: most are subscribed, the rest
 /// pending, unsubscribed or bounced.
 fn subscriber(publication: &Publication, index: usize, joined: Timestamp) -> laravel::Result<impl IntoRow<Subscriber>> {
-    let (first, last) = (FIRST_NAMES[index % 20], LAST_NAMES[index / 20]);
+    // Past the first 40, whom the HTTP cases find by name, the names come in no order.
+    let named = if index < 40 {
+        index
+    } else {
+        40 + (index - 40) * 187 % 460
+    };
+    let (first, last) = (FIRST_NAMES[named % 20], LAST_NAMES[named / 20]);
     let status = match index % 10 {
         1 => SubscriberStatus::Unsubscribed,
         3 => SubscriberStatus::Pending,
