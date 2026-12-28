@@ -13,6 +13,7 @@ use Halogen\Attributes\AttributeProblems;
 use Halogen\Authorization\AbilityList;
 use Halogen\Collaboration\CollaborationProblems;
 use Halogen\Eloquent\UserTable;
+use Halogen\Form\Field;
 use Halogen\GlobalSearch\PaletteProblems;
 use Halogen\Http\AssetModules;
 use Halogen\Http\DashboardLayouts;
@@ -58,6 +59,13 @@ final readonly class PanelChecks
      * @throws InvalidDeclarations
      */
     public function run(PanelDefinition $panel, array $resources, bool $withSchema = false, ?string $served = null): Declarations
+    {
+        // A default may query a resource, which asks for the panel's resources, and those wait for this check.
+        return Field::withholdingDefaults(fn (): Declarations => $this->read($panel, $resources, $withSchema, $served));
+    }
+
+    /** @param array<class-string, \Halogen\Resource<Model>> $resources */
+    private function read(PanelDefinition $panel, array $resources, bool $withSchema, ?string $served): Declarations
     {
         $modules = new AssetModules($panel);
         // A request under debug checks the panel too, and its user may see fewer actions than the code places.

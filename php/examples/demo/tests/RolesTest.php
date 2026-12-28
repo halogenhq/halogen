@@ -7,6 +7,7 @@ use App\Enums\Role;
 use App\Models\Publication;
 use App\Models\User;
 use Halogen\ActivityLog\ActivityLogEntry;
+use Halogen\Authorization\PanelAbilities;
 use Halogen\Tenancy\CurrentTenant;
 use Spatie\Permission\Models\Permission;
 use Spatie\Permission\Models\Role as SpatieRole;
@@ -43,6 +44,15 @@ function grantedTo(string $role): array
 
 it('brings what the Permissions plugin boots with', function () {
     TestCase::assertPluginConforms('permissions');
+});
+
+it("reads a title's abilities in debug mode, whose check runs no default that queries the panel", function () {
+    config(['app.debug' => true]);
+    // The seed has read them without it.
+    app()->forgetScopedInstances();
+
+    // The next number of an issue is a default that reads the title's own.
+    expect(app(CurrentTenant::class)->run('admin', magazine(), fn (): array => [...app(PanelAbilities::class)->all()]))->not->toBeEmpty();
 });
 
 it('gives each member the role of their persona in every title', function () {
