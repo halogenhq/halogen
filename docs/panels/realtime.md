@@ -35,7 +35,7 @@ Halogen never broadcasts the values of a record. It only says which records chan
 
 ## Setting up the server [#set-up]
 
-Pages stay connected to a socket server called Reverb, which :rust[comes with Laravel]:go[comes with Laravel]:php[is a package of Laravel's].
+Pages stay connected over a WebSocket to a server called Reverb, which :rust[comes with Laravel]:go[comes with Laravel]:php[is a package of Laravel's].
 
 :::rust
 To run it on your computer, turn on the `reverb` feature of `laravel-rust` in your `Cargo.toml`, beside the one of your database. Then add the connection to your `.env` file:

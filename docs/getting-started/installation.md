@@ -532,7 +532,7 @@ While you develop, you may set `APP_DEBUG=true` to see an error in full. Leave i
 
 ## Removing Halogen [#removing-halogen]
 
-Your models, their tables and your policies are plain Laravel, and stay as they are. The history of your records goes with the panel, so first [back up](../production/deployment.md#backing-up) your database. If you have to keep the activity log, export it too.
+To uninstall Halogen, you remove the panel. Your models, their tables and your policies are plain Laravel, and stay as they are. The history of your records goes with the panel, so first [back up](../production/deployment.md#backing-up) your database. If you have to keep the activity log, export it too.
 
 Then delete what Halogen and you added for the panel:
 

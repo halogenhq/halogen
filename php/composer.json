@@ -1,7 +1,7 @@
 {
     "name": "halogen/halogen",
     "description": "Open-source admin panels for Laravel.",
-    "keywords": ["admin", "admin panel", "halogen", "inertia", "laravel"],
+    "keywords": ["admin", "admin panel", "crud", "dashboard", "forms", "halogen", "inertia", "laravel", "react", "svelte", "tables", "vue"],
     "license": "MIT",
     "type": "library",
     "homepage": "https://halogenhq.dev",

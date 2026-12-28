@@ -11,7 +11,7 @@ related:
 
 ## Introduction
 
-A password may leak. With multi-factor authentication, logging in also takes something that only the user has, such as their phone.
+A password may leak. With multi-factor authentication (MFA or 2FA), logging in also takes something that only the user has, such as their phone.
 
 You offer it by passing the factors to your panel's :rust[`multi_factor_authentication`]:go[`MultiFactorAuthentication`]:php[`multiFactorAuthentication`] method. In this example, the :rust[`app`]:go[`App`]:php[`app`] method lets each user turn on an authenticator app:
 

@@ -1,6 +1,6 @@
 ---
 title: Company Login
-description: Let your team log in with the accounts of your company, and give each person the role of their group.
+description: Set up single sign-on (SSO) with the accounts of your company, and give each person the role of their group.
 type: how-to
 prerequisites:
   - users/social-login

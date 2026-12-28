@@ -30,7 +30,7 @@ Measure before you change anything. Use a copy of your real data, and log in as 
 
 To see where a request spends its time, :rust[turn on [tracing](health-checks.md#observability). It shows the permission checks, the queries and the writes apart from each other.]:go[turn on [tracing](health-checks.md#observability). It shows the permission checks, the queries and the writes apart from each other.]:php[open it in [a tool such as Telescope](health-checks.md#observability). It shows the permission checks and the queries. Run `php artisan optimize` first, or you also measure the [work that the cache saves](#caching-the-panels-files).]
 
-If a page runs more queries when it shows more rows, look for:
+If a page runs more queries when it shows more rows, it has an N+1 query. Look for:
 
 - A policy that reads the database for each record.
 - A column or a value of your own that [loads a related record](#loading-related-records) for each row.
