@@ -562,7 +562,7 @@ function isFile(path) {
 
 // A page, as `widgets/stats`, `widgets/index`, `widgets` for its index or `shared/glossary`: the file that `language`
 // reads it from, or undefined when the language has no such page.
-export function source(page, language) {
+function source(page, language) {
     if (waits(page, language, knownMissing) || waits(`${page}/index`, language, knownMissing)) return;
     return [`${page}.${language}.md`, `${page}.md`, `${page}/index.${language}.md`, `${page}/index.md`]
         .map((file) => join(docs, file))
