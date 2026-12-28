@@ -6,7 +6,7 @@ use halogen::macro_support::{BoxFuture, HasQuery};
 use halogen::widgets::{
     Aggregate, AggregateQuery, Aggregates, Buckets, GroupRow, PartitionLabels, Stat, TrendRow, Within,
 };
-use laravel::db::Decode;
+use laravel::db::{Decode, Row};
 
 /// A stand-in model, whose columns' constants have the shape of `laravel::model::Column<M, T>`.
 pub struct Post;
@@ -62,8 +62,9 @@ impl Aggregates for Post {
         _: Posts,
         _: Aggregate,
         _: &'static str,
+        _: fn(&Row, usize) -> laravel::Result<Value>,
         _: PartitionLabels,
-    ) -> BoxFuture<'static, Vec<(String, f64)>> {
+    ) -> BoxFuture<'static, Vec<(Value, String, f64)>> {
         unimplemented!()
     }
     fn group<K: Decode + Send + 'static>(
