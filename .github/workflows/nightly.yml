@@ -383,9 +383,9 @@ jobs:
     env: *first-install-env
     steps: *first-install
 
-  # What the support policy counts as a break ("What a release may change" in `docs/prologue/support-policy.md`), between
-  # the release that this commit follows and this commit. The plugins are left out. A report on the way to another major,
-  # and before 1.0 every release is. Within a major, so from 1.0.0-rc.1 on, a break fails the night and holds the release.
+  # What breaks an application since the last release, as "What a release may change" in `docs/prologue/support-policy.md`
+  # counts it, but for the plugins. A break fails the job once both have the same major, so from 1.0.0-rc.1 on. Until then
+  # it is a report in the job's summary.
   breaking:
     name: breaking changes (${{ matrix.api }})
     needs: copies
@@ -436,7 +436,7 @@ jobs:
           for rust in . "$RUNNER_TEMP/release/rust"; do
             cargo add --manifest-path "$rust/halogen/Cargo.toml" laravel-rust --features database-postgres
           done
-          cargo semver-checks --release-type minor --baseline-root "$RUNNER_TEMP/release/rust" --color never \
+          cargo semver-checks --release-type minor --baseline-root "$RUNNER_TEMP/release/rust" \
             -p halogen -p halogen-schema -p halogen-react -p halogen-vue -p halogen-svelte 2>&1 | tee "$REPORT"
         working-directory: rust
         env:
