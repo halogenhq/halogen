@@ -379,7 +379,7 @@ test("the pages include their samples", () => {
   const problems = [];
   const typed = ["prologue/upgrade", "getting-started/coming-from-filament"];
   for (const { file, sequence, includes, loose } of written) {
-    // An upgrade guide shows the code before a change, and the guide for Filament's users shows Filament's: no Shop
+    // An upgrade guide shows the code before a change, and the guide for Filament's users Filament's beside it: no Shop
     // compiles those.
     const isTyped = ({ lang }) => slugs.includes(lang?.split(/[ ,{]/)[0]);
     const samples = typed.some((page) => file.startsWith(join(docs, page)))
