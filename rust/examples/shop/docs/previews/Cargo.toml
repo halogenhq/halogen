@@ -42,6 +42,7 @@ halogen-shop-docs-widgets = { path = "../widgets" }
 laravel-rust = { workspace = true, features = ["database-sqlite"] }
 # The harness that runs each scene as a test of its own.
 libtest-mimic.workspace = true
+serde.workspace = true
 serde_json.workspace = true
 # The runtime of a resource page's request.
 tokio = { workspace = true, features = ["rt"] }
