@@ -49,6 +49,9 @@ impl<M, V: SliderValue> Slider<M, V> {
         V: FormValue,
     {
         let mut field = Field::of(&column, <V as SliderValue>::NULLABLE);
+        if !V::RANGE {
+            field.rules_mut().set_number();
+        }
         field.set_json_schema(V::json_schema);
         let bounds = Arc::new(Mutex::new([0.0, 100.0]));
         let rule = Bounds {

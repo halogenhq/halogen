@@ -123,7 +123,7 @@ macro_rules! field {
             pub fn same<C: $crate::ModelColumn<M>>(mut self, column: C) -> Self {
                 self.spec.field
                     .rules_mut()
-                    .add($crate::form::RuleKind::Same, ::laravel::validation::Rule::same(column.name()));
+                    .add_compared($crate::form::RuleKind::Same, column.name(), ::laravel::validation::Rule::same);
                 self
             }
 
@@ -207,9 +207,10 @@ macro_rules! field {
 
             /// Requires a value other than `column`'s field's, as in `different(User::email)`.
             pub fn different<C: $crate::ModelColumn<M>>(mut self, column: C) -> Self {
-                self.spec.field.rules_mut().add(
+                self.spec.field.rules_mut().add_compared(
                     $crate::form::RuleKind::Different,
-                    ::laravel::validation::Rule::different(column.name()),
+                    column.name(),
+                    ::laravel::validation::Rule::different,
                 );
                 self
             }
