@@ -6,4 +6,4 @@
     let props: ButtonProps = $props();
 </script>
 
-<Button variant="ghost" {...props} class="-ms-2.75 h-7 w-[calc(100%+--spacing(2.75))] justify-between font-normal" />
+<Button variant="ghost" {...props} class="-ms-2.75 h-7 justify-between font-normal" />
