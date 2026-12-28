@@ -20,6 +20,7 @@ final class Checkbox extends Field
         return new self($column);
     }
 
+    /** @internal */
     public function toSchema(): Schema
     {
         return new Schema($this->base(), accepted: $this->isAccepted ? true : Absent::Property);

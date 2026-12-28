@@ -109,6 +109,7 @@ final class TreeSelect extends Field implements ChoosesRecords
         return null;
     }
 
+    /** @internal */
     public function toSchema(): Schema
     {
         return new Schema(
@@ -119,11 +120,13 @@ final class TreeSelect extends Field implements ChoosesRecords
         );
     }
 
+    /** @internal */
     public function validationRules(): array
     {
         return [];
     }
 
+    /** @internal */
     public function problems(): array
     {
         assert($this->column instanceof RelatedColumn);

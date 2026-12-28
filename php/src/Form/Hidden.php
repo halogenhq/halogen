@@ -32,6 +32,7 @@ final class Hidden extends Field
         return ValueKind::cases();
     }
 
+    /** @internal */
     public function toSchema(): Schema
     {
         return new Schema($this->base());

@@ -81,6 +81,7 @@ final class CustomEntry extends Entry implements DrawnByHost
         return ValueKind::cases();
     }
 
+    /** @internal */
     protected function draw(EntryBase $base, ShownForm $form): Schema
     {
         return new Schema($base, $this->component, new Map($this->props));

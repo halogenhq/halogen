@@ -20,16 +20,19 @@ final class RelationshipConstraint extends Constraint
         return new self($relation);
     }
 
+    /** @internal */
     protected function kind(): QueryConstraintKind
     {
         return QueryConstraintKind::Relationship;
     }
 
+    /** @internal */
     protected function known(): array
     {
         return [QueryOperator::IsFilled];
     }
 
+    /** @internal */
     protected function comparison(QueryOperator $operator, array $values): Closure
     {
         $name = $this->name();

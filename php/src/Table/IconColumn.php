@@ -111,6 +111,7 @@ final class IconColumn extends Column
         return $this->isBoolean ? [ValueKind::Boolean] : [ValueKind::Text, ValueKind::Number, ValueKind::Boolean, ValueKind::Json];
     }
 
+    /** @internal */
     public function problems(): array
     {
         return [...parent::problems(), ...$this->enumProblems(), ...array_keys(array_filter([
@@ -120,6 +121,7 @@ final class IconColumn extends Column
         ]))];
     }
 
+    /** @internal */
     public function toSchema(CardRole|Absent $card): Schema
     {
         return new Schema(

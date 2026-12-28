@@ -57,6 +57,7 @@ final class TimePicker extends Field
         return [ValueKind::Text];
     }
 
+    /** @internal */
     public function toSchema(): Schema
     {
         return new Schema(
@@ -69,6 +70,7 @@ final class TimePicker extends Field
         );
     }
 
+    /** @internal */
     public function validationRules(): array
     {
         return ['string', 'date_format:H:i:s', function (string $attribute, mixed $value, Closure $fail): void {
@@ -86,16 +88,19 @@ final class TimePicker extends Field
         }];
     }
 
+    /** @internal */
     public function clean(mixed $value): mixed
     {
         return is_string($value) ? self::clock($value) ?? $value : $value;
     }
 
+    /** @internal */
     public function hydrate(mixed $value, Model $record): mixed
     {
         return $this->clean($value);
     }
 
+    /** @internal */
     public function problems(): array
     {
         $times = array_filter([$this->minTime, $this->maxTime, $this->fixedDefault()], is_string(...));

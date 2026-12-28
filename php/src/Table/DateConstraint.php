@@ -37,16 +37,19 @@ final class DateConstraint extends Constraint
         return $this;
     }
 
+    /** @internal */
     protected function kind(): QueryConstraintKind
     {
         return QueryConstraintKind::Date;
     }
 
+    /** @internal */
     protected function known(): array
     {
         return [QueryOperator::IsAfter, QueryOperator::IsBefore, QueryOperator::IsDate, QueryOperator::IsMonth, QueryOperator::IsYear, QueryOperator::IsRange];
     }
 
+    /** @internal */
     protected function comparison(QueryOperator $operator, array $values): ?Closure
     {
         $text = count($values) === 1 ? $values[0] : '';

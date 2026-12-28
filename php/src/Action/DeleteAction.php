@@ -27,6 +27,7 @@ final class DeleteAction extends BuiltinAction
         return $this;
     }
 
+    /** @internal */
     public function builtin(): string
     {
         return 'delete';

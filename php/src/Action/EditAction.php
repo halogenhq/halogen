@@ -28,6 +28,7 @@ final class EditAction extends BuiltinAction
         return $this;
     }
 
+    /** @internal */
     public function builtin(): string
     {
         return 'edit';

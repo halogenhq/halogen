@@ -306,6 +306,7 @@ final class TextColumn extends Column
             : ($this->showsMoment() ? [ValueKind::Date] : [ValueKind::Text, ValueKind::Number, ValueKind::Boolean, ValueKind::Date]);
     }
 
+    /** @internal */
     public function problems(): array
     {
         return [
@@ -328,6 +329,7 @@ final class TextColumn extends Column
         ];
     }
 
+    /** @internal */
     public function toSchema(CardRole|Absent $card): Schema
     {
         // Digits line up at the end.

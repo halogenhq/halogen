@@ -83,6 +83,7 @@ final class CustomColumn extends Column implements DrawnByHost
         return ValueKind::cases();
     }
 
+    /** @internal */
     public function toSchema(CardRole|Absent $card): Schema
     {
         return new Schema(

@@ -53,6 +53,7 @@ final class CustomFilter extends FieldsFilter implements DrawnByHost
         return $this;
     }
 
+    /** @internal */
     public function toSchema(): Schema
     {
         $base = $this->base();
@@ -60,6 +61,7 @@ final class CustomFilter extends FieldsFilter implements DrawnByHost
         return new Schema($this->component, $base->label, $base->name, new Map($this->props), alwaysOn: $base->alwaysOn, promoted: $base->promoted);
     }
 
+    /** @internal */
     public function read(array $asked): ?array
     {
         $known = InputText::known($this->input, $asked);
@@ -67,6 +69,7 @@ final class CustomFilter extends FieldsFilter implements DrawnByHost
         return $known === [] || $this->input($known) === null ? null : $known;
     }
 
+    /** @internal */
     public function problems(): array
     {
         return array_keys(array_filter([

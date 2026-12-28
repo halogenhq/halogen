@@ -72,6 +72,7 @@ final class Builder extends ListField
         return array_map(fn (BuilderBlock $block): ItemForm => $block->form(), $this->blocks);
     }
 
+    /** @internal */
     public function itemForm(mixed $item): ?ItemForm
     {
         $type = is_array($item) && is_array($item['data'] ?? []) ? $item['type'] ?? null : null;
@@ -103,6 +104,7 @@ final class Builder extends ListField
         ]))];
     }
 
+    /** @internal */
     public function toSchema(): Schema
     {
         return new Schema(

@@ -32,26 +32,31 @@ final class CustomSummary extends Summarizer
         return $this;
     }
 
+    /** @internal */
     public function kind(): SummaryKind
     {
         return SummaryKind::Custom;
     }
 
+    /** @internal */
     public function accepts(): array
     {
         return ValueKind::cases();
     }
 
+    /** @internal */
     public function key(): string
     {
         return $this->name;
     }
 
+    /** @internal */
     public function problems(): array
     {
         return [...parent::problems(), ...(preg_match('/^[a-z][a-z0-9_]*$/', $this->name) === 1 ? [] : ["has a summary's name that isn't in snake case, as `languages` is."])];
     }
 
+    /** @internal */
     public function toSchema(): Schema
     {
         $schema = parent::toSchema();

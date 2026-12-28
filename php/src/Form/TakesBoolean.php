@@ -38,21 +38,25 @@ trait TakesBoolean
         return [ValueKind::Boolean];
     }
 
+    /** @internal */
     public function validationRules(): array
     {
         return ['boolean:strict', ...($this->isAccepted ? ['accepted'] : []), ...($this->isDeclined ? ['declined'] : [])];
     }
 
+    /** @internal */
     public function defaults(): array
     {
         return parent::defaults() + [$this->name() => false];
     }
 
+    /** @internal */
     public function blank(): bool
     {
         return false;
     }
 
+    /** @internal */
     public function problems(): array
     {
         return $this->isAccepted && $this->isDeclined ? ['asks for both on and off: keep `accepted()` or `declined()`.'] : [];

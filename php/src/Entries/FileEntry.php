@@ -51,6 +51,7 @@ final class FileEntry extends Entry
         return [ValueKind::Text, ValueKind::Json];
     }
 
+    /** @internal */
     public function problems(): array
     {
         return array_values(array_filter([
@@ -66,6 +67,7 @@ final class FileEntry extends Entry
         return $this->storage ?? new FileStorage;
     }
 
+    /** @internal */
     protected function draw(EntryBase $base, ShownForm $form): Schema
     {
         return new Schema($base);

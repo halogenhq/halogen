@@ -66,6 +66,7 @@ final class ColorPicker extends Field
         return [ValueKind::Text];
     }
 
+    /** @internal */
     public function toSchema(): Schema
     {
         return new Schema(
@@ -77,6 +78,7 @@ final class ColorPicker extends Field
         );
     }
 
+    /** @internal */
     public function validationRules(): array
     {
         return ['string', function (string $attribute, mixed $value, Closure $fail): void {
@@ -86,16 +88,19 @@ final class ColorPicker extends Field
         }];
     }
 
+    /** @internal */
     public function blank(): ?string
     {
         return $this->isNullable ? null : '';
     }
 
+    /** @internal */
     public function clean(mixed $value): mixed
     {
         return is_string($value) ? trim($value) : $value;
     }
 
+    /** @internal */
     public function problems(): array
     {
         $colors = array_filter([$this->fixedDefault(), ...$this->swatches], is_string(...));

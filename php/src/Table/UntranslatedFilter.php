@@ -26,21 +26,25 @@ final class UntranslatedFilter extends ValueFilter
         return [ValueKind::Json];
     }
 
+    /** @internal */
     public function toSchema(): Schema
     {
         return new Schema($this->base(), options: new Map(Translations::current()->names));
     }
 
+    /** @internal */
     public function read(string|array $asked): ?string
     {
         return is_string($asked) && isset(Translations::current()->names[$asked]) ? $asked : null;
     }
 
+    /** @internal */
     public function initial(): null
     {
         return null;
     }
 
+    /** @internal */
     public function apply(Builder $query, string|array $value): void
     {
         if ($this->column === null || ! is_string($value) || ! isset(Translations::current()->names[$value])) {

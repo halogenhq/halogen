@@ -99,6 +99,7 @@ final class TernaryFilter extends ValueFilter
         return $this->isNullable ? ValueKind::cases() : [ValueKind::Boolean];
     }
 
+    /** @internal */
     public function toSchema(): Schema
     {
         return new Schema(
@@ -110,7 +111,11 @@ final class TernaryFilter extends ValueFilter
         );
     }
 
-    /** @return '0'|'1'|null */
+    /**
+     * @internal
+     *
+     * @return '0'|'1'|null
+     */
     public function read(string|array $asked): ?string
     {
         return match ($asked) {
@@ -120,12 +125,17 @@ final class TernaryFilter extends ValueFilter
         };
     }
 
-    /** @return '0'|'1'|null */
+    /**
+     * @internal
+     *
+     * @return '0'|'1'|null
+     */
     public function initial(): ?string
     {
         return $this->default === null ? null : ($this->default ? '1' : '0');
     }
 
+    /** @internal */
     public function apply(Builder $query, string|array $value): void
     {
         if ($this->column === null) {
@@ -141,6 +151,7 @@ final class TernaryFilter extends ValueFilter
         }
     }
 
+    /** @internal */
     public function problems(): array
     {
         return array_keys(array_filter([

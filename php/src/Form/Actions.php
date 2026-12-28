@@ -23,11 +23,13 @@ final class Actions extends Layout
         return new self($actions);
     }
 
+    /** @internal */
     public function actions(): array
     {
         return $this->actions;
     }
 
+    /** @internal */
     public function misuses(): array
     {
         return array_any($this->actions, fn (Item|string $action): bool => $action instanceof SaveSectionAction)
@@ -35,6 +37,7 @@ final class Actions extends Layout
             : [];
     }
 
+    /** @internal */
     protected function draw(array $children, ShownForm $form): Schema
     {
         $actions = $form->formActions($this->actions);

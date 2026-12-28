@@ -360,6 +360,7 @@ final class TextInput extends Field
         };
     }
 
+    /** @internal */
     public function toSchema(): Schema
     {
         return new Schema(
@@ -398,6 +399,7 @@ final class TextInput extends Field
         );
     }
 
+    /** @internal */
     public function validationRules(): array
     {
         // Laravel's `integer` refuses a zero in front, which a text such as a postal code keeps.
@@ -425,6 +427,7 @@ final class TextInput extends Field
         ];
     }
 
+    /** @internal */
     public function messages(): array
     {
         $bounds = $this->isInMinorUnits ? array_filter([
@@ -436,6 +439,7 @@ final class TextInput extends Field
         return [...parent::messages(), ...$bounds];
     }
 
+    /** @internal */
     public function valueDescription(): ?string
     {
         return $this->isInMinorUnits
@@ -443,16 +447,19 @@ final class TextInput extends Field
             : null;
     }
 
+    /** @internal */
     public function blank(): ?string
     {
         return $this->isNullable || $this->isNumber() ? null : '';
     }
 
+    /** @internal */
     public function isWriteOnly(): bool
     {
         return $this->isPassword;
     }
 
+    /** @internal */
     public function mayBeMissing(): bool
     {
         return $this->isCurrentPassword || parent::mayBeMissing();
@@ -463,6 +470,7 @@ final class TextInput extends Field
         return is_string($value) || $this->isNumber() && (is_int($value) || is_float($value));
     }
 
+    /** @internal */
     public function problems(): array
     {
         $isBounded = $this->minValue !== null || $this->maxValue !== null || $this->step !== null || $this->multipleOf !== null;

@@ -340,6 +340,7 @@ final class Repeater extends ListField
         return $this->relation === null ? parent::name() : Str::snake($this->relation->relation());
     }
 
+    /** @internal */
     public function isJson(): bool
     {
         return $this->relation === null;
@@ -360,6 +361,7 @@ final class Repeater extends ListField
         return [$this->form];
     }
 
+    /** @internal */
     public function itemForm(mixed $item): ?ItemForm
     {
         return is_array($item) && ($item === [] || ! array_is_list($item)) ? $this->itemForms()[0] : null;
@@ -400,6 +402,7 @@ final class Repeater extends ListField
         ]))];
     }
 
+    /** @internal */
     public function toSchema(): Schema
     {
         $form = $this->itemForms()[0];

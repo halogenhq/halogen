@@ -19,6 +19,7 @@ final class Grid extends Layout
         return new self;
     }
 
+    /** @internal */
     protected function draw(array $children, ShownForm $form): Schema
     {
         return new Schema(

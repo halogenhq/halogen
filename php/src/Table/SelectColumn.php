@@ -157,6 +157,7 @@ final class SelectColumn extends EditableColumn
         return $this->title?->relation();
     }
 
+    /** @internal */
     public function takes(mixed $value): bool
     {
         if ($value === null || $value === '') {
@@ -171,6 +172,7 @@ final class SelectColumn extends EditableColumn
         return [ValueKind::Text, ValueKind::Number];
     }
 
+    /** @internal */
     public function problems(): array
     {
         $unknown = array_diff($this->disabledOptions, array_map(strval(...), array_keys($this->options ?? [])));
@@ -184,6 +186,7 @@ final class SelectColumn extends EditableColumn
         ]))];
     }
 
+    /** @internal */
     public function toSchema(CardRole|Absent $card): Schema
     {
         return new Schema(

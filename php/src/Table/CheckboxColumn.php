@@ -25,6 +25,7 @@ final class CheckboxColumn extends EditableColumn
         return [ValueKind::Boolean];
     }
 
+    /** @internal */
     public function toSchema(CardRole|Absent $card): Schema
     {
         return new Schema($this->base($card), withoutOptimistic: $this->shownWithoutOptimistic());

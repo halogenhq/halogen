@@ -74,11 +74,13 @@ final class MarkdownEditor extends Field implements HoldsFiles
         return $this->isTranslatable ? [ValueKind::Json] : [ValueKind::Text];
     }
 
+    /** @internal */
     public function validationRules(): array
     {
         return ['string', ...$this->lengthRules(isNumber: false)];
     }
 
+    /** @internal */
     public function blank(): ?string
     {
         return $this->isNullable ? null : '';
@@ -112,6 +114,7 @@ final class MarkdownEditor extends Field implements HoldsFiles
         return ContentMarkdown::replace($value, $urls);
     }
 
+    /** @internal */
     public function problems(): array
     {
         return [...$this->patternProblems(), ...$this->translationProblems(), ...array_keys(array_filter([
@@ -122,6 +125,7 @@ final class MarkdownEditor extends Field implements HoldsFiles
         ]))];
     }
 
+    /** @internal */
     public function toSchema(): Schema
     {
         $takesFiles = $this->takesFiles();

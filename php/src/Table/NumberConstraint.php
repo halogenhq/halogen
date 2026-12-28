@@ -30,16 +30,19 @@ final class NumberConstraint extends Constraint
         return $this;
     }
 
+    /** @internal */
     protected function kind(): QueryConstraintKind
     {
         return QueryConstraintKind::Number;
     }
 
+    /** @internal */
     protected function known(): array
     {
         return [QueryOperator::IsMin, QueryOperator::IsMax, QueryOperator::Equals];
     }
 
+    /** @internal */
     protected function comparison(QueryOperator $operator, array $values): ?Closure
     {
         $number = count($values) === 1 ? self::written($values[0]) : null;

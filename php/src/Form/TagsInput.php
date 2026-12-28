@@ -217,6 +217,7 @@ final class TagsInput extends Field
         return [$this->separator === null ? ValueKind::Json : ValueKind::Text];
     }
 
+    /** @internal */
     public function toSchema(): Schema
     {
         return new Schema(
@@ -250,6 +251,7 @@ final class TagsInput extends Field
         return $this->newTagsModel ?? (is_a($own, Model::class, true) ? $own : null);
     }
 
+    /** @internal */
     public function choiceRules(SubmittedForm $form): array
     {
         if ($this->allowsNewTags()) {
@@ -265,6 +267,7 @@ final class TagsInput extends Field
         }];
     }
 
+    /** @internal */
     public function validationRules(): array
     {
         return [...$this->listRules(), function (string $attribute, mixed $value, Closure $fail): void {
@@ -275,22 +278,26 @@ final class TagsInput extends Field
         }];
     }
 
+    /** @internal */
     public function itemRules(mixed $value): array
     {
         // A longer list fails before any rule reads a tag of it.
         return is_array($value) && count($value) <= $this->maxItemsForProcessing ? $this->tagRules : [];
     }
 
+    /** @internal */
     public function defaults(): array
     {
         return parent::defaults() + ($this->separator === null ? [$this->name() => []] : []);
     }
 
+    /** @internal */
     public function blank(): mixed
     {
         return $this->dehydrate([]);
     }
 
+    /** @internal */
     public function clean(mixed $value): mixed
     {
         if (! is_array($value)) {
@@ -301,6 +308,7 @@ final class TagsInput extends Field
         return array_is_list($value) ? array_values($kept) : $kept;
     }
 
+    /** @internal */
     public function hydrate(mixed $value, Model $record): mixed
     {
         if ($this->separator !== null) {
@@ -310,6 +318,7 @@ final class TagsInput extends Field
         return is_array($value) ? array_map(fn (mixed $tag): mixed => is_scalar($tag) ? (string) $tag : $tag, array_values($value)) : $value;
     }
 
+    /** @internal */
     public function dehydrate(mixed $value): mixed
     {
         return match (true) {
@@ -320,6 +329,7 @@ final class TagsInput extends Field
         };
     }
 
+    /** @internal */
     public function problems(): array
     {
         return array_keys(array_filter([

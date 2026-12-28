@@ -60,6 +60,7 @@ final class QueryBuilder extends FieldsFilter
         return $this;
     }
 
+    /** @internal */
     public function toSchema(): Schema
     {
         return new Schema($this->base(), new QueryBuilderProps(array_map(fn (Constraint $constraint): QueryConstraint => $constraint->toSchema(), $this->constraints), $this->maxDepth, $this->maxRules));
@@ -88,6 +89,7 @@ final class QueryBuilder extends FieldsFilter
         return $this->constraints;
     }
 
+    /** @internal */
     public function read(array $asked): ?array
     {
         $rules = 0;
@@ -95,6 +97,7 @@ final class QueryBuilder extends FieldsFilter
         return $asked === [] || $this->group($asked, 1, $rules) === null ? null : $asked;
     }
 
+    /** @internal */
     public function apply(Builder $query, array $value, Closure $reach): void
     {
         $rules = 0;
@@ -104,6 +107,7 @@ final class QueryBuilder extends FieldsFilter
         }
     }
 
+    /** @internal */
     public function problems(): array
     {
         $names = array_map(fn (Constraint $constraint): string => $constraint->name(), $this->constraints);

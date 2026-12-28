@@ -13,6 +13,7 @@ trait NeedsValue
 {
     use TakesNull;
 
+    /** @internal */
     public function mayWriteNull(): bool
     {
         return $this->isNullable && parent::mayWriteNull();

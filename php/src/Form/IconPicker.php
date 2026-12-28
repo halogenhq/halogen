@@ -47,11 +47,13 @@ final class IconPicker extends Field
         return [ValueKind::Text];
     }
 
+    /** @internal */
     public function toSchema(): Schema
     {
         return new Schema($this->base(), nullable: $this->isNullable ?: Absent::Property);
     }
 
+    /** @internal */
     public function validationRules(): array
     {
         return [...$this->presence(), function (string $attribute, mixed $value, Closure $fail): void {
@@ -63,6 +65,7 @@ final class IconPicker extends Field
         }];
     }
 
+    /** @internal */
     public function problems(): array
     {
         $default = $this->fixedDefault();

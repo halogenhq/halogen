@@ -273,6 +273,7 @@ final class TextEntry extends Entry
         };
     }
 
+    /** @internal */
     public function problems(): array
     {
         return [
@@ -292,6 +293,7 @@ final class TextEntry extends Entry
         ];
     }
 
+    /** @internal */
     protected function draw(EntryBase $base, ShownForm $form): Schema
     {
         return new Schema(

@@ -55,11 +55,13 @@ final class DateFilter extends ValueFilter
         return [ValueKind::Date];
     }
 
+    /** @internal */
     public function toSchema(): Schema
     {
         return new Schema($this->base(), default: $this->default ?? Absent::Property, time: $this->hasTime ?: Absent::Property);
     }
 
+    /** @internal */
     public function read(string|array $asked): ?string
     {
         if (is_string($asked) && DateRange::tryFrom($asked) !== null) {
@@ -72,11 +74,13 @@ final class DateFilter extends ValueFilter
             : null;
     }
 
+    /** @internal */
     public function initial(): ?string
     {
         return $this->default?->value;
     }
 
+    /** @internal */
     public function apply(Builder $query, string|array $value): void
     {
         $value = is_string($value) ? $value : '..';
@@ -94,6 +98,7 @@ final class DateFilter extends ValueFilter
         }
     }
 
+    /** @internal */
     public function problems(): array
     {
         return $this->hasTime && $this->isOfDays() ? ['keeps a column of days, which has no time(). Remove it'] : [];

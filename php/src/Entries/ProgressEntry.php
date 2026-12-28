@@ -52,11 +52,13 @@ final class ProgressEntry extends Entry
         return [ValueKind::Number];
     }
 
+    /** @internal */
     public function problems(): array
     {
         return [...parent::problems(), ...$this->barProblems()];
     }
 
+    /** @internal */
     protected function draw(EntryBase $base, ShownForm $form): Schema
     {
         return new Schema($base, color: $this->color ?? Absent::Property, maxValue: $this->fixedMaximum(), thresholds: $this->barThresholds());

@@ -70,6 +70,7 @@ final class Textarea extends Field
         return $this->isTranslatable ? [ValueKind::Json] : [ValueKind::Text];
     }
 
+    /** @internal */
     public function toSchema(): Schema
     {
         return new Schema(
@@ -84,16 +85,19 @@ final class Textarea extends Field
         );
     }
 
+    /** @internal */
     public function validationRules(): array
     {
         return ['string', ...$this->lengthRules(isNumber: false)];
     }
 
+    /** @internal */
     public function blank(): ?string
     {
         return $this->isNullable ? null : '';
     }
 
+    /** @internal */
     public function problems(): array
     {
         return [...$this->patternProblems(), ...$this->translationProblems()];

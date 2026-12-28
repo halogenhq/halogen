@@ -47,6 +47,7 @@ final class CodeEditor extends Field
         return [ValueKind::Text, ValueKind::Json];
     }
 
+    /** @internal */
     public function toSchema(): Schema
     {
         return new Schema(
@@ -56,6 +57,7 @@ final class CodeEditor extends Field
         );
     }
 
+    /** @internal */
     public function validationRules(): array
     {
         return [
@@ -66,11 +68,13 @@ final class CodeEditor extends Field
         ];
     }
 
+    /** @internal */
     public function blank(): ?string
     {
         return $this->isNullable || $this->holdsJson() ? null : '';
     }
 
+    /** @internal */
     public function hydrate(mixed $value, Model $record): mixed
     {
         if (! $this->holdsJson() || $value === null) {
@@ -83,11 +87,13 @@ final class CodeEditor extends Field
         return json_encode($isUntouched ? json_decode($stored) : $value, self::JSON);
     }
 
+    /** @internal */
     public function dehydrate(mixed $value): mixed
     {
         return is_string($value) && $this->holdsJson() ? json_decode($value, flags: JSON_THROW_ON_ERROR) : $value;
     }
 
+    /** @internal */
     public function mayWriteNull(): bool
     {
         return $this->isNullable && parent::mayWriteNull();

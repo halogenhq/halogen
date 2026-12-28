@@ -144,6 +144,7 @@ final class ToggleButtons extends Field
         return $this;
     }
 
+    /** @internal */
     public function toSchema(): Schema
     {
         return new Schema(
@@ -165,6 +166,7 @@ final class ToggleButtons extends Field
         );
     }
 
+    /** @internal */
     public function problems(): array
     {
         $isUnnamed = fn (string|int $value): bool => ! isset($this->icons[$value], $this->tooltips[$value]);

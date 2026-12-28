@@ -27,6 +27,7 @@ abstract class CustomWidget extends Widget
      */
     abstract public function content(Context $context): array|\JsonSerializable|null;
 
+    /** @internal */
     final public function data(Context $context, Request $request): mixed
     {
         return $this->content($context);

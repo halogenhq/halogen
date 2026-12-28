@@ -137,6 +137,7 @@ final class RepeatableEntry extends Entry
         return [ValueKind::Json];
     }
 
+    /** @internal */
     public function problems(): array
     {
         $layouts = array_filter($this->components, fn (FormComponent $component): bool => $component instanceof Layout);
@@ -157,6 +158,7 @@ final class RepeatableEntry extends Entry
         ];
     }
 
+    /** @internal */
     protected function draw(EntryBase $base, ShownForm $form): Schema
     {
         $of = $form->ofItems();

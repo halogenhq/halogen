@@ -71,6 +71,7 @@ final class Radio extends Field
         return $this;
     }
 
+    /** @internal */
     public function toSchema(): Schema
     {
         return new Schema(
@@ -88,6 +89,7 @@ final class Radio extends Field
         );
     }
 
+    /** @internal */
     public function problems(): array
     {
         return [...$this->optionProblems(['descriptions' => $this->descriptions, 'icons' => $this->icons]), ...$this->cardProblems()];

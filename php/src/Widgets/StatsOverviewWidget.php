@@ -21,16 +21,19 @@ abstract class StatsOverviewWidget extends Widget
     /** @param Context<TFilters> $context */
     abstract public function content(Context $context): StatsOverview;
 
+    /** @internal */
     final public function component(): string
     {
         return 'StatsOverviewWidget';
     }
 
+    /** @internal */
     final public function data(Context $context, Request $request): Schema
     {
         return $this->content($context)->toSchema($context->range);
     }
 
+    /** @internal */
     final public function defaultColumnSpan(): Map
     {
         return new Map(['default' => 'full']);
