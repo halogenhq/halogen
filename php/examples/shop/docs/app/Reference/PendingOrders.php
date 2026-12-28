@@ -6,21 +6,19 @@ namespace Docs\Reference;
 
 // #region reference/panel-methods/records
 use App\Admin\OrderResource;
-use App\Enums\OrderStatus;
-use App\Models\Order;
 use App\Models\User;
-use Illuminate\Support\Facades\Gate;
+use Halogen\Records\RecordValues;
+use Halogen\Records\UserRecords;
 
-final readonly class PendingOrders
+final class PendingOrders
 {
-    public function __construct(private OrderResource $orders) {}
-
-    /** @return list<Order> The pending orders that the user may see. */
+    /** @return list<string> The keys of the pending orders that the user may see. */
     public function for(User $user): array
     {
-        $pending = $this->orders->scopedQuery()->where('status', OrderStatus::Pending)->get();
+        $orders = UserRecords::of(OrderResource::class, $user, panel: 'admin');
+        $page = $orders->list(tab: 'pending');
 
-        return array_values($pending->filter(fn (Order $order): bool => Gate::forUser($user)->allows('view', $order))->all());
+        return array_map(fn (RecordValues $order): string => $order->key, $page->records);
     }
 }
 // #endregion reference/panel-methods/records

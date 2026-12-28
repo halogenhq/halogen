@@ -6,19 +6,19 @@ namespace Docs\Plugins\Reading;
 
 // #region reference/panel-methods/records
 use App\Admin\OrderResource;
-use App\Enums\OrderStatus;
-use App\Models\Order;
-use Illuminate\Database\Eloquent\Collection;
-use Illuminate\Support\Facades\Gate;
+use App\Models\User;
+use Halogen\Records\RecordValues;
+use Halogen\Records\UserRecords;
+use Illuminate\Container\Attributes\CurrentUser;
 
 final class PendingOrders
 {
-    /** @return Collection<int, Order> The pending orders that the user may see. */
-    public function __invoke(OrderResource $orders): Collection
+    /** @return list<string> The keys of the pending orders that the user may see. */
+    public function __invoke(#[CurrentUser] User $user): array
     {
-        Gate::authorize('viewAny', Order::class);
+        $page = UserRecords::of(OrderResource::class, $user)->list(tab: 'pending');
 
-        return $orders->scopedQuery()->where('status', OrderStatus::Pending)->get();
+        return array_map(fn (RecordValues $order): string => $order->key, $page->records);
     }
 }
 // #endregion reference/panel-methods/records

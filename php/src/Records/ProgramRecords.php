@@ -280,12 +280,12 @@ final readonly class ProgramRecords
 
     /**
      * @param  array<string, mixed>  $sent
-     * @param  Closure(int|string|null): bool  $matches  Whether the program wrote over the version.
+     * @param  (Closure(int|string|null): bool)|null  $matches  Whether the program wrote over the version. Null for any.
      *
      * @throws StaleVersion
      * @throws ValidationException
      */
-    public function update(Exposed $at, Model $record, array $sent, Closure $matches): Model
+    public function update(Exposed $at, Model $record, array $sent, ?Closure $matches): Model
     {
         [$at, $sent, $version] = $this->updating($at, $record, $sent, $matches);
         try {
@@ -299,12 +299,12 @@ final readonly class ProgramRecords
      * Asks all that an update does, and writes nothing.
      *
      * @param  array<string, mixed>  $sent
-     * @param  Closure(int|string|null): bool  $matches
+     * @param  (Closure(int|string|null): bool)|null  $matches
      *
      * @throws StaleVersion
      * @throws ValidationException
      */
-    public function checkUpdate(Exposed $at, Model $record, array $sent, Closure $matches): WritePreview
+    public function checkUpdate(Exposed $at, Model $record, array $sent, ?Closure $matches): WritePreview
     {
         [$at, $sent, $version] = $this->updating($at, $record, $sent, $matches);
         $values = $this->form->validate($sent, $at->resource, $record);
@@ -314,10 +314,10 @@ final readonly class ProgramRecords
 
     /**
      * @param  array<string, mixed>  $sent
-     * @param  Closure(int|string|null): bool  $matches
+     * @param  (Closure(int|string|null): bool)|null  $matches
      * @return array{Exposed, array<string, mixed>, int|string|null}
      */
-    private function updating(Exposed $at, Model $record, array $sent, Closure $matches): array
+    private function updating(Exposed $at, Model $record, array $sent, ?Closure $matches): array
     {
         $this->gate->authorize($at, ProgramOperation::Update, $record);
         $this->access->authorizeSave($at->resource, $record);
@@ -328,11 +328,11 @@ final readonly class ProgramRecords
     }
 
     /**
-     * @param  Closure(int|string|null): bool  $matches
+     * @param  (Closure(int|string|null): bool)|null  $matches
      *
      * @throws StaleVersion
      */
-    public function delete(Exposed $at, Model $record, Closure $matches): void
+    public function delete(Exposed $at, Model $record, ?Closure $matches): void
     {
         $this->gate->authorize($at, ProgramOperation::Delete, $record);
         $version = $this->matched($at, $record, $matches);
@@ -352,12 +352,12 @@ final readonly class ProgramRecords
     /**
      * Asks all that a delete does, and deletes nothing.
      *
-     * @param  Closure(int|string|null): bool  $matches
+     * @param  (Closure(int|string|null): bool)|null  $matches
      * @return int|string|null The record's version.
      *
      * @throws StaleVersion
      */
-    public function checkDelete(Exposed $at, Model $record, Closure $matches): int|string|null
+    public function checkDelete(Exposed $at, Model $record, ?Closure $matches): int|string|null
     {
         $this->gate->authorize($at, ProgramOperation::Delete, $record);
         if ($at->resource->hasPages()) {
@@ -370,12 +370,15 @@ final readonly class ProgramRecords
     /**
      * The version that the write goes over, which the writer compares with the locked row's.
      *
-     * @param  Closure(int|string|null): bool  $matches
+     * @param  (Closure(int|string|null): bool)|null  $matches
      *
      * @throws StaleVersion
      */
-    private function matched(Exposed $at, Model $record, Closure $matches): int|string|null
+    private function matched(Exposed $at, Model $record, ?Closure $matches): int|string|null
     {
+        if ($matches === null) {
+            return null;
+        }
         $version = $this->version($at, $record);
 
         return $matches($version) ? $version : throw new StaleVersion($at, $record);
