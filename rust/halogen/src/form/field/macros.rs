@@ -22,8 +22,8 @@ macro_rules! field {
                 self
             }
 
-            /// Keeps a value for each of the panel's content locales, which a switcher at the top of
-            /// the form shows one at a time, in a JSON column that maps each locale to its value, such
+            /// Keeps a value for each of the panel's content locales, of which a switcher at the
+            /// top of the form shows one or two, in a JSON column that maps each locale to its value, such
             /// as `{"en": "Hello", "vi": "Xin chào"}`. Each locale is validated on every save, with its
             /// errors under `title.vi`, a blank value removes its locale, and a locale that the panel
             /// doesn't list keeps its value. An expression reads the panel's first locale's value.

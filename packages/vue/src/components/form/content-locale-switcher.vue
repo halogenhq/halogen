@@ -34,7 +34,7 @@ function nameOf({ code, label }: ContentLocale, mark: Mark | undefined) {
 </script>
 
 <template>
-    <div data-halogen-locale-switcher="" class="flex items-center gap-2">
+    <div data-halogen-locale-switcher="" class="flex flex-wrap items-center gap-2">
         <span class="text-sm text-muted-foreground">{{ t('forms.locales.label') }}</span>
         <Segmented
             :aria-label="t('forms.locales.label')"
@@ -62,5 +62,6 @@ function nameOf({ code, label }: ContentLocale, mark: Mark | undefined) {
                 />
             </NameTip>
         </Segmented>
+        <slot />
     </div>
 </template>

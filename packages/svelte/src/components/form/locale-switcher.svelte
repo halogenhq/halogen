@@ -5,6 +5,7 @@
     import { untrack } from 'svelte';
     import { useFormSelector } from '@/lib/use-form-store.svelte';
     import ContentLocaleSwitcher, { type Mark } from './content-locale-switcher.svelte';
+    import SecondLocale from './second-locale.svelte';
 
     // The content locale that the form's translatable fields show, with a mark on each locale that has an error or a
     // field without a value, and on each that needs one. A switch keeps every locale's unsaved input and sends nothing. A page's own form,
@@ -49,5 +50,9 @@
         marks={marks.current}
         required={required.current}
         onChange={store.setLocale}
-    />
+    >
+        {#if locales.current.available.length > 1}
+            <SecondLocale {store} locales={locales.current.available} first={locale.current} />
+        {/if}
+    </ContentLocaleSwitcher>
 {/if}

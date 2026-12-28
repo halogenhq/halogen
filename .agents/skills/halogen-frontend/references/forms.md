@@ -11,6 +11,8 @@ Core decides what a form holds, shows and sends. The renderer draws it.
 | `subscribe`, `getSnapshot` | The whole form: a `FormSnapshot`, the same object until something changes |
 | `getField(name)` | One field: its value, its state, its error, its patch and the assistant's suggestion, the same object until one of them changes |
 | `item(list, index)` | One item of a repeater, or one block's data, as a `FormStore` of its own. It reads its part of the list's snapshot and writes through the list, and it gives the server its fields' paths. Its fields have no validation on blur: they validate with the save |
+| `setLocale(locale)`, `setSecondLocale(locale)` | The content languages that the translatable fields show: one, or two side by side |
+| `inLocale(locale)` | The same form with its translatable fields in that language, which the second of two inputs reads and writes through |
 | `changeField`, `leaveField` | What a control runs as the user changes it and leaves it: the write, the live update and the validation |
 | `suggest`, `acceptSuggestion`, `acceptSuggestions`, `dismissSuggestion`, `dismissSuggestions` | The assistant's suggested values, which the form shows until the user takes or drops them |
 

@@ -5,6 +5,7 @@ import { router, usePage } from '@inertiajs/vue3';
 import { watchPostEffect } from 'vue';
 import { useFormSelector } from '@/lib/use-form-store';
 import ContentLocaleSwitcher, { type Mark } from '@/components/form/content-locale-switcher.vue';
+import SecondLocale from '@/components/form/second-locale.vue';
 
 // The content locale that the form's translatable fields show, with a mark on each locale that has an error or a field
 // without a value, and on each that needs one. A switch keeps every locale's unsaved input and sends nothing. A page's own form, `inAddress`, keeps
@@ -19,7 +20,11 @@ watchPostEffect(() => {
     const { url } = page;
     if (!inAddress || !locales.value || locale.value === null) return;
     if (locale.value === startingLocale(locales.value, url)) return;
-    router.replace({ url: addressInLocale(url, locale.value), preserveScroll: true, preserveState: true });
+    router.replace({
+        url: addressInLocale(url, locale.value),
+        preserveScroll: true,
+        preserveState: true,
+    });
 });
 
 // One word a locale, in the switcher's order, so that a list of the same marks is the same.
@@ -45,5 +50,7 @@ const required = useFormSelector(store, (form) =>
         :marks="marks"
         :required="required"
         @change="store.setLocale"
-    />
+    >
+        <SecondLocale v-if="locales.available.length > 1" :store="store" :locales="locales.available" :first="locale" />
+    </ContentLocaleSwitcher>
 </template>
