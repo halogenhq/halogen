@@ -69,6 +69,8 @@ type panel struct {
 	userName       func(ctx context.Context, user auth.Authenticatable) string
 	access         *users.Named
 	decided        func(ctx context.Context, user string) (struct{}, error)
+	// createForms are the related resources that create a select's records through its CreateOptionFormWith, by that form.
+	createForms map[*bind.Form]*resource
 	// A panel without UI serves its MCP server, its API and its probe alone.
 	withoutUI             bool
 	renderer              Renderer
@@ -520,7 +522,6 @@ func (p *panel) problems() []error {
 		problems = append(problems, callsite.Within("halogen: "+owner, page.boot()))
 	}
 	problems = append(problems, p.slugProblems(owned)...)
-	problems = append(problems, p.createFormProblems(booted)...)
 	// The navigation reads the resources once they boot, which gives a cluster's member its path, so that every
 	// message names it alike, and reports where it always has.
 	problems = slices.Insert(problems, navigationAt, p.shell.problems(p.shell.targets("", p.resources, p.inSidebar))...)
@@ -528,7 +529,10 @@ func (p *panel) problems() []error {
 	problems = append(problems, p.discussionProblems(booted)...)
 	problems = append(problems, p.collaborationProblems(booted)...)
 
-	return append(problems, p.managerProblems(booted)...)
+	problems = append(problems, p.managerProblems(booted)...)
+
+	// A manager's selects are known once it boots.
+	return append(problems, p.createFormProblems(booted)...)
 }
 
 func (p *panel) layoutProblems() []error {

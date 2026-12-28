@@ -358,7 +358,9 @@ func holdsIcon(node any) bool {
 
 // What holds actions and relationship selects that the panel checks at boot.
 type labeledParts struct {
-	owner   string
+	owner string
+	// Whether owner is a page, whose actions have no route for an option form.
+	page    bool
 	actions []bind.ActionItem
 	inputs  []bind.Input
 	filters []bind.Filter
@@ -399,14 +401,14 @@ func (p *panel) partsOf(booted map[*resource]bool) []labeledParts {
 		}
 	}
 	for _, page := range p.pages {
-		parts = append(parts, labeledParts{owner: p.owner(page.path()+" page", ""), actions: page.boundHeader, inputs: page.inputs})
+		parts = append(parts, labeledParts{owner: p.owner(page.path()+" page", ""), page: true, actions: page.boundHeader, inputs: page.inputs})
 	}
 	for i, page := range p.customPages {
 		plugin := p.checks.pluginOf(func(plugin installedPlugin) [2]int { return plugin.pages }, i)
-		parts = append(parts, labeledParts{owner: p.owner(page.slug+" page", plugin), actions: page.bound})
+		parts = append(parts, labeledParts{owner: p.owner(page.slug+" page", plugin), page: true, actions: page.bound})
 	}
 	for _, dashboard := range p.dashboards {
-		parts = append(parts, labeledParts{owner: p.owner(dashboardName(dashboard), ""), actions: dashboard.boundActions, inputs: dashboard.form.Inputs})
+		parts = append(parts, labeledParts{owner: p.owner(dashboardName(dashboard), ""), page: true, actions: dashboard.boundActions, inputs: dashboard.form.Inputs})
 	}
 
 	return parts
@@ -417,6 +419,9 @@ func (p *panel) partProblems(booted map[*resource]bool) []error {
 	problems := p.menuModalProblems()
 	for _, part := range p.partsOf(booted) {
 		problems = append(problems, p.modalProblems(part.owner, bind.Actions(part.actions))...)
+		if part.page {
+			problems = append(problems, optionFormProblems(part.owner, bind.Actions(part.actions))...)
+		}
 		var unlabeled []string
 		for _, action := range bind.Actions(part.actions) {
 			problems = append(problems, p.accounts.CheckImpersonation(part.owner, action)...)
@@ -458,10 +463,27 @@ func (p *panel) menuModalProblems() []error {
 	byName := func(actions map[*bind.MenuItem]*bind.Action) []*bind.Action {
 		return slices.SortedFunc(maps.Values(actions), func(a, b *bind.Action) int { return strings.Compare(a.Schema.Name, b.Schema.Name) })
 	}
-	problems := p.modalProblems(p.owner("user menu", ""), byName(p.shell.menuActions))
-	problems = append(problems, p.modalProblems(p.owner("tenant menu", ""), byName(p.tenantOptions.menuActions))...)
+	var problems []error
+	check := func(owner string, actions []*bind.Action) {
+		problems = append(problems, p.modalProblems(owner, actions)...)
+		problems = append(problems, optionFormProblems(owner, actions)...)
+	}
+	check(p.owner("user menu", ""), byName(p.shell.menuActions))
+	check(p.owner("tenant menu", ""), byName(p.tenantOptions.menuActions))
 	for _, id := range slices.Sorted(maps.Keys(p.factorActions)) {
-		problems = append(problems, p.modalProblems(p.owner("multi-factor authentication provider "+id, ""), p.factorActions[id])...)
+		check(p.owner("multi-factor authentication provider "+id, ""), p.factorActions[id])
+	}
+
+	return problems
+}
+
+func optionFormProblems(owner string, actions []*bind.Action) []error {
+	var problems []error
+	for _, action := range actions {
+		for _, problem := range bind.OptionFormProblems(action.Inputs, fmt.Sprintf("the %s action's modal", action.Schema.Name)) {
+			problems = append(problems, callsite.Within("halogen: "+owner, problem))
+		}
+		problems = append(problems, optionFormProblems(owner, action.Footers)...)
 	}
 
 	return problems

@@ -90,10 +90,7 @@ func ResolveAdjustments(ctx context.Context, adjustments []Adjustment) (Adjusted
 				continue
 			}
 		}
-		if adjustment.Props == nil {
-			continue
-		}
-		set, err := adjustment.Props(ctx)
+		set, err := adjustment.set(ctx)
 		if err != nil {
 			return Adjusted{}, err
 		}
@@ -113,6 +110,37 @@ func ResolveAdjustments(ctx context.Context, adjustments []Adjustment) (Adjusted
 	}
 
 	return resolved, nil
+}
+
+type modalGrantsKey struct{}
+
+// GrantingModals returns ctx for a page that opens the modals of its
+// relationship selects, those that grants allows the user on ctx, by the
+// type of a polymorphic relationship or under "".
+func GrantingModals(ctx context.Context, grants func(ctx context.Context, input Input) (map[string]SelectModals, error)) context.Context {
+	return context.WithValue(ctx, modalGrantsKey{}, grants)
+}
+
+func (a Adjustment) set(ctx context.Context) (map[string]any, error) {
+	set := map[string]any{}
+	if a.Props != nil {
+		props, err := a.Props(ctx)
+		if err != nil {
+			return nil, err
+		}
+		maps.Copy(set, props)
+	}
+	grants, ok := ctx.Value(modalGrantsKey{}).(func(context.Context, Input) (map[string]SelectModals, error))
+	if a.Select == nil || !ok {
+		return set, nil
+	}
+	granted, err := grants(ctx, *a.Select)
+	if err != nil {
+		return nil, err
+	}
+	maps.Copy(set, modalProps(granted))
+
+	return set, nil
 }
 
 // Form returns form with what the request made of its components: without

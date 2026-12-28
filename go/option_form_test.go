@@ -1,10 +1,12 @@
 package halogen_test
 
 import (
+	"context"
 	"strings"
 	"testing"
 
 	"halogenhq.dev/halogen"
+	"halogenhq.dev/halogen/action"
 	"halogenhq.dev/halogen/form"
 	"halogenhq.dev/halogen/halogentest"
 	"halogenhq.dev/halogen/table"
@@ -48,7 +50,7 @@ func TestAPanelRefusesACreateOptionFormThatTheRelatedResourceCantSave(t *testing
 }
 
 func TestOnlyAResourcesFormOpensAModalFromASelect(t *testing.T) {
-	refusal := " can't open a modal from the shelf_id select, which only a resource's form does: drop CreateOptionForm, CreateOptionFormWith, EditOptionForm and TableSelect"
+	refusal := " can't open a modal from the shelf_id select, which only the form of a resource or of a relation manager does: drop CreateOptionForm, CreateOptionFormWith, EditOptionForm and TableSelect"
 	message := boot(t, halogen.NewPanel("admin", everyone).
 		Renderer(halogentest.NewFixtureRenderer()).
 		Resources(shelves()).
@@ -75,17 +77,20 @@ type drawer struct {
 	Label     string `json:"label"`
 }
 
-func TestAPanelRefusesAnOptionFormInAManagersForm(t *testing.T) {
-	message := func(build func(d *drawer) *form.Select) string {
+func TestAPanelRefusesACreateOptionFormOfAManagersFormThatTheRelatedResourceCantSave(t *testing.T) {
+	message := func(build func(s *shelf) *form.Form) string {
 		t.Helper()
 		manager := panels.NewRelationManager(func(c *cabinet) *[]drawer { return &c.Drawers }).
 			Form(func(d *drawer) *form.Form {
-				return form.New(form.NewTextInput(&d.Label).Required(), build(d).Required())
+				return form.New(
+					form.NewTextInput(&d.Label).Required(),
+					form.NewSelect(&d.ShelfID).Relationship(&d.Shelf, &d.Shelf.Name).Required().CreateOptionFormWith(build),
+				)
 			}).
 			Table(func(d *drawer) *table.Table { return table.New(table.NewTextColumn(&d.Label)) })
 
 		return boot(t, halogen.NewPanel("admin", everyone).Resources(
-			shelves(),
+			shelves().Form(func(s *shelf) *form.Form { return form.New(form.NewTextInput(&s.Name).Required()) }),
 			panels.NewResource[drawer]().
 				Policy(open[drawer]()).
 				Table(func(d *drawer) *table.Table { return table.New(table.NewTextColumn(&d.Label)) }),
@@ -95,18 +100,40 @@ func TestAPanelRefusesAnOptionFormInAManagersForm(t *testing.T) {
 				RelationManagers(manager),
 		))
 	}
-	shelved := func(d *drawer) *form.Select { return form.NewSelect(&d.ShelfID).Relationship(&d.Shelf, &d.Shelf.Name) }
 
-	want := "the admin panel's cabinets resource's drawers relation manager: its form can't open an option form from the shelf_id select, which only a resource's form does: drop CreateOptionForm, CreateOptionFormWith and EditOptionForm"
-	for setter, build := range map[string]func(d *drawer) *form.Select{
-		"CreateOptionForm": func(d *drawer) *form.Select { return shelved(d).CreateOptionForm() },
-		"EditOptionForm":   func(d *drawer) *form.Select { return shelved(d).EditOptionForm() },
-	} {
-		if got := message(build); !strings.Contains(got, want) {
-			t.Errorf("the boot error of a select with %s doesn't say %q:\n%s", setter, want, got)
-		}
+	want := "the admin panel's cabinets resource's drawers relation manager: its shelf_id select creates a record through a form that the shelves resource can't save: it leaves out name"
+	if got := message(func(*shelf) *form.Form { return form.New() }); !strings.Contains(got, want) {
+		t.Errorf("the boot error doesn't say %q:\n%s", want, got)
 	}
-	if got := message(func(d *drawer) *form.Select { return shelved(d).TableSelect() }); strings.Contains(got, "drawers relation manager") {
-		t.Errorf("a manager's select that chooses from a table fails:\n%s", got)
+	if got := message(func(s *shelf) *form.Form { return form.New(form.NewTextInput(&s.Name).Required()) }); strings.Contains(got, "drawers relation manager") {
+		t.Errorf("a manager's select that creates a shelf fails:\n%s", got)
+	}
+}
+
+type shelving struct {
+	ShelfID int64  `json:"shelf_id"`
+	Shelf   *shelf `json:"shelf,omitzero" model:"belongs_to"`
+}
+
+type reshelve struct{}
+
+func (reshelve) Definition(d *action.Definition[struct{}, shelving]) *action.Definition[struct{}, shelving] {
+	return d.Schema(func(in *shelving) []form.Component {
+		return []form.Component{form.NewSelect(&in.ShelfID).Relationship(&in.Shelf, &in.Shelf.Name).CreateOptionForm()}
+	})
+}
+
+func (reshelve) Authorize(context.Context, *user) error { return nil }
+
+func (reshelve) Handle(context.Context, *user, shelving) (*action.Result, error) { return nil, nil }
+
+func TestAPageRefusesAnOptionFormInItsActionsModal(t *testing.T) {
+	message := boot(t, halogen.NewPanel("admin", everyone).
+		Renderer(halogentest.NewFixtureRenderer()).
+		Resources(shelves()).
+		Pages(halogen.NewPage[plaque]("Label maker", everyone).HeaderActions(action.NewPageAction(reshelve{}))))
+	want := "the reshelve action's modal can't open an option form from the shelf_id select, which only the actions of a resource and of a relation manager do: drop CreateOptionForm, CreateOptionFormWith and EditOptionForm"
+	if !strings.Contains(message, want) {
+		t.Errorf("the boot error doesn't say %q:\n%s", want, message)
 	}
 }

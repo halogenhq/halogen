@@ -72,7 +72,7 @@ func (f itemForm) bind(outer *bind.Probe, list, what string) (boundItems, error)
 	components, inputs, err := bindChildren(probe, visibility{adjusting: adjusting}, f.components(probe))
 	adjustments, components, placeErr := adjusting.placed(components)
 	problems := append([]error{err, placeErr}, namesProblems(inputs, what)...)
-	problems = append(problems, bind.ModalProblems(inputs, what)...)
+	problems = append(problems, bind.TableSelectProblems(inputs, what)...)
 	if err := probe.UnreadableByItems(inputs); err != nil {
 		problems = append(problems, fmt.Errorf("%s: %w", what, err))
 	}

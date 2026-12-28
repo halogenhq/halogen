@@ -353,14 +353,51 @@ func (a Access) Form(form schema.Form) schema.Form {
 		if a.hidden[column] {
 			return false
 		}
-		if a.readOnly[column] && !EditsRelated(*component) {
-			setProp(component, "readOnly", jsontext.Value("true"))
+		if a.readOnly[column] {
+			dropModals(component)
+			if !EditsRelated(*component) {
+				setProp(component, "readOnly", jsontext.Value("true"))
+			}
 		}
 		a.itemsForm(column, component)
 		return true
 	})
 
 	return form
+}
+
+// dropModals removes from component, a read-only field, the modals of its select and of those of its items.
+func dropModals(component *schema.Component) {
+	component.Props = maps.Clone(component.Props)
+	for _, name := range []string{"createOptionForm", "editOptionForm", "tableSelect", "typeModals"} {
+		delete(component.Props, name)
+	}
+	dropped := func(encoded jsontext.Value) (jsontext.Value, bool) {
+		var children []schema.Component
+		if json.Unmarshal(encoded, &children) != nil {
+			return nil, false
+		}
+		for i := range children {
+			dropModals(&children[i])
+		}
+		kept, err := json.Marshal(children)
+		return kept, err == nil
+	}
+	if kept, ok := dropped(component.Props["children"]); ok {
+		component.Props["children"] = kept
+	}
+	var blocks []map[string]jsontext.Value
+	if json.Unmarshal(component.Props["blocks"], &blocks) != nil {
+		return
+	}
+	for _, block := range blocks {
+		if kept, ok := dropped(block["children"]); ok {
+			block["children"] = kept
+		}
+	}
+	if encoded, err := json.Marshal(blocks, json.Deterministic(true)); err == nil {
+		component.Props["blocks"] = encoded
+	}
 }
 
 func (a Access) itemsForm(column string, component *schema.Component) {
@@ -398,10 +435,7 @@ func (a Access) itemsForm(column string, component *schema.Component) {
 	}
 }
 
-// ModalProps returns the props of a relationship select that opens the modals
-// of grants: its own, under "", and each type's of a polymorphic
-// relationship's record select, under the type's name, as its typeModals.
-func ModalProps(grants map[string]SelectModals) map[string]any {
+func modalProps(grants map[string]SelectModals) map[string]any {
 	props := map[string]any{}
 	typed := map[string]schema.OptionModals{}
 	for kind, grant := range grants {

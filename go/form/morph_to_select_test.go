@@ -138,7 +138,7 @@ type newsletter struct {
 	Picks db.JSON[[]pick] `json:"picks"`
 }
 
-func TestAListsItemsHoldOneWithoutTheModalsOfItsTypes(t *testing.T) {
+func TestAListsItemsHoldOneWithoutTheTablesOfItsTypes(t *testing.T) {
 	picks := func(stream *form.MorphToSelectType) (bind.Form, error) {
 		probe, n := bind.NewProbe[newsletter]()
 
@@ -146,7 +146,7 @@ func TestAListsItemsHoldOneWithoutTheModalsOfItsTypes(t *testing.T) {
 			return []form.Component{form.NewMorphToSelect(&p.Lead, form.NewMorphToSelectType(func(c *clip) *string { return &c.Title }), stream)}
 		})).BindForm(probe)
 	}
-	bound, err := picks(form.NewMorphToSelectType(func(l *liveStream) *string { return &l.Name }))
+	bound, err := picks(form.NewMorphToSelectType(func(l *liveStream) *string { return &l.Name }).CreateOptionForm().EditOptionForm())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -154,12 +154,12 @@ func TestAListsItemsHoldOneWithoutTheModalsOfItsTypes(t *testing.T) {
 	if len(kinds) != 1 || len(kinds[0].Inputs) != 2 || kinds[0].Inputs[1].Morph == nil {
 		t.Fatalf("the items hold %+v", kinds)
 	}
-	if key := kinds[0].Inputs[1].OfMorph("live_stream"); key.Field.Column != "lead_id" || key.Related != reflect.TypeFor[liveStream]() {
-		t.Errorf("an item's key of a stream is %s of %v", key.Field.Column, key.Related)
+	if key := kinds[0].Inputs[1].OfMorph("live_stream"); key.Field.Column != "lead_id" || key.Related != reflect.TypeFor[liveStream]() || !key.Modals.CreateOptionForm || !key.Modals.EditOptionForm {
+		t.Errorf("an item's key of a stream is %s of %v, which opens %+v", key.Field.Column, key.Related, key.Modals)
 	}
 
 	_, err = picks(form.NewMorphToSelectType(func(l *liveStream) *string { return &l.Name }).TableSelect())
-	if want := "the picks repeater's items can't open a modal from the lead_id select"; err == nil || !strings.Contains(err.Error(), want) {
+	if want := "the picks repeater's items can't open a table from the lead_id select"; err == nil || !strings.Contains(err.Error(), want) {
 		t.Errorf("a type's table in an item fails with %v, not %q", err, want)
 	}
 }

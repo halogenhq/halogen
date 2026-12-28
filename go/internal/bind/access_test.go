@@ -298,6 +298,8 @@ func TestALensWithholdsWhatItsResourcesTableWithholdsUnlessItHasTheColumn(t *tes
 }
 
 func TestASelectShowsTheModalsGrantedToItAndToEachOfItsTypes(t *testing.T) {
+	adjustments := []bind.Adjustment{{Path: []int{0}, Select: &bind.Input{Field: bind.Field{Column: "lead_id"}}}}
+	form := schema.Form{Components: []schema.Component{{Props: map[string]jsontext.Value{}}}}
 	for want, grants := range map[string]map[string]bind.SelectModals{
 		`{}`: {"": {}},
 		`{"createOptionForm":true,"tableSelect":true}`: {"": {CreateOptionForm: true, TableSelect: true}},
@@ -306,10 +308,48 @@ func TestASelectShowsTheModalsGrantedToItAndToEachOfItsTypes(t *testing.T) {
 			"post":   {TableSelect: true},
 		},
 	} {
-		if got, err := json.Marshal(bind.ModalProps(grants), json.Deterministic(true)); err != nil || string(got) != want {
+		ctx := bind.GrantingModals(t.Context(), func(context.Context, bind.Input) (map[string]bind.SelectModals, error) { return grants, nil })
+		shown, err := bind.Adjust(ctx, adjustments, form)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got, err := json.Marshal(shown.Components[0].Props, json.Deterministic(true)); err != nil || string(got) != want {
 			t.Errorf("%v shows %s, not %s: %v", grants, got, want, err)
 		}
 	}
+	shown, err := bind.Adjust(t.Context(), adjustments, form)
+	if err != nil || len(shown.Components[0].Props) > 0 {
+		t.Errorf("a page that grants no modal shows %v: %v", shown.Components, err)
+	}
+}
+
+func TestAReadOnlyFieldShowsNoModalOfItsOwnOrOfItsItems(t *testing.T) {
+	inputs := []bind.Input{{Field: bind.Field{Column: "tags"}}, {Field: bind.Field{Column: "sections"}, Items: &bind.Items{Blocks: true}}}
+	form := schema.Form{Components: []schema.Component{
+		{Component: "Select", Props: map[string]jsontext.Value{"name": jsontext.Value(`"tags"`), "createOptionForm": jsontext.Value("true")}},
+		{Component: "Builder", Props: map[string]jsontext.Value{"name": jsontext.Value(`"sections"`), "blocks": jsontext.Value(
+			`[{"name":"pick","children":[{"component":"Section","children":[{"component":"Select","name":"lead_id","editOptionForm":true,"typeModals":{}}]}]}]`,
+		)}},
+	}}
+	shown, err := json.Marshal(bind.Access{}.LockAll(inputs).Form(form).Components, json.Deterministic(true))
+	want := `[{"component":"Select","name":"tags","readOnly":true},{"blocks":[{"children":[{"children":[{"component":"Select","name":"lead_id"}],"component":"Section"}],"name":"pick"}],"component":"Builder","name":"sections","readOnly":true}]`
+	if err != nil || sorted(t, shown) != sorted(t, []byte(want)) {
+		t.Errorf("a locked form is %s: %v", shown, err)
+	}
+}
+
+func sorted(t *testing.T, encoded []byte) string {
+	t.Helper()
+	var value any
+	if err := json.Unmarshal(encoded, &value); err != nil {
+		t.Fatal(err)
+	}
+	canonical, err := json.Marshal(value, json.Deterministic(true))
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	return string(canonical)
 }
 
 func TestAPolymorphicRecordSelectOpensNoModalOfAnyTypeOutsideAResourcesForm(t *testing.T) {
@@ -318,7 +358,7 @@ func TestAPolymorphicRecordSelectOpensNoModalOfAnyTypeOutsideAResourcesForm(t *t
 		{Name: "post", Modals: bind.SelectModals{TableSelect: true}},
 	}}}
 	problems := bind.ModalProblems([]bind.Input{lead}, "its form")
-	want := "its form can't open a modal from the lead_id select, which only a resource's form does: drop CreateOptionForm, CreateOptionFormWith, EditOptionForm and TableSelect"
+	want := "its form can't open a modal from the lead_id select, which only the form of a resource or of a relation manager does: drop CreateOptionForm, CreateOptionFormWith, EditOptionForm and TableSelect"
 	if len(problems) != 1 || problems[0].Error() != want {
 		t.Errorf("the problems are %v", problems)
 	}
