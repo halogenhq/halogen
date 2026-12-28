@@ -478,8 +478,8 @@ func OrdersPlaced(ctx context.Context, c *widgets.Context[models.User, struct{}]
 	placed := func(o *models.Order) *time.Time { return &o.PlacedAt }
 	days, err := widgets.NewTrend(c.Scope(model.Query[models.Order]()), placed).
 		Last(14).
-		URLFunc(func(days string) *widgets.ListURL[models.Order] {
-			return widgets.NewListURL(Orders()).Filter(placed, days)
+		URLFunc(func(_ context.Context, days string) (*widgets.ListURL[models.Order], error) {
+			return widgets.NewListURL(Orders()).Filter(placed, days), nil
 		}).
 		Count(ctx)
 	if err != nil {
@@ -502,8 +502,8 @@ func ProductsByStatus(ctx context.Context, c *widgets.Context[models.User, struc
 	status := func(p *models.Product) *models.ProductStatus { return &p.Status }
 	statuses, err := widgets.NewValuesPartition(c.Scope(model.Query[models.Product]()), status).
 		EnumOptions(models.ProductStatuses...).
-		URLFunc(func(value string) *widgets.ListURL[models.Product] {
-			return widgets.NewListURL(Products()).Filter(status, value)
+		URLFunc(func(_ context.Context, value string) (*widgets.ListURL[models.Product], error) {
+			return widgets.NewListURL(Products()).Filter(status, value), nil
 		}).
 		Count(ctx)
 	if err != nil {

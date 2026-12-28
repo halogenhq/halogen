@@ -10,7 +10,7 @@ The installer writes the panel for you, and the panel's frontend is already buil
 
 ## Requirements
 
-Halogen 0.8 needs:
+Halogen runs on macOS, Linux and Windows. Halogen 0.8 needs:
 
 - PHP 8.4 or later
 - Laravel 13.47 or a later 13 release

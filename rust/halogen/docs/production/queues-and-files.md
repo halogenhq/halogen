@@ -161,7 +161,7 @@ Use a public disk only for files that anyone on the internet may see.
 A few other settings of the field matter in production:
 
 - The `max_size` method limits each file, in kilobytes of 1,024 bytes, and `max_files` limits how many a list may hold.
-- The `visibility` method chooses between [public links and signed ones](../forms/file-upload.md#visibility), which expire after 30 minutes.
+- The `visibility` method chooses between [public links and signed ones](../forms/file-upload.md#visibility), which work for at least 30 minutes.
 - The `without_previews` method shows the names alone, so the form loads no file.
 
 ## Keeping private files private

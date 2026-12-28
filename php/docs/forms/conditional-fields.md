@@ -134,6 +134,32 @@ Textarea::make($order->notes)->nullable()->visibleWhen(
 ),
 ```
 
+### Reading the form around an item
+
+In the items of a [repeater](repeater.md) or a [builder](builder.md), a condition reads the fields of the same item. To read a field of the form around the item, start the condition with `outerField` instead of `field`. In this example, a customer in the United States needs a postal code in each address:
+
+```php title="app/Admin/CustomerResource.php"
+use App\Admin\Items\Address;
+use Halogen\Eloquent\Columns;
+use Halogen\Form\Repeater;
+
+use function Halogen\Form\outerField;
+
+Select::make($customer->country)->options(['Canada' => 'Canada', 'United States' => 'United States']),
+Repeater::make($customer->addresses, Address::class, fn (Columns $address): array => [
+    TextInput::make($address->street)->required(),
+    TextInput::make($address->postal_code)
+        ->nullable()
+        ->requiredWhen(outerField($customer->country)->eq('United States')),
+]),
+```
+
+When someone changes the country, every address follows. A field of a [related record](sections.md#edit-one-related-record) may read the form around it in the same way.
+
+Import the function with `use function Halogen\Form\outerField`. If the item is inside another item, `outerField` reads the form of the outer item. Call `outer` on it for each form further out, as in `outerField($customer->country)->outer()`.
+
+The form around must have the field, or the panel doesn't start. The same happens if the condition reads the list that holds the item.
+
 ## Showing or hiding a field
 
 The `visibleWhen` method shows a field while its condition holds. The `hiddenWhen` method hides it instead. In this example, the end of the sale is hidden until the sale has a price:
@@ -284,6 +310,8 @@ public static function under(string $parent): array
 ```
 
 When the other field changes, Halogen loads the options again and clears a choice that isn't among them. While the other field is empty, your function isn't called and there are no options. When the form is saved, the server checks the choice again.
+
+In an item of a repeater, the options may depend on a field of the [form around it](select.md#depending-on-the-form-around-an-item).
 
 You may depend on several fields. Pass their columns after the function, which receives their values as strings in the same order.
 
@@ -608,6 +636,7 @@ These methods build a condition:
 | Option | Method | Does |
 |---|---|---|
 | Field | `field` | Start a condition with a field. |
+| Form around an item | `outerField`, `outer` | Start a condition in an item with a field of the form around it. |
 | Value | `eq`, `isIn`, `isTrue` | Match a value, one of a list or a switch that is on. |
 | Presence | `filled`, `blank` | Check that there is a value, or none. |
 | Comparison | `gt`, `gte`, `lt`, `lte` | Compare with a value. |

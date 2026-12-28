@@ -122,7 +122,7 @@ Each file gets a random name, so two uploads never replace each other. To keep t
 
 ### Public and private files
 
-Files on the disk named `public` have public URLs. On any other disk, the form shows them with signed URLs that expire after 30 minutes. If another disk is public, such as an S3 bucket, you may say so using `visibility`:
+Files on the disk named `public` have public URLs. On any other disk, the form shows them with signed URLs that work for at least 30 minutes. If another disk is public, such as an S3 bucket, you may say so using `visibility`:
 
 ```php title="app/Admin/ProductResource.php"
 use Halogen\Files\FileVisibility;

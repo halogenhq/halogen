@@ -166,6 +166,37 @@ pub fn form(form: Form<Order>) -> Form<Order> {
 
 You may also write `!` before a condition instead of calling `not`.
 
+### Reading the form around an item
+
+In the items of a [repeater](repeater.md) or a [builder](builder.md), a condition reads the fields of the same item. To read a field of the form around the item, start the condition with `outer_field` instead of `field`. In this example, a customer in the United States needs a postal code in each address:
+
+```rs title="src/admin/resources/customers.rs"
+use halogen::form::{Form, Repeater, Select, TextInput, outer_field};
+
+use crate::models::{Address, Customer};
+
+pub fn form(form: Form<Customer>) -> Form<Customer> {
+    form.components((
+        Select::new(Customer::country)
+            .options([("Canada", "Canada"), ("United States", "United States")]),
+        Repeater::new(Customer::addresses).schema(|address: Form<Address>| {
+            address.components((
+                TextInput::new(Address::street),
+                TextInput::new(Address::postal_code).required_when(
+                    outer_field(Customer::country).eq("United States"),
+                ),
+            ))
+        }),
+    ))
+}
+```
+
+When someone changes the country, every address follows. A field of a [related record](sections.md#edit-one-related-record) may read the form around it in the same way.
+
+If the item is inside another item, `outer_field` reads the form of the outer item. Call `outer` on it for each form further out, as in `outer_field(Customer::country).outer()`.
+
+The form around must have the field, or the panel doesn't start. The same happens if the condition reads the list that holds the item.
+
 ## Showing or hiding a field
 
 The `visible_when` method shows a field while its condition holds. The `hidden_when` method hides it instead. In this example, the end of the sale is hidden until the sale has a price:
@@ -346,6 +377,8 @@ async fn subcategories(parent: i64) -> laravel::Result<Vec<(i64, String)>> {
 ```
 
 When the other field changes, Halogen loads the options again and clears a choice that isn't among them. While the other field is empty, your function isn't called and there are no options. When the form is saved, the server checks the choice again.
+
+In an item of a repeater, the options may depend on a field of the [form around it](select.md#depending-on-the-form-around-an-item).
 
 You may depend on several fields. Pass a tuple of up to four columns, and your function receives a tuple of their values.
 
@@ -850,6 +883,7 @@ These methods build a condition:
 | Option | Method | Does |
 |---|---|---|
 | Field | `field` | Start a condition with a field. |
+| Form around an item | `outer_field`, `outer` | Start a condition in an item with a field of the form around it. |
 | Value | `eq`, `is_in`, `is_true` | Match a value, one of a list or a switch that is on. |
 | Presence | `filled`, `blank` | Check that there is a value, or none. |
 | Comparison | `gt`, `gte`, `lt`, `lte` | Compare with a value. |

@@ -1,0 +1,1 @@
+import{Xs as e}from"./app-wH1mEZkY.js";function t(t){e.post(`${t}/logout`,{},{onSuccess:()=>e.flushAll()})}export{t};

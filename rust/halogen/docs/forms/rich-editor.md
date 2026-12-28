@@ -222,7 +222,7 @@ RichEditor::new(Product::description)
     .file_attachments_visibility(FileVisibility::Public),
 ```
 
-By default, images are private, and the editor shows them with signed URLs that expire after 30 minutes. If you choose the disk named `public`, they have public URLs. For any other public disk, set the visibility yourself, as above.
+By default, images are private, and the editor shows them with signed URLs that work for at least 30 minutes. If you choose the disk named `public`, they have public URLs. For any other public disk, set the visibility yourself, as above.
 
 The text keeps the path of a private image, not its URL. Use Halogen to [render the text](#rendering-the-text), so each image gets a URL that works.
 

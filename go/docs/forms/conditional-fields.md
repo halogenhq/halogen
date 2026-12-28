@@ -175,6 +175,37 @@ func NotesForm(o *models.Order) *form.Form {
 
 ```
 
+### Reading the form around an item
+
+In the items of a [repeater](repeater.md) or a [builder](builder.md), a condition reads the fields of the same item. To read a field of the form around the item, pass `form.Field` a pointer from the function of that form. In this example, a customer in the United States needs a postal code in each address:
+
+```go title="admin/customers.go"
+
+// PostalCodeForm asks a customer in the United States for the code of each address.
+func PostalCodeForm(c *models.Customer) *form.Form {
+	return form.New(
+		form.NewSelect(&c.Country).Options(
+			form.Option("Canada", "Canada"),
+			form.Option("United States", "United States"),
+		),
+		form.NewRepeater(&c.Addresses).Schema(func(a *models.Address) []form.Component {
+			return []form.Component{
+				form.NewTextInput(&a.Street),
+				form.NewTextInput(&a.PostalCode).
+					RequiredWhen(form.Field(&c.Country).Eq("United States")),
+			}
+		}),
+	)
+}
+
+```
+
+When someone changes the country, every address follows. A field of a [related record](sections.md#edit-one-related-record) may read the form around it in the same way.
+
+If the item is inside another item, use the pointer of any form around it. Halogen finds the form that the pointer belongs to.
+
+The form around must have the field, or the panel doesn't start. The same happens if the condition reads the list that holds the item.
+
 ## Showing or hiding a field
 
 The `VisibleWhen` method shows a field while its condition holds. The `HiddenWhen` method hides it instead. In this example, the end of the sale is hidden until the sale has a price:
@@ -360,6 +391,8 @@ func Subcategories(ctx context.Context, parents []string) ([]schema.SelectOption
 ```
 
 When the other field changes, Halogen loads the options again and clears a choice that isn't among them. While the other field is empty, your function isn't called and there are no options. When the form is saved, the server checks the choice again.
+
+In an item of a repeater, the options may depend on a field of the [form around it](select.md#depending-on-the-form-around-an-item).
 
 You may depend on several fields. Pass them after the function, which receives their values as strings in the same order.
 
@@ -908,6 +941,7 @@ These methods build a condition:
 | Option | Method | Does |
 |---|---|---|
 | Field | `form.Field` | Start a condition with a field. |
+| Form around an item | `form.Field` | Start a condition in an item with a field of the form around it. |
 | Value | `Eq`, `IsIn`, `IsTrue` | Match a value, one of a list or a switch that is on. |
 | Presence | `Filled`, `Blank` | Check that there is a value, or none. |
 | Comparison | `GT`, `GTE`, `LT`, `LTE` | Compare with a value. |

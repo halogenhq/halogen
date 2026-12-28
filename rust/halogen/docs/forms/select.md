@@ -235,6 +235,37 @@ pub fn form(form: Form<Order>) -> Form<Order> {
 }
 ```
 
+### Depending on the form around an item
+
+A select in an item of a [repeater](repeater.md) or a [builder](builder.md) may depend on a field of the form around it. Pass the column to `outer_field`. Here each address offers the cities of the customer's country:
+
+```rs title="src/admin/resources/customers.rs"
+async fn cities(
+    country: String,
+) -> laravel::Result<Vec<(&'static str, &'static str)>> {
+    Ok(match country.as_str() {
+        "Canada" => vec![("Montreal", "Montreal"), ("Toronto", "Toronto")],
+        "United States" => vec![("Austin", "Austin"), ("New York", "New York")],
+        _ => vec![],
+    })
+}
+
+pub fn form(form: Form<Customer>) -> Form<Customer> {
+    form.components((
+        Select::new(Customer::country)
+            .options([("Canada", "Canada"), ("United States", "United States")]),
+        Repeater::new(Customer::addresses).schema(|address: Form<Address>| {
+            address.components([Select::new(Address::city)
+                .options_with(outer_field(Customer::country), cities)])
+        }),
+    ))
+}
+```
+
+When the user changes the country, every address loads its cities again and clears a city that isn't among them. When the form is saved, the server checks each city against the country that is saved with it.
+
+You may put `outer_field` in a tuple beside the item's own columns.
+
 ## Selecting multiple options
 
 If your column stores a list, your team may choose several options. Use the `multiple` method:

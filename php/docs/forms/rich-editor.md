@@ -240,7 +240,7 @@ RichEditor::make($product->description)->nullable()
     ->fileAttachmentsVisibility(FileVisibility::Public),
 ```
 
-By default, images are private, and the editor shows them with signed URLs that expire after 30 minutes. If `config/filesystems.php` sets the disk's `visibility` to `public`, they have public URLs. For any other public disk, set the visibility yourself, as above.
+By default, images are private, and the editor shows them with signed URLs that work for at least 30 minutes. If `config/filesystems.php` sets the disk's `visibility` to `public`, they have public URLs. For any other public disk, set the visibility yourself, as above.
 
 The text keeps the path of a private image, not its URL. Use Halogen to [render the text](#rendering-the-text), so each image gets a URL that works.
 

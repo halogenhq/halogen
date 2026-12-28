@@ -190,6 +190,31 @@ Select::make($order->shipping_method)->optionsUsing(fn (string $country, string 
 ], $order->shipping_country, $order->gift_wrap),
 ```
 
+### Depending on the form around an item
+
+A select in an item of a [repeater](repeater.md) or a [builder](builder.md) may depend on a field of the form around it. Pass the column to the `outerField` function. Here each address offers the cities of the customer's country:
+
+```php title="app/Admin/CustomerResource.php"
+use App\Admin\Items\Address;
+use Halogen\Eloquent\Columns;
+use Halogen\Form\Repeater;
+
+use function Halogen\Form\outerField;
+
+Select::make($customer->country)->options(['Canada' => 'Canada', 'United States' => 'United States']),
+Repeater::make($customer->addresses, Address::class, fn (Columns $address): array => [
+    Select::make($address->city)->optionsUsing(fn (string $country): array => match ($country) {
+        'Canada' => ['Montreal' => 'Montreal', 'Toronto' => 'Toronto'],
+        'United States' => ['Austin' => 'Austin', 'New York' => 'New York'],
+        default => [],
+    }, outerField($customer->country)),
+]),
+```
+
+When the user changes the country, every address loads its cities again and clears a city that isn't among them. When the form is saved, the server checks each city against the country that is saved with it.
+
+You may pass columns of the item and `outerField` together.
+
 ## Selecting multiple options
 
 If your column stores a list, your team may choose several options. Use the `multiple` method:
