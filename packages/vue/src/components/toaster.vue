@@ -73,7 +73,7 @@ const dataOf = (item: { data?: unknown }) => item.data as ToastData;
             <Toast
                 :data-halogen-toast="dataOf(item).status"
                 :data-halogen-color="dataOf(item).color"
-                :class="cn(TOP, dataOf(item).color && colorClass(dataOf(item).color!, 'surface'))"
+                :class="cn(TOP, dataOf(item).color && colorClass(dataOf(item).color!, 'floating'))"
             >
                 <ToastContent class="items-start">
                     <span
