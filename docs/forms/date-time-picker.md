@@ -1,16 +1,6 @@
 ---
 title: Date & Time Picker
 description: Let your team pick a date, a time of day or both.
-type: reference
-related:
-  - forms/date-range-picker
-  - forms/validation
-  - forms/conditional-fields
-  - tables/filters
-filament: DateTimePicker
-api:
-  rust: halogen::form::DateTimePicker
-  go: halogenhq.dev/halogen/form.DateTimePicker
 ---
 
 ## Introduction

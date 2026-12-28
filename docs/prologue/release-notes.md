@@ -1,11 +1,6 @@
 ---
 title: Release Notes
 description: See what each release of Halogen added, and where to read about it.
-type: reference
-related:
-  - prologue/upgrade/index
-  - prologue/support-policy
-  - getting-started/installation
 ---
 
 ## Introduction

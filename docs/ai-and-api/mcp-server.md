@@ -1,19 +1,6 @@
 ---
 title: MCP Server
 description: Let AI apps such as Claude read your records and run your actions, as the user who connects them.
-type: reference
-related:
-  - ai-and-api/resource-access
-  - ai-and-api/access-tokens
-  - ai-and-api/oauth
-  - ai-and-api/assistant
-  - testing/plugins-and-apis
-prerequisites:
-  - ai-and-api/index
-api:
-  rust: halogen::ai::Mcp
-  go: halogenhq.dev/halogen/mcp.MCP
-  php: Halogen\Mcp\Mcp
 ---
 
 ## Introduction

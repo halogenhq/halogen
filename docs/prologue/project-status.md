@@ -1,12 +1,6 @@
 ---
 title: Project Status
 description: Find out who maintains Halogen, how changes are checked, what the security reviews found and what to expect before 1.0.
-type: explanation
-related:
-  - prologue/support-policy
-  - prologue/release-notes
-  - production/security
-  - prologue/contributing
 ---
 
 ## Introduction

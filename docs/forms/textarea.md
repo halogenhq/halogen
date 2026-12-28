@@ -1,15 +1,6 @@
 ---
 title: Textarea
 description: Let your team write several lines of text and choose how much room the field takes.
-type: reference
-related:
-  - forms/text-input
-  - forms/rich-editor
-  - forms/validation
-filament: Textarea
-api:
-  rust: halogen::form::Textarea
-  go: halogenhq.dev/halogen/form.Textarea
 ---
 
 ## Introduction

@@ -1,13 +1,6 @@
 ---
 title: Performance
 description: Find what makes a page slow, keep large tables fast and show the first page sooner.
-type: how-to
-related:
-  - production/health-checks
-  - tables/sorting-and-pagination
-  - tables/searching
-  - tables/relationship-columns
-  - widgets/index
 ---
 
 ## Introduction

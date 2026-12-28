@@ -1,16 +1,6 @@
 ---
 title: Text Input
 description: Collect one line of text, check a password or let your team enter a price or quantity.
-type: reference
-related:
-  - forms/textarea
-  - forms/one-time-code-input
-  - forms/validation
-  - forms/form-actions
-filament: TextInput
-api:
-  rust: halogen::form::TextInput
-  go: halogenhq.dev/halogen/form.TextInput
 ---
 
 ## Introduction

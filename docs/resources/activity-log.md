@@ -1,12 +1,6 @@
 ---
 title: Activity Log
 description: Keep a history of who changed each record, show it on the record's page and restore earlier values.
-type: how-to
-related:
-  - resources/lifecycle-hooks
-  - resources/viewing-records
-  - reference/events
-  - production/queues-and-files
 ---
 
 ## Introduction

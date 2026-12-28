@@ -1,12 +1,6 @@
 ---
 title: Searching
 description: Choose what the search box looks through and keep it fast on large tables.
-type: how-to
-related:
-  - tables/sorting-and-pagination
-  - tables/filters
-  - tables/text-column
-  - resources/global-search
 ---
 
 ## Introduction

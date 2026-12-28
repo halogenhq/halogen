@@ -1,16 +1,6 @@
 ---
 title: Select
 description: Let your team choose one or more options from a list.
-type: reference
-related:
-  - forms/relationship-select
-  - forms/checkbox-list
-  - forms/conditional-fields
-  - forms/validation
-filament: Select
-api:
-  rust: halogen::form::Select
-  go: halogenhq.dev/halogen/form.Select
 ---
 
 ## Introduction

@@ -1,17 +1,6 @@
 ---
 title: Text Column
 description: Show text, badges, prices, dates and lists, with a description or an action for each row.
-type: reference
-related:
-  - tables/columns
-  - tables/relationship-columns
-  - tables/searching
-  - tables/grouping
-filament: TextColumn
-api:
-  rust: halogen::table::TextColumn
-  go: halogenhq.dev/halogen/table.TextColumn
-  php: Halogen\Table\TextColumn
 ---
 
 ## Introduction

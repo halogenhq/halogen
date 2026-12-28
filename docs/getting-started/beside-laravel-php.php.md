@@ -1,13 +1,6 @@
 ---
 title: Beside a Laravel PHP Application
 description: Add a panel to the Laravel application you already have, and find the names you know from Nova.
-type: how-to
-related:
-  - getting-started/installation
-  - getting-started/coming-from-filament
-  - users/login
-  - production/deployment
-  - reference/databases
 ---
 
 ## Introduction

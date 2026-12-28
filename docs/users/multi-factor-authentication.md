@@ -1,12 +1,6 @@
 ---
 title: Multi-Factor Authentication
 description: Ask your team for a second step at login, with an authenticator app, a code by email, a passkey or a provider of your own.
-type: how-to
-related:
-  - users/profile
-  - users/login
-  - users/social-login
-  - testing/actions-and-accounts
 ---
 
 ## Introduction

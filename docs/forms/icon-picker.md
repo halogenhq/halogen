@@ -1,16 +1,6 @@
 ---
 title: Icon Picker
 description: Let your team search for an icon and save its name.
-type: reference
-related:
-  - forms/fields
-  - forms/color-picker
-  - infolists/icon-entry
-  - tables/icon-column
-  - panels/appearance
-api:
-  rust: halogen::form::IconPicker
-  go: halogenhq.dev/halogen/form.IconPicker
 ---
 
 ## Introduction

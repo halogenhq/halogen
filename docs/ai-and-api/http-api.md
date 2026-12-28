@@ -1,18 +1,6 @@
 ---
 title: HTTP API
 description: Let scripts read and change your records over HTTP, with the rules your panel already has.
-type: reference
-related:
-  - ai-and-api/access-tokens
-  - ai-and-api/oauth
-  - ai-and-api/resource-access
-  - testing/plugins-and-apis
-prerequisites:
-  - ai-and-api/index
-api:
-  rust: halogen::api::ApiAccess
-  go: halogenhq.dev/halogen/api.Access
-  php: Halogen\Api\ApiAccess
 ---
 
 ## Introduction

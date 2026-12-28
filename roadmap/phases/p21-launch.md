@@ -21,9 +21,9 @@
 | T21.1 | **The gate's ledger.** See the notes below. | `roadmap/README.md` (the phase table, the milestones, the Backlog), the status lines of the phase specs | todo |
 | T21.2 | **The release candidate on CI.** See the notes below. | `roadmap/phases/p21-launch.md` (the runs), the fixes in the phases that own them | todo: one green full round on the candidate. The night compares each language and the contract with the last release, and refuses a break from `1.0.0-rc.1` on. D73, D75, D87 and D88 replace the engines, versions, sizes and baselines that its notes name |
 | T21.3 | **Security, performance and accessibility audits.** See the notes below. | `roadmap/research/release-audit-<date>.md` (created), the fixes in the phases that own them | todo: security and accessibility gate, and performance is measured and reported (D87) |
-| T21.4 | **The Rust docs, complete.** See the notes below. | `docs/rust/**`, `docs/shared/**`, `README.md`, the crates' and packages' READMEs, `rust/examples/shop/**` | todo: P80 wrote the docs. Left: the API docs and the READMEs, in both languages |
+| T21.4 | **The docs, complete.** See the notes below. | `docs/**`, `README.md`, the crates' and packages' READMEs, `rust/examples/shop/**` | todo: P80 wrote the docs. Left: the API docs and the READMEs, in each language |
 | T21.5 | **0.3.0 through the release workflow.** See the notes below. | `CHANGELOG.md`, `docs/rust/upgrade/0-3.md`, `roadmap/README.md` (Releases) | done: `v0.3.0` |
-| T21.6 | **The changelog, the upgrade guide and the support terms for 1.0.** See the notes below. | `CHANGELOG.md`, `docs/rust/upgrade/{index,1-0}.md` and their `meta.json`, the docs skill's `outline.md`, `docs/shared/support-policy.md`, `SECURITY.md` | todo |
+| T21.6 | **The changelog, the upgrade guide and the support terms for 1.0.** See the notes below. | `CHANGELOG.md`, `docs/prologue/upgrade/{index,1-0}.md` and their `meta.json`, `docs/prologue/support-policy.md`, `SECURITY.md` | todo |
 | T21.7 | **The 1.0 release.** See the notes below. | the release workflow's run, `.craft.yml` (the Go target when P70 is done), `roadmap/README.md` (Releases, the milestones, P21's row) | todo: `1.0.0-rc.1` first, held for four weeks |
 | T21.8 | **The website and the demo at 1.0.** See the notes below. | `halogenhq/website` (its own repository), the demo's deploy in `rust/examples/demo/deploy/cloudflare` | todo |
 | T21.9 | **The launch announcements, as drafts.** See the notes below. | none in this repository: the drafts go to the maintainer | todo |
@@ -61,7 +61,7 @@
 **T21.6 notes**
 - **`CHANGELOG.md`'s `[1.0.0]`** describes every package that 1.0 publishes, the Go module among them.
 - **`upgrade/1-0`** takes a host from the last 0.x release to 1.0, with its row in the outline and the Upgrade guides' `meta.json`, and `upgrade/index` is rewritten whole to list it. It belongs to the Rust docs: the Go docs get a guide only for a release with a Go migration (D63).
-- **The support terms** that `docs/shared/support-policy.md` gives from 1.0 on (features on the latest major, bug fixes for it and its predecessor, security fixes for the predecessor for a year after its successor ships) are confirmed by the maintainer and the page is rewritten whole for 1.0; `SECURITY.md`'s supported versions follow.
+- **The support terms** that `docs/prologue/support-policy.md` gives from 1.0 on (features on the latest major, bug fixes for it and its predecessor, security fixes for the predecessor for a year after its successor ships) are confirmed by the maintainer and the page is rewritten whole for 1.0; `SECURITY.md`'s supported versions follow.
 - **Compatibility (D60, D68).** AI access, the panel's MCP server, the assistant, dev-time MCP and the HTTP API are stable at 1.0 in both languages. Only Go's assistant provider layer is experimental, until Laravel Go's AI SDK (laravel/go-framework#741) replaces it as Rust's did in P56 T56.17. Its API may change in a minor release until then.
 
 **T21.7 notes**

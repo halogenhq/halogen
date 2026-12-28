@@ -1,14 +1,6 @@
 ---
 title: Listing Records
 description: Help your team find records, work from the list and use the same actions and filters on several resources.
-type: how-to
-related:
-  - tables/index
-  - tables/tabs-and-saved-views
-  - resources/creating-records
-  - resources/lenses
-  - actions/index
-filament: ListRecords
 ---
 
 ## Introduction

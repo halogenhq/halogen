@@ -1,12 +1,6 @@
 ---
 title: Glossary
 description: Look up a word that these docs use and find out what it means.
-type: reference
-related:
-  - getting-started/how-it-works
-  - reference/method-names
-  - reference/filament-map
-  - shared/schema
 ---
 
 ## Introduction

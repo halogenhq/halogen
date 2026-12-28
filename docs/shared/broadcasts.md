@@ -1,12 +1,6 @@
 ---
 title: Broadcasts
 description: Listen to the changes that others make, reload what they affect, and edit a text together.
-type: reference
-related:
-  - shared/page-props
-  - shared/routes
-  - panels/realtime
-  - panels/collaboration
 ---
 
 ## Introduction

@@ -100,11 +100,11 @@ Check formatting, lints and types for the areas you touched. Catching a failure 
 - Pick the kind by its section: `Security`, `Added`, `Changed`, `Removed` or `Fixed`, whose body is one line. `Feature` takes a paragraph and its heading in `--custom Title='..'`. `Upgrade` is the sentence that links the upgrade guide.
 - Never edit `CHANGELOG.md`. Changie writes it from `.changes`, and `npm run changelog:check` refuses anything else. Correct a past release in its file there, then run `npx changie merge`.
 - A release gathers its entries with `npx changie batch X.Y.Z --allow-no-changes=false && npx changie merge` before [`prepare`](roadmap/README.md#releasing). Preview them with `npx changie batch minor --dry-run`.
-- On a release line, batch on the line's branch. When its files reach `main`, delete the entries that they release and run `npx changie merge`, which also settles a conflict in `CHANGELOG.md`. `release/0.5` keeps its changelog by hand, so save each patch's section on `main` as `.changes/0.5.N.md` first, with its link reference at the end.
+- On a release line, batch on the line's branch. When its files reach `main`, delete the entries that they release and run `npx changie merge`, which also settles a conflict in `CHANGELOG.md`.
 
 ### CI
 
-The only required check is `ci`. Auto-merge lands the pull request when it passes (D72, D97).
+The only required check is `ci`. The maintainer may merge a finished pull request before it passes. Fix a red `main` before the next merge (D72).
 
 | Workflow | When | What |
 |---|---|---|
@@ -120,7 +120,7 @@ The only required check is `ci`. Auto-merge lands the pull request when it passe
 - **Changed paths pick the browser suite's renderers** on a pull request, by the filters named after them. A renderer's package runs that renderer, core, the contract and the suite itself run all three, and a backend or The Forge runs React.
 - **Tests run on PostgreSQL 19** in `ci.yml`, and Go Shop on SQLite too. The night has the other engines.
 - **The night's `ci` check** joins what a release waits for: `ci.yml`'s jobs, the other database engines and framework versions, the browser suite in Chromium with the trace against every Forge, the first installs, the breaking changes within a major, the packages and a generated plugin.
-- **The night's report** is the jobs outside that check: WebKit, the frameworks' `0.x`, the upgrade of a panel from the last release and the links on the web. A red one is a bug to fix or the next minor's port. It holds back no release.
+- **The night's report** is the jobs outside that check: WebKit, the frameworks' `0.x`, the upgrade of a panel from the last release and the links on the web. A red one is a bug to fix or the next minor's port. It holds back no release, and only WebKit's turns the run red.
 - **Runs on `main`** go one at a time. Never cancel one.
 - **Before you merge what a pull request doesn't test,** such as another engine, WebKit or the Go or PHP Forge in a browser, run the night on the branch: `gh workflow run nightly.yml --ref <branch>`.
 - **The committed copies** are a day behind at most, and only a clone or a dependency on `main` reads them. CI and the deploy build their own.

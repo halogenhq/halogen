@@ -1,13 +1,6 @@
 ---
 title: Installation
 description: Add Halogen to your application, create a user and sign in to your panel.
-type: how-to
-related:
-  - getting-started/quickstart
-  - getting-started/ai-coding-agents
-  - reference/commands
-  - reference/databases
-  - prologue/support-policy
 ---
 
 ## Introduction

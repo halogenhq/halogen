@@ -1,12 +1,6 @@
 ---
 title: Layout
 description: Style a table's rows, choose what a click does, show records as cards and word an empty list.
-type: reference
-related:
-  - tables/columns
-  - tables/image-column
-  - tables/relationship-columns
-  - tables/custom-data
 ---
 
 ## Introduction
