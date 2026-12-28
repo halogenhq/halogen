@@ -1,0 +1,3 @@
+kind: Fixed
+body: '**Money, PHP:** `money()` on an input of an integer column takes whole numbers alone, where the model would cut a fraction off.'
+time: 2026-12-28T07:12:00.000000+07:00

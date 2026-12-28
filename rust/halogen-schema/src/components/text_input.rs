@@ -33,6 +33,13 @@ pub struct TextInput {
     /// groups the amount in the page's formatting locale, with the currency's decimal places, shows
     /// the currency's symbol where the locale writes it, and keeps a JSON number.
     pub currency: Option<String>,
+    /// Whether the value counts the minor unit of its `currency`, as an amount stored in cents. The
+    /// input shows and reads the amount itself, with the digits that ISO 4217 gives that currency, so
+    /// `1999` is 19.99 for `USD`, 1,999 for `JPY` and 1.999 for `KWD`, and rounds what is typed to a
+    /// whole minor unit. `min_value`, `max_value`, `step` and the default count the minor unit too.
+    /// Without a `step`, the arrows step by one of the currency.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub minor_units: bool,
     /// Whether a button beside the input copies its value to the clipboard.
     #[serde(default, skip_serializing_if = "is_false")]
     pub copyable: bool,

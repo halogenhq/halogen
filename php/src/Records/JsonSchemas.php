@@ -111,7 +111,8 @@ final class JsonSchemas
         foreach ($fields as $field) {
             $isRequired = $field->requiresOn($operation);
             $schema = self::ofWritten($field, $operation);
-            $properties[$field->name()] = ['description' => $field->resolvedLabel(), ...($isRequired || $field->isTranslatable() ? $schema : self::nullable($schema))];
+            $said = $field->valueDescription();
+            $properties[$field->name()] = ['description' => $field->resolvedLabel().($said === null ? '' : ". {$said}"), ...($isRequired || $field->isTranslatable() ? $schema : self::nullable($schema))];
             if ($isRequired && $field->defaults() === []) {
                 $required[] = $field->name();
             }

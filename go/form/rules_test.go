@@ -269,6 +269,34 @@ func TestANumberComparesWithAnotherFieldAndStepsByItsMultiple(t *testing.T) {
 	}
 }
 
+func TestTheBoundsOfAnAmountInMinorUnitsReadAsAmounts(t *testing.T) {
+	build := func(s *story) *form.Form {
+		return form.New(
+			form.NewTextInput(&s.Words).MinorUnits().MinValue(1000).MaxValue(500000).MultipleOf(5).GT(&s.AuthorID).Money("USD").
+				ValidationMessage(form.RuleKindMax, "At most :max."),
+			form.NewTextInput(&s.AuthorID),
+		)
+	}
+	for body, want := range map[string]map[string][]string{
+		`{"words": 1999, "author_id": 5}`: {"words": {"The words field must be a multiple of 0.05 USD."}},
+		`{"words": 995, "author_id": 1999}`: {
+			"words": {"The words field must be at least 10.00 USD.", "The words field must be greater than 19.99 USD."},
+		},
+		`{"words": 500005, "author_id": 5}`: {"words": {"At most 5000.00 USD."}},
+	} {
+		if got := errorsOf(t, build, body); !equalErrors(got, want) {
+			t.Errorf("%s answers %v, not %v", body, got, want)
+		}
+	}
+	bound, err := bindForm(t, build)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := bound.Inputs[0].Describes; got != "An amount in the smallest unit of USD: 1999 is 19.99 USD." {
+		t.Errorf("a program reads %q", got)
+	}
+}
+
 func TestAMessageReplacesTheOneOfItsKindOfTextRule(t *testing.T) {
 	for kind, test := range map[form.RuleKind]struct {
 		rule func(input *form.TextInput) *form.TextInput
@@ -320,6 +348,7 @@ func TestARuleThatItsColumnCantTakeKeepsThePanelFromBooting(t *testing.T) {
 			form.NewTextInput(&s.Words).LT(&s.Status),
 			form.NewTextInput(&s.Status).CurrentPassword(),
 			form.NewTextInput(&s.AuthorID).ExistsIn(func(*author) *string { return new(string) }),
+			form.NewTextInput(&s.AuthorID).MinorUnits(),
 		)
 	})
 	for _, want := range []string{
@@ -327,6 +356,7 @@ func TestARuleThatItsColumnCantTakeKeepsThePanelFromBooting(t *testing.T) {
 		"LT compares it with the status column, which isn't a number",
 		"the status field takes the current password without masking it: call Password",
 		"a field of type string isn't a column of author",
+		"the author_id field has MinorUnits without a currency, whose digits the amount needs: call Money too",
 	} {
 		if err == nil || !strings.Contains(err.Error(), want) {
 			t.Errorf("the panel boots with %v, not %q", err, want)

@@ -181,6 +181,20 @@ For an amount of money, pass a three-letter currency code (ISO 4217) to the :rus
 
 Your team types the amount in their own [number format](../panels/languages.md#write-numbers-in-the-readers-locale). When they leave the input, it groups the digits and shows the currency's symbol. The server receives the number alone. If the amount can't be read, the field shows an error.
 
+### Saving amounts in cents
+
+Payment providers often count amounts in cents, or in the smallest unit of another currency. If your column does too, add :rust[`minor_units`]:go[`MinorUnits`]:php[`minorUnits`]. Here `1999` in the column is $19.99 in the input:
+
+::include[../../rust/examples/shop/docs/forms-fields/src/text_input/mod.rs#forms/text-input/minor-units]{meta='title="src/admin/resources/refunds.rs" preview="An Amount input showing $19.99."'}
+
+::include[../../go/examples/shop/docs/forms/text-input/admin/products.go#forms/text-input/minor-units]{meta='title="admin/refunds.go"'}
+
+::include[../../php/examples/shop/docs/forms/text-input.php#forms/text-input/minor-units]{meta='title="app/Admin/RefundResource.php"'}
+
+Halogen takes the units from ISO 4217, so `1999` is ¥1,999 in yen and 1.999 in Kuwaiti dinars. If someone types more decimals than the currency has, the amount is rounded.
+
+Everything else counts cents, as the column does: the limits, the step, the default, your rules and hooks, and the values that the API and MCP tools read and write. The minimum above is 50 cents, and the message for a smaller amount says 0.50 USD. The arrow keys change the amount by one dollar unless you set :rust[`step`]:go[`Step`]:php[`step`].
+
 ### Using fixed separators
 
 If everyone should write amounts in the same way, use :rust[a money mask with the `mask` method]:go[a money mask with the `Mask` method]:php[the `moneyMask` method]. You choose the thousands separator, the decimal separator and the number of decimals. Here amounts have commas between the thousands and no decimals:
@@ -424,6 +438,7 @@ A text input also has the [methods fields share](fields.md), [validation rules](
 | Increments | `step`, `multiple_of` | `Step`, `MultipleOf` | `step`, `multipleOf` | Choose the arrow step or check multiples on the server. |
 | Comparisons | `gt`, `gte`, `lt`, `lte` | `GT`, `GTE`, `LT`, `LTE` | `gt`, `gte`, `lt`, `lte` | Compare two numbers. |
 | Currency | `money` | `Money` | `money` | Read and format a local amount. |
+| Minor units | `minor_units` | `MinorUnits` | `minorUnits` | Edit an amount stored in cents. |
 | Masks | `mask`, `Pattern::new` | `Mask` | `mask`, `moneyMask` | Use fixed separators or a text pattern. |
 | Passwords | `password`, `revealable`, `current_password` | `Password`, `Revealable`, `CurrentPassword` | `password`, `revealable`, `currentPassword` | Mask, reveal or verify a password. |
 | Secrets | `Secret::new`, `is_empty`, `expose` | `NewSecret`, `IsZero`, `Expose` | | Wrap, check or read a secret. |

@@ -64,6 +64,29 @@ func MinorUnits(currency string) int {
 	return 2
 }
 
+// Amount returns value, a number in the minor unit of currency, as the amount
+// with its currency, such as "19.99 USD" for 1999, or false for what isn't a
+// plain number.
+func Amount(value, currency string) (string, bool) {
+	digits, isNegative := strings.CutPrefix(value, "-")
+	whole, fraction, _ := strings.Cut(digits, ".")
+	isDigits := func(text string) bool { return strings.Trim(text, "0123456789") == "" }
+	if whole == "" || !isDigits(whole) || !isDigits(fraction) {
+		return "", false
+	}
+	places := MinorUnits(currency)
+	whole = strings.Repeat("0", max(0, places+1-len(whole))) + whole
+	amount := whole[:len(whole)-places]
+	if decimals := whole[len(whole)-places:] + strings.TrimRight(fraction, "0"); decimals != "" {
+		amount += "." + decimals
+	}
+	if isNegative {
+		amount = "-" + amount
+	}
+
+	return amount + " " + currency, true
+}
+
 // WeekStart returns the day that the calendars of a formatting locale start a
 // week on: that of its region, or of the likely region of its language.
 func WeekStart(locale string) time.Weekday {

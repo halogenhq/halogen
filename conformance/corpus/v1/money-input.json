@@ -1,5 +1,5 @@
 {
-    "description": "TextInput::money: an amount of money in the page's formatting locale.",
+    "description": "TextInput::money: an amount of money in the page's formatting locale, and TextInput::minor_units: one that its column keeps in minor units.",
     "cases": [
         {
             "name": "an amount of money, read and grouped in the page's formatting locale beside its currency's symbol",
@@ -32,6 +32,41 @@
                 },
                 {
                     "text": "$"
+                }
+            ]
+        },
+        {
+            "name": "an amount in a column of whole minor units, shown and read as the amount itself",
+            "operation": "edit",
+            "form": {
+                "columns": {
+                    "default": 1,
+                    "md": 2
+                },
+                "components": [
+                    {
+                        "component": "TextInput",
+                        "inputMode": "numeric",
+                        "name": "reading_time",
+                        "label": "Deposit",
+                        "required": false,
+                        "type": "number",
+                        "currency": "KWD",
+                        "minorUnits": true,
+                        "nullable": true
+                    }
+                ]
+            },
+            "record": {
+                "reading_time": 1999
+            },
+            "expect": [
+                {
+                    "role": "spinbutton",
+                    "name": "Deposit"
+                },
+                {
+                    "text": "KWD"
                 }
             ]
         }

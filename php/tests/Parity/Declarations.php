@@ -475,6 +475,9 @@ final class Declarations
                 Form::make([
                     TextInput::make($post->fee)->nullable()->money('USD'),
                 ]),
+                Form::make([
+                    TextInput::make($post->reading_time)->nullable()->label('Deposit')->money('KWD')->minorUnits(),
+                ]),
             ],
             'text-details' => [
                 Form::make([

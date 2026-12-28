@@ -1,0 +1,13 @@
+{
+    "description": "What an amount in the minor unit of its currency is, for a text input whose value counts that unit (`minorUnits`). `value` is what the column holds and the wire carries, and `amount` its plain text with the digits that ISO 4217 gives the currency. An input in English shows `value` as `amount`, with its thousands grouped, and reads `amount` as `value`. A validation message says the amount with its currency, as in \"19.99 USD\", and so does the JSON Schema of the field: \"An amount in the smallest unit of USD: 1999 is 19.99 USD.\"",
+    "cases": [
+        { "currency": "USD", "value": 1999, "amount": "19.99" },
+        { "currency": "USD", "value": 5, "amount": "0.05" },
+        { "currency": "USD", "value": 0, "amount": "0.00" },
+        { "currency": "USD", "value": -250, "amount": "-2.50" },
+        { "currency": "USD", "value": "900719925474099312", "amount": "9007199254740993.12" },
+        { "currency": "JPY", "value": 1999, "amount": "1999" },
+        { "currency": "KWD", "value": 1999, "amount": "1.999" },
+        { "currency": "KWD", "value": 1250000, "amount": "1250.000" }
+    ]
+}

@@ -1075,11 +1075,18 @@ fn text_details() -> Vec<Built> {
 }
 
 fn money_input() -> Vec<Built> {
-    vec![Built::form(
-        Form::<Post>::new()
-            .components((TextInput::new(Post::fee).money("USD"),))
-            .to_schema(),
-    )]
+    let deposit = TextInput::new(Post::reading_time)
+        .label("Deposit")
+        .money("KWD")
+        .minor_units();
+    vec![
+        Built::form(
+            Form::<Post>::new()
+                .components((TextInput::new(Post::fee).money("USD"),))
+                .to_schema(),
+        ),
+        Built::form(Form::<Post>::new().components((deposit,)).to_schema()),
+    ]
 }
 
 fn choice_details() -> Vec<Built> {

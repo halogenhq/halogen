@@ -8493,6 +8493,10 @@ export type TextInput = FieldBase & {
      */
     minValue?: number;
     /**
+     * Whether the value counts the minor unit of its `currency`, as an amount stored in cents. The input shows and reads the amount itself, with the digits that ISO 4217 gives that currency, so `1999` is 19.99 for `USD`, 1,999 for `JPY` and 1.999 for `KWD`, and rounds what is typed to a whole minor unit. `minValue`, `maxValue`, `step` and `default` count the minor unit too. Without a `step`, the arrows step by one of the currency.
+     */
+    minorUnits?: boolean;
+    /**
      * Whether the column takes `null`, which the renderer sends for an empty input.
      */
     nullable?: boolean;

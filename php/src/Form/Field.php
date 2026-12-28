@@ -584,6 +584,16 @@ abstract class Field
     }
 
     /**
+     * What the value is, for a program that fills in the field, where its type doesn't say.
+     *
+     * @internal
+     */
+    public function valueDescription(): ?string
+    {
+        return null;
+    }
+
+    /**
      * The record's value as the form's conditions read it.
      *
      * @internal

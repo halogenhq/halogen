@@ -154,6 +154,25 @@ it('compares two numbers', function (string $rule, int $other, ?string $message)
     ['lt', 10, null],
 ]);
 
+it('says the bounds of an amount in minor units as amounts', function (int|float $reserved, int $capacity, array $messages) use ($booking) {
+    $fields = [
+        TextInput::make($booking->reserved)->minorUnits()->money('USD')->minValue(1000)->maxValue(500000)->multipleOf(5)->gt($booking->capacity)
+            ->validationMessage(RuleKind::Max, 'At most :max.'),
+        TextInput::make($booking->capacity),
+    ];
+
+    expect(errorsOf($fields, ['reserved' => $reserved, 'capacity' => $capacity]))->toBe($messages === [] ? [] : ['reserved' => $messages])
+        ->and($fields[0]->toSchema()->minorUnits)->toBeTrue()
+        ->and($fields[0]->valueDescription())->toBe('An amount in the smallest unit of USD: 1999 is 19.99 USD.')
+        ->and(TextInput::make($booking->reserved)->minorUnits()->problems())->toBe(['has minorUnits() without a currency, whose digits the amount needs: call `money()` too.']);
+})->with([
+    [2000, 5, []],
+    [1999, 5, ['The reserved field must be a multiple of 0.05 USD.']],
+    [995, 1999, ['The reserved field must be at least 10.00 USD.', 'The reserved field must be greater than 19.99 USD.']],
+    [500005, 5, ['At most 5000.00 USD.']],
+    [1000.5, 5, ['The reserved field must be an integer.', 'The reserved field must be a multiple of 0.05 USD.']],
+]);
+
 it('compares a date with another, with today and with now', function (Closure $rule, string $value, ?string $message) use ($booking) {
     travelTo('2026-03-10 23:00:00');
     $field = $rule(DateTimePicker::make($booking->starts_at));

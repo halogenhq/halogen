@@ -1,6 +1,7 @@
 mod macros;
 
 use std::any::{Any, TypeId, type_name};
+use std::borrow::Cow;
 use std::fmt;
 use std::sync::Arc;
 
@@ -515,8 +516,11 @@ impl Field {
         let description = self.helper_text.as_ref().and_then(Text::plain_text);
         let attaches = self.upload.as_ref().and_then(Upload::content).is_some();
         let attachments = attaches.then_some("Images can't be attached here: attach them in the panel.");
-        let value_description = self.rules.code_description().or(self.value_description);
-        let description = [description.as_deref(), value_description, attachments]
+        let value_description = self
+            .rules
+            .value_description()
+            .or(self.value_description.map(Cow::Borrowed));
+        let description = [description.as_deref(), value_description.as_deref(), attachments]
             .into_iter()
             .flatten()
             .collect::<Vec<_>>();
@@ -760,12 +764,12 @@ impl Field {
     /// it, then the ones its modifiers and `rule` added, in order. `unique` is left to the resource,
     /// which builds it for the model's table.
     pub fn rules(&self) -> Vec<Rule> {
-        self.rules.rules(self.is_required(), None)
+        self.rules.rules(self.is_required(), None, None)
     }
 
     /// The rules that validate the field's input on `operation`'s page, as [`rules`](Self::rules).
     pub fn rules_on(&self, operation: Operation) -> Vec<Rule> {
-        self.rules.rules(self.is_required_on(operation), None)
+        self.rules.rules(self.is_required_on(operation), None, None)
     }
 
     pub(crate) fn base(&self) -> FieldBase {
