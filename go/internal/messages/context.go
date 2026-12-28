@@ -4,8 +4,8 @@ import (
 	"context"
 	"strings"
 	"sync"
-	"unicode"
-	"unicode/utf8"
+
+	"go.laravel.com/str"
 )
 
 type translatorKey struct{}
@@ -33,13 +33,7 @@ func Message(ctx context.Context, key string) string {
 // of :Attribute and :ATTRIBUTE in their cases, as Laravel's validator
 // replaces them.
 func Attribute(message, attribute string) string {
-	first, size := utf8.DecodeRuneInString(attribute)
-	capitalized := string(unicode.ToUpper(first)) + attribute[size:]
-	if attribute == "" {
-		capitalized = ""
-	}
-
-	return strings.NewReplacer(":attribute", attribute, ":Attribute", capitalized, ":ATTRIBUTE", strings.ToUpper(attribute)).Replace(message)
+	return strings.NewReplacer(":attribute", attribute, ":Attribute", str.UpperFirst(attribute), ":ATTRIBUTE", strings.ToUpper(attribute)).Replace(message)
 }
 
 // Choice returns the form of key's counted message that the plural rules of
