@@ -54,7 +54,7 @@ pub(crate) async fn options<U: PanelUser>(
             None => FieldOptions::List(found.into_items()),
         }))
     };
-    let access = resource.schema().form_access(user).await?;
+    let access = resource.schema().field_access(user).await?;
     if access.is_hidden(field) {
         return Err(laravel::abort(403));
     }
@@ -317,7 +317,7 @@ async fn option_form<'p, U: PanelUser>(
     granted: impl Fn(SelectModals) -> bool,
 ) -> laravel::Result<&'p dyn Resource<U>> {
     let resource = panel.resource_at(user, slug).await?;
-    let access = resource.schema().form_access(user).await?;
+    let access = resource.schema().field_access(user).await?;
     if let Some(options) = morph_type(&*resource, field, of.kind(), of.operation()) {
         if !granted(access.type_modals(field, of.kind()).declared_by(&options)) {
             return Err(laravel::abort(403));

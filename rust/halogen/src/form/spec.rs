@@ -229,6 +229,14 @@ impl FormSpec {
     /// page with. A field that asks for a password which the panel doesn't take of `user` is hidden from
     /// them, and a write that requires it asks for a confirmation.
     pub async fn access<U: Send + Sync + 'static>(&self, user: &U) -> laravel::Result<FieldAccess> {
+        let mut access = self.field_access(user).await?;
+        self.start_for(user, &mut access).await?;
+        Ok(access)
+    }
+
+    /// [`access`](Self::access) without the values that the create page starts with, for a request that neither shows
+    /// the form nor creates a record: a default may ask the database.
+    pub(crate) async fn field_access<U: Send + Sync + 'static>(&self, user: &U) -> laravel::Result<FieldAccess> {
         let mut access = self.access_of(Some(user)).await?;
         let asked: Vec<&'static str> = self
             .fields()
@@ -249,12 +257,35 @@ impl FormSpec {
         self.access_of(None).await
     }
 
-    // Boxed, since an item's form asks for its own items' access.
-    pub(crate) fn access_of<'a>(&'a self, user: Option<&'a (dyn Any + Send + Sync)>) -> BoxFuture<'a, FieldAccess> {
-        Box::pin(self.field_access(user))
+    /// Gives `access` the values that the create page starts with for `user`, in the fields that it shows them.
+    // Boxed, since an item's form starts its own items too.
+    pub(crate) fn start_for<'a>(
+        &'a self,
+        user: &'a (dyn Any + Send + Sync),
+        access: &'a mut FieldAccess,
+    ) -> BoxFuture<'a, ()> {
+        Box::pin(async move {
+            for field in self.fields() {
+                if access.is_hidden(field.name()) {
+                    continue;
+                }
+                if let Some(default) = field.hydrated_default(user).await? {
+                    access.defaults.insert(field.name(), default);
+                }
+                if let Some(items) = field.items() {
+                    items.start_for(field, user, access).await?;
+                }
+            }
+            Ok(())
+        })
     }
 
-    async fn field_access(&self, user: Option<&(dyn Any + Send + Sync)>) -> laravel::Result<FieldAccess> {
+    // Boxed, since an item's form asks for its own items' access.
+    pub(crate) fn access_of<'a>(&'a self, user: Option<&'a (dyn Any + Send + Sync)>) -> BoxFuture<'a, FieldAccess> {
+        Box::pin(self.asked_access(user))
+    }
+
+    async fn asked_access(&self, user: Option<&(dyn Any + Send + Sync)>) -> laravel::Result<FieldAccess> {
         let mut access = FieldAccess::default();
         let buttons: Vec<Restriction<'_>> = self
             .save_buttons
@@ -298,9 +329,6 @@ impl FormSpec {
                 access.refuse_new_tags(field.name());
             }
             if let Some(user) = user {
-                if let Some(default) = field.hydrated_default(user)? {
-                    access.defaults.insert(field.name(), default);
-                }
                 if let Some(disabled) = field.disabled_options_for(user) {
                     access.disable_options(field.name(), disabled);
                 }

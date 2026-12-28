@@ -53,10 +53,10 @@ function rewrite(?Closure $save = null, ?Closure $delete = null, ?Closure $butto
             $this->calls[] = 'beforeSave';
         }
 
-        public function saveRecord(Model $issue): void
+        public function saveRecord(Model $issue, array $inputs): void
         {
             $this->calls[] = 'saveRecord';
-            $this->save === null ? parent::saveRecord($issue) : ($this->save)($issue);
+            $this->save === null ? parent::saveRecord($issue, $inputs) : ($this->save)($issue);
         }
 
         public function afterSave(Model $issue): void

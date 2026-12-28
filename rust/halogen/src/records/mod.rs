@@ -1054,7 +1054,7 @@ impl<'a, U: PanelUser> UserRecords<'a, U> {
 
     // A save that overtook the version of an update, with what the record holds now of what the user may read.
     async fn stale(&self, mut conflict: crate::schema::Conflict) -> Result<ResourceError, ResourceError> {
-        let access = self.resource().schema().form_access(self.user).await?;
+        let access = self.resource().schema().field_access(self.user).await?;
         access.unseen().leave_out_of(&mut conflict.theirs);
         let kept_out = self.kept_out();
         conflict.theirs.retain(|name, _| !kept_out.holds(name));

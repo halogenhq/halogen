@@ -90,7 +90,7 @@ pub mod notes {
         form.components([
             //#region forms/hidden/notes
             Hidden::new(Order::notes)
-                .default_with(|user: &User| format!("Taken by {}", user.name)),
+                .default_with(async |user: &User| Ok(format!("Taken by {}", user.name))),
             //#endregion forms/hidden/notes
         ])
     }

@@ -500,6 +500,7 @@ pub mod create_through_another_relation {
 
         async fn create_record(
             data: FormData<OrderItem>,
+            _input: &(),
             _user: &User,
         ) -> laravel::Result<OrderItem> {
             create!(OrderItem {

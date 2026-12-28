@@ -196,7 +196,7 @@ macro_rules! role_resource {
                 saved::<U, $role>(data, role).await
             }
 
-            async fn create_record(data: FormData<$role>, _user: &U) -> laravel::Result<$role> {
+            async fn create_record(data: FormData<$role>, _input: &(), _user: &U) -> laravel::Result<$role> {
                 create::<U, $role>(data).await
             }
 

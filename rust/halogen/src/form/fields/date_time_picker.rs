@@ -11,7 +11,7 @@ use serde_json::Value;
 
 use crate::form::input::is_date;
 use crate::form::rules::date_rules;
-use crate::form::{Field, FormDefaults, FormValue, RuleKind, field, word};
+use crate::form::{DefaultWith, Field, FormDefaults, FormValue, RuleKind, field, word};
 use crate::i18n;
 use crate::model_column::{DateTime, ModelColumn};
 use crate::schema::{self, Icon};
@@ -155,11 +155,15 @@ impl<M, V: DateTime + FormValue> DateTimePicker<M, V> {
     }
 
     /// Sets the value the create page starts with for the user who opens it, which `default` gives,
-    /// as in `default_with(|user: &User| Timestamp::now())`. A create also writes it when the input leaves
-    /// the field out, as with [`default`](Self::default).
+    /// as in `default_with(async |_: &User| Ok(Timestamp::now()))`. A create also writes it when
+    /// the input leaves the field out, as with [`default`](Self::default).
     ///
-    /// A value that isn't one the column takes is a server error when the page opens.
-    pub fn default_with<U, D>(mut self, default: impl Fn(&U) -> D + Send + Sync + 'static) -> Self
+    /// A value that isn't one the column takes is a server error when the page opens. An error of
+    /// `default` answers the page.
+    pub fn default_with<U, D>(
+        mut self,
+        default: impl for<'a> DefaultWith<'a, U, Value = D> + Send + Sync + 'static,
+    ) -> Self
     where
         U: Send + Sync + 'static,
         D: Serialize,

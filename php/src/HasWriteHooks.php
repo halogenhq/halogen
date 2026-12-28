@@ -58,9 +58,10 @@ trait HasWriteHooks
      * would the new one, and refuses one of another tenant.
      *
      * @param  TModel  $record
+     * @param  array<string, mixed>  $inputs  The valid values that no column holds, as `onInputs()` takes them.
      * @return TModel
      */
-    public function createRecord(Model $record): Model
+    public function createRecord(Model $record, #[SensitiveParameter] array $inputs): Model
     {
         $store = StoredRecord::storeOf($this);
         if ($store !== null) {
@@ -82,8 +83,9 @@ trait HasWriteHooks
      * Writes the record with its changes. The write may go elsewhere, through a query or a service of the host's.
      *
      * @param  TModel  $record
+     * @param  array<string, mixed>  $inputs  The valid values that no column holds, as `onInputs()` takes them.
      */
-    public function saveRecord(Model $record): void
+    public function saveRecord(Model $record, #[SensitiveParameter] array $inputs): void
     {
         $store = StoredRecord::storeOf($this);
         $store === null ? $record->saveOrFail() : StoredRecord::save($store, $record, ! $this instanceof Resource || $this->hasVersionCheck());

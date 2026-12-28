@@ -4,7 +4,7 @@ use laravel::validation::{self, Message, Rule, RuleError, ValidationRule};
 use serde_json::Value;
 
 use crate::form::word;
-use crate::form::{Field, FormValue, RuleKind, field};
+use crate::form::{DefaultWith, Field, FormValue, RuleKind, field};
 use crate::icon_nodes;
 use crate::model_column::{ModelColumn, Text};
 use crate::schema::{self, Icon};
@@ -73,7 +73,10 @@ impl<M> IconPicker<M> {
     /// Sets the icon the create page starts with for the user who opens it, which `default` gives.
     /// A create also writes it when the input leaves the field out, as with
     /// [`default`](Self::default).
-    pub fn default_with<U>(mut self, default: impl Fn(&U) -> Icon + Send + Sync + 'static) -> Self
+    pub fn default_with<U>(
+        mut self,
+        default: impl for<'a> DefaultWith<'a, U, Value = Icon> + Send + Sync + 'static,
+    ) -> Self
     where
         U: Send + Sync + 'static,
     {

@@ -1,7 +1,7 @@
 use std::marker::PhantomData;
 
 use super::checkbox::consent;
-use crate::form::{Field, FormValue, field};
+use crate::form::{DefaultWith, Field, FormValue, field};
 use crate::model_column::{Boolean, ModelColumn};
 use crate::schema::{self, Color, Icon};
 
@@ -66,13 +66,14 @@ impl<M> Toggle<M> {
     }
 
     /// Sets the value the create page starts with for the user who opens it, which `default` gives,
-    /// as in `default_with(|user: &User| user.is_editor())`. A create also writes it when the input leaves
-    /// the field out, as with [`default`](Self::default).
+    /// as in `default_with(async |user: &User| Ok(user.is_editor()))`. A create also writes it when
+    /// the input leaves the field out, as with [`default`](Self::default).
     ///
-    /// A value that isn't one the column takes is a server error when the page opens.
+    /// A value that isn't one the column takes is a server error when the page opens. An error of
+    /// `default` answers the page.
     pub fn default_with<U: Send + Sync + 'static>(
         mut self,
-        default: impl Fn(&U) -> bool + Send + Sync + 'static,
+        default: impl for<'a> DefaultWith<'a, U, Value = bool> + Send + Sync + 'static,
     ) -> Self {
         self.spec.field.set_default_with(default, |on| Some(on.into()));
         self

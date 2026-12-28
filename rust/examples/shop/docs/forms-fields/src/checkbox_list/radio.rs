@@ -78,12 +78,12 @@ pub mod default_with {
             // them.
             Radio::new(Order::shipping_method)
                 .enum_options()
-                .default_with(|user: &User| {
-                    if user.is_admin() {
+                .default_with(async |user: &User| {
+                    Ok(if user.is_admin() {
                         ShippingMethod::Standard
                     } else {
                         ShippingMethod::Pickup
-                    }
+                    })
                 }),
             //#endregion forms/checkbox-list/radio-6
         ])
