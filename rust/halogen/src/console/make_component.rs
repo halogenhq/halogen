@@ -3,11 +3,11 @@ use std::path::Path;
 use laravel::console::{Console, command};
 use laravel::prelude::Inject;
 use laravel::str::Str;
-use serde_json::{Map, Value};
 use syn::spanned::Spanned;
 use syn::{Expr, ExprArray, ExprLit, ExprMethodCall, Lit};
 
 use super::edit;
+use super::package_scripts::PackageScripts;
 use super::project::{Edit, Flags, Note, PANEL, Project, report};
 use crate::renderer::PanelRenderer;
 
@@ -27,7 +27,9 @@ const BUILT: &str = "/build/halogen-extensions/extensions.js";
 pub(super) const ELEMENTS: &str = "public/halogen/elements.js";
 const ELEMENTS_URL: &str = "/halogen/elements.js";
 
-const PACKAGE: &str = "package.json";
+const TYPES: &str =
+    r#"json2ts -i "resources/js/halogen/*.schema.json" -o resources/js/halogen --unreachableDefinitions"#;
+const TYPES_PACKAGE: &str = "json-schema-to-typescript";
 
 /// Create a field, column or entry whose component is the host's own, written for the panel's
 /// renderer, or with `--element`, a field, column, entry, widget or render hook written as a custom
@@ -156,7 +158,17 @@ impl Module<'_> {
             ),
         };
         let source = match project.read(entry) {
-            Ok(source) => source,
+            Ok(source) => {
+                if let Self::Extensions(_) = self {
+                    let types = PackageScripts {
+                        scripts: &[("types:halogen", TYPES.into())],
+                        build: None,
+                        packages: &[TYPES_PACKAGE],
+                    };
+                    types.write(project, notes)?;
+                }
+                source
+            }
             Err(_) => self.create(project, notes)?,
         };
         self.load_in(project, panel, registration, notes)?;
@@ -184,18 +196,33 @@ impl Module<'_> {
                     project.write(VITE_CONFIG, &config)?;
                     notes.push(Note::Done(format!("Created {VITE_CONFIG}.")));
                 }
-                add_scripts(project, notes)?;
-                let packages = std::iter::once(renderer.package)
+                let build = format!("vite build --config {VITE_CONFIG}");
+                let packages: Vec<&str> = std::iter::once(renderer.package)
                     .chain(imported_packages(&config))
-                    .collect::<Vec<_>>()
-                    .join(" ");
-                notes.push(Note::Snippet(
-                    "Install the renderer's package and the build's, then build the module".into(),
-                    format!("npm install --save-dev {packages}\nnpm run build:halogen"),
-                ));
+                    .chain([TYPES_PACKAGE])
+                    .collect();
+                let scripts = PackageScripts {
+                    scripts: &[
+                        ("build:halogen", build.clone()),
+                        ("watch:halogen", format!("{build} --watch")),
+                        ("types:halogen", TYPES.into()),
+                    ],
+                    build: Some("build:halogen"),
+                    packages: &packages,
+                };
+                scripts.write(project, notes)?;
                 Ok(project.render("extensions.ts.stub", &[]))
             }
             Self::Elements => Ok(project.render("elements.js.stub", &[])),
+        }
+    }
+
+    /// The command that generates the TypeScript of the props. Custom elements need no build, so the application may
+    /// have no `package.json` with the script.
+    pub(super) fn types_command(&self) -> String {
+        match self {
+            Self::Extensions(_) => "npm run types:halogen".into(),
+            Self::Elements => format!("npx --package {TYPES_PACKAGE} {TYPES}"),
         }
     }
 
@@ -347,56 +374,6 @@ fn is_text(expr: &Expr, text: &str) -> bool {
     matches!(expr, Expr::Lit(ExprLit { lit: Lit::Str(literal), .. }) if literal.value() == text)
 }
 
-/// Adds the scripts that build the renderer's module once and on each change, `build:halogen` and
-/// `watch:halogen`, to the project's `package.json`, which it creates as an ES module package when
-/// there is none, in the indentation that the file has.
-fn add_scripts(project: &Project, notes: &mut Vec<Note>) -> Result<(), String> {
-    let source = project.read(PACKAGE).ok();
-    let mut manifest: Map<String, Value> = match &source {
-        Some(source) => serde_json::from_str(source).map_err(|error| format!("{PACKAGE} isn't JSON: {error}."))?,
-        None => Map::from_iter([
-            ("private".to_owned(), Value::Bool(true)),
-            ("type".to_owned(), Value::from("module")),
-        ]),
-    };
-    let scripts = manifest
-        .entry("scripts")
-        .or_insert_with(|| Value::Object(Map::new()))
-        .as_object_mut()
-        .ok_or_else(|| format!("The scripts of {PACKAGE} aren't an object."))?;
-    let build = format!("vite build --config {VITE_CONFIG}");
-    let mut added = Vec::new();
-    for (script, command) in [
-        ("build:halogen", build.clone()),
-        ("watch:halogen", format!("{build} --watch")),
-    ] {
-        if !scripts.contains_key(script) {
-            scripts.insert(script.to_owned(), Value::from(command));
-            added.push(script);
-        }
-    }
-    if added.is_empty() {
-        return Ok(());
-    }
-    // npm's own two spaces, unless the file indents otherwise.
-    let indent = source
-        .as_deref()
-        .and_then(|source| source.lines().nth(1))
-        .map(|line| &line[..line.len() - line.trim_start().len()])
-        .filter(|indent| !indent.is_empty())
-        .unwrap_or("  ");
-    let mut out = Vec::new();
-    let formatter = serde_json::ser::PrettyFormatter::with_indent(indent.as_bytes());
-    let mut serializer = serde_json::Serializer::with_formatter(&mut out, formatter);
-    serde::Serialize::serialize(&manifest, &mut serializer).map_err(|error| error.to_string())?;
-    project.write(PACKAGE, &(String::from_utf8_lossy(&out).into_owned() + "\n"))?;
-    notes.push(Note::Done(format!(
-        "Added {} to the scripts of {PACKAGE}.",
-        added.join(" and ")
-    )));
-    Ok(())
-}
-
 /// The npm packages that the module `source` imports, such as `vite` and `@scope/plugin` from
 /// `import plugin from '@scope/plugin/sub'`, in their order, without Node's own modules.
 pub(super) fn imported_packages(source: &str) -> impl Iterator<Item = &str> {
@@ -535,9 +512,9 @@ pub(crate) fn make(base: &Path, module: &Module, name: &str, kind: Kind, force: 
         format!("Describe `{props}`")
     };
     notes.push(Note::Warn(format!(
-        "{described} in resources/js/halogen/{kebab}.schema.json, from which `npx json2ts -i \
-         'resources/js/halogen/*.schema.json' -o resources/js/halogen --unreachableDefinitions` generates its \
-         TypeScript{built}, and use the component {using}. {entry} registers it."
+        "{described} in resources/js/halogen/{kebab}.schema.json, from which `{}` generates its TypeScript{built}, \
+         and use the component {using}. {entry} registers it.",
+        module.types_command()
     )));
     Ok(notes)
 }
@@ -609,6 +586,8 @@ pub(super) fn without_layout(source: &str) -> String {
 
 #[cfg(test)]
 mod tests {
+    use serde_json::Value;
+
     use super::*;
     use crate::console::scratch::Scratch;
     use crate::renderer::fixture::Fixture;
@@ -637,7 +616,7 @@ mod tests {
         assert_eq!(schema["$defs"]["MapPickerValue"]["type"], "string");
         assert!(notes.iter().any(|note| matches!(
             note,
-            Note::Warn(text) if text.contains("`type Value`") && text.contains("--unreachableDefinitions")
+            Note::Warn(text) if text.contains("`type Value`") && text.contains("`npm run types:halogen`")
         )));
         assert_eq!(
             project.read("src/admin/components/mod.rs"),
@@ -676,15 +655,17 @@ mod tests {
             "{config}"
         );
         assert_eq!(
-            project.read(PACKAGE),
-            "{\n  \"private\": true,\n  \"type\": \"module\",\n  \"scripts\": {\n    \"build:halogen\": \"vite build \
-             --config vite.halogen.config.ts\",\n    \"watch:halogen\": \"vite build --config vite.halogen.config.ts \
-             --watch\"\n  }\n}\n"
+            project.read("package.json"),
+            "{\n  \"private\": true,\n  \"type\": \"module\",\n  \"scripts\": {\n    \"build\": \"npm run \
+             build:halogen\",\n    \"build:halogen\": \"vite build --config vite.halogen.config.ts\",\n    \
+             \"watch:halogen\": \"vite build --config vite.halogen.config.ts --watch\",\n    \"types:halogen\": \
+             \"json2ts -i \\\"resources/js/halogen/*.schema.json\\\" -o resources/js/halogen \
+             --unreachableDefinitions\"\n  }\n}\n"
         );
         // The renderer's package, and what the build's configuration imports.
         assert!(notes.contains(&Note::Snippet(
-            "Install the renderer's package and the build's, then build the module".into(),
-            "npm install --save-dev @halogenhq/fixture vite\nnpm run build:halogen".into()
+            "Install what the scripts need, then build".into(),
+            "npm install --save-dev @halogenhq/fixture vite json-schema-to-typescript\nnpm run build:halogen".into()
         )));
 
         let notes = make(&project.0, &module, "MapPicker", Kind::Field, true).unwrap();
@@ -729,7 +710,7 @@ mod tests {
              .resource::<resources::PostResource>()\n}\n",
         );
         project.write(
-            PACKAGE,
+            "package.json",
             "{\n    \"name\": \"forge\",\n    \"scripts\": {\n        \"build:theme\": \"tailwindcss\",\n        \
              \"watch:halogen\": \"ours\"\n    },\n    \"devDependencies\": {}\n}\n",
         );
@@ -762,13 +743,15 @@ mod tests {
         // The project's own configuration and scripts stay, in their order and indentation.
         assert_eq!(project.read(VITE_CONFIG), "// ours\n");
         assert_eq!(
-            project.read(PACKAGE),
+            project.read("package.json"),
             "{\n    \"name\": \"forge\",\n    \"scripts\": {\n        \"build:theme\": \"tailwindcss\",\n        \
-             \"watch:halogen\": \"ours\",\n        \"build:halogen\": \"vite build --config vite.halogen.config.ts\"\n    \
-             },\n    \"devDependencies\": {}\n}\n"
+             \"watch:halogen\": \"ours\",\n        \"build\": \"npm run build:halogen\",\n        \
+             \"build:halogen\": \"vite build --config vite.halogen.config.ts\",\n        \"types:halogen\": \
+             \"json2ts -i \\\"resources/js/halogen/*.schema.json\\\" -o resources/js/halogen \
+             --unreachableDefinitions\"\n    },\n    \"devDependencies\": {}\n}\n"
         );
         assert!(notes.contains(&Note::Done(
-            "Added build:halogen to the scripts of package.json.".into()
+            "Added `build:halogen`, `types:halogen` to the scripts of package.json.".into()
         )));
 
         // A panel that loads the module already keeps its one call, whose manifest gains the next component.

@@ -41,6 +41,16 @@ it('writes what a resource names and the component that draws it, on the rendere
     ['MapView', 'entry', ['use Halogen\Entries\CustomEntry;', 'make(Column $column): CustomEntry']],
 ]);
 
+it('gives an application whose module exists the script of the types alone, and says which build it left', function () {
+    app(Panels::class)->add(Panel::make('admin')->renderer(PlainRenderer::class)->accessFor('open-admin')->definition());
+    File::put(base_path('package.json'), '{"scripts":{"build":"node build.js"}}');
+    ScratchTestCase::command('make:halogen-component', ['name' => 'MapPicker'])->expectsOutputToContain('Add [&& npm run build:halogen] to the end of the [build] script')->assertSuccessful();
+    File::put(base_path('package.json'), '{"scripts":{"build":"vite build"}}');
+    ScratchTestCase::command('make:halogen-component', ['name' => 'MapThumb', '--column' => true])->expectsOutputToContain('npm install --save-dev json-schema-to-typescript')->assertSuccessful();
+
+    expect(File::json(base_path('package.json')))->toMatchArray(['scripts' => ['build' => 'vite build', 'types:halogen' => 'json2ts -i "resources/js/halogen/*.schema.json" -o resources/js/halogen --unreachableDefinitions']]);
+});
+
 it('imports a component that is no script with its extension', function () {
     app(Panels::class)->add(Panel::make('admin')->renderer(PartRenderer::class)->accessFor('open-admin')->definition());
     File::ensureDirectoryExists(base_path('stubs/halogen'));
@@ -53,7 +63,8 @@ it('imports a component that is no script with its extension', function () {
 
 it('writes a custom element, and registers each in the module once', function () {
     ScratchTestCase::command('make:halogen-component', ['name' => 'Rating', '--element' => true])
-        ->expectsOutputToContain("->assetModules([AssetModule::make('/halogen/elements.js')->components(['Rating'])])")->assertSuccessful();
+        ->expectsOutputToContain("->assetModules([AssetModule::make('/halogen/elements.js')->components(['Rating'])])")
+        ->expectsOutputToContain('npx --package json-schema-to-typescript json2ts')->assertSuccessful();
     ScratchTestCase::command('make:halogen-component', ['name' => 'Rating', '--element' => true])->expectsOutputToContain('[public/halogen/components/rating.js] already exists.');
     ScratchTestCase::command('make:halogen-component', ['name' => 'Rating', '--element' => true, '--force' => true])->assertSuccessful();
     ScratchTestCase::command('make:halogen-page', ['name' => 'Calendar', '--custom' => true, '--element' => true])->assertSuccessful();

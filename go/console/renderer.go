@@ -3,7 +3,6 @@ package console
 import (
 	"bytes"
 	"context"
-	"encoding/json/jsontext"
 	"errors"
 	"fmt"
 	"go/token"
@@ -169,7 +168,6 @@ const (
 	extensionsURL   = "/build/halogen-extensions/extensions.js"
 	elementsEntry   = "public/halogen/elements.js"
 	elementsURL     = "/halogen/elements.js"
-	packageManifest = "package.json"
 )
 
 type assetModule struct {
@@ -200,6 +198,10 @@ func (m assetModule) register(c *console.Console, base string, entry registratio
 		source = []byte(header)
 	case err != nil:
 		return "", err
+	case m.renderer != nil:
+		if err := (packageScripts{scripts: [][2]string{{"types:halogen", typesCommand}}, packages: []string{typesPackage}}).write(c, base); err != nil {
+			return "", err
+		}
 	}
 	call := m.call(entry)
 	if !bytes.Contains(source, []byte(call)) {
@@ -306,6 +308,15 @@ func (m assetModule) call(entry registration) string {
 	return fmt.Sprintf("%s('%s', () => import('./%s'));", m.function(entry), entry.name, file)
 }
 
+// Custom elements need no build, so the application may have no package.json with the script.
+func (m assetModule) typesCommand() string {
+	if m.renderer == nil {
+		return "npx --package " + typesPackage + " " + typesCommand
+	}
+
+	return "npm run types:halogen"
+}
+
 func (m assetModule) create(c *console.Console, base string) (string, error) {
 	if m.renderer == nil {
 		return "// Registers the application's components and pages written as custom elements, which every renderer\n" +
@@ -329,143 +340,17 @@ func (m assetModule) create(c *console.Console, base string) (string, error) {
 		return "", err
 	}
 	build := "vite build --config " + viteConfigFile
-	if err := addScripts(c, base, [][2]string{{"build:halogen", build}, {"watch:halogen", build + " --watch"}}); err != nil {
+	scripts := packageScripts{
+		scripts:  [][2]string{{"build:halogen", build}, {"watch:halogen", build + " --watch"}, {"types:halogen", typesCommand}},
+		build:    "build:halogen",
+		packages: append(append([]string{m.renderer.Bundle().Package}, importedPackages(config)...), typesPackage),
+	}
+	if err := scripts.write(c, base); err != nil {
 		return "", err
 	}
-	packages := append([]string{m.renderer.Bundle().Package}, importedPackages(config)...)
-	c.Infof("Install the renderer's package and the build's, then build the module: `npm install --save-dev %s && npm run build:halogen`.", strings.Join(packages, " "))
 
 	return "// Registers the application's components and pages with the panel, which loads the built module with\n" +
 		"// AssetModules.\n", nil
-}
-
-func addScripts(c *console.Console, base string, scripts [][2]string) error {
-	file := filepath.Join(base, packageManifest)
-	source, err := os.ReadFile(file)
-	if errors.Is(err, fs.ErrNotExist) {
-		source, err = []byte("{\n  \"private\": true,\n  \"type\": \"module\"\n}\n"), nil
-	}
-	if err != nil {
-		return err
-	}
-	members, err := objectMembers(source)
-	if err != nil {
-		return fmt.Errorf("%s isn't a JSON object: %w", packageManifest, err)
-	}
-	at := -1
-	for i, member := range members {
-		if member.name == "scripts" {
-			at = i
-		}
-	}
-	var existing []objectMember
-	if at >= 0 {
-		if existing, err = objectMembers(members[at].value); err != nil {
-			return fmt.Errorf("the scripts of %s aren't an object: %w", packageManifest, err)
-		}
-	}
-	var added []string
-	for _, script := range scripts {
-		if !hasMember(existing, script[0]) {
-			value, err := jsontext.AppendQuote(nil, script[1])
-			if err != nil {
-				return err
-			}
-			existing = append(existing, objectMember{name: script[0], value: value})
-			added = append(added, script[0])
-		}
-	}
-	if len(added) == 0 {
-		return nil
-	}
-	encoded, err := encodeObject(existing, "")
-	if err != nil {
-		return err
-	}
-	if at >= 0 {
-		members[at].value = encoded
-	} else {
-		members = append(members, objectMember{name: "scripts", value: encoded})
-	}
-	indent := "  "
-	if lines := strings.SplitN(string(source), "\n", 3); len(lines) > 1 {
-		if lead := lines[1][:len(lines[1])-len(strings.TrimLeft(lines[1], " \t"))]; lead != "" {
-			indent = lead
-		}
-	}
-	out, err := encodeObject(members, indent)
-	if err != nil {
-		return err
-	}
-	if err := os.WriteFile(file, append(out, '\n'), 0o644); err != nil {
-		return err
-	}
-	c.Successf("Added %s to the scripts of %s.", strings.Join(added, " and "), packageManifest)
-
-	return nil
-}
-
-type objectMember struct {
-	name  string
-	value jsontext.Value
-}
-
-func hasMember(members []objectMember, name string) bool {
-	for _, member := range members {
-		if member.name == name {
-			return true
-		}
-	}
-
-	return false
-}
-
-func objectMembers(data []byte) ([]objectMember, error) {
-	decoder := jsontext.NewDecoder(bytes.NewReader(data))
-	if token, err := decoder.ReadToken(); err != nil || token.Kind() != '{' {
-		return nil, errors.Join(errors.New("not an object"), err)
-	}
-	var members []objectMember
-	for decoder.PeekKind() != '}' {
-		token, err := decoder.ReadToken()
-		if err != nil {
-			return nil, err
-		}
-		// A token holds until the decoder's next read.
-		name := token.String()
-		value, err := decoder.ReadValue()
-		if err != nil {
-			return nil, err
-		}
-		members = append(members, objectMember{name: name, value: value.Clone()})
-	}
-
-	return members, nil
-}
-
-func encodeObject(members []objectMember, indent string) (jsontext.Value, error) {
-	var out bytes.Buffer
-	options := []jsontext.Options{jsontext.SpaceAfterColon(true)}
-	if indent != "" {
-		options = append(options, jsontext.WithIndent(indent))
-	}
-	encoder := jsontext.NewEncoder(&out, options...)
-	if err := encoder.WriteToken(jsontext.BeginObject); err != nil {
-		return nil, err
-	}
-	for _, member := range members {
-		if err := encoder.WriteToken(jsontext.String(member.name)); err != nil {
-			return nil, err
-		}
-		if err := encoder.WriteValue(member.value); err != nil {
-			return nil, err
-		}
-	}
-	if err := encoder.WriteToken(jsontext.EndObject); err != nil {
-		return nil, err
-	}
-
-	return jsontext.Value(bytes.TrimRight(out.Bytes(), "\n")), nil
 }
 
 // The renderers that Halogen ships, by the name that --renderer takes.
