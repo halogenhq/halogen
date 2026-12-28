@@ -97,7 +97,7 @@ final class Catalogs
     /** The locale that has words in the panel or in the application, as its files spell it: the one asked for, or its language. */
     public function negotiate(PanelDefinition $panel, string $asked): ?string
     {
-        return preg_match('/^[A-Za-z]{2,8}([-_][A-Za-z0-9]{1,8})*$/D', $asked) !== 1 ? null : array_find(
+        return ! self::isLocale($asked) ? null : array_find(
             [$asked, str_replace('-', '_', $asked), self::tag($asked), self::language($asked)],
             fn (string $locale): bool => is_dir($this->app->langPath($locale)) || $this->find($panel, self::tag($locale)) !== null || $this->lines($locale) !== [],
         );
@@ -115,7 +115,7 @@ final class Catalogs
             }
         }
         if ($panel->languages->locale !== null && $this->find($panel, self::tag($panel->languages->locale)) === null && $this->find($panel, self::language($panel->languages->locale)) === null) {
-            $problems[] = "The [{$panel->id}] panel's locale [{$panel->languages->locale}] has no messages: translate Halogen's in `lang/{$panel->languages->locale}.json`, or give them with `translations()`.";
+            $problems[] = "The [{$panel->id}] panel's locale [{$panel->languages->locale}] has no messages: translate Halogen's in the file that `halogen:lang {$panel->languages->locale}` writes, or give them with `translations()`.";
         }
         $own = self::tag($panel->languages->locale ?? config()->string('app.locale'));
         if ($panel->languages->offered !== [] && ! in_array($own, $panel->languages->offered, true)) {
@@ -123,7 +123,7 @@ final class Catalogs
         }
         foreach ($panel->languages->offered as $locale) {
             if ($this->find($panel, $locale) === null && $this->find($panel, self::language($locale)) === null) {
-                $problems[] = "The [{$panel->id}] panel offers the language [{$locale}], which has no messages: translate Halogen's in `lang/{$locale}.json`, or give them with `translations()`.";
+                $problems[] = "The [{$panel->id}] panel offers the language [{$locale}], which has no messages: translate Halogen's in the file that `halogen:lang {$locale}` writes, or give them with `translations()`.";
             }
         }
 
@@ -134,6 +134,23 @@ final class Catalogs
     public static function files(): array
     {
         return glob(self::path('*')) ?: [];
+    }
+
+    public static function isLocale(string $given): bool
+    {
+        return preg_match('/^[A-Za-z]{2,8}([-_][A-Za-z0-9]{1,8})*$/D', $given) === 1;
+    }
+
+    /** Whether Halogen speaks the language, so that nothing of it is left to translate. */
+    public static function ships(string $locale): bool
+    {
+        return is_file(self::path(self::tag($locale))) || is_file(self::path(self::language($locale)));
+    }
+
+    /** @return list<string> Halogen's messages, by which a language file of the application translates them. */
+    public function english(): array
+    {
+        return array_values(array_unique(self::decode(self::path('en'))));
     }
 
     public static function tag(string $locale): string
