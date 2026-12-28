@@ -133,7 +133,7 @@ Pass `--view` to give [viewing a record](viewing-records.md) its own policy chec
 :::
 
 :::php
-To generate a resource for every model in `app/Models` that doesn't have one, leave out the name and pass `--all`:
+To generate a resource for every model in `app/Models` that doesn't have one, leave out the name and pass `--all`. It leaves out the models in a subfolder, so name each of those, as in `Shop/Order`:
 
 ```sh
 php artisan make:halogen-resource --all
