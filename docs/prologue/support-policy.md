@@ -15,7 +15,8 @@ Each minor release of Halogen runs on one minor release of Laravel Rust and Lara
 
 | Halogen | Laravel Rust | Laravel Go | Laravel PHP | Support | Docs |
 |---|---|---|---|---|---|
-| 0.8 | 0.7 | 0.7 | 13.47 or a later 13 release | Supported | [0.8.0](https://github.com/halogenhq/halogen/tree/v0.8.0/docs) |
+| 0.9 | 0.7 | 0.7 | 13.47 or a later 13 release | Supported | [0.9.0](https://github.com/halogenhq/halogen/tree/v0.9.0/docs) |
+| 0.8 | 0.7 | 0.7 | 13.47 or a later 13 release | Security fixes until January 28, 2027 | [0.8.0](https://github.com/halogenhq/halogen/tree/v0.8.0/docs) |
 | 0.7 | 0.5 | 0.5 | 13.47 or a later 13 release | Security fixes until January 26, 2027 | [0.7.0](https://github.com/halogenhq/halogen/tree/v0.7.0/docs) |
 | 0.6 | 0.5 | 0.5 | None | Security fixes until January 25, 2027 | [0.6.3](https://github.com/halogenhq/halogen/tree/v0.6.3/docs) |
 | 0.5 | 0.4 | 0.4 | None | Ended | [0.5.1](https://github.com/halogenhq/halogen/tree/v0.5.1/docs) |
