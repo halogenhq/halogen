@@ -6,4 +6,3 @@ export { default as ToastContent } from './toast-content.svelte';
 export { default as ToastDescription } from './toast-description.svelte';
 export { default as ToastRegion } from './toast-region.svelte';
 export { default as ToastTitle } from './toast-title.svelte';
-export { default as Toaster } from './toaster.svelte';

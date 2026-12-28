@@ -5,4 +5,3 @@ export { default as TableFooter } from './table-footer.vue';
 export { default as TableHead } from './table-head.vue';
 export { default as TableHeader } from './table-header.vue';
 export { default as TableRow } from './table-row.vue';
-export { default as TableCaption } from './table-caption.vue';

@@ -4,4 +4,3 @@ export { default as BreadcrumbLink } from './breadcrumb-link.vue';
 export { default as BreadcrumbList } from './breadcrumb-list.vue';
 export { default as BreadcrumbPage } from './breadcrumb-page.vue';
 export { default as BreadcrumbSeparator } from './breadcrumb-separator.vue';
-export { default as BreadcrumbEllipsis } from './breadcrumb-ellipsis.vue';

@@ -6,4 +6,3 @@ export { default as ToastContent } from './toast-content.vue';
 export { default as ToastDescription } from './toast-description.vue';
 export { default as ToastRegion } from './toast-region.vue';
 export { default as ToastTitle } from './toast-title.vue';
-export { default as Toaster } from './toaster.vue';

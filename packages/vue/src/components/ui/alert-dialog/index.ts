@@ -6,6 +6,4 @@ export { default as AlertDialogDescription } from './alert-dialog-description.vu
 export { default as AlertDialogFooter } from './alert-dialog-footer.vue';
 export { default as AlertDialogHeader } from './alert-dialog-header.vue';
 export { default as AlertDialogTitle } from './alert-dialog-title.vue';
-export { default as AlertDialogMedia } from './alert-dialog-media.vue';
-export { default as AlertDialogTrigger } from './alert-dialog-trigger.vue';
 export { default as AlertDialogOverlay } from './alert-dialog-overlay.vue';
