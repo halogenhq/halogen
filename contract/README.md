@@ -221,6 +221,25 @@ A select filter finds its options at `GET {list}/filters/{filter}/options`, wher
 
 A select in a filter's form finds its options at `GET {list}/filters/{filter}/fields/{field}/options`. It reads the query and answers as a form's own option search does, under the same policy, scope and limits. A record that it doesn't offer refuses the filter's value.
 
+## Name a field from an item
+
+The items of a repeater and a builder, and the related record that a layout edits, each have a form of their own inside another one. A name there is of a field of the same item. Start it with `../` to name a field of the form around the item:
+
+```json
+{ "op": "filled", "field": "../departure_id" }
+```
+
+| Part | Rule |
+|---|---|
+| Where it may stand | The `field` of an `Expr`, also in its `than`, and the names in a select's `optionsFrom`. Any other key names a field of the same item. |
+| `../` | One form outwards. Repeat it for an item inside an item, as in `../../country_id`. The list's name, an item's index and a block's `data` don't count. |
+| The value | The one that the form around submits, as its own conditions read it. A field that is hidden, disabled or kept from the user reads as `null`, and a translatable one in the first content locale. |
+| The order | Settle the conditions of the form around first, then those of its items. A form never names a field inside its items, so no circle can start there. |
+| The options | A request for them carries the value in `parent`, as it does for a field of the item. A change of the field around clears the choice in each item. |
+| What the boot refuses | More `../` than there are forms around the item, a field that the form around doesn't have, and the list or the related record that holds the item. |
+
+No column's name starts with `../`, so a renderer tells the two apart by the prefix alone. The builders write names of the same item only. The prefix is reserved for this rule.
+
 ## Ask about a field of a form
 
 A field asks the server while the user types: for its options, its table, its option form, the people to mention, and the form and preview of a block. Every such request, under `{form}/fields/{field}/`, names the page that it comes from with one key of the query string:
