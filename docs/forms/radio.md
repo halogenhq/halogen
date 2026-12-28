@@ -112,7 +112,7 @@ The [enums page](../resources/enums.md#choosing-the-icons) shows how to give eac
 :::
 
 :::php
-Each key is an option's value. The cards show the icons of an [enum that has them](../resources/enums.md#choosing-the-icons) without this call. An icon needs `cards`, so the panel refuses to start if you leave it out.
+Each key is an option's value. The cards show the icons of an [enum that has them](../resources/enums.md#choosing-the-icons) without this call, and `withoutIcons` leaves them out. An icon needs `cards`, so the panel refuses to start if you leave it out.
 :::
 
 ## Disabling options
@@ -184,7 +184,7 @@ A radio also has the [methods that all fields share](fields.md).
 | Starting option | `default`, `default_with` | `Default`, `DefaultFunc` | `default`, `defaultUsing` | Choose an option in advance on the create page. |
 | Details | `descriptions` | `Descriptions` | `descriptions` | Explain each option under its label. |
 | Cards | `cards` | `Cards` | `cards` | Draw each option as a card. |
-| Icons | `icons`, `enum_icons` | `Icons`, `EnumIcons` | `icons` | Show an icon on each card. |
+| Icons | `icons`, `enum_icons` | `Icons`, `EnumIcons` | `icons`, `withoutIcons` | Show an icon on each card. |
 | Unavailable choices | `disabled_options_with` | `DisabledOptionsFunc` | `disabledOptions`, `disabledOptionsUsing` | Show options that nobody can choose or save. |
 | Row | `inline` | `Inline` | `inline` | Put the options beside each other. |
 | Columns | `columns` | `Columns`, `ResponsiveColumns` | `columns` | Split the options into columns. |

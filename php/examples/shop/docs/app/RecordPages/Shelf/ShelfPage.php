@@ -7,17 +7,14 @@ namespace Docs\RecordPages\Shelf;
 // #region resources/record-pages/2
 use App\Models\Category;
 use App\Models\Product;
-use Halogen\Action\Input;
 use Halogen\Attributes\Navigation;
 use Halogen\Eloquent\Columns;
 use Halogen\Form\FileUpload;
 use Halogen\Form\Form;
 use Halogen\Form\Select;
 use Halogen\Form\TextInput;
-use Halogen\Notification;
 use Halogen\RecordFormPage;
 use Halogen\Schema\Icon;
-use Illuminate\Database\Eloquent\Model;
 
 /** @extends RecordFormPage<Product, Shelf> */
 #[Navigation(icon: Icon::Warehouse)]
@@ -43,20 +40,18 @@ final class ShelfPage extends RecordFormPage
         ]);
     }
 
-    public function mount(Model $product): Input
+    public function mount(Product $product): Shelf
     {
         return new Shelf($product->sku, $product->category_id, $product->manual);
     }
 
-    public function submit(Model $product, Input $shelf): ?Notification
+    public function submit(Product $product, Shelf $shelf): void
     {
         $product->forceFill([
             'sku' => $shelf->sku,
             'category_id' => $shelf->category_id,
             'manual' => $shelf->manual,
         ])->save();
-
-        return null;
     }
 }
 // #endregion resources/record-pages/2

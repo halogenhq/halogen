@@ -206,5 +206,5 @@ Since each column loads its own cards, a board can't be combined with [cursor pa
 | Empty value | | | `nullable` | Give the records without a value a column. |
 | Related record | `Board::relationship` | `Relationship` | `Board::relationship` | Give each related record a column. |
 | Colors | `colors` | `Colors`, `EnumColors`, `ValueColor` | `colors` | Color the headings. |
-| Icons | `icons` | `Icons`, `EnumIcons`, `ValueIcon` | `icons` | Show an icon in the headings. |
+| Icons | `icons` | `Icons`, `EnumIcons`, `ValueIcon` | `icons`, `withoutIcons` | Show an icon in the headings. |
 | Moves | `can_move_with` | `CanMoveFunc` | `canMoveUsing` | Allow or refuse a move. |

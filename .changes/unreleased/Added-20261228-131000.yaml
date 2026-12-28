@@ -1,0 +1,3 @@
+kind: Added
+body: '**PHP:** `UserRecords` lists, reads, creates, updates and deletes the records of a resource as one user, and runs its actions, in a command, a job or a webhook.'
+time: 2026-12-28T12:10:00.000000+07:00

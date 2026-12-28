@@ -15,12 +15,13 @@ use Halogen\Schema\CustomColor;
 use Halogen\Schema\CustomIcon;
 use Halogen\Schema\Icon;
 use Halogen\Schema\ToggleButtons as Schema;
+use Halogen\Support\WithoutIcons;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Collection;
 
 final class ToggleButtons extends Field
 {
-    use TakesColumns, TakesOptions;
+    use TakesColumns, TakesOptions, WithoutIcons;
 
     /** @var array<Color|CustomColor> */
     private array $colors = [];

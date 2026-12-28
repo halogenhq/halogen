@@ -6,12 +6,10 @@ namespace Docs\Panels;
 
 use Docs\CustomPages\Store\SettingsStore;
 use Docs\CustomPages\Store\StoreSettings;
-use Halogen\Action\Input;
 use Halogen\Eloquent\Columns;
 use Halogen\Form\Form;
 use Halogen\Form\TextInput;
 use Halogen\FormPage;
-use Halogen\Notification;
 
 /** @extends FormPage<StoreSettings> */
 class SettingsPage extends FormPage
@@ -35,10 +33,8 @@ class SettingsPage extends FormPage
         return $this->store->load();
     }
 
-    public function submit(Input $data): ?Notification
+    public function submit(StoreSettings $data): void
     {
         $this->store->save($data);
-
-        return null;
     }
 }

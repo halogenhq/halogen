@@ -192,7 +192,7 @@ Each key is an option's value. If your [enum has icons](../resources/enums.md#ch
 :::
 
 :::php
-Each key is an option's value. The cards show the icons of an [enum that has them](../resources/enums.md#choosing-the-icons) without this call. An icon needs `cards`, so the panel refuses to start if you leave it out.
+Each key is an option's value. The cards show the icons of an [enum that has them](../resources/enums.md#choosing-the-icons) without this call, and `withoutIcons` leaves them out. An icon needs `cards`, so the panel refuses to start if you leave it out.
 :::
 
 ## Arranging the options in columns
@@ -317,7 +317,7 @@ A checkbox list also has the [methods that all fields share](fields.md).
 | Unavailable choices | `disabled_options_with` | `DisabledOptionsFunc` | `disabledOptions`, `disabledOptionsUsing` | Show options that nobody can check or save. |
 | Details | `descriptions` | `Descriptions` | `descriptions` | Explain each option under its label. |
 | Cards | `cards` | `Cards` | `cards` | Draw each option as a card. |
-| Icons | `icons`, `enum_icons` | `Icons`, `EnumIcons` | `icons` | Show an icon on each card. |
+| Icons | `icons`, `enum_icons` | `Icons`, `EnumIcons` | `icons`, `withoutIcons` | Show an icon on each card. |
 | Columns | `columns` | `Columns`, `ResponsiveColumns` | `columns` | Split the options into columns. |
 | Fill direction | `grid_direction` | `GridDirection` | `gridDirection` | Fill the columns across or down. |
 | Search | `searchable` | `Searchable` | `searchable` | Filter the options by their label, description and heading. |

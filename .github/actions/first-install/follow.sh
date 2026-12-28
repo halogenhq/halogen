@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Follows the "Installation" and "Quickstart" pages in a new application, as a reader does: it runs their commands in
 # order, React's where each renderer has its own, and, after some of them, makes the edits that the page's text asks
-# for. PAGES is the docs of APP_LANGUAGE with their samples, as scripts/docs.mjs writes them. HALOGEN is a checkout to
+# for. PAGES is the directory of APP_LANGUAGE's docs, as scripts/docs.mjs writes them. HALOGEN is a checkout to
 # install in place of the release that the page names, or empty.
 
 # shellcheck disable=SC2094 # `sample` reads a page, whatever file it is asked for.
@@ -33,7 +33,7 @@ fail() {
 }
 
 page() {
-  jq -er --arg page "getting-started/$1" '.pages[] | select(.page == $page).sections[] | select(.heading != "Removing Halogen").markdown' "$PAGES"
+  awk '/^## / { removing = $0 == "## Removing Halogen" } !removing' "$PAGES/getting-started/$1.md"
 }
 
 # The first sample of the quickstart whose title has `$1`.

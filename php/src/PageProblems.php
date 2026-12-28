@@ -23,10 +23,13 @@ use Halogen\Http\FieldOptions;
 use Halogen\Http\PageResource;
 use Halogen\Http\Pages\OfRecord;
 use Halogen\Http\PanelActionsPage;
+use Halogen\Support\HostMethod;
 use Halogen\Support\Responsive;
 use Halogen\Widgets\Placement;
 use Halogen\Widgets\WidgetProps;
 use Illuminate\Contracts\Container\BindingResolutionException;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Str;
 use InvalidArgumentException;
 use LogicException;
 use ReflectionMethod;
@@ -222,6 +225,28 @@ final readonly class PageProblems
         $this->check->readsTables = $readsTables;
     }
 
+    /**
+     * @param  Page<*>|RecordPage<*, *>  $page
+     * @param  class-string<Model>|null  $model
+     */
+    private function hostMethods(Page|RecordPage $page, ?string $model): void
+    {
+        $data = $page->data();
+        $record = $page instanceof RecordPage && $model !== null ? [Str::camel(class_basename($model)) => $model] : [];
+        $methods = array_filter([
+            $page instanceof RecordPage ? new HostMethod('mount', 'the page', $record, $data) : null,
+            $page instanceof RecordPage && method_exists($page, 'heading') ? new HostMethod('heading', 'the page', [...$record, 'data' => $data], 'string') : null,
+            $page instanceof FormPage || $page instanceof RecordFormPage ? new HostMethod('submit', 'a save', [...$record, 'data' => $data], Notification::class) : null,
+            $page instanceof FormPage && method_exists($page, 'redirectUrl') ? new HostMethod('redirectUrl', 'a save', ['data' => $data], 'string') : null,
+        ]);
+        foreach ($methods as $method) {
+            $problem = $method->problem($page);
+            if ($problem !== null) {
+                $this->check->problems[] = $page::class." {$problem}";
+            }
+        }
+    }
+
     /** @param Page<*> $page */
     private function formPage(PageResource $resource, Page $page): void
     {
@@ -242,6 +267,7 @@ final readonly class PageProblems
         if ($page instanceof FormPage && $page->submitAbility() !== null) {
             $this->check->abilities->ability($resource->declaredClass().'::submitAbility()', AbilityProblems::gated($resource), $page->submitAbility(), takesRecord: $takesRecord);
         }
+        $this->hostMethods($page instanceof OfRecord ? $page->declared() : $page, $resource->parentResource()?->model());
         $this->check->forms->form($at, $resource, $form, isPage: $isSaved, isModal: true);
         foreach ($form->fields as $field) {
             $this->check->fields->input($resource, "{$at}: ".DeclarationCheck::kindOf($field)." [{$field->name()}]", $data, $form->fields, $field);

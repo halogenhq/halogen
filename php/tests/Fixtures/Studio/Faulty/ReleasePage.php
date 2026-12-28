@@ -4,14 +4,12 @@ declare(strict_types=1);
 
 namespace Halogen\Tests\Fixtures\Studio\Faulty;
 
-use Halogen\Action\Input;
 use Halogen\Eloquent\Columns;
 use Halogen\Entries\FileEntry;
 use Halogen\Form\FileUpload;
 use Halogen\Form\Form;
 use Halogen\Form\TextInput;
 use Halogen\FormPage;
-use Halogen\Notification;
 use Halogen\Tests\Fixtures\Studio\PurgeCache;
 use Halogen\Tests\Fixtures\Studio\SiteCluster;
 
@@ -50,8 +48,5 @@ final class ReleasePage extends FormPage
         return Form::make([TextInput::make($release->version)->visibleFor('see-version'), TextInput::make($release->notes), FileUpload::make($release->cover)->disk('local'), FileEntry::make($release->cover)->disk('local')]);
     }
 
-    public function submit(Input $data): ?Notification
-    {
-        return null;
-    }
+    public function submit(ReleaseData $data): void {}
 }

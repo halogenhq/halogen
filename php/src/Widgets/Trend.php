@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Halogen\Widgets;
 
 use Carbon\WeekDay;
+use Closure;
 use DateTimeInterface;
 use Halogen\Eloquent\Column;
 use Halogen\Eloquent\Dialect;
@@ -29,6 +30,9 @@ final class Trend
 
     /** @var array{DateTimeInterface, DateTimeInterface}|null */
     private ?array $between = null;
+
+    /** @var (Closure(string): ?ListUrl<*>)|null */
+    private ?Closure $url = null;
 
     /**
      * @param  Builder<TModel>  $query
@@ -84,6 +88,21 @@ final class Trend
     public function between(DateTimeInterface $from, DateTimeInterface $to): self
     {
         $this->between = $from > $to ? [$to, $from] : [$from, $to];
+
+        return $this;
+    }
+
+    /**
+     * Links each value to the records of its bucket, in a list that the user may see. The callback takes the days as a
+     * `DateFilter` does, as `2026-12-01..2026-12-07`, or for a minute or an hour, the times, as
+     * `2026-12-01T09:00..2026-12-01T09:59`, which a filter with a time takes.
+     *
+     * @param  Closure(string): ?ListUrl<*>  $url
+     * @return $this
+     */
+    public function urlUsing(Closure $url): self
+    {
+        $this->url = $url;
 
         return $this;
     }
@@ -144,7 +163,7 @@ final class Trend
             $parts[$key][] = $part;
         }
 
-        return $span->values($calculation, $parts);
+        return $span->values($calculation, $parts, $this->url);
     }
 
     /**

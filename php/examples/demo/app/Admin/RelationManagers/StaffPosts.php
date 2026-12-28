@@ -80,7 +80,7 @@ final class StaffPosts extends RelationManager
     {
         return Table::make([
             TextColumn::make($post->title)->sortable()->searchable(),
-            TextColumn::make($post->stage)->badge()->labels(Stage::options())->colors(Stage::colors()),
+            TextColumn::enum($post->stage)->badge()->withoutIcons(),
             IconColumn::boolean($post->published),
             TextColumn::make($post->published_at)->date()->sortable(),
             TextColumn::make($post->fee)->money('VND')->default(0)->visibleFor('viewFee'),

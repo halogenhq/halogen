@@ -1,7 +1,5 @@
 use std::collections::{HashMap, HashSet};
-use std::sync::OnceLock;
 
-use serde::Deserialize;
 use serde_json::{Value, json};
 
 use super::{Failure, Outcome};
@@ -12,21 +10,20 @@ const EXCERPT: usize = 300;
 const LEAD: usize = 60;
 
 /// The docs of this version, searched and read as `conformance/dev-mcp/search.json` says.
-#[derive(Debug, Deserialize)]
+#[derive(Debug)]
 pub(super) struct Docs {
     pages: Vec<Page>,
-    #[serde(skip)]
-    index: OnceLock<Vec<Entry>>,
+    entries: Vec<Entry>,
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug)]
 struct Page {
-    page: String,
+    path: String,
     title: String,
     sections: Vec<Section>,
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug)]
 struct Section {
     depth: usize,
     heading: String,
@@ -50,9 +47,30 @@ impl Entry {
 }
 
 impl Docs {
+    /// Reads the pages that `README.md` lists through `file`, or `None` where the build holds none.
+    pub(super) fn open<'a>(file: impl Fn(&str) -> Option<&'a [u8]>) -> Option<Self> {
+        let text = |path: &str| file(path).map(|bytes| String::from_utf8_lossy(bytes).into_owned());
+        let pages: Vec<Page> = text("README.md")?
+            .lines()
+            .filter(|line| line.starts_with("- ["))
+            .filter_map(|line| line.split_once("](")?.1.split_once(')'))
+            .map(|(file, _)| {
+                let sections = sections(&text(file)?);
+                let path = file.trim_end_matches(".md");
+                Some(Page {
+                    path: path.strip_suffix("/index").unwrap_or(path).to_owned(),
+                    title: sections.first()?.heading.clone(),
+                    sections,
+                })
+            })
+            .collect::<Option<_>>()?;
+        let entries = entries(&pages);
+        Some(Self { pages, entries })
+    }
+
     pub(super) fn search(&self, query: &str, page: Option<&str>) -> Outcome<Value> {
         let mut sought: Vec<String> = Vec::new();
-        for word in words(query) {
+        for (_, word) in words(query, false) {
             if !sought.contains(&word) {
                 sought.push(word);
             }
@@ -60,7 +78,7 @@ impl Docs {
         if sought.is_empty() {
             return Err(Failure::Refused("`query` holds no word to look for.".to_owned()));
         }
-        let entries = self.entries();
+        let entries = &self.entries;
         let rarity: Vec<usize> = sought
             .iter()
             .map(|word| {
@@ -70,12 +88,13 @@ impl Docs {
             .collect();
         let mut found: Vec<(usize, &Entry)> = entries
             .iter()
-            .filter(|entry| page.is_none_or(|page| is_under(&self.pages[entry.page].page, page)))
+            .filter(|entry| page.is_none_or(|page| is_under(&self.pages[entry.page].path, page)))
             .filter_map(|entry| {
                 let places = sought.iter().map(|word| entry.place(word));
                 let held = places.clone().filter(|place| *place > 0).count();
                 let score: usize = places.zip(&rarity).map(|(place, rarity)| place * rarity).sum();
-                (held > 0).then_some((score * held, entry))
+                let weight = if is_aside(&self.pages[entry.page].path) { 1 } else { 2 };
+                (held > 0).then_some((score * held * weight, entry))
             })
             .collect();
         found.sort_by_key(|(score, _)| std::cmp::Reverse(*score));
@@ -92,7 +111,7 @@ impl Docs {
                 let page = &self.pages[entry.page];
                 let section = &page.sections[entry.section];
                 json!({
-                    "page": page.page,
+                    "page": page.path,
                     "title": page.title,
                     "heading": section.heading,
                     "excerpt": excerpt(&section.markdown, &sought),
@@ -103,7 +122,7 @@ impl Docs {
     }
 
     pub(super) fn read(&self, path: &str, heading: Option<&str>) -> Outcome<Value> {
-        let Some(page) = self.pages.iter().find(|page| page.page == path) else {
+        let Some(page) = self.pages.iter().find(|page| page.path == path) else {
             return Err(Failure::Refused(format!(
                 "The docs have no page `{path}`. Find one with `search-docs`."
             )));
@@ -139,31 +158,75 @@ impl Docs {
             })
             .filter(|block| !block.is_empty())
             .collect();
-        Ok(json!({ "page": page.page, "title": page.title, "markdown": blocks.join("\n\n") }))
+        Ok(json!({ "page": page.path, "title": page.title, "markdown": blocks.join("\n\n") }))
     }
+}
 
-    fn entries(&self) -> &[Entry] {
-        self.index.get_or_init(|| {
-            let mut entries = Vec::new();
-            for (index, page) in self.pages.iter().enumerate() {
-                let of_page: HashSet<String> = words(&page.page).chain(words(&page.title)).collect();
-                for (section, content) in page.sections.iter().enumerate() {
-                    let mut of_text = HashMap::new();
-                    for word in words(&content.markdown) {
-                        *of_text.entry(word).or_default() += 1;
-                    }
-                    entries.push(Entry {
-                        page: index,
-                        section,
-                        of_page: of_page.clone(),
-                        of_heading: words(&content.heading).collect(),
-                        of_text,
-                    });
-                }
+fn sections(markdown: &str) -> Vec<Section> {
+    let mut sections: Vec<Section> = Vec::new();
+    let mut fence = 0;
+    for line in markdown.lines() {
+        let text = line.trim();
+        let backticks = text.len() - text.trim_start_matches('`').len();
+        if fence > 0 {
+            if backticks >= fence && backticks == text.len() {
+                fence = 0;
             }
-            entries
-        })
+        } else if backticks >= 3 {
+            fence = backticks;
+        } else if let Some((marks, heading)) = line.split_once(' ')
+            && (1..=6).contains(&marks.len())
+            && marks.bytes().all(|mark| mark == b'#')
+        {
+            sections.push(Section {
+                depth: marks.len(),
+                heading: heading.to_owned(),
+                markdown: String::new(),
+            });
+            continue;
+        }
+        if let Some(section) = sections.last_mut() {
+            section.markdown.push_str(line);
+            section.markdown.push('\n');
+        }
     }
+    for section in &mut sections {
+        section.markdown = section.markdown.trim().to_owned();
+    }
+    sections
+}
+
+fn entries(pages: &[Page]) -> Vec<Entry> {
+    let mut entries = Vec::new();
+    for (index, page) in pages.iter().enumerate() {
+        let of_page: HashSet<String> = words(&page.path, true)
+            .into_iter()
+            .chain(words(&page.title, true))
+            .map(|(_, word)| word)
+            .collect();
+        for (section, content) in page.sections.iter().enumerate() {
+            let mut of_text = HashMap::new();
+            for (_, word) in words(&content.markdown, true) {
+                *of_text.entry(word).or_default() += 1;
+            }
+            entries.push(Entry {
+                page: index,
+                section,
+                of_page: of_page.clone(),
+                of_heading: words(&content.heading, true)
+                    .into_iter()
+                    .map(|(_, word)| word)
+                    .collect(),
+                of_text,
+            });
+        }
+    }
+    entries
+}
+
+/// Whether a page is for the authors of renderers or a guide from one minor to the next, which most searches don't mean.
+fn is_aside(page: &str) -> bool {
+    page.starts_with("shared/") || page.starts_with("prologue/upgrade/")
 }
 
 fn is_under(page: &str, path: &str) -> bool {
@@ -175,43 +238,41 @@ const fn bits(count: usize) -> usize {
     (usize::BITS - count.leading_zeros()) as usize
 }
 
-fn words(text: &str) -> impl Iterator<Item = String> {
-    let text: Vec<char> = text.chars().collect();
-    word_places(&text).map(|(_, word)| word).collect::<Vec<_>>().into_iter()
-}
-
-// Each word with the index of the character that it starts at.
-fn word_places(text: &[char]) -> impl Iterator<Item = (usize, String)> {
-    let mut next = 0;
-    std::iter::from_fn(move || {
-        let start = next + text[next..].iter().position(char::is_ascii_alphanumeric)?;
-        let mut end = start + 1;
-        while end < text.len()
-            && text[end].is_ascii_alphanumeric()
-            && !(text[end].is_ascii_uppercase() && !text[end - 1].is_ascii_uppercase())
-        {
-            end += 1;
-        }
-        next = end;
-        let mut word: String = text[start..end].iter().map(char::to_ascii_lowercase).collect();
+// Each word with the index of the character that it starts at. With `names`, one such as `TextInput` is a word too.
+fn words(text: &str, names: bool) -> Vec<(usize, String)> {
+    let word = |characters: &[char]| {
+        let mut word: String = characters.iter().map(char::to_ascii_lowercase).collect();
         if word.len() > 3 && word.ends_with('s') && !word.ends_with("ss") {
             word.pop();
         }
-        Some((start, word))
-    })
+        word
+    };
+    let mut places = Vec::new();
+    let mut start = 0;
+    let text: Vec<char> = text.chars().collect();
+    for run in text.split(|character| !character.is_ascii_alphanumeric()) {
+        let parts = run.chunk_by(|before, after| before.is_ascii_uppercase() || !after.is_ascii_uppercase());
+        let mut at = start;
+        if names && parts.clone().count() > 1 {
+            places.push((start, word(run)));
+        }
+        for part in parts {
+            places.push((at, word(part)));
+            at += part.len();
+        }
+        start += run.len() + 1;
+    }
+    places
 }
 
 fn excerpt(markdown: &str, sought: &[String]) -> String {
-    let text: Vec<char> = markdown
-        .split_whitespace()
-        .collect::<Vec<_>>()
-        .join(" ")
-        .chars()
-        .collect();
+    let line = markdown.split_whitespace().collect::<Vec<_>>().join(" ");
+    let text: Vec<char> = line.chars().collect();
     if text.len() <= EXCERPT {
-        return text.into_iter().collect();
+        return line;
     }
-    let first = word_places(&text)
+    let first = words(&line, true)
+        .into_iter()
         .find(|(_, word)| sought.contains(word))
         .map_or(0, |(start, _)| start);
     let start = (first.saturating_sub(LEAD)..text.len())
@@ -240,7 +301,7 @@ mod tests {
     fn the_neutral_cases_answer_as_they_say() {
         let path = concat!(env!("CARGO_MANIFEST_DIR"), "/../../conformance/dev-mcp/search.json");
         let file: Value = serde_json::from_str(&std::fs::read_to_string(path).unwrap()).unwrap();
-        let docs: Docs = serde_json::from_value(json!({ "pages": file["pages"] })).unwrap();
+        let docs = Docs::open(|path| file["files"][path].as_str().map(str::as_bytes)).unwrap();
         for case in file["cases"].as_array().unwrap() {
             let argument = |name: &str| case["arguments"][name].as_str();
             let answer = match case["tool"].as_str().unwrap() {

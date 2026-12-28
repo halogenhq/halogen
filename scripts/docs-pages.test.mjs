@@ -379,7 +379,7 @@ test("the pages include their samples", () => {
   const problems = [];
   const typed = ["prologue/upgrade", "getting-started/coming-from-filament"];
   for (const { file, sequence, includes, loose } of written) {
-    // An upgrade guide shows the code before a change, and the guide for Filament's users shows Filament's: no Shop
+    // An upgrade guide shows the code before a change, and the guide for Filament's users Filament's beside it: no Shop
     // compiles those.
     const isTyped = ({ lang }) => slugs.includes(lang?.split(/[ ,{]/)[0]);
     const samples = typed.some((page) => file.startsWith(join(docs, page)))
@@ -765,7 +765,10 @@ test("a table shows a reader no other language’s column, and at least one row"
 
 test("each language’s rendering of a page has its headings", () => {
   const problems = [];
+  // An upgrade guide leaves out the sections that ask nothing of a language.
+  const upgrades = join(docs, "prologue", "upgrade", "0-");
   for (const { file } of written.filter(({ file }) => isRendered(file) && !variantOf(file))) {
+    if (file.startsWith(upgrades)) continue;
     const [first, ...others] = slugs.map((language) => ({
       language,
       ids: analyze(read(file, language), file)

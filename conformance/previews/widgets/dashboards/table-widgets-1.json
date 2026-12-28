@@ -471,6 +471,7 @@
                 "filters": {},
                 "tab": "processing"
             },
+            "listUrl": "/admin/orders",
             "paginated": true
         }
     }

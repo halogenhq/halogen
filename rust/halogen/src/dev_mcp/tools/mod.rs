@@ -13,9 +13,11 @@ use super::panel::ResourcePageName;
 use crate::console::doctor;
 use crate::panel::Panels;
 
-/// `server.json` is the repository's `conformance/dev-mcp/server.json`, and `docs.json` the docs of this version,
-/// which CI writes with `scripts/docs.mjs`.
+/// `server.json` is the repository's `conformance/dev-mcp/server.json`.
 const FILES: Embedded = laravel::embed!("resources/dev-mcp");
+
+/// The docs of this version, which CI writes with `scripts/docs.mjs`.
+const PAGES: Embedded = laravel::embed!("docs");
 
 /// What the server says of itself and its tools, the same in each implementation.
 #[derive(Debug, Deserialize)]
@@ -32,10 +34,7 @@ pub(super) static DEFINITION: LazyLock<Definition> = LazyLock::new(|| {
     serde_json::from_slice(file).expect("the tools' definitions are JSON")
 });
 
-static DOCS: LazyLock<Option<Docs>> = LazyLock::new(|| {
-    let file = FILES.get("docs.json")?;
-    Some(serde_json::from_slice(file).expect("the docs' copy is JSON"))
-});
+static DOCS: LazyLock<Option<Docs>> = LazyLock::new(|| Docs::open(|file| PAGES.get(file)));
 
 pub(crate) enum Failure {
     /// What the agent can put right, in words for it.

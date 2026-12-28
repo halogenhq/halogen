@@ -200,3 +200,10 @@ func TestTheFirstPaintDrawsThePostsIconAndShowsCategoriesUnderThem(t *testing.T)
 		t.Errorf("the first paint doesn't hold %s:\n%s", want, page.Body)
 	}
 }
+
+func TestTheFirstPaintTitlesThePostsList(t *testing.T) {
+	page := tests.As(t, tests.New(t), models.RoleEditor).Get("/admin/forge/posts").AssertOK()
+	if want := `<div class="title"><bdi>Bài viết</bdi></div>`; !strings.Contains(page.Body, want) {
+		t.Errorf("the first paint doesn't hold %s:\n%s", want, page.Body)
+	}
+}

@@ -1,3 +1,4 @@
+use std::any::TypeId;
 use std::marker::PhantomData;
 
 use laravel::time::{Timestamp, ZonedDateTimeArithmetic};
@@ -350,14 +351,41 @@ impl<R: ModelResource> ListUrl<R> {
     /// # Errors
     ///
     /// Fails when no panel of the resource's users is registered.
-    pub fn url(mut self) -> laravel::Result<String> {
-        let index = R::page_url(crate::ResourcePage::Index)?;
-        let query = self.query.finish();
-        Ok(if query.is_empty() {
-            index
+    pub fn url(self) -> laravel::Result<String> {
+        let link = self.into_link();
+        Ok(link.under(&(link.index)()?))
+    }
+
+    pub(super) fn into_link(mut self) -> ListLink {
+        ListLink {
+            index: || R::page_url(crate::ResourcePage::Index),
+            resource: TypeId::of::<R>(),
+            query: self.query.finish(),
+        }
+    }
+}
+
+// The list of a `ListUrl`, whatever its resource, which a chart keeps until it knows who reads it.
+#[derive(Debug, Clone)]
+pub(crate) struct ListLink {
+    pub(super) index: fn() -> laravel::Result<String>,
+    resource: TypeId,
+    query: String,
+}
+
+impl ListLink {
+    pub(super) fn under(&self, index: &str) -> String {
+        if self.query.is_empty() {
+            index.to_owned()
         } else {
-            format!("{index}?{query}")
-        })
+            format!("{index}?{}", self.query)
+        }
+    }
+}
+
+impl PartialEq for ListLink {
+    fn eq(&self, other: &Self) -> bool {
+        (self.resource, &self.query) == (other.resource, &other.query)
     }
 }
 
@@ -427,7 +455,7 @@ mod tests {
     fn data(content: impl WidgetContent) -> Value {
         match content.into_data().unwrap().0 {
             DataKind::Json(value) => value,
-            DataKind::Table(_) => unreachable!("a stats overview isn't a table"),
+            DataKind::Chart(_) | DataKind::Table(_) => unreachable!("a stats overview is JSON"),
         }
     }
 

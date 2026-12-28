@@ -134,11 +134,21 @@
                         )}
                     >
                         {#if headsCard && isHeaded}
-                            <div class="flex shrink-0 flex-col gap-0.5 pt-4 @max-2xl/list:basis-full @2xl/list:py-3.5">
+                            <div
+                                class={[
+                                    'flex shrink-0 flex-col gap-0.5 pt-4 @2xl/list:py-3.5',
+                                    headingEnd ? '@max-2xl/list:flex-1' : '@max-2xl/list:basis-full',
+                                ]}
+                            >
                                 <ListHeading {...heading} inCard />
                             </div>
                         {/if}
-                        <div class="min-w-0 flex-1 self-end">
+                        <div
+                            class={[
+                                'min-w-0 flex-1 self-end',
+                                headingEnd && isHeaded && '@max-2xl/list:order-1 @max-2xl/list:basis-full',
+                            ]}
+                        >
                             <Suspense>
                                 <CountedTabs {...counted} active={tab} withoutCounts={!!place} />
                                 {#snippet fallback()}
@@ -148,6 +158,11 @@
                                 {/snippet}
                             </Suspense>
                         </div>
+                        {#if headsCard && headingEnd}
+                            <div class="shrink-0 @max-2xl/list:self-start @max-2xl/list:pt-4">
+                                {@render headingEnd()}
+                            </div>
+                        {/if}
                         {@render viewsMenu?.()}
                     </div>
                 {/if}

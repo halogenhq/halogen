@@ -47,7 +47,7 @@ The server adds `Vary: Accept-Encoding` and a weak `ETag` to these files. If the
 
 The server writes the HTML document, with the data of the page for Inertia. What your script does depends on where the page is drawn:
 
-- **In the browser.** `#app` is empty, and a simple outline of the panel shows while your script loads. Mount your application in `#app`, and the outline goes away.
+- **In the browser.** `#app` is empty, and a simple outline of the panel shows while your script loads. It has the page's title where a prop holds one. Mount your application in `#app`, and the outline goes away.
 - **On the server.** `#app` already holds the page and has `data-server-rendered`. Hydrate it, and don't draw it again. There is no outline.
 
 Keep the language, the direction and the brand colors that the server set on the document. If you add a style or a script yourself, give it the nonce from `cspNonce`, or the browser refuses it.

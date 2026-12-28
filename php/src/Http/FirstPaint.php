@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Halogen\Http;
 
+use BackedEnum;
 use Illuminate\Http\Request;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Str;
@@ -18,8 +19,25 @@ final readonly class FirstPaint
 {
     private const string KEPT = 'halogen.login';
 
+    /**
+     * The props that hold the title of each page, the first one set winning. The renderer words the title of the
+     * others, or narrows them to their form, where the title would move.
+     */
+    private const array TITLES = [
+        'Halogen/Dashboard' => ['dashboard.title'],
+        'Halogen/Screens/Show' => ['view.title'],
+        'Halogen/Activity/Index' => ['resource.navigationLabel'],
+        'Halogen/Resources/Related' => ['title'],
+        'Halogen/Resources/Index' => ['heading.heading', 'heading.title', 'resource.navigationLabel'],
+    ];
+
     /** `app` for a panel's page, `auth` for a login page, and null for the error page, which paints nothing. */
     public ?string $kind;
+
+    public string $title;
+
+    /** How wide the page is at most, by the name of the width. */
+    public string $width;
 
     /** @var array<mixed> */
     private array $panel;
@@ -33,6 +51,8 @@ final readonly class FirstPaint
             default => 'app',
         };
         $this->panel = self::decoded($props['panel'] ?? null);
+        $this->title = $this->first(self::TITLES[$component] ?? []);
+        $this->width = $this->first(['resource.maxContentWidth']) ?: $this->text('maxContentWidth');
     }
 
     /** @return array<mixed> What a login sends, where a plain form has text for a ticked box. */
@@ -169,6 +189,20 @@ final readonly class FirstPaint
         }
 
         return $items;
+    }
+
+    /** @param list<string> $keys Of the page's own props. */
+    private function first(array $keys): string
+    {
+        foreach ($keys as $key) {
+            $value = data_get($this->props, $key);
+            $value = $value instanceof BackedEnum ? $value->value : $value;
+            if (is_string($value) && $value !== '') {
+                return $value;
+            }
+        }
+
+        return '';
     }
 
     private static function label(mixed $item): string

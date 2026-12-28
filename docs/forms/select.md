@@ -302,7 +302,7 @@ You may show an icon beside each option. If your [enum has icons](../resources/e
 :::
 
 :::php
-You may show an icon beside each option by passing the icons by value to the `icons` method. An [enum with icons](../resources/enums.md#choosing-the-icons) shows them without this call:
+You may show an icon beside each option by passing the icons by value to the `icons` method. An [enum with icons](../resources/enums.md#choosing-the-icons) shows them without this call, and `withoutIcons` leaves them out:
 :::
 
 ::include[../../rust/examples/shop/docs/forms-fields/src/select.rs#forms/select/17]{meta='title="src/admin/resources/orders.rs" preview="An open Status select with an icon before each status."'}
@@ -390,7 +390,7 @@ A select also has the [methods that all fields share](fields.md).
 | Request limit | `max_items_for_processing` | `MaxItemsForProcessing` | `maxItemsForProcessing` | Change the 500-value processing limit. |
 | Repeater | `distinct_sibling_options` | `DistinctSiblingOptions` | `distinctSiblingOptions` | Disable choices taken by siblings and reject duplicates. |
 | Search | `searchable`, `search_debounce` | `Searchable`, `SearchDebounce` | `searchable`, `searchDebounce` | Filter labels or set the delay before a search. |
-| Details | `descriptions`, `icons` | `Descriptions`, `Icons`, `EnumIcons` | `descriptions`, `icons` | Explain or illustrate choices. |
+| Details | `descriptions`, `icons` | `Descriptions`, `Icons`, `EnumIcons` | `descriptions`, `icons`, `withoutIcons` | Explain or illustrate choices. |
 | Unavailable choices | `disabled_options_with` | `DisabledOptionsFunc`, `DisabledOptions` | `disabledOptionsUsing`, `disabledOptions` | Show options the user can't select or save. |
 | Empty message | `empty_message` | `EmptyMessage` | `emptyMessage` | Set the text shown when there is nothing to choose. |
 | Clearing | `without_selectable_placeholder` | `WithoutSelectablePlaceholder` | `withoutSelectablePlaceholder` | Remove the empty choice and clear button. |

@@ -135,7 +135,7 @@ PHPStan also refuses a field that doesn't suit the type of its column, such as a
 | `has no public handle()` | Add the method that the message shows. |
 | `has a handle()` … `doesn't take` | Change the type of the parameter to the one that the message names. |
 | `has a handle() that requires` | Remove the parameter, or give it a default. |
-| `returns something else than an ActionResult` | Return an `ActionResult`, or nothing. |
+| `returns something else than ActionResult` | Return an `ActionResult`, or nothing. |
 | `two actions are` | Give one of them another `name`. |
 | `binds` … `Give it another key` | Choose another shortcut. The panel uses `mod+k`, `?` and `mod+s` itself, and `j` and `k` on the pages of a record. |
 | `has a key binding, which runs nothing on a selection` | Remove the shortcut. An action on selected records can't have one. |
@@ -192,6 +192,9 @@ A field or a table that shows records of another model needs a resource for that
 
 | Message | What to do |
 |---|---|
+| `has no public mount()` or `submit()` | Add the method that the message shows. |
+| `has a submit()` … `doesn't take` | Change the type of the parameter to the one that the message names. The same goes for `mount`, `heading` and `redirectUrl`. |
+| `returns something else than Notification` | Return a `Notification`, or nothing. |
 | `component() names` | Give the name of your own component. It can't start with `Halogen/`. |
 | `and the page saves nothing. Extend FormPage` | Let the page extend `FormPage`, or remove the field's hook. |
 | `takes a value that its field has no default for` | Give the filter a default, or let the property be `null`. |

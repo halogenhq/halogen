@@ -328,7 +328,7 @@ Keep the two MCP servers separate. The development command describes a local app
 
 ### Development tools
 
-Guard `halogen:mcp` with the `halogen_dev_mcp` build tag. `development.go` exposes panel hooks through `internal/development`. Keep tool handling and docs search in `internal/devmcp` and isolate SDK imports in `console/mcp.go` and `internal/devmcp/stdio`. A host that omits the tag can leave out the transport and embedded docs.
+Guard `halogen:mcp` with the `halogen_dev_mcp` build tag. `development.go` exposes panel hooks through `internal/development`. `development_docs.go` embeds `docs`, CI's copy, behind the tag. Keep tool handling and docs search in `internal/devmcp` and isolate SDK imports in `console/mcp.go` and `internal/devmcp/stdio`. A host that omits the tag can leave out the transport and embedded docs.
 
 Check `conformance/dev-mcp` at the repository root. `server.json` defines tool names, inputs and answers. Change both embedded copies with it. Use `cases.json` for calls and `search.json` for docs search. Apply `internal/redaction` so tool answers omit the same private values as schema snapshots. Exercise tools directly with `halogentest.NewDevMCP`.
 

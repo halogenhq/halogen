@@ -80,6 +80,11 @@ impl TableDefaults {
         self.model
     }
 
+    // Whether the widget keeps fewer records than the list's own query can.
+    pub(super) fn narrows(&self) -> bool {
+        self.query.is_some()
+    }
+
     // A screen's table of the model's records: `columns` of them, paged, without actions.
     pub(crate) fn of_screen(model: TypeId, columns: Vec<String>) -> Self {
         Self {
@@ -256,6 +261,8 @@ pub(crate) struct TablePage {
     #[serde(skip_serializing_if = "BTreeMap::is_empty")]
     record_urls: BTreeMap<String, Option<String>>,
     query: TableQuery,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(super) list_url: Option<String>,
     paginated: bool,
     #[serde(skip_serializing_if = "Option::is_none")]
     summaries: Option<TableSummaries>,
@@ -266,6 +273,25 @@ pub(crate) async fn can_list<U: PanelUser>(panel: &AnyPanel<U>, user: &U, model:
         Some(resource) => resource.authorization().can_view_any(Some(user)).await,
         None => Ok(false),
     }
+}
+
+// Whether `user` may open the list at `url`, which a resource of `panel` may not have.
+pub(super) async fn can_open_list<U: PanelUser>(panel: &AnyPanel<U>, user: &U, url: &str) -> laravel::Result<bool> {
+    for resource in &panel.resources {
+        if list_url(&**resource)?.is_some_and(|list| list == url) {
+            return resource.authorization().can_view_any(Some(user)).await;
+        }
+    }
+    Ok(false)
+}
+
+// The list of `resource`, none for one without pages or for a nested one, whose lists are its parents'.
+pub(super) fn list_url<U: PanelUser>(resource: &dyn Resource<U>) -> laravel::Result<Option<String>> {
+    let identity = resource.identity();
+    if identity.parent_model().is_some() || !identity.has_pages() {
+        return Ok(None);
+    }
+    current_url::<U, str>(ResourcePage::Index, identity.slug(), identity.is_simple()).map(Some)
 }
 
 pub(crate) async fn page<U: PanelUser>(
@@ -361,6 +387,7 @@ pub(crate) async fn page<U: PanelUser>(
         },
         record_icon_nodes,
         query,
+        list_url: None,
         paginated: defaults.paginated,
         summaries,
     })

@@ -21,6 +21,9 @@
 /*/console/stubs/element.*.stub linguist-generated
 /*/stubs/plugin/** linguist-generated
 /*/stubs/element.*.stub linguist-generated
+/rust/halogen/docs/** linguist-generated
+/go/docs/** linguist-generated
+/php/docs/** linguist-generated
 /rust/halogen/resources/*.json linguist-generated
 /rust/halogen/resources/dev-mcp/*.json linguist-generated
 /rust/halogen/resources/lang/*.json linguist-generated

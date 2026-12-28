@@ -41,8 +41,6 @@ use Illuminate\Validation\ValidationException;
  */
 final readonly class RecordTools
 {
-    private const int CURSOR_SECONDS = 3600;
-
     public function __construct(
         private Reach $reach,
         private Seals $seals,
@@ -85,19 +83,13 @@ final readonly class RecordTools
                 ...($isVersioned ? ['version' => $this->records->version($at, $record)] : []),
             ];
         }
-        $page = $listed->pagination;
-        $next = match (true) {
-            isset($page['next_cursor']) => ['cursor' => $page['next_cursor']],
-            isset($page['next_page_url']) => ['page' => (is_int($page['current_page'] ?? null) ? $page['current_page'] : 1) + 1],
-            default => null,
-        };
 
         return ToolReply::of("a page of the records of `{$at->resource->slug()}`", [
             'resource' => $at->resource->slug(),
             'records' => $records,
             'count' => $listed->count[0],
             'countIsCapped' => $listed->count[1],
-            'next' => $next === null ? null : $this->seals->seal('cursor', ['list' => $at->resource->path(), 'query' => [...array_diff_key($query, ['page' => true, 'cursor' => true]), ...$next]], self::CURSOR_SECONDS),
+            'next' => $this->seals->cursor($at->resource->path(), $query, $listed->pagination),
             'groups' => $listed->groups,
             'summaries' => $listed->summaries,
         ]);
@@ -244,13 +236,8 @@ final readonly class RecordTools
         if (array_diff($asked->names(), ['resource', 'parent', 'cursor', 'summaries']) !== []) {
             throw new ToolError('invalid', 'The input isn\'t valid: cursor.', ['fields' => ['cursor' => ['A cursor reads on the list it came from: send it alone.']]]);
         }
-        $held = $this->seals->open('cursor', $cursor);
-        if ($held === null || $held['list'] !== $list || ! is_array($held['query'])) {
-            throw new ToolError('expired_cursor', 'The cursor has expired, or came from another list: list the records again.');
-        }
 
-        /** @var array<string, mixed> */
-        return $held['query'];
+        return $this->seals->queryOf($list, $cursor) ?? throw new ToolError('expired_cursor', 'The cursor has expired, or came from another list: list the records again.');
     }
 
     /** @param list<string> $names */

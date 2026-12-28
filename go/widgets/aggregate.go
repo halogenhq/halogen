@@ -237,6 +237,8 @@ type TrendValue struct {
 	Interval  schema.Interval
 	Aggregate float64
 	Partial   bool
+
+	link listLink
 }
 
 // Label returns the bucket's label on a chart: its date, as 2026-11-30, or
@@ -265,6 +267,7 @@ type Trend[M any] struct {
 	calendar rows.Calendar
 	last     int
 	from, to *date.Date
+	link     func(days string) listLink
 	problem  error
 }
 
@@ -306,6 +309,21 @@ func (t *Trend[M]) Between(from, to date.Date) *Trend[M] {
 		from, to = to, from
 	}
 	t.from, t.to = &from, &to
+
+	return t
+}
+
+// URLFunc links each value to the list that url returns for its bucket,
+// which a chart opens for a user who may see that list. days are the
+// bucket's as a date filter takes them, as 2026-12-01..2026-12-07, or for a
+// minute or an hour, its times, as 2026-12-01T09:00..2026-12-01T09:59, which
+// a filter with a time takes:
+//
+//	trend.URLFunc(func(days string) *widgets.ListURL[models.Post] {
+//		return widgets.NewListURL(admin.Posts()).Filter(func(p *models.Post) *time.Time { return &p.CreatedAt }, days)
+//	})
+func (t *Trend[M]) URLFunc[L any](url func(days string) *ListURL[L]) *Trend[M] {
+	t.link = linkFunc(url)
 
 	return t
 }
@@ -362,6 +380,9 @@ func (t *Trend[M]) get(ctx context.Context, a aggregate) ([]TrendValue, error) {
 	values := make([]TrendValue, len(points))
 	for i, point := range points {
 		values[i] = TrendValue{Start: point.Start, Interval: t.calendar.Interval, Aggregate: point.Aggregate, Partial: point.Partial}
+		if t.link != nil {
+			values[i].link = t.link(point.Filter)
+		}
 	}
 
 	return values, nil
@@ -372,9 +393,12 @@ func (t *Trend[M]) get(ctx context.Context, a aggregate) ([]TrendValue, error) {
 type PartitionValue struct {
 	Label     string
 	Aggregate float64
+
+	link listLink
 }
 
 type partitionRow struct {
+	Key   string           `db:"grouped"`
 	Label *string          `db:"label"`
 	Value *numeric.Decimal `db:"aggregate"`
 	Count int64            `db:"counted"`
@@ -395,6 +419,7 @@ type Partition[M, R any] struct {
 	query    *model.Builder[M]
 	relation bind.Relation
 	title    string
+	link     func(key string) listLink
 	problem  error
 }
 
@@ -420,6 +445,19 @@ func (p *Partition[M, R]) Labels(title func(r *R) *string) *Partition[M, R] {
 		return p
 	}
 	p.title = column
+
+	return p
+}
+
+// URLFunc links each value to the list that url returns for its group,
+// which a chart opens for a user who may see that list. key is the related
+// record's, as a filter takes it:
+//
+//	partition.URLFunc(func(category string) *widgets.ListURL[models.Post] {
+//		return widgets.NewListURL(admin.Posts()).Filter(func(p *models.Post) *int64 { return &p.CategoryID }, category)
+//	})
+func (p *Partition[M, R]) URLFunc[L any](url func(key string) *ListURL[L]) *Partition[M, R] {
+	p.link = linkFunc(url)
 
 	return p
 }
@@ -476,7 +514,7 @@ func (p *Partition[M, R]) get(ctx context.Context, a aggregate) ([]PartitionValu
 	}
 	read, err := db.TableSub(p.query.Select(columns...), "halogen_rows").
 		Join(related, related+"."+found.OwnerKey, "=", "halogen_rows."+found.ForeignKey).
-		SelectRaw(label+" as label, "+a.SQL(value)+" as aggregate, "+counted+" as counted").
+		SelectRaw(dialect.Quote("halogen_rows."+found.ForeignKey)+" as grouped, "+label+" as label, "+a.SQL(value)+" as aggregate, "+counted+" as counted").
 		GroupBy("halogen_rows."+found.ForeignKey, related+"."+p.title).
 		OrderBy(related + "." + p.title).
 		Get[partitionRow](ctx)
@@ -488,6 +526,9 @@ func (p *Partition[M, R]) get(ctx context.Context, a aggregate) ([]PartitionValu
 		group := PartitionValue{}
 		if row.Label != nil {
 			group.Label = *row.Label
+		}
+		if p.link != nil {
+			group.link = p.link(row.Key)
 		}
 		switch {
 		case a.IsExactAverage():
@@ -521,6 +562,7 @@ type ValuesPartition[M any] struct {
 	column  string
 	boolean bool
 	options []schema.SelectOption
+	link    func(value string) listLink
 	problem error
 }
 
@@ -549,6 +591,20 @@ func (p *ValuesPartition[M]) EnumOptions[E interface {
 	for _, value := range values {
 		p.options = append(p.options, schema.SelectOption{Value: fmt.Sprint(value), Label: value.Label()})
 	}
+
+	return p
+}
+
+// URLFunc links each value to the list that url returns for its group,
+// which a chart opens for a user who may see that list. value is the
+// group's, as a filter takes it: an option's value, or true or false. "Other"
+// leads nowhere.
+//
+//	partition.URLFunc(func(status string) *widgets.ListURL[models.Post] {
+//		return widgets.NewListURL(admin.Posts()).Filter(func(p *models.Post) *models.PostStatus { return &p.Status }, status)
+//	})
+func (p *ValuesPartition[M]) URLFunc[L any](url func(value string) *ListURL[L]) *ValuesPartition[M] {
+	p.link = linkFunc(url)
 
 	return p
 }
@@ -595,7 +651,11 @@ func (p *ValuesPartition[M]) get(ctx context.Context, a aggregate) ([]PartitionV
 
 	values := make([]PartitionValue, 0, len(grouped.Values)+1)
 	for i, value := range grouped.Values {
-		values = append(values, PartitionValue{Label: named[i].Label, Aggregate: value})
+		group := PartitionValue{Label: named[i].Label, Aggregate: value}
+		if p.link != nil {
+			group.link = p.link(named[i].Value)
+		}
+		values = append(values, group)
 	}
 	if grouped.Other != nil {
 		values = append(values, PartitionValue{Label: messages.Message(ctx, "widgets.chart.other"), Aggregate: *grouped.Other})

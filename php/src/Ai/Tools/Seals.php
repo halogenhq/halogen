@@ -18,6 +18,8 @@ use Illuminate\Support\Facades\Date;
  */
 final readonly class Seals
 {
+    private const int CURSOR_SECONDS = 3600;
+
     public function __construct(private PanelDefinition $panel, private CurrentTenant $tenant, private Program $program) {}
 
     /**
@@ -41,6 +43,32 @@ final readonly class Seals
 
         /** @var array<string, mixed>|null */
         return $isOwn && is_array($held['value'] ?? null) ? $held['value'] : null;
+    }
+
+    /**
+     * What reads the page of a list after this one, which carries the rest of the query. Null on the last.
+     *
+     * @param  array<string, mixed>  $query  As `ListQuery::ofProgram()` takes it.
+     * @param  array<string, mixed>  $pagination
+     */
+    public function cursor(string $list, array $query, array $pagination): ?string
+    {
+        $next = match (true) {
+            isset($pagination['next_cursor']) => ['cursor' => $pagination['next_cursor']],
+            isset($pagination['next_page_url']) => ['page' => (is_int($pagination['current_page'] ?? null) ? $pagination['current_page'] : 1) + 1],
+            default => null,
+        };
+
+        return $next === null ? null : $this->seal('cursor', ['list' => $list, 'query' => [...array_diff_key($query, ['page' => true, 'cursor' => true]), ...$next]], self::CURSOR_SECONDS);
+    }
+
+    /** @return array<string, mixed>|null Null for a cursor that expired, or that came from another list. */
+    public function queryOf(string $list, string $cursor): ?array
+    {
+        $held = $this->open('cursor', $cursor);
+
+        /** @var array<string, mixed>|null */
+        return $held !== null && $held['list'] === $list && is_array($held['query']) ? $held['query'] : null;
     }
 
     /** @return list<string> */

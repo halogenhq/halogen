@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace App\Admin\Pages;
 
 use App\Models\Post;
-use Halogen\Action\Input;
 use Halogen\Attributes\Navigation;
 use Halogen\Eloquent\Columns;
 use Halogen\Form\Form;
@@ -14,7 +13,6 @@ use Halogen\Form\Textarea;
 use Halogen\Form\TextInput;
 use Halogen\RecordPage;
 use Halogen\Schema\Icon;
-use Illuminate\Database\Eloquent\Model;
 
 /**
  * What a reader sees of the post in search results, which the editors check before it goes out. The edit page changes it.
@@ -42,7 +40,7 @@ final class SeoPreviewPage extends RecordPage
         ]);
     }
 
-    public function mount(Model $post): Input
+    public function mount(Post $post): SearchListing
     {
         return new SearchListing($post->seo_title ?? $post->title, $post->slug, $post->excerpt, $post->canonical_url);
     }

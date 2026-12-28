@@ -424,6 +424,12 @@ jobs:
         working-directory: go/examples/demo
         env:
           DATABASE_URL: ${{ env.FORGE_URL }}
+      # The docs that halogen:mcp reads are in a build with its tag alone.
+      - if: ${{ !cancelled() && matrix.name != 'Shop' }}
+        run: go test -tags halogen_dev_mcp -run '^TestEachToolAnswersAsEveryImplementationDoes$' ./tests/panel
+        working-directory: go/examples/demo
+        env:
+          DATABASE_URL: ${{ env.FORGE_URL }}
       - if: ${{ !cancelled() && matrix.name != 'Shop' }}
         run: go test ./...
         working-directory: go/examples/demo/plugins/redirects

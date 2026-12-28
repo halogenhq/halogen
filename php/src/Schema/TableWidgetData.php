@@ -24,6 +24,7 @@ final readonly class TableWidgetData extends WireObject
         public Map $recordActions,
         public CursorPaginator|Paginator $records,
         public Resource $resource,
+        public string|Absent $listUrl = Absent::Property,
         public Map|Absent $recordIconNodes = Absent::Property,
         public Map|Absent $recordUrls = Absent::Property,
         public TableSummaries|Absent $summaries = Absent::Property,

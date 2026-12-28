@@ -1,9 +1,10 @@
 // What the newsroom sees before the network answers: the panel's shell on a cold load of the posts list, before the
-// bundle runs, with the list's own chunks on their way beside the bundle; the empty post form at once after New post,
-// before its page arrives, even while the list's own reloads are still on their way (its tabs' counts, the navigation's
-// badges, its widget's data): New post leaves them behind, since in Inertia 3.11 one that answers while the instant
-// page resolves its component takes the page over (P42's notes, an upstream ask); a skeleton in the place of the page
-// that a slow visit leaves; and the subscribers' table frame, whose readers arrive after the page.
+// bundle runs, with the page's title, and with the list's own chunks on their way beside the bundle; the empty post
+// form at once after New post, before its page arrives, even while the list's own reloads are still on their way (its
+// tabs' counts, the navigation's badges, its widget's data): New post leaves them behind, since in Inertia 3.11 one
+// that answers while the instant page resolves its component takes the page over (P42's notes, an upstream ask); a
+// skeleton in the place of the page that a slow visit leaves; and the subscribers' table frame, whose readers arrive
+// after the page.
 import type { Locator, Request, Route } from '@playwright/test';
 
 import { expect, hold, navigation, openDashboard, records, staff, test } from './support';
@@ -17,20 +18,48 @@ test('a cold load of the posts list paints the shell before the bundle runs', as
 
     const shell = page.locator('[data-halogen-shell="app"]');
     await expect(shell, 'the shell shows while the bundle is on its way').toBeVisible();
-    await expect(
-        shell.getByText('Posts', { exact: true }),
-        "the shell's sidebar names the panel's pages",
-    ).toBeVisible();
-    await expect(
-        shell.getByText('Posts', { exact: true }).getByRole('img', { includeHidden: true }),
-        'and draws their icons',
-    ).toBeVisible();
+    const item = shell.locator('.sidebar').getByText('Posts', { exact: true });
+    await expect(item, "the shell's sidebar names the panel's pages").toBeVisible();
+    await expect(item.getByRole('img', { includeHidden: true }), 'and draws their icons').toBeVisible();
     await expect(page.getByRole('main'), 'the renderer has rendered nothing yet').toHaveCount(0);
 
     release();
     await expect(page.getByRole('table', { name: 'Posts', exact: true }), 'the bundle renders the list').toBeVisible();
     await expect(shell, 'the rendered page hides the shell').toBeHidden();
 });
+
+for (const width of [390, 1920]) {
+    test(`a cold load ${width} pixels wide reads the page's title where the page then draws it`, async ({
+        page,
+        renderer,
+    }) => {
+        await openDashboard(page);
+        await page.setViewportSize({ width, height: 900 });
+        for (const [path, title] of [
+            ['/admin/forge', 'Dashboard'],
+            ['/admin/forge/posts', 'Posts'],
+        ]) {
+            const release = await hold(page, new RegExp(`/vendor/halogen-${renderer}/app\\.js`));
+            await page.goto(path, { waitUntil: 'commit' });
+            const painted = page.locator('[data-halogen-shell="app"] .main').getByText(title, { exact: true });
+            await expect(painted, 'the title shows while the bundle is on its way').toBeVisible();
+            // The browser paints the shell once its stylesheets load, which a read of its layout doesn't wait for.
+            await page.waitForFunction(() => performance.getEntriesByName('first-contentful-paint').length > 0);
+            await page.evaluate(() => document.fonts.ready);
+            const { x, y } = (await painted.boundingBox())!;
+
+            release();
+            const heading = page.getByRole('heading', { level: 1, name: title, exact: true });
+            await expect(heading, 'the page has the same title').toBeVisible();
+            await expect
+                .poll(async () => Math.abs((await heading.boundingBox())!.x - x), 'at the same start')
+                .toBeLessThan(1);
+            await expect
+                .poll(async () => Math.abs((await heading.boundingBox())!.y - y), 'on the line of its controls')
+                .toBeLessThan(8);
+        }
+    });
+}
 
 test("a cold load of the posts list fetches the list's chunk while the bundle is on its way", async ({
     page,

@@ -65,7 +65,7 @@ Here, `EnumLabels` and `EnumColors` read the label and the color of each `OrderS
 :::
 
 :::php
-Here, `TextEntry::enum` reads the label and the color of each `OrderStatus`, and it reads the icon if the enum has one. For other values, use `TextEntry::make` and pass an array with the stored values as keys, such as `['shipped' => 'On its way']`.
+Here, `TextEntry::enum` reads the label and the color of each `OrderStatus`, and it reads the icon if the enum has one. To leave the icons out, call `withoutIcons`. For other values, use `TextEntry::make` and pass an array with the stored values as keys, such as `['shipped' => 'On its way']`.
 :::
 
 A badge is gray unless you give its value a color. If you name the same value twice, Halogen uses the last name.
@@ -634,7 +634,7 @@ A text entry also has the [methods that entries share](entries.md).
 | Affixes | `prefix`, `suffix` | `Prefix`, `Suffix` | `prefix`, `suffix` | Put text before or after the value. |
 | Badge | `badge` | `Badge` | `badge` | Put each value in a badge. |
 | Names and colors | `labels`, `enum_labels`, `colors`, `enum_colors`, `color` | `Labels`, `EnumLabels`, `Colors`, `EnumColors`, `Color` | `labels`, `colors`, `color` | Name and color each value, or color them all. |
-| Icon of each value | `icons`, `enum_icons` | `Icons`, `EnumIcons` | `icons` | Show an icon in each value's badge. |
+| Icon of each value | `icons`, `enum_icons` | `Icons`, `EnumIcons` | `icons`, `withoutIcons` | Show an icon in each value's badge. |
 | Avatar | `avatar` | `Avatar` | `avatar` | Show a person's initials before the name. |
 | Icon | `icon`, `icon_color`, `icon_position` | `Icon`, `IconColor`, `IconPosition` | `icon`, `iconColor`, `iconPosition` | Show an icon on either side. |
 | Numbers | `numeric`, `money`, `money_with`, `locale` | `Numeric`, `Money`, `MoneyFunc`, `Locale` | `numeric`, `money`, `moneyUsing`, `locale` | Set decimal places, one currency, a currency for each record or a language tag. |

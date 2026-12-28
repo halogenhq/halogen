@@ -169,7 +169,7 @@ it('says what a run gives to a handle() that takes something else', function (Ac
         {
             return $post->save();
         }
-    }, NoInput::class, 'has a handle() that returns something else than an ActionResult or null.'],
+    }, NoInput::class, 'has a handle() that returns something else than ActionResult or null.'],
 ]);
 
 it('stops the panel at an action that no run can call', function () {

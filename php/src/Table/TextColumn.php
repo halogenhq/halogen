@@ -24,6 +24,7 @@ use Halogen\Schema\TextColumn as Schema;
 use Halogen\Support\FormatsText;
 use Halogen\Support\PeeksAtRelated;
 use Halogen\Support\ShowsEnum;
+use Halogen\Support\WithoutIcons;
 use Illuminate\Database\Eloquent\Collection as EloquentCollection;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -34,7 +35,7 @@ use function Illuminate\Support\enum_value;
 
 final class TextColumn extends Column
 {
-    use DescribesCells, FormatsText, NamesColumns, PeeksAtRelated, ShowsEnum, StatesCells;
+    use DescribesCells, FormatsText, NamesColumns, PeeksAtRelated, ShowsEnum, StatesCells, WithoutIcons;
 
     private bool $wraps = false;
 

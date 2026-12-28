@@ -1863,6 +1863,10 @@ type TableTree struct {
 type TableWidgetData struct {
 	// Can is what the user may do to each record of the page.
 	Can RecordAbilities `json:"can"`
+	// ListURL is the resource's list, without a query, which **Open the list** leads to with the table's
+	// own. Absent when the list can't show the same records: for a nested resource, for a widget that
+	// narrows its query, and for a table apart from a resource.
+	ListURL *string `json:"listUrl,omitzero"`
 	// Paginated is whether the table pages its records, rather than showing the first of them alone.
 	Paginated bool `json:"paginated"`
 	// Query is the table's search, sort, filters, tab and page.

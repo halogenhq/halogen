@@ -164,6 +164,11 @@ pub struct TableWidgetData {
     pub record_urls: Option<RecordUrls>,
     /// The table's search, sort, filters, tab and page.
     pub query: TableQuery,
+    /// The resource's list, without a query, which **Open the list** leads to with the table's own.
+    /// None when the list can't show the same records: for a nested resource, for a widget that
+    /// narrows its query, and for a table apart from a resource.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub list_url: Option<String>,
     /// Whether the table pages its records, rather than showing the first of them alone.
     pub paginated: bool,
     /// The summaries of the columns that summarize their values, when any of those that the widget
@@ -475,6 +480,10 @@ pub struct ChartDataset {
     /// The points of a scatter or bubble chart.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub points: Vec<ChartPoint>,
+    /// The list of the records behind each value or point, in their order, `None` for one without a
+    /// list. Empty when none has one that the user may open.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub urls: Vec<Option<String>>,
     /// Its color, or the next of the theme's chart colors.
     pub color: Option<Color>,
 }

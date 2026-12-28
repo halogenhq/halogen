@@ -47,6 +47,7 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\File;
+use Illuminate\Support\Str;
 use Tests\ServesPanel;
 use Tests\TestCase;
 
@@ -68,7 +69,7 @@ function widgetSamples(): array
 }
 
 /**
- * What the seed decides, which the scene froze on another day.
+ * Data without what the seed decides, which the scene froze on another day, and with its links from the site's root.
  *
  * @param  array<array-key, mixed>  $data
  * @return array<array-key, mixed>
@@ -78,6 +79,8 @@ function withoutFigures(array $data): array
     foreach (Arr::dot($data) as $path => $value) {
         if (preg_match('/(^|\.)(value|comparison\.change|chart\.\d+|data\.\d+)$/', (string) $path) === 1 || preg_match('/^labels\.\d+$/', (string) $path) === 1 && preg_match('/^\d{4}-/', is_string($value) ? $value : '') === 1) {
             Arr::set($data, $path, null);
+        } elseif (is_string($value) && str_ends_with((string) $path, '.url')) {
+            Arr::set($data, $path, Str::after($value, 'http://localhost'));
         }
     }
 

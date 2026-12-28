@@ -80,16 +80,16 @@ The form belongs to a :rust[struct]:go[struct]:php[class] of your own, with one 
 :::php
 1. `form` lists the fields. You may use every [field and layout](../forms/index.md) that a resource has.
 2. `mount` returns the values that the form starts with. Without it, the fields start with their defaults.
-3. `submit` receives the values once they are valid, and saves them in a database transaction.
+3. `submit` receives the values once they are valid, and saves them in a database transaction. Its parameter names your own class.
 :::
 
 Without :rust[`submit`]:go[`SubmitFunc`]:php[`submit`], the form is read-only and has no button. :php[Such a page extends `Page` instead of `FormPage`.]
 
-After a save, the user sees "Saved" and stays on the page. You may show another message by returning :rust[an [action result](../actions/results-and-undo.md)]:go[a [notification](notifications.md)]:php[a `Notification`]. If you :rust[return]:go[return]:php[throw] an error that is meant for the user, such as a `409` with a message, they see that message and keep what they typed.
+After a save, the user sees "Saved" and stays on the page. :rust[You may show another message by returning an [action result](../actions/results-and-undo.md).]:go[You may show another message by returning a [notification](notifications.md).]:php[You may show another message by returning a `Notification` from `submit`.] If you :rust[return]:go[return]:php[throw] an error that is meant for the user, such as a `409` with a message, they see that message and keep what they typed.
 
 ### Leading to another page after a save
 
-You may send the user to another page once they have saved. :rust[Add `redirect` to the result that `submit` returns.]:go[Return its address from `RedirectFunc`, which receives the user and the submitted values.]:php[Return its address from `redirectUrl`, which receives the submitted values.] In this example, they go to the list of products:
+You may send the user to another page once they have saved. :rust[Add `redirect` to the result that `submit` returns.]:go[Return its address from `RedirectFunc`, which receives the user and the submitted values.]:php[Add a `redirectUrl` method, which receives the submitted values and returns the address.] In this example, they go to the list of products:
 
 ::include[../../rust/examples/shop/docs/panels/src/pages.rs#panels/pages/redirect]{meta='title="src/admin/pages/receive_stock.rs"'}
 
