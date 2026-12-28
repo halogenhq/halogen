@@ -183,6 +183,7 @@ The Maps plugin puts a place on a map in a form, on a record's page, in a list a
 - A record in the assistant's answer or on a saved screen says which record it is.
 - The bands under the top bar start where the page and the top bar do, and a banner's icon stands on the line of its text.
 - A tags input opens no empty box under it when no suggestion matches what the user types.
+- A page no longer freezes while a toast changes its height.
 - The counts in the menu follow a background run once it ends, where the Backups page kept its count until the next visit.
 - **Tenancy:** A list that tenants share shows the related records of the current tenant.
 - A list whose only column that loads after the page is a sparkline column shows its lines.
