@@ -184,6 +184,8 @@ jobs:
       - run: npm run copies
       - run: npm run check
       - if: ${{ !cancelled() }}
+        run: npm run bundle:check --workspaces --if-present
+      - if: ${{ !cancelled() }}
         run: npm run types:check
       - if: ${{ !cancelled() }}
         run: npm test

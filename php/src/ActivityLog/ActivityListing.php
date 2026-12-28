@@ -298,7 +298,7 @@ final class ActivityListing
         $label = $resource === null && $read->kind === ActivityKind::Action ? $this->reader->ran($entry->event, $this->actions[''][$entry->event] ?? null) : $read->label;
         $read = $label === $read->label ? $read : self::labelled($read, $label);
 
-        $kind = $read->resourceLabel === Absent::Property ? null : Str::ucfirst($read->resourceLabel);
+        $kind = $projection === null || $projection->label === '' || $read->kind === ActivityKind::Security ? null : Str::ucfirst($projection->label);
         $named = $title ?? $entry->record_key;
 
         return new ResourceRecord([

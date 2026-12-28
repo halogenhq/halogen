@@ -97,9 +97,6 @@ type ActivityEntry struct {
 	// Resource is the slug of the resource or of the page that the entry happened on, when it has
 	// one: a record's resource, a saved page, or the resource or page whose action ran on no record.
 	Resource *string `json:"resource,omitzero"`
-	// ResourceLabel is what one record of the resource is called, such as "post", or the title of the
-	// page.
-	ResourceLabel *string `json:"resourceLabel,omitzero"`
 	// RestoreURL is where Restore previews the entry's restorable changes, `GET` with `field` for one
 	// of them, and puts their old values back, `POST` with an ActivityRestoreWrite: present when the
 	// viewer may restore one of them.

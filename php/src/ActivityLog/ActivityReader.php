@@ -191,7 +191,6 @@ final readonly class ActivityReader
             recordKey: $entry->record_key ?? Absent::Property,
             recordUrl: $recordUrl ?? Absent::Property,
             resource: $entry->resource ?? Absent::Property,
-            resourceLabel: $isSecurity || $projection === null || $projection->label === '' ? Absent::Property : $projection->label,
             restoreUrl: $restoreUrl ?? Absent::Property,
             restoredFrom: $source ?? Absent::Property,
         );
