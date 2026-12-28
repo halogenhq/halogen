@@ -107,7 +107,7 @@ final class IssueResource extends Resource
             Wizard::make([
                 Step::make(__('Compose'))->key('compose')->icon(Icon::PenLine)->schema([
                     TextInput::make($issue->number)
-                        ->defaultUsing(fn (): int => $this->scopedQuery()->max('number') + 1)
+                        ->defaultUsing(fn (): int => ($this->scopedQuery()->latest('number')->first()->number ?? 0) + 1)
                         ->required()
                         ->minValue(1)
                         ->unique()
