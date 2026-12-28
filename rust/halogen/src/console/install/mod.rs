@@ -27,6 +27,7 @@ const CONSOLE: &str = "src/console/mod.rs";
 const USER_COMMAND: &str = "src/console/make_halogen_user.rs";
 const PANEL_TEST: &str = "tests/panel_boots.rs";
 const SKILL: &str = ".agents/skills/halogen/SKILL.md";
+const SKILLS: &str = ".agents/skills";
 const QUICKSTART: &str = "https://halogenhq.dev/rust/docs/0.x/getting-started/quickstart";
 
 /// The agent skill points at the documentation shared by people and coding agents.
@@ -116,7 +117,12 @@ fn next_steps(project: &Project<'_>, address: &str) -> String {
         .enumerate()
         .map(|(at, step)| format!("  {}. {step}\n", at + 1))
         .collect();
-    format!("Your panel is ready. Next:\n\n{steps}\nThen open {address}\nDocs: {QUICKSTART}")
+    let agents = if project.exists(SKILLS) && !project.exists(SKILL) {
+        "\nFor your coding agent: laravel halogen:install --agents"
+    } else {
+        ""
+    };
+    format!("Your panel is ready. Next:\n\n{steps}\nThen open {address}\nDocs: {QUICKSTART}{agents}")
 }
 
 /// What `halogen:install` writes besides the panel.

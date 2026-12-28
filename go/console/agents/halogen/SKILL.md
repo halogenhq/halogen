@@ -21,41 +21,43 @@ Start with the `halogen` server when the client offers it. These tools inspect t
 
 Restart the server after changing code to load the compiled declarations. If you can't, call one tool from the shell, which builds the code first: `npx @modelcontextprotocol/inspector --cli -e LOG_CHANNEL=stderr --method tools/call --tool-name doctor -- go run -tags halogen_dev_mcp . halogen:mcp`, with an argument as `--tool-arg panel=admin`. Only `local` and `testing` expose tools. The server holds no records.
 
-If the server is missing, ask the developer to register `go run -tags halogen_dev_mcp . halogen:mcp` from the application root. Use the site until then.
+If the server is missing, ask the developer to register `go run -tags halogen_dev_mcp . halogen:mcp` from the application root. Read the files below until then.
 
 ## Read the documentation of the resolved version
 
-Run `go list -m halogenhq.dev/halogen` to identify the application's module. Halogen 0.8 requires Laravel Go 0.7, and Halogen 0.7 and 0.6 require Laravel Go 0.5.
+The module holds the docs of its own version as Markdown. This prints their directory:
 
-Read the relevant page with `read-doc` before editing. The links below use `0.x` for the latest release. Substitute `main` for a development build from that branch.
+```sh
+go list -m -f '{{.Dir}}/docs' halogenhq.dev/halogen
+```
 
-- [The index](https://halogenhq.dev/llms.mdx/go/docs/0.x/llms.txt) lists every page with its description and its Markdown URL.
-- A page's Markdown is at its URL under `/llms.mdx`, with `.md` appended: [`https://halogenhq.dev/llms.mdx/go/docs/0.x/forms/text-input.md`](https://halogenhq.dev/llms.mdx/go/docs/0.x/forms/text-input.md). A section's first page is the section's name, as in `forms.md`.
-- [One file](https://halogenhq.dev/llms.mdx/go/docs/0.x/llms-full.txt) holds every page of that index.
+Read the page of your task before you write, there or with `read-doc`. `README.md` lists every page with its description.
 
-Check signatures against the installed module, for example with `go doc halogenhq.dev/halogen/form.TextInput`. Follow the module if a page differs. For models, migrations, queues, mail and other framework features, read Laravel Go's docs for the version selected by `go.mod`.
+Where you can't open them, the site serves the latest release's: `forms/text-input.md` is [`https://halogenhq.dev/llms.mdx/go/docs/0.x/forms/text-input.md`](https://halogenhq.dev/llms.mdx/go/docs/0.x/forms/text-input.md), and a section's `forms/index.md` is `forms.md`. [Its index](https://halogenhq.dev/llms.mdx/go/docs/0.x/llms.txt) lists them.
+
+Check signatures against the module, for example with `go doc halogenhq.dev/halogen/form.TextInput`. Follow the module if a page differs. For models, migrations, queues, mail and other framework features, read Laravel Go's docs for the version selected by `go.mod`.
 
 ## Find the page
 
-| Task | Page |
+| Task | File of `docs` |
 |---|---|
-| Install a panel, or update this skill | [Installation](https://halogenhq.dev/llms.mdx/go/docs/0.x/getting-started/installation.md), [Coding agents](https://halogenhq.dev/llms.mdx/go/docs/0.x/getting-started/ai-coding-agents.md) |
-| See a whole application built | [Tutorial](https://halogenhq.dev/llms.mdx/go/docs/0.x/tutorial/catalog.md) |
-| Declare a resource and its pages | [Resources](https://halogenhq.dev/llms.mdx/go/docs/0.x/resources.md) |
-| Build a form and validate it | [Forms](https://halogenhq.dev/llms.mdx/go/docs/0.x/forms.md), [Layout components](https://halogenhq.dev/llms.mdx/go/docs/0.x/forms/layout.md) |
-| List, search, sort and filter | [Tables](https://halogenhq.dev/llms.mdx/go/docs/0.x/tables.md) |
-| Show a record | [Infolists](https://halogenhq.dev/llms.mdx/go/docs/0.x/infolists.md) |
-| Run an operation on records | [Actions](https://halogenhq.dev/llms.mdx/go/docs/0.x/actions.md) |
-| Add a settings page, a custom page or a dashboard | [Pages](https://halogenhq.dev/llms.mdx/go/docs/0.x/panels/custom-pages.md), [Widgets](https://halogenhq.dev/llms.mdx/go/docs/0.x/widgets.md) |
-| Configure the panel | [Panels](https://halogenhq.dev/llms.mdx/go/docs/0.x/panels.md) |
-| Decide who may do what, and how they log in | [Users and access](https://halogenhq.dev/llms.mdx/go/docs/0.x/users.md) |
-| Keep each tenant's records apart | [Tenancy](https://halogenhq.dev/llms.mdx/go/docs/0.x/users/tenancy.md) |
-| Notify users, or show changes live | [Notifications](https://halogenhq.dev/llms.mdx/go/docs/0.x/panels/notifications.md), [Realtime](https://halogenhq.dev/llms.mdx/go/docs/0.x/panels/realtime.md) |
-| Write a component, a theme or a plugin | [Extend](https://halogenhq.dev/llms.mdx/go/docs/0.x/customization.md), [Plugins](https://halogenhq.dev/llms.mdx/go/docs/0.x/plugins.md), [Build a plugin](https://halogenhq.dev/llms.mdx/go/docs/0.x/plugins/build-a-plugin.md) |
-| Test it | [Testing](https://halogenhq.dev/llms.mdx/go/docs/0.x/testing.md) |
-| Read an error | [Compile errors](https://halogenhq.dev/llms.mdx/go/docs/0.x/reference/error-messages.md#compile-errors), [Boot errors](https://halogenhq.dev/llms.mdx/go/docs/0.x/reference/error-messages.md) |
-| Release, or upgrade | [Checklist](https://halogenhq.dev/llms.mdx/go/docs/0.x/production/deployment.md#checklist), [Upgrade](https://halogenhq.dev/llms.mdx/go/docs/0.x/prologue/upgrade.md) |
-| Port Filament code | [Coming from Filament](https://halogenhq.dev/llms.mdx/go/docs/0.x/getting-started/coming-from-filament.md) |
+| Install a panel, or update this skill | `getting-started/installation.md`, `getting-started/ai-coding-agents.md` |
+| See a whole application built | `tutorial/catalog.md` |
+| Declare a resource and its pages | `resources/index.md` |
+| Build a form and validate it | `forms/index.md`, `forms/layout.md` |
+| List, search, sort and filter | `tables/index.md` |
+| Show a record | `infolists/index.md` |
+| Run an operation on records | `actions/index.md` |
+| Add a settings page, a custom page or a dashboard | `panels/custom-pages.md`, `widgets/index.md` |
+| Configure the panel | `panels/index.md` |
+| Decide who may do what, and how they log in | `users/index.md` |
+| Keep each tenant's records apart | `users/tenancy.md` |
+| Notify users, or show changes live | `panels/notifications.md`, `panels/realtime.md` |
+| Write a component, a theme or a plugin | `customization/index.md`, `plugins/index.md`, `plugins/build-a-plugin.md` |
+| Test it | `testing/index.md` |
+| Read an error | `reference/error-messages.md` |
+| Release, or upgrade | `production/deployment.md`, `prologue/upgrade/index.md` |
+| Port Filament code | `getting-started/coming-from-filament.md` |
 
 ## Declare over a model's fields
 

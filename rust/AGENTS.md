@@ -6,7 +6,7 @@ What is particular to the Rust implementation. The [root guide](../AGENTS.md) ho
 
 | Path | Contents |
 |---|---|
-| `halogen` | Panel, resources, builders, HTTP layer, console commands, the assistant and its screens (`assistant`, `screens`), the development server (`dev_mcp`, behind the `dev-mcp` feature) and the test kit (`halogen::testing`). `resources/agents` holds the skills that it ships |
+| `halogen` | Panel, resources, builders, HTTP layer, console commands, the assistant and its screens (`assistant`, `screens`), the development server (`dev_mcp`, behind the `dev-mcp` feature) and the test kit (`halogen::testing`). `resources/agents` holds the skills that it ships, and `docs` CI's copy of the docs, which `dev_mcp` reads |
 | `halogen-schema` | The wire's serde types |
 | `halogen-macros` | `#[halogen::resource]`, `#[halogen::page]` and the derives |
 | `halogen-react` | The React renderer's crate, with its bundle in `dist/` and its generator stubs in `stubs/`. A panel selects it with `.renderer::<React>()` |
