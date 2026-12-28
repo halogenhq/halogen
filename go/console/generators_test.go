@@ -257,6 +257,20 @@ func TestInstallWritesTheAgentSkillOnceAndKeepsAnEditedOne(t *testing.T) {
 	}
 }
 
+func TestInstallNamesTheAgentSkillWhereTheApplicationKeepsSkills(t *testing.T) {
+	client, base := application(t)
+	const offered = "For your coding agent: laravel halogen:install --agents"
+
+	client.Command("halogen:install --renderer example.com/renderer").AssertSuccessful().AssertErrorOutputMissing(offered)
+	if err := os.MkdirAll(filepath.Join(base, ".agents", "skills", "validation-and-input"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	client.Command("halogen:install --renderer example.com/renderer --dir office").AssertSuccessful().
+		AssertErrorOutputContains(offered + " --dir office\n")
+	client.Command("halogen:install --renderer example.com/renderer --dir desk --agents").AssertSuccessful().
+		AssertErrorOutputMissing(offered)
+}
+
 func TestInstallWritesEachStoreWithItsMigration(t *testing.T) {
 	client, base := application(t)
 	if err := os.MkdirAll(filepath.Join(base, "models"), 0o755); err != nil {

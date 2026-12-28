@@ -1,0 +1,3 @@
+kind: Added
+body: '**Installer:** it ends with the command that installs the skill for a coding agent, in an application that keeps other skills in `.agents/skills`.'
+time: 2026-12-28T12:17:00.000000+07:00
