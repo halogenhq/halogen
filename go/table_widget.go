@@ -1,6 +1,7 @@
 package halogen
 
 import (
+	"context"
 	"encoding/json/jsontext"
 	"encoding/json/v2"
 	"fmt"
@@ -25,6 +26,64 @@ func (p *panel) tableData(r *web.Request, model reflect.Type, defaults bind.Tabl
 	}
 
 	return p.tableOf(r, resource, defaults)
+}
+
+// widgetTable is a table widget's data, with the list that shows the same records.
+func (p *panel) widgetTable(r *web.Request, model reflect.Type, defaults bind.TableDefaults) (schema.TableWidgetData, error) {
+	data, err := p.tableData(r, model, defaults)
+	resource, _ := p.resourceOf(model)
+	if err != nil || defaults.Scope != nil || resource.isNested() || !resource.hasPages() {
+		return data, err
+	}
+	list, err := pageURL(r, resource, "index", "")
+	data.ListURL = &list
+
+	return data, err
+}
+
+// canLists reports, for each of listed, whether the user on ctx may open its list, asking the policy once for each. The
+// host may build a resource afresh each time that it names it.
+func (p *panel) canLists(ctx context.Context, listed []any) ([]bool, error) {
+	can, asked := make([]bool, len(listed)), map[*resource]bool{}
+	for i, named := range listed {
+		resource, err := p.listOf(named)
+		if err != nil {
+			return nil, err
+		}
+		if resource == nil {
+			continue
+		}
+		if _, ok := asked[resource]; !ok {
+			if asked[resource], err = isAllowed(resource.authorizeViewAny(ctx)); err != nil {
+				return nil, err
+			}
+		}
+		can[i] = asked[resource]
+	}
+
+	return can, nil
+}
+
+// listOf returns the panel's own resource that the host names, nil when the panel has no such list, such as one under a parent.
+func (p *panel) listOf(named any) (*resource, error) {
+	declaration, ok := named.(interface{ declared() any })
+	if !ok {
+		return nil, nil
+	}
+	own, ok := declaration.declared().(*resource)
+	if !ok {
+		return nil, nil
+	}
+	if err := own.boot(); err != nil {
+		return nil, err
+	}
+	for _, resource := range p.resources {
+		if !resource.isNested() && resource.hasPages() && resource.labels.Slug == own.labels.Slug && resource.modelType() == own.modelType() {
+			return resource, nil
+		}
+	}
+
+	return nil, nil
 }
 
 // tableOf is a page of resource's records, as a table widget shows them, which the query string of r asks for, from

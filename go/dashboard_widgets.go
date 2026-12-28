@@ -161,7 +161,7 @@ func (pg *resourcePages) scopeWidgetQuery(ctx context.Context, query rows.Rows) 
 // A widget whose data fails is left out of the page, which says so, rather than failing it.
 func (p *panel) widgetProps(r *web.Request, widgets []bind.Widget, run bind.WidgetRun, props inertia.Props) ([]schema.Widget, error) {
 	schemas := []schema.Widget{}
-	run.Path = r.URL.Path
+	run.Path, run.CanList = r.URL.Path, p.canLists
 	if run.Scope == nil {
 		run.Scope = p.scopeWidgetQuery
 	}
@@ -176,7 +176,7 @@ func (p *panel) widgetProps(r *web.Request, widgets []bind.Widget, run bind.Widg
 		run := run
 		run.Query = scopedQuery(r.URL.RawQuery, widget.Name)
 		run.Table = func(ctx context.Context, model reflect.Type, defaults bind.TableDefaults) (any, error) {
-			return p.tableData(namespaced(r.WithContext(ctx), widget.Name), model, defaults)
+			return p.widgetTable(namespaced(r.WithContext(ctx), widget.Name), model, defaults)
 		}
 		listeners, err := p.widgetListeners(r, widget)
 		if err != nil {

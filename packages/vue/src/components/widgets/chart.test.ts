@@ -29,9 +29,41 @@ const weekly: Chart = {
     partial: true,
 };
 
+const linked: Chart = {
+    ...weekly,
+    datasets: [
+        { label: 'Posts', data: [3, 5], urls: ['/admin/posts?filter[created_at]=2026-11-23..2026-11-29', null] },
+    ],
+};
+const plotted: Chart = {
+    type: 'scatter',
+    labels: [],
+    datasets: [
+        {
+            label: 'Posts',
+            points: [
+                { x: 1, y: 8 },
+                { x: 2, y: 9 },
+            ],
+            urls: [null, '/admin/posts?tab=all'],
+        },
+    ],
+};
+const links = (container: ParentNode) =>
+    [...container.querySelectorAll('td a')].map((link) => [link.textContent!.trim(), link.getAttribute('href')]);
+
 describe('ChartWidget', () => {
     it('holds the height that the chart takes', async () => {
         const { container } = render(() => () => h(ChartWidget, { data: weekly, size: 'compact' }));
         expect(container.querySelector<HTMLElement>('[style*="block-size"]')!.style.blockSize).toBe('160px');
+    });
+
+    it('links the values in its table to the records behind them', () => {
+        expect(links(render(() => () => h(ChartWidget, { data: linked, withData: true })).container)).toEqual([
+            ['3', '/admin/posts?filter[created_at]=2026-11-23..2026-11-29'],
+        ]);
+        expect(links(render(() => () => h(ChartWidget, { data: plotted, withData: true })).container)).toEqual([
+            ['9', '/admin/posts?tab=all'],
+        ]);
     });
 });

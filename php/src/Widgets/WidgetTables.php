@@ -16,6 +16,7 @@ use Halogen\Http\ResourceAccess;
 use Halogen\Http\ResourceActions;
 use Halogen\Http\ResourceSchema;
 use Halogen\Http\SourceResource;
+use Halogen\PanelResources;
 use Halogen\Resource;
 use Halogen\Schema\ListLayout;
 use Halogen\Schema\Map;
@@ -38,6 +39,7 @@ final readonly class WidgetTables
         private RecordValues $values,
         private ResourceSchema $schema,
         private ListTables $tables,
+        private PanelResources $resources,
     ) {}
 
     /**
@@ -74,7 +76,12 @@ final readonly class WidgetTables
             $shown->isPaginated ? null : $shown->limit,
         );
 
-        return $this->shown($resource, $shown->isCalendar ? $table->asCalendar() : $table->asRows(), $list, $rows, $shown->isPaginated);
+        $hasList = $shown->narrow === null && $resource->hasPages() && $resource->parentResource() === null;
+
+        return [
+            ...$this->shown($resource, $shown->isCalendar ? $table->asCalendar() : $table->asRows(), $list, $rows, $shown->isPaginated),
+            ...($hasList ? ['listUrl' => $this->resources->url($resource, 'index', isAbsolute: true)] : []),
+        ];
     }
 
     /**

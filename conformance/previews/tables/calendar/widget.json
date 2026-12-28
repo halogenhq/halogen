@@ -185,6 +185,7 @@
                 "calendar": "agenda",
                 "date": "2026-11-10"
             },
+            "listUrl": "/admin/products",
             "paginated": false
         }
     }

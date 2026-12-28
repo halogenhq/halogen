@@ -56,6 +56,9 @@ type ChartDataset struct {
 	Label string `json:"label"`
 	// Points is the points of a scatter or bubble chart.
 	Points []ChartPoint `json:"points,omitzero"`
+	// URLs is the list of the records behind each value or point, in their order, nil for one without a
+	// list. Absent when none has one that the user may open.
+	URLs []*string `json:"urls,omitzero"`
 }
 
 // ChartFilter is a chart's filter: the option that the chart shows, and the options that the viewer

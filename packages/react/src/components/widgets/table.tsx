@@ -1,9 +1,12 @@
 import { recordUrl, type ResourceRecord, type TableWidgetData } from '@halogenhq/core';
-import { usePage } from '@inertiajs/react';
+import { widgetListUrl } from '@halogenhq/core/table';
+import { Link, usePage } from '@inertiajs/react';
 import { useMemo } from 'react';
 import { useActionRunner } from '@/components/actions/action-runner';
+import { Button } from '@/components/patterns/button';
 import { DataTable } from '@/components/table/data-table';
 import { RenderHook } from '@/components/render-hook';
+import { useTranslator } from '@/lib/i18n';
 
 type Props = {
     data: TableWidgetData;
@@ -17,6 +20,7 @@ type Props = {
 // The table's state lives under the widget's `name` in the page's query string, as `latest-posts[page]=2`, and its
 // visits reload the widget's prop alone.
 export function TableWidget({ data, name, prop, heading, description }: Props) {
+    const t = useTranslator();
     const { panel } = usePage().props;
     const resource = useMemo(
         () =>
@@ -28,6 +32,7 @@ export function TableWidget({ data, name, prop, heading, description }: Props) {
                 : data.resource,
         [data.resource, heading, description],
     );
+    const list = widgetListUrl(data);
     const base = `${panel.path}/${resource.slug}`;
     // The record actions run under the resource's URL, as they would on its list, and open their modals here. A run
     // reloads the widget and the navigation's badges alone, rather than every widget.
@@ -57,6 +62,12 @@ export function TableWidget({ data, name, prop, heading, description }: Props) {
                     runnerFor: () => runner,
                     url: base,
                     runner,
+                    actionsAbove: true,
+                    actions: list && (
+                        <Button variant="outline" render={<Link href={list} />}>
+                            {t('screens.open_list')}
+                        </Button>
+                    ),
                 }}
             />
             <RenderHook hook="tableWidgetEnd" />

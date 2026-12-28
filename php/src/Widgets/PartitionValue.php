@@ -7,5 +7,6 @@ namespace Halogen\Widgets;
 /** The figure of one group of a partition. */
 final readonly class PartitionValue
 {
-    public function __construct(public string $label, public int|float $value) {}
+    /** @param ListUrl<*>|null $url The records behind it. */
+    public function __construct(public string $label, public int|float $value, public ?ListUrl $url = null) {}
 }

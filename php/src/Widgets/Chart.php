@@ -20,7 +20,7 @@ final class Chart
     /** @var list<string> */
     private array $labels = [];
 
-    /** @var list<ChartDataset> */
+    /** @var list<Dataset> */
     private array $datasets = [];
 
     private ?Interval $interval = null;
@@ -105,7 +105,7 @@ final class Chart
 
     public function dataset(Dataset $dataset): self
     {
-        $this->datasets[] = $dataset->toSchema();
+        $this->datasets[] = $dataset;
 
         return $this;
     }
@@ -121,7 +121,7 @@ final class Chart
         $this->isPartial = $trend[count($trend) - 1]->isPartial;
 
         return $this->labels(array_map(fn (TrendValue $value): string => $value->label(), $trend))
-            ->dataset(Dataset::make($label, array_map(fn (TrendValue $value): int|float => $value->value, $trend)));
+            ->dataset(Dataset::make($label, array_map(fn (TrendValue $value): int|float => $value->value, $trend))->urls(array_map(fn (TrendValue $value): ?ListUrl => $value->url, $trend)));
     }
 
     /**
@@ -132,7 +132,7 @@ final class Chart
     public function partition(string $label, array $partition): self
     {
         return $this->labels(array_map(fn (PartitionValue $value): string => $value->label, $partition))
-            ->dataset(Dataset::make($label, array_map(fn (PartitionValue $value): int|float => $value->value, $partition)));
+            ->dataset(Dataset::make($label, array_map(fn (PartitionValue $value): int|float => $value->value, $partition))->urls(array_map(fn (PartitionValue $value): ?ListUrl => $value->url, $partition)));
     }
 
     public function stacked(): self
@@ -198,7 +198,7 @@ final class Chart
         $emptyState = $this->emptyState?->toSchema();
 
         return new Schema(
-            datasets: $this->datasets,
+            datasets: array_map(fn (Dataset $dataset): ChartDataset => $dataset->toSchema(), $this->datasets),
             labels: $this->labels,
             type: $this->type,
             collapsible: $this->isCollapsible ?: Absent::Property,

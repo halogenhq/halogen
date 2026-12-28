@@ -2,8 +2,9 @@ use serde::Serialize;
 use serde::de::DeserializeOwned;
 
 use super::aggregate::{PartitionValue, TrendValue};
-use super::stats::EmptyState;
-use super::widget::{Data, WidgetContent, sealed};
+use super::stats::{EmptyState, ListLink, ListUrl};
+use super::widget::{Data, DataKind, WidgetContent, sealed};
+use crate::ModelResource;
 use crate::i18n::Label;
 use crate::icon_nodes;
 use crate::options::HasOptions;
@@ -20,7 +21,12 @@ use crate::schema::{self, ChartType, Color, Curve, NumberFormat};
 /// ```
 #[derive(Debug, Clone, Default, PartialEq, Serialize)]
 #[serde(transparent)]
-pub struct ChartWidget(schema::Chart);
+pub struct ChartWidget {
+    chart: schema::Chart,
+    // Those of each dataset, which the panel opens for the user as it reads the chart's data.
+    #[serde(skip)]
+    links: Vec<Vec<Option<ListLink>>>,
+}
 
 /// A chart's filter: a type whose every value is an option, such as an enum with
 /// `#[derive(HasOptions)]`, whose serde name the query string carries. A chart shows the one that
@@ -45,15 +51,22 @@ pub(crate) fn filter_value<F: Serialize>(value: &F) -> String {
 
 impl ChartWidget {
     pub(crate) fn into_schema(self) -> schema::Chart {
-        self.0
+        self.chart
+    }
+
+    pub(super) fn into_parts(self) -> (schema::Chart, Vec<Vec<Option<ListLink>>>) {
+        (self.chart, self.links)
     }
 
     /// A chart of the type `chart_type`, with no data.
     pub fn new(chart_type: ChartType) -> Self {
-        Self(schema::Chart {
-            chart_type,
-            ..schema::Chart::default()
-        })
+        Self {
+            chart: schema::Chart {
+                chart_type,
+                ..schema::Chart::default()
+            },
+            links: Vec::new(),
+        }
     }
 
     /// A line chart.
@@ -104,13 +117,14 @@ impl ChartWidget {
 
     /// The labels of the values, along the axis, around a radar or of the slices.
     pub fn labels(mut self, labels: impl IntoIterator<Item = impl Into<String>>) -> Self {
-        self.0.labels = labels.into_iter().map(Into::into).collect();
+        self.chart.labels = labels.into_iter().map(Into::into).collect();
         self
     }
 
     /// Adds a dataset, with a value per label or with points.
     pub fn dataset(mut self, dataset: Dataset) -> Self {
-        self.0.datasets.push(dataset.0);
+        self.chart.datasets.push(dataset.dataset);
+        self.links.push(dataset.links);
         self
     }
 
@@ -118,35 +132,40 @@ impl ChartWidget {
     /// which the renderer writes in the page's locale. The bucket still in progress, such as today's,
     /// is marked as such.
     pub fn trend(mut self, label: impl Into<Label>, trend: &[TrendValue]) -> Self {
-        self.0.interval = trend.first().map(|value| value.interval);
-        self.0.partial = trend.last().is_some_and(|value| value.partial);
-        self.labels(trend.iter().map(TrendValue::label))
-            .dataset(Dataset::new(label, trend.iter().map(|value| value.aggregate)))
+        self.chart.interval = trend.first().map(|value| value.interval);
+        self.chart.partial = trend.last().is_some_and(|value| value.partial);
+        self.labels(trend.iter().map(TrendValue::label)).dataset(Dataset {
+            links: trend.iter().map(|value| value.link.clone()).collect(),
+            ..Dataset::new(label, trend.iter().map(|value| value.aggregate))
+        })
     }
 
     /// Adds `partition`'s values as a dataset labelled `label`, and labels the values with its
     /// groups' labels.
     pub fn partition(self, label: impl Into<Label>, partition: &[PartitionValue]) -> Self {
         self.labels(partition.iter().map(|value| value.label.clone()))
-            .dataset(Dataset::new(label, partition.iter().map(|value| value.aggregate)))
+            .dataset(Dataset {
+                links: partition.iter().map(|value| value.link.clone()).collect(),
+                ..Dataset::new(label, partition.iter().map(|value| value.aggregate))
+            })
     }
 
     /// Stacks the datasets' values on each other, as the parts of a whole, rather than side by side.
     pub fn stacked(mut self) -> Self {
-        self.0.stacked = true;
+        self.chart.stacked = true;
         self
     }
 
     /// Lays a bar chart on its side, with the labels down the side and the bars across.
     pub fn horizontal(mut self) -> Self {
-        self.0.horizontal = true;
+        self.chart.horizontal = true;
         self
     }
 
     /// Writes the value axis's numbers, and the values in the tooltip and the table, as `format`
     /// says, such as an amount of money or in their short form.
     pub fn y_axis(mut self, format: NumberFormat) -> Self {
-        self.0.y_axis = Some(format);
+        self.chart.y_axis = Some(format);
         self
     }
 
@@ -162,26 +181,26 @@ impl ChartWidget {
         if let Some(problem) = crate::i18n::tag_problem(locale) {
             panic!("the chart's locale: {problem}");
         }
-        self.0.locale = Some(locale.to_owned());
+        self.chart.locale = Some(locale.to_owned());
         self
     }
 
     /// Lets the drawing grow no taller than `pixels`.
     pub fn max_height(mut self, pixels: u32) -> Self {
-        self.0.max_height = Some(pixels);
+        self.chart.max_height = Some(pixels);
         self
     }
 
     /// Lets the viewer collapse the drawing, leaving its table of values.
     pub fn collapsible(mut self) -> Self {
-        self.0.collapsible = true;
+        self.chart.collapsible = true;
         self
     }
 
     /// How a line or an area joins its values: straight unless set, as counts need, since a curve
     /// suggests values between them that never happened.
     pub fn curve(mut self, curve: Curve) -> Self {
-        self.0.curve = curve;
+        self.chart.curve = curve;
         self
     }
 
@@ -189,7 +208,7 @@ impl ChartWidget {
     /// [`Context::chart_filter`](super::Context::chart_filter) read, each labelled in the request's
     /// locale. Picking another reloads the chart with it.
     pub fn filter<F: ChartFilter>(mut self, selected: &F) -> Self {
-        self.0.filter = Some(schema::ChartFilter {
+        self.chart.filter = Some(schema::ChartFilter {
             value: filter_value(selected),
             options: F::options()
                 .into_iter()
@@ -204,7 +223,7 @@ impl ChartWidget {
 
     /// What shows in the drawing's place when the chart has no values.
     pub fn empty_state(mut self, empty_state: EmptyState) -> Self {
-        self.0.empty_state = Some(empty_state.into_schema());
+        self.chart.empty_state = Some(empty_state.into_schema());
         self
     }
 }
@@ -217,20 +236,30 @@ impl WidgetContent for ChartWidget {
     const WHEN_VISIBLE: bool = true;
 
     fn into_data(mut self) -> laravel::Result<Data> {
-        self.0.icon_nodes = icon_nodes::of(&self.0.empty_state);
-        Data::json(self.0)
+        self.chart.icon_nodes = icon_nodes::of(&self.chart.empty_state);
+        Ok(Data(DataKind::Chart(Box::new(self))))
     }
 }
 
 /// A series of a [`ChartWidget`]: its label, and its values, one per label of the chart, or its
 /// points.
 #[derive(Debug, Clone, Default, PartialEq)]
-pub struct Dataset(schema::ChartDataset);
+pub struct Dataset {
+    dataset: schema::ChartDataset,
+    links: Vec<Option<ListLink>>,
+}
 
 impl Dataset {
+    fn of(dataset: schema::ChartDataset) -> Self {
+        Self {
+            dataset,
+            links: Vec::new(),
+        }
+    }
+
     /// A series named `label`, of the values `data`, one for each of the chart's labels.
     pub fn new(label: impl Into<Label>, data: impl IntoIterator<Item = f64>) -> Self {
-        Self(schema::ChartDataset {
+        Self::of(schema::ChartDataset {
             label: label.into().text(),
             data: data.into_iter().collect(),
             ..schema::ChartDataset::default()
@@ -239,7 +268,7 @@ impl Dataset {
 
     /// A scatter chart's series named `label`, of its points, each `(x, y)`.
     pub fn points(label: impl Into<Label>, points: impl IntoIterator<Item = (f64, f64)>) -> Self {
-        Self(schema::ChartDataset {
+        Self::of(schema::ChartDataset {
             label: label.into().text(),
             points: points
                 .into_iter()
@@ -251,7 +280,7 @@ impl Dataset {
 
     /// A bubble chart's series named `label`, of its bubbles, each `(x, y, size)`.
     pub fn bubbles(label: impl Into<Label>, bubbles: impl IntoIterator<Item = (f64, f64, f64)>) -> Self {
-        Self(schema::ChartDataset {
+        Self::of(schema::ChartDataset {
             label: label.into().text(),
             points: bubbles
                 .into_iter()
@@ -263,7 +292,15 @@ impl Dataset {
 
     /// Its color, rather than the next of the theme's chart colors.
     pub fn color(mut self, color: Color) -> Self {
-        self.0.color = Some(color);
+        self.dataset.color = Some(color);
+        self
+    }
+
+    /// The list of the records behind each value or point, in their order, `None` for one without a
+    /// list. The table of values links to those that the user may see, for numbers that no
+    /// [`Trend`](super::Trend) or [`Partition`](super::Partition) reads, whose `url_with` links them.
+    pub fn urls<R: ModelResource>(mut self, urls: impl IntoIterator<Item = impl Into<Option<ListUrl<R>>>>) -> Self {
+        self.links = urls.into_iter().map(|url| url.into().map(ListUrl::into_link)).collect();
         self
     }
 }
@@ -282,10 +319,10 @@ mod tests {
     use crate::widgets::widget::DataKind;
 
     fn data(chart: ChartWidget) -> serde_json::Value {
-        let DataKind::Json(data) = chart.into_data().unwrap().0 else {
-            unreachable!("a chart isn't a table");
+        let DataKind::Chart(chart) = chart.into_data().unwrap().0 else {
+            unreachable!("a chart is one");
         };
-        data
+        serde_json::to_value(chart).unwrap()
     }
 
     #[test]
@@ -295,6 +332,7 @@ mod tests {
             interval: Interval::Week,
             aggregate,
             partial,
+            link: None,
         };
         let chart = ChartWidget::bar()
             .trend("Posts", &[week(23, 2.0, false), week(30, 0.0, true)])
@@ -320,16 +358,7 @@ mod tests {
     fn a_partition_labels_its_slices() {
         let chart = ChartWidget::doughnut().partition(
             "Posts",
-            &[
-                PartitionValue {
-                    label: "Rust".into(),
-                    aggregate: 3.0,
-                },
-                PartitionValue {
-                    label: "Web".into(),
-                    aggregate: 1.0,
-                },
-            ],
+            &[PartitionValue::new("Rust", 3.0), PartitionValue::new("Web", 1.0)],
         );
         assert_eq!(
             data(chart),

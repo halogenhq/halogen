@@ -94,6 +94,9 @@ type WidgetRun struct {
 	// Scope narrows query to the records that the user may reach through its
 	// model's resource in the panel, and keeps it when the panel has none.
 	Scope func(ctx context.Context, query rows.Rows) rows.Rows
+	// CanList reports, for each of resources, which the host names, whether
+	// the user may open its list in the panel.
+	CanList func(ctx context.Context, resources []any) ([]bool, error)
 	// Table returns a table widget's data, a schema.TableWidgetData: a page
 	// of the records of model's resource in the panel, which the widget's
 	// own query string asks for, from defaults where it asks for nothing.

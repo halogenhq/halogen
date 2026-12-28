@@ -577,7 +577,7 @@ func (b *toolbox) resolveWidget(r *web.Request, part schema.ScreenWidget) resolv
 		resolved.faults.Add("filters", fault)
 		return resolved
 	}
-	run := bind.WidgetRun{Filters: filters, Path: r.URL.Path, Query: url.Values{}, Scope: p.scopeWidgetQuery}
+	run := bind.WidgetRun{Filters: filters, Path: r.URL.Path, Query: url.Values{}, Scope: p.scopeWidgetQuery, CanList: p.canLists}
 	resolved.view.Component = new(widget.Component)
 	if resolved.view.Heading == nil {
 		if heading := widget.Heading(r, run); heading != "" {
@@ -587,7 +587,7 @@ func (b *toolbox) resolveWidget(r *web.Request, part schema.ScreenWidget) resolv
 	resolved.data = func(r *web.Request) (schema.ScreenPartData, error) {
 		run := run
 		run.Table = func(ctx context.Context, model reflect.Type, defaults bind.TableDefaults) (any, error) {
-			return p.tableData(r.WithContext(ctx), model, defaults)
+			return p.widgetTable(r.WithContext(ctx), model, defaults)
 		}
 		data, err := p.widgetData(r, widget, run)
 		if err != nil {

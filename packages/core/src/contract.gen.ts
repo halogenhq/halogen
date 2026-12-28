@@ -13995,6 +13995,11 @@ export interface ChartDataset {
      * The points of a scatter or bubble chart.
      */
     points?: ChartPoint[];
+    /**
+     * The list of the records behind each value or point, in their order, `null` for one without a
+     * list. Absent when none has one that the user may open.
+     */
+    urls?: (string | null)[];
 }
 /**
  * A point of a scatter or bubble chart.
@@ -15705,6 +15710,12 @@ export interface TableWidgetData {
      * What the user may do to each record of the page.
      */
     can: RecordAbilities;
+    /**
+     * The resource's list, without a query, which **Open the list** leads to with the table's own.
+     * Absent when the list can't show the same records: for a nested resource, for a widget that
+     * narrows its query, and for a table apart from a resource.
+     */
+    listUrl?: string;
     /**
      * Whether the table pages its records, rather than showing the first of them alone.
      */

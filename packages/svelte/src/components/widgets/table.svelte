@@ -1,9 +1,12 @@
 <script lang="ts">
     import { recordUrl, type ResourceRecord, type TableWidgetData } from '@halogenhq/core';
-    import { usePage } from '@inertiajs/svelte';
+    import { widgetListUrl } from '@halogenhq/core/table';
+    import { Link, usePage } from '@inertiajs/svelte';
     import { ActionRunnerModal, useActionRunner } from '@/components/actions/action-runner';
+    import { Button } from '@/components/patterns/button';
     import { RenderHook } from '@/components/render-hook';
     import DataTable from '@/components/table/data-table.svelte';
+    import { useTranslator } from '@/lib/i18n';
 
     // The table's state lives under the widget's `name` in the page's query string, as `latest-posts[page]=2`, and its
     // visits reload the widget's prop alone.
@@ -22,6 +25,7 @@
         description?: string | null;
     } = $props();
 
+    const t = useTranslator();
     const page = usePage();
     const resource = $derived(
         heading
@@ -49,8 +53,19 @@
         runnerFor: () => runner,
         url: base,
         runner,
+        actionsAbove: true,
     });
+    const list = $derived(widgetListUrl(data));
 </script>
+
+{#snippet openList()}
+    <Button variant="outline">
+        {#snippet render({ props, state, children })}
+            <Link {...props} href={list!}>{@render children?.(state)}</Link>
+        {/snippet}
+        {t('screens.open_list')}
+    </Button>
+{/snippet}
 
 <div class="flex flex-col gap-3 md:gap-5">
     <RenderHook hook="tableWidgetStart" />
@@ -63,6 +78,7 @@
         query={data.query}
         summaries={data.summaries}
         {embedded}
+        actions={list ? openList : undefined}
     />
     <RenderHook hook="tableWidgetEnd" />
     <ActionRunnerModal {runner} />

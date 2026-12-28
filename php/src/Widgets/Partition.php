@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Halogen\Widgets;
 
+use Closure;
 use Halogen\Eloquent\Column;
 use Halogen\Eloquent\ModelCast;
 use Halogen\Eloquent\RelatedColumn;
@@ -27,6 +28,9 @@ final class Partition
 
     /** @var array<int|string, string>|null */
     private ?array $options = null;
+
+    /** @var (Closure(string): ?ListUrl<*>)|null */
+    private ?Closure $url = null;
 
     /**
      * @param  Builder<TModel>  $query
@@ -55,6 +59,20 @@ final class Partition
     public function options(array $options): self
     {
         $this->options = $options;
+
+        return $this;
+    }
+
+    /**
+     * Links each value to the records of its group, in a list that the user may see. The callback takes the group's value
+     * as a filter does: an option's, `true` or `false`, or the key of the related record. "Other" leads nowhere.
+     *
+     * @param  Closure(string): ?ListUrl<*>  $url
+     * @return $this
+     */
+    public function urlUsing(Closure $url): self
+    {
+        $this->url = $url;
 
         return $this;
     }
@@ -135,13 +153,14 @@ final class Partition
                 '=',
                 'halogen_rows.halogen_key',
             )
-            ->select('halogen_label')->selectRaw($calculation->sql())
+            ->select(['halogen_owner', 'halogen_label'])->selectRaw($calculation->sql())
             ->groupBy('halogen_owner', 'halogen_label')->orderBy('halogen_label')->orderBy('halogen_owner');
         $values = [];
 
         foreach ($rows->get() as $row) {
             $text = $row->halogen_label ?? '';
-            $values[] = self::value(is_scalar($text) ? (string) $text : '', $calculation->combine([Calculation::part($row)]));
+            $owner = $row->halogen_owner ?? null;
+            $values[] = $this->value(is_scalar($text) ? (string) $text : '', $calculation->combine([Calculation::part($row)]), is_scalar($owner) ? (string) $owner : null);
         }
 
         return $values;
@@ -169,8 +188,8 @@ final class Partition
             }
         }
 
-        $values = array_map(fn (string $label, int|string $key): PartitionValue => self::value($label, $calculation->combine($parts[$key] ?? [])), $labels, array_keys($labels));
-        $other = self::value(Catalog::current()->message('widgets.chart.other'), $calculation->combine($others));
+        $values = array_map(fn (string $label, int|string $key): PartitionValue => $this->value($label, $calculation->combine($parts[$key] ?? []), $isBoolean ? var_export((bool) $key, true) : (string) $key), $labels, array_keys($labels));
+        $other = $this->value(Catalog::current()->message('widgets.chart.other'), $calculation->combine($others));
 
         return $other->value == 0 ? $values : [...$values, $other];
     }
@@ -194,8 +213,9 @@ final class Partition
         return EnumLabels::of($enum::cases());
     }
 
-    private static function value(string $label, int|float|string|null $value): PartitionValue
+    // A group of no value of its own has no list.
+    private function value(string $label, int|float|string|null $value, ?string $of = null): PartitionValue
     {
-        return new PartitionValue($label, is_string($value) ? (float) $value : $value ?? 0);
+        return new PartitionValue($label, is_string($value) ? (float) $value : $value ?? 0, $this->url === null || $of === null ? null : ($this->url)($of));
     }
 }

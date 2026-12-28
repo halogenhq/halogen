@@ -2,6 +2,7 @@
 import type { Chart } from '@halogenhq/core';
 import { computed } from 'vue';
 import { useFormats } from './use-formats';
+import ValueLink from './value-link.vue';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { useTranslator } from '@/lib/i18n';
 
@@ -11,7 +12,9 @@ const t = useTranslator();
 const format = useFormats(() => data);
 const bubble = computed(() => data.type === 'bubble');
 const points = computed(() =>
-    data.datasets.flatMap(({ label, points }) => (points ?? []).map((point) => ({ label, ...point }))),
+    data.datasets.flatMap(({ label, points, urls }) =>
+        (points ?? []).map((point, index) => ({ label, url: urls?.[index], ...point })),
+    ),
 );
 </script>
 
@@ -32,7 +35,9 @@ const points = computed(() =>
             <TableRow v-for="(point, index) in points" :key="index">
                 <TableHead scope="row" class="font-normal">{{ point.label }}</TableHead>
                 <TableCell class="text-end tabular-nums">{{ format.number(point.x) }}</TableCell>
-                <TableCell class="text-end tabular-nums">{{ format.value(point.y) }}</TableCell>
+                <TableCell class="text-end tabular-nums">
+                    <ValueLink :url="point.url">{{ format.value(point.y) }}</ValueLink>
+                </TableCell>
                 <TableCell v-if="bubble" class="text-end tabular-nums">{{ format.number(point.r) }}</TableCell>
             </TableRow>
         </TableBody>

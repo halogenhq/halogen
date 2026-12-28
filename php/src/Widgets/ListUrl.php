@@ -6,6 +6,7 @@ namespace Halogen\Widgets;
 
 use BackedEnum;
 use Halogen\Eloquent\Column;
+use Halogen\Http\ResourceAccess;
 use Halogen\PanelResources;
 use Halogen\Resource;
 use Illuminate\Database\Eloquent\Model;
@@ -61,10 +62,36 @@ final class ListUrl implements Stringable
     public function __toString(): string
     {
         $resources = app(PanelResources::class);
-        $url = $resources->url($resources->get($this->resource), 'index');
+        $url = $resources->url($resources->get($this->resource), 'index', isAbsolute: true);
         $query = Arr::query(array_filter(['tab' => $this->tab, 'filter' => $this->filters], fn (string|array|null $part): bool => $part !== null && $part !== []));
 
         return $query === '' ? $url : "{$url}?{$query}";
+    }
+
+    /**
+     * @internal
+     *
+     * @param  list<self<*>|null>  $urls
+     * @return list<string|null>|null Those that lead to a list that the user may open, or null for none.
+     */
+    public static function shown(array $urls): ?array
+    {
+        $isOpen = [];
+
+        foreach ($urls as $url) {
+            if ($url !== null) {
+                $isOpen[$url->resource] ??= $url->isOpen();
+            }
+        }
+
+        return in_array(true, $isOpen, true) ? array_map(fn (?self $url): ?string => $url !== null && $isOpen[$url->resource] ? (string) $url : null, $urls) : null;
+    }
+
+    private function isOpen(): bool
+    {
+        $resource = app(PanelResources::class)->all()[$this->resource] ?? null;
+
+        return $resource !== null && $resource->hasPages() && $resource->parentResource() === null && app(ResourceAccess::class)->shares($resource);
     }
 
     /**
