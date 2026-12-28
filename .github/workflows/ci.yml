@@ -253,9 +253,11 @@ jobs:
           tool: cargo-deny@0.22.3,cargo-machete@0.10.1
           fallback: none
       - run: cargo fmt --all --check
-      - uses: ./.github/actions/use-copies
+      - if: ${{ !cancelled() }}
+        uses: ./.github/actions/use-copies
       # Shop's docs crates and the previews expand up to about 20 resources each: four at once outgrow the runner's memory.
-      - run: cargo clippy --workspace --all-targets --locked --jobs 2 -- -D warnings
+      - if: ${{ !cancelled() }}
+        run: cargo clippy --workspace --all-targets --locked --jobs 2 -- -D warnings
       - if: ${{ !cancelled() }}
         run: cargo clippy -p halogen --no-default-features --lib --tests --locked -- -D warnings
       - if: ${{ !cancelled() }}
