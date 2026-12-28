@@ -1,4 +1,4 @@
-import { type ConversationMessageWrite, type MessageStatus } from '@halogenhq/core';
+import { isComposing, type ConversationMessageWrite, type MessageStatus } from '@halogenhq/core';
 import {
     contextOfferId,
     contextOffers,
@@ -45,7 +45,8 @@ export function Composer({ ref, status, reading, onSend, onStop }: Props) {
         setText('');
     };
     const keys = (event: KeyboardEvent<HTMLTextAreaElement>) => {
-        if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing) {
+        if (isComposing(event.nativeEvent)) return;
+        if (event.key === 'Enter' && !event.shiftKey) {
             send(event);
         } else if (event.key === 'Escape' && !event.currentTarget.closest('[role="dialog"]')) {
             event.preventDefault();

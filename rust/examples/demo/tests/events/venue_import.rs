@@ -124,6 +124,9 @@ async fn a_queued_booking_runs_on_the_venues_meetup(app: Application) -> laravel
     assert_eq!(booked.venue_id, Some(loft.id));
     assert_eq!(booked.title, "Rust night (confirmed)");
     app.callback(finished).finally().await?;
+    app.job(queue.queued_run_finish::<DatabaseNotification>())
+        .await
+        .assert_succeeded();
     notifications.assert_database_notification_sent::<Notification>(&organiser, |notification| {
         notification.title == "Booking confirmed." && notification.status == Status::Success
     });

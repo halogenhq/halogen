@@ -101,6 +101,8 @@ func TestMakeResourceListsTheResourceOnThePanel(t *testing.T) {
 	client, base := application(t)
 	client.Command("halogen:install --renderer example.com/renderer").AssertSuccessful()
 
+	put(t, base, "models/blog_post.go", blogPost)
+	put(t, base, "models/author.go", "package models\n\ntype Author struct {\n\tID int64\n}\n")
 	client.Command("make:halogen-resource BlogPost").AssertSuccessful().
 		AssertErrorOutputContains("Listed it in the panel's Resources in `admin/panel.go`.")
 	assertHolds(t, read(t, base, "admin/panel.go"), "Renderer(renderer.New()).\n\t\tResources(BlogPosts())\n}")
@@ -162,7 +164,8 @@ func TestAPolicyThatImportsOnePackageTakesTheRest(t *testing.T) {
 	put(t, base, "policies/post.go", "package policies\n\nimport \"app/auth\"\n\nvar post = auth.Rule\n")
 	client.Command("make:halogen-action Archive --model Post").AssertFailed().
 		AssertErrorOutputContains("the imports of `policies/post.go` leave no place for those of `UpdatePost`")
-	client.Command("make:halogen-resource Post").AssertFailed()
+	put(t, base, "models/post.go", "package models\n\ntype Post struct {\n\tID int64\n}\n")
+	client.Command("make:halogen-resource Post").AssertFailed().AssertErrorOutputContains("leave no place for those of")
 	for _, file := range []string{"admin/archive.go", "admin/posts.go"} {
 		if _, err := os.Stat(filepath.Join(base, file)); err == nil {
 			t.Errorf("%s calls an ability that no file declares", file)

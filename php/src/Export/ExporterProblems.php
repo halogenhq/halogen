@@ -28,6 +28,9 @@ final readonly class ExporterProblems
     /** @param Resource<*> $resource */
     public function exporter(string $at, Resource $resource, Exporter $exporter): void
     {
+        if ($exporter->timeout !== null) {
+            $this->check->exportTimeouts[$at] = $exporter->timeout;
+        }
         foreach (DeclarationCheck::twice(array_map(fn (Format $format): string => $format->id(), $exporter->formats)) as $id) {
             $this->check->problems[] = "{$at}: two formats are [{$id}].";
         }

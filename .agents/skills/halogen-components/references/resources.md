@@ -128,12 +128,13 @@ The policy answers `view_any`, `view` (or `update` when it has no `view`), `crea
 
 ## Queued work
 
-A `Queueable` can't be generic, so the macros write the jobs in the host's crate, over its user model, which the queue stores by its key. `#[derive(halogen::DatabaseNotificationStore)]` writes the queued actions' `{Store}QueuedRun` with its `Finished` callback, for every resource, manager and page of the panel, a plugin's generic ones included. `#[halogen::resource]` writes the export's plan, chunks and callback.
+A `Queueable` can't be generic, so the macros write the jobs in the host's crate, over its user model, which the queue stores by its key. `#[derive(halogen::DatabaseNotificationStore)]` writes the queued actions' `{Store}QueuedRun` with its `Finished` callback and `Finish` job, for every resource, manager and page of the panel, a plugin's generic ones included. `#[halogen::resource]` writes the export's plan, chunks, callback and last job.
 
 - **`Workplace`** (`rust/halogen/src/workplace.rs`) carries the panel, the tenant and the write's origin. A job enters it first, then validates and authorizes as a request does.
 - **An export** freezes the keys of its records in a plan before it queues the batch, within `PLAN_TIMEOUT` (`export/queued.rs`), so that the file holds each record once.
 - **An import** is a durable workflow, which `#[halogen::resource]` generates with the resource (`rust/halogen-macros/src/import.rs`).
-- **A queued action's run** (`action/queued.rs`) holds its action's `queue`, its `timeout`, which Halogen applies around the run since laravel-rust gives a job's timeout by its type alone (laravel/rust-framework#1292), and the cache lock of `without_overlapping`, which the batch's callback releases.
+- **A queued action's run** (`action/queued.rs`) holds its action's `queue`, its `timeout`, which Halogen applies around the run since laravel-rust gives a job's timeout by its type alone (laravel/rust-framework#1292), and the cache lock of `without_overlapping`, which the run's last job releases.
+- **The end of a run or an export** is a job of its own that the batch's callback queues, since a callback runs once. The queue tries it three times, and it does nothing once the user is told.
 - A feature with queued work ships its assertion in `halogen::testing` in the same change (D35).
 
 ## Realtime

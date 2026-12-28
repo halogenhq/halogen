@@ -12,7 +12,7 @@ uses(ScratchTestCase::class);
 it('writes the manager of a one-to-many relation, without the column that the relation fills in', function () {
     ScratchTestCase::panelOf('admin', Article::class);
     ScratchTestCase::command('make:halogen-relation-manager', ['model' => 'User', 'relation' => 'articles'])
-        ->expectsOutputToContain('Add [App\Admin\RelationManagers\UserArticles::class]')->assertSuccessful();
+        ->expectsOutputToContain('Add [App\Admin\RelationManagers\UserArticles::class] to the relationManagers() of UserResource')->assertSuccessful();
 
     expect(ScratchTestCase::source('Admin/RelationManagers/UserArticles.php'))
         ->not()->toContain('$article->author', '{{', 'headerActions')
@@ -36,6 +36,21 @@ it('refuses a relation whose model has no resource, and names what gives it one'
 
     expect(File::exists(app_path('Admin')))->toBeFalse()->and(File::exists(app_path('BackOffice/RelationManagers')))->toBeFalse();
 });
+
+it('adds the manager to the resource of its owner, whose list of them it reads', function (string $kept, string $listed) {
+    ScratchTestCase::panelOf('admin', User::class, Article::class);
+    $path = app_path('Admin/UserResource.php');
+    File::put($path, rtrim(rtrim(File::get($path)), '}')."\n    public function relationManagers(): array\n    {\n        {$kept}\n    }\n}\n");
+    ScratchTestCase::command('make:halogen-relation-manager', ['model' => 'User', 'relation' => 'articles'])->assertSuccessful();
+
+    expect(File::get($path))->toContain("    {\n        {$listed}\n    }\n}\n");
+})->with([
+    ['return [];', 'return [UserArticles::class];'],
+    ['return [Kept::class];', 'return [Kept::class, UserArticles::class];'],
+    ["return [\n            Kept::class,\n        ];", "return [\n            Kept::class,\n            UserArticles::class,\n        ];"],
+    ['return [UserArticles::class];', 'return [UserArticles::class];'],
+    ["return [RelationGroup::make('Writing', [])];", "return [RelationGroup::make('Writing', [])];"],
+]);
 
 it('refuses what is no relation to list', function () {
     ScratchTestCase::command('make:halogen-relation-manager', ['model' => 'Article', 'relation' => 'author'])

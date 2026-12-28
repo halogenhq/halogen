@@ -3,42 +3,36 @@
 namespace {{ namespace }};
 
 {{ imports }}
-use Illuminate\Support\Facades\Gate;
 
 class {{ class }}
 {
     public function viewAny({{ user }} $user): bool
     {
-        return Gate::forUser($user)->allows('{{ ability }}');
+        return {{ answer }};
     }
-
-    public function view({{ user }} $user, {{ model }} ${{ modelVariable }}): bool
-    {
-        return Gate::forUser($user)->allows('{{ ability }}');
-    }
-
+{{ view }}
     public function create({{ user }} $user): bool
     {
-        return Gate::forUser($user)->allows('{{ ability }}');
+        return {{ answer }};
     }
 
     public function update({{ user }} $user, {{ model }} ${{ modelVariable }}): bool
     {
-        return Gate::forUser($user)->allows('{{ ability }}');
+        return {{ answer }};
     }
 
     public function delete({{ user }} $user, {{ model }} ${{ modelVariable }}): bool
     {
-        return Gate::forUser($user)->allows('{{ ability }}');
+        return {{ answer }};
     }
 
     public function restore({{ user }} $user, {{ model }} ${{ modelVariable }}): bool
     {
-        return Gate::forUser($user)->allows('{{ ability }}');
+        return {{ answer }};
     }
 
     public function forceDelete({{ user }} $user, {{ model }} ${{ modelVariable }}): bool
     {
-        return Gate::forUser($user)->allows('{{ ability }}');
+        return {{ answer }};
     }
 }

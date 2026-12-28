@@ -10,12 +10,18 @@ use Halogen\Action\Input;
 use Halogen\Eloquent\Columns;
 use Halogen\Form\Field;
 use Halogen\Form\FormComponent;
+use Halogen\Support\QueueConnection;
 use Halogen\Transfers\TransferOptions;
 use InvalidArgumentException;
 
 /** A download of a list's records, in the columns that the user sees and those that it adds. */
 final class Exporter
 {
+    private const int TIMEOUT = 300;
+
+    // Between the end of a job that ran out of time and the queue's next try.
+    private const int MARGIN = 5;
+
     /** @var non-empty-list<Format> */
     public private(set) array $formats;
 
@@ -23,7 +29,7 @@ final class Exporter
     public private(set) int $maxRows = 50_000;
 
     /** @internal */
-    public private(set) int $timeout = 300;
+    public private(set) ?int $timeout = null;
 
     /** @internal */
     public private(set) bool $isQueued = false;
@@ -65,7 +71,7 @@ final class Exporter
         return $this;
     }
 
-    /** How long a file may take to write. */
+    /** How long a file may take to write, in place of five minutes. Keep the connection's `retry_after` above it. */
     public function timeout(int $seconds): self
     {
         $this->timeout = $seconds > 0 ? $seconds : throw new InvalidArgumentException('An export takes one second at least.');
@@ -111,6 +117,24 @@ final class Exporter
         $this->options = TransferOptions::ask('export', $input, $components);
 
         return $this;
+    }
+
+    /** @internal */
+    public function downloadTimeout(): int
+    {
+        return $this->timeout ?? self::TIMEOUT;
+    }
+
+    /**
+     * How long a job of it may take. Past `retry_after`, a second worker would start it beside the first.
+     *
+     * @internal
+     */
+    public function jobTimeout(): int
+    {
+        $retryAfter = QueueConnection::retryAfter();
+
+        return $this->timeout ?? ($retryAfter === null ? self::TIMEOUT : max(1, min(self::TIMEOUT, $retryAfter - self::MARGIN)));
     }
 
     /** @internal */

@@ -756,6 +756,12 @@ async fn unsubscribing_a_whole_list_runs_on_the_queue_a_chunk_at_a_time(app: App
         app.job(job).await.assert_succeeded();
     }
     app.callback(finished).total_jobs(3).finally().await?;
+    let finish = queue.queued_run_finish::<DatabaseNotification>();
+    // The queue hands the job out again where its worker died at the end.
+    for attempt in [1, 2] {
+        app.job(finish.clone()).attempt(attempt).await.assert_succeeded();
+    }
+    notifications.assert_sent_times::<Notification>(1);
 
     assert_eq!(unsubscribed().await?, 250);
     assert_eq!(crate::records_told(&broadcasts), [100, 99, 50]);
@@ -850,6 +856,9 @@ async fn a_queued_run_is_cancelled_by_the_editor_who_started_it(app: Application
     let (jobs, finished) = queue.queued_run::<SubscriberResource, DatabaseNotification, _>();
     app.job(jobs[0].clone()).await.assert_succeeded();
     app.callback(finished).total_jobs(3).cancelled().finally().await?;
+    app.job(queue.queued_run_finish::<DatabaseNotification>())
+        .await
+        .assert_succeeded();
     assert_eq!(unsubscribed().await?, 100);
     notifications.assert_database_notification_sent::<Notification>(&moderator, |notification| {
         notification.title == "Unsubscribe: done for 100, skipped 150"
@@ -915,6 +924,9 @@ async fn pending_readers_are_reminded_on_the_queue_one_reminder_at_a_time(app: A
         app.job(job).await.assert_succeeded();
     }
     app.callback(finished).finally().await?;
+    app.job(queue.queued_run_finish::<DatabaseNotification>())
+        .await
+        .assert_succeeded();
     mail.assert_queued_times::<Message>(1);
     mail.assert_queued_where::<Message>(|queued| {
         queued.has_to("waiting@example.com") && queued.subject() == "Confirm your subscription to The Forge"
@@ -958,6 +970,9 @@ async fn a_reminder_that_did_not_finish_says_so(app: Application) -> laravel::Re
     remind().await.assert_halogen();
     let (_, finished) = queue.queued_run::<SubscriberResource, DatabaseNotification, _>();
     app.callback(finished).finally().await?;
+    app.job(queue.queued_run_finish::<DatabaseNotification>())
+        .await
+        .assert_succeeded();
     list()
         .await
         .assert_halogen()

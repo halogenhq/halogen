@@ -525,7 +525,7 @@ If a generator can't find your files, check that each module is exported from th
 :::
 
 :::go
-If `--generate` fails, check that the model is exported from `models` and that its table is migrated. Without the Laravel CLI, run a command through Go, as in `go run . migrate`.
+If a generator can't find your model, check that `models` exports it. Without the Laravel CLI, run a command through Go, as in `go run . migrate`.
 :::
 
 While you develop, you may set `APP_DEBUG=true` to see an error in full. Leave it off in production.

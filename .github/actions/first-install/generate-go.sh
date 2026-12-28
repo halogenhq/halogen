@@ -38,13 +38,13 @@ type Visit struct {
 }
 GO
 go run . migrate
-go run . make:halogen-resource Visit --generate </dev/null 2>&1 | tee "$RUNNER_TEMP/visits.txt"
+go run . make:halogen-resource Visit </dev/null 2>&1 | tee "$RUNNER_TEMP/visits.txt"
 grep 'laravel make:halogen-resource User' "$RUNNER_TEMP/visits.txt"
 # Its test needs a factory, and the panel's own test boots the panel.
 rm admin/visits_test.go
 go test ./admin
 
-go run . make:halogen-resource User --generate </dev/null
+go run . make:halogen-resource User </dev/null
 grep 'Resources(Products(), Visits(), Users())' admin/panel.go
 # The tests of the resource need a policy that lets them in.
 sed -i 's/return auth\.Deny("Nobody may .* yet\.")/return nil/' policies/user.go
@@ -57,7 +57,7 @@ while read -r command; do
   "$RUNNER_TEMP/my-app" $command </dev/null
 done <<'COMMANDS'
 halogen:install --notifications --saved-views --activity-log --discussions --collaboration --imports --ai --assistant
-make:halogen-exporter User --generate --xlsx
+make:halogen-exporter User --xlsx
 make:halogen-importer User
 make:halogen-action Welcome --model User
 make:halogen-widget SalesOverview
