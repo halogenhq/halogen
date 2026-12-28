@@ -120,7 +120,7 @@
                 "component": "Halogen/Resources/Index",
                 "rust": {
                     "replace": {
-                        "/props/records/data/$contains/0/$cells": { "author_name": { "description": "arjun.mehta@example.net" } }
+                        "/props/records/data/$contains/0/$cells": { "author_name": { "description": "ngoc.lam@example.net" } }
                     },
                     "note": "The Rust Forge computes the author's description, which a cell carries, where the Go Forge names the column."
                 },
