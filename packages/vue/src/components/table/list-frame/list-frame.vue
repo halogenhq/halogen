@@ -115,7 +115,11 @@ const headsCard = computed(() => embedded && isCard);
                     </div>
                     <div
                         class="min-w-0 flex-1 self-end"
-                        :class="$slots.headingEnd && isHeaded && '@max-2xl/list:order-1 @max-2xl/list:basis-full'"
+                        :class="
+                            $slots.headingEnd &&
+                            isHeaded &&
+                            '@max-2xl/list:order-1 @max-2xl/list:mt-1 @max-2xl/list:basis-full'
+                        "
                     >
                         <PartSuspense>
                             <CountedTabs v-bind="counted" :active="tab" :without-counts="!!place" />
