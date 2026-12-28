@@ -258,7 +258,10 @@ useInlineChips(toolbar, chipsPlace, () => on.hasChips);
                 @update:model-value="(value) => type(LIST_SEARCH, value)"
                 @clear="clearSearch"
             />
-            <div v-if="filters && promoted.length > 0" class="hidden min-w-0 items-center gap-2 @3xl/list:flex">
+            <div
+                v-if="filters && promoted.length > 0"
+                :class="cn('hidden min-w-0 items-center gap-2 @3xl/list:flex', promoted.length > 3 && 'flex-wrap')"
+            >
                 <PartSuspense>
                     <PromotedFilters v-bind="filters" :filters="promoted" />
                     <template #fallback><Skeleton aria-hidden="true" class="h-8 w-24" /></template>

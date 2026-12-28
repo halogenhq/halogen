@@ -271,7 +271,7 @@
             />
         {/if}
         {#if filters && promoted.length > 0}
-            <div class="hidden min-w-0 items-center gap-2 @3xl/list:flex">
+            <div class={cn('hidden min-w-0 items-center gap-2 @3xl/list:flex', promoted.length > 3 && 'flex-wrap')}>
                 <Suspense>
                     <PromotedFilters {...filters} filters={promoted} />
                     {#snippet fallback()}<Skeleton aria-hidden="true" class="h-8 w-24" />{/snippet}

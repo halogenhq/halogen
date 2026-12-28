@@ -259,7 +259,12 @@ export function ListToolbar({
                         />
                     )}
                     {filters && promoted.length > 0 && (
-                        <div className="hidden min-w-0 items-center gap-2 @3xl/list:flex">
+                        <div
+                            className={cn(
+                                'hidden min-w-0 items-center gap-2 @3xl/list:flex',
+                                promoted.length > 3 && 'flex-wrap',
+                            )}
+                        >
                             <Suspense fallback={<Skeleton aria-hidden="true" className="h-8 w-24" />}>
                                 <PromotedFilters {...filters} filters={promoted} />
                             </Suspense>
