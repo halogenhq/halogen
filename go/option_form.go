@@ -186,7 +186,7 @@ func (p *panel) selectModals(ctx context.Context, field bind.Input) (map[string]
 // grantingModals returns ctx for a page of a resource, whose selects open the modals that its user is allowed.
 func grantingModals(ctx context.Context) context.Context {
 	panel, ok := ctx.Value(panelKey{}).(*panel)
-	if !ok {
+	if !ok || ctx.Value(declaredKey{}) != nil {
 		return ctx
 	}
 
