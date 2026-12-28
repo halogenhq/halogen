@@ -6,6 +6,7 @@ namespace Halogen\Permissions\Tests;
 
 use Halogen\Api\Api;
 use Halogen\Mcp\Mcp;
+use Halogen\Navigation\NavigationItem;
 use Halogen\Panel;
 use Halogen\PanelProvider;
 use Halogen\Permissions\Permissions;
@@ -34,6 +35,7 @@ final class AdminPanelProvider extends PanelProvider
             ->accessTokens()
             ->api(Api::make())
             ->mcp(Mcp::make())
+            ->navigationItems([NavigationItem::make('New post')->url('/admin/posts/create')->visibleFor('create', Post::class)])
             ->resources([MemberResource::class, PostResource::class])
             ->plugins([Permissions::make()->navigationGroup('Staff')])
             ->resourcesUsing(fn (Resource $resource, ResourceAdditions $additions) => $additions->openToAi());

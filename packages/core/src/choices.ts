@@ -1,5 +1,6 @@
-// `@halogenhq/core/choices`: the values and the options of a select's control.
-import type { SelectOption } from './contract.gen';
+// `@halogenhq/core/choices`: the values and the options of a select's control and of a list of checkboxes.
+import type { CheckboxListOptions, OptionGroup, SelectOption } from './contract.gen';
+import { foldSearch } from './search-fold';
 
 export function toKey(value: unknown) {
     return value === null || value === undefined || value === '' ? null : String(value);
@@ -13,6 +14,36 @@ export function toKeys(values: unknown): string[] | null {
 
 export function toList(value: unknown) {
     return Array.isArray(value) ? value.map(String) : [];
+}
+
+// Each word of the search is in an option's heading, label or description, folded alike.
+export function findOptions(
+    { options = [], optionGroups = [] }: CheckboxListOptions,
+    search: string,
+    descriptions: Record<string, string> = {},
+): { options: SelectOption[]; optionGroups: OptionGroup[] } {
+    const words = foldSearch(search)
+        .split(/\p{White_Space}+/u)
+        .filter((word) => word !== '');
+    const found = (options: SelectOption[], heading = '') =>
+        options.filter((option) => {
+            const description = descriptions[option.value] ?? option.description ?? '';
+            const text = foldSearch(`${heading}\n${option.label}\n${description}`);
+            return words.every((word) => text.includes(word));
+        });
+    return {
+        options: found(options),
+        optionGroups: optionGroups
+            .map((group) => ({ ...group, options: found(group.options, group.label) }))
+            .filter((group) => group.options.length > 0),
+    };
+}
+
+// Checks each of `keys`, or unchecks them once all are.
+export function toggleKeys(checked: string[], keys: string[]): string[] {
+    return keys.every((key) => checked.includes(key))
+        ? checked.filter((key) => !keys.includes(key))
+        : [...checked, ...keys.filter((key) => !checked.includes(key))];
 }
 
 // An option with those under it, as a tree's control takes them.

@@ -94,7 +94,7 @@ final class CheckboxList extends Field implements ChoosesRecords
         return $this;
     }
 
-    /** Checks or clears every option at once. */
+    /** Checks or clears every option at once, and those of each group. */
     public function bulkToggleable(): static
     {
         $this->isBulkToggleable = true;
