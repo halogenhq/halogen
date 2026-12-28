@@ -80,7 +80,7 @@ func TestAChartsValuesLeadToTheListsThatTheUserMayOpen(t *testing.T) {
 			Update:  policies.ManageSubscriber,
 			Delete:  policies.ManageSubscriber,
 		}).
-		Form(func(s *models.Subscriber) *form.Form { return form.New(form.NewTextInput(&s.FirstName)) }).
+		Form(func(s *models.Subscriber) *form.Form { return form.New(form.NewTextInput(&s.FirstName).Required()) }).
 		Table(func(s *models.Subscriber) *table.Table { return table.New(table.NewTextColumn(&s.Email)) })
 	client := tests.New(t, laraveltest.OptionFunc(func(_ testing.TB, options *laravel.Options) {
 		options.Packages = append(options.Packages, halogen.NewPanel("editions", policies.ViewPanel).
