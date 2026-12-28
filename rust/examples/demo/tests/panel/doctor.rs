@@ -27,6 +27,7 @@ use halogen_tags::TagsPlugin;
 use halogen_translatable::Translatable;
 use laravel::db;
 use laravel::http::client;
+use laravel::storage;
 use laravel::testing::prelude::*;
 use serde_json::{Value, json};
 
@@ -304,7 +305,9 @@ async fn a_server_keeps_what_it_told_a_probe_for_ten_seconds(app: Application) -
     db::listen(move |_| {
         ran.fetch_add(1, Ordering::Relaxed);
     });
-    let probe = || async { app.get("/admin/ready").await.assert_no_content() };
+    let probe = || async {
+        app.get("/admin/ready").await.assert_no_content();
+    };
     tokio::join!(probe(), probe(), probe(), probe(), probe(), probe(), probe(), probe());
     let once = queries.swap(0, Ordering::Relaxed);
     app.travel(11.seconds());
