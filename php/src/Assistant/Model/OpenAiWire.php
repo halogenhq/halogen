@@ -36,17 +36,20 @@ final class OpenAiWire extends OpenAiGateway
     }
 
     /**
-     * The SDK sends an assistant's replay blocks in place of its message.
+     * The SDK sends an assistant's replay blocks in place of its message, and its calls before its text.
      *
      * @param  array<mixed>  $input
      */
     protected function mapAssistantMessage(AssistantMessage|Message $message, array &$input, Provider $provider): void
     {
-        if ($message instanceof AssistantMessage && $message->replayBlocks !== []) {
-            array_push($input, ...$message->replayBlocks);
-            $message = new AssistantMessage((string) $message->content, $message->toolCalls);
+        if (! $message instanceof AssistantMessage) {
+            parent::mapAssistantMessage($message, $input, $provider);
+
+            return;
         }
-        parent::mapAssistantMessage($message, $input, $provider);
+        array_push($input, ...$message->replayBlocks);
+        parent::mapAssistantMessage(new AssistantMessage((string) $message->content), $input, $provider);
+        parent::mapAssistantMessage(new AssistantMessage('', $message->toolCalls), $input, $provider);
     }
 
     private function read(Generator $events): ModelAnswer

@@ -9,7 +9,7 @@ import (
 func createActivityLogTable(ctx context.Context) error {
 	return schema.Create(ctx, "activity_log", func(table *schema.Blueprint) {
 		table.ULID("id").Primary()
-		table.{{.UserKey}}("user_id").Nullable().Constrained().NullOnDelete()
+		table.{{.UserKey}}("user_id").Nullable().{{.UserReference}}.NullOnDelete()
 		table.String("panel")
 		table.String("resource").Nullable()
 		table.String("record_key").Nullable()

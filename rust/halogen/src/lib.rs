@@ -77,6 +77,7 @@ pub mod mail;
 mod mcp;
 mod model_column;
 mod model_database;
+mod model_type;
 mod navigation;
 mod notification;
 mod offered;

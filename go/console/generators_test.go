@@ -23,6 +23,8 @@ func (operator) AuthIdentifier() string    { return "" }
 func (operator) AuthPassword() string      { return "" }
 func (operator) AuthRememberToken() string { return "" }
 
+const blogPost = "package models\n\ntype BlogPost struct {\n\tID int64\n\tTitle string\n\tSummary *string\n}\n"
+
 func application(t *testing.T) (*laraveltest.Client, string) {
 	t.Helper()
 	panel := halogen.NewPanel[operator]("admin", func() auth.Ability[operator] { return func(context.Context, *operator) error { return nil } }).Renderer(halogentest.NewFixtureRenderer())
@@ -203,7 +205,7 @@ func TestInstallKeepsTheUsersNotificationsWithNotifications(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	assertHolds(t, string(migration), "func createNotificationsTable(ctx context.Context) error", `table.ForeignID("user_id").Constrained().CascadeOnDelete()`)
+	assertHolds(t, string(migration), "func createNotificationsTable(ctx context.Context) error", `table.ForeignID("user_id").References("operators").CascadeOnDelete()`)
 
 	client.Command("halogen:install --renderer example.com/renderer --notifications").AssertSuccessful().
 		AssertErrorOutputContains("Give the panel its store with `.DatabaseNotifications(Notifications)` in `admin/panel.go`.").
@@ -293,9 +295,9 @@ func TestInstallWritesEachStoreWithItsMigration(t *testing.T) {
 		}
 		return string(source)
 	}
-	assertHolds(t, migration("saved_views"), `table.String("user_id").Constrained().CascadeOnDelete()`)
-	assertHolds(t, migration("dashboard_layouts"), `table.String("user_id").Constrained().CascadeOnDelete()`, `table.Unique("user_id", "panel", "dashboard")`)
-	assertHolds(t, migration("activity_log"), `table.String("user_id").Nullable().Constrained().NullOnDelete()`)
+	assertHolds(t, migration("saved_views"), `table.String("user_id").References("operators").CascadeOnDelete()`)
+	assertHolds(t, migration("dashboard_layouts"), `table.String("user_id").References("operators").CascadeOnDelete()`, `table.Unique("user_id", "panel", "dashboard")`)
+	assertHolds(t, migration("activity_log"), `table.String("user_id").Nullable().References("operators").NullOnDelete()`)
 	assertHolds(t, migration("activity_log"), `table.Text("record_title").Nullable()`)
 	assertHolds(t, migration("activity_log"), `table.JSON("origin").Nullable()`)
 	assertHolds(t, migration("activity_log"), `table.ULID("restored_from").Nullable()`)
@@ -333,7 +335,7 @@ func TestInstallOpensThePanelToAIClientsWithAI(t *testing.T) {
 	assertHolds(t, read(t, base, "admin/access_tokens.go"), `var AccessTokens = ai.NewAccessTokens("halogen_access_tokens")`)
 	assertHolds(t, read(t, base, "admin/oauth.go"), `var OAuth = ai.NewOAuthServer("halogen_oauth")`)
 	for pattern, want := range map[string][]string{
-		"*_create_halogen_access_tokens_table.go": {"func createAccessTokensTable(ctx context.Context) error", `table.ForeignID("user_id").Constrained().CascadeOnDelete()`},
+		"*_create_halogen_access_tokens_table.go": {"func createAccessTokensTable(ctx context.Context) error", `table.ForeignID("user_id").References("operators").CascadeOnDelete()`},
 		"*_create_halogen_oauth_tables.go":        {"func createOAuthTables(ctx context.Context) error", `table.String("resource")`, `table.Unique("user_id", "oauth_client_id", "resource")`},
 	} {
 		found, err := filepath.Glob(filepath.Join(base, "database/migrations", pattern))
@@ -381,7 +383,7 @@ func TestInstallTurnsTheAssistantOnWithAssistant(t *testing.T) {
 		t.Fatal(err)
 	}
 	assertHolds(t, string(table), "func createScreensTable(ctx context.Context) error",
-		`table.ForeignID("user_id").Constrained().CascadeOnDelete()`, `table.Index("panel", "shared")`)
+		`table.ForeignID("user_id").References("operators").CascadeOnDelete()`, `table.Index("panel", "shared")`)
 	found, err := filepath.Glob(filepath.Join(base, "database/migrations", "*_create_halogen_conversations_tables.go"))
 	if err != nil || len(found) != 1 {
 		t.Fatalf("the conversations' migrations are %v", found)
@@ -391,7 +393,7 @@ func TestInstallTurnsTheAssistantOnWithAssistant(t *testing.T) {
 		t.Fatal(err)
 	}
 	assertHolds(t, string(source), "func createConversationsTables(ctx context.Context) error",
-		`table.ForeignID("user_id").Constrained().CascadeOnDelete()`, `table.Unique("conversation_id", "position")`,
+		`table.ForeignID("user_id").References("operators").CascadeOnDelete()`, `table.Unique("conversation_id", "position")`,
 		`schema.Create(ctx, "halogen_conversation_tokens"`, `table.Index("user_id", "created_at")`)
 
 	client.Command("halogen:install --renderer example.com/renderer --assistant").AssertSuccessful().
@@ -407,6 +409,7 @@ func TestMakeResourceWritesItsSmokeAndSnapshotTests(t *testing.T) {
 		t.Fatal(err)
 	}
 
+	put(t, base, "models/blog_post.go", blogPost)
 	client.Command("make:halogen-resource BlogPost", laraveltest.Answer("Who may view, create, update and delete blog posts?", "Everyone who may open the panel")).AssertSuccessful().
 		AssertErrorOutputContains("`ViewAnyBlogPost`, `CreateBlogPost`, `UpdateBlogPost`, `DeleteBlogPost` let every panel user in: narrow them to the application's rules before you deploy.").
 		AssertErrorOutputContains("Created `admin/blog_posts_test.go`, whose first run writes the schema's snapshot for you to review and commit.").
@@ -428,9 +431,12 @@ func TestMakeResourceWritesItsSmokeAndSnapshotTests(t *testing.T) {
 
 func TestMakeResourceWritesAPolicyThatRefusesEveryoneWithoutAnAnswer(t *testing.T) {
 	client, base := application(t)
+	put(t, base, "models/blog_post.go", blogPost)
 	client.Command("make:halogen-resource BlogPost --view").AssertSuccessful().
+		AssertErrorOutputContains("The fields of BlogPost go without the lengths, the unique checks and the long text that its table would give").
 		AssertErrorOutputContains("Nobody passes `ViewAnyBlogPost`, `CreateBlogPost`, `UpdateBlogPost`, `DeleteBlogPost`, `ViewBlogPost` until you write the rules.").
 		AssertErrorOutputContains("Its tests are skipped while the policy refuses everyone: write the policy, then remove `t.Skip`.")
+	assertHolds(t, read(t, base, "admin/blog_posts.go"), "form.NewTextInput(&p.Title).Required(),\n\t\tform.NewTextInput(&p.Summary),\n", "table.NewTextColumn(&p.Title).Searchable().Sortable(),")
 	policy := read(t, base, "policies/blog_post.go")
 	assertHolds(t, policy, `return auth.Deny("Nobody may list blog posts yet.")`)
 	if strings.Contains(policy, "return nil") || strings.Count(policy, "auth.Deny(") != 5 {
@@ -496,6 +502,7 @@ func TestTheHomeOpensOnTheFiguresOfThePanelsRecords(t *testing.T) {
 	client, base := application(t)
 	client.Command("halogen:install --renderer react").AssertSuccessful()
 	for _, model := range []string{"Order", "Customer"} {
+		put(t, base, "models/"+strings.ToLower(model)+".go", "package models\n\ntype "+model+" struct {\n\tID int64\n}\n")
 		client.Command("make:halogen-resource " + model).AssertSuccessful()
 	}
 

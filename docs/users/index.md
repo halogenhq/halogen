@@ -24,6 +24,28 @@ Your panel uses the users that your application already has. :rust[It takes the 
 
 You don't have to write a login page. Every panel comes with one, and a guest sees it before any protected page. You may also [open some pages to guests](authorization.md#guest-access), or use [your application's login page](login.md#using-your-applications-login-page) instead.
 
+### Users in a table of their own
+
+What the panel keeps for a user, such as a saved view, has a foreign key to the table of your users.
+
+:::rust
+`halogen:install` reads the table and the type of the key from `User` in `src/models/user.rs`. If the model names a table of its own, as in `#[model(table = "members")]`, the migrations point there. A migration that you wrote before you moved your users still points at `users`, so change its foreign key.
+:::
+
+:::go
+`halogen:install` takes the table from the model that you pass to `console.New`, and the type of the key from `models/user.go`. If the model has a `TableName` method, the migrations point at that table. A migration that you wrote before you moved your users still points at `users`, so change its foreign key.
+:::
+
+:::php
+The migrations take the table and the type of the key from the model of the panel's guard. If your admins have a guard and a table of their own, call `guard('admin')` on the panel before you run `php artisan migrate`.
+
+If you change the guard later, the foreign key still points at the first table. The panel's test and `php artisan halogen:doctor` name each such key. [Drop it in a migration](../prologue/upgrade/0-9.md#checking-the-foreign-keys-to-your-users).
+
+Drop the key too if two panels with users in different tables save their views. The rows then stay when you delete a user, so delete them in the same place.
+
+Laravel's [notifications table](../panels/notifications.md#database) and the tables of the [access tokens](../ai-and-api/access-tokens.md) and of [OAuth](../ai-and-api/oauth.md) hold the model's name beside the key. If the keys are UUIDs, write `uuidMorphs` in place of `morphs` in their migrations.
+:::
+
 ## Panel access
 
 A user of your application can't open the panel until you let them in. :rust[You decide who may, usually with a policy method.]:go[You decide who may, usually with a policy method.]:php[You decide who may, with an ability that you define on Laravel's gate.] This one lets in the admins and the staff:

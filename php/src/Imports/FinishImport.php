@@ -18,12 +18,14 @@ final class FinishImport implements ShouldQueue
 
     public int $backoff = 30;
 
+    public int $timeout = 60;
+
     public function __construct(private readonly ImportRun $run) {}
 
     /** @return list<object> */
     public function middleware(): array
     {
-        return [(new WithoutOverlapping($this->run->id))->dontRelease()->expireAfter(60)];
+        return [(new WithoutOverlapping($this->run->id))->releaseAfter($this->timeout)->expireAfter($this->timeout)];
     }
 
     public function handle(ImportQueue $imports): void

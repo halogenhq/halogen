@@ -41,8 +41,8 @@ These examples show how a few common lines look:
 | `filament:install --panels` | `halogen:install` |
 | `make:filament-user` | `make:halogen-user` |
 | `make:filament-panel` | :rust[`make:halogen-panel`]:go[`make:halogen-panel`]:php[`halogen:install warehouse`] |
-| `make:filament-resource Product --generate` | :rust[`make:halogen-resource Product`, which always reads the model and its table]:go[`make:halogen-resource Product --generate`]:php[`make:halogen-resource Product`, which always reads the table] |
-| `make:filament-resource Category --simple` | :rust[`make:halogen-resource Category --simple`]:go[`make:halogen-resource Category --simple`]:php[`make:halogen-resource Category`, then return `true` from `isSimple`] |
+| `make:filament-resource Product --generate` | `make:halogen-resource Product`, which always reads the table |
+| `make:filament-resource Category --simple` | `make:halogen-resource Category --simple` |
 | `make:filament-relation-manager` | `make:halogen-relation-manager` |
 | `make:filament-page` | `make:halogen-page` |
 | `make:filament-widget` | `make:halogen-widget` |
@@ -210,6 +210,7 @@ These names belong to the pages you add beside your resources:
 | `searchable`, `preload` | :rust[`searchable`, `preload`]:go[`Searchable`, `Preload`]:php[`searchable`, `preload`] |
 | `createOptionForm`, `editOptionForm` | :rust[`create_option_form`, `create_option_form_with`, `edit_option_form`]:go[`CreateOptionForm`, `CreateOptionFormWith`, `EditOptionForm`]:php[`createOptionForm`, `createOptionFormUsing`, `editOptionForm`] |
 | `Select`, `options` | :rust[`Select::new`, `options`, `enum_options`]:go[`NewSelect`, `Options`, `EnumOptions`]:php[`Select::make`, `options`, `Select::enum`] |
+| `HasLabel`, `HasColor`, `HasIcon`, `HasDescription` | :rust[The same names, which you derive on an [enum](../resources/enums.md)]:go[The methods `Label`, `Color` and `Icon` of an [enum](../resources/enums.md)]:php[`HasLabel`, `HasColor` and `HasIcon` on an [enum](../resources/enums.md), and `descriptions` on the field] |
 | A tree of categories | :rust[`Select::tree`]:go[`NewTreeSelect`]:php[`TreeSelect::relationship`] |
 | `MorphToSelect`, `types` | :rust[`MorphToSelect`, `MorphToSelectType`]:go[`NewMorphToSelect`, `NewMorphToSelectType`]:php[`MorphToSelect`, `MorphType`] |
 | `Toggle`, `Checkbox`, `Radio`, `ToggleButtons`, `CheckboxList` | The same names |

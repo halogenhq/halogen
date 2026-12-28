@@ -20,24 +20,29 @@ final class FinishExport implements ShouldQueue
 
     public int $timeout;
 
-    public function __construct(private readonly ExportRun $run)
+    /** @param bool $hasFailed Whether the user hears that there is no file. */
+    public function __construct(private readonly ExportRun $run, private readonly bool $hasFailed = false)
     {
         $this->timeout = $run->timeout;
     }
 
-    /** @return list<object> A connection that hands the job out again after its `retry_after` gets no second file. */
+    /** @return list<object> A job that meets the lock of another try comes back past its end, since that worker may have died. */
     public function middleware(): array
     {
-        return [(new WithoutOverlapping($this->run->id))->dontRelease()->expireAfter($this->timeout)];
+        $key = $this->hasFailed ? "{$this->run->id}:failed" : $this->run->id;
+
+        return [(new WithoutOverlapping($key))->releaseAfter($this->timeout)->expireAfter($this->timeout)];
     }
 
     public function handle(ExportQueue $exports): void
     {
-        $this->attempt(fn () => $exports->finish($this->run));
+        $this->attempt(fn () => $this->hasFailed ? $exports->fail($this->run) : $exports->finish($this->run));
     }
 
     public function failed(): void
     {
-        app(ExportQueue::class)->fail($this->run);
+        if (! $this->hasFailed) {
+            self::dispatch($this->run, hasFailed: true);
+        }
     }
 }

@@ -5,23 +5,23 @@ declare(strict_types=1);
 namespace App\Enums;
 
 // #region getting-started/tutorial/products-5
+use Halogen\HasColor;
 use Halogen\Schema\Color;
 use Halogen\Schema\Icon;
 
-enum ProductStatus: string
+enum ProductStatus: string implements HasColor
 {
     case Draft = 'draft';
     case Active = 'active';
     case Archived = 'archived';
 
-    /** @return array<string, Color> The color of its badge, by value. */
-    public static function colors(): array
+    public function color(): Color
     {
-        return [
-            self::Draft->value => Color::Gray,
-            self::Active->value => Color::Success,
-            self::Archived->value => Color::Warning,
-        ];
+        return match ($this) {
+            self::Draft => Color::Gray,
+            self::Active => Color::Success,
+            self::Archived => Color::Warning,
+        };
     }
 
     /** @return array<string, Icon> */

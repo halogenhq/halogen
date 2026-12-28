@@ -1,4 +1,3 @@
-use std::any::TypeId;
 use std::borrow::Borrow;
 use std::collections::BTreeMap;
 use std::sync::Arc;
@@ -19,6 +18,7 @@ use crate::dev_mcp::ComponentAbility;
 use crate::entries::PeekSpec;
 use crate::form::{FormSpec, OPTIONS_LIMIT, json_schema};
 use crate::icon_nodes;
+use crate::model_type::ModelType;
 use crate::panel::AbilityList;
 use crate::resource::engine::query::ModelQuery;
 use crate::resource::engine::viewer::{ErasedUser, Viewer};
@@ -153,7 +153,7 @@ impl TableSpec {
         json_schema::object(properties, Vec::new(), true)
     }
 
-    pub(crate) fn filter_models(&self) -> Vec<(&'static str, TypeId)> {
+    pub(crate) fn filter_models(&self) -> Vec<(&'static str, ModelType)> {
         let model = |filter: &Arc<dyn FilterSpec>| Some((filter.filter().name(), filter.record_options()?.model()?));
         self.filters.iter().filter_map(model).collect()
     }

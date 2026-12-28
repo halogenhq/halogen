@@ -5,6 +5,7 @@ declare(strict_types=1);
 use Halogen\Action\ExportBulkAction;
 use Halogen\Eloquent\Columns;
 use Halogen\Events\ExportDownloaded;
+use Halogen\Export\FinishExport;
 use Halogen\Export\PlanExport;
 use Halogen\Export\WriteExportPart;
 use Halogen\Panel;
@@ -19,16 +20,19 @@ use Halogen\Tests\Fixtures\Depot\PackerResource;
 use Halogen\Tests\Fixtures\Newsroom\Editor;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Events\QueryExecuted;
+use Illuminate\Filesystem\FilesystemAdapter;
 use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\LazyCollection;
+use Mockery\MockInterface;
 
 use function Pest\Laravel\artisan;
 use function Pest\Laravel\from;
 use function Pest\Laravel\get;
 use function Pest\Laravel\postJson;
+use function Pest\Laravel\travel;
 
 uses(DepotTestCase::class);
 
@@ -266,6 +270,77 @@ it('plans every part once and in the list\'s order, though a try fails between t
     expect($read('at'))->toBe(range(0, 50))
         ->and(array_merge(...$keys))->toBe(Order::query()->orderByDesc('reference')->pluck('id')->all())
         ->and(DB::table('job_batches')->value('total_jobs'))->toBe(52);
+});
+
+it('writes the file though the worker that wrote it died', function () {
+    config(['queue.default' => 'database']);
+    [$publication, $editor] = depot();
+    order($publication, 'F-1');
+    export(['columns' => ['reference'], 'format' => 'xlsx'])->assertRedirect();
+    workOnce();
+    workOnce();
+    diesAtWork(FinishExport::class);
+    work();
+    expect($editor->notifications()->count())->toBe(0);
+    travel(90)->seconds();
+    work();
+
+    expect(told($editor))->toMatchArray(['title' => 'Export ready', 'body' => '1 row exported']);
+    get(fileOf($editor))->assertOk();
+});
+
+it('comes back past the lock of a worker that died where the queue hands the job out early', function () {
+    config(['queue.default' => 'database', 'queue.connections.database.retry_after' => null]);
+    [$publication, $editor] = depot();
+    order($publication, 'F-1');
+    export(['format' => 'xlsx'])->assertRedirect();
+    workOnce();
+    workOnce();
+    diesAtWork(FinishExport::class);
+    foreach ([60, 300] as $seconds) {
+        expect($editor->notifications()->count())->toBe(0);
+        travel($seconds)->seconds();
+        work();
+    }
+
+    expect(told($editor)['title'])->toBe('Export ready');
+});
+
+it('tells its user once, though the last job fails first and is handed out twice', function () {
+    config(['queue.default' => 'database']);
+    [$publication, $editor] = depot();
+    order($publication, 'F-1');
+    export(['format' => 'xlsx'])->assertRedirect();
+    workOnce();
+    workOnce();
+    $copy = array_diff_key((array) DB::table('jobs')->sole(), ['id' => 0]);
+    failsToTell();
+    work();
+    expect($editor->notifications()->count())->toBe(0);
+    travel(30)->seconds();
+    work();
+    DB::table('jobs')->insert($copy);
+    work();
+
+    expect(told($editor)['title'])->toBe('Export ready')->and(DB::table('jobs')->count())->toBe(0);
+    get(fileOf($editor))->assertOk();
+});
+
+it('says that there is no file, though the disk is down and the first try to say so fails', function () {
+    config(['queue.default' => 'database']);
+    [$publication, $editor] = depot();
+    order($publication, 'F-1');
+    export(['format' => 'xlsx'])->assertRedirect();
+    workOnce();
+    Storage::set('local', Mockery::mock(FilesystemAdapter::class, fn (MockInterface $disk) => $disk->shouldReceive('put', 'delete', 'deleteDirectory')->andThrow(new RuntimeException('The disk is down.'))));
+    failsToTell();
+    foreach (range(1, 4) as $try) {
+        expect($editor->notifications()->count())->toBe(0);
+        work();
+        travel(30)->seconds();
+    }
+
+    expect(told($editor)['title'])->toBe('Export failed')->and(DB::table('jobs')->count())->toBe(0);
 });
 
 it('writes a file without a row', function () {

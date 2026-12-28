@@ -17,23 +17,17 @@ use Halogen\Table\Table;
 use Illuminate\Console\GeneratorCommand;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
-use Illuminate\Database\Eloquent\Relations\HasMany;
-use Illuminate\Database\Eloquent\Relations\HasManyThrough;
 use Illuminate\Database\Eloquent\Relations\HasOneOrMany;
-use Illuminate\Database\Eloquent\Relations\MorphMany;
 use Illuminate\Database\Eloquent\Relations\MorphOneOrMany;
 use Illuminate\Database\Eloquent\Relations\Relation as EloquentRelation;
 use Illuminate\Support\Str;
 use ReflectionMethod;
-use ReflectionNamedType;
 
 use function Laravel\Prompts\suggest;
 
 final class RelationManagerMakeCommand extends GeneratorCommand
 {
-    use NamesModel, ReadsText, ResolvesStubs;
-
-    private const array KINDS = [HasMany::class, MorphMany::class, BelongsToMany::class, HasManyThrough::class];
+    use EditsResource, NamesModel, NamesRelations, NamesResources, ReadsText, ResolvesStubs;
 
     protected $signature = 'make:halogen-relation-manager
     {model : The model that has the relation, such as User}
@@ -64,16 +58,38 @@ final class RelationManagerMakeCommand extends GeneratorCommand
 
             return false;
         }
+        if (! $this->hasResourceOf($relation->getRelated())) {
+            $this->components->error('The panel has no resource of ['.$relation->getRelated()::class.'], whose query() and policy say what the user reaches. '.$this->listing($relation->getRelated()).' first.');
+
+            return false;
+        }
         if (parent::handle() === false) {
             return false;
         }
+        /** @var class-string $manager */
         $manager = $this->qualifyClass($this->getNameInput());
-        $this->components->bulletList([
-            "Add [{$manager}::class] to the relationManagers() of ".class_basename($owner).'Resource.',
-            'The panel needs a resource of '.class_basename($relation->getRelated()).', whose query() and policy say what the user reaches.',
-        ]);
+        if (! $this->isListed($owner, $manager)) {
+            $this->components->bulletList(["Add [{$manager}::class] to the relationManagers() of ".class_basename($owner).'Resource.']);
+        }
 
         return null;
+    }
+
+    /**
+     * Adds the manager to the owner's resource, unless its `relationManagers()` is more than a list.
+     *
+     * @param  class-string  $manager
+     */
+    private function isListed(Model $owner, string $manager): bool
+    {
+        $path = $this->getPath($this->resourceClass($owner));
+        $source = $this->files->exists($path) ? $this->files->get($path) : null;
+        $listing = $source === null ? null : self::listManager($source, $manager);
+        if ($listing !== null && $listing !== $source) {
+            $this->files->put($path, $this->sortImports($listing));
+        }
+
+        return $listing !== null;
     }
 
     protected function getStub(): string
@@ -88,15 +104,15 @@ final class RelationManagerMakeCommand extends GeneratorCommand
 
     protected function getDefaultNamespace($rootNamespace): string
     {
-        return $rootNamespace.'\\'.Str::studly($this->textOption('panel') ?? 'admin').'\\RelationManagers';
+        return $this->inPanel($rootNamespace, 'RelationManagers');
     }
 
     protected function buildClass($name): string
     {
         $related = $this->relation->getRelated();
         $variable = Str::camel(class_basename($related));
-        $body = new ResourceBody($related, $variable, $this->filled());
-        array_map($this->components->warn(...), $body->skipped);
+        $body = new ResourceBody($related, $variable, $this->hasResourceOf(...), $this->filled());
+        $this->report($body);
         $joins = $this->relation instanceof BelongsToMany;
 
         $imports = [Columns::class, Form::class, Relation::class, RelationManager::class, Table::class, ...$body->imports(),
@@ -140,11 +156,8 @@ final class RelationManagerMakeCommand extends GeneratorCommand
     /** @return EloquentRelation<Model, Model, *>|null */
     private function relationOf(Model $owner, string $name): ?EloquentRelation
     {
-        // By its declared type, since calling a method that isn't a relation could do anything.
-        $type = method_exists($owner, $name) ? (new ReflectionMethod($owner, $name))->getReturnType() : null;
-        $isRelated = $type instanceof ReflectionNamedType && array_any(self::KINDS, fn (string $kind): bool => is_a($type->getName(), $kind, true));
-        $relation = $isRelated ? $owner->{$name}() : null;
-        if ($relation instanceof EloquentRelation) {
+        $relation = method_exists($owner, $name) ? $this->manyRelation($owner, new ReflectionMethod($owner, $name)) : null;
+        if ($relation !== null) {
             return $relation;
         }
         $this->components->error('['.$owner::class."::{$name}()] doesn't return a HasMany, a MorphMany, a BelongsToMany, a MorphToMany or a HasManyThrough.");

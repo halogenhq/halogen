@@ -40,6 +40,21 @@ impl PanelModule {
         format!("src/{}/{path}", self.name)
     }
 
+    /// Whether the panel has a resource of `model`, whose query scope and policy a relationship select, its filter and a
+    /// relation manager follow: one that its module declares, or that the command writes, as it does for each of
+    /// `adding`. The panel doesn't boot with one of another model.
+    pub(super) fn has_resource(&self, krate: &Crate, adding: &[String], model: &str) -> bool {
+        adding.iter().any(|added| added == model) || krate.resource_under(&self.file(""), model).is_some()
+    }
+
+    /// The generator `make:{command}` for this panel, to print.
+    pub(super) fn command(&self, command: &str) -> String {
+        match &self.id {
+            None => format!("laravel make:{command}"),
+            Some(id) => format!("laravel make:{command} --panel {id}"),
+        }
+    }
+
     /// The path of its `module` in the crate, such as `crate::write::widgets`.
     pub(super) fn path(&self, module: &str) -> String {
         format!("crate::{}::{module}", self.name)

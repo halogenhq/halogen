@@ -38,7 +38,7 @@ The groups in this example are an enum, so a misspelt group doesn't compile. You
 :::
 
 :::php
-Instead of a text, you may pass the case of an enum, as in `NavigationGroup::make(Desk::Newsroom)`. A resource then uses the same case, so PHPStan finds a misspelt group. The name of the case becomes the label. For another label, implement `HasLabel` on the enum.
+Instead of a text, you may pass the case of an enum, as in `NavigationGroup::make(Desk::Newsroom)`. A resource then uses the same case, so PHPStan finds a misspelt group. The group takes [the label of the case](../resources/enums.md#writing-the-labels).
 :::
 
 An :rust[`icon`]:go[`Icon`]:php[`icon`] represents the group when the sidebar is collapsed. When the sidebar is open, you see the icon of each item instead.

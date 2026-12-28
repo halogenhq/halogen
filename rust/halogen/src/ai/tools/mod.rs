@@ -735,7 +735,7 @@ impl<U: PanelUser> Toolbox<'_, U> {
                 (Some(_), _) => false,
                 (None, None) => true,
                 (None, Some(options)) => match options.model() {
-                    Some(model) => self.names(model).await?,
+                    Some(model) => self.names(model.into()).await?,
                     None => false,
                 },
             };

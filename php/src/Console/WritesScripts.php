@@ -27,7 +27,7 @@ trait WritesScripts
         $missing = $written->missing($packages);
         $notes = $missing === [] ? [] : ['Install what the scripts need with [npm install --save-dev '.implode(' ', $missing).'].'];
         if ($build !== null) {
-            $notes[] = "Build the panel's files with [npm run {$build}]".($written->chained === [] ? '.' : ', which is in the ['.implode('] and [', $written->chained).'] of [package.json] too.');
+            $notes[] = "Build the panel's files with [npm run {$build}]".($written->chained === [] ? '.' : '. The ['.implode('] and [', $written->chained).'] of [package.json] now end with it.');
         }
         foreach ($written->unchained as $name) {
             $notes[] = "Add [&& npm run {$build}] to the end of the [{$name}] script in [package.json], since a build of the application empties [public/build].";

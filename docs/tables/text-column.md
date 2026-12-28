@@ -112,7 +112,7 @@ If your team knows a value by another name, pass the stored value and its label 
 
 ::include[../../php/examples/shop/docs/tables/text-column.php#tables/text-column/27]{meta='title="app/Admin/ProductResource.php"'}
 
-You may also give each value its own color using :rust[`colors`]:go[`Colors`]:php[`colors`]. In this example, each status supplies both its label and its color:
+You may also give each value its own color using :rust[`colors`]:go[`Colors`]:php[`colors`]. If the column holds an [enum](../resources/enums.md), each value may bring both its label and its color:
 
 ::include[../../rust/examples/shop/docs/tables-columns/src/text_column/mod.rs#tables/text-column/26]{meta='preview="A Status column of badges with the statuses’ labels and colors: Shipped in the primary color, Processing in blue and Pending in amber."'}
 
@@ -121,15 +121,15 @@ You may also give each value its own color using :rust[`colors`]:go[`Colors`]:ph
 ::include[../../php/examples/shop/docs/tables/text-column.php#tables/text-column/26]{meta='title="app/Admin/OrderResource.php"'}
 
 :::rust
-The `enum_labels` and `enum_colors` methods read the label and the color of each variant, so your enum must derive `HasLabel`, `HasOptions` and `HasColor`. For a single value, pass a pair such as `(OrderStatus::Pending, Color::Warning)` to `colors`.
+The `enum_labels` and `enum_colors` methods read them from the enum. For a single value, pass a pair such as `(OrderStatus::Pending, Color::Warning)` to `colors`.
 :::
 
 :::go
-The `EnumLabels` and `EnumColors` methods read the `Label` and `Color` methods of each constant. For a single value, pass `table.ValueColor(models.OrderStatusPending, schema.ColorWarning)` to `Colors`.
+The `EnumLabels` and `EnumColors` methods read them from the enum. For a single value, pass `table.ValueColor(models.OrderStatusPending, schema.ColorWarning)` to `Colors`.
 :::
 
 :::php
-`TextColumn::enum` shows the label of the case that a column holds, if your model casts the column to an enum. The label is the case's name in words, unless your enum implements `HasLabel`. If it implements `HasColor` or `HasIcon`, the column uses its colors and icons too, without a call to `colors` or `icons`. To choose the labels yourself, use `TextColumn::make` with `labels`.
+`TextColumn::enum` reads them from the enum, and the icon too if it has one. For a single value, pass `['pending' => Color::Warning]` to `colors`. To choose the labels yourself, use `TextColumn::make` with `labels`.
 :::
 
 A value without a color uses the column's color.
@@ -173,15 +173,15 @@ To give each value an icon of its own, use :rust[`icons`]:go[`Icons`]:php[`icons
 ::include[../../php/examples/shop/docs/tables/text-column.php#tables/text-column/31]{meta='title="app/Admin/OrderResource.php"'}
 
 :::rust
-The `enum_icons` method reads the icon of each variant, so your enum must derive `HasIcon`. For a single value, pass a pair such as `(OrderStatus::Shipped, Icon::Truck)` to `icons`.
+The `enum_icons` method reads [the icons of the enum](../resources/enums.md#choosing-the-icons). For a single value, pass a pair such as `(OrderStatus::Shipped, Icon::Truck)` to `icons`.
 :::
 
 :::go
-The `EnumIcons` method reads the `Icon` method of each constant. For a single value, pass `table.ValueIcon(models.OrderStatusShipped, schema.IconTruck)` to `Icons`.
+The `EnumIcons` method reads [the icons of the enum](../resources/enums.md#choosing-the-icons). For a single value, pass `table.ValueIcon(models.OrderStatusShipped, schema.IconTruck)` to `Icons`.
 :::
 
 :::php
-Here, `OrderStatus::icons()` returns an icon for each value, as in `['shipped' => Icon::Truck]`. If the enum implements `HasIcon`, `TextColumn::enum` reads its icons and you don't need this method.
+Here, `OrderStatus::icons()` returns an icon for each value, as in `['shipped' => Icon::Truck]`. The badge of an [enum that has icons](../resources/enums.md#choosing-the-icons) shows them without this method, as it shows the colors.
 :::
 
 A value without an icon shows the column's icon if it has one. In a list of badges, each badge has its own icon. A list shown as text has the column's icon only.

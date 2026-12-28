@@ -843,7 +843,11 @@ fn the_user_id_takes_the_users_key_type() {
         let key = UserKey::of(&user(id)).unwrap();
         assert_eq!(
             key.values()[1..],
-            [("user_key", ty), ("user_key_column", column)],
+            [
+                ("user_key", ty),
+                ("user_key_column", column),
+                ("user_reference", "constrained()")
+            ],
             "{id}"
         );
     }
@@ -890,6 +894,38 @@ fn the_user_id_takes_the_users_key_type() {
     let error = UserKey::of(&user("UserId")).unwrap_err();
     assert!(error.contains("Can't tell the column of `User::id`"), "{error}");
     assert!(UserKey::of("pub struct Team {}").is_err());
+}
+
+#[test]
+fn the_user_id_points_at_the_users_own_table() {
+    let project = skeleton();
+    project.write(
+        USER_MODEL,
+        "#[model(table = \"members\")]\npub struct User {\n    pub id: i64,\n}\n",
+    );
+    install(
+        &project,
+        Options {
+            saved_views: true,
+            activity_log: true,
+            ..Options::default()
+        },
+    );
+    for (suffix, key) in [
+        (
+            "_create_saved_views_table.rs",
+            "table.foreign_id(\"user_id\").references(\"members\").cascade_on_delete()",
+        ),
+        (
+            "_create_activity_log_table.rs",
+            "table.foreign_id(\"user_id\").nullable().references(\"members\").null_on_delete()",
+        ),
+    ] {
+        let files = migrations(&project);
+        let file = files.iter().find(|file| file.ends_with(suffix)).unwrap();
+        let migration = project.read(&format!("{MIGRATIONS}/{file}"));
+        assert!(migration.contains(key), "{migration}");
+    }
 }
 
 #[test]
