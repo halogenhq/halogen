@@ -1,0 +1,3 @@
+kind: Fixed
+body: '**Svelte:** A click on a column''s header draws that header alone. It drew every cell of the page again, so a page of 100 rows answered late.'
+time: 2026-12-28T13:05:00.000000+07:00

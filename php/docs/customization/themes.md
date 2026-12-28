@@ -1,0 +1,293 @@
+# Themes
+
+Restyle a panel with a CSS file of your own, install a theme that someone shared, or write one that any panel can use.
+
+## Introduction
+
+A theme is a stylesheet that changes how a panel looks, such as its corners, its spacing or the background of its cards. The pages keep working the same way.
+
+If you only want your own color, font or logo, set it on the panel instead, as shown in [Appearance](../panels/appearance.md). To change more than that, choose one of these:
+
+- To write your own CSS, [add a CSS file](#adding-a-css-file) to your application. It needs no Node and no build.
+- To use a theme that someone shared, [install it](#installing-a-theme).
+- To use Tailwind classes in your own components, [compile a stylesheet](#compiling-your-own-stylesheet).
+- To use the same look in several applications, [write a theme to share](#write-a-theme-crate).
+
+## Adding a CSS file
+
+You may keep your company's look in one folder of `public/`, such as `public/brand/`. Put a CSS file there, with the fonts and images that it uses beside it:
+
+```css {title="public/brand/theme.css"}
+@font-face {
+    font-family: 'Lexend';
+    src: url('lexend.woff2') format('woff2');
+    font-weight: 100 900;
+    font-display: swap;
+}
+
+:root {
+    --font-sans: 'Lexend', sans-serif;
+    --radius: 0.75rem;
+    --card: #fffdf7;
+}
+
+.dark {
+    --card: #1d1b16;
+}
+```
+
+`@font-face` loads the font file. `100 900` is the range of weights in a variable font. If your font has one file for each weight, write one `@font-face` for each, with a single number.
+
+The other rules set the font, the corners and the background of cards. [Changing the look with CSS](#style) covers what else you may write.
+
+Then add the file to the panel using the `stylesheet` method:
+
+```php title="app/Providers/AdminPanelProvider.php"
+->stylesheet('/brand/theme.css');
+```
+
+The path starts at `public/`. The file loads after Halogen's own CSS, so your rules win.
+
+Set the main color with the `colors` method instead of in this file. Halogen then makes its lighter and darker shades and keeps text easy to read. The colors and [fonts](../panels/appearance.md#changing-the-fonts) that you set with methods win over the file.
+
+If the file is missing, the panel shows an error while `APP_DEBUG` is on.
+
+## Installing a theme
+
+A shared theme is a Composer package. Add it to your dependencies, then add it to the panel using the `themePreset` method:
+
+```php title="app/Providers/AdminPanelProvider.php"
+use Acme\SoftTheme\SoftTheme;
+use Halogen\Colors;
+
+->themePreset(SoftTheme::make())
+->colors(Colors::make()->primary('#1447e6'));
+```
+
+A theme may set colors and a [density](../panels/appearance.md#changing-the-spacing). Your panel's own colors and density win over those of the theme, so the primary color above is always blue.
+
+You may add several themes. They load in the order that you list them, so when two themes change the same thing, the last one wins. A theme that you add twice loads once. Two different themes with the same ID are an error.
+
+## Compiling your own stylesheet
+
+Halogen's stylesheet only contains the Tailwind classes that Halogen's components use. To use other classes in your [custom components](custom-components.md), compile a stylesheet that includes them. This command creates the file:
+
+```shell
+php artisan make:halogen-theme
+```
+
+It also adds two scripts to your `package.json`, and prints an `npm install` line with the packages that you still need.
+
+The file imports Halogen's stylesheet. Its `@source` lines tell Tailwind where your components are:
+
+```css title="resources/css/halogen/theme.css" tab="React" tab-group="renderer"
+@import '@halogenhq/react/app.css';
+
+@source '../../js/halogen';
+@source '../../../public/halogen';
+```
+
+```css title="resources/css/halogen/theme.css" tab="Svelte" tab-group="renderer"
+@import '@halogenhq/svelte/app.css';
+
+@source '../../js/halogen';
+@source '../../../public/halogen';
+```
+
+```css title="resources/css/halogen/theme.css" tab="Vue" tab-group="renderer"
+@import '@halogenhq/vue/app.css';
+
+@source '../../js/halogen';
+@source '../../../public/halogen';
+```
+
+Keep the import first, and write your own CSS at the end of the file.
+
+Compile it using the first script:
+
+```shell
+npm run build:halogen-theme
+```
+
+While you work on the CSS, run `npm run watch:halogen-theme` instead. It compiles the file again after each change.
+
+The `theme` method loads the compiled file in place of Halogen's stylesheet. Add it to your panel:
+
+```php title="app/Providers/AdminPanelProvider.php"
+->theme('/build/halogen/theme.css');
+```
+
+Compile the file again after you update Halogen, or when a component uses a class for the first time. Laravel's own `npm run build` compiles it too, as shown in [Deployment](../production/deployment.md#building-the-application). If the compiled file is missing, the panel shows an error while `APP_DEBUG` is on.
+
+You may still add shared themes on top of this stylesheet with `themePreset`. If a theme also has an npm package, you may import its CSS after Halogen's instead. Then don't add it to the panel too.
+
+## Changing the look with CSS
+
+These rules work the same in a CSS file, in a stylesheet that you compile and in a theme that you share.
+
+Halogen keeps its colors, corners and spacing in CSS variables, called [design tokens](design-tokens.md). When you change a token, every part that uses it changes too. This rule makes all corners rounder:
+
+```css {title="public/brand/theme.css"}
+:root {
+    --radius: 0.75rem;
+}
+```
+
+Put the values of light mode under `:root` and those of dark mode under `.dark`.
+
+To change a single part of the panel, select its `data-halogen-*` attribute. These rules give a card a border in the primary color while the pointer is over it, and make the corners smaller in a compact panel:
+
+```css {title="public/brand/theme.css"}
+[data-halogen-card]:hover {
+    border-color: var(--primary);
+}
+
+[data-halogen-density='compact'] {
+    --radius: 0.375rem;
+}
+```
+
+These attributes are called [CSS hooks](design-tokens.md#css-hooks), and they keep their names between releases. Halogen's class names and the structure of its HTML may change in any release, so don't select them.
+
+Use a token for each color, such as `var(--primary)`, instead of a fixed value. Your rule then works in dark mode and follows the panel's colors.
+
+### Adding a picture to the login page
+
+You may put a picture behind the card of the login page. The `data-halogen-auth-page` attribute is on the whole page around the card:
+
+```css {title="public/brand/theme.css"}
+@media (min-width: 40rem) {
+    [data-halogen-auth-page] {
+        background: url('workshop.jpg') center / cover;
+        color: white;
+    }
+}
+```
+
+The other pages that a guest sees get the picture too, such as those for registration, for a password reset and for a login error. On a phone the card fills the screen, so the rule only applies from 40rem on.
+
+The name or logo of your panel stands above the card, on the picture. `color` changes the name, so choose one that you can read on your picture. The text inside the card keeps its own color.
+
+Put the picture beside your CSS file. One from another site also needs an entry in the panel's [content security policy](../production/security.md#csp).
+
+### Changing what a page prints
+
+A page prints from the browser without the sidebar, the top bar, the buttons and the filters of a list. A dark panel prints in its light colors. In Chrome, Edge and Firefox, a list repeats the names of its columns on every sheet. It prints the records of the page that the user sees, so choose more rows per page to print more of them.
+
+A part that loads while the user scrolls prints once it has loaded.
+
+Write your own rules under `@media print`. This one leaves out the charts and stats:
+
+```css {title="public/brand/theme.css"}
+@media print {
+    [data-halogen-widget] {
+        display: none;
+    }
+}
+```
+
+To leave out a part of your own component, give it the class `print:hidden`, if you [compile your stylesheet](#compiling-your-own-stylesheet), or a rule of its own under `@media print`.
+
+## Writing a theme to share
+
+To use your CSS in several applications, or share it with others, put it in a package. This command creates a repository for it under `packages/`:
+
+```shell
+php artisan make:halogen-theme Soft --package --vendor acme --repository https://github.com/acme/acme-halogen-soft-theme
+```
+
+Replace `acme` and the address with your own. Write your CSS in `ui/src/theme.css`, then run `npm run build` in `ui/`. The build copies the stylesheet and its fonts to `php/dist/`, which the package ships.
+
+A class in the package returns a `Theme` from its `make` method:
+
+```php title="php/src/SoftTheme.php"
+use Halogen\Colors;
+use Halogen\Schema\Density;
+use Halogen\Theme;
+
+final class SoftTheme
+{
+    public static function make(): Theme
+    {
+        return Theme::make('acme-halogen-soft-theme', contract: 3, directory: dirname(__DIR__).'/dist')
+            ->density(Density::Compact)
+            ->colors(Colors::make()->primary('#7c3aed'));
+    }
+}
+```
+
+`Theme::make` takes three values:
+
+- The ID names the theme. The panel serves its files at `/vendor/<id>/`.
+- `contract` is the version of the [theme contract](#following-the-theme-contract) that your CSS follows.
+- `directory` holds the files, with `theme.css` at the root. Anyone may read its stylesheets, scripts, fonts and images, so keep other files out of it.
+
+The `density` and `colors` methods are optional. A panel that sets its own wins over both.
+
+### Following the theme contract
+
+The [theme contract](https://github.com/halogenhq/halogen/blob/main/packages/core/css/theme-contract.json) lists the tokens and CSS hooks that a shared theme may use. Its current version is 3. Write this number yourself in `Theme::make`, since it says which version you tested your CSS against.
+
+The panel refuses a theme if:
+
+- your release of Halogen supports another version of the contract,
+- the ID is `halogen` or starts with `halogen-`, or an [asset module](custom-components.md#registering-the-component) already uses it,
+- `theme.css` is missing, or it loads a font, an image or another stylesheet that isn't in the package.
+
+Write the address of a file relative to the stylesheet, such as `fonts/inter.woff2`. An address can't lead out of the package, as `../../logo.svg` does, or start with `/`.
+
+A theme can't load a file from another site, or a font that you write into the CSS as a `data:` address. Put the file in the package instead.
+
+The panel always checks the version and the ID. It checks the files while `APP_DEBUG` is on, and so does the test below.
+
+### Testing the theme
+
+You may check your CSS against the contract using `assertThemeConforms`:
+
+```php title="php/tests/SoftThemeTest.php"
+use Acme\SoftTheme\SoftTheme;
+use Halogen\React\React;
+use Halogen\Testing\InteractsWithPanels;
+use Orchestra\Testbench\TestCase;
+
+class SoftThemeTest extends TestCase
+{
+    use InteractsWithPanels;
+
+    public function test_the_theme_conforms(): void
+    {
+        $this->assertThemeConforms(SoftTheme::make(), React::class);
+    }
+}
+```
+
+The test fails if your CSS sets a token that isn't in the contract. It also fails if a rule selects anything other than `:root`, `.dark` and the CSS hooks, such as a class name or an element.
+
+The test then measures the contrast of each pair of colors in [Halogen's list](https://github.com/halogenhq/halogen/blob/main/packages/core/css/contrast.json), in light and dark mode and in both densities. Text needs a contrast of 4.5 to 1. The borders of controls, focus rings and charts need 3 to 1. If you use two colors together that aren't in the list, check them yourself.
+
+The repository also runs Stylelint, which reports a fixed color that isn't the value of a token.
+
+### Releasing the theme
+
+The Composer package and the npm package contain the same CSS, so release them together with the same version. The workflow of the repository does this when you push a tag such as `v0.1.0`. It stops if `ui/package.json` has another version.
+
+Publish the first npm version by hand, because npm only trusts a workflow for a package that already exists. The other steps are the same as for [a plugin](../plugins/publish-a-plugin.md#releasing-the-plugin).
+
+## Available methods
+
+These methods belong to the panel:
+
+| Option | Method | Does |
+|---|---|---|
+| CSS file | `stylesheet` | Add a CSS file of the application after the panel's stylesheet. |
+| Installed theme | `themePreset` | Add a theme on top of the panel's stylesheet. |
+| Compiled stylesheet | `theme` | Load a compiled file in place of Halogen's stylesheet. |
+
+These belong to a theme that you share:
+
+| Option | Method | Does |
+|---|---|---|
+| Theme | `Theme::make` | Name the theme, its contract version and its files. |
+| Spacing | `density` | Set the density of panels that don't choose one. |
+| Colors | `colors` | Set the colors that the panel doesn't change. |
+| Test | `assertThemeConforms` | Check the CSS and its contrast. |

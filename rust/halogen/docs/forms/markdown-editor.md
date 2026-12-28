@@ -1,0 +1,164 @@
+# Markdown Editor
+
+Let your team write Markdown with a toolbar and a preview.
+
+## Introduction
+
+A Markdown editor lets your team write Markdown, with buttons for the common formatting. You may add it for a text column:
+
+```rs title="src/admin/resources/orders.rs" preview="A Notes editor holding Markdown with bold words and a list, with Write and Preview tabs above its toolbar."
+use halogen::form::{Form, MarkdownEditor};
+use halogen::table::{Table, TextColumn};
+
+use crate::models::{Order, OrderPolicy};
+
+#[halogen::resource(
+    model = Order,
+    policy = OrderPolicy,
+    record_title_attribute = Order::number
+)]
+impl halogen::ResourceHooks for OrderResource {
+    fn form(form: Form<Order>) -> Form<Order> {
+        form.components([MarkdownEditor::new(Order::notes)])
+    }
+
+    fn table(table: Table<Order>) -> Table<Order> {
+        table.columns([TextColumn::new(Order::number)])
+    }
+}
+```
+
+Your team writes in the **Write** tab and sees the result in the **Preview** tab. They may press Ctrl+B for bold, Ctrl+I for italic and Ctrl+K for a link, or use the Command key on a Mac. A shortcut only works if its button is in the toolbar.
+
+If your team would rather see the formatting as they type, use a [rich editor](rich-editor.md). Like every field, a Markdown editor has methods for its [label, help and required mark](fields.md).
+
+## Showing the Markdown
+
+In the panel, a [text entry](../infolists/text-entry.md) or a [text column](../tables/text-column.md) shows the formatted text when you call its `markdown` method. The column holds the text as your team wrote it, and Markdown may contain HTML. This method removes unsafe HTML before it shows the text.
+
+:::warning
+On your own site, remove unsafe HTML after you turn the Markdown into HTML.
+:::
+
+## Customizing the toolbar
+
+You may choose the buttons using the `toolbar_buttons` method. Each list is a group, and a line separates it from the next:
+
+```rs title="src/admin/resources/orders.rs" preview="An editor with five buttons, for bold, italic, links and two kinds of list."
+MarkdownEditor::new(Order::notes).toolbar_buttons(&[
+    &[
+        MarkdownEditorTool::Bold,
+        MarkdownEditorTool::Italic,
+        MarkdownEditorTool::Link,
+    ],
+    &[
+        MarkdownEditorTool::BulletList,
+        MarkdownEditorTool::OrderedList,
+    ],
+]),
+```
+
+The buttons are the variants of `MarkdownEditorTool`, such as `MarkdownEditorTool::Bold`. Their names are `Bold`, `Italic`, `Strike`, `Link`, `Heading`, `Blockquote`, `CodeBlock`, `BulletList`, `OrderedList`, `Table`, `AttachFiles`, `Undo` and `Redo`. By default, the toolbar has all of them except `AttachFiles`.
+
+To keep the default toolbar without a few buttons, use `without_toolbar_buttons`:
+
+```rs title="src/admin/resources/orders.rs" preview="The default toolbar without the table and code block buttons."
+MarkdownEditor::new(Order::notes).without_toolbar_buttons(&[
+    MarkdownEditorTool::Table,
+    MarkdownEditorTool::CodeBlock,
+]),
+```
+
+## Setting the height
+
+By default, the editor starts 10rem tall. You may change this height using `min_height`. To set the height where the text starts to scroll, use `max_height`:
+
+```rs title="src/admin/resources/orders.rs" preview="A shorter Notes editor."
+MarkdownEditor::new(Order::notes)
+    .min_height("8rem")
+    .max_height("24rem"),
+```
+
+Both methods take a CSS length, such as `16rem` or `400px`.
+
+## Limiting the length
+
+You may limit how much your team writes using the `max_length` method:
+
+```rs title="src/admin/resources/orders.rs"
+MarkdownEditor::new(Order::notes).max_length(5_000),
+```
+
+The limit counts the characters of the Markdown, including its symbols. You may also use the other [validation rules](validation.md) for text.
+
+## Setting a default value
+
+You may start the create page with some text using the `default` method:
+
+```rs title="src/admin/resources/orders.rs" preview="A Notes editor on a Create form, starting with a line about gift wrap."
+MarkdownEditor::new(Order::notes).default("**Gift wrap:** no"),
+```
+
+If the text depends on the user, return it from a function with `default_with`:
+
+```rs title="src/admin/resources/orders.rs"
+MarkdownEditor::new(Order::notes)
+    .default_with(async |user: &User| Ok(format!("Taken by {}.", user.name))),
+```
+
+A [default](fields.md#setting-a-default) never changes a record that already exists.
+
+## Adding images
+
+By default, your team can't upload images. You may allow it by adding the `AttachFiles` button to the toolbar:
+
+```rs title="src/admin/resources/orders.rs" preview="An editor with a button to attach images."
+MarkdownEditor::new(Order::notes).toolbar_buttons(&[
+    &[MarkdownEditorTool::Bold, MarkdownEditorTool::Link],
+    &[MarkdownEditorTool::AttachFiles],
+]),
+```
+
+The editor takes PNG, JPEG, GIF and WebP images of up to 12 MB. When someone saves the form, Halogen stores the images on the disk named `public` and writes their URLs into the Markdown.
+
+Your team may also type the URL of an image on another site. The server refuses a URL on your own disk, unless the image already belongs to this text.
+
+You may choose another disk using `file_attachments_disk` and a folder using `file_attachments_directory`. To limit the images themselves, use `file_attachments_accepted_file_types` for their types and `file_attachments_max_size` for their size:
+
+```rs title="src/admin/resources/orders.rs"
+MarkdownEditor::new(Order::notes)
+    .toolbar_buttons(&[&[
+        MarkdownEditorTool::Bold,
+        MarkdownEditorTool::AttachFiles,
+    ]])
+    .file_attachments_disk("s3")
+    .file_attachments_directory("orders/notes")
+    .file_attachments_accepted_file_types(["image/jpeg", "image/png"])
+    .file_attachments_max_size(8_192)
+    .without_deleting_files_with_record(),
+```
+
+The size is a number of kilobytes, each of 1,024 bytes. The image also has to fit your server's own limit on uploads.
+
+:::note
+Markdown holds the image's URL, so the disk must serve public URLs. If your images are private, use a [rich editor](rich-editor.md#choosing-where-images-go).
+:::
+
+When someone removes an image from the text and saves, Halogen deletes its file. It also deletes the files when the record is permanently deleted. To keep them, call `without_deleting_files_with_record`, as this example does.
+
+## Available methods
+
+A Markdown editor also has the [methods fields share](fields.md) and the [validation rules](validation.md) for text.
+
+| Option | Method | Does |
+|---|---|---|
+| Editor | `MarkdownEditor::new` | Edit Markdown with a preview. |
+| Toolbar | `toolbar_buttons` | Choose the buttons. |
+| Fewer buttons | `without_toolbar_buttons` | Remove buttons from the toolbar. |
+| Height | `min_height`, `max_height` | Set the height and where the text scrolls. |
+| Length | `max_length` | Limit the number of characters. |
+| Default | `default`, `default_with` | Start a new record with some text. |
+| Image storage | `file_attachments_disk`, `file_attachments_directory` | Choose the disk and folder. |
+| Image types | `file_attachments_accepted_file_types` | Limit the types of image. |
+| Image size | `file_attachments_max_size` | Limit the size in kilobytes. |
+| Deleted records | `without_deleting_files_with_record` | Keep images after their record. |

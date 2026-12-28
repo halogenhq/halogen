@@ -290,7 +290,7 @@ A column or an entry whose images come with names, such as a record's media, has
 - **`url` answers with that type** and `X-Content-Type-Options: nosniff`, inline. A file without a `viewer` has no `url`.
 - **A PDF's `url` is the panel's own**, `{panel}/uploads/pdf`, whose `file` names the file for as long as `expiresAt` says and is the authorization. Any other `file` answers `404`. The response can't carry a `sandbox` policy, in which WebKit draws no PDF.
 - **A missing file has its `name` alone.** One that the disk can't read has its `downloadUrl` and no `viewer`.
-- **The links expire.** A renderer reloads the prop that holds them before it opens a file whose `expiresAt` has passed.
+- **The links expire.** A renderer reloads the prop that holds them before it opens a file whose `expiresAt` has passed. They end on a multiple of five minutes (`conformance/vectors/file-links.json`), so a page that loads again gets the same links and its browser keeps the images. A link that a bucket signs differs each time.
 
 ## Open an action from a link
 

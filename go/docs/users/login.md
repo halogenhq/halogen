@@ -1,0 +1,385 @@
+# Login
+
+Change the login form, log out idle users, limit failed logins, or send guests to a login page of your own.
+
+## Introduction
+
+Every panel has a login page at `/login` under its own address, such as `/admin/login`. You don't have to turn anything on:
+
+```go title="admin/panel.go" preview="A login form with an Email address field, a Password field with a button that reveals it, and a Remember me checkbox."
+import (
+	"halogenhq.dev/halogen"
+	"halogenhq.dev/halogen/react"
+
+	"shop/models"
+	"shop/policies"
+)
+
+// Panel returns the shop's panel at /admin, which lets in the users whom
+// policies.ViewPanel admits.
+func Panel() *halogen.Panel[models.User] {
+	return halogen.NewPanel("admin", policies.ViewPanel).Renderer(react.New())
+}
+
+```
+
+A guest who asks for a page of the panel sees the login page first. Once logged in, they land on the page they asked for. You may also [open some pages to guests](authorization.md#guest-access).
+
+If the login fails, the form answers "Your login details are wrong. Check them and try again." The message is the same for a wrong password, an unknown address and someone whom your [access rule](index.md#panel-access) refuses. While `APP_DEBUG` is on, the form says so when the password is right and only your rule refuses the user.
+
+Password managers can fill in the form, and it works before the page's JavaScript has loaded.
+
+As you add features, their links appear on the page. [Password Reset](password-reset.md) adds "Forgot password?", [Registration](registration.md) adds "Sign up", and [Social Login](social-login.md) adds a button for each provider.
+
+## Logging in with a username
+
+By default, users log in with their email address. If your team uses something shorter, choose another column. Each login must name one user, so make the column unique in its migration, as in `table.String("username").Unique()`. Your user model needs the field too, as in `Username string`.
+
+Name it with the panel's `LoginField` method:
+
+```go title="admin/panel.go" preview="A login form with a Username field in place of the email address, a Password field and a Remember me checkbox."
+LoginField("username")
+```
+
+The form then shows a "Username" field.
+
+If the rest of your application logs users in by that column too, also set `Username` on the `auth.Session` in `bootstrap/app.go`.
+
+## Staying logged in
+
+A user who checks "Remember me" stays logged in after they close the browser, for up to 400 days. You may shorten this where your application sets up its session:
+
+Set `RememberFor` on `auth.Session` in `bootstrap/app.go`, as in `RememberFor: 30 * 24 * time.Hour`. The [Laravel docs](https://laravel.com/go/docs/0.x/authentication) show the whole file.
+
+"Remember me" doesn't skip the user's [second factor](multi-factor-authentication.md) when they come back.
+
+To leave, a user chooses "Log out" in the user menu, which sends a `POST` request to `/admin/logout`.
+
+## Logging out idle users
+
+Someone may leave their desk with the panel open. You may log out a user who hasn't done anything for a while using the `IdleTimeout` method:
+
+```go title="admin/panel.go"
+IdleTimeout(15 * time.Minute)
+```
+
+One minute before the end, a dialog asks "Still there?" and counts down the seconds. The user may stay logged in or log out. If they do nothing, the panel shows its login page, which says why. Their other devices stay logged in.
+
+Opening a page, saving, searching, typing and moving the pointer all count as activity. What a page loads by itself doesn't, such as the bell or a widget that refreshes. A user with several tabs stays logged in as long as they work in one of them.
+
+The browser reports typing at most once a minute, so a login can end up to a minute after the limit.
+
+:::warning
+The logout drops what the user hasn't saved, since the record must not stay on the screen. The dialog says so. A form that [saves by itself](../forms/drafts-and-autosave.md) keeps what it saved.
+:::
+
+### Choosing a limit
+
+By default, a panel has no limit of its own, and only [`SESSION_LIFETIME`](../production/deployment.md#sharing-sessions-between-servers) ends a login. These are common recommendations:
+
+| Source | Limit |
+|---|---|
+| [OWASP](https://cheatsheetseries.owasp.org/cheatsheets/Session_Management_Cheat_Sheet.html#session-expiration), for an application where much is at stake | 2 to 5 minutes |
+| OWASP, for one with a low risk | 15 to 30 minutes |
+| [NIST SP 800-63B](https://pages.nist.gov/800-63-4/sp800-63b.html), for a login with two factors (AAL2) | 1 hour at most |
+| NIST SP 800-63B, for its highest level (AAL3) | 15 minutes at most |
+
+The limit is at least two minutes, and at most `SESSION_LIFETIME`, which would end the login first. Your application doesn't start with another one.
+
+### What else a limit changes
+
+- The login form has no "Remember me", which would undo the limit. A user whom only that checkbox brings back logs in again.
+- When you turn the limit on, the users who are logged in may have to log in once more.
+- The next person at the computer may be someone else, so the login after an idle logout opens the panel's first page and not the page that was left.
+- Your panels share a login. Work in one of them counts for the others, and each has its own limit. The other pages of your application don't count, and their login ends with the panel's.
+- [Access tokens](../ai-and-api/access-tokens.md) and connected apps keep working.
+
+If users log in on [a page of your application](#using-your-applications-login-page), call `accounts.RecordLogin` there. The limit counts from it, and the panel refuses a login that isn't recorded.
+
+Halogen dispatches `LoggedOutForInactivity` when the browser of such a user next opens a page. A browser that never comes back sends none.
+
+## Hiding what is typed
+
+A button in the password field shows the password as it is typed. If your team works at a shared counter, you may remove it using `WithoutRevealablePasswords`:
+
+```go title="admin/panel.go" preview="The login form without the button that reveals the password."
+WithoutRevealablePasswords()
+```
+
+This covers every password field that Halogen adds: on the login, registration and password reset pages, and in the password section of the profile.
+
+## Limiting failed logins
+
+Halogen slows down anyone who guesses passwords. It counts failed logins in two ways, and allows five a minute for each:
+
+- **One login from one network.** You can't change this limit. Capital letters, accents, and spaces before or after don't make it a different login.
+- **One network, whatever the login.** If your whole warehouse shares a connection, you may raise this one.
+
+A network is one IPv4 address, or one `/64` block of IPv6 addresses.
+
+Use `LoginRateLimit` to change the second limit. Here a network may fail ten times a minute:
+
+```go title="admin/panel.go"
+LoginRateLimit(rate.PerMinute(10))
+```
+
+Over the limit, the form says how many seconds to wait, and even the right password is refused until then. A successful login clears the count of that login, and leaves the failures of the network. A refused [passkey](multi-factor-authentication.md) only counts for the network, because it names no login. A failure on your application's own login page counts for the login too, because Laravel limits logins across the application.
+
+:::warning
+Behind a load balancer, all your users may seem to share one address, and one of them can lock out the others. Tell your application which proxies to trust, so that `r.IP()` gives the address of the user.
+:::
+
+## Making every login take as long
+
+Checking a password takes time. If the panel answered faster for an unknown address, a stranger could tell which ones have an account. This is why an answer that depends on the account takes at least 500 milliseconds.
+
+If your server needs longer to check a password, raise the time using `Timebox`:
+
+```go title="admin/panel.go"
+Timebox(800 * time.Millisecond)
+```
+
+Choose a time longer than your slowest login. A login that takes longer is answered as soon as it is ready, and logs a warning. Your application doesn't start with less than one millisecond.
+
+The same time applies to logging in with a passkey and to asking for a [password reset link](password-reset.md).
+
+## Changing the login form
+
+You may add to the form, or arrange it your own way. Create a page with `accounts.NewLogin` and build its form with the `Form` method, which receives the panel's own fields as `accounts.LoginFields`. This page starts with a notice for people who came here by mistake:
+
+```go title="admin/login.go" preview="The login form under an information notice for the team of the shop, which says Ask an admin for an account."
+import (
+	"halogenhq.dev/halogen/accounts"
+	"halogenhq.dev/halogen/form"
+	"halogenhq.dev/halogen/schema"
+)
+
+// TeamLogin returns the panel's login page: the login form under a notice
+// that the panel is for the team.
+func TeamLogin() *accounts.Page[struct{}, accounts.LoginFields] {
+	return accounts.NewLogin[struct{}]().Form(teamLoginForm)
+}
+
+func teamLoginForm(_ *struct{}, fields accounts.LoginFields) *form.Form {
+	return form.New(
+		form.NewCallout("For the shop's team").
+			Description("Ask an admin for an account.").
+			Status(schema.StatusInfo),
+		fields.Login,
+		fields.Password,
+		fields.Remember,
+	)
+}
+
+```
+
+The type `struct{}` says that the form asks for nothing else. Pass the page to your panel using the `Login` method:
+
+```go title="admin/panel.go"
+Login(TeamLogin())
+```
+
+You may also place the fields one by one. This form puts the address and the password in a section, with a hint about which address to use:
+
+```go title="admin/login.go" preview="A section headed Your account with the Email address and Password fields, a line under the address saying The address your invitation went to, and Remember me below the section."
+import (
+	"halogenhq.dev/halogen/accounts"
+	"halogenhq.dev/halogen/form"
+)
+
+// TeamLogin returns the panel's login page, whose credentials stand in a
+// section.
+func TeamLogin() *accounts.Page[struct{}, accounts.LoginFields] {
+	return accounts.NewLogin[struct{}]().Form(teamLoginForm)
+}
+
+func teamLoginForm(_ *struct{}, fields accounts.LoginFields) *form.Form {
+	return form.New(
+		form.NewSection("Your account").Schema(
+			fields.Login.HelperText("The address your invitation went to."),
+			fields.Password,
+		),
+		fields.Remember,
+	)
+}
+
+```
+
+Every form needs the login and the password. If one is missing, your application doesn't start. The message says which. You may leave out "Remember me". By default, the form has one column.
+
+### Asking for something else
+
+You may also ask for something of your own. Declare your fields in a type, then add them beside the panel's fields. Here each user confirms that the account is theirs, and `Accepted` refuses the login until they check the box:
+
+```go title="admin/login.go" preview="The login form with a second checkbox below Remember me, labelled I am using my own team account."
+import (
+	"halogenhq.dev/halogen/accounts"
+	"halogenhq.dev/halogen/form"
+)
+
+// TeamAccount is what the login page asks beside the credentials.
+type TeamAccount struct {
+	AcknowledgesTeamAccount bool `json:"acknowledges_team_account"`
+}
+
+// TeamLogin returns the panel's login page, which a team member accepts to
+// use with their own account.
+func TeamLogin() *accounts.Page[TeamAccount, accounts.LoginFields] {
+	return accounts.NewLogin[TeamAccount]().Form(teamLoginForm)
+}
+
+func teamLoginForm(p *TeamAccount, fields accounts.LoginFields) *form.Form {
+	return form.New(
+		fields.Login,
+		fields.Password,
+		fields.Remember,
+		form.NewCheckbox(&p.AcknowledgesTeamAccount).
+			Label("I am using my own team account").
+			Accepted(),
+	)
+}
+
+```
+
+Don't name a field `password`, `remember` or like the login column, because the panel uses these names.
+
+### Checking the request first
+
+You may refuse a login before Halogen looks at the password. Use `AuthenticateFunc` and return a `*web.InputError` with a message for a field. This store only accepts logins from its own two networks:
+
+```go title="admin/login.go" preview="The login form after a login from elsewhere, with the message Log in from the office or the warehouse under the Email address field."
+import (
+	"slices"
+
+	"go.laravel.com/validation"
+	"go.laravel.com/web"
+
+	"halogenhq.dev/halogen/accounts"
+)
+
+// The office's and the warehouse's addresses.
+var shopNetwork = []string{"203.0.113.10", "203.0.113.20"}
+
+// TeamLogin returns the panel's login page, which takes logins from the
+// shop's own network alone.
+func TeamLogin() *accounts.Page[struct{}, accounts.LoginFields] {
+	return accounts.NewLogin[struct{}]().AuthenticateFunc(fromShopNetwork)
+}
+
+func fromShopNetwork(r *web.Request, _ struct{}) error {
+	if slices.Contains(shopNetwork, r.IP()) {
+		return nil
+	}
+
+	return &web.InputError{Fields: validation.Errors{
+		{Field: "email", Messages: []string{"Log in from the office or the warehouse."}},
+	}}
+}
+
+```
+
+This check runs once the fields are valid. Its second argument holds the values of your own fields. Each refusal counts as a failed login.
+
+If you need to change what the user typed, call `DehydrateStateFunc` on the login field. Halogen looks for the account with the changed value.
+
+## Logging in without a password
+
+If your team logs in with a [social login](social-login.md) or a [passkey](multi-factor-authentication.md#sign-in-with-a-passkey), you may leave out the password form using the `WithoutPasswordLogin` method:
+
+```go title="admin/panel.go"
+SocialLogin(accounts.NewProvider(social.GitHub)).
+WithoutPasswordLogin()
+```
+
+The login page then only shows the other buttons, and the server refuses a password that someone sends anyway. This changes four other things:
+
+- The [profile](profile.md) has no section to change the password.
+- When the panel asks a user to [confirm it's them](profile.md#what-counts-as-a-confirmation), they use their second factor. Without one, they log in again. This also applies before they delete their account or change their email address.
+- A form that [asks for the current password](profile.md#asking-for-the-current-password) leaves that field out, and asks for the same confirmation.
+- If the page has no button to show, such as while the keys of the provider are missing, it tells the user to ask an administrator.
+
+The panel can't have a [registration page](registration.md) or a [password reset](password-reset.md), because both ask for a password. It also needs its own login page, without a form of yours, and at least one other way to log in. If one of these is wrong, your application doesn't start, and the message says what to remove.
+
+:::warning
+Your panel shares its users and sessions with the rest of your application. A user who logs in with a password on another page of it is logged in to the panel too, and so is one who logs in to another panel. Turn off the password there as well.
+:::
+
+The page about [company login](company-login.md) shows a whole setup, with a way in for the day your provider is down.
+
+## Using your application's login page
+
+Your application may already have a login page of its own. Turn off the panel's page using `WithoutLogin`:
+
+```go title="admin/panel.go"
+WithoutLogin()
+```
+
+Guests then go to the login page of your application. Name its route `login`, so that Halogen can find it.
+
+When your page has checked who the user is, log them in. Then call `accounts.RecordLogin` and send them back to the page they asked for:
+
+```go title="handlers/login.go"
+import (
+	"go.laravel.com/auth"
+	"go.laravel.com/web"
+
+	"halogenhq.dev/halogen/accounts"
+
+	"shop/models"
+)
+
+func enterPanel(r *web.Request, user *models.User) *web.Response {
+	if err := auth.Login(r, user, false); err != nil {
+		return web.Fail(err)
+	}
+	accounts.RecordLogin(r, user)
+
+	return auth.RedirectIntended("/admin")
+}
+
+```
+
+`accounts.RecordLogin` notes the time of the login. A panel that [logs out idle users](#idle-timeout) only lets in a login with that time. A user without a password needs it too, when the panel asks them to [confirm it's them](profile.md#what-counts-as-a-confirmation).
+
+If your application has [Laravel's two-factor authentication](https://laravel.com/go/docs/0.x/two-factor-authentication), call `auth.LoginWithTwoFactor` instead of `auth.Login`. A user who turned it on is then asked for their code.
+
+You can't use `Login` and `WithoutLogin` on the same panel.
+
+Your access rule, [email verification](registration.md#email-verification) and second factors still apply. [Social login](social-login.md) and logging in with a passkey need the panel's own login page.
+
+## Listening for logins
+
+You may keep a record of logins, or warn a user about one, by listening for an event. Halogen's own are in the `halogen` package:
+
+- `LoggedIn` after a login, once the user has passed any second factor. Its `Remembered` field says whether "Remember me" brought the user back.
+- `LoggedOut` after they leave.
+- `LoggedOutForInactivity` after the panel [logged out an idle user](#idle-timeout).
+- `LoginFailed` when the login form or a [social login](social-login.md) refuses someone.
+- `Lockout` when one of these two is over a limit.
+
+Signing up also logs the user in, but dispatches [`Registered`](registration.md#testing-registration) instead of `LoggedIn`. The [events reference](../reference/events.md) lists what each one holds.
+
+## Available methods
+
+These are the methods of the panel:
+
+| Option | Method | Does |
+|---|---|---|
+| Login column | `LoginField` | Choose the column users log in with. |
+| Idle logout | `IdleTimeout` | Log out a user who does nothing for this long. |
+| Reveal button | `WithoutRevealablePasswords` | Remove the button that shows a password. |
+| Network limit | `LoginRateLimit` | Set how many logins may fail from one network. |
+| Answer time | `Timebox` | Set the least time a login takes. |
+| Login page | `Login` | Use a form of your own. |
+| No password | `WithoutPasswordLogin` | Leave out the password form. |
+| Other login page | `WithoutLogin` | Send guests to your application's page. |
+
+A login page of your own has these:
+
+| Option | Method | Does |
+|---|---|---|
+| Page | `accounts.NewLogin` | Declare the page. |
+| Extra fields | The type of `accounts.NewLogin` | Declare fields of your own. |
+| Form | `Form` | Arrange the fields. |
+| Check | `AuthenticateFunc` | Refuse a login before the password is checked. |
+| Login time | `accounts.RecordLogin` | Note a login of your application's page. |

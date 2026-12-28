@@ -1,0 +1,365 @@
+# Languages & Time Zones
+
+Translate the panel, let users choose their language, and show dates and numbers the way they expect.
+
+## Introduction
+
+By default, a panel speaks your application's language. You may choose another language using the `locale` method. Vietnamese is included as well, so you only have to name it:
+
+```php title="app/Providers/AdminPanelProvider.php"
+->locale('vi');
+```
+
+For any other language, you [supply the translations](#translations). Each person on your team may also have a language, a time zone and a number format of their own.
+
+Translating the panel is different from translating your records. If your store describes its products in several languages, read about [translatable fields](../forms/translatable-fields.md).
+
+## Translating the panel
+
+You may add a language using the `translations` method. It takes the language and the path of a JSON file:
+
+```php title="app/Providers/AdminPanelProvider.php"
+->translations('es', resource_path('messages/es.json'))
+->locale('es');
+```
+
+The file holds each message by its key:
+
+```json {title="resources/messages/es.json"}
+{
+    "resources.created": "Creado",
+    "auth.throttled.one": "Reinténtalo en :count segundo.",
+    "auth.throttled.other": "Reinténtalo en :count segundos."
+}
+```
+
+Each message has a key. The [list of messages](../shared/catalog-and-icons.md) shows all keys with their English text. Leave words that start with a colon, such as `:count`, as they are, because Halogen replaces them with a value.
+
+A message that contains a number has one form for each case of the language. English and Spanish have `one` and `other`. Other languages may have more.
+
+If you'd rather translate the whole panel in one file, use the [`halogen:lang`](../reference/commands.md#halogenlang) command. It adds all of Halogen's messages to a file in your `lang` directory, with an empty translation for each:
+
+```sh
+php artisan halogen:lang es
+```
+
+There the key is the English text, as in every JSON language file of Laravel. Messages that you translated already stay as they are. If both have a message, the one you pass to `translations` is used.
+
+This file has the `one` and the `other` of a message, as English does. If your language has more cases, such as the `few` and `many` of Russian, write those in the file that you pass to `translations`.
+
+If a message is missing, the user sees it in English. If a key doesn't exist, the panel's test fails, so you notice a typing mistake.
+
+The test also fails if a language of the panel has no messages at all.
+
+### Languages written from right to left
+
+For a language such as Arabic, set `layout.direction` to `rtl`. The whole panel then turns around, with the sidebar on the right. A color, a time, a code or a name in English still reads from left to right:
+
+```php title="app/Providers/AdminPanelProvider.php"
+->translations('ar', resource_path('messages/ar.json'))
+->locale('ar');
+```
+
+The file has that one message:
+
+```json {title="resources/messages/ar.json"}
+{
+    "layout.direction": "rtl"
+}
+```
+
+### Changing single messages
+
+You may use the same method to change the wording of a language that the panel has already. Only list the messages you want to change:
+
+```php title="app/Providers/AdminPanelProvider.php"
+->translations('en', resource_path('messages/en.json'));
+```
+
+Here, one message has other words:
+
+```json {title="resources/messages/en.json"}
+{
+    "resources.created": "Saved to the shop."
+}
+```
+
+### Naming your columns
+
+Halogen names a field after its column, such as **Stock** for `stock`. To translate these names, use the key `validation.attributes` followed by the column:
+
+```php title="app/Providers/AdminPanelProvider.php"
+->translations('es', resource_path('messages/es.json'))
+->locale('es');
+```
+
+Write the names in the same file:
+
+```json {title="resources/messages/es.json"}
+{
+    "validation.attributes.name": "nombre",
+    "validation.attributes.price": "precio",
+    "validation.attributes.stock": "existencias"
+}
+```
+
+The name then appears everywhere: on fields, in tables and filters, and in validation messages.
+
+## Letting users choose their language
+
+If your team speaks more than one language, list them using `locales`. The user menu then offers them in this order:
+
+```php title="app/Providers/AdminPanelProvider.php"
+use App\Models\User;
+use Halogen\I18n\ChosenLocale;
+use Illuminate\Http\Request;
+
+->translations('es', resource_path('messages/es.json'))
+->locales(['en', 'es'])
+// The member's saved choice, or else the one this browser keeps.
+->localeUsing(fn (Request $request): ?string => $request->user()->locale ?? ChosenLocale::of($request))
+->onLocaleChanged(function (User $user, string $locale): void {
+    $user->forceFill(['locale' => $locale])->save();
+});
+```
+
+The choice appears when you list at least two. The panel's own language must be one of them. A user may switch at any time without losing what they typed.
+
+By default, the browser remembers the choice in a cookie. If it should follow the user to another computer, save it in `onLocaleChanged`, as this example does.
+
+### Deciding the language yourself
+
+You may decide the language of each request using the `localeUsing` method. It receives the request, whose user may be missing on the login page. In this example, a user's saved language comes first, and the language of their browser second:
+
+```php title="app/Providers/AdminPanelProvider.php"
+->translations('es', resource_path('messages/es.json'))
+->localeUsing(fn (Request $request): ?string => $request->user()->locale ?? $request->getPreferredLanguage(['en', 'es']));
+```
+
+Halogen looks for the language you return. If the panel doesn't have `vi-VN`, it tries `vi`, and then the panel's own language. In your own code, read the language of the request from `app()->getLocale()`.
+
+Your function replaces the cookie. If the menu's choice should still count, read it with `ChosenLocale::of`, as the first example does.
+
+### Writing to a user in their language
+
+A notification often goes to someone other than the person who caused it. You may write it in the language of the person who reads it. Implement Laravel's `HasLocalePreference` on your user model:
+
+```php title="app/Models/User.php"
+use Illuminate\Contracts\Translation\HasLocalePreference;
+use Illuminate\Foundation\Auth\User as Authenticatable;
+use Illuminate\Notifications\Notifiable;
+
+class User extends Authenticatable implements HasLocalePreference
+{
+    use Notifiable;
+
+    public function preferredLocale(): ?string
+    {
+        return $this->locale;
+    }
+}
+```
+
+Halogen's own emails follow it too, such as a sign-in code, a password reset or a mention. If a user has no language, a mention or a reply is in the language of the panel. Everything else is in the language of the request that sent it.
+
+The texts of these emails are in the [list of messages](../shared/catalog-and-icons.md) under `mail`, so you may [change or translate them](#translations) like any other.
+
+The emails for a password reset and for verifying an address are Laravel's own. Write their English text and your translation in your file in the `lang` directory.
+
+## Translating your own texts
+
+Your panel also has texts that you wrote, such as the label of a column. Write them in English, as in the rest of your panel:
+
+```php title="app/Admin/ProductResource.php"
+use Halogen\Eloquent\Columns;
+use Halogen\Table\Table;
+use Halogen\Table\TextColumn;
+
+public function table(Columns $product): Table
+{
+    return Table::make([TextColumn::make($product->stock)->label('In stock')]);
+}
+```
+
+Put their translations in Laravel's own language files, one JSON file for each language in the `lang` directory. The key is the English text:
+
+```json {title="lang/es.json"}
+{
+    "In stock": "En existencias",
+    "SKU :code": "Referencia :code",
+    ":count unit left|:count units left": "Queda :count unidad|Quedan :count unidades"
+}
+```
+
+That's all. Halogen looks up every label, heading, description and button that you give it, and shows the translation to a user who reads the panel in Spanish. A text without a translation appears in English.
+
+A file in `lang` doesn't add a language to the panel by itself. The panel speaks the languages that you name with `locale`, `locales` or `translations`.
+
+Laravel finds the `lang` directory at the root of your application. Run `php artisan lang:publish` if you don't have one.
+
+You may translate the name of a model in the same way. Halogen makes "Products" out of "Product", and each of them has a translation of its own in the file.
+
+### Finding what is missing
+
+The [`halogen:doctor`](../reference/commands.md#halogendoctor) command lists every text that a language of your panel leaves in English. Run it before you deploy, and add what it finds to the file.
+
+### Filling in a value
+
+A text may contain a value or a number. Pass the text to a label with Laravel's `__` and `trans_choice` functions. For a number, write the singular and the plural:
+
+```php title="app/Admin/ProductResource.php"
+return [
+    __('SKU :code', ['code' => $product->sku]),
+    trans_choice(':count unit left|:count units left', $units),
+];
+```
+
+In the file, the whole text is the key, and its value separates the forms of the language with `|`.
+
+### Reading a text in your code
+
+The labels above are translated when the page is shown. If you need the text itself, such as for a notification or a file, use Laravel's `__` and `trans_choice`:
+
+```php title="app/Admin/Widgets/LowStock.php"
+use App\Models\Product;
+
+public static function lowStock(int $units): string
+{
+    return trans_choice(':count unit left|:count units left', $units);
+}
+
+public static function sku(Product $product): string
+{
+    return __('SKU :code', ['code' => $product->sku]);
+}
+```
+
+Within a panel, Laravel uses the panel's language too. This also applies to a mail that you send from an action. A queued job runs in your application's language, so give it the language if it writes a text.
+
+### Changing the texts of a plugin
+
+A plugin brings language files of its own, which often cover only a few languages. To add a language or change its wording, write the English text and your translation in your own file. Your file always comes first:
+
+```json {title="lang/vi.json"}
+{
+    "Reorder at": "Nhập thêm khi còn"
+}
+```
+
+## Naming the languages of your content
+
+Your records may be in other languages than the panel. If you use [translatable fields](../forms/translatable-fields.md), name the languages that your team writes in using `contentLocale`:
+
+```php title="app/Providers/AdminPanelProvider.php"
+use App\Admin\ProductTranslations;
+
+// The store sells in English and Vietnamese, whatever language the team reads.
+->contentLocale('en', 'English')
+->contentLocale('vi', 'Vietnamese')
+->translationDriver(ProductTranslations::class)
+```
+
+The first one is the main language. A `translationDriver` decides where the translations are stored, and the page about translatable fields explains how to write one.
+
+## Setting the time zone
+
+Your database should store times in UTC. By default, Halogen shows them in the `timezone` of `config/app.php`. You may set another zone for the whole panel using `timezone`. Write its IANA name, such as `Europe/Madrid`:
+
+```php title="app/Providers/AdminPanelProvider.php"
+->timezone('America/New_York');
+```
+
+Tables, forms, filters, exports and the days of your charts then use this zone. What you store doesn't change. A date without a time, such as a birthday, isn't converted.
+
+If your team works from several places, you may use the zone of each user with `timezoneUsing`:
+
+```php title="app/Providers/AdminPanelProvider.php"
+use Illuminate\Http\Request;
+
+->timezone('America/New_York')
+->timezoneUsing(fn (Request $request): ?string => $request->user()?->timezone);
+```
+
+A user without a zone, or with a name that doesn't exist, gets the panel's. If the panel's own zone doesn't exist, Halogen throws an exception.
+
+### Using one zone for a field
+
+Sometimes everyone should read the same time, wherever they are. For example, an order is placed at the time of the store. You may set the zone on the column:
+
+```php title="app/Admin/OrderResource.php" preview="A table of orders with a Placed at column, whose dates and times are those of New York."
+use Halogen\Table\TextColumn;
+
+TextColumn::make($order->placed_at)->dateTime()->timezone('America/New_York'),
+```
+
+Do the same on the field, so that the form and the table agree:
+
+```php title="app/Admin/OrderResource.php"
+use Halogen\Form\DateTimePicker;
+
+DateTimePicker::make($order->placed_at)->timezone('America/New_York')->required(),
+```
+
+### Reading the zone in your code
+
+Your own code may need the zone too, such as to say on which day an order was placed. You get the zone of the current request from `Timezone::current()`:
+
+```php title="app/Admin/Widgets/OrdersByDay.php"
+use App\Models\Order;
+use Halogen\I18n\Timezone;
+
+public static function placedOn(Order $order): string
+{
+    return $order->placed_at->setTimezone(Timezone::current())->format('l j F');
+}
+```
+
+## Setting the number format
+
+By default, numbers, prices and dates follow the language of the panel. English writes `1,234.50`, and Spanish writes `1.234,50`.
+
+If your team reads the panel in English but writes numbers as in Spain, you may choose the format on its own using `formattingLocale`. It takes a language tag with a hyphen, such as `es-ES`:
+
+```php title="app/Providers/AdminPanelProvider.php"
+->formattingLocale('es-ES');
+```
+
+If your team is spread over several countries, you may choose a format for each request with `formattingLocaleUsing`. In this example, it follows the user's browser:
+
+```php title="app/Providers/AdminPanelProvider.php"
+use Illuminate\Http\Request;
+
+->formattingLocaleUsing(fn (Request $request): string => str_replace('_', '-', $request->getLanguages()[0] ?? ''));
+```
+
+If your function returns nothing, or something that isn't a language tag, Halogen uses the format of the panel, and then the language of the page. In your own code, read it from `FormattingLocale::current()`.
+
+The format never changes the currency. An order in dollars stays in dollars, because the field names its currency:
+
+```php title="app/Admin/OrderResource.php"
+use Halogen\Form\TextInput;
+
+TextInput::make($order->total)->money('USD')->required(),
+```
+
+## Available methods
+
+These methods belong to the panel:
+
+| Option | Method | Does |
+|---|---|---|
+| Language | `locale`, `localeUsing` | Set the panel's language, or decide for each request. |
+| Messages | `translations` | Add a language or change its messages. |
+| Choice | `locales`, `onLocaleChanged` | Offer languages in the user menu and save the choice. |
+| Notifications and emails | `preferredLocale` on the user | Choose the language of the person who receives one. |
+| Content | `contentLocale`, `translationDriver` | Name the languages of your records and where they are stored. |
+| Time zone | `timezone`, `timezoneUsing` | Set the zone for everyone or for each user. |
+| Number format | `formattingLocale`, `formattingLocaleUsing` | Set the format for everyone or for each user. |
+
+These are for your own code:
+
+| Option | Method | Does |
+|---|---|---|
+| Labels | `__`, `trans_choice` | Give Halogen a text with a value or a number. |
+| Texts | `__`, `trans_choice` | Translate a text at once. |
+| Current values | `app()->getLocale()`, `Timezone::current`, `FormattingLocale::current`, `ChosenLocale::of` | Read what applies to the request. |

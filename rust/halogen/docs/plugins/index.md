@@ -1,0 +1,108 @@
+# Installing Plugins
+
+Add a plugin to your panel, change its settings and find out what is wrong when the application doesn't start.
+
+## Introduction
+
+A plugin adds a complete feature to a panel. It may bring its own pages, buttons, widgets and tables, and you add all of them with one line.
+
+The examples on this page use Stock alerts, a small plugin that shows an admin how many products are running low:
+
+```rs title="src/admin/mod.rs"
+.plugin::<StockAlerts>()
+```
+
+You may find plugins that others have published in the [plugin directory](https://halogenhq.dev/plugins). To write your own, read [Building a Plugin](build-a-plugin.md).
+
+## Installing a plugin
+
+Before you install a plugin, check in its documentation that it supports your release of Halogen.
+
+A plugin is a crate. Add it to your application with `cargo add` and the name from its documentation. If the crate is a directory on your computer, add it by its path:
+
+```shell
+cargo add --path packages/halogen-maintenance-banner/rust
+```
+
+Then add the plugin to the panel using the `plugin` method, as in the first example. A plugin only works in the panel that you add it to. If you have several panels, add it to each one that needs it.
+
+If the panel has an ID of its own, call `id` right after `Panel::new`, before you add plugins. The application doesn't start if you set the ID later.
+
+Some plugins need something from your user model, such as a method that says who may publish. Their documentation tells you which trait to write.
+
+If the plugin has tables, create them:
+
+```shell
+laravel migrate
+```
+
+The plugin brings its own JavaScript and CSS, so there is nothing to build. You don't need to add its service provider to `src/app.rs` either.
+
+## Changing the settings of a plugin
+
+A plugin has two kinds of settings, and its documentation tells you which one a setting is.
+
+Settings about one panel are methods of the plugin. Create the plugin yourself and add it with `plugin_with`. Here, the count is above the links of the sidebar and not below them:
+
+```rs title="src/admin/mod.rs"
+// The admins read the low-stock count before the catalog's resources.
+.plugin_with(StockAlerts::default().render_hook(RenderHook::SidebarNavStart))
+```
+
+Settings that differ between your computer and production are environment variables. They are the same for all panels:
+
+```ini {title=".env"}
+STOCK_ALERTS_THRESHOLD=20
+```
+
+Stock alerts counts the active products with fewer units than this number. The default is 10, and the application doesn't start if it is below 1. A product may also have a [limit of its own](build-a-plugin.md#keep-a-products-reorder-point), which replaces the setting.
+
+You may also change such a setting in your code. Edit the plugin's configuration where you configure the application:
+
+```rs title="src/app.rs"
+use laravel::Application;
+use laravel::foundation::ApplicationBuilder;
+
+use crate::admin::plugins::StockAlertsConfig;
+
+pub fn configure() -> ApplicationBuilder {
+    Application::configure().with_config(|config, _env| {
+        config.section_mut::<StockAlertsConfig>().threshold = 5;
+    })
+}
+```
+
+## Placing the pages of a plugin
+
+Many plugins let you choose where their pages appear in the sidebar. By convention, `navigation_group` puts them in a [group](../panels/navigation.md#declare-navigation-groups), and `cluster` puts them in a [cluster](../panels/navigation.md#clusters).
+
+You may also [change the texts](../panels/languages.md#translate-a-plugins-catalog) that a plugin shows, or [hide one of its widgets](build-a-plugin.md#adding-a-widget) from a dashboard.
+
+## Finding problems
+
+The application doesn't start if:
+
+- you added the same plugin twice to one panel, or two plugins have the same ID,
+- the plugin was built for another version of Halogen's schema,
+- the plugin sets something that your panel or another plugin sets too, such as the favicon,
+- the plugin turns off a protection of the panel, which only your application may do,
+- the plugin shows a component that its JavaScript for your panel doesn't list.
+
+The message names the plugin and says what to change. If the plugin was built for another schema, update the plugin or Halogen. For a problem inside the plugin, tell its author.
+
+You may list the plugins of each panel, and check them for known security problems, with this command:
+
+```shell
+laravel halogen:doctor --advisories
+```
+
+This check compares the version of each plugin with a list of known problems. A plugin inside your own application has no version, so the command can't check it.
+
+After you install a plugin, log in as users with different roles, and check that each one sees only what they should. With Stock alerts, an admin sees the number of products and may download the list. The rest of the team sees no number, and gets a `403` at the address of the download.
+
+## Available methods
+
+| Option | Method | Does |
+|---|---|---|
+| Plugin | `plugin` | Add a plugin with its default settings. |
+| Plugin with settings | `plugin_with` | Add a plugin that you configured. |

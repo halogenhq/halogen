@@ -1,0 +1,307 @@
+# Relationship Columns
+
+Show values from related records, count or total them, and add values you compute yourself.
+
+## Introduction
+
+An order stores the ID of its customer, but your team wants to see a name. A relationship column reads it from the related record. It may also count the order's lines or add up their quantities:
+
+```php title="app/Admin/OrderResource.php" preview="A list of orders: each number beside its customer’s name, its count of lines and its sum of units."
+use App\Models\Order;
+use Halogen\Eloquent\Column;
+use Halogen\Eloquent\Columns;
+use Halogen\Form\Form;
+use Halogen\Form\TextInput;
+use Halogen\Resource;
+use Halogen\Table\Table;
+use Halogen\Table\TextColumn;
+
+/** @extends \Halogen\Resource<Order> */
+final class OrderResource extends Resource
+{
+    public function recordTitle(Columns $order): Column
+    {
+        return $order->number;
+    }
+
+    public function form(Columns $order): Form
+    {
+        return Form::make([
+            TextInput::make($order->number)->required(),
+        ]);
+    }
+
+    public function table(Columns $order): Table
+    {
+        return Table::make([
+            TextColumn::make($order->number)->searchable(),
+            TextColumn::relationship($order->customer->name)->label('Customer')->sortable()->searchable(),
+            TextColumn::count($order->items)->label('Lines')->sortable(),
+            TextColumn::sum($order->items->quantity)->label('Units'),
+        ]);
+    }
+}
+```
+
+Halogen reads the related records of a page together, so a long page doesn't mean a query for each row.
+
+These are [text columns](text-column.md), so you may also format their values, color them or show them as badges.
+
+## Showing a related value
+
+Read the related column through the relationship and pass it to `TextColumn::relationship`. The relationship's method needs its return type, as in `customer(): BelongsTo`. Halogen reads it to tell a relationship from a column, and the models of an older application may not have it:
+
+```php title="app/Admin/OrderResource.php" preview="A Customer column with each order’s customer: Ethan Carter, Poppy Turner and Hugo Fontaine."
+use Halogen\Table\TextColumn;
+
+TextColumn::relationship($order->customer->name)->label('Customer'),
+```
+
+If a record has no related record, the cell shows a dash. You may also [link the name to the customer's page](columns.md#url_to_related).
+
+You may make the column `searchable`, as in the first example. If each record belongs to one related record, as an order belongs to a customer, it may be `sortable` too. With [cursor pagination](sorting-and-pagination.md#keep-a-cursor-stable), neither the foreign key nor the related column may be empty.
+
+### Showing several related values
+
+If a record has many related records, the column shows a value from each. You may shorten the list using `limitList`:
+
+```php title="app/Admin/CustomerResource.php" preview="Two order numbers and the words and 2 more beside Ethan Carter, and one order number beside Poppy Turner."
+TextColumn::relationship($customer->orders->number)->label('Orders')->limitList(2),
+```
+
+For the other ways to show a list, see the [text column](text-column.md#showing-a-list).
+
+### Peeking at the related record
+
+While your team packs an order, they may need the customer's phone number. You may show more of the related record in a small card using `peek`, so nobody has to leave the list:
+
+```php title="app/Admin/OrderResource.php" preview="The Orders list with a card open below Ethan Carter that shows the name, email, phone and country of the customer, and the date they joined."
+TextColumn::relationship($order->customer->name)->label('Customer')->peek(),
+```
+
+The name has a dotted line below it. The card opens when the user rests the pointer on the name, focuses it or presses it. If the name is also a link, a button beside it opens the card.
+
+The card shows the [infolist](../infolists/index.md) of the customer's resource, so that resource needs one. It leaves out the sections that [load later](../infolists/entries.md#loading-a-section-later). The user only gets a card if they may view the customer.
+
+To show only a few values, choose them with the `peekUsing` method. They appear in the order you name them:
+
+```php title="app/Admin/OrderResource.php" preview="The same card with the email, phone and country of the customer alone."
+use App\Models\Customer;
+use Halogen\Eloquent\Columns;
+
+TextColumn::relationship($order->customer->name)
+    ->label('Customer')
+    ->peekUsing(Customer::class, fn (Columns $customer): array => [
+        $customer->email,
+        $customer->phone,
+        $customer->country,
+    ]),
+```
+
+Each value must be an entry of the infolist, and the card uses the label and the format it has there. You may also show an entry that isn't a field of the customer.
+
+- For an entry of a related column, add it as `$customer->relationship->column`.
+- For a computed entry or a count, add its name, such as `'orders_count'`.
+
+A peek needs a relationship that leads to one record. You may also use it on an [entry](../infolists/text-entry.md#peeking-at-the-related-record).
+
+## Counting related records
+
+To count related records, use `TextColumn::count`. A record without any shows 0:
+
+```php title="app/Admin/CustomerResource.php" preview="A sortable Orders column with the two customers’ order counts, 7 and 1."
+use Halogen\Table\TextColumn;
+
+TextColumn::count($customer->orders)->label('Orders')->sortable(),
+```
+
+Your team may [sort by the count](#sorting-by-a-total), as in this example.
+
+:::warning
+In a list, the columns of this section and the next include every related record that isn't in the trash, even those the user may not view. In a list of records that several tenants share, they include the related records of the current tenant alone. If the value is private, [restrict the column](columns.md#restricting-access-to-a-column).
+:::
+
+### Checking for related records
+
+If the number doesn't matter, you may show whether there are any related records at all. Use `IconColumn::exists`, which shows a check or a cross.
+
+The [icon column](icon-column.md#checking-for-related-records) page has an example, and shows how to change the icons and their colors.
+
+## Adding up related values
+
+To see how much each customer has spent, add up their orders using `TextColumn::sum`. A customer without orders shows 0:
+
+```php title="app/Admin/CustomerResource.php" preview="A Spent column with the two customers’ order totals in dollars, $1,149.00 and $129.00."
+use Halogen\Table\TextColumn;
+
+TextColumn::sum($customer->orders->total)->label('Spent')->money('USD'),
+```
+
+For an average, use `TextColumn::avg`. If there is nothing to average, the cell shows a dash:
+
+```php title="app/Admin/CustomerResource.php" preview="An Average order column with $164.14 for the first customer and $129.00 for the second."
+TextColumn::avg($customer->orders->total)->label('Average order')->money('USD'),
+```
+
+### Showing the first or last value
+
+To see when each customer last ordered, show the largest value of a related column using `TextColumn::max`. For the smallest, use `TextColumn::min`:
+
+```php title="app/Admin/CustomerResource.php" preview="A First order and a Last order column: January 18 and November 14, 2026 for the first customer, and November 20, 2026 in both for the second."
+TextColumn::min($customer->orders->placed_at)->label('First order')->date(),
+TextColumn::max($customer->orders->placed_at)->label('Last order')->date(),
+```
+
+You may use them with dates, numbers and text, and format the result as you would the column itself. A customer without orders shows a dash.
+
+### Sorting by a total
+
+A total is often what your team wants to order the list by, such as the customers who spent the most. To let them sort by a count, a sum, an average, or a largest or smallest value, use `sortable`:
+
+```php title="app/Admin/CustomerResource.php"
+TextColumn::sum($customer->orders->total)->label('Spent')->money('USD')->sortable(),
+```
+
+A customer without orders has a sum of 0, and sorts as 0. They have no average and no largest or smallest value, so they come last in both directions. To put them first, use `sortNulls`, as for any [empty value](sorting-and-pagination.md#placing-empty-values).
+
+To sort, the database works out the total of every record that matches, not only of those on the page. On a large table, add an index to the column that links the records, such as `customer_id` on the orders.
+
+A table with [cursor pagination](sorting-and-pagination.md#keep-a-cursor-stable) can't sort by a total. No table can sort by an existence check, or search by a total.
+
+To compare a total with a goal, you may show it as a [bar](progress-column.md).
+
+## Showing a value from the link
+
+A product may have many tags, and a tag may belong to many products. The row that links the two can hold details of its own, such as whether your team chose the tag. You may show them in a [relation manager](../resources/managing-relationships.md) by passing `TextColumn::make` a column of the model that the relationship is `using`:
+
+```php title="app/Admin/RelationManagers/ProductTags.php"
+use App\Models\ProductTag;
+use Halogen\Eloquent\Columns;
+use Halogen\Table\Table;
+use Halogen\Table\TextColumn;
+
+public function table(Columns $tag): Table
+{
+    $link = new Columns(ProductTag::class);
+
+    return Table::make([
+        TextColumn::make($tag->name),
+        TextColumn::make($link->curated)->label('Chosen by the team'),
+    ]);
+}
+```
+
+This only works in the relation manager of such a relationship. Your team can't sort or search by the value. For an icon, use `IconColumn::boolean`.
+
+The row needs a model of its own. Extend Laravel's `Pivot` class and name the model in your relationship, as in `$this->belongsToMany(Tag::class)->using(ProductTag::class)`.
+
+## Computing a value
+
+You may work out a value from the rest of the record. Pass a name and a function to `TextColumn::computed`. This column shows a customer's phone number, or their email address if they left no number:
+
+```php title="app/Admin/CustomerResource.php" preview="A Contact column with a phone number for one customer and an email address for the other."
+use App\Models\Customer;
+use Halogen\Table\TextColumn;
+
+TextColumn::computed('contact', fn (Customer $customer): string => $customer->phone ?? $customer->email)
+    ->sortableBy($customer->email)
+    ->searchableBy($customer->phone, $customer->email),
+```
+
+Halogen makes the column's label from this name. It must differ from the names of your other columns.
+
+An accessor is a computed value too. For a `fullName` accessor on your model, write `TextColumn::computed('full_name', fn (Customer $customer): string => $customer->full_name)`.
+
+The database can't run your function, so say which columns stand in for it. Pass the ones to sort by to `sortableBy`, and the ones to search to `searchableBy`.
+
+### Loading a slow value later
+
+If the value takes long to work out, the whole list waits for it. You may show the rows first and fill in the value afterwards using `lazy`:
+
+```php title="app/Admin/OrderResource.php" preview="A Fraud risk column reading Low, Medium and Review."
+use App\Models\Order;
+use Halogen\Table\Table;
+
+// The store's fraud rules, which take a while to run over an order.
+$fraudRisk = fn (Order $order): string => match (true) {
+    in_array($order->shipping_country, ['US', 'CA'], true) => 'Low',
+    $order->gift_wrap => 'Review',
+    default => 'Medium',
+};
+
+$checked = Table::make([
+    TextColumn::make($order->number),
+    TextColumn::computed('fraud_risk', $fraudRisk)->label('Fraud risk')->lazy(),
+]);
+```
+
+The cell shows a placeholder while it waits. In a relation manager or a [table widget](../widgets/index.md), the value still arrives with the rows.
+
+### Loading a page of values together
+
+A value may live in another service. For example, a carrier may provide the delivery status of each order. Asking once for each row would be slow, so `TextColumn::loaded` asks once for the whole page:
+
+```php title="app/Admin/Tracking.php"
+use App\Models\Order;
+use Illuminate\Database\Eloquent\Collection;
+use Illuminate\Support\Facades\Http;
+
+final class Tracking
+{
+    /**
+     * @param  Collection<int, Order>  $orders
+     * @return array<int, string|null>
+     */
+    public static function deliveries(Collection $orders): array
+    {
+        /** @var array<string, string> $answers */
+        $answers = Http::post('https://api.carrier.example/tracking', ['numbers' => $orders->pluck('number')])->throw()->json();
+
+        return $orders->mapWithKeys(fn (Order $order): array => [$order->id => $answers[$order->number] ?? null])->all();
+    }
+}
+```
+
+```php title="app/Admin/OrderResource.php" preview="A Delivery column reading Out for delivery for one order and Not with the carrier for two others."
+TextColumn::loaded('delivery', Tracking::deliveries(...))->placeholder('Not with the carrier'),
+```
+
+The function receives the records of the page. It returns an array of values by the ID of each record. A record missing from the array shows the placeholder.
+
+The column loads after the rows, so you don't need `lazy`. It can't be sorted or searched. In a relation manager or a table widget, it loads with the rows.
+
+### Reusing a loader
+
+A form field or a plugin may already [load a value](../customization/custom-components.md) from a table of its own. Its `load` method receives the records of a page and returns their values by ID. Pass it to `TextColumn::loaded` to show the value in a column:
+
+```php title="app/Admin/ProductResource.php"
+use App\Admin\Plugins\ReorderPoints;
+
+TextColumn::loaded('reorder_below', (new ReorderPoints)->load(...))
+    ->label('Reorder below')
+    ->placeholder('Default'),
+```
+
+This column also loads after the rows.
+
+## Available methods
+
+The methods you may use on a [text column](text-column.md) and on [every column](columns.md) work here too.
+
+| Option | Method | Does |
+|---|---|---|
+| Related value | `TextColumn::relationship` | Show a column of the related records. |
+| Card | `peek`, `peekUsing` | Show more of the related record in a card. |
+| Count | `TextColumn::count` | Count the related records. |
+| Existence | `IconColumn::exists` | Show whether there are any related records. |
+| Sum | `TextColumn::sum` | Add up a related column. |
+| Average | `TextColumn::avg` | Average a related column. |
+| Largest | `TextColumn::max` | Show the largest value of a related column, such as the last date. |
+| Smallest | `TextColumn::min` | Show the smallest value of a related column, such as the first date. |
+| Link | `TextColumn::make`, `IconColumn::boolean` | Show a column of the row that links two records. |
+| Computed | `TextColumn::computed` | Show the result of your function. |
+| Sorting | `sortable`, `sortableBy` | Sort by a total, or choose the columns behind a sort. |
+| Search | `searchableBy` | Choose the columns behind a search. |
+| Later | `lazy` | Show the rows before the value. |
+| Together | `TextColumn::loaded` | Load the values of a page in one call. |
+| Your own value | `TextColumn::loaded` | Load a related value you wrote. |

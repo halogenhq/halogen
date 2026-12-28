@@ -1,0 +1,105 @@
+# AI Coding Agents
+
+Give your coding agent the docs of your version and a way to inspect your panel.
+
+## Introduction
+
+A coding agent often knows an older version of a library, or guesses. Halogen gives yours three things to work from:
+
+- The **docs** of your version, as Markdown files in Halogen's crate.
+- A **skill**, which tells the agent how Halogen code is written and where those files are.
+- A **development server**, which searches the docs and lets the agent look at your own panel.
+
+All three help you write code, and none can read your panel's records. To let an AI app work with the records, turn on the [MCP server](../ai-and-api/mcp-server.md) instead.
+
+## Installing the skill
+
+Pass `--agents` to the installer:
+
+```sh
+laravel halogen:install --agents
+```
+
+This writes `.agents/skills/halogen/SKILL.md`, and prints the command that starts the development server. If your agent reads its skills from another directory, link the skill there.
+
+After you update Halogen, run the command again. If you have edited the skill, the installer keeps your version. To get the latest one, delete the file first.
+
+When your application keeps other skills in `.agents/skills`, the installer ends with this command.
+
+## Finding the docs of your version
+
+The crate holds these docs in its `docs` directory. Cargo keeps it at `~/.cargo/registry/src/*/halogen-<version>/docs`, and `Cargo.lock` has the version of `halogen`.
+
+The samples are in Rust alone, and `README.md` lists every page with its description. An agent that has the skill looks there by itself. For one that doesn't read skills, write the directory in the file that it starts with, such as `AGENTS.md`.
+
+An agent that can only open web pages may read the docs of the latest release. There is [an index](https://halogenhq.dev/llms.mdx/rust/docs/0.x/llms.txt) and [the full text](https://halogenhq.dev/llms.mdx/rust/docs/0.x/llms-full.txt).
+
+## Connecting the development server
+
+The server is called `halogen:mcp`, and it uses the Model Context Protocol, which most coding agents support. It only works when `APP_ENV` is `local` or `testing`.
+
+Run it once yourself, so that the first build is done before your agent connects:
+
+```sh
+LOG_CHANNEL=stderr cargo run --features halogen/dev-mcp -- halogen:mcp
+```
+
+When it waits for input, it works. Stop it with `Ctrl+C`, then add it to your agent. Many agents read a `.mcp.json` file:
+
+```json {title=".mcp.json"}
+{
+  "mcpServers": {
+    "halogen": {
+      "command": "cargo",
+      "args": ["run", "--features", "halogen/dev-mcp", "--", "halogen:mcp"],
+      "env": { "LOG_CHANNEL": "stderr" }
+    }
+  }
+}
+```
+
+The `halogen/dev-mcp` feature adds the server to the build. Leave it out when you build for production.
+
+The agent reads the server's standard output, so nothing else may write to it. `LOG_CHANNEL=stderr` keeps your log out of it.
+
+## What your agent can do
+
+Ask in your own words, and the agent chooses the tool. For example, ask who can ship a pending order, or why the staff don't see a column.
+
+| Tool | What it does |
+|---|---|
+| `search-docs` | Searches the docs of your version. It may look in one page or section only. |
+| `read-doc` | Reads a page or one of its sections, with the samples. |
+| `list-resources` | Lists your panels with their plugins and resources. |
+| `describe-resource` | Describes the form, table, actions and policy of one resource. |
+| `page-schema` | Describes the list, Create, Edit or View page for one user, whom the agent names by their key. |
+| `doctor` | Runs the [health checks](../production/health-checks.md) on your panels. |
+
+### After a change
+
+The server answers for the code that it was built from. After a change, start it again, or call one tool from the shell. This builds your code first:
+
+```sh
+npx @modelcontextprotocol/inspector --cli -e LOG_CHANNEL=stderr --method tools/call --tool-name doctor -- cargo run --features halogen/dev-mcp -- halogen:mcp
+```
+
+Name another tool with `--tool-name`, and give it a value with `--tool-arg`, as in `--tool-arg panel=admin`.
+
+Ask the agent to run `doctor` and your [tests](../testing/index.md) before it finishes.
+
+## What the server shares
+
+The server describes your panel, and never sends a record. It reads the docs in Halogen's crate, so it needs no connection.
+
+`page-schema` checks the policies as the user you name. It doesn't open a record, so it can't tell whether that user may edit one order in particular.
+
+Times, defaults that depend on the user, and values whose name ends in a word such as `password` or `token` are masked. Your labels and help texts are sent as they are, so keep secrets out of them.
+
+No tool changes your application. To check your storage, `doctor` writes an empty file to the panel's disk and deletes it.
+
+## Fixing a problem
+
+- **The agent finds no tools.** Check that `APP_ENV` is `local` or `testing`.
+- **The connection fails at once.** Something else writes to standard output. Remove `stdout` from your log channels.
+- **The command doesn't exist.** Check that you pass the `halogen/dev-mcp` feature.
+- **The agent finds a tool that fails.** The error is in your application's log.

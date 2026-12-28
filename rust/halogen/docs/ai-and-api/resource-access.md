@@ -1,0 +1,252 @@
+# Choosing What AI Can Do
+
+Choose which records, fields and actions the assistant and AI apps can use.
+
+## Introduction
+
+The [assistant](assistant.md) and the AI apps that connect to your [MCP server](mcp-server.md) reach only the resources you open to them. To open one, add the `ai` method to the resource and choose what AI may do there:
+
+```rs title="src/admin/resources/orders.rs"
+use halogen::action::{Actions, BulkActions, DeleteAction};
+use halogen::ai::AiAccess;
+use halogen::form::{Form, Textarea};
+use halogen::table::{Table, TextColumn};
+
+use crate::admin::actions::{MarkAsShipped, MarkSelectedAsShipped};
+use crate::models::{Order, OrderPolicy};
+
+#[halogen::resource(
+    model = Order,
+    policy = OrderPolicy,
+    record_title_attribute = Order::number
+)]
+impl halogen::ResourceHooks for OrderResource {
+    fn form(form: Form<Order>) -> Form<Order> {
+        form.components([Textarea::new(Order::notes)])
+    }
+
+    fn table(table: Table<Order>) -> Table<Order> {
+        table.columns((
+            TextColumn::new(Order::number),
+            TextColumn::new(Order::status),
+        ))
+    }
+
+    fn record_actions(actions: Actions<Self>) -> Actions<Self> {
+        actions.add::<MarkAsShipped>().add::<DeleteAction>()
+    }
+
+    fn toolbar_actions(actions: BulkActions<Self>) -> BulkActions<Self> {
+        actions.add::<MarkSelectedAsShipped>()
+    }
+
+    fn ai() -> AiAccess<Self> {
+        AiAccess::read()
+            .description("Orders awaiting shipment or already with the carrier.")
+            .delete()
+            .action::<MarkAsShipped>()
+            .bulk_action::<MarkSelectedAsShipped>()
+            .without_fields([Order::notes])
+    }
+}
+```
+
+A user may then ask the assistant about the orders, and ask it to ship one or delete one. The order's notes stay hidden from AI, even if the user can read them on the page.
+
+A resource without this method is closed. The assistant can't read its records, and a message can't share its list, its form or a page of a record. If a user asks about it, the assistant says that it isn't open.
+
+This method covers the assistant and the MCP server together. The [HTTP API](http-api.md) has a method of its own. You may use both on a resource with [data from another source](../resources/custom-data-sources.md) too.
+
+The user's own permissions still apply. Opening an operation here never lets a user do more than your [policies](../users/authorization.md) allow.
+
+## Opening a resource
+
+`AiAccess::read` opens the lists, the records and the search, and nothing that changes a record.
+
+### Letting AI write records
+
+To let AI write as well, add the `create`, `update` and `delete` methods you need. Here, AI may add and edit categories, but not delete them:
+
+```rs title="src/admin/resources/categories.rs"
+fn ai() -> AiAccess<Self> {
+    AiAccess::read().create().update()
+}
+```
+
+AI writes through the resource's form, so your validation rules check every value. If the form requires something AI can't send, such as a file, AI can't create the record. It is told which field is the reason.
+
+Before you open `delete`, the resource needs a delete button on its rows or in the header of a record's page. The default menu of a row has one.
+
+### Opening the whole panel
+
+If AI may read most of your panel, you may open every resource at once. Call `open_to_ai` in the panel's `resources_with` method:
+
+```rs title="src/admin/mod.rs"
+pub fn panel(panel: Panel<User>) -> Panel<User> {
+    panel.resources_with(|_, additions| additions.open_to_ai())
+}
+```
+
+AI may then read every resource without an `ai` method, including those you add later. A resource with the method keeps what the method says.
+
+### Closing a resource
+
+In a panel that you opened as a whole, some resources may be none of AI's business. Start those from `AiAccess::none` and add nothing:
+
+```rs title="src/admin/resources/customers.rs"
+fn ai() -> AiAccess<Self> {
+    AiAccess::none()
+}
+```
+
+You may also add single operations to it. For example, AI could run an action on a resource whose records it can't list.
+
+:::warning
+Turning off a resource's View page doesn't hide its records from AI. To hide some records, use the policy's `view` method. To hide all of them, close the resource.
+:::
+
+### Opening the resource of a plugin
+
+A [plugin](../plugins/index.md) can't open its own resources, so you decide which ones AI may use. This panel opens the suppliers of a plugin and nothing else:
+
+```rs title="src/admin/mod.rs"
+pub fn panel(panel: Panel<User>) -> Panel<User> {
+    panel.resources_with(|resource, additions| match resource.slug() {
+        "suppliers" => additions.open_to_ai(),
+        _ => additions,
+    })
+}
+```
+
+If the plugin gave the resource an `ai` method, you open all that the method names, which may include writes and actions. The plugin's README should list them. Without the method, you open reading.
+
+### Describing a resource
+
+The model decides by itself which resource to look at. If the name isn't enough, use the `description` method to say what the resource holds. The first example on this page does so for orders.
+
+## Hiding fields
+
+AI sees the same fields as the user it works for. If `visible_for` or `visible_with` hides a field from a user, it hides the field from AI too. A field that shows a related record also needs that record to be visible.
+
+To hide a column from AI for everyone, pass it to the `without_fields` method, as the orders do with their notes. AI can't read, write, search, filter, sort, group or add up that column. The assistant doesn't receive it either when a user [shares a form](assistant.md#sharing-what-is-on-the-page).
+
+On a resource where you hide a column, Halogen also removes what could give its value away:
+
+- If you hide a foreign key, its relationship is hidden too.
+- Columns and entries with a computed value are left out.
+- A record is named by its `record_title_attribute` or its key, and never by `record_title`.
+- Search results have no details. The outcome of an action doesn't name its records.
+
+Your own closures still see every column. If a filter, a tab or an action reads a field you hid, AI may learn something about its value from the results.
+
+:::warning
+The assistant sends what it reads to your AI provider, and an AI app sends it to the company that makes it. Hide every column that must not leave your application.
+:::
+
+### Naming what a discussion's answer reads
+
+If the resource has a discussion, your team may ask the assistant there. Everyone who opens the record reads the answer, so it reads only the columns that you name with `discussion_fields`. The page about collaboration explains [how to choose them](../panels/collaboration.md#discussion-fields).
+
+## Opening actions
+
+### Actions on a record or a selection
+
+To let AI run an [action](../actions/index.md), pass it to the `action` method. For a [bulk action](../actions/bulk-actions.md), use `bulk_action`. The orders above open one of each, so AI can ship one order or many.
+
+The resource must also show the action to your team. An action goes on the rows, in the header of a page or in the toolbar, and a bulk action goes in the toolbar. If you open one that the resource doesn't have, the panel doesn't start. The message says which.
+
+AI can't run the action that [copies a record](../actions/built-in-actions.md#copying-a-record), and the panel says so if you open it. Open `create` instead, so AI can read a record and create another one like it.
+
+### Explaining an action to the model
+
+The model knows an action only by its label. If that isn't clear, use `action_with` instead of `action`. It passes you a tool, whose `description` method tells the model what the action does and when to run it:
+
+```rs title="src/admin/resources/products.rs"
+fn ai() -> AiAccess<Self> {
+    AiAccess::read().action_with::<Restock>(|tool| {
+        tool.description("Add a delivery to the stock. A carton holds 12 units.")
+            .input::<Delivery>()
+    })
+}
+```
+
+This action opens a [modal](../actions/modals.md) that asks for a number of units. By default, the model fills in the same fields as the user. A delivery note counts cartons, so the example gives the model an input of its own with the tool's `input` method. You write a type for the input and convert it into what the modal takes:
+
+```rs title="src/admin/actions/restock.rs"
+use halogen::Input;
+use serde::{Deserialize, Serialize};
+
+#[derive(Input, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Delivery {
+    pub cartons: i32,
+}
+
+impl From<Delivery> for RestockInput {
+    fn from(delivery: Delivery) -> Self {
+        Self {
+            quantity: delivery.cartons * 12,
+        }
+    }
+}
+```
+
+The modal's rules then check the result, and the action still decides who may run it.
+
+If the model sends a value that your type doesn't have, the value is ignored. To refuse the call instead, add `#[serde(deny_unknown_fields)]` to the type.
+
+`action_with` takes an action on a record. For a resource action or a bulk action, use `action` or `bulk_action` and choose a clear label.
+
+### Linking related records
+
+A [relation manager](../resources/managing-relationships.md) can link records that already exist, such as the tags of a product. To open it to AI, use the `relation_manager` method:
+
+```rs title="src/admin/resources/products.rs"
+fn relation_managers(managers: RelationManagers<Self>) -> RelationManagers<Self> {
+    managers.add::<TagsRelationManager>()
+}
+
+fn ai() -> AiAccess<Self> {
+    AiAccess::read().relation_manager::<TagsRelationManager>()
+}
+```
+
+The resource must show the manager on its Edit page or as a [page of its own](../resources/record-pages.md). A manager that appears only on the View page stays closed to AI. Depending on the relationship, AI may then attach and detach records, or associate and dissociate them. If a link holds values of its own, AI fills in the fields of your `join_row_form`.
+
+The user must be allowed to edit the owner. If the manager is a page of its own, being allowed to see the owner is enough. The policy of the related resource also checks each record. An access token needs the `write` scope.
+
+### Actions outside a resource
+
+Some actions belong to no resource. One may be in the header of a [page or dashboard](../panels/custom-pages.md). Another may have no button at all, because only AI and scripts run it.
+
+To add an action without a button to the panel, use `Panel::action`. Then open it on each service that may run it. This panel lets the assistant, AI apps and scripts cancel the unpaid orders:
+
+```rs title="src/admin/mod.rs"
+pub fn panel(panel: Panel<User>) -> Panel<User> {
+    panel
+        .action::<CancelUnpaidOrders>()
+        .assistant(Assistant::new().action::<CancelUnpaidOrders>())
+        .mcp(Mcp::new().action::<CancelUnpaidOrders>())
+        .api(Api::new().action::<CancelUnpaidOrders>())
+}
+```
+
+You write such an action like one of the [user menu](../panels/navigation.md#user-menu), because neither needs a record. For an action in a page's header, leave out the first line and open it on the service alone. The user then needs access to that page too.
+
+Each action must be in one place, either one page or the panel. If you add an action to the panel and open it nowhere, the panel doesn't start.
+
+## Available methods
+
+| Option | Method | Does |
+|---|---|---|
+| Resource access | `ResourceHooks::ai`, `StoreHooks::ai` | Sets what the assistant and the MCP server may do. |
+| Starting point | `AiAccess::read`, `AiAccess::none` | Opens reading, or nothing. |
+| Many resources | `ResourceAdditions::open_to_ai` | Opens the resources of the panel or of a plugin. |
+| Writes | `create`, `update`, `delete` | Opens each operation separately. |
+| Description | `description` | Tells the model what the resource holds. |
+| Hidden fields | `without_fields` | Keeps columns out of everything AI reads and writes. |
+| Discussions | `discussion_fields` | Lets the assistant answer in a record's discussion, from the columns that you name. |
+| Actions | `action`, `bulk_action` | Opens an action on a record, on a selection or on no record. |
+| Action tool | `action_with`, with `description` and `input` | Explains an action, or gives it a simpler input. |
+| Relationships | `relation_manager` | Opens linking and unlinking related records. |
+| Panel action | `Panel::action` | Adds an action that belongs to no resource. |

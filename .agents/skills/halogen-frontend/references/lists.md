@@ -67,6 +67,7 @@ Load the `table-state` skill first. `@tanstack/table-core` ships others, unlinke
 | A response without the list's props, such as the navigation's badges | Nothing on the page: the list, its page's actions and its widgets are each a `memo` |
 | A widget's data | The widget |
 | A key typed in a search | The toolbar, which holds the searches' drafts. They follow `searched` when something else changes the query |
+| A click that sorts | The header, until the answer's records arrive |
 | A checkbox | Its row's `tr` and checkbox, the page's checkbox and the selection bar, without the cells |
 | A pointer that crosses the rows | The table's tooltip and the trigger under the pointer. Nothing mounts in a row |
 | A poll | The list, and the rows and cards whose `RowState` or place changed |
@@ -77,6 +78,7 @@ Load the `table-state` skill first. `@tanstack/table-core` ships others, unlinke
 - **A prop that loads after the rows** has a context in `late-props.ts`, which each `DataTable` provides and what shows the prop reads.
 - **A row compares its `RowState`** field by field as JSON (`sameRow`), since each visit brings its records anew. What a cell shows of its record belongs in it, as a value. `memo` can't see what a row's methods read.
 - **`RowsContext` keeps its identity** while a visit changes the records alone. A handler reads the latest render through `latest`, and never while rendering.
+- **In Svelte, a method of the table or of a column follows the table's options,** which each sort and visit sets anew. A row's cells call them under `untrack` and draw again as `cellLayout` changes. A prop that comes in a spread object counts as changed with every other prop of it, so what each row reads goes through a `$derived` first.
 - **An action that reads the selection** renders as it starts and ends (`WithSelected`), and takes the keys as it runs.
 - **`usePage` stays out** of `components/table` and `components/columns`, which oxlint's `no-restricted-imports` checks. The page passes the value as a prop, or `lib/panel-context.tsx` provides it.
 

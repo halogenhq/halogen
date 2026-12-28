@@ -5,6 +5,7 @@ import (
 	"encoding/json/v2"
 	"os"
 	"testing"
+	"time"
 
 	"halogenhq.dev/halogen/schema"
 )
@@ -40,6 +41,30 @@ func TestAFilesFirstBytesSayHowItShows(t *testing.T) {
 		}
 		if kind, viewer := viewedAs(head); kind != wantKind || viewer != wantViewer {
 			t.Errorf("%s shows as %q in the %q viewer, not as %q in the %q viewer", c.Name, kind, viewer, wantKind, wantViewer)
+		}
+	}
+}
+
+func TestALinkEndsOnAMultipleOfFiveMinutes(t *testing.T) {
+	file, err := os.ReadFile("../../../conformance/vectors/file-links.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var vectors struct {
+		Cases []struct {
+			Now       time.Time `json:"now"`
+			ExpiresAt time.Time `json:"expiresAt"`
+		} `json:"cases"`
+	}
+	if err := json.Unmarshal(file, &vectors); err != nil {
+		t.Fatal(err)
+	}
+	if len(vectors.Cases) == 0 {
+		t.Fatal("no cases")
+	}
+	for _, c := range vectors.Cases {
+		if end := linkEnd(c.Now); !end.Equal(c.ExpiresAt) {
+			t.Errorf("a link signed at %s ends at %s, not at %s", c.Now, end, c.ExpiresAt)
 		}
 	}
 }

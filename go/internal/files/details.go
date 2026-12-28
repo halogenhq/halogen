@@ -133,7 +133,7 @@ func (s Storage) Details(ctx context.Context, stored, name string) (schema.FileD
 	} else {
 		details.Size = &size
 	}
-	expires := date.Now(ctx).Add(linkLifetime).Unix()
+	expires := linkEnd(date.Now(ctx)).Unix()
 	disk := s.Use(ctx)
 	download, err := s.DownloadURL(ctx, stored, name)
 	if err != nil {
@@ -147,7 +147,7 @@ func (s Storage) Details(ctx context.Context, stored, name string) (schema.FileD
 	case schema.FileViewerPDF:
 		shown, err = s.pdfURL(ctx, stored, name, expires)
 	default:
-		shown, err = disk.TemporaryURL(ctx, stored, linkLifetime, storage.InlineAs(name), storage.ContentType(kind))
+		shown, err = disk.TemporaryURL(ctx, stored, untilLinkEnd(ctx), storage.InlineAs(name), storage.ContentType(kind))
 	}
 	if err != nil {
 		return details, err

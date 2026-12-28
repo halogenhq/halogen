@@ -117,7 +117,7 @@ async fn a_pdfs_link_serves_that_pdf_until_it_expires(app: Application) -> larav
         .assert_not_found();
     app.get(format!("{link}x")).await.assert_not_found();
 
-    app.travel(31.minutes());
+    app.travel(36.minutes());
     app.get(&link).await.assert_not_found();
     Ok(())
 }

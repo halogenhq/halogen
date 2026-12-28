@@ -35,7 +35,7 @@
     import { cn } from '@/lib/cn';
     import { useTranslator } from '@/lib/i18n';
     import { usePinnedOffsets, useScrollEdges, useStickyHeader, useTableFit } from '@/lib/use-table-scrolling.svelte';
-    import { cellStyles, type CellLayout } from './cell-styles';
+    import { cellStyles, sameLayout, type CellLayout } from './cell-styles';
     import HeadCell from './head-cell.svelte';
     import RecordBody from './record-body.svelte';
     import RowCells from './row-cells.svelte';
@@ -172,14 +172,21 @@
         return pinned.length < columns.length ? pinned.at(-1)?.id : undefined;
     });
     const endEdge = $derived(table.getEndVisibleLeafColumns()[0]?.id);
-    const cellLayout = $derived<CellLayout>({
-        schemaColumns,
-        recordTitleColumn,
-        columns,
-        columnPinning: pinning,
-        columnSizing: layout.columnSizing,
-        startEdge,
-        endEdge,
+    // The props come in one object, which changes as a visit starts and ends, and the table's adapter builds the columns
+    // anew with each of its options. A new layout draws every cell again, so the same one is held.
+    let heldLayout: CellLayout | undefined;
+    const cellLayout = $derived.by(() => {
+        const next: CellLayout = {
+            schemaColumns,
+            recordTitleColumn,
+            columns,
+            columnPinning: pinning,
+            columnSizing: layout.columnSizing,
+            startEdge,
+            endEdge,
+        };
+        heldLayout = heldLayout && sameLayout(heldLayout, next) ? heldLayout : next;
+        return heldLayout;
     });
 
     // A row of summaries keeps each column's alignment and pinned place, on the footer's surface, in the order of the rows'
