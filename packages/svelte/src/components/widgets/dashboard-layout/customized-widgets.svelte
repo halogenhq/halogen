@@ -75,7 +75,8 @@
 {#if widgets.length === 0}
     <NoWidgets />
 {:else}
-    <div bind:this={root}>
+    <!-- The first widget's tools stand half above it, under the page's buttons. -->
+    <div bind:this={root} class="max-sm:pt-5 pointer-coarse:pt-5">
         <SortableInstructions id={instructions} />
         <SortableList
             keys={widgets.map(({ name }) => name)}
