@@ -637,8 +637,8 @@ async fn post(
     let (subject, section, subsection, tags) = SUBJECTS[index % SUBJECTS.len()];
     let angle = index / SUBJECTS.len();
     let (headline, teaser) = ANGLES[angle];
-    let title = sentence_case(&headline.replace("{}", subject));
-    let teaser = sentence_case(&teaser.replace("{}", subject));
+    let title = headline.replace("{}", subject).upper_first();
+    let teaser = teaser.replace("{}", subject).upper_first();
     let writer = &writers[index % writers.len()];
     let published = (index % 4 + index / 4).is_multiple_of(2);
     let stage = match (published, index % 4) {
@@ -762,12 +762,4 @@ fn comment(index: usize, posts: &[Post]) -> impl IntoRow<Comment> {
         ip_address: format!("203.0.113.{}", index % 250 + 1),
         created_at: written,
     })
-}
-
-fn sentence_case(text: &str) -> String {
-    let mut chars = text.chars();
-    chars
-        .next()
-        .map(|first| first.to_uppercase().chain(chars).collect())
-        .unwrap_or_default()
 }

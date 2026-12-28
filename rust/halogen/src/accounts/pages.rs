@@ -3,6 +3,7 @@ use std::marker::PhantomData;
 
 use laravel::http::Request;
 use laravel::routing::Router;
+use laravel::str::Str;
 use laravel::validation::Rules;
 use serde_json::{Map, Value};
 
@@ -308,14 +309,7 @@ pub(crate) async fn validate<D: Input>(form: &FormSpec, write: Write) -> laravel
 pub(super) fn login_label<U: PanelUser>(panel: &AnyPanel<U>) -> String {
     match U::LOGIN_FIELD {
         EMAIL => panel.trans("auth.login.fields.email", &[]),
-        field => {
-            let words = field.replace('_', " ");
-            let mut chars = words.chars();
-            chars
-                .next()
-                .map(|first| first.to_uppercase().chain(chars).collect())
-                .unwrap_or_default()
-        }
+        field => field.replace('_', " ").upper_first(),
     }
 }
 

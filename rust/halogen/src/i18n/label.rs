@@ -3,6 +3,7 @@ use std::collections::BTreeSet;
 use std::fmt::Display;
 
 use laravel::lang;
+use laravel::str::Str;
 use serde::{Serialize, Serializer};
 
 use crate::schema::{SelectOption, ValueLabel};
@@ -117,7 +118,7 @@ impl Label {
                     .into_iter()
                     .map(|words| (words, lang::get!(words)))
                     .find(|(words, text)| text != *words)
-                    .map_or_else(|| translate(&words), |(_, text)| super::upper_first(&text))
+                    .map_or_else(|| translate(&words), |(_, text)| text.upper_first())
             }),
             Text::Translated(text) => text.clone(),
         }

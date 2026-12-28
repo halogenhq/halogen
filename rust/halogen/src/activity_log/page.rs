@@ -6,6 +6,7 @@ use std::sync::{Arc, Mutex, PoisonError};
 
 use laravel::auth::Authenticatable;
 use laravel::http::Request;
+use laravel::str::Str;
 use serde::Serialize;
 use serde_json::Value;
 
@@ -15,7 +16,6 @@ use super::timeline::{self, Narrowing, RunLabel, SECURITY, WRITES};
 use super::{items, names};
 use crate::events::FieldChange;
 use crate::form::OPTIONS_LIMIT;
-use crate::i18n::upper_first;
 use crate::page::AnyPage;
 use crate::panel::AnyPanel;
 use crate::resource::key_segment;
@@ -652,7 +652,7 @@ fn row<U: PanelUser>(
     url: Option<String>,
 ) -> laravel::Result<ActivityRow> {
     let entry = timeline::entry(panel, entry, narrowing, opened, url)?;
-    let kind = entry.resource_label.as_deref().map(upper_first);
+    let kind = entry.resource_label.as_deref().map(Str::upper_first);
     let (record, record_kind) = match title.or_else(|| entry.record_key.clone()) {
         Some(record) => (Some(record), kind),
         None => (kind, None),

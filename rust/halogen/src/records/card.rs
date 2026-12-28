@@ -1,5 +1,6 @@
 use std::collections::BTreeMap;
 
+use laravel::str::Str;
 use laravel::validation::InvalidInput;
 use serde_json::{Map, Value, json};
 
@@ -526,12 +527,12 @@ fn shorten(value: &mut Value, is_html: bool) {
         Value::String(text) if is_html => {
             let still = without_images(text);
             *text = if still.chars().count() > LONGEST_TEXT {
-                escape(&short(plain_text(&still)))
+                escape(&plain_text(&still).limit_with(LONGEST_TEXT, "…"))
             } else {
                 still
             };
         }
-        Value::String(text) => *text = short(std::mem::take(text)),
+        Value::String(text) => *text = text.limit_with(LONGEST_TEXT, "…"),
         Value::Array(items) => items.iter_mut().for_each(|item| shorten(item, is_html)),
         Value::Object(members) => members.values_mut().for_each(|value| shorten(value, is_html)),
         _ => {}
@@ -556,14 +557,7 @@ fn plain_text(html: &str) -> String {
             Piece::Text(text) => text,
         })
         .collect();
-    unescape(&text).split_whitespace().collect::<Vec<_>>().join(" ")
-}
-
-fn short(text: String) -> String {
-    match text.char_indices().nth(LONGEST_TEXT) {
-        Some((end, _)) => format!("{}…", text[..end].trim_end()),
-        None => text,
-    }
+    unescape(&text).squish()
 }
 
 #[cfg(test)]

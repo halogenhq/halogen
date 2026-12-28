@@ -7,6 +7,7 @@ use std::time::Duration;
 use laravel::auth::Access;
 use laravel::rate_limit::Limit;
 use laravel::routing::RouteModel;
+use laravel::str::Str;
 use laravel::time::ExactDuration;
 use serde::Serialize;
 use serde_json::{Map, Value};
@@ -938,12 +939,7 @@ pub(super) fn default_label(name: &str) -> String {
 
 /// The words of a kebab-case name, as "Send to press" for `send-to-press`.
 pub(crate) fn in_words(name: &str) -> String {
-    let words = name.replace('-', " ");
-    let mut chars = words.chars();
-    match chars.next() {
-        Some(first) => first.to_uppercase().chain(chars).collect(),
-        None => String::new(),
-    }
+    name.replace('-', " ").upper_first()
 }
 
 #[cfg(test)]
