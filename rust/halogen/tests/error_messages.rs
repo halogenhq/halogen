@@ -399,7 +399,8 @@ async fn an_error_page_has_the_id_of_a_request_that_the_server_failed(app: Appli
         println!("{path}");
         let page = app.get(path).header("x-request-id", "edge-1").await;
         page.assert_status(status);
-        assert_eq!(page.assert_inertia().page().props["requestId"].as_str(), id);
+        let page = page.assert_inertia();
+        assert_eq!(page.page().props.get("requestId"), id.map(Value::from).as_ref());
     }
 }
 
