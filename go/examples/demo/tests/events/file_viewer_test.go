@@ -84,7 +84,7 @@ func TestAPDFsLinkServesThatPDFUntilItExpires(t *testing.T) {
 	client.Get("/admin/uploads/pdf?file=" + url.QueryEscape(other)).AssertNotFound()
 	client.Get(link + "x").AssertNotFound()
 
-	client.Travel(31 * time.Minute)
+	client.Travel(36 * time.Minute)
 	client.Get(link).AssertNotFound()
 }
 

@@ -1,0 +1,3 @@
+kind: Fixed
+body: '**PHP:** An image, an entry or a file field that is `openable()` asks its disk once for each file, in place of three times.'
+time: 2026-12-28T12:31:00.000000+07:00

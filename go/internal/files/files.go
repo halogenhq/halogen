@@ -44,7 +44,22 @@ const TemporaryDirectory = "halogen-tmp"
 // this is stale, and the prune deletes its file.
 const UploadLifetime = 24 * time.Hour
 
-const linkLifetime = 30 * time.Minute
+// Links end on a multiple of linkStep. A page that loads again then gets the
+// links that it has, and the browser keeps their images.
+const (
+	linkLifetime = 30 * time.Minute
+	linkStep     = 5 * time.Minute
+)
+
+func linkEnd(now time.Time) time.Time {
+	return now.Add(linkLifetime + linkStep).Truncate(linkStep)
+}
+
+func untilLinkEnd(ctx context.Context) time.Duration {
+	now := date.Now(ctx)
+
+	return linkEnd(now).Sub(now)
+}
 
 const storedNameLength = 40
 
@@ -138,20 +153,20 @@ func (s Storage) Delete(ctx context.Context, paths []string) []storage.DeleteFai
 }
 
 // URL returns the URL of the file at path: its public URL, or for a private
-// file, a signed URL that lasts 30 minutes.
+// file, a signed URL that lasts at least 30 minutes.
 func (s Storage) URL(ctx context.Context, path string) (string, error) {
 	disk := s.Use(ctx)
 	if s.IsPublic() {
 		return disk.URL(ctx, path)
 	}
 
-	return disk.TemporaryURL(ctx, path, linkLifetime)
+	return disk.TemporaryURL(ctx, path, untilLinkEnd(ctx))
 }
 
-// DownloadURL returns a signed URL that lasts 30 minutes and downloads the
-// file at path under name, or under its own name when name is empty.
+// DownloadURL returns a signed URL that lasts at least 30 minutes and downloads
+// the file at path under name, or under its own name when name is empty.
 func (s Storage) DownloadURL(ctx context.Context, path, name string) (string, error) {
-	return s.Use(ctx).TemporaryURL(ctx, path, linkLifetime, storage.DownloadAs(name))
+	return s.Use(ctx).TemporaryURL(ctx, path, untilLinkEnd(ctx), storage.DownloadAs(name))
 }
 
 // Upload is what a file field uploads, and where its saves store the files.

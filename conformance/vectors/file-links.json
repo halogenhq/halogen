@@ -1,0 +1,10 @@
+{
+    "description": "When a signed link to a stored file ends: at the first multiple of five minutes more than 30 minutes ahead. A page that loads again then gets the links that it has, and the browser keeps its images. `now` is when the link is signed.",
+    "cases": [
+        { "now": "2026-12-28T09:01:12Z", "expiresAt": "2026-12-28T09:35:00Z" },
+        { "now": "2026-12-28T09:04:59Z", "expiresAt": "2026-12-28T09:35:00Z" },
+        { "now": "2026-12-28T09:05:00Z", "expiresAt": "2026-12-28T09:40:00Z" },
+        { "now": "2026-12-28T09:29:59Z", "expiresAt": "2026-12-28T10:00:00Z" },
+        { "now": "2026-12-31T23:42:30Z", "expiresAt": "2027-01-01T00:15:00Z" }
+    ]
+}
