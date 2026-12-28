@@ -37,22 +37,9 @@ What the panel keeps for a user, such as a saved view, has a foreign key to the 
 :::
 
 :::php
-The migrations take the table and the type of the key from the model of the panel's guard, so name the guard before you run `php artisan migrate`. This panel is for the rows of `admins`:
+The migrations take the table and the type of the key from the model of the panel's guard. If your admins have a guard and a table of their own, call `guard('admin')` on the panel before you run `php artisan migrate`.
 
-```php title="app/Providers/AdminPanelProvider.php"
-return Panel::make('admin')
-    ->guard('admin')
-    ->accessFor('open-admin')
-    ->savedViews();
-```
-
-If you change the guard later, the foreign key still points at the first table. The panel's test and `php artisan halogen:doctor` name each such key. Drop it in a migration:
-
-```php title="database/migrations/2026_12_28_090000_drop_the_user_of_saved_views.php"
-Schema::table('saved_views', function (Blueprint $table) {
-    $table->dropForeign(['user_id']);
-});
-```
+If you change the guard later, the foreign key still points at the first table. The panel's test and `php artisan halogen:doctor` name each such key. [Drop it in a migration](../prologue/upgrade/0-9.md#checking-the-foreign-keys-to-your-users).
 
 Drop the key too if two panels with users in different tables save their views. The rows then stay when you delete a user, so delete them in the same place.
 

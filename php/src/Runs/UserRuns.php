@@ -43,6 +43,7 @@ final readonly class UserRuns
     /** Before the queue has it, as the `sync` connection runs it at once. `batched()` tells its batch. */
     public function follow(Origin $at, RunKind $kind, string $id, string $label, int $records = 0): void
     {
+        Cache::forget(self::toldKey($id));
         self::change(self::keyOf($at), fn (array $runs): array => [
             // An import that the user tries again keeps its ID.
             ...self::without($runs, $id),
@@ -60,8 +61,25 @@ final readonly class UserRuns
         self::change(self::keyOf($at), fn (array $runs): array => self::without($runs, $id));
     }
 
-    /** @param array<string, mixed> $notification How it went, as the bell says it. */
+    /**
+     * The bell has the notification by now, and a job that fails past it would tell the user again.
+     *
+     * @param  array<string, mixed>  $notification  How it went, as the bell says it.
+     */
     public function end(Origin $at, string $id, array $notification): void
+    {
+        rescue(fn (): bool => Cache::put(self::toldKey($id), true, ActionRun::LIFETIME));
+        rescue(fn () => $this->show($at, $id, $notification));
+    }
+
+    /** Whether the user knows how the run went, so that a job which the queue hands out again does nothing. */
+    public function isTold(string $id): bool
+    {
+        return Cache::has(self::toldKey($id));
+    }
+
+    /** @param array<string, mixed> $notification */
+    private function show(Origin $at, string $id, array $notification): void
     {
         // A page that lacks one of its icons draws it with these.
         $drawings = json_decode((string) json_encode(IconDrawings::in(UserNotifications::icons($notification)), JSON_THROW_ON_ERROR), true);
@@ -214,6 +232,11 @@ final readonly class UserRuns
             $runs = $change(self::followed($key));
             $runs === [] ? Cache::forget($key) : Cache::put($key, $runs, ActionRun::LIFETIME);
         });
+    }
+
+    private static function toldKey(string $id): string
+    {
+        return "halogen.queued-runs:{$id}:told";
     }
 
     private function key(): string

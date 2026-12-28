@@ -12,10 +12,13 @@ trait NamesResources
 {
     use NamesPanel;
 
+    /** @var list<class-string<Model>> The models that get a resource beside this one. */
+    private array $adding = [];
+
     /** Whether the panel has a resource of the model, whose query and policy a field, a filter and a relation manager of it follow. */
     private function hasResourceOf(Model $model): bool
     {
-        if (in_array($model::class, $this->listed(), true)) {
+        if (in_array($model::class, [...$this->adding, ...$this->listed()], true)) {
             return true;
         }
         // The panel was read before this command wrote it.

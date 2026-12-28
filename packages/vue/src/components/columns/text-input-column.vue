@@ -1,5 +1,12 @@
 <script setup lang="ts">
-import { colorClass, isBlankText, type Color, type ResourceRecord, type TextInputColumn } from '@halogenhq/core';
+import {
+    colorClass,
+    isBlankText,
+    isComposing,
+    type Color,
+    type ResourceRecord,
+    type TextInputColumn,
+} from '@halogenhq/core';
 import { readNumber } from '@halogenhq/core/number-input';
 import type { CellWrite } from '@halogenhq/core/table';
 import { ref, watch } from 'vue';
@@ -30,6 +37,12 @@ function commit() {
     save(isNumber() && !blank ? readNumber(draft.value) : draft.value);
 }
 
+function onKeydown(event: KeyboardEvent) {
+    if (isComposing(event)) return;
+    if (event.key === 'Enter') commit();
+    if (event.key === 'Escape') draft.value = shown();
+}
+
 const iconClass = (color: Color | null | undefined) => color && colorClass(color, 'solidText');
 </script>
 
@@ -46,8 +59,7 @@ const iconClass = (color: Color | null | undefined) => color && colorClass(color
                 :aria-label="column.label"
                 :aria-invalid="!!error"
                 @blur="commit"
-                @keydown.enter="commit"
-                @keydown.escape="draft = shown()"
+                @keydown="onKeydown"
             />
             <InputGroupAddon v-if="column.prefix || column.prefixIcon" align="inline-start">
                 <InputGroupText v-if="column.prefix"><bdi>{{ column.prefix }}</bdi></InputGroupText>

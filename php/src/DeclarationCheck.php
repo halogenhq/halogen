@@ -83,6 +83,9 @@ final class DeclarationCheck
     /** @var array<string, int> Where each queued action is, with the seconds that a job of it takes at most. */
     public array $queued = [];
 
+    /** @var array<string, int> Where each export with a timeout() of its own is, with its seconds. */
+    public array $exportTimeouts = [];
+
     // Each area holds the check, which makes one as it is asked and holds none.
     public AbilityProblems $abilities {
         get => new AbilityProblems($this);

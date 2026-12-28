@@ -31,6 +31,7 @@ const BATCH_PREFIX: &str = "halogen.action.";
 ///     app.job(job).await.assert_succeeded();
 /// }
 /// app.callback(finished).finally().await?;
+/// app.job(queue.queued_run_finish::<DatabaseNotification>()).await.assert_succeeded();
 /// ```
 ///
 /// Without the fake, the tests' `sync` queue runs a run's jobs and its callback during the request,
@@ -82,6 +83,14 @@ pub trait AssertsQueuedActions {
         R: Resource<U> + ModelResource + Default,
         M: ManagesRelation<U> + OwnedBy<R::Model> + Default,
         S: QueuedActions;
+
+    /// The last job of the run whose callback ran last, which laravel-rust's `app.job(..)` runs: it
+    /// tells the user how the run went.
+    ///
+    /// # Panics
+    ///
+    /// Panics when no run's callback ran.
+    fn queued_run_finish<S: QueuedActions>(&self) -> S::Finish;
 }
 
 impl AssertsQueuedActions for QueueFake {
@@ -134,6 +143,14 @@ impl AssertsQueuedActions for QueueFake {
         let run = format!("{}.{}", R::default().identity().slug(), M::default().relationship());
         let prefix = format!("{BATCH_PREFIX}{run}.");
         queued_batch::<S>(self, |name| name.starts_with(&prefix), &run)
+    }
+
+    #[track_caller]
+    fn queued_run_finish<S: QueuedActions>(&self) -> S::Finish {
+        let finish = self.pushed::<S::Finish>().pop().expect(
+            "expected the callback of a queued run to have run: run it with `app.callback(finished).finally()`",
+        );
+        S::Finish::clone(finish.job())
     }
 }
 

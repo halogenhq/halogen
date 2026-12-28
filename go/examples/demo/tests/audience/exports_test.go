@@ -3,6 +3,7 @@ package audience
 import (
 	"bytes"
 	"context"
+	"errors"
 	"fmt"
 	"net/http"
 	"reflect"
@@ -334,6 +335,93 @@ func TestAModeratorMovedToTheEditorsDeskWhileTheExportRunsIsToldItFailed(t *test
 	halogentest.AssertDatabaseNotificationSent[*halogen.Notification](t, notifications, &member, func(n schema.Notification) bool {
 		return n.Title == "Xuất thất bại" && n.Status == schema.StatusDanger
 	})
+}
+
+// A worker that is killed counts as a failed try, as one whose disk is away does.
+func TestAnExportOutlivesTheTriesThatFailAndTellsItsUserOnce(t *testing.T) {
+	client := tests.New(t)
+	ctx := client.Context()
+	fake := queuetest.New(client)
+	notifications := notificationtest.New(client)
+	moderator := tests.As(t, client, models.RoleModerator)
+	const list = "/admin/forge/subscribers"
+	halogentest.Export(moderator, list, halogentest.ExportChoice{Columns: []string{"email"}}).AssertRedirect(list)
+	files := client.Disk("local")
+
+	// A plan that is handed out again queues no second batch.
+	plan := halogentest.QueuedExportPlan(t, fake, "subscribers")
+	client.Attempt(plan).AssertSucceeded()
+	client.Attempt(plan, queuetest.Number(2)).AssertSucceeded()
+	fake.AssertBatchCount(1)
+	batch := halogentest.AssertExportQueued(t, fake, "subscribers", 1)
+
+	without := func(suffix string, job any) {
+		t.Helper()
+		path, content := storedFile(t, ctx, files, suffix)
+		if err := files.Delete(ctx, path); err != nil {
+			t.Fatal(err)
+		}
+		if !client.Attempt(job).AssertFailed().Retryable {
+			t.Errorf("the queue doesn't try the job without its %s again", suffix)
+		}
+		if err := files.Put(ctx, path, content); err != nil {
+			t.Fatal(err)
+		}
+		client.Attempt(job, queuetest.Number(2)).AssertSucceeded()
+	}
+	without(".keys", batch.Jobs[0])
+	halogentest.RunBatchThen(t, ctx, batch)
+	finish := halogentest.QueuedExportFinish(t, fake, "subscribers")
+	without(".part", finish)
+
+	// The queue hands the last job out again, and one that failed for good before it.
+	client.Attempt(finish, queuetest.Number(3)).AssertSucceeded()
+	halogentest.RunBatchCatch(t, ctx, batch, nil)
+	client.Attempt(halogentest.QueuedExportFinish(t, fake, "subscribers")).AssertSucceeded()
+	notifications.AssertSentTimes[*halogen.Notification](1)
+	halogentest.AssertDatabaseNotificationSent[*halogen.Notification](t, notifications, tests.Staff(t, ctx, models.RoleModerator), func(n schema.Notification) bool {
+		return n.Status == schema.StatusSuccess
+	})
+	path, _ := storedFile(t, ctx, files, ".xlsx")
+	moderator.Get(list + "/exports/" + path[strings.LastIndex(path, "/")+1:]).AssertOK()
+}
+
+func TestAPlanThatFailsForGoodTellsItsUser(t *testing.T) {
+	client := tests.New(t)
+	fake := queuetest.New(client)
+	notifications := notificationtest.New(client)
+	moderator := tests.As(t, client, models.RoleModerator)
+	halogentest.Export(moderator, "/admin/forge/subscribers", halogentest.ExportChoice{Columns: []string{"email"}}).AssertRedirect("/admin/forge/subscribers")
+	plan := halogentest.QueuedExportPlan(t, fake, "subscribers")
+	if err := plan.(interface {
+		Failed(context.Context, error) error
+	}).Failed(client.Context(), errors.New("the database is away")); err != nil {
+		t.Fatal(err)
+	}
+	client.Attempt(halogentest.QueuedExportFinish(t, fake, "subscribers")).AssertSucceeded()
+	halogentest.AssertDatabaseNotificationSent[*halogen.Notification](t, notifications, tests.Staff(t, client.Context(), models.RoleModerator), func(n schema.Notification) bool {
+		return n.Status == schema.StatusDanger
+	})
+}
+
+func storedFile(t *testing.T, ctx context.Context, files *laraveltest.Disk, suffix string) (string, []byte) {
+	t.Helper()
+	for path, err := range files.AllFiles(ctx, "halogen-files") {
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !strings.HasSuffix(path, suffix) {
+			continue
+		}
+		content, err := files.Get(ctx, path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return path, content
+	}
+	t.Fatalf("the files disk holds no %s", suffix)
+
+	return "", nil
 }
 
 func TestAStreamedExportOfTheReadersRefusesAColumnItDoesntHave(t *testing.T) {

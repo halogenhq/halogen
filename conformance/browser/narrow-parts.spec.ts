@@ -1,6 +1,6 @@
 // What a phone, or a narrow window, leaves little room for: the labels beside a chart's horizontal bars, the placeholders
 // of an overview's figures and of the parts that load after their page, a host's wide buttons beside a page's title and
-// in the top bar, a list's tabs, and the toolbar of a table in the rich editor. The Forge has no horizontal chart and no
+// in the top bar, a dashboard's buttons beside its title, a list's tabs, and the toolbar of a table in the rich editor. The Forge has no horizontal chart and no
 // buttons of its own in those places, so the page's props bring them.
 import type { Locator, Page } from '@playwright/test';
 
@@ -35,6 +35,42 @@ async function changeProps(page: Page, change: (props: Props) => void) {
         },
     );
 }
+
+/** The room between the title's text and the nearest of the header's buttons, in pixels. */
+const besideTitle = (page: Page) =>
+    page.locator('[data-slot="page-actions"]').evaluate((actions) => {
+        const title = document.createRange();
+        title.selectNodeContents(document.querySelector('h1')!);
+        const starts = [...actions.querySelectorAll('button')]
+            .filter((button) => button.checkVisibility({ visibilityProperty: true }))
+            .map((button) => button.getBoundingClientRect().left);
+        return Math.min(...starts) - title.getBoundingClientRect().right;
+    });
+
+test.describe('the header of a dashboard on a phone', () => {
+    test.use({ viewport: { width: 360, height: 780 }, isMobile: true, hasTouch: true });
+
+    test('keeps its buttons off the title, while the user arranges it too', async ({ page }) => {
+        await page.goto('/admin/forge/audience');
+        // A table of the dashboard has filters too.
+        const header = page.locator('[data-slot="page-actions"]');
+        const customize = header.getByRole('button', { name: 'Customize', exact: true });
+        const filters = header.getByRole('button', { name: 'Filters', exact: true });
+        await expect(customize).toBeVisible();
+        await expect(filters).toBeVisible();
+        expect(await besideTitle(page), 'the filters and Customize stand beside the title').toBeGreaterThanOrEqual(8);
+
+        await customize.tap();
+        await expect(header.getByRole('button', { name: 'Reset', exact: true })).toBeVisible();
+        const done = header.getByRole('button', { name: 'Done', exact: true });
+        await expect(done).toBeVisible();
+        await expect(filters, 'the tools take the place of the filters').toBeHidden();
+        expect(await besideTitle(page), 'the tools stand beside the title').toBeGreaterThanOrEqual(8);
+
+        await done.tap();
+        await expect(filters).toBeVisible();
+    });
+});
 
 test('a horizontal bar names its category whole in up to half of the chart', async ({ page }) => {
     await page.setViewportSize(PHONE);
@@ -170,7 +206,11 @@ async function writeTable(page: Page, rows: number) {
     await cells.first().click();
     // Tab goes to the next cell, and from the last to a new row's first.
     while ((await editor.getByRole('row').count()) < rows) await page.keyboard.press('Tab');
-    return { editor, cells, toolbar: page.getByRole('toolbar', { name: 'Table formatting', exact: true }) };
+    return {
+        editor,
+        cells,
+        toolbar: page.getByRole('toolbar', { name: 'Table formatting', exact: true }),
+    };
 }
 
 const box = async (locator: Locator) => (await locator.boundingBox())!;

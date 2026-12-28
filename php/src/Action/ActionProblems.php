@@ -22,6 +22,7 @@ use Halogen\ResourceProblems;
 use Halogen\Runs\ActionQueue;
 use Halogen\Schema\Operation;
 use Halogen\Stores\StoreProblems;
+use Halogen\Support\QueueConnection;
 use Halogen\Table\TextColumn;
 use Illuminate\Contracts\Container\BindingResolutionException;
 use Illuminate\Database\Eloquent\Model;
@@ -267,9 +268,11 @@ final readonly class ActionProblems
         }
     }
 
-    /** What the queued actions need around them. */
+    /** What the queued actions and exports need around them. */
     public function queue(bool $hasBell): void
     {
+        // Without the bell, no export runs on the queue.
+        $this->retries([...$this->check->queued, ...($hasBell ? $this->check->exportTimeouts : [])]);
         if ($this->check->queued === []) {
             return;
         }
@@ -277,15 +280,19 @@ final readonly class ActionProblems
         if (! $hasBell) {
             $this->check->problems[] = "{$first} runs on the queue, and tells its user how it ended under the bell: add databaseNotifications() to the panel.";
         }
-        $connection = config()->string('queue.default');
-        $retryAfter = config("queue.connections.{$connection}.retry_after");
-        foreach ($this->check->queued as $at => $timeout) {
-            if (is_int($retryAfter) && $timeout >= $retryAfter) {
-                $this->check->problems[] = "{$at} may run for {$timeout} seconds, and the queue [{$connection}] takes its job for lost after {$retryAfter}: raise the connection's `retry_after`.";
-            }
-        }
         if ($this->check->readsTables) {
             $this->check->problems = array_values(array_unique([...$this->check->problems, ...$this->check->transferProblems->batches()]));
+        }
+    }
+
+    /** @param array<string, int> $timeouts */
+    private function retries(array $timeouts): void
+    {
+        [$connection, $retryAfter] = [QueueConnection::name(), QueueConnection::retryAfter()];
+        foreach ($timeouts as $at => $timeout) {
+            if ($retryAfter !== null && $timeout >= $retryAfter) {
+                $this->check->problems[] = "{$at} may run for {$timeout} seconds, and the queue [{$connection}] takes its job for lost after {$retryAfter}: raise the connection's `retry_after`.";
+            }
         }
     }
 }

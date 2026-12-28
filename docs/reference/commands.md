@@ -22,7 +22,7 @@ laravel make:halogen-resource Product
 
 :::go
 ```sh
-laravel make:halogen-resource Product --generate
+laravel make:halogen-resource Product
 ```
 :::
 
@@ -247,7 +247,6 @@ A command that needs no model, such as the one for a cluster, refuses the first 
 :::go
 | Option | Does |
 |---|---|
-| `--generate`, `-G` | Read the columns of your database and fill in the fields. Run your migrations first. |
 | `--dir` | Choose the panel's directory. The default is `admin`. |
 | `--force`, `-F` | Replace a file that exists. Only the commands for a panel, a cluster and the templates have it. |
 
@@ -267,7 +266,7 @@ The classes go to a directory named after the panel, such as `app/Admin`. Each c
 
 ### make:halogen-resource
 
-This command writes a [resource](../resources/index.md) for a model, with its :rust[policy and test]:go[access rules and test]:php[policy]:
+This command writes a [resource](../resources/index.md) for a model, with its :rust[policy and test]:go[access rules and test]:php[policy and test]:
 
 :::rust
 ```sh
@@ -277,19 +276,19 @@ laravel make:halogen-resource Product --view
 
 :::go
 ```sh
-laravel make:halogen-resource Product --generate --view
+laravel make:halogen-resource Product --view
 ```
 :::
 
 :::php
 ```sh
-php artisan make:halogen-resource Product
+php artisan make:halogen-resource Product --view
 ```
 :::
 
-:::rust
-The command reads the model and the columns of its table, so run your migrations first. It fills in the fields, the columns, the filters and the relation managers. If the model has no policy, it writes one too, and asks whether nobody or everyone in the panel may manage the records.
+The command reads the model and the columns of its table, so run your migrations first. It fills in the fields, the columns, the filters and the relation managers. If the model has no policy, it writes one too:go[, in the `policies` package], and asks whether nobody or everyone in the panel may manage the records.
 
+:::rust
 | Option | Does |
 |---|---|
 | `--record-title-attribute` | Name each record by this column, such as `sku`. |
@@ -300,11 +299,8 @@ The command reads the model and the columns of its table, so run your migrations
 :::
 
 :::go
-If the model has no policy, the command writes one in the `policies` package too, and asks whether nobody or everyone in the panel may manage the records.
-
 | Option | Does |
 |---|---|
-| `--generate`, `-G` | Add the fields, columns, filters and relation managers of the model. |
 | `--record-title-attribute` | Name each record by this column, such as `sku`. |
 | `--view` | Give the View page [a permission of its own](../resources/viewing-records.md#letting-someone-read-a-record-they-cant-edit). |
 | `--simple` | Create and edit records [in a modal](../resources/listing-records.md#simple-resources) instead of on pages. |
@@ -312,7 +308,12 @@ If the model has no policy, the command writes one in the `policies` package too
 :::
 
 :::php
-The command reads the columns of your table, so run your migrations first. It fills in the fields, the columns, the filters and the record's title. If the model has no policy, it writes one too, and asks whether nobody or everyone in the panel may manage the records.
+| Option | Does |
+|---|---|
+| `--record-title-attribute` | Name each record by this column, such as `sku`. |
+| `--view` | Give the View page [a permission of its own](../resources/viewing-records.md#letting-someone-read-a-record-they-cant-edit). |
+| `--simple` | Create and edit records [in a modal](../resources/listing-records.md#simple-resources) instead of on pages. |
+| `--all` | Write a resource for every model in `app/Models` that has none. Leave out the model and the title column. |
 :::
 
 :::warning
@@ -341,8 +342,10 @@ It works with `has_one`, `has_many`, `has_many_through`, `morph_many`, `belongs_
 
 :::go
 ```sh
-laravel make:halogen-relation-manager Customer Orders --generate
+laravel make:halogen-relation-manager Customer Orders
 ```
+
+It reads the related model and its table, and fills in the fields, the columns and the filters.
 
 It works with `has_many`, `has_many_through`, `morph_many`, `belongs_to_many`, `morph_to_many` and `morphed_by_many`.
 :::
@@ -352,7 +355,7 @@ It works with `has_many`, `has_many_through`, `morph_many`, `belongs_to_many`, `
 php artisan make:halogen-relation-manager Customer orders
 ```
 
-It reads the table of the related model and fills in the fields, the columns and the filters.
+It reads the table of the related model and fills in the fields, the columns and the filters. Then it adds the manager to the `relationManagers` of the owner's resource. If that method does more than return a list, the command prints the line to add.
 :::
 
 Halogen fills in the owner's key when a record is saved, so the form doesn't need a field for it.
@@ -369,13 +372,13 @@ laravel make:halogen-exporter Order
 
 :::go
 ```sh
-laravel make:halogen-exporter Order --generate
+laravel make:halogen-exporter Order
 ```
 :::
 
 :::php
 ```sh
-php artisan make:halogen-exporter Order --generate
+php artisan make:halogen-exporter Order
 ```
 :::
 
@@ -388,14 +391,12 @@ php artisan make:halogen-exporter Order --generate
 :::go
 | Option | Does |
 |---|---|
-| `--generate`, `-G` | Export the model's own columns too. |
 | `--xlsx` | Write an Excel workbook in the queue, beside the CSV file. |
 :::
 
 :::php
 | Option | Does |
 |---|---|
-| `--generate` | Export the model's own columns too. |
 | `--xlsx` | Write an Excel workbook in the queue, beside the CSV file. It needs OpenSpout [5.16.1 or later](../resources/exporting.md). |
 :::
 

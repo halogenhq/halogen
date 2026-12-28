@@ -14,6 +14,7 @@ use halogen::export::ExportJobs;
 use halogen::testing::prelude::*;
 use halogen::testing::{ExportChoice, assert_security_event};
 use laravel::model::create;
+use laravel::queue::Job;
 use laravel::stream::TryStreamExt;
 use laravel::testing::prelude::*;
 use laravel::{event, notification, queue, storage};
@@ -395,7 +396,7 @@ async fn only_admins_and_moderators_export_the_mailing_list(app: Application) ->
 }
 
 #[laravel::test]
-async fn a_plan_that_fails_tells_the_moderator_and_deletes_the_keys_it_froze(app: Application) -> laravel::Result<()> {
+async fn a_plan_that_fails_tells_the_moderator(app: Application) -> laravel::Result<()> {
     let forge = forge().await?;
     let local = storage::fake("local")?;
     let mut moderator = staff(Role::Moderator).await?;
@@ -412,12 +413,9 @@ async fn a_plan_that_fails_tells_the_moderator_and_deletes_the_keys_it_froze(app
         .await
         .assert_redirect();
     let plan = queue.queued_export_plan::<SubscriberResource, _>();
-    app.job(plan.clone()).await.assert_succeeded();
-    let files: Vec<String> = local.all_files("halogen-files").try_collect().await?;
-    assert!(files.iter().any(|file| file.ends_with(".keys")), "{files:?}");
     drop(queue);
 
-    // The worker runs the plan again once the moderator moved to the editors' desk, and it fails for good.
+    // The moderator moved to the editors' desk before the worker runs the plan.
     moderator.update().role(Role::Editor).await?;
     assert!(plan.dispatch_sync().await.is_err());
     notifications.assert_database_notification_sent::<Notification>(&moderator, |notification| {
@@ -425,7 +423,7 @@ async fn a_plan_that_fails_tells_the_moderator_and_deletes_the_keys_it_froze(app
             && notification.body.as_deref() == Some("Something went wrong. Try again.")
     });
     let files: Vec<String> = local.all_files("halogen-files").try_collect().await?;
-    assert!(files.is_empty(), "the plan's ranges are deleted: {files:?}");
+    assert!(files.is_empty(), "{files:?}");
     app.halogen()
         .tenant(&forge)
         .index::<PostResource>()
@@ -434,6 +432,80 @@ async fn a_plan_that_fails_tells_the_moderator_and_deletes_the_keys_it_froze(app
         .assert_halogen()
         .equals("queuedRuns.0.notification.title", "Export failed")
         .equals("queuedRuns.0.notification.status", "danger");
+    Ok(())
+}
+
+/// A worker that is killed counts as a failed try, as one whose disk is away does.
+#[laravel::test]
+async fn an_export_outlives_the_tries_that_fail_and_tells_its_user_once(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
+    let local = storage::fake("local")?;
+    let moderator = staff(Role::Moderator).await?;
+    create!(Subscriber::factory() { email: "ann@example.com", first_name: "Ann" })
+        .recycle(&forge)
+        .await?;
+    let notifications = notification::fake();
+    let queue = queue::fake();
+    app.halogen()
+        .tenant(&forge)
+        .export::<SubscriberResource>()
+        .acting_as_past_challenge(&moderator)
+        .await
+        .assert_redirect();
+    let stored = async |suffix: &str| -> laravel::Result<String> {
+        let files: Vec<String> = local.all_files("halogen-files").try_collect().await?;
+        Ok(files
+            .into_iter()
+            .find(|file| file.ends_with(suffix))
+            .unwrap_or_else(|| panic!("the files disk holds no {suffix}")))
+    };
+
+    // A plan that is handed out again queues no second batch.
+    let plan = queue.queued_export_plan::<SubscriberResource, _>();
+    for attempt in [1, 2] {
+        app.job(plan.clone()).attempt(attempt).await.assert_succeeded();
+    }
+    queue.assert_batch_count(1);
+    let (jobs, finished) = queue.queued_export::<SubscriberResource, _>();
+    let keys = stored(".keys").await?;
+    let frozen = local.get(&keys).await?;
+    local.delete(&keys).await?;
+    app.job(jobs[0].clone()).await.assert_failed();
+    local.put(&keys, frozen).await?;
+    app.job(jobs[0].clone()).attempt(2).await.assert_succeeded();
+
+    app.callback(finished.clone()).then().await?;
+    let finish = queue.queued_export_finish::<SubscriberResource, _>();
+    let part = stored(".part").await?;
+    let rows = local.get(&part).await?;
+    local.delete(&part).await?;
+    app.job(finish.clone()).await.assert_failed();
+    local.put(&part, rows).await?;
+    app.job(finish.clone()).attempt(2).await.assert_succeeded();
+
+    // The queue hands the last job out again, and one that failed for good before it.
+    app.job(finish).attempt(3).await.assert_succeeded();
+    app.callback(finished)
+        .catch(laravel::Error::msg("a range failed"))
+        .await?;
+    app.job(queue.queued_export_finish::<SubscriberResource, _>())
+        .await
+        .assert_succeeded();
+    notifications
+        .assert_sent_times::<Notification>(1)
+        .assert_database_notification_sent::<Notification>(&moderator, |notification| {
+            notification.title == "Export ready"
+        });
+    let files: Vec<String> = local.all_files("halogen-files").try_collect().await?;
+    assert!(matches!(&files[..], [file] if file.ends_with(".xlsx")), "{files:?}");
+
+    fn tries<J: Job>() -> Option<u32> {
+        J::options().tries
+    }
+    assert_eq!(tries::<<SubscriberResource as ExportJobs>::Plan>(), Some(3));
+    assert_eq!(tries::<<SubscriberResource as ExportJobs>::Chunk>(), Some(3));
+    assert_eq!(tries::<<SubscriberResource as ExportJobs>::Finish>(), Some(3));
+
     Ok(())
 }
 

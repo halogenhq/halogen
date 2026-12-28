@@ -14,7 +14,8 @@ export function useCellWrite(write: CellWrite | null | undefined) {
     return { error, save, disabled: !write };
 }
 
-// A control that `fills` its cell takes a width that the column sets, or its own in a column that its content sizes.
+// A control that `fills` its cell takes a width that the column sets, or its own in a column that its content sizes. In
+// a card, its text stands on its label's line.
 export function CellControl({
     error,
     fills,
@@ -28,7 +29,7 @@ export function CellControl({
         <span
             className={cn(
                 'inline-flex max-w-full min-h-lh min-w-0 flex-col justify-center gap-1 align-top',
-                fills && 'group-[:not([data-fluid])]/cell:w-full',
+                fills && 'in-[dd]:align-baseline group-[:not([data-fluid])]/cell:w-full',
             )}
         >
             {children}

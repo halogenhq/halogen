@@ -11,12 +11,11 @@ uses(ScratchTestCase::class);
 it('gives a resource its export', function () {
     ScratchTestCase::command('make:halogen-exporter', ['model' => 'Article', '--panel' => 'nowhere'])->expectsOutputToContain('[App\Nowhere\ArticleResource] is no resource');
     ScratchTestCase::command('make:halogen-resource', ['model' => 'Article', '--no-interaction' => true])->assertSuccessful();
-    ScratchTestCase::command('make:halogen-exporter', ['model' => 'Article', '--generate' => true, '--xlsx' => true])
+    ScratchTestCase::command('make:halogen-exporter', ['model' => 'Article', '--xlsx' => true])
         ->expectsOutputToContain('databaseNotifications()')->expectsOutputToContain('Give the policy an export()')->assertSuccessful();
 
     $written = File::get(app_path('Admin/ArticleResource.php'));
-    expect($written)->toContain("use Halogen\Export\ExportColumn;\nuse Halogen\Export\Exporter;\n", 'public function export(Columns $article): Exporter', 'ExportColumn::make($article->reviewed_at),', '])->formats(new Csv, new Xlsx);')
-        ->not()->toContain('ExportColumn::make($article->token)', 'ExportColumn::make($article->notes)', 'ExportColumn::make($article->title)');
+    expect($written)->toContain("use Halogen\Export\Csv;\nuse Halogen\Export\Exporter;\n", 'public function export(Columns $article): Exporter', 'return Exporter::make()->formats(new Csv, new Xlsx);');
     ScratchTestCase::command('make:halogen-exporter', ['model' => 'Article'])->expectsOutputToContain('export()] already exists.');
     expect(File::get(app_path('Admin/ArticleResource.php')))->toBe($written);
     ScratchTestCase::command('make:halogen-exporter', ['model' => 'Article', '--force' => true])->assertSuccessful();
