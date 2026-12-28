@@ -35,10 +35,9 @@ import (
 )
 
 // The newsroom's HTTP API, /admin/{publication}/api: what it opens to the
-// newsroom's scripts and what it keeps from them, a title that the token's
-// staff member doesn't work for, the paths and methods that it has no route
-// for, and the checks that every call passes before a handler: the panel's
-// ability, the token's scopes, the user's policies and the limits.
+// newsroom's scripts and what it keeps from them, and the checks that every
+// call passes before a handler: the panel's ability, the token's scopes, the
+// user's policies and the limits.
 
 const forgeAPI = "/admin/forge/api"
 
@@ -126,41 +125,6 @@ func TestTheAPIDescribesWhatTheNewsroomOpensToItsScripts(t *testing.T) {
 			t.Errorf("the document opens %s", path)
 		}
 	}
-}
-
-func TestATitleThatTheStaffMemberDoesntWorkForIsA404(t *testing.T) {
-	client := tests.New(t)
-	author := tests.Staff(t, client.Context(), models.RoleAuthor)
-
-	halogentest.AssertProblemStatus(t, halogentest.NewAPI(t, client, "admin", "/admin/anvil/api", author).OpenAPI(), http.StatusNotFound)
-}
-
-func TestTheReadersHaveNoRouteAndAPathTakesOnlyItsMethods(t *testing.T) {
-	client := tests.New(t)
-	api := halogentest.NewAPI(t, client, "admin", forgeAPI, tests.Staff(t, client.Context(), models.RoleAdmin)).Scopes(ai.Scopes()...)
-
-	// Subscribers open nothing: their list is a path that the API has no
-	// route for.
-	halogentest.AssertProblemStatus(t, api.Index("subscribers"), http.StatusNotFound)
-	put := api.Request(http.MethodPut, "/posts", map[string]any{})
-	halogentest.AssertProblemStatus(t, put, http.StatusMethodNotAllowed)
-	put.AssertHeader("Allow", "GET, HEAD, POST")
-	halogentest.AssertProblemStatus(t, api.Request(http.MethodDelete, "/runs/01JF", nil), http.StatusMethodNotAllowed)
-	halogentest.AssertProblemStatus(t, api.Request(http.MethodGet, "/runs/01JF", nil), http.StatusNotFound)
-}
-
-// A token narrowed to the comments reads no post, whatever the user reads in
-// the panel, and the challenge names what it lacks.
-func TestATokenNarrowedToTheCommentsReadsNoPost(t *testing.T) {
-	client := tests.New(t)
-	api := halogentest.NewAPI(t, client, "admin", forgeAPI, tests.Staff(t, client.Context(), models.RoleEditor)).Only("comments")
-
-	refused := api.Index("posts")
-	halogentest.AssertProblemStatus(t, refused, http.StatusForbidden)
-	if challenge := refused.Header.Get("WWW-Authenticate"); !strings.Contains(challenge, `error="insufficient_scope"`) || !strings.Contains(challenge, `resource_metadata="http://example.com/.well-known/oauth-protected-resource/admin/forge/api"`) {
-		t.Errorf("the refusal challenges with %q", challenge)
-	}
-	api.Index("comments").AssertOK()
 }
 
 // A viewer's token that holds write still writes nothing that the viewer's

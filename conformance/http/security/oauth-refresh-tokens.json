@@ -1,0 +1,382 @@
+{
+    "$schema": "../case.schema.json",
+    "description": "A refresh token gives another for the client, the server and at most the scopes that it was given for, for thirty days, long after its access token's hour, and the access token that came with it stops. One that comes a second time is a stolen one, and ends every token of the client.",
+    "persona": "admin",
+    "steps": [
+        {
+            "request": { "method": "POST", "path": "/admin/confirm-password", "json": { "recovery_code": "forgeadmin-singlecode" } },
+            "response": { "status": 201 }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/oauth/register",
+                "json": { "client_name": "Claude", "redirect_uris": ["http://127.0.0.1:3000/callback"] }
+            },
+            "response": { "status": 201, "json": { "client_id": { "$capture": "client" }, "$etc": true } }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/oauth/register",
+                "json": { "client_name": "Claude", "redirect_uris": ["http://127.0.0.1:3000/callback"] }
+            },
+            "response": { "status": 201, "json": { "client_id": { "$capture": "other" }, "$etc": true } }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/oauth/authorize?response_type=code&client_id={client}&redirect_uri=http%3A%2F%2F127.0.0.1%3A3000%2Fcallback&state=xyz&scope=read&code_challenge=E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM&code_challenge_method=S256&resource=http%3A%2F%2Flocalhost%2Fadmin%2Fmcp"
+            },
+            "response": {
+                "status": 200,
+                "component": "Halogen/OAuth/Authorize",
+                "props": { "request": { "$capture": "request" }, "$etc": true }
+            }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/oauth/authorize",
+                "json": { "request": "{request}", "allow": true, "scopes": ["read"], "resources": [], "tenants": [] }
+            },
+            "response": {
+                "status": 303,
+                "redirect": {
+                    "url": "http://127.0.0.1:3000/callback",
+                    "query": { "code": { "$capture": "code" }, "state": "xyz", "iss": "http://localhost/admin" }
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/oauth/token",
+                "form": {
+                    "grant_type": "authorization_code",
+                    "client_id": "{client}",
+                    "code": "{code}",
+                    "redirect_uri": "http://127.0.0.1:3000/callback",
+                    "code_verifier": "dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk",
+                    "resource": "http://localhost/admin/mcp"
+                }
+            },
+            "response": {
+                "status": 200,
+                "json": {
+                    "access_token": { "$capture": "first" },
+                    "scope": "read",
+                    "refresh_token": { "$capture": "secret" },
+                    "$etc": true
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/oauth/token",
+                "form": {
+                    "grant_type": "refresh_token",
+                    "client_id": "{client}",
+                    "refresh_token": "{secret}",
+                    "resource": "http://localhost/admin/mcp",
+                    "scope": "read write"
+                }
+            },
+            "response": { "status": 400, "json": { "error": "invalid_scope", "$etc": true } }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/oauth/token",
+                "form": {
+                    "grant_type": "refresh_token",
+                    "client_id": "{client}",
+                    "refresh_token": "{secret}",
+                    "resource": "https://other.test/mcp"
+                }
+            },
+            "response": { "status": 400, "json": { "error": "invalid_target", "$etc": true } }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/oauth/token",
+                "form": {
+                    "grant_type": "refresh_token",
+                    "client_id": "{other}",
+                    "refresh_token": "{secret}",
+                    "resource": "http://localhost/admin/mcp"
+                }
+            },
+            "response": { "status": 400, "json": { "error": "invalid_grant", "$etc": true } }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/oauth/token",
+                "form": {
+                    "grant_type": "refresh_token",
+                    "client_id": "{client}",
+                    "refresh_token": "unknown",
+                    "resource": "http://localhost/admin/mcp"
+                }
+            },
+            "response": { "status": 400, "json": { "error": "invalid_grant", "$etc": true } }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/mcp",
+                "headers": {
+                    "authorization": "Bearer {first}",
+                    "accept": "application/json, text/event-stream",
+                    "mcp-protocol-version": "2026-07-28",
+                    "mcp-method": "tools/list"
+                },
+                "json": {
+                    "jsonrpc": "2.0",
+                    "id": 1,
+                    "method": "tools/list",
+                    "params": {
+                        "_meta": {
+                            "io.modelcontextprotocol/protocolVersion": "2026-07-28",
+                            "io.modelcontextprotocol/clientCapabilities": {}
+                        }
+                    }
+                },
+                "travel": 3600
+            },
+            "response": {
+                "status": 401,
+                "headers": {
+                    "www-authenticate": "Bearer resource_metadata=\"http://localhost/.well-known/oauth-protected-resource/admin/forge/mcp\", scope=\"read\", error=\"invalid_token\""
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/oauth/token",
+                "form": {
+                    "grant_type": "refresh_token",
+                    "client_id": "{client}",
+                    "refresh_token": "{secret}",
+                    "resource": "http://localhost/admin/mcp"
+                }
+            },
+            "response": {
+                "status": 200,
+                "json": {
+                    "access_token": { "$capture": "second" },
+                    "scope": "read",
+                    "refresh_token": { "$capture": "next" },
+                    "$etc": true
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/mcp",
+                "headers": {
+                    "authorization": "Bearer {second}",
+                    "accept": "application/json, text/event-stream",
+                    "mcp-protocol-version": "2026-07-28",
+                    "mcp-method": "tools/list"
+                },
+                "json": {
+                    "jsonrpc": "2.0",
+                    "id": 1,
+                    "method": "tools/list",
+                    "params": {
+                        "_meta": {
+                            "io.modelcontextprotocol/protocolVersion": "2026-07-28",
+                            "io.modelcontextprotocol/clientCapabilities": {}
+                        }
+                    }
+                }
+            },
+            "response": { "status": 200 }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/oauth/token",
+                "form": {
+                    "grant_type": "refresh_token",
+                    "client_id": "{client}",
+                    "refresh_token": "{secret}",
+                    "resource": "http://localhost/admin/mcp"
+                }
+            },
+            "response": { "status": 400, "json": { "error": "invalid_grant", "$etc": true } }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/mcp",
+                "headers": {
+                    "authorization": "Bearer {second}",
+                    "accept": "application/json, text/event-stream",
+                    "mcp-protocol-version": "2026-07-28",
+                    "mcp-method": "tools/list"
+                },
+                "json": {
+                    "jsonrpc": "2.0",
+                    "id": 1,
+                    "method": "tools/list",
+                    "params": {
+                        "_meta": {
+                            "io.modelcontextprotocol/protocolVersion": "2026-07-28",
+                            "io.modelcontextprotocol/clientCapabilities": {}
+                        }
+                    }
+                }
+            },
+            "response": {
+                "status": 401,
+                "headers": {
+                    "www-authenticate": "Bearer resource_metadata=\"http://localhost/.well-known/oauth-protected-resource/admin/forge/mcp\", scope=\"read\", error=\"invalid_token\""
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/oauth/token",
+                "form": {
+                    "grant_type": "refresh_token",
+                    "client_id": "{client}",
+                    "refresh_token": "{next}",
+                    "resource": "http://localhost/admin/mcp"
+                }
+            },
+            "response": { "status": 400, "json": { "error": "invalid_grant", "$etc": true } }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/oauth/authorize?response_type=code&client_id={client}&redirect_uri=http%3A%2F%2F127.0.0.1%3A3000%2Fcallback&state=xyz&scope=read&code_challenge=E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM&code_challenge_method=S256&resource=http%3A%2F%2Flocalhost%2Fadmin%2Fmcp"
+            },
+            "response": {
+                "status": 303,
+                "redirect": {
+                    "url": "http://127.0.0.1:3000/callback",
+                    "query": { "code": { "$capture": "code" }, "state": "xyz", "iss": "http://localhost/admin" }
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/oauth/token",
+                "form": {
+                    "grant_type": "authorization_code",
+                    "client_id": "{client}",
+                    "code": "{code}",
+                    "redirect_uri": "http://127.0.0.1:3000/callback",
+                    "code_verifier": "dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk",
+                    "resource": "http://localhost/admin/mcp"
+                }
+            },
+            "response": {
+                "status": 200,
+                "json": {
+                    "access_token": { "$capture": "third" },
+                    "scope": "read",
+                    "refresh_token": { "$capture": "spent" },
+                    "$etc": true
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/oauth/token",
+                "form": {
+                    "grant_type": "refresh_token",
+                    "client_id": "{client}",
+                    "refresh_token": "{spent}",
+                    "resource": "http://localhost/admin/mcp"
+                }
+            },
+            "response": {
+                "status": 200,
+                "json": {
+                    "access_token": { "$capture": "last" },
+                    "scope": "read",
+                    "refresh_token": { "$capture": "late" },
+                    "$etc": true
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/mcp",
+                "headers": {
+                    "authorization": "Bearer {third}",
+                    "accept": "application/json, text/event-stream",
+                    "mcp-protocol-version": "2026-07-28",
+                    "mcp-method": "tools/list"
+                },
+                "json": {
+                    "jsonrpc": "2.0",
+                    "id": 1,
+                    "method": "tools/list",
+                    "params": {
+                        "_meta": {
+                            "io.modelcontextprotocol/protocolVersion": "2026-07-28",
+                            "io.modelcontextprotocol/clientCapabilities": {}
+                        }
+                    }
+                }
+            },
+            "response": {
+                "status": 401,
+                "headers": {
+                    "www-authenticate": "Bearer resource_metadata=\"http://localhost/.well-known/oauth-protected-resource/admin/forge/mcp\", scope=\"read\", error=\"invalid_token\""
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/mcp",
+                "headers": {
+                    "authorization": "Bearer {last}",
+                    "accept": "application/json, text/event-stream",
+                    "mcp-protocol-version": "2026-07-28",
+                    "mcp-method": "tools/list"
+                },
+                "json": {
+                    "jsonrpc": "2.0",
+                    "id": 1,
+                    "method": "tools/list",
+                    "params": {
+                        "_meta": {
+                            "io.modelcontextprotocol/protocolVersion": "2026-07-28",
+                            "io.modelcontextprotocol/clientCapabilities": {}
+                        }
+                    }
+                }
+            },
+            "response": { "status": 200 }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/oauth/token",
+                "form": {
+                    "grant_type": "refresh_token",
+                    "client_id": "{client}",
+                    "refresh_token": "{late}",
+                    "resource": "http://localhost/admin/mcp"
+                },
+                "travel": 2592000
+            },
+            "response": { "status": 400, "json": { "error": "invalid_grant", "$etc": true } }
+        }
+    ]
+}

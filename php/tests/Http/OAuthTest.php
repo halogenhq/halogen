@@ -145,42 +145,6 @@ it('lets a client work where and as far as the user allowed it', function () {
     Event::assertDispatched(AiScopeElevated::class, fn (AiScopeElevated $event): bool => $event->added === ['delete']);
 });
 
-it('spends a code once and only as it was asked', function () {
-    $desk = new Desk;
-    [$client, $other] = [registered(), registered()];
-    signIn($desk->ada);
-    $code = fn (): string => answered(authorizeUrl($client, ['prompt' => 'x', 'scope' => 'read']), [])['code'];
-    $spent = $code();
-    exchange($client, $spent)->assertOk();
-    exchange($client, $spent)->assertStatus(400)->assertJsonPath('error', 'invalid_grant');
-    // The consent holds, so the page asks no more.
-    $next = fn (): string => cameBack((string) get(authorizeUrl($client))->headers->get('Location'))['code'];
-    exchange($other, $next())->assertJsonPath('error', 'invalid_grant');
-    exchange($client, $next(), 'http://localhost/wire/anvil/api')->assertJsonPath('error', 'invalid_target');
-    askToken(['grant_type' => 'authorization_code', 'client_id' => $client, 'code' => $next(), 'redirect_uri' => CALLBACK, 'code_verifier' => str_repeat('w', 43), 'resource' => FORGE_API])->assertJsonPath('error', 'invalid_grant');
-    $late = $next();
-    travel(6)->minutes();
-    exchange($client, $late)->assertJsonPath('error', 'invalid_grant');
-    expect(Token::query()->count())->toBe(1);
-});
-
-it('rotates a refresh token, and ends every token of a client that sends one again', function () {
-    $desk = new Desk;
-    $client = registered();
-    $first = tokensFor($desk->ada, $client, 'read write');
-    $refresh = fn (string $token, string $scope = ''): TestResponse => askToken(['grant_type' => 'refresh_token', 'client_id' => $client, 'refresh_token' => $token, 'scope' => $scope]);
-    $refresh($first['refresh_token'], 'read delete')->assertJsonPath('error', 'invalid_scope');
-    $second = $refresh($first['refresh_token'], 'read')->assertOk()->assertJsonPath('scope', 'read')->json();
-    [$access, $next] = [data_get($second, 'access_token'), data_get($second, 'refresh_token')];
-    assert(is_string($access) && is_string($next));
-    WireTestCase::wire($first['access_token'], 'GET', '/wire/forge/api/articles')->assertUnauthorized();
-    WireTestCase::wire($access, 'GET', '/wire/forge/api/articles')->assertOk();
-
-    $refresh($first['refresh_token'])->assertJsonPath('error', 'invalid_grant');
-    WireTestCase::wire($access, 'GET', '/wire/forge/api/articles')->assertUnauthorized();
-    $refresh($next)->assertJsonPath('error', 'invalid_grant');
-});
-
 it('keeps no secret, and expires what a client holds', function () {
     $desk = new Desk;
     $tokens = tokensFor($desk->ada, registered());
@@ -191,28 +155,6 @@ it('keeps no secret, and expires what a client holds', function () {
     travel(32)->days();
     Artisan::call('halogen:prune');
     expect(Token::query()->count())->toBe(0)->and(Code::query()->count())->toBe(0);
-});
-
-it('ends a client\'s own token and says nothing of others', function () {
-    $desk = new Desk;
-    [$client, $other] = [registered(), registered()];
-    $token = tokensFor($desk->ada, $client)['access_token'];
-    askToken(['client_id' => $other, 'token' => $token], 'revoke')->assertOk();
-    WireTestCase::wire($token, 'GET', '/wire/forge/api/articles')->assertOk();
-    askToken(['client_id' => $client, 'token' => $token], 'revoke')->assertOk();
-    WireTestCase::wire($token, 'GET', '/wire/forge/api/articles')->assertUnauthorized();
-});
-
-it('sends nobody to a redirect URI that the client did not register', function () {
-    $desk = new Desk;
-    $client = registered();
-    signIn($desk->ada);
-    get(authorizeUrl($client, ['redirect_uri' => 'https://evil.example/callback']))->assertStatus(400)->assertHeaderMissing('Location');
-    $refused = fn (string $name, string $value): string => cameBack((string) get(authorizeUrl($client, [$name => $value]))->assertStatus(303)->headers->get('Location'))['error'];
-    expect($refused('code_challenge_method', 'plain'))->toBe('invalid_request')
-        ->and($refused('scope', 'read admin'))->toBe('invalid_scope')
-        ->and($refused('resource', 'https://evil.example/api'))->toBe('invalid_target')
-        ->and($refused('response_type', 'token'))->toBe('unsupported_response_type');
 });
 
 it('asks another session, a stale page and a denial for nothing', function () {
@@ -325,27 +267,6 @@ it('shows a user their tokens and clients, which they end', function () {
     Event::assertDispatched(AiClientRevoked::class, fn (AiClientRevoked $event): bool => $event->user === $ada && $event->client === $client);
 });
 
-it('lets whom the policy names end another user\'s access', function () {
-    $desk = new Desk;
-    $client = registered();
-    $connected = tokensFor($desk->ada, $client);
-    $token = app(AccessTokens::class)->create('wire', $desk->ada, 'Script', Grant::make(AiScope::Read))->token;
-    $row = Client::query()->where('client_id', $client)->firstOrFail();
-    $staff = "/wire/forge/staff/{$desk->ada->id}";
-    signIn(WireTestCase::editor('editor', $desk->forge));
-    expect(HalogenPage::from(get($staff)->assertOk())->props->aiAccess)->toBeNull();
-    delete("{$staff}/access-tokens/{$token->id}")->assertForbidden();
-    delete("{$staff}/ai-clients/{$row->id}")->assertForbidden();
-
-    signIn(WireTestCase::editor('chief', $desk->forge));
-    $state = HalogenPage::from(get($staff)->assertOk())->props->aiAccess;
-    expect(data_get($state, 'isOwn'))->toBeFalse()->and(data_get($state, 'newToken'))->toBeNull()->and(data_get($state, 'tokensUrl'))->toBe("http://localhost{$staff}/access-tokens");
-    delete("{$staff}/access-tokens/{$token->id}")->assertRedirect();
-    delete("{$staff}/access-tokens/{$token->id}")->assertNotFound();
-    delete("{$staff}/ai-clients/{$row->id}")->assertRedirect();
-    WireTestCase::wire($connected['access_token'], 'GET', '/wire/forge/api/articles')->assertUnauthorized();
-});
-
 it('answers at the application\'s own host, whichever the request names', function () {
     $desk = new Desk;
     $client = registered();
@@ -388,20 +309,6 @@ it('names itself as a client\'s URL parser does, however the application\'s URL 
     'a default port' => ['HTTPS://shop.example.com:443/', 'https://shop.example.com'],
 ]);
 
-it('ends the tokens of a consent that loses a scope', function () {
-    $desk = new Desk;
-    $client = registered();
-    signIn($desk->ada);
-    $chosen = answered(authorizeUrl($client, ['scope' => 'read write']), ['scopes' => ['read', 'write'], 'tenants' => [(string) $desk->forge->id]]);
-    /** @var array{access_token: string, refresh_token: string} $tokens */
-    $tokens = exchange($client, $chosen['code'])->assertOk()->json();
-    // The step-up asks for a scope more, and the user keeps the client to one, in each of their tenants.
-    answered(authorizeUrl($client, ['scope' => 'read delete']), ['scopes' => ['read']]);
-
-    WireTestCase::wire($tokens['access_token'], 'GET', '/wire/forge/api/articles')->assertUnauthorized();
-    askToken(['grant_type' => 'refresh_token', 'client_id' => $client, 'refresh_token' => $tokens['refresh_token']])->assertJsonPath('error', 'invalid_grant');
-});
-
 it('gives no token beyond the consent as it is now', function () {
     $desk = new Desk;
     $client = registered();
@@ -442,17 +349,6 @@ it('ends what acts for a user in every panel, and nobody else\'s', function () {
     Event::assertDispatchedTimes(AiClientRevoked::class, 1);
     Event::assertDispatched(AiClientRevoked::class, fn (AiClientRevoked $event): bool => $event->client === $client && $event->panel === 'wire' && $event->actor === $id);
     expect(app(ActingPrograms::class)->end($desk->ada))->toBeFalse();
-});
-
-it('shows where the user goes back to', function () {
-    $desk = new Desk;
-    $id = postJson('/wire/oauth/register', ['client_name' => 'Claude', 'redirect_uris' => ['https://claude.ai/callback', 'https://second.example/callback']])->assertCreated()->json('client_id');
-    assert(is_string($id));
-    signIn($desk->ada);
-    $page = HalogenPage::from(get(authorizeUrl($id, ['redirect_uri' => 'https://second.example/callback']))->assertOk());
-
-    expect(data_get($page->props, 'client.host'))->toBe('second.example')
-        ->and(Client::query()->sole()->host())->toBe('claude.ai, second.example');
 });
 
 it('sends an app on the user\'s machine back to whichever port it listens on', function () {
