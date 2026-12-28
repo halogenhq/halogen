@@ -41,6 +41,7 @@ Every backend and every renderer passes the cases here, each with its own test r
 | `icon-search.json`, `icon-sets.json` | What an icon picker's search finds and in which order, and the rules of an icon set |
 | `package-scripts.json` | What the generators of a component and a theme write to the application's `package.json` |
 | `validation-messages.json` | The key of core's catalog that words each validation message |
+| `rule-cases.json` | What `same` and `different` say of two fields |
 
 ## Assistant
 

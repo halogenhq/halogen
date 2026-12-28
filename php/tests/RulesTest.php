@@ -23,6 +23,7 @@ use Halogen\Resource;
 use Halogen\Schema\Icon;
 use Halogen\Table\Table;
 use Halogen\Tests\CommunityTestCase;
+use Halogen\Tests\Contract\Contract;
 use Halogen\Tests\Fixtures\Models\Booking;
 use Halogen\Tests\Parity\Corpus;
 use Illuminate\Validation\Rule;
@@ -131,6 +132,27 @@ it('checks a field beside another', function (Closure $rule, mixed $value, mixed
     [fn (TextInput $field) => $field->requiredWithout($booking->code), '', '', 'The title field is required.'],
     [fn (TextInput $field) => $field->requiredIfAccepted($booking->paid)->requiredWith($booking->code), '', 'x', 'The title field is required.'],
 ]);
+
+it('compares two fields as every language does', function (string $rule, array $field, array $other, bool $passes) use ($booking) {
+    /** @var array{kind: string, value?: mixed} $field */
+    /** @var array{kind: string, value?: mixed} $other */
+    [$own, $beside] = array_map(
+        fn (string $name, array $compared): TextInput => $compared['kind'] === 'text' ? TextInput::make($booking->input($name)) : TextInput::make($booking->input($name))->numeric(),
+        ['field', 'other'],
+        [$field, $other],
+    );
+    $own = $rule === 'same' ? $own->same($booking->input('other')) : $own->different($booking->input('other'));
+    $sent = array_map(fn (array $compared): mixed => $compared['value'], array_filter(['field' => $field, 'other' => $other], fn (array $compared): bool => isset($compared['value'])));
+    $refusal = $rule === 'same' ? 'The field field must match other.' : 'The field field and other must be different.';
+
+    expect(errorsOf([$own, $beside], $sent))->toBe($passes ? [] : ['field' => [$refusal]]);
+})->with(function (): iterable {
+    /** @var array{cases: list<array{name: string, rule: string, field: array<string, mixed>, other: array<string, mixed>, passes: bool}>} $vectors */
+    $vectors = json_decode((string) file_get_contents(Contract::root().'/conformance/vectors/rule-cases.json'), true, flags: JSON_THROW_ON_ERROR);
+    foreach ($vectors['cases'] as ['name' => $name, 'rule' => $rule, 'field' => $field, 'other' => $other, 'passes' => $passes]) {
+        yield "{$rule}: {$name}" => [$rule, $field, $other, $passes];
+    }
+});
 
 it('compares two numbers', function (string $rule, int $other, ?string $message) use ($booking) {
     $fields = [

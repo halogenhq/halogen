@@ -37,11 +37,11 @@ type story struct {
 	Editors     []author   `json:"editors,omitzero" model:"belongs_to_many"`
 }
 
-func bindForm(t *testing.T, build func(s *story) *form.Form) (bind.Form, error) {
+func bindForm[M any](t *testing.T, build func(m *M) *form.Form) (bind.Form, error) {
 	t.Helper()
-	probe, s := bind.NewProbe[story]()
+	probe, m := bind.NewProbe[M]()
 
-	return build(s).BindForm(probe)
+	return build(m).BindForm(probe)
 }
 
 func TestANumberThatIsntAPointerIsRequiredUnlessTheFormGivesItADefault(t *testing.T) {

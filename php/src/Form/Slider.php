@@ -92,6 +92,11 @@ final class Slider extends Field
             : [ModelCast::isInteger($this->cast()) ? 'integer' : 'numeric', "between:{$this->minValue},{$this->maxValue}"])];
     }
 
+    public function isNumber(): bool
+    {
+        return ! $this->isRange;
+    }
+
     public function dehydrate(mixed $value): mixed
     {
         return is_array($value) ? array_map(fn (mixed $end): mixed => is_numeric($end) ? $end + 0 : $end, $value) : $value;
