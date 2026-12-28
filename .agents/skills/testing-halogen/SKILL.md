@@ -69,7 +69,7 @@ Before a push, run the format, the lint and the types of what you changed, as `A
 
 Read the job for the exact flags. `rust-test` installs cargo-nextest, and `rust-lint` cargo-deny and cargo-machete, at the versions that it pins. Go's tools are in `go/tools/go.mod`, from which CI takes golangci-lint's version and runs govulncheck.
 
-`nightly.yml` runs `ci.yml` and the jobs below, each night on `main`, on a push to `release/X.Y.Z` and by hand on any branch, with `gh workflow run nightly.yml --ref <branch>`. Its `ci` job, which a release waits for, needs them all but the report's: `webkit`, `links` and the frameworks' `0.x`:
+`nightly.yml` runs `ci.yml` and the jobs below, each night on `main`, on a push to `release/X.Y.Z` and by hand on any branch, with `gh workflow run nightly.yml --ref <branch>`. Its `ci` job, which a release waits for, needs them all but the report's: `webkit`, `links`, `upgrade` and the frameworks' `0.x`:
 
 | Job of `nightly.yml` | What it runs |
 |---|---|
@@ -77,6 +77,7 @@ Read the job for the exact flags. `rust-test` installs cargo-nextest, and `rust-
 | `Laravel <language>'s ..` | The tests on each framework's latest patch and, for PHP, on the oldest and the latest versions that `composer.json` allows. Rust leaves out the compile-fail cases, whose wording is the lock file's |
 | `Laravel Rust 0.x`, `Laravel Go 0.x` | A report: the same on the frameworks' `0.x` branches. A red one is the next minor's port. A release branch doesn't run them |
 | `first install` | `.github/actions/first-install` runs the `sh` blocks of the pages "Installation" and "Quickstart" in order, in the application that the page makes or in one from `laravel new`. `follow.sh` holds the edits that the pages ask for in prose, each after the command before it, so a page that changes a command with an edit after it changes the script too. It opens the panel signed in, is refused a product without its price and creates one. On `commit` it installs the checkout, and `generate-rust.sh` or `generate-go.sh` then builds and tests the other generators' output. On `released` it installs the latest release with the pages of its `release/X.Y` branch, which a release branch leaves out |
+| `upgrade` | A report: the same action on `upgrade`. It follows the released pages, turns on what keeps tables, moves the application to the checkout by the migrations of its upgrade guide, runs the application's tests and `halogen:doctor --strict`, opens the panel with the rows from before, and compares the tables with those that this commit's installer writes. A step that a guide asks for in prose is in `follow_guide` of `upgrade.sh` |
 | `packages` | The published crates on their `rust-version` and as `cargo package` verifies them, and `npm audit` |
 | `plugin` | A plugin generated with each Shop's console: the files that the languages share are compared, and each is built and tested |
 | `browser` | `browser.yml` against every Forge with every renderer, in Chromium, with the trace |
