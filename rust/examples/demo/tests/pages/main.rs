@@ -4,6 +4,7 @@
 #[path = "../support/mod.rs"]
 mod support;
 
+mod chart_links;
 mod dashboard;
 mod settings;
 mod trend_buckets;

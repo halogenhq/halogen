@@ -399,6 +399,7 @@ describe("a list's renders", () => {
                 ...recordProps(),
                 recordUrls: undefined,
                 query: { ...query },
+                listUrl: '/admin/posts',
                 paginated: true,
             }) as unknown as TableWidgetData;
         const widget = (data: TableWidgetData) => (
@@ -412,6 +413,7 @@ describe("a list's renders", () => {
         takeCommits();
         rerender(widget(data()));
         expect(takeCommits()).toEqual(['list']);
+        expect(screen.getAllByRole('link', { name: 'Open the list' })[0].getAttribute('href')).toBe('/admin/posts');
     });
 });
 

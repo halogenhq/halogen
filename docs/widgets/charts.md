@@ -28,7 +28,7 @@ A dataset has a name and one value for each label. You create it with :rust[`Dat
 
 You return a chart from the :rust[`content`]:go[`Content`]:php[`content`] method of a [widget](index.md).:php[ The widget extends `ChartWidget`.] Most charts don't need their numbers written out like this. Halogen can count your records [over time](#trends) or [by group](#partitions).
 
-Below each chart, the user may open **Show the data** to read the same figures in a table. This also makes the chart usable with a screen reader.
+Below each chart, the user may open **Show the data** to read the same figures in a table, where a figure may [link to its records](#links). This also makes the chart usable with a screen reader.
 
 ## Choosing the kind of chart
 
@@ -247,6 +247,38 @@ The column to show must hold text.:go[ The relationship must be a belongs-to.]:p
 
 These groups are sorted by name, and there is no limit to their number, so narrow the query if there are many.
 
+## Opening the records behind a value [#links]
+
+A figure often raises the next question: which records are these? You may answer it with a link to the list of the records, which the user finds in **Show the data**. For a trend, use the :rust[`url_with`]:go[`URLFunc`]:php[`urlUsing`] method. It gives you the days of each step, ready for a [date filter](../tables/filters.md) of the list:
+
+::include[../../rust/examples/shop/docs/widgets/src/charts.rs#widgets/charts/trend-links]
+
+::include[../../go/examples/shop/docs/widgets/charts/admin/chart_links.go#widgets/charts/trend-links]{meta='title="admin/chart_links.go"'}
+
+::include[../../php/examples/shop/docs/widgets/charts.php#widgets/charts/trend-links]
+
+You build the link with the same :rust[`ListUrl`]:go[`widgets.NewListURL`]:php[`ListUrl`] as [the link of a stat](stats.md#linking-to-the-records), and you don't need to turn it into text. The days read as `2026-12-01..2026-12-07`, with both days included. For an hour or a minute, they are times in the user's time zone, such as `2026-12-01T09:00..2026-12-01T09:59`, so the filter must keep the time too.
+
+A partition has the same method. It gives you the value of each group, which is what a select filter on the column takes:
+
+::include[../../rust/examples/shop/docs/widgets/src/charts.rs#widgets/charts/partition-links]
+
+::include[../../go/examples/shop/docs/widgets/charts/admin/chart_links.go#widgets/charts/partition-links]{meta='title="admin/chart_links.go"'}
+
+::include[../../php/examples/shop/docs/widgets/charts.php#widgets/charts/partition-links]
+
+If you group by a relationship, you receive the key of the related record. For a boolean column, you receive `true` or `false`. **Other** holds several values, so it has no link.
+
+If you write the numbers yourself, pass a link for each value to the :rust[`urls`]:go[`URLs`]:php[`urls`] method of the dataset, in the order of the values. Leave out a value that has no list with :rust[`None`]:go[`nil`]:php[`null`]:
+
+::include[../../rust/examples/shop/docs/widgets/src/charts.rs#widgets/charts/dataset-links]
+
+::include[../../go/examples/shop/docs/widgets/charts/admin/chart_links.go#widgets/charts/dataset-links]{meta='title="admin/chart_links.go"'}
+
+::include[../../php/examples/shop/docs/widgets/charts.php#widgets/charts/dataset-links]
+
+The user only sees a link to a list that they may open. For everyone else, the value is plain text. If the chart counts fewer records than the list shows, add the same limits as filters, or leave out the link.
+
 ## Filtering one chart
 
 You may let the user choose what a single chart shows, such as the period:
@@ -390,6 +422,7 @@ These methods give the chart its values.
 | Dataset | `Dataset::new` | `NewDataset` | `Dataset::make` | Holds a name and one value for each label. |
 | Points | `Dataset::points`, `Dataset::bubbles` | `NewPointsDataset`, `NewBubblesDataset` | `Dataset::points`, `Dataset::bubbles` | Hold two or three numbers for each point. |
 | Color | `color` | `Color` | `color` | Sets the color of a dataset. |
+| Links | `urls`, `url_with` | `URLs`, `URLFunc` | `urls`, `urlUsing` | Link the values of a dataset, a trend or a partition to their records. |
 | Trend's query | `Trend::of` | `NewTrend` | `Trend::of` | Groups records by a date column. |
 | Step | `per` | `Per` | `per` | Sets the length of each step. |
 | Period | `last`, `between` | `Last`, `Between` | `last`, `between` | Show the last steps or a fixed period. |

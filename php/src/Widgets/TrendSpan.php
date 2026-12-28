@@ -6,6 +6,7 @@ namespace Halogen\Widgets;
 
 use Carbon\CarbonImmutable;
 use Carbon\WeekDay;
+use Closure;
 use DateTimeInterface;
 use DateTimeZone;
 use Halogen\Eloquent\Column;
@@ -90,16 +91,32 @@ final readonly class TrendSpan
      * Each bucket with the parts that its key has.
      *
      * @param  array<string, list<Part>>  $parts
+     * @param  (Closure(string): ?ListUrl<*>)|null  $url
      * @return non-empty-list<TrendValue>
      */
-    public function values(Calculation $calculation, array $parts): array
+    public function values(Calculation $calculation, array $parts, ?Closure $url = null): array
     {
-        return array_map(function (CarbonImmutable $start) use ($calculation, $parts): TrendValue {
+        return array_map(function (CarbonImmutable $start) use ($calculation, $parts, $url): TrendValue {
             $figure = $calculation->combine($parts[Dialect::key($this->interval, $start)] ?? []) ?? 0;
-            $isPartial = $start <= $this->now && $this->now < self::next($start, $this->interval);
+            $next = self::next($start, $this->interval);
+            $isPartial = $start <= $this->now && $this->now < $next;
 
-            return new TrendValue(self::at($start, $this->clock)->setTimezone($this->zone), $this->interval, is_string($figure) ? (float) $figure : $figure, $isPartial);
+            return new TrendValue(self::at($start, $this->clock)->setTimezone($this->zone), $this->interval, is_string($figure) ? (float) $figure : $figure, $isPartial, $url === null ? null : $url($this->filter($start, $next)));
         }, $this->starts);
+    }
+
+    // What a date filter takes to keep the rows of a bucket: its first and last day, or its first and last minute.
+    private function filter(CarbonImmutable $start, CarbonImmutable $next): string
+    {
+        $until = min($next, $this->end);
+
+        if ($this->clock === $this->zone) {
+            return "{$start->format('Y-m-d')}..{$until->subDay()->format('Y-m-d')}";
+        }
+
+        $shown = fn (CarbonImmutable $at): string => self::at($at, $this->clock)->setTimezone($this->zone)->format('Y-m-d\TH:i');
+
+        return "{$shown($start)}..{$shown($until->subMinute())}";
     }
 
     /**

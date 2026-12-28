@@ -4,6 +4,7 @@
     import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
     import { useTranslator } from '@/lib/i18n';
     import { useFormats } from './use-formats.svelte';
+    import ValueLink from './value-link.svelte';
 
     // The bucket still in progress is said so. A pie, a doughnut and a polar area show their first dataset alone.
     let { data, caption }: { data: Chart; caption?: string | null } = $props();
@@ -35,7 +36,9 @@
             <TableRow>
                 <TableHead class="font-normal" scope="row">{bucket(label, row)}</TableHead>
                 {#each datasets as dataset, index (index)}
-                    <TableCell class="text-end tabular-nums">{format.current.value(dataset.data?.[row])}</TableCell>
+                    <TableCell class="text-end tabular-nums">
+                        <ValueLink url={dataset.urls?.[row]}>{format.current.value(dataset.data?.[row])}</ValueLink>
+                    </TableCell>
                 {/each}
             </TableRow>
         {/each}

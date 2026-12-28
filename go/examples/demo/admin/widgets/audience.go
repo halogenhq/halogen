@@ -9,6 +9,7 @@ import (
 	"go.laravel.com/lang"
 	"go.laravel.com/model"
 
+	"halogenhq.dev/halogen"
 	"halogenhq.dev/halogen/form"
 	"halogenhq.dev/halogen/schema"
 	"halogenhq.dev/halogen/widgets"
@@ -19,8 +20,10 @@ import (
 func subscribed(s *models.Subscriber) *time.Time { return &s.CreatedAt }
 
 // NewSubscribers is the readers who subscribed each day of the filters'
-// days.
-type NewSubscribers struct{}
+// days, each a link to them in the list.
+type NewSubscribers struct {
+	Subscribers *halogen.Resource[models.Subscriber, models.User]
+}
 
 // Heading titles the chart, whose days the dashboard's filters show.
 func (NewSubscribers) Heading(ctx context.Context, _ *widgets.Context[models.User, DashboardFilters]) string {
@@ -29,8 +32,11 @@ func (NewSubscribers) Heading(ctx context.Context, _ *widgets.Context[models.Use
 
 // Content counts the readers per day, over the trend's own days unless the
 // filters set some.
-func (NewSubscribers) Content(ctx context.Context, c *widgets.Context[models.User, DashboardFilters]) (*widgets.Chart, error) {
-	days := widgets.NewTrend(c.Scope(model.Query[models.Subscriber]()), subscribed).Per(schema.IntervalDay)
+func (w NewSubscribers) Content(ctx context.Context, c *widgets.Context[models.User, DashboardFilters]) (*widgets.Chart, error) {
+	days := widgets.NewTrend(c.Scope(model.Query[models.Subscriber]()), subscribed).Per(schema.IntervalDay).
+		URLFunc(func(day string) *widgets.ListURL[models.Subscriber] {
+			return widgets.NewListURL(w.Subscribers).Filter(subscribed, day)
+		})
 	if filters := c.Filters(); filters.From != nil || filters.To != nil {
 		days = days.Between(filters.Days(ctx))
 	}
@@ -94,7 +100,8 @@ func (AudienceGrowth) Content(ctx context.Context, c *widgets.Context[models.Use
 // SubscribersByStatus is above the subscribers list: the readers at each
 // place of the double opt-in, labelled as the list's statuses are.
 type SubscribersByStatus struct {
-	Statuses []form.SelectOption
+	Subscribers *halogen.Resource[models.Subscriber, models.User]
+	Statuses    []form.SelectOption
 }
 
 // Heading titles the pie above the subscribers list.
@@ -109,8 +116,12 @@ func (w SubscribersByStatus) Content(ctx context.Context, c *widgets.Context[mod
 	for i, status := range w.Statuses {
 		statuses[i] = schema.SelectOption{Value: status.Value, Label: status.Label.Message(ctx)}
 	}
-	groups, err := widgets.NewValuesPartition(c.Scope(model.Query[models.Subscriber]()), func(s *models.Subscriber) *models.SubscriberStatus { return &s.Status }).
+	status := func(s *models.Subscriber) *models.SubscriberStatus { return &s.Status }
+	groups, err := widgets.NewValuesPartition(c.Scope(model.Query[models.Subscriber]()), status).
 		Options(statuses...).
+		URLFunc(func(value string) *widgets.ListURL[models.Subscriber] {
+			return widgets.NewListURL(w.Subscribers).Filter(status, value)
+		}).
 		Count(ctx)
 	if err != nil {
 		return nil, err

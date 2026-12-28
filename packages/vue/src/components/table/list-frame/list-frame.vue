@@ -108,11 +108,15 @@ const headsCard = computed(() => embedded && isCard);
                 >
                     <div
                         v-if="headsCard && isHeaded"
-                        class="flex shrink-0 flex-col gap-0.5 pt-4 @max-2xl/list:basis-full @2xl/list:py-3.5"
+                        class="flex shrink-0 flex-col gap-0.5 pt-4 @2xl/list:py-3.5"
+                        :class="$slots.headingEnd ? '@max-2xl/list:flex-1' : '@max-2xl/list:basis-full'"
                     >
                         <ListHeading v-bind="heading" in-card />
                     </div>
-                    <div class="min-w-0 flex-1 self-end">
+                    <div
+                        class="min-w-0 flex-1 self-end"
+                        :class="$slots.headingEnd && isHeaded && '@max-2xl/list:order-1 @max-2xl/list:basis-full'"
+                    >
                         <PartSuspense>
                             <CountedTabs v-bind="counted" :active="tab" :without-counts="!!place" />
                             <template #fallback>
@@ -121,6 +125,12 @@ const headsCard = computed(() => embedded && isCard);
                                 </div>
                             </template>
                         </PartSuspense>
+                    </div>
+                    <div
+                        v-if="headsCard && $slots.headingEnd"
+                        class="shrink-0 @max-2xl/list:self-start @max-2xl/list:pt-4"
+                    >
+                        <slot name="headingEnd" />
                     </div>
                     <slot name="viewsMenu" />
                 </div>

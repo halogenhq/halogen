@@ -1,6 +1,15 @@
 import { mergeDataIntoQueryString, router, type RequestPayload } from '@inertiajs/core';
 import { announce } from '@ui-sdk/core';
-import type { FilterValue, ListLayout, Records, Resource, SortLevel, Table, TableQuery } from './contract.gen';
+import type {
+    FilterValue,
+    ListLayout,
+    Records,
+    Resource,
+    SortLevel,
+    Table,
+    TableQuery,
+    TableWidgetData,
+} from './contract.gen';
 import type { Translator } from './i18n';
 import { RECORD_PROPS } from './record-props';
 import { arrivalQuery, rememberedQuery, rememberQuery } from './remembered-query';
@@ -288,9 +297,20 @@ function isDocumentLoad() {
 // resource whose records lead to no other. It names no page, since the records go on past the one that the list shows.
 export function carriedList(resource: Resource, query: TableQuery): string | undefined {
     if (resource.withoutRecordNavigation) return undefined;
-    const { table, lens } = resource;
-    const changes = { page: undefined, per_page: undefined, ...withoutLimits(query), lens };
-    const params = listParams(table, query, shownTab(table, query), query.filters, changes);
-    const [url] = mergeDataIntoQueryString('get', '/', params as RequestPayload);
-    return url.slice('/?'.length);
+    return withListQuery('/', resource, query, { lens: resource.lens }).slice('/?'.length);
+}
+
+// The resource's list with what the widget's table shows, from its first page, or none for a widget without a list.
+export function widgetListUrl({ listUrl, resource, query }: TableWidgetData): string | undefined {
+    return listUrl && withListQuery(listUrl, resource, query);
+}
+
+function withListQuery(url: string, { table }: Resource, query: TableQuery, changes: ListParams = {}) {
+    const params = listParams(table, query, shownTab(table, query), query.filters, {
+        page: undefined,
+        per_page: undefined,
+        ...withoutLimits(query),
+        ...changes,
+    });
+    return mergeDataIntoQueryString('get', url, params as RequestPayload)[0];
 }

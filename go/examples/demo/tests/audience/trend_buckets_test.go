@@ -40,14 +40,16 @@ type trendBucket struct {
 	Label   string    `json:"label"`
 	Start   time.Time `json:"start"`
 	Count   float64   `json:"count"`
+	Filter  string    `json:"filter"`
 	Partial bool      `json:"partial"`
 }
 
 // caseTrend draws the trend of the case that the test is at, and keeps its
-// values.
+// values and what each one's link filters by.
 type caseTrend struct {
-	at     *trendCase
-	values *[]widgets.TrendValue
+	at      *trendCase
+	values  *[]widgets.TrendValue
+	filters *[]string
 }
 
 func (w caseTrend) Content(ctx context.Context, _ *widgets.Context[models.User, struct{}]) (*widgets.Chart, error) {
@@ -60,7 +62,12 @@ func (w caseTrend) Content(ctx context.Context, _ *widgets.Context[models.User, 
 	} else {
 		trend = trend.Last(w.at.Last)
 	}
-	values, err := trend.Count(ctx)
+	*w.filters = nil
+	values, err := trend.URLFunc(func(days string) *widgets.ListURL[models.Subscriber] {
+		*w.filters = append(*w.filters, days)
+
+		return nil
+	}).Count(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -88,11 +95,12 @@ func TestATrendBucketsItsRowsInTheReadersZone(t *testing.T) {
 	}
 	var at trendCase
 	var values []widgets.TrendValue
+	var filters []string
 	client := tests.New(t, laraveltest.OptionFunc(func(_ testing.TB, options *laravel.Options) {
 		options.Packages = append(options.Packages, halogen.NewPanel("trends", policies.ViewPanel).
 			Renderer(halogentest.NewFixtureRenderer()).
 			TimezoneFunc(func(*models.User) string { return at.Timezone }).
-			Dashboards(halogen.For[models.User]().NewDashboard[struct{}]("").Title("Home").Widgets(widgets.New(caseTrend{at: &at, values: &values}))))
+			Dashboards(halogen.For[models.User]().NewDashboard[struct{}]("").Title("Home").Widgets(widgets.New(caseTrend{at: &at, values: &values, filters: &filters}))))
 	}))
 	ctx := client.Context()
 	forge := tests.Forge(t, ctx)
@@ -114,7 +122,7 @@ func TestATrendBucketsItsRowsInTheReadersZone(t *testing.T) {
 			continue
 		}
 		for i, value := range values {
-			got := trendBucket{Label: value.Label(), Start: value.Start.UTC(), Count: value.Aggregate, Partial: value.Partial}
+			got := trendBucket{Label: value.Label(), Start: value.Start.UTC(), Count: value.Aggregate, Filter: filters[i], Partial: value.Partial}
 			if got != at.Buckets[i] {
 				t.Errorf("%s: bucket %d is %+v, not %+v", at.Why, i, got, at.Buckets[i])
 			}

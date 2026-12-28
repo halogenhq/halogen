@@ -2,9 +2,16 @@
 import { router, type VisitOptions } from '@inertiajs/core';
 import { announce } from '@ui-sdk/core';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { Records, Resource, Table, TableQuery } from './contract.gen';
+import type { Records, Resource, Table, TableQuery, TableWidgetData } from './contract.gen';
 import type { Translator } from './i18n';
-import { ANNOUNCE_DELAY, carriedList, createListSession, shownTab, type ListSessionOptions } from './list-session';
+import {
+    ANNOUNCE_DELAY,
+    carriedList,
+    createListSession,
+    shownTab,
+    widgetListUrl,
+    type ListSessionOptions,
+} from './list-session';
 import { rememberedQuery, rememberQuery } from './remembered-query';
 
 vi.mock('@ui-sdk/core', () => ({ announce: vi.fn() }));
@@ -327,5 +334,21 @@ describe('carriedList', () => {
 
     it('is none of a resource whose records lead to no other', () => {
         expect(carriedList({ ...resource, withoutRecordNavigation: true }, query)).toBeUndefined();
+    });
+});
+
+describe('widgetListUrl', () => {
+    const resource = tableOf({ tabs: [{ name: 'all' }, { name: 'pending' }], filters: [{ name: 'status' }] });
+    const data = (more: Partial<TableWidgetData>) => ({ resource, query, ...more }) as TableWidgetData;
+
+    it('opens the list on what the widget shows, from its first page', () => {
+        const shown = { ...query, tab: 'pending', search: 'rust', filters: { status: 'draft' }, page: 3, perPage: 5 };
+        expect(decodeURIComponent(widgetListUrl(data({ listUrl: '/admin/posts', query: shown }))!)).toBe(
+            '/admin/posts?search=rust&tab=pending&filter[status]=draft',
+        );
+    });
+
+    it('is none for a widget whose list cannot show the same records', () => {
+        expect(widgetListUrl(data({}))).toBeUndefined();
     });
 });

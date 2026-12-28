@@ -20,6 +20,7 @@ use App\Models\Post;
 use App\Models\Publication;
 use App\Models\Subscriber;
 use Illuminate\Support\Arr;
+use Illuminate\Support\Facades\Gate;
 use Tests\TestCase;
 
 use function Pest\Laravel\actingAs;
@@ -58,6 +59,23 @@ it('counts the posts by section, and by the subsections of one', function () {
     expect(array_sum((array) data_get($home->widgetData(PostsByCategory::class), 'datasets.0.data')))->toBe($published->count())
         ->and(array_sum((array) data_get($home->widgetData(PostsByCategory::class, "?filters[category_id]={$section->id}"), 'datasets.0.data')))->toBe($published->clone()->where('category_id', $section->id)->count())
         ->and(data_get($home->widgetData(NewSubscribers::class, '?filters[from]=2026-12-01&filters[to]=2026-12-07'), 'datasets.0.data'))->toHaveCount(7);
+});
+
+it('leads from the charts and the waiting comments to the lists behind them, for those who may open them', function () {
+    /** @var TestCase $this */
+    actingAs(persona(Role::Editor));
+    $home = $this->panel(tenant: title());
+    $sections = fn (string $query = ''): mixed => data_get($home->widgetData(PostsByCategory::class, $query), 'datasets.0.urls');
+    $section = Category::query()->whereBelongsTo(title())->whereNull('parent_id')->oldest('id')->firstOrFail();
+
+    expect($sections())->toContain("http://localhost/admin/forge/posts?filter%5Bpublished%5D=true&filter%5Bcategory%5D={$section->id}")
+        ->and($sections('?filters[from]=2026-12-01&filters[to]=2026-12-02'))->toBeNull()
+        ->and(data_get($home->widgetData(NewSubscribers::class, '?filters[from]=2026-12-01&filters[to]=2026-12-02'), 'datasets.0.urls'))
+        ->toBe(['http://localhost/admin/forge/subscribers?filter%5Bcreated_at%5D=2026-12-01..2026-12-01', 'http://localhost/admin/forge/subscribers?filter%5Bcreated_at%5D=2026-12-02..2026-12-02'])
+        ->and($home->widgetData(PendingComments::class)['listUrl'])->toBe('http://localhost/admin/forge/comments');
+
+    Gate::before(fn ($user, string $ability, array $arguments): ?bool => $ability === 'viewAny' && $arguments[0] === Post::class ? false : null);
+    expect($sections())->toBeNull();
 });
 
 it('shows the next meetup on its venue\'s map', function () {

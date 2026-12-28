@@ -1,4 +1,5 @@
 use std::any::{TypeId, type_name};
+use std::collections::HashMap;
 use std::future::Future;
 use std::marker::PhantomData;
 use std::sync::Arc;
@@ -12,7 +13,7 @@ use laravel::time::ZonedDateTimeArithmetic;
 use serde::Serialize;
 use serde_json::{Map, Value};
 
-use super::chart::{ChartFilter, filter_value};
+use super::chart::{ChartFilter, ChartWidget, filter_value};
 use super::table::{self, TableDefaults};
 use crate::action::Input;
 use crate::hash::cache_key;
@@ -207,6 +208,7 @@ impl std::fmt::Debug for Data {
 
 pub(crate) enum DataKind {
     Json(Value),
+    Chart(Box<ChartWidget>),
     Table(TableDefaults),
 }
 
@@ -882,11 +884,48 @@ async fn resolve<U: PanelUser, F>(
     .0
     {
         DataKind::Json(value) => Ok(value),
+        DataKind::Chart(chart) => Ok(serde_json::to_value(linked(&panel, &user, *chart).await?)?),
         DataKind::Table(defaults) => {
             let resource = panel.resource_of(defaults.model()).ok_or_else(|| laravel::abort(404))?;
-            serde_json::to_value(table::page(&panel, &user, &**resource, defaults, &query).await?).map_err(Into::into)
+            let list_url = if defaults.narrows() {
+                None
+            } else {
+                table::list_url(&**resource)?
+            };
+            let mut page = table::page(&panel, &user, &**resource, defaults, &query).await?;
+            page.list_url = list_url;
+            Ok(serde_json::to_value(page)?)
         }
     }
+}
+
+// `chart` with the lists behind its values that `user` may open in `panel`.
+async fn linked<U: PanelUser>(panel: &AnyPanel<U>, user: &U, chart: ChartWidget) -> laravel::Result<schema::Chart> {
+    let (mut chart, links) = chart.into_parts();
+    let mut open: HashMap<String, bool> = HashMap::new();
+    for (dataset, links) in chart.datasets.iter_mut().zip(links) {
+        let mut urls = Vec::with_capacity(links.len());
+        for link in links {
+            let Some(link) = link else {
+                urls.push(None);
+                continue;
+            };
+            let index = (link.index)()?;
+            let is_open = match open.get(&index) {
+                Some(is_open) => *is_open,
+                None => {
+                    let is_open = table::can_open_list(panel, user, &index).await?;
+                    open.insert(index.clone(), is_open);
+                    is_open
+                }
+            };
+            urls.push(is_open.then(|| link.under(&index)));
+        }
+        if urls.iter().any(Option::is_some) {
+            dataset.urls = urls;
+        }
+    }
+    Ok(chart)
 }
 
 /// A widget apart from a page, as the assistant offers it to a screen, by its name.

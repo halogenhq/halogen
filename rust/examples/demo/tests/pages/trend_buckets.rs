@@ -4,7 +4,7 @@
 use std::sync::Mutex;
 
 use halogen::testing::prelude::*;
-use halogen::widgets::{ChartWidget, Context, Interval, Trend, TrendValue, Widget, Widgets};
+use halogen::widgets::{ChartWidget, Context, Interval, ListUrl, Trend, TrendValue, Widget, Widgets};
 use halogen::{Dashboard, Panel, PanelId, PanelPage, any_user};
 use halogen_react::React;
 use laravel::model::create;
@@ -12,6 +12,7 @@ use laravel::testing::prelude::*;
 use laravel::time::{Timestamp, Weekday, civil};
 use serde::Deserialize;
 
+use app::admin::resources::SubscriberResource;
 use app::models::{Role, Subscriber, User};
 
 use crate::support::{forge, staff};
@@ -40,13 +41,15 @@ struct Bucket {
     label: String,
     start: Timestamp,
     count: f64,
+    filter: String,
     #[serde(default)]
     partial: bool,
 }
 
-// The case that the widget draws, and the trend that it read.
+// The case that the widget draws, the trend that it read, and what each value's link filters by.
 static CASE: Mutex<Option<Case>> = Mutex::new(None);
 static TREND: Mutex<Vec<TrendValue>> = Mutex::new(Vec::new());
+static FILTERS: Mutex<Vec<String>> = Mutex::new(Vec::new());
 
 #[derive(Widget)]
 struct CaseTrend;
@@ -67,6 +70,11 @@ impl Widget for CaseTrend {
             (None, Some((from, to))) => trend.between(from, to),
             (None, None) => unreachable!("a case has `last` or `between`"),
         };
+        FILTERS.lock().unwrap().clear();
+        let trend = trend.url_with(|days| {
+            FILTERS.lock().unwrap().push(days.to_owned());
+            ListUrl::<SubscriberResource>::new().filter(Subscriber::created_at, days)
+        });
         let values = trend.count().await?;
         TREND.lock().unwrap().clone_from(&values);
         Ok(ChartWidget::line().trend("Subscribers", &values))
@@ -132,10 +140,12 @@ async fn a_trend_buckets_its_rows_in_the_readers_time_zone(app: Application) -> 
             .lock()
             .unwrap()
             .iter()
-            .map(|value| Bucket {
+            .zip(FILTERS.lock().unwrap().iter())
+            .map(|(value, filter)| Bucket {
                 label: value.label(),
                 start: value.start.timestamp(),
                 count: value.aggregate,
+                filter: filter.clone(),
                 partial: value.partial,
             })
             .collect();

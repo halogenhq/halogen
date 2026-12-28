@@ -57,7 +57,7 @@ it('computes the figures of what the resource lets the user reach', function () 
     $stats = widget('/desk/stories?search=rust', 'Index', 'story-figures', 'StatsOverview')['stats'];
     expect(data_get($stats, '*.value'))->toBe([2, '11.50', 'rust'])
         ->and(data_get($stats, '0.range'))->toBe('30d')
-        ->and(data_get($stats, '1.url'))->toBe('/desk/stories?filter%5Bfeatured%5D=true')
+        ->and(data_get($stats, '1.url'))->toBe('http://localhost/desk/stories?filter%5Bfeatured%5D=true')
         ->and(data_get(widget('/desk/stories?story-figures[range]=7d', 'Index', 'story-figures', 'StatsOverview'), 'stats.0'))->toMatchArray(['value' => 1, 'range' => '7d', 'comparison' => ['change' => null, 'days' => 7]]);
 });
 

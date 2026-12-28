@@ -1,0 +1,3 @@
+kind: Added
+body: '**Charts:** `url_with` on a `Trend` or a `Partition`, and `urls` on a `Dataset`, link each value in "Show the data" to the list of the records behind it, for those who may open that list.'
+time: 2026-12-28T10:30:00.000000+07:00

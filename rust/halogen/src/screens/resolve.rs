@@ -613,18 +613,12 @@ async fn named_by_related<U: PanelUser>(
     let mut shown = Vec::with_capacity(ranked.len() + 1);
     for (row, title) in ranked.into_iter().zip(titles) {
         match title {
-            Some(label) => shown.push(PartitionValue {
-                label,
-                aggregate: row.value,
-            }),
+            Some(label) => shown.push(PartitionValue::new(label, row.value)),
             None => rest.push(row),
         }
     }
     if let Some(aggregate) = other(function, &rest) {
-        shown.push(PartitionValue {
-            label: toolbox.panel.trans(OTHER, &[]),
-            aggregate,
-        });
+        shown.push(PartitionValue::new(toolbox.panel.trans(OTHER, &[]), aggregate));
     }
     Ok(Some(shown))
 }
