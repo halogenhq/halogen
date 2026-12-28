@@ -131,6 +131,8 @@ Halogen consists of several packages, which are released together with one versi
 | npm | `@halogenhq/core`, `@halogenhq/conformance`, and the renderers `@halogenhq/react`, `@halogenhq/vue` and `@halogenhq/svelte` |
 | Every language | The official plugins, such as Tags, from 0.8. Halogen 0.7 takes their version 0.3 |
 
+To see which version your application has, run :rust[`cargo tree -p halogen --depth 0`]:go[`go list -m halogenhq.dev/halogen`]:php[`php artisan about --only=halogen`]. Add it when you [report a bug](https://github.com/halogenhq/halogen/issues/new?template=bug-report.yml).:php[ The command also lists your panels and their renderer, and tells you whether the panels are cached.]
+
 Each release has a tag, `vX.Y.Z`. The Go module has a tag of its own on the same commit, `go/vX.Y.Z`, and you ask for `vX.Y.Z` in your `go.mod`.
 
 A tag never changes. If a release is broken, a later version corrects it, and that version also retracts the broken one for Go. To use a development version from `main`, take all packages from the same commit.

@@ -319,9 +319,7 @@ final class Dialect
         // The value may be a subquery, which an order of its own for the nulls would run a second time.
         if ($isNullable && self::namesNulls($query) && self::putsNullsFirst($query, $direction) !== ($ordering->nulls === Nulls::First)) {
             $order = new Sql($value.($direction === SortDirection::Descending ? ' desc' : ' asc').($ordering->nulls === Nulls::First ? ' nulls first' : ' nulls last'));
-            // As orderByRaw keeps it, whose own type takes a literal alone.
-            $query->getQuery()->orders[] = ['type' => 'Raw', 'sql' => $order];
-            $query->getQuery()->addBinding($bindings, 'order');
+            $query->orderByRaw($order, $bindings); // @phpstan-ignore argument.type (It says a literal alone, and the grammar takes an Expression too.)
 
             return;
         }
