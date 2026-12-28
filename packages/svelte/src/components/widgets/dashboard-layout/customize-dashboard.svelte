@@ -31,11 +31,13 @@
 </script>
 
 {#if customizing.current || !isInBar}
-    <div class="flex items-center gap-2 print:hidden">
+    <div class="flex items-center gap-2 print:hidden" data-customizing={customizing.current ? '' : undefined}>
         {#if customizing.current}
             <Suspense><LayoutTools {dashboard} {size} /></Suspense>
         {/if}
+        <!-- The icon alone beside a phone's title. -->
         <Button
+            class="max-sm:aspect-square max-sm:px-0"
             variant={customizing.current ? 'default' : 'outline'}
             {size}
             data-customize-dashboard=""
@@ -44,10 +46,11 @@
             onclick={() => customizeDashboard(customizing.current ? undefined : dashboard.url)}
         >
             {#if customizing.current}
-                <CheckIcon aria-hidden="true" />{t('actions.done')}
+                <CheckIcon aria-hidden="true" />
             {:else}
-                <LayoutDashboardIcon aria-hidden="true" />{t('widgets.layout.customize')}
+                <LayoutDashboardIcon aria-hidden="true" />
             {/if}
+            <span class="max-sm:sr-only">{t(customizing.current ? 'actions.done' : 'widgets.layout.customize')}</span>
         </Button>
     </div>
 {/if}

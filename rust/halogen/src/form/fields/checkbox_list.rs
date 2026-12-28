@@ -292,7 +292,7 @@ impl<M, V> CheckboxList<M, V> {
         self
     }
 
-    /// Offers to check or uncheck every option at once.
+    /// Offers to check or uncheck every option at once, and those of each group.
     pub fn bulk_toggleable(mut self) -> Self {
         self.spec.bulk_toggleable = true;
         self
@@ -305,7 +305,8 @@ impl<M, V> CheckboxList<M, V> {
         self
     }
 
-    /// Adds a search box above the options, which shows only those whose label holds what is typed.
+    /// Adds a search box above the options, which shows only those whose label, description or heading holds each word
+    /// that is typed.
     pub fn searchable(mut self) -> Self {
         self.spec.searchable = true;
         self
