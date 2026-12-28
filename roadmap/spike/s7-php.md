@@ -32,7 +32,7 @@ final class PostResource extends Resource
 
 ## What each check catches
 
-`php/tests/Fixtures/Faults/PostResource.php` holds eleven mistakes. `php/tests` asserts every row.
+`php/tests/Fixtures/Faults/PostResource.php` holds eleven mistakes. Each line there names the error that analysis must give, and `php/tests` asserts the boot's.
 
 | Mistake | Analysis | Boot, no query | With the tables |
 |---|---|---|---|

@@ -26,16 +26,16 @@ final class Publish extends Action
     {
         return $action
             ->schema(PublishInput::class, fn (Columns $input): array => [
-                TextInput::make($input->titel),
-                Toggle::make($input->title),
+                TextInput::make($input->titel), // @phpstan-ignore property.notFound
+                Toggle::make($input->title), // @phpstan-ignore argument.type
             ])
-            ->visibleUsing(fn (User $user): bool => true)
-            ->extraFooterAction(Assign::class);
+            ->visibleUsing(fn (User $user): bool => true) // @phpstan-ignore argument.type
+            ->extraFooterAction(Assign::class); // @phpstan-ignore argument.type
     }
 
     public function handle(Post $record, PublishInput $input): null
     {
-        $record->titel = $input->titel;
+        $record->titel = $input->titel; // @phpstan-ignore property.notFound, property.notFound
 
         return null;
     }

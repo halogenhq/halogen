@@ -19,11 +19,11 @@ final class Figures extends StatsOverviewWidget
     public function content(Context $context): StatsOverview
     {
         $post = new Columns(Post::class);
-        Trend::of(Post::query(), $post->title);
+        Trend::of(Post::query(), $post->title); // @phpstan-ignore argument.type
 
         return StatsOverview::make([
-            Stat::sum('Featured', Post::query(), $post->featured),
-            Stat::make('Author', $context->filters->author),
+            Stat::sum('Featured', Post::query(), $post->featured), // @phpstan-ignore argument.type
+            Stat::make('Author', $context->filters->author), // @phpstan-ignore property.notFound
         ]);
     }
 }

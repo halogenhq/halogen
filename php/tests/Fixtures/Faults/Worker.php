@@ -19,7 +19,7 @@ final class Worker extends Model
     {
         return [
             TextColumn::make($worker->connection),
-            TextColumn::make($worker->table),
+            TextColumn::make($worker->table), // @phpstan-ignore property.notFound
         ];
     }
 }
