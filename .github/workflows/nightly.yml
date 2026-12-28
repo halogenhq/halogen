@@ -2,8 +2,8 @@ name: nightly
 
 # Two parts on one commit. What a release waits for, which `ci` joins: ci.yml's jobs with the other engines and framework
 # versions, the browser suite in Chromium on every Forge, the first installs and the packages. And a report, which holds
-# back no release: WebKit, the frameworks' next minor and the links on the web. By hand on any branch:
-# `gh workflow run nightly.yml --ref <branch>`.
+# back no release: WebKit, the frameworks' next minor, the upgrade from the last release and the links on the web. By hand
+# on any branch: `gh workflow run nightly.yml --ref <branch>`.
 
 on:
   schedule:
@@ -344,10 +344,10 @@ jobs:
         # A release branch may hold the fix of what stops the released version.
         halogen: ${{ fromJSON(startsWith(github.ref, 'refs/heads/release/') && '["commit"]' || '["commit", "released"]') }}
     services: *postgres
-    env:
+    env: &first-install-env
       DATABASE_URL: postgres://postgres:password@127.0.0.1:5432/halogen
       GOPRIVATE: ${{ matrix.halogen == 'commit' && 'halogenhq.dev' || '' }}
-    steps:
+    steps: &first-install
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
@@ -364,6 +364,24 @@ jobs:
         with:
           language: ${{ matrix.language }}
           halogen: ${{ matrix.halogen }}
+
+  # A panel on the release before this commit, with its rows, moved to this commit by the upgrade guide. A report, since it
+  # starts on the release, whose installation in a new application this commit may be there to fix.
+  upgrade:
+    name: upgrade (${{ matrix.language }})
+    needs: copies
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        language: [rust, go, php]
+        halogen: [upgrade]
+    services: *postgres
+    env: *first-install-env
+    steps: *first-install
 
   # The crates on the oldest toolchain that their `rust-version` promises, then packaged together, so that each verifies
   # against the others of this commit, and the npm packages' advisories.

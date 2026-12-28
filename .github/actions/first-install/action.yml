@@ -1,29 +1,33 @@
 name: First install
-description: Follows the docs' "Installation" and "Quickstart" pages in a new application in `first-install`, up to a record created in the panel, and builds what this commit's generators write.
+description: Follows the docs' "Installation" and "Quickstart" pages in a new application in `first-install`, up to a record created in the panel, and builds what this commit's generators write or moves a released panel to this commit.
 inputs:
   language:
     description: The application's language, rust, go or php.
     required: true
   halogen:
-    description: commit, this commit's Halogen and pages, or released, the latest release with the pages of its branch.
+    description: >-
+      commit, this commit's Halogen and pages; released, the newest release before this commit's version, with the pages
+      of its branch; or upgrade, that release and then this commit by its upgrade guide.
     required: true
 runs:
   using: composite
   steps:
     # A release's pages change on its branch, release/X.Y, after its tag.
     - id: released
-      if: inputs.halogen == 'released'
+      if: inputs.halogen != 'commit'
       shell: bash
       env:
         GH_TOKEN: ${{ github.token }}
       run: |
-        ref=$(gh release view --repo "$GITHUB_REPOSITORY" --json tagName --jq .tagName)
+        version=$(jq -r '.version | split("-")[0]' packages/core/package.json)
+        ref=$(gh release list --repo "$GITHUB_REPOSITORY" --exclude-drafts --exclude-pre-releases --json tagName --jq '.[].tagName' |
+          sort -V - <(echo "v$version") | grep -B1 -m1 -Fx "v$version" | head -n1)
         branch="refs/heads/release/$(cut -d. -f1,2 <<<"${ref#v}")"
         if [ -n "$(git ls-remote "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" "$branch")" ]; then
           ref=$branch
         fi
         echo "ref=$ref" | tee -a "$GITHUB_OUTPUT"
-    - if: inputs.halogen == 'released'
+    - if: inputs.halogen != 'commit'
       uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       with:
         ref: ${{ steps.released.outputs.ref }}
@@ -31,7 +35,7 @@ runs:
         persist-credentials: false
     - uses: ./.github/actions/setup-node
     # The pages with their samples, as the package ships them, by this commit's script. This run's copies hold the commit's.
-    - if: inputs.halogen == 'released'
+    - if: inputs.halogen != 'commit'
       shell: bash
       working-directory: released
       run: |
@@ -48,8 +52,9 @@ runs:
     - shell: bash
       env:
         APP_LANGUAGE: ${{ inputs.language }}
-        PAGES: ${{ github.workspace }}/${{ inputs.halogen == 'released' && 'released/' || '' }}${{ fromJSON('{"rust":"rust/halogen/docs","go":"go/docs","php":"php/docs"}')[inputs.language] }}
+        PAGES: ${{ github.workspace }}/${{ inputs.halogen != 'commit' && 'released/' || '' }}${{ fromJSON('{"rust":"rust/halogen/docs","go":"go/docs","php":"php/docs"}')[inputs.language] }}
         HALOGEN: ${{ inputs.halogen == 'commit' && github.workspace || '' }}
+        UPGRADE: ${{ inputs.halogen == 'upgrade' && github.workspace || '' }}
       run: |
         mkdir first-install
         cd first-install
