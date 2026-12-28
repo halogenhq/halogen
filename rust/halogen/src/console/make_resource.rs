@@ -759,6 +759,10 @@ mod tests {
              pub tags: HasMany<Tag>,\n}\n",
         );
         project.write("src/models/tag.rs", TAG);
+        project.write(
+            "src/lib.rs",
+            "pub mod admin;\npub mod models;\npub mod policies;\npub mod write;\n",
+        );
         project.write("src/write/mod.rs", "use halogen::Panel;\n");
 
         let options = Options {

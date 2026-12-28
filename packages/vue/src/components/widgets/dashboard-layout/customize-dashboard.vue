@@ -30,19 +30,25 @@ const load = () => {
 </script>
 
 <template>
-    <div v-if="customizing || !isInBar" class="flex items-center gap-2 print:hidden">
+    <div
+        v-if="customizing || !isInBar"
+        :data-customizing="customizing ? '' : undefined"
+        class="flex items-center gap-2 print:hidden"
+    >
         <PartSuspense v-if="customizing"><LayoutTools :dashboard="dashboard" :size="size" /></PartSuspense>
+        <!-- The icon alone beside a phone's title. -->
         <Button
             :variant="customizing ? 'default' : 'outline'"
             :size="size"
             data-customize-dashboard=""
+            class="max-sm:aspect-square max-sm:px-0"
             @pointerenter="load"
             @focus="load"
             @click="customizeDashboard(customizing ? undefined : dashboard.url)"
         >
             <CheckIcon v-if="customizing" aria-hidden="true" />
             <LayoutDashboardIcon v-else aria-hidden="true" />
-            {{ t(customizing ? 'actions.done' : 'widgets.layout.customize') }}
+            <span class="max-sm:sr-only">{{ t(customizing ? 'actions.done' : 'widgets.layout.customize') }}</span>
         </Button>
     </div>
 </template>

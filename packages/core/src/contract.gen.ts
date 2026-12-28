@@ -9334,7 +9334,7 @@ export type TimePicker = FieldBase & {
  */
 export type CheckboxList = FieldBase & {
     /**
-     * Whether the list offers to check or uncheck every option at once.
+     * Whether the list offers to check or uncheck every option at once, and those of each group.
      */
     bulkToggleable?: boolean;
     /**
@@ -9393,7 +9393,8 @@ export type CheckboxList = FieldBase & {
      */
     relationship?: Relationship;
     /**
-     * Whether a search box above the options shows only those whose label holds what is typed.
+     * Whether a search box above the options shows only those whose label, description or heading holds
+     * each word that is typed.
      */
     searchable?: boolean;
 };

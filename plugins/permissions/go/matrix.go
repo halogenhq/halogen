@@ -126,33 +126,32 @@ func (a abilities[U]) Options(ctx context.Context, record *Role) (schema.Checkbo
 		return options, err
 	}
 	listed := map[string]bool{}
-	option := func(name string) schema.SelectOption {
+	checked := a.plugin.panel.Abilities(ctx)
+	policies := policiesOf(checked)
+	option := func(name, own string) schema.SelectOption {
 		listed[name] = true
 		if !found.holds(name) {
 			options.DisabledOptions = append(options.DisabledOptions, name)
 		}
-		return schema.SelectOption{Value: name, Label: abilityLabel(ctx, name), Description: new(name)}
-	}
-	type guarded struct {
-		subject halogen.AbilitySubject
-		slug    string
+		return schema.SelectOption{Value: name, Label: policies.label(ctx, name, own), Description: new(name)}
 	}
 	var last *guarded
-	for _, ability := range a.plugin.panel.Abilities(ctx) {
+	for _, ability := range checked {
 		if listed[ability.Name] {
 			continue
 		}
-		if at := (guarded{ability.Subject, ability.Slug}); last == nil || *last != at {
+		at := guardedBy(ability)
+		if last == nil || *last != at {
 			last = &at
-			options.OptionGroups = append(options.OptionGroups, schema.OptionGroup{Label: ability.Label})
+			options.OptionGroups = append(options.OptionGroups, schema.OptionGroup{Label: str.UpperFirst(ability.Label)})
 		}
 		group := &options.OptionGroups[len(options.OptionGroups)-1]
-		group.Options = append(group.Options, option(ability.Name))
+		group.Options = append(group.Options, option(ability.Name, policies.owners[at]))
 	}
 	stale := schema.OptionGroup{Label: lang.Get(ctx, "No longer checked")}
 	for _, name := range stored {
 		if !listed[name] {
-			stale.Options = append(stale.Options, option(name))
+			stale.Options = append(stale.Options, option(name, ""))
 		}
 	}
 	if len(stale.Options) > 0 {
@@ -162,37 +161,76 @@ func (a abilities[U]) Options(ctx context.Context, record *Role) (schema.Checkbo
 	return options, nil
 }
 
-// methods are the words of the methods that most policies and pages declare.
-var methods = map[string]string{
-	"view_any":         "List",
-	"view":             "View",
-	"create":           "Create",
-	"update":           "Edit",
-	"delete":           "Delete",
-	"restore":          "Restore",
-	"force_delete":     "Delete permanently",
-	"export":           "Export",
-	"import":           "Import",
-	"reorder":          "Reorder",
-	"share_views":      "Share views",
-	"authorize_submit": "Save",
+// The words of the methods that most policies declare, under their own policy's heading and under another. Only a page's
+// own form has the last.
+var usual = map[string][2]string{
+	"view_any":         {"List", "List :subject"},
+	"view":             {"View", "View :subject"},
+	"create":           {"Create", "Create :subject"},
+	"update":           {"Edit", "Edit :subject"},
+	"delete":           {"Delete", "Delete :subject"},
+	"restore":          {"Restore", "Restore :subject"},
+	"force_delete":     {"Delete permanently", "Delete :subject permanently"},
+	"export":           {"Export", "Export :subject"},
+	"import":           {"Import", "Import :subject"},
+	"reorder":          {"Reorder", "Reorder :subject"},
+	"share_views":      {"Share views", "Share views of :subject"},
+	"authorize_submit": {"Save", "Save"},
 }
 
-// abilityLabel labels name, Owner::method, by its method's words, or for an
-// action's or a page's own authorize by its owner in words, as Publish post
-// for PublishPost::authorize, or else by its method in words.
-func abilityLabel(ctx context.Context, name string) string {
-	owner, method, _ := strings.Cut(name, "::")
-	if label, ok := methods[method]; ok {
-		return lang.Get(ctx, label)
-	}
-	if method == "authorize" {
-		return words(owner)
-	}
-
-	return words(method)
+type guarded struct {
+	subject halogen.AbilitySubject
+	slug    string
 }
 
-func words(name string) string {
-	return str.UpperFirst(strings.ReplaceAll(str.Snake(name), "_", " "))
+func guardedBy(ability halogen.PanelAbility) guarded { return guarded{ability.Subject, ability.Slug} }
+
+type policies struct {
+	// A resource's or a page's own policy decides the first of its abilities.
+	owners map[guarded]string
+	labels map[string]string
+}
+
+func policiesOf(abilities []halogen.PanelAbility) policies {
+	found := policies{owners: map[guarded]string{}, labels: map[string]string{}}
+	for _, ability := range abilities {
+		at := guardedBy(ability)
+		if _, seen := found.owners[at]; seen || at.subject == halogen.AbilitySubjectPanel {
+			continue
+		}
+		owner, method, _ := strings.Cut(ability.Name, "::")
+		found.owners[at] = owner
+		if _, labelled := found.labels[owner]; !labelled && usual[method][0] != "" {
+			found.labels[owner] = ability.Label
+		}
+	}
+
+	return found
+}
+
+// "Edit" for PostPolicy::update under the posts and "Edit posts" elsewhere, "Publish post" for PublishPost::authorize and
+// "View cost" for PostPolicy::view_cost.
+func (p policies) label(ctx context.Context, name, own string) string {
+	owner, method, named := strings.Cut(name, "::")
+	words, isUsual := usual[method]
+	switch {
+	case !named:
+		return name
+	case isUsual && owner == own:
+		return lang.Get(ctx, words[0])
+	case isUsual:
+		subject, ok := p.labels[owner]
+		if !ok {
+			subject = inWords(strings.TrimSuffix(owner, "Policy"))
+		}
+		return lang.Get(ctx, words[1], "subject", subject)
+	case method == "authorize":
+		return str.UpperFirst(inWords(owner))
+	}
+
+	return str.UpperFirst(inWords(method))
+}
+
+func inWords(name string) string {
+	return strings.ReplaceAll(str.Snake(name), "_", " ")
 }

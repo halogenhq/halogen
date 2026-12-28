@@ -101,9 +101,11 @@ If your team often checks every option, you may add a "Select all" link using th
 
 ::include[../../php/examples/shop/docs/forms/checkbox-list.php#forms/checkbox-list/bulk-toggleable]{meta='title="app/Admin/CustomerResource.php"'}
 
-Once every option is checked, the link reads "Deselect all". It never changes a disabled option. While someone searches the list, it only changes the options they see.
+If the options are in [groups](#grouping-options), each heading has a link of its own, which only changes the options under it.
 
-The link doesn't appear when the list has a [maximum](#limiting-the-number-of-options).
+Once every option is checked, a link reads "Deselect all". It never changes a disabled option. While someone searches the list, it only changes the options they see.
+
+The links don't appear when the list has a [maximum](#limiting-the-number-of-options).
 
 ## Limiting the number of options
 
@@ -249,7 +251,7 @@ If your options are records in a many-to-many relationship, you may show a check
 
 When the form is saved, Halogen adds and removes rows in the join table to match the checked boxes. The related model needs a resource in the same panel, and the list offers the records of that resource.
 
-The search looks at the labels, in the browser. You may add it to any checkbox list.
+The search looks at the labels, the descriptions and the headings, in the browser. It ignores case and accents, and each word may match a different one: "create posts" finds "Create" under the heading "Posts". You may add it to any checkbox list.
 
 :::warning
 The list shows the first 50 records, in the order of their labels. If you have more, use a [relationship select](relationship-select.md#many-to-many-relationships), which searches all of them.
@@ -318,6 +320,6 @@ A checkbox list also has the [methods that all fields share](fields.md).
 | Icons | `icons`, `enum_icons` | `Icons`, `EnumIcons` | `icons` | Show an icon on each card. |
 | Columns | `columns` | `Columns`, `ResponsiveColumns` | `columns` | Split the options into columns. |
 | Fill direction | `grid_direction` | `GridDirection` | `gridDirection` | Fill the columns across or down. |
-| Search | `searchable` | `Searchable` | `searchable` | Filter the options by their label. |
+| Search | `searchable` | `Searchable` | `searchable` | Filter the options by their label, description and heading. |
 | Related records | `CheckboxList::belongs_to_many` | `NewBelongsToManyCheckboxList` | `CheckboxList::belongsToMany` | Save the choice through a join table. |
 | Custom storage | `CheckboxList::related` | `NewRelatedCheckboxList` | `CheckboxList::related` | Load the options and save the choice in your own code. |
