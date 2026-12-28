@@ -39,7 +39,7 @@ runTable({ mount });
 | `runItems`    | The items of a repeater and the blocks of a builder                              |
 | `runForms`    | Conditions, live fields, errors and the actions beside a field                   |
 | `runLayouts`  | Tabs, wizards and the table of contents                                          |
-| `runList`     | What a list asks the server for, and which records a selection covers            |
+| `runList`     | What a list asks the server for, its empty state and what a selection covers     |
 | `runTable`    | Rows, header, search, groups, pages, selection, summaries, the board and phones  |
 | `runFilters`  | How each kind of filter is filled and cleared                                    |
 | `runColumns`  | What each column shows, and how a cell is edited                                 |

@@ -1,0 +1,3 @@
+kind: Added
+body: '`runList` and `runTable` of `@halogenhq/conformance` also check a list without records, the last query that the browser remembers, the summaries of a group and the images on a card.'
+time: 2026-12-28T18:00:00.000000+07:00
