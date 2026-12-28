@@ -1,7 +1,8 @@
-use halogen::widgets::{ChartWidget, Context, Partition, Widget};
+use halogen::widgets::{ChartWidget, Context, ListUrl, Partition, Widget};
 use laravel::lang;
 
 use crate::admin::dashboard::{DashboardFilters, start_of_day};
+use crate::admin::resources::PostResource;
 use crate::models::{Category, Post, User};
 
 /// The published posts of each section that has any, or of each subsection of the section that the
@@ -47,10 +48,17 @@ impl Widget for PostsByCategory {
                     .await?
             }
             None => {
-                Partition::of(posts, Post::category_id)
-                    .labels(Category::name)
-                    .count()
-                    .await?
+                let sections = Partition::of(posts, Post::category_id).labels(Category::name);
+                let sections = match days {
+                    // The posts list has no filter on the publication's days.
+                    Some(_) => sections,
+                    None => sections.url_with(|section| {
+                        ListUrl::<PostResource>::new()
+                            .filter(Post::published, "true")
+                            .filter_named("category", section)
+                    }),
+                };
+                sections.count().await?
             }
         };
         Ok(ChartWidget::doughnut().partition(lang::get!("Posts"), &groups))

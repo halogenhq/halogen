@@ -1,11 +1,11 @@
 // The dashboard, the editor-in-chief's morning: the audience figures show with the page, against the 30 days before,
 // the new subscribers cover the range that the user picks, which a reload keeps, and the pending comments lead to the
-// moderation queue; the other widgets load after it, from skeletons, and the
-// charts once they scroll into view; the new subscribers' chart with its table of values, which the days narrow;
-// the pending comments in the moderation queue's own table, whose pages keep apart from the page's query; the next
-// meetup with its place on the map; the writer fees and the subscribers' chart, which only those allowed see; an
-// invalid filter shows its error; the posts' weekly chart follows the list's "My posts" toggle; and axe finds no
-// violation (WCAG 2.2 AA) in light and dark mode. It changes no data.
+// moderation queue; the other widgets load after it, from skeletons, and the charts once they scroll into view; the
+// new subscribers' chart with its table of values, which the days narrow; the posts of a section behind its count; the
+// pending comments in the moderation queue's own table, which opens the queue, and whose pages keep apart from the
+// page's query; the next meetup with its place on the map; the writer fees and the subscribers' chart, which only
+// those allowed see; an invalid filter shows its error; the posts' weekly chart follows the list's "My posts" toggle;
+// and axe finds no violation (WCAG 2.2 AA) in light and dark mode. It changes no data.
 import type { Locator, Page } from '@playwright/test';
 
 import { audit, dashboardReady, expect, openDashboard, signIn, test } from './support';
@@ -105,7 +105,16 @@ test("the dashboard's widgets and filters", async ({ page, browser }) => {
         1,
     );
 
+    await expect(
+        sections.getByRole('row', { name: /^Tutorials/ }).getByRole('link'),
+        "a section's count leads to its published posts",
+    ).toHaveAttribute('href', /\/admin\/forge\/posts\?filter%5Bpublished%5D=true&filter%5Bcategory%5D=\d+$/);
+
     const pending = page.getByRole('region', { name: 'Pending comments' });
+    await expect(
+        pending.getByRole('link', { name: 'Open the list' }),
+        'the table opens the moderation queue as it shows it',
+    ).toHaveAttribute('href', /\/admin\/forge\/comments\?.*tab=pending/);
     const queue = pending.getByRole('table', { name: 'Pending comments' });
     await expect(
         queue.getByRole('cell', { name: 'Pending', exact: true }),

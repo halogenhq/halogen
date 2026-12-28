@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Admin\Widgets;
 
 use App\Admin\Dashboards\DashboardFilters;
+use App\Admin\PostResource;
 use App\Models\Post;
 use Carbon\CarbonImmutable;
 use Halogen\Eloquent\Columns;
@@ -12,6 +13,7 @@ use Halogen\I18n\Timezone;
 use Halogen\Widgets\Chart;
 use Halogen\Widgets\ChartWidget;
 use Halogen\Widgets\Context;
+use Halogen\Widgets\ListUrl;
 use Halogen\Widgets\Partition;
 
 /**
@@ -39,6 +41,10 @@ final class PostsByCategory extends ChartWidget
         $sections = $filters->category_id === null
             ? Partition::by($posts, $post->category->name)
             : Partition::by($posts->where('category_id', $filters->category_id), $post->subcategory->name);
+        // The posts list has no filter on the publication's days, nor on the subsection.
+        if (! $filters->hasDays() && $filters->category_id === null) {
+            $sections->urlUsing(fn (string $section): ListUrl => ListUrl::to(PostResource::class)->filter($post->published, true)->filter('category', $section));
+        }
 
         return Chart::doughnut()->partition(__('Posts'), $sections->count());
     }

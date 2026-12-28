@@ -12,6 +12,7 @@ import (
 	"go.laravel.com/lang"
 	"go.laravel.com/model"
 
+	"halogenhq.dev/halogen"
 	"halogenhq.dev/halogen/i18n"
 	"halogenhq.dev/halogen/schema"
 	"halogenhq.dev/halogen/widgets"
@@ -131,7 +132,9 @@ func (WriterFees) Content(ctx context.Context, c *widgets.Context[models.User, D
 
 // PostsByCategory is the published posts of the filters' days per section,
 // or per subsection of the section that the filters choose.
-type PostsByCategory struct{}
+type PostsByCategory struct {
+	Posts *halogen.Resource[models.Post, models.User]
+}
 
 // Heading follows the section filter: a chosen section splits into its
 // subsections.
@@ -145,7 +148,7 @@ func (PostsByCategory) Heading(ctx context.Context, c *widgets.Context[models.Us
 
 // Content counts the posts by section, or by the chosen section's
 // subsections.
-func (PostsByCategory) Content(ctx context.Context, c *widgets.Context[models.User, DashboardFilters]) (*widgets.Chart, error) {
+func (w PostsByCategory) Content(ctx context.Context, c *widgets.Context[models.User, DashboardFilters]) (*widgets.Chart, error) {
 	filters := c.Filters()
 	posts := c.Scope(model.Query[models.Post]()).WhereEq("published", true)
 	if filters.From != nil || filters.To != nil {
@@ -157,7 +160,15 @@ func (PostsByCategory) Content(ctx context.Context, c *widgets.Context[models.Us
 	if filters.CategoryID != nil {
 		partition = widgets.NewPartition(posts.WhereEq("category_id", *filters.CategoryID), func(p *models.Post) **models.Category { return &p.Subcategory })
 	}
-	groups, err := partition.Labels(func(c *models.Category) *string { return &c.Name }).Count(ctx)
+	partition = partition.Labels(func(c *models.Category) *string { return &c.Name })
+	// The posts list has no filter on the publication's days, nor on the
+	// subsection.
+	if *filters == (DashboardFilters{}) {
+		partition = partition.URLFunc(func(section string) *widgets.ListURL[models.Post] {
+			return widgets.NewListURL(w.Posts).Filter(func(p *models.Post) *bool { return &p.Published }, "true").FilterNamed("category", section)
+		})
+	}
+	groups, err := partition.Count(ctx)
 	if err != nil {
 		return nil, err
 	}
