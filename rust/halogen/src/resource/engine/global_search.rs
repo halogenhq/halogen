@@ -55,7 +55,7 @@ pub fn global_searched<'a>(
                     && model.is_related_text(name, column.name())
                 {
                     let folded = table.is_search_folded(&column.table_name());
-                    let matches = model.text_matches(column.name(), term, folded, term_mode, Place::Within)?;
+                    let matches = model.text_matches(db::col(column.name()), term, folded, term_mode, Place::Within)?;
                     conditions.push(relation.relates(matches));
                 }
             }
@@ -152,11 +152,11 @@ fn held(
                 if let Some(fact) = model.relation(relation)
                     && model.is_related_text(relation, name)
                 {
-                    conditions.push(fact.relates(model.text_matches(name, phrase, folded, mode, place)?));
+                    conditions.push(fact.relates(model.text_matches(db::col(name), phrase, folded, mode, place)?));
                 }
             }
             None if model.is_text_column(name) => {
-                conditions.push(model.text_matches(&model.qualified(name), phrase, folded, mode, place)?);
+                conditions.push(model.text_matches(model.column(name), phrase, folded, mode, place)?);
             }
             None => {}
         }

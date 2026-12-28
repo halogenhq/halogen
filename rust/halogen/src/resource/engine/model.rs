@@ -2,7 +2,7 @@ use std::any::TypeId;
 use std::collections::HashSet;
 use std::fmt;
 
-use laravel::db::{self, Builder, Condition, Connection, Decode, Expr, FromRow, IntoExpr, Row, Values, col};
+use laravel::db::{self, Builder, Condition, Connection, Decode, Expr, FromRow, IntoExpr, Row, Values, col, raw};
 use laravel::model::{Column, Model};
 use laravel::pagination::{CursorPaginator, SimplePaginator};
 use laravel::routing::RouteModel;
@@ -22,7 +22,7 @@ use super::relations::{ForeignKey, RelationColumn, RelationFact};
 use crate::form::input::to_wire;
 use crate::form::json_schema;
 use crate::model_column::RelationValue;
-use crate::model_database::{connection_of, text_matches, translation_matches, untranslated};
+use crate::model_database::{connection_of, text_matches, translation};
 use crate::resource::attributes::attribute_of;
 use crate::resource::{BoxFuture, ErasedRecord, decode_key, parse_key};
 use crate::table::search::Place;
@@ -757,13 +757,20 @@ impl ModelFacts {
 
     pub(crate) fn text_matches(
         &self,
-        column: &str,
+        text: Expr,
         term: &str,
         folded: bool,
         mode: SearchMode,
         place: Place,
     ) -> laravel::Result<Condition> {
-        text_matches(&self.connection()?, column, term, folded, mode, place)
+        Ok(text_matches(
+            self.connection()?.driver(),
+            text,
+            term,
+            folded,
+            mode,
+            place,
+        ))
     }
 
     // The condition that the translatable column `name` holds text that contains `term` in one of `locales`.
@@ -774,17 +781,20 @@ impl ModelFacts {
         term: &str,
         folded: bool,
     ) -> laravel::Result<Condition> {
-        let connection = self.connection()?;
         let matches = locales
             .iter()
-            .map(|locale| translation_matches(&connection, &self.qualified(name), locale, term, folded))
+            .map(|locale| {
+                let text = translation(&self.qualified(name), locale);
+                self.text_matches(text, term, folded, SearchMode::Contains, Place::Within)
+            })
             .collect::<laravel::Result<Vec<_>>>()?;
         Ok(db::any(matches))
     }
 
     // The condition that the translatable column `name` holds no text in `locale`.
-    pub(crate) fn untranslated(&self, name: &str, locale: &str) -> laravel::Result<Condition> {
-        Ok(untranslated(self.connection()?.driver(), &self.qualified(name), locale))
+    pub(crate) fn untranslated(&self, name: &str, locale: &str) -> Condition {
+        let text = translation(&self.qualified(name), locale);
+        raw!("coalesce(trim({text}), '') = ''").into()
     }
 
     // The condition that the term `term` of a search puts on the searchable column `name`, or `None` when no value of
@@ -804,7 +814,7 @@ impl ModelFacts {
             }
             // Named alone, which the related model's query reads from its own table, even when the relation relates the
             // model's table to itself.
-            let mut matches = self.text_matches(column.name(), term, folded, mode, Place::Within)?;
+            let mut matches = self.text_matches(col(column.name()), term, folded, mode, Place::Within)?;
             if self.foreign_key(relation.name()).is_none()
                 && let Some(untrashed) = trash.of(relation.name())
             {
@@ -816,7 +826,7 @@ impl ModelFacts {
             return Ok(None);
         };
         Ok(match column.search {
-            Searched::Text => Some(self.text_matches(&self.qualified(name), term, folded, mode, Place::Within)?),
+            Searched::Text => Some(self.text_matches(self.column(name), term, folded, mode, Place::Within)?),
             Searched::Value(decode) => decode(term).map(|value| self.column(name).eq(value)),
             Searched::Nothing => None,
         })

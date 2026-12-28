@@ -1,6 +1,6 @@
 use std::borrow::Cow;
 
-use laravel::db::{self, AssertSqlSafe, Builder, Condition, Direction, Driver, Expr, raw};
+use laravel::db::{self, Builder, Condition, Direction, Driver, Expr, raw};
 use serde_json::Value;
 
 use super::full_text::{Relevance, ranked};
@@ -8,7 +8,7 @@ use super::model::ModelFacts;
 use super::query::ModelQuery;
 use super::search::table_relevance;
 use super::viewer::Viewer;
-use crate::model_database::{json_text, quote_column};
+use crate::model_database::translation;
 use crate::resource::TableQuery;
 use crate::table::{Collation, Column, Nulls, RelationValue, SortCallback, SortTarget, TableSpec};
 
@@ -366,22 +366,16 @@ impl<'m> Sort<'m> {
             }
             if let Some(total) = shown.total(relation, counted) {
                 return match ordering.map(|ordering| (ordering.collation, ordering.driver)) {
-                    Some((collation, driver)) if shown.is_total_text() => match collation_name(driver, collation) {
-                        Some(collation) => {
-                            let collation = raw!(AssertSqlSafe(collation.to_owned()));
-                            db::expr(raw!("{total} collate {collation}"))
-                        }
-                        None => total,
-                    },
+                    Some((collation, driver)) if shown.is_total_text() => collated(total, driver, collation),
                     _ => total,
                 };
             }
         }
         if let Some(locale) = self.translation(name) {
-            let text = json_text(self.driver, &self.model.qualified(name), locale);
-            return match ordering.and_then(|ordering| translation_collation(self.driver, ordering.collation)) {
-                Some(collation) => Expr::from(raw!(AssertSqlSafe(format!("{text} collate {collation}")))),
-                None => Expr::from(raw!(AssertSqlSafe(text))),
+            let text = translation(&self.model.qualified(name), locale);
+            return match ordering {
+                Some(ordering) => collated_translation(text, self.driver, ordering.collation),
+                None => text,
             };
         }
         self.collated(&self.model.qualified(name), name, ordering)
@@ -389,14 +383,8 @@ impl<'m> Sort<'m> {
 
     // Text in the collation that `ordering` asks for (D41).
     fn collated(&self, column: &str, name: &str, ordering: Option<Ordering>) -> Expr {
-        let collation = ordering
-            .and_then(|ordering| Some((ordering.driver, collation_name(ordering.driver, ordering.collation)?)))
-            .filter(|_| self.model.is_text(name));
-        match collation {
-            Some((driver, collation)) => {
-                let quoted = quote_column(driver, column);
-                Expr::from(raw!(AssertSqlSafe(format!("{quoted} collate {collation}"))))
-            }
+        match ordering.filter(|_| self.model.is_text(name)) {
+            Some(ordering) => collated(db::col(column), ordering.driver, ordering.collation),
             None => db::col(column),
         }
     }
@@ -492,20 +480,47 @@ pub(crate) fn collation_name(driver: Driver, collation: Collation) -> Option<&'s
     }
 }
 
-// The collation of a translation's text, as `collation_name` gives a column's. MySQL's and MariaDB's JSON functions return
-// their text in `utf8mb4_bin`, which tells case apart, so alphabetical order names their accent- and case-insensitive
-// collation where a column would keep its own.
-fn translation_collation(driver: Driver, collation: Collation) -> Option<&'static str> {
+// `text` in the collation that `collation_name` names. A captured name would sit in parentheses, which `collate` refuses.
+fn collated(text: Expr, driver: Driver, collation: Collation) -> Expr {
     match (collation, driver) {
-        (Collation::CaseInsensitive, Driver::MySql) => Some("utf8mb4_0900_ai_ci"),
-        (Collation::CaseInsensitive, Driver::MariaDb) => Some("utf8mb4_uca1400_ai_ci"),
-        _ => collation_name(driver, collation),
+        (Collation::CaseInsensitive, Driver::Sqlite) => raw!("{text} collate nocase").into(),
+        (Collation::Binary, Driver::Postgres) => raw!("{text} collate \"C\"").into(),
+        (Collation::Binary, Driver::MySql | Driver::MariaDb) => raw!("{text} collate utf8mb4_bin").into(),
+        _ => text,
+    }
+}
+
+// A translation's `text`, as `collated` orders a column's. MySQL's and MariaDB's JSON functions return their text in
+// `utf8mb4_bin`, which tells case apart, so alphabetical order names their accent- and case-insensitive collation where a
+// column would keep its own.
+fn collated_translation(text: Expr, driver: Driver, collation: Collation) -> Expr {
+    match (collation, driver) {
+        (Collation::CaseInsensitive, Driver::MySql) => raw!("{text} collate utf8mb4_0900_ai_ci").into(),
+        (Collation::CaseInsensitive, Driver::MariaDb) => raw!("{text} collate utf8mb4_uca1400_ai_ci").into(),
+        _ => collated(text, driver, collation),
     }
 }
 
 #[cfg(test)]
 mod tests {
+    use laravel::config::database::{ConnectionConfig, Database};
+    use laravel::db::DatabaseManager;
+
     use super::*;
+
+    #[tokio::test]
+    async fn a_total_of_text_is_ordered_in_its_collation() -> laravel::Result<()> {
+        let users = DatabaseManager::new(&Database::default(), "/")
+            .connect(ConnectionConfig::new("postgres://localhost/halogen"))?
+            .table("users");
+        let total = raw!("select max(title) from posts").into();
+        let sorted = users.order_by(collated(total, Driver::Postgres, Collation::Binary).asc());
+        assert_eq!(
+            sorted.to_sql()?.text(),
+            r#"select * from "users" order by (select max(title) from posts) collate "C" asc"#
+        );
+        Ok(())
+    }
 
     #[test]
     fn nulls_are_ordered_apart_only_where_an_index_holds_them_at_the_other_end() {
