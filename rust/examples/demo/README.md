@@ -94,7 +94,7 @@ cd rust
 DATABASE_URL=postgres://127.0.0.1/halogen_bench BENCH_ROWS=10000,1000000 cargo bench -p halogen-demo --bench panel
 ```
 
-`BENCH_OUT` names the report to write. `BENCH_BASELINE` names an earlier one, and the run lists where a case's queries, policy calls, response size, heap or median grew. Only a failed request fails the run. The head of `benches/panel/main.rs` lists every variable. The [Go](../../../go/examples/demo/README.md#running-the-benchmark) and [PHP](../../../php/examples/demo/README.md#running-the-benchmark) benchmarks use the same cases and rows.
+`BENCH_OUT` names the report to write. `BENCH_BASELINE` names an earlier one, and the run lists where a case's queries, policy calls, response size, heap or median grew. Only a failed request fails the run. The head of `benches/panel/main.rs` lists every variable. The [PHP benchmark](../../../php/examples/demo/README.md#running-the-benchmark) uses the same cases and rows.
 
 On Linux, you can profile one case with perf and heaptrack. The first run writes the seed, and the later ones reuse it with the same `APP_KEY`.
 
@@ -112,8 +112,6 @@ CARGO_TARGET_X86_64_UNKNOWN_LINUX_GNU_RUNNER="heaptrack --record-only -o $PWD/po
     cargo bench -p halogen-demo --features system-allocator --bench panel
 heaptrack_print -f posts.heaptrack.*
 ```
-
-`benches/build-cost/measure.sh <checkout> <output directory>` measures the application's build on Linux: the LLVM lines, the time and memory of a check and of a build, and what one more resource adds. It needs `cargo-llvm-lines` and GNU `time`. Run it on two checkouts to compare them.
 
 ## License
 

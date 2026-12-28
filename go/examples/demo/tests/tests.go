@@ -70,7 +70,7 @@ func NewOf(t testing.TB, options laravel.Options, with ...laraveltest.Option) *l
 		laraveltest.FakeDisk("local", "public"),
 	}, with...)
 
-	client := laraveltest.New(t, WithoutImageMagick(options), with...)
+	client := laraveltest.New(t, withoutImageMagick(options), with...)
 	// SeedOnce builds server databases before FakeDisk installs each test's library.
 	ctx := client.Context()
 	if err := errors.Join(seeders.ArticleImages(ctx), seeders.EventFiles(ctx), seeders.MeetupPhotos(ctx)); err != nil {
@@ -118,10 +118,10 @@ func Granting(t testing.TB, grant func(user *models.User, ability halogen.Policy
 	return NewOf(t, options)
 }
 
-// WithoutImageMagick returns options whose media library makes a photo's
+// withoutImageMagick returns options whose media library makes a photo's
 // thumbnail a copy of the photo, since the machines that run the tests have
 // no ImageMagick.
-func WithoutImageMagick(options laravel.Options) laravel.Options {
+func withoutImageMagick(options laravel.Options) laravel.Options {
 	options.Packages = slices.Clone(options.Packages)
 	for i, pkg := range options.Packages {
 		if _, ok := pkg.(*medialibrary.Package); ok {

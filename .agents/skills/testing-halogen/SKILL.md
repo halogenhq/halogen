@@ -85,7 +85,7 @@ Read the job for the exact flags. `rust-test` installs cargo-nextest, and `rust-
 | `webkit` | A report: `browser.yml` against the same, in WebKit |
 | `links` | A report: lychee with `lychee.toml` over the docs, the READMEs, the changelog and the community files. A dead link turns the job red and never the run |
 
-The benchmarks run by hand. The Forges' READMEs have the commands, with those that profile a case. A case added to one implementation's bench goes into the other's under the same name. The thresholds of a comparison are in `rust/examples/demo/benches/panel/report.rs` and `go/examples/demo/bench/report_test.go`.
+The benchmarks of the Rust and the PHP Forge run by hand. Their READMEs have the commands, and Rust's has those that profile a case. A case added to one goes into the other under the same name. The thresholds of a comparison are in `rust/examples/demo/benches/panel/report.rs`.
 
 ### Before a test that reads the bundle
 
