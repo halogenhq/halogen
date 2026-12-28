@@ -15,7 +15,13 @@ const products: NavigationGroup[] = [
     { items: [{ label: 'Products', url: '/admin/products', activePattern: '/admin/products*' }] },
 ];
 
-function renderError(panel: object, user: object | null, error = { status: 404, message: '' }, denial?: object) {
+function renderError(
+    panel: object,
+    user: object | null,
+    error = { status: 404, message: '' },
+    denial?: object,
+    requestId?: string,
+) {
     Object.assign(page.props, {
         panel: {
             path: '/admin',
@@ -28,8 +34,9 @@ function renderError(panel: object, user: object | null, error = { status: 404, 
         auth: { user },
         error,
         denial,
+        requestId,
     });
-    return { ...render(ErrorPage, { error, denial }), layout: layout({ ...page.props } as never) };
+    return { ...render(ErrorPage, { error, denial, requestId }), layout: layout({ ...page.props } as never) };
 }
 
 const linkTo = (name: string) => new URL(screen.getByRole<HTMLAnchorElement>('link', { name }).href).pathname;
@@ -93,6 +100,13 @@ describe('the error page', () => {
         const { container } = render(ContentPart, { of: layout.description });
         expect(container.textContent.trim()).toBe('Products is hidden from you. Check ProductPolicy::view_any.');
         expect(container.querySelector('code')?.textContent).toBe('ProductPolicy::view_any');
+    });
+
+    it("gives the ID that the server's log has of a failure, as code", () => {
+        const error = { status: 500, message: 'Server Error' };
+        renderError({}, null, error, undefined, '4bf92f');
+        expect(screen.getByText('4bf92f').tagName).toBe('CODE');
+        expect(screen.getByRole('main').textContent).toContain('Try again later. Request ID: 4bf92f');
     });
 
     it('fills the button that leads to a page that works, and outlines the other', () => {

@@ -475,6 +475,7 @@
     "errors.page_failed": "Trang này bị lỗi",
     "errors.component_threw": "Thành phần bị lỗi",
     "errors.expired": "Trang đã hết hạn nên chưa lưu được gì. Thử lại.",
+    "errors.request_id": "Mã yêu cầu: :id",
     "errors.session_ended": "Phiên đăng nhập đã kết thúc",
     "errors.updated": "Trang quản trị đã được cập nhật",
     "errors.descriptions.forbidden": "Hỏi quản trị viên nếu bạn cần trang này",

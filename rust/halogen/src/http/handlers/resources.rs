@@ -17,7 +17,7 @@ use crate::errors::debug_detail;
 use crate::form::{FieldAccess, download_urls, file_details, file_urls, hydrate_extra_inputs, opens_files};
 use crate::http::middleware::{deny_guest, note_denial};
 use crate::http::precognition::{self, Precognition};
-use crate::http::{memo, partial, policy_method};
+use crate::http::{memo, partial, policy_method, request_id};
 use crate::icon_nodes;
 use crate::macro_support::boxed;
 use crate::page::{ActivePage, record_page_path, sub_navigation, sub_navigation_badges};
@@ -1401,7 +1401,8 @@ pub(super) fn respond_with<U: PanelUser, T>(
             .map(|toast| match debug_detail(&error, laravel::config().app.debug) {
                 Some(detail) => toast.body(detail),
                 None => toast,
-            }),
+            })
+            .map(|toast| toast.request_id(request_id::current())),
         _ => notifications.message(laravel::errors::public_message(&error)),
     };
     let Some(toast) = toast else {

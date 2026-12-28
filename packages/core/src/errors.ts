@@ -60,7 +60,8 @@ export function refusedWriteToasts({ status, data }: { status: number; data: unk
     if (flash?.toasts?.length) return flash.toasts;
     const { title } = describeError(t, status);
     const body = errorDescription(t, { status, message: page.props?.error?.message ?? '' });
-    return [{ status: 'danger', title, body }];
+    const requestId = page.props?.requestId;
+    return [{ status: 'danger', title, body, ...(requestId && { requestId }) }];
 }
 
 // What a run without a form shows of the errors that the server refused it with: each message once, with the items of a

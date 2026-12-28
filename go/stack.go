@@ -209,7 +209,12 @@ func (p *panel) rootView(r *web.Request, next web.Next) *web.Response {
 		inertia.WithoutSSR(r)
 	}
 
-	return askForScheme(next(r.WithContext(p.serves(r.Context()))))
+	res := next(r.WithContext(p.serves(r.Context())))
+	if res.Cause() != nil && res.Status >= http.StatusInternalServerError {
+		inertia.Share(r, "requestId", r.ID())
+	}
+
+	return askForScheme(res)
 }
 
 // What a write and a URL read of the panel that serves the request, and the jobs that the request dispatches carry.

@@ -183,6 +183,8 @@ impl ServiceProvider for SharedServiceProvider {
         // Without a panel that verifies addresses too, since Laravel refuses a marked page that no route uses.
         app.builder::<VerifyPages>();
         app.routing().routes(verify_page_route);
+        app.errors()
+            .respond(|response, _, _| crate::http::request_id::share_on_failure(response));
     }
 }
 

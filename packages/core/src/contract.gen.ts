@@ -4187,6 +4187,11 @@ export type ErrorProps = SharedProps & {
      * The failure.
      */
     error: PageError;
+    /**
+     * The ID of the request, which each line that it wrote to the server's log has and its `X-Request-Id` header holds.
+     * Only where the server failed, with a status from `500` on.
+     */
+    requestId?: string;
 };
 /**
  * The props of a host's custom page, which keeps the component name it registers: the shared props, its title, its content's width, the header actions that the user may see, the breadcrumbs and sub-navigation of the cluster that it joins, and its own `props`, which its `Props` serializes: an extension point.
@@ -14698,6 +14703,10 @@ export interface Notification {
      * a list, which carries its notifications'.
      */
     iconNodes?: IconNodes;
+    /**
+     * The ID of the request that failed on the server, which each line that it wrote to the server's log has.
+     */
+    requestId?: string;
     /**
      * How the notification shows: its color and icon.
      */

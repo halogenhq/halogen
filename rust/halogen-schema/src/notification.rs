@@ -33,6 +33,8 @@ pub struct Notification {
     /// a list, which carries its notifications'.
     #[serde(default, skip_serializing_if = "IconNodes::is_empty")]
     pub icon_nodes: IconNodes,
+    /// The ID of the request that failed on the server, which each line that it wrote to the server's log has.
+    pub request_id: Option<String>,
 }
 
 /// How a [`Notification`] is shown: its color and icon.
@@ -187,6 +189,7 @@ mod tests {
                 "download".into(),
                 vec![IconElement("path".into(), [("d".into(), "M12 15V3".into())].into())],
             )]),
+            request_id: Some("4bf92f3577b34da6a3ce929d0e0e4736".into()),
         });
         assert_eq!(
             notification,
@@ -206,6 +209,7 @@ mod tests {
                     "markAsRead": true,
                 }],
                 "iconNodes": { "download": [["path", { "d": "M12 15V3" }]] },
+                "requestId": "4bf92f3577b34da6a3ce929d0e0e4736",
             })
         );
     }
@@ -232,6 +236,7 @@ mod tests {
             duration: None,
             actions: Vec::new(),
             icon_nodes: IconNodes::new(),
+            request_id: None,
         };
         let stored = round_trip(DatabaseNotification {
             id: "01J0".into(),

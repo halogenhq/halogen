@@ -1,0 +1,28 @@
+{
+  "$schema": "../case.schema.json",
+  "description": "A response names its request by the ID that the server's log has: the one that a load balancer gave it, or one of its own. The page of an error that the user made leaves it out.",
+  "persona": "editor",
+  "steps": [
+    {
+      "request": { "method": "GET", "path": "/admin/forge" },
+      "response": { "status": 200, "headers": { "x-request-id": { "$capture": "own" } } }
+    },
+    {
+      "request": {
+        "method": "GET",
+        "path": "/admin/nope",
+        "headers": { "X-Request-Id": "edge-1.a:b_c" }
+      },
+      "response": {
+        "status": 404,
+        "headers": { "x-request-id": "edge-1.a:b_c" },
+        "component": "Halogen/Error",
+        "props": {
+          "error": { "status": 404, "message": "$any" },
+          "requestId": "$absent",
+          "$etc": true
+        }
+      }
+    }
+  ]
+}

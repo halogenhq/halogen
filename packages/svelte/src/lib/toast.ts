@@ -26,6 +26,8 @@ export type ToastData = {
     actions?: Drawn<typeof NotificationActions>;
     // The background run whose progress it shows.
     run?: string;
+    // The ID that the server's log has of the request that failed.
+    requestId?: string;
 };
 
 // Loads the code of the toasts ahead of the first one, as the panel's layout does once it has painted, so that a toast
@@ -45,7 +47,7 @@ const htmlOf = (html: string) => createRawSnippet(() => ({ render: () => `<div c
 // A host's component shows its own toasts with it, such as `toast({ status: 'success', title: 'Rescheduled' })`. One
 // with the `id` of a toast that still shows takes its place, and so does a danger one that repeats its words.
 export async function toast(notification: ToastNotification): Promise<void> {
-    const { status, body, bodyHtml, icon, iconColor, color, actions, iconNodes, run } = notification;
+    const { status, body, bodyHtml, icon, iconColor, color, actions, iconNodes, run, requestId } = notification;
     keepIconNodes({ iconNodes });
     requestToaster();
     const [{ toaster }, parts] = await Promise.all([
@@ -59,6 +61,7 @@ export async function toast(notification: ToastNotification): Promise<void> {
     const data: ToastData = {
         status,
         run,
+        requestId,
         icon: icon && iconModule ? { Component: iconModule.default, props: { name: icon } } : undefined,
         iconColor: iconColor ?? undefined,
         color: color ?? undefined,

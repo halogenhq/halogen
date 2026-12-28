@@ -61,6 +61,7 @@ impl Notification {
                 duration: None,
                 actions: Vec::new(),
                 icon_nodes: schema::IconNodes::new(),
+                request_id: None,
             },
             title: title.into(),
             body: None,
@@ -139,6 +140,11 @@ impl Notification {
     /// The actions under the body: links, and runs of record actions.
     pub fn actions(mut self, actions: impl IntoIterator<Item = NotificationAction>) -> Self {
         self.actions = actions.into_iter().map(NotificationAction::into_parts).collect();
+        self
+    }
+
+    pub(crate) fn request_id(mut self, id: Option<String>) -> Self {
+        self.toast.request_id = id;
         self
     }
 

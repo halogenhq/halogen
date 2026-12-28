@@ -7,6 +7,7 @@ namespace Halogen\Http\Middleware;
 use Closure;
 use Halogen\CurrentPanel;
 use Halogen\Http\Answers;
+use Halogen\Http\RequestId;
 use Halogen\PanelDefinition;
 use Halogen\Panels;
 use Halogen\PanelServices;
@@ -40,7 +41,13 @@ final readonly class ServePanel
         }
         $this->tenant->set(null);
         $this->answers->begin($request->isMethodSafe());
+        $requestId = RequestId::begin($request);
 
-        return $next($request);
+        $response = $next($request);
+        if (! $response->headers->has(RequestId::HEADER)) {
+            $response->headers->set(RequestId::HEADER, $requestId);
+        }
+
+        return $response;
     }
 }

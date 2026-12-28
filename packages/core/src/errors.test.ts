@@ -27,6 +27,13 @@ describe('refusedWriteToasts', () => {
         expect(refusedWriteToasts({ status: 429, data: { flash: { toasts } } }, t)).toEqual(toasts);
     });
 
+    it("keeps the ID that the server's log has of a failure", () => {
+        const data = { props: { error: { status: 500, message: 'Server Error' }, requestId: '4bf92f' } };
+        expect(refusedWriteToasts({ status: 500, data }, t)).toEqual([
+            { status: 'danger', title: 'Something went wrong', body: 'Please try again.', requestId: '4bf92f' },
+        ]);
+    });
+
     it('words a response that is no page at all by its status', () => {
         expect(refusedWriteToasts({ status: 500, data: '<html>' }, t)).toEqual([
             { status: 'danger', title: 'Something went wrong', body: 'Please try again.' },
