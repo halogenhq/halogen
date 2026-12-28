@@ -46,6 +46,7 @@ final class CodeEntry extends Entry
         return [ValueKind::Text, ValueKind::Json];
     }
 
+    /** @internal */
     protected function draw(EntryBase $base, ShownForm $form): Schema
     {
         return new Schema($base, copyable: $this->isCopyable ?: Absent::Property, language: $this->language ?? Absent::Property);

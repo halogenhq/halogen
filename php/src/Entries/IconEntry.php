@@ -94,6 +94,7 @@ final class IconEntry extends Entry
         return $this->isBoolean ? [ValueKind::Boolean] : [ValueKind::Text, ValueKind::Number, ValueKind::Boolean, ValueKind::Json];
     }
 
+    /** @internal */
     public function problems(): array
     {
         return [
@@ -103,6 +104,7 @@ final class IconEntry extends Entry
         ];
     }
 
+    /** @internal */
     protected function draw(EntryBase $base, ShownForm $form): Schema
     {
         return new Schema($base, ...$this->iconProperties($this->column), size: $this->size ?? Absent::Property, wrap: $this->wraps ?: Absent::Property);

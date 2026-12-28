@@ -87,11 +87,13 @@ final class ProgressColumn extends Column
         return [ValueKind::Number];
     }
 
+    /** @internal */
     public function problems(): array
     {
         return [...parent::problems(), ...$this->barProblems()];
     }
 
+    /** @internal */
     public function toSchema(CardRole|Absent $card): Schema
     {
         return new Schema($this->base($card), color: $this->color ?? Absent::Property, maxValue: $this->fixedMaximum(), placeholder: $this->placeholder ?? Absent::Property, thresholds: $this->barThresholds());

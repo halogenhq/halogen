@@ -33,11 +33,13 @@ abstract class ChartWidget extends Widget
         return [];
     }
 
+    /** @internal */
     final public function component(): string
     {
         return 'ChartWidget';
     }
 
+    /** @internal */
     final public function data(Context $context, Request $request): Schema
     {
         $filters = $this->filters();
@@ -46,6 +48,7 @@ abstract class ChartWidget extends Widget
         return $this->content($context)->toSchema($options === [] ? null : new ChartFilter($options, $context->filter));
     }
 
+    /** @internal */
     final public function isLoadedWhenVisible(): bool
     {
         return true;

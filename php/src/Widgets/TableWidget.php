@@ -29,6 +29,7 @@ abstract class TableWidget extends ResourceWidget
      */
     abstract public function content(Context $context, WidgetTable $table, Columns $columns): WidgetTable;
 
+    /** @internal */
     final public function component(): string
     {
         return 'TableWidget';

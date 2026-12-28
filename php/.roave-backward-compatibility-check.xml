@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- What docs/prologue/support-policy.md lets a release add, and the classes on a package that an application may leave out,
+     which the check can't read. -->
+<roave-bc-check>
+    <baseline>
+        <ignored-regex>#\[BC\] ADDED: Case .+ was added#</ignored-regex>
+        <ignored-regex>#\[BC\] SKIPPED: .+#</ignored-regex>
+    </baseline>
+</roave-bc-check>

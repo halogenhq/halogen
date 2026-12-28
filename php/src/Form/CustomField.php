@@ -86,11 +86,13 @@ final class CustomField extends Field implements DrawnByHost, TakesUploads
         return ValueKind::cases();
     }
 
+    /** @internal */
     public function toSchema(): Schema
     {
         return new Schema($this->base(), $this->component, new Map($this->props), $this->fileRules?->toSchema() ?? Absent::Property);
     }
 
+    /** @internal */
     public function blank(): mixed
     {
         return $this->related !== null && $this->takesArray() ? [] : null;
@@ -106,6 +108,7 @@ final class CustomField extends Field implements DrawnByHost, TakesUploads
         return $this->fileRules?->rules() ?? [];
     }
 
+    /** @internal */
     public function problems(): array
     {
         return [

@@ -59,23 +59,33 @@ final class QueryFilter extends ValueFilter
         return [];
     }
 
+    /** @internal */
     public function toSchema(): Schema
     {
         return new Schema($this->base(), default: $this->initial() ?? Absent::Property, toggle: $this->isToggle ?: Absent::Property);
     }
 
-    /** @return '1'|null */
+    /**
+     * @internal
+     *
+     * @return '1'|null
+     */
     public function read(string|array $asked): ?string
     {
         return in_array($asked, ['1', 'true'], true) ? '1' : null;
     }
 
-    /** @return '1'|null */
+    /**
+     * @internal
+     *
+     * @return '1'|null
+     */
     public function initial(): ?string
     {
         return $this->isOn ? '1' : null;
     }
 
+    /** @internal */
     public function apply(Builder $query, string|array $value): void
     {
         if ($this->query !== null) {
@@ -83,6 +93,7 @@ final class QueryFilter extends ValueFilter
         }
     }
 
+    /** @internal */
     public function problems(): array
     {
         return $this->query === null ? ['has no query to keep: call queryUsing()'] : [];

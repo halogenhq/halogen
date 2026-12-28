@@ -347,6 +347,8 @@ After the freeze, you can still add optional properties, definitions, built-ins 
 - An optional key that becomes required.
 - A narrower type, or another meaning.
 
+`nightly.yml` validates the corpus, the presence cases and the streams of the last release against the contract. From `1.0.0-rc.1` on, a release waits for it.
+
 For one, copy `v1/` to `v2/`, set `v` to 2 and keep every renderer able to read the version before.
 
 A published package has only its own directory, so `rust/halogen-schema`, `go/schema` and `php/resources` each hold a copy of `contract/v1`. After a change, write all three, then generate the Go constants, the PHP cases and the TypeScript types. Run this at the repository's root:

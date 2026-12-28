@@ -76,11 +76,13 @@ final class Wizard extends Layout
         return $this->steps;
     }
 
+    /** @internal */
     public function misuses(): array
     {
         return Position::problems('Wizard', 'step', array_map(fn (Step $step): string => $step->resolvedKey(), $this->steps), $this->startOnStep, 'startOnStep()');
     }
 
+    /** @internal */
     protected function draw(array $children, ShownForm $form): Schema
     {
         return new Schema(

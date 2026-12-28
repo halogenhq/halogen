@@ -119,7 +119,7 @@ The only required check is `ci`. Auto-merge lands the pull request when it passe
 - **Changed paths decide the jobs** of a pull request, and of a push to `main` since its last green run. The filters are in `ci.yml`'s `changes` job, each named after its job. A push to a line runs every job but the browser suite.
 - **Changed paths pick the browser suite's renderers** on a pull request, by the filters named after them. A renderer's package runs that renderer, core, the contract and the suite itself run all three, and a backend or The Forge runs React.
 - **Tests run on PostgreSQL 19** in `ci.yml`, and Go Shop on SQLite too. The night has the other engines.
-- **The night's `ci` check** joins what a release waits for: `ci.yml`'s jobs, the other database engines and framework versions, the browser suite in Chromium with the trace against every Forge, the first installs, the packages and a generated plugin.
+- **The night's `ci` check** joins what a release waits for: `ci.yml`'s jobs, the other database engines and framework versions, the browser suite in Chromium with the trace against every Forge, the first installs, the breaking changes within a major, the packages and a generated plugin.
 - **The night's report** is the jobs outside that check: WebKit, the frameworks' `0.x`, the upgrade of a panel from the last release and the links on the web. A red one is a bug to fix or the next minor's port. It holds back no release.
 - **Runs on `main`** go one at a time. Never cancel one.
 - **Before you merge what a pull request doesn't test,** such as another engine, WebKit or the Go or PHP Forge in a browser, run the night on the branch: `gh workflow run nightly.yml --ref <branch>`.

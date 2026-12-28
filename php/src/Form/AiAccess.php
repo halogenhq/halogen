@@ -21,6 +21,7 @@ final class AiAccess extends Layout
         return new self;
     }
 
+    /** @internal */
     protected function draw(array $children, ShownForm $form): Schema
     {
         return new Schema(visibility: $this->shown->toSchema(), columnOrder: $this->columnOrder, columnSpan: $this->columnSpan, columnStart: $this->columnStart);

@@ -19,7 +19,7 @@
 | Task | Scope | Owns | Status |
 |---|---|---|---|
 | T21.1 | **The gate's ledger.** See the notes below. | `roadmap/README.md` (the phase table, the milestones, the Backlog), the status lines of the phase specs | todo |
-| T21.2 | **The release candidate on CI.** See the notes below. | `roadmap/phases/p21-launch.md` (the runs), the fixes in the phases that own them | todo: one green full round on the candidate, `cargo-semver-checks` and `gorelease` on release branches. D73, D75, D87 and D88 replace the engines, versions, sizes and baselines that its notes name |
+| T21.2 | **The release candidate on CI.** See the notes below. | `roadmap/phases/p21-launch.md` (the runs), the fixes in the phases that own them | todo: one green full round on the candidate. The night compares each language and the contract with the last release, and refuses a break from `1.0.0-rc.1` on. D73, D75, D87 and D88 replace the engines, versions, sizes and baselines that its notes name |
 | T21.3 | **Security, performance and accessibility audits.** See the notes below. | `roadmap/research/release-audit-<date>.md` (created), the fixes in the phases that own them | todo: security and accessibility gate, and performance is measured and reported (D87) |
 | T21.4 | **The Rust docs, complete.** See the notes below. | `docs/rust/**`, `docs/shared/**`, `README.md`, the crates' and packages' READMEs, `rust/examples/shop/**` | todo: P80 wrote the docs. Left: the API docs and the READMEs, in both languages |
 | T21.5 | **0.3.0 through the release workflow.** See the notes below. | `CHANGELOG.md`, `docs/rust/upgrade/0-3.md`, `roadmap/README.md` (Releases) | done: `v0.3.0` |

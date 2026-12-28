@@ -27,11 +27,13 @@ final class CreateAction extends BuiltinAction
         return $this;
     }
 
+    /** @internal */
     public function kind(): ActionKind
     {
         return ActionKind::Resource;
     }
 
+    /** @internal */
     public function builtin(): string
     {
         return 'create';

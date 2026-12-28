@@ -60,6 +60,7 @@ trait EditsRelatedRecord
         return $layout;
     }
 
+    /** @internal */
     public function misuses(): array
     {
         return $this->record !== null && $this->components !== [$this->record]

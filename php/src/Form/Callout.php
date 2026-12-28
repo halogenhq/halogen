@@ -86,11 +86,13 @@ final class Callout extends Layout
         return $this;
     }
 
+    /** @internal */
     public function actions(): array
     {
         return [...$this->controlActions, ...$this->footerActions];
     }
 
+    /** @internal */
     public function misuses(): array
     {
         return array_any($this->actions(), fn (Item|string $action): bool => $action instanceof SaveSectionAction)
@@ -98,6 +100,7 @@ final class Callout extends Layout
             : [];
     }
 
+    /** @internal */
     protected function draw(array $children, ShownForm $form): Schema
     {
         return new Schema(

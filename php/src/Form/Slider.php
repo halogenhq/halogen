@@ -73,6 +73,7 @@ final class Slider extends Field
         return [$this->isRange ? ValueKind::Json : ValueKind::Number];
     }
 
+    /** @internal */
     public function toSchema(): Schema
     {
         return new Schema(
@@ -85,6 +86,7 @@ final class Slider extends Field
         );
     }
 
+    /** @internal */
     public function validationRules(): array
     {
         return [...$this->presence(), ...($this->isRange
@@ -92,16 +94,19 @@ final class Slider extends Field
             : [ModelCast::isInteger($this->cast()) ? 'integer' : 'numeric', "between:{$this->minValue},{$this->maxValue}"])];
     }
 
+    /** @internal */
     public function isNumber(): bool
     {
         return ! $this->isRange;
     }
 
+    /** @internal */
     public function dehydrate(mixed $value): mixed
     {
         return is_array($value) ? array_map(fn (mixed $end): mixed => is_numeric($end) ? $end + 0 : $end, $value) : $value;
     }
 
+    /** @internal */
     public function problems(): array
     {
         return array_keys(array_filter([

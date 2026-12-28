@@ -30,6 +30,7 @@ final class Flex extends Layout
         return $this;
     }
 
+    /** @internal */
     protected function draw(array $children, ShownForm $form): Schema
     {
         return new Schema(

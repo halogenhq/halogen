@@ -73,6 +73,7 @@ A pull request runs them on PostgreSQL and PHP 8.4, with the versions of `compos
 ## Rules
 
 - **Never use what `laravel/framework`, PHPStan or Larastan marks `@internal`,** and never reach private state through reflection or `Closure::bind`. All of Larastan is internal.
+- **Mark a method `@internal` where the one that it overrides is.** CI's check of breaking changes and an editor read each method's own mark. `tests/InternalMethodsTest.php` finds one without it.
 - **Pin Laravel's floor in `composer.lock`.** Raise it, `composer.json`, and The Forge's and Shop's two together. PHPStan, Larastan and Pint are exact in `composer.json`, since a release of each changes what it reports.
 - **Take a release once it's a week old,** unless the older ones have an advisory.
 - **Keep the panel's routes on Halogen's middleware group.** Never add the host's `web` group.

@@ -72,6 +72,7 @@ trait TakesInput
         return $this;
     }
 
+    /** @internal */
     public function apply(Builder $query, array $value, Closure $reach): void
     {
         $input = $this->input($value);
@@ -80,6 +81,7 @@ trait TakesInput
         }
     }
 
+    /** @internal */
     public function indicators(array $value): ?array
     {
         if ($this->indicators === null) {

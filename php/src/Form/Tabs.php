@@ -67,11 +67,13 @@ final class Tabs extends Layout
         return $this->tabs;
     }
 
+    /** @internal */
     public function misuses(): array
     {
         return Position::problems('Tabs', 'tab', array_map(fn (Tab $tab): string => $tab->resolvedKey(), $this->tabs), $this->activeTab, 'activeTab()');
     }
 
+    /** @internal */
     protected function draw(array $children, ShownForm $form): Schema
     {
         return new Schema(

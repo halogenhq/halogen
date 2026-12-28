@@ -50,11 +50,13 @@ final class FiltersSection implements FiltersFormPart
         return $this;
     }
 
+    /** @internal */
     public function names(): array
     {
         return $this->filters;
     }
 
+    /** @internal */
     public function toSchema(array $shown): ?FiltersFormSection
     {
         $filters = array_values(array_intersect($this->filters, $shown));

@@ -61,6 +61,7 @@ final class SparklineColumn extends Column
         return [];
     }
 
+    /** @internal */
     public function problems(): array
     {
         return [
@@ -76,6 +77,7 @@ final class SparklineColumn extends Column
         return is_iterable($value) ? iterator_to_array($value, false) : null;
     }
 
+    /** @internal */
     public function toSchema(CardRole|Absent $card): Schema
     {
         return new Schema($this->base($card), color: $this->color ?? Absent::Property, lazy: $this->isLazy ?: Absent::Property, placeholder: $this->placeholder ?? Absent::Property);

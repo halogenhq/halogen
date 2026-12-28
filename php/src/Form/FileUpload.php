@@ -345,6 +345,7 @@ final class FileUpload extends Field implements HoldsFiles
         return [ValueKind::Text, ValueKind::Json];
     }
 
+    /** @internal */
     public function clean(mixed $value): mixed
     {
         if (is_array($value)) {
@@ -356,6 +357,7 @@ final class FileUpload extends Field implements HoldsFiles
         return $value === '' || $value === null ? $this->blank() : $value;
     }
 
+    /** @internal */
     public function hydrate(mixed $value, Model $record): mixed
     {
         $paths = self::paths($value);
@@ -363,11 +365,13 @@ final class FileUpload extends Field implements HoldsFiles
         return $this->isList() ? $paths : $paths[0] ?? null;
     }
 
+    /** @internal */
     public function blank(): mixed
     {
         return $this->isList() ? [] : null;
     }
 
+    /** @internal */
     public function validationRules(): array
     {
         return $this->isList() ? [
@@ -396,6 +400,7 @@ final class FileUpload extends Field implements HoldsFiles
         ];
     }
 
+    /** @internal */
     public function toSchema(): Schema
     {
         $flag = fn (bool $isSet): bool|Absent => $isSet ?: Absent::Property;
@@ -431,6 +436,7 @@ final class FileUpload extends Field implements HoldsFiles
         );
     }
 
+    /** @internal */
     public function problems(): array
     {
         $counts = [$this->minFiles, $this->maxFiles, $this->maxParallelUploads, $this->minSize, $this->maxSize, $this->resizeTo];

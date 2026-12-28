@@ -15,11 +15,13 @@ final class Average extends Summarizer
         return new self;
     }
 
+    /** @internal */
     public function kind(): SummaryKind
     {
         return SummaryKind::Average;
     }
 
+    /** @internal */
     public function accepts(): array
     {
         return [ValueKind::Number];

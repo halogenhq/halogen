@@ -54,7 +54,7 @@ Taylor Otwell is [targeting January 4](https://x.com/taylorotwell/status/2130756
 - [P21](phases/p21-launch.md)'s audits, on Laravel 1.0.
 - `1.0.0-rc.1`, held for four weeks with no breaking change.
 - One application by somebody else in each language.
-- CI that refuses a breaking change on a release branch.
+- The night's comparison with the last release, which refuses a breaking change from `1.0.0-rc.1` on.
 - Support terms that one maintainer can keep.
 - P18 T18.6: the wire contract frozen.
 

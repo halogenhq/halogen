@@ -45,6 +45,7 @@ final class OneTimeCodeInput extends Field
         return [ValueKind::Text];
     }
 
+    /** @internal */
     public function toSchema(): Schema
     {
         return new Schema(
@@ -55,16 +56,19 @@ final class OneTimeCodeInput extends Field
         );
     }
 
+    /** @internal */
     public function validationRules(): array
     {
         return ['string', "digits:{$this->length}"];
     }
 
+    /** @internal */
     public function blank(): ?string
     {
         return $this->isNullable ? null : '';
     }
 
+    /** @internal */
     public function problems(): array
     {
         return $this->length < 1 || $this->length > 255 ? ["has {$this->length} digits: take from 1 to 255."] : [];
