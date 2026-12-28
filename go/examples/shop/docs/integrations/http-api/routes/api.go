@@ -8,6 +8,7 @@ import (
 	"net/http"
 
 	"go.laravel.com/auth"
+	"go.laravel.com/config"
 	"go.laravel.com/model"
 	"go.laravel.com/routing"
 	"go.laravel.com/storage"
@@ -20,7 +21,7 @@ import (
 )
 
 // API lets a script download a product's manual with its access token.
-func API(route *routing.Router) {
+func API(route *routing.Router, _ *config.Config) {
 	route.Get("/products/{product}/manual", downloadManual)
 }
 

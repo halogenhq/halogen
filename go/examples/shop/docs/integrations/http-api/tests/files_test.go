@@ -37,7 +37,7 @@ func TestAScriptDownloadsTheManualOfAProductThatItsUserMayView(t *testing.T) {
 	}
 	products := ai.NewGrant(ai.ScopeRead).Only("products")
 
-	if body := read(&admin, products, draft).AssertOK().Body.String(); body != "%PDF-1.7" {
+	if body := read(&admin, products, draft).AssertOK().Body; body != "%PDF-1.7" {
 		t.Errorf("the admin downloads %q", body)
 	}
 	read(&staff, products, draft).AssertForbidden()

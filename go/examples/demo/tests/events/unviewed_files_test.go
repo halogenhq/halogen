@@ -187,7 +187,7 @@ func TestAPrivateFileShowsToWhomThePolicyLetsViewTheRecord(t *testing.T) {
 			continue
 		}
 		for client, record := range map[string]string{
-			"script": read.AssertOK().Body.String(),
+			"script": read.AssertOK().Body,
 			"AI client": string(told.AssertOK().Structured[struct {
 				Attributes jsontext.Value `json:"attributes"`
 			}]().Attributes),
