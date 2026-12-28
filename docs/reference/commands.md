@@ -977,7 +977,15 @@ It writes to `lang/es.json`, with the English text as the key and an empty trans
 :::
 
 :::php
-You write the messages you want to translate in a JSON file, and pass its path to the panel's `translations` method. `halogen:doctor` lists the labels of your own that a language leaves in English.
+The `halogen:lang` command adds Halogen's messages to a language file of your application, so that you can translate the panel:
+
+```sh
+php artisan halogen:lang es
+```
+
+It writes to `lang/es.json`, with the English text as the key and an empty translation. Messages that you translated already stay as they are. Run it again after an upgrade to get the messages that Halogen added. For English and Vietnamese it does nothing, because Halogen has them.
+
+`halogen:doctor` lists the labels of your own that a language leaves in English.
 :::
 
 [Translating the panel](../panels/languages.md#translations) explains the file.
