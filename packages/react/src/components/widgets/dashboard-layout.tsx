@@ -88,7 +88,8 @@ export function CustomizedWidgets({ dashboard }: { dashboard: Dashboard }) {
         announce(t('forms.fields.sortable.drop', { label: widgetLabel(widget), position, total: widgets.length }));
     };
     return (
-        <div ref={root}>
+        // The first widget's tools stand half above it, under the page's buttons.
+        <div ref={root} className="max-sm:pt-5 pointer-coarse:pt-5">
             <Gliding root={root} widgets={widgets} />
             <SortableInstructions id={instructions} />
             <SortableList

@@ -18,18 +18,20 @@ If you have deployed Laravel before, you may start with the [checklist](#checkli
 
 ## Building the application
 
-If your application has a frontend, build it first. Run the lines for the parts that you have:
+If your application has a frontend, build it first:
 
 ```sh
 npm ci
 npm run build
-npm run build:halogen
-npm run build:halogen-theme
 ```
 
-- `npm run build` is Laravel's, for the pages of your application outside the panel. It empties `public/build`, so run it before the other two.
-- `npm run build:halogen` builds your [own components](../customization/custom-components.md#building-the-javascript).
-- `npm run build:halogen-theme` compiles your [own stylesheet](../customization/themes.md#compiling-your-own-stylesheet). You add this script to `package.json` yourself.
+This builds the pages of your application, your [own components](../customization/custom-components.md#building-the-javascript) and your [own stylesheet](../customization/themes.md#compiling-your-own-stylesheet). The commands that create the last two add them to the `build` script of your `package.json`:
+
+```json {title="package.json"}
+"build": "vite build && npm run build:halogen && npm run build:halogen-theme"
+```
+
+Vite empties `public/build` first, so the panel's builds come after it. If you write the script yourself, keep this order. Don't use a `postbuild` script, which npm skips where an `.npmrc` sets `ignore-scripts`, as Laravel's does.
 
 Then :rust[build the release binary]:go[build the release binary]:php[install the packages, publish the panel's files and fill Laravel's caches]:
 
@@ -585,7 +587,7 @@ A backup also keeps the [personal data](personal-data.md#what-stays-outside-the-
 Before your team uses the panel, check that:
 
 - The application runs with `APP_ENV=production` and `APP_DEBUG=false`, over HTTPS with `SESSION_SECURE_COOKIE=true`.
-- Your own components and stylesheet are [built in each release](#building-the-application), after `npm run build`.
+- `npm run build` [builds your own components and stylesheet too](#building-the-application), in each release.
 - You have [created the first administrator](#creating-the-first-administrator) and can log in.
 - Your own rule decides [who may enter the panel](../users/index.md), instead of the one the installer wrote for local work.
 - Your [tests](../testing/index.md) open every page as each role, and one tenant can't reach another's records.

@@ -45,6 +45,8 @@ mod mcp;
 mod model;
 mod openapi;
 #[cfg(feature = "generators")]
+mod package_scripts;
+#[cfg(feature = "generators")]
 mod project;
 mod prune;
 #[cfg(all(test, feature = "generators"))]

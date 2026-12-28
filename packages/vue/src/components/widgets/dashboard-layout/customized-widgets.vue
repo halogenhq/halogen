@@ -73,7 +73,8 @@ watch(
 
 <template>
     <NoWidgets v-if="dashboard.widgets.length === 0" />
-    <div v-else ref="root">
+    <div v-else ref="root" class="max-sm:pt-5 pointer-coarse:pt-5">
+        <!-- The first widget's tools stand half above it, under the page's buttons. -->
         <SortableInstructions :id="instructions" />
         <SortableList
             v-slot="{ order }"

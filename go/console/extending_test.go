@@ -17,8 +17,9 @@ func TestMakeComponentWritesEachKindForTheRendererOrAsACustomElement(t *testing.
 	client.Command("make:halogen-component MapPicker").AssertSuccessful().
 		AssertErrorOutputContains("Created `resources/js/halogen/components/map-picker.js`.").
 		AssertErrorOutputContains("Created `vite.halogen.config.ts`.").
-		AssertErrorOutputContains("Added build:halogen and watch:halogen to the scripts of package.json.").
-		AssertErrorOutputContains("`npm install --save-dev @halogenhq/fixture vite && npm run build:halogen`").
+		AssertErrorOutputContains("Added `build:halogen`, `watch:halogen`, `types:halogen` to the scripts of `package.json`.").
+		AssertErrorOutputContains("`npm install --save-dev @halogenhq/fixture vite json-schema-to-typescript`").
+		AssertErrorOutputContains("Added `npm run build:halogen` to `build` in `package.json`.").
 		AssertErrorOutputContains("Registered MapPicker in `resources/js/halogen-extensions.ts`.").
 		AssertErrorOutputContains("`.AssetModules(halogen.NewAssetModule(halogentest.New(), \"/build/halogen-extensions/extensions.js\").Components(\"MapPicker\"))`").
 		AssertErrorOutputContains("Use it as `MapPicker(&p.Field)`.")
@@ -35,8 +36,6 @@ func TestMakeComponentWritesEachKindForTheRendererOrAsACustomElement(t *testing.
 		"fileName: () => 'extensions.js'",
 		"manifest: 'manifest.json'",
 	)
-	assertHolds(t, read(t, base, "package.json"), `"build:halogen": "vite build --config vite.halogen.config.ts"`, `"watch:halogen": "vite build --config vite.halogen.config.ts --watch"`)
-
 	client.Command("make:halogen-component Location --column").AssertSuccessful()
 	assertHolds(t, read(t, base, "admin/location.go"), `table.NewCustomColumn(field, "Location").Props(LocationProps{})`)
 	client.Command("make:halogen-component rating-stars --entry").AssertSuccessful()
@@ -106,13 +105,14 @@ func TestTheModuleKeepsTheImportsAndTheIndentationOfItsFiles(t *testing.T) {
 	}
 
 	client, base := application(t)
-	manifest := "{\n    \"name\": \"app\",\n    \"scripts\": {\n        \"dev\": \"vite\"\n    },\n    \"devDependencies\": {}\n}\n"
+	manifest := "{\n    \"name\": \"app\",\n    \"scripts\": {\n        \"dev\": \"vite\",\n        \"build\": \"vite build\"\n    },\n    \"devDependencies\": {}\n}\n"
 	if err := os.WriteFile(filepath.Join(base, "package.json"), []byte(manifest), 0o644); err != nil {
 		t.Fatal(err)
 	}
 	client.Command("make:halogen-page Reports --custom").AssertSuccessful()
-	want = "{\n    \"name\": \"app\",\n    \"scripts\": {\n        \"dev\": \"vite\",\n        \"build:halogen\": \"vite build --config vite.halogen.config.ts\",\n" +
-		"        \"watch:halogen\": \"vite build --config vite.halogen.config.ts --watch\"\n    },\n    \"devDependencies\": {}\n}\n"
+	want = "{\n    \"name\": \"app\",\n    \"scripts\": {\n        \"dev\": \"vite\",\n        \"build\": \"vite build && npm run build:halogen\",\n" +
+		"        \"build:halogen\": \"vite build --config vite.halogen.config.ts\",\n        \"watch:halogen\": \"vite build --config vite.halogen.config.ts --watch\",\n" +
+		"        \"types:halogen\": \"json2ts -i \\\"resources/js/halogen/*.schema.json\\\" -o resources/js/halogen --unreachableDefinitions\"\n    },\n    \"devDependencies\": {}\n}\n"
 	if got := read(t, base, "package.json"); got != want {
 		t.Errorf("package.json is\n%s\nnot\n%s", got, want)
 	}
@@ -272,9 +272,9 @@ func TestMakeThemeCompilesTheRenderersStylesheetOrWritesAThemeModule(t *testing.
 	client, base := application(t)
 
 	client.Command("make:halogen-theme").AssertSuccessful().
-		AssertErrorOutputContains("`npm install --save-dev tailwindcss @tailwindcss/cli @halogenhq/fixture && npx @tailwindcss/cli -i resources/css/halogen/theme.css -o public/build/halogen/theme.css --minify`").
+		AssertErrorOutputContains("`npm install --save-dev tailwindcss @tailwindcss/cli @halogenhq/fixture`").
 		AssertErrorOutputContains("Load it with `.Theme(\"/build/halogen/theme.css\")` on the panel.")
-	assertHolds(t, read(t, base, "resources/css/halogen/theme.css"), "@import '@halogenhq/fixture/app.css';", "-i resources/css/halogen/theme.css -o public/build/halogen/theme.css")
+	assertHolds(t, read(t, base, "resources/css/halogen/theme.css"), "@import '@halogenhq/fixture/app.css';", "npm run build:halogen-theme")
 	client.Command("make:halogen-theme").AssertFailed().AssertErrorOutputContains("is there already")
 
 	client.Command("make:halogen-theme Soft --module --repository https://github.com/halogenhq/halogen-soft-theme").AssertSuccessful()
