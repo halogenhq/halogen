@@ -94,9 +94,9 @@ pub trait EntrySpec: Send + Sync + 'static {
     }
 
     /// Turns `state`, what [`state`](Self::state) gave, into what the View page's infolist shows,
-    /// as the URLs of an image entry's files in place of their paths. A private file has one with
-    /// `private_files`.
-    fn resolve<'a>(&'a self, state: &'a mut Value, private_files: bool) -> BoxFuture<'a, ()> {
+    /// as the URLs of an image entry's files in place of their paths, and its private ones as
+    /// `private_files` says.
+    fn resolve<'a>(&'a self, state: &'a mut Value, private_files: PrivateFiles) -> BoxFuture<'a, ()> {
         let _ = (state, private_files);
         Box::pin(async { Ok(()) })
     }
@@ -278,10 +278,41 @@ pub(crate) async fn translate_states<'a>(
     }
 }
 
+tokio::task_local! {
+    static READS_PATHS: ();
+}
+
+/// How the entries show the files of a private disk.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum PrivateFiles {
+    Links,
+    /// The path that the column holds, as a program reads it.
+    Paths,
+    /// Nothing, to a user who may not view the record.
+    Hidden,
+}
+
+impl PrivateFiles {
+    pub(crate) fn of(record: &ErasedRecord<'_>) -> Self {
+        if !record.shows_private_files() {
+            Self::Hidden
+        } else if READS_PATHS.try_with(|()| ()).is_ok() {
+            Self::Paths
+        } else {
+            Self::Links
+        }
+    }
+}
+
+/// Runs `read`, whose entries show the path of a private file in place of a link.
+pub(crate) async fn reading_paths<T>(read: impl Future<Output = T>) -> T {
+    READS_PATHS.scope((), read).await
+}
+
 pub(crate) async fn resolve_states<'a>(
     entries: impl IntoIterator<Item = &'a dyn EntrySpec>,
     states: &mut schema::EntryStates,
-    private_files: bool,
+    private_files: PrivateFiles,
 ) -> laravel::Result<()> {
     for entry in entries {
         if let Some(state) = states.values.get_mut(entry.base().name()) {

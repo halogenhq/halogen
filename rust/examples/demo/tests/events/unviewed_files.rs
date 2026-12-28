@@ -207,7 +207,40 @@ async fn a_private_file_shows_to_whom_the_policy_lets_view_the_record(app: Appli
             let row = row.expect("the meetup is on the page");
             let place = format!("{role:?}'s {client}: {row}");
             assert!(row["stream_url"].is_string(), "{place}");
-            assert_eq!(row["cancellation_reason"].is_null(), !views, "{place}");
+            let contract = if views {
+                json!("press/contract.png")
+            } else {
+                Value::Null
+            };
+            assert_eq!(row["cancellation_reason"], contract, "{place}");
+        }
+
+        // A program reads the path of each private file, and no link.
+        let key = meetup.id.to_string();
+        let script = panel.api(&user).get::<PressKitResource>(&key).await;
+        let agent = panel
+            .mcp(&user)
+            .tool(Tool::GetRecord, json!({ "resource": "press-kits", "key": key }))
+            .await;
+        if !views {
+            script.assert_problem_status(403);
+            continue;
+        }
+        script.assert_ok();
+        agent.assert_ok();
+        let (script, agent): (Value, Value) = (script.json(), agent.structured()["record"].clone());
+        for (client, record) in [("script", script), ("AI client", agent)] {
+            let read = record.to_string();
+            let place = format!("{role:?}'s {client}: {read}");
+            assert!(!read.contains("signature="), "{place}");
+            for path in [
+                r#""press/contract.png""#,
+                r#"["press/slide.png"]"#,
+                r#""press/lan.png""#,
+                "press/stage.png",
+            ] {
+                assert!(read.contains(path), "{path} in {place}");
+            }
         }
     }
     Ok(())

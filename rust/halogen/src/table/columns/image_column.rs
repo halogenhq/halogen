@@ -321,12 +321,13 @@ const CONCURRENT_ROWS: usize = 8;
 /// Puts the URLs of the images in place of their paths in `records`, the list's paginator, for each
 /// column of `table` that reads its images from a disk. A private image's URL is signed, and only
 /// for a record whose abilities in `can`, by the route key in its attribute `route_key`, hold `view`:
-/// any other record shows none.
+/// any other record shows none. A list `of_client`, outside the panel's pages, keeps the path.
 pub async fn resolve_image_urls(
     table: &TableSpec,
     records: &mut Value,
     route_key: &str,
     can: &BTreeMap<String, Abilities>,
+    of_client: bool,
 ) -> laravel::Result<()> {
     let columns: Vec<_> = table
         .iter_columns()
@@ -341,7 +342,7 @@ pub async fn resolve_image_urls(
             let may_view = option_text(&row[route_key])
                 .and_then(|key| can.get(&key))
                 .is_some_and(|abilities| abilities.contains(&schema::props::RecordAbility::View));
-            resolve_row_images(&columns, row, may_view)
+            resolve_row_images(&columns, row, may_view, of_client)
         })
         .collect();
     iter(rows).buffered(CONCURRENT_ROWS).try_collect().await
@@ -351,11 +352,14 @@ async fn resolve_row_images(
     columns: &[(&str, &FileStorage, bool)],
     row: &mut Value,
     may_view: bool,
+    of_client: bool,
 ) -> laravel::Result<()> {
     for (name, storage, opens) in columns {
         let Some(value) = row.get_mut(*name) else { continue };
-        if !storage.is_public() && !may_view {
-            *value = Value::Null;
+        if !storage.is_public() && (of_client || !may_view) {
+            if !may_view {
+                *value = Value::Null;
+            }
             continue;
         }
         if *opens {

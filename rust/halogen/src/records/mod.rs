@@ -47,6 +47,7 @@ use crate::action::{
 };
 use crate::broadcast::gathered;
 use crate::entries::infolist::InfolistSpec;
+use crate::entries::reading_paths;
 use crate::events::FieldChange;
 use crate::form::item_passwords::ItemPasswords;
 use crate::http::precognition::{self, Precognition};
@@ -733,11 +734,7 @@ impl<'a, U: PanelUser> UserRecords<'a, U> {
             return self.read_represented(key).await;
         }
         let entries = self.panel.entry_resources(self.resource());
-        let seen = self
-            .resource()
-            .reads()
-            .view_record(Some(self.user), key, &entries)
-            .await?;
+        let seen = reading_paths(self.resource().reads().view_record(Some(self.user), key, &entries)).await?;
         let labels = match (self.interface.labels_values(), seen.infolist()) {
             (false, _) => Map::new(),
             (true, Some(infolist)) => {

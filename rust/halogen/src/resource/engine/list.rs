@@ -75,7 +75,8 @@ async fn paginate(
         link_related_cells(engine, model, table, &listed.records, &mut row_attributes).await?;
     }
     let mut records = listed.page.fill(row_attributes)?;
-    resolve_image_urls(table, &mut records, source.record().route_key, &rows.can).await?;
+    let of_client = narrowing.is_of_client();
+    resolve_image_urls(table, &mut records, source.record().route_key, &rows.can, of_client).await?;
     viewer.label_related_cells(table, &mut records).await?;
     table.render_values(&mut records);
     // The window of a relationship select asks for no values later, so they come with its rows.

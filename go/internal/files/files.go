@@ -86,6 +86,19 @@ func (s Storage) IsShown(ctx context.Context) (bool, error) {
 	return canView()
 }
 
+type pathsKey struct{}
+
+// ReadingPaths returns a context on which the entries of a record show the path
+// of a private file in place of a link, as a program reads it.
+func ReadingPaths(ctx context.Context) context.Context {
+	return context.WithValue(ctx, pathsKey{}, true)
+}
+
+// IsPath reports whether an entry on ctx shows the path of the files.
+func (s Storage) IsPath(ctx context.Context) bool {
+	return ctx.Value(pathsKey{}) != nil && !s.IsPublic()
+}
+
 // Use returns the disk, in the application on each method's context.
 func (s Storage) Use(ctx context.Context) *storage.Disk {
 	if s.Disk == "" {
