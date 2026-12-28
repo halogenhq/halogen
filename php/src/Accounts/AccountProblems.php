@@ -6,6 +6,7 @@ namespace Halogen\Accounts;
 
 use Halogen\Accounts\MultiFactor\RelyingParty;
 use Halogen\PanelDefinition;
+use Halogen\Support\ConfiguredNumber;
 use Illuminate\Contracts\Auth\CanResetPassword;
 use Illuminate\Contracts\Auth\MustVerifyEmail;
 use Illuminate\Database\Eloquent\Model;
@@ -67,7 +68,7 @@ final class AccountProblems
                 $problems[] = "socialLogin(): {$user} doesn't implement ".HasSocialLogin::class.', which finds the user of an account.';
             }
         }
-        $lifetime = config()->integer('session.lifetime');
+        $lifetime = ConfiguredNumber::of('session.lifetime', 120);
         if ($accounts->idleSeconds > $lifetime * 60) {
             $problems[] = "idleTimeout(): the session ends after {$lifetime} minutes, before the limit. Raise SESSION_LIFETIME or lower the limit.";
         }

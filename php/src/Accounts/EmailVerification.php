@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Halogen\Accounts;
 
 use Halogen\PanelDefinition;
+use Halogen\Support\ConfiguredNumber;
 use Illuminate\Auth\Events\Verified;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Contracts\Auth\MustVerifyEmail;
@@ -34,7 +35,7 @@ final readonly class EmailVerification
         // A proxy may change the host that a full URL's signature would cover.
         $link = $this->url->temporarySignedRoute(
             "halogen.{$this->panel->id}.verify-email.verify",
-            now()->addMinutes(config()->integer('auth.verification.expire', 60)),
+            now()->addMinutes(ConfiguredNumber::of('auth.verification.expire', 60)),
             ['hash' => $this->hash($user)],
             absolute: false,
         );
