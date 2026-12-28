@@ -220,7 +220,7 @@ impl<M: 'static> Table<M> {
     /// The table's schema, whose cards take their default places without the record's title: the
     /// first text column that isn't a badge heads them.
     pub fn to_schema(&self) -> schema::Table {
-        self.spec.to_schema()
+        self.spec.clone().in_order().to_schema()
     }
 }
 
