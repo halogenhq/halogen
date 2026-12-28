@@ -225,7 +225,6 @@ describe('the side panel', () => {
         fireEvent.click(screen.getByRole('button', { name: 'Open Notes' }));
         const sheet = await screen.findByRole('dialog', { name: 'Notes' });
         expect(sheet.style.getPropertyValue('--side-panel-width')).toBe('400px');
-        expect(sheet.className).toContain('w-(--side-panel-width)');
         // UI SDK's dialog measures what the keyboard covers, which would hide the composer at the sheet's foot.
         expect(sheet.className).toContain('bottom-(--keyboard-inset)');
         expect(screen.getByRole('button', { name: 'Open Assistant' })).toBeTruthy();
@@ -238,7 +237,6 @@ describe('the side panel', () => {
         const sheet = await screen.findByRole('dialog', { name: 'Notes' });
         expect(sheet.dataset.side).toBe('bottom');
         expect(sheet.className).toContain('data-[side=bottom]:bottom-(--keyboard-inset)');
-        expect(sheet.previousElementSibling?.className).toContain('bg-black/10');
     });
 
     it('fills a phone for an owner that asks for no sheet', async () => {

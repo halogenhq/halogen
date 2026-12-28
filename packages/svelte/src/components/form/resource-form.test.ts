@@ -55,21 +55,6 @@ function issues(locked: boolean) {
 
 describe('ResourceForm', () => {
     it.each([
-        ['a form of fields, whose card its bar ends with', [text('title', 'Title')], true],
-        [
-            'a form that takes the page, as its bar does',
-            [{ component: 'RichEditor', name: 'body', label: 'Body' }],
-            false,
-        ],
-    ])('draws %s', (_, components, narrow) => {
-        const resource = { ...issues(false), formActionsAreSticky: true } as Resource;
-        resource.form = { ...resource.form, components: components as Schema[] };
-        const { container } = draw(() => part(ResourceForm, { resource }));
-        const bar = container.querySelector('[data-sticky-action-bar] > *')!;
-        expect(bar.className.includes('--form-width')).toBe(narrow);
-    });
-
-    it.each([
         ["one card in the card's footer", [text('title', 'Title')], true],
         [
             'several cards under them',
@@ -119,13 +104,6 @@ describe('ResourceForm', () => {
         await act(async () => fireEvent.click(button));
         const cover = await screen.findByRole('textbox', { name: 'Cover line' });
         expect((cover as HTMLInputElement).value).toBe('Spring, in full');
-    });
-
-    it("draws its buttons at the fields' height in every density", async () => {
-        draw(() => part(ResourceForm, { resource: issues(false), record: { id: 1, title: 'Spring' } }));
-        const control = (name: string) => screen.getByRole(name === 'Cancel' ? 'link' : 'button', { name });
-        await next();
-        for (const name of ['Next', 'Cancel']) expect(control(name).className.split(' ')).toContain('h-8');
     });
 
     it('draws its form again for no letter, the one that leaves it unsaved among them', async () => {

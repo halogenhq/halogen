@@ -112,7 +112,6 @@ describe('a grid’s item', () => {
             className: 'col-(--grid-column) order-(--grid-order) @lg:order-(--grid-order-lg)',
             style: { '--grid-column': 'span 1 / span 1', '--grid-order': '0', '--grid-order-lg': '2' },
         });
-        expect(gridItem(columns, { columnOrder: {} }, 1).className).toBe('col-(--grid-column)');
     });
 });
 

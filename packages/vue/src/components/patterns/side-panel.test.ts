@@ -204,7 +204,6 @@ describe('the side panel', () => {
         const sheet = await screen.findByRole('dialog', { name: 'Notes' });
         expect(sheet.dataset.side).toBe('bottom');
         expect(sheet.className).toContain('data-[side=bottom]:bottom-(--keyboard-inset)');
-        expect(sheet.previousElementSibling?.className).toContain('bg-black/10');
         await fireEvent.click(button('Open Assistant'));
         expect((await screen.findByRole('dialog', { name: 'Assistant' })).dataset.side).toBeUndefined();
     });

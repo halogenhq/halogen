@@ -565,7 +565,6 @@ describe('the tips', () => {
         );
         const date = screen.getByText('1 May');
         expect(date.tagName).toBe('A');
-        expect(date.classList).toContain('underline');
         await userEvent.hover(date);
         expect((await screen.findByRole('tooltip')).textContent).toContain('Two weeks ago');
     });

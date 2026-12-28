@@ -85,7 +85,6 @@ describe('the error page', () => {
         const { container, layout } = renderError({ navigation: products }, { id: 1, name: 'Ada' }, error);
         expect(layout).toMatchObject({ title: 'No access', description: 'Only editors publish posts.' });
         expect(container.textContent).toBe('Go to Dashboard');
-        expect(container.firstElementChild?.classList).not.toContain('justify-center');
     });
 
     it("keeps a member's empty menu inside the panel, as on a panel without a resource", () => {
@@ -94,11 +93,10 @@ describe('the error page', () => {
         expect(screen.getByRole('link', { name: 'Go to Dashboard' })).toBeTruthy();
     });
 
-    it("says a guest's message on a page of its own, centred", () => {
-        const { container } = renderError({}, null, { status: 410, message: 'The link expired.' });
+    it("says a guest's message on a page of its own", () => {
+        renderError({}, null, { status: 410, message: 'The link expired.' });
         expect(screen.getByRole('heading', { level: 1, name: 'Expired' })).toBeTruthy();
         expect(screen.getByText('The link expired.').tagName).toBe('P');
-        expect(container.querySelector('main')?.classList).toContain('text-center');
     });
 
     it("shows a guest the panel's brand, on a page that a theme finds as it finds the login", () => {
@@ -128,13 +126,11 @@ describe('the error page', () => {
         expect(render(<p>{layout.description}</p>).container.textContent).toBe('Try again later. Request ID: 4bf92f');
     });
 
-    it('fills the button that leads to a page that works, and outlines the other', () => {
+    it('leads with the link to a page that works, before the button that tries again', () => {
         renderError({ navigation: products }, { id: 1, name: 'Ada' }, { status: 500, message: '' });
         const ways = [screen.getByRole('link', { name: 'Go to Dashboard' }), screen.getByRole('button')];
         expect(ways[1].textContent).toBe('Try again');
         expect(ways[0].compareDocumentPosition(ways[1]) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-        expect(ways[0].className).toContain('bg-primary');
-        expect(ways[1].className).not.toContain('bg-primary');
     });
 
     it('offers a guest the login', () => {

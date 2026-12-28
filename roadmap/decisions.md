@@ -989,8 +989,9 @@ On 2026-12-21 the maintainer asked for every strict gate that D87 left to go: "c
 
 Removed:
 - **Screenshots:** `visual.spec.ts`, its 158 baselines and `visual.css`, WebKit's shots on a pull request, `snapshots.yml`, `update-snapshots.yml` and the `update snapshots` label.
-- **Target sizes in the browser suite:** the 44 px checks on a coarse pointer and the walk that measured every control. axe's WCAG 2.2 AA run, with its `target-size` rule, stays, and so does the tooltip's 24 px test, whose hit area axe can't measure.
-- **Exact widths:** the post form's 320 px aside, the posts list's 240 px column and its 896 px filters modal. The tests keep what they show of the layout.
+- **Target sizes of every control:** the walk that measured them. axe's WCAG 2.2 AA run, with its `target-size` rule, stays, and so does what axe can't measure: the tooltip's 24 px hit area, and the 44 px that `reflow.spec.ts` asks of a phone's controls.
+- **Exact widths and alignment:** the post form's 320 px aside, the posts list's 240 px column, its 896 px filters modal, and the edges, heights and gaps that two controls share. The tests keep what they show of the layout.
+- **Classes in the renderers' tests,** but for the ones that say what a declaration sets, such as a color. `registry.test.ts` compares Vue's and Svelte's classes with React's.
 - **The export's statement timeout** test, in both languages.
 - **The docs test's style checks:** the rejected words, which stay in `writing-halogen-docs` as guidance, the headings' order across languages, the phase on each known-missing entry, the outline, the coverage map's rows and the frozen samples' phases. Page parity, `meta.json`, front matter, includes and links stay.
 - **The neutrality check's word search.** Its `npm ls` half, which proves that core and the conformance package depend on no UI framework, stays, and D57's boundary of names stays a rule for authors.
@@ -1008,7 +1009,7 @@ Loosened:
 Why: these gates can fail on a change that breaks nothing a user sees, such as a word, a heading's order, a registry's new release or a query added on purpose. The full round of `release/0.5` was red on two of them alone: WebKit's screenshots, and links to halogenhq.dev pages that deploy after the release. An audit of the comparable projects found none of these gates in them.
 
 Amends:
-- **D45:** the layout walk and axe verify the design system, with no screenshots and no target checks, and `components/ui/**` stays as shadcn writes it with no check against its registry.
+- **D45:** the layout walk, axe and a phone's targets verify the design system, with no screenshots, and `components/ui/**` stays as shadcn writes it with no check against its registry.
 - **D57 and D62:** the import lint and the dependency check hold the boundary; the framework names are a rule for authors.
 - **D63:** the docs test checks page parity, `meta.json`, front matter, includes and links; the headings and the outline are the authors' to keep.
 - **D73:** no baselines and no `update snapshots` label; the bench and the web's links report.

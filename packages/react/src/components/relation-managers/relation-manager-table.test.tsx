@@ -87,11 +87,6 @@ function renderManager({
 }
 
 describe('RelationManagerTable', () => {
-    it("fills the create as the page's primary action, as the list's New is", () => {
-        const button = within(renderManager()[0]).getByRole('button', { name: 'New tag' });
-        expect(button.className.split(' ')).not.toContain('bg-card');
-    });
-
     // P72: in a group that never shrinks, the toolbar measured only what it showed, so what it folded never came back
     // and the search gave up its room instead; a narrow list holds them on a row of their own above its search.
     it("sits in the table's toolbar beside its search without a heading, growing into the row's room", () => {
@@ -99,14 +94,9 @@ describe('RelationManagerTable', () => {
         const search = screen.getByRole('textbox', { name: 'Search' });
         const place = beside.parentElement!;
         expect(place.parentElement!.contains(search), 'on the search field’s row').toBe(true);
-        expect(place.className.split(' ')).toEqual(
-            expect.arrayContaining(['hidden', '@xl/list:block', 'min-w-0', '@xl/list:flex-auto']),
-        );
         expect(beside.closest('.shrink-0'), "outside the row's end, which never shrinks").toBeNull();
-        expect(above.parentElement!.className.split(' ')).toContain('@xl/list:hidden');
         expect(above.parentElement!.nextElementSibling!.contains(search), 'above the search field’s row').toBe(true);
         for (const actions of [above, beside]) {
-            expect(actions.className.split(' ')).toEqual(expect.arrayContaining(['flex-1', 'justify-end']));
             expect(within(actions).getByRole('button', { name: 'Add existing' })).toBeTruthy();
         }
     });
@@ -114,7 +104,6 @@ describe('RelationManagerTable', () => {
     it('folds into the toolbar of a narrow list without a New button', () => {
         const all = renderManager({ headerActions: [attach] });
         expect(all).toHaveLength(1);
-        expect(all[0].parentElement!.className.split(' ')).not.toContain('hidden');
         expect(all[0].parentElement!.parentElement!.contains(screen.getByRole('textbox', { name: 'Search' }))).toBe(
             true,
         );

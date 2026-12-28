@@ -8,7 +8,6 @@ import { h, shallowRef, type Component, type SetupContext } from 'vue';
 import { FilterSelect } from '@/components/filters/filter-select';
 import { FormFilter, type FormQueryFilter } from '@/components/filters/form-filter';
 import FiltersPopup from '@/components/filters/filters-popup.vue';
-import PromotedFilters from '@/components/filters/promoted-filters.vue';
 import { FiltersPanel } from '@/components/filters/table-filters';
 import { FilterButton } from '@/components/patterns/filter-button';
 import { render as mount } from '@/test/render';
@@ -48,16 +47,11 @@ describe('FilterSelect, multiple', () => {
         { value: 'published', label: 'Published' },
     ];
 
-    it("checks a chosen option's checkbox through the attribute that UI SDK writes (U1)", async () => {
+    it('marks a chosen option through the attribute that UI SDK writes (U1)', async () => {
         renderFiltered({ filter: stage, initial: ['draft'], control: FilterSelect, given: { options } });
         await fireEvent.click(screen.getByRole('combobox'));
         const draft = await screen.findByRole('option', { name: 'Draft' });
         expect(draft.getAttribute('data-selected')).toBe('');
-        const mark = draft.querySelector('[aria-hidden="true"]')!;
-        // The option's own, since a list in a selected tab's panel has another `data-selected` above it.
-        expect(mark.classList).toContain('in-[[role=option][data-selected]]:bg-primary');
-        // P72 audits 2 and 18: the select and an unchecked mark show the surface under them in dark mode.
-        expect(mark.className).not.toContain('dark:bg-input/30');
     });
 });
 
@@ -94,27 +88,6 @@ describe('FiltersPanel', () => {
     });
 });
 
-describe('FiltersPanel in a sidebar', () => {
-    it("keeps Apply in reach on the card's own surface", () => {
-        render(FiltersPanel, {
-            table: {
-                filters: [{ component: 'TernaryFilter', name: 'featured', label: 'Featured' }],
-                filtersFormColumns: { default: 1 },
-                deferFilters: true,
-            },
-            layout: 'beforeContent',
-            values: {},
-            labels: {},
-            optionsUrl: '/admin/subscribers',
-            onApply: () => {},
-            onReset: () => {},
-        });
-        const row = screen.getByRole('button', { name: 'Apply' }).parentElement!;
-        expect(row.classList).toContain('in-[aside]:sticky');
-        expect(row.classList).toContain('in-[aside]:bg-card');
-    });
-});
-
 describe('FiltersPopup', () => {
     it("keeps a sheet's close button on the row of its heading and Reset", async () => {
         render(FiltersPopup, {
@@ -136,38 +109,6 @@ describe('FiltersPopup', () => {
         expect(screen.getAllByRole('button', { name: 'Close' })).toHaveLength(1);
         expect(within(row).getByRole('heading', { name: 'Filters' })).toBeTruthy();
         expect(within(row).getByRole('button', { name: 'Reset' })).toBeTruthy();
-        expect(row.classList).toContain('items-center');
-    });
-});
-
-describe('PromotedFilters', () => {
-    const stage: Filter = {
-        component: 'SelectFilter',
-        name: 'stage',
-        label: 'Stage',
-        options: { draft: 'Draft', published: 'Published' },
-    };
-    const mine: Filter = { component: 'QueryFilter', name: 'mine', label: 'My posts', toggle: true };
-    const promote = (values: Record<string, FilterValue>) => {
-        const onApply = vi.fn();
-        render(PromotedFilters, {
-            filters: [stage, mine],
-            values,
-            labels: { stage: { draft: 'Draft' } },
-            optionsUrl: '/admin/posts',
-            onApply,
-        });
-        return onApply;
-    };
-
-    // User report: the select's hidden input after the button took the group's rounded end from it.
-    it("rounds the end of the filter's last button, not of the hidden input after it", () => {
-        promote({});
-        const button = screen.getByRole('combobox', { name: 'Stage' });
-        const group = button.parentElement!;
-        expect(group.lastElementChild).not.toBe(button);
-        expect(group.querySelector(':scope > button:last-of-type')).toBe(button);
-        expect(group.classList).toContain('[&>button:last-of-type]:rounded-e-lg!');
     });
 });
 

@@ -287,21 +287,6 @@ describe('ActionButton', () => {
         expect(classes('Pending')).toEqual(expect.arrayContaining(['bg-(--tone)/10', 'color-warning']));
     });
 
-    it("takes a row's height until it names a size, and a line of text's inside one", () => {
-        render(
-            <>
-                <ActionButton>Row</ActionButton>
-                <ActionButton size="md">Form</ActionButton>
-                <ActionButton view="iconButton" size="lg" aria-label="Page" />
-                <ActionButton size="md" inline>
-                    Line
-                </ActionButton>
-            </>,
-        );
-        const size = (name: string) => screen.getByRole('button', { name }).getAttribute('data-size');
-        expect(['Row', 'Form', 'Page', 'Line'].map(size)).toEqual(['sm', 'default', 'icon-lg', 'xs']);
-    });
-
     it('carries the frozen hooks of its look and its colour, and lets the caller add classes', () => {
         render(
             <>

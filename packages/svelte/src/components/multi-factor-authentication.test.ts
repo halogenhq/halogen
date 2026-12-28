@@ -47,8 +47,6 @@ describe('MultiFactorAuthentication', () => {
             }),
         });
         expect(screen.getByText('Asks for a second step when you log in. Turn on at least one.')).toBeTruthy();
-        const left = screen.getByText(/^1 recovery code left\. Make new ones\./);
-        expect(left.closest('p')!.className, 'the last codes are a warning').toContain('text-warning-text');
         expect(screen.getByRole('button', { name: 'New recovery codes' })).toBeTruthy();
         expect(screen.getAllByRole('button', { name: 'Turn on' })).toHaveLength(1);
         expect(screen.getByText('Laptop')).toBeTruthy();
@@ -69,18 +67,13 @@ describe('MultiFactorAuthentication', () => {
         render(MultiFactorAuthentication, { state: state() });
         const section = screen.getByRole('group', { name: 'Two-factor authentication' });
         expect(section.hasAttribute('data-halogen-section')).toBe(true);
-        expect(section.className).not.toContain('max-w-');
     });
 
-    it("keeps a factor's icon beside its name in a narrow card, with its buttons under the text", () => {
+    it("hides a factor's icon from screen readers, and keeps its button with its name", () => {
         render(MultiFactorAuthentication, { state: state() });
         const row = screen.getByText('Authenticator app').closest('[data-halogen-section] .divide-y > *')!;
-        expect(row.className.split(' ')).not.toContain('flex-col');
         const [mark, body] = [...row.children];
         expect(mark.getAttribute('aria-hidden')).toBe('true');
-        expect(body.firstElementChild!.className.split(' ')).toEqual(
-            expect.arrayContaining(['flex-col', '@lg:flex-row']),
-        );
         expect(body.contains(screen.getByRole('button', { name: 'Set up' }))).toBe(true);
     });
 

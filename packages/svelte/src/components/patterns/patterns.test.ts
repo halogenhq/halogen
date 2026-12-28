@@ -175,21 +175,6 @@ describe('ActionButton', () => {
         expect(classes('Pending')).toEqual(expect.arrayContaining(['bg-(--tone)/10', 'color-warning']));
     });
 
-    it("takes a row's height until it names a size, and a line of text's inside one", () => {
-        draw(scenes.actionButtons, {
-            Row: {},
-            Form: { size: 'md' },
-            Page: { view: 'iconButton', size: 'lg' },
-            Line: { size: 'md', inline: true },
-        });
-        expect(['Row', 'Form', 'Page', 'Line'].map((name) => button(name).dataset.size)).toEqual([
-            'sm',
-            'default',
-            'icon-lg',
-            'xs',
-        ]);
-    });
-
     it('carries the frozen hooks of its look and its colour, and lets the caller add classes', () => {
         draw(scenes.actionButtons, {
             Save: { color: 'primary' },

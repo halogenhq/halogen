@@ -30,15 +30,11 @@ const props = (simple: boolean) => ({
 });
 
 describe('Index', () => {
-    it.each([false, true])(
-        "ends the header with a New button as high as the header's other controls, with its icon (simple: %s)",
-        async (simple) => {
-            await render(() => layoutOf(Index, props(simple)).actions);
-            const create = screen.getByRole('link', { name: 'New post' });
-            expect(create.className.split(' ')).toContain('h-9');
-            expect(create.querySelector('svg')).not.toBeNull();
-        },
-    );
+    it.each([false, true])('ends the header with a New button and its icon (simple: %s)', async (simple) => {
+        await render(() => layoutOf(Index, props(simple)).actions);
+        const create = screen.getByRole('link', { name: 'New post' });
+        expect(create.querySelector('svg')).not.toBeNull();
+    });
 
     it('leaves the New button to the empty state of a resource with no record yet', async () => {
         const none = { data: [], current_page: 1 };
