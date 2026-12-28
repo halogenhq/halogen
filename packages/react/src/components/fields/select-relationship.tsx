@@ -1,4 +1,5 @@
 import type { SelectOption, SelectOptionPaginator } from '@halogenhq/core';
+import type { OptionFormTarget } from '@halogenhq/core/choices';
 import { useAsyncOptions } from '@ui-sdk/react/async-options';
 import { ComboboxCreate } from '@ui-sdk/react/combobox';
 import { PencilIcon, PlusIcon, TableIcon } from 'lucide-react';
@@ -23,17 +24,6 @@ export type Related = {
     debounce?: number;
     optionForm: OptionFormTarget;
     table: TableTarget;
-};
-
-// `titleAttribute` is the related model's column that labels its records, which a created record takes from the search.
-// `query` follows each of the modal's URLs, as the type of a polymorphic relation's record select.
-type OptionFormTarget = {
-    url: string;
-    query: string;
-    create: boolean;
-    edit: boolean;
-    label: string;
-    titleAttribute?: string;
 };
 
 type TableTarget = { url: string; show: boolean; label: string };

@@ -1,8 +1,9 @@
 <script setup lang="ts">
 import type { TextColumn } from '@halogenhq/core';
+import { type TextFormat, FONT_WEIGHTS } from '@halogenhq/core/value-look';
 import { computed } from 'vue';
 import CutText from './cut-text.vue';
-import { CELL_ITEMS, FONT_FAMILIES, FONT_WEIGHTS, LINE_CLAMP, lines, TEXT_SIZES, type TextFormat } from './text';
+import { CELL_ITEMS, FONT_FAMILIES, LINE_CLAMP, lines, TEXT_SIZES } from './text';
 import TextItem from './text-item.vue';
 import { cn } from '@/lib/cn';
 

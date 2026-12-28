@@ -1,10 +1,9 @@
 <script setup lang="ts">
 import { builtinName, type Action, type ActionItem, type RecordActionState } from '@halogenhq/core';
-import { actionsOf } from '@halogenhq/core/action-run';
+import { actionsOf, sectionKey } from '@halogenhq/core/action-run';
 import { computed } from 'vue';
 import { ActionMenuItem } from '@/components/actions/action-trigger';
 import { DropdownMenuGroup, DropdownMenuLabel, DropdownMenuSeparator } from '@/components/ui/dropdown-menu';
-import { sectionKey } from './context';
 
 const {
     items,

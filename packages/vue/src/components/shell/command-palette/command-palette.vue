@@ -1,5 +1,5 @@
 <script lang="ts">
-import { startsWords } from '@halogenhq/core';
+import { startsWords, availableKeys } from '@halogenhq/core';
 import type { ListFilter } from '@ui-sdk/vue/command';
 import { fuzzyScore } from '@ui-sdk/vue/text-match';
 import { RECORD_VALUE } from '@/components/global-search-results';
@@ -27,15 +27,7 @@ import {
 } from '@halogenhq/core';
 import { RECORD_MODAL_VISIT, recordModalUrl } from '@halogenhq/core/record-modal';
 import { router, usePage } from '@inertiajs/vue3';
-import {
-    BookmarkIcon,
-    HistoryIcon,
-    KeyboardIcon,
-    LayoutGridIcon,
-    MessageSquareTextIcon,
-    PlusIcon,
-    ZapIcon,
-} from '@lucide/vue';
+import { BookmarkIcon, HistoryIcon, KeyboardIcon, MessageSquareTextIcon, PlusIcon, ZapIcon } from '@lucide/vue';
 import { CommandStatus } from '@ui-sdk/vue/command';
 import { computed, ref } from 'vue';
 import AliasedIcon from '@/components/aliased-icon.vue';
@@ -51,12 +43,11 @@ import {
     CommandList,
     CommandShortcut,
 } from '@/components/ui/command';
-import { cn } from '@/lib/cn';
 import { useJson } from '@/lib/http';
 import { useTranslator } from '@/lib/i18n';
 import { useAuth, usePanel } from '@/lib/panel-context';
 import { useGlobalSearch } from '@/lib/use-global-search';
-import { availableKeys, pageKeyBindings, useRegisteredKeyBindings } from '@/lib/use-key-bindings';
+import { pageKeyBindings, useRegisteredKeyBindings } from '@/lib/use-key-bindings';
 import { useListAnnouncement } from '@/lib/use-list-announcement';
 import KeyHints from './key-hints.vue';
 import NavigationRow from './navigation-row.vue';

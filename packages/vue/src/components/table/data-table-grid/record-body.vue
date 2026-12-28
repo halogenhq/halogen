@@ -9,16 +9,15 @@ const DataTableSummaryRow = lazyPart(() => import('@/components/table/data-table
 
 <script setup lang="ts">
 import type { Column, ColumnSummaries, RecordGroup, Resource } from '@halogenhq/core';
-import { groupId, groupSummaryPlace, type GroupedRows } from '@halogenhq/core/table';
+import { groupId, groupSummaryPlace, type GroupedRows, type RowState } from '@halogenhq/core/table';
 import { computed } from 'vue';
 import PartSuspense from '@/components/suspense.vue';
-import { useRows, type RowState } from '@/components/table/data-table-cells';
+import { useRows } from '@/components/table/data-table-cells';
 import { RecordRows } from '@/components/table/data-table-row';
 import type { SummaryCell } from '@/components/table/data-table-summary';
 import type { GroupProps } from '@/components/table/use-list-table';
 import type { ListRow, RowStateOf } from '@/components/table/use-rows-context';
 import { TableCell, TableRow } from '@/components/ui/table';
-import { cn } from '@/lib/cn';
 import { useTranslator } from '@/lib/i18n';
 import type { CellLayout } from './cell-layout';
 import PlainGroupRow from './plain-group-row.vue';

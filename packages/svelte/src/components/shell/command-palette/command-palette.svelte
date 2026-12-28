@@ -1,5 +1,5 @@
 <script module lang="ts">
-    import { startsWords, type Translator } from '@halogenhq/core';
+    import { startsWords, type Translator, availableKeys } from '@halogenhq/core';
     import type { SearchFilter } from '@ui-sdk/core/command';
     import { fuzzyScore } from '@ui-sdk/core/text-match';
     import { RECORD_VALUE } from '@/components/global-search-results.svelte';
@@ -73,7 +73,7 @@
     import { useTranslator } from '@/lib/i18n';
     import { useAuth, usePanel } from '@/lib/panel-context.svelte';
     import { useGlobalSearch } from '@/lib/use-global-search.svelte';
-    import { availableKeys, pageKeyBindings, useRegisteredKeyBindings } from '@/lib/use-key-bindings.svelte';
+    import { pageKeyBindings, useRegisteredKeyBindings } from '@/lib/use-key-bindings.svelte';
     import { useListAnnouncement } from '@/lib/use-list-announcement.svelte';
     import KeyHints from './key-hints.svelte';
     import { useMenuCommands } from './menu-commands.svelte';

@@ -109,3 +109,13 @@ export function withRecordMove<R extends { data: ResourceRecord[] }>(
     const { [key]: _, ...others } = parents;
     return { records: { ...records, data }, recordParents: parent === null ? others : { ...others, [key]: parent } };
 }
+
+export type RecordNesting = {
+    tree: RecordTree;
+    parents: RecordParents;
+    closed: ReadonlySet<string>;
+    // The rows that no closed branch holds.
+    open: ReadonlySet<string>;
+    place: (key: string) => TreePlace;
+    toggle: (key: string, open: boolean) => void;
+};

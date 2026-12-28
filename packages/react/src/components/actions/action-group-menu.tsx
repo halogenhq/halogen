@@ -6,7 +6,7 @@ import {
     type DropdownPlacement,
     type RecordActionState,
 } from '@halogenhq/core';
-import { actionsOf } from '@halogenhq/core/action-run';
+import { actionsOf, sectionKey } from '@halogenhq/core/action-run';
 import { createMenuController, type MenuController } from '@ui-sdk/react/menu';
 import { MoreHorizontalIcon } from 'lucide-react';
 import {
@@ -149,13 +149,6 @@ function ActionButtonGroup({ group, states, running, onRun, bulk, inline, row, t
             <span ref={setContainer} className="contents" />
         </>
     );
-}
-
-// From the actions it holds, which keep their names wherever the section moves.
-function sectionKey(section: ActionGroup) {
-    return actionsOf(section.group)
-        .map((action) => action.name)
-        .join(' ');
 }
 
 function Menu({ group, states, running, onRun, bulk, joined, inline, row, title }: Props) {

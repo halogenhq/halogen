@@ -15,13 +15,12 @@
         Resource,
         TableLayout,
     } from '@halogenhq/core';
-    import type { GroupedRows, RowRules } from '@halogenhq/core/table';
+    import type { GroupedRows, RowRules, RecordNesting } from '@halogenhq/core/table';
     import Suspense from '@/components/suspense.svelte';
     import { DataTableGrid } from '@/components/table/data-table-grid';
     import ListCards from '@/components/table/list-cards/list-cards.svelte';
     import type { HeadingLevel } from '@/components/table/list-frame';
     import type { GroupProps, ListTableInstance } from '@/components/table/use-list-table.svelte';
-    import type { RecordNesting } from '@/components/table/use-record-tree.svelte';
     import type { ListRow, RowStateOf } from '@/components/table/use-rows-context.svelte';
 
     // A list's records: as cards, or as the table's rows, with the empty state in their place.

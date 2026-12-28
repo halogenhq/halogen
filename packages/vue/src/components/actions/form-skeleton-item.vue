@@ -3,7 +3,6 @@ import {
     isBuiltin,
     isContent,
     isCustomEntry,
-    isCustomLayout,
     isEntry,
     isLayout,
     type ColumnSpan,
@@ -11,11 +10,10 @@ import {
     type Operation,
 } from '@halogenhq/core';
 import { gridColumns, type PerSize } from '@halogenhq/core/grid';
+import { ENTRY_LABEL } from '@halogenhq/core/value-look';
 import { computed } from 'vue';
-import { ENTRY_LABEL } from '@/components/entries/entry-label';
 import { FieldDescription } from '@/components/ui/field';
 import { Skeleton } from '@/components/ui/skeleton';
-import { cn } from '@/lib/cn';
 import FormSkeletonControl from './form-skeleton-control.vue';
 
 const { component, operation, columns } = defineProps<{

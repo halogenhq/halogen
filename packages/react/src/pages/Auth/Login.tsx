@@ -1,16 +1,14 @@
 import {
     clearLoginError,
     frameDraft,
-    isBuiltin,
     requestJson,
     translator,
     withoutRequiredMarks,
     type AuthLoginProps,
-    type Component,
     type FormStore,
     type SharedProps,
 } from '@halogenhq/core';
-import { hasHint } from '@halogenhq/core/form-control';
+import { hasRoomForLink } from '@halogenhq/core/form-control';
 import {
     getPasskey,
     isConditionalMediationAvailable,
@@ -151,19 +149,6 @@ export default function Login({
             )}
             <RenderHook hook="loginFormAfter" />
         </>
-    );
-}
-
-// The password's label line takes the link unless the host's form gives that line something else, or has no such field.
-function hasRoomForLink(component: Component) {
-    return (
-        isBuiltin(component) &&
-        component.component === 'TextInput' &&
-        component.name === 'password' &&
-        !component.hiddenLabel &&
-        !component.inlineLabel &&
-        !component.hintActions?.length &&
-        !hasHint(component)
     );
 }
 

@@ -1,5 +1,5 @@
 <script module lang="ts">
-    import { shownFields, type Component, type UploadTarget } from '@halogenhq/core';
+    import { shownFields, type Component, type UploadTarget, hasWizard } from '@halogenhq/core';
     import type { UploadOwner } from '@/components/actions/action-runner';
 
     const NONE: Component[] = [];
@@ -30,15 +30,15 @@
         type FormStore,
         type FormValues,
     } from '@halogenhq/core';
-    import { actionLabel } from '@halogenhq/core/action-items';
+    import { actionLabel, alignmentOf } from '@halogenhq/core/action-items';
     import { runBody, runUrl } from '@halogenhq/core/action-run';
     import { onMount, setContext, type Component as SvelteComponent, type Snippet } from 'svelte';
     import { ActionModal, type ModalProps } from '@/components/actions/action-modal';
-    import { alignmentOf, optimistically } from '@/components/actions/action-modal-header';
+    import { optimistically } from '@/components/actions/action-modal-header';
     import { ActionIcon } from '@/components/actions/builtin-actions';
     import FormRenderer from '@/components/form/form-renderer.svelte';
     import InfolistRenderer from '@/components/infolist-renderer.svelte';
-    import { hasWizard, MODAL_FOOTER, WIZARD_ACTIONS, type WizardActions } from '@/components/layouts/wizard-actions';
+    import { MODAL_FOOTER, WIZARD_ACTIONS, type WizardActions } from '@/components/layouts/wizard-actions';
     import { Button } from '@/components/patterns/button';
     import { Toolbar } from '@/components/patterns/toolbar';
     import { RenderHook } from '@/components/render-hook';

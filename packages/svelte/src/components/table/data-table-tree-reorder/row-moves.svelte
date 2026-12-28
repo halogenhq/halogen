@@ -1,6 +1,6 @@
 <script lang="ts">
+    import type { RowState } from '@halogenhq/core/table';
     import { MovesMenu } from '@/components/fields/moves-menu';
-    import type { RowState } from '@/components/table/data-table-cells';
     import { DropdownMenuItem } from '@/components/ui/dropdown-menu';
     import { useTranslator } from '@/lib/i18n';
     import { parts, useNesting } from './parts';

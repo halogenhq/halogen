@@ -3,7 +3,7 @@
 // `@halogenhq/core/form-control`: what a field's control takes, and the ones that the focus goes to.
 import type { FormDataConvertible } from '@inertiajs/core';
 import type { FieldComponent, FormField } from './components';
-import type { FieldBase, Operation } from './contract.gen';
+import type { FieldBase, Operation, Component, Select } from './contract.gen';
 import type { FieldState } from './expr';
 import { descriptionId, errorId, hintId } from './field-text';
 import { changeField, leaveField, type FieldSnapshot, type FormStore } from './form-store';
@@ -133,4 +133,24 @@ export function fieldOf(target: Element, root: Element, names: ReadonlySet<strin
         if (id && names.has(id)) return id;
     }
     return null;
+}
+
+// A select's chips take the start of its box, and a prefix the place before it.
+export function hasRoomForLabel({ prefix, prefixIcon, suffix, suffixIcon, ...select }: Select): boolean {
+    const hasChips =
+        select.multiple && (select.relationship || select.searchResults || select.searchable || select.reorderable);
+    return !prefix && !prefixIcon && !suffix && !suffixIcon && !hasChips;
+}
+
+// The password's label line takes the link unless the host's form gives that line something else, or has no such field.
+export function hasRoomForLink(component: Component) {
+    return (
+        isBuiltin(component) &&
+        component.component === 'TextInput' &&
+        component.name === 'password' &&
+        !component.hiddenLabel &&
+        !component.inlineLabel &&
+        !component.hintActions?.length &&
+        !hasHint(component)
+    );
 }

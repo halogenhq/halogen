@@ -14,6 +14,7 @@
         type FormEndpoint,
         type LiveEndpoint,
         type SaveButton,
+        hasWizard,
     } from '@halogenhq/core';
     import type { Page } from '@inertiajs/core';
     import { usePage } from '@inertiajs/svelte';
@@ -22,7 +23,7 @@
     import FileProps from '@/components/files/file-props.svelte';
     import FormRenderer from '@/components/form/form-renderer.svelte';
     import SaveButtons from '@/components/form/save-buttons.svelte';
-    import { hasWizard, MODAL_FOOTER, WIZARD_ACTIONS, type WizardActions } from '@/components/layouts/wizard-actions';
+    import { MODAL_FOOTER, WIZARD_ACTIONS, type WizardActions } from '@/components/layouts/wizard-actions';
     import { Button } from '@/components/patterns/button';
     import SubmitButton from '@/components/submit-button.svelte';
     import Suspense from '@/components/suspense.svelte';

@@ -1,9 +1,9 @@
 <script setup lang="ts">
 import type { ColorEntry } from '@halogenhq/core';
+import { colorsOf } from '@halogenhq/core/value-look';
 import { computed } from 'vue';
-import { colorsOf, ColorSwatches } from '@/components/columns/color-column';
+import { ColorSwatches } from '@/components/columns/color-column';
 import { NARROW_VALUES } from '@/components/columns/image-column';
-import { cn } from '@/lib/cn';
 
 const { component, value } = defineProps<{ component: ColorEntry; value: unknown }>();
 

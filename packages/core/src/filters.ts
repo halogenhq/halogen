@@ -18,6 +18,7 @@ import type {
     OptionLabels,
     SelectFilter,
     Table,
+    Width,
 } from './contract.gen';
 
 export type FilterOf<C extends BuiltinFilter['component']> = Extract<BuiltinFilter, { component: C }>;
@@ -425,3 +426,17 @@ function labelledOptions(filter: Filter, t: Translator): FilterOption[] {
 function toEntry(option: FilterOption): [string, string] {
     return [option.value, option.label];
 }
+
+export const DROPDOWN_WIDTHS: Record<Width, string> = {
+    sm: 'w-sm',
+    md: 'w-md',
+    lg: 'w-lg',
+    xl: 'w-xl',
+    '2xl': 'w-2xl',
+    '3xl': 'w-3xl',
+    '4xl': 'w-4xl',
+    '5xl': 'w-5xl',
+    '6xl': 'w-6xl',
+    '7xl': 'w-7xl',
+    full: 'w-(--available-width)',
+};

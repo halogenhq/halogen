@@ -330,3 +330,23 @@ export function shownFields(components: Component[], operation?: Operation): For
         return isRelated(component) ? [relatedRecord(component)] : shownFields(component.children, operation);
     });
 }
+
+// What screen readers hear before a callout's heading.
+/** @internal */
+export const statusLabels: Record<Status, MessageKey> = {
+    success: 'forms.callout.statuses.success',
+    warning: 'forms.callout.statuses.warning',
+    danger: 'forms.callout.statuses.danger',
+    info: 'forms.callout.statuses.info',
+};
+
+// Whether a wizard shows the form's buttons, inside layouts or not.
+/** @internal */
+export function hasWizard(components: Component[]): boolean {
+    return components.some(
+        (component) =>
+            isBuiltin(component) &&
+            isLayout(component) &&
+            (component.component === 'Wizard' || hasWizard(component.children)),
+    );
+}

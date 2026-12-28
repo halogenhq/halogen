@@ -1,14 +1,4 @@
-<script lang="ts">
-export function colorsOf(value: unknown): string[] {
-    return (Array.isArray(value) ? value : [value]).filter(
-        (color): color is string => typeof color === 'string' && color !== '',
-    );
-}
-</script>
-
 <script setup lang="ts">
-import { cn } from '@/lib/cn';
-
 // The text names the color to everyone who can't tell the swatch apart.
 const { colors, wrap } = defineProps<{ colors: string[]; wrap?: boolean | null }>();
 </script>

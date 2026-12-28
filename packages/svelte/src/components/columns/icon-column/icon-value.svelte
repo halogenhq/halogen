@@ -1,30 +1,5 @@
 <script module lang="ts">
-    import type { IconColumn, IconSize } from '@halogenhq/core';
-
-    // The contract's scale: 12, 16, 18, 20, 24 and 32 pixels.
-    const SIZES: Record<IconSize, string> = {
-        xs: 'size-3',
-        sm: 'size-4',
-        md: 'size-4.5',
-        lg: 'size-5',
-        xl: 'size-6',
-        '2xl': 'size-8',
-    };
-
-    // An entry's `labelBooleans` names a boolean's yes or no as a label would.
-    export type IconFormat = Pick<
-        IconColumn,
-        | 'boolean'
-        | 'trueIcon'
-        | 'falseIcon'
-        | 'trueColor'
-        | 'falseColor'
-        | 'icons'
-        | 'colors'
-        | 'labels'
-        | 'iconOnly'
-        | 'size'
-    > & { labelBooleans?: boolean };
+    import { type IconFormat, ICON_SIZES } from '@halogenhq/core/value-look';
 </script>
 
 <script lang="ts">
@@ -48,7 +23,7 @@
 
     // `label` names the icon, and `text` stands beside it, or in its tooltip.
     const shown = $derived.by(() => {
-        const size = SIZES[format.size ?? 'lg'];
+        const size = ICON_SIZES[format.size ?? 'lg'];
         if (format.boolean) {
             if (typeof value !== 'boolean') return null;
             const tone = own?.color ?? (value ? (format.trueColor ?? 'success') : (format.falseColor ?? 'gray'));

@@ -7,12 +7,13 @@ import {
     type Resource,
     type ResourceRecord,
 } from '@halogenhq/core';
+import type { RowState } from '@halogenhq/core/table';
 import { router } from '@inertiajs/react';
 import type { Row } from '@tanstack/react-table';
 import type { ReactNode } from 'react';
 import { MovesMenu, SortableMoves } from '@/components/fields/moves-menu';
 import { SortableHandle, SortableItem, SortableList } from '@/components/fields/sortable';
-import { RowMovesContext, type RowState } from '@/components/table/data-table-cells';
+import { RowMovesContext } from '@/components/table/data-table-cells';
 import { TableBody, TableCell, TableRow } from '@/components/ui/table';
 import { cn } from '@/lib/cn';
 import { useTranslator } from '@/lib/i18n';

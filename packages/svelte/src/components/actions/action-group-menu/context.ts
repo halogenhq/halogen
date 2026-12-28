@@ -1,5 +1,4 @@
 import type { Action, ActionGroup, ActionItem, RecordActionState } from '@halogenhq/core';
-import { actionsOf } from '@halogenhq/core/action-run';
 import type { MenuController } from '@ui-sdk/svelte/menu';
 
 export type ActionGroupMenuProps = {
@@ -29,10 +28,3 @@ export type MenuTarget = { row: string; trigger: { readonly current: HTMLElement
 export const SHARED_MENUS = Symbol('halogen-shared-menus');
 
 export type SharedMenuOf = (group: ActionGroup) => MenuController<MenuTarget> | undefined;
-
-// From the actions it holds, which keep their names wherever the section moves.
-export function sectionKey(section: ActionGroup) {
-    return actionsOf(section.group)
-        .map((action) => action.name)
-        .join(' ');
-}

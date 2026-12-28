@@ -1,6 +1,6 @@
 <script lang="ts">
     import type { Column } from '@halogenhq/core';
-    import { cardImage, cardPlaces, factKind, hasSwatch } from '@halogenhq/core/table';
+    import { cardImage, cardPlaces, factKind, hasSwatch, type RowState } from '@halogenhq/core/table';
     import CardMenuTrigger from '@/components/table/data-table-board-menu/card-menu-trigger.svelte';
     import type { CardMenuController } from '@/components/table/data-table-board-menu/controller';
     import BoardHandle from '@/components/table/data-table-board/board-handle.svelte';
@@ -11,7 +11,6 @@
         RowHooks,
         SelectRowCheckbox,
         useRows,
-        type RowState,
     } from '@/components/table/data-table-cells';
     import CardFact from './card-fact.svelte';
 

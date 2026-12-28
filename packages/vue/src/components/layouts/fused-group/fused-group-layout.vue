@@ -1,9 +1,8 @@
 <script setup lang="ts">
 import type { FusedGroup } from '@halogenhq/core';
+import { ENTRY_LABEL } from '@halogenhq/core/value-look';
 import { Placeholder } from '@/components/columns/placeholder';
-import { ENTRY_LABEL } from '@/components/entries/entry-label';
 import { FieldLegend, FieldSet } from '@/components/ui/field';
-import { cn } from '@/lib/cn';
 
 // Each field reads its own error from its control, through `aria-describedby`, so the list of errors under the box is
 // for sighted users. Read-only, the group is one value, so a group without any shows one placeholder.

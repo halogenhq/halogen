@@ -1,5 +1,6 @@
 <script lang="ts">
 import type { Alignment } from '@halogenhq/core';
+import { ENTRY_LABEL } from '@halogenhq/core/value-look';
 
 // A value lies in a flex box, which `items-*` aligns, and its text lines, which `text-*` aligns.
 const ALIGNMENTS: Record<Alignment, string> = {
@@ -22,7 +23,6 @@ import { computed } from 'vue';
 import EntryContent from './entry-content.vue';
 import EntryLink from './entry-link.vue';
 import EntryRow from './entry-row.vue';
-import { ENTRY_LABEL } from '@/components/entries/entry-label';
 import type { EntrySchema } from '@/components/entries/repeatable-entry';
 import { CopyButton } from '@/components/entries/text-entry';
 import FallbackLocale from '@/components/patterns/fallback-locale.vue';

@@ -1,7 +1,7 @@
+import type { RowState } from '@halogenhq/core/table';
 import { treeSortable } from '@halogenhq/core/tree-sortable';
 import { createParts } from '@ui-sdk/svelte/primitive';
 import { getContext, setContext } from 'svelte';
-import type { RowState } from '@/components/table/data-table-cells';
 
 export const parts = createParts(treeSortable, { root: 'tbody', item: 'tr', handle: 'button', move: 'button' });
 

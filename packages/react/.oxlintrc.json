@@ -4,7 +4,7 @@
     "plugins": ["react", "jsx-a11y"],
     "jsPlugins": ["eslint-plugin-better-tailwindcss"],
     // The registry's files, as shadcn's CLI writes them, and the merge tables, as `cn build` does.
-    "ignorePatterns": ["src/components/ui/**", "src/hooks/use-mobile.ts", "src/lib/cn-tables.gen.ts"],
+    "ignorePatterns": ["src/components/ui/**", "src/hooks/use-mobile.ts"],
     "rules": {
         "react/rules-of-hooks": "error",
         "react/exhaustive-deps": "error",

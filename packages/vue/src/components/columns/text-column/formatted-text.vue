@@ -1,4 +1,5 @@
 <script lang="ts">
+import type { TextFormat } from '@halogenhq/core/value-look';
 import { lazyPart } from '@/lib/lazy';
 
 const PhoneNumber = lazyPart(() => import('@/components/phone-number.vue'));
@@ -6,12 +7,11 @@ const PhoneNumber = lazyPart(() => import('@/components/phone-number.vue'));
 
 <script setup lang="ts">
 import { formatNumber } from '@halogenhq/core';
-import { codeName } from '@halogenhq/core/codes';
 import { formatDate } from '@halogenhq/core/formatted-date';
-import { forValue, valueText } from '@halogenhq/core/table';
+import { forValue } from '@halogenhq/core/table';
 import { computed } from 'vue';
 import Cut from './cut.vue';
-import { useRecords, type TextFormat } from './text';
+import { useRecords } from './text';
 import PartSuspense from '@/components/suspense.vue';
 import { useFormattingLocale, useTimeZone } from '@/lib/format';
 import { useLanguage, useTranslator } from '@/lib/i18n';

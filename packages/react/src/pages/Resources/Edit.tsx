@@ -8,7 +8,7 @@ import {
     type WithOnceProps,
 } from '@halogenhq/core';
 import { withHeading } from '@halogenhq/core/heading';
-import { formPageWidth } from '@halogenhq/core/page-cards';
+import { formPageWidth, formWidth } from '@halogenhq/core/page-cards';
 import { DiscussionPlaceholder } from '@/components/discussions/discussion-placeholder';
 import { HeaderActions } from '@/components/actions/header-actions';
 import { RecordNavigation } from '@/components/record-navigation';
@@ -21,7 +21,6 @@ import { Suspense } from '@/components/suspense';
 import { Widgets } from '@/components/widgets/widget';
 import AppLayout from '@/layouts/app-layout';
 import { cn } from '@/lib/cn';
-import { formWidth } from '@/lib/form-width';
 import { useTranslator } from '@/lib/i18n';
 import { lazyExport } from '@/lib/lazy';
 import { chunks } from '@/lib/page-chunks';

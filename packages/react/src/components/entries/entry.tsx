@@ -12,8 +12,9 @@ import {
     type EntryComponent,
     isPanelUrl,
 } from '@halogenhq/core';
+import { ENTRY_LABEL } from '@halogenhq/core/value-look';
 import { Link } from '@inertiajs/react';
-import { type ReactNode } from 'react';
+import type { ReactNode } from 'react';
 import { BrowserSuspense } from '@/components/suspense';
 import { ColorEntryContent } from '@/components/entries/color-entry';
 import { FileEntryContent } from '@/components/entries/file-entry';
@@ -23,7 +24,6 @@ import { KeyValueEntryContent } from '@/components/entries/key-value-entry';
 import { ProgressEntryContent } from '@/components/entries/progress-entry';
 import { SparklineEntryContent } from '@/components/entries/sparkline-entry';
 import { RepeatableEntryContent, type RenderSchema } from '@/components/entries/repeatable-entry';
-import { ENTRY_LABEL } from '@/components/entries/entry-label';
 import { CopyButton, TextEntryContent } from '@/components/entries/text-entry';
 import { HostComponent } from '@/components/host-component';
 import { Peek } from '@/components/peek';

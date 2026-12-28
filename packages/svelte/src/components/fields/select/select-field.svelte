@@ -9,9 +9,10 @@
     } from '@halogenhq/core';
     import { toKey, toKeys, toList } from '@halogenhq/core/choices';
     import { codeName, codeOptions } from '@halogenhq/core/codes';
+    import { hasRoomForLabel } from '@halogenhq/core/form-control';
     import type { FormDataConvertible } from '@inertiajs/core';
     import { booleanOptions } from '@/components/fields/boolean-options';
-    import { hasRoomForLabel, useLabelInside } from '@/components/fields/field-label';
+    import { useLabelInside } from '@/components/fields/field-label';
     import type { Choice } from '@/components/fields/select-parts';
     import { RelationshipMultiple, RelationshipSingle, type Related } from '@/components/fields/select-relationship';
     import { FieldDescription } from '@/components/ui/field';

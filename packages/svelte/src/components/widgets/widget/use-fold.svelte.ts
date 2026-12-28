@@ -1,5 +1,5 @@
-import { readJson, WIDGETS_FOLD, writeJson } from '@halogenhq/core';
-import { useIsBelow, type Breakpoint } from '@/lib/use-breakpoint.svelte';
+import { readJson, WIDGETS_FOLD, writeJson, type Breakpoint } from '@halogenhq/core';
+import { useIsBelow } from '@/lib/use-breakpoint.svelte';
 import { useBrowserState } from '@/lib/use-hydrated.svelte';
 import { useRememberedKey } from '@/lib/use-query-key.svelte';
 

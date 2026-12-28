@@ -6,7 +6,7 @@ import {
     type Resource,
     type ResourceRecord,
 } from '@halogenhq/core';
-import { recordMove, withRecordMove, type RowRules } from '@halogenhq/core/table';
+import { recordMove, withRecordMove, type RowRules, type RowState, type RecordNesting } from '@halogenhq/core/table';
 import {
     drawnRows,
     treeRowsOf,
@@ -23,8 +23,7 @@ import { memo, useCallback, useMemo, type ReactNode } from 'react';
 import { MovesMenu } from '@/components/fields/moves-menu';
 import { Button } from '@/components/patterns/button';
 import { NameTip, Reason } from '@/components/patterns/tip';
-import { RowMovesContext, type RowState } from '@/components/table/data-table-cells';
-import type { RecordNesting } from '@/components/table/use-record-tree';
+import { RowMovesContext } from '@/components/table/data-table-cells';
 import { DropdownMenuItem } from '@/components/ui/dropdown-menu';
 import { TableBody, TableCell, TableRow } from '@/components/ui/table';
 import { useIsBelow } from '@/hooks/use-breakpoint';

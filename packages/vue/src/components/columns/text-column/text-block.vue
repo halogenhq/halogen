@@ -2,9 +2,10 @@
 import { cellState, inCurrency, type ResourceRecord, type TextColumn } from '@halogenhq/core';
 import { fallbackLocale } from '@halogenhq/core/content-locales';
 import { formatDate } from '@halogenhq/core/formatted-date';
+import type { TextFormat } from '@halogenhq/core/value-look';
 import { computed, ref, useSlots } from 'vue';
 import CellLink from '@/components/columns/cell-link.vue';
-import { CELL_DESCRIPTION, CELL_ITEMS, useRecords, type TextFormat } from './text';
+import { CELL_DESCRIPTION, CELL_ITEMS, useRecords } from './text';
 import TextContent from './text-content.vue';
 import ValueTip from '@/components/columns/value-tip.vue';
 import { Button } from '@/components/patterns/button';

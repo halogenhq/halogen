@@ -1,10 +1,10 @@
 <script setup lang="ts">
 import type { FileUpload } from '@halogenhq/core';
+import type { FileItemValue } from '@halogenhq/core/files';
 import type { FileOpeners } from '@/components/files/use-file-viewer';
 import { ItemActions, ItemContent, ItemHeader, ItemMedia, ItemTitle } from '@/components/ui/item';
 import FileLinks from './file-links.vue';
 import FileThumbnail from './file-thumbnail.vue';
-import type { FileItemValue } from './files';
 
 // What a `FileBox` holds of a file. The slots are the list's handle, the buttons that move the file and its others.
 defineProps<{

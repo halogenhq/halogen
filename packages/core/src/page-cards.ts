@@ -206,3 +206,5 @@ function isZoned(component: Component): component is Extract<Component, { compon
         !component.withoutTimezone
     );
 }
+
+export { formWidth } from './form-width';

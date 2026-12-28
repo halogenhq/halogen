@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import type { ActionGroup } from '@halogenhq/core';
 import type { BoardLane } from '@halogenhq/core/board';
-import type { RowState } from '@/components/table/data-table-cells';
+import type { RowState } from '@halogenhq/core/table';
 import { DropdownMenu, DropdownMenuContent } from '@/components/ui/dropdown-menu';
 import CardMenuItems from './card-menu-items.vue';
 import type { CardMenuController, CardTarget } from './controller';

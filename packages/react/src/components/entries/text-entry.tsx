@@ -1,17 +1,10 @@
 import { colorClass, splitList, type TextEntry } from '@halogenhq/core';
 import { formatDate } from '@halogenhq/core/formatted-date';
 import { forValue, isBlank, valueText } from '@halogenhq/core/table';
+import { type TextFormat, FONT_WEIGHTS } from '@halogenhq/core/value-look';
 import { CopyIcon } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
-import {
-    FONT_FAMILIES,
-    FONT_WEIGHTS,
-    LINE_CLAMP,
-    lines,
-    TEXT_SIZES,
-    TextItem,
-    type TextFormat,
-} from '@/components/columns/text-column';
+import { FONT_FAMILIES, LINE_CLAMP, lines, TEXT_SIZES, TextItem } from '@/components/columns/text-column';
 import { Icon } from '@/components/icon';
 import { Button } from '@/components/patterns/button';
 import { SharedTips } from '@/components/patterns/tip';

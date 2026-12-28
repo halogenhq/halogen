@@ -1,8 +1,8 @@
 <script setup lang="ts">
 import type { IconEntry } from '@halogenhq/core';
+import type { IconFormat } from '@halogenhq/core/value-look';
 import { computed } from 'vue';
-import { IconValue, type IconFormat } from '@/components/columns/icon-column';
-import { cn } from '@/lib/cn';
+import { IconValue } from '@/components/columns/icon-column';
 
 const { component, value } = defineProps<{ component: IconEntry; value: unknown }>();
 

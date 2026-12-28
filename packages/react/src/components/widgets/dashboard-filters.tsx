@@ -1,4 +1,10 @@
-import { type Dashboard, type FormValues, type OptionLabels, type ResourceRecord } from '@halogenhq/core';
+import {
+    type Dashboard,
+    type FormValues,
+    type OptionLabels,
+    type ResourceRecord,
+    appliedFilters,
+} from '@halogenhq/core';
 import { router } from '@inertiajs/react';
 import { useState, type ReactNode } from 'react';
 import { FormRenderer } from '@/components/form/form-renderer';
@@ -26,15 +32,6 @@ type Props = {
 const FILTERS_ROW =
     'flex min-w-0 flex-wrap items-start gap-x-3 gap-y-2 [&_[data-halogen-field]>[data-slot=field-label]]:shrink-0 [&_[data-slot=field-error]]:basis-full [&_[data-slot=field-set]>legend]:sr-only [&_[data-slot=field]]:w-auto [&_[data-slot=field]]:flex-row [&_[data-slot=field]]:flex-wrap [&_[data-slot=field]]:items-center [&_[data-slot=field]>*]:w-auto [&_[data-halogen-field=DateTimePicker]]:flex-row [&_[data-halogen-field=DateTimePicker]]:flex-wrap [&_[data-halogen-field=DateTimePicker]]:items-center [&_[data-slot=input-group]]:w-auto [&_[data-slot=input-group]]:max-w-none [&_[data-slot=input-group-control]]:w-27 [&_[data-slot=input-group-control]]:flex-none max-md:[&_[data-slot=input-group-control]]:w-32 [&_[data-slot=input-group-control][role=combobox]]:w-40 [&_[data-slot=select-trigger]]:w-auto! [&_[data-slot=select-trigger]]:max-w-full [&_[data-slot=select-trigger]]:min-w-40';
 
-// An empty filter is left out of the query string, so that its default holds.
-function applied(values: FormValues): FormValues {
-    return Object.fromEntries(
-        Object.entries(values).filter(
-            ([, value]) => value !== null && value !== '' && !(Array.isArray(value) && value.length === 0),
-        ),
-    );
-}
-
 // The row of filters under the page header's title, which the server validates from the query string before any widget
 // reads them. A phone shows the Filters button instead, so that the widgets start on the first screen.
 export function DashboardFilters(props: Props) {
@@ -45,7 +42,7 @@ export function DashboardFilters(props: Props) {
     return (
         <FiltersForm key={JSON.stringify([props.values, resetCount])} {...props} inline>
             <SubmitButton variant="outline">{t('widgets.filters.apply')}</SubmitButton>
-            {Object.keys(applied(props.values)).length > 0 && (
+            {Object.keys(appliedFilters(props.values)).length > 0 && (
                 <Button
                     type="button"
                     variant="ghost"
@@ -64,7 +61,7 @@ export function DashboardFilterTrigger(props: Props) {
     const phone = useIsBelow('sm');
     const size = useIsPageHeader() ? 'lg' : 'default';
     const [open, setOpen] = useState(false);
-    const active = Object.keys(applied(props.values)).length;
+    const active = Object.keys(appliedFilters(props.values)).length;
     return (
         // The tools that arrange the dashboard take its place on a phone.
         <div className="flex min-w-0 flex-col gap-2 max-sm:has-[~[data-customizing]]:hidden">
@@ -131,7 +128,7 @@ function FiltersForm({ dashboard, values, errors, optionLabels, onApplied, inlin
             className={inline ? FILTERS_ROW : undefined}
             onSubmit={(event) => {
                 event.preventDefault();
-                visit(dashboard, applied(store.getSnapshot().submitted), onApplied);
+                visit(dashboard, appliedFilters(store.getSnapshot().submitted), onApplied);
             }}
         >
             {inline ? (

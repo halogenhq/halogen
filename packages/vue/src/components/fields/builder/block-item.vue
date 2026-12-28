@@ -1,11 +1,10 @@
 <script setup lang="ts">
-import { errorId, type Builder, type BuilderBlock, type FormValues } from '@halogenhq/core';
-import { gridColumns } from '@halogenhq/core/grid';
-import type { ListAbilities } from '@halogenhq/core/list-fields';
+import { type Builder, type BuilderBlock, type FormValues } from '@halogenhq/core';
+import type { ListAbilities, ListEdits } from '@halogenhq/core/list-fields';
 import { PencilIcon } from '@lucide/vue';
 import { computed } from 'vue';
 import ItemButton from '@/components/fields/item-button.vue';
-import { ItemActions, useItem, type ListEdits } from '@/components/fields/item-list';
+import { ItemActions, useItem } from '@/components/fields/item-list';
 import { RepeaterItem } from '@/components/fields/repeater';
 import { SortableHandle } from '@/components/fields/sortable';
 import type { FormContext } from '@/components/form/form-field';

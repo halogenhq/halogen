@@ -110,6 +110,8 @@ export {
     isPresented,
     shownComponents,
     shownFields,
+    hasWizard,
+    statusLabels,
 } from './components';
 export { resourceCacheTag, recordCacheTag, linkCacheTags } from './cache-tags';
 export { isBlankText, trim, trimEnd } from './whitespace';
@@ -132,7 +134,7 @@ export { richTextLines } from './rich-text-lines';
 export { localeMarks, requiredLocales } from './form-locales';
 export { optionParent } from './form-around';
 export { storeAt } from './form-store';
-export { initialValues, textValue, chosenOptionLabel, siblingChoices } from './form-values';
+export { appliedFilters, initialValues, textValue, chosenOptionLabel, siblingChoices } from './form-values';
 export { iconLabel, keepIconNodes, keepPageIconNodes, reportUndrawnIcon } from './icon-nodes';
 export { hasLoadedProp } from './loaded-prop';
 export { clearLoginError, frameDraft } from './login';
@@ -156,7 +158,7 @@ export { formDraftKey, restoreDraft, rememberDraft } from './remember';
 export { type FormPart, pageStarter, startControls } from './page-parts';
 export { isAboveContent, type Place, placeOf, renderHookClass, renderHooksAt } from './render-hooks';
 export { foldSearch, startsWords } from './search-fold';
-export { isPageVisit, watchLandings, watchPageVisits, watchSlowVisits } from './slow-visits';
+export { holdBackgroundReloads, isPageVisit, watchLandings, watchPageVisits, watchSlowVisits } from './slow-visits';
 export { watchStuck } from './stuck';
 export { watchScrollEdges } from './scroll-edges';
 export { getLeaving, keepEditing, leave, mayLeave, subscribeToLeaving } from './leaving';
@@ -195,7 +197,7 @@ export { UNDO_ACTION } from './undo';
 export { previewRestore, restorableFields, restoreWrite } from './activity-restore';
 export { followDownloads } from './action-downloads';
 export { followSession } from './session-ended';
-export { MAX_WIDTHS, fieldWidth, modalWidth, pageWidth } from './width';
+export { MAX_WIDTHS, PHONE_SHEET, fieldWidth, modalWidth, pageWidth } from './width';
 export { focusFirstEmpty } from './focus-first-empty';
 export {
     describeUpdate,
@@ -208,4 +210,14 @@ export { loadShown, PartLoadError, onRetry, resetFailedParts } from './part-load
 export { managerProp } from './relation-managers';
 export { isPrinting, watchPrint } from './print';
 export { reportFailure } from './report-failure';
-export { visitOptions, isReturning, trackVisits, withRecordOrder, failed, isVisitingConfirmation } from './writes';
+export {
+    visitOptions,
+    isReturning,
+    trackVisits,
+    withRecordOrder,
+    failed,
+    isVisitingConfirmation,
+    type RecordWrite,
+} from './writes';
+export { mediaBelow, type Breakpoint } from './breakpoint';
+export { availableKeys, isSingleKey, readSingleKeys, type KeyBinding } from './key-bindings';

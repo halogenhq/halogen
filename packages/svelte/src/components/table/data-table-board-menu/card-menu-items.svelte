@@ -1,10 +1,10 @@
 <script lang="ts">
     import { colorClass, type ActionGroup } from '@halogenhq/core';
     import type { BoardLane } from '@halogenhq/core/board';
-    import { isSelecting } from '@halogenhq/core/table';
+    import { isSelecting, type RowState } from '@halogenhq/core/table';
     import { RowMenuItems } from '@/components/actions/record-actions';
     import Icon from '@/components/icon.svelte';
-    import { useRows, type RowState } from '@/components/table/data-table-cells';
+    import { useRows } from '@/components/table/data-table-cells';
     import {
         DropdownMenuGroup,
         DropdownMenuItem,

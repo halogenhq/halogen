@@ -1,25 +1,27 @@
 <script setup lang="ts">
 import type { FileUpload } from '@halogenhq/core';
+import type { FileItemValue } from '@halogenhq/core/files';
+import type { PendingUpload } from '@halogenhq/core/upload';
 import { computed } from 'vue';
 import { SortableList } from '@/components/fields/sortable';
 import type { FileOpeners } from '@/components/files/use-file-viewer';
 import { cn } from '@/lib/cn';
 import ComingFiles from './coming-files.vue';
 import FileRow from './file-row.vue';
-import type { Editing, FileItemValue, Pending } from './files';
+import type { Editing } from './files';
 
 const { items, layout } = defineProps<{
     component: FileUpload;
     items: FileItemValue[];
     editing: Editing[];
-    pending: Pending[];
+    pending: PendingUpload[];
     layout: string;
     // The id of the list's instructions, while its files may move.
     instructions?: string;
     removable: boolean;
     openerOf: (item: FileItemValue) => ReturnType<FileOpeners['opener']> | undefined;
 }>();
-const emit = defineEmits<{ reorder: [values: string[]]; remove: [value: string]; dismiss: [file: Pending] }>();
+const emit = defineEmits<{ reorder: [values: string[]]; remove: [value: string]; dismiss: [file: PendingUpload] }>();
 const values = computed(() => items.map(({ value }) => value));
 const ordered = (order: string[]) => order.flatMap((value) => items.find((item) => item.value === value) ?? []);
 

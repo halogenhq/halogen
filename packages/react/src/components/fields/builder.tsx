@@ -8,7 +8,7 @@ import {
     type FormValues,
 } from '@halogenhq/core';
 import { gridColumns } from '@halogenhq/core/grid';
-import { blockGroups, listAbilities, type ListAbilities } from '@halogenhq/core/list-fields';
+import { blockGroups, listAbilities, type ListAbilities, type ListEdits } from '@halogenhq/core/list-fields';
 import { PencilIcon, PlusIcon } from 'lucide-react';
 import { cloneElement, useId, useMemo, useState, type ReactElement, type ReactNode } from 'react';
 import { FieldHeading, FieldHelperText } from '@/components/fields/field-label';
@@ -18,7 +18,6 @@ import {
     ItemActions,
     ItemList,
     itemsOf,
-    type ListEdits,
     type ListFieldProps,
     ListItem,
     useItem,

@@ -1,9 +1,10 @@
 <script lang="ts">
+    import type { PendingUpload } from '@halogenhq/core/upload';
     import XIcon from '@lucide/svelte/icons/x';
     import { Button } from '@/components/patterns/button';
     import { ProgressBar } from '@/components/patterns/progress-bar';
     import { useTranslator } from '@/lib/i18n';
-    import type { Editing, Pending } from './files';
+    import type { Editing } from './files';
     import PendingItem from './pending-item.svelte';
 
     // The images that wait for the editor, then the uploads.
@@ -14,9 +15,9 @@
         onDismiss,
     }: {
         editing: Editing[];
-        pending: Pending[];
+        pending: PendingUpload[];
         layout: string;
-        onDismiss: (file: Pending) => void;
+        onDismiss: (file: PendingUpload) => void;
     } = $props();
     const t = useTranslator();
 </script>

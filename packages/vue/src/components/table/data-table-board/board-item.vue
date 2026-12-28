@@ -1,9 +1,10 @@
 <script setup lang="ts">
 import type { Column } from '@halogenhq/core';
+import type { RowState } from '@halogenhq/core/table';
 import { computed } from 'vue';
 import BoardCard from '@/components/table/data-table-board-card/board-card.vue';
 import type { CardMenuController } from '@/components/table/data-table-board-menu/controller';
-import { useRows, type RowState } from '@/components/table/data-table-cells';
+import { useRows } from '@/components/table/data-table-cells';
 import { cn } from '@/lib/cn';
 import { useSnapshot } from '@/lib/use-snapshot';
 import { Item } from './parts';

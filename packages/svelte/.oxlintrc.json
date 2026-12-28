@@ -4,7 +4,6 @@
     "plugins": ["eslint", "typescript", "unicorn", "oxc"],
     "jsPlugins": ["eslint-plugin-better-tailwindcss"],
     // The merge tables, as `cn build` writes them.
-    "ignorePatterns": ["src/lib/cn-tables.gen.ts"],
     "rules": {
         // In place of the base's patterns, which keep a framework out of the packages that name none.
         "no-restricted-imports": [

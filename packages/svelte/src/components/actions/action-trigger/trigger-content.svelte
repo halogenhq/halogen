@@ -1,8 +1,9 @@
 <script lang="ts">
     import type { ActionView } from '@halogenhq/core';
+    import { LABELED_FROM } from '@halogenhq/core/action-items';
     import type { Snippet } from 'svelte';
     import { cn } from '@/lib/cn';
-    import { LABELED_FROM, type TriggerStyle } from './context';
+    import type { TriggerStyle } from './context';
     import CountBadge from './count-badge.svelte';
 
     let {

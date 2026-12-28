@@ -1,6 +1,6 @@
-import { readJson, WIDGETS_FOLD, writeJson } from '@halogenhq/core';
+import { readJson, WIDGETS_FOLD, writeJson, type Breakpoint } from '@halogenhq/core';
 import { computed } from 'vue';
-import { useIsBelow, type Breakpoint } from '@/lib/use-breakpoint';
+import { useIsBelow } from '@/lib/use-breakpoint';
 import { useBrowserState } from '@/lib/use-hydrated';
 import { useRememberedKey } from '@/lib/use-query-key';
 

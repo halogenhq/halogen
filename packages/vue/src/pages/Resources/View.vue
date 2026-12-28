@@ -8,7 +8,7 @@ import {
     type WithOnceProps,
 } from '@halogenhq/core';
 import { withHeading } from '@halogenhq/core/heading';
-import { viewPageWidth } from '@halogenhq/core/page-cards';
+import { viewPageWidth, formWidth } from '@halogenhq/core/page-cards';
 import { computed, h } from 'vue';
 import { preload } from '@/components/form/form-chunks';
 import RecordView from '@/components/record-view.vue';
@@ -19,7 +19,6 @@ import SubNavigation from '@/components/sub-navigation.vue';
 import { Widgets } from '@/components/widgets/widget';
 import AppLayout from '@/layouts/app-layout.vue';
 import { cn } from '@/lib/cn';
-import { formWidth } from '@/lib/form-width';
 import { recordHeader } from '@/lib/record-header';
 import type { PageLayout } from '@/types';
 

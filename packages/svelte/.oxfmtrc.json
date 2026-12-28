@@ -3,6 +3,5 @@
     "printWidth": 120,
     "tabWidth": 4,
     "singleQuote": true,
-    "svelte": true,
-    "ignorePatterns": ["src/lib/cn-tables.gen.ts"]
+    "svelte": true
 }

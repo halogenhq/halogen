@@ -1,10 +1,9 @@
 <script setup lang="ts">
+import type { RowState } from '@halogenhq/core/table';
 import { MoreHorizontalIcon } from '@lucide/vue';
 import { computed, type ComponentPublicInstance } from 'vue';
 import { Button } from '@/components/patterns/button';
-import type { RowState } from '@/components/table/data-table-cells';
 import { DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
-import { cn } from '@/lib/cn';
 import { elementOf } from '@/lib/element-of';
 import { useTranslator } from '@/lib/i18n';
 import type { CardMenuController } from './controller';

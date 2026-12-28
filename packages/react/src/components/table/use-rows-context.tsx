@@ -18,21 +18,23 @@ import {
     type SelectedRecords,
 } from '@halogenhq/core/action-items';
 import { actionUrl, actionsOf } from '@halogenhq/core/action-run';
-import { isRowClick, ROW_PROPS, rowTint, type RowRules, type Selection } from '@halogenhq/core/table';
+import {
+    isRowClick,
+    ROW_PROPS,
+    rowTint,
+    type RowRules,
+    type Selection,
+    type RowState,
+    type RecordNesting,
+} from '@halogenhq/core/table';
 import type { Row } from '@tanstack/react-table';
 import { useCallback, useLayoutEffect, useMemo, useRef, type ReactNode, type RefObject } from 'react';
 import { menusOf } from '@/components/actions/action-group-menu';
 import type { ActionRunner } from '@/components/actions/action-runner';
 import { RowActions, RowMenuItems } from '@/components/actions/record-actions';
 import { RenderHook } from '@/components/render-hook';
-import {
-    forwardToRowLink,
-    WithSelected,
-    type RowsContextValue,
-    type RowState,
-} from '@/components/table/data-table-cells';
+import { forwardToRowLink, WithSelected, type RowsContextValue } from '@/components/table/data-table-cells';
 import type { EmbeddedTable } from '@/components/table/data-table-props';
-import type { RecordNesting } from '@/components/table/use-record-tree';
 import type { useRowExpansion } from '@/components/table/use-row-expansion';
 import { useRowKeyBindings } from '@/hooks/use-key-bindings';
 import { useTranslator } from '@/lib/i18n';

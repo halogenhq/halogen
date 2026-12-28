@@ -1,16 +1,10 @@
 <script lang="ts">
-import type { Alignment, Component } from '@halogenhq/core';
+import type { Component } from '@halogenhq/core';
+import { CELL_ALIGNMENTS } from '@halogenhq/core/list-fields';
 
 const STACKED = '@max-xl/rows:max-w-full @max-xl/rows:p-0';
 
 const CONTROL_ROW = 'flex h-8 items-center';
-
-// A text is aligned within its input, and a toggle or a checkbox within the cell. Stacked, each follows its label.
-const CELL_ALIGNMENTS: Record<Alignment, string> = {
-    start: '',
-    center: '@xl/rows:text-center @xl/rows:[&_input]:text-center @xl/rows:[&_[data-orientation=horizontal]]:justify-center @xl/rows:[&_[data-slot=field-content]]:flex-none',
-    end: '@xl/rows:text-end @xl/rows:[&_input]:text-end @xl/rows:[&_[data-orientation=horizontal]]:justify-end @xl/rows:[&_[data-slot=field-content]]:flex-none',
-};
 
 // The column's header shows the component's label, and screen readers hear it.
 function inCell(component: Component): Component {
@@ -19,7 +13,6 @@ function inCell(component: Component): Component {
 </script>
 
 <script setup lang="ts">
-import { errorId } from '@halogenhq/core';
 import { gridColumns } from '@halogenhq/core/grid';
 import { computed } from 'vue';
 import { RequiredMark } from '@/components/fields/field-label';

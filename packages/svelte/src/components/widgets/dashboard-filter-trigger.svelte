@@ -1,9 +1,9 @@
 <script lang="ts">
+    import { appliedFilters } from '@halogenhq/core';
     import { Button } from '@/components/patterns/button';
     import { FilterButton } from '@/components/patterns/filter-button';
     import { useIsPageHeader } from '@/components/patterns/page-header';
     import { Popover, PopoverContent, PopoverTitle, PopoverTrigger } from '@/components/ui/popover';
-    import { applied } from './dashboard-filters/filters-row';
     import { useTranslator } from '@/lib/i18n';
     import { useIsBelow } from '@/lib/use-breakpoint.svelte';
     import FiltersForm from './dashboard-filters/filters-form.svelte';
@@ -16,7 +16,7 @@
     const phone = useIsBelow(() => 'sm');
     const size = useIsPageHeader() ? 'lg' : 'default';
     let open = $state(false);
-    const active = $derived(Object.keys(applied(props.values)).length);
+    const active = $derived(Object.keys(appliedFilters(props.values)).length);
 
     function reset() {
         visit(props.dashboard, {});

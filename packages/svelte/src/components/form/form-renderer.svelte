@@ -1,5 +1,6 @@
 <script module lang="ts">
     import type { ResponsiveCount } from '@halogenhq/core';
+    import type { FormFiles } from '@halogenhq/core/upload';
 
     // Those that a bare `columns(2)` gives a form, as many of two as keep 14rem each.
     const FORM_COLUMNS: ResponsiveCount = { default: 1, md: 2 };
@@ -15,7 +16,7 @@
     import { useFormSelector } from '@/lib/use-form-store.svelte';
     import { useKept } from '@/lib/use-kept.svelte';
     import { preload } from './form-chunks';
-    import type { FormContext, FormFiles } from './form-field';
+    import type { FormContext } from './form-field';
     import FormBody from './form-items/form-body.svelte';
     import FormContents from './form-items/form-contents.svelte';
 

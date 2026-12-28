@@ -1,22 +1,6 @@
 <script lang="ts">
-import type { ImageColumn } from '@halogenhq/core';
-import { imageAlt, imagesOf, openLabel, type ShownFile, type ShownImage } from '@halogenhq/core/files';
-
-export type ImageFormat = Pick<
-    ImageColumn,
-    | 'alt'
-    | 'decorative'
-    | 'circular'
-    | 'size'
-    | 'defaultUrl'
-    | 'stacked'
-    | 'limit'
-    | 'imageWidth'
-    | 'square'
-    | 'ring'
-    | 'overlap'
-    | 'wrap'
->;
+import { imageAlt, imagesOf, type ShownFile, type ShownImage } from '@halogenhq/core/files';
+import type { ImageFormat } from '@halogenhq/core/value-look';
 
 // In pixels.
 const OVERLAP = 8;
@@ -31,12 +15,10 @@ export const OPENS_IMAGE =
 </script>
 
 <script setup lang="ts">
-import { FileIcon } from '@lucide/vue';
 import { computed } from 'vue';
 import IconBox from './icon-box.vue';
 import { Placeholder } from '@/components/columns/placeholder';
 import { useFileViewer } from '@/components/files/use-file-viewer';
-import { cn } from '@/lib/cn';
 import { useTranslator } from '@/lib/i18n';
 
 const { format, value, size, placeholder } = defineProps<{

@@ -1,4 +1,4 @@
-import type { Alignment, Column, ColumnLayout, ContainerSize, ResourceRecord, ResponsiveCount } from '@halogenhq/core';
+import type { Alignment, Column, ColumnLayout, ResourceRecord, ResponsiveCount } from '@halogenhq/core';
 import { imageAlt, imagesOf, openLabel } from '@halogenhq/core/files';
 import { gridColumns } from '@halogenhq/core/grid';
 import {
@@ -12,17 +12,12 @@ import {
     isDateColumn,
     showsMark,
     type ImageColumn,
+    SPLIT_FROM,
+    type RowState,
 } from '@halogenhq/core/table';
 import { ChevronDownIcon } from 'lucide-react';
 import { memo, use, useState, type MouseEvent as ReactMouseEvent, type ReactNode } from 'react';
-import {
-    DataCell,
-    RowContext,
-    RowsContext,
-    sameRow,
-    SelectRowCheckbox,
-    type RowState,
-} from '@/components/table/data-table-cells';
+import { DataCell, RowContext, RowsContext, sameRow, SelectRowCheckbox } from '@/components/table/data-table-cells';
 import { OPENS_IMAGE } from '@/components/columns/image-column';
 import { useFileViewer } from '@/components/files/use-file-viewer';
 import { GridLayout } from '@/components/fields/grid';
@@ -32,20 +27,6 @@ import { Item, ItemContent, ItemMedia } from '@/components/ui/item';
 import { WithSnapshot } from '@/hooks/use-snapshot';
 import { cn } from '@/lib/cn';
 import { useTranslator } from '@/lib/i18n';
-
-const SPLIT_FROM: Record<ContainerSize, string> = {
-    xs: 'flex-col @xs:flex-row @xs:items-center',
-    sm: 'flex-col @sm:flex-row @sm:items-center',
-    md: 'flex-col @md:flex-row @md:items-center',
-    lg: 'flex-col @lg:flex-row @lg:items-center',
-    xl: 'flex-col @xl:flex-row @xl:items-center',
-    '2xl': 'flex-col @2xl:flex-row @2xl:items-center',
-    '3xl': 'flex-col @3xl:flex-row @3xl:items-center',
-    '4xl': 'flex-col @4xl:flex-row @4xl:items-center',
-    '5xl': 'flex-col @5xl:flex-row @5xl:items-center',
-    '6xl': 'flex-col @6xl:flex-row @6xl:items-center',
-    '7xl': 'flex-col @7xl:flex-row @7xl:items-center',
-};
 
 const STACK_ALIGNMENTS: Record<Alignment, string> = {
     start: 'items-start text-start',

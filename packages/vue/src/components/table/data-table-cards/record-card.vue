@@ -1,6 +1,13 @@
 <script setup lang="ts">
 import type { Column, ColumnLayout } from '@halogenhq/core';
-import { actsOnTitleLine, cardImage, cardPlaces, firstColumn, isControlColumn } from '@halogenhq/core/table';
+import {
+    actsOnTitleLine,
+    cardImage,
+    cardPlaces,
+    firstColumn,
+    isControlColumn,
+    type RowState,
+} from '@halogenhq/core/table';
 import { computed } from 'vue';
 import {
     ActionsCell,
@@ -8,7 +15,6 @@ import {
     RowExpansionPanel,
     SelectRowCheckbox,
     useRows,
-    type RowState,
 } from '@/components/table/data-table-cells';
 import { ItemContent, ItemMedia } from '@/components/ui/item';
 import { cn } from '@/lib/cn';

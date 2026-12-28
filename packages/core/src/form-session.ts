@@ -8,7 +8,7 @@ import {
     type VisitOptions,
 } from '@inertiajs/core';
 import { createValidator, toSimpleValidationErrors, type ValidationConfig, type Validator } from 'laravel-precognition';
-import { shownFields, type FormField } from './components';
+import { shownFields, type FormField, isBuiltin } from './components';
 import { inLocale as valuesInLocale, type FieldState } from './expr';
 import { errorsAfterChange, hasError, validatesOnBlur } from './field-text';
 import { nestedForms } from './form-item';
@@ -1127,5 +1127,11 @@ function drafted(fields: FormField[], initial: FormValues, draft: FormValues): F
     return Object.keys(draft).reduce(
         (values, name) => ({ ...values, ...derivedValues(fields, following, name, values), ...draft }),
         { ...initial, ...draft },
+    );
+}
+
+export function collaborativeFields(components: Component[]): string[] {
+    return shownFields(components, 'edit').flatMap((field) =>
+        isBuiltin(field) && field.component === 'RichEditor' && field.collaborative ? [field.name] : [],
     );
 }

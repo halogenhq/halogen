@@ -1,10 +1,10 @@
 <script setup lang="ts">
-import type { ResourceRecord } from '@halogenhq/core';
+import { type ResourceRecord, appliedFilters } from '@halogenhq/core';
 import { computed } from 'vue';
 import { visit, type DashboardFiltersProps } from './props';
 import FormRenderer from '@/components/form/form-renderer.vue';
 import { FieldGroup } from '@/components/ui/field';
-import { applied, FILTERS_ROW } from './filters-row';
+import { FILTERS_ROW } from './filters-row';
 import { useFormStore } from '@/lib/use-form-store';
 import { useTranslator } from '@/lib/i18n';
 
@@ -21,7 +21,7 @@ const store = useFormStore(() => ({
 }));
 
 function apply() {
-    visit(dashboard, applied(store.getSnapshot().submitted));
+    visit(dashboard, appliedFilters(store.getSnapshot().submitted));
     emit('applied');
 }
 </script>

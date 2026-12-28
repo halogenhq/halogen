@@ -353,6 +353,16 @@
             "types": "./dist/realtime.d.ts",
             "import": "./dist/realtime.js"
         },
+        "./cn": {
+            "@halogenhq/source": "./src/cn.ts",
+            "types": "./dist/cn.d.ts",
+            "import": "./dist/cn.js"
+        },
+        "./value-look": {
+            "@halogenhq/source": "./src/value-look.ts",
+            "types": "./dist/value-look.d.ts",
+            "import": "./dist/value-look.js"
+        },
         "./lang/en.json": "./lang/en.json",
         "./lang/vi.json": "./lang/vi.json",
         "./tokens.css": "./css/tokens.css",
@@ -370,7 +380,8 @@
         "lint": "oxlint --deny-warnings",
         "format": "oxfmt",
         "contract:types": "node scripts/contract-types.mjs",
-        "check": "oxfmt --check && oxlint --deny-warnings && npm run contract:types && git diff --exit-code -- src/contract.gen.ts",
+        "cn:tables": "cn build --full --css css/preset.css --config cn.config.mjs --out src/cn-tables.gen.ts --quiet",
+        "check": "oxfmt --check && oxlint --deny-warnings && npm run contract:types && npm run cn:tables && git diff --exit-code -- src/contract.gen.ts src/cn-tables.gen.ts",
         "test": "vitest run",
         "prepublishOnly": "npm run build"
     },
@@ -394,6 +405,7 @@
         "@tiptap/suggestion": "^3.35.2",
         "@tiptap/y-tiptap": "^3.3.3",
         "@ui-sdk/core": "0.1.0-beta.26",
+        "cn": "^0.5.2",
         "dompurify": "^3.5.1",
         "eventsource-parser": "^4.1.3",
         "laravel-precognition": "^2.2.0",

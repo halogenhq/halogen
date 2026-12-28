@@ -1,4 +1,4 @@
-import type { AssistantPanel } from '@halogenhq/core';
+import { type AssistantPanel, availableKeys } from '@halogenhq/core';
 import { draftQuestion } from '@halogenhq/core/assistant-context';
 import { MessageSquareTextIcon } from 'lucide-react';
 import { useCallback, useEffect, useRef } from 'react';
@@ -7,7 +7,7 @@ import { useIsSidePanelOpen, useSidePanel } from '@/components/patterns/side-pan
 import { NameTip } from '@/components/patterns/tip';
 import { Suspense } from '@/components/suspense';
 import { Button } from '@/components/patterns/button';
-import { availableKeys, useKeyBindings } from '@/hooks/use-key-bindings';
+import { useKeyBindings } from '@/hooks/use-key-bindings';
 import { body } from '@/lib/body';
 import { useTranslator } from '@/lib/i18n';
 import { lazyExport } from '@/lib/lazy';

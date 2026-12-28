@@ -1,23 +1,8 @@
 <script module lang="ts">
-    import type { Width } from '@halogenhq/core';
-
-    const DROPDOWN_WIDTHS: Record<Width, string> = {
-        sm: 'w-sm',
-        md: 'w-md',
-        lg: 'w-lg',
-        xl: 'w-xl',
-        '2xl': 'w-2xl',
-        '3xl': 'w-3xl',
-        '4xl': 'w-4xl',
-        '5xl': 'w-5xl',
-        '6xl': 'w-6xl',
-        '7xl': 'w-7xl',
-        full: 'w-(--available-width)',
-    };
 </script>
 
 <script lang="ts">
-    import { defersFilters } from '@halogenhq/core/filters';
+    import { defersFilters, DROPDOWN_WIDTHS } from '@halogenhq/core/filters';
     import FiltersHeading from '@/components/filters/filters-heading.svelte';
     import { FiltersForm, type FiltersProps } from '@/components/filters/table-filters';
     import { FilterButton } from '@/components/patterns/filter-button';

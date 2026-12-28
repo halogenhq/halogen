@@ -1,8 +1,8 @@
 <script lang="ts">
     import type { FusedGroup } from '@halogenhq/core';
+    import { ENTRY_LABEL } from '@halogenhq/core/value-look';
     import type { Snippet } from 'svelte';
     import { Placeholder } from '@/components/columns/placeholder';
-    import { ENTRY_LABEL } from '@/components/entries/entry-label';
     import { FieldLegend, FieldSet } from '@/components/ui/field';
     import { cn } from '@/lib/cn';
 

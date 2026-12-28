@@ -1,4 +1,4 @@
-import type { Translator } from '@halogenhq/core';
+import { type Translator, type KeyBinding, availableKeys } from '@halogenhq/core';
 import { CARD_KEYS, ROW_KEYS, TREE_KEYS } from '@halogenhq/core/rows';
 import { shortcuts, useShortcutHint } from '@ui-sdk/react/shortcuts';
 import { useId, useState } from 'react';
@@ -7,13 +7,7 @@ import { ResponsiveDialog, ResponsiveDialogContent } from '@/components/patterns
 import { Field, FieldContent, FieldDescription, FieldLabel } from '@/components/ui/field';
 import { Kbd } from '@/components/ui/kbd';
 import { Switch } from '@/components/ui/switch';
-import {
-    availableKeys,
-    pageKeyBindings,
-    useRegisteredKeyBindings,
-    useSingleKeyShortcuts,
-    type KeyBinding,
-} from '@/hooks/use-key-bindings';
+import { pageKeyBindings, useRegisteredKeyBindings, useSingleKeyShortcuts } from '@/hooks/use-key-bindings';
 import { useHasNavigation } from '@/hooks/use-row-navigation';
 import { SIDEBAR_KEYS, useShellSidebar } from '@/hooks/use-shell-sidebar';
 import { useTranslator } from '@/lib/i18n';

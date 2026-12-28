@@ -18,10 +18,10 @@
 
 <script lang="ts">
     import type { Column, ColumnSummaries, RecordGroup, Resource } from '@halogenhq/core';
-    import { groupId, groupSummaryPlace, type GroupedRows } from '@halogenhq/core/table';
+    import { groupId, groupSummaryPlace, type GroupedRows, type RowState } from '@halogenhq/core/table';
     import type { Snippet } from 'svelte';
     import Suspense from '@/components/suspense.svelte';
-    import { useRows, type RowState } from '@/components/table/data-table-cells';
+    import { useRows } from '@/components/table/data-table-cells';
     import { RecordRows } from '@/components/table/data-table-row';
     import type { SummaryCell } from '@/components/table/data-table-summary';
     import type { GroupProps } from '@/components/table/use-list-table.svelte';

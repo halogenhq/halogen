@@ -17,7 +17,7 @@
         type HeldRecord,
     } from '@halogenhq/core/calendar';
     import { nativeText } from '@halogenhq/core/date-time';
-    import type { ListParams } from '@halogenhq/core/table';
+    import type { ListParams, RowState } from '@halogenhq/core/table';
     import { router } from '@inertiajs/svelte';
     import ChevronLeftIcon from '@lucide/svelte/icons/chevron-left';
     import ChevronRightIcon from '@lucide/svelte/icons/chevron-right';
@@ -26,7 +26,7 @@
     import type { CalendarOptions, DayCellInfo, DayHeaderInfo, EventInput, ListDayHeaderInnerInfo } from 'fullcalendar';
     import { Button } from '@/components/patterns/button';
     import { Segment, Segmented } from '@/components/patterns/segmented';
-    import { useRows, type RowState } from '@/components/table/data-table-cells';
+    import { useRows } from '@/components/table/data-table-cells';
     import { useIsOnCard } from '@/components/table/list-frame';
     import { ButtonGroup } from '@/components/ui/button-group';
     import { cn } from '@/lib/cn';
