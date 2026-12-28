@@ -7,6 +7,7 @@ import { endSession } from './session-ended';
 import { errorMessage, isUnauthenticated, requestJson } from './writes';
 
 // The longest title that the server takes, in characters.
+/** @internal */
 export const CONVERSATION_TITLE_LIMIT = 255;
 
 export function conversationUrl(conversationsUrl: string, id: string): string {

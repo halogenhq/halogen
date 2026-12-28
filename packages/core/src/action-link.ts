@@ -1,3 +1,5 @@
+/** @module @internal */
+
 import { router } from '@inertiajs/core';
 
 // What a page's address asks it to open: the modal of `action` on `record`, as `?action=publish&record=12`, on

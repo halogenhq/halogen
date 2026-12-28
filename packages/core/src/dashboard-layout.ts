@@ -1,3 +1,5 @@
+/** @module @internal */
+
 import { router, type VisitOptions } from '@inertiajs/core';
 import type { ColumnSpan, Dashboard, DashboardLayoutWrite, ResponsiveCount, Widget } from './contract.gen';
 import { fillingSpans, spanAt, type PerSize } from './grid';
@@ -142,7 +144,7 @@ export function resetDashboard(current: () => Dashboard, refusal: Refusal): void
     });
 }
 
-export type WidthChoice = { value: string; span: ColumnSpan; label: string };
+type WidthChoice = { value: string; span: ColumnSpan; label: string };
 
 // The widths that a widget may take in a grid of `width` rem, and the one that it has there. A grid of one column has
 // none to choose from.

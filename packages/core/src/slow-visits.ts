@@ -4,6 +4,7 @@ import { router, type PendingVisit } from '@inertiajs/core';
 export const SLOW_VISIT_DELAY = 300;
 
 // A visit that brings a whole page: a write, a prefetch, and an async or partial reload stay on the page.
+/** @internal */
 export function isPageVisit(visit: PendingVisit): boolean {
     return (
         visit.method === 'get' &&
@@ -21,6 +22,7 @@ export function awaitsAnotherPage(visit: PendingVisit, location: Pick<Location, 
 // Tells the address, as a page's own `url` writes it, that a visit to another page is on its way to, and `undefined` once
 // it lands, fails or gives way to another. A link's click can take over the prefetch that its hover sent, which starts
 // and finishes no visit, so it follows the click from `before`. Returns the function that stops.
+/** @internal */
 export function watchPageVisits(onVisit: (url: string | undefined) => void): () => void {
     let pending: string | undefined;
     const follow = (visit?: PendingVisit) => {
@@ -50,6 +52,7 @@ export function watchPageVisits(onVisit: (url: string | undefined) => void): () 
 
 // Tells that a visit or a step through the history drew another page, or the same one again without what had the focus,
 // for which Inertia fires no `navigate`. `drawn` settles once the renderer has drawn the page that it was given.
+/** @internal */
 export function watchLandings(onLand: () => void, drawn: () => Promise<void> = () => Promise.resolve()): () => void {
     let hasLanded = false;
     const stops = [
@@ -70,6 +73,7 @@ export function watchLandings(onLand: () => void, drawn: () => Promise<void> = (
 }
 
 // The same of a visit that has run for `delay`.
+/** @internal */
 export function watchSlowVisits(onSlow: (url: string | undefined) => void, delay = SLOW_VISIT_DELAY): () => void {
     let timer: ReturnType<typeof setTimeout> | undefined;
     const stop = watchPageVisits((url) => {

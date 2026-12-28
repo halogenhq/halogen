@@ -4,6 +4,7 @@ type Block = { type: 'text'; text: string; streaming: boolean } | { type: 'steps
 
 // The message's texts and its runs of calls, in order. A call that waits for an answer is in the card, not among the
 // steps, and one that shows a screen ends its run, so that the screen follows its line.
+/** @internal */
 export function blocksOf({ parts }: ConversationMessage): Block[] {
     const blocks: Block[] = [];
     let open = false;
@@ -22,6 +23,7 @@ export function blocksOf({ parts }: ConversationMessage): Block[] {
 }
 
 // The newest part of an answer that shows how it goes: its text as it comes, or a call that runs.
+/** @internal */
 export function showsProgress(message: ConversationMessage | undefined): boolean {
     const part = message?.role === 'assistant' ? message.parts.at(-1) : undefined;
     return (

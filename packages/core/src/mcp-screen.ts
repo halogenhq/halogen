@@ -1,3 +1,5 @@
+/** @module @internal */
+
 // `@halogenhq/core/mcp-screen`: a screen as a card in an AI client, by the MCP Apps extension. The card's document talks
 // to the client that frames it through the extension's own `App`, and to no server.
 import type { HttpClient } from '@inertiajs/core';
@@ -7,10 +9,10 @@ import type { Catalog, CellState, McpScreen, Panel, Resource, ResourceRecord, Sc
 import { VERSION } from './version';
 
 // What the server writes into the document, in its `<script type="application/json">`.
-export type McpDocument = { v: string; locale: string; messages: Catalog };
+type McpDocument = { v: string; locale: string; messages: Catalog };
 
 // `stale` for an answer of another build, in an old chat or after a deploy, whose data this document may misread.
-export type McpAnswer = { status: 'ready' | 'stale'; screen: McpScreen } | { status: 'failed' };
+type McpAnswer = { status: 'ready' | 'stale'; screen: McpScreen } | { status: 'failed' };
 
 // What the card uses of the extension's `App`. The renderer's document brings the class, so that whoever installs a
 // package of Halogen's doesn't install the protocol's SDK with it.
@@ -32,7 +34,7 @@ type McpAppClass = new (
     options: { autoResize: boolean; webMcpBridge: boolean },
 ) => McpApp;
 
-export type McpClient = {
+type McpClient = {
     // Resolves once, with the answer of the tool's call.
     answer: Promise<McpAnswer>;
     // Asks the client to open a page of the panel, which may ask the user first.

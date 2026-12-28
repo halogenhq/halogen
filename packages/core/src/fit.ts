@@ -1,3 +1,5 @@
+/** @module @internal */
+
 // `@halogenhq/core/fit`: how many controls of a toolbar fit its row, and what they leave a page's title.
 
 // `reserve` keeps room for the "More" button once some control doesn't fit. `available` is a whole number of pixels,

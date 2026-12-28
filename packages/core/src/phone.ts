@@ -1,3 +1,5 @@
+/** @module @internal */
+
 import {
     AsYouType,
     getCountries,
@@ -9,7 +11,7 @@ import {
 import { codeOptions } from './codes';
 import type { PhoneFormat } from './contract.gen';
 
-export type PhoneCountry = { code: string; name: string; callingCode: string };
+type PhoneCountry = { code: string; name: string; callingCode: string };
 
 // The countries that a phone input offers: `only` in the host's order, or every country by its name in `locale`.
 export function phoneCountries(only: string[] | undefined, locale: string): PhoneCountry[] {
@@ -24,7 +26,7 @@ export function phoneCountries(only: string[] | undefined, locale: string): Phon
     );
 }
 
-export type PhoneText = {
+type PhoneText = {
     // The number in E.164, or a text that isn't one as it is, which the server refuses.
     value: string;
     // The country that the text names with a calling code, or `country`. Null for a number that no country has.

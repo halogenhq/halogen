@@ -1,3 +1,5 @@
+/** @module @internal */
+
 import type { TagsInput } from './contract.gen';
 import { trim } from './whitespace';
 

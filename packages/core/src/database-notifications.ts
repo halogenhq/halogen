@@ -1,3 +1,5 @@
+/** @module @internal */
+
 // `@halogenhq/core/database-notifications`: the drawer of the notifications that the panel keeps for the user.
 import { router } from '@inertiajs/core';
 import type { Action, DatabaseNotification, Notification, SharedProps } from './contract.gen';

@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { describe, expect, it, vi } from 'vitest';
-import { createMessageReader, readChunks, requestStream } from './assistant';
+import { createMessageReader, readChunks, requestStream } from './assistant-stream';
 import type { ConversationMessage, MessageChunk, Proposal } from './contract.gen';
 import { iconNode } from './icon-nodes';
 

@@ -1,3 +1,5 @@
+/** @module @internal */
+
 // The page prop that a simple resource's create or edit modal starts from, which a partial reload asks for.
 export const RECORD_MODAL = 'recordModal';
 

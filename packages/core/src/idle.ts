@@ -1,3 +1,5 @@
+/** @module @internal */
+
 // `@halogenhq/core/idle`: keeps the member of a panel logged in while they are active, and warns them before the panel's
 // limit logs them out. The server alone keeps the time. What a tab knows of it is the last answer, so before the warning
 // and at the end it asks again, which finds what the member did in another tab or panel.
@@ -16,7 +18,7 @@ const RETRY = 5000;
 const ANSWER_WITHIN = 10_000;
 const ACTIVITIES = ['keydown', 'pointerdown', 'pointermove', 'wheel', 'touchmove'] as const;
 
-export type IdleState =
+type IdleState =
     | { phase: 'active' }
     // `unsaved` tells whether the logout loses what a form on the page holds.
     | { phase: 'warning'; secondsLeft: number; unsaved: boolean }

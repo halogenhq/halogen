@@ -71,6 +71,7 @@ export function evaluate(expr: Expr, values: FormValues): boolean {
     }
 }
 
+/** @internal */
 export function fieldState(field: Conditions, values: FormValues): FieldState {
     const holds = (expr: Expr | null | undefined) => (expr ? evaluate(expr, values) : undefined);
     return {

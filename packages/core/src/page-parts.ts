@@ -32,6 +32,7 @@ export type PagePart =
     | 'localeSwitcher';
 
 // A component by its name, an infolist's `entry`, or the `value` that a View page shows in place of a field's control.
+/** @internal */
 export type FormPart = BuiltinComponent['component'] | 'entry' | 'value';
 
 type Load = () => Promise<unknown>;
@@ -43,6 +44,7 @@ type Frame = { headerWidgets: Widget[]; footerWidgets: Widget[]; discussion?: un
 
 // Starts what the components draw, nested ones included, of what `controls` imports. On a View page, a field that shows
 // its value loads the values' chunk rather than its control's. The promise settles once every chunk has loaded or failed.
+/** @internal */
 export function startControls(
     controls: { [Part in FormPart]?: Load },
     components: Component[],
@@ -64,6 +66,7 @@ export function startControls(
 
 // Starts what a page's props name: the controls, the charts and the tables. A host's page names none. `isNarrow` says
 // whether the window folds the chart beside a list's counts, and runs for such a list alone.
+/** @internal */
 export function pageStarter(
     // An infolist's switcher is the form's, unless the renderer draws it from a chunk of its own.
     chunks: Record<PagePart, Load> & { infolistLocaleSwitcher?: Load },

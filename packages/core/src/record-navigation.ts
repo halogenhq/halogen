@@ -5,12 +5,14 @@ import { resolveUrl } from './url';
 const LIST = 'list';
 
 // The list that the page at `url` was opened from.
+/** @internal */
 export function listOf(url: string): string | undefined {
     return resolveUrl(url).searchParams.get(LIST) ?? undefined;
 }
 
 // `url` with `list`, when it leads to a page of the record at `recordUrl`. An address with a query of its own, such as
 // a signed one, stays as it is.
+/** @internal */
 export function withList(url: string, recordUrl: string, list: string | undefined): string {
     if (list === undefined || /[?#]/.test(url)) return url;
     const target = resolveUrl(url);

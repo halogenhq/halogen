@@ -78,6 +78,12 @@ These pages describe the code that runs in the browser:
 
 You need an Inertia adapter for your framework. Everything that doesn't depend on a framework is in `@halogenhq/core`, such as validation, conditions, selections and drafts. Your renderer draws the result.
 
+Most of these functions are [marked `@internal`](javascript-packages.md#internal), because only a renderer needs them. They may change in any release. Require one exact version of the package, as Halogen's own renderers do, and release your renderer again for the next one:
+
+```sh
+npm install --save-exact @halogenhq/core
+```
+
 Read the entry file of one of Halogen's own renderers beside these steps, such as the one for [React](https://github.com/halogenhq/halogen/blob/main/packages/react/src/app.tsx), [Vue](https://github.com/halogenhq/halogen/blob/main/packages/vue/src/app.ts) or [Svelte](https://github.com/halogenhq/halogen/blob/main/packages/svelte/src/app.ts).
 
 ### Starting the application

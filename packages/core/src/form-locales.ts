@@ -40,6 +40,7 @@ type LocaleMark = { errors: boolean; missing: boolean };
 
 // What the switcher tells of each locale: that a field has an error in it, or that a field the form shows has no value
 // in it.
+/** @internal */
 export function localeMarks(
     fields: readonly FormField[],
     values: FormValues,
@@ -61,6 +62,7 @@ export function localeMarks(
 
 // The locales that a required field which the form shows needs a value in: those that the field names, or else the form's
 // first. A field that shows no required mark marks no locale.
+/** @internal */
 export function requiredLocales(
     fields: readonly FormField[],
     states: ReadonlyMap<string, FieldState>,

@@ -20,8 +20,8 @@
 //! After 1.0, optional additions keep the schema version. Breaking changes increment it,
 //! and renderers must still accept the preceding version.
 //!
-//! A patch may add an optional field to a public struct that has [`Default`], so end a literal of one
-//! with `..Default::default()`. It adds no field to a struct without it, such as [`Notification`].
+//! A release may add an optional field to any public struct, and a variant to any enum. Build only the
+//! structs that have [`Default`], and end the literal with `..Default::default()`.
 
 #![warn(missing_docs, missing_debug_implementations)]
 

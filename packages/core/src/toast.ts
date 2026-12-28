@@ -14,6 +14,7 @@ let stopFollowing: (() => void) | undefined;
 
 // The renderer follows the pages before its app, whose first page fires `navigate` too, and a second call returns the
 // first one's stop.
+/** @internal */
 export function followPage(): () => void {
     if (stopFollowing) return stopFollowing;
     const off = router.on('navigate', ({ detail: { page } }) => {
@@ -31,31 +32,37 @@ export function followPage(): () => void {
 // `staysOpen`.
 export type ToastButton = { label: string; onClick: () => void; staysOpen?: boolean };
 
+/** @internal */
 export function requestToaster(): void {
     if (requested) return;
     requested = true;
     listeners.forEach((listener) => listener());
 }
 
+/** @internal */
 export function subscribeToToasts(listener: () => void): () => void {
     listeners.add(listener);
     return () => listeners.delete(listener);
 }
 
+/** @internal */
 export function hasToasts(): boolean {
     return requested;
 }
 
+/** @internal */
 export function toastTranslator(): Translator {
     return translator(props);
 }
 
 // What renders beside the page, such as the dialog that confirms it's the user, reads its panel here.
+/** @internal */
 export function shownPanel(): Panel | undefined {
     return props.panel;
 }
 
 // A toast's actions resolve their URLs against the path of the panel shown.
+/** @internal */
 export function toastPanelPath(): string | undefined {
     return props.panel?.path;
 }
@@ -64,6 +71,7 @@ export function toastPanelPath(): string | undefined {
 type ToastPlacement = { side: 'top' | 'bottom'; align: 'start' | 'center' | 'end' };
 
 // On a phone, toasts drop from the top while a layer covers the window's bottom, whose controls they would hide.
+/** @internal */
 export function toastPlacement(
     position: NotificationsPosition = props.panel?.notificationsPosition ?? 'bottom-end',
     { phone = false, covered = isWindowBottomCovered() }: { phone?: boolean; covered?: boolean } = {},
@@ -77,6 +85,7 @@ const bottomLayers = new Set<symbol>();
 const bottomListeners = new Set<() => void>();
 
 // A layer that opens over the window's bottom says so, and the function that it gets back says that it closed.
+/** @internal */
 export function coverWindowBottom(): () => void {
     const layer = Symbol('layer');
     bottomLayers.add(layer);
@@ -86,11 +95,13 @@ export function coverWindowBottom(): () => void {
     };
 }
 
+/** @internal */
 export function subscribeToWindowBottom(listener: () => void): () => void {
     bottomListeners.add(listener);
     return () => bottomListeners.delete(listener);
 }
 
+/** @internal */
 export function isWindowBottomCovered(): boolean {
     return bottomLayers.size > 0;
 }
@@ -103,6 +114,7 @@ export function openDatabaseNotifications(): void {
     openRequests.forEach((open) => open());
 }
 
+/** @internal */
 export function subscribeToDatabaseNotificationsOpen(open: () => void): () => void {
     openRequests.add(open);
     return () => openRequests.delete(open);

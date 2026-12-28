@@ -29,7 +29,7 @@ In a component, pass `panel.formattingLocale` as the `locale`, so that numbers f
 
 `translator(props)` returns the panel's messages in the reader's language, with your application's own on top. English and Vietnamese ship with the package, as `@halogenhq/core/lang/en.json` and `@halogenhq/core/lang/vi.json`.
 
-The [reference](https://halogenhq.dev/docs/0.x/shared/javascript-packages) lists every export.
+The [reference](https://halogenhq.dev/docs/0.x/shared/javascript-packages) says what each part does, and which exports you may rely on.
 
 ## License
 

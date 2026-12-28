@@ -1,3 +1,5 @@
+/** @module @internal */
+
 // `@halogenhq/core/image`: what the browser does to an image before a file field uploads it. It brings UI SDK's image
 // code, so it is an entry of its own, which only a renderer's file field imports, and the panel's shell leaves out.
 import { cropImage, type ImageCrop } from '@ui-sdk/core/image';

@@ -2,6 +2,7 @@ import type { ActivityEntry, ActivityRestorePreview, ActivityRestoreWrite } from
 import { requestJson } from './writes';
 
 // The changes of `entry` whose old values Restore puts back for the viewer.
+/** @internal */
 export function restorableFields(entry: Pick<ActivityEntry, 'changes' | 'restoreUrl'>): string[] {
     if (!entry.restoreUrl) return [];
     return entry.changes.filter((change) => change.restorable).map((change) => change.field);
@@ -9,6 +10,7 @@ export function restorableFields(entry: Pick<ActivityEntry, 'changes' | 'restore
 
 // What restoring `fields` of `entry` would write on the record as it stands. Of the fields that the write would change,
 // only those that the restore puts back remain: a hook's own change follows them.
+/** @internal */
 export async function previewRestore(
     entry: Pick<ActivityEntry, 'changes' | 'restoreUrl'>,
     fields: string[],
@@ -27,6 +29,7 @@ export async function previewRestore(
 }
 
 // The body of a restore of `fields`, at the version that its preview read.
+/** @internal */
 export function restoreWrite(fields: string[], preview: ActivityRestorePreview): ActivityRestoreWrite | undefined {
     const [first, ...rest] = fields;
     if (first === undefined) return undefined;

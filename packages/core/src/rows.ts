@@ -1,3 +1,5 @@
+/** @module @internal */
+
 // `@halogenhq/core/rows`: how the keyboard moves along a table's rows, on UI SDK's `createRovingFocus` and
 // `createFocusRecovery`, with the keys that a board's cards share. Only the table's chunks and the shortcut sheet import
 // it, so the shell leaves it out.

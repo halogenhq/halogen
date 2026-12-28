@@ -1,3 +1,5 @@
+/** @module @internal */
+
 // `@halogenhq/core/form-control`: what a field's control takes, and the ones that the focus goes to.
 import type { FormDataConvertible } from '@inertiajs/core';
 import type { FieldComponent, FormField } from './components';

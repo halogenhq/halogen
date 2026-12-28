@@ -22,6 +22,7 @@ export type HostForm = {
 const forms = new WeakMap<FormStore, HostForm>();
 
 // The same object for the same store.
+/** @internal */
 export function hostForm(store: FormStore): HostForm {
     let form = forms.get(store);
     if (!form) {

@@ -16,6 +16,7 @@ import { CARET_AWARENESS, COLLABORATION_UPDATED } from './broadcast-events';
 import { isTokenMismatch, requestJson } from './writes';
 
 // Fires again each time the socket reconnects.
+/** @internal */
 export const SUBSCRIBED = 'pusher:subscription_succeeded';
 
 // The origin of what the server or the others sent, which the provider doesn't send back.
@@ -272,12 +273,14 @@ function isRefused(error: unknown): boolean {
     return status === 404 || (status === 403 && !isTokenMismatch(error));
 }
 
+/** @internal */
 export function toBase64(bytes: Uint8Array): string {
     let binary = '';
     for (const byte of bytes) binary += String.fromCharCode(byte);
     return btoa(binary);
 }
 
+/** @internal */
 export function fromBase64(text: string): Uint8Array {
     return Uint8Array.from(atob(text), (char) => char.charCodeAt(0));
 }

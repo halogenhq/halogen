@@ -1,3 +1,5 @@
+/** @module @internal */
+
 // What a page's lists, entries and switcher read of the content locales, which core's shared module leaves to the parts
 // that draw them.
 import { isObject } from './json';
