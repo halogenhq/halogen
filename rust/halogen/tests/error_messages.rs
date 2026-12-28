@@ -351,6 +351,11 @@ async fn a_failed_saves_toast_has_the_id_of_its_request(app: Application) {
             id,
             "{key}"
         );
+        if key == "broken" {
+            page.assert_halogen().assert_notification(
+                Notification::new("Something went wrong, so nothing was saved. Try again.").status(Status::Danger),
+            );
+        }
     }
 }
 

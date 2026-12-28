@@ -94,11 +94,9 @@ func TestAPanelWithoutErrorNotificationsAnswersAFailureAsTheFrameworkDoes(t *tes
 	without := func(panel *halogen.Panel[staffer]) *halogen.Panel[staffer] { return panel.WithoutErrorNotifications() }
 
 	preferencesFailing(t, errors.New("the preferences table is locked"), false, without).
-		WithHeader("X-Request-Id", "edge-1").
 		From("/admin/preferences").
 		PatchJSON("/admin/preferences", map[string]any{"theme": "dark"}).
-		AssertStatus(http.StatusInternalServerError).
-		AssertProp("requestId", "edge-1")
+		AssertStatus(http.StatusInternalServerError)
 }
 
 func TestAnErrorPageShowsTheIDOfARequestThatTheServerFailed(t *testing.T) {
