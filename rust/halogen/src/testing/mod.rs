@@ -19,7 +19,7 @@
 //! its own, checks its plugin with [`assert_plugin_conforms`], or with [`assert_plugin_conforms_in`] as
 //! a panel of any ID and tenant adds it, and runs its feature tests in [`plugin_app`] as a
 //! [`FixtureUser`], a theme crate checks its theme with [`assert_theme_conforms`], and an icon set's crate checks
-//! its set with [`assert_icon_set_conforms`].
+//! its set with [`assert_icon_set_conforms`]. A listener's test builds the event that it hears with [`EventFixture`].
 //!
 //! The [`prelude`] brings the traits whose methods the tests call, as the framework's own test
 //! prelude does, and [`FormData`]; the types and the functions are imported by their path:
@@ -144,7 +144,7 @@ pub use self::discussions::{
     MessageInput,
 };
 pub use self::email_change::ReadsEmailChangeLinks;
-pub use self::events::{assert_security_event, assert_write_event};
+pub use self::events::{EventFixture, assert_security_event, assert_write_event};
 #[cfg(all(any(test, feature = "testing"), feature = "passkeys"))]
 pub use self::fake_authenticator::FakeAuthenticator;
 #[cfg(any(test, feature = "testing"))]
@@ -193,7 +193,7 @@ pub mod prelude {
         AssertsApi, AssertsCollaboration, AssertsDatabaseNotifications, AssertsDiscussionAnswers,
         AssertsDiscussionBroadcasts, AssertsDiscussionMail, AssertsDiscussionNotifications, AssertsGlobalSearch,
         AssertsHalogenBroadcasts, AssertsHalogenJson, AssertsHalogenPages, AssertsImpersonation, AssertsPrecognition,
-        AssertsQueuedActions, AssertsQueuedExports, ConfirmsPasswords, FakesAssistant, ImpersonatesUsers,
+        AssertsQueuedActions, AssertsQueuedExports, ConfirmsPasswords, EventFixture, FakesAssistant, ImpersonatesUsers,
         InteractsWithHalogen, MakesPrecognitiveRequests, PassesMultiFactorChallenges, ReadsEmailAuthenticationCodes,
         ReadsEmailChangeLinks, RunsImportWorkflows, SubmitsHalogenForms,
     };
