@@ -1,7 +1,9 @@
+import type { ContentLocale, FormLocales } from '@halogenhq/core';
 import { screen, waitFor, within } from '@testing-library/dom';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { formPage, type Field } from './form-page';
 import { blur, click, described, find, get, labelled, press, said, settle, tabTo, type } from './harness';
+import { posts } from './posts';
 import type { Mount } from './scene';
 
 const text = (name: string, label: string, more: object = {}): Field => ({
@@ -246,6 +248,85 @@ export function runForms({ mount }: FormsOptions): void {
                 await find({ text: '4 / 10' });
                 await write('Title', 'Rust and Laravel');
                 await find({ text: '16 / 10' });
+            });
+        });
+
+        describe('with a translatable field', () => {
+            const translated = (...more: ContentLocale[]) => ({
+                resource: {
+                    form: {
+                        ...posts.form,
+                        locales: {
+                            available: [{ code: 'en', label: 'English' }, { code: 'vi', label: 'Vietnamese' }, ...more],
+                            active: 'en',
+                        } satisfies FormLocales,
+                    },
+                },
+                record: { title: { en: 'Meetup', vi: 'Gặp mặt' }, code: 'A1' },
+            });
+            const fields = [text('title', 'Title', { translatable: true, required: true }), text('code', 'Code')];
+            const two = async () => click(await get('button', 'Show two languages'));
+
+            afterEach(() => localStorage.clear());
+
+            it('shows one language, or two whose inputs each write their own', async () => {
+                await form.show(fields, translated());
+                await labelled('Title');
+                await two();
+                expect([await value('Title (English)'), await value('Title (Vietnamese)')]).toEqual([
+                    'Meetup',
+                    'Gặp mặt',
+                ]);
+                await form.audit();
+                await write('Title (Vietnamese)', 'Buổi gặp mặt');
+                await write('Title (English)', 'Meetups');
+                expect(await form.saved()).toEqual({ title: { en: 'Meetups', vi: 'Buổi gặp mặt' }, code: 'A1' });
+                await two();
+                expect(await value('Title')).toBe('Meetups');
+                expect(isShown('Title (Vietnamese)')).toBe(false);
+            });
+
+            it('requires it in the languages that need a value alone', async () => {
+                await form.show(fields, translated());
+                await two();
+                expect((await labelled('Title (English)')).required).toBe(true);
+                expect((await labelled('Title (Vietnamese)')).required).toBe(false);
+            });
+
+            it("shows each language's error under its own input", async () => {
+                await form.show(fields, translated());
+                await two();
+                await form.refused({ 'title.vi': 'The title (Vietnamese) is too long.' });
+                expect(described(await labelled('Title (Vietnamese)'))).toBe('The title (Vietnamese) is too long.');
+                expect(described(await labelled('Title (English)'))).toBe('');
+            });
+
+            it('trades the two as the user picks the second, and offers the second among several', async () => {
+                await form.show(fields, translated({ code: 'fr', label: 'French' }));
+                await two();
+                await click(
+                    within(await get('group', 'Content language')).getByRole('button', { name: /^Vietnamese/ }),
+                );
+                expect(screen.getAllByRole('textbox', { name: /^Title/ }).map((input) => input.id)).toEqual([
+                    'title',
+                    'en.title',
+                ]);
+                const second = within(await get('group', 'Second content language'));
+                await click(second.getByRole('button', { name: 'French' }));
+                expect(await value('Title (French)')).toBe('');
+                expect(isShown('Title (English)')).toBe(false);
+            });
+
+            it('keeps the second language for the next form', async () => {
+                await form.show(fields, translated());
+                await two();
+                await form.clear();
+                await form.show(fields, translated());
+                await labelled('Title (Vietnamese)');
+                await two();
+                await form.clear();
+                await form.show(fields, translated());
+                await labelled('Title');
             });
         });
 

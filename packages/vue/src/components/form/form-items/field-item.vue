@@ -1,19 +1,22 @@
 <script setup lang="ts">
-import { isCustomField, type CustomField } from '@halogenhq/core';
-import { onPage } from '@halogenhq/core/form-control';
-import { computed } from 'vue';
-import { BuiltinField, HostField, inGroup, type BuiltinControl, type FormContext } from '@/components/form/form-field';
-import { useFormField } from '@/lib/use-form-store';
-import FieldBox from './field-box.vue';
+import type { CustomField } from '@halogenhq/core';
+import { isTranslatable } from '@halogenhq/core/form-control';
+import type { BuiltinControl, FormContext } from '@/components/form/form-field';
+import { useFormSelector } from '@/lib/use-form-store';
+import LocaleFields from './locale-fields.vue';
+import OneField from './one-field.vue';
 
-const { component, context } = defineProps<{ component: CustomField | BuiltinControl; context: FormContext }>();
-const field = useFormField(context.store, () => component.name);
-const shown = computed(() => inGroup(onPage(component, context.operation, field.value.state.required), context));
+const { component, context } = defineProps<{
+    component: CustomField | BuiltinControl;
+    context: FormContext;
+}>();
+// Fields joined into one control have no room for a second locale.
+const second = useFormSelector(context.store, (form) =>
+    isTranslatable(component) && !context.fused ? form.secondLocale : null,
+);
 </script>
 
 <template>
-    <FieldBox :component="component" :state="field.state" :error="field.error" :context="context">
-        <HostField v-if="isCustomField(shown)" :component="shown" :field="field" :context="context" />
-        <BuiltinField v-else :component="shown" :field="field" :context="context" />
-    </FieldBox>
+    <OneField v-if="second === null" :component="component" :context="context" />
+    <LocaleFields v-else :key="second" :component="component" :context="context" :second="second" />
 </template>

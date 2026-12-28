@@ -3,9 +3,10 @@ import type { FormField } from './components';
 import type { FieldState } from './expr';
 import { isObject } from './json';
 import type { FormValues } from './form-values';
-import type { FormLocales, Operation } from './contract.gen';
+import type { ContentLocale, FormLocales, Operation } from './contract.gen';
+import type { Translator } from './i18n';
 
-// A translatable field's value is the map of every content locale's, which the form shows one locale at a time.
+// A translatable field's value is the map of every content locale's, of which the form shows one or two.
 export function isTranslatable(field: FormField): boolean {
     return 'translatable' in field && field.translatable === true;
 }
@@ -75,10 +76,49 @@ export function requiredLocales(
             const state = states.get(field.name);
             if (!isTranslatable(field) || state?.hidden || field.withoutRequiredMark) return [];
             if (!field.required && !field.requiredOn?.includes(operation) && !state?.required) return [];
-            return field.requiredLocales ?? available.slice(0, 1).map(({ code }) => code);
+            return localesNeeded(field, available);
         }),
     );
     return available.flatMap(({ code }) => (needed.has(code) ? [code] : []));
+}
+
+function localesNeeded(field: FormField, available: readonly ContentLocale[]): string[] {
+    return field.requiredLocales ?? available.slice(0, 1).map(({ code }) => code);
+}
+
+// A translatable field as the form draws it in the locale that it shows: marked as required only where that locale needs
+// a value, and named after the locale while the form shows the field in a second one too.
+/** @internal */
+export function inShownLocale<C extends FormField>(
+    component: C,
+    [locales, locale, secondLocale]: ShownLocales,
+    t: Translator,
+): C {
+    const shown = locales?.available.find(({ code }) => code === locale);
+    if (!locales || !shown || !isTranslatable(component)) return component;
+    const required = component.required && localesNeeded(component, locales.available).includes(shown.code);
+    if (secondLocale === null && required === component.required) return component;
+    const label =
+        secondLocale === null
+            ? component.label
+            : t('forms.locales.field', { label: component.label, locale: shown.label });
+    return { ...component, label, required };
+}
+
+// What `inShownLocale` reads of the form, as a list, which counts as the same while its items are.
+type ShownLocales = readonly [locales: FormLocales | undefined, locale: string | null, secondLocale: string | null];
+
+/** @internal */
+export function shownLocales({
+    locales,
+    locale,
+    secondLocale,
+}: {
+    locales: FormLocales | undefined;
+    locale: string | null;
+    secondLocale: string | null;
+}): ShownLocales {
+    return [locales, locale, secondLocale];
 }
 
 function isBlank(value: unknown): boolean {

@@ -9,6 +9,8 @@ import { descriptionId, errorId, hintId } from './field-text';
 import { changeField, leaveField, type FieldSnapshot, type FormStore } from './form-store';
 import { isDisabled } from './form-values';
 
+export { inShownLocale, isTranslatable, shownLocales } from './form-locales';
+
 type FormContext = { store: FormStore; operation: Operation; idPrefix?: string };
 
 export function hasHelperText(component: FieldBase) {
@@ -115,8 +117,8 @@ export function focusError(container: HTMLElement, after?: Element | null) {
     }
 }
 
-// A field, or the group of controls of one such as a radio's.
-const FIELD = '[data-slot="field"], [data-slot="field-set"]';
+// A field, the group of controls of one such as a radio's, or a translatable one in two locales.
+const FIELD = '[data-slot="field"], [data-slot="field-set"], [data-halogen-locales]';
 
 // The nearest field around `target` whose heading names one of `names` by its control's id (`data-field-control`), so
 // that a field of a repeater's item tells the repeater's own name. A heading precedes its field's control, so the first

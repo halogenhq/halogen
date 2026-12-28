@@ -29,7 +29,7 @@ import {
     type RelatedLayout,
     type ResponsiveCount,
 } from '@halogenhq/core';
-import { onPage } from '@halogenhq/core/form-control';
+import { inShownLocale, isTranslatable, onPage, shownLocales } from '@halogenhq/core/form-control';
 import {
     flexItem,
     fieldNames,
@@ -79,6 +79,7 @@ import { useFormField, useFormSelector } from '@/hooks/use-form-store';
 import { useItemContext } from '@/hooks/use-item-context';
 import { useKept } from '@/hooks/use-kept';
 import { cn } from '@/lib/cn';
+import { useTranslator } from '@/lib/i18n';
 import { lazyExport } from '@/lib/lazy';
 import { chunks as pageChunks } from '@/lib/page-chunks';
 
@@ -185,7 +186,7 @@ export function FormRenderer({
             )}
         </GridLayout>
     );
-    // The translatable fields show one content locale at a time, which the switcher above them picks.
+    // The translatable fields show one content locale, or two side by side, which the switcher above them picks.
     const form = translates ? (
         <div className="flex flex-col gap-3 sm:gap-5">
             <div className={cn('empty:hidden', beside && CARD_COLUMN)}>
@@ -347,31 +348,62 @@ const Items = memo(function Items({
 
 type ItemProps<C> = { component: C; place: Place; context: FormContext };
 
-function FieldItem({
-    component,
-    place,
-    context,
-}: ItemProps<CustomField | Exclude<FieldComponent, ListComponent | { component: 'Hidden' }>>) {
+type SingleField = CustomField | Exclude<FieldComponent, ListComponent | { component: 'Hidden' }>;
+
+// Fields joined into one control have no room for a second locale.
+function FieldItem(props: ItemProps<SingleField>) {
+    const { component, context } = props;
+    const second = useFormSelector(context.store, (form) =>
+        isTranslatable(component) && !context.fused ? form.secondLocale : null,
+    );
+    return second === null ? <OneField {...props} /> : <TwoLocales {...props} second={second} />;
+}
+
+function OneField({ component, place, context }: ItemProps<SingleField>) {
+    const t = useTranslator();
     const field = useFormField(context.store, component.name);
+    const locales = useFormSelector(context.store, shownLocales);
     const { state, error } = field;
+    const shown = <C extends SingleField>(given: C) =>
+        inGroup(inShownLocale(onPage(given, context.operation, state.required), locales, t), context);
     return (
         <FieldBox component={component} state={state} error={error} place={place} context={context}>
             {isCustomField(component) ? (
-                <HostField
-                    component={inGroup(onPage(component, context.operation, state.required), context)}
-                    field={field}
-                    context={context}
-                />
+                <HostField component={shown(component)} field={field} context={context} />
             ) : (
-                <BuiltinField
-                    component={inGroup(onPage(component, context.operation, state.required), context)}
-                    field={field}
-                    context={context}
-                />
+                <BuiltinField component={shown(component)} field={field} context={context} />
             )}
         </FieldBox>
     );
 }
+
+// The field in the form's locale and in the `second` one, side by side where the row has room for both. The row is the
+// form's whole width, whatever part of it the field takes alone.
+function TwoLocales({ component, place, context, second }: ItemProps<SingleField> & { second: string }) {
+    const { store, idPrefix = '' } = context;
+    const hidden = useFormSelector(store, (_, shown) => shown.getField(component.name).state.hidden);
+    const beside = useMemo(
+        () => ({ ...context, store: store.inLocale(second), idPrefix: `${idPrefix}${second}.` }),
+        [context, store, idPrefix, second],
+    );
+    return (
+        <div
+            hidden={hidden}
+            data-halogen-locales=""
+            className={cn('@container/locales min-w-0', place.className, 'col-span-full!')}
+            style={place.style}
+        >
+            <div className="grid items-start gap-x-4 gap-y-5 @lg/locales:grid-cols-2">
+                <OneField component={component} place={NO_PLACE} context={context} />
+                <FormActionsProvider value={beside.store}>
+                    <OneField component={component} place={NO_PLACE} context={beside} />
+                </FormActionsProvider>
+            </div>
+        </div>
+    );
+}
+
+const NO_PLACE: Place = {};
 
 function ListItem({ component, place, context }: ItemProps<ListComponent>) {
     const { store, operation } = context;

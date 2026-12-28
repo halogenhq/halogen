@@ -1,24 +1,25 @@
 <script lang="ts">
-    import { isCustomField, type CustomField } from '@halogenhq/core';
-    import { onPage } from '@halogenhq/core/form-control';
+    import type { CustomField } from '@halogenhq/core';
+    import { isTranslatable } from '@halogenhq/core/form-control';
     import { untrack } from 'svelte';
-    import { BuiltinField, HostField, inGroup, type BuiltinControl } from '@/components/form/form-field';
-    import { useFormField } from '@/lib/use-form-store.svelte';
-    import FieldBox from './field-box.svelte';
+    import type { BuiltinControl } from '@/components/form/form-field';
+    import { useFormSelector } from '@/lib/use-form-store.svelte';
+    import LocaleFields from './locale-fields.svelte';
+    import OneField from './one-field.svelte';
     import type { ItemProps } from './props';
 
-    let { component, context, ...place }: ItemProps<CustomField | BuiltinControl> = $props();
-    const field = useFormField(
-        untrack(() => context.store),
-        () => component.name,
+    let props: ItemProps<CustomField | BuiltinControl> = $props();
+    // Fields joined into one control have no room for a second locale.
+    const second = useFormSelector(
+        untrack(() => props.context.store),
+        (form) => (isTranslatable(props.component) && !props.context.fused ? form.secondLocale : null),
     );
-    const shown = $derived(inGroup(onPage(component, context.operation, field.current.state.required), context));
 </script>
 
-<FieldBox {component} state={field.current.state} error={field.current.error} {context} {...place}>
-    {#if isCustomField(shown)}
-        <HostField component={shown} field={field.current} {context} />
-    {:else}
-        <BuiltinField component={shown} field={field.current} {context} />
-    {/if}
-</FieldBox>
+{#if second.current === null}
+    <OneField {...props} />
+{:else}
+    {#key second.current}
+        <LocaleFields {...props} second={second.current} />
+    {/key}
+{/if}

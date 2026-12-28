@@ -2,7 +2,9 @@
 
 // What a page's lists, entries and switcher read of the content locales, which core's shared module leaves to the parts
 // that draw them.
+import type { FormStore } from './form-store';
 import { isObject } from './json';
+import { readJson, removeStorage, writeJson } from './user-storage';
 
 export { startingLocale } from './form-locales';
 
@@ -12,6 +14,19 @@ export function addressInLocale(address: string, locale: string): string {
     const url = new URL(address, 'http://localhost');
     url.searchParams.set('locale', locale);
     return `${url.pathname}${url.search}${url.hash}`;
+}
+
+// Shows the form in the second locale that the user last asked for, which the browser keeps under `key`.
+export function restoreSecondLocale(store: FormStore, key: string) {
+    const kept = readJson(key, 'text');
+    if (kept !== null) store.setSecondLocale(kept);
+}
+
+export function showSecondLocale(store: FormStore, key: string, locale: string | null) {
+    store.setSecondLocale(locale);
+    const { secondLocale } = store.getSnapshot();
+    if (secondLocale === null) removeStorage(key);
+    else writeJson(key, secondLocale, 'text');
 }
 
 // Under which a record, a row or an infolist's entry states carry the locale of each translatable value that came from the
