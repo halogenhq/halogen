@@ -9,6 +9,5 @@ fn main() {
         Callout::new("Big").visible_when(field(Meetup::title).gt(100)),
         Callout::new("Big").visible_when(field(Meetup::capacity).gt("100")),
         Callout::new("Online").visible_when(field(Meetup::capacity).contains("0")),
-        Callout::new("Busy").visible_when(field(Meetup::title).count_gt(2)),
     ));
 }

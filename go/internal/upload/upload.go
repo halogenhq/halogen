@@ -493,7 +493,7 @@ func StoreForm(ctx context.Context, session string, target files.Target, written
 		}
 		field := scratch.Elem().FieldByIndex(input.Field.Index)
 		submitted := reflect.ValueOf(field.Interface())
-		if err := setPlain(field, value); err != nil {
+		if err := SetPlain(field, value); err != nil {
 			DeleteAll(ctx, settled.stored)
 			return nil, written, err
 		}
@@ -521,7 +521,7 @@ func Detach(ctx context.Context, inputs []bind.Input, record reflect.Value) erro
 		if value, err = detached(ctx, input, value); err != nil {
 			return err
 		}
-		if err := setPlain(field, value); err != nil {
+		if err := SetPlain(field, value); err != nil {
 			return err
 		}
 	}
@@ -593,7 +593,8 @@ func plain(value any) (any, error) {
 	return decoded(encoded), nil
 }
 
-func setPlain(field reflect.Value, value any) error {
+// SetPlain writes value to field through its JSON.
+func SetPlain(field reflect.Value, value any) error {
 	encoded, err := json.Marshal(value)
 	if err != nil {
 		return err

@@ -37,7 +37,7 @@ func requestObject(r *web.Request) (map[string]jsontext.Value, error) {
 	}
 	var object map[string]jsontext.Value
 	if json.Unmarshal(body, &object) != nil || object == nil {
-		return nil, invalidAt("", "The body must be a JSON object.")
+		return nil, refusedInput("", "The body must be a JSON object.")
 	}
 
 	return object, nil
@@ -50,7 +50,7 @@ func inputOf(body map[string]jsontext.Value) (jsontext.Value, error) {
 	case len(input) == 0 || input.Kind() == 'n':
 		return jsontext.Value("{}"), nil
 	case input.Kind() != '{':
-		return nil, invalidAt("input", "The input must be an object.")
+		return nil, refusedInput("input", "The input must be an object.")
 	}
 
 	return input, nil
@@ -93,14 +93,14 @@ func (c *apiCall) runAction(r *web.Request, name string, bulk bool) (*web.Respon
 		return nil, err
 	}
 	if sent := body["selection"]; bulk && (len(sent) == 0 || sent.Kind() == 'n') {
-		return nil, invalidAt("selection", "This action runs on a selection of records: send their `keys`, or `all`.")
+		return nil, refusedInput("selection", "This action runs on a selection of records: send their `keys`, or `all`.")
 	}
 	if !bulk && (selected.all || len(selected.keys) > 0) {
 		if action, err := c.action(name, runsOnResource); err == nil {
 			if err := c.pages().offers(r, action, nil); err != nil {
 				return nil, err
 			}
-			return nil, invalidAt("selection", "This action runs on no record: name none.")
+			return nil, refusedInput("selection", "This action runs on no record: name none.")
 		}
 	}
 	run, err := runOn(bulk, selected)
@@ -110,7 +110,7 @@ func (c *apiCall) runAction(r *web.Request, name string, bulk bool) (*web.Respon
 	action, err := c.action(name, run.target)
 	if err != nil {
 		if other, ok := c.pages().recordAction(name); ok && other.Kind == bind.ActionRecord && run.target == runsOnResource {
-			return nil, invalidAt("selection.keys", "This action runs on a record: name its key.")
+			return nil, refusedInput("selection.keys", "This action runs on a record: name its key.")
 		}
 		return nil, err
 	}
@@ -341,7 +341,7 @@ func (p *panel) relationships(r *web.Request, place apiPlace, key, relation stri
 	}
 	keys, _ := keysIn(body["keys"])
 	if len(keys) == 0 {
-		return nil, invalidAt("keys", "Name the records by their keys.")
+		return nil, refusedInput("keys", "Name the records by their keys.")
 	}
 	r.SetPathValue("record", key)
 	pg := &resourcePages{panel: p, resource: resource}

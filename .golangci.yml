@@ -15,14 +15,14 @@ linters:
           arguments: [disable-stuttering-check]
   exclusions:
     rules:
-      # The docs print their samples as a reader writes them: a method without a comment, and a function that the
-      # reader's own code calls. The docs' test finds a sample that no page prints.
+      # Only a public package's names have readers who need a comment.
+      - path: (internal|examples)/
+        linters: [revive]
+      - path: _test\.go$
+        linters: [errorlint]
+      # The docs print a function that the reader's own code calls. The docs' test finds a sample that no page prints.
       - path: examples/shop/docs/
-        linters: [revive, unused]
-formatters:
-  enable:
-    - gofmt
-    - goimports
+        linters: [unused]
 # 0 lists every finding, where the defaults stop at 50 a linter and 3 of a kind.
 issues:
   max-issues-per-linter: 0

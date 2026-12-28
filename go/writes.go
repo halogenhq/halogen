@@ -18,7 +18,6 @@ import (
 
 	"go.laravel.com/auth"
 	"go.laravel.com/crypt"
-	"go.laravel.com/date"
 	"go.laravel.com/db"
 	"go.laravel.com/model"
 	"go.laravel.com/rate"
@@ -27,6 +26,7 @@ import (
 
 	"halogenhq.dev/halogen/internal/accountsession"
 	"halogenhq.dev/halogen/internal/bind"
+	"halogenhq.dev/halogen/internal/dialect"
 	"halogenhq.dev/halogen/internal/messages"
 	"halogenhq.dev/halogen/internal/rows"
 	"halogenhq.dev/halogen/internal/upload"
@@ -419,7 +419,7 @@ func (r *resource) touch(ctx context.Context, record, before any) error {
 		return nil
 	}
 
-	return r.model.Update(ctx, record, db.Values{stamp.Column: date.Now(ctx).UTC().Truncate(db.From(ctx).TimePrecision())})
+	return r.model.Update(ctx, record, db.Values{stamp.Column: dialect.Now(ctx)})
 }
 
 // A replaced save that leaves the version where it was would let a save from that version overwrite it.
@@ -1052,7 +1052,7 @@ func (r *resource) changes(before, after any, written written) ([]FieldChange, e
 				if previous, ok := old[column]; ok {
 					change.Old = previous
 				}
-				if sameJSON(change.Old, change.New) {
+				if bind.SameJSON(change.Old, change.New) {
 					continue
 				}
 			}
@@ -1096,15 +1096,6 @@ func (s maskedValue) shown() jsontext.Value {
 	}
 
 	return masked
-}
-
-func sameJSON(a, b jsontext.Value) bool {
-	var x, y any
-	if json.Unmarshal(a, &x) != nil || json.Unmarshal(b, &y) != nil {
-		return false
-	}
-
-	return reflect.DeepEqual(x, y)
 }
 
 // The rows of a related value that the edit page's version hashes change without the record, so the version is a hash

@@ -17,6 +17,7 @@ import (
 
 	"halogenhq.dev/halogen/internal/accountsession"
 	"halogenhq.dev/halogen/internal/bind"
+	"halogenhq.dev/halogen/internal/optional"
 	"halogenhq.dev/halogen/internal/tenant"
 	"halogenhq.dev/halogen/internal/users"
 	"halogenhq.dev/halogen/internal/validate"
@@ -171,21 +172,12 @@ func (q ListQuery) values() (url.Values, error) {
 	if err != nil {
 		return nil, err
 	}
-	asked := listArguments{Tab: given(q.Tab), Lens: given(q.Lens), Search: given(q.Search), Filters: filters, Sort: given(q.Sort), Group: given(q.Group)}
+	asked := listArguments{Tab: optional.Of(q.Tab), Lens: optional.Of(q.Lens), Search: optional.Of(q.Search), Filters: filters, Sort: optional.Of(q.Sort), Group: optional.Of(q.Group)}
 	if q.PerPage != 0 {
 		asked.PerPage = &q.PerPage
 	}
 
 	return asked.query(), nil
-}
-
-// given is text that the caller set, nil for none.
-func given(text string) *string {
-	if text == "" {
-		return nil
-	}
-
-	return &text
 }
 
 func jsonMembers(values map[string]any) (map[string]jsontext.Value, error) {
@@ -677,7 +669,7 @@ func (t RunTarget) run() (programRun, error) {
 		target: runsOnRecords,
 		selection: programSelection{
 			keys: selected.Keys, all: selected.All, filters: filters, except: selected.Except,
-			search: given(selected.Search), tab: given(selected.Tab), lens: given(selected.Lens),
+			search: optional.Of(selected.Search), tab: optional.Of(selected.Tab), lens: optional.Of(selected.Lens),
 		},
 		versions: sentVersions{sent: len(selected.Versions) > 0, of: func(key string) (string, bool) {
 			version, ok := selected.Versions[key]

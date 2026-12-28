@@ -25,7 +25,7 @@ pub use crate::console::default_order::default_order;
 pub use crate::console::doctor::{DatabaseColumn, DatabaseIndex, Inspection, relation_keys};
 pub use crate::dashboard_layouts::store::placed_widgets;
 #[cfg(feature = "dev-mcp")]
-pub use crate::dev_mcp::{ModelUsers, OtherUsers, ResourceDeclaration, Users, policy_methods, resource_declaration};
+pub use crate::dev_mcp::{ModelUsers, OtherUsers, ResourceDeclaration, Users, policy_methods};
 pub use crate::discussions::context::{DiscussionKey, RecordDiscussion};
 pub use crate::discussions::store::{lost_answers_until, stored_answer, ulid_after};
 pub use crate::entries::infolist::InfolistSpec;
@@ -65,23 +65,20 @@ pub use crate::resource::engine::deletes::{
 pub use crate::resource::engine::export::{export, export_chunk, plan_export};
 pub use crate::resource::engine::facts::{RecordFacts, facts_of};
 pub use crate::resource::engine::finders::{
-    find_key, first_record, key_value, no_record, record_json, required_columns, route_key, route_key_by_key,
-    route_key_of,
+    first_record, key_value, no_record, record_json, required_columns, route_key, route_key_of,
 };
 pub use crate::resource::engine::global_search::{all_results, global_searched, order_found};
 pub use crate::resource::engine::imports::{has_imported_rows_table, import_row, imported_lines, prune_imported_rows};
 pub use crate::resource::engine::join_rows::{JOIN_ROW, JoinRowValue, LoadJoinRow, SaveJoinRow};
 pub use crate::resource::engine::links::{JoinRowValues, LinkFact};
 pub use crate::resource::engine::list::Listed;
-pub use crate::resource::engine::list::{expansion, index, matching_keys, summaries, tab_counts};
+pub use crate::resource::engine::list::{expansion, index};
 pub use crate::resource::engine::managers::{
     BoundRelation, LINKED, ManagesRelation, RelatedResource, add_join_rows, join_row_problems, join_row_schema,
     link_actions, link_problems, needs_update, page_keys, related_resource, validate_join_row,
 };
 pub use crate::resource::engine::model::ModelFacts;
-pub use crate::resource::engine::options::{
-    can_choose, link_options, linkable, offer_related, record_options, record_options_for, reported_titles,
-};
+pub use crate::resource::engine::options::{link_options, linkable, record_options};
 pub use crate::resource::engine::order::ShownRelated;
 pub use crate::resource::engine::records::Records;
 pub use crate::resource::engine::related::related_problems;

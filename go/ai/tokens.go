@@ -18,6 +18,7 @@ import (
 
 	"halogenhq.dev/halogen/internal/accountsession"
 	"halogenhq.dev/halogen/internal/credentials"
+	"halogenhq.dev/halogen/internal/dialect"
 )
 
 const defaultMaxLifetime = 90 * 24 * time.Hour
@@ -170,7 +171,7 @@ func (t *AccessTokens) Create(ctx context.Context, panel, user string, token Tok
 	if lifetime < 0 || lifetime > t.maxLifetime {
 		return CreatedAccessToken{}, web.Errorf(http.StatusUnprocessableEntity, "An access token expires after its creation, within the panel's longest token lifetime.")
 	}
-	at, secret := now(ctx), str.Random(secretLength)
+	at, secret := dialect.Now(ctx), str.Random(secretLength)
 	created := AccessToken{
 		ID: str.ULID(), User: user, Panel: panel, Name: token.Name, Grant: token.Grant, ExpiresAt: at.Add(lifetime), CreatedAt: at,
 	}
@@ -179,7 +180,7 @@ func (t *AccessTokens) Create(ctx context.Context, panel, user string, token Tok
 		"user_id":      user,
 		"panel":        panel,
 		"name":         created.Name,
-		"token_hash":   hash(secret),
+		"token_hash":   credentials.Hash(secret),
 		"scopes":       db.NewJSON(created.Grant),
 		"expires_at":   created.ExpiresAt,
 		"last_used_at": nil,
@@ -210,8 +211,8 @@ func (t *AccessTokens) Authenticate(ctx context.Context, panel, bearer string) (
 	if err != nil || len(rows) == 0 {
 		return nil, err
 	}
-	row, at := rows[0], now(ctx)
-	matches := subtle.ConstantTimeCompare([]byte(hash(secret)), []byte(row.TokenHash)) == 1
+	row, at := rows[0], dialect.Now(ctx)
+	matches := subtle.ConstantTimeCompare([]byte(credentials.Hash(secret)), []byte(row.TokenHash)) == 1
 	if !matches || row.RevokedAt != nil || !row.ExpiresAt.After(at) {
 		return nil, nil
 	}
@@ -258,7 +259,7 @@ func (t *AccessTokens) Revoke(ctx context.Context, panel, actor, user, id string
 	if err != nil || len(rows) == 0 {
 		return false, err
 	}
-	revoked, err := t.mine(panel, user).WhereEq("id", id).Update(ctx, db.Values{"revoked_at": now(ctx)})
+	revoked, err := t.mine(panel, user).WhereEq("id", id).Update(ctx, db.Values{"revoked_at": dialect.Now(ctx)})
 	if err != nil || revoked == 0 {
 		return false, err
 	}
@@ -290,7 +291,7 @@ func dispatch(ctx context.Context, e interface{ log(ctx context.Context) }) {
 // Prune deletes the tokens that expired or were revoked more than a day ago,
 // and returns how many.
 func (t *AccessTokens) Prune(ctx context.Context) (int, error) {
-	before := now(ctx).Add(-kept)
+	before := dialect.Now(ctx).Add(-kept)
 	deleted, err := db.Table(t.table).WhereLt("expires_at", before).OrWhereLt("revoked_at", before).Delete(ctx)
 
 	return int(deleted), err

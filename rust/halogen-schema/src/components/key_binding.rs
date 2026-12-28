@@ -208,12 +208,6 @@ impl KeyBinding {
         self.key
     }
 
-    /// Whether the shortcut presses one character key without ⌘, Ctrl or Alt, which WCAG 2.1.4
-    /// lets each user turn off. Shift still types a character, so `shift+a` is one too.
-    pub const fn is_single_key(self) -> bool {
-        !self.primary && !self.alt && self.key.is_character()
-    }
-
     /// Whether the shortcut has a modifier other than Shift.
     pub const fn has_modifier(self) -> bool {
         self.primary || self.alt
@@ -375,15 +369,5 @@ mod tests {
                 "{binding}"
             );
         }
-    }
-
-    #[test]
-    fn a_character_key_without_mod_or_alt_is_a_single_key_shortcut() {
-        assert!(KeyBinding::new(Key::A).is_single_key());
-        assert!(KeyBinding::new(Key::A).shift().is_single_key());
-        assert!(KeyBinding::new(Key::Slash).shift().is_single_key());
-        assert!(!KeyBinding::primary(Key::A).is_single_key());
-        assert!(!KeyBinding::new(Key::A).alt().is_single_key());
-        assert!(!KeyBinding::new(Key::Enter).is_single_key());
     }
 }

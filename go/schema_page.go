@@ -13,7 +13,6 @@ import (
 	"slices"
 	"strconv"
 	"strings"
-	"time"
 
 	"go.laravel.com/auth"
 	"go.laravel.com/db"
@@ -988,7 +987,7 @@ func (pg *schemaPage) changes(stored schema.ResourceRecord, input any) ([]FieldC
 		}
 		name := field.Field.Column
 		old, next := filledValue(stored[name], field.Password), filledValue(submitted[name], field.Password)
-		if sameJSON(old, next) {
+		if bind.SameJSON(old, next) {
 			continue
 		}
 		changes = append(changes, FieldChange{Field: name, Old: old, New: next})
@@ -1037,7 +1036,7 @@ func (pg *schemaPage) uploadField(ctx context.Context, path string) (bind.Input,
 }
 
 func (p *panel) throttledToast(ctx context.Context, tooMany *rate.TooManyAttemptsError) {
-	seconds := strconv.FormatInt(int64(max((tooMany.RetryAfter+time.Second-1)/time.Second, 1)), 10)
+	seconds := strconv.FormatInt(wholeSeconds(tooMany.RetryAfter), 10)
 	NewNotification(p.trans(ctx, "actions.throttled.title", nil)).
 		Body(p.trans(ctx, "actions.throttled.body", map[string]string{"seconds": seconds})).
 		Status(schema.StatusDanger).

@@ -13,6 +13,7 @@ import (
 
 	"halogenhq.dev/halogen/internal/accountsession"
 	"halogenhq.dev/halogen/internal/messages"
+	"halogenhq.dev/halogen/internal/optional"
 	"halogenhq.dev/halogen/internal/pages"
 	"halogenhq.dev/halogen/internal/registry"
 	"halogenhq.dev/halogen/internal/useragent"
@@ -93,7 +94,7 @@ func devices(r *web.Request) ([]schema.Device, int64, error) {
 	}
 	items := []schema.Device{device(r.UserAgent(), r.IP(), date.Now(r), true)}
 	for _, row := range rows {
-		items = append(items, device(text(row.UserAgent), text(row.IPAddress), row.LastActivity, false))
+		items = append(items, device(optional.Value(row.UserAgent), optional.Value(row.IPAddress), row.LastActivity, false))
 	}
 	if len(rows) < devicesShown-1 {
 		return items, 0, nil

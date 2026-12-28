@@ -6,6 +6,7 @@ import (
 
 	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/internal/enums"
+	"halogenhq.dev/halogen/internal/optional"
 	"halogenhq.dev/halogen/schema"
 )
 
@@ -52,7 +53,7 @@ func (e exposed) filterSchema(bound bind.Filter, shown schema.Filter, access fun
 	case "TernaryFilter":
 		var ternary schema.TernaryFilter
 		err := remarshal(shown, &ternary)
-		return either(textOr(ternary.TrueLabel), textOr(ternary.FalseLabel)), err
+		return either(optional.Value(ternary.TrueLabel), optional.Value(ternary.FalseLabel)), err
 	case "TrashedFilter":
 		return either("With deleted records", "Only deleted records"), nil
 	case "DateFilter":
@@ -124,12 +125,4 @@ func titled(value any, label string) map[string]any {
 	}
 
 	return choice
-}
-
-func textOr(text *string) string {
-	if text == nil {
-		return ""
-	}
-
-	return *text
 }

@@ -57,10 +57,6 @@ tracing-subscriber = "0.3.23"
 trybuild = "1"
 yrs = "0.28.2"
 
-[workspace.lints.clippy]
-match_bool = "warn"
-self_named_module_files = "warn"
-
 # What docs/prologue/support-policy.md lets a release add: a field, and an enum's case wherever it stands.
 [workspace.metadata.cargo-semver-checks.lints]
 constructible_struct_adds_field = "allow"

@@ -45,7 +45,7 @@ func keptAsKeys(input bind.Input, old, current jsontext.Value) (jsontext.Value, 
 		if at < 0 {
 			continue
 		}
-		if maps.EqualFunc(before, is[at], sameJSON) {
+		if maps.EqualFunc(before, is[at], bind.SameJSON) {
 			was[i], is[at] = schema.ResourceRecord{key: before[key]}, schema.ResourceRecord{key: before[key]}
 		} else if input.Children != nil {
 			keepAsKeys(input.Children.Inputs, before, is[at])
@@ -187,7 +187,7 @@ func sameItems(c schema.Component, old, current jsontext.Value) bool {
 		return value
 	}
 
-	return sameJSON(list(old), list(current))
+	return bind.SameJSON(list(old), list(current))
 }
 
 // itemKeysOf returns what the items of c, which input writes, and of the lists in them hold their record's key under, by
@@ -307,7 +307,7 @@ func apart(old, current jsontext.Value) (jsontext.Value, jsontext.Value) {
 	without := func(items, others []jsontext.Value) []jsontext.Value {
 		rest, left := []jsontext.Value{}, slices.Clone(others)
 		for _, item := range items {
-			if at := slices.IndexFunc(left, func(other jsontext.Value) bool { return sameJSON(item, other) }); at < 0 {
+			if at := slices.IndexFunc(left, func(other jsontext.Value) bool { return bind.SameJSON(item, other) }); at < 0 {
 				rest = append(rest, item)
 			} else {
 				left = slices.Delete(left, at, at+1)

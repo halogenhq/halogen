@@ -12,9 +12,6 @@ keywords.workspace = true
 categories.workspace = true
 include = ["/src", "/resources", "/docs", "/README.md", "/LICENSE.md"]
 
-[lints]
-workspace = true
-
 [features]
 default = ["xlsx", "generators", "passkeys", "phone"]
 # Excel workbooks: queued exports' `ExportFormat::Xlsx`, and imports of `.xlsx` files.

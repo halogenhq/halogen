@@ -163,4 +163,4 @@ DATABASE_URL=mysql://root:password@127.0.0.1:3306/redirects go test ./...
 
 ## License
 
-Licensed under either of the [Apache License, Version 2.0](LICENSE-APACHE) or the [MIT license](LICENSE-MIT), at your option.
+[MIT](LICENSE)

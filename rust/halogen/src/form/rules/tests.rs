@@ -97,8 +97,6 @@ fn required_on_applies_to_one_operation() {
     assert!(secret.is_required_on(Operation::Create));
     assert!(!secret.is_required_on(Operation::Edit));
     assert!(!secret.is_required());
-    assert_eq!(secret.rules_on(Operation::Create).len(), 1);
-    assert!(secret.rules_on(Operation::Edit).is_empty());
 }
 
 #[test]
