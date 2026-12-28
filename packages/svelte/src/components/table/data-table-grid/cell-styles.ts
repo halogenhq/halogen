@@ -13,6 +13,15 @@ export function cellStyles(layout: CellLayout) {
     return { ...styles, cellStyle: (column: TableColumn) => styleOf(kebabCase(styles.cellStyle(column))) };
 }
 
+export function sameLayout({ columns, ...a }: CellLayout, { columns: shown, ...b }: CellLayout) {
+    const names = Object.keys(b) as (keyof typeof b)[];
+    return (
+        names.every((name) => a[name] === b[name]) &&
+        columns.length === shown.length &&
+        columns.every(({ id }, index) => id === shown[index]?.id)
+    );
+}
+
 // The attribute takes a property by its CSS name.
 function kebabCase(style: Record<string, string>): Record<string, string> {
     return Object.fromEntries(

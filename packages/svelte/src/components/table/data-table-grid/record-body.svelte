@@ -69,6 +69,8 @@
 
     const rows = useRows();
     const t = useTranslator();
+    // The props come in one object, so a row that read this one would draw again as any of them changed.
+    const cellLayout = $derived(layout);
 
     type Drawn = { row: ListRow; state: RowState; index: number };
 
@@ -130,7 +132,7 @@
             {#if !isCollapsed(run.group)}
                 <!-- By the row drawn, which a row that leaves keeps until it is gone. -->
                 {#each run.rows.map((row) => drawn.get(row.id)!) as item (item.row.id)}
-                    <RecordTableRow drawn={item} {layout} />
+                    <RecordTableRow drawn={item} layout={cellLayout} />
                 {/each}
             {/if}
             {#if run.group && summaryPlace(run.group) === 'row'}
