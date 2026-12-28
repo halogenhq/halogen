@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { isComposing, type ConversationMessageWrite, type MessageStatus } from '@halogenhq/core';
+import type { ConversationMessageWrite, MessageStatus } from '@halogenhq/core';
 import { MESSAGE_LIMIT } from '@halogenhq/core/assistant';
 import {
     contextOfferId,
@@ -9,6 +9,7 @@ import {
     subscribeToContextOffers,
     takeQuestions,
 } from '@halogenhq/core/assistant-context';
+import { isComposing } from '@ui-sdk/core';
 import { ArrowUpIcon, CheckIcon, SquareIcon } from '@lucide/vue';
 import { computed, onMounted, onUnmounted, ref, useId, useTemplateRef } from 'vue';
 import { Button } from '@/components/patterns/button';

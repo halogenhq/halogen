@@ -1,14 +1,6 @@
-import {
-    isBlankText,
-    isComposing,
-    colorClass,
-    fieldUrl,
-    type FieldProps,
-    type SplitKey,
-    type TagsInput,
-} from '@halogenhq/core';
+import { isBlankText, colorClass, fieldUrl, type FieldProps, type SplitKey, type TagsInput } from '@halogenhq/core';
 import { suggestedTags, typedTags } from '@halogenhq/core/tags';
-import { announce } from '@ui-sdk/core';
+import { announce, isComposing } from '@ui-sdk/core';
 import type { ComboboxQueryChangeReason, ListAnnouncement } from '@ui-sdk/react/combobox';
 import { useState, type KeyboardEvent } from 'react';
 import { useRelatedSearch } from '@/components/fields/select-relationship';
@@ -82,7 +74,7 @@ export function TagsInputField(props: Props) {
         return unknown;
     };
     const split = (event: KeyboardEvent<HTMLInputElement>) => {
-        if (isComposing(event.nativeEvent) || !splitKeys?.includes(event.key as SplitKey)) return;
+        if (isComposing(event) || !splitKeys?.includes(event.key as SplitKey)) return;
         const isTab = event.key === 'Tab';
         if (isTab && isBlankText(query)) return;
         const unknown = add(query);
