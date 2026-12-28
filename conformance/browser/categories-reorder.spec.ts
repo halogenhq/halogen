@@ -130,6 +130,7 @@ test("a section moves by its row's menu alone, among its neighbours and out of i
     await expect(menu(page, name), "the focus returns to the row's menu").toBeFocused();
     await choose(page, name, 'Move down');
     await expect.poll(() => sections(page)).toEqual(seeded);
+    await expect(menu(page, name), 'and again after a move down').toBeFocused();
 
     await choose(page, name, `Move out of ${parent}`);
     await expect.poll(() => sections(page)).toEqual(raised);

@@ -12,6 +12,8 @@
     const t = useTranslator();
     const phone = useIsBelow(() => 'sm');
     let trigger: HTMLElement | undefined;
+    // Unset until its first use, which keeps the menu of a row that nobody opens asleep.
+    let isOpen = $state<boolean>();
 
     function hold(element: HTMLElement) {
         trigger = element;
@@ -21,10 +23,16 @@
     function keep(open: boolean) {
         if (!open) keepFocus(() => trigger);
     }
+    // A move that can't be made twice disables or removes its item before the item closes the menu.
+    function close({ target }: MouseEvent) {
+        if (!isOpen || !(target as Element).closest('[role="menuitem"]')) return;
+        isOpen = false;
+        keep(false);
+    }
 </script>
 
 <div class="flex justify-end">
-    <DropdownMenu presentation={phone.current ? 'sheet' : 'popover'} onOpenChange={keep}>
+    <DropdownMenu bind:open={isOpen} presentation={phone.current ? 'sheet' : 'popover'} onOpenChange={keep}>
         <DropdownMenuTrigger {@attach hold}>
             {#snippet render({ props })}
                 <Button variant="ghost" size="icon-sm" {...props} aria-label={t('table.actions.open_for', { title })}>
@@ -32,7 +40,7 @@
                 </Button>
             {/snippet}
         </DropdownMenuTrigger>
-        <DropdownMenuContent align="end" class="responsive-dialog data-[presentation=popover]:w-max!">
+        <DropdownMenuContent align="end" class="responsive-dialog data-[presentation=popover]:w-max!" onclick={close}>
             {@render children()}
         </DropdownMenuContent>
     </DropdownMenu>
