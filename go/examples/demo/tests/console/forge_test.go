@@ -1,6 +1,4 @@
-// Package generate runs Halogen's generators on The Forge's own models
-// and tables.
-package generate
+package console
 
 import (
 	"fmt"
@@ -14,25 +12,6 @@ import (
 
 	"demo/tests"
 )
-
-func read(t *testing.T, base, path string) string {
-	t.Helper()
-	data, err := os.ReadFile(filepath.Join(base, path))
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	return string(data)
-}
-
-func assertHolds(t *testing.T, source string, wants ...string) {
-	t.Helper()
-	for _, want := range wants {
-		if !strings.Contains(source, want) {
-			t.Errorf("the file doesn't hold %s:\n%s", want, source)
-		}
-	}
-}
 
 func TestGenerateReadsTheMagazinesOwnModelsAndTables(t *testing.T) {
 	base := t.TempDir()
