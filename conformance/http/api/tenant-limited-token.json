@@ -53,7 +53,7 @@
             "response": {
                 "status": 404,
                 "headers": { "content-type": "application/problem+json" },
-                "json": { "title": "Not Found", "status": 404, "$etc": true }
+                "json": { "title": "Not Found", "status": 404 }
             }
         },
         {
