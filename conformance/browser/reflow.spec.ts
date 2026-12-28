@@ -138,6 +138,8 @@ async function everyPage(page: Page, role: Role): Promise<string[]> {
     await openDashboard(page);
     // The page's own data, which a visit after the login rewrites, holds the member's sidebar.
     await page.reload();
+    // WebKit gives the next page this address when it leaves while the widgets load.
+    await page.waitForLoadState('networkidle');
     const menu = [...new Set([DASHBOARD, ...(await panelPages(page))])];
     const found = menu.map((url): Found => ({ page: url, url }));
     for (const list of menu) {
