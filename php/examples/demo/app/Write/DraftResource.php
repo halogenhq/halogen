@@ -98,7 +98,7 @@ final class DraftResource extends Resource
     {
         return Table::make([
             TextColumn::make($post->title)->description($post->excerpt)->searchable()->sortable(),
-            TextColumn::make($post->stage)->badge()->labels(Stage::options())->colors(Stage::colors()),
+            TextColumn::enum($post->stage)->badge()->withoutIcons(),
             TextColumn::make($post->updated_at)->label(__('Updated'))->since()->sortable(),
         ])->defaultSort($post->updated_at, SortDirection::Descending);
     }

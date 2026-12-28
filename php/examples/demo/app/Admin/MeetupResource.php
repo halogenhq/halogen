@@ -299,7 +299,7 @@ final class MeetupResource extends Resource implements HasNavigationBadge
     {
         return Infolist::make([
             TextEntry::make($meetup->title)->hiddenLabel()->size(TextSize::Lg)->weight(FontWeight::Semibold)->columnSpanFull(),
-            TextEntry::make($meetup->kind)->badge()->labels(MeetupKind::options())->colors(MeetupKind::colors()),
+            TextEntry::enum($meetup->kind)->badge()->withoutIcons(),
             TextEntry::enum($meetup->level),
             TextEntry::make($meetup->starts_at)->label(__('Starts'))->dateTime()->dateStyle(DateStyle::Long)->timezone(self::TIMEZONE),
             TextEntry::make($meetup->ends_at)->label(__('Ends'))->time()->timezone(self::TIMEZONE)->placeholder(__('Open end')),
@@ -338,7 +338,7 @@ final class MeetupResource extends Resource implements HasNavigationBadge
         return Table::make([
             self::photos()->column('photos')->label(__('Photos'))->imageSize(32)->limit(3)->toggleable(),
             TextColumn::make($meetup->title)->sortable()->searchable()->cardTitle(),
-            TextColumn::make($meetup->kind)->badge()->labels(MeetupKind::options())->colors(MeetupKind::colors())->cardBadge(),
+            TextColumn::enum($meetup->kind)->badge()->withoutIcons()->cardBadge(),
             TextColumn::relationship($meetup->venue->name)->label(__('Venue'))->icon(Icon::MapPin)->sortable()->searchable()->cardMeta(),
             IconColumn::boolean($meetup->online)
                 ->label(__('Where'))
