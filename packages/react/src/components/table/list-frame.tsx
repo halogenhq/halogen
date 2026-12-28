@@ -188,7 +188,7 @@ export function ListFrame({
                                         'min-w-0 flex-1 self-end',
                                         headingEnd &&
                                             (heading || described) &&
-                                            '@max-2xl/list:order-1 @max-2xl/list:basis-full',
+                                            '@max-2xl/list:order-1 @max-2xl/list:mt-1 @max-2xl/list:basis-full',
                                     )}
                                 >
                                     <Suspense
