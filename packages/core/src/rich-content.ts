@@ -1,3 +1,5 @@
+/** @module @internal */
+
 // `@halogenhq/core/rich-content`: what a rich editor asks the server for, its mentions and its custom blocks, and how
 // a Markdown editor holds its attached images. Only the editors import it, so it is an entry of its own, which the
 // panel's shell leaves out.

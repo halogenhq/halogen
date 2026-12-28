@@ -23,6 +23,7 @@ type Upload = {
 // Uploads a file for a field to `{panel}/uploads`, which validates it with the field's rules, and returns the token
 // that the form or the modal submits in the file's place. What the upload is for goes in the query string, which the
 // server authorizes before it reads the file.
+/** @internal */
 export async function uploadFile({ panelPath, target, field, file, signal, onProgress }: Upload): Promise<string> {
     const request: UploadRequest = { ...target, field };
     const query = new URLSearchParams();
@@ -46,6 +47,7 @@ export async function uploadFile({ panelPath, target, field, file, signal, onPro
 
 // The `upload` of a host's field at `field` in the form, whose save is `target`. `track` counts each upload among those
 // that the save waits for. A form that saves no record has no target, and its uploads reject.
+/** @internal */
 export function fieldUpload({
     panelPath,
     target,
@@ -75,6 +77,7 @@ export function uploadError(failure: unknown): string | undefined {
 
 // The name that a stored file at `path` had on the user's computer, from `names`, the value of the field that keeps
 // them: an object of names by path for a list, or one file's name.
+/** @internal */
 export function storedFileName(names: unknown, path: string): string | undefined {
     if (typeof names === 'string') return names === '' ? undefined : names;
     if (!isObject(names)) return undefined;
@@ -84,6 +87,7 @@ export function storedFileName(names: unknown, path: string): string | undefined
 
 // Runs the tasks given to the returned function at most `limit` at a time, in the order given, as a field's
 // `maxParallelUploads` uploads its files: each task starts once one before it ends.
+/** @internal */
 export function createUploadQueue(limit: number = Infinity): <T>(task: () => Promise<T>) => Promise<T> {
     let running = 0;
     const waiting: (() => void)[] = [];
@@ -113,6 +117,7 @@ export function createUploadQueue(limit: number = Infinity): <T>(task: () => Pro
 // Call it before a change to the files of the field whose browse button has `id`, and what it returns once the change is
 // drawn: as the change takes the focused control away, the next file's Remove takes the focus, the one before it, or the
 // browse button. The image editor's controls are in a dialog of their own, outside the field.
+/** @internal */
 export function holdFileFocus(id: string): () => void {
     const held = document.activeElement;
     const label = document.querySelector(`[data-field-control="${CSS.escape(id)}"]`);

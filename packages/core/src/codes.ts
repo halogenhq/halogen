@@ -1,3 +1,5 @@
+/** @module @internal */
+
 import type { CodeKind, OptionsSource, SelectOption } from './contract.gen';
 import { capitalized } from './i18n';
 
@@ -17,7 +19,7 @@ export function codeName(kind: CodeKind, code: string, locale: string, among: st
     return among.some((other) => other !== code && nameOf(kind, other, locale) === name) ? `${name} (${code})` : name;
 }
 
-export type CodeOptions = { preferred: SelectOption[]; others: SelectOption[] };
+type CodeOptions = { preferred: SelectOption[]; others: SelectOption[] };
 
 // The preferred codes in the host's order, and the others by their names, with those that have none last.
 export function codeOptions({ kind, codes, preferred = [] }: OptionsSource, locale: string): CodeOptions {

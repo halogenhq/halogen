@@ -13,25 +13,30 @@ function show(next: Leaving) {
     for (const listener of listeners) listener();
 }
 
+/** @internal */
 export function subscribeToLeaving(listener: () => void): () => void {
     listeners.add(listener);
     return () => void listeners.delete(listener);
 }
 
+/** @internal */
 export const getLeaving = () => leaving;
 
 // Whether the visit goes on. It waits for the answer of the renderer's prompt instead, once for all the page's changed
 // forms.
+/** @internal */
 export function mayLeave(visit: PendingVisit, locale?: Locale): boolean {
     if (discarding) return true;
     if (leaving?.visit !== visit) show({ visit, locale, open: true });
     return false;
 }
 
+/** @internal */
 export function keepEditing() {
     if (leaving?.open) show({ ...leaving, open: false });
 }
 
+/** @internal */
 export function leave() {
     if (!leaving) return;
     const {

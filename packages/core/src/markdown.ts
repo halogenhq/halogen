@@ -1,3 +1,5 @@
+/** @module @internal */
+
 // `@halogenhq/core/markdown`: Markdown as the panel draws it, sanitized, which only the parts that show it load.
 import DOMPurify from 'dompurify';
 import { Marked, type Tokens } from 'marked';

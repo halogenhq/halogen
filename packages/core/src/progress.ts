@@ -1,3 +1,5 @@
+/** @module @internal */
+
 import type { Color, ProgressThreshold } from './contract.gen';
 import { plainNumber } from './format';
 import { isObject } from './json';
@@ -10,7 +12,7 @@ const MAX_VALUES = '$maxValues';
 export type ProgressFormat = { color?: Color; thresholds?: ProgressThreshold[] };
 
 // `value` lies from 0 to `max`, whatever the text beside the bar says.
-export type ProgressBar = { value: number; max: number; color: Color };
+type ProgressBar = { value: number; max: number; color: Color };
 
 // What fills the bar of the progress column or entry `name` in `values`, or `undefined` for a maximum that the record
 // lacks or that its column withholds.

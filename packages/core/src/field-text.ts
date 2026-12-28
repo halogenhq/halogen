@@ -3,12 +3,14 @@ import { isBuiltin, isRelatedRecord, type FormField } from './components';
 import type { Component, FieldBase, TextEntry, TextInput } from './contract.gen';
 
 // The renderer has already folded `requiredOn` and a `requiredWhen` that holds into `required`.
+/** @internal */
 export function showsRequiredMark(component: Pick<FieldBase, 'required' | 'withoutRequiredMark' | 'hiddenLabel'>) {
     return component.required && !component.withoutRequiredMark && !component.hiddenLabel;
 }
 
 // An account page's short form needs every field, so none is marked. A checkbox is a choice, which the rule passes over,
 // and a field that may stay empty, or one in a layout, brings the marks back.
+/** @internal */
 export function withoutRequiredMarks(components: Component[]): Component[] {
     const isNeeded = (component: Component) =>
         isBuiltin(component) &&
@@ -23,6 +25,7 @@ export function withoutRequiredMarks(components: Component[]): Component[] {
 }
 
 // By Unicode code point, as the server's length rule counts, so that an emoji counts once.
+/** @internal */
 export function characterCount(value: FormDataConvertible | undefined): number {
     return typeof value === 'string' ? Array.from(value).length : 0;
 }
@@ -33,6 +36,7 @@ export function validatesOnBlur(component: Pick<FieldBase, 'liveValidation'>, op
 }
 
 // A repeater's field has an error when one of its items does, as `name.0.title`.
+/** @internal */
 export function hasError(errors: Record<string, string>, name: string) {
     return !!errors[name] || Object.keys(errors).some((key) => key.startsWith(`${name}.`));
 }
@@ -57,6 +61,7 @@ export function errorsAfterChange(
 
 // How a View page writes a text input's value. A unit in words stands apart from its number, as in "14 min", and a symbol
 // doesn't, as in "14%".
+/** @internal */
 export function inputFormat({
     currency,
     minorUnits,
@@ -71,18 +76,22 @@ export function inputFormat({
 }
 
 // The ID of the title that names an option's control on its card.
+/** @internal */
 export function titleId(id: string) {
     return `${id}-title`;
 }
 
+/** @internal */
 export function descriptionId(id: string) {
     return `${id}-description`;
 }
 
+/** @internal */
 export function hintId(id: string) {
     return `${id}-hint`;
 }
 
+/** @internal */
 export function errorId(id: string) {
     return `${id}-error`;
 }

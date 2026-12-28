@@ -1,3 +1,5 @@
+/** @module @internal */
+
 import type { DateTimePicker } from './contract.gen';
 import { instant, wallTime } from './wall-time';
 

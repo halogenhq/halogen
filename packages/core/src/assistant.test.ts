@@ -3,7 +3,6 @@ import { http, HttpResponseError, router, type HttpRequestConfig, type Page } fr
 import { afterEach, beforeEach, describe, expect, it, vi, type MockInstance } from 'vitest';
 import {
     argumentRows,
-    conversationUrl,
     createConversation,
     deleteConversation,
     listConversations,
@@ -13,6 +12,7 @@ import {
     toolCall,
     undoTimeLeft,
 } from './assistant';
+import { conversationUrl } from './assistant-history';
 import type { ConversationMessage, Flash, MessageChunk } from './contract.gen';
 import type { Translator } from './i18n';
 import { iconNode } from './icon-nodes';

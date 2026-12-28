@@ -1,3 +1,5 @@
+/** @module @internal */
+
 // `@halogenhq/core/chart-shape`: the rows and the series that a chart's drawing gives its library. Only the drawing
 // imports it, which loads on its own, so it is an entry apart from the widget's (`@halogenhq/core/chart`).
 import type { Chart } from './contract.gen';

@@ -50,6 +50,7 @@ export function directionOf(t: Translator): 'ltr' | 'rtl' {
 }
 
 // What the panel's words, numbers and dates are written in on a page of `panel`.
+/** @internal */
 export function localeOf(
     panel: Pick<SharedProps['panel'], 'locale' | 'catalogUrl' | 'timezone' | 'formattingLocale'>,
 ): Locale {

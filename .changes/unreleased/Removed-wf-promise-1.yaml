@@ -1,0 +1,3 @@
+kind: Removed
+body: '55 exports of `@halogenhq/core` that no renderer used, such as `requestStream` and `withRecordPatch`. The [upgrade guide](https://halogenhq.dev/rust/docs/0.x/prologue/upgrade/0-9#checking-your-imports-from-core) lists them.'
+time: 2026-12-28T10:31:00.000000+07:00

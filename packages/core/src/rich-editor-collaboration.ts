@@ -1,3 +1,5 @@
+/** @module @internal */
+
 // `@halogenhq/core/rich-editor-collaboration`: a collaborative rich editor's document, which is the Yjs document that
 // TipTap's Collaboration binds, synced with the record's draft by the provider, and the carets that TipTap's
 // CollaborationCaret draws. Only a collaborative editor loads it, with Yjs, so it is an entry of its own.

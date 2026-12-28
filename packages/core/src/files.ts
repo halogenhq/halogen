@@ -1,3 +1,5 @@
+/** @module @internal */
+
 // `@halogenhq/core/files`: how a stored file reads and opens over the page. A list, an infolist and a form import it, so
 // it is an entry of its own, which the panel's shell leaves out.
 import type { FileDetails, FileUpload, FileViewer, ImageColumn } from './contract.gen';

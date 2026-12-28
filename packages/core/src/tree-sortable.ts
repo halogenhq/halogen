@@ -1,3 +1,5 @@
+/** @module @internal */
+
 // `@halogenhq/core/tree-sortable`: the rows of a table's tree, which the user moves to another place or another parent,
 // on UI SDK's `createTreeReorder`. Only the chunk of the rows that move imports it, so the table leaves it out.
 
@@ -23,7 +25,7 @@ export type { TreeReorderRow } from '@ui-sdk/core';
 
 export type TreeMoveDetails = ChangeDetails<TreeReorderReason> & { key: string } & TreePlace;
 
-export type TreeSortableOptions = {
+type TreeSortableOptions = {
     // The rows in reading order, with a depth from 0, those of a closed branch too.
     value?: TreeReorderRow[];
     // Runs once per move, as the row drops. `details.cancel()` puts it back.

@@ -1,3 +1,5 @@
+/** @module @internal */
+
 import type { DateRange, FilterValue } from './contract.gen';
 import type { MessageKey } from './i18n';
 
@@ -43,7 +45,7 @@ export function todayIn(timeZone: string, now: Date = new Date()): string {
 }
 
 // The days of a named range, both ends included, as `conformance/vectors/date-ranges.json` has them.
-export function rangeDays(range: DateRange, today: string, weekStart: number): [string, string] {
+function rangeDays(range: DateRange, today: string, weekStart: number): [string, string] {
     const [year, month, day] = today.split('-').map(Number);
     const date = (y: number, m: number, d: number) => new Date(Date.UTC(y, m - 1, d)).toISOString().slice(0, 10);
     const week = day - ((new Date(today).getUTCDay() - weekStart + 7) % 7);

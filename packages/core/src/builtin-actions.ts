@@ -22,6 +22,7 @@ const DEFAULTS: Record<BuiltinActionName, { key: MessageKey; label: string; icon
 const REPLICATE = { name: 'replicate', key: 'actions.replicate', label: 'Duplicate' } as const;
 
 // `undefined` for one of the host's.
+/** @internal */
 export function builtinName(action: Action): BuiltinActionName | undefined {
     return Object.hasOwn(DEFAULTS, action.name) ? (action.name as BuiltinActionName) : undefined;
 }
@@ -41,6 +42,7 @@ export function builtinLabel(action: Action, t: Translator, modelLabel?: string)
 }
 
 // Whether the action's icon is the host's, rather than the one that the panel's `icons` may replace.
+/** @internal */
 export function hasOwnIcon(action: Action): boolean {
     const builtin = builtinName(action);
     return !!action.icon && (!builtin || action.icon !== DEFAULTS[builtin].icon);

@@ -1,9 +1,11 @@
+/** @module @internal */
+
 // `@halogenhq/core/stepper`: the row of a wizard's steps, as UI SDK's stepper pattern has it. Only the wizard's chunk
 // imports it, so the shell leaves it out.
 
 import { createChange, createRovingFocus, definePrimitive, type ChangeDetails } from '@ui-sdk/core';
 
-export type StepperOptions = {
+type StepperOptions = {
     // The key of the open step.
     value?: string;
     onValueChange?: (value: string, details: ChangeDetails<'item-press'>) => void;

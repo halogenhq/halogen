@@ -1,3 +1,5 @@
+/** @module @internal */
+
 import type {
     ColumnSpan,
     GridDirection,
@@ -155,7 +157,7 @@ export function balancedColumns(widths: readonly number[], gap: number, room: nu
 }
 
 // What one figure of an overview takes: a wide one has a range or a line beside it, and a long one is as wide as a phone.
-export type StatRoom = { isWide?: boolean; isLong?: boolean; hasLine?: boolean };
+type StatRoom = { isWide?: boolean; isLong?: boolean; hasLine?: boolean };
 
 // One value draws no line.
 export const hasLine = (stat: Pick<Stat, 'chart'>) => (stat.chart?.length ?? 0) > 1;

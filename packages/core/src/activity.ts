@@ -1,3 +1,5 @@
+/** @module @internal */
+
 // `@halogenhq/core/activity`: what an entry of a record's activity says.
 import type { ActivityChange, ActivityEntry } from './contract.gen';
 import type { Translator } from './i18n';

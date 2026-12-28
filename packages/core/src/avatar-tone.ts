@@ -9,6 +9,7 @@ const TONES = [
 ];
 
 // The classes of the avatar of a person by this name, the same wherever they show.
+/** @internal */
 export function avatarClass(name: string): string {
     return TONES[avatarTone(name)];
 }

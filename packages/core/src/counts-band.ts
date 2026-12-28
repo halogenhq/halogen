@@ -5,9 +5,11 @@ import { pageStorageKey, readJson } from './user-storage';
 const MOST = 5;
 
 // Under this width of the window, the chart would stand under the counts and push the list down, so it starts folded.
+/** @internal */
 export const BAND_FOLDS_BELOW = '2xl';
 
 // The name under which the browser keeps whether the widgets above a page are "open" or "collapsed".
+/** @internal */
 export const WIDGETS_FOLD = 'header-widgets';
 
 // Whether the band's chart shows as its page opens, in a window that is `narrow` or not.
