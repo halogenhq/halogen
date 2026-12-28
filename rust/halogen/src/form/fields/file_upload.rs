@@ -2077,7 +2077,7 @@ mod tests {
             .spec
             .field
             .field_rules()
-            .rules(false, None)
+            .rules(false, None, None)
             .len();
         let limited = FileUpload::new(Post::TAGS).min_files(1).max_files(10).spec.field;
         assert_eq!(limited.field_rules().rules(false, None, None).len(), plain + 2);
