@@ -459,6 +459,9 @@ func moneyInput(t testing.TB) []conformance.Parts {
 		{Form: new(formOf(t, func(p *story) *form.Form {
 			return form.New(form.NewTextInput(&p.Fee).Money("USD"))
 		}))},
+		{Form: new(formOf(t, func(p *story) *form.Form {
+			return form.New(form.NewTextInput(&p.ReadingTime).Label("Deposit").Money("KWD").MinorUnits())
+		}))},
 	}
 }
 

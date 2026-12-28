@@ -65,6 +65,8 @@ final class TextInput extends Field
 
     private ?string $currency = null;
 
+    private bool $isInMinorUnits = false;
+
     private ?string $mask = null;
 
     private ?MoneyMask $moneyMask = null;
@@ -134,7 +136,20 @@ final class TextInput extends Field
     {
         $this->currency = $currency;
 
-        return $this->numeric();
+        return $this;
+    }
+
+    /**
+     * Edits the amount of a column that counts the minor unit of the currency, as one that it keeps in cents: the input
+     * shows 1999 as 19.99 in US dollars, as 1,999 in yen and as 1.999 in Kuwaiti dinars, and submits what the user types
+     * as the column counts it, rounded to a whole unit. The bounds, the step and the default count the minor unit too.
+     * The arrows step by one of the currency, unless `step()` says otherwise.
+     */
+    public function minorUnits(): self
+    {
+        $this->isInMinorUnits = true;
+
+        return $this;
     }
 
     /** Takes a text of this shape: `9` stands for a digit, `a` for a letter and `*` for either, and any other character for itself. */
@@ -364,6 +379,7 @@ final class TextInput extends Field
             maxValue: $this->maxValue ?? Absent::Property,
             minLength: $this->minLength ?? Absent::Property,
             minValue: $this->minValue ?? Absent::Property,
+            minorUnits: $this->isInMinorUnits ? true : Absent::Property,
             nullable: $this->isNullable ? true : Absent::Property,
             pattern: $this->pattern(...($this->mask === null ? [] : ['^'.$this->maskPattern('\u').'$'])) ?? Absent::Property,
             prefix: $this->prefix ?? Absent::Property,
@@ -409,6 +425,24 @@ final class TextInput extends Field
         ];
     }
 
+    public function messages(): array
+    {
+        $bounds = $this->isInMinorUnits ? array_filter([
+            "{$this->name()}.min" => $this->minValue === null ? null : $this->refusal(RuleKind::Min, ['min' => (string) $this->minValue], '.numeric'),
+            "{$this->name()}.max" => $this->maxValue === null ? null : $this->refusal(RuleKind::Max, ['max' => (string) $this->maxValue], '.numeric'),
+            "{$this->name()}.multiple_of" => $this->multipleOf === null ? null : $this->refusal(RuleKind::MultipleOf, ['value' => (string) $this->multipleOf]),
+        ]) : [];
+
+        return [...parent::messages(), ...$bounds];
+    }
+
+    public function valueDescription(): ?string
+    {
+        return $this->isInMinorUnits
+            ? "An amount in the smallest unit of {$this->currency}: 1999 is ".Codes::amount('1999', (string) $this->currency).'.'
+            : null;
+    }
+
     public function blank(): ?string
     {
         return $this->isNullable || $this->isNumber() ? null : '';
@@ -444,6 +478,7 @@ final class TextInput extends Field
             'is a number, which `mask()` can\'t shape: use `moneyMask()`.' => $this->mask !== null && $this->isNumber(),
             'is text, which `moneyMask()` can\'t group: make it `numeric()`, or use `mask()`.' => $this->moneyMask !== null && ! $this->isNumber(),
             "has the currency [{$this->currency}], which isn't an ISO 4217 code." => $this->currency !== null && ! Codes::isCurrency($this->currency),
+            'has minorUnits() without a currency, whose digits the amount needs: call `money()` too.' => $this->isInMinorUnits && $this->currency === null,
             'reveals a password that it doesn\'t mask: call `password()` too.' => $this->isRevealable && ! $this->isPassword,
             "would store a password as the user types it: cast it to 'hashed' in the model." => $this->isPassword && ! $this->isCurrentPassword && ! $this->isInput()
                 && ! Str::startsWith((string) $this->cast(), ['hashed', 'encrypted']),
@@ -465,6 +500,17 @@ final class TextInput extends Field
         }, form: '.numeric');
     }
 
+    /** An amount in minor units says a bound as the amount that the input shows. */
+    protected function refusal(RuleKind $kind, array $replace = [], string $form = ''): string
+    {
+        $isBound = in_array($kind, [RuleKind::Min, RuleKind::Max, RuleKind::MultipleOf, RuleKind::Gt, RuleKind::Gte, RuleKind::Lt, RuleKind::Lte], true);
+        foreach ($this->isInMinorUnits && $isBound ? array_intersect_key($replace, ['min' => 0, 'max' => 0, 'value' => 0]) : [] as $name => $bound) {
+            $replace[$name] = Codes::amount((string) $bound, (string) $this->currency) ?? $bound;
+        }
+
+        return parent::refusal($kind, $replace, $form);
+    }
+
     /** @param '\u'|'\x' $escape How the browser's pattern and PHP's each write a character by its code point. */
     private function maskPattern(string $escape): string
     {
@@ -479,7 +525,7 @@ final class TextInput extends Field
     private function mode(): ?InputMode
     {
         return $this->inputMode ?? match (true) {
-            $this->kind() !== ValueKind::Number => null,
+            $this->kind() !== ValueKind::Number => $this->currency === null ? null : InputMode::Decimal,
             Str::startsWith((string) $this->cast(), 'int') => InputMode::Numeric,
             default => InputMode::Decimal,
         };

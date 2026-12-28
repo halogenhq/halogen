@@ -1,3 +1,4 @@
+use std::borrow::Cow;
 use std::slice;
 use std::sync::Arc;
 
@@ -7,7 +8,7 @@ use serde_json::{Map, Value};
 
 use super::messages::{Wording, key_of, word};
 use super::{RuleKind, attribute};
-use crate::codes::CodeOptions;
+use crate::codes::{self, CodeOptions};
 use crate::form::Operation;
 use crate::form::json_schema::{ULID, anchored, array_of, one_of, schema, type_of, typed};
 use crate::i18n::Label;
@@ -28,6 +29,8 @@ pub(crate) struct FieldRules {
     min_length: Option<usize>,
     patterns: Vec<String>,
     input_mode: Option<InputMode>,
+    currency: Option<String>,
+    minor_units: bool,
     options: Option<usize>,
     choices: Option<(Choices, bool)>,
     keywords: Map<String, Value>,
@@ -86,6 +89,22 @@ impl FieldRules {
         self.input_mode
     }
 
+    pub(crate) fn currency_hint(&self) -> Option<&str> {
+        self.currency.as_deref()
+    }
+
+    pub(crate) fn set_currency(&mut self, currency: String) {
+        self.currency = Some(currency);
+    }
+
+    pub(crate) fn is_in_minor_units(&self) -> bool {
+        self.minor_units
+    }
+
+    pub(crate) fn set_minor_units(&mut self) {
+        self.minor_units = true;
+    }
+
     pub(crate) fn is_unique(&self) -> bool {
         self.unique
     }
@@ -118,6 +137,12 @@ impl FieldRules {
             self.json_patterns.push(ULID.to_owned());
         }
         self.rules.push((Some(kind), key_of(kind), StoredRule::Built(rule)));
+    }
+
+    /// Adds a rule that compares the field's number with that of `other`.
+    pub(crate) fn add_compared(&mut self, kind: RuleKind, other: &'static str, rule: impl Fn(&'static str) -> Rule) {
+        self.rules
+            .push((Some(kind), key_of(kind), StoredRule::Compared(other, rule(other))));
     }
 
     /// Adds a rule of Halogen's own, which words its failure itself.
@@ -336,12 +361,49 @@ impl FieldRules {
         })
     }
 
-    /// What each code is that the field takes, for a program that fills it in.
-    pub(crate) fn code_description(&self) -> Option<&'static str> {
-        match &self.choices {
-            Some((Choices::Codes(codes), _)) => Some(codes.description()),
+    /// What the value is, where it is a code or an amount in minor units, for a program that fills it in.
+    pub(crate) fn value_description(&self) -> Option<Cow<'static, str>> {
+        match (&self.choices, self.minor_currency()) {
+            (Some((Choices::Codes(codes), _)), _) => Some(codes.description().into()),
+            (_, Some(currency)) => {
+                let amount = codes::amount("1999", currency)?;
+                Some(format!("An amount in the smallest unit of {currency}: 1999 is {amount}.").into())
+            }
             _ => None,
         }
+    }
+
+    fn minor_currency(&self) -> Option<&str> {
+        self.currency.as_deref().filter(|_| self.minor_units)
+    }
+
+    // The message of a bound of an amount in minor units, which says the bound as the amount that the input shows.
+    fn amount_message(
+        &self,
+        kind: RuleKind,
+        key: Option<&str>,
+        rule: &StoredRule,
+        wording: Option<&Wording>,
+        input: Option<&Map<String, Value>>,
+    ) -> Option<String> {
+        let currency = self.minor_currency()?;
+        let (placeholder, limit) = match (kind, rule) {
+            (RuleKind::MinValue, _) => (":min", self.keywords.get("minimum")?),
+            (RuleKind::MaxValue, _) => (":max", self.keywords.get("maximum")?),
+            (RuleKind::MultipleOf, _) => (":value", self.keywords.get("multipleOf")?),
+            (_, StoredRule::Compared(other, _)) => (":value", input?.get(*other)?),
+            _ => return None,
+        };
+        let amount = match limit {
+            Value::String(text) => codes::amount(text.trim(), currency),
+            limit => codes::amount(&limit.to_string(), currency),
+        }?;
+        let own = self.messages.iter().find(|(known, _)| *known == kind);
+        let message = match own {
+            Some((_, message)) => message.text(),
+            None => wording?.message(key?),
+        };
+        Some(message.replace(placeholder, &amount))
     }
 
     fn one_of(&mut self, choices: Choices, allowed: Allowed, list: bool) {
@@ -418,13 +480,24 @@ impl FieldRules {
         schema
     }
 
-    // `unique` isn't one of them: only the resource can build it, because it queries the model's table.
-    pub(crate) fn rules(&self, required: bool, wording: Option<&Wording>) -> Vec<Rule> {
+    // `unique` isn't one of them: only the resource can build it, because it queries the model's table. `input` holds
+    // the values that a rule compares the field's with.
+    pub(crate) fn rules(
+        &self,
+        required: bool,
+        wording: Option<&Wording>,
+        input: Option<&Map<String, Value>>,
+    ) -> Vec<Rule> {
         required
             .then(|| self.required(wording))
             .into_iter()
             .chain(self.rules.iter().map(|(kind, key, rule)| match (kind, rule) {
-                (Some(kind), StoredRule::Built(rule)) => self.with_message(*kind, *key, rule.clone(), wording),
+                (Some(kind), stored @ (StoredRule::Built(rule) | StoredRule::Compared(_, rule))) => {
+                    match self.amount_message(*kind, *key, stored, wording, input) {
+                        Some(message) => rule.clone().message(message),
+                        None => self.with_message(*kind, *key, rule.clone(), wording),
+                    }
+                }
                 // The catalog's message comes before the scope, so that the scope's own wins.
                 (Some(kind), StoredRule::Scoped(build)) => {
                     let rule = build(key.zip(wording).map(|(key, wording)| wording.message(key)));
@@ -440,13 +513,15 @@ impl FieldRules {
 #[derive(Clone)]
 pub(crate) enum StoredRule {
     Built(Rule),
+    // With the name of the field that it compares with.
+    Compared(&'static str, Rule),
     Scoped(Arc<dyn Fn(Option<String>) -> Rule + Send + Sync>),
 }
 
 impl StoredRule {
     fn build(&self, message: Option<String>) -> Rule {
         match self {
-            Self::Built(rule) => rule.clone(),
+            Self::Built(rule) | Self::Compared(_, rule) => rule.clone(),
             Self::Scoped(build) => build(message),
         }
     }
@@ -455,7 +530,7 @@ impl StoredRule {
 impl std::fmt::Debug for StoredRule {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
-            Self::Built(rule) => rule.fmt(f),
+            Self::Built(rule) | Self::Compared(_, rule) => rule.fmt(f),
             Self::Scoped(_) => f.write_str("Scoped"),
         }
     }

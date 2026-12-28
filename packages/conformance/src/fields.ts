@@ -239,6 +239,46 @@ export function runFields({ mount }: FieldsOptions): void {
                 await form.audit();
             });
 
+            it.each([
+                {
+                    currency: 'USD',
+                    shown: '19.99',
+                    typed: '1,250.5',
+                    written: 125050,
+                    left: '1,250.50',
+                    next: '1,251.00',
+                },
+                {
+                    currency: 'JPY',
+                    shown: '1,999',
+                    typed: '12500',
+                    written: 12500,
+                    left: '12,500',
+                    next: '12,501',
+                },
+                {
+                    currency: 'KWD',
+                    shown: '1.999',
+                    typed: '12.5',
+                    written: 12500,
+                    left: '12.500',
+                    next: '13.000',
+                },
+            ])('shows and reads an amount of $currency that the column keeps in its minor unit', async (amount) => {
+                await form.field({ ...integer, currency: amount.currency, minorUnits: true, minValue: 0 }, 1999);
+                const input = await labelled('Title');
+                expect(input.value).toBe(amount.shown);
+                expect(input.getAttribute('aria-valuenow')).toBe(amount.shown.replace(',', ''));
+                expect(await form.written()).toBe(1999);
+                await type(input, amount.typed);
+                expect(await form.written()).toBe(amount.written);
+                await blur(input);
+                expect(input.value).toBe(amount.left);
+                await press(input, 'ArrowUp');
+                expect(input.value).toBe(amount.next);
+                await form.audit();
+            });
+
             it('groups the thousands of a money mask with its own separators whatever the locale', async () => {
                 const money = { thousands: ',', decimal: '.', precision: 0 };
                 await form.field({ ...integer, mask: { money } }, 150000, vietnam);

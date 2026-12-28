@@ -83,6 +83,9 @@ impl FormSpec {
                     error: error.clone(),
                 });
             }
+            if field.field_rules().is_in_minor_units() && field.field_rules().currency_hint().is_none() {
+                return Err(SchemaError::MinorUnitsWithoutCurrency { field: [field.name()] });
+            }
             if field.is_translatable() && !field.writes_locale_map() {
                 return Err(SchemaError::UntranslatableColumn { field: [field.name()] });
             }
@@ -153,6 +156,11 @@ pub enum SchemaError {
         pattern: String,
         /// Why it doesn't compile.
         error: String,
+    },
+    /// The field reads an amount in the minor unit of a currency that it doesn't name.
+    MinorUnitsWithoutCurrency {
+        /// The field.
+        field: [&'static str; 1],
     },
     /// The select finds its options as the user types, and labels no chosen value, which the edit
     /// page and a save need.
@@ -280,6 +288,7 @@ impl SchemaError {
             Self::SaveButton { .. } => &[],
             Self::InvalidRegex { field, .. }
             | Self::MissingFileNames { field, .. }
+            | Self::MinorUnitsWithoutCurrency { field }
             | Self::UnlabelledSearchResults(field)
             | Self::DistinctOutsideList { field }
             | Self::UntranslatableColumn { field }
@@ -330,6 +339,11 @@ impl fmt::Display for SchemaError {
             Self::InvalidRegex { field, pattern, error } => {
                 write!(f, "`{}` has an invalid regex `{pattern}`: {error}", field[0])
             }
+            Self::MinorUnitsWithoutCurrency { field } => write!(
+                f,
+                "`{}` has `minor_units()` without a currency, whose digits the amount needs: call `money(..)` too",
+                field[0]
+            ),
             Self::UnlabelledSearchResults(field) => write!(
                 f,
                 "`{}` finds its options with `search_results_with` and labels none of its values: add \

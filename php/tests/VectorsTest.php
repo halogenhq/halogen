@@ -139,6 +139,11 @@ it('averages a decimal column', function (array $case) {
     expect(DecimalAverage::of($case['sum'], $case['count']))->toBe($case['average']);
 })->with(vectorCases('averages', 'cases', 'sum'));
 
+it('says an amount in minor units with its currency', function (array $case) {
+    /** @var array{currency: string, value: int|string, amount: string} $case */
+    expect(Codes::amount((string) $case['value'], $case['currency']))->toBe("{$case['amount']} {$case['currency']}");
+})->with(vectorCases('minor-amounts', 'cases', 'value'));
+
 it('compares the periods of a range', function (array $case) {
     /** @var array{now: string, timezone: string, range: string} $case */
     [$range, $now] = [StatRange::of($case['range']), CarbonImmutable::parse($case['now'])->setTimezone($case['timezone'])];

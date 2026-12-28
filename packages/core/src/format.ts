@@ -6,6 +6,14 @@ export function decimalParts(text: string) {
     return parts && (parts[2] || parts[3]) ? parts : null;
 }
 
+// A small number has an exponent in its own text even when the user typed a decimal.
+export function decimalText(value: number | string): string {
+    const text = String(value);
+    return typeof value === 'number' && text.includes('e')
+        ? value.toLocaleString('en', { useGrouping: false, maximumSignificantDigits: 21 })
+        : text;
+}
+
 // Number accepts U+FEFF as whitespace even after the server's trim rule has kept it.
 export function plainNumber(text: string): number {
     return text.includes('\ufeff') ? NaN : Number(text);
@@ -59,6 +67,11 @@ export const MINOR_UNITS: Readonly<Record<string, number>> = {
     XPF: 0,
 };
 
+// The digits that an amount in minor units has after its decimal point, 2 for USD, or undefined for any other number.
+export function minorDigits({ currency, minorUnits }: NumberFormat): number | undefined {
+    return minorUnits && currency ? (MINOR_UNITS[currency] ?? 2) : undefined;
+}
+
 // `locale` is the page's formatting locale (`panel.formattingLocale`), or the format's own, so that a form, a card, a
 // column and a widget write a number alike, whatever the viewer's browser. A decimal column's value may arrive as a
 // string. Null when the value isn't a number.
@@ -69,7 +82,7 @@ export function formatNumber(
     const text = typeof value === 'string' ? trim(value) : '';
     const number = typeof value === 'number' ? value : text ? plainNumber(text) : NaN;
     if (!Number.isFinite(number)) return null;
-    const minor = minorUnits && currency ? (MINOR_UNITS[currency] ?? 2) : undefined;
+    const minor = minorDigits({ currency, minorUnits });
     const digits = decimalPlaces ?? (compact ? undefined : minor);
     const divisor = minor === undefined ? divideBy : 10 ** minor;
     // A decimal's text formats exactly, past the 15 or so significant digits that a number keeps, and so does its
@@ -85,13 +98,19 @@ export function formatNumber(
 }
 
 // The decimal `text` divided by `divisor`, when the divisor is a power of ten, or null.
-function divided(text: string, divisor: number): string | null {
+export function divided(text: string, divisor: number): string | null {
     const places = Math.log10(divisor);
     const match = decimalParts(text);
     if (!Number.isInteger(places) || !match) return null;
     if (places === 0) return text;
     const [, sign, whole, fraction = ''] = match;
     return sign + shifted(whole + fraction, places + fraction.length);
+}
+
+// The digits of a number at `places` after its decimal point, rounded and without the point: 1999 of 19.99 at 2.
+export function digitsAt(whole: string, fraction: string, places: number): string {
+    const digits = (whole || '0') + fraction.slice(0, places).padEnd(places, '0');
+    return String(BigInt(digits) + (fraction[places] >= '5' ? 1n : 0n));
 }
 
 export function shifted(text: string, places: number): string {

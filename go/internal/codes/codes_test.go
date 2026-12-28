@@ -2,7 +2,10 @@ package codes
 
 import (
 	"bytes"
+	"encoding/json/jsontext"
+	"encoding/json/v2"
 	"os"
+	"strings"
 	"testing"
 
 	"halogenhq.dev/halogen/schema"
@@ -38,6 +41,34 @@ func TestASelectNamesTheStandardsCodes(t *testing.T) {
 		}
 		if got != test.want {
 			t.Errorf("%s: %q, not %q", name, got, test.want)
+		}
+	}
+}
+
+func TestAnAmountInMinorUnitsHasItsCurrencysDigits(t *testing.T) {
+	raw, err := os.ReadFile("../../../conformance/vectors/minor-amounts.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var vector struct {
+		Cases []struct {
+			Currency string         `json:"currency"`
+			Value    jsontext.Value `json:"value"`
+			Amount   string         `json:"amount"`
+		} `json:"cases"`
+	}
+	if err := json.Unmarshal(raw, &vector); err != nil {
+		t.Fatal(err)
+	}
+	for _, test := range vector.Cases {
+		value, want := strings.Trim(string(test.Value), `"`), test.Amount+" "+test.Currency
+		if got, _ := Amount(value, test.Currency); got != want {
+			t.Errorf("%s of %s is %q, not %q", value, test.Currency, got, want)
+		}
+	}
+	for value, want := range map[string]string{"1999.50": "19.995 USD", "1e3": "", "abc": "", "": ""} {
+		if got, ok := Amount(value, "USD"); got != want || ok != (want != "") {
+			t.Errorf("%q is %q, not %q", value, got, want)
 		}
 	}
 }

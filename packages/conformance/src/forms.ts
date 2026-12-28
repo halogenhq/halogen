@@ -170,6 +170,19 @@ export function runForms({ mount }: FormsOptions): void {
                 expect(screen.queryByRole('button', { name: /^Delete/ })).toBeNull();
                 await form.audit();
             });
+
+            it("as amounts and with their units on the View page, as the form's inputs show them", async () => {
+                const input = (name: string, props: object) => text(name, name, props);
+                const fields = [
+                    input('fee', { type: 'number', currency: 'USD', minorUnits: true, suffix: '/month' }),
+                    input('time', { type: 'number', suffix: 'min' }),
+                    input('blank', { type: 'number', suffix: '%' }),
+                ];
+                await form.show(fields, { page: 'view', record: { fee: 1999, time: 14, blank: null } });
+                expect(said(await get('group', 'fee'))).toContain('$19.99/month');
+                expect(said(await get('group', 'time'))).toMatch(/14\s?min/);
+                expect(said(await get('group', 'blank'))).not.toContain('%');
+            });
         });
 
         describe('says about a field', () => {

@@ -1221,6 +1221,10 @@ fn scenes() -> Vec<(&'static str, Scene)> {
             form_scene(forms_fields::text_input::mask::form(Form::new())),
         ),
         (
+            "forms/text-input/minor-units",
+            form_scene(forms_fields::text_input::minor_units::form(Form::new())),
+        ),
+        (
             "forms/text-input/26",
             form_scene(forms_fields::text_input::datalist::form(Form::new())),
         ),

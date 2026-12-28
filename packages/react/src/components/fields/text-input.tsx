@@ -1,14 +1,12 @@
+import { errorId, fieldWidth, formatPattern, textValue, type FieldProps, type TextInput } from '@halogenhq/core';
 import {
-    errorId,
-    fieldWidth,
-    formatMoney,
-    formatPattern,
-    parseMoney,
-    textValue,
-    type FieldProps,
-    type TextInput,
-} from '@halogenhq/core';
-import { currencyAffix, numberInputText, readNumber } from '@halogenhq/core/number-input';
+    amountInputMode,
+    amountOf,
+    currencyAffix,
+    numberInputText,
+    readNumber,
+    stepOf,
+} from '@halogenhq/core/number-input';
 import type { FormDataConvertible } from '@inertiajs/core';
 import { stepBy, stepFromKey } from '@ui-sdk/core/number';
 import { PasswordInput, PasswordInputControl, PasswordInputToggle } from '@ui-sdk/react/password-input';
@@ -36,7 +34,7 @@ import { useTranslator } from '@/lib/i18n';
 export function TextInputField(props: FieldProps<TextInput>) {
     const { component, value, onChange, onBlur, id, ariaDescribedBy, error, disabled } = props;
     const { name, required, placeholder, maxLength, minLength, pattern, inputMode } = component;
-    const { prefix, suffix, prefixIcon, suffixIcon, minValue, maxValue, step, readOnly } = component;
+    const { prefix, suffix, prefixIcon, suffixIcon, minValue, maxValue, readOnly } = component;
     const { prefixActions, suffixActions, mask, datalist, copyable, currency } = component;
     const money = mask && 'money' in mask ? mask.money : undefined;
     const shape = mask && 'pattern' in mask ? mask.pattern : undefined;
@@ -48,9 +46,7 @@ export function TextInputField(props: FieldProps<TextInput>) {
     const revealable = isPassword && !!component.revealable;
     const t = useTranslator();
     const locale = useFormattingLocale();
-    const read = (text: string) => (money ? parseMoney(text, money) : readNumber(text, locale, currency));
-    const show = (written: FormDataConvertible) =>
-        money ? formatMoney(written, money) : numberInputText(written, locale, currency);
+    const show = (written: FormDataConvertible) => numberInputText(written, locale, component);
     const [numberText, setNumberText] = useNumberText(value, show);
     const symbol = currency ? currencyAffix(locale, currency) : undefined;
     const prefixText = symbol?.side === 'start' ? symbol.symbol : prefix;
@@ -71,22 +67,18 @@ export function TextInputField(props: FieldProps<TextInput>) {
         maxLength: maxLength ?? undefined,
         minLength: minLength ?? undefined,
         pattern: pattern ?? undefined,
-        inputMode: money
-            ? money.precision > 0
-                ? 'decimal'
-                : 'numeric'
-            : (inputMode ?? (isNumber ? 'decimal' : undefined)),
+        inputMode: amountInputMode(component) ?? inputMode ?? (isNumber ? 'decimal' : undefined),
         list: listId,
         role: spins ? 'spinbutton' : undefined,
-        'aria-valuenow': spins && typeof value === 'number' ? value : undefined,
-        'aria-valuemin': spins ? (minValue ?? undefined) : undefined,
-        'aria-valuemax': spins ? (maxValue ?? undefined) : undefined,
+        'aria-valuenow': spins && typeof value === 'number' ? amountOf(value, component) : undefined,
+        'aria-valuemin': spins ? amountOf(minValue, component) : undefined,
+        'aria-valuemax': spins ? amountOf(maxValue, component) : undefined,
         autoCapitalize: component.autocapitalize ?? undefined,
         value: isNumber ? numberText : isPassword ? (typeof value === 'string' ? value : '') : textOf(value),
         onChange: (event: ChangeEvent<HTMLInputElement>) => {
             const text = event.target.value;
             if (!isNumber) return onChange(textValue(component, shape ? formatPattern(text, shape) : text));
-            const next = read(text);
+            const next = readNumber(text, locale, component);
             setNumberText(text, next);
             onChange(next);
         },
@@ -95,7 +87,7 @@ export function TextInputField(props: FieldProps<TextInput>) {
             const move = spins && !readOnly ? stepFromKey(event, { arrows: 'vertical' }) : null;
             if (!move?.direction) return;
             event.preventDefault();
-            const range = { min: minValue ?? -Infinity, max: maxValue ?? Infinity, step: step ?? 1 };
+            const range = { min: minValue ?? -Infinity, max: maxValue ?? Infinity, step: stepOf(component) };
             // Text whose digits a number would round, or that isn't one, stays as it is.
             const from = typeof value === 'string' ? readNumber(value) : value;
             if (typeof from === 'string') return;
@@ -116,7 +108,7 @@ export function TextInputField(props: FieldProps<TextInput>) {
         <InputGroupButton
             size="icon-xs"
             aria-label={t('table.copy', { label: component.label })}
-            onClick={() => copyText(textOf(value), t)}
+            onClick={() => copyText(textOf(amountOf(value, component)), t)}
         >
             <CopyIcon />
         </InputGroupButton>

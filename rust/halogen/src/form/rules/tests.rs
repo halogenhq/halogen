@@ -751,6 +751,50 @@ fn a_field_dehydrated_when_hidden_keeps_its_value_while_an_expression_hides_it()
 }
 
 #[test]
+fn the_bounds_of_an_amount_in_minor_units_read_as_amounts() {
+    let form = Form::<Post>::new().components((
+        TextInput::new(Post::VIEWS)
+            .minor_units()
+            .min_value(1000)
+            .max_value(500_000)
+            .multiple_of(5)
+            .gt(Post::RATING)
+            .money("USD")
+            .validation_message(RuleKind::MaxValue, "At most :max."),
+        TextInput::new(Post::RATING),
+    ));
+    let said = |views: i64, rating: i64| -> Vec<String> {
+        messages(&form, Operation::Create, json!({ "views": views, "rating": rating }))
+            .into_iter()
+            .flat_map(|(_, messages)| messages)
+            .collect()
+    };
+    assert!(said(2000, 5).is_empty());
+    assert_eq!(said(1999, 5), ["The views field must be a multiple of 0.05 USD."]);
+    assert_eq!(
+        said(995, 1999),
+        [
+            "The views field must be at least 10.00 USD.",
+            "The views field must be greater than 19.99 USD."
+        ]
+    );
+    assert_eq!(said(500_005, 5), ["At most 5000.00 USD."]);
+    let described = form.fields().next().unwrap().json_schema().to_value();
+    assert_eq!(
+        (&described["description"], &described["minimum"]),
+        (
+            &json!("An amount in the smallest unit of USD: 1999 is 19.99 USD."),
+            &json!(1000)
+        )
+    );
+
+    let unnamed = Form::<Post>::new().components((TextInput::new(Post::VIEWS).minor_units(),));
+    let error = unnamed.spec.check(&[]).unwrap_err();
+    assert_eq!(error.fields(), ["views"]);
+    assert!(error.to_string().contains("without a currency"), "{error}");
+}
+
+#[test]
 fn cross_field_rules_compare_with_other_fields() {
     let form = Form::<Post>::new().components((
         TextInput::new(Post::TITLE).same(Post::BODY),

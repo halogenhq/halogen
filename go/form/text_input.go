@@ -1,9 +1,11 @@
 package form
 
 import (
+	"context"
 	"encoding"
 	"errors"
 	"fmt"
+	"maps"
 	"net/netip"
 	"reflect"
 	"slices"
@@ -17,6 +19,7 @@ import (
 
 	"halogenhq.dev/halogen/i18n"
 	"halogenhq.dev/halogen/internal/bind"
+	"halogenhq.dev/halogen/internal/codes"
 	"halogenhq.dev/halogen/internal/localize"
 	"halogenhq.dev/halogen/internal/messages"
 	"halogenhq.dev/halogen/schema"
@@ -62,6 +65,7 @@ type TextInput struct {
 	datalist        []string
 	mask            *schema.Mask
 	currency        string
+	minorUnits      bool
 	minValue        *float64
 	maxValue        *float64
 	step            *float64
@@ -228,6 +232,20 @@ func (t *TextInput) Money(currency string) *TextInput {
 	return t.Numeric()
 }
 
+// MinorUnits edits the amount of a column that counts the minor unit of
+// Money's currency, as one stored in cents: the input shows 1999 as 19.99 in
+// US dollars, as 1,999 in yen and as 1.999 in Kuwaiti dinars, and submits what
+// is typed as the column counts it, rounded to a whole unit. MinValue,
+// MaxValue, Step and Default count the minor unit too, and a message says a
+// bound as the amount: MinValue(1000) asks for at least 10.00 USD. The arrows
+// step by one of the currency, unless Step sets another interval. The panel
+// fails to boot when the input has no currency.
+func (t *TextInput) MinorUnits() *TextInput {
+	t.minorUnits = true
+
+	return t
+}
+
 // Mask writes what is typed through mask: a sum of money with fixed
 // separators on a number column, which keeps its number, or a fixed shape of
 // text, in which 9 stands for a digit, a for a letter and * for either,
@@ -340,6 +358,16 @@ func (t *TextInput) bind(probe *bind.Probe) (schema.Component, []bind.Input, err
 	}
 	own = append(own, t.checks...)
 	resolved, err := t.resolve(probe, own...)
+	if t.minorUnits {
+		for i, inner := range resolved.input.Rules {
+			if check, ok := inner.(rule.Check); ok {
+				resolved.input.Rules[i] = amountRule{Check: check, currency: t.currency}
+			}
+		}
+		if amount, ok := codes.Amount("1999", t.currency); ok {
+			resolved.input.Describes = "An amount in the smallest unit of " + t.currency + ": 1999 is " + amount + "."
+		}
+	}
 	if err := errors.Join(append(slices.Clone(t.invalid), err)...); err != nil {
 		return schema.Component{}, nil, err
 	}
@@ -369,6 +397,9 @@ func (t *TextInput) bind(probe *bind.Probe) (schema.Component, []bind.Input, err
 	}
 	if t.copyable {
 		input.Copyable = new(true)
+	}
+	if t.minorUnits {
+		input.MinorUnits = new(true)
 	}
 	for value, text := range map[**string]string{&input.Prefix: t.prefix, &input.Suffix: t.suffix, &input.Currency: t.currency} {
 		if text != "" {
@@ -406,6 +437,8 @@ func (t *TextInput) check(column bind.Field) error {
 		return fmt.Errorf("the %s field is a number, which Password can't mask: use it on a text column", column.Column)
 	case numeric && len(t.textOnly) > 0:
 		return fmt.Errorf("the %s field is a number, which %s can't check: use a text column", column.Column, strings.Join(t.textOnly, " and "))
+	case t.minorUnits && t.currency == "":
+		return fmt.Errorf("the %s field has MinorUnits without a currency, whose digits the amount needs: call Money too", column.Column)
 	case t.revealable && !t.password && !isSecret(column.Type):
 		return fmt.Errorf("the %s field reveals a password that it doesn't mask: call Password before Revealable", column.Column)
 	case t.currentPassword && !t.password && !isSecret(column.Type):
@@ -415,6 +448,39 @@ func (t *TextInput) check(column bind.Field) error {
 	}
 
 	return nil
+}
+
+// amountRule says the bound of an amount in minor units as the amount that
+// the input shows.
+type amountRule struct {
+	rule.Check
+
+	currency string
+}
+
+func (r amountRule) Validate(ctx context.Context, field validation.Field) error {
+	err := r.Check.Validate(ctx, field)
+	failure, ok := errors.AsType[*validation.Failure](err)
+	if !ok || !slices.Contains([]string{"min", "max", "multiple_of", "gt", "gte", "lt", "lte"}, failure.Rule) {
+		return err
+	}
+	worded := *failure
+	worded.Replace = maps.Clone(failure.Replace)
+	for name, bound := range failure.Replace {
+		if amount, ok := codes.Amount(bound, r.currency); ok {
+			worded.Replace[name] = amount
+		}
+	}
+
+	return &worded
+}
+
+func (r amountRule) ResolveField(resolve func(ptr any) string) validation.Rule {
+	if check, ok := r.Check.ResolveField(resolve).(rule.Check); ok {
+		r.Check = check
+	}
+
+	return r
 }
 
 func dehydrateText(wire, column reflect.Value) error {

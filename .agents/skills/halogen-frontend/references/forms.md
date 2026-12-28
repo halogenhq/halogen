@@ -86,7 +86,7 @@ A resource's form offers itself to the assistant while it shows (`useFormOffer` 
 
 | Field | Rule |
 |---|---|
-| Number, money | A spinbutton on a text input, read in the panel's formatting locale by `./number-input`. Text that the locale can't read is kept and refused by the server, and a large integer stays exact, as a string |
+| Number, money | A spinbutton on a text input, read in the panel's formatting locale by `./number-input`. Text that the locale can't read is kept and refused by the server, and a large integer stays exact, as a string. With `minorUnits`, the entry also moves the decimal point between what is typed and what the column counts, as text, so that no float changes a digit |
 | Date, time | The store keeps the record's own value until the user changes it, so that another save keeps its precision. `./date-time` converts between the wire and the zone's date and time |
 | One-time code | UI SDK's OTP input: one native input under the slots, which takes a pasted or autofilled code whole |
 | Password | Starts empty, since a record never sends it |

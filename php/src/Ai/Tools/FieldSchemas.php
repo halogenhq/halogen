@@ -170,7 +170,8 @@ final readonly class FieldSchemas
         $title = ['title' => is_string($label) && $label !== '' ? $label : $field->resolvedLabel()];
         $schema = $operation === null ? JsonSchemas::ofField($field) : JsonSchemas::ofWritten($field, $operation);
         $helper = $props['helperText'] ?? null;
-        $about = is_string($helper) ? ['description' => $helper] : [];
+        $said = array_filter([is_string($helper) ? $helper : null, $field->valueDescription()], is_string(...));
+        $about = $said === [] ? [] : ['description' => implode(' ', $said)];
         $options = $shown->options($field->name());
         if ($options !== []) {
             $isList = ($schema['type'] ?? null) === 'array' || ($props['multiple'] ?? false) === true;
