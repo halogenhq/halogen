@@ -154,13 +154,14 @@ fn actions_are_the_table_record_actions() {
 }
 
 #[test]
-#[should_panic(expected = "the action `assign`'s modal opens no other")]
-fn an_actions_modal_opens_no_option_form() {
+#[should_panic(expected = "the action `assign`'s modal opens no option form")]
+fn an_action_outside_a_resource_opens_no_option_form() {
     use crate::form::{Form, Select};
     use crate::model_column::fixtures::{Post, User};
 
     let form = Form::<Post>::new().components((Select::relationship(Post::ID, User::NAME).create_option_form(),));
     super::run::check_modal("assign", Some(&form.spec));
+    super::run::assert_no_option_forms("assign", Some(&form.spec));
 }
 
 #[test]

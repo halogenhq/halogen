@@ -1244,6 +1244,10 @@ pub(crate) fn kind(args: &Args, context: &Context, manager: &Manager) -> syn::Re
                 ])
             }
 
+            fn form(&self) -> ::core::option::Option<&::halogen::macro_support::FormSpec> {
+                ::core::option::Option::Some(&self.parts.form)
+            }
+
             fn modal_forms(&self) -> ::std::vec::Vec<(&str, &::halogen::macro_support::FormSpec)> {
                 self.parts.modal_forms()
             }
@@ -1739,10 +1743,6 @@ pub(crate) fn kind(args: &Args, context: &Context, manager: &Manager) -> syn::Re
                 problems.extend(::halogen::macro_support::form_actions_problem(
                     &form,
                     &::std::format!("{}'s form", ::core::stringify!(#resource)),
-                ));
-                problems.extend(::halogen::macro_support::option_form_problems(
-                    ::core::stringify!(#resource),
-                    &form,
                 ));
             },
         },

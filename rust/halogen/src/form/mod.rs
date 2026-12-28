@@ -449,6 +449,9 @@ impl FieldAccess {
     }
 
     pub(crate) fn grant_select_modals(&mut self, field: &'static str, modals: SelectModals) {
+        if modals == SelectModals::default() {
+            return;
+        }
         let granted = self.select_modals.entry(field).or_default();
         *granted = granted.or(modals);
     }
@@ -464,6 +467,9 @@ impl FieldAccess {
     }
 
     pub(crate) fn grant_type_modals(&mut self, field: &'static str, kind: &'static str, modals: SelectModals) {
+        if modals == SelectModals::default() {
+            return;
+        }
         let granted = self.type_modals.entry(field).or_default().entry(kind).or_default();
         *granted = granted.or(modals);
     }

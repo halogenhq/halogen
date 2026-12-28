@@ -1,0 +1,111 @@
+{
+    "$schema": "../case.schema.json",
+    "description": "An editor who files a pitch under a writer's Posts creates the tag that it lacks from the manager's own form: the select's modal shows the tag resource's form, its save comes back to the writer's page with the tag to choose, and a name that the tags have is refused. The writer, who curates no tags, is refused the modal and its save, and so is the editor under an admin's Posts, whom they may only view.",
+    "persona": "editor",
+    "steps": [
+        {
+            "request": { "method": "GET", "path": "/admin/forge/staff/3/edit", "query": { "relation": "posts" } },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Edit",
+                "props": {
+                    "relationManager:posts": {
+                        "resource": {
+                            "form": {
+                                "components": [
+                                    { "name": "title", "$etc": true },
+                                    { "name": "stage", "$etc": true },
+                                    { "name": "category_id", "createOptionForm": "$absent", "$etc": true },
+                                    { "name": "tags", "createOptionForm": true, "$etc": true }
+                                ],
+                                "$etc": true
+                            },
+                            "$etc": true
+                        },
+                        "$etc": true
+                    },
+                    "$etc": true
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/staff/3/relations/posts/fields/tags/option-form",
+                "headers": { "Accept": "application/json" }
+            },
+            "response": {
+                "status": 200,
+                "json": {
+                    "heading": "Tạo thẻ",
+                    "resource": "tags",
+                    "resourceUrl": "/admin/forge/tags",
+                    "record": "$absent",
+                    "$etc": true
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/staff/3/relations/posts/fields/tags/option-form",
+                "inertia": true,
+                "from": "/admin/forge/staff/3/edit",
+                "json": { "name": "Kotlin", "handle": "kotlin" }
+            },
+            "response": { "status": 302, "redirect": "/admin/forge/staff/3/edit" }
+        },
+        {
+            "request": { "method": "GET", "path": "/admin/forge/staff/3/edit", "inertia": true },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Edit",
+                "flash": { "option": { "value": { "$capture": "tag" }, "label": "Kotlin", "$etc": true }, "$etc": true }
+            }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/staff/3/relations/posts/fields/tags/option-form",
+                "json": { "name": "Kotlin", "handle": "kotlin" }
+            },
+            "response": { "status": 422, "json": { "errors": { "name": "$any", "$etc": true }, "$etc": true } }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/staff/3/relations/posts",
+                "inertia": true,
+                "from": "/admin/forge/staff/3/edit",
+                "json": { "title": "Kotlin on the server", "tags": ["{tag}"] }
+            },
+            "response": { "status": 302, "redirect": "/admin/forge/staff/3/edit" }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/staff/3/relations/posts/fields/tags/option-form",
+                "persona": "author",
+                "headers": { "Accept": "application/json" }
+            },
+            "response": { "status": 403 }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/staff/3/relations/posts/fields/tags/option-form",
+                "persona": "author",
+                "json": { "name": "Zig", "handle": "zig" }
+            },
+            "response": { "status": 403 }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/staff/1/relations/posts/fields/tags/option-form",
+                "headers": { "Accept": "application/json" }
+            },
+            "response": { "status": 403, "json": { "message": "Chỉ quản trị viên mới sửa được quản trị viên khác" } }
+        }
+    ]
+}

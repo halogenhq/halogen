@@ -20,15 +20,16 @@ use crate::custom::CustomPage;
 use crate::dashboard::Dashboard;
 use crate::file_details::{PDF_PATH, show_pdf};
 use crate::http::handlers::modal_forms::transfer_options::{self, Exports, Imports};
+use crate::http::handlers::option_forms::{Host, hosts};
 use crate::http::handlers::{
     access_tokens, action_runs, activity, activity_restores, ai_clients, app_authentication, assets, auth,
     authorization_server, bulk_action_runs, column_updates, dashboard, dashboard_layouts, database_notifications,
     devices, discussions, email_authentication, email_authentication_codes, exports, field_options, filter_options,
     form_action_runs, form_states, global_search, idle, imports, locales, manifest, modal_forms,
     multi_factor_challenge, multi_factor_provider_actions, multi_factor_set_up, oauth_clients, oauth_consents,
-    oauth_tokens, page_action_runs, pages, password_confirmations, passwords, protected_resource, recovery_codes,
-    relation_managers, relation_pages, reorderings, resource_action_runs, resources, saved_views, select_tables,
-    tenant_menu_actions, undo, uploads, user_menu_actions,
+    oauth_tokens, option_forms, page_action_runs, pages, password_confirmations, passwords, protected_resource,
+    recovery_codes, relation_managers, relation_pages, reorderings, resource_action_runs, resources, saved_views,
+    select_tables, tenant_menu_actions, undo, uploads, user_menu_actions,
 };
 use crate::http::middleware::{
     AccountGates, AllowGuests, AllowRequiredSetUp, Authenticate, COOKIE, HandleInertiaRequests, IdentifyTenant,
@@ -1119,11 +1120,9 @@ fn collection_routes<U: PanelUser, I: PanelId>(
         .post("/{resource}/actions/{action}", resource_action_runs::store::<U, I>)
         .middleware(HandlePrecognitiveRequests);
     route.post("/{resource}/form-actions/{action}", form_action_runs::store::<U, I>);
-    route.post("/{resource}/fields/{field}/option-form", field_options::store::<U, I>);
-    route.patch(
-        "/{resource}/fields/{field}/option-form/{key}",
-        field_options::update::<U, I>,
-    );
+    option_form_saves::<U, I, hosts::ResourceForm>(route, "/{resource}");
+    option_form_saves::<U, I, hosts::ResourceAction>(route, "/{resource}/actions/{action}");
+    option_form_saves::<U, I, hosts::BulkAction>(route, "/{resource}/bulk-actions/{action}");
     // What the page's parts ask for, and what they write beside the session.
     route.without_middleware::<WriteSession>().group(|route| {
         route.delete("/{resource}/undo/{id}", undo::destroy::<U, I>);
@@ -1170,11 +1169,9 @@ fn collection_routes<U: PanelUser, I: PanelId>(
             "/{resource}/imports/fields/{field}/options",
             transfer_options::index::<U, I, Imports>,
         );
-        route.get("/{resource}/fields/{field}/option-form", field_options::create::<U, I>);
-        route.get(
-            "/{resource}/fields/{field}/option-form/{key}",
-            field_options::edit::<U, I>,
-        );
+        option_form_reads::<U, I, hosts::ResourceForm>(route, "/{resource}");
+        option_form_reads::<U, I, hosts::ResourceAction>(route, "/{resource}/actions/{action}");
+        option_form_reads::<U, I, hosts::BulkAction>(route, "/{resource}/bulk-actions/{action}");
         route.get("/{resource}/fields/{field}/table", select_tables::show::<U, I>);
         route.get("/{resource}/fields/{field}/mentions", rich_content::mentions::<U, I>);
         route.get(
@@ -1268,10 +1265,30 @@ fn record_routes<U: PanelUser, I: PanelId>(route: &mut Router, import_uploads: L
         "/{resource}/{key}/relations/{relation}/imports/retry/{import}",
         imports::retry_related::<U, I>,
     );
+    option_form_saves::<U, I, hosts::RecordAction>(route, "/{resource}/{key}/actions/{action}");
+    option_form_saves::<U, I, hosts::ManagerForm>(route, "/{resource}/{key}/relations/{relation}");
+    option_form_saves::<U, I, hosts::ManagerRecordAction>(
+        route,
+        "/{resource}/{key}/relations/{relation}/{related}/actions/{action}",
+    );
+    option_form_saves::<U, I, hosts::ManagerBulkAction>(
+        route,
+        "/{resource}/{key}/relations/{relation}/bulk-actions/{action}",
+    );
     access_tokens::record_routes::<U, I>(route);
     ai_clients::record_routes::<U, I>(route);
     // What the page's parts ask for, and what they write beside the session.
     route.without_middleware::<WriteSession>().group(|route| {
+        option_form_reads::<U, I, hosts::RecordAction>(route, "/{resource}/{key}/actions/{action}");
+        option_form_reads::<U, I, hosts::ManagerForm>(route, "/{resource}/{key}/relations/{relation}");
+        option_form_reads::<U, I, hosts::ManagerRecordAction>(
+            route,
+            "/{resource}/{key}/relations/{relation}/{related}/actions/{action}",
+        );
+        option_form_reads::<U, I, hosts::ManagerBulkAction>(
+            route,
+            "/{resource}/{key}/relations/{relation}/bulk-actions/{action}",
+        );
         route.get("/{resource}/{key}/action-modal", action_runs::modal::<U, I>);
         route
             .post(
@@ -1383,6 +1400,28 @@ fn record_routes<U: PanelUser, I: PanelId>(route: &mut Router, import_uploads: L
             discussions::answer::<U, I>,
         );
     });
+}
+
+fn option_form_reads<U: PanelUser, I: PanelId, H: Host>(route: &mut Router, form: &str) {
+    route.get(
+        &format!("{form}/fields/{{field}}/option-form"),
+        option_forms::create::<U, I, H>,
+    );
+    route.get(
+        &format!("{form}/fields/{{field}}/option-form/{{option}}"),
+        option_forms::edit::<U, I, H>,
+    );
+}
+
+fn option_form_saves<U: PanelUser, I: PanelId, H: Host>(route: &mut Router, form: &str) {
+    route.post(
+        &format!("{form}/fields/{{field}}/option-form"),
+        option_forms::store::<U, I, H>,
+    );
+    route.patch(
+        &format!("{form}/fields/{{field}}/option-form/{{option}}"),
+        option_forms::update::<U, I, H>,
+    );
 }
 
 fn record_page_routes<U: PanelUser, I: PanelId>(route: &mut Router) {

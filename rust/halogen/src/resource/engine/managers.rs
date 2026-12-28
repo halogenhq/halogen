@@ -18,7 +18,7 @@ use crate::form::{FormInput, FormSpec, Operation, has_uploads, item_form_fields}
 use crate::model_type::ModelType;
 use crate::panel::AbilityList;
 use crate::relation_manager::HeaderActions;
-use crate::resource::{BoxFuture, ErasedRecord, ModelResource, Narrowing, RecordOptions, Resource, Write, WriteKind};
+use crate::resource::{BoxFuture, ErasedRecord, ModelResource, Narrowing, Resource, Write, WriteKind};
 use crate::schema::Icon;
 use crate::schema::{ActionItem, BuiltinActionName, SelectOption};
 use crate::table::TableSpec;
@@ -57,6 +57,12 @@ pub trait ManagesRelation<U>: Send + Sync + 'static {
     /// toolbar, whose runs tell their user how they went in a database notification, which the
     /// panel's boot asks for.
     fn queued_actions(&self) -> Vec<String>;
+
+    /// The form that creates and edits the manager's records, whose selects' option forms the panel's
+    /// boot checks. None by default.
+    fn form(&self) -> Option<&FormSpec> {
+        None
+    }
 
     /// The forms of the modals of the actions of the manager's rows and toolbar, their footer actions'
     /// included, by the action's name: the panel's boot asks for the resource of each model that their
@@ -372,21 +378,6 @@ pub fn join_row_problems(manager: &str, row: &str, form: &FormSpec, columns: &[&
         ));
     }
     problems
-}
-
-/// The selects of `form`, `manager`'s, that have an option form, which only a resource's own form
-/// serves. A manager's form serves their options and their `table_select`.
-pub fn option_form_problems(manager: &str, form: &FormSpec) -> Vec<String> {
-    form.fields()
-        .filter(|field| field.record_options().any(RecordOptions::opens_option_form))
-        .map(|field| {
-            format!(
-                "{manager}'s form opens no option form: drop `create_option_form` and `edit_option_form` from its \
-                 `{}` select, which the resource's form can have",
-                field.name(),
-            )
-        })
-        .collect()
 }
 
 /// What keeps `manager`'s rows from offering a copy, which the related resource makes through its own create.

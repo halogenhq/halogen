@@ -117,7 +117,7 @@ impl<R: StoreResource> StoreTyped<R> {
                 (Value::Object(shown), entries, Some(access), lazy_sections)
             }
             _ => {
-                let access = field_access(resource, &resource.form, user).await?;
+                let access = field_access(&resource.form, user).await?;
                 let entries = resource.form.entry_states(operation, record, &attributes, &access)?;
                 let mut shown = resource.edit_form().page_record(record).await?;
                 if let Value::Object(shown) = &mut shown {

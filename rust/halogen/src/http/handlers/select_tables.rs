@@ -1,7 +1,6 @@
 use laravel::prelude::*;
 
-use crate::form::options::OptionsQuery;
-use crate::http::handlers::field_options::{morph_type, relationship};
+use crate::http::handlers::option_forms::{OfType, of_schema, related_to};
 use crate::panel::AnyPanel;
 use crate::relation_manager::bind_for;
 use crate::resource::Narrowing;
@@ -28,33 +27,10 @@ async fn of_field<U: PanelUser>(
     field: &str,
     request: &Request,
 ) -> laravel::Result<Json<SelectTable>> {
-    let access = resource.schema().field_access(user).await?;
-    let query = OptionsQuery::of(request);
-    let kind = query.parent.as_str().unwrap_or_default();
-    let (related, mut options) = match morph_type(resource, field, kind, query.operation()) {
-        Some(options) => {
-            if !access.type_modals(field, kind).declared_by(&options).table_select {
-                return Err(laravel::abort(403));
-            }
-            let related = options
-                .model()
-                .and_then(|model| panel.resource_of(model))
-                .ok_or_else(|| laravel::abort(403))?;
-            (&**related, options)
-        }
-        None => {
-            let options = relationship(resource, field, query.operation())
-                .filter(|options| access.select_modals(field).declared_by(options).table_select)
-                .cloned()
-                .ok_or_else(|| laravel::abort(403))?;
-            let related = panel
-                .related(Some(user), resource, field)
-                .await?
-                .ok_or_else(|| laravel::abort(403))?;
-            (related, options)
-        }
-    };
-    options.set_except(query.record.as_deref());
+    let of = OfType::asked_by(request);
+    let mut options = of_schema(resource, user, field, &of).await?;
+    let related = related_to(panel, user, &options, options.has_table_select()).await?;
+    options.set_except(of.record.as_deref());
     let query = request.uri().query().unwrap_or_default();
     Ok(Json(
         select_table(panel, user, related, Narrowing::of_choices(options), query).await?,

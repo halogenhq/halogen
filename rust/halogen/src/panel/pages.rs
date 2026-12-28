@@ -13,14 +13,14 @@ use crate::boot::short_name;
 use crate::cluster::{self, ClusterInfo, RegisteredCluster};
 use crate::custom::{CustomPage, RegisteredPage};
 use crate::dashboard::{AnyDashboard, Dashboard, RegisteredDashboard};
-use crate::form::options::related_models;
+use crate::form::options::{related_models, selects};
 use crate::form::{FormSpec, item_form_fields};
 use crate::model_type::ModelType;
 use crate::page::{AnyPage, Page, PageOptions, PanelPage, Registered, SubPage};
 use crate::panel_id::PanelId;
 use crate::records::ExposedAction;
 use crate::resource::engine::relations::RelatedPeek;
-use crate::resource::{BoxFuture, Resource};
+use crate::resource::{BoxFuture, RecordOptions, Resource};
 use crate::resource_url::RedirectPage;
 use crate::schema::Icon;
 use crate::widgets::{Widget, WidgetOptions, Widgets};
@@ -586,26 +586,8 @@ pub(crate) fn problems<U: PanelUser>(panel: &AnyPanel<U>) -> Vec<String> {
         }
         problems.extend(unrelated_modals(panel, &owner, &resource.actions().modal_forms()));
         problems.extend(unrelated_filters(panel, &owner, &resource.schema().filter_forms()));
-        for field in resource.schema().form_fields() {
-            let Some(options) = field.relationship() else {
-                continue;
-            };
-            let (Some(form), Some(related)) = (
-                options.create_form(),
-                options.model().and_then(|model| panel.resource_of(model)),
-            ) else {
-                continue;
-            };
-            for problem in related.schema().create_option_form_problems(&form) {
-                problems.push(format!(
-                    "the `{}` resource's `{}` creates a record through a form that the `{}` resource can't \
-                         save: {problem}",
-                    resource.identity().slug(),
-                    field.name(),
-                    related.identity().slug(),
-                ));
-            }
-        }
+        problems.extend(unsaved_creates(panel, &owner, selects(resource.schema().form_fields())));
+        problems.extend(unsaved_modal_creates(panel, &owner, &resource.actions().modal_forms()));
         for manager in resource.schema().relation_managers() {
             let manager = manager.manager();
             problems.extend_from_slice(manager.problems());
@@ -635,6 +617,9 @@ pub(crate) fn problems<U: PanelUser>(panel: &AnyPanel<U>) -> Vec<String> {
             }
             let owner = format!("{owner}'s relation manager of `{}`", manager.relationship());
             problems.extend(unrelated_modals(panel, &owner, &manager.modal_forms()));
+            let selects = manager.form().into_iter().flat_map(|form| selects(form.fields()));
+            problems.extend(unsaved_creates(panel, &owner, selects));
+            problems.extend(unsaved_modal_creates(panel, &owner, &manager.modal_forms()));
             problems.extend(unrelated_filters(panel, &owner, &manager.filter_forms()));
             problems.extend(unlinked(panel, &owner, manager.related_links()));
             problems.extend(unpeekable(panel, &owner, manager.peeks()));
@@ -681,6 +666,44 @@ fn unrelated_modals<U: PanelUser>(panel: &AnyPanel<U>, owner: &str, forms: &[(&s
                 model.name(),
                 with_resource_of(panel, model),
             );
+            // An action in several places is one problem.
+            if !problems.contains(&problem) {
+                problems.push(problem);
+            }
+        }
+    }
+    problems
+}
+
+// The forms of their own that `selects` creates records through, which only the related resource saves.
+fn unsaved_creates<'a, U: PanelUser>(
+    panel: &AnyPanel<U>,
+    owner: &str,
+    selects: impl Iterator<Item = (String, &'a RecordOptions)>,
+) -> Vec<String> {
+    let mut problems = Vec::new();
+    for (field, options) in selects {
+        let (Some(form), Some(related)) = (
+            options.create_form(),
+            options.model().and_then(|model| panel.resource_of(model)),
+        ) else {
+            continue;
+        };
+        for problem in related.schema().create_option_form_problems(&form) {
+            problems.push(format!(
+                "{owner}'s `{field}` creates a record through a form that the `{}` resource can't save: {problem}",
+                related.identity().slug(),
+            ));
+        }
+    }
+    problems
+}
+
+fn unsaved_modal_creates<U: PanelUser>(panel: &AnyPanel<U>, owner: &str, forms: &[(&str, &FormSpec)]) -> Vec<String> {
+    let mut problems: Vec<String> = Vec::new();
+    for (action, form) in forms {
+        let owner = format!("{owner}'s action `{action}`");
+        for problem in unsaved_creates(panel, &owner, selects(form.fields())) {
             // An action in several places is one problem.
             if !problems.contains(&problem) {
                 problems.push(problem);
