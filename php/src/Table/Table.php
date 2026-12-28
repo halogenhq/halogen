@@ -606,6 +606,8 @@ final class Table
     public function numbered(): self
     {
         $table = clone $this;
+        $table->defaultSort = $this->defaultSort;
+        $table->position = $table->parent = null;
         $table->pagination = Pagination::Numbered;
 
         return $table;
