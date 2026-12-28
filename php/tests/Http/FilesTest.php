@@ -18,6 +18,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Filesystem\FilesystemAdapter;
 use Illuminate\Support\Facades\Session;
 use Illuminate\Support\Facades\Storage;
+use League\Flysystem\FileAttributes;
 use League\Flysystem\Filesystem;
 use League\Flysystem\Local\LocalFilesystemAdapter as Adapter;
 
@@ -27,6 +28,7 @@ use function Pest\Laravel\get;
 use function Pest\Laravel\getJson;
 use function Pest\Laravel\json;
 use function Pest\Laravel\travel;
+use function Pest\Laravel\travelTo;
 
 uses(ArchiveTestCase::class);
 
@@ -224,7 +226,7 @@ it('serves no link that the panel did not write, or that is over', function () {
     get('/archive/uploads/pdf')->assertNotFound();
     travel(29)->minutes();
     get($url)->assertOk();
-    travel(2)->minutes();
+    travel(6)->minutes();
     get($url)->assertNotFound();
 });
 
@@ -264,6 +266,57 @@ it('never shows an SVG, a page or a script in the panel', function (string $cont
     ['<?xml version="1.0"?><html xmlns="http://www.w3.org/1999/xhtml"><script/></html>', 'file', 'application/octet-stream'],
     ["\xEF\xBB\xBF<html>".ArchiveTestCase::PDF, 'pdf', ''],
 ]);
+
+it('gives a page that loads again the links that it has', function () {
+    travelTo('2026-12-28 09:01:12');
+    archive(isSecret: false);
+    actingAs(user('editor'));
+    $links = links((string) json_encode(shown('/archive/papers')));
+
+    travelTo('2026-12-28 09:04:59');
+    expect($links)->not->toBe([])->and(links((string) json_encode(shown('/archive/papers'))))->toBe($links);
+    travelTo('2026-12-28 09:05:00');
+    expect(links((string) json_encode(shown('/archive/papers'))))->not->toBe($links);
+});
+
+it('asks the disk once for each image that opens', function () {
+    $scans = [kept('scans', 'a', 'png'), kept('scans', 'b', 'png')];
+    array_map(fn (string $scan) => Storage::disk('local')->put($scan, png()), $scans);
+    paper(['scans' => $scans]);
+    $remote = new class(Storage::disk('local')->path('')) extends Adapter
+    {
+        /** @var list<string> */
+        public array $asked = [];
+
+        public function fileExists(string $location): bool
+        {
+            $this->asked[] = "exists {$location}";
+
+            return parent::fileExists($location);
+        }
+
+        public function fileSize(string $path): FileAttributes
+        {
+            $this->asked[] = "size {$path}";
+
+            return parent::fileSize($path);
+        }
+
+        public function readStream(string $path)
+        {
+            $this->asked[] = "read {$path}";
+
+            return parent::readStream($path);
+        }
+    };
+    Storage::set('local', new FilesystemAdapter(new Filesystem($remote), $remote));
+    actingAs(user('editor'));
+
+    $images = links((string) json_encode(shown('/archive/papers')));
+
+    expect($images)->toHaveCount(2)
+        ->and($remote->asked)->toBe(["read {$scans[0]}", "read {$scans[1]}"]);
+});
 
 it('streams a file of a disk that is not local, without a file of its own', function () {
     $path = kept('covers', 'a', 'png');

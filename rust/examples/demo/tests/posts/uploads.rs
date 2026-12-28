@@ -14,6 +14,7 @@ use laravel::stream::TryStreamExt;
 use laravel::task;
 use laravel::testing::TestResponse;
 use laravel::testing::prelude::*;
+use laravel::time::Timestamp;
 
 use crate::support::{Masthead, edit_of, forge, new_post, staff};
 
@@ -387,7 +388,8 @@ async fn a_cover_too_narrow_or_off_its_shape_is_refused_at_upload_and_on_save(ap
 }
 
 #[laravel::test]
-async fn a_private_covers_preview_url_expires(app: Application) -> laravel::Result<()> {
+async fn a_private_covers_url_repeats_and_then_expires(app: Application) -> laravel::Result<()> {
+    app.travel_to("2026-12-28T09:01:12Z".parse::<Timestamp>()?);
     let forge = forge().await?;
     let local = storage::fake("local")?;
     let editor = staff(Role::Editor).await?;
@@ -410,21 +412,26 @@ async fn a_private_covers_preview_url_expires(app: Application) -> laravel::Resu
     assert!(url.contains("signature="), "{url}");
     app.get(&url).await.assert_ok();
 
-    let index = app
-        .halogen()
-        .tenant(&forge)
-        .index::<PostResource>()
-        .acting_as_past_challenge(&editor)
-        .await
-        .assert_halogen();
-    let listed = index
-        .prop("records.data.0.cover")
-        .and_then(|url| url.as_str())
-        .expect("the cover's URL in the list")
-        .to_owned();
-    assert!(listed.contains("signature="), "{listed}");
+    let listed = async || {
+        app.halogen()
+            .tenant(&forge)
+            .index::<PostResource>()
+            .acting_as_past_challenge(&editor)
+            .await
+            .assert_halogen()
+            .prop("records.data.0.cover")
+            .and_then(|url| url.as_str())
+            .expect("the cover's URL in the list")
+            .to_owned()
+    };
+    let shown = listed().await;
+    assert!(shown.contains("signature="), "{shown}");
+    app.travel(3.minutes());
+    assert_eq!(listed().await, shown);
+    app.travel(1.minute());
+    assert_ne!(listed().await, shown);
 
-    app.travel(31.minutes());
+    app.travel(36.minutes());
     app.get(&url).await.assert_not_found();
     Ok(())
 }

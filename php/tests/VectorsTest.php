@@ -9,6 +9,7 @@ use Halogen\ActivityLog\LoggedEvent;
 use Halogen\Appearance\BrandIcon;
 use Halogen\DashboardLayouts\Arrangement;
 use Halogen\DashboardLayouts\PlacedWidget;
+use Halogen\Files\FileLinks;
 use Halogen\Files\FileType;
 use Halogen\Form\Condition;
 use Halogen\Form\FieldStates;
@@ -318,6 +319,13 @@ it('tells a file by its first bytes', function (array $case) {
 
     expect([$type?->mimeType, $type?->viewer->value])->toBe([$case['type'], $case['viewer']]);
 })->with(vectorCases('file-types', 'cases', 'name'));
+
+it('ends a link to a file on a multiple of five minutes', function (array $case) {
+    /** @var array{now: string, expiresAt: string} $case */
+    $end = CarbonImmutable::withTestNow($case['now'], FileLinks::end(...));
+
+    expect($end->toIso8601ZuluString())->toBe($case['expiresAt']);
+})->with(vectorCases('file-links', 'cases', 'now'));
 
 it("draws the brand's initials for a tab without an icon of its own", function (array $case) {
     /** @var array{brandName: string, svg: string} $case */

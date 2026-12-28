@@ -1,0 +1,3 @@
+kind: Changed
+body: '**Files:** The links to private files end on a multiple of five minutes, 30 to 35 minutes ahead. A list that sorts, filters or polls keeps its images in place of loading them again. In Rust and Go this holds for a local disk, since a bucket''s link carries the time it was signed.'
+time: 2026-12-28T12:30:00.000000+07:00
