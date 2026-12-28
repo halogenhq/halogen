@@ -40,7 +40,7 @@ Read a neighbouring include to find the crate. For example, `forms/select` uses 
 
 Use `crate::models` in the library and `app::models` in tests. Keep tests and declarations that Laravel discovers, such as jobs and listeners, in test targets unless they belong to the running store. Start from `src/testing.rs` for seeded tests. Use `app::testing::create_with(panel)` when a test needs its own panel.
 
-Put rejected programs under `tests/compile_fail/` beside their `.stderr` files. Verify the intended diagnostic on the pinned toolchain. Review the output of `TRYBUILD=overwrite cargo test -p halogen-shop --test compile_fail` before rerunning without the override. Upgrade examples can preserve release-specific code outside the build, as in `samples/upgrade/0-4.rs`.
+Put rejected programs under `tests/compile_fail/` beside their `.stderr` files. Verify the intended diagnostic on the pinned toolchain. Review the output of `TRYBUILD=overwrite cargo test -p halogen-shop --test compile_fail` before rerunning without the override.
 
 ### Go
 

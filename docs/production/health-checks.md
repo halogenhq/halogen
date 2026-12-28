@@ -166,8 +166,6 @@ On your own machine, where `APP_ENV` is `local`, it also checks that PHPStan can
 
 Some features need tables of their own, such as [notifications](../panels/notifications.md), the [activity log](../resources/activity-log.md), :rust[[saved views](../tables/tabs-and-saved-views.md#saved-views), [dashboard layouts](../widgets/dashboards.md#layouts), [access tokens](../ai-and-api/access-tokens.md)]:go[[saved views](../tables/tabs-and-saved-views.md#saved-views), [dashboard layouts](../widgets/dashboards.md#layouts), [access tokens](../ai-and-api/access-tokens.md)]:php[[dashboard layouts](../widgets/dashboards.md#layouts), [editing together](../panels/collaboration.md), [access tokens](../ai-and-api/access-tokens.md), [OAuth](../ai-and-api/oauth.md)] and [imports](queues-and-files.md#preparing-for-imports). If you turned one on without its migration, the command names the missing table.
 
-:rust[It also counts access tokens that belong to no panel. The [upgrade guide](../prologue/upgrade/0-5.md#token-panel) explains how to give them one.]:go[It also counts access tokens that belong to no panel. The [upgrade guide](../prologue/upgrade/0-5.md#token-panel) explains how to give them one.]
-
 ### Texts without a translation
 
 If the panel speaks more than one language, the command lists the texts that a language leaves in English, such as a label you added last week. Add them to that language's [file](../panels/languages.md#translating-your-own-texts):php[, such as `lang/vi.json`]. This is advice only: `--strict` still succeeds.
