@@ -91,7 +91,8 @@ it('gives each class the properties of its definition', function (string $class)
 
 it('gives each union an interface that its members have', function (string $union, array $members) {
     /** @var list<string> $members */
-    foreach (array_filter($members, Definitions::has(...)) as $member) {
+    $typed = array_filter($members, Definitions::has(...));
+    foreach ($typed as $member) {
         expect(is_subclass_of("Halogen\\Schema\\{$member}", "Halogen\\Schema\\{$union}"))->toBeTrue($member);
     }
 })->with(function () {
