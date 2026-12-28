@@ -103,3 +103,56 @@ async fn the_marketplace_reads_the_feed_and_updates_only_the_price(
     app.get("/integrations/login").await.assert_not_found();
     Ok(())
 }
+
+fn with_files() -> Application {
+    app::testing::configure(app::configure_with(enable_api::panel()).with_routing(
+        |routing, _| {
+            routing.api(integrations::http_api::files::routes);
+        },
+    ))
+    .create()
+}
+
+#[laravel::test(app = with_files)]
+async fn a_script_downloads_the_manual_of_a_product_that_its_user_may_view(
+    app: Application,
+) -> laravel::Result<()> {
+    use app::models::{AccessToken, Product, ProductStatus};
+    use halogen::ai::{AccessTokens, Grant};
+    use laravel::model::create;
+    use laravel::storage;
+
+    storage::fake("local")?;
+    storage::disk("local")?
+        .put("manuals/aria.pdf", "%PDF-1.7")
+        .await?;
+    let draft = create!(Product::factory() {
+        status: ProductStatus::Draft,
+        manual: Some("manuals/aria.pdf".to_owned()),
+    })
+    .await?;
+    let bare = create!(Product::factory() { manual: None }).await?;
+    let admin = User::factory().create().await?;
+    let staff = User::factory().staff().create().await?;
+    let read = async |user: &User, resource: &'static str, id: i64| {
+        let token = AccessTokens::<User>::of::<AccessToken>()
+            .create(&app::admin::panel(), user, "Script")
+            .grant(Grant::new([Scope::Read]).only([resource]))
+            .await
+            .expect("a token");
+        app.get(format!("/api/products/{id}/manual"))
+            .header("authorization", format!("Bearer {}", token.plain_text()))
+            .await
+    };
+
+    let manual = read(&admin, "products", draft.id).await;
+    manual.assert_ok();
+    assert_eq!(manual.text(), "%PDF-1.7");
+    read(&staff, "products", draft.id).await.assert_forbidden();
+    read(&admin, "orders", draft.id).await.assert_forbidden();
+    read(&admin, "products", bare.id).await.assert_not_found();
+    app.get(format!("/api/products/{}/manual", draft.id))
+        .await
+        .assert_unauthorized();
+    Ok(())
+}

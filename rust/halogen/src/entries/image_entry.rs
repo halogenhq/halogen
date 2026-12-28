@@ -3,7 +3,7 @@ use std::marker::PhantomData;
 use serde::de::DeserializeOwned;
 use serde_json::{Map, Value};
 
-use super::{EntryBase, EntrySpec, entry, entry_component};
+use super::{EntryBase, EntrySpec, PrivateFiles, entry, entry_component};
 use crate::file_details::openable_images;
 use crate::form::{FileStorage, FileVisibility, List, RelatedValue};
 use crate::i18n::Label;
@@ -293,13 +293,15 @@ impl EntrySpec for ImageEntrySpec {
 
     /// Puts the URLs of the images on the entry's disk in place of their paths, without the images
     /// whose files are missing when the entry checks them.
-    fn resolve<'a>(&'a self, state: &'a mut Value, private_files: bool) -> BoxFuture<'a, ()> {
+    fn resolve<'a>(&'a self, state: &'a mut Value, private_files: PrivateFiles) -> BoxFuture<'a, ()> {
         Box::pin(async move {
             let Some(storage) = &self.storage else {
                 return Ok(());
             };
-            if !private_files && !storage.is_public() {
-                *state = Value::Null;
+            if !storage.is_public() && private_files != PrivateFiles::Links {
+                if private_files == PrivateFiles::Hidden {
+                    *state = Value::Null;
+                }
                 return Ok(());
             }
             if self.builtin.openable {
@@ -403,7 +405,7 @@ mod tests {
             unreachable!()
         };
         let mut state = cover.state(&record(&Post), &attributes).unwrap();
-        ready(cover.resolve(&mut state, true)).unwrap();
+        ready(cover.resolve(&mut state, PrivateFiles::Links)).unwrap();
         assert_eq!(state, json!("https://example.com/cover.png"));
         assert_eq!(cover.state(&record(&Post), &Map::new()).unwrap(), Value::Null);
     }

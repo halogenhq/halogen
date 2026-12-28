@@ -7,6 +7,7 @@ use super::query::ListQuery;
 use super::shape::{column_labels, entry_labels, labelled, text};
 use super::{Asked, ExposedSchema, ResourceError, UserRecords};
 use crate::PanelUser;
+use crate::entries::reading_paths;
 use crate::form::Operation;
 use crate::form::fields::rich_editor::{Piece, escape, is_tag, pieces, unescape};
 use crate::icon_nodes;
@@ -198,7 +199,7 @@ impl<U: PanelUser> UserRecords<'_, U> {
     pub(crate) async fn card_record(&self, key: &str, closed: &[&str]) -> laravel::Result<RecordView> {
         let resource = self.resource();
         let entries = self.panel.entry_resources(resource);
-        let mut seen = resource.reads().view_record(Some(self.user), key, &entries).await?;
+        let mut seen = reading_paths(resource.reads().view_record(Some(self.user), key, &entries)).await?;
         let form = match seen.form().filter(|_| seen.infolist().is_none()) {
             Some(PageForm::OfRecord(form)) => Some(form.clone()),
             Some(PageForm::Seen(access)) => Some(resource.schema().form_schema_for(access)),

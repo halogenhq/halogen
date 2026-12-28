@@ -247,6 +247,50 @@ pub mod api_only {
     //#endregion integrations/http-api/7
 }
 
+pub mod files {
+    use crate::models::{ProductStatus, User as Member};
+
+    pub struct ProductPolicy;
+
+    /// The whole team reads a product on sale, and an admin a draft too.
+    #[laravel::auth::policy]
+    impl ProductPolicy {
+        pub fn view(user: &Member, product: &Product) -> bool {
+            user.is_admin() || product.status == ProductStatus::Active
+        }
+    }
+
+    //#region integrations/http-api/files
+    use halogen::ai::{AccessTokens, Scope};
+    use laravel::prelude::*;
+    use laravel::storage::{self, FileResponse};
+
+    use crate::admin;
+    use crate::models::{AccessToken, Product, User};
+
+    /// Lets a script download a product's manual with its access token.
+    pub fn routes(route: &mut Router) {
+        route.get("/products/{product}/manual", download_manual);
+    }
+
+    async fn download_manual(
+        Params(id): Params<i64>,
+        request: Request,
+    ) -> laravel::Result<FileResponse> {
+        let bearer = request.bearer_token().unwrap_or_default();
+        let (user, token) = AccessTokens::<User>::of::<AccessToken>()
+            .authenticate(&admin::panel(), bearer)
+            .await?
+            .map_err(|_| laravel::abort(401))?;
+        laravel::abort_unless(token.grant.allows(Scope::Read, "products"), 403)?;
+        let product = Product::find_or_fail(id).await?;
+        user.authorize(ProductPolicy::view, &product).await?;
+        let manual = product.manual.ok_or_else(|| laravel::abort(404))?;
+        storage::disk("local")?.download(&manual)
+    }
+    //#endregion integrations/http-api/files
+}
+
 pub mod coupons {
     use users_and_access::tenancy::own_records_through_tenant::CouponPolicy;
 

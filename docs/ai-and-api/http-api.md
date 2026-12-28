@@ -148,6 +148,22 @@ A request with both `tab` and `lens` answers with a `422`, and so does one with 
 
 To read one record, use its key in the address, as in `GET /orders/10263`. This works even if the resource has no View page. A field the user can't see is missing from the answer, while an empty one is `null`.
 
+:::rust
+An image or a file on a [private disk](../forms/file-upload.md#visibility) reads as the path that its column holds. To let a script download it, add a route of your own to `routes/api.rs`. This one takes the product's key, and asks the token and the policy before it answers with the file:
+:::
+
+:::go
+An image or a file on a [private disk](../forms/file-upload.md#visibility) reads as the path that its column holds. To let a script download it, add a route of your own to `routes/api.go`. This one takes the product's key, and asks the token and the policy before it answers with the file:
+:::
+
+:::php
+An image or a file on a [private disk](../forms/file-upload.md#visibility) is missing from the answer.
+:::
+
+::include[../../rust/examples/shop/docs/integrations/src/http_api.rs#integrations/http-api/files]{meta='title="src/routes/api.rs"'}
+
+::include[../../go/examples/shop/docs/integrations/http-api/routes/api.go#integrations/http-api/files]{meta='title="routes/api.go"'}
+
 ### Writing records
 
 | Request | You send | You get |

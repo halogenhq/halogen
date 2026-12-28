@@ -10,7 +10,9 @@ use serde_json::{Map, Value};
 
 use super::relation::{aggregate_key, column_of, related_column};
 use super::spec::EntryPeek;
-use super::{EntryBase, EntryRelationSpec, EntrySpec, Peek, PeekSpec, entry, entry_component, form_entry};
+use super::{
+    EntryBase, EntryRelationSpec, EntrySpec, Peek, PeekSpec, PrivateFiles, entry, entry_component, form_entry,
+};
 use crate::form::fields::rich_editor::{Rules, rewrite_images, sanitize_html, sanitize_html_with};
 use crate::form::{self, FileStorage, FileVisibility, List, RelatedValue};
 use crate::i18n::{self, KeyLabels, Label};
@@ -1041,7 +1043,7 @@ impl EntrySpec for TextEntrySpec {
 
     /// Puts in each image of the HTML that holds a path on the attachments' disk its URL, and in place of each custom
     /// block its HTML.
-    fn resolve<'a>(&'a self, state: &'a mut Value, private_files: bool) -> BoxFuture<'a, ()> {
+    fn resolve<'a>(&'a self, state: &'a mut Value, private_files: PrivateFiles) -> BoxFuture<'a, ()> {
         Box::pin(async move {
             if let Some(load) = &self.loader {
                 *state = load(state.take()).await?;
@@ -1050,11 +1052,12 @@ impl EntrySpec for TextEntrySpec {
                 return Ok(());
             };
             if let Some(storage) = &self.attachments {
-                *html = if private_files || storage.is_public() {
-                    with_attachments(html, storage).await?
-                } else {
-                    without_attachments(html)
-                };
+                match private_files {
+                    PrivateFiles::Links => *html = with_attachments(html, storage).await?,
+                    _ if storage.is_public() => *html = with_attachments(html, storage).await?,
+                    PrivateFiles::Paths => {}
+                    PrivateFiles::Hidden => *html = without_attachments(html),
+                }
             }
             if !self.rules.blocks.is_empty() {
                 *html = replace_nodes(html, &self.rules, None).await?;

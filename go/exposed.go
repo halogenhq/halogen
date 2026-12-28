@@ -20,6 +20,7 @@ import (
 
 	"halogenhq.dev/halogen/ai"
 	"halogenhq.dev/halogen/internal/bind"
+	"halogenhq.dev/halogen/internal/files"
 	"halogenhq.dev/halogen/internal/httpapi"
 	"halogenhq.dev/halogen/internal/validate"
 	"halogenhq.dev/halogen/internal/wire"
@@ -512,7 +513,7 @@ func (e exposed) read(r *web.Request, key string) (exposedRecord, error) {
 		if represented, err = e.represented(r, []any{record}, false); err == nil {
 			attributes = represented[0]
 		}
-	} else if view, err = e.pages().recordViewOf(r, record); err == nil {
+	} else if view, err = e.pages().recordViewOf(r.WithContext(files.ReadingPaths(r.Context())), record); err == nil {
 		attributes, err = e.uncomputed(r, record, view.Record)
 	}
 	if err != nil {

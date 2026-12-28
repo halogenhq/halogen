@@ -1,6 +1,6 @@
 {
     "$schema": "../case.schema.json",
-    "description": "A script reads where a private image is kept from a record that its user may view. A board member lists the images and may view none, so their script reads each as null, as the panel's list shows it to them.",
+    "description": "A script reads where a private image is kept, in a list and from a record, if its user may view the record. A board member lists the images and may view none, so their script reads each as null, as the panel's list shows it to them.",
     "steps": [
         {
             "request": {
@@ -55,6 +55,44 @@
                 "php": {
                     "replace": {
                         "/json/image": "$absent"
+                    },
+                    "note": "PHP leaves a private file out of what a program reads, as it does a password, since its path tells where the application keeps it."
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/api/media",
+                "query": {
+                    "search": "hanoi-meetup",
+                    "sort": "name"
+                },
+                "headers": {
+                    "authorization": "Bearer {admin}"
+                }
+            },
+            "response": {
+                "status": 200,
+                "json": {
+                    "data": [
+                        {
+                            "name": "hanoi-meetup-crowd.jpg",
+                            "image": "posts/hanoi-meetup-crowd.jpg",
+                            "$etc": true
+                        },
+                        {
+                            "name": "hanoi-meetup-room.jpg",
+                            "image": "posts/hanoi-meetup-room.jpg",
+                            "$etc": true
+                        }
+                    ],
+                    "$etc": true
+                },
+                "php": {
+                    "replace": {
+                        "/json/data/0/image": "$absent",
+                        "/json/data/1/image": "$absent"
                     },
                     "note": "PHP leaves a private file out of what a program reads, as it does a password, since its path tells where the application keeps it."
                 }
