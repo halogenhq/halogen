@@ -56,6 +56,8 @@ final class Notification
     /** @var list<NotificationAction|Action> */
     private array $actions = [];
 
+    private ?string $requestId = null;
+
     private function __construct(private readonly string|Closure $title) {}
 
     /** @param string|Closure(): string $title */
@@ -134,6 +136,14 @@ final class Notification
         return $this;
     }
 
+    /** @internal */
+    public function requestId(string $id): self
+    {
+        $this->requestId = $id;
+
+        return $this;
+    }
+
     /**
      * @internal
      *
@@ -163,6 +173,7 @@ final class Notification
             duration: $this->duration ?? Absent::Property,
             icon: $this->icon ?? Absent::Property,
             iconColor: $this->iconColor ?? Absent::Property,
+            requestId: $this->requestId ?? Absent::Property,
         );
     }
 

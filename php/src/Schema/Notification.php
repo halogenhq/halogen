@@ -23,5 +23,6 @@ final readonly class Notification extends WireObject
         public CustomIcon|Icon|Absent $icon = Absent::Property,
         public Color|CustomColor|Absent $iconColor = Absent::Property,
         public Map|Absent $iconNodes = Absent::Property,
+        public string|Absent $requestId = Absent::Property,
     ) {}
 }

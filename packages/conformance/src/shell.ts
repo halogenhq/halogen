@@ -461,6 +461,13 @@ export function runShell({ mount }: ShellOptions): void {
             await scene.audit();
         });
 
+        it("shows the ID that the server's log has of a failed request", async () => {
+            await show({ status: 'danger', title: 'Not saved', requestId: '4bf92f' });
+            expect((await toast('Not saved')).textContent).toContain('Request ID: 4bf92f');
+            expect(screen.getByText('4bf92f').tagName).toBe('CODE');
+            await scene.audit();
+        });
+
         it('takes the focus with F6, the newest first, and closes with Escape or its button', async () => {
             await show({ status: 'info', title: 'Older' }, { status: 'info', title: 'Newer' });
             const newer = await toast('Newer');

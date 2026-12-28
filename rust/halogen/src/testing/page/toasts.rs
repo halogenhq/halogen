@@ -24,12 +24,19 @@ impl<R> AssertableHalogenPage<R> {
     }
 
     /// Assert a whole notification that the page shows as a toast: its title, body, status, color and
-    /// actions.
+    /// actions, whatever the ID of the request that it says failed.
     #[track_caller]
     pub fn assert_notification(&self, notification: impl Into<Notification>) -> &Self {
         let expected = self.json(schema::Notification::from(notification.into()));
         let toasts = self.toasts();
-        self.check(toasts.contains(&expected), || {
+        let shown = toasts.iter().any(|toast| {
+            let mut toast = toast.clone();
+            if let Some(fields) = toast.as_object_mut() {
+                fields.remove("requestId");
+            }
+            toast == expected
+        });
+        self.check(shown, || {
             format!(
                 "expected the toast {expected}, but the page shows {}",
                 Value::from(toasts.clone())

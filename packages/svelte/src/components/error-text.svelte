@@ -6,7 +6,7 @@
 
     // Those of the page's own failure where it takes none.
     let { parts }: { parts?: ErrorPart[] } = $props();
-    const page = usePage<Pick<ErrorProps, 'error' | 'denial'>>();
+    const page = usePage<Pick<ErrorProps, 'error' | 'denial' | 'requestId'>>();
     const t = useTranslator();
 </script>
 

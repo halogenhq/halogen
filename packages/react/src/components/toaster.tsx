@@ -8,8 +8,10 @@ import {
     type Status,
     type Translator,
 } from '@halogenhq/core';
+import { requestIdParts } from '@halogenhq/core/error-page';
 import { CircleCheckIcon, InfoIcon, LoaderCircleIcon, OctagonXIcon, TriangleAlertIcon } from 'lucide-react';
 import { useSyncExternalStore, type ReactNode } from 'react';
+import { ErrorText } from '@/components/error-text';
 import { RunProgress } from '@/components/queued-runs';
 import {
     Toast,
@@ -62,7 +64,7 @@ export function Toaster() {
             pendingAnnouncement={t('controls.pending')}
         >
             {(item) => {
-                const { status, icon, iconColor, color, actions, run } = item.data as ToastData;
+                const { status, icon, iconColor, color, actions, run, requestId } = item.data as ToastData;
                 const StatusIcon = statuses[status];
                 return (
                     <Toast
@@ -93,6 +95,11 @@ export function Toaster() {
                                     <FollowedRun id={run} t={t} />
                                 ) : (
                                     <ToastDescription className={cn(color && 'text-foreground/80')} />
+                                )}
+                                {requestId && (
+                                    <p className="text-xs text-muted-foreground">
+                                        <ErrorText parts={requestIdParts(t, requestId)} />
+                                    </p>
                                 )}
                                 <div className="mt-1 flex flex-wrap items-center gap-x-4 gap-y-1 empty:hidden">
                                     {actions}

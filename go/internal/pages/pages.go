@@ -124,6 +124,7 @@ type Error struct {
 	Denial      *schema.ErrorDenial `json:"denial,omitzero"`
 	Description *string             `json:"description,omitzero"`
 	Error       schema.PageError    `json:"error"`
+	RequestID   *string             `json:"requestId,omitzero"`
 }
 
 // Component returns the page's Inertia component.

@@ -671,6 +671,9 @@ type ErrorProps struct {
 	Description *string `json:"description,omitzero"`
 	// Error is the failure.
 	Error PageError `json:"error"`
+	// RequestID is the ID of the request, which each line that it wrote to the server's log has and its
+	// `X-Request-Id` header holds. Only where the server failed, with a status from `500` on.
+	RequestID *string `json:"requestId,omitzero"`
 }
 
 // HiddenResource is a resource whose records the user may not list.

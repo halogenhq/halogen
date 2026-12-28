@@ -107,6 +107,7 @@ final readonly class Failure
         $page = Inertia::render(PageComponent::Error->value, [
             'error' => new PageError($this->message($status, $exception), $status),
             ...($denial === null ? [] : ['denial' => $denial]),
+            ...($status < 500 ? [] : ['requestId' => RequestId::current()]),
         ])->toResponse($request);
         $page->setStatusCode($status);
         foreach (['X-CSRF-Error', 'Retry-After', 'Allow', 'X-RateLimit-Limit', 'X-RateLimit-Remaining'] as $header) {
@@ -153,6 +154,9 @@ final readonly class Failure
             $ownBody === null || $toast->body(Words::text($ownBody));
         } elseif ($status === Response::HTTP_TOO_MANY_REQUESTS && $retryAfter !== null) {
             $toast->body($catalog->message('actions.throttled.body', ['seconds' => $retryAfter]));
+        }
+        if ($status >= 500) {
+            $toast->requestId(RequestId::current());
         }
         $toast->send();
     }
