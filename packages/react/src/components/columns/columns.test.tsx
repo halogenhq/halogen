@@ -336,6 +336,21 @@ describe('TextInputColumnCell', () => {
         const { container } = render(<TextInputColumnCell column={base} value="a" record={{}} write={vi.fn()} />);
         expect(container.firstElementChild!.classList).toContain('group-[:not([data-fluid])]/cell:w-full');
     });
+
+    it('leaves Enter and Escape to an input method that composes', () => {
+        const write = vi.fn();
+        render(<TextInputColumnCell column={base} value="" record={{}} write={write} />);
+        const input = screen.getByRole<HTMLInputElement>('textbox', { name: 'Value' });
+        fireEvent.change(input, { target: { value: 'に' } });
+        fireEvent.keyDown(input, { key: 'Enter', isComposing: true });
+        fireEvent.keyDown(input, { key: 'Escape', isComposing: true });
+        // Safari's key that ends the composition.
+        fireEvent.keyDown(input, { key: 'Enter', keyCode: 229 });
+        expect(input.value).toBe('に');
+        expect(write).not.toHaveBeenCalled();
+        fireEvent.keyDown(input, { key: 'Enter', keyCode: 13 });
+        expect(write).toHaveBeenCalledWith('に', expect.any(Function));
+    });
 });
 
 describe('SelectColumnCell', () => {

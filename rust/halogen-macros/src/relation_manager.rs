@@ -483,6 +483,7 @@ pub(crate) fn kind(args: &Args, context: &Context, manager: &Manager) -> syn::Re
             };
         )
     };
+    // Only the actions that link and the default writes call these, and `create_with` leaves them out.
     let link_fns = link.as_ref().map(|link| match link {
         Link::ForeignKey(column) => {
             let check = link_check(
@@ -520,22 +521,26 @@ pub(crate) fn kind(args: &Args, context: &Context, manager: &Manager) -> syn::Re
                 }
 
                 /// Relates `record` to `owner` through its foreign key.
+                #[allow(dead_code)]
                 async fn associate(owner: &OwnerModel, record: &mut ResourceModel) -> ::laravel::Result<()> {
                     let key = ::halogen::json::to_value(owner)?[<OwnerModel as ::laravel::model::Model>::META.key.name()].clone();
                     set_foreign_key(record, key).await
                 }
 
                 /// Clears `record`'s foreign key.
+                #[allow(dead_code)]
                 async fn dissociate(record: &mut ResourceModel) -> ::laravel::Result<()> {
                     set_foreign_key(record, Value::Null).await
                 }
 
                 /// The columns that relate a record to the owner.
+                #[allow(dead_code)]
                 fn link_columns() -> ::std::vec::Vec<&'static str> {
                     ::std::vec![::laravel::model::Column::name(&ResourceModel::#column)]
                 }
 
                 /// Whether the foreign key's column holds `null`, which dissociating writes.
+                #[allow(dead_code)]
                 fn is_nullable_link() -> bool {
                     fn nullable<T: ::halogen::form::FormValue>(_: ::laravel::model::Column<ResourceModel, T>) -> bool {
                         T::NULLABLE
@@ -556,12 +561,14 @@ pub(crate) fn kind(args: &Args, context: &Context, manager: &Manager) -> syn::Re
                 #check
 
                 /// Points `record`'s `#[morph_to]` relation at `owner`, writing its type and key columns.
+                #[allow(dead_code)]
                 async fn associate(owner: &OwnerModel, record: &mut ResourceModel) -> ::laravel::Result<()> {
                     record.update().#morph(owner).await?;
                     ::core::result::Result::Ok(())
                 }
 
                 /// Clears `record`'s `#[morph_to]` relation: its type and key columns hold `null`.
+                #[allow(dead_code)]
                 async fn dissociate(record: &mut ResourceModel) -> ::laravel::Result<()> {
                     fn cleared<T: ::halogen::form::FormValue>(
                         column: ::laravel::model::Column<ResourceModel, T>,
@@ -583,6 +590,7 @@ pub(crate) fn kind(args: &Args, context: &Context, manager: &Manager) -> syn::Re
 
                 /// The columns that relate a record to the owner: the type and the key of its `#[morph_to]`
                 /// relation.
+                #[allow(dead_code)]
                 fn link_columns() -> ::std::vec::Vec<&'static str> {
                     ::std::vec![
                         ::laravel::model::Column::name(&ResourceModel::#morph_type),
@@ -591,6 +599,7 @@ pub(crate) fn kind(args: &Args, context: &Context, manager: &Manager) -> syn::Re
                 }
 
                 /// Whether the `#[morph_to]` relation's columns hold `null`, which dissociating writes.
+                #[allow(dead_code)]
                 fn is_nullable_link() -> bool {
                     fn nullable<T: ::halogen::form::FormValue>(_: ::laravel::model::Column<ResourceModel, T>) -> bool {
                         T::NULLABLE

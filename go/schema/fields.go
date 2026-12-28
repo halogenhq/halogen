@@ -60,7 +60,8 @@ type Checkbox struct {
 type CheckboxList struct {
 	FieldBase
 
-	// BulkToggleable is whether the list offers to check or uncheck every option at once.
+	// BulkToggleable is whether the list offers to check or uncheck every option at once, and those
+	// of each group.
 	BulkToggleable *bool `json:"bulkToggleable,omitzero"`
 	// Cards is whether each option is drawn as a card, with its icon beside its label and its
 	// description under it.
@@ -93,8 +94,8 @@ type CheckboxList struct {
 	// Relationship is the relationship whose related records are the options, when the field edits
 	// one.
 	Relationship *Relationship `json:"relationship,omitzero"`
-	// Searchable is whether a search box above the options shows only those whose label holds what is
-	// typed.
+	// Searchable is whether a search box above the options shows only those whose label, description
+	// or heading holds each word that is typed.
 	Searchable *bool `json:"searchable,omitzero"`
 }
 

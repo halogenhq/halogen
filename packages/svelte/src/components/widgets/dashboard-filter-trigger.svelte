@@ -1,6 +1,7 @@
 <script lang="ts">
     import { Button } from '@/components/patterns/button';
     import { FilterButton } from '@/components/patterns/filter-button';
+    import { useIsPageHeader } from '@/components/patterns/page-header';
     import { Popover, PopoverContent, PopoverTitle, PopoverTrigger } from '@/components/ui/popover';
     import { applied } from './dashboard-filters/filters-row';
     import { useTranslator } from '@/lib/i18n';
@@ -13,6 +14,7 @@
 
     const t = useTranslator();
     const phone = useIsBelow(() => 'sm');
+    const size = useIsPageHeader() ? 'lg' : 'default';
     let open = $state(false);
     const active = $derived(Object.keys(applied(props.values)).length);
 
@@ -22,11 +24,12 @@
     }
 </script>
 
-<div class="flex min-w-0 flex-col gap-2">
+<!-- The tools that arrange the dashboard take its place on a phone. -->
+<div class="flex min-w-0 flex-col gap-2 max-sm:has-[~[data-customizing]]:hidden">
     <Popover bind:open presentation={phone.current ? 'sheet' : 'popover'}>
         <PopoverTrigger>
             {#snippet render({ props: trigger })}
-                <FilterButton class="self-start" {...trigger} count={active} />
+                <FilterButton class="self-start" {...trigger} count={active} {size} />
             {/snippet}
         </PopoverTrigger>
         <PopoverContent class="responsive-dialog w-80 max-w-(--available-width) p-4" align="start">

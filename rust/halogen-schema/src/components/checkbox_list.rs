@@ -26,10 +26,11 @@ pub struct CheckboxList {
     pub columns: Responsive<u8>,
     /// The order the options fill the columns in. It defaults to across, row by row.
     pub grid_direction: Option<GridDirection>,
-    /// Whether the list offers to check or uncheck every option at once.
+    /// Whether the list offers to check or uncheck every option at once, and those of each group.
     #[serde(default, skip_serializing_if = "is_false")]
     pub bulk_toggleable: bool,
-    /// Whether a search box above the options shows only those whose label holds what is typed.
+    /// Whether a search box above the options shows only those whose label, description or heading holds
+    /// each word that is typed.
     #[serde(default, skip_serializing_if = "is_false")]
     pub searchable: bool,
     /// The text shown under an option's label, keyed by the option's value.

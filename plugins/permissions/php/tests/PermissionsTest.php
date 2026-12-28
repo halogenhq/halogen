@@ -114,10 +114,10 @@ final class PermissionsTest extends TestCase
         /** @var array<string, list<array{label: string, value: string}>> $groups */
         $groups = array_column($list->json('optionGroups'), 'options', 'label');
         $labels = array_map(fn (array $options): array => array_column($options, 'label', 'value'), $groups);
-        $this->assertSame(['Laravel', 'members', 'posts', 'roles', 'No longer checked'], array_keys($labels));
-        $this->assertSame(['Gate::open_admin' => 'Open admin'], $labels['Laravel']);
-        $this->assertSame(['PostPolicy::view_any' => 'List', 'PostPolicy::create' => 'Create', 'PostPolicy::view' => 'View', 'PostPolicy::update' => 'Edit', 'PostPolicy::delete' => 'Delete'], $labels['posts']);
-        $this->assertSame(['OldPolicy::view_any' => 'List'], $labels['No longer checked']);
+        $this->assertSame(['Laravel', 'Members', 'Posts', 'Roles', 'No longer checked'], array_keys($labels));
+        $this->assertSame(['Gate::open_admin' => 'Open admin', 'PostPolicy::create' => 'Create posts'], $labels['Laravel']);
+        $this->assertSame(['PostPolicy::view_any' => 'List', 'PostPolicy::view' => 'View', 'PostPolicy::update' => 'Edit', 'PostPolicy::delete' => 'Delete'], $labels['Posts']);
+        $this->assertSame(['OldPolicy::view_any' => 'List old'], $labels['No longer checked']);
         $this->assertEqualsCanonicalizing(['MemberPolicy::create', 'MemberPolicy::delete', 'PostPolicy::create', 'PostPolicy::view', 'PostPolicy::update', 'PostPolicy::delete', 'OldPolicy::view_any'], $list->json('disabledOptions'));
 
         $this->flushSession();

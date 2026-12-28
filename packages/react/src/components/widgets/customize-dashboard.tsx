@@ -24,7 +24,7 @@ export function CustomizeDashboard({ dashboard }: { dashboard: Dashboard }) {
     const load = () => void chunks.dashboardLayout();
     if (isHidden) return null;
     return (
-        <div className="flex items-center gap-2 print:hidden">
+        <div data-customizing={customizing ? '' : undefined} className="flex items-center gap-2 print:hidden">
             {customizing && (
                 <Suspense fallback={null}>
                     <LayoutTools dashboard={dashboard} size={size} />
@@ -33,13 +33,15 @@ export function CustomizeDashboard({ dashboard }: { dashboard: Dashboard }) {
             <Button
                 variant={customizing ? 'default' : 'outline'}
                 size={size}
+                // The icon alone beside a phone's title.
+                className="max-sm:aspect-square max-sm:px-0"
                 data-customize-dashboard=""
                 onPointerEnter={load}
                 onFocus={load}
                 onClick={() => customizeDashboard(customizing ? undefined : dashboard.url)}
             >
                 {customizing ? <CheckIcon aria-hidden="true" /> : <LayoutDashboardIcon aria-hidden="true" />}
-                {t(customizing ? 'actions.done' : 'widgets.layout.customize')}
+                <span className="max-sm:sr-only">{t(customizing ? 'actions.done' : 'widgets.layout.customize')}</span>
             </Button>
         </div>
     );
