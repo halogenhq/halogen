@@ -247,7 +247,9 @@ If you leave the hook out, the column stays empty, and the database refuses a re
 
 ### Checking what a field stores
 
-Most fields store the same value in both panels. Uploads, tags, checkbox lists, rich text, repeaters and the blocks of a builder all moved without a change to the data.
+Most fields store the same value in both panels. Uploads, tags, checkbox lists, repeaters and the blocks of a builder all moved without a change to the data.
+
+Rich text keeps its content, but a save in Halogen may write the HTML differently. A character such as `&#039;` becomes a plain apostrophe, and an empty text is saved as `null` where Filament saves `<p></p>`. If the column doesn't allow `null`, make the field required.
 
 Take care with `KeyValue`. It stores an object in both panels, but with `reorderable`, Halogen [stores a list](../forms/key-value.md#pairs-in-order), which Filament can't read. Leave `reorderable` out while both panels run, and convert the column before you add it.
 
