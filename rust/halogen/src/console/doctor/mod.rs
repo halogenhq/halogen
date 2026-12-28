@@ -200,19 +200,6 @@ impl Inspection {
                 }));
             }
         }
-        let mut keys: Vec<Vec<String>> = self.foreign_keys.clone();
-        for key in &self.relation_keys {
-            let key: Vec<String> = key.iter().map(|column| (*column).to_owned()).collect();
-            if !keys.contains(&key) {
-                keys.push(key);
-            }
-        }
-        for key in keys.iter().filter(|key| !self.leads_an_index(key)) {
-            findings.push(Finding::Advice(format!(
-                "`{name}.{}` is a relation's key with no index, which its relation managers, filters, counts and cascades look up.",
-                key.join(", ")
-            )));
-        }
         if !self.is_projected {
             findings.push(Finding::Advice(
                 "`without_projection` sends the pages whole records, every column a user may not see included."
@@ -229,6 +216,19 @@ impl Inspection {
     fn growth(&self, table: &schema::Table, translatable: &[&str]) -> Vec<String> {
         let name = self.table;
         let mut advice = Vec::new();
+        let mut keys: Vec<Vec<String>> = self.foreign_keys.clone();
+        for key in &self.relation_keys {
+            let key: Vec<String> = key.iter().map(|column| (*column).to_owned()).collect();
+            if !keys.contains(&key) {
+                keys.push(key);
+            }
+        }
+        for key in keys.iter().filter(|key| !self.leads_an_index(key)) {
+            advice.push(format!(
+                "`{name}.{}` is a relation's key with no index, which its relation managers, filters, counts and cascades look up.",
+                key.join(", ")
+            ));
+        }
         let own = |column: &&str| self.model_columns.contains(column);
         let mut sorts: Vec<&str> = table
             .columns
@@ -292,7 +292,7 @@ impl Inspection {
 pub(crate) enum Finding {
     /// The panel can't serve while it lasts, such as a missing table: the readiness route answers `503`.
     Blocker(String),
-    /// The panel serves with it, such as a missing index.
+    /// The panel serves with it, such as a missing unique index.
     Advice(String),
 }
 
@@ -1185,6 +1185,12 @@ mod tests {
         advice
     }
 
+    fn lookups(inspection: &Inspection) -> Vec<String> {
+        let mut advice = growth(inspection, Table::new());
+        advice.retain(|advice| advice.contains(" is a relation's key with no index"));
+        advice
+    }
+
     fn fields_of(input: impl FormComponent<Post>) -> Vec<Field> {
         Box::new(input).into_spec().fields().into_iter().cloned().collect()
     }
@@ -1196,11 +1202,13 @@ mod tests {
     }
 
     #[test]
-    fn a_relation_key_without_a_leading_index_is_flagged() {
+    fn a_large_tables_relation_key_wants_a_leading_index() {
         let mut posts = inspection();
+        assert_eq!(lookups(&posts), Vec::<String>::new());
         posts.indexes.retain(|index| index.columns[0] != "user_id");
+        assert_eq!(findings(&posts, Vec::new()), Vec::<String>::new());
         assert_eq!(
-            findings(&posts, Vec::new()),
+            lookups(&posts),
             [
                 "`posts.user_id` is a relation's key with no index, which its relation managers, filters, counts and cascades look up."
             ]
@@ -1218,12 +1226,12 @@ mod tests {
         };
         for indexed in [["lead_type", "lead_id"], ["lead_id", "lead_type"]] {
             posts.indexes.push(index(indexed));
-            assert_eq!(findings(&posts, Vec::new()), Vec::<String>::new());
+            assert_eq!(lookups(&posts), Vec::<String>::new());
             posts.indexes.pop();
         }
         posts.indexes.push(index(["lead_id", "title"]));
         assert_eq!(
-            findings(&posts, Vec::new()),
+            lookups(&posts),
             [
                 "`posts.lead_type, lead_id` is a relation's key with no index, which its relation managers, filters, counts and cascades look up."
             ]

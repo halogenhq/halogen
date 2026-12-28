@@ -2,6 +2,7 @@ package inspection
 
 import (
 	"slices"
+	"strings"
 	"testing"
 
 	"go.laravel.com/db"
@@ -57,7 +58,7 @@ func TestEachMismatchIsFound(t *testing.T) {
 	inspection.Columns[4].Nullable = false
 	inspection.Unique = []string{"title"}
 	inspection.Indexes = slices.DeleteFunc(inspection.Indexes, func(index db.IndexInfo) bool {
-		return index.Columns[0] == "user_id" || slices.Equal(index.Columns, []string{"publication_id", "title"})
+		return slices.Equal(index.Columns, []string{"publication_id", "title"})
 	})
 
 	want := []doctor.Finding{
@@ -65,7 +66,6 @@ func TestEachMismatchIsFound(t *testing.T) {
 		doctor.Advice("`posts.title` allows `NULL`, but the model's field isn't a pointer, so a record with none fails to load."),
 		doctor.Advice("`posts.published_at` is `NOT NULL` with no default, but the model's field is a pointer, so a save without a value fails."),
 		doctor.Advice("`posts.title` is unique with no unique index on it alone or on `(publication_id, title)`, so two saves at once can both pass the check."),
-		doctor.Advice("`posts.user_id` is a relation's key with no index, which its relation managers, filters, counts and cascades look up."),
 	}
 	if findings := inspection.Findings(); !slices.Equal(findings, want) {
 		t.Fatalf("the findings are\n%+v", findings)
@@ -76,7 +76,12 @@ func TestWhatManyRowsMakeSlowIsAdvice(t *testing.T) {
 	inspection := posts()
 	inspection.OrderIndex = "publication_id, published_at desc, id desc"
 	inspection.Sorted = append(inspection.Sorted, "slug", "featured")
+	inspection.Indexes = slices.DeleteFunc(inspection.Indexes, func(index db.IndexInfo) bool { return index.Columns[0] == "user_id" })
+	if findings := inspection.Findings(); len(findings) != 0 {
+		t.Errorf("the findings are %+v", findings)
+	}
 	want := []string{
+		"`posts.user_id` is a relation's key with no index, which its relation managers, filters, counts and cascades look up.",
 		"`posts.featured` sorts the list with no index on it after `publication_id`, so each sort reads the whole table.",
 		"`posts` holds 100,000 rows or more with no index in the list's default order, so each page sorts the rows it matches: index `(publication_id, published_at desc, id desc)`.",
 		"`posts.title` is searched in 100,000 rows or more, each of which a search reads: choose a SearchMode that reads an index.",
@@ -100,13 +105,17 @@ func TestAMorphIsLookedUpByItsTypeAndItsKey(t *testing.T) {
 	inspection.MorphKeys = [][]string{{"lead_type", "lead_id"}}
 	for _, indexed := range [][]string{{"lead_type", "lead_id"}, {"lead_id", "lead_type", "id"}} {
 		inspection.Indexes = append(posts().Indexes, db.IndexInfo{Columns: indexed})
-		if findings := inspection.Findings(); len(findings) != 0 {
-			t.Errorf("with an index on %v, the findings are %+v", indexed, findings)
+		if advice := lookups(inspection); len(advice) != 0 {
+			t.Errorf("with an index on %v, the advice is %q", indexed, advice)
 		}
 	}
 	inspection.Indexes = append(posts().Indexes, db.IndexInfo{Columns: []string{"lead_id", "title"}})
-	want := []doctor.Finding{doctor.Advice("`posts.lead_type, lead_id` is a relation's key with no index, which its relation managers, filters, counts and cascades look up.")}
-	if findings := inspection.Findings(); !slices.Equal(findings, want) {
-		t.Errorf("the findings are %+v", findings)
+	want := []string{"`posts.lead_type, lead_id` is a relation's key with no index, which its relation managers, filters, counts and cascades look up."}
+	if advice := lookups(inspection); !slices.Equal(advice, want) {
+		t.Errorf("the advice is %q", advice)
 	}
+}
+
+func lookups(inspection Resource) []string {
+	return slices.DeleteFunc(inspection.advice(), func(advice string) bool { return !strings.Contains(advice, " is a relation's key with no index") })
 }
