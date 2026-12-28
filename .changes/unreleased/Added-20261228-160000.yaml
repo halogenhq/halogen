@@ -1,0 +1,3 @@
+kind: Added
+body: '`runAccounts` of `@halogenhq/conformance` checks how a renderer''s users log in, confirm who they are, let a client in and keep their account. A scene with a `component` draws any page of the panel.'
+time: 2026-12-28T16:00:00.000000+07:00

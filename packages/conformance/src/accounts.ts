@@ -1,0 +1,494 @@
+import { router } from '@inertiajs/core';
+import { screen, waitFor, within } from '@testing-library/dom';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { click, find, get, labelled, recordVisits, said, server, settle, stage, type } from './harness';
+import type { Mount, PageScene } from './scene';
+
+export type AccountsOptions = {
+    // Renders each case's scene.
+    mount: Mount;
+};
+
+const email = { component: 'TextInput', name: 'email', label: 'Email address', required: true, autofocus: true };
+const password = { component: 'TextInput', name: 'password', label: 'Password', required: true, type: 'password' };
+const siteName = { component: 'TextInput', name: 'site_name', label: 'Site name', required: false };
+
+const follows = (after: Element, before: Element) =>
+    !!(before.compareDocumentPosition(after) & Node.DOCUMENT_POSITION_FOLLOWING);
+
+// Registers a Vitest test for each page on which a user logs in, confirms who they are, lets a client in or changes
+// their own account, and for a page of the host with a form. The suite fails as `runCorpus` does, on a console error or
+// an axe violation.
+export function runAccounts({ mount }: AccountsOptions): void {
+    describe('the page', { timeout: 20_000 }, () => {
+        const scene = stage(mount);
+        const visits = recordVisits();
+        const { answers } = server();
+        const show = async (component: PageScene['component'], page: object, address?: string) => {
+            await scene.clear();
+            visits.length = 0;
+            await scene.show({ component, address, props: { page: page as Record<string, unknown> } });
+        };
+        // The options of the visit that the page sent last, which `settle` follows once a test has answered it.
+        const sent = async (count = 1) => {
+            await waitFor(() => expect(visits).toHaveLength(count));
+            return visits[count - 1];
+        };
+        const refuse = async (errors: Record<string, string>, count = 1) => {
+            const { options } = await sent(count);
+            await options.onError?.(errors, {} as never);
+            options.onFinish?.({} as never);
+            await settle();
+        };
+        const accept = async (flash: object = {}, count = 1) => {
+            const { options } = await sent(count);
+            options.onStart?.({} as never);
+            await options.onSuccess?.({ props: {}, flash } as never, {} as never);
+            options.onFinish?.({} as never);
+            await settle();
+        };
+
+        describe('that logs in', () => {
+            const login = (props: object = {}, own: object = {}) =>
+                show('Halogen/Auth/Login', {
+                    url: '/admin/login',
+                    form: { columns: {}, components: [email, { ...password, ...own }] },
+                    ...props,
+                });
+
+            afterEach(async () => {
+                await scene.clear();
+                await settle();
+                vi.unstubAllGlobals();
+            });
+
+            it('says why the panel logged the user out', async () => {
+                await login({ idleTimeout: 900 });
+                await find({ text: "You were logged out because you weren't active for 15 minutes." });
+                await scene.audit();
+            });
+
+            it('takes the error of wrong details away as the user types the password again', async () => {
+                const wrong = 'Your login details are wrong. Check them and try again.';
+                await login();
+                await type(await labelled(/^Email address/), 'ada@example.com');
+                await type(await labelled(/^Password/), 'wrong');
+                await click(await get('button', 'Log in'));
+                await refuse({ email: wrong });
+                await find({ text: wrong });
+                await scene.audit();
+                await type(await labelled(/^Password/), 'right');
+                expect(screen.queryByText(wrong)).toBeNull();
+            });
+
+            it('shows the other ways to log in alone where there is no password, or says that it has none', async () => {
+                const okta = { name: 'okta', label: 'Okta', url: '/admin/auth/okta' };
+                await login({ form: undefined, socialProviders: [okta] });
+                expect((await get('link', 'Continue with Okta')).getAttribute('href')).toBe('/admin/auth/okta');
+                expect(screen.queryByLabelText(/^Password/)).toBeNull();
+                expect(screen.queryByRole('button', { name: 'Log in' })).toBeNull();
+                expect(screen.queryByText('Or')).toBeNull();
+                await login({ form: undefined });
+                await find({ text: 'No login is set up for this browser. Ask an administrator.' });
+            });
+
+            it("links to a forgotten password's page from under the password, or from under a hint's form", async () => {
+                const requestPasswordResetUrl = '/admin/password-reset/request';
+                await login({ requestPasswordResetUrl });
+                const link = await get('link', 'Forgot password?');
+                expect(follows(link, await labelled('Password'))).toBe(true);
+                expect(follows(await get('button', 'Log in'), link)).toBe(true);
+                await login({ requestPasswordResetUrl }, { hint: 'As on the website' });
+                expect(follows(await get('link', 'Forgot password?'), await get('button', 'Log in'))).toBe(true);
+            });
+
+            describe('with a passkey', () => {
+                const passkeyLoginUrl = '/admin/login/passkey';
+
+                it('offers them as the browser fills in the login, and asks for one by a button', async () => {
+                    const publicKey = { challenge: 'c' };
+                    answers(() => ({ publicKey, mediation: 'conditional' }));
+                    class PublicKeyCredential {
+                        static parseRequestOptionsFromJSON = (options: unknown) => options;
+                        static isConditionalMediationAvailable = () => Promise.resolve(true);
+                        toJSON = () => ({ id: 'laptop' });
+                    }
+                    // The browser's own offer waits until the button's request aborts it.
+                    const ask = vi.fn(({ signal, mediation }: { signal: AbortSignal; mediation?: string }) =>
+                        mediation
+                            ? new Promise((_, reject) =>
+                                  signal.addEventListener('abort', () => reject(new Error('AbortError'))),
+                              )
+                            : Promise.resolve(new PublicKeyCredential()),
+                    );
+                    vi.stubGlobal('PublicKeyCredential', PublicKeyCredential);
+                    vi.stubGlobal('navigator', { ...navigator, credentials: { get: ask } });
+                    await login({ passkeyLoginUrl });
+                    expect((await labelled<HTMLInputElement>(/^Email address/)).autocomplete).toBe('username webauthn');
+                    await waitFor(() => expect(ask.mock.calls[0]?.[0].mediation).toBe('conditional'));
+                    await click(await get('button', 'Log in with a passkey'));
+                    const { path, data } = await sent();
+                    expect(ask.mock.calls[0][0].signal.aborted).toBe(true);
+                    expect(ask.mock.lastCall![0].mediation).toBeUndefined();
+                    expect([path, data]).toEqual([passkeyLoginUrl, { credential: '{"id":"laptop"}', remember: false }]);
+                });
+
+                it('offers none in a browser that has none', async () => {
+                    await login({ passkeyLoginUrl });
+                    expect((await labelled<HTMLInputElement>(/^Email address/)).autocomplete).toBe('');
+                    expect(screen.queryByRole('button', { name: 'Log in with a passkey' })).toBeNull();
+                });
+            });
+        });
+
+        describe('that resets a password', () => {
+            const request = () =>
+                show('Halogen/Auth/RequestPasswordReset', {
+                    url: '/admin/forgot-password',
+                    form: { columns: {}, components: [email] },
+                    loginUrl: '/admin/login',
+                    // Its users log in with a username, and the link still goes to an email address.
+                    panel: { loginField: 'username' },
+                });
+
+            it('answers in the place of its form, from which the user sends the link again', async () => {
+                await request();
+                await screen.findByText(/^Enter your email address/);
+                await type(await labelled(/^Email address/), 'ada@example.com');
+                await click(await get('button', 'Send reset link'));
+                await accept();
+                const answer = await screen.findByText(/^If ada@example\.com has an account/);
+                expect(document.activeElement, 'the answer takes the focus of the form that left').toBe(answer);
+                expect(screen.queryByLabelText(/^Email address/)).toBeNull();
+                await scene.audit();
+
+                await click(await get('button', 'Send again'));
+                await accept({}, 2);
+                await find({ text: 'Link sent again, if the account exists' });
+                expect(visits.map(({ data }) => data)).toEqual([
+                    { email: 'ada@example.com' },
+                    { email: 'ada@example.com' },
+                ]);
+
+                await click(await get('button', 'Send again'));
+                await refuse({ email: 'Too many attempts. Try again in 40 seconds.' }, 3);
+                await find({ text: 'Too many attempts. Try again in 40 seconds.' });
+                expect(screen.queryByText('Link sent again, if the account exists')).toBeNull();
+
+                await click(await get('button', 'Use another address'));
+                expect((await labelled<HTMLInputElement>(/^Email address/)).value).toBe('ada@example.com');
+            });
+
+            it("shows the address of the user's link, and sends it with the new password", async () => {
+                await show('Halogen/Auth/ResetPassword', {
+                    url: '/admin/reset-password',
+                    form: {
+                        columns: {},
+                        components: [
+                            { ...email, readOnly: true },
+                            { ...password, label: 'New password' },
+                        ],
+                    },
+                    token: 'a-token',
+                    email: 'ada@example.com',
+                    isExpired: false,
+                    requestPasswordResetUrl: '/admin/forgot-password',
+                });
+                expect((await labelled<HTMLInputElement>(/^Email address/)).value).toBe('ada@example.com');
+                await scene.audit();
+                await type(await labelled(/^New password/), 'correct horse');
+                await click(await get('button', 'Reset password'));
+                const { path, data } = await sent();
+                expect(path).toBe('/admin/reset-password');
+                expect(data).toMatchObject({ token: 'a-token', email: 'ada@example.com', password: 'correct horse' });
+            });
+        });
+
+        describe('that confirms who the user is', () => {
+            const app = { id: 'app', label: 'Authenticator app', input: { type: 'code', length: 6 } };
+            const confirm = (props: object = {}) =>
+                show('Halogen/Auth/ConfirmPassword', {
+                    url: '/admin/confirm-password',
+                    providers: [],
+                    provider: null,
+                    hasPassword: true,
+                    hasRecovery: false,
+                    resendUrl: null,
+                    cancelUrl: '/admin/profile',
+                    ...props,
+                });
+
+            it('asks for their password, or for a code of their second factor', async () => {
+                await confirm();
+                await labelled('Password');
+                expect((await get('link', 'Cancel')).getAttribute('href')).toBe('/admin/profile');
+                await scene.audit();
+                await confirm({ providers: [app], provider: 'app', hasRecovery: true });
+                await waitFor(() => expect(document.activeElement?.tagName).toBe('INPUT'));
+                expect(screen.queryByLabelText('Password')).toBeNull();
+                await scene.audit();
+            });
+
+            it("takes a recovery code from a user without their app's phone", async () => {
+                await confirm({ providers: [app], provider: 'app', hasRecovery: true });
+                await click(await get('button', 'Use a recovery code'));
+                expect((await labelled<HTMLInputElement>('Recovery code')).name).toBe('recovery_code');
+                await click(await get('button', 'Use a code'));
+                expect(screen.queryByLabelText('Recovery code')).toBeNull();
+            });
+
+            it('has a user with neither log in again', async () => {
+                await confirm({ hasPassword: false });
+                await find({ text: 'Your account has no password. Log in again to continue.' });
+                expect(screen.queryByLabelText('Password')).toBeNull();
+                await click(await get('button', 'Log in again'));
+                const { method, path } = await sent();
+                expect([method, path]).toEqual(['post', '/admin/logout']);
+            });
+
+            it('offers the other ways to confirm a login as links, each to its own', async () => {
+                const url = '/admin/multi-factor-authentication/challenge';
+                await show('Halogen/Auth/MultiFactorChallenge', {
+                    url,
+                    providers: [
+                        app,
+                        { id: 'email', label: 'Email code', input: { type: 'code', length: 6 } },
+                        { id: 'pigeon', label: 'Pigeon', input: { type: 'code', length: 4 } },
+                    ],
+                    provider: 'app',
+                    hasRecovery: false,
+                    isLoggedIn: false,
+                    loginUrl: '/admin/login',
+                });
+                const others = within(await get('navigation', 'Other ways to confirm'));
+                expect(others.getAllByRole('link').map((link) => link.getAttribute('href'))).toEqual([
+                    `${url}?provider=email`,
+                    `${url}?provider=pigeon`,
+                ]);
+                await scene.audit();
+            });
+        });
+
+        describe('that lets a client in', () => {
+            const consent = (props: object = {}) =>
+                show('Halogen/OAuth/Authorize', {
+                    url: '/admin/oauth/authorize',
+                    request: 'pending',
+                    client: { name: 'Claude', host: 'claude.ai' },
+                    redirectUri: 'https://claude.ai/callback',
+                    scopes: [{ scope: 'read', label: 'Read records', isGranted: false }],
+                    resources: [{ slug: 'posts', label: 'Posts' }],
+                    selectedResources: [],
+                    tenantOptions: [
+                        { value: '1', label: 'The Forge' },
+                        { value: '2', label: 'The Anvil' },
+                    ],
+                    isStepUp: false,
+                    server: { url: '/admin/forge/api', label: 'HTTP API of The Forge' },
+                    ...props,
+                });
+            const allow = () => get<HTMLButtonElement>('button', 'Allow');
+            const allows = async (tenants: string[]) => {
+                await click(await allow());
+                const { path, data } = await sent();
+                expect(path).toBe('/admin/oauth/authorize');
+                expect(data).toEqual({ request: 'pending', allow: true, scopes: ['read'], resources: [], tenants });
+            };
+
+            it('names the server that the client asks for', async () => {
+                await consent();
+                await find({ text: 'It asks for access to the HTTP API of The Forge' });
+                await scene.audit();
+            });
+
+            it("links to the client's site at the host that it names, and to no other", async () => {
+                const at = (clientUri: string) => consent({ client: { name: 'Claude', host: 'claude.ai', clientUri } });
+                await at('https://claude.ai');
+                expect((await get('link', 'claude.ai')).getAttribute('href')).toBe('https://claude.ai/');
+                await at('https://example.com');
+                await find({ text: 'claude.ai' });
+                expect(screen.queryByRole('link', { name: 'claude.ai' })).toBeNull();
+            });
+
+            it('lets it work wherever the user does unless they pick tenants', async () => {
+                await consent();
+                await allows([]);
+                await consent();
+                await allow();
+                await click(screen.getAllByRole('radio', { name: 'Only these' })[1]);
+                expect((await allow()).disabled).toBe(true);
+                await click(await get('checkbox', 'The Anvil'));
+                await allows(['2']);
+            });
+
+            it('starts on the tenants that the user picked before, even once they left them all', async () => {
+                await consent({ isStepUp: true, selectedTenants: ['1'] });
+                await allows(['1']);
+                await consent({ isStepUp: true, selectedTenants: [] });
+                expect((await allow()).disabled).toBe(true);
+            });
+
+            it('offers no tenants in a panel without them', async () => {
+                await consent({ tenantOptions: undefined });
+                await allow();
+                expect(screen.queryByRole('checkbox', { name: 'The Forge' })).toBeNull();
+                expect(screen.getAllByRole('radio', { name: 'Only these' })).toHaveLength(1);
+            });
+        });
+
+        const settings = {
+            page: { slug: 'settings', title: 'Settings', submit: true, form: { columns: {}, components: [siteName] } },
+            record: { site_name: 'The Forge', version: 'v1' },
+            fileUrls: {},
+            downloadUrls: {},
+            entryUrls: {},
+            formActions: {},
+            isProfile: false,
+            headerWidgets: [],
+            footerWidgets: [],
+        };
+
+        describe('with a form of the host', () => {
+            const write = async (value: string) => {
+                await show('Halogen/Pages/Show', settings, '/admin/settings');
+                await type(await get('textbox', 'Site name'), value);
+                await click(await get('button', 'Save changes'));
+            };
+
+            it('asks which value to keep once another save came first, and saves it on that version', async () => {
+                await write('The Anvil');
+                expect((await sent()).data).toEqual({ site_name: 'The Anvil', version: 'v1' });
+                await accept({ conflict: { theirs: { site_name: 'The Kiln' }, version: 'v2' } });
+                const dialog = await get('alertdialog', 'Someone else saved changes first');
+                await scene.audit();
+                await click(within(dialog).getByRole('radio', { name: 'Use theirs' }));
+                await click(within(dialog).getByRole('button', { name: 'Save' }));
+                expect((await sent(2)).data).toEqual({ site_name: 'The Kiln', version: 'v2' });
+            });
+
+            it('says that a save the network dropped was not saved, and sends it again', async () => {
+                await write('The Anvil');
+                const { options } = await sent();
+                options.onStart?.({} as never);
+                await find({ text: 'Saving…' });
+                expect(options.onNetworkError?.(new Error('dropped') as never)).toBe(false);
+                options.onFinish?.({} as never);
+                await waitFor(() => expect(screen.getAllByRole('alert').map(said).join()).toContain('Not saved'));
+                await scene.audit();
+                await click(await get('button', 'Try again'));
+                expect((await sent(2)).data).toEqual({ site_name: 'The Anvil', version: 'v1' });
+                expect(document.activeElement).toBe(await get('button', 'Save changes'));
+            });
+        });
+
+        describe("of the user's profile", () => {
+            const accountDeletion = { url: '/admin/profile' };
+            const profile = (props: object = {}, components: object[] = [siteName], address = '/admin/profile') => {
+                const own = {
+                    ...settings,
+                    page: { ...settings.page, slug: 'profile', title: 'Profile', form: { columns: {}, components } },
+                    isProfile: true,
+                    ...props,
+                };
+                return show('Halogen/Pages/Show', own, address);
+            };
+            const section = (heading: string) => ({ component: 'Section', heading, children: [siteName] });
+            const contents = async () => {
+                const links = within(await get('navigation', 'Contents')).getAllByRole<HTMLAnchorElement>('link');
+                for (const { hash } of links) expect(document.getElementById(hash.slice(1)), hash).not.toBeNull();
+                return links.map(said);
+            };
+
+            it("links to its sections, the panel's own among them, each with its own save", async () => {
+                await profile({ accountDeletion }, [section('About you')]);
+                await get('button', 'Delete account');
+                expect(await contents()).toEqual(['About you', 'Update password', 'Delete account']);
+                const forms = screen
+                    .getAllByRole('button', { name: 'Save changes' })
+                    .map((button) => button.closest('form'));
+                expect(new Set(forms).size).toBe(2);
+                within(forms[0]!).getByRole('group', { name: 'About you' });
+                await scene.audit();
+            });
+
+            it('titles the fields that no section holds, and links to its parts only from three on', async () => {
+                await profile();
+                const group = await get('group', 'Your details');
+                expect(group.querySelectorAll('[data-halogen-card]')).toHaveLength(1);
+                const details = within(group);
+                details.getByRole('textbox', { name: 'Site name' });
+                details.getByRole('button', { name: 'Save changes' });
+                const own = await get('group', 'Update password');
+                within(own).getByRole('heading', { level: 2, name: 'Update password' });
+                expect(own.querySelectorAll('input[type="password"]')).toHaveLength(3);
+                expect(screen.queryByRole('navigation', { name: 'Contents' })).toBeNull();
+                await profile({ accountDeletion });
+                expect(await contents()).toEqual(['Your details', 'Update password', 'Delete account']);
+            });
+
+            it('leaves the password out of a panel without a password login', async () => {
+                await profile({ withoutPasswordLogin: true, accountDeletion }, [
+                    section('Account'),
+                    section('About you'),
+                ]);
+                await get('button', 'Delete account');
+                expect(await contents()).toEqual(['Account', 'About you', 'Delete account']);
+                expect(screen.queryByRole('group', { name: 'Update password' })).toBeNull();
+            });
+
+            it('names no details where it holds AI access alone', async () => {
+                await profile({ accountDeletion }, [{ component: 'AiAccess', name: 'ai_access' }]);
+                await get('group', 'Update password');
+                expect(screen.queryByRole('group', { name: 'Your details' })).toBeNull();
+                expect(screen.queryByRole('link', { name: 'Your details' })).toBeNull();
+            });
+
+            it("shows the user's initials for a portrait that they don't have", async () => {
+                const user = { id: 1, name: 'Linh Tran', email: 'linh@example.com' };
+                const portrait = {
+                    component: 'FileUpload',
+                    name: 'avatar',
+                    label: 'Portrait',
+                    avatar: true,
+                    image: true,
+                };
+                await profile({ auth: { user } }, [portrait]);
+                await find({ text: 'LT' });
+            });
+
+            describe('and deletes the account', () => {
+                it('once the user confirms it, and not as they cancel', async () => {
+                    await profile({ accountDeletion });
+                    await click(await get('button', 'Delete account'));
+                    await scene.audit();
+                    await click(await get('button', 'Cancel'));
+                    await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull());
+                    await click(await get('button', 'Delete account'));
+                    const dialog = await get('alertdialog', 'Delete your account?');
+                    expect(visits).toEqual([]);
+                    await click(within(dialog).getByRole('button', { name: 'Delete account' }));
+                    const { method, path } = await sent();
+                    expect([method, path]).toEqual(['delete', '/admin/profile']);
+                });
+
+                it('asks again as the user comes back from confirming who they are', async () => {
+                    await profile({ accountDeletion }, undefined, '/admin/profile?tab=account&delete_account=1');
+                    await get('alertdialog', 'Delete your account?');
+                    // A reload of the page, or a step back to it, asks no more.
+                    const address = expect.objectContaining({ url: '/admin/profile?tab=account' });
+                    await waitFor(() => expect(router.replace).toHaveBeenCalledExactlyOnceWith(address));
+                });
+
+                it('says why the user may not, in place of the button', async () => {
+                    const denial = 'Staff accounts close from the Staff list.';
+                    const denied = { accountDeletion: { ...accountDeletion, denial } };
+                    await profile(denied, undefined, '/admin/profile?delete_account=1');
+                    expect(said(await get('note'))).toBe(denial);
+                    expect(screen.queryByRole('button', { name: 'Delete account' })).toBeNull();
+                    expect(screen.queryByRole('alertdialog')).toBeNull();
+                    expect(router.replace).not.toHaveBeenCalled();
+                });
+            });
+        });
+    });
+}

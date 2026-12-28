@@ -138,6 +138,7 @@ export function runPalette({ mount }: PaletteOptions): void {
 
         it("offers the records that the user opened last, and none of another user's", async () => {
             await show({}, { page: 'view', user: member });
+            await get('heading', 'Rust in production');
             await show({}, { user: member });
             await open();
             expect(said(await option(/^Rust in production/))).toMatch(/post$/);

@@ -14,6 +14,7 @@ export type {
     ListScene,
     MenuScene,
     NotificationScene,
+    PageScene,
     PreviewScene,
     RenderHookScene,
     ResourcePageScene,

@@ -189,7 +189,7 @@ export async function get<E extends HTMLElement = HTMLElement>(role: string, nam
     return screen.findByRole<E>(role, { name }, { timeout: 5000 });
 }
 
-export async function labelled<E extends HTMLElement = HTMLInputElement>(label: string): Promise<E> {
+export async function labelled<E extends HTMLElement = HTMLInputElement>(label: string | RegExp): Promise<E> {
     return screen.findByLabelText<E>(label, undefined, { timeout: 5000 });
 }
 
