@@ -64,7 +64,13 @@ trait HoldsRecord
 
     public function heading(?Input $data): ?string
     {
-        return $this->record === null || $data === null || ! method_exists($this->declared, 'heading') ? null : $this->declared->heading($this->record, $data);
+        if ($this->record === null || $data === null || ! method_exists($this->declared, 'heading')) {
+            return null;
+        }
+        /** @var string|null $heading The boot check reads its type. */
+        $heading = $this->declared->heading($this->record, $data);
+
+        return $heading;
     }
 
     public function subheading(): ?string
