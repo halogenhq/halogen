@@ -392,7 +392,7 @@ Most fields work inside an item, with a few exceptions:
 
 - A field can't use the `unique` rule. To keep the items of one list different, see [requiring different values](#requiring-different-values).
 - A field can't have a form action that runs on the server.
-- A select can't create or edit its options, or choose them from a table.
+- A select can't choose from a [table](relationship-select.md#choosing-a-record-from-a-table). It may still [create and edit its options](relationship-select.md#where-a-select-may-open-a-form).
 - The items of a JSON column can't hold a repeater of related records.
 
 A JSON column is saved as a whole. If the user may not see or change one field of the items, they can't edit the list.

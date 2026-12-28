@@ -1,0 +1,1 @@
+import{Lo as e,oo as t}from"./app-D4Qde6z7.js";import{Wt as n,Xt as r}from"./records-CppSTVGg.js";async function i(n,r,i){let a=await t({method:`get`,url:n,params:r,signal:i});return Object.values(a).forEach(e),a}function a({records:e,resource:t},i){return r(e,t,i,n(e,t.table.countLimit))}export{a as n,i as t};

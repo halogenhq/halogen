@@ -181,6 +181,8 @@ A field or a table that shows records of another model needs a resource for that
 | `the panel has no resource of` | Add a resource for this model to the panel. |
 | `declares no relation` | Give the relation's method its return type, as in `category(): BelongsTo`. |
 | `would tell what` … `hides` | The related model hides this column from its JSON. Show another column, or take it off `$hidden`. |
+| `opens a form or a table of its options` | Remove `createOptionForm`, `editOptionForm` and `tableSelect`. A page and a filter can't open them. |
+| `opens a table of its options` | Remove `tableSelect`. An item and a modal can't open the table. |
 | `opens an option form of` … `nested under a parent` | Remove the form. A nested record needs a parent, which this form doesn't know. |
 | `edits the related record, and a field writes` | Keep the fields of the related record, or the field that chooses it. Don't use both. |
 | `two relation managers are of` | Show each relation once. |

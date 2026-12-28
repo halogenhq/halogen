@@ -246,7 +246,7 @@ A few things need a resource's own form:
 
 - An input has no table, so `unique` can't know where to look. Name the column with `unique_in` instead.
 - [Form actions](../forms/form-actions.md) don't work in a modal.
-- A select can't create or edit its options there, so leave out `create_option_form`, `edit_option_form` and `table_select`.
+- A select can't choose from a table there, so leave out `table_select`. It may [create and edit its options](../forms/relationship-select.md#where-a-select-may-open-a-form) in the actions of a resource and of a relation manager.
 
 ### Filling in the current values
 
