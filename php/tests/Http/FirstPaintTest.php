@@ -25,6 +25,7 @@ it('paints the sidebar of the panel before the bundle runs', function () {
 });
 
 it('paints the title and the width of a page where a prop holds them', function (string $component, array $props, string $title, string $width) {
+    /** @var array<string, mixed> $props */
     $paint = new FirstPaint($component, ['panel' => ['maxContentWidth' => '6xl'], ...$props], Catalog::current());
 
     expect($paint->title)->toBe($title)->and($paint->width)->toBe($width);
