@@ -38,27 +38,17 @@ laravel make:halogen-exporter Product
 
 :::go
 ```sh
-laravel make:halogen-exporter Product --generate
+laravel make:halogen-exporter Product
 ```
 :::
 
 :::php
 ```sh
-php artisan make:halogen-exporter Product --generate
+php artisan make:halogen-exporter Product
 ```
 :::
 
-:::rust
-The export has the table's columns. To add others, [write them yourself](#adding-and-changing-columns). Add `--xlsx` to write an Excel workbook instead of a CSV.
-:::
-
-:::go
-The `--generate` option adds the model's columns. Without it, the export only has the table's columns. Add `--xlsx` to offer an Excel workbook beside the CSV.
-:::
-
-:::php
-The `--generate` option adds the columns of the database table that the list doesn't show. Without it, the export only has the list's columns. Add `--xlsx` to offer an Excel workbook beside the CSV.
-:::
+The export has the table's columns. To add others, [write them yourself](#adding-and-changing-columns). :rust[Add `--xlsx` to write an Excel workbook instead of a CSV.]:go[Add `--xlsx` to offer an Excel workbook beside the CSV.]:php[Add `--xlsx` to offer an Excel workbook beside the CSV.]
 
 ## Adding and changing columns
 

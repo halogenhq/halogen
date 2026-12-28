@@ -17,8 +17,16 @@ final class MissingResource
      */
     public static function command(string $model, string $panel): string
     {
-        $name = str_replace('\\', '/', Str::chopStart($model, app()->getNamespace().'Models\\'));
+        return 'php artisan make:halogen-resource '.self::name($model).($panel === 'admin' ? '' : " --panel={$panel}");
+    }
 
-        return "php artisan make:halogen-resource {$name}".($panel === 'admin' ? '' : " --panel={$panel}");
+    /**
+     * What a generator takes for the model.
+     *
+     * @param  class-string<Model>  $model
+     */
+    public static function name(string $model): string
+    {
+        return str_replace('\\', '/', Str::chopStart($model, app()->getNamespace().'Models\\'));
     }
 }
