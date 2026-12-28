@@ -3,7 +3,7 @@ use std::fmt;
 
 use crate::form::expr::expression_cycle;
 use crate::form::field::NewTags;
-use crate::form::{Field, FormSpec, Operation};
+use crate::form::{Field, FormSpec, Items, OUTER, Operation};
 
 impl FormSpec {
     /// Checks that the form can be submitted, when the panel boots:
@@ -23,6 +23,8 @@ impl FormSpec {
     ///   [`Hidden::fill_on_create`](crate::form::Hidden::fill_on_create), gives it one. A field hidden, disabled or read-only on create isn't written there, and
     ///   neither is one that an expression or a policy method can hide or lock, so its `default` only
     ///   states that a `creating` hook gives the column a value.
+    /// - Each field that an item reads with [`outer_field`](crate::form::outer_field) is one of the form
+    ///   around it, and not the list that holds the item.
     /// - No field is [`distinct`](crate::form::TextInput::distinct), which only a list checks across
     ///   its items.
     /// - A [`SaveButton`](crate::form::SaveButton) has a name of its own, and sets fields that a save
@@ -33,7 +35,42 @@ impl FormSpec {
         if let Some(field) = self.fields().find(|field| field.is_distinct()) {
             return Err(SchemaError::DistinctOutsideList { field: [field.name()] });
         }
-        self.check_fields(required)
+        self.check_fields(required)?;
+        self.check_outer_fields(&mut Vec::new())
+    }
+
+    // `around` holds each form around this one, from the outermost, with its field that holds the items. An item's form
+    // is built before those around it, so only a form of its own can check them all.
+    fn check_outer_fields<'a>(&'a self, around: &mut Vec<(&'a FormSpec, &'static str)>) -> Result<(), SchemaError> {
+        for (field, name) in self.names_read() {
+            let outer = name.trim_start_matches(OUTER);
+            let forms = (name.len() - outer.len()) / OUTER.len();
+            if forms == 0 {
+                continue;
+            }
+            let problem = match around.len().checked_sub(forms).map(|level| around[level]) {
+                None => "no form is that far around it",
+                Some((_, list)) if list == outer => "that field holds the item itself",
+                Some((form, _)) if form.fields().all(|field| field.name() != outer) => {
+                    "the form around it has no such field"
+                }
+                Some(_) => continue,
+            };
+            let list = around.last().map_or("", |(_, list)| list);
+            return Err(SchemaError::OuterField {
+                field: [field.unwrap_or(list)],
+                name: name.to_owned(),
+                problem,
+            });
+        }
+        for field in self.fields() {
+            for kind in field.items().into_iter().flat_map(Items::kinds) {
+                around.push((self, field.name()));
+                kind.form.check_outer_fields(around)?;
+                around.pop();
+            }
+        }
+        Ok(())
     }
 
     // As `check`, of the related record that a layout edits, whose fields no `distinct` compares.
@@ -172,6 +209,16 @@ pub enum SchemaError {
         /// The column of the names.
         names: &'static str,
     },
+    /// The field, or a component of its items, reads a field of the form around with
+    /// [`outer_field`](crate::form::outer_field), which isn't there to read.
+    OuterField {
+        /// The field.
+        field: [&'static str; 1],
+        /// The name that it reads, with a `../` for each form out.
+        name: String,
+        /// Why it can't, as "no form is that far around it".
+        problem: &'static str,
+    },
     /// The field is distinct, which only a list's items can be.
     DistinctOutsideList {
         /// The field.
@@ -290,6 +337,7 @@ impl SchemaError {
             | Self::MissingFileNames { field, .. }
             | Self::MinorUnitsWithoutCurrency { field }
             | Self::UnlabelledSearchResults(field)
+            | Self::OuterField { field, .. }
             | Self::DistinctOutsideList { field }
             | Self::UntranslatableColumn { field }
             | Self::UntranslatedColumn { field }
@@ -354,6 +402,12 @@ impl fmt::Display for SchemaError {
                 f,
                 "`{}` keeps its files' names in `{names}`, which no field of the form writes: add \
                  `Hidden::new(..)` of that column beside it",
+                field[0]
+            ),
+            Self::OuterField { field, name, problem } => write!(
+                f,
+                "`{}` reads `{name}` with `outer_field`, but {problem}: read a field of the form that holds the \
+                 item's list, and call `outer()` once for each form further out",
                 field[0]
             ),
             Self::DistinctOutsideList { field } => write!(

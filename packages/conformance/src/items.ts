@@ -97,6 +97,33 @@ export function runItems({ mount }: ItemsOptions): void {
                 await form.audit();
             });
 
+            it('reads the form around an item in the conditions of its fields and layouts', async () => {
+                const isOnline = { op: 'isTrue', field: '../online' };
+                const child = { ...text, name: 'link', label: 'Link', visibleWhen: isOnline };
+                const seats = {
+                    component: 'Section',
+                    heading: 'Seats',
+                    hiddenWhen: isOnline,
+                    children: [] as object[],
+                };
+                seats.children.push({ ...text, name: 'seats', label: 'Seats' });
+                await form.show(
+                    [
+                        { component: 'Toggle', name: 'online', label: 'Online', required: false },
+                        { ...repeater, name: 'members', children: [repeater.children[0], child, seats] },
+                    ],
+                    { record: { online: false, members: [{ name: 'Ada' }] } },
+                );
+                const shown = async () => {
+                    const { queryByRole } = await item('Ada');
+                    return ['Link', 'Seats'].map((name) => queryByRole('textbox', { name }) !== null);
+                };
+                expect(await shown()).toEqual([false, true]);
+                await click(await get('switch', 'Online'));
+                await waitFor(async () => expect(await shown()).toEqual([true, false]));
+                await form.audit();
+            });
+
             it('moves an item by the keys on its handle, and announces each step', async () => {
                 await show([ada, grace], { withoutReorderingButtons: true });
                 expect(button('Move Grace up')).toBeNull();

@@ -242,7 +242,7 @@ final class FormState
             $fields = array_filter($form->fields, fn (Field $field): bool => $field->showsOn($this->operation));
             $states[] = [$this->at(new FormLevel(
                 array_combine(array_map(fn (Field $field): string => $field->name(), $fields), $fields),
-                $form->values($item),
+                $form->around($this->valuesOf($around)) + $form->values($item),
                 $around->path.$form->path($field->name(), $index),
                 $form->class,
                 isOpen: $around->isOpen && $field->isSetOn($this->operation),

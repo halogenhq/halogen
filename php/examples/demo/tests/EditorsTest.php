@@ -53,7 +53,7 @@ it('refuses two speakers of one GitHub account, and a keynote without an email',
     actAs(Role::Editor);
     $meetup = Meetup::query()->findOrFail(7);
 
-    patch('/admin/forge/meetups/7', [...meetupForm($meetup), 'speakers' => [
+    patch('/admin/forge/meetups/7', [...meetupForm($meetup), 'kind' => 'talk', 'speakers' => [
         [...guest('Lan'), 'github' => 'lanphan'],
         [...guest('Marco'), 'github' => 'lanphan', 'keynote' => true],
     ]])->assertSessionHasErrors(['speakers.1.github', 'speakers.1.email']);

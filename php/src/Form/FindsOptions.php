@@ -23,7 +23,7 @@ trait FindsOptions
 {
     private ?Closure $optionsUsing = null;
 
-    /** @var list<Column<Model|Input, mixed>> */
+    /** @var list<Column<Model|Input, mixed>|FieldValue> */
     private array $parents = [];
 
     private ?Closure $searchResultsUsing = null;
@@ -32,13 +32,14 @@ trait FindsOptions
 
     /**
      * Finds the options from the values of other fields of the form, as text and in their order. While one of them is
-     * empty, the select offers nothing. A write takes only an option of the values that it submits.
+     * empty, the select offers nothing. A write takes only an option of the values that it submits. The select of an item
+     * takes `outerField()` too, for a field of the form around it.
      *
      * @param  (Closure(string): array<string>)|(Closure(string, string): array<string>)|(Closure(string, string, string): array<string>)  $options  The labels, by the value that the column holds.
-     * @param  Column<Model|Input, mixed>  $parent
-     * @param  Column<Model|Input, mixed>  ...$others
+     * @param  Column<Model|Input, mixed>|FieldValue  $parent
+     * @param  Column<Model|Input, mixed>|FieldValue  ...$others
      */
-    public function optionsUsing(Closure $options, Column $parent, Column ...$others): static
+    public function optionsUsing(Closure $options, Column|FieldValue $parent, Column|FieldValue ...$others): static
     {
         $this->optionsUsing = $options;
         $this->parents = array_values([$parent, ...$others]);
@@ -127,7 +128,7 @@ trait FindsOptions
      */
     public function parentsOfOptions(): array
     {
-        return array_map(fn (Column $parent): string => $parent->name(), $this->parents);
+        return array_map(fn (Column|FieldValue $parent): string => $parent->name(), $this->parents);
     }
 
     /** @internal */
@@ -156,10 +157,10 @@ trait FindsOptions
         return function (string $attribute, mixed $value, Closure $fail) use ($form): void {
             /** @var Closure(string): PotentiallyTranslatedString $fail */
             $values = is_array($value) === $this->isMultiple() ? self::texts($value) : null;
-            $parentsOf = fn (array $held): array => array_map(fn (string $name): string => self::parentText($held[$name] ?? null), $this->parentsOfOptions());
-            $parents = $parentsOf($form->current());
+            $parentsOf = fn (Closure $read): array => array_map(fn (string $name): string => self::parentText($read($name)), $this->parentsOfOptions());
+            $parents = $parentsOf($form->current(...));
             // The options may have changed since the record took its value.
-            if ($values !== null && array_any($form->kept, fn (array $held): bool => $parents === $parentsOf($held) && $values === self::texts($held[$this->name()] ?? null))) {
+            if ($values !== null && array_any($form->kept, fn (array $held): bool => $parents === $parentsOf(fn (string $name): mixed => $held[$name] ?? null) && $values === self::texts($held[$this->name()] ?? null))) {
                 return;
             }
             $options = $values === null ? [] : ($this->optionsUsing === null ? $this->labelled($values) : $this->find('', $parents));

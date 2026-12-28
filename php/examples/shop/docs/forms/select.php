@@ -20,6 +20,8 @@ use Halogen\Schema\Icon;
 use Halogen\Schema\SelectPosition;
 use Illuminate\Support\Facades\Auth;
 
+use function Halogen\Form\outerField;
+
 $customer = new Columns(Customer::class);
 $product = new Columns(Product::class);
 $order = new Columns(Order::class);
@@ -114,6 +116,18 @@ return [
             ...($country === 'United States' ? ['pickup' => 'Pickup'] : []),
         ], $order->shipping_country, $order->gift_wrap),
         // #endregion forms/select/dependent-fields
+    ]),
+    'forms/select/dependent-outer-field' => Form::make([
+        // #region forms/select/dependent-outer-field
+        Select::make($customer->country)->options(['Canada' => 'Canada', 'United States' => 'United States']),
+        Repeater::make($customer->addresses, Address::class, fn (Columns $address): array => [
+            Select::make($address->city)->optionsUsing(fn (string $country): array => match ($country) {
+                'Canada' => ['Montreal' => 'Montreal', 'Toronto' => 'Toronto'],
+                'United States' => ['Austin' => 'Austin', 'New York' => 'New York'],
+                default => [],
+            }, outerField($customer->country)),
+        ]),
+        // #endregion forms/select/dependent-outer-field
     ]),
     'forms/select/11' => Form::make([
         // #region forms/select/11

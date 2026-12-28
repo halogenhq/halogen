@@ -183,6 +183,30 @@ To depend on several fields, pass their columns after the function. It receives 
 
 ::include[../../php/examples/shop/docs/forms/select.php#forms/select/dependent-fields]{meta='title="app/Admin/OrderResource.php"'}
 
+### Depending on the form around an item
+
+A select in an item of a [repeater](repeater.md) or a [builder](builder.md) may depend on a field of the form around it. :rust[Pass the column to `outer_field`]:go[Pass the pointer from the function of that form]:php[Pass the column to the `outerField` function]. Here each address offers the cities of the customer's country:
+
+::include[../../rust/examples/shop/docs/forms-fields/src/select.rs#forms/select/dependent-outer-field]{meta='title="src/admin/resources/customers.rs"'}
+
+::include[../../go/examples/shop/docs/forms/select/admin/regions.go#forms/select/dependent-outer-field]{meta='title="admin/customers.go"'}
+
+::include[../../php/examples/shop/docs/forms/select.php#forms/select/dependent-outer-field]{meta='title="app/Admin/CustomerResource.php"'}
+
+When the user changes the country, every address loads its cities again and clears a city that isn't among them. When the form is saved, the server checks each city against the country that is saved with it.
+
+:::rust
+You may put `outer_field` in a tuple beside the item's own columns.
+:::
+
+:::go
+You may pass pointers of the item and of the form around it together.
+:::
+
+:::php
+You may pass columns of the item and `outerField` together.
+:::
+
 ## Selecting multiple options
 
 If your column stores a list, your team may choose several options. Use the :rust[`multiple`]:go[`Multiple`]:php[`multiple`] method:

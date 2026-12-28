@@ -506,6 +506,28 @@ export function runSelects({ mount }: SelectsOptions): void {
                 );
             });
 
+            it('narrows the options of each item by a field of the form around it', async () => {
+                form.answers(({ params }) => cities[params?.parent as string] ?? []);
+                const legs = {
+                    component: 'Repeater',
+                    name: 'legs',
+                    label: 'Legs',
+                    required: false,
+                    children: [{ ...city, optionsFrom: '../country_id' }],
+                };
+                const all = () => screen.getAllByRole('combobox', { name: 'Title' });
+                await form.show([country, legs], {
+                    record: { country_id: '1', legs: [{ title: '10' }, { title: '11' }] },
+                });
+                await waitFor(() => expect(all().map(said)).toEqual(['Paris', 'Lyon']));
+                await move('2');
+                await waitFor(() => expect(all().map(said).join()).not.toMatch(/Paris|Lyon/));
+                await click(all()[1]);
+                await pick('Berlin');
+                expect(await form.written('legs')).toEqual([{ title: null }, { title: '20' }]);
+                await form.audit();
+            });
+
             it('searches those of its value, and asks for the field while that is empty', async () => {
                 form.answers(({ params }) => [{ value: '3', label: `The ${String(params?.parent)}` }]);
                 await show({ ...city, searchable: true, searchResults: true });

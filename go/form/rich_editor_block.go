@@ -145,7 +145,7 @@ func (b *CustomBlock[C]) bindForm(ctx context.Context) (schema.Form, []bind.Inpu
 		return components
 	})
 	what := "the " + b.id + " block's form"
-	form, err := items.bind(what)
+	form, err := items.bind(nil, "", what)
 	if built != nil {
 		return schema.Form{}, nil, built
 	}

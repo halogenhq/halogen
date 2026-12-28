@@ -95,6 +95,7 @@ use SortDirection;
 use Spatie\Tags\Tag;
 
 use function Halogen\Form\field;
+use function Halogen\Form\outerField;
 
 /** @extends \Halogen\Resource<Meetup> */
 #[Navigation(icon: Icon::CalendarDays, group: Desk::Events, sort: 1)]
@@ -471,7 +472,8 @@ final class MeetupResource extends Resource implements HasNavigationBadge
                 ->maxLength(39)
                 ->prefix('github.com/')
                 ->distinct(),
-            Toggle::make($speaker->keynote),
+            // A social evening has guests and no keynote.
+            Toggle::make($speaker->keynote)->hiddenWhen(outerField($meetup->kind)->eq(MeetupKind::Social)),
             TextInput::make($speaker->email)->email()->nullable()->requiredIfAccepted($speaker->keynote),
             FileUpload::make($speaker->headshot)->avatar()->disk('public')->directory('speakers')->maxSize(1_024),
         ])

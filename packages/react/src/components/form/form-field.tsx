@@ -4,6 +4,7 @@ import {
     fieldOptions,
     isBuiltin,
     isPresented,
+    optionParent,
     siblingChoices,
     unreachable,
     type Component,
@@ -408,11 +409,13 @@ function SelectControl({
     const { store, optionsUrl, recordKey } = context;
     const { name, optionsFrom, distinctSiblingOptions } = component;
     const parents = useFormSelector(store, (form) =>
-        (typeof optionsFrom === 'string' ? [optionsFrom] : (optionsFrom ?? [])).map((parent) => form.values[parent]),
+        (typeof optionsFrom === 'string' ? [optionsFrom] : (optionsFrom ?? [])).map(
+            (parent) => optionParent(form, parent).value,
+        ),
     );
     const first = typeof optionsFrom === 'string' ? optionsFrom : optionsFrom?.[0];
     const parentLabel = useFormSelector(store, (form) =>
-        first === undefined ? undefined : form.fields.find((field) => field.name === first)?.label,
+        first === undefined ? undefined : optionParent(form, first).label,
     );
     const taken = useFormSelector(store, (form) =>
         distinctSiblingOptions

@@ -74,6 +74,11 @@ type Probe struct {
 	childrenAllowed  bool
 	relatedAllowed   bool
 	buttonsAllowed   bool
+	// The probe of the form around the items that p is of, its field that holds them, and the columns that the items
+	// read of p.
+	outer       *Probe
+	list        string
+	readByItems []string
 }
 
 // StepHook is a wizard step's AfterValidation: the step's label, the

@@ -494,3 +494,29 @@ pub mod dependent_fields {
     }
     //#endregion forms/select/dependent-fields
 }
+pub mod dependent_outer_field {
+    use crate::models::{Address, Customer};
+    use halogen::form::{Form, Repeater, Select, outer_field};
+    //#region forms/select/dependent-outer-field
+    async fn cities(
+        country: String,
+    ) -> laravel::Result<Vec<(&'static str, &'static str)>> {
+        Ok(match country.as_str() {
+            "Canada" => vec![("Montreal", "Montreal"), ("Toronto", "Toronto")],
+            "United States" => vec![("Austin", "Austin"), ("New York", "New York")],
+            _ => vec![],
+        })
+    }
+
+    pub fn form(form: Form<Customer>) -> Form<Customer> {
+        form.components((
+            Select::new(Customer::country)
+                .options([("Canada", "Canada"), ("United States", "United States")]),
+            Repeater::new(Customer::addresses).schema(|address: Form<Address>| {
+                address.components([Select::new(Address::city)
+                    .options_with(outer_field(Customer::country), cities)])
+            }),
+        ))
+    }
+    //#endregion forms/select/dependent-outer-field
+}

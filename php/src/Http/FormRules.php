@@ -70,7 +70,7 @@ final readonly class FormRules
     {
         $isStored = $form->operation === Operation::Edit;
 
-        return $this->level($set, $form, $fields, $sent, $form->stored, $isStored ? [$form->stored] : [], '', '', $isStored, $form->record?->getKey());
+        return $this->level($set, $form, $fields, $sent, $form->stored, $isStored ? [$form->stored] : [], '', '', $isStored, $form->record?->getKey(), null);
     }
 
     /** @return list<Closure> */
@@ -91,14 +91,15 @@ final readonly class FormRules
      * @param  array<string, mixed>  $stored  What the record of these values holds.
      * @param  list<array<string, mixed>>  $kept  The values whose choices these may keep: an item's are those of any of its list's.
      * @param  mixed  $key  The key of that record, whose own value is no other's.
+     * @param  ?SubmittedForm  $around  The form that these are an item of.
      * @return array<string, mixed>
      */
-    private function level(RuleSet $set, CheckedForm $form, array $fields, array $sent, array $stored, array $kept, string $path, string $place, bool $isStored, mixed $key): array
+    private function level(RuleSet $set, CheckedForm $form, array $fields, array $sent, array $stored, array $kept, string $path, string $place, bool $isStored, mixed $key, ?SubmittedForm $around): array
     {
         $sent = array_intersect_key($sent, $fields);
         $translations = Translations::current();
         $translatable = array_values(array_map(fn (Field $field): string => $field->name(), array_filter($fields, fn (Field $field): bool => $field->isTranslatable())));
-        $states = FieldStates::resolve(array_map(fn (Field $field): FieldBase => $field->base(), array_values($fields)), new FormValues($sent + $stored, $translatable, $translations->first()));
+        $states = FieldStates::resolve(array_map(fn (Field $field): FieldBase => $field->base(), array_values($fields)), new FormValues($sent + $stored, $translatable, $translations->first(), $around?->values));
         if ($states->unsettled !== []) {
             throw ValidationException::withMessages(Arr::mapWithKeys($states->unsettled, fn (string $name): array => [
                 $path.$name => Catalog::current()->message('validation.unsettled', ['attribute' => $fields[$name]->attribute()]),
@@ -107,7 +108,7 @@ final readonly class FormRules
         $fields = array_diff_key($fields, array_flip($states->excluded));
         $sent = array_intersect_key($sent, $fields);
         $labels = array_map(fn (Field $field): string => $field->attribute(), $fields);
-        $submitted = new SubmittedForm($sent, $stored, $labels, $kept, $translatable);
+        $submitted = new SubmittedForm($sent, $stored, $labels, $kept, $translatable, $around);
 
         foreach ($fields as $name => $field) {
             $at = $path.$name;
@@ -154,7 +155,7 @@ final readonly class FormRules
                 $set->labels["{$at}.*"] = $labels[$name];
             }
             if ($field instanceof ListField && is_array($sent[$name] ?? null)) {
-                $sent[$name] = $field->withItems($this->items($set, $form, $field, $field->itemsIn($sent[$name]), $at, $place.$name));
+                $sent[$name] = $field->withItems($this->items($set, $form, $field, $field->itemsIn($sent[$name]), $at, $place.$name, $submitted));
             }
         }
 
@@ -167,7 +168,7 @@ final readonly class FormRules
      * @param  array<array-key, mixed>  $items
      * @return array<array-key, mixed>
      */
-    private function items(RuleSet $set, CheckedForm $form, ListField $list, array $items, string $path, string $place): array
+    private function items(RuleSet $set, CheckedForm $form, ListField $list, array $items, string $path, string $place, SubmittedForm $around): array
     {
         $invalid = $earlier = $updated = [];
         foreach ($items as $index => $item) {
@@ -192,7 +193,7 @@ final readonly class FormRules
             }
             $at = $itemForm->path($path, $index);
             $fields = self::writable($itemForm->fields, $form->operation, $itemForm->form->fields);
-            $values = $this->level($set, $form, $fields, $itemForm->values($item), $own ?? [], $kept, $at, $inner, $own !== null, $own === null ? null : $key);
+            $values = $this->level($set, $form, $fields, $itemForm->values($item), $own ?? [], $kept, $at, $inner, $own !== null, $own === null ? null : $key, $around);
             $items[$index] = $itemForm->with($item, $values);
             foreach ($fields as $name => $field) {
                 if (! $field->isDistinct || ! isset($set->rules[$at.$name])) {

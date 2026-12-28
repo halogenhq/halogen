@@ -9,6 +9,7 @@ import (
 	"maps"
 	"slices"
 	"strconv"
+	"strings"
 
 	"go.laravel.com/validation"
 	"go.laravel.com/web"
@@ -59,6 +60,12 @@ func (c changes) current(column string) (any, bool) {
 	}
 
 	return nil, false
+}
+
+func (c changes) value(column string) any {
+	value, _ := c.current(column)
+
+	return value
 }
 
 func (c changes) kept(column string) bool {
@@ -135,8 +142,8 @@ func morphs(ctx context.Context, inputs []bind.Input, input map[string]any, stor
 		}
 	}
 	was := decoded(stored)
-	held := itemFields(inputs, was, nil, "", "")
-	for _, item := range itemFields(inputs, input, was, "", "") {
+	held := itemFields(inputs, was, nil, valueIn(was), "", "")
+	for _, item := range itemFields(inputs, input, was, made.value, "", "") {
 		field := item.field
 		if field.Morph == nil || slices.ContainsFunc(held, item.isKeptFrom) {
 			continue
@@ -200,8 +207,16 @@ func dependentOptions(ctx context.Context, inputs []bind.Input, input map[string
 		}
 	}
 	was := decoded(stored)
-	held := itemFields(inputs, was, nil, "", "")
-	for _, item := range itemFields(inputs, input, was, "", "") {
+	held := itemFields(inputs, was, nil, valueIn(was), "", "")
+	items := itemFields(inputs, input, was, made.value, "", "")
+	// Changing a field of the form checks the items that read it, sent or not.
+	for _, list := range inputs {
+		column := list.Field.Column
+		if _, sent := input[column]; !sent && bind.ReadsAround(list) {
+			items = append(items, itemFields([]bind.Input{list}, was, was, made.value, "", "")...)
+		}
+	}
+	for _, item := range items {
 		chosen := OptionValues(item.values[item.field.Field.Column])
 		if !dependent(item.field) || len(chosen) == 0 || slices.ContainsFunc(held, item.isKeptFrom) {
 			continue
@@ -224,8 +239,8 @@ func dependentOptions(ctx context.Context, inputs []bind.Input, input map[string
 // Submitted returns values, the input of a form by column, without what the
 // form doesn't submit, as states says: a field that an expression hides or
 // disables, or that the user may not write, and those of an item of its
-// lists.
-func Submitted(ctx context.Context, inputs []bind.Input, values map[string]any, states bind.States, operation schema.Operation) (map[string]any, error) {
+// lists, which read around of it.
+func Submitted(ctx context.Context, inputs []bind.Input, values, around map[string]any, states bind.States, operation schema.Operation) (map[string]any, error) {
 	submitted := maps.Clone(values)
 	maps.DeleteFunc(submitted, func(column string, _ any) bool { return states.IsExcluded(column) })
 	for _, list := range inputs {
@@ -251,8 +266,8 @@ func Submitted(ctx context.Context, inputs []bind.Input, values map[string]any, 
 			if !ok {
 				continue
 			}
-			shown, _, _ := bind.ResolveStates(kind.Inputs, own, operation, access)
-			own, err := Submitted(ctx, kind.Inputs, own, shown, operation)
+			shown, inner := itemStates(kind, own, around, operation, access)
+			own, err := Submitted(ctx, kind.Inputs, own, inner, shown, operation)
 			if err != nil {
 				return nil, err
 			}
@@ -275,9 +290,14 @@ type itemField struct {
 	field          bind.Input
 	path, key      string
 	values, record map[string]any
+	// The value that the form around the item has under a name.
+	around func(name string) any
 }
 
 func (f itemField) value(column string) any {
+	if outer, ok := strings.CutPrefix(column, bind.Outer); ok {
+		return f.around(outer)
+	}
 	if value, ok := f.values[column]; ok {
 		return value
 	}
@@ -301,7 +321,11 @@ func (f itemField) isKeptFrom(stored itemField) bool {
 	})
 }
 
-func itemFields(inputs []bind.Input, values, stored map[string]any, path, key string) []itemField {
+func valueIn(values map[string]any) func(name string) any {
+	return func(name string) any { return values[name] }
+}
+
+func itemFields(inputs []bind.Input, values, stored map[string]any, around func(name string) any, path, key string) []itemField {
 	var found []itemField
 	for _, list := range inputs {
 		if list.Items == nil {
@@ -319,10 +343,13 @@ func itemFields(inputs []bind.Input, values, stored map[string]any, path, key st
 				itemKey += "data."
 			}
 			record := relatedRecord(list, own, stored)
+			of := itemField{values: own, record: record, around: around}
 			for _, field := range kind.Inputs {
-				found = append(found, itemField{field: field, path: kindPath + field.Field.Column, key: itemKey + field.Field.Column, values: own, record: record})
+				item := of
+				item.field, item.path, item.key = field, kindPath+field.Field.Column, itemKey+field.Field.Column
+				found = append(found, item)
 			}
-			found = append(found, itemFields(kind.Inputs, own, record, kindPath, itemKey)...)
+			found = append(found, itemFields(kind.Inputs, own, record, of.value, kindPath, itemKey)...)
 		}
 	}
 

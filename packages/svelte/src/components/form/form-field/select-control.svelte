@@ -7,6 +7,7 @@
 
 <script lang="ts">
     import {
+        optionParent,
         siblingChoices,
         type FieldComponent,
         type FieldProps,
@@ -38,12 +39,14 @@
         const { optionsFrom } = component;
         return typeof optionsFrom === 'string' ? [optionsFrom] : (optionsFrom ?? []);
     });
-    const parents = useFormSelector(store, (form) => from.map((parent) => form.values[parent]));
+    const parents = useFormSelector(store, (form) => from.map((parent) => optionParent(form, parent).value));
     const parentValue = $derived.by(() => {
         if (typeof component.optionsFrom === 'string') return parents.current[0];
         return component.optionsFrom ? parents.current : undefined;
     });
-    const parentLabel = useFormSelector(store, (form) => form.fields.find((field) => field.name === from[0])?.label);
+    const parentLabel = useFormSelector(store, (form) =>
+        from[0] === undefined ? undefined : optionParent(form, from[0]).label,
+    );
     const taken = useFormSelector(store, (form) =>
         component.distinctSiblingOptions
             ? siblingChoices(

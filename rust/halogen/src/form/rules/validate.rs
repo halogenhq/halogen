@@ -7,7 +7,7 @@ use super::{RuleKind, Wording};
 use crate::form::expr::FieldStates;
 use crate::form::translatable;
 use crate::form::with_attribute;
-use crate::form::{Field, FieldAccess, FormSpec, Operation};
+use crate::form::{Field, FieldAccess, FormSpec, OUTER, Operation};
 use crate::schema::ContentLocale;
 use crate::table::option_text;
 
@@ -111,7 +111,8 @@ impl FormSpec {
         };
         self.check_translations(input, &mut errors, &wording);
         self.check_disabled_options(input, access, &mut errors, &wording);
-        self.resolve_items(operation, input, access, &mut errors).await?;
+        self.resolve_items(operation, states, input, access, &mut errors)
+            .await?;
         if errors.is_empty() { Ok(()) } else { Err(errors.into()) }
     }
 }
@@ -242,7 +243,7 @@ impl FormSpec {
             let is_imported = imported.iter().any(|name| name == field.name());
             (!field.is_writable_on(operation) && !is_imported) || access.is_locked(field.name())
         };
-        let states = FieldStates::resolve_with_open(&fields, &values, locked, open).map_err(|unsettled| {
+        let mut states = FieldStates::resolve_with_open(&fields, &values, locked, open).map_err(|unsettled| {
             let mut errors = InvalidInput::new();
             for name in unsettled {
                 let label = fields
@@ -254,7 +255,30 @@ impl FormSpec {
             }
             laravel::Error::from(errors)
         })?;
+        states.around = self.values_around(&fields, &values, &states);
         Ok((states, values))
+    }
+
+    // What the items of the form's lists read of it, once its own fields have settled.
+    fn values_around(
+        &self,
+        fields: &[&Field],
+        values: &Map<String, Value>,
+        states: &FieldStates,
+    ) -> Map<String, Value> {
+        let names = self.names_read_by_items();
+        let read: Map<String, Value> = names
+            .iter()
+            .map(|name| {
+                let value = values.get(*name).filter(|_| !states.is_excluded(name));
+                ((*name).to_owned(), value.cloned().unwrap_or_default())
+            })
+            .collect();
+        translatable::expression_values(fields.iter().copied(), &read)
+            .unwrap_or(read)
+            .into_iter()
+            .map(|(name, value)| (format!("{OUTER}{name}"), value))
+            .collect()
     }
 
     /// Whether a write of `input` requires the password of a user whom `access` asks for none, so that they confirm

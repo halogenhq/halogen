@@ -23,16 +23,19 @@ final readonly class SubmittedForm
      * @param  array<string, string>  $labels  What a message calls each field that the form submits.
      * @param  list<array<string, mixed>>  $kept  The stored values whose choices the form may keep.
      * @param  list<string>  $translatable  The fields that hold a value for each language.
+     * @param  ?self  $around  The form that an item is of.
      */
-    public function __construct(private array $sent, private array $stored, private array $labels, public array $kept = [], array $translatable = [])
+    public function __construct(private array $sent, private array $stored, private array $labels, public array $kept = [], array $translatable = [], private ?self $around = null)
     {
-        $this->values = new FormValues($sent + array_intersect_key($stored, $labels), $translatable, Translations::current()->first());
+        $this->values = new FormValues($sent + array_intersect_key($stored, $labels), $translatable, Translations::current()->first(), $around?->values);
     }
 
-    /** @return array<string, mixed> The values of the fields that the user sees, one that they can't change too. */
-    public function current(): array
+    /** The value of a field that the user sees, one that they can't change too. */
+    public function current(string $field): mixed
     {
-        return $this->sent + $this->stored;
+        return $this->around !== null && str_starts_with($field, FieldValue::OUTER)
+            ? $this->around->current(substr($field, strlen(FieldValue::OUTER)))
+            : ($this->sent + $this->stored)[$field] ?? null;
     }
 
     public function isSent(string $field): bool

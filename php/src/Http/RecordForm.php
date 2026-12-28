@@ -14,6 +14,7 @@ use Halogen\Form\ChoosesRecords;
 use Halogen\Form\Condition;
 use Halogen\Form\Field;
 use Halogen\Form\FieldStates;
+use Halogen\Form\FieldValue;
 use Halogen\Form\FileUpload;
 use Halogen\Form\Form;
 use Halogen\Form\FormLevel;
@@ -429,6 +430,9 @@ final readonly class RecordForm
         $form = new CheckedForm($resource, $operation, $seen, $stored, $this->files->held($seen, $holder), $record, $only, $action, $isWhole);
         $submitted = $this->rules->add($set, $form, $fields, $sent);
         $this->validator->make($submitted, $set->rules, $set->messages, $set->labels)->validate();
+        if ($only === null && ! $isNew) {
+            $this->checkItemsLeftOut($form, $fields, $sent);
+        }
 
         $values = [];
         // Laravel's own answer drops what no rule names, such as the type of a block.
@@ -440,6 +444,32 @@ final readonly class RecordForm
         }
 
         return $values;
+    }
+
+    /**
+     * Refuses a change of the form that takes the choice of an item it doesn't send out of its select's options.
+     *
+     * @param  array<string, Field>  $fields
+     * @param  array<string, mixed>  $sent
+     *
+     * @throws ValidationException
+     */
+    private function checkItemsLeftOut(CheckedForm $form, array $fields, array $sent): void
+    {
+        $stored = array_intersect_key($form->stored, array_diff_key($fields, $sent));
+        $lists = array_values(array_filter($fields, fn (Field $field): bool => $field instanceof ListField && isset($stored[$field->name()])));
+        $paths = [];
+        foreach (FormTree::values($lists, $stored) as $at) {
+            if ($at->field instanceof Select && array_any($at->field->parentsOfOptions(), fn (string $name): bool => str_starts_with($name, FieldValue::OUTER))) {
+                $paths[] = $at->path;
+            }
+        }
+        if ($paths === []) {
+            return;
+        }
+        $set = new RuleSet;
+        $values = $this->rules->add($set, new CheckedForm($form->resource, $form->operation, array_values($fields), $form->stored, $form->files, $form->record, $paths, $form->action), $fields, $sent + $stored);
+        $this->validator->make($values, array_intersect_key($set->rules, array_flip($paths)), $set->messages, $set->labels)->validate();
     }
 
     /**

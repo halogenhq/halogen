@@ -3,6 +3,7 @@ package bind
 import (
 	"maps"
 	"slices"
+	"strings"
 
 	"halogenhq.dev/halogen/schema"
 )
@@ -51,7 +52,7 @@ type States struct {
 // Expressions that read one another in a cycle may never settle: when a
 // round per input, and one more, leave some input's state still changing,
 // ResolveStates returns the columns whose state the last round changed, in
-// form order, and false.
+// form order, and false. The values of an item hold those of [Around] too.
 func ResolveStates(all []Input, values map[string]any, operation schema.Operation, access Access) (States, []string, bool) {
 	inputs := slices.DeleteFunc(slices.Clone(all), func(input Input) bool { return !input.Writes(operation) })
 	locked := map[string]bool{}
@@ -71,6 +72,11 @@ func ResolveStates(all []Input, values map[string]any, operation schema.Operatio
 		for _, input := range inputs {
 			if value, ok := values[input.Field.Column]; ok && !states.excluded[input.Field.Column] {
 				submitted[input.Field.Column] = value
+			}
+		}
+		for name, value := range values {
+			if strings.HasPrefix(name, Outer) {
+				submitted[name] = value
 			}
 		}
 		excluded := maps.Clone(locked)

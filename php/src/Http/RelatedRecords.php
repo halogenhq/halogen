@@ -51,7 +51,8 @@ final readonly class RelatedRecords
         return function (string $attribute, mixed $value, Closure $fail) use ($field, $record, $form): void {
             /** @var Closure(string): PotentiallyTranslatedString $fail */
             $keys = self::keys($value);
-            $type = self::type($field, $form->current());
+            $type = $form->current($field->dependsOn()[0] ?? '');
+            $type = is_string($type) ? $type : null;
             $offered = $field->relatedRecords($type);
             // The record keeps one that left the user's reach, and the type and the key of a polymorphic relation make one choice.
             $kept = array_filter($form->kept, fn (array $held): bool => $type === self::type($field, $held));

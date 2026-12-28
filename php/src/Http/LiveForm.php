@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Halogen\Http;
 
 use Halogen\Form\Field;
+use Halogen\Form\FieldValue;
 use Halogen\Form\FormLevel;
 use Halogen\Form\FormState;
 use Halogen\Form\ListField;
@@ -95,7 +96,7 @@ final readonly class LiveForm
             $form = $field->itemForm($held);
             $under = $form?->path($name, $index) ?? '';
             if ($form !== null && is_array($held) && str_starts_with($asked, $under)) {
-                [$chain, $levels] = $this->find($form->fields, $form->values($held), substr($asked, strlen($under)), $operation, $path.$under, $form->class, $field instanceof RelatedRecord ? $level : null);
+                [$chain, $levels] = $this->find($form->fields, $form->around($level->values) + $form->values($held), substr($asked, strlen($under)), $operation, $path.$under, $form->class, $field instanceof RelatedRecord ? $level : null);
 
                 return $chain === [] ? [[], []] : [[$field, ...$chain], [...$levels, $level]];
             }
@@ -114,6 +115,6 @@ final readonly class LiveForm
         $shown = array_filter($seen, fn (Field $field): bool => $field->showsOn($operation));
         $fields = array_combine(array_map(fn (Field $field): string => $field->name(), $shown), $shown);
 
-        return new FormLevel($fields, array_intersect_key($values, $fields), $path, $item, $around);
+        return new FormLevel($fields, array_filter($values, fn (string $name): bool => isset($fields[$name]) || str_starts_with($name, FieldValue::OUTER), ARRAY_FILTER_USE_KEY), $path, $item, $around);
     }
 }

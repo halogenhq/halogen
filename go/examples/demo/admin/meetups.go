@@ -517,7 +517,8 @@ func speakers(m *models.Meetup) *form.Repeater {
 					MaxLength(39).
 					Prefix("github.com/").
 					Distinct(),
-				form.NewToggle(&s.Keynote),
+				// A social evening has guests and no keynote.
+				form.NewToggle(&s.Keynote).HiddenWhen(form.Field(&m.Kind).Eq(models.MeetupKindSocial)),
 				form.NewTextInput(&s.Email).Email().RequiredIfAccepted(&s.Keynote),
 				form.NewFileUpload(&s.Headshot).
 					Avatar().

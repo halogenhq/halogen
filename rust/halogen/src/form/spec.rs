@@ -3,6 +3,7 @@ use std::any::Any;
 use schemars::Schema;
 use serde_json::{Map, Value};
 
+use super::expr::fields_read;
 use super::field::FieldAbility;
 use super::save_button::SaveButtonSpec;
 use super::{Field, FieldAccess, StepSpec, format_items, json_schema};
@@ -37,6 +38,11 @@ pub trait FormComponentSpec: Send + Sync + 'static {
 
     /// The entries the component shows: the entry itself, or a layout's entries.
     fn entries(&self) -> Vec<&dyn EntrySpec> {
+        Vec::new()
+    }
+
+    /// When the component shows, and each one that a layout holds, of those that aren't fields.
+    fn visibilities(&self) -> Vec<&Visibility> {
         Vec::new()
     }
 
@@ -116,6 +122,24 @@ impl FormSpec {
     /// Every form action of the form, in order, on its fields and in its rows of [`FormActions`](super::FormActions).
     pub fn actions(&self) -> impl Iterator<Item = &FormActionEntry> {
         self.components.iter().flat_map(|component| component.form_actions())
+    }
+
+    /// Every name that the form's fields and other components read, each with the field that reads it.
+    pub(crate) fn names_read(&self) -> impl Iterator<Item = (Option<&'static str>, &str)> {
+        let fields = self
+            .fields()
+            .flat_map(|field| field.names_read().into_iter().map(|name| (Some(field.name()), name)));
+        let others = self.components.iter().flat_map(|component| component.visibilities());
+        fields.chain(others.flat_map(|visibility| {
+            let mut names = Vec::new();
+            for expr in [&visibility.visible_when, &visibility.hidden_when]
+                .into_iter()
+                .flatten()
+            {
+                fields_read(expr, &mut names);
+            }
+            names.into_iter().map(|name| (None, name))
+        }))
     }
 
     pub(crate) fn steps(&self) -> impl Iterator<Item = &StepSpec> {

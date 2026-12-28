@@ -31,6 +31,7 @@ use Halogen\Tests\Contract\Contract;
 use Halogen\Tests\Contract\Definitions;
 use Halogen\Tests\Contract\Reader;
 use Halogen\Widgets\StatRange;
+use Illuminate\Support\Arr;
 
 /** @return array<string, mixed> */
 function vectors(string $file): array
@@ -220,7 +221,8 @@ it("settles the fields' conditions", function (array $case) {
             disabledWhen: condition($field['disabledWhen'] ?? null),
         );
     }
-    $states = FieldStates::resolve($fields, new FormValues($case['values']));
+    $around = Arr::mapWithKeys($case['values'], fn (mixed $value, string $name): array => str_starts_with($name, '../') ? [substr($name, 3) => $value] : []);
+    $states = FieldStates::resolve($fields, new FormValues($case['values'], around: new FormValues($around)));
 
     expect($states->unsettled)->toBe($case['unsettled'] ?? []);
     if (! isset($case['unsettled'])) {

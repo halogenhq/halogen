@@ -6,7 +6,13 @@ const SelectField = lazyPart(chunks.Select);
 </script>
 
 <script setup lang="ts">
-import { siblingChoices, type FieldComponent, type OptionLabel, type SelectOption } from '@halogenhq/core';
+import {
+    optionParent,
+    siblingChoices,
+    type FieldComponent,
+    type OptionLabel,
+    type SelectOption,
+} from '@halogenhq/core';
 import { computed } from 'vue';
 import type { ControlEmits, ControlProps } from '@/components/fields/props';
 import { useFormSelector } from '@/lib/use-form-store';
@@ -31,12 +37,14 @@ const from = computed(() => {
     const { optionsFrom } = component;
     return typeof optionsFrom === 'string' ? [optionsFrom] : (optionsFrom ?? []);
 });
-const parents = useFormSelector(store, (form) => from.value.map((parent) => form.values[parent]));
+const parents = useFormSelector(store, (form) => from.value.map((parent) => optionParent(form, parent).value));
 const parentValue = computed(() => {
     if (typeof component.optionsFrom === 'string') return parents.value[0];
     return component.optionsFrom ? parents.value : undefined;
 });
-const parentLabel = useFormSelector(store, (form) => form.fields.find((field) => field.name === from.value[0])?.label);
+const parentLabel = useFormSelector(store, (form) =>
+    from.value[0] === undefined ? undefined : optionParent(form, from.value[0]).label,
+);
 const taken = useFormSelector(store, (form) =>
     component.distinctSiblingOptions
         ? siblingChoices(

@@ -184,10 +184,12 @@ func Check(ctx context.Context, form Form) (Checked, error) {
 	if err != nil {
 		return Checked{}, err
 	}
-	states, unsettled, settled := bind.ResolveStates(form.Inputs, bind.InLocale(form.Inputs, values, bind.FirstContentLocale(ctx)), form.Operation, access)
+	read := bind.InLocale(form.Inputs, values, bind.FirstContentLocale(ctx))
+	states, unsettled, settled := bind.ResolveStates(form.Inputs, read, form.Operation, access)
 	if !settled {
 		return Checked{}, form.unsettled(ctx, unsettled, asked)
 	}
+	around := bind.Around(form.Inputs, read, states)
 
 	// A default is validated as the create page sends it.
 	for i, start := range defaults {
@@ -197,14 +199,14 @@ func Check(ctx context.Context, form Form) (Checked, error) {
 	if form.Operation == schema.OperationCreate {
 		chosen = values
 	}
-	checked, failed := form.bound(ctx, body, chosen, states, defaults, asked)
+	checked, failed := form.bound(withAround(ctx, around), body, chosen, states, defaults, asked)
 	checked.Sent = sent
 	// The binder reports a value of the wrong type whatever the rules, and
 	// binds every field, which the rules of the named fields may read.
 	if err := asked.FailuresOf(failed); err != nil {
 		return Checked{}, err
 	}
-	submitted, err := Submitted(ctx, form.Inputs, chosen, states, form.Operation)
+	submitted, err := Submitted(ctx, form.Inputs, chosen, around, states, form.Operation)
 	if err != nil {
 		return Checked{}, err
 	}

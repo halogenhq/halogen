@@ -95,6 +95,10 @@ async fn a_repeater_describes_its_item_form_to_the_page(app: Application) -> lar
         speakers["children"][5]["requiredWhen"],
         json!({ "op": "isTrue", "field": "keynote" })
     );
+    assert_eq!(
+        speakers["children"][4]["hiddenWhen"],
+        json!({ "op": "eq", "field": "../kind", "value": "social" })
+    );
     Ok(())
 }
 
