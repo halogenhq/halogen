@@ -37,8 +37,6 @@ export type EmbeddedTable = {
     // Its place is narrow whatever the window, so a record is a line of its title and its badge.
     isNarrow?: boolean;
     withoutPagination?: boolean;
-    // Which records these are, beside the heading of a table that has no pager to say it.
-    range?: string;
     // No search, filters, View or chips: the table, its sort and its pages alone, as an answer in a narrow panel shows.
     withoutToolbar?: boolean;
     // What a click on a row opens. None for a table that chooses a record.
@@ -107,6 +105,8 @@ export type DataTableSlots = {
     actions?: () => unknown;
     // The first line of an embedded table's card, such as a relation manager's heading with its actions.
     header?: () => unknown;
+    // At the end of an embedded table's own heading's line in its card.
+    headingEnd?: () => unknown;
     // Draws a row's expansion from the row's own data, as the Activity page does, rather than the table's infolist.
     expansion?: (scope: { record: ResourceRecord }) => unknown;
 };

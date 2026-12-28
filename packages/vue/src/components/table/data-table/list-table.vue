@@ -458,7 +458,6 @@ const selectsPage = computed(
         :is-flush="embedded?.isOnCard"
         :narrow="narrow"
         :heading-level="embedded?.headingLevel"
-        :range="embedded?.range"
         :saved-views="views"
         :url="url"
         :tab="pending.tab ?? shown"
@@ -472,6 +471,7 @@ const selectsPage = computed(
                 <template #fallback><Skeleton aria-hidden="true" class="h-8 w-28" /></template>
             </PartSuspense>
         </template>
+        <template v-if="$slots.headingEnd" #headingEnd><slot name="headingEnd" /></template>
         <template v-if="side" #sidebar>
             <PartSuspense>
                 <FiltersPanel v-bind="filters" />

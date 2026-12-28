@@ -60,7 +60,7 @@ export function ScreenView({ view, place }: { view: View; place: Place }) {
     }
     return (
         <div className="@container">
-            <div className="grid grid-cols-1 gap-6 @2xl:grid-cols-6">
+            <div className="grid grid-cols-1 gap-4 max-sm:gap-3 @2xl:grid-cols-6">
                 {view.parts.map((part, index) => (
                     <div key={index} className={cn('min-w-0', WIDTHS[part.width ?? 'full'])}>
                         <Part part={part} index={index} place={place} />
@@ -134,6 +134,13 @@ function DataPart({ part, index, place }: PartProps) {
             <Skeleton className="h-48" />
         </div>
     );
+    const framed = (content: ReactNode) => (
+        <WidgetFrame heading={part.heading} headingAs={Heading}>
+            {content}
+        </WidgetFrame>
+    );
+    // A page's table draws its own card once it shows.
+    const awaitsCard = part.type === 'table' && place === 'page';
     let body: ReactNode = placeholder;
     if (failed && !data) {
         body = (
@@ -154,7 +161,7 @@ function DataPart({ part, index, place }: PartProps) {
                 index={index}
                 loading={loading}
                 visit={setParams}
-                fallback={placeholder}
+                fallback={awaitsCard ? framed(placeholder) : placeholder}
                 place={place}
                 withData={withData}
             />
@@ -164,7 +171,7 @@ function DataPart({ part, index, place }: PartProps) {
     if (part.type === 'table') {
         return (
             <section aria-label={part.heading} className={cn(place === 'answer' && !data && 'px-4 py-3')}>
-                {body}
+                {awaitsCard && !data ? framed(body) : body}
             </section>
         );
     }

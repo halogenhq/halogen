@@ -32,6 +32,8 @@
     // A record's title stands where the program gives the part no heading, and under the one that it gives.
     const title = $derived(data?.type === 'record' ? recordTitle(data.record.resource, data.record.record) : undefined);
     const heading = $derived(part.heading || title);
+    // A page's table draws its own card once it shows.
+    const awaitsCard = $derived(part.type === 'table' && place === 'page');
 </script>
 
 {#snippet placeholder()}
@@ -45,6 +47,10 @@
     </div>
 {/snippet}
 
+{#snippet framedPlaceholder()}
+    <WidgetFrame heading={part.heading} {headingAs}>{@render placeholder()}</WidgetFrame>
+{/snippet}
+
 <!-- The part's data, or what stands in its place while it loads and once it failed. -->
 {#snippet body()}
     {#if data}
@@ -56,7 +62,7 @@
             {place}
             {withData}
             onVisit={(next) => (params = next)}
-            fallback={placeholder}
+            fallback={awaitsCard ? framedPlaceholder : placeholder}
         />
     {:else if failed}
         <Alert>
@@ -76,7 +82,13 @@
 
 <!-- A table is framed as a table, under its own heading, and figures share a card, whose header has theirs. -->
 {#if part.type === 'table'}
-    <section class={cn(place === 'answer' && !data && 'px-4 py-3')} aria-label={part.heading}>{@render body()}</section>
+    <section class={cn(place === 'answer' && !data && 'px-4 py-3')} aria-label={part.heading}>
+        {#if awaitsCard && !data}
+            <WidgetFrame heading={part.heading} {headingAs}>{@render body()}</WidgetFrame>
+        {:else}
+            {@render body()}
+        {/if}
+    </section>
 {:else if part.type === 'stats'}
     <section aria-label={part.heading}>
         {#if data}

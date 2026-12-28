@@ -64,8 +64,8 @@ const embedded = computed((): EmbeddedTable => ({
     namespace,
     prop: '',
     withoutPagination: !data.paginated || hasOnePage(data.records),
-    range: inAnswer && !data.paginated ? tableRange(data, t) : undefined,
     withoutToolbar: inAnswer,
+    isCard: !inAnswer,
     isOnCard: inAnswer,
     isNarrow: inAnswer && isNarrow.value,
     rows: 'page',
@@ -76,7 +76,6 @@ const embedded = computed((): EmbeddedTable => ({
     source,
     // An answer's parts sit under its screen's title, as the other parts' headings do.
     headingLevel: inAnswer ? 'h5' : 'h2',
-    actionsAbove: true,
 }));
 </script>
 
@@ -91,8 +90,12 @@ const embedded = computed((): EmbeddedTable => ({
             :summaries="data.summaries"
             :embedded="embedded"
         >
-            <template v-if="listUrl && !inAnswer" #actions>
-                <Button variant="outline">
+            <!-- What an answer without a pager shows of its records is beside its heading. -->
+            <template v-if="inAnswer && resource.table.heading && !data.paginated" #headingEnd>
+                <p class="shrink-0 text-sm text-muted-foreground tabular-nums">{{ tableRange(data, t) }}</p>
+            </template>
+            <template v-else-if="listUrl && !inAnswer" #headingEnd>
+                <Button variant="ghost" size="sm" class="-my-1 -me-2.75">
                     <template #render="{ props, children }">
                         <Link v-bind="props" :href="listUrl"><component :is="children" /></Link>
                     </template>

@@ -46,8 +46,8 @@ export function ScreenTable({ data, heading, listUrl, namespace, source, inAnswe
         namespace,
         prop: '',
         withoutPagination: !data.paginated || hasOnePage(data.records),
-        range: inAnswer && !data.paginated ? tableRange(data, t) : undefined,
         withoutToolbar: inAnswer,
+        isCard: !inAnswer,
         isOnCard: inAnswer,
         isNarrow: inAnswer && isNarrow,
         rows: 'page',
@@ -58,12 +58,17 @@ export function ScreenTable({ data, heading, listUrl, namespace, source, inAnswe
         source,
         // An answer's parts sit under its screen's title, as the other parts' headings do.
         headingLevel: inAnswer ? 'h5' : 'h2',
-        actionsAbove: true,
-        actions: listUrl && !inAnswer && (
-            <Button variant="outline" render={<Link href={listUrl} />}>
-                {t('screens.open_list')}
-            </Button>
-        ),
+        // What an answer without a pager shows of its records, or the way to a page's list.
+        headingEnd: inAnswer
+            ? resource.table.heading &&
+              !data.paginated && (
+                  <p className="shrink-0 text-sm text-muted-foreground tabular-nums">{tableRange(data, t)}</p>
+              )
+            : listUrl && (
+                  <Button variant="ghost" size="sm" className="-my-1 -me-2.75" render={<Link href={listUrl} />}>
+                      {t('screens.open_list')}
+                  </Button>
+              ),
     };
     return (
         <div ref={ref}>

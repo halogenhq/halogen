@@ -212,10 +212,12 @@ describe('a screen', () => {
         const visit = vi.spyOn(router, 'get').mockImplementation(() => {});
         render(<ScreenView view={{ ...view, parts: [view.parts[2]] }} place="page" />);
         expect(await screen.findByRole('rowheader', { name: 'Rust in production' })).toBeTruthy();
-        // The toolbar draws its actions in a row of their own on a narrow list, and beside the search on a wide one.
-        for (const link of screen.getAllByRole('link', { name: 'Open the list' })) {
-            expect(link.getAttribute('href')).toBe('/admin/posts?tab=needs_review');
-        }
+        // On the line of its heading, in the table's card.
+        const link = screen.getByRole('link', { name: 'Open the list' });
+        expect(link.getAttribute('href')).toBe('/admin/posts?tab=needs_review');
+        const card = link.closest('[data-halogen-card]')!;
+        expect(card.contains(screen.getByRole('heading', { name: 'To review' }))).toBe(true);
+        expect(card.contains(screen.getByRole('table'))).toBe(true);
         fireEvent.click(screen.getByRole('button', { name: /Next/ }));
         expect(await screen.findByRole('rowheader', { name: 'Async traits' })).toBeTruthy();
         expect(request.mock.lastCall?.[0].url).toBe('/admin/screens/s1/2');
@@ -390,7 +392,7 @@ describe('a screen in a conversation', () => {
         expect(screen.getByRole('textbox', { name: 'Search' })).toBeTruthy();
         expect(screen.getAllByRole('button', { name: 'Display' }).length).toBeGreaterThan(0);
         expect(screen.getByRole('button', { name: 'Reset' })).toBeTruthy();
-        expect(screen.getAllByRole('link', { name: 'Open the list' }).length).toBeGreaterThan(0);
+        expect(screen.getByRole('link', { name: 'Open the list' })).toBeTruthy();
     });
 
     it('keeps its title alone while the page shows its screen, opened or saved', () => {

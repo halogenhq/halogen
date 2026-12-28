@@ -40,7 +40,7 @@
     {/each}
 {:else}
     <div class="@container">
-        <div class="grid grid-cols-1 gap-6 @2xl:grid-cols-6">
+        <div class="grid grid-cols-1 gap-4 max-sm:gap-3 @2xl:grid-cols-6">
             {#each view.parts as part, index (index)}
                 <div class={cn('min-w-0', WIDTHS[part.width ?? 'full'])}><ScreenPart {part} {index} {place} /></div>
             {/each}
