@@ -1,0 +1,460 @@
+# Commands
+
+Look up every Halogen command, the files it writes and the options it takes.
+
+## Introduction
+
+Some of Halogen's commands write the first version of your resources, pages and widgets. Others check your panels or clean up old files. Run them in your application's directory:
+
+```sh
+laravel make:halogen-resource Product
+```
+
+To see every option of a command, put `help` before its name:
+
+```sh
+laravel help make:halogen-resource
+```
+
+On a production server, run the same commands with your application's binary, as in `./shop halogen:doctor`.
+
+Before you have a panel, the commands come with `HalogenServiceProvider`. [Add it to your providers](../getting-started/installation.md) before you install Halogen. Once your application has a panel, the panel brings the same commands.
+
+The installer, `halogen:stubs` and every `make:halogen-*` command need the `generators` feature, which is on by default.
+
+## Installing Halogen
+
+### halogen
+
+This command adds a panel to your application:
+
+```sh
+laravel halogen:install
+```
+
+It writes the panel, its policy and a test in `src/admin`, `src/policies` and `tests`. It also writes the [`make:halogen-user`](#makehalogen-user) command and adds the panel to `src/app.rs`.
+
+The command keeps the files you already have. You may run it again with any of these flags to add a feature:
+
+| Flag | Adds |
+|---|---|
+| `--notifications` | The [bell](../panels/notifications.md#database) that keeps each user's messages. |
+| `--saved-views` | [Saved views](../tables/tabs-and-saved-views.md#saved-views) of a list. |
+| `--dashboard-layouts` | [Layouts](../widgets/dashboards.md#layouts) of the dashboards that each user arranges. |
+| `--activity-log` | The [activity log](../resources/activity-log.md). |
+| `--discussions` | [Comments](../panels/collaboration.md#discussions) on a record or a page. |
+| `--collaboration` | Drafts that several people [edit together](../panels/collaboration.md#collaborative-editing). |
+| `--imports` | A table that remembers which rows an [import](../resources/importing.md) has written. An import also needs the workflow tables, which the command adds if you have none. |
+| `--ai` | [Access tokens](../ai-and-api/access-tokens.md) and the tables for [connecting AI apps](../ai-and-api/oauth.md). |
+| `--assistant` | The [assistant's](../ai-and-api/assistant.md) conversations and saved screens. |
+| `--agents` | A skill for your [coding agent](../getting-started/ai-coding-agents.md). The command also prints how to connect the agent to the [development server](#halogenmcp). |
+
+The command ends with the steps that are left and the address of your panel. The [installation guide](../getting-started/installation.md) goes through them one by one.
+
+:::warning
+While you develop and test, the first panel lets in every user who is signed in and, if your users table has `email_verified_at`, has a verified email address. In production, it lets nobody in. [Choose who may open it](../getting-started/installation.md#choosing-who-may-open-the-panel) before you deploy.
+:::
+
+### make
+
+This command creates a user who can log in. It asks for whatever you leave out:
+
+```sh
+laravel make:halogen-user --name "Olivia Martin" --email admin@example.com --verified
+```
+
+| Option | Does |
+|---|---|
+| `--name` | Set the name. The command asks for it only if your user model has a `name`. |
+| `--email` | Set the email address. |
+| `--password` | Set the password without a prompt. It then stays in your shell's history. |
+| `--verified` | Mark the email address as verified. The command has this option only if your user model has an `email_verified_at` column. |
+| `--role` and others | Set a column that holds one of your enums, such as `role`. The command asks for it if you leave it out. |
+| `--is-admin` and others | Turn on a boolean column whose name starts with `is_`. |
+| `--force` | Create the user even if no panel lets them in. |
+
+Before it keeps the user, the command asks your panels' [access rules](../users/index.md) whether one of them lets the user in. If none does, it creates nothing and tells you so. You would otherwise have an account that can't log in.
+
+When the user is created, the command prints the address of the first panel that lets them in. If your database has no users table yet, it asks you to run the migrations and stops.
+
+The installer writes this command into your application, so you may change it. If you add a role to your user later, add it to the command too, or delete the file and run `halogen:install` again.
+
+## Writing files
+
+The `make:halogen-*` commands write ordinary code for you to change. A few options work on most of them:
+
+| Option | Does |
+|---|---|
+| `--model` | Name the model, when you don't give it as the first argument. |
+| `--path` | Give the model's file, such as `src/models/product.rs`, when `src/lib.rs` doesn't lead to it. |
+| `--force`, `-F` | Replace a file that exists. Without it, the command stops. |
+
+A command that needs no model, such as the one for a cluster, refuses the first two. Halogen registers most of what it writes for you, and prints any step that is left.
+
+### make
+
+This command writes a [resource](../resources/index.md) for a model, with its policy and test:
+
+```sh
+laravel make:halogen-resource Product --view
+```
+
+The command reads the model and the columns of its table, so run your migrations first. It fills in the fields, the columns, the filters and the relation managers. If the model has no policy, it writes one too, and asks whether nobody or everyone in the panel may manage the records.
+
+| Option | Does |
+|---|---|
+| `--record-title-attribute` | Name each record by this column, such as `sku`. |
+| `--view` | Give the View page [a permission of its own](../resources/viewing-records.md#letting-someone-read-a-record-they-cant-edit). |
+| `--simple` | Create and edit records [in a modal](../resources/listing-records.md#simple-resources) instead of on pages. |
+| `--all` | Write a resource for every model that has none. Leave out the model, `--path` and the title column. |
+| `--panel` | Write it for another panel, as in `--panel Wholesale`. The default is the admin panel. |
+
+:::warning
+By default, the policy it writes refuses everyone. If you choose everyone, [say who may do what](../users/policies.md) before you deploy.
+:::
+
+If your model belongs to another one, the form and the filters offer its records, for which your panel needs a resource of that model too. Without one, the form has a text field for the key. The command then prints the command that writes the missing resource, and the code to put in place of the field.
+
+### make
+
+This command writes a [relation manager](../resources/managing-relationships.md). Give it the model and the name of the relationship. Your panel needs a resource of the related model first. Without one, the command stops and tells you how to create it:
+
+```sh
+laravel make:halogen-relation-manager Customer orders
+```
+
+It reads the related model and its table, and fills in the fields, the columns and the filters.
+
+It works with `has_one`, `has_many`, `has_many_through`, `morph_many`, `belongs_to_many`, `morph_to_many` and `morphed_by_many`.
+
+| Option | Does |
+|---|---|
+| `--panel` | Write it for another panel, as in `--panel Wholesale`. The default is the admin panel. |
+
+Halogen fills in the owner's key when a record is saved, so the form doesn't need a field for it.
+
+### make
+
+This command adds an [export](../resources/exporting.md) of the table's columns, as a CSV file:
+
+```sh
+laravel make:halogen-exporter Order
+```
+
+| Option | Does |
+|---|---|
+| `--xlsx` | Write an Excel workbook in the queue, instead of the CSV file. |
+
+### make
+
+This command adds an [import](../resources/importing.md). The rows are saved through your resource's form, so the form needs a field for each column you import:
+
+```sh
+laravel make:halogen-importer Customer
+```
+
+### make
+
+This command writes an [action](../actions/index.md) and its test:
+
+```sh
+laravel make:halogen-action MarkAsShipped --resource OrderResource
+```
+
+| Option | Does |
+|---|---|
+| `--resource` | Choose the resource whose records it runs on. |
+| `--bulk` | Run it on the [selected records](../actions/bulk-actions.md). |
+| `--page` | Write an action for the header of a page, such as `--page Reports`. Leave out `--resource` and `--bulk`. |
+| `--input` | Ask for values in a [modal](../actions/modals.md#collecting-input) first. |
+
+The command prints where to add the action.
+
+### make
+
+This command writes a [page of your own](../panels/custom-pages.md):
+
+```sh
+laravel make:halogen-page StoreSettings --form
+```
+
+| Option | Writes |
+|---|---|
+| No option | A page made of Halogen's components. |
+| `--form` | A page with a form to save. |
+| `--read-only` | A page that shows values and saves nothing. |
+| `--custom` | A page [drawn by your own component](../panels/custom-pages.md#custom-pages). Add `--element` to draw it with a custom element. |
+| `--profile` | A [profile page](../users/profile.md) of your own. |
+| `--registration` | A [sign-up page](../users/registration.md) of your own. |
+| `--tenant-registration` | A page to [open a new store](../users/tenant-domains-and-billing.md#register-a-store). |
+| `--tenant-profile` | A page to edit the current store. |
+
+The two store pages read the model from the page's name. To name it yourself, add `--model`. If you have more than one panel, choose one with `--panel`, as in `--panel Wholesale`.
+
+### make
+
+This command writes a [dashboard](../widgets/dashboards.md):
+
+```sh
+laravel make:halogen-dashboard Sales
+```
+
+It writes `src/admin/dashboards/sales.rs` and adds the dashboard to your panel.
+
+| Option | Does |
+|---|---|
+| `--home` | Make it the first page of the panel. A panel has one, so the command refuses if there is another. It also writes a widget that counts the records of your first resources. |
+| `--panel` | Write it for another panel, as in `--panel Wholesale`. The default is the admin panel. |
+| `--force`, `-F` | Replace the file of the same dashboard. |
+
+A home goes to `src/admin/dashboard.rs`, where `make:halogen-widget` adds the widgets you write later.
+
+A panel without a home of your own shows Halogen's.
+
+### make
+
+This command writes a [widget](../widgets/index.md) for your dashboard:
+
+```sh
+laravel make:halogen-widget RecentOrders --table --resource OrderResource
+```
+
+| Option | Does |
+|---|---|
+| `--stats` | Write a row of figures. This is the default. |
+| `--chart` | Write a chart. |
+| `--table` | List five records of the resource that you name with `--resource`: the latest, if its table sorts by `created_at`. It takes no model. |
+| `--model` | Count the records of this model, for figures and charts. To count several in a row of figures, repeat it, as in `--model Order --model Customer`. |
+| `--without-dashboard` | Don't add the widget to the dashboard. |
+| `--panel` | Write it for another panel, as in `--panel Wholesale`. The default is the admin panel. |
+
+If your panel has a home of your own, as in `src/admin/dashboard.rs`, the command adds the widget there. Otherwise, it prints the line for you to add.
+
+If a resource of your panel lists the model, only users who may list its records see the count or the chart. If none does, everyone who opens the page sees it.
+
+Without a model, a widget says "No data yet" until you give it your own figures.
+
+### make
+
+This command writes [another panel](../panels/index.md#multiple-panels):
+
+```sh
+laravel make:halogen-panel Wholesale
+```
+
+It writes `src/wholesale/mod.rs` and adds the panel to `src/app.rs`.
+
+### make
+
+This command writes a [cluster](../panels/navigation.md#clusters), which groups pages under one item of the menu:
+
+```sh
+laravel make:halogen-cluster Catalog
+```
+
+### make
+
+This command writes a [component of your own](../customization/custom-components.md), with its code for the server and the browser:
+
+```sh
+laravel make:halogen-component StockGauge --column
+```
+
+| Option | Writes |
+|---|---|
+| No option | A form field. |
+| `--column` | A table column. |
+| `--entry` | An entry of an infolist. |
+| `--element` | A [custom element](../customization/custom-elements.md), which needs no build step. |
+| `--widget` | A widget. It needs `--element`. |
+| `--hook` | A [render hook](../customization/render-hooks.md). It needs `--element`. |
+
+### make
+
+This command writes `resources/css/halogen/theme.css`, the start of [a theme](../customization/themes.md#compiling-your-own-stylesheet):
+
+```sh
+laravel make:halogen-theme
+```
+
+To write a theme that you can share, give it a name and add `--crate`:
+
+```sh
+laravel make:halogen-theme Soft --crate --vendor acme
+```
+
+### make
+
+This command writes a package with [icons of your own](../panels/appearance.md#icon-sets):
+
+```sh
+laravel make:halogen-icon-set Phosphor --vendor acme
+```
+
+Replace the drawings in its `icons.json`, then run the test it comes with. The names `Phosphor` and `PhosphorIcons` give the same package.
+
+### make
+
+This command writes a [plugin](../plugins/build-a-plugin.md) inside your application:
+
+```sh
+laravel make:halogen-plugin StockAlerts --element
+```
+
+| Option | Does |
+|---|---|
+| `--element` | Draw its parts with [custom elements](../customization/custom-elements.md). |
+| `--crate` | Write [a package](../plugins/publish-a-plugin.md) that you can share. |
+| `--migration` | Add a table of its own. It needs `--crate`. |
+
+### Options of a package
+
+A theme, an icon set or a plugin to share gets a directory of its own under `packages`. These options name it:
+
+| Option | Does |
+|---|---|
+| `--vendor` | Put your name before the package's, as in `acme-halogen-soft-theme`. |
+| `--repository` | Give the address of its repository. |
+
+To use the package in your application, [install it](../plugins/index.md#install) like any other.
+
+## Changing the templates
+
+If you make the same change after every command, you may change the template it writes from. Copy the templates into your application first:
+
+```sh
+laravel halogen:stubs
+```
+
+They go to `stubs/halogen`. Change the ones you want and delete the rest, since a command uses Halogen's own template when yours is missing. Running it again brings back missing files, but keeps the ones you changed. To replace those too, add `--force`.
+
+For example, change `policy.rs.stub` to start each policy with your own rules. Keep the words in double braces, such as `{{ model }}`, which the command fills in.
+
+The first part of a name tells you what the template is for:
+
+| Name | Written by |
+|---|---|
+| `panel.*`, `model.*`, `migration.*`, `user-command.*` | `halogen:install` |
+| `resource.*`, `policy.*`, `relation-manager.*` | The commands for a resource and a relation manager |
+| `action.*`, `page.*`, `dashboard`, `widget.*`, `cluster` | The command of that name |
+| `component.*`, `element.*`, `elements`, `extensions.*` | The command for a component |
+| `plugin.*`, `plugin/`, `theme.*`, `icon-set.*` | The commands for a plugin, a theme and an icon set |
+
+Six more come from your panel's renderer. These are `component.field`, `component.column`, `component.entry`, `page.custom`, `theme.css` and `extensions.vite.config`.
+
+If you change `extensions.vite.config`, keep these words in double braces: `entry`, `out_dir`, `file_name`, `build_script`, `watch_script` and `external`. The build of [your components](../customization/custom-components.md#building-the-javascript) also needs a directory of its own, with a `manifest.json` in it. A plugin that you share keeps its frontend, with a build of its own, in `ui`.
+
+## Checking the panels
+
+The `halogen:doctor` command compares your panels with your database, and finds missing tables, columns and indexes:
+
+```sh
+laravel halogen:doctor --strict
+```
+
+| Option | Does |
+|---|---|
+| `--strict` | Exit with `1` when it finds something. |
+| `--advisories` | Also look for known security problems in your plugins. |
+| `--json` | Print the report [as JSON](../production/health-checks.md#reading-the-report-as-json). |
+
+You may run it in a test, so that a mistake never reaches production:
+
+```rs title="tests/doctor.rs"
+use laravel::testing::prelude::*;
+
+#[laravel::test]
+async fn the_shop_passes_the_doctor(app: Application) {
+    app.command("halogen:doctor --strict")
+        .await
+        .assert_successful();
+}
+```
+
+If the command can't read your database, it always fails. The page about [health checks](../production/health-checks.md#fixing-what-it-finds) explains each finding.
+
+## Translating the panel
+
+The `halogen:lang` command adds Halogen's messages to a language file of your application, so that you can translate the panel:
+
+```sh
+laravel halogen:lang es
+```
+
+It writes to `lang/es.json`, with the English text as the key and an empty translation. Messages that you translated already stay as they are. Run it again after an upgrade to get the messages that Halogen added. For English and Vietnamese it does nothing, because Halogen has them.
+
+[Translating the panel](../panels/languages.md#translations) explains the file.
+
+## Cleaning up
+
+The `halogen:prune` command deletes files and rows that aren't needed, such as old exports and uploads that were never saved:
+
+```sh
+laravel halogen:prune
+```
+
+Run it every hour from your schedule:
+
+```rs title="src/schedule.rs"
+use laravel::schedule::{self, Schedule};
+
+#[schedule::tasks]
+fn schedule(schedule: &mut Schedule) {
+    schedule.command("halogen:prune").hourly();
+}
+```
+
+If one part fails, the command goes on with the others and exits with `1` at the end. If it can't delete the record of an import's rows, it keeps the files of old exports and imports until the next run. See [what the cleanup deletes](../production/queues-and-files.md#schedule-halogenprune), and after how long.
+
+## Running the panel in production
+
+### halogen
+
+This command writes the script that Node runs to [draw pages on the server](../production/performance.md#server-rendering). Run it after each frontend build:
+
+```sh
+laravel halogen:ssr
+```
+
+It writes to `bootstrap/ssr` and keeps an `app.js` of your own. At least one panel must turn on `ssr`, and all of those must share one renderer.
+
+### Pausing the panel
+
+The `halogen:down` command shows a maintenance page on every panel, and `halogen:up` brings them back:
+
+```sh
+laravel halogen:down --retry=60 --refresh=15 --with-secret
+laravel halogen:up
+```
+
+| Option | Does |
+|---|---|
+| `--retry` | Tell clients to try again after this many seconds. |
+| `--refresh` | Reload the page after this many seconds. |
+| `--with-secret` | Print an address that lets you in. |
+| `--secret` | Choose the secret in that address, from letters, digits, `-` and `_`. |
+
+Opening the address lets that browser through for 12 hours. Your servers need a cache they share, so that all of them see the change. See [releasing a version](../production/deployment.md#pausing-the-panel) for the other steps.
+
+## Describing the API
+
+The `halogen:openapi` command writes a [description of your HTTP API](../ai-and-api/http-api.md#export-the-api-description), which many tools can read:
+
+```sh
+laravel halogen:openapi --panel admin --output openapi.json
+```
+
+| Option | Does |
+|---|---|
+| `--panel` | Choose the panel, if several have an API. |
+| `--output` | Write to this file instead of the terminal. |
+
+## Helping a coding agent
+
+The `halogen:mcp` command lets a [coding agent](../getting-started/ai-coding-agents.md#connecting-the-development-server) read your panels and these docs. Your agent starts it for you:
+
+```sh
+LOG_CHANNEL=stderr cargo run --features halogen/dev-mcp -- halogen:mcp
+```
+
+It only works when `APP_ENV` is `local` or `testing`. The agent reads the command's output, so the log has to go to `stderr`.

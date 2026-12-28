@@ -33,7 +33,7 @@ var n = class extends HTMLElement {
 			return;
 		}
 		let r = document.createElement("a");
-		r.className = "relative hit-area w-fit underline underline-offset-4", r.href = this.#t.link.replaceAll("{lat}", n.lat).replaceAll("{lng}", n.lng), r.target = "_blank", r.rel = "noreferrer", r.textContent = `${n.lat}, ${n.lng}`, this.#e.setAttribute("aria-label", this.#t.map.labels.map), this.replaceChildren(this.#e, r), this.#r = new t(this.#e, this.#t.map, n);
+		r.className = "relative hit-area w-fit underline underline-offset-4", r.href = this.#t.link.replaceAll("{lat}", n.lat).replaceAll("{lng}", n.lng), r.target = "_blank", r.rel = "noreferrer", r.dir = "ltr", r.textContent = `${n.lat}, ${n.lng}`, this.#e.setAttribute("aria-label", this.#t.map.labels.map), this.replaceChildren(this.#e, r), this.#r = new t(this.#e, this.#t.map, n);
 	}
 };
 customElements.define("maps-entry", n);

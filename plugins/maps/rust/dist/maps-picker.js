@@ -4,59 +4,60 @@ var n = 0, r = class extends HTMLElement {
 	#e = this.attachShadow({ mode: "open" });
 	#t = document.createElement("div");
 	#n = document.createElement("p");
-	#r;
+	#r = document.createElement("p");
 	#i;
 	#a;
 	#o;
 	#s;
+	#c;
 	constructor() {
-		super(), this.#t.className = "halogen-maps-canvas", this.#t.setAttribute("role", "region"), this.#n.id = `halogen-maps-keys-${++n}`, this.#n.hidden = !0;
+		super(), this.#t.className = "halogen-maps-canvas", this.#t.setAttribute("role", "region"), this.#n.id = `halogen-maps-keys-${++n}`, this.#n.hidden = !0, this.#r.className = "sr-only", this.#r.setAttribute("role", "status");
 		let e = this.#e.appendChild(document.createElement("div"));
 		e.setAttribute("role", "group"), e.setAttribute("aria-labelledby", "label"), e.part = "group", e.innerHTML = "<div id=\"label\" part=\"label\"></div><slot></slot><div part=\"inputs\"></div>";
 	}
 	set props(e) {
-		let t = JSON.stringify(e) !== JSON.stringify(this.#r);
-		this.#r = e, t && this.#p();
+		let t = JSON.stringify(e) !== JSON.stringify(this.#i);
+		this.#i = e, t && this.#m();
 	}
 	set component(e) {
-		let t = this.#u();
-		this.#i = e, this.#u() !== t && this.#p();
+		let t = this.#d();
+		this.#a = e, this.#d() !== t && this.#m();
 	}
 	set form(e) {
-		e !== this.#a && (this.#a = e, this.#p());
+		e !== this.#o && (this.#o = e, this.#m());
 	}
 	set slotNames(e) {
 		this.#e.querySelector("[part=inputs]").replaceChildren(...e.map((e) => Object.assign(document.createElement("slot"), { name: e })));
 	}
 	connectedCallback() {
-		this.contains(this.#t) || this.append(this.#t, this.#n), this.#p();
+		this.contains(this.#t) || this.append(this.#t, this.#n, this.#r), this.#m();
 	}
 	disconnectedCallback() {
-		this.#c();
+		this.#l();
 	}
-	#c() {
-		this.#s?.(), this.#o?.remove(), this.#s = this.#o = void 0, this.#t.replaceChildren();
+	#l() {
+		this.#c?.(), this.#s?.remove(), this.#c = this.#s = void 0, this.#t.replaceChildren();
 	}
-	#l(e) {
-		return this.#i?.children.find((t) => t.name === e);
-	}
-	#u() {
-		let e = (e) => e && !e.disabled && !e.readOnly;
-		return !!this.#a && this.#a.operation !== "view" && !!this.#r && e(this.#l(this.#r.latitude)) && e(this.#l(this.#r.longitude));
+	#u(e) {
+		return this.#a?.children.find((t) => t.name === e);
 	}
 	#d() {
-		return e(this.#a?.get(this.#r.latitude), this.#a?.get(this.#r.longitude));
+		let e = (e) => e && !e.disabled && !e.readOnly;
+		return !!this.#o && this.#o.operation !== "view" && !!this.#i && e(this.#u(this.#i.latitude)) && e(this.#u(this.#i.longitude));
 	}
-	#f(e, t) {
-		this.#a.set(e, this.#l(e).type === "number" ? t : String(t));
+	#f() {
+		return e(this.#o?.get(this.#i.latitude), this.#o?.get(this.#i.longitude));
 	}
-	#p() {
-		if (!this.isConnected || !this.#r) return;
-		this.#c();
-		let { label: e, latitude: n, longitude: r, map: i } = this.#r, a = this.#u();
-		this.#e.querySelector("[part=label]").textContent = e, this.#t.setAttribute("aria-label", a ? i.labels.pick : i.labels.map), this.#n.textContent = i.labels.keys, a ? this.#t.setAttribute("aria-describedby", this.#n.id) : this.#t.removeAttribute("aria-describedby"), this.#o = new t(this.#t, i, this.#d(), a ? ({ lat: e, lng: t }) => {
-			this.#f(n, e), this.#f(r, t);
-		} : void 0), this.#s = this.#a?.subscribe(() => this.#o.show(this.#d()));
+	#p(e, t) {
+		this.#o.set(e, this.#u(e).type === "number" ? t : String(t));
+	}
+	#m() {
+		if (!this.isConnected || !this.#i) return;
+		this.#l();
+		let { label: e, latitude: n, longitude: r, map: i } = this.#i, a = this.#d();
+		this.#e.querySelector("[part=label]").textContent = e, this.#t.setAttribute("aria-label", a ? i.labels.pick : i.labels.map), this.#n.textContent = i.labels.keys, a ? this.#t.setAttribute("aria-describedby", this.#n.id) : this.#t.removeAttribute("aria-describedby"), this.#s = new t(this.#t, i, this.#f(), a ? ({ lat: t, lng: i }) => {
+			this.#p(n, t), this.#p(r, i), this.#r.textContent = `${e}: ${t}, ${i}`;
+		} : void 0), this.#c = this.#o?.subscribe(() => this.#s.show(this.#f()));
 	}
 };
 customElements.define("maps-picker", r);
