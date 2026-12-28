@@ -267,7 +267,7 @@ type Trend[M any] struct {
 	calendar rows.Calendar
 	last     int
 	from, to *date.Date
-	link     func(days string) listLink
+	link     func(ctx context.Context, days string) (listLink, error)
 	problem  error
 }
 
@@ -319,10 +319,10 @@ func (t *Trend[M]) Between(from, to date.Date) *Trend[M] {
 // minute or an hour, its times, as 2026-12-01T09:00..2026-12-01T09:59, which
 // a filter with a time takes:
 //
-//	trend.URLFunc(func(days string) *widgets.ListURL[models.Post] {
-//		return widgets.NewListURL(admin.Posts()).Filter(func(p *models.Post) *time.Time { return &p.CreatedAt }, days)
+//	trend.URLFunc(func(_ context.Context, days string) (*widgets.ListURL[models.Post], error) {
+//		return widgets.NewListURL(admin.Posts()).Filter(func(p *models.Post) *time.Time { return &p.CreatedAt }, days), nil
 //	})
-func (t *Trend[M]) URLFunc[L any](url func(days string) *ListURL[L]) *Trend[M] {
+func (t *Trend[M]) URLFunc[L any](url func(ctx context.Context, days string) (*ListURL[L], error)) *Trend[M] {
 	t.link = linkFunc(url)
 
 	return t
@@ -381,7 +381,9 @@ func (t *Trend[M]) get(ctx context.Context, a aggregate) ([]TrendValue, error) {
 	for i, point := range points {
 		values[i] = TrendValue{Start: point.Start, Interval: t.calendar.Interval, Aggregate: point.Aggregate, Partial: point.Partial}
 		if t.link != nil {
-			values[i].link = t.link(point.Filter)
+			if values[i].link, err = t.link(ctx, point.Filter); err != nil {
+				return nil, err
+			}
 		}
 	}
 
@@ -419,7 +421,7 @@ type Partition[M, R any] struct {
 	query    *model.Builder[M]
 	relation bind.Relation
 	title    string
-	link     func(key string) listLink
+	link     func(ctx context.Context, key string) (listLink, error)
 	problem  error
 }
 
@@ -453,10 +455,10 @@ func (p *Partition[M, R]) Labels(title func(r *R) *string) *Partition[M, R] {
 // which a chart opens for a user who may see that list. key is the related
 // record's, as a filter takes it:
 //
-//	partition.URLFunc(func(category string) *widgets.ListURL[models.Post] {
-//		return widgets.NewListURL(admin.Posts()).Filter(func(p *models.Post) *int64 { return &p.CategoryID }, category)
+//	partition.URLFunc(func(_ context.Context, category string) (*widgets.ListURL[models.Post], error) {
+//		return widgets.NewListURL(admin.Posts()).Filter(func(p *models.Post) *int64 { return &p.CategoryID }, category), nil
 //	})
-func (p *Partition[M, R]) URLFunc[L any](url func(key string) *ListURL[L]) *Partition[M, R] {
+func (p *Partition[M, R]) URLFunc[L any](url func(ctx context.Context, key string) (*ListURL[L], error)) *Partition[M, R] {
 	p.link = linkFunc(url)
 
 	return p
@@ -528,7 +530,9 @@ func (p *Partition[M, R]) get(ctx context.Context, a aggregate) ([]PartitionValu
 			group.Label = *row.Label
 		}
 		if p.link != nil {
-			group.link = p.link(row.Key)
+			if group.link, err = p.link(ctx, row.Key); err != nil {
+				return nil, err
+			}
 		}
 		switch {
 		case a.IsExactAverage():
@@ -562,7 +566,7 @@ type ValuesPartition[M any] struct {
 	column  string
 	boolean bool
 	options []schema.SelectOption
-	link    func(value string) listLink
+	link    func(ctx context.Context, value string) (listLink, error)
 	problem error
 }
 
@@ -600,10 +604,10 @@ func (p *ValuesPartition[M]) EnumOptions[E interface {
 // group's, as a filter takes it: an option's value, or true or false. "Other"
 // leads nowhere.
 //
-//	partition.URLFunc(func(status string) *widgets.ListURL[models.Post] {
-//		return widgets.NewListURL(admin.Posts()).Filter(func(p *models.Post) *models.PostStatus { return &p.Status }, status)
+//	partition.URLFunc(func(_ context.Context, status string) (*widgets.ListURL[models.Post], error) {
+//		return widgets.NewListURL(admin.Posts()).Filter(func(p *models.Post) *models.PostStatus { return &p.Status }, status), nil
 //	})
-func (p *ValuesPartition[M]) URLFunc[L any](url func(value string) *ListURL[L]) *ValuesPartition[M] {
+func (p *ValuesPartition[M]) URLFunc[L any](url func(ctx context.Context, value string) (*ListURL[L], error)) *ValuesPartition[M] {
 	p.link = linkFunc(url)
 
 	return p
@@ -653,7 +657,9 @@ func (p *ValuesPartition[M]) get(ctx context.Context, a aggregate) ([]PartitionV
 	for i, value := range grouped.Values {
 		group := PartitionValue{Label: named[i].Label, Aggregate: value}
 		if p.link != nil {
-			group.link = p.link(named[i].Value)
+			if group.link, err = p.link(ctx, named[i].Value); err != nil {
+				return nil, err
+			}
 		}
 		values = append(values, group)
 	}
