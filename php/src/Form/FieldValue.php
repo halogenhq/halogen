@@ -31,32 +31,47 @@ use function Illuminate\Support\enum_value;
 /** A field that submits nothing, because it's hidden or disabled, reads as null. */
 final readonly class FieldValue
 {
+    /** @internal What a name starts with for each form out. */
+    public const string OUTER = '../';
+
     /**
      * @internal
      *
      * @param  Column<Model|Input, mixed>  $column
      */
-    public function __construct(private Column $column) {}
+    public function __construct(private Column $column, private string $around = '') {}
+
+    /** The field of the form one further out. */
+    public function outer(): self
+    {
+        return new self($this->column, self::OUTER.$this->around);
+    }
+
+    /** @internal */
+    public function name(): string
+    {
+        return $this->around.$this->column->name();
+    }
 
     public function isTrue(): Expr
     {
-        return new ExprIsTrue($this->column->name());
+        return new ExprIsTrue($this->name());
     }
 
     public function eq(mixed $value): Expr
     {
-        return new ExprEq($this->column->name(), $this->toWire($value));
+        return new ExprEq($this->name(), $this->toWire($value));
     }
 
     /** @param list<mixed> $values For a list, whether one of its items is among them. */
     public function isIn(array $values): Expr
     {
-        return new ExprIsIn($this->column->name(), array_map($this->toWire(...), $values));
+        return new ExprIsIn($this->name(), array_map($this->toWire(...), $values));
     }
 
     public function filled(): Expr
     {
-        return new ExprFilled($this->column->name());
+        return new ExprFilled($this->name());
     }
 
     public function blank(): Expr
@@ -67,44 +82,44 @@ final readonly class FieldValue
     /** Compares a number or a date, with a value or with another `field()`. */
     public function gt(int|float|string|DateTimeInterface|self $than): Expr
     {
-        return new ExprGt($this->column->name(), $this->operand($than));
+        return new ExprGt($this->name(), $this->operand($than));
     }
 
     public function gte(int|float|string|DateTimeInterface|self $than): Expr
     {
-        return new ExprGte($this->column->name(), $this->operand($than));
+        return new ExprGte($this->name(), $this->operand($than));
     }
 
     public function lt(int|float|string|DateTimeInterface|self $than): Expr
     {
-        return new ExprLt($this->column->name(), $this->operand($than));
+        return new ExprLt($this->name(), $this->operand($than));
     }
 
     public function lte(int|float|string|DateTimeInterface|self $than): Expr
     {
-        return new ExprLte($this->column->name(), $this->operand($than));
+        return new ExprLte($this->name(), $this->operand($than));
     }
 
     /** Whether the text holds another, in the same case. */
     public function contains(string $text): Expr
     {
-        return new ExprContains($this->column->name(), $text);
+        return new ExprContains($this->name(), $text);
     }
 
     public function startsWith(string $prefix): Expr
     {
-        return new ExprStartsWith($this->column->name(), $prefix);
+        return new ExprStartsWith($this->name(), $prefix);
     }
 
     /** Whether the list has more items than this. */
     public function countGt(int $count): Expr
     {
-        return new ExprCountGt($count, $this->column->name());
+        return new ExprCountGt($count, $this->name());
     }
 
     private function operand(int|float|string|DateTimeInterface|self $than): Operand
     {
-        return $than instanceof self ? new OperandField($than->column->name()) : new OperandValue($this->toWire($than));
+        return $than instanceof self ? new OperandField($than->name()) : new OperandValue($this->toWire($than));
     }
 
     private function toWire(mixed $value): mixed

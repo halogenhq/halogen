@@ -118,6 +118,7 @@ use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Str;
 
 use function Halogen\Form\field;
+use function Halogen\Form\outerField;
 
 uses(TestCase::class);
 
@@ -1172,6 +1173,32 @@ it('refuses a write that a button could not run, and a pause of no poll', functi
         'It::table(): pollingToggle() needs a poll() to pause.',
         'It::table() recordActions: [edit] opens the edit page, whose form saves through the resource. Move saveUsing() to It::saveRecord().',
         'It: its Delete buttons share one URL, and deleteUsing() differs between them. Give each the same closure, or the resource a deleteRecord().',
+    ]);
+});
+
+it('refuses an item that reads what no form around it has', function () {
+    $festivals = new class extends Festival\FestivalResource
+    {
+        public function form(Columns $festival): Form
+        {
+            return Form::make([
+                TextInput::make($festival->title)->required()->hiddenWhen(outerField($festival->notes)->filled()),
+                Repeater::make($festival->speakers, Festival\Speaker::class, fn (Columns $speaker): array => [
+                    TextInput::make($speaker->name)->requiredWhen(outerField($festival->title)->outer()->filled()),
+                    Select::make($speaker->topic)->nullable()->optionsUsing(fn (string $title, string $notes): array => [], outerField($festival->title), outerField($festival->notes)),
+                    TextInput::make($speaker->email)->visibleWhen(outerField($festival->speakers)->countGt(1)),
+                ]),
+            ]);
+        }
+    };
+    $problems = problems(fn (Declarations $declarations) => $declarations->checkWithSchema([$festivals, new Festival\SlotResource, new Festival\CueResource, new Festival\BandResource], Panel::make('desk')->renderer(PlainRenderer::class)->accessFor('open-desk')->filesDisk('local')->definition()));
+    $rest = "Take a field of the form that holds the item's list, and add outer() for each form further out.";
+
+    expect(array_map(fn (string $problem): string => str_replace($festivals::class, 'It', $problem), $problems))->toBe([
+        "It::form(): TextInput [title] reads [../notes] with outerField(), and no form is that far around it. {$rest}",
+        "It::form() Repeater [speakers]: TextInput [name] reads [../../title] with outerField(), and no form is that far around it. {$rest}",
+        "It::form() Repeater [speakers]: Select [topic] reads [../notes] with outerField(), and the form around it has no such field. {$rest}",
+        "It::form() Repeater [speakers]: TextInput [email] reads [../speakers] with outerField(), and that field holds the item itself. {$rest}",
     ]);
 });
 

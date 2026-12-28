@@ -18,6 +18,9 @@ final class ItemForm
     /** @var list<Field> Those that the user sees. */
     public private(set) array $fields;
 
+    /** @var list<string>|null */
+    private ?array $readsAround = null;
+
     /**
      * @param  class-string<Model|Input>  $class  What an item's fields name their columns of.
      * @param  string|null  $block  The type of the blocks.
@@ -38,6 +41,37 @@ final class ItemForm
     public function narrow(array $fields): void
     {
         $this->fields = $fields;
+    }
+
+    /**
+     * What the options of the item, or of an item in it, read of a form around, by the name that they read it with.
+     *
+     * @param  array<string, mixed>  $values  Those of the form around, with what it reads of the ones further out.
+     * @return array<string, mixed>
+     */
+    public function around(array $values): array
+    {
+        $this->readsAround ??= array_values(array_unique(self::readsAround($this->form->fields)));
+
+        return array_combine(
+            array_map(fn (string $name): string => FieldValue::OUTER.$name, $this->readsAround),
+            array_map(fn (string $name): mixed => $values[$name] ?? null, $this->readsAround),
+        );
+    }
+
+    /**
+     * @param  list<Field>  $fields
+     * @return list<string> As the form around the fields names them.
+     */
+    private static function readsAround(array $fields): array
+    {
+        $names = array_merge([], ...array_map(fn (Field $field): array => match (true) {
+            $field instanceof Select => $field->parentsOfOptions(),
+            $field instanceof ListField => array_merge([], ...array_map(fn (self $item): array => self::readsAround($item->form->fields), $field->itemForms())),
+            default => [],
+        }, $fields));
+
+        return array_map(fn (string $name): string => substr($name, strlen(FieldValue::OUTER)), array_values(array_filter($names, fn (string $name): bool => str_starts_with($name, FieldValue::OUTER))));
     }
 
     /** @return list<Component> */

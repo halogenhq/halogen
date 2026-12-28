@@ -249,6 +249,7 @@ final readonly class ItemProblems
             if ($form->layouts() !== [] && array_any($form->layouts(), fn (Layout $layout): bool => $layout->actions() !== [] || $layout->shown->abilities !== [])) {
                 $this->check->problems[] = "{$here}: a layout of a block's form has actions or an ability, which only the resource's own form has.";
             }
+            $this->check->forms->outerFields($here, $form, []);
             foreach ($form->fields as $field) {
                 $of = "{$here}: ".DeclarationCheck::kindOf($field)." [{$field->name()}]";
                 $isOwn = ! $field->column instanceof RelatedColumn && $field->column->model() === $block && ! $field instanceof ListField && ! $field instanceof HoldsFiles && ! $field->isWriteOnly() && ! $field->column->isInput
