@@ -25,8 +25,13 @@ use Illuminate\Support\Str;
  * A page of one record beside its View and edit pages, read-only, over the public properties of a class of the host's.
  * `SubNavigationPage::page()` gives it to a resource. Extend `RecordFormPage` for one that the user saves.
  *
+ * `mount()` gives what the page shows of the record. A page may add `heading(TModel $record, TData $data): ?string`, which it
+ * has over its content in place of its title. Both name the page's own model and data class.
+ *
  * @template TModel of Model
  * @template TData of Input
+ *
+ * @method TData mount(TModel $record)
  */
 abstract class RecordPage
 {
@@ -35,14 +40,6 @@ abstract class RecordPage
 
     /** @param Columns<TData> $columns */
     abstract public function form(Columns $columns): Form;
-
-    /**
-     * What the page shows of the record.
-     *
-     * @param  TModel  $record
-     * @return TData
-     */
-    abstract public function mount(Model $record): Input;
 
     /** The ability that opens the page, asked of the record's policy beside `view`. */
     public function ability(): ?string
@@ -64,17 +61,6 @@ abstract class RecordPage
     public function navigationIcon(): Icon|CustomIcon|null
     {
         return ClassAttributes::of($this, Navigation::class)?->icon;
-    }
-
-    /**
-     * What the page has over its content, such as the record's name, in place of its title.
-     *
-     * @param  TModel  $record
-     * @param  TData  $data  What `mount()` gave.
-     */
-    public function heading(Model $record, Input $data): ?string
-    {
-        return null;
     }
 
     public function subheading(): ?string

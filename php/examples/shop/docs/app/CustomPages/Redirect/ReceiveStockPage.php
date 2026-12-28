@@ -8,7 +8,6 @@ use App\Admin\ProductResource;
 use App\Models\Category;
 use App\Models\Product;
 use Docs\CustomPages\Receiving\Arrival;
-use Halogen\Action\Input;
 use Halogen\Attributes\Navigation;
 use Halogen\Eloquent\Columns;
 use Halogen\Form\Form;
@@ -50,7 +49,7 @@ final class ReceiveStockPage extends FormPage
         ]);
     }
 
-    public function submit(Input $data): Notification
+    public function submit(Arrival $data): Notification
     {
         (new Product)->forceFill([
             'category_id' => $data->category_id,
@@ -64,7 +63,7 @@ final class ReceiveStockPage extends FormPage
     }
 
     // #region panels/pages/redirect
-    public function redirectUrl(Input $data): string
+    public function redirectUrl(Arrival $data): string
     {
         return ProductResource::indexUrl();
     }

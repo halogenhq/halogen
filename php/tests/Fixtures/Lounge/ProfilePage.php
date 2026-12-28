@@ -4,13 +4,11 @@ declare(strict_types=1);
 
 namespace Halogen\Tests\Fixtures\Lounge;
 
-use Halogen\Action\Input;
 use Halogen\Eloquent\Columns;
 use Halogen\Form\FileUpload;
 use Halogen\Form\Form;
 use Halogen\Form\TextInput;
 use Halogen\FormPage;
-use Halogen\Notification;
 use Illuminate\Support\Facades\Auth;
 use RuntimeException;
 
@@ -46,7 +44,7 @@ final class ProfilePage extends FormPage
         return new ProfileData($patron->name, $patron->email, $patron->avatar, $patron->avatar_name);
     }
 
-    public function submit(Input $data): ?Notification
+    public function submit(ProfileData $data): void
     {
         $patron = Patron::query()->findOrFail(Auth::id());
         $patron->fill(['name' => $data->name, 'email' => $data->email, 'avatar' => $data->avatar, 'avatar_name' => $data->avatar_name]);
@@ -57,8 +55,6 @@ final class ProfilePage extends FormPage
         if (self::$fails) {
             throw new RuntimeException('The disk is full.');
         }
-
-        return null;
     }
 
     private static function patron(): ?Patron

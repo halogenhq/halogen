@@ -48,7 +48,7 @@ it('writes a page of each kind that boots', function (string $name, ?string $kin
     ScratchTestCase::assertPanelBoots();
 })->with([
     'plain' => ['Status', null, ['/** @extends Page<NoInput> */', 'class StatusPage extends Page']],
-    'form' => ['Settings', '--form', ['/** @extends FormPage<SettingsData> */', "return new SettingsData(title: 'Settings');", 'public function submit(Input $data): ?Notification']],
+    'form' => ['Settings', '--form', ['/** @extends FormPage<SettingsData> */', "return new SettingsData(title: 'Settings');", 'public function submit(SettingsData $data): void']],
     'read-only' => ['About', '--read-only', ['/** @extends Page<AboutData> */', 'TextEntry::make($data->title),']],
 ]);
 

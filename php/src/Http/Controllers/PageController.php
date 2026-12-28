@@ -271,7 +271,7 @@ final readonly class PageController
                     $log->savedPage($save->resource, $fields, $held, InputClass::values($input));
                 }
 
-                return [$toast, array_keys($changed), $page->redirectUrl($input)];
+                return [$toast, array_keys($changed), method_exists($page, 'redirectUrl') ? $page->redirectUrl($input) : null];
             };
             [$toast, $changed, $next] = $holder === null || $record === null
                 ? DB::transaction(fn (): array => $run($page))
@@ -294,7 +294,7 @@ final readonly class PageController
         }
         ($toast ?? Notification::make(Catalog::current()->message('resources.saved'))->status(Status::Success))->send();
 
-        return $next === null ? $back : redirect(SafeUrl::check($next));
+        return is_string($next) ? redirect(SafeUrl::check($next)) : $back;
     }
 
     /** The version of a record's page is what it shows, so that a save of the record's other fields overtakes nothing. */

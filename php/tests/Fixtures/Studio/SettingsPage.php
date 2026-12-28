@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace Halogen\Tests\Fixtures\Studio;
 
-use Halogen\Action\Input;
 use Halogen\Eloquent\Columns;
 use Halogen\Entries\TextEntry;
 use Halogen\Form\Checkbox;
@@ -15,7 +14,6 @@ use Halogen\Form\Section;
 use Halogen\Form\Select;
 use Halogen\Form\TextInput;
 use Halogen\FormPage;
-use Halogen\Notification;
 use Illuminate\Support\Facades\Cache;
 
 use function Halogen\Form\field;
@@ -78,10 +76,8 @@ final class SettingsPage extends FormPage
         return hash('xxh32', serialize($this->mount()));
     }
 
-    public function submit(Input $data): ?Notification
+    public function submit(SettingsData $data): void
     {
         Cache::forever('settings', $data);
-
-        return null;
     }
 }

@@ -7,7 +7,6 @@ namespace Docs\CustomPages\Receiving;
 // #region panels/pages/2
 use App\Models\Category;
 use App\Models\Product;
-use Halogen\Action\Input;
 use Halogen\Attributes\Navigation;
 use Halogen\Eloquent\Columns;
 use Halogen\Form\Form;
@@ -49,7 +48,7 @@ final class ReceiveStockPage extends FormPage
         ]);
     }
 
-    public function submit(Input $data): Notification
+    public function submit(Arrival $data): Notification
     {
         (new Product)->forceFill([
             'category_id' => $data->category_id,

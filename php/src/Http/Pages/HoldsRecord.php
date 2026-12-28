@@ -64,7 +64,7 @@ trait HoldsRecord
 
     public function heading(?Input $data): ?string
     {
-        return $this->record === null || $data === null ? null : $this->declared->heading($this->record, $data);
+        return $this->record === null || $data === null || ! method_exists($this->declared, 'heading') ? null : $this->declared->heading($this->record, $data);
     }
 
     public function subheading(): ?string

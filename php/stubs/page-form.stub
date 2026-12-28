@@ -2,12 +2,10 @@
 
 namespace {{ namespace }};
 
-use Halogen\Action\Input;
 use Halogen\Eloquent\Columns;
 use Halogen\Form\Form;
 use Halogen\Form\TextInput;
 use Halogen\FormPage;
-use Halogen\Notification;
 
 /** @extends FormPage<{{ data }}> */
 class {{ class }} extends FormPage
@@ -31,9 +29,8 @@ class {{ class }} extends FormPage
         return new {{ data }}(title: '{{ title }}');
     }
 
-    public function submit(Input $data): ?Notification
+    public function submit({{ data }} $data): void
     {
-        // Null tells the user that it's saved.
-        return null;
+        //
     }
 }

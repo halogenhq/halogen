@@ -4,12 +4,10 @@ declare(strict_types=1);
 
 namespace Halogen\Tests\Fixtures\Newsroom;
 
-use Halogen\Action\Input;
 use Halogen\Eloquent\Columns;
 use Halogen\Form\Form;
 use Halogen\Form\TextInput;
 use Halogen\FormPage;
-use Halogen\Notification;
 use Halogen\Tenancy\CurrentTenant;
 
 /** @extends FormPage<PublicationData> */
@@ -42,10 +40,8 @@ final class PublicationProfile extends FormPage
         return new PublicationData($publication->name, $publication->slug);
     }
 
-    public function submit(Input $data): ?Notification
+    public function submit(PublicationData $data): void
     {
         $this->tenants->get()?->forceFill(['name' => $data->name])->save();
-
-        return null;
     }
 }

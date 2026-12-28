@@ -6,13 +6,11 @@ namespace Docs\Tenancy\Pages;
 
 // #region users-and-access/tenant-pages/3
 use App\Models\Store;
-use Halogen\Action\Input;
 use Halogen\Attributes\Slug;
 use Halogen\Eloquent\Columns;
 use Halogen\Form\Form;
 use Halogen\Form\TextInput;
 use Halogen\FormPage;
-use Halogen\Notification;
 use Halogen\Tenancy\CurrentTenant;
 use Halogen\Tenancy\ReservedSlug;
 use Illuminate\Support\Facades\Auth;
@@ -49,17 +47,15 @@ final class RegisterStorePage extends FormPage
         ]);
     }
 
-    public function submit(Input $data): ?Notification
+    public function submit(RegisterStoreData $data): void
     {
         DB::transaction(function () use ($data): void {
             $store = Store::query()->forceCreate(['name' => $data->name, 'slug' => $data->slug]);
             $store->users()->attach(Auth::user());
         });
-
-        return null;
     }
 
-    public function redirectUrl(Input $data): string
+    public function redirectUrl(RegisterStoreData $data): string
     {
         return $this->current->url(Store::query()->where('slug', $data->slug)->sole());
     }

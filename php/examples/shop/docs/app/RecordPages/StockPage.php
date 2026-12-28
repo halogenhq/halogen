@@ -6,7 +6,6 @@ namespace Docs\RecordPages;
 
 // #region resources/record-pages/1
 use App\Models\Product;
-use Halogen\Action\Input;
 use Halogen\Attributes\Navigation;
 use Halogen\Eloquent\Columns;
 use Halogen\Form\Form;
@@ -15,7 +14,6 @@ use Halogen\Notification;
 use Halogen\RecordFormPage;
 use Halogen\Schema\Icon;
 use Halogen\Schema\Status;
-use Illuminate\Database\Eloquent\Model;
 
 /** @extends RecordFormPage<Product, StockLevel> */
 #[Navigation(icon: Icon::Warehouse)]
@@ -44,12 +42,12 @@ final class StockPage extends RecordFormPage
         ]);
     }
 
-    public function mount(Model $product): Input
+    public function mount(Product $product): StockLevel
     {
         return new StockLevel($product->stock);
     }
 
-    public function submit(Model $product, Input $level): Notification
+    public function submit(Product $product, StockLevel $level): Notification
     {
         $product->forceFill(['stock' => $level->stock])->save();
 

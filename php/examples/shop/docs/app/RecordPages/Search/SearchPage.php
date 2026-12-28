@@ -5,14 +5,12 @@ declare(strict_types=1);
 namespace Docs\RecordPages\Search;
 
 use App\Models\Product;
-use Halogen\Action\Input;
 use Halogen\Eloquent\Columns;
 use Halogen\Form\Form;
 use Halogen\Form\Textarea;
 use Halogen\RecordPage;
 use Halogen\Schema\Icon;
 use Halogen\Schema\Width;
-use Illuminate\Database\Eloquent\Model;
 
 /** @extends RecordPage<Product, SearchText> */
 final class SearchPage extends RecordPage
@@ -47,7 +45,7 @@ final class SearchPage extends RecordPage
     // #endregion resources/record-pages/names
 
     // #region resources/record-pages/heading
-    public function heading(Model $product, Input $text): string
+    public function heading(Product $product, SearchText $text): string
     {
         return "{$product->name} on search engines";
     }
@@ -58,7 +56,7 @@ final class SearchPage extends RecordPage
         return Form::make([Textarea::make($text->description)]);
     }
 
-    public function mount(Model $product): Input
+    public function mount(Product $product): SearchText
     {
         return new SearchText($product->name);
     }

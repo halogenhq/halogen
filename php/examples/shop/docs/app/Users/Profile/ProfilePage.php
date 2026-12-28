@@ -6,7 +6,6 @@ namespace Docs\Users\Profile;
 
 // #region users-and-access/profile/profile-page
 use App\Models\User;
-use Halogen\Action\Input;
 use Halogen\Eloquent\Columns;
 use Halogen\Form\Form;
 use Halogen\Form\TextInput;
@@ -37,7 +36,7 @@ final class ProfilePage extends FormPage
         return $this->user === null ? null : new ProfileData($this->user->name);
     }
 
-    public function submit(Input $data): Notification
+    public function submit(ProfileData $data): Notification
     {
         $this->user?->forceFill(['name' => $data->name])->save();
 
