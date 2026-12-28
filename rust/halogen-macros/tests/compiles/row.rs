@@ -18,10 +18,7 @@ impl TableSource<()> for Report {
     const SORTABLE: &'static [&'static str] = &["clicks", "url"];
 
     async fn records(&self, _query: &SourceQuery, _user: &()) -> laravel::Result<SourcePage<CrawlError>> {
-        Ok(SourcePage {
-            rows: Vec::new(),
-            total: Some(0),
-        })
+        Ok(SourcePage::new(Vec::new()).total(0))
     }
 }
 

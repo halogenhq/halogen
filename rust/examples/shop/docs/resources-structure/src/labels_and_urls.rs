@@ -185,7 +185,7 @@ pub mod word_page_headings {
                     subheading: Some("Paid orders ship within two working days.".into()),
                     ..PageHeading::default()
                 },
-                RecordLessPage::Create => PageHeading::default(),
+                _ => PageHeading::default(),
             })
         }
 

@@ -46,6 +46,7 @@ impl DiscussionChannel {
 /// user's language, and points the action at the page that the user reaches the record through, its View
 /// page or else its edit page.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[non_exhaustive]
 pub struct DiscussionDelivery {
     /// The panel that the message was posted in, which delivers it, by its user type and its ID type.
     pub panel: String,
@@ -67,6 +68,7 @@ pub struct DiscussionDelivery {
 /// Why a message notifies a user, which [`Panel::discussion_mail`](crate::Panel::discussion_mail) mails for those it names.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
+#[non_exhaustive]
 pub enum DiscussionReason {
     /// The message mentions them.
     Mention,
@@ -96,6 +98,7 @@ impl<N> ToChannel<DiscussionChannel, N> for DiscussionNotification {
 /// is dropped, so the email, like the notification, never shows a discussion its user may no longer
 /// read.
 #[derive(Debug, Clone, Queueable)]
+#[non_exhaustive]
 pub struct SendDiscussionEmail {
     /// The user, as the panel's users' table keys them.
     pub user: NotifiableKey,

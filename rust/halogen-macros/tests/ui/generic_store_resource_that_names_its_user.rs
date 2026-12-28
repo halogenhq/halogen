@@ -20,7 +20,7 @@ impl<U: NoteUser> TableSource<U> for NoteStore {
     type Row = Note;
 
     async fn records(&self, _query: &SourceQuery, _user: &U) -> laravel::Result<SourcePage<Note>> {
-        Ok(SourcePage { rows: Vec::new(), total: Some(0) })
+        Ok(SourcePage::new(Vec::new()).total(0))
     }
 }
 

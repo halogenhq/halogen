@@ -75,6 +75,7 @@ pub trait SavedViewStore<U>: Send + Sync + 'static {
 
 /// A view that a user saves.
 #[derive(Debug, Clone, PartialEq)]
+#[non_exhaustive]
 pub struct NewSavedView {
     /// The view's name.
     pub name: String,
@@ -86,8 +87,21 @@ pub struct NewSavedView {
     pub is_default: bool,
 }
 
+impl NewSavedView {
+    /// A view named `name` that is the user's own, and not their default.
+    pub fn new(name: impl Into<String>, state: TableState) -> Self {
+        Self {
+            name: name.into(),
+            state,
+            shared: false,
+            is_default: false,
+        }
+    }
+}
+
 /// What a user changes of one of their views: each `Some` field, and nothing else.
 #[derive(Debug, Clone, Default, PartialEq)]
+#[non_exhaustive]
 pub struct SavedViewChanges {
     /// The view's new name.
     pub name: Option<String>,

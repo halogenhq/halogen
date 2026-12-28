@@ -49,10 +49,8 @@ impl TableSource<User> for Clippings {
                 desk: (*desk).to_owned(),
             })
             .collect();
-        Ok(SourcePage {
-            total: Some(rows.len() as u64),
-            rows,
-        })
+        let total = rows.len() as u64;
+        Ok(SourcePage::new(rows).total(total))
     }
 }
 

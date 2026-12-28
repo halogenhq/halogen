@@ -58,10 +58,7 @@ pub mod implement_source_page {
                 .skip(query.offset() as usize)
                 .take(query.per_page as usize)
                 .collect();
-            Ok(SourcePage {
-                rows,
-                total: Some(total),
-            })
+            Ok(SourcePage::new(rows).total(total))
         }
     }
     //#endregion tables/custom-data/2

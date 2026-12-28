@@ -3,8 +3,10 @@
 
 use std::any::{Any, TypeId, type_name};
 use std::collections::HashMap;
+use std::iter;
 use std::sync::{LazyLock, RwLock};
 
+use laravel::model::Model;
 use serde_json::Value;
 
 use crate::PanelUser;
@@ -16,6 +18,7 @@ use crate::table::TableSpec;
 
 /// Whose a resource's records are in a panel with tenants, as `#[halogen::resource]` declares it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum TenantOwnership {
     /// The resource declares nothing, which only a panel without tenants takes.
     Undeclared,
@@ -53,6 +56,7 @@ impl TenantType {
 
 /// What holds the tenant of a tenant-owned record.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum Ownership {
     /// A column that holds the tenant's key, such as `publication_id`.
     Column(&'static str),
@@ -167,6 +171,26 @@ pub fn owner_of<M: 'static, C: 'static, B: 'static>(tenant: Option<&str>) -> Opt
     (registered.tenant == tenant)
         .then(|| registered.owner.downcast_ref::<ModelOwner<M, C, B>>().copied())
         .flatten()
+}
+
+/// What holds the tenant of a record of `M`, which no field, column or filter may write or filter: the column and the
+/// relations whose key it is, or the join table's relation; for a parent, its foreign key, which the form may write.
+pub fn tenant_owning<M: Model>(by: Ownership) -> Vec<&'static str> {
+    let columns = M::META.columns.iter();
+    match by {
+        Ownership::Column(column) => iter::once(column)
+            .chain(
+                columns
+                    .filter(|field| field.name == column)
+                    .flat_map(|field| field.relations.iter().copied()),
+            )
+            .collect(),
+        Ownership::Parent { relation, .. } => columns
+            .filter(|field| field.relations.contains(&relation))
+            .map(|field| field.name)
+            .collect(),
+        Ownership::Pivot(relation) => vec![relation],
+    }
 }
 
 /// The problems of a tenant-owned resource that its `new` finds: a form field, a filter or a column

@@ -26,6 +26,7 @@ const LAST_USED_RESOLUTION: SignedDuration = SignedDuration::from_mins(1);
 /// A user's personal access token, as the account page lists it. It holds neither the plain text
 /// nor its hash.
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct PersonalAccessToken {
     /// The row's ID, a ULID, which the plain text holds after its prefix.
     pub id: String,
@@ -48,6 +49,27 @@ pub struct PersonalAccessToken {
 }
 
 impl PersonalAccessToken {
+    /// The token `id` of the panel at `panel`, never used and not revoked.
+    pub fn new(
+        id: impl Into<String>,
+        panel: impl Into<String>,
+        name: impl Into<String>,
+        grant: Grant,
+        created_at: Timestamp,
+        expires_at: Timestamp,
+    ) -> Self {
+        Self {
+            id: id.into(),
+            panel: panel.into(),
+            name: name.into(),
+            grant,
+            last_used_at: None,
+            expires_at,
+            revoked_at: None,
+            created_at,
+        }
+    }
+
     /// Whether the token authenticates requests at `now`: neither expired nor revoked.
     pub fn is_active(&self, now: Timestamp) -> bool {
         self.revoked_at.is_none() && self.expires_at > now
@@ -56,6 +78,7 @@ impl PersonalAccessToken {
 
 /// Why [`AccessTokens::authenticate`] refused a bearer credential.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum TokenRefusal {
     /// Malformed, unknown, expired, revoked, or another panel's.
     Invalid,
@@ -118,6 +141,7 @@ impl fmt::Debug for NewAccessToken {
 
 /// The row of a token to store, which [`AccessTokenStore::create`] inserts.
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct AccessTokenRow {
     /// The panel that issues the token, by its path after its domain.
     pub panel: String,
@@ -131,7 +155,27 @@ pub struct AccessTokenRow {
     pub expires_at: Timestamp,
 }
 
+impl AccessTokenRow {
+    /// The row of a token of the panel at `panel`.
+    pub fn new(
+        panel: impl Into<String>,
+        name: impl Into<String>,
+        token_hash: impl Into<String>,
+        grant: Grant,
+        expires_at: Timestamp,
+    ) -> Self {
+        Self {
+            panel: panel.into(),
+            name: name.into(),
+            token_hash: token_hash.into(),
+            grant,
+            expires_at,
+        }
+    }
+}
+
 /// A token's row as the guard reads it: the token, its user and its hash.
+#[non_exhaustive]
 pub struct TokenCredential<U> {
     /// The token's user.
     pub user: U,
@@ -139,6 +183,17 @@ pub struct TokenCredential<U> {
     pub token: PersonalAccessToken,
     /// The SHA-256 of the token's random part, in lowercase hex.
     pub token_hash: String,
+}
+
+impl<U> TokenCredential<U> {
+    /// The credential of `user`, whose hash is `token_hash`.
+    pub fn new(user: U, token: PersonalAccessToken, token_hash: impl Into<String>) -> Self {
+        Self {
+            user,
+            token,
+            token_hash: token_hash.into(),
+        }
+    }
 }
 
 impl<U> fmt::Debug for TokenCredential<U> {

@@ -66,14 +66,7 @@ async fn publishing_a_draft_writes_it_and_dispatches_action_ran(app: Application
             && event.key == json!(post.id)
             && event.actor == json!(editor.id)
             && event.action == "publish"
-            && event.change("published")
-                == Some(&FieldChange {
-                    field: "published".into(),
-                    label: None,
-                    old: json!(false),
-                    new: json!(true),
-                    ..FieldChange::default()
-                })
+            && event.change("published") == Some(&FieldChange::new("published", json!(false), json!(true)))
     });
     Ok(())
 }
@@ -363,14 +356,7 @@ async fn changing_the_author_writes_it_and_dispatches_action_ran(app: Applicatio
     assert_eq!(Post::find_or_fail(post.id).await?.user_id, author.id);
     assert_write_event::<ActionRan>(&events, |event| {
         event.action == "change-author"
-            && event.change("user_id")
-                == Some(&FieldChange {
-                    field: "user_id".into(),
-                    label: None,
-                    old: json!(editor.id),
-                    new: json!(author.id),
-                    ..FieldChange::default()
-                })
+            && event.change("user_id") == Some(&FieldChange::new("user_id", json!(editor.id), json!(author.id)))
     });
     Ok(())
 }

@@ -98,6 +98,7 @@ struct Declared<U> {
 
 /// Whether a record offers an action to a user.
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum ActionState {
     /// The row offers the action.
     Enabled,

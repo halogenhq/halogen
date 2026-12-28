@@ -142,6 +142,7 @@ pub(crate) const MAX_FILTER_DEPTH: usize = 16;
 /// list or hold fields of its own, as in `filter[builder][0][value][]=draft`.
 #[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(untagged)]
+#[non_exhaustive]
 pub enum FilterValue {
     /// One value, from `filter[name]=value`.
     One(String),
@@ -320,6 +321,7 @@ pub(crate) fn read_filter_key(filters: &mut BTreeMap<String, FilterValue>, brack
 /// What a filter's value or a tab asks of the list query, which the code that `#[halogen::resource]`
 /// generates in the host crate turns into a condition on the model's query.
 #[derive(Debug, Clone, PartialEq)]
+#[non_exhaustive]
 pub enum Constraint {
     /// The column is null.
     IsNull(&'static str),

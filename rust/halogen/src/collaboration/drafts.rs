@@ -42,6 +42,7 @@ pub trait CollaborationDraftStore: Send + Sync + 'static {
 /// One collaborative document: the field `field` of the record whose primary key is `key`, of the
 /// resource `resource` of the panel at `panel`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct Document<'a> {
     /// The panel's path, such as `/admin`.
     pub panel: &'a str,
@@ -53,13 +54,33 @@ pub struct Document<'a> {
     pub field: &'a str,
 }
 
+impl<'a> Document<'a> {
+    /// The document of `field` of the record of `resource` whose key is `key`, in the panel at `panel`.
+    pub const fn new(panel: &'a str, resource: &'a str, key: &'a str, field: &'a str) -> Self {
+        Self {
+            panel,
+            resource,
+            key,
+            field,
+        }
+    }
+}
+
 /// A document's stored draft.
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct Draft {
     /// The Yjs document's state, as one update in Yjs's first encoding.
     pub state: Vec<u8>,
     /// How many times the state changed, which a replace checks so that no update is lost.
     pub version: i64,
+}
+
+impl Draft {
+    /// The draft whose state is `state`, at `version`.
+    pub const fn new(state: Vec<u8>, version: i64) -> Self {
+        Self { state, version }
+    }
 }
 
 pub(crate) trait PanelDrafts: Send + Sync {

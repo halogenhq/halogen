@@ -62,6 +62,7 @@ pub trait Registration: Send + Sync + 'static {
 
 /// What a guest signed up with, which [`Registration::register`] creates the user from.
 #[derive(Debug)]
+#[non_exhaustive]
 pub struct NewAccount<D> {
     /// The name they gave.
     pub name: String,
@@ -75,6 +76,7 @@ pub struct NewAccount<D> {
 
 /// The fields of the sign-up form, which [`Registration::form`] lays out: each is a field of the
 /// form's data `D`, and may take any other method of its builder.
+#[non_exhaustive]
 pub struct RegistrationFields<D> {
     /// The user's name.
     pub name: TextInput<D, String>,

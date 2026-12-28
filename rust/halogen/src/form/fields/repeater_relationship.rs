@@ -259,6 +259,7 @@ where
 
 /// The moment at which a has-many repeater's hook runs.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum ChildMoment {
     /// After an item creates its related record.
     AfterCreate,

@@ -412,25 +412,14 @@ async fn a_page_shows_its_saves_to_who_may_open_it(app: Application) -> laravel:
 async fn a_titles_page_reads_its_own_entries_only(app: Application) -> laravel::Result<()> {
     let (forge, anvil) = (forge().await?, anvil().await?);
     let admin = staff(Role::Admin).await?;
-    let entry = |resource: &str| NewActivity {
-        user: Value::Null,
-        origin: Origin::Panel,
-        panel: "/admin".to_owned(),
-        resource: Some(resource.to_owned()),
-        record_key: Some("1".to_owned()),
-        record_title: None,
-        event: "indexed".to_owned(),
-        batch: None,
-        tenant: Some(forge.id.to_string()),
-        changes: Vec::new(),
-        restored_from: None,
+    let entry = |resource: &str| {
+        NewActivity::new("/admin", "indexed")
+            .resource(resource)
+            .record_key("1")
+            .tenant(forge.id)
     };
     // A member of the staff is every title's, and a post one's.
-    ActivityEntry::record(NewActivity {
-        record_key: Some(admin.id.to_string()),
-        ..entry("staff")
-    })
-    .await?;
+    ActivityEntry::record(entry("staff").record_key(admin.id)).await?;
     for _ in 0..250 {
         ActivityEntry::record(entry("posts")).await?;
     }
@@ -450,20 +439,7 @@ async fn log_in(user: Option<&User>, times: usize) -> laravel::Result<()> {
     // The entries' IDs hold the time to the millisecond, so a later login has a greater one.
     std::thread::sleep(std::time::Duration::from_millis(2));
     for _ in 0..times {
-        ActivityEntry::record(NewActivity {
-            user: json!(user.map(|user| user.id)),
-            origin: Origin::Panel,
-            panel: "/admin".to_owned(),
-            resource: None,
-            record_key: None,
-            record_title: None,
-            event: "logged_in".to_owned(),
-            batch: None,
-            tenant: None,
-            changes: Vec::new(),
-            restored_from: None,
-        })
-        .await?;
+        ActivityEntry::record(NewActivity::new("/admin", "logged_in").user(json!(user.map(|user| user.id)))).await?;
     }
     Ok(())
 }

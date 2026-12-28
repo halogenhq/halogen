@@ -40,22 +40,25 @@ pub(crate) fn expand(item: TokenStream) -> syn::Result<TokenStream> {
             .filter(#ident::panel.eq(panel))
     };
     let to_token = quote! {
-        |row: #ident| #ai::PersonalAccessToken {
-            id: ::std::string::ToString::to_string(&row.id),
-            panel: row.panel,
-            name: row.name,
-            grant: row.scopes.0,
-            last_used_at: row.last_used_at,
-            expires_at: row.expires_at,
-            revoked_at: row.revoked_at,
-            created_at: row.created_at,
+        |row: #ident| {
+            let mut token = #ai::PersonalAccessToken::new(
+                ::std::string::ToString::to_string(&row.id),
+                row.panel,
+                row.name,
+                row.scopes.0,
+                row.created_at,
+                row.expires_at,
+            );
+            token.last_used_at = row.last_used_at;
+            token.revoked_at = row.revoked_at;
+            token
         }
     };
 
     Ok(quote! {
         impl ::halogen::store::AccessTokenStore<#user> for #ident {
             async fn create(user: &#user, row: #ai::AccessTokenRow) -> ::laravel::Result<#ai::PersonalAccessToken> {
-                let #ai::AccessTokenRow { panel, name, token_hash, grant, expires_at } = row;
+                let #ai::AccessTokenRow { panel, name, token_hash, grant, expires_at, .. } = row;
                 let user_id: #user_key = ::core::clone::Clone::clone(#user_meta.key.get(user));
                 let scopes = ::laravel::db::Json(grant);
                 let created =
@@ -91,10 +94,9 @@ pub(crate) fn expand(item: TokenStream) -> syn::Result<TokenStream> {
                     .first()
                     .await?;
                 let token = #to_token;
-                ::core::result::Result::Ok(user.map(|user| #ai::TokenCredential {
-                    user,
-                    token_hash: ::core::clone::Clone::clone(&row.token_hash),
-                    token: token(row),
+                ::core::result::Result::Ok(user.map(|user| {
+                    let token_hash = ::core::clone::Clone::clone(&row.token_hash);
+                    #ai::TokenCredential::new(user, token(row), token_hash)
                 }))
             }
 

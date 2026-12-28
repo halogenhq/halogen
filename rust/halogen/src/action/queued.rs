@@ -139,6 +139,7 @@ pub(crate) async fn queue<U: PanelUser>(
 
 /// What a queued run runs on: one record, the selected records of a bulk action, or no record.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[non_exhaustive]
 pub enum QueuedKind {
     /// A record action, on the record of the run's one key, with the version that the page showed.
     Record {

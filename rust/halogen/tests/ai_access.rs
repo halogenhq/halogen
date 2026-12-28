@@ -34,13 +34,11 @@ impl TableSource<User> for Notes {
     const SORTABLE: &'static [&'static str] = &["text"];
 
     async fn records(&self, _query: &SourceQuery, _user: &User) -> laravel::Result<SourcePage<Note>> {
-        Ok(SourcePage {
-            rows: vec![Note {
-                text: "first".to_owned(),
-                author: "Bao".to_owned(),
-            }],
-            total: Some(1),
-        })
+        Ok(SourcePage::new(vec![Note {
+            text: "first".to_owned(),
+            author: "Bao".to_owned(),
+        }])
+        .total(1))
     }
 }
 

@@ -30,19 +30,18 @@ impl ReindexPost {
 /// Updates the website's search index of the title that the work runs under with the post `post_id`, and notes it in
 /// the activity log, for the staff member that the context names.
 pub async fn reindex(post_id: i64) -> laravel::Result<()> {
-    ActivityEntry::record(NewActivity {
-        user: laravel::context::get_hidden::<Value>(ACTOR).unwrap_or_default(),
-        origin: Origin::current(),
-        panel: laravel::context::get_hidden::<String>(PANEL).unwrap_or_default(),
-        resource: Some("posts".to_owned()),
-        record_key: Some(post_id.to_string()),
-        record_title: Post::find(post_id).await?.map(|post| post.title),
-        event: "reindexed".to_owned(),
-        batch: None,
-        tenant: Some(halogen::tenancy::key::<Publication>()?.to_string()),
-        changes: Vec::new(),
-        restored_from: None,
-    })
+    ActivityEntry::record(
+        NewActivity::new(
+            laravel::context::get_hidden::<String>(PANEL).unwrap_or_default(),
+            "reindexed",
+        )
+        .user(laravel::context::get_hidden::<Value>(ACTOR).unwrap_or_default())
+        .origin(Origin::current())
+        .resource("posts")
+        .record_key(post_id)
+        .record_title(Post::find(post_id).await?.map(|post| post.title))
+        .tenant(halogen::tenancy::key::<Publication>()?),
+    )
     .await
 }
 

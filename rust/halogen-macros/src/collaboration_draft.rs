@@ -34,9 +34,8 @@ pub(crate) fn expand(item: TokenStream) -> syn::Result<TokenStream> {
                 document: &::halogen::collaboration::Document<'_>,
             ) -> ::laravel::Result<::core::option::Option<::halogen::collaboration::Draft>> {
                 let draft = #one.first().await?;
-                ::core::result::Result::Ok(draft.map(|draft: #ident| ::halogen::collaboration::Draft {
-                    state: draft.state,
-                    version: draft.version,
+                ::core::result::Result::Ok(draft.map(|draft: #ident| {
+                    ::halogen::collaboration::Draft::new(draft.state, draft.version)
                 }))
             }
 

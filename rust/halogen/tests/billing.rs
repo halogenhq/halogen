@@ -62,10 +62,7 @@ impl halogen::table::TableSource<User> for Pitches {
     async fn records(&self, _query: &SourceQuery, _user: &User) -> laravel::Result<SourcePage<Pitch>> {
         let rows = self.pitches.lock().unwrap().clone();
         let total = rows.len() as u64;
-        Ok(SourcePage {
-            rows,
-            total: Some(total),
-        })
+        Ok(SourcePage::new(rows).total(total))
     }
 }
 

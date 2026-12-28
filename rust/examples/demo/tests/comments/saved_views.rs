@@ -80,10 +80,8 @@ async fn the_moderators_default_view_opens_the_queue(app: Application) -> larave
     assert!(page.saved_view("Approved today").is_default);
 
     // Without a default, the queue opens on its own tab.
-    let no_default = SavedViewChanges {
-        is_default: Some(false),
-        ..SavedViewChanges::default()
-    };
+    let mut no_default = SavedViewChanges::default();
+    no_default.is_default = Some(false);
     app.halogen()
         .tenant(&forge)
         .update_view::<CommentResource>(&page.saved_view("Approved today").id, no_default)

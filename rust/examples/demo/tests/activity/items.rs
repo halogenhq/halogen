@@ -49,19 +49,14 @@ fn newest_update(entries: Option<&Value>) -> Value {
 
 async fn log(resource: &str, key: i64, tenant: i64, change: FieldChange) -> laravel::Result<()> {
     let editor = staff(Role::Editor).await?;
-    ActivityEntry::record(NewActivity {
-        user: json!(editor.id),
-        origin: Origin::Panel,
-        panel: "/admin".to_owned(),
-        resource: Some(resource.to_owned()),
-        record_key: Some(key.to_string()),
-        record_title: None,
-        event: "updated".to_owned(),
-        batch: None,
-        tenant: Some(tenant.to_string()),
-        changes: vec![change],
-        restored_from: None,
-    })
+    ActivityEntry::record(
+        NewActivity::new("/admin", "updated")
+            .user(json!(editor.id))
+            .resource(resource)
+            .record_key(key)
+            .tenant(tenant)
+            .changes([change]),
+    )
     .await?;
     Ok(())
 }
@@ -117,12 +112,7 @@ async fn an_entry_with_whole_lists_shows_the_fields_of_the_form(app: Application
     let editor = staff(Role::Editor).await?;
     let meetup = create!(Meetup::factory() { title: "Rust Hanoi" }).await?;
     let slot = |title: &str, room: &str| json!([{ "id": 7, "title": title, "minutes": 15, "room": room }]);
-    let change = |old: Value, new: Value| FieldChange {
-        field: "agenda_items".to_owned(),
-        old,
-        new,
-        ..FieldChange::default()
-    };
+    let change = |old: Value, new: Value| FieldChange::new("agenda_items", old, new);
     log(
         "meetups",
         meetup.id,
@@ -185,12 +175,10 @@ async fn a_deleted_tag_is_named_in_the_history_of_its_own_title_alone(app: Appli
     let anvil = crate::support::anvil().await?;
     let admin = staff(Role::Admin).await?;
     let post = draft(&admin, "Tagged").await?;
-    let gone = || FieldChange {
-        field: "tags".to_owned(),
-        old: json!([]),
-        new: json!(["987654"]),
-        labels: [("tags".to_owned(), vec![SelectOption::new("987654", "Gone")])].into(),
-        ..FieldChange::default()
+    let gone = || {
+        let mut change = FieldChange::new("tags", json!([]), json!(["987654"]));
+        change.labels = [("tags".to_owned(), vec![SelectOption::new("987654", "Gone")])].into();
+        change
     };
     log("posts", post.id, forge.id, gone()).await?;
     let changes = changes_of_post(&app, &admin, &post).await?;
@@ -236,12 +224,7 @@ async fn an_entry_of_a_field_that_held_text_still_reads(app: Application) -> lar
         ("tags", json!(["rust"]), json!(["2.5"])),
         ("reviewer_id", json!("draft"), json!("published")),
     ] {
-        let change = FieldChange {
-            field: field.to_owned(),
-            old: old.clone(),
-            new: new.clone(),
-            ..FieldChange::default()
-        };
+        let change = FieldChange::new(field, old.clone(), new.clone());
         log("posts", post.id, forge.id, change).await?;
         let changes = changes_of_post(&app, &admin, &post).await?;
         assert_eq!((&changes[0]["old"], &changes[0]["new"]), (&old, &new));

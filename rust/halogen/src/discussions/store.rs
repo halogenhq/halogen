@@ -127,6 +127,7 @@ pub trait DiscussionStore<U>: Send + Sync + 'static {
 /// page's, and its key, a record's primary key as text, or for a page the key of the tenant that it is
 /// discussed under, empty without one.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct ContextRef<'a> {
     /// The panel's path.
     pub panel: &'a str,
@@ -136,8 +137,20 @@ pub struct ContextRef<'a> {
     pub key: &'a str,
 }
 
+impl<'a> ContextRef<'a> {
+    /// The record whose key is `key`, of the type `context_type`, in the panel at `panel`.
+    pub const fn new(panel: &'a str, context_type: &'a str, key: &'a str) -> Self {
+        Self {
+            panel,
+            context_type,
+            key,
+        }
+    }
+}
+
 /// A message to write.
 #[derive(Debug, Clone, PartialEq)]
+#[non_exhaustive]
 pub struct NewMessage {
     /// The author's key, as JSON.
     pub author: Value,
@@ -155,8 +168,24 @@ pub struct NewMessage {
     pub mentions: Vec<Value>,
 }
 
+impl NewMessage {
+    /// A message of `author`, a user's key, that opens a thread in `context` and mentions nobody.
+    pub fn new(author: impl Into<Value>, context: ContextRef<'_>, body: impl Into<String>) -> Self {
+        Self {
+            author: author.into(),
+            panel: context.panel.to_owned(),
+            context_type: context.context_type.to_owned(),
+            context_key: context.key.to_owned(),
+            parent: None,
+            body: body.into(),
+            mentions: Vec::new(),
+        }
+    }
+}
+
 /// An answer of the assistant's to start.
 #[derive(Debug, Clone, PartialEq)]
+#[non_exhaustive]
 pub struct NewAnswer {
     /// The key of the user who asked, as JSON.
     pub asker: Value,
@@ -172,8 +201,24 @@ pub struct NewAnswer {
     pub thread: String,
 }
 
+impl NewAnswer {
+    /// An answer to `question`, a message that `asker`, a user's key, wrote in `context` and that opened its thread.
+    pub fn new(asker: impl Into<Value>, context: ContextRef<'_>, question: impl Into<String>) -> Self {
+        let question = question.into();
+        Self {
+            asker: asker.into(),
+            panel: context.panel.to_owned(),
+            context_type: context.context_type.to_owned(),
+            context_key: context.key.to_owned(),
+            thread: question.clone(),
+            question,
+        }
+    }
+}
+
 /// What makes a message an answer of the assistant's, whose author is the user who asked.
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct StoredAnswer {
     /// The ID of the question that it answers.
     pub question: String,
@@ -183,8 +228,20 @@ pub struct StoredAnswer {
     pub read: Option<DiscussionAnswerRead>,
 }
 
+impl StoredAnswer {
+    /// The answer to the message `question`, without what the model read.
+    pub fn new(question: impl Into<String>, status: DiscussionAnswerStatus) -> Self {
+        Self {
+            question: question.into(),
+            status,
+            read: None,
+        }
+    }
+}
+
 /// A message as the store reads it, with its author when their account still exists.
 #[derive(Debug, Clone, PartialEq)]
+#[non_exhaustive]
 pub struct StoredMessage<U> {
     /// The message's ID, a ULID.
     pub id: String,
@@ -207,6 +264,21 @@ pub struct StoredMessage<U> {
 }
 
 impl<U> StoredMessage<U> {
+    /// The message `id`, which opened a thread at `created_at`, without an author.
+    pub fn new(id: impl Into<String>, body: impl Into<String>, created_at: impl Into<String>) -> Self {
+        Self {
+            id: id.into(),
+            parent: None,
+            author: None,
+            body: body.into(),
+            mentions: Vec::new(),
+            created_at: created_at.into(),
+            edited_at: None,
+            deleted_at: None,
+            answer: None,
+        }
+    }
+
     pub(crate) fn is_unfinished(&self) -> bool {
         self.answer
             .as_ref()

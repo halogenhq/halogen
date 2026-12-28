@@ -63,6 +63,7 @@ impl<U: PanelUser, T> TestPanel<'_, U, T> {
 /// An entry of the activity log, as the predicate of
 /// [`assert_activity_logged`](TestPanel::assert_activity_logged) reads it.
 #[derive(Debug, Clone, PartialEq)]
+#[non_exhaustive]
 pub struct LoggedActivity<U> {
     /// The entry's ID, which a restore from it names.
     pub id: String,
@@ -110,6 +111,7 @@ impl<U> LoggedActivity<U> {
 
 /// What an entry of the activity log records.
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum ActivityEvent {
     /// The record was created.
     Created,

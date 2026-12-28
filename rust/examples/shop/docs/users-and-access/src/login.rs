@@ -112,6 +112,7 @@ pub mod arrange_supplied_fields {
                 login,
                 password,
                 remember,
+                ..
             } = fields;
             form.components((
                 Section::new("Your account").schema((

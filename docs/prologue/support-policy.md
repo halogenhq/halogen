@@ -36,7 +36,15 @@ To see which version your application has, run :rust[`cargo tree -p laravel-rust
 
 ## What a release may change
 
-A patch release may add features, as long as your code still works. It may also add optional fields to types that have defaults. When you build such a type, name its fields and use the defaults for the rest.
+A patch release may add features, as long as your code still works. :rust[It may also add fields to Halogen's types and variants to its enums. Build such a type with its constructor, end a pattern that takes it apart with `..`, and give a `match` a `_` arm.]:go[It may also add optional fields to types that have defaults. When you build such a type, name its fields and use the defaults for the rest.]:php[It may also add optional fields to types that have defaults. When you build such a type, name its fields and use the defaults for the rest.]
+
+:::rust
+You may write a store of your own for a table that Halogen keeps, such as `ActivityLogStore`. A method that a patch adds to such a trait has a default, so your store still compiles. The traits of `halogen::testing` are for calling only.
+:::
+
+:::go
+You may write a store of your own for a table that Halogen keeps, such as `ActivityLogStore`. A patch never adds a method to such an interface. It adds an interface of its own, which your store may implement too.
+:::
 
 Before 1.0, a minor release may rename or remove public methods, and the old names stop working. The upgrade guide lists them.
 

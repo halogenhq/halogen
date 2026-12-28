@@ -64,10 +64,8 @@ impl TableSource<User> for Shelf {
 
     async fn records(&self, _query: &SourceQuery, _user: &User) -> laravel::Result<SourcePage<Note>> {
         let rows = self.notes();
-        Ok(SourcePage {
-            total: Some(rows.len() as u64),
-            rows,
-        })
+        let total = rows.len() as u64;
+        Ok(SourcePage::new(rows).total(total))
     }
 }
 
