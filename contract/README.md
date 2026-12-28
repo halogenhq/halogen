@@ -235,10 +235,10 @@ The items of a repeater and a builder, and the related record that a layout edit
 | `../` | One form outwards. Repeat it for an item inside an item, as in `../../country_id`. The list's name, an item's index and a block's `data` don't count. |
 | The value | The one that the form around submits, as its own conditions read it. A field that is hidden, disabled or kept from the user reads as `null`, and a translatable one in the first content locale. |
 | The order | Settle the conditions of the form around first, then those of its items. A form never names a field inside its items, so no circle can start there. |
-| The options | A request for them carries the value in `parent`, as it does for a field of the item. A change of the field around clears the choice in each item. |
+| The options | A request for them carries the value in `parent`, as it does for a field of the item. On an edit, a field that the user can't change gives the record's value. A change of the field around clears the choice in each item. |
 | What the boot refuses | More `../` than there are forms around the item, a field that the form around doesn't have, and the list or the related record that holds the item. |
 
-No column's name starts with `../`, so a renderer tells the two apart by the prefix alone. The builders write names of the same item only. The prefix is reserved for this rule.
+No column's name starts with `../`, so a renderer tells the two apart by the prefix alone.
 
 ## Ask about a field of a form
 
