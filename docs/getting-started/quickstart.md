@@ -163,7 +163,7 @@ The generated test opens the list and the form, and creates, edits and deletes a
 
 ::include[../../go/examples/shop/admin/products_test.go#getting-started/tutorial/quickstart-7]{meta='title="admin/products_test.go"'}
 
-::include[../../php/examples/shop/tests/Samples/ProductResourceTest.php#getting-started/tutorial/quickstart-7]{meta='title="tests/Feature/Admin/ProductResourceTest.php"'}
+::include[../../php/examples/shop/docs/app/Quickstart/ProductResourceTest.php#getting-started/tutorial/quickstart-7]{meta='title="tests/Feature/Admin/ProductResourceTest.php"'}
 
 :::php
 Halogen's test helpers check each page that they open against a JSON schema, and need a package for it:

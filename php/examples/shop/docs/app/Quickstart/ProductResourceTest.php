@@ -1,8 +1,6 @@
 <?php
 
-declare(strict_types=1);
-
-namespace Tests\Samples;
+namespace Docs\Quickstart;
 
 // #region getting-started/tutorial/quickstart-7
 use App\Admin\ProductResource;
