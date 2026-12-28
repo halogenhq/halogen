@@ -452,7 +452,7 @@ includes:
     - vendor/halogen/halogen/extension.neon
 
 parameters:
-    level: 7
+    level: 5
     parseModelCastsMethod: true
 ```
 

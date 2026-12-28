@@ -52,6 +52,12 @@ final readonly class Analysis
         return array_values(array_filter($paths, $this->files->exists(...)));
     }
 
+    /** @return list<string> What an application that runs PHPStan lacks to check a resource's columns with it. */
+    public function advice(): array
+    {
+        return $this->configurations() === [] ? [] : $this->problems();
+    }
+
     /** @return list<string> What keeps PHPStan from checking a resource's columns, each with its fix. */
     public function problems(): array
     {
