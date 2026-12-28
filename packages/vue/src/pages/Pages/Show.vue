@@ -55,6 +55,8 @@ import { useFormStatus } from '@/lib/use-form-status';
 import { useFormSelector, useFormStore } from '@/lib/use-form-store';
 import { useUnsavedChanges } from '@/lib/use-unsaved-changes';
 import type { PageLayout } from '@/types';
+import { sectionId } from '@/components/fields/section.vue';
+import { cn } from '@/lib/cn';
 
 type Props = PagesShowProps;
 

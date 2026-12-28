@@ -8,12 +8,14 @@ import {
     type ColumnSpan,
     type Component,
     type Operation,
+    isCustomLayout,
 } from '@halogenhq/core';
 import { gridColumns, type PerSize } from '@halogenhq/core/grid';
 import { ENTRY_LABEL } from '@halogenhq/core/value-look';
 import { computed } from 'vue';
 import { FieldDescription } from '@/components/ui/field';
 import { Skeleton } from '@/components/ui/skeleton';
+import { cn } from '@/lib/cn';
 import FormSkeletonControl from './form-skeleton-control.vue';
 
 const { component, operation, columns } = defineProps<{

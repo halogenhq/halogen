@@ -3,6 +3,7 @@ import type { IconEntry } from '@halogenhq/core';
 import type { IconFormat } from '@halogenhq/core/value-look';
 import { computed } from 'vue';
 import { IconValue } from '@/components/columns/icon-column';
+import { cn } from '@/lib/cn';
 
 const { component, value } = defineProps<{ component: IconEntry; value: unknown }>();
 

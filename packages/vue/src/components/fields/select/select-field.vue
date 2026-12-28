@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { fieldQuery, fieldUrl, type OptionLabels, type Select, type SelectOption } from '@halogenhq/core';
-import { toKey, toKeys } from '@halogenhq/core/choices';
+import { toKey, toKeys, toList } from '@halogenhq/core/choices';
 import { codeName, codeOptions } from '@halogenhq/core/codes';
 import { hasRoomForLabel } from '@halogenhq/core/form-control';
 import type { FormDataConvertible } from '@inertiajs/core';

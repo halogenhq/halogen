@@ -7,6 +7,7 @@ import ColorSwatches from './color-swatches.vue';
 import { Placeholder } from '@/components/columns/placeholder';
 import { Button } from '@/components/patterns/button';
 import { useTranslator } from '@/lib/i18n';
+import { copyText } from '@/lib/clipboard';
 
 const { column, value } = defineProps<{ column: ColorColumn; value: unknown; record: ResourceRecord }>();
 

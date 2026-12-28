@@ -32,7 +32,7 @@ import FormSkeleton from '@/components/actions/form-skeleton.vue';
 import FileProps from '@/components/files/file-props.vue';
 import FormRenderer from '@/components/form/form-renderer.vue';
 import SaveButtons from '@/components/form/save-buttons.vue';
-import { WizardActions } from '@/components/layouts/wizard-actions';
+import { WizardActions, MODAL_FOOTER } from '@/components/layouts/wizard-actions';
 import { Button } from '@/components/patterns/button';
 import SubmitButton from '@/components/submit-button.vue';
 import PartSuspense from '@/components/suspense.vue';

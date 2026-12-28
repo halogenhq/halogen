@@ -6,7 +6,9 @@ import { useIsSidePanelOpen } from '@/components/patterns/side-panel';
 import { NameTip } from '@/components/patterns/tip';
 import { useTranslator } from '@/lib/i18n';
 import { usePanel } from '@/lib/panel-context';
-import { keysOf, load } from './owners';
+import { body } from '@/lib/body';
+import { availableKeys } from '@halogenhq/core';
+import { keysOf, load, toggleAssistant } from './owners';
 
 // The top bar's button, which alone of the assistant loads with a page.
 const t = useTranslator();

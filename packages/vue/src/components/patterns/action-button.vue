@@ -25,6 +25,7 @@ export interface ActionButtonProps {
 import { computed } from 'vue';
 import { Button } from '@/components/patterns/button';
 import { useTranslator } from '@/lib/i18n';
+import { cn } from '@/lib/cn';
 
 // An action's trigger as a button, as the panel draws every action that isn't a menu item: its view, size and schema
 // colour through the colour map's roles, its frozen CSS hooks, and its pending state worded in the panel's language.

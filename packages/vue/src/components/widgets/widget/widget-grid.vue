@@ -13,6 +13,7 @@ import { fillingSpans, gridColumns, gridItem, HIDDEN_BELOW } from '@halogenhq/co
 import { computed } from 'vue';
 import WidgetCard from './widget-card.vue';
 import { GridLayout } from '@/components/fields/grid';
+import { cn } from '@/lib/cn';
 
 // Each widget's data is a prop of the page that loads right after it, in a group of its own, or once the widget scrolls
 // into view for a chart, unless the widget is eager. A widget that a narrow grid leaves out never scrolls into view

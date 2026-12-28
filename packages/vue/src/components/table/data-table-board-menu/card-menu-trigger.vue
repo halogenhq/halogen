@@ -6,6 +6,7 @@ import { Button } from '@/components/patterns/button';
 import { DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { elementOf } from '@/lib/element-of';
 import { useTranslator } from '@/lib/i18n';
+import { cn } from '@/lib/cn';
 import type { CardMenuController } from './controller';
 
 const { state } = defineProps<{

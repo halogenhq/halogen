@@ -8,6 +8,7 @@ import {
     type ReloadOptions,
     type RequestPayload,
     type VisitOptions,
+    type PageProps,
 } from '@inertiajs/core';
 import type { ErrorResponse, Flash, ResourceRecord, ValidationErrorResponse } from './contract.gen';
 import { keepIconNodes } from './icon-nodes';

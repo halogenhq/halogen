@@ -2,6 +2,8 @@
 import type { Column, ColumnLayout, ResponsiveCount } from '@halogenhq/core';
 import type { RowState } from '@halogenhq/core/table';
 import { GridLayout } from '@/components/fields/grid';
+import { gridColumns } from '@halogenhq/core/grid';
+import { cn } from '@/lib/cn';
 import RecordCard from './record-card.vue';
 
 const ONE_COLUMN: ResponsiveCount = { default: 1 };

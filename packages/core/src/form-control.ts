@@ -2,7 +2,7 @@
 
 // `@halogenhq/core/form-control`: what a field's control takes, and the ones that the focus goes to.
 import type { FormDataConvertible } from '@inertiajs/core';
-import type { FieldComponent, FormField } from './components';
+import { isBuiltin, type FieldComponent, type FormField } from './components';
 import type { FieldBase, Operation, Component, Select } from './contract.gen';
 import type { FieldState } from './expr';
 import { descriptionId, errorId, hintId } from './field-text';

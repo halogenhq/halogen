@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { colorClass, showsRequiredMark, type FieldBase } from '@halogenhq/core';
+import { colorClass, showsRequiredMark, type FieldBase, hintId } from '@halogenhq/core';
 import { hasHint } from '@halogenhq/core/form-control';
 import { ENTRY_LABEL } from '@halogenhq/core/value-look';
 import { computed, type HTMLAttributes } from 'vue';
@@ -9,7 +9,7 @@ import { useLiveFields } from '@/components/presence-avatars';
 import { FieldLabel, FieldLegend } from '@/components/ui/field';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { cn } from '@/lib/cn';
-import { ASTERISK } from './context';
+import { ASTERISK, MARK } from './context';
 import LabelSlot from './label-slot.vue';
 import LiveIndicators from './live-indicators.vue';
 import NoteHtml from './note-html.vue';

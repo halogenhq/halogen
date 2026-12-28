@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { cn } from '@/lib/cn';
 // The text names the color to everyone who can't tell the swatch apart.
 const { colors, wrap } = defineProps<{ colors: string[]; wrap?: boolean | null }>();
 </script>

@@ -2,6 +2,7 @@
 import { PHONE_SHEET } from '@halogenhq/core';
 import type { HTMLAttributes } from 'vue';
 import { AlertDialogContent as RegistryAlertDialogContent } from '@/components/ui/alert-dialog';
+import { cn } from '@/lib/cn';
 
 // Centred in the window from `sm` up, and at the bottom of a phone's, as a form's dialog is there.
 const { class: className } = defineProps<{ class?: HTMLAttributes['class'] }>();

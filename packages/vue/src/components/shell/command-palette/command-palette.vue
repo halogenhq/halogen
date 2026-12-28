@@ -27,7 +27,15 @@ import {
 } from '@halogenhq/core';
 import { RECORD_MODAL_VISIT, recordModalUrl } from '@halogenhq/core/record-modal';
 import { router, usePage } from '@inertiajs/vue3';
-import { BookmarkIcon, HistoryIcon, KeyboardIcon, MessageSquareTextIcon, PlusIcon, ZapIcon } from '@lucide/vue';
+import {
+    BookmarkIcon,
+    HistoryIcon,
+    KeyboardIcon,
+    MessageSquareTextIcon,
+    PlusIcon,
+    ZapIcon,
+    LayoutGridIcon,
+} from '@lucide/vue';
 import { CommandStatus } from '@ui-sdk/vue/command';
 import { computed, ref } from 'vue';
 import AliasedIcon from '@/components/aliased-icon.vue';
@@ -49,6 +57,7 @@ import { useAuth, usePanel } from '@/lib/panel-context';
 import { useGlobalSearch } from '@/lib/use-global-search';
 import { pageKeyBindings, useRegisteredKeyBindings } from '@/lib/use-key-bindings';
 import { useListAnnouncement } from '@/lib/use-list-announcement';
+import { cn } from '@/lib/cn';
 import KeyHints from './key-hints.vue';
 import NavigationRow from './navigation-row.vue';
 import RowDetail from './row-detail.vue';

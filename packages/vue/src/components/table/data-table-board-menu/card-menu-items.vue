@@ -17,6 +17,7 @@ import {
     DropdownMenuSubTrigger,
 } from '@/components/ui/dropdown-menu';
 import { useTranslator } from '@/lib/i18n';
+import { cn } from '@/lib/cn';
 import type { CardTarget } from './controller';
 
 const { state, canMove } = defineProps<{

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { type Builder, type BuilderBlock, type FormValues } from '@halogenhq/core';
+import { type Builder, type BuilderBlock, type FormValues, errorId } from '@halogenhq/core';
 import type { ListAbilities, ListEdits } from '@halogenhq/core/list-fields';
 import { PencilIcon } from '@lucide/vue';
 import { computed } from 'vue';
@@ -12,6 +12,7 @@ import GridItems from '@/components/form/form-items/grid-items.vue';
 import Icon from '@/components/icon.vue';
 import { useTranslator } from '@/lib/i18n';
 import { useItemContext } from '@/lib/use-item-context';
+import { gridColumns } from '@halogenhq/core/grid';
 
 const { component, context, block, id, index, editing } = defineProps<{
     component: Builder;

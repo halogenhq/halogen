@@ -5,6 +5,7 @@ import type { TextFormat } from '@halogenhq/core/value-look';
 import { computed } from 'vue';
 import TextValue from './text-value.vue';
 import { Avatar, AvatarFallback } from '@/components/ui/avatar';
+import { cn } from '@/lib/cn';
 
 const { format, item, last } = defineProps<{ format: TextFormat; item: unknown; last?: boolean }>();
 

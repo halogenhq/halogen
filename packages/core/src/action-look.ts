@@ -19,7 +19,7 @@ export const LABELED_FROM: Record<ContainerSize, string> = {
 };
 
 // A built-in's icon stands for its label until the label shows, and then goes.
-export const ICON_UNTIL: Record<ContainerSize, string> = {
+const ICON_UNTIL: Record<ContainerSize, string> = {
     xs: '@xs:hidden',
     sm: '@sm:hidden',
     md: '@md:hidden',

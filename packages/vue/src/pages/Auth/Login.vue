@@ -17,7 +17,7 @@ import {
 import { isPasskeySupported } from '@halogenhq/core/multi-factor-authentication';
 import { Link, router } from '@inertiajs/vue3';
 import { computed, h, onBeforeMount, onMounted, ref } from 'vue';
-import { AuthLink } from '@/components/auth-link';
+import { AuthLink, AUTH_LINK, ON_CARD, WRAPS } from '@/components/auth-link';
 import FormRenderer from '@/components/form/form-renderer.vue';
 import Icon from '@/components/icon.vue';
 import PasskeyLogin from '@/components/passkey-login.vue';

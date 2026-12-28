@@ -4,6 +4,7 @@ import { provide } from 'vue';
 import { SortableHandle, SortableItem } from '@/components/fields/sortable';
 import { ROW } from '@/components/table/data-table-cells';
 import { TableCell, TableRow } from '@/components/ui/table';
+import { cn } from '@/lib/cn';
 
 const { state } = defineProps<{ state: RowState; instructions: string; tint: string | undefined }>();
 provide(ROW, () => state);

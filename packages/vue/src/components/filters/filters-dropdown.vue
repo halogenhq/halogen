@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { DROPDOWN_WIDTHS } from '@halogenhq/core/filters';
+import { DROPDOWN_WIDTHS, defersFilters } from '@halogenhq/core/filters';
 import { ref, useId } from 'vue';
 import FiltersHeading from '@/components/filters/filters-heading.vue';
 import { FiltersForm, type FiltersProps } from '@/components/filters/table-filters';

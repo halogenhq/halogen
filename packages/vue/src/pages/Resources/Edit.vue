@@ -30,6 +30,7 @@ import AppLayout from '@/layouts/app-layout.vue';
 import { useTranslator } from '@/lib/i18n';
 import { recordHeader } from '@/lib/record-header';
 import type { PageLayout } from '@/types';
+import { cn } from '@/lib/cn';
 
 type Props = WithOnceProps<ResourcesEditProps, 'resource'>;
 

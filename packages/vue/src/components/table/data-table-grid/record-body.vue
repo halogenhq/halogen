@@ -19,6 +19,7 @@ import type { GroupProps } from '@/components/table/use-list-table';
 import type { ListRow, RowStateOf } from '@/components/table/use-rows-context';
 import { TableCell, TableRow } from '@/components/ui/table';
 import { useTranslator } from '@/lib/i18n';
+import { cn } from '@/lib/cn';
 import type { CellLayout } from './cell-layout';
 import PlainGroupRow from './plain-group-row.vue';
 import RecordTableRow from './record-table-row.vue';

@@ -22,7 +22,7 @@ import {
     hasWizard,
 } from '@halogenhq/core';
 import { fieldOf, focusError } from '@halogenhq/core/form-control';
-import { isOneCard } from '@halogenhq/core/page-cards';
+import { isOneCard, cardsWidth, formWidth } from '@halogenhq/core/page-cards';
 import { usePage } from '@inertiajs/vue3';
 import { computed, h, provide, ref, shallowRef, useTemplateRef, type FunctionalComponent } from 'vue';
 import FormActionsBar from '@/components/form/form-actions-bar.vue';

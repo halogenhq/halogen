@@ -10,7 +10,9 @@ import type {
     FieldBase,
     LayoutRelationship,
     Operation,
+    Status,
 } from './contract.gen';
+import type { MessageKey } from './i18n';
 
 export const BUILTINS = [
     'TextInput',

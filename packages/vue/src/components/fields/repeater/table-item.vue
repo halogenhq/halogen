@@ -22,6 +22,7 @@ import GridItems from '@/components/form/form-items/grid-items.vue';
 import { FieldError } from '@/components/ui/field';
 import { TableCell, TableRow } from '@/components/ui/table';
 import { cn } from '@/lib/cn';
+import { errorId } from '@halogenhq/core';
 import { useRow, type RowProps } from './row';
 import RowActions from './row-actions.vue';
 

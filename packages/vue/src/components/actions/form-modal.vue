@@ -4,14 +4,21 @@ import { modalText, alignmentOf } from '@halogenhq/core/action-items';
 import { computed, ref, useTemplateRef } from 'vue';
 import type { ModalEmits, ModalProps } from '@/components/actions/action-modal';
 import { DescriptionSkeleton, ModalIcon } from '@/components/actions/action-modal-header';
-import { ResponsiveDialog, ResponsiveDialogContent } from '@/components/patterns/responsive-dialog';
+import {
+    ResponsiveDialog,
+    ResponsiveDialogContent,
+    DIALOG_BODY,
+    PHONE_FOOTER,
+    SHEET_BODY,
+} from '@/components/patterns/responsive-dialog';
 import SheetContent from '@/components/patterns/sheet.vue';
-import { DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
-import { Sheet, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet';
+import { DialogDescription, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog';
+import { Sheet, SheetDescription, SheetHeader, SheetTitle, SheetFooter } from '@/components/ui/sheet';
 import { elementOf } from '@/lib/element-of';
 import { useTranslator } from '@/lib/i18n';
 import { usePanel } from '@/lib/panel-context';
 import { useIsBelow } from '@/lib/use-breakpoint';
+import { cn } from '@/lib/cn';
 import DiscardDialog from './discard-dialog.vue';
 import FormModalForm from './form-modal-form.vue';
 

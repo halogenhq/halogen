@@ -42,7 +42,7 @@ import { optimistically } from '@/components/actions/action-modal-header';
 import { ActionIcon } from '@/components/actions/builtin-actions';
 import FormRenderer from '@/components/form/form-renderer.vue';
 import InfolistRenderer from '@/components/infolist-renderer.vue';
-import { WizardActions } from '@/components/layouts/wizard-actions';
+import { WizardActions, MODAL_FOOTER } from '@/components/layouts/wizard-actions';
 import { Button } from '@/components/patterns/button';
 import { Toolbar } from '@/components/patterns/toolbar';
 import { RenderHook } from '@/components/render-hook';
@@ -55,6 +55,7 @@ import { toast } from '@/lib/toast';
 import { provideHostForm } from '@/lib/use-form-context';
 import { useFormSelector, useFormStore } from '@/lib/use-form-store';
 import { useUnsavedChanges } from '@/lib/use-unsaved-changes';
+import { cn } from '@/lib/cn';
 import FooterAction from './footer-action.vue';
 import FormSkeleton from './form-skeleton.vue';
 
