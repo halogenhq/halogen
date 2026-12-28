@@ -1,12 +1,6 @@
 ---
 title: Schema
 description: Read the data that describes a resource, name things as the server does, and evaluate the conditions of a field.
-type: reference
-related:
-  - shared/index
-  - shared/page-props
-  - shared/records-and-queries
-  - shared/renderer-contract
 ---
 
 ## Introduction

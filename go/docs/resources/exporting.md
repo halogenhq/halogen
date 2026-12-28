@@ -183,7 +183,7 @@ func priceList(p *models.Product) *export.Exporter {
 
 ```
 
-The fields are validated before the export starts. They can't include a file upload.
+The fields are validated before the export starts. They can't include a file upload or the user's current password.
 
 ## Choosing the format
 

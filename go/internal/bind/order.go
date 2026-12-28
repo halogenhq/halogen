@@ -23,8 +23,8 @@ type orderTerm struct {
 	column string
 	values []any
 
-	// The join that sql reads, if any.
-	join *orderJoin
+	// The joins that sql or column reads.
+	joins []*orderJoin
 
 	descending bool
 	// Whether a row may have no value of it.
@@ -42,7 +42,7 @@ type orderJoin struct {
 
 func (j *orderJoin) read(terms []orderTerm) []orderTerm {
 	for i := range terms {
-		terms[i].join = j
+		terms[i].joins = []*orderJoin{j}
 	}
 
 	return terms
@@ -53,11 +53,12 @@ func (j *orderJoin) read(terms []orderTerm) []orderTerm {
 func joined(q *db.Query, terms []orderTerm) (*db.Query, bool) {
 	var aliases []string
 	for _, term := range terms {
-		if term.join == nil || slices.Contains(aliases, term.join.alias) {
-			continue
+		for _, join := range term.joins {
+			if !slices.Contains(aliases, join.alias) {
+				aliases = append(aliases, join.alias)
+				q = q.LeftJoinSub(join.sub, join.alias, join.alias+"."+join.key, "=", join.column)
+			}
 		}
-		aliases = append(aliases, term.join.alias)
-		q = q.LeftJoinSub(term.join.sub, term.join.alias, term.join.alias+"."+term.join.key, "=", term.join.column)
 	}
 
 	return q, len(aliases) > 0
@@ -119,7 +120,7 @@ func fromEnd(terms []orderTerm) []orderTerm {
 }
 
 func (t orderTerm) isRank() bool {
-	return t.join != nil && t.join.alias == rankedAlias
+	return slices.ContainsFunc(t.joins, func(join *orderJoin) bool { return join.alias == rankedAlias })
 }
 
 // OrderBy orders q's records by column, a column of text that may hold
@@ -186,14 +187,14 @@ const (
 // Its columns have names of their own, so that a raw condition on the list names only the list's columns.
 func (c RelatedColumn) join() *orderJoin {
 	return &orderJoin{
-		sub:    db.Table(c.Table).Select(c.Key+" as "+relatedKey, c.Column+" as "+relatedValue),
+		sub:    c.shown().Select(relatedAlias+"."+c.Key+" as "+relatedKey, relatedAlias+"."+c.Column+" as "+relatedValue),
 		alias:  c.Name(),
 		key:    relatedKey,
 		column: c.Owner + "." + c.ForeignKey,
 	}
 }
 
-// One related record's rows stay together, since two related records may share a label.
+// One related record's rows stay together, since two related records may share a label, and so do the rows that show none.
 func (t *Table) groupTerms(d db.Dialect, group Group, descending bool) []orderTerm {
 	column := TableOf(t.Model) + "." + group.Column
 	var terms []orderTerm
@@ -209,7 +210,8 @@ func (t *Table) groupTerms(d db.Dialect, group Group, descending bool) []orderTe
 	}
 	if group.Related != nil {
 		terms = append(terms, relatedTerms(d, *group.Related, t.relatedOrdering(group.Name, *group.Related), descending)...)
-		return append(terms, orderTerm{column: column, descending: descending, nullable: slices.Contains(t.Nullable, group.Column)})
+		join := group.Related.join()
+		return append(terms, join.read([]orderTerm{{column: join.alias + "." + relatedKey, descending: descending, nullable: true}})...)
 	}
 
 	return append(terms, columnTerms(d, column, t.ordering(group.Column, group.Column), descending)...)

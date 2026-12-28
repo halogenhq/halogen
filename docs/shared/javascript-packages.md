@@ -1,12 +1,6 @@
 ---
 title: JavaScript Packages
 description: Use the types and functions of Halogen's npm packages, for requests, records, numbers, dates and the registry.
-type: reference
-related:
-  - shared/element-contract
-  - shared/renderer-contract
-  - customization/custom-components
-  - customization/panel-controls
 ---
 
 ## Introduction

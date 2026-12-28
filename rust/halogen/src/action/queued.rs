@@ -333,6 +333,13 @@ impl QueuedRun {
         }
     }
 
+    pub(crate) fn with_input(self, change: impl FnOnce(Map<String, Value>) -> Map<String, Value>) -> Self {
+        Self {
+            input: change(self.input),
+            ..self
+        }
+    }
+
     pub(crate) fn planned(self, chunk: usize, success: Option<&Label>, failure: Option<&Label>) -> Self {
         Self {
             chunk: chunk.max(1),

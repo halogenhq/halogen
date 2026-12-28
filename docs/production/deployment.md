@@ -1,13 +1,6 @@
 ---
 title: Deployment
 description: Build your application, set it up for production and check a release before your team uses it.
-type: how-to
-related:
-  - production/queues-and-files
-  - production/performance
-  - production/security
-  - production/health-checks
-  - panels/realtime
 ---
 
 ## Introduction

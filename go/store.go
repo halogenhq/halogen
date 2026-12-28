@@ -538,7 +538,7 @@ func (s *recordStore) widgetRecords(req *web.Request, r *resource, scope *bind.N
 }
 
 func (s *recordStore) seenBy(req *web.Request, r *resource) (*userTable, error) {
-	return userTables(req, tableView{viewerOf(req, s.table.users), &s.table.list, r.keptOut(req)})
+	return userTables(req, tableView{viewer: viewerOf(req, s.table.users), table: &s.table.list, without: r.keptOut(req)})
 }
 
 // summaries is the summaries of every record that query matches, as its

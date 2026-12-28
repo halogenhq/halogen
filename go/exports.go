@@ -371,7 +371,7 @@ func (r *resource) exportRows(ctx context.Context, sheet bind.Sheet, body export
 		aggregates := slices.Concat(list.Aggregates, r.resolved.export.Aggregates)
 		totals := r.totals(ctx, aggregates)
 		matching := bind.WithAggregates(listing.Matching(), r.resolved.export.Aggregates, totals)
-		loaded := list.Relations()
+		loaded := list.Relations(table.sorted(bind.ParseQuery(body.Query, list)))
 		for _, relation := range r.resolved.export.Relations {
 			if !slices.Contains(loaded, relation) {
 				loaded = append(loaded, relation)
@@ -391,7 +391,7 @@ func (r *resource) exportRows(ctx context.Context, sheet bind.Sheet, body export
 				yield(nil, err)
 				return
 			}
-			if err := r.leaveOutRelatedTrash(ctx, records, loaded); err != nil {
+			if err := r.keepShown(ctx, records, loaded); err != nil {
 				yield(nil, err)
 				return
 			}

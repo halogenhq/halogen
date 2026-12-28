@@ -1,14 +1,6 @@
 ---
 title: Assistant Screens
 description: Let the assistant answer with a screen of tables, figures and charts that users save, pin and share.
-type: how-to
-related:
-  - ai-and-api/assistant
-  - ai-and-api/resource-access
-  - widgets/dashboards
-  - shared/assistant-protocol
-prerequisites:
-  - ai-and-api/assistant
 ---
 
 ## Introduction

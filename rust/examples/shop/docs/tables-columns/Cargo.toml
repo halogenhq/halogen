@@ -19,7 +19,6 @@ halogen = { path = "../../../../halogen" }
 laravel-rust.workspace = true
 
 [dev-dependencies]
-halogen-react = { path = "../../../../halogen-react" }
 # SQLite beside PostgreSQL, as Shop's own tests have it, for the engine that `DATABASE_URL`
 # names.
 laravel-rust = { workspace = true, features = ["database-sqlite"] }

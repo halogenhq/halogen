@@ -1,14 +1,6 @@
 ---
 title: Entries
 description: Label an entry, link it, decide who sees it and arrange it beside the others.
-type: reference
-related:
-  - infolists/text-entry
-  - forms/sections
-  - forms/layout
-  - actions/index
-  - users/authorization
-filament: Entry
 ---
 
 ## Introduction

@@ -1,3 +1,0 @@
-kind: Fixed
-body: 'In PHP, a panel in debug mode starts with a `defaultUsing()` that queries a resource, such as through `scopedQuery()`. The check at boot runs no default.'
-time: 2026-12-28T09:55:00+07:00

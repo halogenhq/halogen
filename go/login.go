@@ -4,6 +4,7 @@ import (
 	"cmp"
 	"context"
 	"errors"
+	"net/http"
 	"time"
 
 	laravel "go.laravel.com"
@@ -142,15 +143,16 @@ func (p *panel) login(r *web.Request) *web.Response {
 			return nil
 		}
 		found, err := p.users.Validate(r, input.Login, input.Password)
-		// Laravel's own limit, which failures on the application's login page count against too. It has dispatched
-		// its event, and its message has the seconds.
-		if throttled, ok := errors.AsType[*web.InputError](err); ok {
-			dispatch(r, Lockout{Panel: p.path, Login: input.Login, IP: r.IP()})
-			lockedOut = web.Fail(throttled)
-			return nil
-		}
-		if err != nil {
+		invalid, isInvalid := errors.AsType[*web.InputError](err)
+		if err != nil && !isInvalid {
 			return err
+		}
+		if isInvalid && web.StatusOf(err) == http.StatusTooManyRequests {
+			// Laravel's own limit, which failures on the application's login page count against too. It has dispatched
+			// its event, and its message has the seconds.
+			dispatch(r, Lockout{Panel: p.path, Login: input.Login, IP: r.IP()})
+			lockedOut = web.Fail(invalid)
+			return nil
 		}
 		// A user whom the panel's access ability refuses fails as a wrong
 		// password does, so the login page tells no one who has an account.

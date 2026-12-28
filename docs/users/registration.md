@@ -1,17 +1,6 @@
 ---
 title: Registration
 description: Let colleagues create their own account, choose who may, and ask them to verify their email address.
-type: how-to
-related:
-  - users/login
-  - users/password-reset
-  - users/profile
-  - users/index
-  - testing/actions-and-accounts
-api:
-  rust: halogen::accounts::Registration
-  go: halogenhq.dev/halogen/accounts.NewRegistration
-  php: Halogen\Accounts\Registration
 ---
 
 ## Introduction

@@ -1,16 +1,6 @@
 ---
 title: Relationship Select
 description: Let your team choose related records, create one without leaving the form or pick one from a tree.
-type: reference
-related:
-  - forms/select
-  - forms/checkbox-list
-  - forms/repeater
-  - forms/fields
-filament: Select
-api:
-  rust: halogen::form::Select
-  go: halogenhq.dev/halogen/form.Select
 ---
 
 ## Introduction

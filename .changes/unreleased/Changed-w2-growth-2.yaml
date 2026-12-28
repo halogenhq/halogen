@@ -1,3 +1,0 @@
-kind: Changed
-body: '**Rust, Go:** A release adds no required method to a store that an application may write, such as `ActivityLogStore`. It has a default in Rust and is an interface of its own in Go.'
-time: 2026-12-28T07:01:00.000000+07:00

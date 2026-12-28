@@ -1,18 +1,6 @@
 ---
 title: Dashboards & Widgets
 description: Show figures, charts and tables on your panel's pages, and choose who sees them and when they refresh.
-type: explanation
-related:
-  - widgets/dashboards
-  - widgets/stats
-  - widgets/charts
-  - panels/realtime
-  - testing/resources
-filament: Widget
-api:
-  rust: halogen::widgets::Widget
-  go: halogenhq.dev/halogen/widgets.Widget
-  php: Halogen\Widgets\Widget
 ---
 
 ## Introduction

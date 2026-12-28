@@ -1,12 +1,6 @@
 ---
 title: Validation
 description: Check what your team enters, from simple text rules to checks against the database.
-type: reference
-related:
-  - forms/fields
-  - forms/conditional-fields
-  - resources/lifecycle-hooks
-  - testing/resources
 ---
 
 ## Introduction

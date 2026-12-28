@@ -162,7 +162,7 @@ func (r *resource) summarizeGroups(ctx context.Context, list *bind.Table, query 
 	}
 	grouped := groupedRows{
 		rows:      matching.Reorder().Select(names...),
-		blank:     matching.WhereNull(column).Reorder().Select(names...),
+		blank:     group.Blank(ctx, matching).Reorder().Select(names...),
 		column:    column,
 		samples:   db.Table(bind.TableOf(r.model.Type())).Select(r.resolved.keyColumn+" as "+groupKey, column+" as "+groupValue),
 		keyColumn: r.resolved.keyColumn,
@@ -292,7 +292,7 @@ func (g groupedRows) summarize(ctx context.Context, summaries map[string][]bind.
 		JoinSub(g.samples.WhereIn(g.keyColumn, valued), groupsAlias, groupsAlias+"."+groupValue, "=", rowsAlias+"."+g.column))
 	ofNone := selected(db.TableSub(g.blank, rowsAlias).
 		JoinSubOn(g.samples.WhereIn(g.keyColumn, blank), groupsAlias, func(q *db.Query) *db.Query {
-			return q.WhereNull(groupsAlias + "." + groupValue)
+			return q.WhereRaw("1 = 1")
 		}))
 	query := ofValues
 	switch {

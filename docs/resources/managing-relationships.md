@@ -1,14 +1,6 @@
 ---
 title: Managing Relationships
 description: List, create, attach and associate related records on the pages of the record that owns them.
-type: how-to
-related:
-  - resources/nested-resources
-  - resources/record-pages
-  - resources/lifecycle-hooks
-  - forms/relationship-select
-  - forms/repeater
-filament: RelationManager
 ---
 
 ## Introduction

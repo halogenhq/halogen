@@ -1,3 +1,0 @@
-kind: Added
-body: '**Forms:** An item of a repeater or a builder reads the form around it in its conditions and in the options of its selects, with `outer_field` in Rust, `outerField` in PHP and a pointer of that form in Go.'
-time: 2026-12-28T12:21:00.000000+07:00

@@ -1,14 +1,6 @@
 ---
 title: Queues & Files
 description: Run the queue and the scheduler, and choose where uploads, exports and imports keep their files.
-type: how-to
-related:
-  - production/deployment
-  - production/health-checks
-  - forms/file-upload
-  - resources/importing
-  - resources/exporting
-  - actions/queued-actions
 ---
 
 ## Introduction

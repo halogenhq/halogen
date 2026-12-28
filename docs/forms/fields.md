@@ -1,13 +1,6 @@
 ---
 title: Fields
 description: Label a field, help your team fill it in and decide when the form accepts its value.
-type: reference
-related:
-  - forms/validation
-  - forms/conditional-fields
-  - forms/form-actions
-  - users/authorization
-  - reference/method-names
 ---
 
 ## Introduction

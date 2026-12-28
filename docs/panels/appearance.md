@@ -1,17 +1,6 @@
 ---
 title: Appearance
 description: Set the logo, colors, fonts and icons of a panel and the logo of its emails, choose light or dark, and size the sidebar and the content.
-type: how-to
-related:
-  - panels/navigation
-  - customization/themes
-  - customization/design-tokens
-  - shared/catalog-and-icons
-filament: Panel
-api:
-  rust: halogen::Panel
-  go: halogenhq.dev/halogen.Panel
-  php: Halogen\Panel
 ---
 
 ## Introduction

@@ -223,7 +223,8 @@ fn relation_column(column: &RelationColumn, place: &TokenStream) -> (TokenStream
                     #related.alone(),
                     #related.relates_one(),
                     |record: &ResourceModel| ::halogen::json::to_value(record.#relation.try_loaded()),
-                ))),
+                )
+                .shown_if(|record: &ResourceModel| record.#relation.exists()))),
             )
         }
         RelationValue::Count => (

@@ -13,8 +13,8 @@ use super::builtin::assert_not_builtin;
 use super::definition::{self, ActionSpec, Authorization, Denied, UserBadgeFn, Words};
 use super::result::is_downloading;
 use super::run::{
-    ModalAccess, RunInput, check_modal, input_json_schema, modal_access, modal_with, throttle, validated,
-    validated_with_files,
+    ModalAccess, RunInput, blank_passwords, check_modal, input_json_schema, modal_access, modal_with, throttle,
+    validated, validated_with_files,
 };
 use super::url::{ResourceUrlAction, UserUrlFn};
 use super::{ActionDefinition, ActionName, ActionResult, ActionState, Input, PendingQueue, RateLimit};
@@ -417,14 +417,17 @@ impl<U: Send + Sync + 'static> RecordLessAction<U> {
         if self.schema.queued && !super::queued::is_running() {
             validated(self.form.as_ref(), user, input.clone()).await?;
             return Ok(ActionResult::pending_queue(PendingQueue {
-                input: input.values,
+                input: blank_passwords(self.form.as_ref(), input.values),
                 label: self.label_text(),
                 options: self.run.clone(),
             }));
         }
         if self.downloads && !is_downloading() {
             validated(self.form.as_ref(), user, input.clone()).await?;
-            return Ok(ActionResult::pending_download(input.values));
+            return Ok(ActionResult::pending_download(blank_passwords(
+                self.form.as_ref(),
+                input.values,
+            )));
         }
         let (values, files) = validated_with_files(self.form.as_ref(), user, input, uploads).await?;
         let run = match runner.run(user, values) {

@@ -1,17 +1,6 @@
 ---
 title: Resources
 description: Give your team a table and a form for managing the records of a model.
-type: explanation
-related:
-  - resources/listing-records
-  - resources/creating-records
-  - resources/labels-and-urls
-  - users/authorization
-  - reference/resource-methods
-filament: Resource
-api:
-  rust: halogen::ResourceHooks
-  go: halogenhq.dev/halogen.Resource
 ---
 
 A resource gives your team pages to list, create, edit and delete the records of a model. :rust[Your team can find them by name and check how many orders they've placed.]:go[Your team can find them by name and check how many orders they've placed.]:php[Your team can find them by name and check which country they live in.]

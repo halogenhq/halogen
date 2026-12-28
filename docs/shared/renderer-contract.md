@@ -1,12 +1,6 @@
 ---
 title: Renderer Contract
 description: Build the files that a panel expects from a renderer, and draw its pages so that everyone can use them.
-type: reference
-related:
-  - shared/index
-  - shared/page-props
-  - shared/element-contract
-  - customization/design-tokens
 ---
 
 ## Introduction

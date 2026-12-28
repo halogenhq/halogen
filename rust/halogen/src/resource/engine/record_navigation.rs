@@ -4,7 +4,7 @@ use serde_json::Value;
 
 use super::ResourceEngine;
 use super::model::ModelFacts;
-use super::order::{RelatedTrash, Sort, Term};
+use super::order::{ShownRelated, Sort, Term};
 use super::pages::{by_keys, counts};
 use super::query::ModelQuery;
 use super::search::filtered;
@@ -43,13 +43,13 @@ pub(crate) fn record_navigation<'a>(
             .query(async {
                 let source = engine.query()?;
                 let (matching, _) = filtered(&*engine, &table, &query).await?;
-                let trash = RelatedTrash::read(source.model(), engine.viewer()).await?;
+                let related = ShownRelated::read(source.model(), engine.viewer()).await?;
                 let list = List {
                     engine: &*engine,
                     source,
                     model: source.model(),
                     matching,
-                    sort: Sort::of(source.model(), &table, &query, trash)?,
+                    sort: Sort::of(source.model(), &table, &query, related)?,
                     count_limit: count_limit(&table),
                     ability,
                 };

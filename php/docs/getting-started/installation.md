@@ -10,7 +10,7 @@ The installer writes the panel for you, and the panel's frontend is already buil
 
 ## Requirements
 
-Halogen runs on macOS, Linux and Windows. Halogen 0.8 needs:
+Halogen runs on macOS, Linux and Windows. Halogen 0.9 needs:
 
 - PHP 8.4 or later
 - Laravel 13.47 or a later 13 release
@@ -18,7 +18,7 @@ Halogen runs on macOS, Linux and Windows. Halogen 0.8 needs:
 
 Set the `DB_` variables of your `.env` to match your database.
 
-Stay on Laravel 13 while you use Halogen 0.8. The [support policy](../prologue/support-policy.md) lists the versions that go together.
+Stay on Laravel 13 while you use Halogen 0.9. The [support policy](../prologue/support-policy.md) lists the versions that go together.
 
 You don't need Node to run a panel. You need Node 26 or later only if you build frontend code of your own, or [render pages on the server](../production/performance.md#server-rendering).
 

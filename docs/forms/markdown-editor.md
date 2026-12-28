@@ -1,16 +1,6 @@
 ---
 title: Markdown Editor
 description: Let your team write Markdown with a toolbar and a preview.
-type: reference
-related:
-  - forms/rich-editor
-  - forms/textarea
-  - forms/code-editor
-  - infolists/text-entry
-filament: MarkdownEditor
-api:
-  rust: halogen::form::MarkdownEditor
-  go: halogenhq.dev/halogen/form.MarkdownEditor
 ---
 
 ## Introduction

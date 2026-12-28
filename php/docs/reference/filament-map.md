@@ -6,7 +6,7 @@ Look up a name you know from Filament and find the Halogen name for it.
 
 If you know [Filament 5](https://filamentphp.com/docs/5.x), you know most of Halogen's names too. Search this page for a Filament name to find the Halogen name beside it.
 
-For a guided start, read [Coming from Filament](.md). To see how the names are made, read [Method names](method-names.md).
+For a guided start, read [Coming from Filament](../getting-started/coming-from-filament.md). To see how the names are made, read [Method names](method-names.md).
 
 ## First examples
 

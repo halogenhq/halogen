@@ -1,3 +1,0 @@
-kind: Fixed
-body: '**Assistant and MCP:** An unknown column in a screen is refused with the columns that the list has, and `describe-resources` lists them with their labels.'
-time: 2026-12-28T05:28:47.350553+07:00

@@ -1,6 +1,6 @@
 # P71: The Vue and Svelte renderers
 
-- **Status:** in progress. Both renderers are on `main` in the three languages. Left are [the first release](#the-first-release) with them, and a green night of the browser suite under each renderer against every Forge, with WebKit.
+- **Status:** in progress. Both renderers are out since 0.7.0 in the three languages. Left is a green night of the browser suite under each renderer against every Forge, with WebKit.
 - **Size:** React's renderer is 465 source files and 57,338 lines, with 147 test files. Each renderer writes them again in its own framework.
 - **Source:** D57, D96, D18, D54, D60 and D66; `packages/react` at `2e96db3f4b`; the registries, packages and issues that this page links, read on 2026-12-24
 - **Milestone:** M6
@@ -33,7 +33,7 @@
 | T71.9 | **The conformance suite under each renderer.** See [what holds each renderer](#what-holds-each-renderer). | `packages/{vue,svelte}/preview/**`, `packages/{vue,svelte}/src/**/*.test.ts` | done: #1176 and #1178 |
 | T71.10 | **The Forge and the browser suite under each renderer.** See [what holds each renderer](#what-holds-each-renderer). | the three Forges' choice of a renderer, `examples/forge/frontend/**`, `conformance/browser/{playwright.config,forge}.ts`, `.github/workflows/browser.yml` | done: #1176 and #1178 |
 | T71.11 | **Docs, samples and skills.** `packages/{vue,svelte}/samples` beside React's, which gives each page its tab with no change to the page; the install page's renderer step; `docs/shared/renderer-contract.md`; the `halogen-frontend` and `halogen-components` skills; AGENTS.md's layout. | `packages/{vue,svelte}/samples/**`, `docs/**`, `.agents/skills/**`, AGENTS.md | done: #1176 and #1178 |
-| T71.14 | **The first release with both renderers.** See [the first release](#the-first-release). | npm, crates.io, `.github/workflows/release.yml`'s registries | in progress: the names and their trusted publishers are set |
+| T71.14 | **The first release with both renderers.** See [the first release](#the-first-release). | npm, crates.io, `.github/workflows/release.yml`'s registries | done: 0.7.0 |
 
 ## What is ported
 

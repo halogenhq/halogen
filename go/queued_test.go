@@ -20,10 +20,12 @@ import (
 	"go.laravel.com/queuetest"
 	"go.laravel.com/web"
 
+	"halogenhq.dev/halogen/form"
 	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/internal/messages"
 	"halogenhq.dev/halogen/internal/registry"
 	"halogenhq.dev/halogen/internal/turn/turntest"
+	"halogenhq.dev/halogen/internal/validate"
 	"halogenhq.dev/halogen/schema"
 )
 
@@ -273,6 +275,49 @@ func TestABulkRunOutOfTimeBeforeItsFirstRecordAttemptedNone(t *testing.T) {
 		if !slices.Equal(got, c.want) {
 			t.Errorf("%s reports %v, not %v", c.name, got, c.want)
 		}
+	}
+}
+
+type vaultInput struct {
+	Password string `json:"password"`
+	Note     string `json:"note"`
+}
+
+func TestAQueuedRunKeepsNoCurrentPassword(t *testing.T) {
+	client := laraveltest.New(t, laravel.Options{
+		Jobs:     []any{queuedRunChunk[storyUser]{}, queuedRunFinished[storyUser]{}},
+		Services: func(*config.Env, *laravel.App) any { return &registry.Panels{} },
+	})
+	queued := queuetest.New(client)
+	panel := NewPanel("admin", func() auth.Ability[storyUser] { return func(context.Context, *storyUser) error { return nil } })
+	if problems := panel.engine.languages.boot(); len(problems) > 0 {
+		t.Fatal(problems)
+	}
+	probe, in := bind.NewProbe[vaultInput]()
+	bound, err := form.New(form.NewTextInput(&in.Password).Password().CurrentPassword().Required(), form.NewTextInput(&in.Note)).BindForm(probe)
+	if err != nil {
+		t.Fatal(err)
+	}
+	seal := &bind.Action{Schema: schema.Action{Name: "seal"}, Inputs: bound.Inputs, NewInput: func() any { return new(vaultInput) }}
+	ctx := auth.WithUser(client.Context(), &storyUser{ID: 1})
+	sent := map[string]jsontext.Value{"password": jsontext.Value(`"secret"`), "note": jsontext.Value(`"Soon"`)}
+
+	pages := &resourcePages{panel: panel.engine}
+	if _, _, err := pages.enqueue(submit(http.MethodPost, "{}").WithContext(ctx), actionRun{action: seal, values: sent}, queuedPage, nil, "vault"); err != nil {
+		t.Fatal(err)
+	}
+	jobs := queued.BatchedJobs[queuedRunChunk[storyUser]]()
+	if len(jobs) != 1 || string(jobs[0].Run.Input) != `{"note":"Soon"}` {
+		t.Fatalf("the run's jobs are %+v", jobs)
+	}
+
+	kept, err := validate.Members(jobs[0].Run.Input)
+	if err != nil {
+		t.Fatal(err)
+	}
+	input, err := modalInput(ctx, actionRun{action: seal, values: kept, confirmed: true})
+	if err != nil || input != (vaultInput{Note: "Soon"}) {
+		t.Errorf("the job runs with %+v: %v", input, err)
 	}
 }
 

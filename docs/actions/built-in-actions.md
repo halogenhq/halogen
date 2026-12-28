@@ -1,17 +1,6 @@
 ---
 title: Built-in Actions
 description: Use Halogen's own actions to view, edit, copy, delete, restore, import and export records.
-type: reference
-related:
-  - actions/index
-  - resources/listing-records
-  - resources/deleting-records
-  - resources/managing-relationships
-  - resources/lifecycle-hooks
-filament: Action
-api:
-  rust: halogen::action
-  go: halogenhq.dev/halogen/action
 ---
 
 ## Introduction

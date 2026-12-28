@@ -1,3 +1,0 @@
-kind: Changed
-body: 'The Media library plugin shows a record''s files with the panel''s image column and image entry, in place of `MediaThumbnails`. See the [upgrade guide](https://halogenhq.dev/rust/docs/0.x/prologue/upgrade/0-9#showing-the-images-of-your-media).'
-time: 2026-12-28T01:11:00.000000+07:00

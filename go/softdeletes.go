@@ -3,7 +3,6 @@ package halogen
 import (
 	"context"
 	"errors"
-	"maps"
 	"net/http"
 	"reflect"
 	"slices"
@@ -103,10 +102,10 @@ func (r *resource) untrashed(q rows.Rows) rows.Rows {
 	return q
 }
 
-// leaveOutRelatedTrash takes the records in the trash out of those that relations loaded into records. The framework
-// constrains a load by the related model's type alone, which a list, whose columns name their relationships, doesn't
-// have. The record that a belongs-to names stays.
-func (r *resource) leaveOutRelatedTrash(ctx context.Context, records []any, relations []string) error {
+// keepShown leaves in records, for each of relations, the related records that the list shows, as shownRows returns
+// them. The framework constrains a load by the related model's type alone, which a list, whose columns name their
+// relationships, doesn't have.
+func (r *resource) keepShown(ctx context.Context, records []any, relations []string) error {
 	panel, _ := ctx.Value(panelKey{}).(*panel)
 	if panel == nil || len(records) == 0 {
 		return nil
@@ -116,64 +115,39 @@ func (r *resource) leaveOutRelatedTrash(ctx context.Context, records []any, rela
 		if err != nil {
 			return err
 		}
-		if relation.Kind == "belongs_to" {
-			continue
-		}
 		related, ok := panel.resourceOf(bind.RecordOf(relation.Related))
-		if !ok || !related.hasSoftDeletes() {
+		if !ok {
 			continue
 		}
-		fields := db.Fields(relation.Related)
-		deletedAt := fields[slices.IndexFunc(fields, func(field db.Field) bool { return field.Column == related.trash.column })]
-		for _, record := range records {
-			held := reflect.ValueOf(record).Elem().FieldByIndex(relation.Index)
-			if held.Kind() == reflect.Pointer {
-				if !held.IsNil() && !deletedAt.Value(held.Elem()).IsNil() {
-					held.SetZero()
-				}
-				continue
+		fields := make([]reflect.Value, len(records))
+		for i, record := range records {
+			fields[i] = reflect.ValueOf(record).Elem().FieldByIndex(relation.Index)
+		}
+		if relation.Kind != "belongs_to" && related.hasSoftDeletes() {
+			if err := keepRelated(fields, func(items []any) ([]bool, error) { return outOfTrash(related, relation.Related, items), nil }); err != nil {
+				return err
 			}
-			kept := reflect.MakeSlice(held.Type(), 0, held.Len())
-			for i := range held.Len() {
-				if one := held.Index(i); deletedAt.Value(one).IsNil() {
-					kept = reflect.Append(kept, one)
-				}
+		}
+		if countsTenants(related, r.spansTenants()) {
+			own := ofCurrentTenant(ctx, related, related.model.Query())
+			if err := keepRelated(fields, func(items []any) ([]bool, error) { return related.among(ctx, own, items) }); err != nil {
+				return err
 			}
-			held.Set(kept)
 		}
 	}
 
 	return nil
 }
 
-// searchedWithoutTrash returns list with its searches through a relationship kept to the related records that its cells
-// show: those out of the trash, and the one that a belongs-to names.
-func searchedWithoutTrash(ctx context.Context, list *bind.Table) *bind.Table {
-	panel, _ := ctx.Value(panelKey{}).(*panel)
-	if panel == nil {
-		return list
-	}
-	kept := func(columns []bind.RelatedColumn) []bind.RelatedColumn {
-		columns = slices.Clone(columns)
-		for i, column := range columns {
-			if column.Kind == "belongs_to" {
-				continue
-			}
-			if related, ok := panel.resourceOf(bind.RecordOf(column.Model)); ok && related.hasSoftDeletes() {
-				columns[i].Trash = related.trash.column
-			}
-		}
-		return columns
-	}
-	searched := *list
-	searched.SearchRelated = kept(list.SearchRelated)
-	searched.Individual = maps.Clone(list.Individual)
-	for name, individual := range searched.Individual {
-		individual.Related = kept(individual.Related)
-		searched.Individual[name] = individual
+func outOfTrash(related *resource, element reflect.Type, items []any) []bool {
+	fields := db.Fields(element)
+	deletedAt := fields[slices.IndexFunc(fields, func(field db.Field) bool { return field.Column == related.trash.column })]
+	kept := make([]bool, len(items))
+	for i, item := range items {
+		kept[i] = deletedAt.Value(reflect.Indirect(reflect.ValueOf(item))).IsNil()
 	}
 
-	return &searched
+	return kept
 }
 
 func (r *resource) trashScope(ctx context.Context, query schema.TableQuery) rows.Rows {

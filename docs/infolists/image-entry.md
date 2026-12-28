@@ -1,16 +1,6 @@
 ---
 title: Image Entry
 description: Show a record's photos from a disk, a URL or a plugin's table, size, crop and stack them, and open them over the page.
-type: reference
-related:
-  - infolists/entries
-  - infolists/file-entry
-  - tables/image-column
-  - forms/file-upload
-filament: ImageEntry
-api:
-  rust: halogen::entries::ImageEntry
-  go: halogenhq.dev/halogen/entries.ImageEntry
 ---
 
 ## Introduction
