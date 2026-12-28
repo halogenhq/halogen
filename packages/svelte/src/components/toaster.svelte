@@ -74,7 +74,7 @@
         <Toast
             data-halogen-toast={status}
             data-halogen-color={color}
-            class={cn(TOP, color && colorClass(color, 'surface'))}
+            class={cn(TOP, color && colorClass(color, 'floating'))}
         >
             <ToastContent class="items-start">
                 <span
