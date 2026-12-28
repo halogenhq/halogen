@@ -25,6 +25,7 @@ use serde::Serialize;
 
 use self::advisories::{Advisories, Match};
 use super::default_order::DefaultOrder;
+use crate::PanelUser;
 use crate::assistant::Assistant;
 use crate::form::{Field, TEMPORARY_DIRECTORY, disk};
 use crate::panel::{AnyPanel, Panels, unnamed};
@@ -32,7 +33,6 @@ use crate::plugin::{PluginSection, Target};
 use crate::resource::{BoxFuture, Resource};
 use crate::schema;
 use crate::table::{PaginationMode, SearchMode};
-use crate::PanelUser;
 
 mod advisories;
 pub(crate) mod readiness;
