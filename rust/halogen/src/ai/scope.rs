@@ -13,6 +13,7 @@ use crate::tenancy::tenant_id;
 ///
 /// There is no wildcard: a grant of everything lists the four scopes.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
+#[non_exhaustive]
 pub enum Scope {
     /// Describe a resource, and list, read and search its records.
     Read,
@@ -73,6 +74,7 @@ impl<'de> Deserialize<'de> for Scope {
 /// A [`Scope`] over every resource of the panel, or narrowed to one resource by its slug: `read` or
 /// `read:posts` on the wire.
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
+#[non_exhaustive]
 pub struct ResourceScope {
     /// What the scope lets a client do.
     pub scope: Scope,

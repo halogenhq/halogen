@@ -1128,23 +1128,19 @@ pub(crate) fn kind(args: &Args, context: &Context, manager: &Manager) -> syn::Re
                 before: &ResourceModel,
                 record: &ResourceModel,
             ) -> ::laravel::Result<()> {
-                let (panel, actor, origin) = ::halogen::macro_support::written_by(user)?;
                 let slug = scope.related.identity().slug();
                 let key = key_value(record)?;
                 let before = ::halogen::ErasedRecord::new(slug, before);
                 let record = ::halogen::ErasedRecord::new(slug, record);
                 ::halogen::macro_support::keep_undo_version(slug, &key, || scope.related.reads().record_version(&record)).await?;
-                ::halogen::macro_support::dispatch_write(::halogen::events::ActionRan {
-                    panel,
-                    resource: ::std::string::String::from(slug),
+                ::halogen::macro_support::dispatch_write(::halogen::macro_support::action_ran(
+                    ::halogen::macro_support::written_by(user)?,
+                    slug,
                     key,
-                    title: related_title(scope, &record)?,
-                    actor,
-                    origin,
-                    action: ::std::string::String::from(action),
-                    changes: related_changes(scope, &before, &record)?,
-                    action_changes: ::std::vec::Vec::new(),
-                })
+                    related_title(scope, &record)?,
+                    action,
+                    related_changes(scope, &before, &record)?,
+                ))
                 .await
             }
         }

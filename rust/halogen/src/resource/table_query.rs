@@ -11,6 +11,7 @@ use crate::table::{FilterValue, MAX_FILTER_VALUES, read_filter_key};
 /// `?search=ann&sort=-name,email&group=role&filter[verified]=1&filter[status][]=draft&tab=mine&page=2`.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
+#[non_exhaustive]
 pub struct TableQuery {
     /// The search, `?search=..`.
     pub search: Option<String>,

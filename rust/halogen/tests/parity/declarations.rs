@@ -330,7 +330,7 @@ impl ModelResource for Posts {
     fn page_url(page: ResourcePage<'_, Post>) -> laravel::Result<String> {
         Ok(match page {
             ResourcePage::Index | ResourcePage::Create => "/admin/posts".into(),
-            ResourcePage::Edit(_) | ResourcePage::View(_) => "/admin/posts/1".into(),
+            _ => "/admin/posts/1".into(),
         })
     }
 
@@ -359,7 +359,7 @@ impl ModelResource for TrashedPosts {
     fn page_url(page: ResourcePage<'_, Post>) -> laravel::Result<String> {
         Ok(match page {
             ResourcePage::Index | ResourcePage::Create => "/admin/posts".into(),
-            ResourcePage::Edit(_) | ResourcePage::View(_) => "/admin/posts/1".into(),
+            _ => "/admin/posts/1".into(),
         })
     }
 
@@ -3657,14 +3657,12 @@ impl HasOptions for Window {
 
 /// The week of a trend that starts on Monday `day` of November 2026.
 fn week(day: i8, aggregate: f64, partial: bool) -> TrendValue {
-    TrendValue {
-        start: civil::date(2026, 11, day)
-            .to_zoned_datetime(TimeZone::UTC)
-            .expect("a day in UTC"),
-        interval: Interval::Week,
-        aggregate,
-        partial,
-    }
+    let start = civil::date(2026, 11, day)
+        .to_zoned_datetime(TimeZone::UTC)
+        .expect("a day in UTC");
+    let mut value = TrendValue::new(start, Interval::Week, aggregate);
+    value.partial = partial;
+    value
 }
 
 fn chart_widgets() -> Vec<Built> {

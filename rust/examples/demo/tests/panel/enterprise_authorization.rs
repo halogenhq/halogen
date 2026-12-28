@@ -84,13 +84,7 @@ fn id_jag(idp: &FakeIdentityProvider, jti: &str, sub: &str, email: &str, scope: 
 
 /// Presents `assertion` as Claude at the admin panel's token endpoint.
 async fn present(assertion: &str) -> laravel::Result<Result<EnterpriseGrant<User>, Refusal>> {
-    let request = AssertionRequest {
-        assertion,
-        client_id: CLAUDE,
-        client_name: "Claude",
-        issuer: AUTHORIZATION_SERVER,
-        resource: MCP,
-    };
+    let request = AssertionRequest::new(assertion, CLAUDE, AUTHORIZATION_SERVER, MCP);
     exchange(
         &admin::panel(),
         &EnterpriseIdentities::of::<OauthClient>(),

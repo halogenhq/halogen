@@ -155,7 +155,7 @@ impl<'a, U, T> TestPanel<'a, U, T> {
 /// changed meanwhile, such as the user's access to the record.
 ///
 /// [`deliver_discussion_notification`]: AssertsDiscussionNotifications::deliver_discussion_notification
-pub trait AssertsDiscussionNotifications {
+pub trait AssertsDiscussionNotifications: super::sealed::Sealed {
     /// Assert that a message of a discussion notified `user`.
     ///
     /// # Panics
@@ -257,7 +257,7 @@ impl AssertsDiscussionNotifications for NotificationFake {
 ///     .assert_status(201);
 /// queue.assert_assistant_asked::<PostResource, _>(post.id, &minh);
 /// ```
-pub trait AssertsDiscussionAnswers {
+pub trait AssertsDiscussionAnswers: super::sealed::Sealed {
     /// Assert that `user` asked the assistant in the discussion of the record of `R` whose primary key is
     /// `key`.
     ///
@@ -324,7 +324,7 @@ impl AssertsDiscussionAnswers for QueueFake {
 /// app.halogen().post_message::<PostResource>(post.id, MessageInput::new("Ready?")).acting_as(&bao).await;
 /// broadcasts.assert_discussion_broadcast::<PostResource, User>(post.id);
 /// ```
-pub trait AssertsDiscussionBroadcasts {
+pub trait AssertsDiscussionBroadcasts: super::sealed::Sealed {
     /// Assert that a message of the discussion of the record of `R` whose primary key is `key`
     /// changed, on the record's channel, `private-halogen.{panel}.{resource}.{key}`, with the
     /// message's ID alone.
@@ -382,7 +382,7 @@ impl AssertsDiscussionBroadcasts for BroadcastFake {
 /// notifications.deliver_discussion_notification(&minh).await?;
 /// mails.assert_discussion_mailed(&minh);
 /// ```
-pub trait AssertsDiscussionMail {
+pub trait AssertsDiscussionMail: super::sealed::Sealed {
     /// Assert that a discussion's notification was mailed to `user`'s address, as the user
     /// type gives it.
     ///

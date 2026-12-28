@@ -153,13 +153,13 @@ impl<U: OperationsUser> TableSource<U> for Batches {
             })
         });
         let records: Vec<Record> = batches.offset(query.offset()).limit(query.per_page).get().await?;
-        Ok(SourcePage {
-            rows: records
+        Ok(SourcePage::new(
+            records
                 .into_iter()
                 .map(Batch::try_from)
                 .collect::<laravel::Result<_>>()?,
-            total: Some(total),
-        })
+        )
+        .total(total))
     }
 }
 

@@ -50,10 +50,7 @@ impl TableSource<User> for Notes {
     const SORTABLE: &'static [&'static str] = &["text"];
 
     async fn records(&self, _query: &SourceQuery, _user: &User) -> laravel::Result<SourcePage<Note>> {
-        Ok(SourcePage {
-            rows: ["first", "second"].map(|text| Note { text: text.to_owned() }).to_vec(),
-            total: Some(2),
-        })
+        Ok(SourcePage::new(["first", "second"].map(|text| Note { text: text.to_owned() }).to_vec()).total(2))
     }
 }
 

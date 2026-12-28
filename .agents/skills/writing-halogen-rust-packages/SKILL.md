@@ -346,6 +346,13 @@ In `accounts/pages.rs`, follow `Login`, `RequestPasswordReset` and `ResetPasswor
 - Use email for the password broker even when `LOGIN_FIELD` differs. In `http/handlers/password_resets.rs`, refuse a denied user inside the link callback so the broker can forget the token. Report delivery failures and keep the public reply uniform. Respect `Panel::timebox` on login and reset link requests.
 - Check which events the guard dispatches. Emit each applicable attempt, failure, throttle and registration event once. With `without_login()`, leave sign-in to the host. Use an Inertia location response when sending a visit out of the panel to the host's login page.
 
+## Types and traits that a host uses
+
+- Put `#[non_exhaustive]` on a public struct with public fields and on a public enum, unless it is complete by nature, as `SortDirection` is. The code that the macros generate compiles in the host's crate, so it can't write such a struct field by field either.
+- Give a struct that a host builds a `new` with the required values and a setter for each other one, as `NewActivity` has. For a row that a store returns, `new` alone is enough. The store sets the other fields.
+- Give a method that a trait of `halogen::store` gains a default body. Hosts implement these traits.
+- Bound an extension trait of `halogen::testing` by `sealed::Sealed`. List each event that the panel dispatches in `testing/events.rs`, so that a test can build it with `fixture`.
+
 ## Before you finish
 
 - Trace the host declaration, boot diagnostics and request together. Document public items and give an actionable remedy for each rejected setting.

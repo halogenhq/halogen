@@ -227,10 +227,10 @@ impl<U: MediaUser> TableSource<U> for MediaFiles {
         }
         let page = records.paginate(query.per_page).page(query.page).await?;
         let total = page.total();
-        Ok(SourcePage {
-            rows: Self::rows(page.into_items().into_iter().map(|record| record.data).collect(), user).await?,
-            total: Some(total),
-        })
+        Ok(
+            SourcePage::new(Self::rows(page.into_items().into_iter().map(|record| record.data).collect(), user).await?)
+                .total(total),
+        )
     }
 }
 

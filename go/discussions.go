@@ -36,6 +36,10 @@ import (
 // laravel.Package, as that one is, registers with the panel that takes it. An
 // application that implements its own registers discussions.NewChannel once,
 // which delivers the messages' notifications.
+//
+// An application may implement one of its own. Halogen adds no method to it:
+// what a later release asks of a store is an interface of its own, which a
+// store may implement too.
 type DiscussionStore[U auth.Authenticatable] interface {
 	// Post writes message and returns its ID, a ULID.
 	Post(ctx context.Context, message discussions.Message) (string, error)

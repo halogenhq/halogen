@@ -122,10 +122,7 @@ impl<U: BackupUser> TableSource<U> for Archives {
             .skip(usize::try_from(query.offset())?)
             .take(usize::try_from(query.per_page)?)
             .collect();
-        Ok(SourcePage {
-            rows,
-            total: Some(total),
-        })
+        Ok(SourcePage::new(rows).total(total))
     }
 }
 

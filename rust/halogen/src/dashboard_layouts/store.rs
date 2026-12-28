@@ -55,6 +55,7 @@ pub trait DashboardLayoutStore<U>: Send + Sync + 'static {
 /// A widget in a user's layout of a dashboard, in the order that the layout keeps.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
+#[non_exhaustive]
 pub struct PlacedWidget {
     /// The widget's name.
     pub name: String,

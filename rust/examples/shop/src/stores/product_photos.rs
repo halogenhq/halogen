@@ -88,10 +88,7 @@ impl TableSource<User> for ProductPhotos {
             .skip(usize::try_from(query.offset())?)
             .take(usize::try_from(query.per_page)?)
             .collect();
-        Ok(SourcePage {
-            rows,
-            total: Some(total),
-        })
+        Ok(SourcePage::new(rows).total(total))
     }
 }
 

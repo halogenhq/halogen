@@ -81,12 +81,7 @@ async fn a_writer_lists_and_reads_their_own_posts_alone(app: Application) -> lar
 
         let hidden = posts.read(&other.id.to_string()).await;
         assert!(matches!(hidden, Err(ResourceError::NotFound)), "{hidden:?}");
-        let unknown = posts
-            .list(ListQuery {
-                sort: Some("fee".to_owned()),
-                ..ListQuery::default()
-            })
-            .await;
+        let unknown = posts.list(ListQuery::new().sort("fee")).await;
         assert!(
             matches!(&unknown, Err(ResourceError::Invalid(invalid)) if invalid.errors().contains_key("sort")),
             "{unknown:?}"

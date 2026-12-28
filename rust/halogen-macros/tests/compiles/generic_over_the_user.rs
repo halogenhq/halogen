@@ -181,10 +181,7 @@ mod board {
         const SORTABLE: &'static [&'static str] = &["path"];
 
         async fn records(&self, _query: &SourceQuery, _user: &U) -> laravel::Result<SourcePage<Picture>> {
-            Ok(SourcePage {
-                rows: Vec::new(),
-                total: Some(0),
-            })
+            Ok(SourcePage::new(Vec::new()).total(0))
         }
     }
 

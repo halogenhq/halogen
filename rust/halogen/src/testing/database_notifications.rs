@@ -18,7 +18,7 @@ use crate::{Database, schema};
 /// `T` is the notification's type: [`Notification`](crate::Notification) for one sent with
 /// `send_to_database`, or the host's own for one that adds the panel to its channels with
 /// `#[via(halogen::Database)]`. Each assertion sees a notification sent at once as one queued.
-pub trait AssertsDatabaseNotifications {
+pub trait AssertsDatabaseNotifications: super::sealed::Sealed {
     /// Assert that a `T` stored a notification that `matches` in `user`'s notifications.
     ///
     /// # Panics

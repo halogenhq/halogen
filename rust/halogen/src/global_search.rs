@@ -203,6 +203,7 @@ impl GlobalSearchColumn {
 
 /// What a user searches the panel's records for.
 #[derive(Debug, Clone, Copy)]
+#[non_exhaustive]
 pub struct SearchText<'a> {
     /// The text as typed.
     pub text: &'a str,

@@ -212,15 +212,14 @@ impl<U: OperationsUser> TableSource<U> for WorkflowRuns {
         if !newest_first {
             runs.reverse();
         }
-        Ok(SourcePage {
-            rows: runs
-                .into_iter()
+        Ok(SourcePage::new(
+            runs.into_iter()
                 .skip(offset)
                 .take(per_page)
                 .map(WorkflowRun::from)
                 .collect(),
-            total,
-        })
+        )
+        .total(total))
     }
 }
 

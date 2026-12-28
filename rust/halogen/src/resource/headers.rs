@@ -16,6 +16,7 @@ pub struct TableActions {
 
 /// A page of a resource without a record, whose header shows only actions that run on none.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[non_exhaustive]
 pub enum RecordLessPage {
     /// The list, `/{resource}`.
     Index,

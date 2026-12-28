@@ -45,6 +45,7 @@ const NAMED_RECORDS: usize = 3;
 /// "select all", a test or another client, it resolves to the same keys, under
 /// the table's [`max_selectable_records`](crate::table::Table::max_selectable_records) (D12).
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum Selection {
     /// The rows with these route keys, in the order of the selection.
     Keys(Vec<String>),
@@ -310,6 +311,7 @@ impl std::error::Error for Fail {}
 
 /// What a bulk action's run did with one selected record, and why, when it says.
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum RecordOutcome {
     /// The action ran on the record, and its writes stay.
     Succeeded,
@@ -359,6 +361,7 @@ impl RecordOutcome {
 
 /// One selected record of a bulk action's run, and what the run did with it.
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct BulkRecord {
     /// The record's route key, as the selection sent it.
     pub key: String,
@@ -416,6 +419,7 @@ pub struct BulkOutcome {
 
 /// The records of a bulk action's run that one outcome and one reason hold, as the toast groups them.
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct BulkReason {
     /// What the run did with the records.
     pub outcome: schema::Outcome,

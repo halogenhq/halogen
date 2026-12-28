@@ -25,6 +25,10 @@ import (
 // package savedviews implements over a table of the application's database:
 // the views of one list, by the panel's scope and the resource's slug, and
 // the default view of each user. A user is their key as text.
+//
+// An application may implement one of its own. Halogen adds no method to it:
+// what a later release asks of a store is an interface of its own, which a
+// store may implement too.
 type SavedViewStore interface {
 	// HasTable reports whether the database has the store's table.
 	HasTable(ctx context.Context) (bool, error)

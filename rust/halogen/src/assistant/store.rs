@@ -101,6 +101,7 @@ pub trait ConversationStore<U>: Send + Sync + 'static {
 
 /// A conversation as its row holds it.
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct ConversationRow {
     /// Its ID, a ULID.
     pub id: String,
@@ -112,8 +113,21 @@ pub struct ConversationRow {
     pub last_message_at: String,
 }
 
+impl ConversationRow {
+    /// The conversation `id`, whose last run ended.
+    pub fn new(id: impl Into<String>, title: impl Into<String>, last_message_at: impl Into<String>) -> Self {
+        Self {
+            id: id.into(),
+            title: title.into(),
+            running_message_id: None,
+            last_message_at: last_message_at.into(),
+        }
+    }
+}
+
 /// Where a page of conversations starts: after the last one of the page before.
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct ConversationCursor {
     /// The last one's time.
     pub last_message_at: String,
@@ -121,8 +135,19 @@ pub struct ConversationCursor {
     pub id: String,
 }
 
+impl ConversationCursor {
+    /// The cursor after the conversation `id`.
+    pub fn new(last_message_at: impl Into<String>, id: impl Into<String>) -> Self {
+        Self {
+            last_message_at: last_message_at.into(),
+            id: id.into(),
+        }
+    }
+}
+
 /// A conversation that a first message opens.
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct NewConversation {
     /// Its ID, a ULID.
     pub id: String,
@@ -132,8 +157,20 @@ pub struct NewConversation {
     pub running_message_id: String,
 }
 
+impl NewConversation {
+    /// The conversation `id`, which starts with the run of the answer `running_message_id`.
+    pub fn new(id: impl Into<String>, title: impl Into<String>, running_message_id: impl Into<String>) -> Self {
+        Self {
+            id: id.into(),
+            title: title.into(),
+            running_message_id: running_message_id.into(),
+        }
+    }
+}
+
 /// A message as its row holds it.
 #[derive(Debug, Clone, PartialEq)]
+#[non_exhaustive]
 pub struct MessageRow {
     /// Its ID, a ULID.
     pub id: String,
@@ -157,8 +194,34 @@ pub struct MessageRow {
     pub updated_at: String,
 }
 
+impl MessageRow {
+    /// The message `id` at `position`, written once at `created_at`, without parts, steps or tokens.
+    pub fn new(
+        id: impl Into<String>,
+        position: i32,
+        role: impl Into<String>,
+        status: impl Into<String>,
+        created_at: impl Into<String>,
+    ) -> Self {
+        let created_at = created_at.into();
+        Self {
+            id: id.into(),
+            position,
+            role: role.into(),
+            status: status.into(),
+            parts: Value::Array(Vec::new()),
+            steps: Value::Array(Vec::new()),
+            input_tokens: 0,
+            output_tokens: 0,
+            updated_at: created_at.clone(),
+            created_at,
+        }
+    }
+}
+
 /// A message to store.
 #[derive(Debug, Clone, PartialEq)]
+#[non_exhaustive]
 pub struct NewMessage {
     /// Its ID, a ULID.
     pub id: String,
@@ -172,6 +235,20 @@ pub struct NewMessage {
     pub parts: Value,
     /// What the provider needs again.
     pub steps: Value,
+}
+
+impl NewMessage {
+    /// The message `id` at `position`, without parts or steps.
+    pub fn new(id: impl Into<String>, position: i32, role: &'static str, status: &'static str) -> Self {
+        Self {
+            id: id.into(),
+            position,
+            role,
+            status,
+            parts: Value::Array(Vec::new()),
+            steps: Value::Array(Vec::new()),
+        }
+    }
 }
 
 pub(crate) trait UserConversations<U>: Send + Sync {

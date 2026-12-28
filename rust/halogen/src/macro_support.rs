@@ -119,7 +119,7 @@ pub use crate::store::hooks::{
 };
 pub use crate::table::filters::select_filter::option_text;
 pub use crate::table::spec::TableSpec;
-pub use crate::tenancy::ownership::{ModelOwner, TenantType, owner_of, register_owner, tenant_problems};
+pub use crate::tenancy::ownership::{ModelOwner, TenantType, owner_of, register_owner, tenant_owning, tenant_problems};
 pub use crate::trace::Trace;
 
 use std::pin::Pin;
@@ -129,7 +129,7 @@ use laravel::auth::Authenticatable;
 use laravel::config::queue::ConnectionConfig;
 use serde_json::{Map, Value};
 
-use crate::events::{Origin, PANEL};
+use crate::events::{ActionRan, FieldChange, Origin, PANEL, RecordUpdated};
 use crate::form::{Field, FieldAccess, FormData, FormValue, Operation, SelectModals};
 use crate::http::memo;
 use crate::model_column::ModelColumn;
@@ -251,6 +251,47 @@ pub fn offers_impersonation<U: Send + Sync + 'static>(places: &[&ActionsSpec<U>]
 pub fn written_by<U: Authenticatable>(user: &U) -> laravel::Result<(String, Value, Origin)> {
     let panel = laravel::context::get_hidden(PANEL).unwrap_or_default();
     Ok((panel, serde_json::to_value(user.auth_id())?, Origin::current()))
+}
+
+/// The event of an update that [`written_by`] tells of, on the record of `resource` whose key is `key`.
+pub fn record_updated(
+    (panel, actor, origin): (String, Value, Origin),
+    resource: &str,
+    key: Value,
+    title: Option<String>,
+    changes: Vec<FieldChange>,
+) -> RecordUpdated {
+    RecordUpdated {
+        panel,
+        resource: resource.to_owned(),
+        key,
+        title,
+        actor,
+        origin,
+        changes,
+    }
+}
+
+/// The event of a run of `action` that [`written_by`] tells of, on the record of `resource` whose key is `key`.
+pub fn action_ran(
+    (panel, actor, origin): (String, Value, Origin),
+    resource: &str,
+    key: Value,
+    title: Option<String>,
+    action: &str,
+    changes: Vec<FieldChange>,
+) -> ActionRan {
+    ActionRan {
+        panel,
+        resource: resource.to_owned(),
+        key,
+        title,
+        actor,
+        origin,
+        action: action.to_owned(),
+        changes,
+        action_changes: Vec::new(),
+    }
 }
 
 /// What `user` may do of `ability`, a method that the panel names: what the request's panel's

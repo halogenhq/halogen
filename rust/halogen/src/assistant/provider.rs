@@ -65,6 +65,7 @@ impl<P: TextProvider> ErasedProvider for P {
 /// One step of a model: what it reads and what it may call.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
+#[non_exhaustive]
 pub struct StepRequest {
     /// The model, or `None` for the provider's default.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -85,6 +86,7 @@ pub struct StepRequest {
 /// A message of the conversation that a step reads.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
+#[non_exhaustive]
 pub struct Message {
     /// Whose it is.
     pub role: Role,
@@ -97,6 +99,15 @@ pub struct Message {
 }
 
 impl Message {
+    /// A message of `role`, without blocks of the provider's own.
+    pub const fn new(role: Role, content: Vec<ContentPart>) -> Self {
+        Self {
+            role,
+            content,
+            replay_blocks: Vec::new(),
+        }
+    }
+
     /// A user's message of text.
     pub fn user(text: impl Into<String>) -> Self {
         Self {
@@ -135,6 +146,7 @@ impl Message {
 /// Whose a message is.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
+#[non_exhaustive]
 pub enum Role {
     /// The user's.
     User,
@@ -147,6 +159,7 @@ pub enum Role {
 /// A part of a message.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "type", rename_all = "snake_case", deny_unknown_fields)]
+#[non_exhaustive]
 pub enum ContentPart {
     /// Text.
     Text {
@@ -162,6 +175,7 @@ pub enum ContentPart {
 /// A tool call, once its arguments are whole.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
+#[non_exhaustive]
 pub struct ToolCall {
     /// The call's ID, which its result names.
     pub id: String,
@@ -171,9 +185,21 @@ pub struct ToolCall {
     pub arguments: Value,
 }
 
+impl ToolCall {
+    /// A call of the tool `name`.
+    pub fn new(id: impl Into<String>, name: impl Into<String>, arguments: Value) -> Self {
+        Self {
+            id: id.into(),
+            name: name.into(),
+            arguments,
+        }
+    }
+}
+
 /// What a tool call gave the model.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
+#[non_exhaustive]
 pub struct ToolResult {
     /// The call's ID.
     pub id: String,
@@ -189,9 +215,23 @@ pub struct ToolResult {
     pub denied: bool,
 }
 
+impl ToolResult {
+    /// What the call `id` of the tool `name` gave, once it succeeded.
+    pub fn new(id: impl Into<String>, name: impl Into<String>, output: impl Into<String>) -> Self {
+        Self {
+            id: id.into(),
+            name: name.into(),
+            output: output.into(),
+            failed: false,
+            denied: false,
+        }
+    }
+}
+
 /// A tool that a step may call.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(untagged)]
+#[non_exhaustive]
 pub enum ToolDefinition {
     /// A function of the panel's, with its arguments' JSON Schema.
     Function {
@@ -207,6 +247,7 @@ pub enum ToolDefinition {
 /// A block of the provider's own that an assistant message carries back within a run.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(transparent)]
+#[non_exhaustive]
 pub struct ReplayBlock {
     /// The block, as the provider wrote it.
     pub data: Value,
@@ -222,6 +263,7 @@ impl ReplayBlock {
 /// What a step writes.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "type", rename_all = "snake_case")]
+#[non_exhaustive]
 pub enum StepEvent {
     /// A piece of the answer's text, a refusal's included.
     TextDelta {
@@ -238,6 +280,7 @@ pub enum StepEvent {
 
 /// All that a step wrote.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[non_exhaustive]
 pub struct StepResponse {
     /// Its text.
     pub text: String,
@@ -251,9 +294,44 @@ pub struct StepResponse {
     pub replay_blocks: Vec<ReplayBlock>,
 }
 
+impl StepResponse {
+    /// A step that ended for `finish_reason` and wrote nothing.
+    pub fn new(finish_reason: FinishReason) -> Self {
+        Self {
+            finish_reason,
+            ..Self::default()
+        }
+    }
+
+    /// Sets the [`text`](Self::text).
+    pub fn text(mut self, text: impl Into<String>) -> Self {
+        self.text = text.into();
+        self
+    }
+
+    /// Sets the [`tool_calls`](Self::tool_calls).
+    pub fn tool_calls(mut self, calls: Vec<ToolCall>) -> Self {
+        self.tool_calls = calls;
+        self
+    }
+
+    /// Sets the [`usage`](Self::usage).
+    pub fn usage(mut self, usage: Usage) -> Self {
+        self.usage = usage;
+        self
+    }
+
+    /// Sets the [`replay_blocks`](Self::replay_blocks).
+    pub fn replay_blocks(mut self, blocks: Vec<ReplayBlock>) -> Self {
+        self.replay_blocks = blocks;
+        self
+    }
+}
+
 /// Why a step ended.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
+#[non_exhaustive]
 pub enum FinishReason {
     /// The answer is whole.
     #[default]
@@ -271,6 +349,7 @@ pub enum FinishReason {
 /// Tokens as the provider counts them. A count that the provider doesn't give, or gives as zero, is
 /// `None`.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[non_exhaustive]
 pub struct Usage {
     /// Every token that the step read, those of a prompt cache included.
     pub input_tokens: u64,
@@ -285,6 +364,19 @@ pub struct Usage {
     /// Output tokens of reasoning.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub reasoning_tokens: Option<u64>,
+}
+
+impl Usage {
+    /// The tokens that a step read and wrote, of a provider that counts nothing else.
+    pub const fn new(input_tokens: u64, output_tokens: u64) -> Self {
+        Self {
+            input_tokens,
+            output_tokens,
+            cache_read_input_tokens: None,
+            cache_write_input_tokens: None,
+            reasoning_tokens: None,
+        }
+    }
 }
 
 /// A step that a provider failed, with the provider's own message and never its key.

@@ -75,6 +75,7 @@ pub mod customize_reset_page {
                 email,
                 password,
                 password_confirmation,
+                ..
             } = fields;
             form.components((
                 email,

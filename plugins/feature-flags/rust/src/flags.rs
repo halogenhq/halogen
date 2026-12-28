@@ -86,10 +86,7 @@ impl<U: FeatureFlagsUser> TableSource<U> for Flags {
             .skip(usize::try_from(query.offset())?)
             .take(usize::try_from(query.per_page)?)
             .collect();
-        Ok(SourcePage {
-            rows: read::<U>(page).await?,
-            total: Some(total),
-        })
+        Ok(SourcePage::new(read::<U>(page).await?).total(total))
     }
 }
 

@@ -115,6 +115,7 @@ pub(super) fn page_heading(declaration: &Declaration) -> syn::Result<(TokenStrea
                     ::halogen::ResourcePage::Create => #create,
                     ::halogen::ResourcePage::Edit(record) => #edit,
                     ::halogen::ResourcePage::View(record) => #view,
+                    _ => #default,
                 }
             }))
         }

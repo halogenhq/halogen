@@ -206,6 +206,20 @@ If the values of a save are wrong, Halogen must send no such event.
 
 Your listeners don't run while the events are faked. To test what a listener writes, leave out the fake.
 
+:::rust
+To test a listener alone, create an event with `fixture`. It comes from the panel at `/admin`, and its other fields are empty. Set the ones that your listener reads, then run the listener:
+
+::include[../../rust/examples/shop/docs/reference/tests/samples/events.rs#reference/events/test-a-listener]{meta='title="tests/listeners.rs"'}
+:::
+
+:::go
+To test a listener alone, call it with an event of your own. Set the fields that it reads, such as `Resource` and `Key`.
+:::
+
+:::php
+To test a listener alone, create the event yourself and pass it to `handle`.
+:::
+
 For the [activity log](../resources/activity-log.md), use :rust[`assert_activity_logged`]:go[`AssertActivityLogged`]:php[`assertActivityLogged`] or :rust[`assert_activity_not_logged`]:go[`AssertActivityNotLogged`]:php[`assertActivityNotLogged`].:go[ If the log is written in the queue, get its job with `AssertActivityQueued`.]
 
 ## Testing notifications

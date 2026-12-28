@@ -13,6 +13,7 @@ use crate::resource::BoxFuture;
 /// Metadata Document, which the server fetched, or one that registered itself with Dynamic Client
 /// Registration.
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct OauthClient {
     /// The row's ID, a ULID, which the consents and tokens name.
     pub id: String,
@@ -32,6 +33,24 @@ pub struct OauthClient {
 }
 
 impl OauthClient {
+    /// The client whose row is `id`, known by its metadata document, which gives neither a home page nor a logo.
+    pub fn new(
+        id: impl Into<String>,
+        client_id: impl Into<String>,
+        name: impl Into<String>,
+        redirect_uris: Vec<String>,
+    ) -> Self {
+        Self {
+            id: id.into(),
+            client_id: client_id.into(),
+            name: name.into(),
+            client_uri: None,
+            logo_uri: None,
+            redirect_uris,
+            is_registered: false,
+        }
+    }
+
     // Where the user knows the client from, for a consent that goes to `redirect_uri`.
     pub(crate) fn host_at(&self, redirect_uri: &str) -> String {
         host_of(if self.is_registered {
@@ -59,6 +78,7 @@ impl OauthClient {
 /// A client's row to store, which [`OauthStore::save_client`] inserts or updates by its
 /// `client_id`.
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct OauthClientRow {
     /// The `client_id` that the client sends.
     pub client_id: String,
@@ -74,9 +94,24 @@ pub struct OauthClientRow {
     pub is_registered: bool,
 }
 
+impl OauthClientRow {
+    /// The row of a client known by its metadata document, which gives neither a home page nor a logo.
+    pub fn new(client_id: impl Into<String>, name: impl Into<String>, redirect_uris: Vec<String>) -> Self {
+        Self {
+            client_id: client_id.into(),
+            name: name.into(),
+            client_uri: None,
+            logo_uri: None,
+            redirect_uris,
+            is_registered: false,
+        }
+    }
+}
+
 /// What a user lets a client do as them at one of the panel's servers: the scopes that they allowed
 /// on the consent page, or that their organization's identity provider granted the client for them.
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct Consent {
     /// The URL of the server that the consent is for: the panel's MCP server or its HTTP API, or
     /// one of them under a tenant.
@@ -88,8 +123,20 @@ pub struct Consent {
     pub issuer: Option<String>,
 }
 
+impl Consent {
+    /// A user's own consent to `grant` at the server `resource`.
+    pub fn new(resource: impl Into<String>, grant: Grant) -> Self {
+        Self {
+            resource: resource.into(),
+            grant,
+            issuer: None,
+        }
+    }
+}
+
 /// A client connected to a user at one of the panel's servers, as the account page lists it.
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct ConnectedClient {
     /// The client.
     pub client: OauthClient,
@@ -103,8 +150,22 @@ pub struct ConnectedClient {
     pub connected_at: Timestamp,
 }
 
+impl ConnectedClient {
+    /// `client`, connected to the server `resource` since `connected_at` by the user's own consent.
+    pub fn new(client: OauthClient, resource: impl Into<String>, grant: Grant, connected_at: Timestamp) -> Self {
+        Self {
+            client,
+            resource: resource.into(),
+            grant,
+            issuer: None,
+            connected_at,
+        }
+    }
+}
+
 /// An authorization code's row to store, which only its hash identifies.
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct AuthorizationCodeRow {
     /// The SHA-256 of the code, in lowercase hex.
     pub code_hash: String,
@@ -122,12 +183,43 @@ pub struct AuthorizationCodeRow {
     pub expires_at: Timestamp,
 }
 
+impl AuthorizationCodeRow {
+    /// The row of the code whose hash is `code_hash`, for the client whose row is `client`.
+    pub fn new(
+        code_hash: impl Into<String>,
+        client: impl Into<String>,
+        redirect_uri: impl Into<String>,
+        code_challenge: impl Into<String>,
+        grant: Grant,
+        resource: impl Into<String>,
+        expires_at: Timestamp,
+    ) -> Self {
+        Self {
+            code_hash: code_hash.into(),
+            client: client.into(),
+            redirect_uri: redirect_uri.into(),
+            code_challenge: code_challenge.into(),
+            grant,
+            resource: resource.into(),
+            expires_at,
+        }
+    }
+}
+
 /// An authorization code taken from its table, with its user.
+#[non_exhaustive]
 pub struct AuthorizationCode<U> {
     /// The user who granted it.
     pub user: U,
     /// The code's row.
     pub row: AuthorizationCodeRow,
+}
+
+impl<U> AuthorizationCode<U> {
+    /// The code that `user` granted.
+    pub const fn new(user: U, row: AuthorizationCodeRow) -> Self {
+        Self { user, row }
+    }
 }
 
 impl<U> fmt::Debug for AuthorizationCode<U> {
@@ -141,6 +233,7 @@ impl<U> fmt::Debug for AuthorizationCode<U> {
 
 /// An OAuth access token's row to store, with its refresh token, each identified by its hash.
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct OauthTokenRow {
     /// The ID of the client's row.
     pub client: String,
@@ -158,8 +251,30 @@ pub struct OauthTokenRow {
     pub refresh_expires_at: Option<Timestamp>,
 }
 
+impl OauthTokenRow {
+    /// The row of the access token whose hash is `token_hash`, without a refresh token.
+    pub fn new(
+        client: impl Into<String>,
+        token_hash: impl Into<String>,
+        grant: Grant,
+        resource: impl Into<String>,
+        expires_at: Timestamp,
+    ) -> Self {
+        Self {
+            client: client.into(),
+            token_hash: token_hash.into(),
+            refresh_token_hash: None,
+            grant,
+            resource: resource.into(),
+            expires_at,
+            refresh_expires_at: None,
+        }
+    }
+}
+
 /// An OAuth access token as its table holds it, without its hashes.
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct OauthToken {
     /// The row's ID, a ULID.
     pub id: String,
@@ -178,6 +293,25 @@ pub struct OauthToken {
 }
 
 impl OauthToken {
+    /// The token whose row is `id`, without a refresh token and not revoked.
+    pub fn new(
+        id: impl Into<String>,
+        client: impl Into<String>,
+        grant: Grant,
+        resource: impl Into<String>,
+        expires_at: Timestamp,
+    ) -> Self {
+        Self {
+            id: id.into(),
+            client: client.into(),
+            grant,
+            resource: resource.into(),
+            expires_at,
+            refresh_expires_at: None,
+            revoked_at: None,
+        }
+    }
+
     /// Whether the access token authenticates requests at `now`.
     pub fn is_active(&self, now: Timestamp) -> bool {
         self.revoked_at.is_none() && self.expires_at > now
@@ -190,11 +324,19 @@ impl OauthToken {
 }
 
 /// A token found by one of its hashes, with its user.
+#[non_exhaustive]
 pub struct OauthCredential<U> {
     /// The token's user.
     pub user: U,
     /// The token.
     pub token: OauthToken,
+}
+
+impl<U> OauthCredential<U> {
+    /// The credential of `user`.
+    pub const fn new(user: U, token: OauthToken) -> Self {
+        Self { user, token }
+    }
 }
 
 impl<U> fmt::Debug for OauthCredential<U> {

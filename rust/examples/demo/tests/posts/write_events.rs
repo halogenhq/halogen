@@ -15,13 +15,7 @@ use serde_json::Value;
 use crate::support::{draft, edit_of, forge, new_post, staff};
 
 fn change(field: &str, old: Value, new: Value) -> FieldChange {
-    FieldChange {
-        label: None,
-        field: field.into(),
-        old,
-        new,
-        ..FieldChange::default()
-    }
+    FieldChange::new(field, old, new)
 }
 
 #[laravel::test]

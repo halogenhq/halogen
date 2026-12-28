@@ -68,10 +68,7 @@ impl<U: FeatureFlagsUser> TableSource<U> for StoredValues {
 
     async fn records(&self, query: &SourceQuery, user: &U) -> laravel::Result<SourcePage<StoredValue>> {
         let Some(table) = kept().await?.table else {
-            return Ok(SourcePage {
-                rows: Vec::new(),
-                total: Some(0),
-            });
+            return Ok(SourcePage::new(Vec::new()).total(0));
         };
         let filter = |name: &str| query.filters.get(name).and_then(FilterValue::as_str);
         let flag = filter("flag");
@@ -109,10 +106,7 @@ impl<U: FeatureFlagsUser> TableSource<U> for StoredValues {
         }
         let records: Vec<Record> = records.offset(query.offset()).limit(query.per_page).get().await?;
         let rows = read(records, user, |name| counted.get(name).copied().unwrap_or_default()).await?;
-        Ok(SourcePage {
-            rows,
-            total: Some(total),
-        })
+        Ok(SourcePage::new(rows).total(total))
     }
 }
 

@@ -207,6 +207,7 @@ pub struct WrittenRecord {
 
 /// What [`UserRecords::run`] runs an action on.
 #[derive(Debug, Clone, PartialEq)]
+#[non_exhaustive]
 pub enum RunTarget {
     /// One record.
     Record {
@@ -228,6 +229,7 @@ pub enum RunTarget {
 
 /// The records of a bulk action's run.
 #[derive(Debug, Clone, PartialEq)]
+#[non_exhaustive]
 pub enum RecordSelection {
     /// Those of these route keys.
     Keys(Vec<String>),

@@ -186,6 +186,7 @@ pub const MASKED: &str = "[redacted]";
 ///
 /// The activity log keeps an action's [`ActionChange`] as one too, under the change's name and with its label.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[non_exhaustive]
 pub struct FieldChange {
     /// The field's name.
     pub field: String,
@@ -203,6 +204,18 @@ pub struct FieldChange {
     pub labels: BTreeMap<String, Vec<SelectOption>>,
 }
 
+impl FieldChange {
+    /// The change of `field` from `old` to `new`.
+    pub fn new(field: impl Into<String>, old: impl Into<Value>, new: impl Into<Value>) -> Self {
+        Self {
+            field: field.into(),
+            old: old.into(),
+            new: new.into(),
+            ..Self::default()
+        }
+    }
+}
+
 /// What an action changed beyond its record's columns, such as the roles that it gave a user through another
 /// package's table, as its `handle` reports it with [`action::changed`](crate::action::changed): its name and its
 /// label, with its value before and after the run.
@@ -211,6 +224,7 @@ pub struct FieldChange {
 /// action::changed(ActionChange::new("roles", "Roles", json!(before), json!(after)))?;
 /// ```
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[non_exhaustive]
 pub struct ActionChange {
     /// What changed, such as `roles`.
     pub name: String,
@@ -249,6 +263,7 @@ macro_rules! write_event {
     ($(#[$doc:meta])* $name:ident) => {
         $(#[$doc])*
         #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Event, Queueable)]
+        #[non_exhaustive]
         pub struct $name {
             /// The path of the panel, such as `/admin`.
             pub panel: String,
@@ -305,6 +320,7 @@ macro_rules! action_event {
     ($(#[$doc:meta])* $name:ident) => {
         $(#[$doc])*
         #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Event, Queueable)]
+        #[non_exhaustive]
         pub struct $name {
             /// The path of the panel, such as `/admin`.
             pub panel: String,
@@ -357,6 +373,7 @@ action_event!(
 
 /// A user ran an action of a resource on no record, such as one of its list's header.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Event, Queueable)]
+#[non_exhaustive]
 pub struct ResourceActionRan {
     /// The path of the panel, such as `/admin`.
     pub panel: String,
@@ -374,6 +391,7 @@ impl WriteEvent for ResourceActionRan {}
 
 /// A user ran a header action of a schema page, a custom page or a dashboard.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Event, Queueable)]
+#[non_exhaustive]
 pub struct PageActionRan {
     /// The path of the panel, such as `/admin`.
     pub panel: String,
@@ -392,6 +410,7 @@ impl WriteEvent for PageActionRan {}
 
 /// A user ran an action of the panel itself, such as one of its user menu.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Event, Queueable)]
+#[non_exhaustive]
 pub struct PanelActionRan {
     /// The path of the panel, such as `/admin`.
     pub panel: String,
@@ -412,6 +431,7 @@ impl WriteEvent for PanelActionRan {}
 /// hold one, and the user's current password isn't among them. A save that changes no field dispatches
 /// none.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Event, Queueable)]
+#[non_exhaustive]
 pub struct PageSaved {
     /// The path of the panel, such as `/admin`.
     pub panel: String,
@@ -449,6 +469,7 @@ pub trait SecurityEvent: std::fmt::Debug + Send + Sync + 'static {
 /// account.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
+#[non_exhaustive]
 pub enum LoginFailure {
     /// A wrong password, or a login, a social account or a passkey that no user has.
     Credentials,
@@ -475,6 +496,7 @@ impl LoginFailure {
 
 /// The panel refused a login, for its [`LoginFailure`]. Logged at `warn`.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Event, Queueable)]
+#[non_exhaustive]
 pub struct LoginFailed {
     /// The path of the panel, such as `/admin`.
     pub panel: String,
@@ -502,6 +524,7 @@ impl SecurityEvent for LoginFailed {
 /// A user turned one of their second factors on or off, or added or removed a passkey. Logged at
 /// `info`.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Event, Queueable)]
+#[non_exhaustive]
 pub struct SecondFactorChanged {
     /// The path of the panel, such as `/admin`.
     pub panel: String,
@@ -531,6 +554,7 @@ impl SecurityEvent for SecondFactorChanged {
 /// A user replaced the recovery codes of their authenticator app, which the event never holds. The old
 /// codes stopped working. Logged at `info`.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Event, Queueable)]
+#[non_exhaustive]
 pub struct RecoveryCodesRegenerated {
     /// The path of the panel, such as `/admin`.
     pub panel: String,
@@ -548,6 +572,7 @@ impl SecurityEvent for RecoveryCodesRegenerated {
 
 /// The panel refused an answer to the login's second step. Logged at `warn`.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Event, Queueable)]
+#[non_exhaustive]
 pub struct SecondFactorFailed {
     /// The path of the panel, such as `/admin`.
     pub panel: String,
@@ -575,6 +600,7 @@ impl SecurityEvent for SecondFactorFailed {
 /// A login was refused before its password was checked, because the attempts of its login from the
 /// network, or of the network whatever the login, are over the throttle. Logged at `warn`.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Event, Queueable)]
+#[non_exhaustive]
 pub struct Lockout {
     /// The path of the panel, such as `/admin`.
     pub panel: String,
@@ -593,6 +619,7 @@ impl SecurityEvent for Lockout {
 /// A user logged in to the panel, or came back to it with a remember cookie after their session ended.
 /// Logged at `info`.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Event, Queueable)]
+#[non_exhaustive]
 pub struct LoggedIn {
     /// The path of the panel, such as `/admin`.
     pub panel: String,
@@ -619,6 +646,7 @@ impl SecurityEvent for LoggedIn {
 
 /// A user logged out of the panel. Logged at `info`.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Event, Queueable)]
+#[non_exhaustive]
 pub struct LoggedOut {
     /// The path of the panel, such as `/admin`.
     pub panel: String,
@@ -635,6 +663,7 @@ impl SecurityEvent for LoggedOut {
 /// A guest asked for a password reset link for an email address, which the panel answers alike whether
 /// or not an account has it. Logged at `info`.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Event, Queueable)]
+#[non_exhaustive]
 pub struct PasswordResetRequested {
     /// The path of the panel, such as `/admin`.
     pub panel: String,
@@ -653,6 +682,7 @@ impl SecurityEvent for PasswordResetRequested {
 /// A user set a new password through a reset link, which logs them out of their other sessions and
 /// ends their access tokens and connected clients. Logged at `info`.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Event, Queueable)]
+#[non_exhaustive]
 pub struct PasswordReset {
     /// The path of the panel, such as `/admin`.
     pub panel: String,
@@ -670,6 +700,7 @@ impl SecurityEvent for PasswordReset {
 
 /// A user changed their password on the profile, which asks for the old one. Logged at `info`.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Event, Queueable)]
+#[non_exhaustive]
 pub struct PasswordChanged {
     /// The path of the panel, such as `/admin`.
     pub panel: String,
@@ -688,6 +719,7 @@ impl SecurityEvent for PasswordChanged {
 /// A user logged out every device but the one they are on from the profile, which asks for their
 /// password. Logged at `info`.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Event, Queueable)]
+#[non_exhaustive]
 pub struct OtherDevicesLoggedOut {
     /// The path of the panel, such as `/admin`.
     pub panel: String,
@@ -707,6 +739,7 @@ impl SecurityEvent for OtherDevicesLoggedOut {
 /// [`idle_timeout`](crate::Panel::idle_timeout) allows. It is dispatched as their browser next asks for
 /// a page or saves, so a browser that never comes back dispatches none. Logged at `info`.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Event, Queueable)]
+#[non_exhaustive]
 pub struct LoggedOutForInactivity {
     /// The path of the panel, such as `/admin`.
     pub panel: String,
@@ -726,6 +759,7 @@ impl SecurityEvent for LoggedOutForInactivity {
 /// may not change or a signed link that doesn't hold, or a save that the policy denies, which goes
 /// back to its form with the denial as a toast. Logged at `warn`.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Event, Queueable)]
+#[non_exhaustive]
 pub struct AuthorizationDenied {
     /// The path of the panel, such as `/admin`.
     pub panel: String,
@@ -762,6 +796,7 @@ impl SecurityEvent for AuthorizationDenied {
 /// A user downloaded an export: the CSV file of a streamed one, or the file of a queued one, which
 /// `file` names. Logged at `info`.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Event, Queueable)]
+#[non_exhaustive]
 pub struct ExportDownloaded {
     /// The path of the panel, such as `/admin`.
     pub panel: String,
@@ -790,6 +825,7 @@ impl SecurityEvent for ExportDownloaded {
 /// How an import ended.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
+#[non_exhaustive]
 pub enum ImportEnd {
     /// Each row of the file was written or refused.
     Finished,
@@ -802,6 +838,7 @@ pub enum ImportEnd {
 /// An import ended, with the rows that it wrote and refused by then. Logged at `info`, or at `warn`
 /// when it failed.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Event, Queueable)]
+#[non_exhaustive]
 pub struct ImportEnded {
     /// The path of the panel, such as `/admin`.
     pub panel: String,
@@ -844,6 +881,7 @@ impl SecurityEvent for ImportEnded {
 
 /// A user started an import, which the panel queued. Logged at `info`.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Event, Queueable)]
+#[non_exhaustive]
 pub struct ImportStarted {
     /// The path of the panel, such as `/admin`.
     pub panel: String,
@@ -870,6 +908,7 @@ impl SecurityEvent for ImportStarted {
 
 /// A guest signed up through the panel's registration, which logged them in. Logged at `info`.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Event, Queueable)]
+#[non_exhaustive]
 pub struct Registered {
     /// The path of the panel, such as `/admin`.
     pub panel: String,
@@ -889,6 +928,7 @@ impl SecurityEvent for Registered {
 /// one a notice with a link to revert the change. The address stays as it was until the new one is
 /// verified. Logged at `info`.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Event, Queueable)]
+#[non_exhaustive]
 pub struct EmailChangeRequested {
     /// The path of the panel, such as `/admin`.
     pub panel: String,
@@ -906,6 +946,7 @@ impl SecurityEvent for EmailChangeRequested {
 
 /// A user verified their new email address through its link, which made it theirs. Logged at `info`.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Event, Queueable)]
+#[non_exhaustive]
 pub struct EmailChanged {
     /// The path of the panel, such as `/admin`.
     pub panel: String,
@@ -924,6 +965,7 @@ impl SecurityEvent for EmailChanged {
 /// The old address's link undid an email change, or blocked one that waited for its verification.
 /// Logged at `warn`, since the owner of the old address didn't want the change.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Event, Queueable)]
+#[non_exhaustive]
 pub struct EmailChangeReverted {
     /// The path of the panel, such as `/admin`.
     pub panel: String,
@@ -942,6 +984,7 @@ impl SecurityEvent for EmailChangeReverted {
 /// A user deleted their own account from the profile. The deletion's transaction dispatches it
 /// before the user's row goes, and logs it at `warn` once it commits.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Event, Queueable)]
+#[non_exhaustive]
 pub struct AccountDeleted {
     /// The path of the panel, such as `/admin`.
     pub panel: String,
@@ -959,6 +1002,7 @@ impl SecurityEvent for AccountDeleted {
 
 /// A user began to act as another, whom the panel then shows them as. Logged at `warn`.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Event, Queueable)]
+#[non_exhaustive]
 pub struct ImpersonationStarted {
     /// The path of the panel, such as `/admin`.
     pub panel: String,
@@ -984,6 +1028,7 @@ impl SecurityEvent for ImpersonationStarted {
 
 /// A user stopped acting as another, and is themselves again. Logged at `info`.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Event, Queueable)]
+#[non_exhaustive]
 pub struct ImpersonationStopped {
     /// The path of the panel, such as `/admin`.
     pub panel: String,
@@ -1010,6 +1055,7 @@ impl SecurityEvent for ImpersonationStopped {
 /// A user confirmed it's them on the confirm page, with their password or their second factor,
 /// before an action that requires it. Logged at `info`.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Event, Queueable)]
+#[non_exhaustive]
 pub struct PasswordConfirmed {
     /// The path of the panel, such as `/admin`.
     pub panel: String,
@@ -1028,6 +1074,7 @@ impl SecurityEvent for PasswordConfirmed {
 /// A user answered the confirm page wrong: a password that isn't theirs, or a second factor's code
 /// or passkey that doesn't pass. Logged at `warn`.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Event, Queueable)]
+#[non_exhaustive]
 pub struct PasswordConfirmationFailed {
     /// The path of the panel, such as `/admin`.
     pub panel: String,
@@ -1045,6 +1092,7 @@ impl SecurityEvent for PasswordConfirmationFailed {
 
 /// A user created a personal access token, whose plain text the event never holds. Logged at `info`.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Event, Queueable)]
+#[non_exhaustive]
 pub struct AccessTokenCreated {
     /// The path of the panel, such as `/admin`.
     pub panel: String,
@@ -1079,6 +1127,7 @@ impl SecurityEvent for AccessTokenCreated {
 /// A user revoked one of their personal access tokens, or ended it with a reset of their password, or
 /// an admin revoked another user's. Logged at `info`.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Event, Queueable)]
+#[non_exhaustive]
 pub struct AccessTokenRevoked {
     /// The path of the panel, such as `/admin`.
     pub panel: String,
@@ -1110,6 +1159,7 @@ impl SecurityEvent for AccessTokenRevoked {
 /// An AI client gained access to a user's account: the user allowed it on the consent page, or an
 /// organization's identity provider granted it, which `issuer` names. Logged at `info`.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Event, Queueable)]
+#[non_exhaustive]
 pub struct AiClientAuthorized {
     /// The path of the panel, such as `/admin`.
     pub panel: String,
@@ -1144,6 +1194,7 @@ impl SecurityEvent for AiClientAuthorized {
 /// A user revoked an AI client's access to their account, or ended it with a reset of their password,
 /// or an admin revoked it, which revoked the client's tokens. Logged at `info`.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Event, Queueable)]
+#[non_exhaustive]
 pub struct AiClientRevoked {
     /// The path of the panel, such as `/admin`.
     pub panel: String,
@@ -1175,6 +1226,7 @@ impl SecurityEvent for AiClientRevoked {
 /// A user granted an AI client scopes that its earlier consent left out, as a step-up asks. Logged
 /// at `info`.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Event, Queueable)]
+#[non_exhaustive]
 pub struct AiScopeElevated {
     /// The path of the panel, such as `/admin`.
     pub panel: String,
@@ -1206,6 +1258,7 @@ impl SecurityEvent for AiScopeElevated {
 /// The panel's authorization server refused an identity provider's grant for an AI client, and
 /// issued nothing. It carries the reason, never the assertion. Logged at `warn`.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Event, Queueable)]
+#[non_exhaustive]
 pub struct AiGrantRefused {
     /// The path of the panel, such as `/admin`.
     pub panel: String,

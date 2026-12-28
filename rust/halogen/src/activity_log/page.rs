@@ -423,10 +423,7 @@ impl<U: PanelUser> TableSource<U> for ActivitySource<U> {
         if !query.actors.is_empty() {
             let chosen = chosen_actors(&self.panel, &*self.store, &self.members, &query.actors).await?;
             if chosen.is_empty() {
-                return Ok(SourcePage {
-                    rows: Vec::new(),
-                    total: None,
-                });
+                return Ok(SourcePage::new(Vec::new()));
             }
             query.actors = chosen.into_iter().map(|actor| actor.value).collect();
         }
@@ -509,12 +506,12 @@ impl<U: PanelUser> TableSource<U> for ActivitySource<U> {
                 rows.push(row(&self.panel, entry, title, narrowing, opened, url)?);
                 if rows.len() as u64 >= asked.per_page {
                     name(&self.panel, user, &narrowings, &kept, &mut rows).await?;
-                    return Ok(SourcePage { rows, total: None });
+                    return Ok(SourcePage::new(rows));
                 }
             }
             if is_last {
                 name(&self.panel, user, &narrowings, &kept, &mut rows).await?;
-                return Ok(SourcePage { rows, total: None });
+                return Ok(SourcePage::new(rows));
             }
         }
     }

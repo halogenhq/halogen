@@ -19,7 +19,7 @@ use crate::panel::user_type_now;
 /// app.halogen().update::<PostResource>(post.id, json!({ "title": "New" })).acting_as(&ann).await;
 /// broadcasts.assert_record_broadcast::<PostResource, User>(post.id);
 /// ```
-pub trait AssertsHalogenBroadcasts {
+pub trait AssertsHalogenBroadcasts: super::sealed::Sealed {
     /// Assert that the panel broadcast a [`RecordsChanged`] that names the record of `R` whose key is `key`
     /// on the record's channel, `private-halogen.{panel}.{resource}.{key}`, under the write's tenant in a
     /// panel with tenants, which its open edit forms follow, as well as on `R`'s.

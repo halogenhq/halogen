@@ -63,16 +63,17 @@ pub(crate) fn expand(item: TokenStream) -> syn::Result<TokenStream> {
                         .iter()
                         .find(|owner| !is_own && *<#user as ::laravel::model::Model>::META.key.get(owner) == screen.user_id)
                         .cloned();
-                    ::core::result::Result::Ok(::halogen::store::StoredScreen {
-                        id: ::std::string::ToString::to_string(&screen.id),
-                        title: screen.title.into_inner(),
-                        screen: ::halogen::json::from_value(screen.screen.into_inner())?,
-                        shared: screen.shared,
-                        pinned: screen.pinned,
-                        updated_at: screen.updated_at,
-                        is_own,
-                        owner,
-                    })
+                    let mut stored = ::halogen::store::StoredScreen::new(
+                        ::std::string::ToString::to_string(&screen.id),
+                        screen.title.into_inner(),
+                        ::halogen::json::from_value(screen.screen.into_inner())?,
+                        screen.updated_at,
+                    );
+                    stored.shared = screen.shared;
+                    stored.pinned = screen.pinned;
+                    stored.is_own = is_own;
+                    stored.owner = owner;
+                    ::core::result::Result::Ok(stored)
                 })
                 .collect()
         }
@@ -120,7 +121,7 @@ pub(crate) fn expand(item: TokenStream) -> syn::Result<TokenStream> {
                 ::core::result::Result::Ok(
                     pinned
                         .into_iter()
-                        .map(|(_, title, id)| ::halogen::store::PinnedScreen { id, title })
+                        .map(|(_, title, id)| ::halogen::store::PinnedScreen::new(id, title))
                         .collect(),
                 )
             }

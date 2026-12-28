@@ -3,6 +3,7 @@ use crate::table::{Row, option_text};
 
 /// What a [`RecordStore::update`](super::RecordStore::update) did.
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum Stored<R> {
     /// It wrote the data, and holds this record now.
     Saved(R),

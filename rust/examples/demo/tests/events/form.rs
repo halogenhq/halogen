@@ -369,13 +369,9 @@ async fn the_stream_key_never_reaches_the_browser(app: Application) -> laravel::
         Some("live_rotated")
     );
     assert_write_event::<RecordUpdated>(&events, |event| {
-        event.changes.contains(&FieldChange {
-            field: "stream_key".into(),
-            label: None,
-            old: json!(MASKED),
-            new: json!(MASKED),
-            ..FieldChange::default()
-        })
+        event
+            .changes
+            .contains(&FieldChange::new("stream_key", json!(MASKED), json!(MASKED)))
     });
     Ok(())
 }

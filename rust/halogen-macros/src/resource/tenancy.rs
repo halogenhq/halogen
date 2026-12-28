@@ -418,27 +418,7 @@ pub(super) fn tenancy(args: &Args, resource: &Ident, user: &syn::Path, lists_its
         ) {
             problems.push(problem);
         }
-        // What holds the tenant, which no field, column or filter may write or filter: the column
-        // and the relations whose key it is, or the join table's relation; for a parent, its foreign
-        // key, which the form may write.
-        let owning: ::std::vec::Vec<&str> = match tenant_owned_by() {
-            ::halogen::tenancy::Ownership::Column(column) => ::core::iter::once(column)
-                .chain(
-                    <ResourceModel as ::laravel::model::Model>::META
-                        .columns
-                        .iter()
-                        .filter(|field| field.name == column)
-                        .flat_map(|field| field.relations.iter().copied()),
-                )
-                .collect(),
-            ::halogen::tenancy::Ownership::Parent { relation, .. } => <ResourceModel as ::laravel::model::Model>::META
-                .columns
-                .iter()
-                .filter(|field| field.relations.contains(&relation))
-                .map(|field| field.name)
-                .collect(),
-            ::halogen::tenancy::Ownership::Pivot(relation) => ::std::vec![relation],
-        };
+        let owning = ::halogen::macro_support::tenant_owning::<ResourceModel>(tenant_owned_by());
         problems.extend(::halogen::macro_support::tenant_problems(
             ::core::stringify!(#resource),
             tenant_ownership(),

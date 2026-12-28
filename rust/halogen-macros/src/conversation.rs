@@ -52,25 +52,32 @@ pub(crate) fn expand(item: TokenStream) -> syn::Result<TokenStream> {
         quote!(#messages::query().filter(#messages::conversation_id.eq(#id)))
     };
     let to_conversation = quote! {
-        |row: #ident| ::halogen::store::ConversationRow {
-            id: ::std::string::ToString::to_string(&row.id),
-            title: ::std::string::String::clone(&row.title),
-            running_message_id: row.running_message_id.as_ref().map(::std::string::ToString::to_string),
-            last_message_at: ::std::string::ToString::to_string(&row.last_message_at),
+        |row: #ident| {
+            let mut conversation = ::halogen::store::ConversationRow::new(
+                ::std::string::ToString::to_string(&row.id),
+                ::std::string::String::clone(&row.title),
+                ::std::string::ToString::to_string(&row.last_message_at),
+            );
+            conversation.running_message_id =
+                row.running_message_id.as_ref().map(::std::string::ToString::to_string);
+            conversation
         }
     };
     let to_message = quote! {
-        |row: #messages| ::halogen::store::MessageRow {
-            id: ::std::string::ToString::to_string(&row.id),
-            position: row.position,
-            role: row.role,
-            status: row.status,
-            parts: ::halogen::json::Value::clone(&row.parts),
-            steps: ::halogen::json::Value::clone(&row.steps),
-            input_tokens: row.input_tokens,
-            output_tokens: row.output_tokens,
-            created_at: ::std::string::ToString::to_string(&row.created_at),
-            updated_at: ::std::string::ToString::to_string(&row.updated_at),
+        |row: #messages| {
+            let mut message = ::halogen::store::MessageRow::new(
+                ::std::string::ToString::to_string(&row.id),
+                row.position,
+                row.role,
+                row.status,
+                ::std::string::ToString::to_string(&row.created_at),
+            );
+            message.parts = ::halogen::json::Value::clone(&row.parts);
+            message.steps = ::halogen::json::Value::clone(&row.steps);
+            message.input_tokens = row.input_tokens;
+            message.output_tokens = row.output_tokens;
+            message.updated_at = ::std::string::ToString::to_string(&row.updated_at);
+            message
         }
     };
     let after = time(quote!(&after.last_message_at));

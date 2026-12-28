@@ -28,6 +28,7 @@ pub mod generate_registration_page {
                 login,
                 password,
                 password_confirmation,
+                ..
             } = fields;
             form.components((
                 name,
@@ -117,6 +118,7 @@ pub mod collect_additional_requirements {
                 login,
                 password,
                 password_confirmation,
+                ..
             } = fields;
             form.components((
                 name,

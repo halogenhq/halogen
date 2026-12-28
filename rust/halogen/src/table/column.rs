@@ -63,6 +63,7 @@ pub enum Nulls {
 
 /// How a sort orders a text column's values (D41).
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum Collation {
     /// Alphabetically, upper and lower case together: the database's own collation on Postgres,
     /// MySQL and MariaDB, which a UTF-8 database orders by language, and `NOCASE` on SQLite, which

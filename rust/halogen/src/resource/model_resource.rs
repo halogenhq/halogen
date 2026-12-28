@@ -96,6 +96,7 @@ pub trait SoftDeletes: ModelResource {
 /// and `pub fn import(user: &User)`, which return what `view_any` returns; without one of those, the ability
 /// takes its default.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum ResourceAbility {
     /// List the records: the policy's `view_any`.
     ViewAny,
@@ -111,6 +112,7 @@ pub enum ResourceAbility {
 
 /// What a policy lets a user do to a record, which [`ModelResource::check`] asks.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum RecordAbility {
     /// The policy's `view`, or its `update` when it has no `view`.
     View,

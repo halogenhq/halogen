@@ -167,6 +167,7 @@ impl<M, V> Group<M, V> {
 /// How the records of a grouped list are ordered before the sort, which `#[halogen::resource]`'s
 /// read applies.
 #[derive(Debug, Clone, PartialEq)]
+#[non_exhaustive]
 pub struct GroupOrder {
     /// The model column whose values tell the groups apart, or for a group by a related record, the
     /// relationship's column, as in `category__name`.

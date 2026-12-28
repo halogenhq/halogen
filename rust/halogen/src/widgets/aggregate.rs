@@ -50,6 +50,7 @@ impl<T: Summable> Summable for Option<T> {
 /// The kind of number an aggregate's value is, which says how the database's value is read and
 /// how the browser receives it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[non_exhaustive]
 pub enum Number {
     /// A whole number, read exactly whatever its size, and sent as a number, or as text past what
     /// a JavaScript number holds exactly (D1).
@@ -77,6 +78,7 @@ impl Number {
 
 /// What an aggregate computes over the rows of a query.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[non_exhaustive]
 pub enum Function {
     /// How many rows there are.
     Count,
@@ -92,6 +94,7 @@ pub enum Function {
 
 /// An aggregate of a model's column, which [`Aggregates`] runs.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[non_exhaustive]
 pub struct Aggregate {
     /// What it computes.
     pub function: Function,
@@ -148,6 +151,7 @@ impl Aggregate {
 
 /// The rows of a [`Trend`]'s bucket, as [`Aggregates::trend`] reads them.
 #[derive(Debug, Clone, PartialEq)]
+#[non_exhaustive]
 pub struct TrendRow {
     /// The bucket's start on the reader's clock.
     pub start: civil::DateTime,
@@ -164,6 +168,7 @@ pub struct TrendRow {
 /// The related model's column that labels a [`Partition`]'s groups, as
 /// [`Aggregates::partition`] joins it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct PartitionLabels {
     /// The related model's table.
     pub table: &'static str,
@@ -176,6 +181,7 @@ pub struct PartitionLabels {
 /// The dates that an aggregate's rows fall within: their `date` column is at `from` or later, and
 /// before `to`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct Within {
     /// The date column.
     pub date: &'static str,
@@ -187,6 +193,7 @@ pub struct Within {
 
 /// A moment as a date column holds it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum Moment {
     /// In a timestamp column.
     Timestamp(Timestamp),
@@ -212,6 +219,7 @@ impl Moment {
 
 /// The buckets that a [`Trend`] reads its rows by.
 #[derive(Debug, Clone)]
+#[non_exhaustive]
 pub struct Buckets {
     /// The rows of the trend's range.
     pub within: Within,
@@ -225,6 +233,7 @@ pub struct Buckets {
 
 /// A stretch of a trend's range over which the reader's clock keeps its offset from UTC.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct Stretch {
     /// The moment after its last.
     pub until: Timestamp,
@@ -273,6 +282,7 @@ pub trait Aggregates: HasQuery {
 
 /// The rows that hold one value of a column, as [`Aggregates::group`] reads them.
 #[derive(Debug, Clone, PartialEq)]
+#[non_exhaustive]
 pub struct GroupRow<K> {
     /// The column's value.
     pub key: K,
@@ -1080,6 +1090,7 @@ enum Range {
 
 /// A bucket of a [`Trend`]: when it starts, how long it spans, and the aggregate's value.
 #[derive(Debug, Clone, PartialEq)]
+#[non_exhaustive]
 pub struct TrendValue {
     /// The bucket's first moment, in the time zone that the page shows its dates in.
     pub start: ZonedDateTime,
@@ -1092,6 +1103,16 @@ pub struct TrendValue {
 }
 
 impl TrendValue {
+    /// The bucket that starts at `start` and has ended.
+    pub const fn new(start: ZonedDateTime, interval: Interval, aggregate: f64) -> Self {
+        Self {
+            start,
+            interval,
+            aggregate,
+            partial: false,
+        }
+    }
+
     /// The bucket's label, which a chart's renderer writes in the page's locale: its first day in
     /// ISO 8601, as `2026-12-03`, or for a minute or an hour, its first moment in UTC, as
     /// `2026-12-03T10:00:00Z`.
@@ -1487,11 +1508,22 @@ impl<M: HasQuery, K, L> std::fmt::Debug for Partition<M, K, L> {
 
 /// A group of a [`Partition`]: its label, and the aggregate's value over its rows.
 #[derive(Debug, Clone, PartialEq)]
+#[non_exhaustive]
 pub struct PartitionValue {
     /// The option's or the related record's label.
     pub label: String,
     /// The aggregate's value over the group's rows.
     pub aggregate: f64,
+}
+
+impl PartitionValue {
+    /// The group labelled `label`.
+    pub fn new(label: impl Into<String>, aggregate: f64) -> Self {
+        Self {
+            label: label.into(),
+            aggregate,
+        }
+    }
 }
 
 impl<M: Aggregates, K> Partition<M, K> {
@@ -1664,6 +1696,7 @@ pub trait Grouped: Decode + Serialize + Send + 'static {
 
 /// The values of a [`Grouped`] column that name its groups, in their order.
 #[derive(Debug, Clone, Copy)]
+#[non_exhaustive]
 pub enum Groups {
     /// The type's options as JSON, each with its label.
     Options(fn() -> Vec<(Value, String)>),

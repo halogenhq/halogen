@@ -262,13 +262,7 @@ async fn an_entry_of_an_earlier_release_shows_and_restores_no_password(app: Appl
     let admin = staff(Role::Admin).await?;
     let meetup = keyed_meetup().await?;
     save(&app, &admin, &meetup).await?;
-    let change = |field: &str, old: Value, new: Value| FieldChange {
-        field: field.into(),
-        label: None,
-        old,
-        new,
-        ..FieldChange::default()
-    };
+    let change = |field: &str, old: Value, new: Value| FieldChange::new(field, old, new);
     let mut entry = ActivityEntry::query()
         .filter(ActivityEntry::event.eq("updated"))
         .first_or_fail()

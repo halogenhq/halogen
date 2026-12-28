@@ -5,7 +5,7 @@ use crate::resource::engine::managers::LINKED;
 
 /// Precognition requests for some of a form's fields. [`TestRequest::precognitive`] sends one for all
 /// of them.
-pub trait MakesPrecognitiveRequests {
+pub trait MakesPrecognitiveRequests: super::sealed::Sealed {
     /// Sends the request as a Precognition request that validates the fields of `columns` alone, as
     /// a step of a modal does: `.precognitive_only([Post::title])`.
     fn precognitive_only<M>(self, columns: impl IntoModelColumns<M>) -> TestRequest;
@@ -20,7 +20,7 @@ impl MakesPrecognitiveRequests for TestRequest {
 
 /// The assertions on a Precognition request that failed.
 /// [`TestResponse::assert_successful_precognition`] is for one that passed.
-pub trait AssertsPrecognition {
+pub trait AssertsPrecognition: super::sealed::Sealed {
     /// Asserts that the Precognition request failed on the fields of `columns`, as a write's `422`
     /// names them, such as `[Post::title]`, or a tuple to mix their types.
     ///
