@@ -45,7 +45,7 @@ final class Docs
     /** @return list<array{page: string, title: string, heading: string, excerpt: string}> */
     public function search(string $query, ?string $page): array
     {
-        $sought = array_values(array_unique(array_column(self::words($query), 0)));
+        $sought = array_values(array_unique(array_column(self::words($query, names: false), 0)));
         if ($sought === []) {
             throw new Refusal('`query` holds no word to look for.');
         }
@@ -171,16 +171,20 @@ final class Docs
         return $entries;
     }
 
-    /** @return list<array{string, int}> Each word with the byte that it starts at. */
-    private static function words(string $text): array
+    /** @return list<array{string, int}> Each word with the byte that it starts at. With `$names`, one such as `TextInput` is a word too. */
+    private static function words(string $text, bool $names = true): array
     {
-        preg_match_all('/[A-Za-z0-9](?:[a-z0-9]|(?<=[A-Z])[A-Z])*/', $text, $found, PREG_OFFSET_CAPTURE);
+        preg_match_all('/[A-Za-z0-9]+/', $text, $runs, PREG_OFFSET_CAPTURE);
+        $words = [];
+        foreach ($runs[0] as [$run, $at]) {
+            $parts = preg_split('/(?<=[a-z0-9])(?=[A-Z])/', $run, flags: PREG_SPLIT_OFFSET_CAPTURE) ?: [];
+            foreach ($names && count($parts) > 1 ? [[$run, 0], ...$parts] : $parts as [$part, $offset]) {
+                $word = strtolower($part);
+                $words[] = [strlen($word) > 3 && str_ends_with($word, 's') && ! str_ends_with($word, 'ss') ? substr($word, 0, -1) : $word, $at + $offset];
+            }
+        }
 
-        return array_map(function (array $match): array {
-            $word = strtolower($match[0]);
-
-            return [strlen($word) > 3 && str_ends_with($word, 's') && ! str_ends_with($word, 'ss') ? substr($word, 0, -1) : $word, $match[1]];
-        }, $found[0]);
+        return $words;
     }
 
     /** @param list<string> $sought */

@@ -132,7 +132,7 @@ func entriesOf(pages []page) []entry {
 		ofPage := wordSet(page.path, page.title)
 		for i, section := range page.sections {
 			ofText := map[string]int{}
-			for _, word := range words([]rune(section.markdown)) {
+			for _, word := range words([]rune(section.markdown), true) {
 				ofText[word.text]++
 			}
 			entries = append(entries, entry{page: at, section: i, ofPage: ofPage, ofHeading: wordSet(section.heading), ofText: ofText})
@@ -156,7 +156,7 @@ func (e entry) place(word string) int {
 
 func (l *library) search(query, under string) (matches, error) {
 	var sought []string
-	for _, word := range words([]rune(query)) {
+	for _, word := range words([]rune(query), false) {
 		if !slices.Contains(sought, word.text) {
 			sought = append(sought, word.text)
 		}
@@ -272,22 +272,33 @@ type placedWord struct {
 	text string
 }
 
-func words(text []rune) []placedWord {
+// With `names`, one such as `TextInput` is a word too.
+func words(text []rune, names bool) []placedWord {
 	var found []placedWord
-	for at := 0; at < len(text); {
-		if !isASCIIAlphanumeric(text[at]) {
-			at++
-			continue
-		}
-		end := at + 1
-		for end < len(text) && isASCIIAlphanumeric(text[end]) && (!unicode.IsUpper(text[end]) || unicode.IsUpper(text[end-1])) {
-			end++
-		}
+	add := func(at, end int) {
 		word := strings.ToLower(string(text[at:end]))
 		if len(word) > 3 && strings.HasSuffix(word, "s") && !strings.HasSuffix(word, "ss") {
 			word = word[:len(word)-1]
 		}
 		found = append(found, placedWord{at, word})
+	}
+	for at := 0; at < len(text); at++ {
+		if !isASCIIAlphanumeric(text[at]) {
+			continue
+		}
+		bounds := []int{at}
+		end := at + 1
+		for ; end < len(text) && isASCIIAlphanumeric(text[end]); end++ {
+			if unicode.IsUpper(text[end]) && !unicode.IsUpper(text[end-1]) {
+				bounds = append(bounds, end)
+			}
+		}
+		if names && len(bounds) > 1 {
+			add(at, end)
+		}
+		for i, bound := range append(bounds[1:], end) {
+			add(bounds[i], bound)
+		}
 		at = end
 	}
 
@@ -301,7 +312,7 @@ func isASCIIAlphanumeric(r rune) bool {
 func wordSet(texts ...string) map[string]bool {
 	set := map[string]bool{}
 	for _, text := range texts {
-		for _, word := range words([]rune(text)) {
+		for _, word := range words([]rune(text), true) {
 			set[word.text] = true
 		}
 	}
@@ -315,7 +326,7 @@ func excerpt(markdown string, sought []string) string {
 		return string(text)
 	}
 	first := 0
-	for _, word := range words(text) {
+	for _, word := range words(text, true) {
 		if slices.Contains(sought, word.text) {
 			first = word.at
 			break
