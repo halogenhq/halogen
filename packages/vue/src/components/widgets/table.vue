@@ -48,7 +48,6 @@ const embedded = computed(() => ({
     runnerFor: () => runner,
     url: base.value,
     runner,
-    actionsAbove: true,
 }));
 const list = computed(() => widgetListUrl(data));
 </script>
@@ -66,8 +65,8 @@ const list = computed(() => widgetListUrl(data));
             :summaries="data.summaries"
             :embedded="embedded"
         >
-            <template v-if="list" #actions>
-                <Button variant="outline">
+            <template v-if="list" #headingEnd>
+                <Button variant="ghost" size="sm" class="-my-1 -me-2.75">
                     <template #render="{ props, children }">
                         <Link v-bind="props" :href="list"><component :is="children" /></Link>
                     </template>

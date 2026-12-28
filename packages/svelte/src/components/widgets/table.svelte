@@ -53,13 +53,12 @@
         runnerFor: () => runner,
         url: base,
         runner,
-        actionsAbove: true,
     });
     const list = $derived(widgetListUrl(data));
 </script>
 
 {#snippet openList()}
-    <Button variant="outline">
+    <Button variant="ghost" size="sm" class="-my-1 -me-2.75">
         {#snippet render({ props, state, children })}
             <Link {...props} href={list!}>{@render children?.(state)}</Link>
         {/snippet}
@@ -78,7 +77,7 @@
         query={data.query}
         summaries={data.summaries}
         {embedded}
-        actions={list ? openList : undefined}
+        headingEnd={list ? openList : undefined}
     />
     <RenderHook hook="tableWidgetEnd" />
     <ActionRunnerModal {runner} />

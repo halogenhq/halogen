@@ -62,9 +62,8 @@ export function TableWidget({ data, name, prop, heading, description }: Props) {
                     runnerFor: () => runner,
                     url: base,
                     runner,
-                    actionsAbove: true,
-                    actions: list && (
-                        <Button variant="outline" render={<Link href={list} />}>
+                    headingEnd: list && (
+                        <Button variant="ghost" size="sm" className="-my-1 -me-2.75" render={<Link href={list} />}>
                             {t('screens.open_list')}
                         </Button>
                     ),
