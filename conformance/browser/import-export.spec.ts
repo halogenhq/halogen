@@ -21,10 +21,7 @@ async function newPage(browser: Browser, colorScheme: 'light' | 'dark' = 'light'
     return page;
 }
 
-/**
- * Gives the import's `dialog` a CSV file of `rows`. The label names the drop zone's browse button (54f6a94fb), which
- * opens the picker.
- */
+/** Gives the import's `dialog` a CSV file of `rows`. */
 async function choose(page: Page, dialog: Locator, name: string, rows: string[]) {
     const choosing = page.waitForEvent('filechooser');
     await dialog.getByRole('button', { name: 'File: browse' }).click();
