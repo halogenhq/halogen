@@ -270,7 +270,8 @@ impl Dataset {
 
 #[cfg(test)]
 mod tests {
-    use laravel::time::civil::datetime;
+    use laravel::time::civil::date;
+    use laravel::time::tz::TimeZone;
     use serde::Deserialize;
     use serde_json::json;
 
@@ -290,7 +291,7 @@ mod tests {
     #[test]
     fn a_trend_gives_a_chart_its_buckets_and_a_dataset() {
         let week = |day, aggregate, partial| TrendValue {
-            start: datetime(2026, 11, day, 0, 0, 0, 0),
+            start: date(2026, 11, day).to_zoned_datetime(TimeZone::UTC).unwrap(),
             interval: Interval::Week,
             aggregate,
             partial,

@@ -93,14 +93,14 @@ impl TableSource<User> for Library {
         let mut images = self.images.lock().unwrap().clone();
         images.sort_by(|a, b| a.name.cmp(&b.name));
         let total = images.len() as u64;
-        Ok(SourcePage {
-            rows: images
+        Ok(SourcePage::new(
+            images
                 .into_iter()
                 .skip(usize::try_from(query.offset()).unwrap())
                 .take(usize::try_from(query.per_page).unwrap())
                 .collect(),
-            total: Some(total),
-        })
+        )
+        .total(total))
     }
 }
 
@@ -321,10 +321,7 @@ impl TableSource<User> for Releases {
     async fn records(&self, _query: &SourceQuery, _user: &User) -> laravel::Result<SourcePage<Release>> {
         let rows = self.releases.lock().unwrap().clone();
         let total = rows.len() as u64;
-        Ok(SourcePage {
-            rows,
-            total: Some(total),
-        })
+        Ok(SourcePage::new(rows).total(total))
     }
 }
 
@@ -461,10 +458,7 @@ impl TableSource<User> for ReadOnlyLibrary {
     const SORTABLE: &'static [&'static str] = &["name"];
 
     async fn records(&self, _query: &SourceQuery, _user: &User) -> laravel::Result<SourcePage<Image>> {
-        Ok(SourcePage {
-            rows: Vec::new(),
-            total: Some(0),
-        })
+        Ok(SourcePage::new(Vec::new()).total(0))
     }
 }
 
@@ -691,10 +685,7 @@ impl TableSource<User> for Directory {
     const SORTABLE: &'static [&'static str] = &["id"];
 
     async fn records(&self, _query: &SourceQuery, _user: &User) -> laravel::Result<SourcePage<User>> {
-        Ok(SourcePage {
-            rows: vec![EDITOR, WRITER],
-            total: Some(2),
-        })
+        Ok(SourcePage::new(vec![EDITOR, WRITER]).total(2))
     }
 }
 
@@ -823,10 +814,8 @@ impl<U: PressUser> TableSource<U> for Handouts {
 
     async fn records(&self, _query: &SourceQuery, _user: &U) -> laravel::Result<SourcePage<Handout>> {
         let rows = self.handouts.lock().unwrap().clone();
-        Ok(SourcePage {
-            total: Some(rows.len() as u64),
-            rows,
-        })
+        let total = rows.len() as u64;
+        Ok(SourcePage::new(rows).total(total))
     }
 }
 
@@ -1146,10 +1135,7 @@ async fn a_contexts_checks_saves_and_reads_keep_to_their_own_values(app: Applica
             assert!(matches!(media.read("cover").await, Err(ResourceError::NotFound)));
 
             let first = media.list(ListQuery::default()).await?;
-            let next = ListQuery {
-                cursor: first.next.clone(),
-                ..ListQuery::default()
-            };
+            let next = ListQuery::new().cursor(first.next.clone());
             let second = media.list(next).await?;
             assert_eq!(names(&first), ["cover.jpg", "hanoi"]);
             assert_eq!(names(&second), ["saigon"]);

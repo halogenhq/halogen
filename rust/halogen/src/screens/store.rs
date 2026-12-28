@@ -66,6 +66,7 @@ pub trait ScreenStore<U>: Send + Sync + 'static {
 
 /// A screen that a [`ScreenStore`] keeps, as one user reads it.
 #[derive(Debug, Clone)]
+#[non_exhaustive]
 pub struct StoredScreen<U> {
     /// Its ID, a ULID.
     pub id: String,
@@ -85,8 +86,25 @@ pub struct StoredScreen<U> {
     pub owner: Option<U>,
 }
 
+impl<U> StoredScreen<U> {
+    /// The screen `id`, another user's whose account is gone, neither shared nor pinned.
+    pub fn new(id: impl Into<String>, title: impl Into<String>, screen: Screen, updated_at: Timestamp) -> Self {
+        Self {
+            id: id.into(),
+            title: title.into(),
+            screen,
+            shared: false,
+            pinned: false,
+            updated_at,
+            is_own: false,
+            owner: None,
+        }
+    }
+}
+
 /// A screen that the sidebar lists under Screens.
 #[derive(Debug, Clone)]
+#[non_exhaustive]
 pub struct PinnedScreen {
     /// Its ID, a ULID.
     pub id: String,
@@ -94,8 +112,19 @@ pub struct PinnedScreen {
     pub title: String,
 }
 
+impl PinnedScreen {
+    /// The pinned screen `id`.
+    pub fn new(id: impl Into<String>, title: impl Into<String>) -> Self {
+        Self {
+            id: id.into(),
+            title: title.into(),
+        }
+    }
+}
+
 /// A screen that a user saves.
 #[derive(Debug, Clone, Default)]
+#[non_exhaustive]
 pub struct NewScreen {
     /// Its title.
     pub title: String,
@@ -107,8 +136,21 @@ pub struct NewScreen {
     pub pinned: bool,
 }
 
+impl NewScreen {
+    /// A screen titled `title`, neither shared nor pinned.
+    pub fn new(title: impl Into<String>, screen: Screen) -> Self {
+        Self {
+            title: title.into(),
+            screen,
+            shared: false,
+            pinned: false,
+        }
+    }
+}
+
 /// What a change sets of a saved screen. The rest stays.
 #[derive(Debug, Clone, Default)]
+#[non_exhaustive]
 pub struct ScreenChanges {
     /// Its title.
     pub title: Option<String>,

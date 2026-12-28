@@ -28,7 +28,7 @@ async fn of_field<U: PanelUser>(
     field: &str,
     request: &Request,
 ) -> laravel::Result<Json<SelectTable>> {
-    let access = resource.schema().form_access(user).await?;
+    let access = resource.schema().field_access(user).await?;
     let query = OptionsQuery::of(request);
     let kind = query.parent.as_str().unwrap_or_default();
     let (related, mut options) = match morph_type(resource, field, kind, query.operation()) {

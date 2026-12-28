@@ -1,8 +1,9 @@
-import { spawnSync } from 'node:child_process';
+import { execFileSync, spawnSync } from 'node:child_process';
 import { mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { expect, it } from 'vitest';
+import { build } from 'vite';
+import { afterEach, expect, it } from 'vitest';
 
 // The stubs, filled as each backend's generators fill them, in a host application's layout under this package, where
 // their imports resolve to the workspace's packages.
@@ -68,23 +69,22 @@ const files: Record<string, string> = {
     }),
 };
 
+function write(texts: Record<string, string>) {
+    for (const [file, text] of Object.entries(texts)) {
+        const target = path.resolve(host, file);
+        mkdirSync(path.dirname(target), { recursive: true });
+        writeFileSync(target, text);
+    }
+}
+
+afterEach(() => rmSync(host, { recursive: true, force: true }));
+
 // What the compiler says of the files. The renderer's sources, which the field's stub imports, read Inertia's props.
 function check() {
     const include = ['resources', 'vite.halogen.config.ts', '../src/types/inertia.d.ts'];
-    const config = { extends: '../tsconfig.json', include };
-    try {
-        for (const [file, text] of Object.entries({
-            ...files,
-            [path.join(host, 'tsconfig.json')]: JSON.stringify(config),
-        })) {
-            mkdirSync(path.dirname(file), { recursive: true });
-            writeFileSync(file, text);
-        }
-        const { status, stdout } = spawnSync('npx', ['tsc', '--project', host], { cwd: root, encoding: 'utf8' });
-        return { status, stdout };
-    } finally {
-        rmSync(host, { recursive: true, force: true });
-    }
+    write({ ...files, 'tsconfig.json': JSON.stringify({ extends: '../tsconfig.json', include }) });
+    const { status, stdout } = spawnSync('npx', ['tsc', '--project', host], { cwd: root, encoding: 'utf8' });
+    return { status, stdout };
 }
 
 it('has a stub of each name that the generators write from', () => {
@@ -110,4 +110,33 @@ it('leaves no placeholder of a stub unfilled', () => {
 
 it('type-checks each stub as the generators fill it', { timeout: 120_000 }, () => {
     expect(check()).toEqual({ status: 0, stdout: '' });
+});
+
+it('builds a component that imports a CommonJS library, which loads without Node', { timeout: 60_000 }, async () => {
+    write({
+        ...files,
+        'package.json': '{ "private": true, "type": "module" }',
+        'node_modules/exchange-rates/package.json': '{ "name": "exchange-rates", "main": "index.js" }',
+        'node_modules/exchange-rates/index.js':
+            "const { useState } = require('react');\n" +
+            "if (process.env.NODE_ENV !== 'production') throw new Error('A build for development.');\n" +
+            'module.exports = { useRates: () => useState([]) };\n',
+        'resources/js/halogen/components/rates.tsx':
+            "import { useRates } from 'exchange-rates';\nimport './rates.css';\n" +
+            'export default function Rates() {\n    return <p>{useRates()[0].length}</p>;\n}\n',
+        'resources/js/halogen/components/rates.css': '.rates { color: red; }\n',
+        'resources/js/halogen-extensions.ts': "export { default } from './halogen/components/rates';\n",
+    });
+    await build({ root: host, configFile: path.join(host, 'vite.halogen.config.ts'), logLevel: 'silent' });
+    expect(readFileSync(path.join(host, 'public/build/halogen-extensions/style.css'), 'utf8')).toContain('color');
+
+    // The panel's React has no use for `process`, and Node's copy reads it as it loads.
+    const load = `
+        await Promise.all([import('react'), import('react/jsx-runtime')]);
+        const { log } = console;
+        delete globalThis.process;
+        log(typeof (await import('./public/build/halogen-extensions/extensions.js')).default);
+    `;
+    const node = ['--input-type=module', '--eval', load];
+    expect(execFileSync(process.execPath, node, { cwd: host, encoding: 'utf8' })).toBe('function\n');
 });

@@ -7,8 +7,8 @@ use serde::Serialize;
 use serde_json::{Map, Value};
 
 use super::{
-    EntryPeek, EntryRelation, EntryRelationSpec, EntrySpec, ShownAction, SuffixAction, entry_states, resolve_states,
-    translate_states,
+    EntryPeek, EntryRelation, EntryRelationSpec, EntrySpec, PrivateFiles, ShownAction, SuffixAction, entry_states,
+    resolve_states, translate_states,
 };
 use crate::action::ActionsSpec;
 #[cfg(feature = "dev-mcp")]
@@ -1040,7 +1040,7 @@ impl InfolistSpec {
             .collect();
         let mut states = entry_states(entries.iter().copied(), Operation::View, record, attributes, access)?;
         translate_states(entries.iter().copied(), record, &mut states).await?;
-        resolve_states(entries, &mut states, record.shows_private_files()).await?;
+        resolve_states(entries, &mut states, PrivateFiles::of(record)).await?;
         states.icon_nodes = self.value_icons(&states.values);
         Ok(states)
     }

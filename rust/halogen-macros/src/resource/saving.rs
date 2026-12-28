@@ -183,7 +183,22 @@ impl Saving {
                 ::core::option::Option::None
             })
         };
-        let edit_write_check = (!edits_in_modal).then(|| {
+        let input = &lifecycle.input;
+        let edit_write_check = if edits_in_modal {
+            quote! {{
+                let edit = record_actions.find(::halogen::schema::BuiltinActionName::Edit.as_str()).ok();
+                let mismatch = edit
+                    .and_then(|action| action.replaced_save())
+                    .and_then(|write| write.mismatched_input::<#input>());
+                if let ::core::option::Option::Some(taken) = mismatch {
+                    problems.push(::std::format!(
+                        "{}'s `EditAction::save_with` takes a `&{taken}`, but its form's extra input is `{}`",
+                        ::core::stringify!(#resource),
+                        ::core::stringify!(#input),
+                    ));
+                }
+            }}
+        } else {
             quote! {
                 let edit = ::halogen::schema::BuiltinActionName::Edit.as_str();
                 let replaced = [&record_actions, &edit_actions, &view_actions]
@@ -197,7 +212,7 @@ impl Saving {
                     ));
                 }
             }
-        });
+        };
         let create_write_checks = manager.as_ref().map(|Manager { relation, .. }| {
             let replaces = replaced_create.is_some();
             let relation = relation.unraw().to_string();
@@ -210,6 +225,16 @@ impl Saving {
                         "{}'s `CreateAction::create_with` takes another user than `{}`, the panel's",
                         ::core::stringify!(#resource),
                         ::core::stringify!(#user),
+                    ));
+                }
+                let mismatch = create
+                    .and_then(|entry| entry.replaced_create::<#user>())
+                    .and_then(|write| write.mismatched_input::<#input>());
+                if let ::core::option::Option::Some(taken) = mismatch {
+                    problems.push(::std::format!(
+                        "{}'s `CreateAction::create_with` takes a `&{taken}`, but its form's extra input is `{}`",
+                        ::core::stringify!(#resource),
+                        ::core::stringify!(#input),
                     ));
                 }
                 if !#relates_created && (#replaces || create.is_some_and(|entry| entry.has_replaced_write())) {
@@ -465,7 +490,7 @@ pub(super) fn save_items(declaration: &Declaration, lifecycle: &Lifecycle, savin
                     let mut record = create_record(form, &self.input, scope, user, using).await?;
                     if let ::core::option::Option::Some(translations) = translations {
                         let form = translations.input(&::halogen::ErasedRecord::new(self.slug, &record)).await?;
-                        write_translations(&mut record, form, user).await?;
+                        write_translations(&mut record, form, &self.input, user).await?;
                     }
                     tenant_created(&record, #creates_itself || using.is_some()).await?;
                     ::core::result::Result::Ok(::halogen::ErasedRecord::owned(self.slug, record))

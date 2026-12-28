@@ -251,12 +251,12 @@ impl<U: TagsUser, T: TagsModel> halogen::ResourceHooks for TagResource<U, T> {
     }
 
     // A field creates the tags, and the policy lets nobody create one here.
-    async fn create_record(_data: FormData<T>, _user: &U) -> laravel::Result<T> {
+    async fn create_record(_data: FormData<T>, _input: &(), _user: &U) -> laravel::Result<T> {
         Err(laravel::abort(403))
     }
 
     // The form has no field, and `RenameTag` renames a tag.
-    async fn save_record(tag: T, _data: FormData<T>, _user: &U) -> laravel::Result<T> {
+    async fn save_record(tag: T, _data: FormData<T>, _input: &(), _user: &U) -> laravel::Result<T> {
         Ok(tag)
     }
 }

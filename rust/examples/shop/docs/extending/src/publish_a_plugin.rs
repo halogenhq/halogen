@@ -285,13 +285,18 @@ pub mod take_applications_model {
             table.columns([TextColumn::new(T::NAME).searchable()])
         }
 
-        async fn create_record(data: FormData<T>, _user: &U) -> laravel::Result<T> {
+        async fn create_record(
+            data: FormData<T>,
+            _input: &(),
+            _user: &U,
+        ) -> laravel::Result<T> {
             T::create_tag(data.get(T::NAME).unwrap_or_default()).await
         }
 
         async fn save_record(
             mut tag: T,
             data: FormData<T>,
+            _input: &(),
             _user: &U,
         ) -> laravel::Result<T> {
             if let Some(name) = data.get(T::NAME) {

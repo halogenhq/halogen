@@ -13,6 +13,10 @@ import (
 // queries alone. Its place is the panel's path, followed by the tenant's key
 // in a panel with tenants, and a user reaches their own screens and those
 // that others shared in the place.
+//
+// An application may implement one of its own. Halogen adds no method to it:
+// what a later release asks of a store is an interface of its own, which a
+// store may implement too.
 type ScreenStore interface {
 	// HasTable reports whether the database has the store's table.
 	HasTable(ctx context.Context) (bool, error)

@@ -1,24 +1,17 @@
 <script module lang="ts">
     import {
         iconLabel,
+        inputFormat,
         type EntryComponent,
         type OptionLabel,
         type PresentedField,
         type SelectOption,
         type TextEntry,
     } from '@halogenhq/core';
-    import { isBlank } from '@halogenhq/core/table';
     import type { TextFormat } from '@/components/columns/text-column';
     import { lazyPart } from '@/lib/lazy';
 
     type Shown = { component: EntryComponent; value: unknown };
-
-    // A unit in words stands apart from its number, as in "14 min", and a symbol doesn't, as in "14%".
-    function affixed(component: Extract<PresentedField, { component: 'TextInput' }>, value: unknown): unknown {
-        if (isBlank(value)) return value;
-        const { prefix = '', suffix = '' } = component;
-        return `${prefix}${String(value)}${/^\p{L}/u.test(suffix) ? '\u00a0' : ''}${suffix}`;
-    }
 
     function chosen(
         component: { options?: SelectOption[]; optionGroups?: { options: SelectOption[] }[] },
@@ -50,7 +43,7 @@
         const source = 'optionsSource' in component ? component.optionsSource : undefined;
         switch (component.component) {
             case 'TextInput':
-                return text({}, affixed(component, value));
+                return text(inputFormat(component));
             case 'Select':
             case 'Radio':
             case 'ToggleButtons':

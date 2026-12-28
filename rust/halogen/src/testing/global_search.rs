@@ -24,7 +24,7 @@ use crate::{ModelResource, Resource, ResourcePage};
 ///     .assert_global_search_result_url::<PostResource, _>(post.id, ResourcePage::Edit(&post.id))
 ///     .assert_global_search_group_missing::<SubscriberResource>();
 /// ```
-pub trait AssertsGlobalSearch {
+pub trait AssertsGlobalSearch: super::sealed::Sealed {
     /// Reads the response's groups of results.
     ///
     /// # Panics

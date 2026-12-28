@@ -39,10 +39,7 @@ impl TableSource<User> for Parcels {
     const SORTABLE: &'static [&'static str] = &["name"];
 
     async fn records(&self, _query: &SourceQuery, _user: &User) -> laravel::Result<SourcePage<Parcel>> {
-        Ok(SourcePage {
-            rows: Vec::new(),
-            total: Some(0),
-        })
+        Ok(SourcePage::new(Vec::new()).total(0))
     }
 }
 

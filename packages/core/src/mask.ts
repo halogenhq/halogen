@@ -1,26 +1,19 @@
-import { decimalParts, readDigits, shifted } from './format';
+import { decimalParts, decimalText, digitsAt, readDigits, shifted } from './format';
 import { trim } from './whitespace';
 import type { Mask } from './contract.gen';
 
-type MoneyMask = Extract<Mask, { money: unknown }>['money'];
+export type MoneyMask = Extract<Mask, { money: unknown }>['money'];
 
 // Such as `1,250,000` or `19.90`. Text that isn't a number shows as it is.
 export function formatMoney(value: unknown, money: MoneyMask): string {
     if (value == null) return '';
     const text = trim(String(value));
     if (!text) return '';
-    // A small number can arrive in exponential notation even when the user typed a decimal.
-    const match = decimalParts(
-        typeof value === 'number' && text.includes('e')
-            ? value.toLocaleString('en', { useGrouping: false, maximumSignificantDigits: 21 })
-            : text,
-    );
+    const match = decimalParts(typeof value === 'number' ? decimalText(value) : text);
     if (!match) return String(value);
     const [, sign, whole, fraction = ''] = match;
     const { precision } = money;
-    const digits = (whole || '0') + fraction.slice(0, precision).padEnd(precision, '0');
-    const rounded = BigInt(digits) + (fraction[precision] >= '5' ? 1n : 0n);
-    const [integer, decimals] = shifted(String(rounded), precision).split('.');
+    const [integer, decimals] = shifted(digitsAt(whole, fraction, precision), precision).split('.');
     const grouped = integer.replace(/\B(?=(\d{3})+(?!\d))/g, money.thousands);
     return (sign === '-' ? '-' : '') + grouped + (decimals ? money.decimal + decimals : '');
 }

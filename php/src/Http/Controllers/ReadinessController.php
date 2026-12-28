@@ -6,16 +6,46 @@ namespace Halogen\Http\Controllers;
 
 use Halogen\Doctor\Checkup;
 use Halogen\Panels;
+use Illuminate\Contracts\Cache\LockProvider;
 use Illuminate\Http\Response;
+use Illuminate\Support\Facades\Cache;
+use Throwable;
 
 /** @internal */
 final readonly class ReadinessController
 {
-    // Each request reads the columns of every table, and writes a file.
-    public const int PER_MINUTE = 6;
+    private const int LIFETIME_SECONDS = 10;
+
+    private const int CHECK_SECONDS = 30;
 
     public function __invoke(Panels $panels, Checkup $checkup, string $panel): Response
     {
-        return response()->noContent($checkup->isReady($panels->get($panel)) ? 204 : 503);
+        return response()->noContent($this->isReady($panels, $checkup, $panel) ? 204 : 503);
+    }
+
+    // A check reads the columns of every table and writes a file, so the server keeps its result, in files of its own,
+    // since the cache that the servers share may be what is down.
+    private function isReady(Panels $panels, Checkup $checkup, string $panel): bool
+    {
+        $isReady = null;
+        $check = function () use (&$isReady, $panels, $checkup, $panel): bool {
+            return $isReady ??= rescue(fn (): bool => $checkup->isReady($panels->get($panel)), false);
+        };
+        $key = "halogen.ready:{$panel}";
+        try {
+            $server = Cache::store('file');
+            $locks = $server->getStore();
+            $remember = fn (): bool => (bool) $server->remember($key, self::LIFETIME_SECONDS, $check);
+            if ($server->has($key) || ! $locks instanceof LockProvider) {
+                return $remember();
+            }
+
+            // The requests that come during a check wait for its result.
+            return (bool) $locks->lock("{$key}:check", self::CHECK_SECONDS)->block(self::CHECK_SECONDS, $remember);
+        } catch (Throwable $error) {
+            report($error);
+
+            return $check();
+        }
     }
 }

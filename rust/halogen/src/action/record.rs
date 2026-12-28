@@ -98,6 +98,7 @@ struct Declared<U> {
 
 /// Whether a record offers an action to a user.
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum ActionState {
     /// The row offers the action.
     Enabled,
@@ -749,7 +750,7 @@ impl<U: Send + Sync + 'static> Run<U> {
         let Value::Object(mut values) = form.format_states(fill)? else {
             return Ok(Map::new());
         };
-        form.access(user).await?.unseen().leave_out_of(&mut values);
+        form.field_access(user).await?.unseen().leave_out_of(&mut values);
         values.retain(|name, _| !form.fields().any(|field| field.name() == name && field.is_password()));
         Ok(values)
     }

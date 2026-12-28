@@ -210,7 +210,7 @@ pub(crate) async fn join<'a, U: PanelUser>(
         return Err(laravel::abort(403));
     }
     // The conditions read the record as the page does.
-    let access = resource.schema().form_access(user).await?;
+    let access = resource.schema().field_access(user).await?;
     if !is_open(
         &fields,
         seen.values().as_object().unwrap_or(&Map::new()),

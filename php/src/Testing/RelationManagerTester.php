@@ -54,13 +54,13 @@ final class RelationManagerTester
      */
     public function edit(Model|int|string $record): TestResponse
     {
-        return $this->panel->fetch($this->path(WireNames::key($record)));
+        return $this->panel->fetch($this->path(WireNames::segment($record)));
     }
 
     /** @param array<string, mixed> $values */
     public function update(Model|int|string $record, array $values): PanelResponse
     {
-        return $this->panel->write('PATCH', $this->path(WireNames::key($record)), $values, $this->from());
+        return $this->panel->write('PATCH', $this->path(WireNames::segment($record)), $values, $this->from());
     }
 
     /**
@@ -109,7 +109,7 @@ final class RelationManagerTester
      */
     public function callAction(string $action, Model|int|string $record, array $input = []): PanelResponse
     {
-        return $this->panel->write('POST', $this->path(WireNames::key($record).'/actions/'.WireNames::action($action)), $input, $this->from());
+        return $this->panel->write('POST', $this->path(WireNames::segment($record).'/actions/'.WireNames::action($action)), $input, $this->from());
     }
 
     /**

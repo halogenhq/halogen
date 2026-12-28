@@ -6,7 +6,7 @@ use laravel::validation::Rule;
 use serde_json::{Number, Value};
 
 use crate::form::rules::text_rules;
-use crate::form::{Field, FormValue, RuleKind, derived, field, trimmed};
+use crate::form::{DefaultWith, Field, FormValue, RuleKind, derived, field, trimmed};
 use crate::i18n::Label;
 use crate::model_column::{Marker, ModelColumn, Numeric, Text, TextInputValue};
 use crate::schema::{self, Autocapitalize, Autocomplete, Icon, InputMode, TextInputType};
@@ -44,7 +44,6 @@ struct TextInputSpec {
     autocapitalize: Option<Autocapitalize>,
     datalist: Vec<String>,
     mask: Option<schema::Mask>,
-    currency: Option<String>,
     is_copyable: bool,
     min_value: Option<Number>,
     max_value: Option<Number>,
@@ -62,7 +61,7 @@ impl<M, V, S> std::fmt::Debug for TextInput<M, V, S> {
             .field("masked", &self.spec.masked)
             .field("is_revealable", &self.spec.is_revealable)
             .field("datalist", &self.spec.datalist)
-            .field("currency", &self.spec.currency)
+            .field("currency", &self.spec.field.field_rules().currency_hint())
             .field("is_copyable", &self.spec.is_copyable)
             .field("prefix", &self.spec.prefix)
             .field("suffix", &self.spec.suffix)
@@ -137,7 +136,6 @@ impl<M, V> TextInput<M, V> {
                 autocapitalize: None,
                 datalist: Vec::new(),
                 mask: None,
-                currency: None,
                 is_copyable: false,
                 min_value: None,
                 max_value: None,
@@ -342,8 +340,24 @@ impl<M, V, S> TextInput<M, V, S> {
             "the currency of the `{}` field is an ISO 4217 code, such as \"EUR\", not {currency:?}",
             self.spec.field.name(),
         );
-        self.spec.currency = Some(currency.to_ascii_uppercase());
+        self.spec.field.rules_mut().set_currency(currency.to_ascii_uppercase());
         self.numeric()
+    }
+
+    /// Edits the amount of a column that counts the minor unit of [`money`](Self::money)'s currency,
+    /// as one stored in cents: the input shows 1999 as 19.99 in US dollars, as 1,999 in yen and as
+    /// 1.999 in Kuwaiti dinars, and submits what is typed as the column counts it, rounded to a whole
+    /// unit. Bounds, steps and the default count the minor unit too, and a message says a bound as
+    /// the amount: `.min_value(1000)` asks for at least 10.00 USD. The arrows step by one of the
+    /// currency, unless [`step`](Self::step) sets another interval.
+    ///
+    /// The panel fails to boot when the input has no currency.
+    pub fn minor_units(mut self) -> Self
+    where
+        V: Numeric,
+    {
+        self.spec.field.rules_mut().set_minor_units();
+        self
     }
 
     /// Requires a whole number, and shows a keyboard for one, as an integer column always does. A
@@ -435,7 +449,10 @@ impl<M, V, S> TextInput<M, V, S> {
         C: ModelColumn<M>,
         C::Value: Numeric,
     {
-        self.spec.field.rules_mut().add(RuleKind::Gt, Rule::gt(column.name()));
+        self.spec
+            .field
+            .rules_mut()
+            .add_compared(RuleKind::Gt, column.name(), Rule::gt);
         self
     }
 
@@ -446,7 +463,10 @@ impl<M, V, S> TextInput<M, V, S> {
         C: ModelColumn<M>,
         C::Value: Numeric,
     {
-        self.spec.field.rules_mut().add(RuleKind::Gte, Rule::gte(column.name()));
+        self.spec
+            .field
+            .rules_mut()
+            .add_compared(RuleKind::Gte, column.name(), Rule::gte);
         self
     }
 
@@ -457,7 +477,10 @@ impl<M, V, S> TextInput<M, V, S> {
         C: ModelColumn<M>,
         C::Value: Numeric,
     {
-        self.spec.field.rules_mut().add(RuleKind::Lt, Rule::lt(column.name()));
+        self.spec
+            .field
+            .rules_mut()
+            .add_compared(RuleKind::Lt, column.name(), Rule::lt);
         self
     }
 
@@ -468,7 +491,10 @@ impl<M, V, S> TextInput<M, V, S> {
         C: ModelColumn<M>,
         C::Value: Numeric,
     {
-        self.spec.field.rules_mut().add(RuleKind::Lte, Rule::lte(column.name()));
+        self.spec
+            .field
+            .rules_mut()
+            .add_compared(RuleKind::Lte, column.name(), Rule::lte);
         self
     }
 
@@ -515,11 +541,15 @@ impl<M, V, S> TextInput<M, V, S> {
     }
 
     /// Sets the value the create page starts with for the user who opens it, which `default` gives,
-    /// as in `default_with(|user: &User| user.name.clone())`. A create also writes it when the input leaves
-    /// the field out, as with [`default`](Self::default).
+    /// as in `default_with(async |user: &User| Ok(user.name.clone()))`. A create also writes it
+    /// when the input leaves the field out, as with [`default`](Self::default).
     ///
-    /// A value that isn't one the column takes is a server error when the page opens.
-    pub fn default_with<U, D>(mut self, default: impl Fn(&U) -> D + Send + Sync + 'static) -> Self
+    /// A value that isn't one the column takes is a server error when the page opens. An error of
+    /// `default` answers the page.
+    pub fn default_with<U, D>(
+        mut self,
+        default: impl for<'a> DefaultWith<'a, U, Value = D> + Send + Sync + 'static,
+    ) -> Self
     where
         U: Send + Sync + 'static,
         D: TextInputDefault<V>,
@@ -548,7 +578,8 @@ impl TextInputSpec {
             autocapitalize: self.autocapitalize,
             datalist: self.datalist.clone(),
             mask: self.mask.clone(),
-            currency: self.currency.clone(),
+            currency: rules.currency_hint().map(str::to_owned),
+            minor_units: rules.is_in_minor_units(),
             copyable: self.is_copyable,
             nullable: self.field.is_nullable(),
             max_length: rules.max_length_hint(),
@@ -938,6 +969,20 @@ mod tests {
     #[should_panic(expected = "the currency of the `views` field is an ISO 4217 code")]
     fn moneys_currency_is_an_iso_code() {
         let _ = TextInput::new(Post::VIEWS).money("dong");
+    }
+
+    #[test]
+    fn an_amount_in_minor_units_keeps_what_the_column_counts() {
+        let views = || TextInput::new(Post::VIEWS).minor_units().money("USD").min_value(1000);
+        let schema = schema(views());
+        assert_eq!(
+            (&schema["minorUnits"], &schema["minValue"], &schema["type"]),
+            (&json!(true), &json!(1000), &json!("number"))
+        );
+        let form = Form::<Post>::new().components((views(),));
+        assert!(accepts(&form, "views", json!(1999)));
+        assert!(!accepts(&form, "views", json!(999)));
+        assert!(!accepts(&form, "views", json!(19.99)));
     }
 
     #[test]

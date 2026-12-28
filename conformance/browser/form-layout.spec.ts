@@ -19,6 +19,7 @@ const middle = async (locator: Locator) => {
 test("a failed Next in the issue wizard focuses the step's first invalid field", async ({ page, errors }) => {
     errors.allow(/status of 422/);
     await page.goto('/admin/forge/issues/create');
+    await page.getByLabel('Number', { exact: true }).fill('');
 
     const answered = page.waitForResponse((response) => response.request().headers()['precognition'] === 'true');
     await page.getByRole('button', { name: 'Next' }).click();

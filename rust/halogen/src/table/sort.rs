@@ -127,6 +127,7 @@ impl DefaultLevel {
 
 /// What orders the records by a level of a sort.
 #[derive(Debug, Clone, PartialEq)]
+#[non_exhaustive]
 pub enum SortTarget {
     /// The model columns, or relation columns, in turn, as a column's
     /// [`sortable_by`](super::TextColumn::sortable_by) names them.

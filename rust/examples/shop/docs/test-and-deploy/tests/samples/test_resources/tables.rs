@@ -55,8 +55,6 @@ mod search_sort_filter_list {
 
 mod test_table_another_source {
     //#region test-and-deploy/test-resources/tables-3
-    use std::collections::BTreeMap;
-
     use app::models::User;
     use halogen::table::{
         SortDirection, SourcePage, SourceQuery, Table, TableSource, TextColumn,
@@ -107,10 +105,7 @@ mod test_table_another_source {
                 .skip(offset)
                 .take(query.per_page as usize)
                 .collect();
-            Ok(SourcePage {
-                rows,
-                total: Some(total),
-            })
+            Ok(SourcePage::new(rows).total(total))
         }
     }
 
@@ -134,16 +129,13 @@ mod test_table_another_source {
         let report = CarrierReport(vec![late("1Z-D"), late("1Z-A"), late("1Z-C")]);
         let mut tracking = Vec::new();
         for page in [1, 2] {
-            let query = SourceQuery {
-                search: None,
-                sort: vec![
-                    ("days_late", SortDirection::Desc),
-                    ("tracking", SortDirection::Asc),
-                ],
-                filters: BTreeMap::new(),
-                page,
-                per_page: 2,
-            };
+            let mut query = SourceQuery::default();
+            query.sort = vec![
+                ("days_late", SortDirection::Desc),
+                ("tracking", SortDirection::Asc),
+            ];
+            query.page = page;
+            query.per_page = 2;
             let rows = report.records(&query, &staff).await?.rows;
             tracking.extend(rows.into_iter().map(|row| row.tracking));
         }

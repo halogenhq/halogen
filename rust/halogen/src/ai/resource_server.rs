@@ -34,6 +34,7 @@ use crate::tenancy::Identified;
 
 /// Who calls the panel's MCP server: a user of the panel, through a credential whose grant narrows
 /// what the user may do.
+#[non_exhaustive]
 pub struct AiCaller<U> {
     /// The user the client acts as.
     pub user: U,
@@ -70,6 +71,7 @@ impl<U> std::fmt::Debug for AiCaller<U> {
 
 /// The credential of an [`AiCaller`].
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum Credential {
     /// A personal access token, by its ID and name.
     AccessToken {

@@ -1,0 +1,3 @@
+kind: Changed
+body: '**JavaScript packages:** `readNumber` and `numberInputText` of `@halogenhq/core/number-input` take the field in place of its currency, and follow its mask.'
+time: 2026-12-28T07:13:00.000000+07:00

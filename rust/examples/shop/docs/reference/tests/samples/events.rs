@@ -25,4 +25,27 @@ mod write_events {
         Ok(())
     }
     //#endregion reference/events/1
+
+    //#region reference/events/test-a-listener
+    use halogen::events::FieldChange;
+    use halogen::testing::prelude::*;
+    use laravel::testing::prelude::*;
+
+    #[laravel::test]
+    async fn a_product_that_sells_out_leaves_the_home_page(
+        app: Application,
+    ) -> laravel::Result<()> {
+        let mut kettle = Product::factory().create().await?;
+        kettle.update().featured(true).await?;
+
+        let mut event = RecordUpdated::fixture();
+        event.resource = "products".to_owned();
+        event.key = json!(kettle.id);
+        event.changes = vec![FieldChange::new("stock", 3, 0)];
+        app.listener(unfeature_sold_out, event).await?;
+
+        assert!(!Product::find_or_fail(kettle.id).await?.featured);
+        Ok(())
+    }
+    //#endregion reference/events/test-a-listener
 }

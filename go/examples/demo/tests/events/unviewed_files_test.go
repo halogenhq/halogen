@@ -2,6 +2,7 @@ package events
 
 import (
 	"context"
+	"encoding/json/jsontext"
 	"encoding/json/v2"
 	"net/http"
 	"slices"
@@ -174,6 +175,30 @@ func TestAPrivateFileShowsToWhomThePolicyLetsViewTheRecord(t *testing.T) {
 				t.Errorf("the %s's %s lists no public poster: %+v", role, client, rows)
 			} else if (rows[at].Contract != nil) != views {
 				t.Errorf("the %s's %s lists the private path: %+v", role, client, rows[at])
+			}
+		}
+
+		// A program reads the path of each private file, and no link.
+		read := halogentest.NewAPI(t, client, "feed", "/feed/api", tests.Staff(t, client.Context(), role)).Get("press-kits", itoa(meetup.ID))
+		told := agent(t, client, role).Tool("get-record", map[string]any{"resource": "press-kits", "key": itoa(meetup.ID)})
+		if !views {
+			read.AssertForbidden()
+			told.AssertToolError("forbidden")
+			continue
+		}
+		for client, record := range map[string]string{
+			"script": read.AssertOK().Body,
+			"AI client": string(told.AssertOK().Structured[struct {
+				Attributes jsontext.Value `json:"attributes"`
+			}]().Attributes),
+		} {
+			if strings.Contains(record, "signature=") {
+				t.Errorf("the %s's %s reads a link of a private file: %s", role, client, record)
+			}
+			for _, path := range []string{`"press/contract.png"`, `["press/slide.png"]`, `"press/lan.png"`, `press/stage.png`} {
+				if !strings.Contains(record, path) {
+					t.Errorf("the %s's %s doesn't read %s: %s", role, client, path, record)
+				}
 			}
 		}
 	}

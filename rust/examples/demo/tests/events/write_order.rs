@@ -5,10 +5,10 @@ use std::sync::Mutex;
 
 use app::models::{Meetup, MeetupPolicy, Role, User, Venue, VenuePolicy};
 use app::policies::AdminPolicy;
-use halogen::action::{Actions, DeleteAction, EditAction};
+use halogen::action::{Actions, CreateAction, DeleteAction, EditAction};
 use halogen::events::{RecordCreated, RecordDeleted, RecordUpdated};
 use halogen::form::{DateTimePicker, Form, TextInput};
-use halogen::relation_manager::RelationManagers;
+use halogen::relation_manager::{HeaderActions, RelationManagers};
 use halogen::table::{Table, TextColumn};
 use halogen::testing::prelude::*;
 use halogen::{Panel, PanelId};
@@ -16,6 +16,7 @@ use halogen_react::React;
 use laravel::Application;
 use laravel::event::Event;
 use laravel::model::create;
+use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
 use crate::STARTS_AT;
@@ -83,12 +84,25 @@ impl halogen::ResourceHooks for JournalMeetupResource {
     }
 }
 
-#[halogen::relation_manager(relationship = Venue::meetups, user = User)]
+/// What a booking asks besides the meetup's columns.
+#[derive(halogen::Input, Serialize, Deserialize)]
+pub struct BookingInput {
+    #[serde(default)]
+    pub reference: String,
+}
+
+#[halogen::relation_manager(
+    relationship = Venue::meetups,
+    user = User,
+    foreign_key = Meetup::venue_id,
+    input = BookingInput
+)]
 impl halogen::RelationManagerHooks for BookingsRelationManager {
     fn form(form: Form<Meetup>) -> Form<Meetup> {
         form.components((
             TextInput::new(Meetup::title).required(),
             DateTimePicker::new(Meetup::starts_at).required(),
+            TextInput::new(BookingInput::reference).required(),
         ))
     }
 
@@ -96,15 +110,35 @@ impl halogen::RelationManagerHooks for BookingsRelationManager {
         table.columns((TextColumn::new(Meetup::title),))
     }
 
+    fn header_actions(actions: HeaderActions<Self>) -> HeaderActions<Self> {
+        actions.add_with::<CreateAction>(CreateAction::create_with(book))
+    }
+
     fn record_actions(actions: Actions<Self>) -> Actions<Self> {
         actions.add_with::<EditAction>(EditAction::save_with(rename))
     }
 }
 
-async fn rename(mut meetup: Meetup, data: FormData<Meetup>, _user: &User) -> laravel::Result<Meetup> {
+async fn book(data: FormData<Meetup>, input: &BookingInput, _user: &User) -> laravel::Result<Meetup> {
+    step("book").await?;
+    let title = data.get(Meetup::title).expect("the required title");
+    let venue_id = data.get(Meetup::venue_id).expect("the owner's key");
+    create!(Meetup::factory() {
+        venue_id,
+        title: format!("{}: {title}", input.reference)
+    })
+    .await
+}
+
+async fn rename(
+    mut meetup: Meetup,
+    data: FormData<Meetup>,
+    input: &BookingInput,
+    _user: &User,
+) -> laravel::Result<Meetup> {
     step("rename").await?;
     let title = data.get(Meetup::title).expect("the required title");
-    meetup.update().title(format!("Booking: {title}")).await?;
+    meetup.update().title(format!("{}: {title}", input.reference)).await?;
     Ok(meetup)
 }
 
@@ -129,6 +163,10 @@ fn with_journal() -> Application {
             events.listen(async |_: Event<RecordDeleted>| step("deleted").await);
         })
         .create()
+}
+
+fn booking(title: &str) -> Value {
+    json!({ "title": title, "starts_at": STARTS_AT, "reference": "Booking" })
 }
 
 fn room(name: &str) -> Value {
@@ -186,7 +224,7 @@ async fn only_a_submitted_edit_runs_the_booking_managers_save(app: Application) 
         .relation_manager::<RoomResource, BookingsRelationManager>(hall.id);
     let edit = || {
         bookings
-            .update_raw(meetup.id, json!({"title": "Go night", "starts_at": STARTS_AT}))
+            .update_raw(meetup.id, booking("Go night"))
             .acting_as(&organiser)
     };
     let steps = app.resolve::<Steps>().await;
@@ -200,5 +238,49 @@ async fn only_a_submitted_edit_runs_the_booking_managers_save(app: Application) 
     let saved = Meetup::find_or_fail(meetup.id).await?;
     assert_eq!(saved.title, "Booking: Go night");
     assert_eq!(saved.venue_id, Some(hall.id));
+    Ok(())
+}
+
+#[laravel::test(app = with_journal)]
+async fn create_with_reads_the_forms_extra_input(app: Application) -> laravel::Result<()> {
+    let organiser = staff(Role::Moderator).await?;
+    let hall = Venue::factory().create().await?;
+    let bookings = app
+        .halogen()
+        .panel::<Journal>()
+        .relation_manager::<RoomResource, BookingsRelationManager>(hall.id);
+
+    bookings
+        .store_raw(booking("Rust night"))
+        .acting_as(&organiser)
+        .await
+        .assert_redirect();
+
+    let steps = app.resolve::<Steps>().await;
+    assert_eq!(*steps.0.lock().unwrap(), ["book", "created"]);
+    let booked = Meetup::query().first_or_fail().await?;
+    assert_eq!(booked.title, "Booking: Rust night");
+    assert_eq!(booked.venue_id, Some(hall.id));
+    Ok(())
+}
+
+#[laravel::test(app = with_journal)]
+async fn save_with_reads_the_forms_extra_input(app: Application) -> laravel::Result<()> {
+    let organiser = staff(Role::Moderator).await?;
+    let hall = Venue::factory().create().await?;
+    let meetup = create!(Meetup::factory() { venue: &hall, title: "Rust night" }).await?;
+
+    app.halogen()
+        .panel::<Journal>()
+        .relation_manager::<RoomResource, BookingsRelationManager>(hall.id)
+        .update_raw(
+            meetup.id,
+            json!({ "title": "Go night", "starts_at": STARTS_AT, "reference": "#12" }),
+        )
+        .acting_as(&organiser)
+        .await
+        .assert_redirect();
+
+    assert_eq!(Meetup::find_or_fail(meetup.id).await?.title, "#12: Go night");
     Ok(())
 }

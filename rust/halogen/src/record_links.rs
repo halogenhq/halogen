@@ -4,6 +4,7 @@ use crate::PanelUser;
 
 /// A record of another resource as the panel names it to its user, which [`record_links`] gives.
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct RecordLink {
     /// The record's title, or its route key without one.
     pub title: String,

@@ -119,7 +119,7 @@ pub use crate::store::hooks::{
 };
 pub use crate::table::filters::select_filter::option_text;
 pub use crate::table::spec::TableSpec;
-pub use crate::tenancy::ownership::{ModelOwner, TenantType, owner_of, register_owner, tenant_problems};
+pub use crate::tenancy::ownership::{ModelOwner, TenantType, owner_of, register_owner, tenant_owning, tenant_problems};
 pub use crate::trace::Trace;
 
 use std::pin::Pin;
@@ -129,7 +129,7 @@ use laravel::auth::Authenticatable;
 use laravel::config::queue::ConnectionConfig;
 use serde_json::{Map, Value};
 
-use crate::events::{Origin, PANEL};
+use crate::events::{ActionRan, FieldChange, Origin, PANEL, RecordUpdated};
 use crate::form::{Field, FieldAccess, FormData, FormValue, Operation, SelectModals};
 use crate::http::memo;
 use crate::model_column::ModelColumn;
@@ -253,6 +253,47 @@ pub fn written_by<U: Authenticatable>(user: &U) -> laravel::Result<(String, Valu
     Ok((panel, serde_json::to_value(user.auth_id())?, Origin::current()))
 }
 
+/// The event of an update that [`written_by`] tells of, on the record of `resource` whose key is `key`.
+pub fn record_updated(
+    (panel, actor, origin): (String, Value, Origin),
+    resource: &str,
+    key: Value,
+    title: Option<String>,
+    changes: Vec<FieldChange>,
+) -> RecordUpdated {
+    RecordUpdated {
+        panel,
+        resource: resource.to_owned(),
+        key,
+        title,
+        actor,
+        origin,
+        changes,
+    }
+}
+
+/// The event of a run of `action` that [`written_by`] tells of, on the record of `resource` whose key is `key`.
+pub fn action_ran(
+    (panel, actor, origin): (String, Value, Origin),
+    resource: &str,
+    key: Value,
+    title: Option<String>,
+    action: &str,
+    changes: Vec<FieldChange>,
+) -> ActionRan {
+    ActionRan {
+        panel,
+        resource: resource.to_owned(),
+        key,
+        title,
+        actor,
+        origin,
+        action: action.to_owned(),
+        changes,
+        action_changes: Vec::new(),
+    }
+}
+
 /// What `user` may do of `ability`, a method that the panel names: what the request's panel's
 /// [`authorize_with`](crate::Panel::authorize_with) hooks answer, or `check` when they all pass. A guest
 /// and an ability without a name, a closure's, skip the hooks.
@@ -322,7 +363,7 @@ pub async fn locked_form<U: Send + Sync + 'static>(
     if reason.is_none() && !form.is_disabled_for(record) {
         return Ok(None);
     }
-    let access = form.access(user).await?;
+    let access = form.field_access(user).await?;
     Ok(Some(locked_by(form, access, reason)))
 }
 
@@ -362,16 +403,16 @@ pub async fn record_form<U: PanelUser>(
         return Ok(None);
     }
     if is_locked {
-        let mut access = form.access(user).await?;
+        let mut access = form.field_access(user).await?;
         access.narrow(&related);
         return Ok(Some(locked_by(form, access, reason)));
     }
-    let mut access = FieldAccess::clone(&*form_access(resource, form, user).await?);
+    let mut access = FieldAccess::clone(&*field_access(resource, form, user).await?);
     access.narrow(&related);
     Ok(Some((form.to_schema_for(&access), access)))
 }
 
-/// [`form_access`] on `record`, without the layouts of the related records that the policies of their
+/// [`field_access`] on `record`, without the layouts of the related records that the policies of their
 /// resources keep from `user` there.
 pub(crate) async fn record_form_access<U: PanelUser>(
     resource: &dyn Resource<U>,
@@ -379,7 +420,7 @@ pub(crate) async fn record_form_access<U: PanelUser>(
     user: &U,
     record: &ErasedRecord<'_>,
 ) -> laravel::Result<FieldAccess> {
-    let mut access = FieldAccess::clone(&*form_access(resource, edit.form, user).await?);
+    let mut access = FieldAccess::clone(&*field_access(resource, edit.form, user).await?);
     access.narrow(&related_access(resource, edit, user, Some(record)).await?);
     Ok(access)
 }
@@ -552,11 +593,25 @@ pub async fn form_access<U: PanelUser>(
     user: &U,
 ) -> laravel::Result<Arc<FieldAccess>> {
     let access = async {
-        let mut access = form.access(user).await?;
-        grant_select_modals(resource, form, user, &mut access).await?;
+        let mut access = FieldAccess::clone(&*field_access(resource, form, user).await?);
+        form.start_for(user, &mut access).await?;
         Ok::<_, laravel::Error>(Arc::new(access))
     };
     memo::once_borrowed((form.id, Asker::of(Some(user))?), access).await
+}
+
+/// [`form_access`] without the values that the create page starts with.
+pub async fn field_access<U: PanelUser>(
+    resource: &dyn Resource<U>,
+    form: &FormSpec,
+    user: &U,
+) -> laravel::Result<Arc<FieldAccess>> {
+    let access = async {
+        let mut access = form.field_access(user).await?;
+        grant_select_modals(resource, form, user, &mut access).await?;
+        Ok::<_, laravel::Error>(Arc::new(access))
+    };
+    memo::once_borrowed(("fields", form.id, Asker::of(Some(user))?), access).await
 }
 
 /// `table` as `user`, or a guest when `user` is `None`, sees it. The policies answer once per request,

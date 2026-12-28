@@ -116,7 +116,7 @@ impl<U: Sync + 'static> PanelColumn<U> {
     }
 
     /// Lets the user show the column, which starts hidden.
-    pub fn toggled_hidden_by_default(mut self) -> Self {
+    pub fn toggleable_hidden_by_default(mut self) -> Self {
         self.toggleable = true;
         self.toggled_hidden_by_default = true;
         self

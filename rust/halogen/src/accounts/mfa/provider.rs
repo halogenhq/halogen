@@ -118,6 +118,7 @@ impl<U: PanelUser> MultiFactorAuthenticationProviderActions<U> {
 
 /// The user who meets a challenge, with what scopes the challenge's state to their attempt.
 #[derive(Debug)]
+#[non_exhaustive]
 pub struct Challenge<'a, U> {
     /// The user, whose password passed.
     pub user: &'a U,
@@ -154,6 +155,7 @@ impl<U: Authenticatable> Challenge<'_, U> {
 
 /// What a user answers a provider's challenge with.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum ChallengeInput {
     /// A code of `length` digits, which the challenge asks for in a `OneTimeCodeInput`.
     Code {
@@ -168,6 +170,7 @@ pub enum ChallengeInput {
 
 /// What getting a challenge ready did.
 #[derive(Debug, Clone, PartialEq)]
+#[non_exhaustive]
 pub enum Prepared {
     /// Nothing was needed, as for codes from an authenticator app.
     Ready,

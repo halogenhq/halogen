@@ -25,6 +25,7 @@ final readonly class TextInput extends WireObject implements BuiltinComponent
         public float|int|Absent $maxValue = Absent::Property,
         public int|Absent $minLength = Absent::Property,
         public float|int|Absent $minValue = Absent::Property,
+        public bool|Absent $minorUnits = Absent::Property,
         public bool|Absent $nullable = Absent::Property,
         public string|Absent $pattern = Absent::Property,
         public string|Absent $prefix = Absent::Property,

@@ -498,6 +498,7 @@ impl TableAccess {
 
 /// Where a row of the list leads, as `TableSpec::record_url_of` tells.
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum RecordUrl {
     /// The record's edit page, or its View page when the user may view but not update it.
     Page,

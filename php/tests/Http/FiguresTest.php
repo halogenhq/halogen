@@ -9,6 +9,7 @@ use Halogen\Eloquent\Columns;
 use Halogen\Panel;
 use Halogen\PanelDefinition;
 use Halogen\Schema\Interval;
+use Halogen\Tests\Contract\Contract;
 use Halogen\Tests\Fixtures\Admin\PlainRenderer;
 use Halogen\Tests\Fixtures\Models\Booking;
 use Halogen\Tests\Fixtures\Models\Member;
@@ -58,6 +59,11 @@ function line(array $trend): array
 function groups(array $partition): array
 {
     return array_combine(array_map(fn (PartitionValue $value): string => $value->label, $partition), array_map(fn (PartitionValue $value): int|float => $value->value, $partition));
+}
+
+function readFrom(string $timezone): void
+{
+    app()->instance(PanelDefinition::class, Panel::make('admin')->renderer(PlainRenderer::class)->accessFor('open-admin')->timezone($timezone)->definition());
 }
 
 it('computes the same figures on every engine', function () {
@@ -121,7 +127,7 @@ it('starts a month, a quarter and a year at midnight in the page\'s time zone', 
     $ranges = [StatRange::monthToDate(), StatRange::quarterToDate(), StatRange::yearToDate()];
 
     expect(array_map(fn (StatRange $range): mixed => $stat($range)[0], $ranges))->toBe([2, 3, 3]);
-    app()->instance(PanelDefinition::class, Panel::make('admin')->renderer(PlainRenderer::class)->accessFor('open-admin')->timezone('Asia/Ho_Chi_Minh')->definition());
+    readFrom('Asia/Ho_Chi_Minh');
     expect(array_map(fn (StatRange $range): mixed => $stat($range)[0], $ranges))->toBe([1, 1, 1]);
 });
 
@@ -192,6 +198,51 @@ it('covers the days that it is given', function () {
         ->and(array_map(fn (TrendValue $value): bool => $value->isPartial, $trend->count()))->toBe([false, false])
         ->and(fn () => $trend->between(CarbonImmutable::parse('0001-01-01'), CarbonImmutable::parse('9999-12-31'))->count())->toThrow(LogicException::class, 'longer interval');
 });
+
+it('buckets a trend in the page\'s time zone, wherever the application stores its dates', function (array $case) {
+    /** @var array{now: string, timezone: string, interval: string, weekStart?: string, last?: int, between?: array{string, string}, records: list<string>, buckets: list<array{label: string, start: string, count: int, partial?: bool}>} $case */
+    $post = new Columns(Post::class);
+    Date::setTestNow(CarbonImmutable::parse($case['now']));
+    readFrom($case['timezone']);
+    $wanted = array_map(fn (array $bucket): array => [$bucket['label'], $bucket['start'], $bucket['count'], $bucket['partial'] ?? false], $case['buckets']);
+
+    foreach (['UTC', 'Asia/Tokyo'] as $stored) {
+        config(['app.timezone' => $stored]);
+        date_default_timezone_set($stored);
+        Post::query()->forceDelete();
+        foreach ($case['records'] as $at) {
+            article(['published_at' => CarbonImmutable::parse($at)->setTimezone($stored)]);
+        }
+        $trend = Trend::of(Post::query(), $post->published_at)->per(Interval::from($case['interval']))->last($case['last'] ?? 1);
+        if (isset($case['between'])) {
+            $trend->between(new DateTimeImmutable($case['between'][0]), new DateTimeImmutable($case['between'][1]));
+        }
+        if (($case['weekStart'] ?? null) === 'sunday') {
+            $trend->firstDayOfWeek(WeekDay::Sunday);
+        }
+
+        expect(array_map(fn (TrendValue $value): array => [$value->label(), $value->start->utc()->toIso8601ZuluString(), $value->value, $value->isPartial], $trend->count()))->toBe($wanted);
+    }
+    date_default_timezone_set('UTC');
+})->with(function (): array {
+    /** @var array{cases: list<array<string, mixed>>} $vectors */
+    $vectors = json_decode((string) file_get_contents(Contract::root().'/conformance/vectors/trend-buckets.json'), true, flags: JSON_THROW_ON_ERROR);
+
+    return array_map(fn (array $case): array => [$case], array_column($vectors['cases'], null, 'why'));
+});
+
+it('counts this month as the chart beside it does', function (string $timezone) {
+    $post = new Columns(Post::class);
+    Date::setTestNow('2026-12-01 03:30:00');
+    readFrom($timezone);
+    foreach (['2026-11-01 03:59:59', '2026-11-01 04:00:00', '2026-11-30 16:59:59', '2026-11-30 17:00:00', '2026-12-01 03:29:59'] as $at) {
+        article(['published_at' => $at]);
+    }
+    $stat = Stat::count('Published', Post::query())->comparePrevious($post->published_at, 7)->ranges(StatRange::days(7), StatRange::monthToDate());
+    $month = array_last(Trend::of(Post::query(), $post->published_at)->per(Interval::Month)->last(1)->count());
+
+    expect(statOf($stat, 'mtd')[0])->toBe($month->value);
+})->with(['Asia/Ho_Chi_Minh', 'America/New_York', 'UTC']);
 
 it('stores and buckets in the time zone of the application, over a change of its clock', function () {
     config(['app.timezone' => 'America/New_York']);

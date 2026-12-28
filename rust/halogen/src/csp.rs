@@ -42,6 +42,7 @@ const MAX_LOGGED: usize = 20;
 /// A directive of the panel's Content Security Policy that the host may add sources to, with
 /// [`Panel::content_security_policy`](crate::Panel::content_security_policy).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+#[non_exhaustive]
 pub enum Directive {
     /// `script-src`. Browsers that know `'strict-dynamic'` ignore host sources here, and load only the
     /// scripts that the panel's own load, so an asset module needs no source.

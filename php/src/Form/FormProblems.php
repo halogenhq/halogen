@@ -246,7 +246,7 @@ final readonly class FormProblems
         }
         $names = array_map(fn (Field $field): string => $field->name(), array_filter($form->fields, DeclarationCheck::isNamed(...)));
         $unknown = array_diff($names, array_keys($own));
-        $missing = array_diff(array_keys(array_filter($own, fn (Field $field): bool => $field->requiresOn(Operation::Create) && $field->writesOn(Operation::Create) && $field->defaults() === [])), $names);
+        $missing = array_diff(array_keys(array_filter($own, fn (Field $field): bool => $field->requiresOn(Operation::Create) && $field->writesOn(Operation::Create) && ! $field->hasDefaultUsing() && $field->defaults() === [])), $names);
         if ($unknown !== []) {
             $this->check->problems[] = "{$at} has [".implode('], [', $unknown).'], which '.$related::class."'s own form lacks.";
         }

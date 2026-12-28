@@ -210,6 +210,7 @@ pub(crate) enum Decider {
 /// What an ability that a panel checks guards: the panel itself, a resource's records or a page, by
 /// the slug that the panel serves it at.
 #[derive(Debug, Clone, PartialEq, Eq, Hash, PartialOrd, Ord)]
+#[non_exhaustive]
 pub enum AbilitySubject {
     /// The panel: its access rule, its navigation, its user menu, its Activity page and its own
     /// actions.

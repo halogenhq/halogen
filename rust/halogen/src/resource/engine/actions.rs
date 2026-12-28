@@ -88,7 +88,7 @@ trait RecordRun: Send + Sync {
 
     fn replica(&self) -> Option<&Replica>;
 
-    fn form_access(&self) -> BoxFuture<'_, Arc<FieldAccess>>;
+    fn field_access(&self) -> BoxFuture<'_, Arc<FieldAccess>>;
 
     // The result of a `ReplicateAction`'s run, once the create wrote `copy` without the items that `left` names.
     fn replicated<'a>(&'a self, copy: SavedRecord, left: &'a [String]) -> BoxFuture<'a, ActionResult>;
@@ -139,8 +139,8 @@ impl<U: PanelUser> RecordRun for ActionRun<'_, U> {
         self.action.replica()
     }
 
-    fn form_access(&self) -> BoxFuture<'_, Arc<FieldAccess>> {
-        self.resource.schema().form_access(self.user)
+    fn field_access(&self) -> BoxFuture<'_, Arc<FieldAccess>> {
+        self.resource.schema().field_access(self.user)
     }
 
     fn replicated<'a>(&'a self, copy: SavedRecord, left: &'a [String]) -> BoxFuture<'a, ActionResult> {
@@ -247,7 +247,7 @@ async fn run_on_key(
     // create's own transaction and `RecordCreated`.
     let edit = engine.edit_form();
     let writer = run.writer();
-    let access = run.form_access().await?;
+    let access = run.field_access().await?;
     let (mut values, left) = boxed(|| copied_values(&edit, &*writer, &access, replica, &record)).await?;
     // The save takes a path only from the record that holds it, which the copy isn't.
     detach_files(edit.form, &mut values).await?;

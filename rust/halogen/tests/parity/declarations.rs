@@ -60,6 +60,7 @@ use laravel::auth::{Access, Authenticatable};
 use laravel::db::{self, Json};
 use laravel::hash::PasswordHash;
 use laravel::model::model;
+use laravel::time::tz::TimeZone;
 use laravel::time::{Timestamp, Weekday, civil};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
@@ -329,7 +330,7 @@ impl ModelResource for Posts {
     fn page_url(page: ResourcePage<'_, Post>) -> laravel::Result<String> {
         Ok(match page {
             ResourcePage::Index | ResourcePage::Create => "/admin/posts".into(),
-            ResourcePage::Edit(_) | ResourcePage::View(_) => "/admin/posts/1".into(),
+            _ => "/admin/posts/1".into(),
         })
     }
 
@@ -358,7 +359,7 @@ impl ModelResource for TrashedPosts {
     fn page_url(page: ResourcePage<'_, Post>) -> laravel::Result<String> {
         Ok(match page {
             ResourcePage::Index | ResourcePage::Create => "/admin/posts".into(),
-            ResourcePage::Edit(_) | ResourcePage::View(_) => "/admin/posts/1".into(),
+            _ => "/admin/posts/1".into(),
         })
     }
 
@@ -1075,11 +1076,18 @@ fn text_details() -> Vec<Built> {
 }
 
 fn money_input() -> Vec<Built> {
-    vec![Built::form(
-        Form::<Post>::new()
-            .components((TextInput::new(Post::fee).money("USD"),))
-            .to_schema(),
-    )]
+    let deposit = TextInput::new(Post::reading_time)
+        .label("Deposit")
+        .money("KWD")
+        .minor_units();
+    vec![
+        Built::form(
+            Form::<Post>::new()
+                .components((TextInput::new(Post::fee).money("USD"),))
+                .to_schema(),
+        ),
+        Built::form(Form::<Post>::new().components((deposit,)).to_schema()),
+    ]
 }
 
 fn choice_details() -> Vec<Built> {
@@ -3649,12 +3657,12 @@ impl HasOptions for Window {
 
 /// The week of a trend that starts on Monday `day` of November 2026.
 fn week(day: i8, aggregate: f64, partial: bool) -> TrendValue {
-    TrendValue {
-        start: civil::date(2026, 11, day).at(0, 0, 0, 0),
-        interval: Interval::Week,
-        aggregate,
-        partial,
-    }
+    let start = civil::date(2026, 11, day)
+        .to_zoned_datetime(TimeZone::UTC)
+        .expect("a day in UTC");
+    let mut value = TrendValue::new(start, Interval::Week, aggregate);
+    value.partial = partial;
+    value
 }
 
 fn chart_widgets() -> Vec<Built> {

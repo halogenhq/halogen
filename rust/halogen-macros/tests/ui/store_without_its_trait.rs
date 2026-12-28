@@ -23,7 +23,7 @@ impl TableSource<User> for Notes {
     type Row = Note;
 
     async fn records(&self, _query: &SourceQuery, _user: &User) -> laravel::Result<SourcePage<Note>> {
-        Ok(SourcePage { rows: Vec::new(), total: Some(0) })
+        Ok(SourcePage::new(Vec::new()).total(0))
     }
 }
 

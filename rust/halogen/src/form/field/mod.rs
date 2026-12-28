@@ -1,6 +1,7 @@
 mod macros;
 
 use std::any::{Any, TypeId, type_name};
+use std::borrow::Cow;
 use std::fmt;
 use std::sync::Arc;
 
@@ -93,7 +94,7 @@ pub struct Field {
     needs_choice: bool,
     default: Option<Value>,
     default_with: Option<UserDefault>,
-    fill_on_create: Option<UserDefault>,
+    fill_on_create: Option<UserFill>,
     rules: FieldRules,
     password: bool,
     holds_secret: bool,
@@ -468,10 +469,6 @@ impl Field {
         self.default.is_some() || self.default_with.is_some() || self.fill_on_create.is_some()
     }
 
-    pub(crate) fn default_with(&self, user: &(dyn Any + Send + Sync)) -> laravel::Result<Option<Value>> {
-        self.default_with.as_ref().map(|default| (default.0)(user)).transpose()
-    }
-
     pub(crate) fn is_filled_on_create(&self) -> bool {
         self.fill_on_create.is_some()
     }
@@ -515,8 +512,11 @@ impl Field {
         let description = self.helper_text.as_ref().and_then(Text::plain_text);
         let attaches = self.upload.as_ref().and_then(Upload::content).is_some();
         let attachments = attaches.then_some("Images can't be attached here: attach them in the panel.");
-        let value_description = self.rules.code_description().or(self.value_description);
-        let description = [description.as_deref(), value_description, attachments]
+        let value_description = self
+            .rules
+            .value_description()
+            .or(self.value_description.map(Cow::Borrowed));
+        let description = [description.as_deref(), value_description.as_deref(), attachments]
             .into_iter()
             .flatten()
             .collect::<Vec<_>>();
@@ -715,9 +715,9 @@ impl Field {
         Ok(self.format_state(value))
     }
 
-    pub(crate) fn hydrated_default(&self, user: &(dyn Any + Send + Sync)) -> laravel::Result<Option<Value>> {
-        let default = match self.default_with(user)? {
-            Some(default) => default,
+    pub(crate) async fn hydrated_default(&self, user: &(dyn Any + Send + Sync)) -> laravel::Result<Option<Value>> {
+        let default = match &self.default_with {
+            Some(default) => (default.0)(user).await?,
             None if self.hydrated.is_empty() => return Ok(None),
             None => match &self.default {
                 Some(default) => default.clone(),
@@ -760,12 +760,12 @@ impl Field {
     /// it, then the ones its modifiers and `rule` added, in order. `unique` is left to the resource,
     /// which builds it for the model's table.
     pub fn rules(&self) -> Vec<Rule> {
-        self.rules.rules(self.is_required(), None)
+        self.rules.rules(self.is_required(), None, None)
     }
 
     /// The rules that validate the field's input on `operation`'s page, as [`rules`](Self::rules).
     pub fn rules_on(&self, operation: Operation) -> Vec<Rule> {
-        self.rules.rules(self.is_required_on(operation), None)
+        self.rules.rules(self.is_required_on(operation), None, None)
     }
 
     pub(crate) fn base(&self) -> FieldBase {
@@ -976,13 +976,13 @@ impl Field {
 
     pub(crate) fn set_default_with<U: Send + Sync + 'static, O>(
         &mut self,
-        default: impl Fn(&U) -> O + Send + Sync + 'static,
-        value: impl Fn(O) -> Option<Value> + Send + Sync + 'static,
+        default: impl for<'a> DefaultWith<'a, U, Value = O> + Send + Sync + 'static,
+        value: impl Fn(O) -> Option<Value> + Copy + Send + Sync + 'static,
     ) {
         self.default_with = Some(UserDefault::new(self.name, default, value));
     }
 
-    pub(crate) fn set_fill_on_create(&mut self, fill: UserDefault) {
+    pub(crate) fn set_fill_on_create(&mut self, fill: UserFill) {
         self.fill_on_create = Some(fill);
     }
 
@@ -1542,30 +1542,43 @@ impl fmt::Debug for TypedStateFn {
     }
 }
 
-type DefaultFn = dyn Fn(&(dyn Any + Send + Sync)) -> laravel::Result<Value> + Send + Sync;
+/// A callback that gives what the create page starts a field with for its user: an `async fn` or an async closure
+/// that takes the user, as a field's `default_with` does.
+#[diagnostic::on_unimplemented(
+    message = "`{Self}` isn't a callback that gives a `{U}` a default",
+    label = "expected an async closure or function that takes `&{U}`",
+    note = "write it as `async |user: &{U}| Ok(user.name.clone())`; its future must be `Send`"
+)]
+pub trait DefaultWith<'a, U: 'a>: Fn(&'a U) -> Self::Future {
+    /// What the field starts with.
+    type Value;
+    /// The callback's future.
+    type Future: Future<Output = laravel::Result<Self::Value>> + Send + 'a;
+}
+
+impl<'a, U: 'a, F, Fut, O> DefaultWith<'a, U> for F
+where
+    F: Fn(&'a U) -> Fut,
+    Fut: Future<Output = laravel::Result<O>> + Send + 'a,
+{
+    type Value = O;
+    type Future = Fut;
+}
+
+type DefaultFn = dyn for<'a> Fn(&'a (dyn Any + Send + Sync)) -> BoxFuture<'a, Value> + Send + Sync;
 
 #[derive(Clone)]
-pub(crate) struct UserDefault(Arc<DefaultFn>);
+struct UserDefault(Arc<DefaultFn>);
 
 impl UserDefault {
-    pub(crate) fn new<U: Send + Sync + 'static, O>(
+    fn new<U: Send + Sync + 'static, O>(
         name: &'static str,
-        default: impl Fn(&U) -> O + Send + Sync + 'static,
-        value: impl Fn(O) -> Option<Value> + Send + Sync + 'static,
+        default: impl for<'a> DefaultWith<'a, U, Value = O> + Send + Sync + 'static,
+        value: impl Fn(O) -> Option<Value> + Copy + Send + Sync + 'static,
     ) -> Self {
         Self(Arc::new(move |user| {
-            let user = user.downcast_ref::<U>().ok_or_else(|| {
-                laravel::abort_with(
-                    500,
-                    format!(
-                        "the `{name}` field's default takes a `{}`, not the panel's user",
-                        type_name::<U>()
-                    ),
-                )
-            })?;
-            value(default(user)).ok_or_else(|| {
-                laravel::abort_with(500, format!("the `{name}` field's default isn't a value of its column"))
-            })
+            let given = panel_user(name, user).map(&default);
+            Box::pin(async move { value(given?.await?).ok_or_else(|| another_value(name)) })
         }))
     }
 }
@@ -1574,6 +1587,46 @@ impl fmt::Debug for UserDefault {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.write_str("UserDefault")
     }
+}
+
+type FillFn = dyn Fn(&(dyn Any + Send + Sync)) -> laravel::Result<Value> + Send + Sync;
+
+// What a create sets a column to for its user, whatever the input holds.
+#[derive(Clone)]
+pub(crate) struct UserFill(Arc<FillFn>);
+
+impl UserFill {
+    pub(crate) fn new<U: Send + Sync + 'static, O>(
+        name: &'static str,
+        fill: impl Fn(&U) -> O + Send + Sync + 'static,
+        value: impl Fn(O) -> Option<Value> + Send + Sync + 'static,
+    ) -> Self {
+        Self(Arc::new(move |user| {
+            value(fill(panel_user(name, user)?)).ok_or_else(|| another_value(name))
+        }))
+    }
+}
+
+impl fmt::Debug for UserFill {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str("UserFill")
+    }
+}
+
+fn panel_user<'a, U: 'static>(name: &str, user: &'a (dyn Any + Send + Sync)) -> laravel::Result<&'a U> {
+    user.downcast_ref::<U>().ok_or_else(|| {
+        laravel::abort_with(
+            500,
+            format!(
+                "the `{name}` field's default takes a `{}`, not the panel's user",
+                type_name::<U>()
+            ),
+        )
+    })
+}
+
+fn another_value(name: &str) -> laravel::Error {
+    laravel::abort_with(500, format!("the `{name}` field's default isn't a value of its column"))
 }
 
 type CheckFn = dyn for<'a> Fn(Option<&'a (dyn Any + Send + Sync)>) -> BoxFuture<'a, Access> + Send + Sync;

@@ -9,7 +9,7 @@ use crate::accounts::impersonation::{IMPERSONATION, IMPERSONATOR, Impersonation}
 /// [`ImpersonationStarted`](crate::events::ImpersonationStarted) and
 /// [`ImpersonationStopped`](crate::events::ImpersonationStopped) go through the event fake, which
 /// [`assert_security_event`](super::assert_security_event) reads.
-pub trait ImpersonatesUsers {
+pub trait ImpersonatesUsers: super::sealed::Sealed {
     /// Seeds the session with `impersonator`'s key, as [`ImpersonateAction`](crate::action::ImpersonateAction)
     /// leaves it.
     fn impersonated_by<U: Authenticatable>(self, impersonator: &U) -> Self;
@@ -31,7 +31,7 @@ impl ImpersonatesUsers for TestRequest {
 }
 
 /// Asserts on an impersonation's responses.
-pub trait AssertsImpersonation {
+pub trait AssertsImpersonation: super::sealed::Sealed {
     /// The signed link that a run of [`ImpersonateAction`](crate::action::ImpersonateAction) leads
     /// the browser to, where the impersonation starts.
     ///

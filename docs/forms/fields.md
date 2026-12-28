@@ -208,6 +208,16 @@ If the value depends on the moment or on the user, pass a function to :rust[`def
 
 ::include[../../php/examples/shop/docs/forms/fields.php#forms/field-basics/18]{meta='title="app/Admin/OrderResource.php"'}
 
+The function runs on the server, so it may also ask the database. Here a new category goes after the others:
+
+::include[../../rust/examples/shop/docs/forms/src/field_basics/mod.rs#forms/fields/default-query]{meta='title="src/admin/resources/categories.rs"'}
+
+::include[../../go/examples/shop/docs/forms/field-basics/admin/categories.go#forms/fields/default-query]{meta='title="admin/categories.go"'}
+
+::include[../../php/examples/shop/docs/forms/fields.php#forms/fields/default-query]{meta='title="app/Admin/CategoryResource.php"'}
+
+The function runs each time a page loads the form, so keep its query fast. :rust[If it returns an error, the page shows that error.]:go[If it returns an error, the page shows that error.]:php[If it throws an exception, the page shows that error.]
+
 The default also applies when a request creates a record without sending the field. It never changes a record that already exists.
 
 ## Showing a field on particular pages

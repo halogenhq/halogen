@@ -791,7 +791,7 @@ Libraries outside Laravel, chosen on evidence by the wave that needs them: `leag
 - **Measured on SQLite with Laravel's caches,** in milliseconds of CPU, before and after: the login 38 to 7, the posts list 61 to 25, a post's edit page 65 to 25, the bell 45 to 8. The boot takes 2 with `optimize` and 110 without. The posts list asks the policies 93 times, where it asked 191 times. The number of queries fell in no page, and is 10 for the posts list.
 - **The panel compresses its pages,** unless `zlib.output_compression` does. Small responses go as they are.
 - **No `--advisories`.** `composer audit` reads the advisories of every package. The report names each plugin with its version, and has no key for its settings.
-- **The readiness route** checks the tables, the columns and the disk, and counts no rows, since every request of PHP's would count them again.
+- **The readiness route** checks the tables, the columns and the disk, and counts no rows. Each server keeps the result for ten seconds in the `file` cache store, since PHP's workers share no memory and the cache that the servers share may be what is down.
 - **No spans.** Telescope, Pulse and Nightwatch follow the routes, whose names tell the pages apart.
 - **`php artisan down`** pauses the panel with the application, so PHP has no `halogen:down`.
 - **`halogen:cache`** reads no database itself. A block or a field of the application's that does needs its tables, so a release migrates first.

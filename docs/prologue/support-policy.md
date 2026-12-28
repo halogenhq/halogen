@@ -1,6 +1,6 @@
 ---
 title: Support Policy
-description: Find out which releases receive fixes, which Laravel version each one needs and what your plugins and themes may rely on.
+description: Find out which releases receive fixes, which Laravel versions and browsers a panel supports, how accessible it is and what your plugins and themes may rely on.
 type: reference
 related:
   - prologue/release-notes
@@ -34,9 +34,53 @@ The last column leads to the docs of that release on GitHub. A page there may na
 
 To see which version your application has, run :rust[`cargo tree -p laravel-rust --depth 0`]:go[`go list -m go.laravel.com`]:php[`php artisan --version`]. :rust[If it's older than the one in the table, update Laravel first.]:go[If it's older than the one in the table, update Laravel first.]:php[If it's older than 13.47, update Laravel first.] A :rust[patch]:go[patch]:php[minor or patch] release of Laravel works without a release of Halogen.
 
+## Browsers [#browsers]
+
+A panel works in these browsers, on a computer, a tablet or a phone:
+
+| Browser | Oldest version | Came out in | How it's tested |
+|---|---|---|---|
+| Chrome and Edge | 111 | March 2023 | The browser suite runs in the current Chromium, and 111 is tested by hand. |
+| Firefox | 128 | July 2024 | By hand, in version 128. |
+| Safari on macOS and iOS | 16.4 | March 2023 | A part of the browser suite runs each night in the current WebKit, the engine of Safari. Safari 16.4 itself isn't tested. |
+
+An older browser may draw a panel wrongly, or show an empty page.
+
+Passkeys need Chrome or Edge 129, Firefox 119, or Safari 18.4. In an older browser, your team logs in with their password and another [second factor](../users/multi-factor-authentication.md).
+
+A few details need a newer browser than the oldest one, such as a text box that grows while you type. Without them, the panel still works.
+
+Your own [components](../customization/custom-components.md) and stylesheets run in the browsers that you build them for.
+
+## Accessibility [#accessibility]
+
+A panel should work for everyone on your team, also with a keyboard, a screen reader or larger text. Halogen aims for the [Web Content Accessibility Guidelines](https://www.w3.org/TR/WCAG22/) 2.2 at level AA.
+
+That is an aim, and not a statement that a panel conforms. Nobody outside the project has audited it. It also has one known exception: the edge of a field has less contrast than the guidelines ask for. Your theme can [make it stronger](../customization/design-tokens.md#strengthening-the-edge-of-a-field).
+
+These checks run in Chromium on each pull request that changes what a browser shows:
+
+- [axe](https://github.com/dequelabs/axe-core) looks for problems on the pages of an example application, in light and dark mode. It also checks dialogs, menus and the assistant.
+- Other tests measure what axe can't, such as the contrast of a checkbox and of the ring around the control in use.
+- The rest follow the focus as dialogs open and close, read what a screen reader is told, and check that a page fits a narrow window.
+
+A tool finds only a part of the problems. It can't tell whether a label makes sense, for example.
+
+If you have to meet a law or a contract, have your own panel tested. The result also depends on what you add: your labels, your colors, the alternative text of your images and your [own components](../customization/custom-components.md).
+
+If something in a panel keeps you from using it, please [open an issue](https://github.com/halogenhq/halogen/issues). Name the page, your browser and the tool you use.
+
 ## What a release may change
 
-A patch release may add features, as long as your code still works. It may also add optional fields to types that have defaults. When you build such a type, name its fields and use the defaults for the rest.
+A patch release may add features, as long as your code still works. :rust[It may also add fields to Halogen's types and variants to its enums. Build such a type with its constructor, end a pattern that takes it apart with `..`, and give a `match` a `_` arm.]:go[It may also add optional fields to types that have defaults. When you build such a type, name its fields and use the defaults for the rest.]:php[It may also add optional fields to types that have defaults. When you build such a type, name its fields and use the defaults for the rest.]
+
+:::rust
+You may write a store of your own for a table that Halogen keeps, such as `ActivityLogStore`. A method that a patch adds to such a trait has a default, so your store still compiles. The traits of `halogen::testing` are for calling only.
+:::
+
+:::go
+You may write a store of your own for a table that Halogen keeps, such as `ActivityLogStore`. A patch never adds a method to such an interface. It adds an interface of its own, which your store may implement too.
+:::
 
 Before 1.0, a minor release may rename or remove public methods, and the old names stop working. The upgrade guide lists them.
 
@@ -87,6 +131,7 @@ The [changelog](https://github.com/halogenhq/halogen/blob/main/CHANGELOG.md) lis
 
 | Release | Changes |
 |---|---|
+| 0.8 | [0.8.0](https://github.com/halogenhq/halogen/blob/main/CHANGELOG.md#080---2026-12-27) |
 | 0.7 | [0.7.0](https://github.com/halogenhq/halogen/blob/main/CHANGELOG.md#070---2026-12-26) |
 | 0.6 | [0.6.3](https://github.com/halogenhq/halogen/blob/main/CHANGELOG.md#063---2026-12-24), [0.6.2](https://github.com/halogenhq/halogen/blob/main/CHANGELOG.md#062---2026-12-24), [0.6.1](https://github.com/halogenhq/halogen/blob/main/CHANGELOG.md#061---2026-12-24), [0.6.0](https://github.com/halogenhq/halogen/blob/main/CHANGELOG.md#060---2026-12-23) |
 | 0.5 | [0.5.1](https://github.com/halogenhq/halogen/blob/main/CHANGELOG.md#051---2026-12-22), [0.5.0](https://github.com/halogenhq/halogen/blob/main/CHANGELOG.md#050---2026-12-21) |

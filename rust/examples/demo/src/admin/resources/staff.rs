@@ -107,7 +107,7 @@ impl halogen::ResourceHooks for StaffResource {
     /// A colleague added here is invited, as from the Settings page: the same account, with no
     /// password that someone else typed, and the same mail to set their own. Their beats follow, and
     /// they fill the rest of their profile in once they log in.
-    async fn create_record(data: FormData<User>, _user: &User) -> laravel::Result<User> {
+    async fn create_record(data: FormData<User>, _input: &StaffInput, _user: &User) -> laravel::Result<User> {
         let name = data.get(User::name).unwrap_or_default();
         let email = data.get(User::email).unwrap_or_default();
         let role = data.get(User::role).unwrap_or(Role::Author);

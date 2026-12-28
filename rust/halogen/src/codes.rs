@@ -52,6 +52,22 @@ pub(crate) fn minor_units(currency: &str) -> u8 {
     LISTS.minor_units.get(currency).copied().unwrap_or(2)
 }
 
+// An amount in the minor unit of `currency`, such as "19.99 USD" for 1999, or none for what isn't a plain number.
+pub(crate) fn amount(value: &str, currency: &str) -> Option<String> {
+    let (sign, digits) = value.strip_prefix('-').map_or(("", value), |digits| ("-", digits));
+    let (whole, fraction) = digits.split_once('.').unwrap_or((digits, ""));
+    let is_digits = |text: &str| text.bytes().all(|byte| byte.is_ascii_digit());
+    if whole.is_empty() || !is_digits(whole) || !is_digits(fraction) {
+        return None;
+    }
+    let places = usize::from(minor_units(currency));
+    let padded = format!("{whole:0>width$}", width = places + 1);
+    let (major, minor) = padded.split_at(padded.len() - places);
+    let decimals = format!("{minor}{}", fraction.trim_end_matches('0'));
+    let point = if decimals.is_empty() { "" } else { "." };
+    Some(format!("{sign}{major}{point}{decimals} {currency}"))
+}
+
 // The day that the calendars of a formatting locale start a week on: that of its region, or of the likely region of its
 // language.
 pub(crate) fn week_start(locale: &str) -> Weekday {
@@ -197,13 +213,31 @@ fn is_language(code: &str) -> bool {
 mod tests {
     use laravel::time::Weekday;
 
-    use super::week_start;
+    use serde_json::Value;
+
+    use super::{amount, week_start};
 
     #[test]
     fn a_locale_may_name_its_own_first_day() {
         assert_eq!(week_start("en-GB-u-fw-sun"), Weekday::Sunday);
         assert_eq!(week_start("en-u-nu-thai"), Weekday::Sunday);
         assert_eq!(week_start(""), Weekday::Monday);
+    }
+
+    #[test]
+    fn an_amount_in_minor_units_has_its_currencys_digits() {
+        let vector = include_str!("../../../conformance/vectors/minor-amounts.json");
+        let vector: Value = serde_json::from_str(vector).unwrap();
+        for case in vector["cases"].as_array().unwrap() {
+            let (currency, expected) = (case["currency"].as_str().unwrap(), case["amount"].as_str().unwrap());
+            let value = case["value"]
+                .as_str()
+                .map_or_else(|| case["value"].to_string(), str::to_owned);
+            assert_eq!(amount(&value, currency), Some(format!("{expected} {currency}")));
+        }
+        assert_eq!(amount("1999.50", "USD").as_deref(), Some("19.995 USD"));
+        assert_eq!(amount("1e3", "USD"), None);
+        assert_eq!(amount("abc", "USD"), None);
     }
 
     #[test]

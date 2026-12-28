@@ -166,28 +166,23 @@ async fn an_edit_through_claude_reads_via_claude_and_never_shows_its_token(app: 
 
     // The editor asked Claude, connected through the panel's MCP server, to tighten the title: the
     // write records the client that made it, which the MCP server keeps as the request's origin.
-    ActivityEntry::record(NewActivity {
-        user: json!(editor.id),
-        origin: Origin::Mcp {
-            client: "Claude".to_owned(),
-            token: token.to_owned(),
-        },
-        panel: "/admin".to_owned(),
-        resource: Some("posts".to_owned()),
-        record_key: Some(post.id.to_string()),
-        record_title: Some(post.title.clone()),
-        event: "updated".to_owned(),
-        batch: None,
-        tenant: Some(forge.id.to_string()),
-        changes: vec![FieldChange {
-            field: "title".to_owned(),
-            label: None,
-            old: json!(post.title),
-            new: json!("Async traits, one year on"),
-            ..FieldChange::default()
-        }],
-        restored_from: None,
-    })
+    ActivityEntry::record(
+        NewActivity::new("/admin", "updated")
+            .user(json!(editor.id))
+            .origin(Origin::Mcp {
+                client: "Claude".to_owned(),
+                token: token.to_owned(),
+            })
+            .resource("posts")
+            .record_key(post.id)
+            .record_title(post.title.clone())
+            .tenant(forge.id)
+            .changes([FieldChange::new(
+                "title",
+                json!(post.title),
+                json!("Async traits, one year on"),
+            )]),
+    )
     .await?;
     app.halogen()
         .tenant(&forge)

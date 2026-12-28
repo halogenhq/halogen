@@ -7,6 +7,7 @@ use super::query::ListQuery;
 use super::shape::{column_labels, entry_labels, labelled, text};
 use super::{Asked, ExposedSchema, ResourceError, UserRecords};
 use crate::PanelUser;
+use crate::entries::reading_paths;
 use crate::form::Operation;
 use crate::form::fields::rich_editor::{Piece, escape, is_tag, pieces, unescape};
 use crate::icon_nodes;
@@ -53,6 +54,8 @@ pub(crate) struct CardTable {
     /// How many records match. None for a store that doesn't count its records.
     pub(crate) count: Option<u64>,
     pub(crate) schema: ExposedSchema,
+    /// The columns that the card was asked for and has no code to draw.
+    pub(crate) not_drawn: Vec<String>,
 }
 
 impl CardTable {
@@ -137,6 +140,8 @@ impl<U: PanelUser> UserRecords<'_, U> {
         columns.retain(|column| {
             schema.columns.contains(&column.name.as_str()) && COLUMNS.contains(&column.component.as_str())
         });
+        let mut not_drawn = names.to_vec();
+        not_drawn.retain(|name| !columns.iter().any(|column| column.name == *name));
         if !names.is_empty() {
             columns = named_columns(columns, names);
         }
@@ -181,7 +186,12 @@ impl<U: PanelUser> UserRecords<'_, U> {
             summaries,
             ..TableWidgetData::default()
         };
-        Ok(CardTable { data, count, schema })
+        Ok(CardTable {
+            data,
+            count,
+            schema,
+            not_drawn,
+        })
     }
 
     /// The record of `key` as its infolist shows it, or its form where it has none, without what a card has no code for
@@ -189,7 +199,7 @@ impl<U: PanelUser> UserRecords<'_, U> {
     pub(crate) async fn card_record(&self, key: &str, closed: &[&str]) -> laravel::Result<RecordView> {
         let resource = self.resource();
         let entries = self.panel.entry_resources(resource);
-        let mut seen = resource.reads().view_record(Some(self.user), key, &entries).await?;
+        let mut seen = reading_paths(resource.reads().view_record(Some(self.user), key, &entries)).await?;
         let form = match seen.form().filter(|_| seen.infolist().is_none()) {
             Some(PageForm::OfRecord(form)) => Some(form.clone()),
             Some(PageForm::Seen(access)) => Some(resource.schema().form_schema_for(access)),

@@ -9,7 +9,7 @@ use super::{Capability, RecordStore, record_key};
 use crate::activity_log::ActivityReach;
 use crate::activity_log::timeline::opened_pages;
 use crate::form::{FormData, Operation};
-use crate::macro_support::{ReadRecord, form_access, record_form};
+use crate::macro_support::{ReadRecord, field_access, record_form};
 use crate::navigation::Badge;
 use crate::resource::engine::ResourceEngine;
 use crate::resource::engine::writes::RecordVersions;
@@ -117,7 +117,7 @@ impl<R: StoreResource> StoreTyped<R> {
                 (Value::Object(shown), entries, Some(access), lazy_sections)
             }
             _ => {
-                let access = form_access(resource, &resource.form, user).await?;
+                let access = field_access(resource, &resource.form, user).await?;
                 let entries = resource.form.entry_states(operation, record, &attributes, &access)?;
                 let mut shown = resource.edit_form().page_record(record).await?;
                 if let Value::Object(shown) = &mut shown {

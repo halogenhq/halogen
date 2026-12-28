@@ -44,10 +44,7 @@ impl TableSource<User> for Clippings {
     async fn records(&self, _query: &SourceQuery, _user: &User) -> laravel::Result<SourcePage<Clipping>> {
         let rows = self.rows.lock().unwrap().clone();
         let total = rows.len() as u64;
-        Ok(SourcePage {
-            rows,
-            total: Some(total),
-        })
+        Ok(SourcePage::new(rows).total(total))
     }
 }
 
@@ -198,21 +195,16 @@ struct Log {
 
 impl Log {
     fn stored(id: &str, entry: &NewActivity) -> StoredActivity<User> {
-        StoredActivity {
-            id: id.to_owned(),
-            actor: [EDITOR, WRITER].into_iter().find(|user| entry.user == user.id),
-            origin: entry.origin.clone(),
-            resource: entry.resource.clone(),
-            record_key: entry.record_key.clone(),
-            record_title: entry.record_title.clone(),
-            event: entry.event.clone(),
-            batch: None,
-            batch_size: None,
-            tenant: entry.tenant.clone(),
-            changes: entry.changes.clone(),
-            restored_from: entry.restored_from.clone(),
-            created_at: "2026-12-17T09:00:00Z".to_owned(),
-        }
+        let mut stored = StoredActivity::new(id, entry.event.as_str(), "2026-12-17T09:00:00Z");
+        stored.actor = [EDITOR, WRITER].into_iter().find(|user| entry.user == user.id);
+        stored.origin = entry.origin.clone();
+        stored.resource = entry.resource.clone();
+        stored.record_key = entry.record_key.clone();
+        stored.record_title = entry.record_title.clone();
+        stored.tenant = entry.tenant.clone();
+        stored.changes = entry.changes.clone();
+        stored.restored_from = entry.restored_from.clone();
+        stored
     }
 
     fn newest(keeps: impl Fn(&NewActivity) -> bool) -> Vec<StoredActivity<User>> {
@@ -239,17 +231,17 @@ impl ActivityLogStore<User> for Log {
         _per_page: u64,
         cursor_name: &str,
     ) -> laravel::Result<ActivityTimelinePage<User>> {
-        Ok(ActivityTimelinePage {
-            entries: Self::newest(|entry| {
+        Ok(ActivityTimelinePage::new(
+            Self::newest(|entry| {
                 entry.resource.as_deref() == Some(record.resource) && entry.record_key.as_deref() == Some(record.key)
             }),
-            scroll: ScrollMetadata {
+            ScrollMetadata {
                 page_name: cursor_name.to_owned(),
                 previous_page: None,
                 next_page: None,
                 current_page: None,
             },
-        })
+        ))
     }
 
     async fn list(query: &ActivityQuery) -> laravel::Result<Vec<StoredActivity<User>>> {

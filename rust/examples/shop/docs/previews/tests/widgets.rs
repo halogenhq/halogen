@@ -21,6 +21,7 @@ use halogen::widgets::{
 use halogen::{Dashboard, Panel, PanelPage};
 use halogen_react::React;
 use laravel::testing::prelude::*;
+use laravel::time::tz::TimeZone;
 use laravel::time::{Timestamp, ToSpan, civil};
 use serde_json::{Value, json};
 use tables::calendar::put_a_calendar_on_a_dashboard::Sales;
@@ -231,15 +232,16 @@ fn buckets<const N: usize>(
     values
         .into_iter()
         .zip(0..)
-        .map(|(aggregate, bucket)| TrendValue {
-            start: match interval {
+        .map(|(aggregate, bucket)| {
+            let start = match interval {
                 Interval::Month => first + bucket.months(),
                 _ => first + bucket.weeks(),
             }
-            .to_datetime(civil::Time::midnight()),
-            interval,
-            aggregate,
-            partial: bucket == N as i64 - 1,
+            .to_zoned_datetime(TimeZone::UTC)
+            .expect("a day in UTC");
+            let mut value = TrendValue::new(start, interval, aggregate);
+            value.partial = bucket == N as i64 - 1;
+            value
         })
         .collect()
 }

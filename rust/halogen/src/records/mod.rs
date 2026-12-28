@@ -47,6 +47,7 @@ use crate::action::{
 };
 use crate::broadcast::gathered;
 use crate::entries::infolist::InfolistSpec;
+use crate::entries::reading_paths;
 use crate::events::FieldChange;
 use crate::form::item_passwords::ItemPasswords;
 use crate::http::precognition::{self, Precognition};
@@ -206,6 +207,7 @@ pub struct WrittenRecord {
 
 /// What [`UserRecords::run`] runs an action on.
 #[derive(Debug, Clone, PartialEq)]
+#[non_exhaustive]
 pub enum RunTarget {
     /// One record.
     Record {
@@ -227,6 +229,7 @@ pub enum RunTarget {
 
 /// The records of a bulk action's run.
 #[derive(Debug, Clone, PartialEq)]
+#[non_exhaustive]
 pub enum RecordSelection {
     /// Those of these route keys.
     Keys(Vec<String>),
@@ -733,11 +736,7 @@ impl<'a, U: PanelUser> UserRecords<'a, U> {
             return self.read_represented(key).await;
         }
         let entries = self.panel.entry_resources(self.resource());
-        let seen = self
-            .resource()
-            .reads()
-            .view_record(Some(self.user), key, &entries)
-            .await?;
+        let seen = reading_paths(self.resource().reads().view_record(Some(self.user), key, &entries)).await?;
         let labels = match (self.interface.labels_values(), seen.infolist()) {
             (false, _) => Map::new(),
             (true, Some(infolist)) => {
@@ -1052,7 +1051,7 @@ impl<'a, U: PanelUser> UserRecords<'a, U> {
 
     // A save that overtook the version of an update, with what the record holds now of what the user may read.
     async fn stale(&self, mut conflict: crate::schema::Conflict) -> Result<ResourceError, ResourceError> {
-        let access = self.resource().schema().form_access(self.user).await?;
+        let access = self.resource().schema().field_access(self.user).await?;
         access.unseen().leave_out_of(&mut conflict.theirs);
         let kept_out = self.kept_out();
         conflict.theirs.retain(|name, _| !kept_out.holds(name));

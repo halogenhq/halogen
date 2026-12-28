@@ -80,6 +80,7 @@ const EVENT_BYTES: usize = 9_000;
 /// writes' tenant in a panel with tenants.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, laravel::event::Event)]
 #[event(broadcast)]
+#[non_exhaustive]
 pub struct RecordsChanged {
     /// The path of the panel, such as `/admin`, after its domain when it has one, as
     /// `write.example.com/admin`, which names its channels.

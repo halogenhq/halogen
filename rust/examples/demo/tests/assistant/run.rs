@@ -476,11 +476,7 @@ async fn a_prune_leaves_the_conversations_of_a_panel_at_a_path_under_its_own(_ap
     let mut opened = Vec::new();
     for place in ["/admin", "/admin/1", "/admin/desk", "/admin/desk/1", "/administration"] {
         let id = ulid();
-        let conversation = NewConversation {
-            id: id.to_string(),
-            title: "Hello".to_owned(),
-            running_message_id: ulid().to_string(),
-        };
+        let conversation = NewConversation::new(id.to_string(), "Hello", ulid().to_string());
         <Conversation as ConversationStore<User>>::create(&editor, place, conversation).await?;
         opened.push(id);
     }

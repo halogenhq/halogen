@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Halogen\Eloquent;
 
+use Carbon\CarbonImmutable;
 use Halogen\Schema\Interval;
 use Halogen\Table\Collation;
 use Halogen\Table\Nulls;
@@ -25,6 +26,16 @@ final class Dialect
     // `INFORMATION_SCHEMA.INNODB_FT_DEFAULT_STOPWORD`, which a search can't require.
     private const array INNODB_STOPWORDS = [
         'a', 'about', 'an', 'are', 'as', 'at', 'be', 'by', 'com', 'de', 'en', 'for', 'from', 'how', 'i', 'in', 'is', 'it', 'la', 'of', 'on', 'or', 'that', 'the', 'this', 'to', 'was', 'what', 'when', 'where', 'who', 'will', 'with', 'und', 'www',
+    ];
+
+    // The key of a bucket in each engine's own words, and in PHP's.
+    private const array BUCKETS = [
+        'minute' => ['pgsql' => 'YYYY-MM-DD HH24:MI', 'sqlite' => '%Y-%m-%d %H:%M', 'mysql' => '%Y-%m-%d %H:%i', 'php' => 'Y-m-d H:i'],
+        'hour' => ['pgsql' => 'YYYY-MM-DD HH24', 'sqlite' => '%Y-%m-%d %H', 'mysql' => '%Y-%m-%d %H', 'php' => 'Y-m-d H'],
+        'day' => ['pgsql' => 'YYYY-MM-DD', 'sqlite' => '%Y-%m-%d', 'mysql' => '%Y-%m-%d', 'php' => 'Y-m-d'],
+        'week' => ['pgsql' => 'YYYY-MM-DD', 'sqlite' => '%Y-%m-%d', 'mysql' => '%Y-%m-%d', 'php' => 'Y-m-d'],
+        'month' => ['pgsql' => 'YYYY-MM', 'sqlite' => '%Y-%m', 'mysql' => '%Y-%m', 'php' => 'Y-m'],
+        'year' => ['pgsql' => 'YYYY', 'sqlite' => '%Y', 'mysql' => '%Y', 'php' => 'Y'],
     ];
 
     // A backslash is an escape of MySQL's own string literals.
@@ -409,30 +420,46 @@ final class Dialect
     }
 
     /**
-     * The minute, the hour, the day, the month or the year of the column `halogen_at`, as `Y-m-d H:i` writes it up to there.
-     * A week reads as its days, since the engines disagree on its first one.
+     * The key of the bucket that holds `halogen_at`, with its bindings. A week's buckets are its days. The bucket is one of the
+     * clock that the stretches describe, or of the column's own without any: an offset for each stretch reads alike on every
+     * engine, where SQLite knows no zone by its name and MySQL only those that its server has loaded.
      *
      * @template TModel of Model
      *
      * @param  Builder<TModel>  $query
-     * @return literal-string
+     * @param  list<array{string, int}>  $stretches  The time after the last of each, and how many seconds the clock is ahead.
+     * @return array{Sql, list<string>}
      */
-    public static function bucket(Builder $query, Interval $interval): string
+    public static function bucket(Builder $query, Interval $interval, array $stretches = []): array
     {
-        [$pgsql, $sqlite, $mysql] = match ($interval) {
-            Interval::Minute => ["to_char(halogen_at, 'YYYY-MM-DD HH24:MI')", "strftime('%Y-%m-%d %H:%M', halogen_at)", "date_format(halogen_at, '%Y-%m-%d %H:%i')"],
-            Interval::Hour => ["to_char(halogen_at, 'YYYY-MM-DD HH24')", "strftime('%Y-%m-%d %H', halogen_at)", "date_format(halogen_at, '%Y-%m-%d %H')"],
-            Interval::Day, Interval::Week => ["to_char(halogen_at, 'YYYY-MM-DD')", "strftime('%Y-%m-%d', halogen_at)", "date_format(halogen_at, '%Y-%m-%d')"],
-            Interval::Month => ["to_char(halogen_at, 'YYYY-MM')", "strftime('%Y-%m', halogen_at)", "date_format(halogen_at, '%Y-%m')"],
-            Interval::Year => ["to_char(halogen_at, 'YYYY')", "strftime('%Y', halogen_at)", "date_format(halogen_at, '%Y')"],
+        $engine = self::engine($query);
+        $format = self::BUCKETS[$interval->value][$engine === 'mariadb' ? 'mysql' : $engine] ?? throw new LogicException('A trend groups its rows on PostgreSQL, MySQL, MariaDB or SQLite.');
+        $seconds = array_map(fn (array $stretch): string => match ($engine) {
+            'pgsql' => "interval '{$stretch[1]} seconds'",
+            'sqlite' => "'{$stretch[1]} seconds'",
+            default => (string) $stretch[1],
+        }, $stretches);
+        $last = array_pop($seconds);
+        $offset = $seconds === [] ? $last : 'case '.implode(' ', array_map(fn (string $of): string => "when halogen_at < ? then {$of}", $seconds))." else {$last} end";
+        $key = match ($engine) {
+            'pgsql' => 'to_char('.($offset === null ? 'halogen_at' : "halogen_at + {$offset}").", '{$format}')",
+            'sqlite' => "strftime('{$format}', ".($offset === null ? 'halogen_at' : "halogen_at, {$offset}").')',
+            default => 'date_format('.($offset === null ? 'halogen_at' : "halogen_at + interval ({$offset}) second").", '{$format}')",
         };
 
-        return match (self::engine($query)) {
-            'pgsql' => $pgsql,
-            'sqlite' => $sqlite,
-            'mysql', 'mariadb' => $mysql,
-            default => throw new LogicException('A trend groups its rows on PostgreSQL, MySQL, MariaDB or SQLite.'),
-        };
+        return [new Sql("{$key} as halogen_bucket"), array_slice(array_column($stretches, 0), 0, -1)];
+    }
+
+    /** The key of the bucket that starts at a time, as `bucket()` gives it. */
+    public static function key(Interval $interval, CarbonImmutable $start): string
+    {
+        return $start->format(self::BUCKETS[$interval->value]['php']);
+    }
+
+    /** The time, in UTC, that the bucket of a key starts at. */
+    public static function start(Interval $interval, string $key): CarbonImmutable
+    {
+        return CarbonImmutable::createFromFormat('!'.self::BUCKETS[$interval->value]['php'], $key, 'UTC') ?? throw new LogicException("[{$key}] is no bucket of a trend.");
     }
 
     /**

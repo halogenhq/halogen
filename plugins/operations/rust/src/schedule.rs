@@ -173,13 +173,13 @@ impl<U: OperationsUser> TableSource<U> for ScheduledTasks {
             tasks.reverse();
         }
         let total = tasks.len() as u64;
-        Ok(SourcePage {
-            rows: tasks
+        Ok(SourcePage::new(
+            tasks
                 .into_iter()
                 .skip(usize::try_from(query.offset())?)
                 .take(usize::try_from(query.per_page)?)
                 .collect(),
-            total: Some(total),
-        })
+        )
+        .total(total))
     }
 }

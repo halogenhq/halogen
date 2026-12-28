@@ -75,14 +75,13 @@ impl TableSource<User> for Report {
             url: url.to_owned(),
             clicks: 1,
         });
-        Ok(SourcePage {
-            rows: rows
-                .into_iter()
+        Ok(SourcePage::new(
+            rows.into_iter()
                 .skip(usize::try_from(query.offset()).unwrap())
                 .take(usize::try_from(query.per_page).unwrap())
                 .collect(),
-            total: Some(3),
-        })
+        )
+        .total(3))
     }
 }
 
@@ -214,17 +213,14 @@ impl TableSource<User> for Inbox {
     type Row = Message;
 
     async fn records(&self, _query: &SourceQuery, _user: &User) -> laravel::Result<SourcePage<Message>> {
-        Ok(SourcePage {
-            rows: vec![Message {
-                id: 1,
-                sender: "mallory".to_owned(),
-                body: "<p>Hi</p><script>steal()</script><img src=x onerror=\"steal()\">".to_owned(),
-                signature: "**Mallory** <img src=x onerror=\"steal()\">".to_owned(),
-                spam_score: 93,
-                ip: "203.0.113.7".to_owned(),
-            }],
-            total: None,
-        })
+        Ok(SourcePage::new(vec![Message {
+            id: 1,
+            sender: "mallory".to_owned(),
+            body: "<p>Hi</p><script>steal()</script><img src=x onerror=\"steal()\">".to_owned(),
+            signature: "**Mallory** <img src=x onerror=\"steal()\">".to_owned(),
+            spam_score: 93,
+            ip: "203.0.113.7".to_owned(),
+        }]))
     }
 }
 
@@ -302,10 +298,7 @@ impl TableSource<User> for Subscribers {
     const SORTABLE: &'static [&'static str] = &["email"];
 
     async fn records(&self, _query: &SourceQuery, _user: &User) -> laravel::Result<SourcePage<Subscriber>> {
-        Ok(SourcePage {
-            rows: Self::all(),
-            total: Some(2),
-        })
+        Ok(SourcePage::new(Self::all()).total(2))
     }
 }
 

@@ -71,10 +71,8 @@ async fn an_editors_shared_view_applies_for_another_editor_who_copies_it_but_can
     assert!(copy.is_own && !copy.shared);
     assert_eq!(copy.state, shared.state);
 
-    let rename = SavedViewChanges {
-        name: Some("Mine now".to_owned()),
-        ..SavedViewChanges::default()
-    };
+    let mut rename = SavedViewChanges::default();
+    rename.name = Some("Mine now".to_owned());
     app.halogen()
         .tenant(&forge)
         .update_view::<PostResource>(&shared.id, rename)
@@ -114,10 +112,8 @@ async fn a_private_view_is_its_owners_alone(app: Application) -> laravel::Result
     let mine = views(&app, &editor).await.saved_view("My drafts");
 
     views(&app, &colleague).await.assert_saved_view_missing("My drafts");
-    let share = SavedViewChanges {
-        shared: Some(true),
-        ..SavedViewChanges::default()
-    };
+    let mut share = SavedViewChanges::default();
+    share.shared = Some(true);
     app.halogen()
         .tenant(&forge)
         .update_view::<PostResource>(&mine.id, share.clone())
@@ -168,10 +164,8 @@ async fn only_the_policys_roles_share_their_views(app: Application) -> laravel::
         .await
         .assert_redirect_back();
     let mine = views(&app, &author).await.saved_view("Mine");
-    let share = SavedViewChanges {
-        shared: Some(true),
-        ..SavedViewChanges::default()
-    };
+    let mut share = SavedViewChanges::default();
+    share.shared = Some(true);
     app.halogen()
         .tenant(&forge)
         .update_view::<PostResource>(&mine.id, share)

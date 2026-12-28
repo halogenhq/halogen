@@ -22,6 +22,7 @@ impl Registration for SignUpPage {
             login,
             password,
             password_confirmation,
+            ..
         } = fields;
         form.components((
             Callout::new("Write for us")

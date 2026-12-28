@@ -133,6 +133,7 @@ impl IntoResponse for TokenResponse {
 /// `{ error, error_description }`, `401` for a client that can't be authenticated and `400`
 /// otherwise.
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct OauthError {
     /// The error code, such as `invalid_grant`.
     pub error: &'static str,

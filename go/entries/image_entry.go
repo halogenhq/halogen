@@ -266,6 +266,9 @@ func urls(storage files.Storage, checks, opens bool, state entryState) entryStat
 		if err != nil {
 			return nil, err
 		}
+		if storage.IsPath(ctx) {
+			return value, nil
+		}
 		if value, err = decoded(value); err != nil {
 			return nil, err
 		}

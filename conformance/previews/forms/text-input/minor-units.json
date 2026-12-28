@@ -1,0 +1,29 @@
+{
+    "form": {
+        "columns": {
+            "default": 1,
+            "md": 2
+        },
+        "components": [
+            {
+                "component": "TextInput",
+                "name": "amount",
+                "label": "Amount",
+                "required": true,
+                "type": "number",
+                "inputMode": "numeric",
+                "minValue": 50,
+                "currency": "USD",
+                "minorUnits": true
+            }
+        ]
+    },
+    "operation": "edit",
+    "record": {
+        "amount": 1999
+    },
+    "props": {
+        "optionLabels": {}
+    },
+    "options": {}
+}

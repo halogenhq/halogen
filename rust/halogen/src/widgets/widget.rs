@@ -236,6 +236,7 @@ impl Location {
 /// A page of a resource that shows its header and footer widgets, which
 /// [`WidgetOptions::on`] places a widget on.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize)]
+#[non_exhaustive]
 pub enum WidgetPage {
     /// The list, whose table's query the widget reads.
     Index,

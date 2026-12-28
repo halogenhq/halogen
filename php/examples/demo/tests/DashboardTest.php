@@ -91,7 +91,7 @@ it('draws charts above the posts and the subscribers', function () {
     actingAs($editor = persona(Role::Editor));
     $panel = $this->panel(tenant: title());
     $total = fn (string $path): int|float => array_sum(Arr::flatten((array) data_get($panel->widgetData(PostsPerWeek::class, $path), 'datasets.*.data')));
-    $mine = Post::query()->whereBelongsTo($editor)->whereBelongsTo(title())->where('published', true)->where('published_at', '>', now()->startOfWeek()->subWeeks(7))->count();
+    $mine = Post::query()->whereBelongsTo($editor)->whereBelongsTo(title())->where('published', true)->where('published_at', '>', now('Asia/Ho_Chi_Minh')->startOfWeek()->subWeeks(7)->utc())->count();
 
     expect($total('posts?filter[mine]=true'))->toBe($mine)->and($total('posts'))->toBeGreaterThan($mine)
         ->and($panel->widgetData(AudienceGrowth::class, 'subscribers')['labels'])->toHaveCount(12)

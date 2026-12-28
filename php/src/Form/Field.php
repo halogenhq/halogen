@@ -584,6 +584,16 @@ abstract class Field
     }
 
     /**
+     * What the value is, for a program that fills in the field, where its type doesn't say.
+     *
+     * @internal
+     */
+    public function valueDescription(): ?string
+    {
+        return null;
+    }
+
+    /**
      * The record's value as the form's conditions read it.
      *
      * @internal
@@ -711,7 +721,7 @@ abstract class Field
      */
     public function mayBeMissing(): bool
     {
-        $isAsked = $this->requiresOn(Operation::Create) || $this->defaults() !== [] || $this->blank() !== null;
+        $isAsked = $this->requiresOn(Operation::Create) || $this->hasDefaultUsing() || $this->defaults() !== [] || $this->blank() !== null;
 
         return ! $isAsked || ! $this->writesOn(Operation::Create) || $this->abilitiesToSee() !== [] || $this->editableAbility !== null
             || $this->visibleWhen !== null || $this->hiddenWhen !== null || $this->disabledWhen !== null;
@@ -764,11 +774,12 @@ abstract class Field
      */
     public static function withholdingDefaults(Closure $run): mixed
     {
+        $before = self::$withholdsDefaults;
         self::$withholdsDefaults = true;
         try {
             return $run();
         } finally {
-            self::$withholdsDefaults = false;
+            self::$withholdsDefaults = $before;
         }
     }
 

@@ -61,13 +61,7 @@ impl Record {
 }
 
 fn change(field: &str, old: impl Into<Value>, new: impl Into<Value>) -> FieldChange {
-    FieldChange {
-        field: field.into(),
-        label: None,
-        old: old.into(),
-        new: new.into(),
-        ..FieldChange::default()
-    }
+    FieldChange::new(field, old, new)
 }
 
 /// The log as it's written. It reads its entries by their keys, so those of one minute are a millisecond apart.

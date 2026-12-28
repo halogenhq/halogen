@@ -79,6 +79,20 @@ func QuoteFields(q *Quote) []form.Component {
 
 //#endregion forms/text-input/25
 
+//#region forms/text-input/minor-units
+
+type Refund struct {
+	Amount int64 `json:"amount"`
+}
+
+func RefundFields(r *Refund) []form.Component {
+	return []form.Component{
+		form.NewTextInput(&r.Amount).Money("USD").MinorUnits().MinValue(50),
+	}
+}
+
+//#endregion forms/text-input/minor-units
+
 //#region forms/text-input/32
 
 // SlugForm fills the product's slug from its name until the user edits it.

@@ -5,7 +5,7 @@ use laravel::validation::{self, InputValue, Message, Rule, RuleError, Validation
 
 use super::date_time_picker::MinutesStep;
 use crate::form::word;
-use crate::form::{Field, FormDefaults, FormValue, RuleKind, field};
+use crate::form::{DefaultWith, Field, FormDefaults, FormValue, RuleKind, field};
 use crate::model_column::{ModelColumn, Time};
 use crate::schema;
 
@@ -75,13 +75,14 @@ impl<M> TimePicker<M> {
     }
 
     /// Sets the value the create page starts with for the user who opens it, which `default` gives,
-    /// as in `default_with(|user: &User| user.opens_at)`. A create also writes it when the input leaves
-    /// the field out, as with [`default`](Self::default).
+    /// as in `default_with(async |user: &User| Ok(user.opens_at))`. A create also writes it when
+    /// the input leaves the field out, as with [`default`](Self::default).
     ///
-    /// A value that isn't one the column takes is a server error when the page opens.
+    /// A value that isn't one the column takes is a server error when the page opens. An error of
+    /// `default` answers the page.
     pub fn default_with<U: Send + Sync + 'static>(
         mut self,
-        default: impl Fn(&U) -> civil::Time + Send + Sync + 'static,
+        default: impl for<'a> DefaultWith<'a, U, Value = civil::Time> + Send + Sync + 'static,
     ) -> Self {
         self.spec
             .field

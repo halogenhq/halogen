@@ -1132,6 +1132,7 @@ impl TableQuery {
 
 /// Where a list's rows find the values of the table's [`lazy`](super::TextColumn::lazy) columns.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum LazyStates {
     /// In each row, as a relation manager's and a table widget's rows carry them.
     #[default]

@@ -278,6 +278,7 @@ impl ExportChoice {
 
 /// What the import did with a row that [`TestPanel::import_row`] wrote.
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum ImportOutcome {
     /// The row created a record, or updated the one that it resolves to.
     Imported,

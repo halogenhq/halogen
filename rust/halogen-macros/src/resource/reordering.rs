@@ -131,13 +131,11 @@ pub(super) fn reordering(declaration: &Declaration) -> syn::Result<Reordering> {
                         }
                         let new = ::halogen::json::to_value(position)?;
                         positions.push((key_value(record)?, ::core::clone::Clone::clone(&new)));
-                        placed.insert(index, ::std::vec![::halogen::events::FieldChange {
-                            field: ::std::string::String::from(#column_name),
-                            label: ::core::option::Option::None,
-                            old: ::halogen::json::to_value(current)?,
+                        placed.insert(index, ::std::vec![::halogen::events::FieldChange::new(
+                            #column_name,
+                            ::halogen::json::to_value(current)?,
                             new,
-                            ..::core::default::Default::default()
-                        }]);
+                        )]);
                         #set
                     }
                     if let ::core::option::Option::Some(top) = placed.keys().next().copied() {
@@ -151,18 +149,16 @@ pub(super) fn reordering(declaration: &Declaration) -> syn::Result<Reordering> {
                         trace.write(ResourceModel::query().filter(key.is_in(keys)).update_values(positions)).await?;
                         let moved = moved.unwrap_or(top);
                         placed.entry(moved).or_default();
-                        let (panel, actor, origin) = ::halogen::macro_support::written_by(user)?;
+                        let written = ::halogen::macro_support::written_by(user)?;
                         for (index, changes) in placed {
                             let record = &records[index];
-                            let updated = ::halogen::events::RecordUpdated {
-                                panel: ::core::clone::Clone::clone(&panel),
-                                resource: ::std::string::String::from(resource.slug()),
-                                key: key_value(record)?,
-                                title: resource.reported_title(&::halogen::ErasedRecord::new(resource.slug(), record))?,
-                                actor: ::core::clone::Clone::clone(&actor),
-                                origin: ::core::clone::Clone::clone(&origin),
+                            let updated = ::halogen::macro_support::record_updated(
+                                ::core::clone::Clone::clone(&written),
+                                resource.slug(),
+                                key_value(record)?,
+                                resource.reported_title(&::halogen::ErasedRecord::new(resource.slug(), record))?,
                                 changes,
-                            };
+                            );
                             if index == moved {
                                 ::halogen::macro_support::dispatch_as(::halogen::macro_support::REORDER, updated).await?;
                             } else {

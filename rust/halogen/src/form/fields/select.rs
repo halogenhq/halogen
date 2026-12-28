@@ -17,8 +17,8 @@ use crate::codes::CodeOptions;
 use crate::form::with_attribute;
 use crate::form::word;
 use crate::form::{
-    Field, FormSpec, FormValue, ItemKeys, List, MAX_ITEMS_FOR_PROCESSING, MorphOptions, Operation, RuleKind,
-    SchemaError, field, fields_of_page, item_fields, item_fields_of_page, shown_item_fields,
+    DefaultWith, Field, FormSpec, FormValue, ItemKeys, List, MAX_ITEMS_FOR_PROCESSING, MorphOptions, Operation,
+    RuleKind, SchemaError, field, fields_of_page, item_fields, item_fields_of_page, shown_item_fields,
 };
 use crate::i18n::{KeyLabels, Label};
 use crate::model_column::{Boolean, Marker, ModelColumn, StandardCode};
@@ -622,12 +622,17 @@ impl<M, V: FormValue, R> Select<M, V, R> {
     }
 
     /// Sets the option the create page starts with for the user who opens it, which `default`
-    /// gives, as in `default_with(|user: &User| user.id)` for the author of a new post. A create also
-    /// writes it when the input leaves the field out, as with [`default`](Self::default). A
-    /// relationship select starts labelled by the chosen record's title.
+    /// gives, as in `default_with(async |user: &User| Ok(user.id))` for the author of a new post. A
+    /// create also writes it when the input leaves the field out, as with
+    /// [`default`](Self::default). A relationship select starts labelled by the chosen record's
+    /// title.
     ///
-    /// A value that isn't one the column takes is a server error when the page opens.
-    pub fn default_with<U, O>(mut self, default: impl Fn(&U) -> O + Send + Sync + 'static) -> Self
+    /// A value that isn't one the column takes is a server error when the page opens. An error of
+    /// `default` answers the page.
+    pub fn default_with<U, O>(
+        mut self,
+        default: impl for<'a> DefaultWith<'a, U, Value = O> + Send + Sync + 'static,
+    ) -> Self
     where
         U: Send + Sync + 'static,
         O: Serialize,
@@ -1842,7 +1847,7 @@ mod tests {
                 select = select.default(default);
             }
             if let Some(default) = self.default_func.clone() {
-                select = select.default_with(move |(): &()| default.clone());
+                select = select.default_with(move |(): &()| std::future::ready(Ok(default.clone())));
             }
             Form::new().components((select,))
         }

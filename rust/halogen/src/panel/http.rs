@@ -8,6 +8,7 @@ use laravel::time::ZonedDateTimeArithmetic;
 
 use super::{AnyPanel, Panel};
 use crate::PanelUser;
+use crate::console::doctor::readiness::Readiness;
 use crate::csp::{ContentSecurityPolicy, Directive};
 use crate::http::middleware::BlockSession;
 use crate::panel_id::PanelId;
@@ -25,7 +26,7 @@ pub(crate) struct Http {
     pub(crate) auth_middleware: Option<MiddlewareGroup>,
     pub(crate) content_security_policy: Arc<ContentSecurityPolicy>,
     pub(crate) session_lock: Option<BlockSession>,
-    pub(crate) has_readiness_route: bool,
+    pub(crate) readiness: Option<Arc<Readiness>>,
     pub(crate) broadcasting: bool,
     pub(crate) ssr: bool,
 }
@@ -39,7 +40,7 @@ impl Default for Http {
             auth_middleware: None,
             content_security_policy: Arc::default(),
             session_lock: Some(BlockSession::default()),
-            has_readiness_route: false,
+            readiness: None,
             broadcasting: false,
             ssr: false,
         }
@@ -251,10 +252,10 @@ impl<U: PanelUser, I: PanelId> Panel<U, I> {
 
     /// Answers `GET {path}/ready` with a 204 once the database has the tables and the columns that
     /// the panel reads and its files disk takes a file, and with a 503 before. A deploy's readiness
-    /// probe asks it, without a session and 6 times a minute at most, and `halogen:doctor` tells
-    /// what is wrong.
+    /// probe asks it without a session, as often as it likes: the server checks at most every ten
+    /// seconds, and answers with the last result between. `halogen:doctor` tells what is wrong.
     pub fn readiness_route(mut self) -> Self {
-        self.http.has_readiness_route = true;
+        self.http.readiness = Some(Arc::default());
         self
     }
 

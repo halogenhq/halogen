@@ -25,7 +25,7 @@ async fn editor<U: PanelUser>(
     edited: &Edited,
 ) -> laravel::Result<Content> {
     let resource = panel.resource_at(user, slug).await?;
-    let access = resource.schema().form_access(user).await?;
+    let access = resource.schema().field_access(user).await?;
     if access.is_hidden(field) {
         return Err(laravel::abort(403));
     }

@@ -499,7 +499,7 @@ impl<R: StoreResource> RecordSave for StoreSave<'_, R> {
                 .filter(|_| self.replaceable && R::SIMPLE);
             if let Some(using) = replaced {
                 let current = self.resource.record.copy(record)?;
-                *record = using.call(current, data.into_values(), self.user).await?;
+                *record = using.call(current, data.into_values(), &(), self.user).await?;
                 return Ok(Saved::Written);
             }
             let row = record.downcast_ref::<R::Model>()?;

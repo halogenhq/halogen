@@ -9,8 +9,8 @@ use serde_json::{Map, Value};
 use super::infolist::{layouts_of, leave_out_rejectable, leave_out_rejected};
 use super::relation::{Items, RelatedItems, related_items};
 use super::{
-    EntryBase, EntryRelationSpec, EntrySpec, InfolistAccess, InfolistComponent, InfolistComponentSpec, entry,
-    entry_component, entry_states,
+    EntryBase, EntryRelationSpec, EntrySpec, InfolistAccess, InfolistComponent, InfolistComponentSpec, PrivateFiles,
+    entry, entry_component, entry_states,
 };
 use crate::form::IntoComponents;
 use crate::i18n::Label;
@@ -361,7 +361,7 @@ impl EntrySpec for RepeatableEntrySpec {
         Ok(())
     }
 
-    fn resolve<'a>(&'a self, state: &'a mut Value, private_files: bool) -> BoxFuture<'a, ()> {
+    fn resolve<'a>(&'a self, state: &'a mut Value, private_files: PrivateFiles) -> BoxFuture<'a, ()> {
         Box::pin(async move {
             let entries = self.item_entries();
             let items = state.as_array_mut().into_iter().flatten();

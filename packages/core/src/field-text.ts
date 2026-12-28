@@ -1,6 +1,6 @@
 import type { FormDataConvertible } from '@inertiajs/core';
 import { isBuiltin, isRelatedRecord, type FormField } from './components';
-import type { Component, FieldBase } from './contract.gen';
+import type { Component, FieldBase, TextEntry, TextInput } from './contract.gen';
 
 // The renderer has already folded `requiredOn` and a `requiredWhen` that holds into `required`.
 export function showsRequiredMark(component: Pick<FieldBase, 'required' | 'withoutRequiredMark' | 'hiddenLabel'>) {
@@ -53,6 +53,21 @@ export function errorsAfterChange(
         key === path || (!holdsFields && (locale ? key === `${path}.${locale}` : key.startsWith(`${path}.`)));
     const kept = Object.entries(errors).filter(([key]) => !goes(key));
     return kept.length === Object.keys(errors).length ? errors : Object.fromEntries(kept);
+}
+
+// How a View page writes a text input's value. A unit in words stands apart from its number, as in "14 min", and a symbol
+// doesn't, as in "14%".
+export function inputFormat({
+    currency,
+    minorUnits,
+    prefix,
+    suffix,
+}: TextInput): Pick<TextEntry, 'numeric' | 'prefix' | 'suffix'> {
+    return {
+        numeric: currency ? { currency, minorUnits } : undefined,
+        prefix,
+        suffix: suffix && /^\p{L}/u.test(suffix) ? `\u00a0${suffix}` : suffix,
+    };
 }
 
 // The ID of the title that names an option's control on its card.

@@ -130,10 +130,7 @@ pub mod write_records {
                 .limit(query.per_page)
                 .get::<(String, String, i64)>()
                 .await?;
-            Ok(SourcePage {
-                rows: rows.into_iter().map(notice).collect(),
-                total: None,
-            })
+            Ok(SourcePage::new(rows.into_iter().map(notice).collect()))
         }
     }
 

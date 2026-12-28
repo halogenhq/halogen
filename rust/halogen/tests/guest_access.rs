@@ -45,14 +45,14 @@ impl TableSource<User> for Library {
     async fn records(&self, query: &SourceQuery, _user: &User) -> laravel::Result<SourcePage<Image>> {
         let images = self.images.lock().unwrap().clone();
         let total = images.len() as u64;
-        Ok(SourcePage {
-            rows: images
+        Ok(SourcePage::new(
+            images
                 .into_iter()
                 .skip(usize::try_from(query.offset()).unwrap())
                 .take(usize::try_from(query.per_page).unwrap())
                 .collect(),
-            total: Some(total),
-        })
+        )
+        .total(total))
     }
 }
 

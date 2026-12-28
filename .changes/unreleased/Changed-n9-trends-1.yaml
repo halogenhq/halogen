@@ -1,0 +1,3 @@
+kind: Changed
+body: 'The days, weeks, months and years of a trend and a sparkline start at midnight in the user''s time zone, as a stat''s month does. A chart per month and a stat beside it count the same records.'
+time: 2026-12-28T06:21:00.000000+07:00

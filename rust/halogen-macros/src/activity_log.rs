@@ -48,7 +48,7 @@ pub(crate) fn expand(item: TokenStream) -> syn::Result<TokenStream> {
     Ok(quote! {
         impl ::halogen::store::ActivityLogStore<#user> for #ident {
             async fn record(activity: #store::NewActivity) -> ::laravel::Result<()> {
-                let #store::NewActivity { user, origin, panel, resource, record_key, record_title, event, batch, tenant, changes, restored_from } = activity;
+                let #store::NewActivity { user, origin, panel, resource, record_key, record_title, event, batch, tenant, changes, restored_from, .. } = activity;
                 let user_id: ::core::option::Option<#user_key> = ::halogen::json::from_value(user)?;
                 // The panel's own writes, most of them, leave the column empty.
                 let origin = (origin != ::halogen::events::Origin::Panel).then_some(::laravel::db::Json(origin));
@@ -72,7 +72,7 @@ pub(crate) fn expand(item: TokenStream) -> syn::Result<TokenStream> {
                     .await?;
                 let scroll = ::laravel::inertia::ProvidesScrollMetadata::scroll_metadata(&page);
                 let entries = stored(page.into_items()).await?;
-                ::core::result::Result::Ok(#store::ActivityTimelinePage { entries, scroll })
+                ::core::result::Result::Ok(#store::ActivityTimelinePage::new(entries, scroll))
             }
 
             async fn list(
@@ -189,23 +189,26 @@ pub(crate) fn expand(item: TokenStream) -> syn::Result<TokenStream> {
             ::core::result::Result::Ok(
                 entries
                     .into_iter()
-                    .map(|entry| #store::StoredActivity {
-                        id: ::std::string::ToString::to_string(&entry.id),
-                        actor: users
+                    .map(|entry| {
+                        let mut stored = #store::StoredActivity::new(
+                            ::std::string::ToString::to_string(&entry.id),
+                            entry.event,
+                            ::std::string::ToString::to_string(&entry.created_at),
+                        );
+                        stored.actor = users
                             .iter()
                             .find(|user| ::core::option::Option::Some(#user_meta.key.get(user)) == entry.user_id.as_ref())
-                            .cloned(),
-                        batch_size: sizes.get(&entry.batch).and_then(|size| u64::try_from(*size).ok()),
-                        origin: entry.origin.map(|origin| origin.0).unwrap_or_default(),
-                        resource: entry.resource,
-                        record_key: entry.record_key,
-                        record_title: entry.record_title,
-                        event: entry.event,
-                        batch: entry.batch,
-                        tenant: entry.tenant,
-                        changes: entry.changes.0,
-                        restored_from: entry.restored_from,
-                        created_at: ::std::string::ToString::to_string(&entry.created_at),
+                            .cloned();
+                        stored.batch_size = sizes.get(&entry.batch).and_then(|size| u64::try_from(*size).ok());
+                        stored.origin = entry.origin.map(|origin| origin.0).unwrap_or_default();
+                        stored.resource = entry.resource;
+                        stored.record_key = entry.record_key;
+                        stored.record_title = entry.record_title;
+                        stored.batch = entry.batch;
+                        stored.tenant = entry.tenant;
+                        stored.changes = entry.changes.0;
+                        stored.restored_from = entry.restored_from;
+                        stored
                     })
                     .collect(),
             )

@@ -11,6 +11,7 @@ use crate::table::FilterValue;
 /// its [`schema`](super::UserRecords::schema) describes it. Anything else is an
 /// [`Invalid`](super::ResourceError::Invalid) query.
 #[derive(Debug, Clone, Default)]
+#[non_exhaustive]
 pub struct ListQuery {
     /// A tab of the list, by name.
     pub tab: Option<String>,
@@ -31,6 +32,67 @@ pub struct ListQuery {
     /// The [`next`](super::RecordList::next) of the page before this one, which every field but
     /// `summaries` leaves alone.
     pub cursor: Option<String>,
+}
+
+impl ListQuery {
+    /// The first page of the list as it opens.
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    /// Sets the [`tab`](Self::tab).
+    pub fn tab(mut self, tab: impl Into<String>) -> Self {
+        self.tab = Some(tab.into());
+        self
+    }
+
+    /// Sets the [`lens`](Self::lens).
+    pub fn lens(mut self, lens: impl Into<String>) -> Self {
+        self.lens = Some(lens.into());
+        self
+    }
+
+    /// Sets the [`search`](Self::search).
+    pub fn search(mut self, search: impl Into<String>) -> Self {
+        self.search = Some(search.into());
+        self
+    }
+
+    /// Adds the value of the filter `name` to the [`filters`](Self::filters).
+    pub fn filter(mut self, name: impl Into<String>, value: impl Into<Value>) -> Self {
+        self.filters.insert(name.into(), value.into());
+        self
+    }
+
+    /// Sets the [`sort`](Self::sort).
+    pub fn sort(mut self, sort: impl Into<String>) -> Self {
+        self.sort = Some(sort.into());
+        self
+    }
+
+    /// Sets the [`group`](Self::group).
+    pub fn group(mut self, group: impl Into<String>) -> Self {
+        self.group = Some(group.into());
+        self
+    }
+
+    /// Reads the columns' [`summaries`](Self::summaries) too.
+    pub fn summaries(mut self) -> Self {
+        self.summaries = true;
+        self
+    }
+
+    /// Sets the size of the page, [`per_page`](Self::per_page).
+    pub fn per_page(mut self, records: u64) -> Self {
+        self.per_page = Some(records);
+        self
+    }
+
+    /// Sets the [`cursor`](Self::cursor), the [`next`](super::RecordList::next) of the page before.
+    pub fn cursor(mut self, cursor: impl Into<Option<String>>) -> Self {
+        self.cursor = cursor.into();
+        self
+    }
 }
 
 // Unlike the panel's list, which drops what it doesn't offer, a client hears what it asked for wrong, and what the list

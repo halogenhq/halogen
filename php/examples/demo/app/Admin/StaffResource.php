@@ -283,7 +283,7 @@ final class StaffResource extends Resource
     }
 
     /** As Invite staff on the settings does. */
-    public function createRecord(Model $record): User
+    public function createRecord(Model $record, array $inputs): User
     {
         return Invitation::send($record);
     }

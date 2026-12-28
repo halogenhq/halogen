@@ -108,6 +108,7 @@ export {
     withoutRequiredMarks,
     characterCount,
     hasError,
+    inputFormat,
     descriptionId,
     titleId,
     hintId,

@@ -258,9 +258,15 @@ final readonly class FormRules
         // A page of a record writes what its input's own class names.
         $record = $resource instanceof PageResource ? $resource->parentRecord() : null;
         if ($rule instanceof Unique && $record instanceof $model) {
-            return $rule->ignore($record->getKey(), $record->getKeyName());
+            $key = $record->getKey();
+        } elseif ($model !== $own) {
+            $key = null;
+        }
+        if ($rule instanceof Unique && $key !== null) {
+            // Laravel's `ignore()` takes a key of 0 for none.
+            $rule->where(fn (Builder $query) => $query->where((new $model)->getKeyName(), '<>', $key));
         }
 
-        return $rule instanceof Unique && $key !== null && $model === $own ? $rule->ignore($key, (new $model)->getKeyName()) : $rule;
+        return $rule;
     }
 }
