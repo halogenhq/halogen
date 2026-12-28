@@ -11,12 +11,14 @@ import type { Component, FieldPatch, FormStatePatch, Operation } from './contrac
 // nothing, as the server ignores it, and neither does an item's field that a patch hides or disables by its path, as
 // `speakers.1.role`. A patch hides, requires or disables a field on top of what its conditions make of it.
 // `firstLocale` is the form's first content locale, whose value of a translatable field the expressions read.
+// `around` is what an item's read of the forms around it, by those names, as `../title`.
 export function resolveForm(
     fields: FormField[],
     values: FormValues,
     operation: Operation,
     patches: Record<string, FieldPatch> = {},
     firstLocale = '',
+    around: FormValues = {},
 ) {
     const locked = fields
         .filter((field) => isLocked(field, operation) || patches[field.name]?.hidden || patches[field.name]?.disabled)
@@ -30,7 +32,7 @@ export function resolveForm(
             for (const name of [...locked, ...excluded]) delete submitted[name];
             return submitted;
         },
-        translatable.length === 0 ? undefined : (submitted) => inLocale(submitted, translatable, firstLocale),
+        (submitted) => ({ ...inLocale(submitted, translatable, firstLocale), ...around }),
     );
     for (const [name, patch] of Object.entries(patches)) {
         const state = resolved.states.get(name);

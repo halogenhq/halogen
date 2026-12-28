@@ -10,6 +10,8 @@ import {
 import { createValidator, type ValidationConfig } from 'laravel-precognition';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Component, FormAction, SaveButton } from './contract.gen';
+import { optionParent } from './form-around';
+import { isHidden } from './form-layout';
 import { createFormSession, type FormSessionOptions } from './form-session';
 import { translator } from './i18n';
 import { endSession } from './session-ended';
@@ -297,6 +299,75 @@ describe("a changed field's error", () => {
         expect(form().errors).toEqual({ 'speakers.1.role': 'Required', 'speakers.0.name': 'Taken' });
         session.moveItems('speakers', [1]);
         expect(form().errors).toEqual({ 'speakers.0.role': 'Required' });
+    });
+});
+
+describe('what an item reads of the forms around it', () => {
+    const online = (field: string) => ({ op: 'isTrue', field });
+    const seats = {
+        component: 'Repeater',
+        name: 'seats',
+        label: 'Seats',
+        required: false,
+        children: [text('row', { disabledWhen: online('../../online') })],
+    };
+    const meetup = {
+        components: [
+            text('title', { translatable: true }),
+            { component: 'Toggle', name: 'online', label: 'Online', required: false },
+            {
+                component: 'Repeater',
+                name: 'rooms',
+                label: 'Rooms',
+                required: false,
+                children: [
+                    text('floor', { hiddenWhen: online('../online') }),
+                    text('note', { requiredWhen: { op: 'eq', field: '../title', value: 'Rust' } }),
+                    { component: 'Section', heading: 'Seats', visibleWhen: online('../online'), children: [seats] },
+                ],
+            },
+        ] as unknown as Component[],
+        operation: 'edit',
+        record: { title: { en: 'Rust', vi: 'Go' }, online: false, rooms: [{ seats: [{}] }] },
+        locales: {
+            available: [
+                { code: 'en', label: 'English' },
+                { code: 'vi', label: 'Vietnamese' },
+            ],
+            active: 'vi',
+        },
+    } satisfies Partial<FormSessionOptions>;
+
+    it('settles its conditions, and those of an item in it, over what the forms submit', () => {
+        const { session } = open(meetup);
+        const room = session.item('rooms', 0);
+        const seat = room.item('seats', 0);
+        const section = meetup.components[2] as { children: Component[] };
+        const states = () => [
+            room.getField('floor').state.hidden,
+            isHidden(section.children[2], room, 'edit'),
+            seat.getField('row').state.disabled,
+        ];
+        expect(states()).toEqual([false, true, false]);
+        expect(room.getField('note').state.required).toBe(true);
+        session.setValue('online', true);
+        expect(states()).toEqual([true, false, true]);
+    });
+
+    it('settles again only once something that it reads changes', () => {
+        const { session } = open(meetup);
+        const { states } = session.item('rooms', 0).getSnapshot();
+        session.setErrors({ online: 'Required' });
+        expect(session.item('rooms', 0).getSnapshot().states).toBe(states);
+        session.setValue('online', true);
+        expect(session.item('rooms', 0).getSnapshot().states).not.toBe(states);
+    });
+
+    it('finds the field that its options depend on, and its label', () => {
+        const { session } = open(meetup);
+        const seat = session.item('rooms', 0).item('seats', 0);
+        expect(optionParent(seat.getSnapshot(), '../../online')).toEqual({ value: false, label: 'Online' });
+        expect(optionParent(seat.getSnapshot(), 'row')).toEqual({ value: '', label: 'row' });
     });
 });
 

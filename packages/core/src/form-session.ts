@@ -935,6 +935,7 @@ export function createFormSession(initial: FormSessionOptions): FormSession {
             operation,
             record,
             siblings: [],
+            around: null,
             fields: fieldsOf(),
             values,
             states,

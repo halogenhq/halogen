@@ -131,6 +131,7 @@ export {
 } from './field-text';
 export { richTextLines } from './rich-text-lines';
 export { localeMarks, requiredLocales } from './form-locales';
+export { optionParent } from './form-around';
 export { storeAt } from './form-store';
 export { initialValues, textValue, chosenOptionLabel, siblingChoices } from './form-values';
 export { iconLabel, keepIconNodes, keepPageIconNodes, reportUndrawnIcon } from './icon-nodes';

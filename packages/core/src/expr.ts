@@ -71,6 +71,12 @@ export function evaluate(expr: Expr, values: FormValues): boolean {
     }
 }
 
+export function fieldsRead(expr: Expr): string[] {
+    if ('exprs' in expr) return expr.exprs.flatMap(fieldsRead);
+    if ('expr' in expr) return fieldsRead(expr.expr);
+    return 'than' in expr && 'field' in expr.than ? [expr.field, expr.than.field] : [expr.field];
+}
+
 /** @internal */
 export function fieldState(field: Conditions, values: FormValues): FieldState {
     const holds = (expr: Expr | null | undefined) => (expr ? evaluate(expr, values) : undefined);

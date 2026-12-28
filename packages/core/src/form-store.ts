@@ -30,6 +30,8 @@ export type FormSnapshot = {
     record?: Record<string, unknown>;
     // An item's alone: the values of the list's others, of the same type of block.
     siblings: Record<string, unknown>[];
+    // The form that the item is in.
+    around: FormSnapshot | null;
     // Inside layouts or not.
     fields: FormField[];
     values: FormValues;
@@ -37,7 +39,8 @@ export type FormSnapshot = {
     states: ReadonlyMap<string, FieldState>;
     // What the live fields' hooks changed, by field, or by an item's field's path, as `sections.2.data.title`.
     patches: Record<string, FieldPatch>;
-    // What the form would send, which the conditions of a layout or a callout read.
+    // What the form would send, which the conditions of a layout or a callout read, with what an item's read of the forms
+    // around it by those names, as `../title`.
     submitted: FormValues;
     // The server's, and one for each field whose conditions never settle.
     errors: Record<string, string>;

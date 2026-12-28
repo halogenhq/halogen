@@ -2,6 +2,7 @@ import type { FormDataConvertible } from '@inertiajs/core';
 import { isBuiltin, isRelatedRecord, shownFields, type FormField } from './components';
 import type { FieldState } from './expr';
 import { hasError } from './field-text';
+import { outerNames, valueAround } from './form-around';
 import { itemPatches, resolveForm } from './form-patches';
 import {
     changeField,
@@ -60,6 +61,10 @@ function createNested(form: FormStore, place: Place, tools: () => Tools): FormSt
     const errorsOf = keepLast(errorsUnder);
     const suggestionsOf = keepLast(suggestionsUnder);
     const resolve = keepLast(resolveForm);
+    const outerOf = keepLast(outerNames);
+    const aroundOf = keepLast((names: string[], ...values: FormValues[string][]): FormValues =>
+        Object.fromEntries(names.map((name, index) => [name, values[index]])),
+    );
     const disable = keepLast(
         (states: ReadonlyMap<string, FieldState>) =>
             new Map([...states].map(([name, state]): [string, FieldState] => [name, { ...state, disabled: true }])),
@@ -69,18 +74,22 @@ function createNested(form: FormStore, place: Place, tools: () => Tools): FormSt
         const { path, children, values, siblings } = place.at(whole);
         const fields = fieldsOf(children, whole.operation);
         const patches = patchesOf(whole.patches, path);
-        const { states, unsettled, values: submitted } = resolve(fields, values, whole.operation, patches);
+        const outer = outerOf(children);
+        const around = aroundOf(outer, ...outer.map((name) => valueAround(whole, name)));
+        const resolved = resolve(fields, values, whole.operation, patches, undefined, around);
+        const { states, unsettled } = resolved;
         const errors = errorsOf(whole.errors, path);
         return {
             ...whole,
             components: children,
             record: values,
             siblings,
+            around: whole,
             fields,
             values,
             states: isFieldDisabled(whole, place.name) ? disable(states) : states,
             patches,
-            submitted,
+            submitted: { ...resolved.values, ...around },
             suggestions: suggestionsOf(whole.suggestions, path),
             errors:
                 unsettled.length === 0
