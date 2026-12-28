@@ -42,7 +42,9 @@ function inMinorUnits(amount: number | string | null, input: NumberInput): numbe
 }
 
 // The amount that a value in minor units is, 19.99 for 1999, and any other value itself.
-export function amountOf<T>(value: T, input: NumberInput): T | number | string {
+export function amountOf<T extends number | null | undefined>(value: T, input: NumberInput): T | number;
+export function amountOf<T>(value: T, input: NumberInput): T | number | string;
+export function amountOf(value: unknown, input: NumberInput): unknown {
     const places = minorDigits(input);
     const amount = places && (typeof value === 'number' || typeof value === 'string') ? trim(String(value)) : '';
     const moved = places && amount ? divided(amount, 10 ** places) : null;

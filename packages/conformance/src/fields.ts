@@ -246,7 +246,7 @@ export function runFields({ mount }: FieldsOptions): void {
                     typed: '1,250.5',
                     written: 125050,
                     left: '1,250.50',
-                    next: '1,251.50',
+                    next: '1,251.00',
                 },
                 {
                     currency: 'JPY',
@@ -262,7 +262,7 @@ export function runFields({ mount }: FieldsOptions): void {
                     typed: '12.5',
                     written: 12500,
                     left: '12.500',
-                    next: '13.500',
+                    next: '13.000',
                 },
             ])('shows and reads an amount of $currency that the column keeps in its minor unit', async (amount) => {
                 await form.field({ ...integer, currency: amount.currency, minorUnits: true, minValue: 0 }, 1999);

@@ -273,7 +273,7 @@ func TestTheBoundsOfAnAmountInMinorUnitsReadAsAmounts(t *testing.T) {
 	build := func(s *story) *form.Form {
 		return form.New(
 			form.NewTextInput(&s.Words).MinorUnits().MinValue(1000).MaxValue(500000).MultipleOf(5).GT(&s.AuthorID).Money("USD").
-				ValidationMessage(form.RuleKindMax, "At most :max."),
+				ValidationMessage(form.RuleKindMaxValue, "At most :max."),
 			form.NewTextInput(&s.AuthorID),
 		)
 	}
