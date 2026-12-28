@@ -243,13 +243,7 @@ function RelationshipCell({
 // A column of selects would be a column of boxes, so a cell's trigger is a ghost button that starts its text where the
 // cells of the other columns do.
 function CellButton(props: ButtonProps) {
-    return (
-        <Button
-            {...props}
-            variant="ghost"
-            className="-ms-2.75 h-7 w-[calc(100%+--spacing(2.75))] justify-between font-normal"
-        />
-    );
+    return <Button {...props} variant="ghost" className="-ms-2.75 h-7 justify-between font-normal" />;
 }
 
 // The column names the button. Its current choice describes it, so a change of value doesn't rename the control.
