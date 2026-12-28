@@ -914,11 +914,11 @@ fn the_user_id_points_at_the_users_own_table() {
     for (suffix, key) in [
         (
             "_create_saved_views_table.rs",
-            "table.foreign_id(\"user_id\").references(\"members\").cascade_on_delete()",
+            "table\n                .foreign_id(\"user_id\")\n                .references(\"members\")\n                .cascade_on_delete();",
         ),
         (
             "_create_activity_log_table.rs",
-            "table.foreign_id(\"user_id\").nullable().references(\"members\").null_on_delete()",
+            "table\n                .foreign_id(\"user_id\")\n                .nullable()\n                .references(\"members\")\n                .null_on_delete();",
         ),
     ] {
         let files = migrations(&project);
