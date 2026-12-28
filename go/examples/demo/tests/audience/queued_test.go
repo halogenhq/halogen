@@ -126,7 +126,11 @@ func TestUnsubscribingAWholeListRunsOnTheQueueAChunkAtATime(t *testing.T) {
 		client.Attempt(job).AssertSucceeded()
 	}
 	halogentest.RunBatchFinally(t, ctx, batch, false)
-	client.Attempt(halogentest.QueuedRunFinish(t, queue, "subscribers")).AssertSucceeded()
+	finish := halogentest.QueuedRunFinish(t, queue, "subscribers")
+	client.Attempt(finish).AssertSucceeded()
+	// The queue hands the job out again where its worker died at the end.
+	client.Attempt(finish, queuetest.Number(2)).AssertSucceeded()
+	notifications.AssertSentTimes[*halogen.Notification](1)
 
 	if count := unsubscribed(t, ctx); count != 250 {
 		t.Errorf("the run left %d of 250 readers unsubscribed", count)

@@ -406,8 +406,10 @@ async fn posts_drafted_while_the_workers_write_the_file_push_no_other_post_out_o
     for job in jobs {
         app.job(job).await.assert_succeeded();
     }
-    app.callback(finished.clone()).then().await?;
-    app.callback(finished).finally().await?;
+    app.callback(finished).then().await?;
+    app.job(queue.queued_export_finish::<PostResource, _>())
+        .await
+        .assert_succeeded();
 
     let link = std::sync::Mutex::new(String::new());
     notifications.assert_database_notification_sent::<Notification>(&editor, |notification| {
@@ -458,8 +460,10 @@ async fn posts_retitled_while_the_workers_write_the_file_are_in_it_once(app: App
     for job in jobs {
         app.job(job).await.assert_succeeded();
     }
-    app.callback(finished.clone()).then().await?;
-    app.callback(finished).finally().await?;
+    app.callback(finished).then().await?;
+    app.job(queue.queued_export_finish::<PostResource, _>())
+        .await
+        .assert_succeeded();
 
     let link = std::sync::Mutex::new(String::new());
     notifications.assert_database_notification_sent::<Notification>(&editor, |notification| {

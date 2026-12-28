@@ -99,7 +99,7 @@ final readonly class ExportController
         }
         $store = $this->cache->getStore();
         if (! $store instanceof LockProvider || $store->lock('halogen-export:'.hash('sha256', serialize([$origin, $asked])), self::START_SECONDS)->get()) {
-            $queue->start(new ExportRun((string) Str::ulid(), $origin, $this->slug(), $asked, $sheet->names(), $format->id(), $format->extension(), $exporter->timeout, $exporter->fileDisk), $this->resource->navigationLabel());
+            $queue->start(new ExportRun((string) Str::ulid(), $origin, $this->slug(), $asked, $sheet->names(), $format->id(), $format->extension(), $exporter->jobTimeout(), $exporter->fileDisk), $this->resource->navigationLabel());
         }
 
         return $answer->back($this->resource);
@@ -122,7 +122,7 @@ final readonly class ExportController
         return response()->streamDownload(fn () => $this->withLocale($origin->locale, function () use ($exporter, $format, $sheet, $asked, $keys, $origin): void {
             // A long-lived worker answers its next request in the same process.
             $limit = (int) ini_get('max_execution_time');
-            set_time_limit($exporter->timeout);
+            set_time_limit($exporter->downloadTimeout());
             try {
                 $format->write(fopen('php://output', 'w') ?: throw new RuntimeException('PHP has no output to write the file to.'), $sheet->exported(), $this->exports->rows($this->resource, $exporter, $sheet, $asked, $keys, $origin->timezone));
             } finally {
