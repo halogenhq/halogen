@@ -284,7 +284,7 @@ tokio::task_local! {
 
 /// How the entries show the files of a private disk.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) enum PrivateFiles {
+pub enum PrivateFiles {
     Links,
     /// The path that the column holds, as a program reads it.
     Paths,

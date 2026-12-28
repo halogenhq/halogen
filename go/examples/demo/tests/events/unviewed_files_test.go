@@ -183,13 +183,14 @@ func TestAPrivateFileShowsToWhomThePolicyLetsViewTheRecord(t *testing.T) {
 		told := agent(t, client, role).Tool("get-record", map[string]any{"resource": "press-kits", "key": itoa(meetup.ID)})
 		if !views {
 			read.AssertForbidden()
+			told.AssertToolError("forbidden")
 			continue
 		}
 		for client, record := range map[string]string{
 			"script": read.AssertOK().Body.String(),
 			"AI client": string(told.AssertOK().Structured[struct {
-				Record jsontext.Value `json:"record"`
-			}]().Record),
+				Attributes jsontext.Value `json:"attributes"`
+			}]().Attributes),
 		} {
 			if strings.Contains(record, "signature=") {
 				t.Errorf("the %s's %s reads a link of a private file: %s", role, client, record)

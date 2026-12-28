@@ -224,11 +224,12 @@ async fn a_private_file_shows_to_whom_the_policy_lets_view_the_record(app: Appli
             .await;
         if !views {
             script.assert_problem_status(403);
+            agent.assert_tool_error("forbidden");
             continue;
         }
         script.assert_ok();
         agent.assert_ok();
-        let (script, agent): (Value, Value) = (script.json(), agent.structured()["record"].clone());
+        let (script, agent): (Value, Value) = (script.json(), agent.structured()["attributes"].clone());
         for (client, record) in [("script", script), ("AI client", agent)] {
             let read = record.to_string();
             let place = format!("{role:?}'s {client}: {read}");
