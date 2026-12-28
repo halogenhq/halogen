@@ -34,20 +34,6 @@ use Spatie\Permission\Support\Config;
  */
 final class Abilities extends RelatedValue implements OffersOptions
 {
-    private const array USUAL = [
-        'view_any' => ['List', 'List :subject'],
-        'view' => ['View', 'View :subject'],
-        'create' => ['Create', 'Create :subject'],
-        'update' => ['Edit', 'Edit :subject'],
-        'delete' => ['Delete', 'Delete :subject'],
-        'restore' => ['Restore', 'Restore :subject'],
-        'force_delete' => ['Delete permanently', 'Delete :subject permanently'],
-        'export' => ['Export', 'Export :subject'],
-        'import' => ['Import', 'Import :subject'],
-        'reorder' => ['Reorder', 'Reorder :subject'],
-        'share_views' => ['Share views', 'Share views of :subject'],
-    ];
-
     public function __construct(private readonly PanelAbilities $panel, private readonly Grants $grants, private readonly Roles $roles) {}
 
     public function cast(): string
@@ -102,7 +88,7 @@ final class Abilities extends RelatedValue implements OffersOptions
             if ($one->subject !== AbilitySubject::Panel && ! isset($owners[$under($one)])) {
                 [$owner, $method] = explode('::', $one->ability->name);
                 $owners[$under($one)] = $owner;
-                if (self::isUsual($method)) {
+                if (self::usual($method) !== null) {
                     $subjects[$owner] ??= $one->label;
                 }
             }
@@ -142,23 +128,35 @@ final class Abilities extends RelatedValue implements OffersOptions
      */
     private static function label(string $name, array $subjects, ?string $own): string
     {
-        [$owner, $method] = [...explode('::', $name, 2), null];
-        if ($method === null) {
+        if (! str_contains($name, '::')) {
             return $name;
         }
-        if (! self::isUsual($method)) {
-            return Str::ucfirst(str_replace('_', ' ', $method));
-        }
-        [$alone, $about] = self::USUAL[$method];
+        [$owner, $method] = explode('::', $name, 2);
+        $subject = $subjects[$owner] ?? Str::snake(Str::chopEnd($owner, 'Policy'), ' ');
+        $words = self::usual($method, $subject);
 
-        return $owner === $own ? __($alone) : __($about, [
-            'subject' => $subjects[$owner] ?? Str::snake(Str::chopEnd($owner, 'Policy'), ' '),
-        ]);
+        return $words === null ? Str::ucfirst(str_replace('_', ' ', $method)) : $words[$owner === $own ? 0 : 1];
     }
 
-    private static function isUsual(string $method): bool
+    /** @return array{string, string}|null The words of a method that most policies declare, under its own policy's heading and under another. */
+    private static function usual(string $method, string $subject = ''): ?array
     {
-        return isset(self::USUAL[$method]);
+        $about = ['subject' => $subject];
+
+        return match ($method) {
+            'view_any' => [__('List'), __('List :subject', $about)],
+            'view' => [__('View'), __('View :subject', $about)],
+            'create' => [__('Create'), __('Create :subject', $about)],
+            'update' => [__('Edit'), __('Edit :subject', $about)],
+            'delete' => [__('Delete'), __('Delete :subject', $about)],
+            'restore' => [__('Restore'), __('Restore :subject', $about)],
+            'force_delete' => [__('Delete permanently'), __('Delete :subject permanently', $about)],
+            'export' => [__('Export'), __('Export :subject', $about)],
+            'import' => [__('Import'), __('Import :subject', $about)],
+            'reorder' => [__('Reorder'), __('Reorder :subject', $about)],
+            'share_views' => [__('Share views'), __('Share views of :subject', $about)],
+            default => null,
+        };
     }
 
     /** @return list<string> */
