@@ -12,6 +12,8 @@ use std::any::TypeId;
 use std::sync::Arc;
 
 use laravel::config::app::Environment;
+use laravel::config::cache::StoreConfig as CacheStore;
+use laravel::config::mail::MailerConfig;
 use laravel::config::queue::ConnectionConfig;
 use laravel::config::session::Driver;
 use laravel::config::workflow::StoreConfig;
@@ -23,6 +25,7 @@ use serde::Serialize;
 
 use self::advisories::{Advisories, Match};
 use super::default_order::DefaultOrder;
+use crate::PanelUser;
 use crate::assistant::Assistant;
 use crate::form::{Field, TEMPORARY_DIRECTORY, disk};
 use crate::panel::{AnyPanel, Panels, unnamed};
@@ -30,9 +33,9 @@ use crate::plugin::{PluginSection, Target};
 use crate::resource::{BoxFuture, Resource};
 use crate::schema;
 use crate::table::{PaginationMode, SearchMode};
-use crate::{Panel, PanelId, PanelUser};
 
 mod advisories;
+pub(crate) mod readiness;
 
 // How many rows a table holds before a page that counts, sorts or searches them all is slow.
 const LARGE_TABLE: u64 = 100_000;
@@ -554,6 +557,46 @@ fn icon_sets<U>(panel: &AnyPanel<U>) -> Vec<IconSetReport> {
         .collect()
 }
 
+/// The application's settings that break the panel once people use it.
+fn production_findings<U: PanelUser>(panel: &AnyPanel<U>) -> Vec<Finding> {
+    let config = laravel::config();
+    let (cache, mail, url) = (&config.cache, &config.mail, &config.app.url);
+    let sends_mail = panel.auth.password_reset.is_some()
+        || panel.auth.verification.is_some()
+        || panel
+            .features
+            .discussions
+            .as_ref()
+            .is_some_and(|discussions| discussions.mail.is_some());
+    let mut findings = Vec::new();
+    if config.app.debug {
+        findings.push(Finding::Advice(
+            "`APP_DEBUG` is on, so an error shows its details to whoever meets it: set it to `false`.".to_owned(),
+        ));
+    }
+    if matches!(cache.stores.get(&cache.default), Some(CacheStore::Discard)) {
+        findings.push(Finding::Advice(format!(
+            "The default cache store `{}` keeps nothing, so no login is throttled, and a queued action says \
+             that it didn't run: set `CACHE_STORE` to a store that the servers share, such as `database`.",
+            cache.default
+        )));
+    }
+    if sends_mail && matches!(mail.mailers.get(&mail.default), Some(MailerConfig::Log)) {
+        findings.push(Finding::Advice(format!(
+            "The default mailer `{}` sends nothing, so nobody gets the panel's emails: set `MAIL_MAILER` to one that \
+             delivers.",
+            mail.default
+        )));
+    }
+    if (panel.ai.mcp.is_some() || panel.ai.oauth.is_some()) && !url.starts_with("https://") {
+        findings.push(Finding::Advice(format!(
+            "`APP_URL` is `{url}`, and apps connect to the panel's servers at that address alone: set it to the \
+             public one, with `https`."
+        )));
+    }
+    findings
+}
+
 /// The panel's defaults that are unsafe outside development, `local` and `testing`, the tables of
 /// notifications, saved views, dashboard layouts and imports that the database lacks, the personal
 /// access tokens that no panel accepts, and the files disk that the panel can't write to.
@@ -584,6 +627,9 @@ async fn panel_findings<U: PanelUser>(panel: &AnyPanel<U>, depth: Depth) -> Vec<
             "The default queue `{}` is `sync`, so queued exports, imports and notifications run inside the request.",
             queue.default
         )));
+    }
+    if !is_development {
+        findings.extend(production_findings(panel));
     }
     if !is_development && config.session.driver == Driver::Cookie {
         findings.push(Finding::Advice(
@@ -860,16 +906,6 @@ pub(crate) fn is_any_user<U: 'static, F: 'static>() -> bool {
         TypeId::of::<T>()
     }
     TypeId::of::<F>() == type_of(crate::any_user::<U>)
-}
-
-/// `GET {panel}/ready`, which [`Panel::readiness_route`] adds: `503` when the panel's checks find a
-/// [`Finding::Blocker`], and `204` otherwise.
-pub(crate) async fn ready<U: PanelUser, I: PanelId>(panel: Inject<Panel<U, I>>) -> laravel::Result<StatusCode> {
-    Ok(if checkup(&panel, Depth::Readiness).await?.is_ready() {
-        StatusCode::NO_CONTENT
-    } else {
-        StatusCode::SERVICE_UNAVAILABLE
-    })
 }
 
 /// Check each panel: each resource against its model's table, with the policy method of each

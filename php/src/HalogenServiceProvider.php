@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace Halogen;
 
-use Halogen\Accounts\AccountThrottle;
 use Halogen\Accounts\RecentLogin;
 use Halogen\Accounts\SendEmailVerificationNotification;
 use Halogen\ActivityLog\LogSecurityEvents;
@@ -36,7 +35,6 @@ use Halogen\Console\UserMakeCommand;
 use Halogen\Console\WidgetMakeCommand;
 use Halogen\DevMcp\DevServer;
 use Halogen\Http\Controllers\CspReportController;
-use Halogen\Http\Controllers\ReadinessController;
 use Halogen\Http\LiveRequests;
 use Halogen\Http\RootView;
 use Halogen\Security\SecurityLog;
@@ -44,7 +42,6 @@ use Halogen\Support\JsonFiles;
 use Halogen\Support\OpenSpout;
 use Illuminate\Auth\Events\Login;
 use Illuminate\Auth\Listeners\SendEmailVerificationNotification as Listener;
-use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Foundation\Http\Middleware\ConvertEmptyStringsToNull;
 use Illuminate\Foundation\Http\Middleware\TrimStrings;
 use Illuminate\Http\Request;
@@ -67,7 +64,6 @@ final class HalogenServiceProvider extends ServiceProvider
 
     public function boot(): void
     {
-        RateLimiter::for('halogen.ready', fn (Request $request): Limit => Limit::perMinute(ReadinessController::PER_MINUTE)->by($request->path().' '.AccountThrottle::network($request)));
         // Resolved here, it's of the worker under Octane, and not of each request.
         $this->app->make(JsonFiles::class);
         $this->loadViewsFrom(dirname(__DIR__).'/resources/views', 'halogen');

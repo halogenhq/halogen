@@ -7,6 +7,8 @@ import (
 	"net/http"
 	"slices"
 	"strings"
+	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -136,6 +138,51 @@ func TestReadinessCountsNoRows(t *testing.T) {
 			t.Errorf("the readiness route ran %s", sql)
 		}
 	}
+}
+
+func TestAServerKeepsWhatItToldAProbeForTenSeconds(t *testing.T) {
+	var queries atomic.Int64
+	options := bootstrap.Options()
+	options.QueryListener = func(context.Context, db.ExecutedQuery) { queries.Add(1) }
+	client := tests.NewOf(t, options)
+	restoreAfter(t, client, migrate("0001_01_01_000016_create_notifications_table"))
+	queries.Store(0)
+	var probes sync.WaitGroup
+	for range 8 {
+		probes.Go(func() { client.Client.NewBrowser().Get("/admin/ready").AssertNoContent() })
+	}
+	probes.Wait()
+	once := queries.Load()
+	client.Travel(11 * time.Second)
+	client.Get("/admin/ready").AssertNoContent()
+	if again := queries.Load() - once; once == 0 || once != again {
+		t.Errorf("eight probes at once ran %d queries, and one ran %d", once, again)
+	}
+
+	if err := schema.Drop(client.Context(), "notifications"); err != nil {
+		t.Fatal(err)
+	}
+	client.Get("/admin/ready").AssertNoContent()
+	client.Travel(11 * time.Second)
+	client.Get("/admin/ready").AssertStatus(http.StatusServiceUnavailable)
+}
+
+func TestTheSettingsThatBreakAProductionPanelAreFlagged(t *testing.T) {
+	production := func(env map[string]string) *laraveltest.CommandResult {
+		env["APP_ENV"] = "production"
+
+		return tests.New(t, laraveltest.Env(env)).Command("halogen:doctor")
+	}
+	production(map[string]string{"APP_DEBUG": "true", "CACHE_STORE": "discard", "MAIL_MAILER": "log", "APP_URL": "http://forge.example.com"}).
+		AssertErrorOutputContains("`APP_DEBUG` is on").
+		AssertErrorOutputContains("The default cache store `discard` keeps nothing").
+		AssertErrorOutputContains("The default mailer `log` sends nothing").
+		AssertErrorOutputContains("`APP_URL` is `http://forge.example.com`")
+	production(map[string]string{"APP_DEBUG": "false", "CACHE_STORE": "database", "MAIL_MAILER": "resend", "RESEND_API_KEY": "key", "APP_URL": "https://forge.example.com"}).
+		AssertErrorOutputMissing("APP_DEBUG").
+		AssertErrorOutputMissing("keeps nothing").
+		AssertErrorOutputMissing("sends nothing").
+		AssertErrorOutputMissing("APP_URL")
 }
 
 func TestTokensWithoutAPanelAreCounted(t *testing.T) {

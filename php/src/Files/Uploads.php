@@ -135,7 +135,9 @@ final readonly class Uploads
     {
         $oldest = Date::now()->subHours(self::LIFETIME_HOURS)->getTimestamp();
         $files = array_filter(Storage::disk($disk)->allFiles(self::DIRECTORY), fn (string $path): bool => Storage::disk($disk)->lastModified($path) <= $oldest);
-        Storage::disk($disk)->delete(array_values($files));
+        if (! Storage::disk($disk)->delete(array_values($files))) {
+            throw new RuntimeException("The disk [{$disk}] kept uploads that are past their time.");
+        }
 
         return count($files);
     }

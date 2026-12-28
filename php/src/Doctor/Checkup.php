@@ -128,6 +128,7 @@ final readonly class Checkup
         $address = ServerAddress::url('');
         $queue = config()->string('queue.default');
         $mailer = config()->string('mail.default');
+        $cache = config()->string('cache.default');
         $mails = $panel->collaboration->discussionMail !== [] || $panel->accounts->resetsPasswords() || $panel->accounts->verifiesEmail;
 
         return array_map(fn (string $text): Finding => new Finding($text), array_keys(array_filter([
@@ -136,6 +137,8 @@ final readonly class Checkup
             "The files of the panel in [public/{$published}] belong to another release: run `php artisan vendor:publish --tag=halogen-assets --force`." => $isStale,
             'The application has no cache of ['.implode('], [', $uncached).'], which each request builds again: run `php artisan optimize` in each release.' => $isProduction && $uncached !== [],
             "`bootstrap/ssr` lacks this build's pages, which `ssr()` renders on the server, so the browser draws them: run `php artisan halogen:ssr`, then start its server again." => $panel->rendersOnServer && config()->boolean('inertia.ssr.enabled') && ! $this->rendering->isWritten($panel),
+            '`APP_DEBUG` is on, so an error shows its details to whoever meets it: set it to `false`.' => $isProduction && config()->boolean('app.debug'),
+            "The default cache store [{$cache}] keeps nothing, so no login is throttled, and a queued action says that it didn't run: set `CACHE_STORE` to a store that the servers share, such as `database`." => $isProduction && in_array(config("cache.stores.{$cache}.driver"), ['array', 'null'], true),
             "The default queue [{$queue}] is `sync`, so queued actions, exports, imports and notifications run inside the request." => $isProduction && config("queue.connections.{$queue}.driver") === 'sync',
             "The default mailer [{$mailer}] sends nothing, so nobody gets the panel's emails: set `MAIL_MAILER` to one that delivers." => $isProduction && $mails && in_array(config("mail.mailers.{$mailer}.transport"), ['array', 'log'], true),
             "`APP_URL` is [{$address}], and apps connect to the panel's servers at that address alone: set it to the public one, with `https`." => $isProduction && ($panel->programs->mcp !== null || $panel->programs->oauth !== null) && ! str_starts_with($address, 'https://'),
