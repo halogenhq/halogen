@@ -326,9 +326,9 @@ type giveBeat struct{}
 func (giveBeat) Definition(d *action.Definition[models.User, beatInput]) *action.Definition[models.User, beatInput] {
 	return d.Schema(func(in *beatInput) []form.Component {
 		return []form.Component{
-			form.NewSelect(&in.CategoryID).Relationship(&in.Category, &in.Category.Name),
+			form.NewSelect(&in.CategoryID).Relationship(&in.Category, &in.Category.Name).CreateOptionForm(),
 			form.NewRepeater(&in.Others).Schema(func(pick *sectionPick) []form.Component {
-				return []form.Component{form.NewSelect(&pick.CategoryID).Relationship(&pick.Category, &pick.Category.Name)}
+				return []form.Component{form.NewSelect(&pick.CategoryID).Relationship(&pick.Category, &pick.Category.Name).CreateOptionForm()}
 			}),
 		}
 	})
@@ -372,7 +372,7 @@ func sectionsDesk() *halogen.Panel[models.User] {
 		RecordActions(action.NewRecordAction(giveBeat{})).
 		RelationManagers(panels.NewRelationManager(func(u *models.User) *[]models.Post { return &u.Posts }).
 			Form(func(p *models.Post) *form.Form {
-				return form.New(form.NewSelect(&p.CategoryID).Relationship(&p.Category, &p.Category.Name).TableSelect())
+				return form.New(form.NewSelect(&p.CategoryID).Relationship(&p.Category, &p.Category.Name).CreateOptionForm().TableSelect())
 			}).
 			Table(func(p *models.Post) *table.Table { return table.New(table.NewTextColumn(&p.Title)) }))
 
@@ -404,6 +404,9 @@ func TestWhatNeedsTheSubscriptionIsNoOptionWithoutIt(t *testing.T) {
 			member + "/actions/give-beat/fields/others.category_id/options",
 			member + "/relations/posts/fields/category_id/options",
 			member + "/relations/posts/fields/category_id/table",
+			member + "/actions/give-beat/fields/category_id/option-form",
+			member + "/actions/give-beat/fields/others.category_id/option-form",
+			member + "/relations/posts/fields/category_id/option-form",
 		} {
 			if got := browser.GetJSON(path); got.Status != status {
 				t.Errorf("%s answers %d, want %d", path, got.Status, status)

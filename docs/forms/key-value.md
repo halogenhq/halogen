@@ -1,15 +1,6 @@
 ---
 title: Key-Value
 description: Let your team edit a list of names and their values.
-type: reference
-related:
-  - forms/tags-input
-  - forms/repeater
-  - forms/fields
-filament: KeyValue
-api:
-  rust: halogen::form::KeyValue
-  go: halogenhq.dev/halogen/form.KeyValue
 ---
 
 ## Introduction

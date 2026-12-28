@@ -1,16 +1,6 @@
 ---
 title: Rich Editor
 description: Let your team format text with headings, lists, links and images, and render it on your site.
-type: reference
-related:
-  - forms/markdown-editor
-  - forms/textarea
-  - panels/collaboration
-  - infolists/text-entry
-filament: RichEditor
-api:
-  rust: halogen::form::RichEditor
-  go: halogenhq.dev/halogen/form.RichEditor
 ---
 
 ## Introduction

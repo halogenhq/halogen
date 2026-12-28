@@ -202,7 +202,7 @@ impl halogen::ResourceHooks for ProductResource {
 }
 ```
 
-The fields are validated before the export starts. They can't include a file upload.
+The fields are validated before the export starts. They can't include a file upload or the user's current password.
 
 ## Choosing the format
 

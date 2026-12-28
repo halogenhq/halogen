@@ -1,3 +1,0 @@
-kind: Added
-body: '**Money:** a money input edits an amount that its column keeps in cents with `minor_units`. The browser converts it by the digits that ISO 4217 gives the currency, so rules, hooks, the API and MCP tools keep the whole number, and a message says a limit as the amount.'
-time: 2026-12-28T07:10:00.000000+07:00

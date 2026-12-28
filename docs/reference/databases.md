@@ -1,13 +1,6 @@
 ---
 title: Databases
 description: Look up how the panel searches, sorts and saves on PostgreSQL, MySQL, MariaDB and SQLite.
-type: reference
-related:
-  - reference/configuration
-  - tables/searching
-  - tables/sorting-and-pagination
-  - production/performance
-  - production/health-checks
 ---
 
 ## Introduction

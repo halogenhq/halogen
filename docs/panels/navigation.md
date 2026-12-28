@@ -1,16 +1,6 @@
 ---
 title: Navigation
 description: Arrange the sidebar in groups and clusters, add your own links and counts, and customize the user menu.
-type: how-to
-related:
-  - panels/appearance
-  - panels/command-palette
-  - resources/labels-and-urls
-  - users/profile
-filament: Navigation
-api:
-  rust: halogen::NavigationItem
-  go: halogenhq.dev/halogen/navigation.Item
 ---
 
 ## Introduction

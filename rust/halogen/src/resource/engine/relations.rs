@@ -82,8 +82,9 @@ impl RelationFact {
         self.name
     }
 
-    pub(crate) fn is_unrelated(&self) -> Condition {
-        !(self.exists)(None)
+    // That no related record meets `condition`, or that none exists.
+    pub(crate) fn is_unrelated(&self, condition: Option<Condition>) -> Condition {
+        !(self.exists)(condition)
     }
 
     pub(crate) fn relates(&self, condition: Condition) -> Condition {
@@ -163,6 +164,8 @@ pub struct RelationColumn {
     read: RecordFn<laravel::Result<Value>>,
     // The loaded related record's key, of a relation to one record.
     related_key: Option<RecordFn<laravel::Result<Value>>>,
+    // Whether a record's related record met the condition that the relation loaded under.
+    is_shown: Option<RecordFn<bool>>,
 }
 
 impl RelationColumn {
@@ -197,13 +200,17 @@ impl RelationColumn {
             only_exported: false,
             total: None,
             is_text: false,
-            load: Box::new(move |query, untrashed| {
-                let query = query.downcast::<M>();
-                ModelQuery::new(match (&load_alone, untrashed) {
-                    (Some(load), _) => load(query),
-                    // The related records that a relation to many loads leave out those in the trash.
-                    (None, Some(untrashed)) if !belongs_to => {
-                        query.with(Relation::query(relation, |related| related.filter(untrashed)))
+            load: Box::new(move |query, shown| {
+                let mut query = query.downcast::<M>();
+                // A required `#[belongs_to]` relation fails to load without its record, so the query tells apart the
+                // record that the list leaves out.
+                if belongs_to && let Some(shown) = shown.clone() {
+                    query = query.with_exists(Relation::query(relation, |related| related.filter(shown)));
+                }
+                ModelQuery::new(match (&load_alone, shown) {
+                    (Some(load), shown) => load(query, shown),
+                    (None, Some(shown)) if !belongs_to => {
+                        query.with(Relation::query(relation, |related| related.filter(shown)))
                     }
                     (None, _) => query.with(relation),
                 })
@@ -216,7 +223,16 @@ impl RelationColumn {
             }),
             related_key: relates_one
                 .then(|| RecordFn::new(move |record: &M| Ok(to_wire(titles(related(record)?, related_key))))),
+            is_shown: None,
         }
+    }
+
+    /// Shows the related record of a record that `is_shown` accepts alone: whether the record's query
+    /// found one that meets the relation's condition.
+    #[must_use]
+    pub fn shown_if<M: Model>(mut self, is_shown: fn(&M) -> bool) -> Self {
+        self.is_shown = Some(RecordFn::new(is_shown));
+        self
     }
 
     /// How many records `relation` relates, under `key`.
@@ -408,6 +424,7 @@ impl RelationColumn {
             load: Box::new(move |query, untrashed| ModelQuery::new(load(query.downcast(), untrashed))),
             read: RecordFn::new(move |record: &M| Ok(to_wire(read(record)?))),
             related_key: None,
+            is_shown: None,
         }
     }
 
@@ -431,8 +448,13 @@ impl RelationColumn {
         self.relation
     }
 
-    pub(crate) fn load(&self, query: ModelQuery, untrashed: Option<Condition>) -> ModelQuery {
-        (self.load)(query, untrashed)
+    pub(crate) fn load(&self, query: ModelQuery, condition: Option<Condition>) -> ModelQuery {
+        (self.load)(query, condition)
+    }
+
+    // Whether `record`'s related record met the condition that its relation loaded under.
+    pub(crate) fn is_shown(&self, record: &ErasedRecord<'_>) -> bool {
+        self.is_shown.as_ref().is_none_or(|is_shown| is_shown.call(record))
     }
 
     pub(crate) fn read(&self, record: &ErasedRecord<'_>) -> laravel::Result<Value> {
@@ -530,10 +552,12 @@ fn titles(related: Value, column: &str) -> Value {
     }
 }
 
+type LoadAlone<M> = Box<dyn Fn(Builder<M>, Option<Condition>) -> Builder<M> + Send + Sync>;
+
 /// How a `#[belongs_to]` relation's column reads without its record: as a subquery of the list's own
 /// query.
 pub struct TitleAlone<M> {
-    load: Box<dyn Fn(Builder<M>) -> Builder<M> + Send + Sync>,
+    load: LoadAlone<M>,
     read: Box<dyn Fn(&M) -> Value + Send + Sync>,
 }
 
@@ -577,14 +601,17 @@ pub trait ReadsTitleAlone<M> {
 impl<M, R, N, T> ReadsTitleAlone<M> for &RelatedTitle<M, R, BelongsTo<N>, N, T>
 where
     M: Model,
-    R: IntoAggregate<M, Related = N> + Copy + Send + Sync + 'static,
+    R: Relation<M, Related = N> + IntoAggregate<M, Related = N> + Copy + Send + Sync + 'static,
     N: Model,
     T: Ordered + 'static,
 {
     fn alone(&self) -> Option<TitleAlone<M>> {
         let (relation, field, column) = (self.relation, self.field, self.column);
         Some(TitleAlone {
-            load: Box::new(move |query| query.with_max(relation, column)),
+            load: Box::new(move |query, shown| match shown {
+                Some(shown) => query.with_max(Relation::query(relation, |related| related.filter(shown)), column),
+                None => query.with_max(relation, column),
+            }),
             read: Box::new(move |record| serde_json::to_value(field(record).max(column)).unwrap_or(Value::Null)),
         })
     }
@@ -593,14 +620,17 @@ where
 impl<M, R, N, T> ReadsTitleAlone<M> for &RelatedTitle<M, R, BelongsTo<Option<N>>, N, T>
 where
     M: Model,
-    R: IntoAggregate<M, Related = N> + Copy + Send + Sync + 'static,
+    R: Relation<M, Related = N> + IntoAggregate<M, Related = N> + Copy + Send + Sync + 'static,
     N: Model,
     T: Ordered + 'static,
 {
     fn alone(&self) -> Option<TitleAlone<M>> {
         let (relation, field, column) = (self.relation, self.field, self.column);
         Some(TitleAlone {
-            load: Box::new(move |query| query.with_max(relation, column)),
+            load: Box::new(move |query, shown| match shown {
+                Some(shown) => query.with_max(Relation::query(relation, |related| related.filter(shown)), column),
+                None => query.with_max(relation, column),
+            }),
             read: Box::new(move |record| serde_json::to_value(field(record).max(column)).unwrap_or(Value::Null)),
         })
     }

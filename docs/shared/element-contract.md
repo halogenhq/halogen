@@ -1,12 +1,6 @@
 ---
 title: Element Contract
 description: Host a custom element with its properties and events, and load the modules that applications and plugins add.
-type: reference
-related:
-  - shared/renderer-contract
-  - shared/javascript-packages
-  - customization/custom-elements
-  - plugins/build-a-plugin
 ---
 
 ## Introduction

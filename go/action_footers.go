@@ -36,7 +36,7 @@ func (pg *resourcePages) footerModal(r *web.Request, footer *bind.Action, record
 	if err != nil {
 		return schema.ActionModal{}, err
 	}
-	parent, err := pg.prepare(r, actionRun{action: footer.Parent, values: values})
+	parent, err := pg.prepare(r, actionRun{action: footer.Parent, values: values, confirmed: true})
 	if err != nil {
 		return schema.ActionModal{}, err
 	}

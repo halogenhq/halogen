@@ -1,6 +1,6 @@
 # P78: Halogen for Laravel PHP
 
-- **Status:** in progress. PHP came out in 0.7.0 on 2026-12-25: the package, its docs, and The Forge and Shop in PHP. No builder is on the known-missing list. Left is what T78.1, T78.40 and T78.42 name.
+- **Status:** in progress. PHP came out in 0.7.0 on 2026-12-26: the package, its docs, and The Forge and Shop in PHP. No builder is on the known-missing list. Left is what T78.1, T78.40 and T78.42 name.
 - **Effort:** about 178 lane-days (estimate): PH0 8, PH1 16, PH2 14, PH3 12, PH4 14, PH5 13, PH6 13, PH7 13, PH8 12, PH9 12, PH10 14, PH11 12, PH12 18, PH13 4, PH14 3. P70 estimates 203 for the same scope in Go. PHP saves where Laravel PHP has the facility (Precognition, session blocking, maintenance mode, Passport, Socialite, the AI SDK, MCP, Spatie's packages) and pays for its declarations' checks (T78.3) and its per-request boot (T78.27).
 - **Source:** D85, D86 and D62; `roadmap/research/php-2026-12-21.md`; P69's suites; P70's spec, whose notes record each place where a port departs from Rust; the spec of each Rust phase that a wave ports; Laravel PHP's docs (`https://laravel.com/php/docs/<page>/full.md`) and the source in `vendor/` at the versions that `php/composer.json` resolves.
 - **Milestone:** Halogen for Laravel PHP

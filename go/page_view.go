@@ -20,6 +20,7 @@ import (
 	"halogenhq.dev/halogen/internal/icons"
 	"halogenhq.dev/halogen/internal/itempasswords"
 	"halogenhq.dev/halogen/internal/pages"
+	"halogenhq.dev/halogen/internal/rows"
 	"halogenhq.dev/halogen/internal/upload"
 	"halogenhq.dev/halogen/internal/wire"
 	"halogenhq.dev/halogen/schema"
@@ -436,7 +437,7 @@ func (r *resource) loadRelations(ctx context.Context, records []any, relations [
 	}
 	for _, relation := range loaded {
 		if related, ok := scoped[relation.Name]; ok {
-			if err := keepReached(ctx, related, fields(relation)); err != nil {
+			if err := keepRelated(fields(relation), func(items []any) ([]bool, error) { return related.among(ctx, related.scoped(ctx), items) }); err != nil {
 				return err
 			}
 		}
@@ -451,8 +452,8 @@ func (r *resource) loadRelations(ctx context.Context, records []any, relations [
 	return nil
 }
 
-// keepReached leaves in fields, each a relationship of one record, the related records that the user reaches.
-func keepReached(ctx context.Context, related *resource, fields []reflect.Value) error {
+// keepRelated leaves in fields, each a relationship of one record, the related records that keeps tells to keep.
+func keepRelated(fields []reflect.Value, keeps func(items []any) ([]bool, error)) error {
 	itemsOf := func(field reflect.Value) []reflect.Value {
 		var items []reflect.Value
 		switch {
@@ -475,14 +476,14 @@ func keepReached(ctx context.Context, related *resource, fields []reflect.Value)
 	if len(records) == 0 {
 		return nil
 	}
-	reached, err := related.reached(ctx, records)
+	kept, err := keeps(records)
 	if err != nil {
 		return err
 	}
 	for _, field := range fields {
 		items := itemsOf(field)
-		own := reached[:len(items)]
-		reached = reached[len(items):]
+		own := kept[:len(items)]
+		kept = kept[len(items):]
 		if field.Kind() != reflect.Slice {
 			if len(own) > 0 && !own[0] {
 				field.SetZero()
@@ -492,45 +493,56 @@ func keepReached(ctx context.Context, related *resource, fields []reflect.Value)
 		if len(items) == 0 {
 			continue
 		}
-		kept := reflect.MakeSlice(field.Type(), 0, len(items))
+		left := reflect.MakeSlice(field.Type(), 0, len(items))
 		for i, item := range items {
 			if own[i] {
-				kept = reflect.Append(kept, item)
+				left = reflect.Append(left, item)
 			}
 		}
-		field.Set(kept)
+		field.Set(left)
 	}
 
 	return nil
 }
 
-func (r *resource) reached(ctx context.Context, records []any) ([]bool, error) {
-	keys := make([]any, len(records))
+// How many keys a query names, below what each engine takes.
+const maxKeys = 10_000
+
+// among tells which of records query holds.
+func (r *resource) among(ctx context.Context, query rows.Rows, records []any) ([]bool, error) {
+	names := make([]string, len(records))
+	var keys []any
+	in := make(map[string]bool, len(records))
 	for i, record := range records {
 		key, err := model.RouteKey(record, r.resolved.keyColumn)
 		if err != nil {
 			return nil, err
 		}
-		keys[i] = key
+		names[i] = fmt.Sprint(key)
+		if _, ok := in[names[i]]; !ok {
+			in[names[i]] = false
+			keys = append(keys, key)
+		}
 	}
-	found, err := r.scoped(ctx).WhereIn(r.resolved.keyColumn, keys).Get(ctx)
-	if err != nil {
-		return nil, err
-	}
-	in := make(map[string]bool, len(found))
-	for _, record := range found {
-		key, err := model.RouteKey(record, r.resolved.keyColumn)
+	for some := range slices.Chunk(keys, maxKeys) {
+		found, err := query.WhereIn(r.resolved.keyColumn, some).Get(ctx)
 		if err != nil {
 			return nil, err
 		}
-		in[fmt.Sprint(key)] = true
+		for _, record := range found {
+			key, err := model.RouteKey(record, r.resolved.keyColumn)
+			if err != nil {
+				return nil, err
+			}
+			in[fmt.Sprint(key)] = true
+		}
 	}
-	reached := make([]bool, len(keys))
-	for i, key := range keys {
-		reached[i] = in[fmt.Sprint(key)]
+	held := make([]bool, len(names))
+	for i, name := range names {
+		held[i] = in[name]
 	}
 
-	return reached, nil
+	return held, nil
 }
 
 func hiddenEntries(ctx context.Context, all []bind.Entry, record any) (map[string]bool, error) {

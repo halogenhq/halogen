@@ -1,13 +1,6 @@
 ---
 title: Nested Resources
 description: Give related records their own list, create and edit pages under the record that owns them.
-type: how-to
-related:
-  - resources/managing-relationships
-  - resources/record-pages
-  - resources/labels-and-urls
-  - resources/global-search
-filament: ParentResourceRegistration
 ---
 
 ## Introduction

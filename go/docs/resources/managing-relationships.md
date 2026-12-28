@@ -94,7 +94,7 @@ You must also register a resource for the related model in the panel. The manage
 
 The names in buttons and messages come from the related resource. If the form has fields that the model doesn't, use `FormWithExtra` instead of `Form`. You may read those values in the manager's hooks.
 
-A relationship select in the form may [choose from a table](../forms/relationship-select.md#choosing-a-record-from-a-table). It can't create or edit an option there. Only a resource's own form can.
+A relationship select in the form may [create and edit its options](../forms/relationship-select.md#creating-a-record-from-the-select), and [choose from a table](../forms/relationship-select.md#choosing-a-record-from-a-table).
 
 ### Taking files
 
@@ -114,7 +114,7 @@ Form(func(p *models.Product) *form.Form {
 
 Put the file field in the related resource's form too, so its files are deleted when someone deletes the record on that resource's own page.
 
-The modals of the manager's own actions take no file. If you need one there, or a select that creates its options, use a nested resource and [show its list on the parent's page](nested-resources.md#list-the-records-in-a-relation-manager).
+The modals of the manager's own actions take no file. If you need one there, use a nested resource and [show its list on the parent's page](nested-resources.md#list-the-records-in-a-relation-manager).
 
 ## Deciding who can use a manager
 

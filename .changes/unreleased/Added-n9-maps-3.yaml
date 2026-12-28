@@ -1,3 +1,0 @@
-kind: Added
-body: '**Go:** `PropsFunc` on a custom layout, column, entry or filter computes the data of its component for each request, as on a custom field.'
-time: 2026-12-27T20:02:00.000000+07:00

@@ -1,12 +1,6 @@
 ---
 title: Translatable Fields
 description: Write a field in several languages, require some of them and find what isn't translated yet.
-type: how-to
-related:
-  - panels/languages
-  - forms/validation
-  - forms/conditional-fields
-  - tables/text-column
 ---
 
 ## Introduction

@@ -1,17 +1,6 @@
 ---
 title: Icon Column
 description: Show a status, a yes or no answer or a list of values as icons.
-type: reference
-related:
-  - tables/columns
-  - tables/text-column
-  - tables/relationship-columns
-  - tables/grouping
-filament: IconColumn
-api:
-  rust: halogen::table::IconColumn
-  go: halogenhq.dev/halogen/table.IconColumn
-  php: Halogen\Table\IconColumn
 ---
 
 ## Introduction

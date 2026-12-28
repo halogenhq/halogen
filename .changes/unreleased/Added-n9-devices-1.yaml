@@ -1,3 +1,0 @@
-kind: Added
-body: '**Accounts:** A profile lists the devices that the user is logged in on, and a button logs out every device but the one they are on. `without_devices` leaves the section out.'
-time: 2026-12-27T15:20:00.000000+07:00

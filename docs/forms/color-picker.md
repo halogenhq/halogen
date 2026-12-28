@@ -1,15 +1,6 @@
 ---
 title: Color Picker
 description: Let your team pick a color or type its code.
-type: reference
-related:
-  - forms/fields
-  - forms/text-input
-  - forms/validation
-filament: ColorPicker
-api:
-  rust: halogen::form::ColorPicker
-  go: halogenhq.dev/halogen/form.ColorPicker
 ---
 
 ## Introduction

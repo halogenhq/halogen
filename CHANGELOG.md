@@ -2,6 +2,262 @@
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.9.0] - 2026-12-29
+
+Upgrade to 0.9 in [Rust](https://halogenhq.dev/rust/docs/0.x/prologue/upgrade/0-9), [Go](https://halogenhq.dev/go/docs/0.x/prologue/upgrade/0-9) and [PHP](https://halogenhq.dev/php/docs/0.x/prologue/upgrade/0-9). It runs on Laravel 0.7 in Rust and Go, and on Laravel 13.47 or later in PHP, as 0.8 does.
+
+### A page for your feature flags
+
+The Feature flags plugin lists every flag that your code defines, with whom it is on and off for. Turn one on or off for a person, for a team or for the whole application, change all its stored values at once, or forget them. It works on Pennant in PHP, and on the framework's own flags in Rust and Go. See [Feature flags](https://halogenhq.dev/plugins/feature-flags).
+
+### Places on a map
+
+The Maps plugin puts a place on a map in a form, on a record's page, in a list and in a filter. A click or the keyboard fills two number inputs, which work without the map too. The maps come from OpenStreetMap unless you name another tile server. See [Maps](https://halogenhq.dev/plugins/maps).
+
+### Added
+
+- A date filter and a query builder's date rule keep a range such as **Last 7 days** by its name, `filter[created_at]=last_7_days`, so a link, a saved view and the filter's `default` move with today in the user's time zone. The HTTP API and AI take the same 15 names.
+- A stat can offer the quarter to date.
+- A list names the filters of its link that it couldn't read, such as a rule on a column that no longer exists, in place of leaving them out in silence.
+- **Accounts:** `without_password_login` leaves the password form out of the login page, which then takes a social login or a passkey alone.
+- **Docs:** A page on company login shows how to log in with Okta, Microsoft Entra ID, Keycloak or Google Workspace, and give each group its role.
+- **Themes:** The CSS hook `data-halogen-auth-page` puts a picture behind the login page and the other pages for guests.
+- **PHP:** `SocialAccount::$raw` holds everything that a social login sent, such as the groups of the user.
+- **Rust:** `in_tenant` runs code inside a tenant from a command or a scheduled task.
+- **PHP:** The test kit runs the actions of pages, footers and forms, reads their modals, and stands in for a second factor, a confirmed password and an impersonation.
+- A list sorts by a sum, an average, or the smallest or largest value of its related records, once the column is `sortable`. A record with nothing to total comes last, except in a sum, which is 0.
+- A resource can put the closest records first in the command palette, using `rank_global_search_results`, `RankGlobalSearchResults` or `rankResults`: one that has exactly what the user typed, then one that starts with it, then the rest.
+- A form may have buttons beside its own save that set some of its fields, such as **Publish**: `save_buttons` in Rust, `SaveButtons` in Go and `saveButtons` in PHP.
+- The function of a live field may change the items of a repeater: `items_mut` in Rust, `Items` in Go and `eachItem` or `eachItemIn` in PHP.
+- A group of the command palette with more matches than it shows ends with a link to all of them in the list, when the list searches the same columns.
+- The rich editor lets your team write the alternative text of an image.
+- The command palette finds the saved views of every list, the user's own and those that the team shares.
+- **Rust:** `require_password_confirmation` asks the user to confirm that it's them before the code that follows.
+- **Accounts:** A profile lists the devices that the user is logged in on, and a button logs out every device but the one they are on. `without_devices` leaves the section out.
+- A page prints without the sidebar, the top bar and the buttons, a dark panel prints light, and a list prints every column whole. Compile your own stylesheet again to get it.
+- **Actions:** A copy of a record can take the items of its repeaters: name them in `copied_items` in Rust, `CopiedItems` in Go or `copiedItems` in PHP. If the user may not create them, the message after the copy says what stayed behind.
+- **Tree:** A table shows each record under its parent, using `tree`, and your team drags a record into order, to another level or under another parent, with a mouse, a finger or the keyboard. `max_depth` limits the levels.
+- **Rust:** `halogen::user` returns the user of the panel's request where a function receives none, such as a select's search, and `scoped_query` on the panel starts a query from the records of a model that a user reaches.
+- An action on a selection, and an action in the header of a list, a page or a dashboard, may answer with a file, as an action on a record does. `downloads` turns it on.
+- A download may answer with a toast in place of its file, such as when there is nothing to put in it.
+- **Accounts:** `idle_timeout` logs out a user who does nothing for the time that you choose, and warns them a minute before. Work in any tab keeps the login, and a poll does not.
+- The Media library plugin's field may offer the files of every record: `existing_media` in Rust, `ExistingMedia` in Go and `existingMedia` in PHP. Whoever may open the Media page chooses among them, and a save copies the file to the record.
+- **Rust and Go:** A custom field's props may come with each request, such as what the user may do in it: `props_with` in Rust and `PropsFunc` in Go.
+- **Rust and PHP:** An option that a related value finds on the server may have an image, and a line of text under its label. In PHP, `CurrentPanel::allows` asks the policy of a model as the panel does.
+- Each user may arrange a dashboard: move, widen, remove and add its widgets, by mouse, touch or keyboard. Turn it on with `dashboard_layouts` in Rust, `DashboardLayouts` in Go and `dashboardLayouts` in PHP, after `halogen:install --dashboard-layouts`.
+- **Rust and Go:** A custom column or entry shows what a function returns for a record, using `CustomColumn::computed` and `CustomEntry::computed`, or `table.NewComputedCustomColumn` and `entries.NewComputedCustomEntry`. PHP has both.
+- **Go:** `PropsFunc` on a custom layout, column, entry or filter computes the data of its component for each request, as on a custom field.
+- **Rust:** `halogen::plugin_now` returns the plugin of the open panel where the code can't wait, such as the data of a component as it serializes.
+- **MCP:** an AI client that supports MCP Apps shows a panel's table, figures or record as a card in the chat, by the tool `show-screen`. A setter of the panel's MCP server turns it off.
+- **Discussions:** Users ask the assistant in a record's discussion, by mentioning it or with the button in the composer. It reads the discussion and the fields that you name with `discussionFields` in PHP, `DiscussionFields` in Go and `discussion_fields` in Rust, and everyone who can open the record sees its answer. Rust and Go panels with discussions need [three columns](https://halogenhq.dev/rust/docs/0.x/prologue/upgrade/0-9#adding-the-answers-to-the-discussions).
+- A tags input may keep its tags in a table of their own and search them as the user types: `TagsInput::related` in Rust and PHP, and `form.NewRelatedTagsInput` in Go.
+- A tags input may take only the tags that it suggests: `without_new_tags` in Rust, `WithoutNewTags` in Go and `withoutNewTags` in PHP. `new_tags_for`, `NewTagsFor` and `newTagsFor` let those with an ability add others. The input says so while the user types, and the server checks each tag.
+- An image column and an image entry show images that live outside the record, such as the files of the Media library plugin, with `ImageColumn::related`, `NewRelatedImageColumn` and `ImageColumn::loaded`. See the [image column](https://halogenhq.dev/rust/docs/0.x/tables/image-column#related).
+- A record's history tells what someone attached or detached in a relation manager, by the related records' titles.
+- **Tables:** While a table or a tree is being reordered, the menu of each row moves it without a drag.
+- **Laravel Rust:** `make:halogen-relation-manager` takes `--panel` for a panel beside the admin panel.
+- **Doctor:** `halogen:doctor` reports `APP_DEBUG`, a cache that keeps nothing and, in Rust and Go, a mailer that sends nothing and an `APP_URL` without `https`. In Go, it also reports another minor of Laravel than Halogen runs on.
+- **Laravel PHP:** The panel's test and `halogen:doctor` name a foreign key that points at another table than the panel's users.
+- In PHP, `make:halogen-resource` takes `--record-title-attribute`, `--view`, `--simple` and `--all`, and writes the relation managers and a test.
+- In PHP, `make:halogen-relation-manager` adds the manager to the resource of its owner.
+- **Docs:** A page on enums shows how to give each value a label, a color, an icon and a description, and lists the fields, columns and charts that read them.
+- `npm run types:halogen` writes the TypeScript of your components' props from their JSON Schema. `make:halogen-component` and `make:halogen-page` add the script.
+- `make:halogen-theme` adds the scripts `build:halogen-theme` and `watch:halogen-theme` to `package.json`.
+- **Rust:** `RecordUpdated::fixture()`, on every event of the panel, builds the event that the test of a listener needs.
+- **Money:** a money input edits an amount that its column keeps in cents with `minor_units`. The browser converts it by the digits that ISO 4217 gives the currency, so rules, hooks, the API and MCP tools keep the whole number, and a message says a limit as the amount.
+- Each group of a checkbox list has a "Select all" of its own, where the list has one.
+- **Rust:** A test creates a record in a relation manager from any JSON with `store_raw`, as it updates one with `update_raw`.
+- **Panels:** the error page and the toast of a failed save show the ID that the server's log has of the request, for a status from `500` on. In PHP, the panel gives each request the ID, keeps an `X-Request-Id` that arrives and logs it as `request_id`.
+- **Charts:** `url_with` on a `Trend` or a `Partition`, and `urls` on a `Dataset`, link each value in "Show the data" to the list of the records behind it, for those who may open that list.
+- **Table widgets:** "Open the list" leads to the resource's list with the tab, the search, the sort and the filters that the widget shows.
+- **PHP:** `UserRecords` lists, reads, creates, updates and deletes the records of a resource as one user, and runs its actions, in a command, a job or a webhook.
+- **Coding agents:** each package holds the docs of its version as Markdown files in `docs`, with a `README.md` that lists the pages. The skill points an agent at them, and `halogen:mcp` searches the same files.
+- **Installer:** it ends with the command that installs the skill for a coding agent, in an application that keeps other skills in `.agents/skills`.
+- **Forms:** An item of a repeater or a builder reads the form around it in its conditions and in the options of its selects, with `outer_field` in Rust, `outerField` in PHP and a pointer of that form in Go.
+- **PHP:** `halogen:lang es` adds Halogen's messages to `lang/es.json` for you to translate, as the command does in Rust and Go.
+- **PHP:** `withoutIcons()` leaves the icons of an enum out of one badge, board, select, card or toggle button that reads it with `enum()`.
+- **Relationship select:** `create_option_form` and `edit_option_form` also work in an item of a repeater or a builder, in the form of a relation manager, and in the modals of the actions of a resource and of its relation managers. The select that opened the window chooses the record.
+- **Forms:** A form with translatable fields shows two content languages side by side, so that a translator reads one while they write the other. The button is beside the **Content language** switcher.
+- `runPalette` and `runPages` of `@halogenhq/conformance` check a renderer's command palette and what its pages have around their content. `scenePage` also gives the page's `component`.
+- `runAccounts` of `@halogenhq/conformance` checks how a renderer's users log in, confirm who they are, let a client in and keep their account. A scene with a `component` draws any page of the panel.
+- **PHP:** `php artisan about` shows the version of Halogen, the panels with their renderer, and whether they are cached.
+- `runList` and `runTable` of `@halogenhq/conformance` also check a list without records, the last query that the browser remembers, the summaries of a group and the images on a card.
+- **Testing:** An HTTP case gives the `url` and the `query` of a redirect apart, keeps a parameter of the query with `$capture`, and sends it in a later step's `form`.
+
+### Changed
+
+- A stat's month and year to date start at midnight in the user's time zone, as the days of a list do, so their figures can change.
+- **This month** and **This year** in a date filter cover the whole month and year.
+- In Rust, `Within::from` and `Within::to`, which an `Aggregates` of your own reads, are a `Moment` that says how the column holds its dates.
+- **Go:** A social login that the application registers gets the callback URL of its panel, if its keys are in `<NAME>_CLIENT_ID` and `<NAME>_CLIENT_SECRET`.
+- **Accounts:** An error page shows the brand of the panel to a guest too.
+- In PHP, the `afterStateUpdated` function of a field inside an item of a repeater or a builder has the fields of that item alone.
+- **Accounts:** `request_email_change` in Rust and `accounts.RequestEmailChange` in Go ask for the current password or a recent confirmation themselves.
+- In Rust and Go, a deleted record's files, the uploads that a save took and the stale files of `halogen:prune` go in one request for each 1,000 files of an S3 disk.
+- **Actions:** A copy of a record in Rust and Go brings the records that a field chooses among many, such as tags, as it does in PHP. To leave them out, name the relationship in the excluded attributes.
+- **AI and API:** A panel in Rust and Go refuses to start if a resource opens the action that copies a record to AI or the HTTP API, as in PHP. Open `create` instead.
+- A pending download's input is encrypted in the cache.
+- **Rust:** `search` and `labels` of `RelatedValue` return `RelatedOption`s. See the [upgrade guide](https://halogenhq.dev/rust/docs/0.x/prologue/upgrade/0-9#returning-the-options-that-your-value-finds).
+- **Discussions:** The message that a user posts scrolls into view.
+- **Panel:** A Tailwind class that you put on a button, a toggle, a tab, a list of options or an input group wins over the panel's own focus, color and height.
+- The Tags plugin's field is a tags input. Its value is the list of the tags' names, and `new_tags_for`, `NewTagsFor` and `newTagsFor` on the field take the place of `creates_tags_for`, `CreatesTagsFor` and `createsTagsFor`. See the [upgrade guide](https://halogenhq.dev/rust/docs/0.x/prologue/upgrade/0-9#updating-your-tags-fields).
+- A form's buttons stand under the form without a card, and while the form runs past the window they hold to its end in one plain bar, with the form's status beside them.
+- A background run, such as a bulk action, an import, an export or a backup, has one toast that shows its progress and then how it went, in place of a bar that pushed the page down. The bell's panel lists the runs that are still going, each with its Cancel.
+- The `queuedRuns` prop gives a run that ended its `notification`, which replaces `isFinished` and `retryUrl`, and leaves `progress` out where nothing measures it.
+- The Backups page gives the sizes in the same units, and says in plainer words how old the last backup is and what **Back up now** does.
+- The Media library plugin shows a record's files with the panel's image column and image entry, in place of `MediaThumbnails`. See the [upgrade guide](https://halogenhq.dev/rust/docs/0.x/prologue/upgrade/0-9#showing-the-images-of-your-media).
+- An image column over a list of images shows a dash for an empty list, as any other column does.
+- **Media library:** a save takes at most 500 existing files in one field.
+- **Media library:** cropping an image opens a dialog, as the image editor of a file upload does, in place of a panel under the files.
+- In PHP, a write of the items of a relationship asks the policy to `create` them once, and not for each item.
+- In PHP, a page reads no batch for a queued run that ended.
+- In PHP, a sort by an average, a maximum or a minimum computes it once on PostgreSQL and SQLite.
+- A move in a list writes the positions in one statement, and the activity log has one entry, for the record that moved. See the [upgrade guide](https://halogenhq.dev/rust/docs/0.x/prologue/upgrade/0-9#checking-the-history-of-a-reorder).
+- In Go, a page reads the queued runs of its user without a lock.
+- **Media library:** the upload field looks like the panel's own file upload, with the files above the upload area, and says how many files the collection takes.
+- **Forms:** Repeaters, builders and the files, tags and pairs that reorder show buttons that move an item, beside its handle. `reorderable_with_buttons` is gone, and `without_reordering_buttons` leaves them out.
+- **Panels:** The error of a field, a filter, a column or a relation manager whose model has no resource in the panel names the model and the command that writes the resource.
+- **Rust and PHP:** `create_record` and `save_record`, PHP's `createRecord` and `saveRecord`, receive the form's extra input, and so do the functions of a button's `create_with` and `save_with`, PHP's `createUsing` and `saveUsing`. Add the argument to yours.
+- **Laravel PHP:** A job of an export ends before the `retry_after` of its connection, and the panel refuses an exporter whose `timeout()` is longer.
+- **Laravel Rust:** `QueuedActions` and `ExportJobs` name the last job of a run as `Finish`, which `queued_run_finish` and `queued_export_finish` return to a test.
+- **Rust:** `default_with` takes an async function that returns a `Result`, so a default may ask the database.
+- **Rust:** `PanelColumn::toggled_hidden_by_default` is `toggleable_hidden_by_default`, as on every column.
+- **PHP:** `Stat::thresholds([50 => Color::Warning])` takes the place of `threshold(50, Color::Warning)`.
+- **Accounts:** While `APP_DEBUG` is on, the login page says when the password is right and the panel's access rule refuses the user.
+- **Readiness route:** It answers every probe. A server checks at most every ten seconds, and answers `503` when the database is down.
+- **Laravel PHP:** On Anthropic, the assistant caches the conversation, so a long one costs less. It needs `laravel/ai` 1.7.
+- **Breaking:** In Go, `make:halogen-resource`, `make:halogen-relation-manager` and `make:halogen-exporter` always read the model and its table, and refuse `--generate`.
+- **Breaking:** In PHP, `make:halogen-exporter` exports the columns of the list and refuses `--generate`, as in Rust and Go.
+- The commands that create a component, a page or a stylesheet add its build to the application's `npm run build`. A deployment needs no second command.
+- The days, weeks, months and years of a trend and a sparkline start at midnight in the user's time zone, as a stat's month does. A chart per month and a stat beside it count the same records.
+- **Rust:** `TrendValue::start` is a `ZonedDateTime`, and `Aggregates::trend` takes `Buckets`.
+- **Rust:** The structs and enums that an application reads are `#[non_exhaustive]`, so a release may add to them. Those that it builds, such as `NewActivity`, `SourcePage` and `ListQuery`, have a constructor and setters. See the [upgrade guide](https://halogenhq.dev/rust/docs/0.x/prologue/upgrade/0-9#building-halogens-types).
+- **Rust, Go:** A release adds no required method to a store that an application may write, such as `ActivityLogStore`. It has a default in Rust and is an interface of its own in Go.
+- **Rust:** The traits of `halogen::testing` are implemented for the types of Laravel alone.
+- The search of a checkbox list reads the descriptions and the headings too, and ignores accents.
+- The Permissions plugin names what an ability is about where its heading doesn't, as "Create posts", and writes its headings in sentence case.
+- **JavaScript packages:** `readNumber` and `numberInputText` of `@halogenhq/core/number-input` take the field in place of its currency, and follow its mask.
+- **HTTP API, MCP and assistant:** In Rust and Go, an image or a file on a private disk reads as the path that its column holds, in a list and in a record. The panel's own pages keep their links.
+- **Saved screens:** A screen's table lies on a card with its heading, and **Open the list** stands at the end of the heading. The parts stand as close as the widgets of a dashboard.
+- The exports of `@halogenhq/core` that only a renderer runs are marked `@internal` and may change in any release. The page [JavaScript Packages](https://halogenhq.dev/docs/0.x/shared/javascript-packages#internal) lists what a component or a plugin may rely on.
+- The first visit to a dashboard, a list or a saved screen shows the title of the page before the panel's script runs. On a slow phone that is more than 1.5 seconds sooner.
+- **Coding agents:** `search-docs` puts the pages for authors of renderers and the upgrade guides below the other pages that answer the same words. It also finds a name such as `WebSocket` or `TextInput` by its lowercase spelling.
+- **Files:** The links to private files end on a multiple of five minutes, 30 to 35 minutes ahead. A list that sorts, filters or polls keeps its images in place of loading them again. In Rust and Go this holds for a local disk, since a bucket's link carries the time it was signed.
+- **PHP:** `submit()` and `redirectUrl()` of a `FormPage`, and `mount()`, `heading()` and `submit()` of a record page, name your own data class and model, and `submit()` may return nothing. The panel checks them as it starts.
+- **PHP:** A test that runs an action by its class, on a resource, a relation manager or a page that doesn't place it, says where to add it. It failed with a bare `404`.
+- **Rust:** A setter that takes an exact length of time, such as `poll`, `search_debounce` or `timeout`, takes `impl Into<ExactDuration>`. Spans and `Duration`s pass as before.
+
+### Removed
+
+- The `halogen-chip` class, and `halogen-input` on a group. See the [upgrade guide](https://halogenhq.dev/rust/docs/0.x/prologue/upgrade/0-9#replacing-the-chips-of-your-elements).
+- 55 exports of `@halogenhq/core` that no renderer used, such as `requestStream` and `withRecordPatch`. The [upgrade guide](https://halogenhq.dev/rust/docs/0.x/prologue/upgrade/0-9#checking-your-imports-from-core) lists them.
+- The `resourceLabel` of an entry of the activity log. No renderer read it, and the Activity page keeps it in `record_kind`.
+
+### Fixed
+
+- **Go:** A resource without split search terms finds its records in the command palette of a panel that searches for the whole phrase.
+- In a modal with **Create and add another**, the Enter key presses **Create**.
+- A long heading that may wrap takes several lines in a column that the user can sort by too.
+- **Accounts:** A user without a password can change their email address: the profile leaves out the current password and asks them to confirm that it's them.
+- In Go, `halogen:prune` deletes the other stale files when one can't be deleted, and counts those that it deleted.
+- In Laravel PHP, the test kit finds the actions inside a group.
+- **Accounts:** A save that needs a confirmation opens the confirm page in Rust and Go, in place of a toast.
+- **Actions:** A current password field in an action's modal is checked in Rust and Go, as on a page and in a record's form.
+- The Health plugin shows how each past run ended by its name and in its color in PHP.
+- **Actions:** An action that asks for confirmation shows why the server refused it. The dialog stayed open and said nothing when a copy failed validation, such as one with a code that another record has.
+- A password change in one panel leaves the users of a panel with another user type logged in.
+- A password reset by email in one panel leaves the users of a panel with another user type logged in.
+- In Rust, an action that downloads in a relation manager gave no file. The panel refuses to start with one.
+- In Go and PHP, an action that downloads works in the footer of another action's modal.
+- In PHP, the toast of an action on a selection gives its reasons in the order of the selection.
+- **Rust and Go:** The windows of `table_select` (`TableSelect` in Go) and of the Attach action show the columns that load their values for a page of records at once, such as the thumbnails of the Media library plugin.
+- **Go and PHP:** A client-side table opened by a link with a search holds every record, so clearing the search shows the others.
+- **Rust:** The API, an AI client, a screen and a table inside another page get the records that they search a client-side table for.
+- The bar under the selected tab of a list and of the Markdown editor lies on the line below it.
+- A list of cards aligns its total and **Show details** with the cards' edges and text, and a card beside a taller one keeps its content at the top.
+- **Rust:** A component of your own or of a plugin whose `new` takes several columns saves all of them. It saved the first alone.
+- A focused sub-navigation item shows its whole focus ring, and its words start on the page's edge.
+- Buttons without a box, such as a filter section's heading, **Show the data** and **View in the activity log**, start or end their words on the line of the card around them, and small icons and a table's switches stand at the middle of their text.
+- A table in the assistant's answer has its rows right under its heading.
+- **Forms:** A disabled password field shows its value as clearly as any other disabled field.
+- A record in the assistant's answer or on a saved screen says which record it is.
+- The bands under the top bar start where the page and the top bar do, and a banner's icon stands on the line of its text.
+- A toast with a color hides the page behind it, whose text showed through its own.
+- A tags input opens no empty box under it when no suggestion matches what the user types.
+- A page no longer freezes while a toast changes its height.
+- The counts in the menu follow a background run once it ends, where the Backups page kept its count until the next visit.
+- **Tenancy:** A list that tenants share shows the related records of the current tenant.
+- A list whose only column that loads after the page is a sparkline column shows its lines.
+- A row with an image is as tall as one whose image is missing.
+- **Media library:** a file that was refused has a red border, and the names and the buttons change under the pointer.
+- In Laravel PHP, a record's history shows a file that a save changed, such as a post's cover.
+- The keyboard focus stays in a discussion as its editor, its question before a delete or a message goes, and a screen reader hears that a message was deleted.
+- The keyboard focus stays in a file field as a file comes or goes.
+- A list takes the keyboard focus once its last filter is removed, or its search is cleared.
+- The Activity page counts its entries as "11 entries".
+- A click on the current tab of a page that has tabs gives its heading the keyboard focus and tells a screen reader its title.
+- A file under a kilobyte gives its size as "651 bytes".
+- The header of a long table no longer covers the control that Shift+Tab goes back to.
+- Pinning a column in the Display menu keeps the keyboard focus on its button in Vue and Svelte.
+- The arrow keys follow the rows and columns of a grid of files as you reorder it in React.
+- The buttons that move a file, a chip, a row or an item keep the keyboard focus, at either end of the list too.
+- The first icon of a collapsed sidebar keeps its full shade when the sidebar was scrolled before it closed.
+- In Laravel Go, a conversation read again shows what each message shared, by its title and with its link.
+- **OAuth:** The page that connects an app says why it refused the app, such as details that it could not read at the app's host. If the host cannot be reached, the page answers `503` and the log has the reason.
+- **Infolists:** An inline label sits above its value on a narrow page, as the label of a field does.
+- The profile's form is one card with its Save in the footer, and its titles stand beside the card as the other sections' do.
+- The passkeys of a profile are rows that line up with the buttons above them.
+- The profile's note that two-factor authentication is required reads as two sentences.
+- **Generators:** `make:halogen-resource` and `make:halogen-relation-manager` leave a panel that boots. A select, a filter or a relation manager of a model without a resource is left out, and the command that writes the resource is printed.
+- **Laravel PHP:** `make:halogen-widget` writes a class that loads when its name is one that Halogen has, such as `StatsOverview`, `Chart` or `Trend`.
+- **Laravel PHP:** `halogen:install` and `halogen:doctor` ask for `vendor/halogen/halogen/extension.neon` when an application's own PHPStan settings don't load it.
+- **Laravel PHP, Laravel Go:** A generated form leaves out `two_factor_confirmed_at`.
+- Hex colours, times, file sizes, counters, phone numbers, codes and a value in another script read in their own order in a right-to-left panel.
+- At twice the text size on a phone, the buttons of a list's toolbar wrap instead of overlapping.
+- A screen reader hears a message that is sent or saved, a tag that is added and the first row of a selection.
+- An upload's browse button carries the field's label in its name.
+- The image editor shows its corners in full at the image's edge, and gives the focus back to the field when it closes.
+- In forced colours, the focus, the selected tab, the highlighted item of a menu, a switch, a radio button, a popup's edge and a chart's legend show.
+- With the Svelte renderer, a profile or a settings page with two sections of one heading opens.
+- **Queues:** An export and the end of a queued action survive a worker that stops halfway. The queue tries each job again, and the user always gets the file or a message, once.
+- **Laravel PHP:** The tables of the saved views, the assistant and the discussions take the key and the table of the panel's own guard, so a panel for `admins` or for users with UUIDs keeps their rows.
+- The upgrade guides have you make their migrations with `make:migration`, so they run after the one that creates the table. With the names that the 0.8 guide gave, `migrate` could fail on an empty database. The [guide](https://halogenhq.dev/php/docs/0.x/prologue/upgrade/0-8#adding-the-title-to-the-activity-log) says what to do if you used one.
+- **Laravel PHP:** `halogen:prune` goes on when one of its parts fails, such as a disk that is down, and exits with a failure at the end.
+- **Laravel PHP:** `halogen:install` publishes the migrations of a feature once, however often it runs.
+- **Laravel Rust, Laravel Go:** The migrations of `halogen:install` point at the table that the user model names.
+- **Screens and table widgets:** A table shows a column that it names, even if the list hides that column by default.
+- **Assistant and MCP:** An unknown column in a screen is refused with the columns that the list has, and `describe-resources` lists them with their labels.
+- In PHP, the policy that `make:halogen-resource` writes takes the user of the panel's guard, whoever may manage the records.
+- A component may import an npm library that calls `require` or reads `process.env.NODE_ENV`, such as Recharts. The `vite.halogen.config.ts` that `make:halogen-component` writes makes them run in the browser.
+- The scripts that `make:halogen-component` writes run in an application that uses Vite+, and the `npm install` line leaves out what `package.json` has.
+- **Tables:** Enter and Escape leave a cell and a list's search alone while an input method composes, such as one for Japanese. In Safari, so do the tags input and the assistant's message.
+- In PHP, the test of a panel names a resource whose model has no primary key, or one of several columns, instead of failing with a type error.
+- In Firefox, a select column shows the whole value of each row instead of cutting off its end.
+- In PHP, the test kit reaches a record whose key has a character such as `?`, `#` or `%`.
+- In PHP, a record whose key is 0 can be saved when its form has a unique field.
+- A length of time in a column or an entry, and the page where an AI client asks for access, also work in the oldest browsers that a panel supports, such as Chrome 111.
+- **Money:** a View page without an infolist shows the value of a money input as an amount of its currency.
+- **Money, PHP:** `money()` on an input of an integer column takes whole numbers alone, where the model would cut a fraction off.
+- **Rust:** A relation manager that names its `foreign_key` or `morph_to` compiles without warnings, whatever its actions are.
+- **Login:** A login that Laravel Go refuses with an error on its field counts as a failed login, and sends `LoginFailed`.
+- **Actions:** A queued action and a download's link keep no current password from the modal in Rust and Go. A panel whose export or import asks for one in its options doesn't start.
+- In PHP, a panel in debug mode starts with a `defaultUsing()` that queries a resource, such as through `scopedQuery()`. The check at boot runs no default.
+- **Activity:** Only an entry with changes to show has an arrow. An entry of a bulk action reads "Approved with 2 other records" beside its own record, where it said "Approved on 3 records".
+- **Select:** Where some options have a picture, the others keep its place empty, so every name starts on one line.
+- **PHP:** A panel starts in an application whose `config/session.php` or `config/auth.php` reads a number from `.env` without a cast to `int`, as Laravel 11's first skeleton does.
+- **PHP:** An image, an entry or a file field that is `openable()` asks its disk once for each file, in place of three times.
+- **Svelte:** A click on a column's header draws that header alone. It drew every cell of the page again, so a page of 100 rows answered late.
+- **Forms:** **Accept** and **Dismiss** work on what the assistant suggests for a translatable field.
+- **Forms:** A form action that sets a translatable field in the browser writes the language that shows, and keeps the others.
+- **Forms:** A required translatable field has its asterisk in the languages that need a value alone.
+- **Tenancy:** In Rust and Go, the form that a select creates and edits its options in needs the subscription that the related resource needs, as the options themselves do.
+- **Rust:** A `OneTimeCodeInput` answers a code sent as a JSON number that it must be a string, as Laravel Go and PHP do.
+- **Tables:** The title of a calendar view names the same months as its grid in Persian and Pashto.
+- **Go:** A panic while a page reads the files of its records fails that request, and no longer stops the server.
+- **Forms:** `same` and `different` compare two number fields by value, whether a decimal arrives as a number or as text. In Go and PHP, a text field with 5 differs from a number field with 5, as it does in Rust.
+
+[0.9.0]: https://github.com/halogenhq/halogen/compare/v0.8.0...v0.9.0
+
 ## [0.8.0] - 2026-12-27
 
 Upgrade to 0.8 in [PHP](https://halogenhq.dev/php/docs/0.x/prologue/upgrade/0-8), [Rust](https://halogenhq.dev/rust/docs/0.x/prologue/upgrade/0-8) and [Go](https://halogenhq.dev/go/docs/0.x/prologue/upgrade/0-8). It runs on Laravel 0.7 in Rust and Go, and on Laravel 13.47 or later in PHP.

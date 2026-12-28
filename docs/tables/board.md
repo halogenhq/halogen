@@ -1,16 +1,6 @@
 ---
 title: Board
 description: Show records as cards in columns, and let your team move them from one to another.
-type: how-to
-related:
-  - tables/layout
-  - tables/calendar
-  - tables/editable-columns
-  - tables/reordering
-api:
-  rust: halogen::table::Board
-  go: halogenhq.dev/halogen/table.Board
-  php: Halogen\Table\Board
 ---
 
 ## Introduction

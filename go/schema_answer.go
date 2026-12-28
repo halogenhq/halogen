@@ -10,6 +10,7 @@ import (
 	"sync"
 
 	laravel "go.laravel.com"
+	"go.laravel.com/db"
 	"go.laravel.com/inertia"
 
 	"halogenhq.dev/halogen/internal/accountflows"
@@ -25,6 +26,8 @@ type tableView struct {
 	table *bind.Table
 	// What a program's access keeps out, or nil.
 	without *bind.KeptOut
+	// Whether several tenants may reach a record of the list.
+	spansTenants bool
 }
 
 // A userTable is a table as its viewer sees it, which every read of its records shares.
@@ -45,7 +48,7 @@ var userTables = laravel.OnceFor(func(ctx context.Context, view tableView) (*use
 	if err != nil {
 		return nil, err
 	}
-	list = searchedWithoutTrash(ctx, list)
+	list = list.Showing(func(column bind.RelatedColumn) *db.Query { return shownRows(ctx, column, view.spansTenants) })
 	seen := &userTable{list: list, hidden: hidden, withheld: list.Withheld(hidden)}
 	seen.settings = seen.withheld.Table(view.table.Schema)
 	if expansion := view.table.Expansion; expansion != nil {
@@ -668,7 +671,7 @@ func (r *resource) schemaRevision() string {
 }
 
 func (r *resource) tableFor(ctx context.Context) (*userTable, error) {
-	return userTables(ctx, tableView{viewerOf(ctx, r.users), r.listIn(ctx), r.keptOut(ctx)})
+	return userTables(ctx, tableView{viewerOf(ctx, r.users), r.listIn(ctx), r.keptOut(ctx), r.spansTenants()})
 }
 
 func (r *resource) fieldAccess(ctx context.Context) (bind.Access, error) {

@@ -901,6 +901,56 @@ fn a_queued_atomic_run_is_one_job_over_the_whole_selection() {
     );
 }
 
+#[derive(Serialize, Deserialize)]
+struct SealInput {
+    password: String,
+    note: String,
+}
+
+impl Input for SealInput {}
+
+struct SealSelected;
+
+impl ActionName for SealSelected {
+    const NAME: &'static str = "seal-selected";
+}
+
+impl BulkAction for SealSelected {
+    type Model = Note;
+    type User = ();
+    type Input = SealInput;
+
+    fn definition(definition: ActionDefinition<Note, SealInput>) -> ActionDefinition<Note, SealInput> {
+        definition.queued().schema((
+            TextInput::new(InputField::<SealInput, String>::new("password"))
+                .password()
+                .current_password()
+                .required(),
+            TextInput::new(InputField::<SealInput, String>::new("note")),
+        ))
+    }
+
+    async fn authorize(_user: &(), _note: &Note) -> laravel::Result<Access> {
+        Ok(Access::allow())
+    }
+
+    async fn handle(_note: &mut Note, _user: &(), _input: &SealInput) -> laravel::Result<()> {
+        Ok(())
+    }
+}
+
+#[test]
+fn a_queued_run_keeps_no_current_password() {
+    let actions: BulkActionsSpec<()> = BulkActions::<Notes>::new().add::<SealSelected>().into();
+    let run: QueuedRun = serde_json::from_value(json!({
+        "id": "run", "resource": "notes", "action": "seal-selected", "label": "Seal", "owner": "1", "kind": "Bulk",
+        "keys": ["1"], "versions": {}, "input": { "password": "secret", "note": "Soon" }, "chunk": 1,
+    }))
+    .unwrap();
+    let planned = serde_json::to_value(actions.find("seal-selected").unwrap().plan(run)).unwrap();
+    assert_eq!(planned["input"], json!({ "password": "", "note": "Soon" }));
+}
+
 fn bulk_actions() -> BulkActionsSpec<()> {
     BulkActions::<Notes>::new()
         .add::<RenameSelected>()

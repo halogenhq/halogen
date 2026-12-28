@@ -1,3 +1,0 @@
-kind: Fixed
-body: "**Activity:** Only an entry with changes to show has an arrow. An entry of a bulk action reads \"Approved with 2 other records\" beside its own record, where it said \"Approved on 3 records\"."
-time: 2026-12-28T10:20:00.000000+07:00

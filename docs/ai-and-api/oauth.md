@@ -1,14 +1,6 @@
 ---
 title: OAuth
 description: Let users connect an AI app or another client to your panel by logging in and choosing what it may do.
-type: how-to
-related:
-  - ai-and-api/access-tokens
-  - ai-and-api/mcp-server
-  - ai-and-api/http-api
-  - reference/configuration
-prerequisites:
-  - ai-and-api/index
 ---
 
 ## Introduction

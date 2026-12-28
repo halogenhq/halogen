@@ -89,7 +89,7 @@ func (t *Table) defaultOrder(d db.Dialect, key, deletedAt string) *DefaultOrder 
 	table := strings.ToLower(TableOf(t.Model)) + "."
 	for _, term := range terms {
 		sql := comparable(term.sql + term.column)
-		if term.join != nil || term.sub != nil || term.count != "" || term.named != nil || term.values != nil {
+		if len(term.joins) > 0 || term.sub != nil || term.count != "" || term.named != nil || term.values != nil {
 			return nil
 		}
 		part := newOrderPart(d, strings.TrimPrefix(sql, table), term.descending)

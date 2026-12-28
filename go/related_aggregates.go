@@ -21,7 +21,7 @@ func (r *resource) totals(ctx context.Context, aggregates []bind.Aggregate) bind
 		name := a.Field.Column
 		if panel != nil {
 			related, ok := panel.resourceOf(bind.RecordOf(a.Relation.Related))
-			if ok && (related.hasSoftDeletes() || r.countsTenants(related)) {
+			if ok && (related.hasSoftDeletes() || countsTenants(related, r.spansTenants())) {
 				counted := r.countedRows(ctx, related, related.model.Scoped(related.model.Query(), a.Relation.Scope)).Select().Reorder()
 				totals.Values[name], totals.Related[name] = a.Of(db.From(ctx).Dialect(), counted), counted
 				continue
@@ -36,23 +36,54 @@ func (r *resource) totals(ctx context.Context, aggregates []bind.Aggregate) bind
 }
 
 // A record that several tenants reach may relate records of each of them. A tenant's own relates no other's.
-func (r *resource) countsTenants(related *resource) bool {
-	return related.resolved.ownedBy != nil && r.spansTenants()
+func countsTenants(related *resource, spansTenants bool) bool {
+	return related.resolved.ownedBy != nil && spansTenants
 }
 
-// countedRows keeps of query, over the records of related, those that a total in r's list counts: out of the trash,
-// and the current tenant's.
-func (r *resource) countedRows(ctx context.Context, related *resource, query rows.Rows) rows.Rows {
-	query = related.untrashed(query)
-	if !r.countsTenants(related) {
-		return query
-	}
+func ofCurrentTenant(ctx context.Context, related *resource, query rows.Rows) rows.Rows {
 	current, ok := tenantOf(ctx)
 	if !ok {
 		return query.WhereRaw("1 = 0")
 	}
 
 	return related.tenantScope(query, current.Key)
+}
+
+// shownRows returns the rows of column's related table that a list shows, nil for all of them: those out of the trash,
+// but for the record that a belongs-to names, and the current tenant's.
+func shownRows(ctx context.Context, column bind.RelatedColumn, spansTenants bool) *db.Query {
+	panel, _ := ctx.Value(panelKey{}).(*panel)
+	if panel == nil {
+		return nil
+	}
+	related, ok := panel.resourceOf(bind.RecordOf(column.Model))
+	if !ok {
+		return nil
+	}
+	leavesTrash, ofTenant := column.Kind != "belongs_to" && related.hasSoftDeletes(), countsTenants(related, spansTenants)
+	if !leavesTrash && !ofTenant {
+		return nil
+	}
+	query := related.model.Scoped(related.model.Query(), column.Scope)
+	if leavesTrash {
+		query = related.untrashed(query)
+	}
+	if ofTenant {
+		query = ofCurrentTenant(ctx, related, query)
+	}
+
+	return query.Select().Reorder()
+}
+
+// countedRows keeps of query, over the records of related, those that a total in r's list counts: out of the trash,
+// and the current tenant's.
+func (r *resource) countedRows(ctx context.Context, related *resource, query rows.Rows) rows.Rows {
+	query = related.untrashed(query)
+	if countsTenants(related, r.spansTenants()) {
+		query = ofCurrentTenant(ctx, related, query)
+	}
+
+	return query
 }
 
 func (r *resource) scopedRows(ctx context.Context, scope string) *db.Query {

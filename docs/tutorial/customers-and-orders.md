@@ -1,12 +1,6 @@
 ---
 title: Customers and Orders
 description: Give the team a list of orders to work through and a page for each order.
-type: tutorial
-related:
-  - tutorial/catalog
-  - tutorial/actions-and-dashboard
-  - tables/tabs-and-saved-views
-  - resources/managing-relationships
 ---
 
 ## Introduction

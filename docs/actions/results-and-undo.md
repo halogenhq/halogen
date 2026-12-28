@@ -1,17 +1,6 @@
 ---
 title: Results & Undo
 description: Tell your team what an action did, send them somewhere, give them a file or let them take it back.
-type: how-to
-related:
-  - actions/index
-  - actions/bulk-actions
-  - panels/notifications
-  - resources/labels-and-urls
-  - resources/deleting-records
-filament: Action
-api:
-  rust: halogen::ActionResult
-  go: halogenhq.dev/halogen/action.Result
 ---
 
 ## Introduction

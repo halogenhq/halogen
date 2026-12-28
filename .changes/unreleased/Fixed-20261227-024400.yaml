@@ -1,3 +1,0 @@
-kind: Fixed
-body: '**Go:** A resource without split search terms finds its records in the command palette of a panel that searches for the whole phrase.'
-time: 2026-12-27T02:44:00+07:00

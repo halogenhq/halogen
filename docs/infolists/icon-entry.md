@@ -1,17 +1,6 @@
 ---
 title: Icon Entry
 description: Show a status or a yes or no answer as an icon beside its meaning.
-type: reference
-related:
-  - infolists/entries
-  - infolists/text-entry
-  - tables/icon-column
-  - forms/icon-picker
-  - panels/appearance
-filament: IconEntry
-api:
-  rust: halogen::entries::IconEntry
-  go: halogenhq.dev/halogen/entries.IconEntry
 ---
 
 ## Introduction

@@ -1,13 +1,6 @@
 ---
 title: Security
 description: Learn what the panel protects for you, what you decide yourself and how to set the content security policy.
-type: explanation
-related:
-  - users/authorization
-  - users/policies
-  - users/tenancy
-  - ai-and-api/resource-access
-  - production/deployment
 ---
 
 ## Introduction

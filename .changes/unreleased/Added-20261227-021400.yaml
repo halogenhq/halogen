@@ -1,3 +1,0 @@
-kind: Added
-body: '**PHP:** `SocialAccount::$raw` holds everything that a social login sent, such as the groups of the user.'
-time: 2026-12-27T02:14:00.000000+07:00

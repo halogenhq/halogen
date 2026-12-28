@@ -1,12 +1,6 @@
 ---
 title: Actions and the Dashboard
 description: Add a button that ships orders and a dashboard with the sales.
-type: tutorial
-related:
-  - tutorial/customers-and-orders
-  - tutorial/testing-and-shipping
-  - actions/bulk-actions
-  - widgets/dashboards
 ---
 
 ## Introduction

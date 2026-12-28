@@ -1,14 +1,6 @@
 ---
 title: Getting Started
 description: See what a Halogen panel looks like, choose where to start and run the example store.
-type: explanation
-related:
-  - getting-started/installation
-  - getting-started/quickstart
-  - tutorial/catalog
-  - getting-started/how-it-works
-  - getting-started/coming-from-filament
-  - getting-started/ai-coding-agents
 ---
 
 ## Introduction
@@ -31,7 +23,7 @@ Your team can search and sort this list, and the form checks what they type. The
 
 - **You have an application already.** [Install Halogen](installation.md), then follow the [quickstart](quickstart.md) to add your first resource.
 - **You want to learn by building.** The [tutorial](../tutorial/catalog.md) builds the admin of a small store called Shop, from an empty application to a deployed panel.
-- **You know Filament.** [Coming from Filament](coming-from-filament.rust.md) shows what is the same and what isn't.
+- **You know Filament.** [Coming from Filament](coming-from-filament.md) shows what is the same and what isn't.
 - **You work with a coding agent.** [Install the skill](ai-coding-agents.md), so it reads the docs of the version you use.
 
 To see what happens behind a page, read [How It Works](how-it-works.md).

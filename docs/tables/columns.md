@@ -1,12 +1,6 @@
 ---
 title: Columns
 description: Choose column headings, control who sees each value and arrange rows on narrow screens.
-type: reference
-related:
-  - tables/text-column
-  - tables/relationship-columns
-  - tables/editable-columns
-  - tables/layout
 ---
 
 ## Introduction

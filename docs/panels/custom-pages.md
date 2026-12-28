@@ -1,16 +1,6 @@
 ---
 title: Custom Pages
 description: Build a settings page from fields, tables and widgets, or draw a page of your own.
-type: how-to
-related:
-  - panels/navigation
-  - forms/index
-  - customization/custom-components
-  - testing/resources
-filament: Page
-api:
-  rust: halogen::Page
-  go: halogenhq.dev/halogen.Page
 ---
 
 ## Introduction

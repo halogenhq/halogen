@@ -1,16 +1,6 @@
 ---
 title: Installing Plugins
 description: Add a plugin to your panel, change its settings and find out what is wrong when the application doesn't start.
-type: how-to
-api:
-  rust: halogen::Plugin
-  go: halogenhq.dev/halogen.Plugin
-  php: Halogen\Plugin
-related:
-  - plugins/build-a-plugin
-  - plugins/publish-a-plugin
-  - customization/index
-  - production/health-checks
 ---
 
 ## Introduction

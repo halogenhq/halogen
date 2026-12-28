@@ -1,12 +1,6 @@
 ---
 title: Authorization
 description: Decide what each user may do, which records they may reach, and which fields they may see or change.
-type: how-to
-related:
-  - users/policies
-  - users/tenancy
-  - forms/conditional-fields
-  - testing/resources
 ---
 
 ## Introduction

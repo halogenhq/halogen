@@ -1,14 +1,6 @@
 ---
 title: Labels & URLs
 description: Name a resource and its records, arrange the sidebar and link to the right page, panel or action.
-type: how-to
-related:
-  - panels/navigation
-  - resources/listing-records
-  - resources/managing-relationships
-  - users/tenancy
-  - shared/routes
-filament: Resource
 ---
 
 ## Introduction

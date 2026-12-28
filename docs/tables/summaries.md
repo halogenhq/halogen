@@ -1,11 +1,6 @@
 ---
 title: Summaries
 description: Show totals, averages, counts and ranges below the columns of a table.
-type: how-to
-related:
-  - tables/grouping
-  - tables/text-column
-  - tables/filters
 ---
 
 ## Introduction
