@@ -1,4 +1,4 @@
-use std::time::Duration;
+use laravel::time::ExactDuration;
 
 use crate::schema::LiveField;
 
@@ -12,7 +12,7 @@ pub(crate) const ON_BLUR: LiveField = LiveField {
     debounce: None,
 };
 
-pub(crate) fn debounced(delay: Duration) -> LiveField {
+pub(crate) fn debounced(delay: ExactDuration) -> LiveField {
     LiveField {
         on_blur: false,
         debounce: Some(u32::try_from(delay.as_millis()).unwrap_or(u32::MAX)),
@@ -41,8 +41,8 @@ macro_rules! modifiers {
             /// Sends the form's state for the field's
             /// [`after_state_updated`](Self::after_state_updated) once its value has stopped
             /// changing for `delay`, as in `live_debounced(500.milliseconds())`.
-            pub fn live_debounced(mut self, delay: impl Into<::laravel::time::ZonedDateTimeArithmetic>) -> Self {
-                self.spec.field.set_live($crate::form::live::debounced($crate::time::exact(delay)));
+            pub fn live_debounced(mut self, delay: impl Into<::laravel::time::ExactDuration>) -> Self {
+                self.spec.field.set_live($crate::form::live::debounced(delay.into()));
                 self
             }
 

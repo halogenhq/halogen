@@ -40,6 +40,7 @@ use std::sync::{Arc, OnceLock};
 
 use icu_plurals::{PluralCategory, PluralRules};
 use laravel::http::Request;
+use laravel::str::Str;
 
 use crate::public_file::Contents;
 
@@ -494,14 +495,6 @@ pub(crate) async fn within_locale<T>(locale: &str, work: impl Future<Output = T>
     done
 }
 
-pub(crate) fn upper_first(text: &str) -> String {
-    let mut chars = text.chars();
-    chars
-        .next()
-        .map(|first| first.to_uppercase().chain(chars).collect())
-        .unwrap_or_default()
-}
-
 /// Gives the current request the panel's attribute map in `locale`, its language and the fallback locale, as hidden values,
 /// which [`attribute_label`] reads and the jobs that the request dispatches inherit.
 pub(crate) fn share_attributes(translator: &Translator, locale: &str) {
@@ -533,7 +526,7 @@ pub(crate) fn attribute_label(locale: &str, name: &str) -> Option<String> {
     let attribute = [locale, language]
         .into_iter()
         .find_map(|tag| hidden(&format!("{ATTRIBUTES}{tag}.{name}")))?;
-    (!attribute.is_empty()).then(|| upper_first(&attribute))
+    (!attribute.is_empty()).then(|| attribute.upper_first())
 }
 
 #[cfg(test)]

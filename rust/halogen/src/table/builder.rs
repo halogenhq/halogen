@@ -3,7 +3,7 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use laravel::broadcast::Broadcast;
-use laravel::time::ZonedDateTimeArithmetic;
+use laravel::time::ExactDuration;
 use serde_json::{Map, Value};
 
 use super::callback::{Argument, QueryClosure};
@@ -374,8 +374,8 @@ impl<M: 'static> Table<M> {
     ///
     /// When `interval` is shorter than a second.
     #[track_caller]
-    pub fn poll(mut self, interval: impl Into<ZonedDateTimeArithmetic>) -> Self {
-        let interval = crate::time::exact(interval);
+    pub fn poll(mut self, interval: impl Into<ExactDuration>) -> Self {
+        let interval = *interval.into();
         assert!(
             interval >= Duration::from_secs(1),
             "a table can't poll more often than once a second"
@@ -458,8 +458,8 @@ impl<M: 'static> Table<M> {
 
     /// How long the search input waits after the last keystroke before it searches: 500 ms by
     /// default.
-    pub fn search_debounce(mut self, debounce: impl Into<ZonedDateTimeArithmetic>) -> Self {
-        let debounce = crate::time::exact(debounce);
+    pub fn search_debounce(mut self, debounce: impl Into<ExactDuration>) -> Self {
+        let debounce = *debounce.into();
         self.spec.search_debounce = Some(debounce);
         self
     }

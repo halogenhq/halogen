@@ -502,7 +502,7 @@ impl Described<'_> {
     fn relationship(&self, relation: &str, verb: &str) -> Operation {
         let mut operation = self.operation(
             &format!("relationships.{relation}.{verb}"),
-            format!("{} records of `{relation}`", capitalized(verb)),
+            format!("{} records of `{relation}`", verb.upper_first()),
         );
         operation.parameters.push(path_parameter("key", "The record's key."));
         operation.request_body = Some(request_body(match verb {
@@ -897,14 +897,6 @@ fn gated(mut operation: Operation, is_gated: bool) -> Operation {
         responses.responses.insert(StatusCode::Code(402), problem);
     }
     operation
-}
-
-fn capitalized(word: &str) -> String {
-    let mut chars = word.chars();
-    chars
-        .next()
-        .map(|first| first.to_uppercase().chain(chars).collect())
-        .unwrap_or_default()
 }
 
 #[cfg(test)]

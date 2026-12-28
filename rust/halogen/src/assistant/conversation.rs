@@ -149,7 +149,7 @@ fn rfc3339(time: &str) -> String {
 /// The first message's words, as a title: on one line, cut at the last space within 80 characters,
 /// or at 80 when its first word is longer.
 pub(crate) fn title_of(text: &str) -> String {
-    let line = text.split_whitespace().collect::<Vec<_>>().join(" ");
+    let line = text.squish();
     if line.chars().count() <= TITLE_LENGTH {
         return line;
     }

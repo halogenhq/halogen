@@ -1,5 +1,6 @@
 use std::sync::{Arc, LazyLock};
 
+use laravel::str::Str;
 use laravel::validation::Rule;
 
 use super::RuleKind;
@@ -52,14 +53,9 @@ impl Wording {
 /// `message` with `attribute` in place of its `:attribute`, and of `:Attribute` and `:ATTRIBUTE` in their cases, as
 /// Laravel's validator replaces them.
 pub(crate) fn with_attribute(message: &str, attribute: &str) -> String {
-    let mut chars = attribute.chars();
-    let capitalized: String = chars
-        .next()
-        .map(|first| first.to_uppercase().chain(chars).collect())
-        .unwrap_or_default();
     message
         .replace(":attribute", attribute)
-        .replace(":Attribute", &capitalized)
+        .replace(":Attribute", &attribute.upper_first())
         .replace(":ATTRIBUTE", &attribute.to_uppercase())
 }
 
@@ -128,6 +124,7 @@ pub(crate) fn key_of(kind: RuleKind) -> Option<&'static str> {
         RuleKind::ProhibitedIf => "validation.prohibited_if",
         RuleKind::ProhibitedUnless => "validation.prohibited_unless",
         RuleKind::Prohibits => "validation.prohibits",
+        RuleKind::Digits => "validation.digits",
         RuleKind::Color
         | RuleKind::Phone
         | RuleKind::MinDate
@@ -137,8 +134,7 @@ pub(crate) fn key_of(kind: RuleKind) -> Option<&'static str> {
         | RuleKind::DisabledDates
         | RuleKind::MinTime
         | RuleKind::MaxTime
-        | RuleKind::SliderBounds
-        | RuleKind::Digits => return None,
+        | RuleKind::SliderBounds => return None,
     })
 }
 
@@ -297,6 +293,7 @@ mod tests {
                 Rule::different("other"),
                 json!({ "x": "a", "other": "a" }),
             ),
+            (Some(RuleKind::Digits), Rule::digits(6), json!({ "x": "12345" })),
             (Some(RuleKind::OneOf), Rule::one_of(["a"]), json!({ "x": "b" })),
             (Some(RuleKind::NotOneOf), Rule::not_one_of(["a"]), json!({ "x": "a" })),
         ];

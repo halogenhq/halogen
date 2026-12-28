@@ -1,5 +1,6 @@
 use std::collections::{HashMap, HashSet};
 
+use laravel::str::Str;
 use serde_json::{Value, json};
 
 use super::{Failure, Outcome};
@@ -266,7 +267,7 @@ fn words(text: &str, names: bool) -> Vec<(usize, String)> {
 }
 
 fn excerpt(markdown: &str, sought: &[String]) -> String {
-    let line = markdown.split_whitespace().collect::<Vec<_>>().join(" ");
+    let line = markdown.squish();
     let text: Vec<char> = line.chars().collect();
     if text.len() <= EXCERPT {
         return line;

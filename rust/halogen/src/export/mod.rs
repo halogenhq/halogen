@@ -31,7 +31,7 @@ use std::marker::PhantomData;
 use std::sync::Arc;
 use std::time::Duration;
 
-use laravel::time::ZonedDateTimeArithmetic;
+use laravel::time::ExactDuration;
 
 pub use bulk::ExportBulkAction;
 pub use column::{ExportColumn, IntoExportColumns, SEPARATOR, Sheet};
@@ -146,8 +146,8 @@ impl<M: Send + Sync + 'static> ExportAction<M> {
 
     /// Sets how long a streamed export may take, [`TIMEOUT`] by default. The download stops when it
     /// runs out, and the browser marks it as failed rather than saving a file that looks complete.
-    pub fn timeout(mut self, timeout: impl Into<ZonedDateTimeArithmetic>) -> Self {
-        self.spec.timeout = crate::time::exact(timeout);
+    pub fn timeout(mut self, timeout: impl Into<ExactDuration>) -> Self {
+        self.spec.timeout = *timeout.into();
         self
     }
 
