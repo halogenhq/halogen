@@ -53,6 +53,8 @@ pub(crate) struct CardTable {
     /// How many records match. None for a store that doesn't count its records.
     pub(crate) count: Option<u64>,
     pub(crate) schema: ExposedSchema,
+    /// The columns that the card was asked for and has no code to draw.
+    pub(crate) not_drawn: Vec<String>,
 }
 
 impl CardTable {
@@ -137,6 +139,8 @@ impl<U: PanelUser> UserRecords<'_, U> {
         columns.retain(|column| {
             schema.columns.contains(&column.name.as_str()) && COLUMNS.contains(&column.component.as_str())
         });
+        let mut not_drawn = names.to_vec();
+        not_drawn.retain(|name| !columns.iter().any(|column| column.name == *name));
         if !names.is_empty() {
             columns = named_columns(columns, names);
         }
@@ -181,7 +185,12 @@ impl<U: PanelUser> UserRecords<'_, U> {
             summaries,
             ..TableWidgetData::default()
         };
-        Ok(CardTable { data, count, schema })
+        Ok(CardTable {
+            data,
+            count,
+            schema,
+            not_drawn,
+        })
     }
 
     /// The record of `key` as its infolist shows it, or its form where it has none, without what a card has no code for
