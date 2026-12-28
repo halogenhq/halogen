@@ -16,7 +16,7 @@ What is particular to the Go implementation. The [root guide](../AGENTS.md) hold
 | `console` | The commands, with the skills that the module ships in `agents` |
 | `views` | The root view |
 | `schema` | The wire's Go types on `encoding/json/v2`, its enums and the generated `schema.Icon` constants |
-| `react` | The React renderer's package, with its bundle in `dist/` and its generator stubs in `stubs/`. A panel selects it with `.Renderer(react.New())` |
+| `react`, `vue`, `svelte` | The renderers' packages, each with its bundle in `dist/` and its generator stubs in `stubs/`. A panel selects one with `.Renderer(react.New())` |
 | `internal` | What the packages share: the resolution of field pointers (`bind`), each page's props (`pages`), the account flows (`accountflows`), the naming rule (`names`), SQL by dialect (`dialect`), uploads (`files`, `upload`), the embedded catalog (`lang`), the root view's first paint (`layout`), the policy header (`csp`), the bundles (`bundle`, `assets`), the doctor's report (`doctor`), the development server's tools (`devmcp`, behind the `halogen_dev_mcp` build tag, with CI's copy of the docs in `docs`) and more, each with a package comment |
 | `halogentest` | The test kit: the assertions of a list, a form, an action and more. `conformance/` runs the suites that test Halogen itself, such as the HTTP cases, and `parity/` holds builder parity's declarations |
 | `examples/demo` | The Forge, with its plugin in `plugins/redirects`. It takes what every Forge shares from [`examples/forge`](../examples/forge/README.md): the public files as links, and what it embeds as copies |
@@ -69,7 +69,7 @@ A pull request runs the tests on PostgreSQL, and Shop's on SQLite too. The night
 
 ## Code style
 
-- Follow Effective Go. Give every exported name a doc comment that starts with that name.
+- Follow Effective Go. Give every exported name of a public package a doc comment that starts with that name.
 - Where Rust panics at boot, builders record problems and `Register` returns the joined errors.
 - Tell a missing prop from an explicit `null` with `schema.Nullable[T]`.
 
