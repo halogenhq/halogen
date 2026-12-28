@@ -2,8 +2,9 @@ name: nightly
 
 # Two parts on one commit. What a release waits for, which `ci` joins: ci.yml's jobs with the other engines and framework
 # versions, the browser suite in Chromium on every Forge, the first installs and the packages. And a report, which holds
-# back no release: WebKit, the frameworks' next minor, the upgrade from the last release and the links on the web. By hand
-# on any branch: `gh workflow run nightly.yml --ref <branch>`.
+# back no release: WebKit, the frameworks' next minor, the upgrade from the last release and the links on the web. A red
+# job of the report leaves the run green, but for WebKit's, since a job that calls a workflow takes no `continue-on-error`.
+# By hand on any branch: `gh workflow run nightly.yml --ref <branch>`.
 
 on:
   schedule:
@@ -310,6 +311,7 @@ jobs:
   # The branches that the frameworks' next minors are cut from (D75). A red one is that minor's port, so `ci` leaves it out.
   laravel-next:
     name: ${{ matrix.name }}
+    continue-on-error: true
     needs: copies
     if: ${{ !startsWith(github.ref, 'refs/heads/release/') }}
     runs-on: ubuntu-latest
@@ -369,6 +371,7 @@ jobs:
   # starts on the release, whose installation in a new application this commit may be there to fix.
   upgrade:
     name: upgrade (${{ matrix.language }})
+    continue-on-error: true
     needs: copies
     runs-on: ubuntu-latest
     timeout-minutes: 60
@@ -407,6 +410,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
+          filter: blob:none
           persist-credentials: false
       - id: release
         run: |
@@ -666,8 +670,9 @@ jobs:
       parts: '["1/1"]'
       copies: nightly-copies
 
-  # The docs' links on the web, which ci.yml checks offline. A report: a site that is down for a night fails nothing.
+  # The links on the web and to the repository's files. A report: a site that is down for a night fails nothing.
   links:
+    continue-on-error: true
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
@@ -680,7 +685,7 @@ jobs:
       - uses: lycheeverse/lychee-action@e7477775783ea5526144ba13e8db5eec57747ce8 # v2.9.0
         with:
           lycheeVersion: v0.24.2
-          fail: false
+          fail: true
           args: >-
             --config lychee.toml
             --remap 'https://github.com/halogenhq/halogen/blob/main file://${{ github.workspace }}'
