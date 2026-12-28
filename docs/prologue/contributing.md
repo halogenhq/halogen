@@ -154,7 +154,7 @@ The repository of each plugin, such as `halogenhq/halogen-media-library`, is a r
 
 A feature also needs a place in the demo, where others can try it. Put it where a magazine would use it. The demo data must be the same each time, and a test picks its user by role.
 
-Then add a row to the [coverage map](https://github.com/halogenhq/halogen/blob/main/examples/forge/coverage-map.md), with the code and the tests in each language. If the magazine has no use for the feature, add it to the list **Not placed**.
+Then add a row to the [coverage map](https://github.com/halogenhq/halogen/blob/main/examples/forge/coverage-map.md): the feature, where the magazine uses it and why, and its docs page. If the magazine has no use for the feature, leave it out and test it on its own.
 
 ## Writing the documentation
 

@@ -206,7 +206,7 @@ Write common prose once. Use a block such as `:::rust` for a language's own proc
 ### The Forge
 
 - The Forge is a software magazine and its community. Every implementation shares the domain and seed (P43, D59). Put each feature where the magazine needs it. Never invent a model, field or resource to demonstrate a feature.
-- Maintain one [coverage map](examples/forge/coverage-map.md) in `examples/forge`. Each row gives the feature's place and purpose and points to its declaration and tests in each implementation. Update the row in the same commit that places, moves or removes the feature. Use the "Not placed" list when a feature has no honest place.
+- Maintain one [coverage map](examples/forge/coverage-map.md) in `examples/forge`. Each row has three columns: the feature, its place and why, and its docs. Update the row in the same commit that places, moves or removes the feature. Leave out a feature that has no honest place, and test it with a fixture.
 - If the magazine needs something Halogen can't do, never fake it. Record the need and where it belongs in the owning phase's spec as a task, in `roadmap/backlog.md` or as an upstream ask.
 - Identify each persona by the `Role` its policies read. Never use an email address. Keep the seed deterministic and cover every HTTP case and browser scenario.
 - The public demo resets when a visitor chooses "Reset the demo" from the user menu and when the daily deployment replaces it. Keep its login form free of text.
