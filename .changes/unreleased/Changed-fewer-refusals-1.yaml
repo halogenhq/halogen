@@ -1,0 +1,3 @@
+kind: Changed
+body: 'The first run of a schema snapshot writes the file and passes. It fails where `CI` is set, so commit the file.'
+time: 2026-12-28T22:01:00.000000+07:00

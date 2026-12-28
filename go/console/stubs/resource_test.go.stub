@@ -25,12 +25,3 @@ func Test{{.Function}}PassTheSmokeTest(t *testing.T) {
 		return &record, err
 	})
 }
-
-// Test{{.Function}}KeepTheirSchema keeps what a user sees of the {{.Plural}}'
-// form and table in testdata/snapshots/{{.Slug}}.user.json.
-func Test{{.Function}}KeepTheirSchema(t *testing.T) {
-{{if .Denies}}	t.Skip("the policy refuses everyone: write it, then remove this line")
-{{end}}	client := tests.New(t)
-	user := client.Create(factories.User)
-	halogentest.AssertSchemaSnapshot(t, client, "{{.Package}}", {{.Package}}.{{.Function}}(), &user, "user")
-}

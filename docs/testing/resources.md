@@ -483,7 +483,7 @@ You may keep the fields, columns and actions that a role sees in a file. If they
 
 ::include[../../php/examples/shop/tests/Samples/OrderSchemaTest.php#test-and-deploy/test-resources/authorization-2]{meta='title="tests/Feature/OrderSchemaTest.php"'}
 
-The first run writes the file in :rust[`tests/snapshots`]:go[`testdata/snapshots`]:php[`tests/snapshots`] and fails. After a change, the test writes the file again and fails once. Read the difference before you commit it.
+The first run writes the file in :rust[`tests/snapshots`]:go[`testdata/snapshots`]:php[`tests/snapshots`] and passes. Commit it with the test, because a missing file fails wherever `CI` is set. After a change, the test writes the file again and fails once. Read the difference before you commit it.
 
 The file describes the form and the table, but holds no records. It leaves out the choices of a relationship filter. Dates, secrets and defaults that depend on the user are replaced with a placeholder. To test the values themselves, send a request.
 

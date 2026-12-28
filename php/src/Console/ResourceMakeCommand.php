@@ -234,7 +234,6 @@ final class ResourceMakeCommand extends GeneratorCommand
             return;
         }
         $user = $this->user() ?? $this->rootNamespace().'Models\\User';
-        $guard = $this->panel()->guard ?? null;
         $name = new Name(class_basename($model));
         /** @var list<class-string> $imports */
         $imports = [$resource, InteractsWithPanels::class, RefreshDatabase::class, 'Tests\\TestCase', ...($model::class === $user ? [] : [$user])];
@@ -247,12 +246,9 @@ final class ResourceMakeCommand extends GeneratorCommand
             '{{ words }}' => str_replace('-', '_', $name->slug()),
             '{{ skip }}' => $isClosed ? '        $this->markTestSkipped(\''.class_basename($model)."Policy denies everyone: write it, then remove this line.');\n\n" : '',
             '{{ user }}' => class_basename($user),
-            '{{ guard }}' => $guard === null || $guard === config('auth.defaults.guard') ? '' : ", '{$guard}'",
             '{{ panel }}' => $this->panelId(),
             '{{ resource }}' => class_basename($resource),
             '{{ model }}' => $type,
-            '{{ slug }}' => $name->slug(),
-            '{{ snapshot }}' => $this->panelId() === 'admin' ? 'user' : "{$this->panelId()}-user",
         ])));
         $this->components->info("Test [{$this->shown($path)}] created successfully.");
         foreach (array_unique([$user, $model::class]) as $needed) {

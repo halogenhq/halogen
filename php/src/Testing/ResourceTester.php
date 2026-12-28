@@ -402,7 +402,8 @@ final class ResourceTester
 
     /**
      * Compares the form and the table that the user sees with those in `tests/snapshots`, as `posts.admin.json` for the
-     * name `admin`. A file that is missing or differs is written, and the assertion fails, so that the change is reviewed.
+     * name `admin`. A file that differs is written again, and the assertion fails, so that the change is reviewed. A missing one is
+     * written, and fails where `CI` is set.
      */
     public function assertSchemaSnapshot(string $name): void
     {

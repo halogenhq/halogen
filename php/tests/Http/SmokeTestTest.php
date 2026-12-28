@@ -33,8 +33,16 @@ it('keeps what a role sees of a resource in a file', function () {
     actingAs(user('visitor'));
     $piers = $this->panel('harbor')->resource(PierResource::class);
 
-    expect(fn () => $piers->assertSchemaSnapshot('visitor'))->toThrow(ExpectationFailedException::class, 'is written. Review it');
-    $piers->assertSchemaSnapshot('visitor');
+    $ci = getenv('CI');
+    try {
+        putenv('CI=true');
+        expect(fn () => $piers->assertSchemaSnapshot('visitor'))->toThrow(ExpectationFailedException::class, "doesn't exist");
+        File::delete($path);
+        putenv('CI=false');
+        $piers->assertSchemaSnapshot('visitor');
+    } finally {
+        putenv($ci === false ? 'CI' : "CI={$ci}");
+    }
     expect(json_decode(File::get($path), true))->toHaveKey('form.components.0.name', 'name')->toHaveKey('form.components.1.default', '[defaultUsing]');
     File::put($path, '{}');
     expect(fn () => $piers->assertSchemaSnapshot('visitor'))->toThrow(ExpectationFailedException::class, 'differed, and is written again');

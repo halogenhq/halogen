@@ -96,7 +96,7 @@ Tests embed the bundle, the stubs, the catalogs, Lucide's drawings, The Forge's 
 | Output | Who writes it | What to do |
 |---|---|---|
 | Compile errors in `tests/ui/*.stderr` | `TRYBUILD=overwrite`, on the pinned toolchain and lock file alone | Review the wording, then commit |
-| Rust's `tests/snapshots/<slug>.<role>.json`, Go's `testdata/snapshots/<slug>.<role>.json` | `assert_schema_snapshot` and `AssertSchemaSnapshot`, which rewrite a missing or stale one and fail | Review the diff, rerun, commit |
+| Rust's `tests/snapshots/<slug>.<role>.json`, Go's `testdata/snapshots/<slug>.<role>.json` | `assert_schema_snapshot` and `AssertSchemaSnapshot`, which rewrite a stale one and fail, and write a missing one, which fails where `CI` is set | Review the diff, rerun, commit |
 | The corpus, the HTTP cases, the previews | Nobody: every implementation only reads them | Change the case by hand, from the contract |
 
 ## A change to the wire

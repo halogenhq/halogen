@@ -35,7 +35,9 @@ final class SchemaSnapshot
             File::ensureDirectoryExists(dirname($path));
             File::put($path, $text);
         }
-        Assert::assertSame($kept ?? '', $text, "{$path} ".($kept === null ? 'is written.' : 'differed, and is written again.').' Review it, commit it and run the test again.');
+        $isCI = ! in_array(getenv('CI'), [false, '', 'false'], true);
+        Assert::assertFalse($kept === null && $isCI, "{$path} doesn't exist. Run the test on your machine, which writes it, and commit it.");
+        Assert::assertSame($kept ?? $text, $text, "{$path} differed, and is written again. Review it, commit it and run the test again.");
     }
 
     /** @param list<string>|array<int, string> $names */

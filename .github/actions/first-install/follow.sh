@@ -198,6 +198,9 @@ after() {
       # A panel that finds its resources needs no line of its own.
       grep -qF -- '->discover(' app/Providers/AdminPanelProvider.php || edit ProductResource::class \
         's|^                //$|                \\App\\Admin\\ProductResource::class,|' app/Providers/AdminPanelProvider.php
+      # A release up to 0.8 writes a second test, whose first run fails, and its page doesn't run this file.
+      grep -qF assertSchemaSnapshot tests/Feature/Admin/ProductResourceTest.php ||
+        sed -i '/markTestSkipped(/d' tests/Feature/Admin/ProductResourceTest.php
       ;;
     'php quickstart: php artisan make:test '*)
       php_sample tests/Feature/ProductResourceTest.php > tests/Feature/ProductResourceTest.php
@@ -258,8 +261,8 @@ follow() {
         command='start && sign_in'
         ;;
       'cargo test '* | 'go test '*)
-        # The first run writes the snapshot and fails, as the page says.
-        command="$written || $written"
+        # In a release up to 0.8 the first run writes a snapshot and fails, as its page says.
+        if page getting-started/quickstart | grep -qF 'The first run writes the snapshot'; then command="$written || $written"; fi
         ;;
     esac
     eval "$command" </dev/null

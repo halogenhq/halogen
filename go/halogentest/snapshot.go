@@ -22,9 +22,10 @@ import (
 
 // AssertSchemaSnapshot asserts that the schema of resource, as user, whose role is role, sees it in
 // the panel whose ID is panel, is the one in testdata/snapshots/<slug>.<role>.json beside the test,
-// such as posts.admin.json. A missing or stale snapshot is written and the test fails, so that a
-// change to what a role may see shows in the diff of its own file, to review and commit. In a panel
-// with tenants, the schema is the one under user's default tenant.
+// such as posts.admin.json. A stale snapshot is written again and the test fails, so that a change
+// to what a role may see shows in the diff of its own file, to review and commit. A missing one is
+// written, and fails where CI is set. In a panel with tenants, the schema is the one under user's
+// default tenant.
 //
 // The snapshot is the schema that every page of the resource sends, its form and its list's table,
 // with no relationship filter's options, which are records rather than what the role may see, and no
@@ -75,22 +76,28 @@ func AssertSchemaSnapshot[M any, U auth.Authenticatable, R ~string](t testing.TB
 	if err != nil {
 		t.Fatalf("the %s schema: %v", slug, err)
 	}
-	path := filepath.Join("testdata", "snapshots", slug+"."+string(role)+".json")
+	keep(t, filepath.Join("testdata", "snapshots", slug+"."+string(role)+".json"), snapshot)
+}
+
+func keep(t testing.TB, path string, snapshot []byte) {
+	t.Helper()
 	actual, err := os.ReadFile(path)
 	if err == nil && bytes.Equal(actual, snapshot) {
 		return
 	}
-	what := "was stale and has been rewritten"
-	if errors.Is(err, os.ErrNotExist) {
-		what = "didn't exist and has been written"
-	}
+	isMissing := errors.Is(err, os.ErrNotExist)
 	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
 		t.Fatal(err)
 	}
 	if err := os.WriteFile(path, snapshot, 0o644); err != nil {
 		t.Fatal(err)
 	}
-	t.Errorf("%s %s; review and commit it", path, what)
+	switch ci := os.Getenv("CI"); {
+	case !isMissing:
+		t.Errorf("%s was stale and has been rewritten; review and commit it", path)
+	case ci != "" && ci != "false":
+		t.Errorf("%s doesn't exist: run the test on your machine, which writes it, and commit it", path)
+	}
 }
 
 func declaredSchema(schema jsontext.Value, defaultFuncColumns []string) (jsontext.Value, error) {

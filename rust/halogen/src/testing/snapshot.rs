@@ -11,8 +11,8 @@ use crate::{ModelResource, PanelUser, Resource};
 /// Asserts that the schema of the resource `R`, as `user`, whose role is `role`, may see it, is the
 /// one in `tests/snapshots/<slug>.<role>.json` under the host crate, such as `posts.admin.json`, a
 /// nested resource's under its own slug, such as `agenda-items.admin.json`. A
-/// missing or stale snapshot is rewritten and the assertion fails, so that a change to what a role may
-/// see shows in the diff of its own file, to review and commit.
+/// stale snapshot is rewritten and the assertion fails, so that a change to what a role may see shows in
+/// the diff of its own file, to review and commit. A missing one is written, and fails where `CI` is set.
 ///
 /// The snapshot is the schema that every page of the resource sends, its form and its list's table,
 /// with no relationship filter's options, which are records rather than what the role may see.
@@ -36,8 +36,8 @@ use crate::{ModelResource, PanelUser, Resource};
 ///
 /// # Panics
 ///
-/// Panics when the snapshot is missing or stale, after rewriting it, and when `role` isn't serialized
-/// as a string.
+/// Panics when the snapshot is stale, after rewriting it, when it is missing where `CI` is set, and when
+/// `role` isn't serialized as a string.
 pub async fn assert_schema_snapshot<R>(user: &R::User, role: impl Serialize) -> laravel::Result<()>
 where
     R: ModelResource + Resource<R::User> + Default,
@@ -71,11 +71,34 @@ where
     if actual.as_deref() != Some(expected.as_str()) {
         std::fs::create_dir_all(path.parent().unwrap_or(&directory))?;
         std::fs::write(&path, &expected)?;
-        let what = match actual {
-            Some(_) => "was stale and has been rewritten",
-            None => "didn't exist and has been written",
-        };
-        panic!("{} {what}; review and commit it", path.display());
+        assert!(
+            actual.is_none(),
+            "{} was stale and has been rewritten; review and commit it",
+            path.display()
+        );
+        assert!(
+            !is_ci(std::env::var("CI").ok().as_deref()),
+            "{} doesn't exist: run the test on your machine, which writes it, and commit it",
+            path.display()
+        );
     }
     Ok(())
+}
+
+fn is_ci(ci: Option<&str>) -> bool {
+    ci.is_some_and(|ci| !matches!(ci, "" | "false"))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_missing_snapshot_fails_where_ci_is_set() {
+        assert!(is_ci(Some("true")));
+        assert!(is_ci(Some("1")));
+        for local in [None, Some(""), Some("false")] {
+            assert!(!is_ci(local), "{local:?}");
+        }
+    }
 }
