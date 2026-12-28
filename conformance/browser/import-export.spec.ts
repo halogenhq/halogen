@@ -27,7 +27,7 @@ async function newPage(browser: Browser, colorScheme: 'light' | 'dark' = 'light'
  */
 async function choose(page: Page, dialog: Locator, name: string, rows: string[]) {
     const choosing = page.waitForEvent('filechooser');
-    await dialog.getByLabel('File', { exact: true }).click();
+    await dialog.getByRole('button', { name: 'File: browse' }).click();
     const chooser = await choosing;
     await chooser.setFiles({ name, mimeType: 'text/csv', buffer: Buffer.from(`${rows.join('\r\n')}\r\n`) });
 }

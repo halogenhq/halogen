@@ -340,9 +340,8 @@ test("the import's selects line up", async ({ page }) => {
     await page.getByRole('button', { name: /^Import/ }).click();
     const dialog = page.getByRole('dialog');
     await expect(dialog.getByText(/up to 10,000 rows/), 'the row limit in the locale’s digits').toBeVisible();
-    // The label names the drop zone's browse button (54f6a94fb), which opens the picker.
     const choosing = page.waitForEvent('filechooser');
-    await dialog.getByLabel('File', { exact: true }).click();
+    await dialog.getByRole('button', { name: 'File: browse' }).click();
     const chooser = await choosing;
     await chooser.setFiles({
         name: 'posts.csv',
