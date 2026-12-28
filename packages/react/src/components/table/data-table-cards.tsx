@@ -215,7 +215,7 @@ export const RecordCard = memo(
                             actsOnTitleLine(places) && 'pointer-coarse:group-has-[dl_:is(a,button)]/card:mb-2',
                         )}
                     >
-                        {rows.expands && rows.expandToggle(state, true)}
+                        {rows.expandToggle(state, true)}
                         {rows.hasPrimaryAction && !laidOut && !line && actsOnTitleLine(places) && (
                             <div data-beside-menu="" className={BESIDE_MENU}>
                                 {rows.actions(state, 'primary')}

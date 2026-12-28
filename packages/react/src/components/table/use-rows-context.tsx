@@ -138,7 +138,8 @@ export function useRowsContext({
             canUpdate: !reordering && !embedded && resource.table.readOnly !== true && rules.allows(record, 'update'),
             clicks: !reordering && rules.clicks(record, canSelect),
             opens: reordering ? null : rules.rowAction(record),
-            expanded: !!expansion.expanded[row.id],
+            expands: expansion.rowExpands(record),
+            expanded: expansion.rowExpands(record) && !!expansion.expanded[row.id],
             tree: nesting?.place(row.id) ?? null,
         };
     };
@@ -164,7 +165,7 @@ export function useRowsContext({
         !!item && records.data.some((record) => hasShownAction(item, recordActions[rules.key(record)] ?? NO_STATES));
     const hasPrimary = fills(slots.primary);
     const hasMenu = fills(slots.menu);
-    const { expands, expandToggle, expansion: expansionOf, toggleExpanded } = expansion;
+    const { expandToggle, expansion: expansionOf, toggleExpanded } = expansion;
     const tableProp = embedded?.prop;
     const withoutLinks = !!embedded?.choosing;
     const choosesOne = embedded?.choosing?.multiple === false;
@@ -273,7 +274,6 @@ export function useRowsContext({
             menus,
             menuItems: (row, group, trigger) =>
                 withSelected((selected) => <RowMenuItems {...runOf(row, selected)} group={group} trigger={trigger} />),
-            expands,
             expansion: expansionOf,
             tint: (record, index, surface) =>
                 rowTint(record, index, { striped: resource.table.striped === true, surface }),
@@ -304,7 +304,6 @@ export function useRowsContext({
         cards,
         t,
         infinite,
-        expands,
         expandToggle,
         expansionOf,
         toggleExpanded,

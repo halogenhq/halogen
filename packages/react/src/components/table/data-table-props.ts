@@ -104,6 +104,8 @@ export type DataTableProps = {
     editInModal?: { url: (record: ResourceRecord) => string; only: string[] };
     // Draws a row's expansion from the row's own data, as the Activity page does, rather than the table's infolist.
     renderExpansion?: (record: ResourceRecord) => ReactNode;
+    // Which of its rows have something to expand to. All, unless it says.
+    canExpand?: (record: ResourceRecord) => boolean;
 };
 
 export const NO_RECORD_URLS: RecordUrls = {};

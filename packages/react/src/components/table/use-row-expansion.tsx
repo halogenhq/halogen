@@ -1,4 +1,4 @@
-import { recordTitle, type Resource, type ResourceRecord } from '@halogenhq/core';
+import { recordTitle, type Records, type Resource, type ResourceRecord } from '@halogenhq/core';
 import { useCallback, useId, useMemo, useState, type ReactNode } from 'react';
 import { Suspense } from '@/components/suspense';
 import type { RowState } from '@/components/table/data-table-cells';
@@ -11,17 +11,21 @@ const ExpandToggle = lazyExport(() => import('@/components/table/data-table-expa
 
 type Options = {
     resource: Resource;
+    records: Records;
     base: string;
     embedded: boolean;
     // Draws a row's expansion from the row's own data, as the Activity page does, rather than the table's infolist.
     renderExpansion?: (record: ResourceRecord) => ReactNode;
+    canExpand?: (record: ResourceRecord) => boolean;
 };
 
 // The rows that show their expansion, which loads as a prop of the list's page, so that an embedded table has none.
-export function useRowExpansion({ resource, base, embedded, renderExpansion }: Options) {
+export function useRowExpansion({ resource, records, base, embedded, renderExpansion, canExpand }: Options) {
     const tableId = useId();
     const infolist = embedded ? undefined : (resource.table.expansion ?? undefined);
-    const expands = !!infolist || !!renderExpansion;
+    const rowExpands = (record: ResourceRecord) => !!infolist || (!!renderExpansion && canExpand?.(record) !== false);
+    // The arrows' column stays out while no row of the page has one.
+    const expands = !!infolist || records.data.some(rowExpands);
     const single = !!resource.table.expandSingle;
     const [expanded, setExpanded] = useState<Record<string, boolean>>({});
     const toggleExpanded = useCallback(
@@ -40,17 +44,18 @@ export function useRowExpansion({ resource, base, embedded, renderExpansion }: O
         const expansionId = (rowKey: string) => `${tableId}-expansion-${encodeURIComponent(rowKey)}`;
         return {
             // `inline` on a card's first line, which its triggers keep to.
-            expandToggle: ({ key, record, expanded }: RowState, inline?: boolean) => (
-                <Suspense fallback={<Skeleton className={inline ? 'size-6' : 'size-7'} />}>
-                    <ExpandToggle
-                        expanded={expanded}
-                        controls={expansionId(key)}
-                        title={recordTitle(resource, record)}
-                        onToggle={() => toggleExpanded(key)}
-                        inline={inline}
-                    />
-                </Suspense>
-            ),
+            expandToggle: ({ key, record, expands, expanded }: RowState, inline?: boolean) =>
+                expands && (
+                    <Suspense fallback={<Skeleton className={inline ? 'size-6' : 'size-7'} />}>
+                        <ExpandToggle
+                            expanded={expanded}
+                            controls={expansionId(key)}
+                            title={recordTitle(resource, record)}
+                            onToggle={() => toggleExpanded(key)}
+                            inline={inline}
+                        />
+                    </Suspense>
+                ),
             expansion: ({ key, record, expanded }: RowState) =>
                 expanded &&
                 (renderExpansion ? (
@@ -72,5 +77,5 @@ export function useRowExpansion({ resource, base, embedded, renderExpansion }: O
                 )),
         };
     }, [tableId, toggleExpanded, resource, base, infolist, renderExpansion]);
-    return { expands, expanded, toggleExpanded, ...drawn };
+    return { expands, rowExpands, expanded, toggleExpanded, ...drawn };
 }

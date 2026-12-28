@@ -31,7 +31,7 @@ An entry also keeps the [title of its record](labels-and-urls.md#name-individual
 
 An entry names the resource by its whole slug. A resource in a [cluster](../panels/navigation.md) has the cluster's slug first, as in `catalog/products`. A [nested resource](nested-resources.md) has its parent's, as in `orders/order-items`.
 
-Each write leaves one entry. When someone deletes ten selected records, each record has an entry of its own that says "Deleted on 10 records". When someone moves a record in a list, only that record has an entry, and not the ones that made room for it.
+Each write leaves one entry. When someone deletes ten selected records, each record has an entry of its own that says "Deleted with 9 other records". When someone moves a record in a list, only that record has an entry, and not the ones that made room for it.
 
 If a write is inside a database transaction that is undone, it leaves no entry.
 
@@ -271,7 +271,9 @@ The item is a normal link, so pass the page's ability to `VisibleFor`. Otherwise
 The item is a normal link, so pass the page's ability to `visibleFor`. Otherwise, everyone sees a link that some of them can't open.
 :::
 
-A row says what happened, such as "Marked as spam". It names the record, such as "Comment by Arjun Mehta", with its kind under it, then the person and the time. A click on the row opens the record, as long as it exists and the user may view it.
+A row says what happened, such as "Marked as spam". It names the record, such as "Comment by Arjun Mehta", with its kind under it, then the person and the time. A click on the row opens the record, as long as it exists and the user may view it. If the entry changed fields that the user may see, an arrow at the start of the row shows their values before and after.
+
+A bulk action writes an entry for each record. Each names its own record and counts the others, such as "Approved with 2 other records".
 
 ### Finding an entry
 

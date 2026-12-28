@@ -28,6 +28,7 @@ const { choice, options } = defineProps<{
 }>();
 const t = useTranslator();
 const groups = computed(() => choice.groups ?? [{ label: '', items: options }]);
+const isPictured = computed(() => options.some(({ image }) => image));
 </script>
 
 <template>
@@ -46,7 +47,7 @@ const groups = computed(() => choice.groups ?? [{ label: '', items: options }]);
                         :label="option.label"
                         :disabled="isDisabled(option.value)"
                     >
-                        <OptionContent :option="option" />
+                        <OptionContent :option="option" :is-pictured="isPictured" />
                     </ComboboxItem>
                 </template>
                 <ComboboxGroup v-else>
@@ -58,7 +59,7 @@ const groups = computed(() => choice.groups ?? [{ label: '', items: options }]);
                         :label="option.label"
                         :disabled="isDisabled(option.value)"
                     >
-                        <OptionContent :option="option" />
+                        <OptionContent :option="option" :is-pictured="isPictured" />
                     </ComboboxItem>
                 </ComboboxGroup>
             </template>
