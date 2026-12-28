@@ -213,9 +213,12 @@ func document(panel mcpwire.Server, uri string) (mcp.Result, error) {
 		return nil, mcp.ResourceNotFoundError(uri)
 	}
 
-	return &mcp.ReadResourceResult{Contents: []*mcp.ResourceContents{{
-		URI: uri, MIMEType: documentType, Text: document.HTML, Meta: mcp.Meta{"ui": map[string]any{"prefersBorder": true}},
-	}}}, nil
+	return &mcp.ReadResourceResult{
+		Contents: []*mcp.ResourceContents{{
+			URI: uri, MIMEType: documentType, Text: document.HTML, Meta: mcp.Meta{"ui": map[string]any{"prefersBorder": true}},
+		}},
+		Cacheable: mcp.Cacheable{CacheScope: "private"},
+	}, nil
 }
 
 func call(panel mcpwire.Server, request *mcp.CallToolRequest, draws bool) (mcp.Result, error) {
