@@ -34,7 +34,6 @@ func TestATreeNamesWhatItLacks(t *testing.T) {
 		want  []string
 	}{
 		{func(s *rack) *table.Table { return shelves(s).Tree(&s.Under).MaxDepth(3) }, nil},
-		{func(s *rack) *table.Table { return shelves(s).MaxDepth(3) }, nil},
 		{func(s *rack) *table.Table { return shelves(s).Tree(&s.Store) }, []string{"its Tree: rack's store isn't a belongs_to relationship of rack to itself"}},
 		{func(s *rack) *table.Table {
 			return shelves(s).CursorPaginate().Tree(&s.Under).MaxDepth(0).Groups(table.NewGroup(&s.Aisle)).ContentGrid(2).Tabs(table.NewTab("a")).

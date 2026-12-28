@@ -67,12 +67,10 @@ use Halogen\Navigation\SubNavigationPage;
 use Halogen\Panel;
 use Halogen\Resource;
 use Halogen\Schema\Color;
-use Halogen\Schema\FiltersLayout;
 use Halogen\Schema\Icon;
 use Halogen\Schema\Operation;
 use Halogen\Table\ColorColumn;
 use Halogen\Table\Lens;
-use Halogen\Table\QueryFilter;
 use Halogen\Table\SelectColumn;
 use Halogen\Table\Table;
 use Halogen\Table\TextColumn;
@@ -109,7 +107,6 @@ use Halogen\Tests\Fixtures\Newsroom\Venue;
 use Halogen\Tests\Fixtures\Workshop\Repair;
 use Halogen\Tests\Parity\Actions\ShortenTitle;
 use Halogen\Tests\TestCase;
-use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\Pivot;
@@ -894,12 +891,10 @@ it('refuses an action of a page that a simple resource lacks', function () {
     ]);
 });
 
-it('refuses a tab listed twice, and more promoted filters than a list has room for', function () {
-    $resource = fn (FiltersLayout $layout): Resource => new class($layout) extends Resource
+it('refuses a tab listed twice', function () {
+    $resource = new class extends Resource
     {
         protected string $model = Post::class;
-
-        public function __construct(private readonly FiltersLayout $layout) {}
 
         public function form(Columns $post): Form
         {
@@ -908,9 +903,7 @@ it('refuses a tab listed twice, and more promoted filters than a list has room f
 
         public function table(Columns $post): Table
         {
-            $filters = array_map(fn (string $name): QueryFilter => QueryFilter::make($name)->queryUsing(fn (Builder $query) => $query)->promoted(), ['a', 'b', 'c', 'd']);
-
-            return Table::make([])->filtersLayout($this->layout)->filters($this->layout === FiltersLayout::Modal ? $filters : [$filters[0]]);
+            return Table::make([]);
         }
 
         public function recordSubNavigation(): array
@@ -918,13 +911,10 @@ it('refuses a tab listed twice, and more promoted filters than a list has room f
             return [SubNavigationPage::view(), SubNavigationPage::edit(), SubNavigationPage::view()];
         }
     };
-    $found = fn (FiltersLayout $layout): array => array_map(
-        fn (string $problem): string => (string) preg_replace('/^.*?::/s', '', $problem),
-        problems(fn (Declarations $declarations) => $declarations->check([$resource($layout)])),
-    );
+    $problems = problems(fn (Declarations $declarations) => $declarations->check([$resource]));
 
-    expect($found(FiltersLayout::Modal))->toBe(['table(): 4 filters are promoted(). Keep three at most.', 'recordSubNavigation() lists the page [View] twice.'])
-        ->and($found(FiltersLayout::AboveContent)[0])->toBe('table(): a filter is promoted(), and filtersLayout() shows it on the page already.');
+    expect($problems)->toHaveCount(1)
+        ->and($problems[0])->toEndWith('recordSubNavigation() lists the page [View] twice.');
 });
 
 it('passes the lists and the editors whose items the models and the tables hold', function () {

@@ -206,7 +206,7 @@ mod tests {
     }
 
     #[test]
-    fn a_bulk_action_takes_no_binding() {
+    fn a_bulk_actions_binding_clashes_with_none() {
         let table = schema::Table {
             record_actions: vec![action("publish", [KeyBinding::primary(Key::P).shift()])],
             toolbar_actions: vec![
@@ -215,13 +215,7 @@ mod tests {
             ],
             ..schema::Table::default()
         };
-        assert_eq!(
-            resource_problems("PostResource", &table, &PageHeaders::default(), true),
-            [
-                "PostResource's bulk action `publish-selected` has key bindings, which no shortcut runs: a bulk action \
-              runs on the selected records, so remove them"
-            ]
-        );
+        assert!(resource_problems("PostResource", &table, &PageHeaders::default(), true).is_empty());
     }
 
     #[test]

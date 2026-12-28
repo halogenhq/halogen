@@ -1271,7 +1271,7 @@ final class Table
     public function problems(): array
     {
         $tabs = array_map(fn (Tab $tab): string => $tab->name, $this->tabs);
-        $sizes = $this->pageSizes === [] ? [0] : $this->offeredSizes();
+        $sizes = $this->offeredSizes() ?: [0];
         [$smallest, $largest] = [min($sizes), max($sizes)];
         $groups = array_map(fn (Group $group): string => $group->name(), $this->groups);
         $laidOut = array_merge([], ...array_map(fn (FiltersFormPart $part): array => $part->names(), $this->filtersFormSchema));

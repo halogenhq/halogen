@@ -357,7 +357,7 @@ mod tests {
     use super::*;
     use crate::model_column::fixtures::{Post, User};
     use crate::options::fixtures::Status;
-    use crate::table::{SortDirection, TextColumn};
+    use crate::table::TextColumn;
 
     struct Stage;
 

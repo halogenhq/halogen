@@ -49,7 +49,7 @@ impl TableSpec {
                 }),
                 selectable: self.selectable,
                 without_query_persistence: self.without_query_persistence,
-                lazy_loaded: self.lazy_loaded && self.pagination.mode != PaginationMode::Infinite,
+                lazy_loaded: self.lazy_loaded && self.pagination_mode() != PaginationMode::Infinite,
                 without_saved_views: self.without_saved_views,
                 density: self.density,
                 record_actions_position: self.record_actions_position,

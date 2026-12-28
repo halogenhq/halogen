@@ -16,10 +16,10 @@ type nesting struct {
 }
 
 // Tree shows each record under the one that parent, a belongs-to relationship
-// of the model to itself, names, in the table's default sort and on one page.
+// of the model to itself, names, in the table's default sort, on one page.
 // A search, a filter and another sort list the records flat:
 //
-//	table.New(...).WithoutPagination().DefaultSort(&c.Position, table.SortDirectionAsc).Tree(&c.Parent)
+//	table.New(...).Tree(&c.Parent).Reorderable(&c.Position)
 //
 // With [Table.Reorderable], the user also drags a record under another one,
 // which writes the parent through the form's [form.TreeSelect] of the column
