@@ -170,15 +170,19 @@ fn normalized(origin: &str) -> String {
 
 #[cfg(test)]
 mod tests {
+    use laravel::time::Timestamp;
+    use laravel::time::tz::TimeZone;
+
     use super::*;
 
     #[test]
     fn the_defaults_prefix_tokens_with_halogen_and_keep_them_90_days_at_most() {
         let mcp = Mcp::new();
         assert_eq!(mcp.token_prefix, "halogen_");
+        let start = Timestamp::UNIX_EPOCH.to_zoned_datetime(TimeZone::UTC);
         assert_eq!(
-            crate::time::exact(mcp.max_token_lifetime),
-            std::time::Duration::from_secs(90 * 24 * 60 * 60)
+            start.checked_add(mcp.max_token_lifetime).unwrap(),
+            start.checked_add(90.days()).unwrap()
         );
     }
 

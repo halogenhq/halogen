@@ -1,6 +1,6 @@
 use laravel::config::Config;
 use laravel::config::filesystems::{DiskConfig, Filesystems};
-use laravel::time::ZonedDateTimeArithmetic;
+use laravel::time::ExactDuration;
 
 use super::{AnyPanel, Panel};
 use crate::PanelUser;
@@ -63,8 +63,8 @@ impl<U: PanelUser, I: PanelId> Panel<U, I> {
     ///
     /// When `retention` is shorter than a second, so that the panel fails to build.
     #[track_caller]
-    pub fn exports_retention(mut self, retention: impl Into<ZonedDateTimeArithmetic>) -> Self {
-        let retention = crate::time::exact(retention);
+    pub fn exports_retention(mut self, retention: impl Into<ExactDuration>) -> Self {
+        let retention = *retention.into();
         assert!(
             retention.as_secs() >= 1,
             "the exports' retention of {retention:?} isn't positive"

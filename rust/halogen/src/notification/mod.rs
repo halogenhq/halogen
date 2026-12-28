@@ -4,7 +4,7 @@ use laravel::auth::Authenticatable;
 use laravel::broadcast;
 use laravel::notification::{self, Receives};
 use laravel::str::Str;
-use laravel::time::ZonedDateTimeArithmetic;
+use laravel::time::ExactDuration;
 use laravel::{context, inertia};
 use pulldown_cmark::{Options, Parser};
 
@@ -124,8 +124,8 @@ impl Notification {
     }
 
     /// How long the toast shows before it closes on its own.
-    pub fn duration(mut self, duration: impl Into<ZonedDateTimeArithmetic>) -> Self {
-        let duration = crate::time::exact(duration);
+    pub fn duration(mut self, duration: impl Into<ExactDuration>) -> Self {
+        let duration = *duration.into();
         let milliseconds = u64::try_from(duration.as_millis()).unwrap_or(u64::MAX);
         self.toast.duration = Some(NotificationDuration::Milliseconds(milliseconds));
         self

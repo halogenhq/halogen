@@ -6,7 +6,7 @@ use std::fmt;
 use std::marker::PhantomData;
 use std::sync::Arc;
 
-use laravel::time::ZonedDateTimeArithmetic;
+use laravel::time::ExactDuration;
 use laravel::time::{Timestamp, civil};
 use laravel::validation::{InvalidInput, Rule};
 use serde::Serialize;
@@ -716,8 +716,8 @@ impl<M, V, R> Select<M, V, R> {
 
     /// Waits until the user's typing pauses for `debounce` before a search goes to the server,
     /// rather than the renderer's own pause, as in `search_debounce(Duration::from_millis(500))`.
-    pub fn search_debounce(mut self, debounce: impl Into<ZonedDateTimeArithmetic>) -> Self {
-        let debounce = crate::time::exact(debounce);
+    pub fn search_debounce(mut self, debounce: impl Into<ExactDuration>) -> Self {
+        let debounce = debounce.into();
         self.spec.presentation.search_debounce = Some(u32::try_from(debounce.as_millis()).unwrap_or(u32::MAX));
         self
     }

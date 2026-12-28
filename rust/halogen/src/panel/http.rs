@@ -4,7 +4,7 @@ use std::time::Duration;
 use laravel::config::Config;
 use laravel::http::{IntoMiddleware, MiddlewareGroup};
 use laravel::routing::Router;
-use laravel::time::ZonedDateTimeArithmetic;
+use laravel::time::ExactDuration;
 
 use super::{AnyPanel, Panel};
 use crate::PanelUser;
@@ -296,8 +296,8 @@ impl<U: PanelUser, I: PanelId> Panel<U, I> {
     ///
     /// When `lock` is shorter than a second, so that the panel fails to build.
     #[track_caller]
-    pub fn session_lock(mut self, lock: impl Into<ZonedDateTimeArithmetic>) -> Self {
-        let lock = crate::time::exact(lock);
+    pub fn session_lock(mut self, lock: impl Into<ExactDuration>) -> Self {
+        let lock = *lock.into();
         assert!(
             lock >= Duration::from_secs(1),
             "the session lock of {lock:?} is shorter than a second"
@@ -311,9 +311,9 @@ impl<U: PanelUser, I: PanelId> Panel<U, I> {
     /// than 10 seconds, as in `.session_lock_wait(5.seconds())`. A write that doesn't get it in time
     /// answers `423 Locked` with `Retry-After: 1`, and the page says so in a toast. A wait of zero, or a
     /// negative one, answers at once.
-    pub fn session_lock_wait(mut self, wait: impl Into<ZonedDateTimeArithmetic>) -> Self {
+    pub fn session_lock_wait(mut self, wait: impl Into<ExactDuration>) -> Self {
         self.checks.sets("session_lock_wait");
-        self.http.session_lock.get_or_insert_default().wait = crate::time::exact(wait);
+        self.http.session_lock.get_or_insert_default().wait = *wait.into();
         self
     }
 

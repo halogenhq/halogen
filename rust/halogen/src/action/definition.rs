@@ -7,7 +7,7 @@ use std::time::Duration;
 use laravel::auth::Access;
 use laravel::rate_limit::Limit;
 use laravel::routing::RouteModel;
-use laravel::time::{ExactDuration, ZonedDateTimeArithmetic};
+use laravel::time::ExactDuration;
 use serde::Serialize;
 use serde_json::{Map, Value};
 
@@ -679,8 +679,8 @@ impl<M: 'static, I: 'static> ActionDefinition<M, I> {
     ///
     /// When `length` is shorter than a second or longer than a day, which a queued run is kept for.
     #[track_caller]
-    pub fn timeout(mut self, length: impl Into<ZonedDateTimeArithmetic>) -> Self {
-        let length = crate::time::exact(length);
+    pub fn timeout(mut self, length: impl Into<ExactDuration>) -> Self {
+        let length = *length.into();
         assert!(
             (Duration::from_secs(1)..=super::queued::LIFETIME).contains(&length),
             "the timeout of {length:?} is shorter than a second or longer than a day, which a queued run is kept for",
