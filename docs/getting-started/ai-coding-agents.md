@@ -11,12 +11,13 @@ related:
 
 ## Introduction
 
-A coding agent often knows an older version of a library, or guesses. Halogen gives yours two things to work from:
+A coding agent often knows an older version of a library, or guesses. Halogen gives yours three things to work from:
 
-- A **skill**, which tells the agent how Halogen code is written.
-- A **development server**, which lets it read the docs of your version and look at your own panel.
+- The **docs** of your version, as Markdown files in Halogen's :rust[crate]:go[module]:php[package].
+- A **skill**, which tells the agent how Halogen code is written and where those files are.
+- A **development server**, which searches the docs and lets the agent look at your own panel.
 
-Both help you write code, and neither can read your panel's records. To let an AI app work with the records, turn on the [MCP server](../ai-and-api/mcp-server.md) instead.
+All three help you write code, and none can read your panel's records. To let an AI app work with the records, turn on the [MCP server](../ai-and-api/mcp-server.md) instead.
 
 ## Installing the skill
 
@@ -63,6 +64,30 @@ This writes `.agents/skills/halogen-development/SKILL.md`, and prints the comman
 
 The installer never changes a skill that you already have. To get the latest one after an update, delete the file and run the command again.
 :::
+
+When your application keeps other skills in `.agents/skills`, the installer ends with this command:php[, unless you have Boost].
+
+## Finding the docs of your version
+
+:::rust
+The crate holds these docs in its `docs` directory. Cargo keeps it at `~/.cargo/registry/src/*/halogen-<version>/docs`, and `Cargo.lock` has the version of `halogen`.
+:::
+
+:::go
+The module holds these docs in its `docs` directory. This prints where it is:
+
+```sh
+go list -m -f '{{.Dir}}/docs' halogenhq.dev/halogen
+```
+:::
+
+:::php
+The package holds these docs in `vendor/halogen/halogen/docs`.
+:::
+
+The samples are in :rust[Rust]:go[Go]:php[PHP] alone, and `README.md` lists every page with its description. An agent that has the skill looks there by itself. For one that doesn't read skills, write the directory in the file that it starts with, such as `AGENTS.md`.
+
+An agent that can only open web pages may read the docs of the latest release. There is :rust[[an index](https://halogenhq.dev/llms.mdx/rust/docs/0.x/llms.txt) and [the full text](https://halogenhq.dev/llms.mdx/rust/docs/0.x/llms-full.txt)]:go[[an index](https://halogenhq.dev/llms.mdx/go/docs/0.x/llms.txt) and [the full text](https://halogenhq.dev/llms.mdx/go/docs/0.x/llms-full.txt)]:php[[an index](https://halogenhq.dev/llms.mdx/php/docs/0.x/llms.txt) and [the full text](https://halogenhq.dev/llms.mdx/php/docs/0.x/llms-full.txt)].
 
 ## Connecting the development server
 
@@ -195,7 +220,7 @@ Ask the agent to run `doctor` and your [tests](../testing/index.md) before it fi
 
 ## What the server shares
 
-The server describes your panel, and never sends a record. The docs are part of :rust[your build]:go[your build]:php[Halogen's package], so it reads them without a connection.
+The server describes your panel, and never sends a record. It reads the docs in Halogen's :rust[crate]:go[module]:php[package], so it needs no connection.
 
 `page-schema` checks the policies as the user you name. It doesn't open a record, so it can't tell whether that user may edit one order in particular.
 
@@ -209,9 +234,3 @@ No tool changes your application. To check your storage, `doctor` writes an empt
 - **The connection fails at once.** Something else writes to standard output. Remove `stdout` from your log channels.
 - **The command doesn't exist.** :rust[Check that you pass the `halogen/dev-mcp` feature.]:go[Check that you pass the `halogen_dev_mcp` tag, and that `console.New[models.User]()` is in `Packages`.]:php[Check that `laravel/mcp` is installed, and that `APP_ENV` is `local` or `testing`.]
 - **The agent finds a tool that fails.** The error is in your application's log.
-
-## Working without the server
-
-An agent that can open web pages may read these docs as plain text. There is :rust[[an index](https://halogenhq.dev/llms.mdx/rust/docs/0.x/llms.txt) and [the full text](https://halogenhq.dev/llms.mdx/rust/docs/0.x/llms-full.txt)]:go[[an index](https://halogenhq.dev/llms.mdx/go/docs/0.x/llms.txt) and [the full text](https://halogenhq.dev/llms.mdx/go/docs/0.x/llms-full.txt)]:php[[an index](https://halogenhq.dev/llms.mdx/php/docs/0.x/llms.txt) and [the full text](https://halogenhq.dev/llms.mdx/php/docs/0.x/llms-full.txt)].
-
-These pages describe the latest release. Tell the agent which version you use, which you find :rust[in `Cargo.lock`]:go[with `go list -m halogenhq.dev/halogen`]:php[with `composer show halogen/halogen`]. If yours is older, you and your agent may read the docs of your release on GitHub. The [support policy](../prologue/support-policy.md#laravel-versions) links to them.

@@ -268,6 +268,15 @@ fn the_next_steps_lead_to_a_login() {
     let unverified = USER_RS.replace("    pub email_verified_at: Option<Timestamp>,\n", "");
     project.write(USER_MODEL, &unverified);
     assert!(next_steps(&project.project(), "").contains("2. laravel make:halogen-user\n"));
+
+    let agents = "\nFor your coding agent: laravel halogen:install --agents";
+    project.write(
+        ".agents/skills/validation-and-input/SKILL.md",
+        "---\nname: validation-and-input\n---\n",
+    );
+    assert!(next_steps(&project.project(), "").ends_with(agents));
+    project.write(SKILL, SKILL_SOURCE);
+    assert!(!next_steps(&project.project(), "").contains(agents));
 }
 
 #[test]
@@ -947,7 +956,7 @@ fn writes_the_agent_skill_once_and_keeps_an_edited_one() {
         "{skill}"
     );
     assert!(
-        skill.contains("https://halogenhq.dev/llms.mdx/rust/docs/0.x/forms/text-input.md"),
+        skill.contains("`~/.cargo/registry/src/*/halogen-<version>/docs`"),
         "{skill}"
     );
     assert_eq!(skill, SKILL_SOURCE);

@@ -1,0 +1,3 @@
+kind: Added
+body: '**Coding agents:** each package holds the docs of its version as Markdown files in `docs`, with a `README.md` that lists the pages. The skill points an agent at them, and `halogen:mcp` searches the same files.'
+time: 2026-12-28T12:15:00.000000+07:00

@@ -1,0 +1,14 @@
+{
+    "$schema": "https://context7.com/schema/context7.json",
+    "projectTitle": "Halogen",
+    "description": "Open-source admin panel framework for Laravel Rust, Laravel Go and Laravel PHP. Typed builders declare resources, forms, tables, actions and widgets, and a prebuilt React, Vue or Svelte renderer draws the panel.",
+    "folders": ["rust/halogen/docs", "go/docs", "php/docs"],
+    "excludeFolders": ["rust/halogen/docs/prologue", "go/docs/prologue", "php/docs/prologue", "go/docs/shared", "php/docs/shared"],
+    "excludeFiles": [],
+    "rules": [
+        "Read the folder of the application's language: rust/halogen/docs for Laravel Rust, go/docs for Laravel Go, php/docs for Laravel PHP. Names and setters differ, so don't carry code from one to another.",
+        "Each package ships the docs of its own version in its docs directory. These pages describe the main branch, so prefer the installed ones: the crate's docs, the Go module's docs or vendor/halogen/halogen/docs.",
+        "The model's policy decides who reads and writes what, and every resource needs one. Hiding a field or an action isn't a permission.",
+        "Start a resource, page, widget or action with the make:halogen-* generators instead of an empty file."
+    ]
+}

@@ -21,15 +21,13 @@ When your client lists the tools of the `halogen` server, start with them. They 
 
 The server reads your panels again for each call, so it sees each change. It holds no record. It exists only in the `local` and `testing` environments. It names a policy's method in snake case, so `PostPolicy::view_any` is `viewAny()`.
 
-Without the server, ask the developer to run `composer require --dev laravel/mcp` and to register the command `php artisan halogen:mcp`, from the application's root. Until then, read the documentation on the site.
+Without the server, ask the developer to run `composer require --dev laravel/mcp` and to register the command `php artisan halogen:mcp`, from the application's root. Until then, read the files below.
 
 ## Read the documentation of the installed version
 
-Read the page of your task before you write, with `read-doc` or on the site. The site serves the latest release as `0.x` and the main branch as `main`, so compare with `composer show halogen/halogen`.
+The package holds the docs of its own version as Markdown, in `vendor/halogen/halogen/docs`. Read the page of your task before you write, there or with `read-doc`. `README.md` lists every page with its description.
 
-- [The index](https://halogenhq.dev/llms.mdx/php/docs/0.x/llms.txt) lists every page with its description and its Markdown URL. An application on Halogen's `main` branch has [an index of its own](https://halogenhq.dev/llms.mdx/php/docs/main/llms.txt).
-- A page's Markdown is at its URL under `/llms.mdx`, with `.md` appended: [`https://halogenhq.dev/llms.mdx/php/docs/0.x/forms/text-input.md`](https://halogenhq.dev/llms.mdx/php/docs/0.x/forms/text-input.md). A section's first page is the section's name, as in `forms.md`.
-- [One file](https://halogenhq.dev/llms.mdx/php/docs/0.x/llms-full.txt) holds every page of that index.
+Where you can't open them, the site serves the latest release's: `forms/text-input.md` is [`https://halogenhq.dev/llms.mdx/php/docs/0.x/forms/text-input.md`](https://halogenhq.dev/llms.mdx/php/docs/0.x/forms/text-input.md), and a section's `forms/index.md` is `forms.md`. [Its index](https://halogenhq.dev/llms.mdx/php/docs/0.x/llms.txt) lists them.
 
 Then check each signature in `vendor/halogen/halogen/src`. When a page names a method that the package doesn't have, the package is right.
 
@@ -37,23 +35,23 @@ Models, migrations, queues, mail and the framework's other topics belong to Lara
 
 ## Find the page
 
-| Task | Page |
+| Task | File of `docs` |
 |---|---|
-| Install a panel, or update this skill | [Installation](https://halogenhq.dev/llms.mdx/php/docs/0.x/getting-started/installation.md), [Coding agents](https://halogenhq.dev/llms.mdx/php/docs/0.x/getting-started/ai-coding-agents.md) |
-| Declare a resource and its pages | [Resources](https://halogenhq.dev/llms.mdx/php/docs/0.x/resources.md) |
-| Run code around a write, or replace it | [Lifecycle hooks](https://halogenhq.dev/llms.mdx/php/docs/0.x/resources/lifecycle-hooks.md) |
-| Build a form and validate it | [Forms](https://halogenhq.dev/llms.mdx/php/docs/0.x/forms.md), [Layout components](https://halogenhq.dev/llms.mdx/php/docs/0.x/forms/layout.md) |
-| List, search, sort and filter | [Tables](https://halogenhq.dev/llms.mdx/php/docs/0.x/tables.md) |
-| Show a record | [Infolists](https://halogenhq.dev/llms.mdx/php/docs/0.x/infolists.md) |
-| Run an operation on records | [Actions](https://halogenhq.dev/llms.mdx/php/docs/0.x/actions.md) |
-| Add a settings page, a custom page or a dashboard | [Pages](https://halogenhq.dev/llms.mdx/php/docs/0.x/panels/custom-pages.md), [Widgets](https://halogenhq.dev/llms.mdx/php/docs/0.x/widgets.md) |
-| Configure the panel | [Panels](https://halogenhq.dev/llms.mdx/php/docs/0.x/panels.md) |
-| Decide who may do what, and how they log in | [Users and access](https://halogenhq.dev/llms.mdx/php/docs/0.x/users.md) |
-| Keep each tenant's records apart | [Tenancy](https://halogenhq.dev/llms.mdx/php/docs/0.x/users/tenancy.md) |
-| Notify users | [Notifications](https://halogenhq.dev/llms.mdx/php/docs/0.x/panels/notifications.md) |
-| Write a component or a theme, or add a plugin | [Extend](https://halogenhq.dev/llms.mdx/php/docs/0.x/customization.md), [Plugins](https://halogenhq.dev/llms.mdx/php/docs/0.x/plugins.md) |
-| Test it | [Testing](https://halogenhq.dev/llms.mdx/php/docs/0.x/testing.md) |
-| Port Filament code | [Coming from Filament](https://halogenhq.dev/llms.mdx/php/docs/0.x/getting-started/coming-from-filament.md), [Filament map](https://halogenhq.dev/llms.mdx/php/docs/0.x/reference/filament-map.md) |
+| Install a panel, or update this skill | `getting-started/installation.md`, `getting-started/ai-coding-agents.md` |
+| Declare a resource and its pages | `resources/index.md` |
+| Run code around a write, or replace it | `resources/lifecycle-hooks.md` |
+| Build a form and validate it | `forms/index.md`, `forms/layout.md` |
+| List, search, sort and filter | `tables/index.md` |
+| Show a record | `infolists/index.md` |
+| Run an operation on records | `actions/index.md` |
+| Add a settings page, a custom page or a dashboard | `panels/custom-pages.md`, `widgets/index.md` |
+| Configure the panel | `panels/index.md` |
+| Decide who may do what, and how they log in | `users/index.md` |
+| Keep each tenant's records apart | `users/tenancy.md` |
+| Notify users | `panels/notifications.md` |
+| Write a component or a theme, or add a plugin | `customization/index.md`, `plugins/index.md` |
+| Test it | `testing/index.md` |
+| Port Filament code | `getting-started/coming-from-filament.md`, `reference/filament-map.md` |
 
 ## Declare with types
 

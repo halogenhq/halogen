@@ -69,7 +69,7 @@ Published packages contain only their own directories. Each backend therefore ke
 | `packages/react/dist/panel`, `packages/react/dist/ssr`, `packages/react/dist/mcp` and `packages/react/stubs` | CI |
 | `packages/core/lang/en.json` and `packages/core/lang/vi.json` | CI |
 | `lucide-static`'s `icon-nodes.json`, at the root's pinned version | CI |
-| `docs`, each language's rendering of its pages with the shared ones as Markdown with their samples (`scripts/docs.mjs`) | CI |
+| `docs`, each language's rendering of its pages with the shared ones, as Markdown files with their samples in the package's `docs` (`scripts/docs.mjs`). Agents and Context7 (`context7.json`) read them there | CI |
 | `examples/forge/lang` and `examples/forge/frontend`: The Forge's translations, its themes and its asset modules | CI |
 | `plugins/<name>/ui`, for the plugins that have elements: the built modules, the words and the props' schemas | CI |
 | `contract/v1` | You |

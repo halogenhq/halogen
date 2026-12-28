@@ -54,8 +54,7 @@ function missingFromDevServer(): array
 it('answers each call of the development server as every language does', function (stdClass $case) {
     /** @var stdClass&object{description: string, tool: string, persona?: string, arguments: stdClass, answer?: stdClass, error?: string, php?: object{replace: stdClass, note: string}} $case */
     if ($case->tool === 'search-docs' || $case->tool === 'read-doc') {
-        $copy = base_path('../../resources/dev-mcp/docs.json');
-        if (! File::exists($copy)) {
+        if (! File::exists(base_path('../../docs/README.md'))) {
             TestCase::markTestSkipped('CI writes the copy of the docs: run `npm run copies`.');
         }
     }

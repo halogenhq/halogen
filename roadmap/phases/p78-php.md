@@ -53,7 +53,7 @@ D86 puts PHP's package in `php/`, beside `rust/` and `go/`, as Go's module is `g
 - **The applications** require the package through a path repository to `../..`, which symlinks it, as Filament Neo's demo does. They commit `composer.lock`, and so does the package, for its own CI (`roadmap/spike/s7-php.md`).
 - **Tools:** Pint, PHPStan and Larastan, as development dependencies of the package and each application.
 - **The neutrality boundary (D57)** covers `php/` but `php/react`, `php/README.md` and `php/examples`.
-- **The copies** are entries of `scripts/copies.json` (T79.3): `contract/v1`, the catalogs, the icons' drawings, the development server's `server.json` and `docs.json`, the theme's contrast and contract files and the plugin stubs into `php/resources/` and `php/stubs/`, the bundle and stubs into `php/react/`, and The Forge's script into `php/examples/demo`, each written by whoever writes the Rust and Go copies of the same source.
+- **The copies** are entries of `scripts/copies.json` (T79.3): `contract/v1`, the catalogs, the icons' drawings, the development server's `server.json`, the docs into `php/docs`, the theme's contrast and contract files and the plugin stubs into `php/resources/` and `php/stubs/`, the bundle and stubs into `php/react/`, and The Forge's script into `php/examples/demo`, each written by whoever writes the Rust and Go copies of the same source.
 - **The skills:** `writing-halogen-php-packages` at the root, beside the Go one. Laravel PHP's skeleton ships no skills, only `AGENTS.md` and Boost's guidelines. T78.1 reads what `boost:install` writes and records whether `php/` carries Boost's skills as `rust/` and `go/` carry their skeletons'.
 
 ## Declarations

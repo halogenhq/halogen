@@ -43,6 +43,8 @@ final class InstallCommand extends Command
 
     protected $description = 'Create an admin panel';
 
+    private const string SKILL = 'skills/halogen-development/SKILL.md';
+
     private const array RENDERERS = ['react' => 'React', 'vue' => 'Vue', 'svelte' => 'Svelte'];
 
     public function handle(Filesystem $files, Analysis $analysis): int
@@ -120,6 +122,10 @@ final class InstallCommand extends Command
         $this->newLine();
         $this->line('  Then open '.ServerAddress::opened($id));
         $this->line('  Docs: https://halogenhq.dev/php/docs/0.x/getting-started/quickstart');
+        // Boost installs the skill itself.
+        if ($files->isDirectory($this->laravel->basePath('.agents/skills')) && ! $files->exists($this->laravel->basePath('.agents/'.self::SKILL)) && ! InstalledVersions::isInstalled('laravel/boost')) {
+            $this->line('  For your coding agent: php artisan halogen:install'.($id === 'admin' ? '' : " {$id}").' --agents');
+        }
         $this->newLine();
 
         return self::SUCCESS;
@@ -250,8 +256,7 @@ final class InstallCommand extends Command
     // The skill that Boost installs, for an application without it.
     private function agents(Filesystem $files): void
     {
-        $skill = 'skills/halogen-development/SKILL.md';
-        $this->create($files, $this->laravel->basePath(".agents/{$skill}"), fn (): string => $files->get(dirname(__DIR__, 2)."/resources/boost/{$skill}"));
+        $this->create($files, $this->laravel->basePath('.agents/'.self::SKILL), fn (): string => $files->get(dirname(__DIR__, 2).'/resources/boost/'.self::SKILL));
         $this->components->bulletList([
             ...(InstalledVersions::isInstalled('laravel/mcp') ? [] : ['Install what the development server runs on with [composer require --dev laravel/mcp].']),
             'Register the server [halogen] with your coding agent, to start from the application\'s root: [php artisan halogen:mcp].',

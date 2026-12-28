@@ -13,8 +13,8 @@ import (
 )
 
 // DevMCP is an application's development server, halogen:mcp, as a test calls it, without its
-// transport or its build tag. Each answer is checked against what its tool says of it and against
-// the contract.
+// transport or its build tag, which only search-docs and read-doc need. Each answer is checked
+// against what its tool says of it and against the contract.
 type DevMCP struct {
 	t      testing.TB
 	client *laraveltest.Client

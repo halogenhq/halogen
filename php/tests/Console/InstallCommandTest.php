@@ -79,6 +79,14 @@ it('adds a feature to a panel that exists, which it leaves as it is, without ask
     expect(File::get(app_path('Providers/AdminPanelProvider.php')))->toBe($written);
 });
 
+it("names the command of a coding agent's skill where the application keeps skills", function () {
+    ScratchTestCase::command('halogen:install', ['--renderer' => PlainRenderer::class])->doesntExpectOutputToContain('--agents')->assertSuccessful();
+
+    File::ensureDirectoryExists(base_path('.agents/skills/laravel-best-practices'));
+    ScratchTestCase::command('halogen:install', ['panel' => 'desk', '--renderer' => PlainRenderer::class])->expectsOutputToContain('For your coding agent: php artisan halogen:install desk --agents')->assertSuccessful();
+    ScratchTestCase::command('halogen:install', ['panel' => 'office', '--renderer' => PlainRenderer::class, '--agents' => true])->doesntExpectOutputToContain('For your coding agent')->assertSuccessful();
+});
+
 it("writes a coding agent's skill, for a panel that exists too", function () {
     ScratchTestCase::command('halogen:install', ['--renderer' => PlainRenderer::class])->assertSuccessful();
     ScratchTestCase::command('halogen:install', ['--agents' => true])

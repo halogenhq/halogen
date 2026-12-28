@@ -7,6 +7,7 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
+	"testing/fstest"
 
 	"halogenhq.dev/halogen/internal/development"
 )
@@ -17,7 +18,7 @@ func TestTheNeutralCasesAnswerAsTheySay(t *testing.T) {
 		t.Fatal(err)
 	}
 	var file struct {
-		library
+		Files map[string]string `json:"files"`
 		Cases []struct {
 			Description string            `json:"description"`
 			Tool        string            `json:"tool"`
@@ -29,7 +30,14 @@ func TestTheNeutralCasesAnswerAsTheySay(t *testing.T) {
 	if err := json.Unmarshal(data, &file); err != nil {
 		t.Fatal(err)
 	}
-	file.indexed()
+	files := fstest.MapFS{}
+	for name, markdown := range file.Files {
+		files[name] = &fstest.MapFile{Data: []byte(markdown)}
+	}
+	docs, err := open(files)
+	if err != nil {
+		t.Fatal(err)
+	}
 	if len(file.Cases) == 0 {
 		t.Fatal("search.json holds no case")
 	}
@@ -39,9 +47,9 @@ func TestTheNeutralCasesAnswerAsTheySay(t *testing.T) {
 			var err error
 			switch test.Tool {
 			case "search-docs":
-				answer, err = encode(file.search(test.Arguments["query"], test.Arguments["page"]))
+				answer, err = encode(docs.search(test.Arguments["query"], test.Arguments["page"]))
 			case "read-doc":
-				answer, err = encode(file.read(test.Arguments["page"], test.Arguments["heading"]))
+				answer, err = encode(docs.read(test.Arguments["page"], test.Arguments["heading"]))
 			default:
 				t.Fatalf("no case of %s reads the docs", test.Tool)
 			}

@@ -5,6 +5,7 @@ package development
 
 import (
 	"context"
+	"io/fs"
 
 	"halogenhq.dev/halogen/internal/doctor"
 	"halogenhq.dev/halogen/schema"
@@ -17,6 +18,10 @@ var Panels func(ctx context.Context) []Panel
 // Version returns the version of Halogen that the application was built
 // with, or "" when the binary records none.
 var Version func() string
+
+// Docs returns the docs of this version, as scripts/docs.mjs writes them. It
+// is nil in a build without the tag halogen_dev_mcp, which embeds none.
+var Docs func() (fs.FS, error)
 
 // Refusal is what a coding agent can put right in its call, in words for it.
 type Refusal string
