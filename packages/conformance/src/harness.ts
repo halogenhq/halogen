@@ -166,6 +166,18 @@ export async function tabTo(element: HTMLElement): Promise<void> {
     await focus(element);
 }
 
+// The browser's file dialog, which has no role, gives the input its files.
+export const chooser = () =>
+    waitFor(() => {
+        const input = document.querySelector<HTMLInputElement>('input[type=file]');
+        if (!input) throw new Error('The page takes no file');
+        return input;
+    });
+export async function chooseFiles(...chosen: File[]) {
+    fireEvent.change(await chooser(), { target: { files: chosen } });
+    await settle();
+}
+
 export async function blur(element: HTMLElement): Promise<void> {
     element.focus();
     element.blur();

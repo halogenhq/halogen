@@ -12,7 +12,7 @@ import { http, router, type HttpRequestConfig } from '@inertiajs/core';
 import { fireEvent, screen, waitFor } from '@testing-library/dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { tags } from '../elements';
-import { find, stage } from './harness';
+import { find, get, said, stage } from './harness';
 import type {
     ActionScene,
     CustomPageScene,
@@ -549,6 +549,41 @@ export function runElements({ mount }: ElementsOptions): void {
             const [text] = await find({ text: 'Renamed posts keep their links.' });
             expect(text.tagName.toLowerCase()).toBe(tags.hook);
             await scene.audit();
+        });
+
+        it('in a render hook: on the pages of its resources and of its kinds of page alone', async () => {
+            const placed = (text: string, scope: Partial<RenderHookComponent>) => ({
+                ...hooked('pageHeaderHeadingAfter', text),
+                ...scope,
+            });
+            await scene.show({
+                ...formHooks,
+                resourcePage: 'edit',
+                record,
+                props: {
+                    renderHooks: [
+                        placed('On its Edit page', { resources: ['posts'], pages: ['Halogen/Resources/Edit'] }),
+                        placed('On its list', { resources: ['posts'], pages: ['Halogen/Resources/Index'] }),
+                        placed('On tags', { resources: ['tags'] }),
+                        placed('On every page', {}),
+                    ],
+                },
+            });
+            const [first] = await find({ text: 'On its Edit page' });
+            const [last] = await find({ text: 'On every page' });
+            expect(precedes(first, last), 'in the order of the panel').toBe(true);
+            expect(screen.queryByText('On its list')).toBeNull();
+            expect(screen.queryByText('On tags')).toBeNull();
+        });
+
+        it("in a render hook: named in an alert when the page doesn't have it", async () => {
+            const reported = vi.spyOn(window, 'reportError').mockImplementation(() => {});
+            await scene.show({
+                ...hook,
+                renderHooks: [{ hook: 'contentBefore', component: 'NeverRegistered', props: {} }],
+            });
+            expect(said(await get('alert'))).toContain('NeverRegistered');
+            reported.mockRestore();
         });
 
         it("in a table's render hooks: its toolbar's ends, and beside each row's actions with its key", async () => {

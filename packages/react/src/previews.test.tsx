@@ -16,7 +16,7 @@ const scenes = import.meta.glob<DocsPreview>('../../../conformance/previews/**/*
 });
 
 // The components read the scene's page through `usePage`.
-const page: ScenePage = { url: '/admin', props: {} };
+const page: ScenePage = { component: 'Halogen/Dashboard', url: '/admin', props: {} };
 
 // As the conformance binding (`corpus.test.tsx`) mounts a scene: on a page without a server or a document title.
 vi.mock('@inertiajs/react', async (original) => ({
