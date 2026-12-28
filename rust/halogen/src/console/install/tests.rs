@@ -3,6 +3,7 @@
 use super::user::{unset_columns, user_command};
 use super::*;
 use crate::Renderer;
+use crate::console::make_component::without_layout;
 use crate::console::model::{Crate, Model};
 use crate::console::scratch::Scratch;
 use crate::renderer::fixture::Fixture;
@@ -924,7 +925,7 @@ fn the_user_id_points_at_the_users_own_table() {
         let files = migrations(&project);
         let file = files.iter().find(|file| file.ends_with(suffix)).unwrap();
         let migration = project.read(&format!("{MIGRATIONS}/{file}"));
-        assert!(migration.contains(key), "{migration}");
+        assert!(without_layout(&migration).contains(key), "{migration}");
     }
 }
 
