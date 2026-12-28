@@ -1,16 +1,6 @@
 ---
 title: Social Login
 description: Add GitHub, Google, Microsoft or another provider to your login page, and decide which user each account belongs to.
-type: how-to
-related:
-  - users/login
-  - users/company-login
-  - users/registration
-  - users/multi-factor-authentication
-  - reference/configuration
-api:
-  rust: halogen::accounts::social::Provider
-  go: halogenhq.dev/halogen/accounts.NewProvider
 ---
 
 ## Introduction

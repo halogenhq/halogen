@@ -1,12 +1,6 @@
 ---
 title: Policies
 description: See every question that a policy may answer, and what Halogen does when you leave one out.
-type: reference
-related:
-  - users/authorization
-  - users/index
-  - resources/deleting-records
-  - testing/resources
 ---
 
 ## Introduction

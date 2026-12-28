@@ -1,14 +1,6 @@
 ---
 title: Getting Started
 description: See what a Halogen panel looks like, choose where to start and run the example store.
-type: explanation
-related:
-  - getting-started/installation
-  - getting-started/quickstart
-  - tutorial/catalog
-  - getting-started/how-it-works
-  - getting-started/coming-from-filament
-  - getting-started/ai-coding-agents
 ---
 
 ## Introduction

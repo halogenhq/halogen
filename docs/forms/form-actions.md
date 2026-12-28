@@ -1,15 +1,6 @@
 ---
 title: Form Actions
 description: Put a button beside a field or between fields to copy a value, fill an input or look up a record.
-type: reference
-related:
-  - forms/fields
-  - forms/conditional-fields
-  - actions/index
-  - actions/modals
-api:
-  rust: halogen::action::FormAction
-  go: halogenhq.dev/halogen/action.FormAction
 ---
 
 ## Introduction

@@ -1,17 +1,6 @@
 ---
 title: Panel Methods
 description: Look up every method of the panel and the page that explains it.
-type: reference
-related:
-  - panels/index
-  - reference/resource-methods
-  - reference/configuration
-  - reference/method-names
-filament: Panel
-api:
-  rust: halogen::Panel
-  go: halogenhq.dev/halogen.Panel
-  php: Halogen\Panel
 ---
 
 ## Introduction

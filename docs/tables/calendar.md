@@ -1,16 +1,6 @@
 ---
 title: Calendar
 description: Show records by month, week or day, and let your team move them to another time.
-type: how-to
-related:
-  - tables/layout
-  - tables/board
-  - tables/editable-columns
-  - widgets/dashboards
-api:
-  rust: halogen::table::Calendar
-  go: halogenhq.dev/halogen/table.Calendar
-  php: Halogen\Table\Calendar
 ---
 
 ## Introduction

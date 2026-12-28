@@ -1,17 +1,6 @@
 ---
 title: Notifications
 description: Show a message after an action, keep messages for a user and reach the tabs they have open.
-type: how-to
-related:
-  - panels/realtime
-  - panels/languages
-  - actions/results-and-undo
-  - production/queues-and-files
-filament: Notification
-api:
-  rust: halogen::Notification
-  go: halogenhq.dev/halogen.Notification
-  php: Halogen\Notification
 ---
 
 ## Introduction

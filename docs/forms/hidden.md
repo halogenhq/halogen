@@ -1,15 +1,6 @@
 ---
 title: Hidden
 description: Carry a value through a form without showing a control, or let the server set it when creating the record.
-type: reference
-related:
-  - forms/fields
-  - forms/conditional-fields
-  - users/authorization
-filament: Hidden
-api:
-  rust: halogen::form::Hidden
-  go: halogenhq.dev/halogen/form.Hidden
 ---
 
 ## Introduction

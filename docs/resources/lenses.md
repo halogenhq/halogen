@@ -1,12 +1,6 @@
 ---
 title: Lenses
 description: Give your team a second list of the same records, with its own URL, columns and query.
-type: how-to
-related:
-  - resources/listing-records
-  - tables/tabs-and-saved-views
-  - users/authorization
-  - resources/exporting
 ---
 
 ## Introduction

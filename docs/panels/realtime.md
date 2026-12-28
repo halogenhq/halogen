@@ -1,16 +1,6 @@
 ---
 title: Realtime
 description: Keep lists, forms and dashboards up to date while several people work in the panel.
-type: how-to
-related:
-  - panels/notifications
-  - panels/collaboration
-  - production/queues-and-files
-  - shared/broadcasts
-filament: Broadcasting
-api:
-  rust: halogen::Panel
-  go: halogenhq.dev/halogen.Panel
 ---
 
 ## Introduction

@@ -1,16 +1,6 @@
 ---
 title: Command Palette
 description: Let your team search records, open pages and run actions from the keyboard.
-type: how-to
-related:
-  - resources/global-search
-  - panels/navigation
-  - actions/index
-filament: Global search
-api:
-  rust: halogen::KeyBinding
-  go: halogenhq.dev/halogen/action.KeyBinding
-  php: Halogen\Action\KeyBinding
 ---
 
 ## Introduction

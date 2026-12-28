@@ -1,16 +1,6 @@
 ---
 title: Builder
 description: Let your team build content from blocks, where each kind of block has its own fields.
-type: reference
-related:
-  - forms/repeater
-  - forms/rich-editor
-  - forms/file-upload
-  - forms/fields
-filament: Builder
-api:
-  rust: halogen::form::Builder
-  go: halogenhq.dev/halogen/form.Builder
 ---
 
 ## Introduction

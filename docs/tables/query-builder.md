@@ -1,12 +1,6 @@
 ---
 title: Query Builder
 description: Let your team build a filter from rules they choose and combine.
-type: reference
-related:
-  - tables/filters
-  - tables/tabs-and-saved-views
-  - tables/searching
-filament: QueryBuilder
 ---
 
 ## Introduction [#query-builder]

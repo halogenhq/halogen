@@ -1,15 +1,6 @@
 ---
 title: Slider
 description: Let your team set a number, or a low and a high number, by dragging.
-type: reference
-related:
-  - forms/text-input
-  - forms/validation
-  - forms/fields
-filament: Slider
-api:
-  rust: halogen::form::Slider
-  go: halogenhq.dev/halogen/form.Slider
 ---
 
 ## Introduction

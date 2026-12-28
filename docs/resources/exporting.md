@@ -1,13 +1,6 @@
 ---
 title: Exporting
 description: Let your team download the records of a list as a CSV file, an Excel workbook or a format of your own.
-type: how-to
-related:
-  - resources/importing
-  - resources/listing-records
-  - panels/notifications
-  - production/queues-and-files
-filament: Exporter
 ---
 
 ## Introduction

@@ -1,13 +1,6 @@
 ---
 title: Beside a Laravel PHP Application
 description: Run a panel on the database of your Laravel PHP application, and find the names you know from Nova.
-type: how-to
-related:
-  - getting-started/installation
-  - getting-started/coming-from-filament
-  - users/login
-  - production/deployment
-  - reference/databases
 ---
 
 ## Introduction

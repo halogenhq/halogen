@@ -1,12 +1,6 @@
 ---
 title: Filament Map
 description: Look up a name you know from Filament and find the Halogen name for it.
-type: reference
-related:
-  - getting-started/coming-from-filament
-  - reference/method-names
-  - reference/commands
-  - getting-started/how-it-works
 ---
 
 ## Introduction

@@ -1,12 +1,6 @@
 ---
 title: Relationship Columns
 description: Show values from related records, count or total them, and add values you compute yourself.
-type: reference
-related:
-  - tables/text-column
-  - tables/icon-column
-  - tables/progress-column
-  - tables/columns
 ---
 
 ## Introduction

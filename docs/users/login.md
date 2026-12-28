@@ -1,17 +1,6 @@
 ---
 title: Login
 description: Change the login form, log out idle users, limit failed logins, or send guests to a login page of your own.
-type: how-to
-related:
-  - users/registration
-  - users/password-reset
-  - users/multi-factor-authentication
-  - users/social-login
-  - users/company-login
-  - reference/events
-api:
-  rust: halogen::accounts::Login
-  go: halogenhq.dev/halogen/accounts.NewLogin
 ---
 
 ## Introduction

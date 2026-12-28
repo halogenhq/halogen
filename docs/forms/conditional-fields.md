@@ -1,12 +1,6 @@
 ---
 title: Conditional Fields
 description: Show, require or change a field as your team fills in another one.
-type: how-to
-related:
-  - forms/fields
-  - forms/validation
-  - forms/select
-  - reference/method-names
 ---
 
 ## Introduction

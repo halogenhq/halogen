@@ -1,13 +1,6 @@
 ---
 title: Configuration
 description: Look up the environment variables a panel reads, and the features you may turn on or leave out.
-type: reference
-related:
-  - reference/panel-methods
-  - reference/databases
-  - production/deployment
-  - production/security
-  - ai-and-api/assistant
 ---
 
 ## Introduction

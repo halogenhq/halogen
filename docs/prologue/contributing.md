@@ -1,11 +1,6 @@
 ---
 title: Contributing
 description: Report a bug, suggest a feature or change Halogen's code, and run the checks before you open a pull request.
-type: how-to
-related:
-  - prologue/support-policy
-  - shared/schema
-  - shared/index
 ---
 
 ## Introduction

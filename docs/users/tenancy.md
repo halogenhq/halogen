@@ -1,12 +1,6 @@
 ---
 title: Tenancy
 description: Keep the records of each store, team or company apart in one panel, and let users switch between them.
-type: how-to
-related:
-  - users/tenant-domains-and-billing
-  - users/authorization
-  - panels/index
-  - testing/actions-and-accounts
 ---
 
 ## Introduction

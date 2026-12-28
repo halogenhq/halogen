@@ -1,19 +1,6 @@
 ---
 title: Access Tokens
 description: Let users create tokens for their scripts and AI apps, limit what each token may do, and revoke them.
-type: how-to
-related:
-  - ai-and-api/oauth
-  - ai-and-api/mcp-server
-  - ai-and-api/http-api
-  - users/profile
-  - reference/events
-prerequisites:
-  - ai-and-api/index
-api:
-  rust: halogen::ai::Grant
-  go: halogenhq.dev/halogen/ai.Grant
-  php: Halogen\Ai\Grant
 ---
 
 ## Introduction

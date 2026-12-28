@@ -1,14 +1,6 @@
 ---
 title: File Entry
 description: List a record's files with their name, type and size, and open them without leaving the page.
-type: reference
-related:
-  - infolists/image-entry
-  - forms/file-upload
-  - production/security
-api:
-  rust: halogen::entries::FileEntry
-  go: halogenhq.dev/halogen/entries.FileEntry
 ---
 
 ## Introduction

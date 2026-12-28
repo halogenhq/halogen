@@ -1,17 +1,6 @@
 ---
 title: Queued Actions
 description: Run a long action in the background, show its progress and limit how often it may run.
-type: how-to
-related:
-  - actions/index
-  - actions/bulk-actions
-  - panels/notifications
-  - production/queues-and-files
-  - testing/actions-and-accounts
-filament: Action
-api:
-  rust: halogen::ActionDefinition::queued
-  go: halogenhq.dev/halogen/action.Definition.Queued
 ---
 
 ## Introduction

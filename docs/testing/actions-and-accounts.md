@@ -1,13 +1,6 @@
 ---
 title: Testing Actions & Accounts
 description: Test what your actions change, the events they send, how users log in and what each store may see.
-type: how-to
-related:
-  - testing/index
-  - testing/resources
-  - actions/queued-actions
-  - users/multi-factor-authentication
-  - users/tenancy
 ---
 
 ## Introduction

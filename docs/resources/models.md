@@ -1,12 +1,6 @@
 ---
 title: Model Keys and Connections
 description: Use a UUID, a ULID or text as a primary key, list a database view, read a second database, and see what a composite primary key needs.
-type: how-to
-related:
-  - resources/index
-  - resources/labels-and-urls
-  - resources/custom-data-sources
-  - reference/databases
 ---
 
 ## Introduction

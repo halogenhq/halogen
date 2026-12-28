@@ -1,15 +1,6 @@
 ---
 title: Date Range Picker
 description: Let your team choose a start and an end from one calendar.
-type: reference
-related:
-  - forms/date-time-picker
-  - forms/conditional-fields
-  - forms/validation
-filament: DateRangePicker
-api:
-  rust: halogen::form::DateRangePicker
-  go: halogenhq.dev/halogen/form.DateRangePicker
 ---
 
 ## Introduction

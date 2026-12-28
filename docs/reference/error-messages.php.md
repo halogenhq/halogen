@@ -1,12 +1,6 @@
 ---
 title: Error Messages
 description: Find what a message means when your panel doesn't start or its test fails.
-type: reference
-related:
-  - getting-started/how-it-works
-  - testing/index
-  - production/health-checks
-  - reference/configuration
 ---
 
 ## Introduction

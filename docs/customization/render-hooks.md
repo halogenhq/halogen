@@ -1,16 +1,6 @@
 ---
 title: Render Hooks
 description: Add your own content to a page that Halogen draws, and choose who sees it, on which pages and with what data.
-type: reference
-api:
-  rust: halogen::RenderHook
-  go: halogenhq.dev/halogen.RenderHook
-  php: Halogen\HookComponent
-related:
-  - customization/custom-elements
-  - customization/custom-components
-  - panels/custom-pages
-  - plugins/build-a-plugin
 ---
 
 ## Introduction

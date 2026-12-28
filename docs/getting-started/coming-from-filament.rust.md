@@ -1,13 +1,6 @@
 ---
 title: Coming From Filament
 description: Compare a Filament resource with its Halogen version, and see what works differently.
-type: how-to
-related:
-  - getting-started/how-it-works
-  - getting-started/quickstart
-  - reference/filament-map
-  - reference/method-names
-  - users/policies
 ---
 
 ## Introduction

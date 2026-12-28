@@ -1,13 +1,6 @@
 ---
 title: Importing
 description: Let your team add and update records from a CSV file or an Excel workbook, with the same rules as the form.
-type: how-to
-related:
-  - resources/exporting
-  - resources/lifecycle-hooks
-  - production/queues-and-files
-  - panels/notifications
-filament: Importer
 ---
 
 ## Introduction

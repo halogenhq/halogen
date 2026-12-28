@@ -1,12 +1,6 @@
 ---
 title: Custom Data Sources
 description: Build a resource over files, an API or any other data that isn't a model in your application.
-type: how-to
-related:
-  - resources/index
-  - resources/lifecycle-hooks
-  - resources/activity-log
-  - tables/custom-data
 ---
 
 ## Introduction

@@ -1,13 +1,6 @@
 ---
 title: Support Policy
 description: Find out which releases receive fixes, which Laravel versions and browsers a panel supports, how accessible it is and what your plugins and themes may rely on.
-type: reference
-related:
-  - prologue/release-notes
-  - prologue/upgrade/index
-  - resources/models
-  - shared/schema
-  - customization/design-tokens
 ---
 
 ## Introduction

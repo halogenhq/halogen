@@ -1,16 +1,6 @@
 ---
 title: Profile
 description: Let users edit their own details, change their password or email address, log out other devices, and delete their account.
-type: how-to
-related:
-  - users/login
-  - users/multi-factor-authentication
-  - panels/custom-pages
-  - actions/modals
-  - testing/actions-and-accounts
-api:
-  rust: halogen::Panel::profile
-  go: halogenhq.dev/halogen.Panel.Profile
 ---
 
 ## Introduction
