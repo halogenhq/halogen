@@ -26,7 +26,7 @@ import {
     type TableLayout,
     type TableQuery,
 } from '@halogenhq/core';
-import { filtersInlineFrom, promotedFilters } from '@halogenhq/core/filters';
+import { filtersInlineFrom, PROMOTED_BESIDE_SEARCH, promotedFilters } from '@halogenhq/core/filters';
 import {
     LIST_PROPS,
     LIST_SEARCH,
@@ -185,6 +185,7 @@ const displaysMore = computed(
 );
 const sorts = computed(() => !inCalendar.value && shownColumns.some((column) => column.sortable));
 const promoted = computed(() => promotedFilters(resource.table));
+const promotedBelow = computed(() => promoted.value.length > PROMOTED_BESIDE_SEARCH);
 const inlineFrom = computed(() => filtersInlineFrom(resource.table, beside));
 const columnSearches = computed(() => shownColumns.filter((column) => column.searchableIndividually));
 const controls = computed(
@@ -259,8 +260,8 @@ useInlineChips(toolbar, chipsPlace, () => on.hasChips);
                 @clear="clearSearch"
             />
             <div
-                v-if="filters && promoted.length > 0"
-                :class="cn('hidden min-w-0 items-center gap-2 @3xl/list:flex', promoted.length > 3 && 'flex-wrap')"
+                v-if="filters && promoted.length > 0 && !promotedBelow"
+                class="hidden min-w-0 items-center gap-2 @3xl/list:flex"
             >
                 <PartSuspense>
                     <PromotedFilters v-bind="filters" :filters="promoted" />
@@ -361,6 +362,13 @@ useInlineChips(toolbar, chipsPlace, () => on.hasChips);
             </DisplayPopover>
             <RenderHook hook="tableToolbarEnd" />
         </div>
+    </div>
+
+    <div v-if="filters && promotedBelow" class="hidden flex-wrap items-center gap-2 @3xl/list:flex">
+        <PartSuspense>
+            <PromotedFilters v-bind="filters" :filters="promoted" />
+            <template #fallback><Skeleton aria-hidden="true" class="h-8 w-24" /></template>
+        </PartSuspense>
     </div>
 
     <div v-if="columnSearches.length > 0" class="flex flex-wrap items-center gap-2">

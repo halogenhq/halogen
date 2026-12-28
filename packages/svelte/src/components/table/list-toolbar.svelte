@@ -34,7 +34,7 @@
         type TableLayout,
         type TableQuery,
     } from '@halogenhq/core';
-    import { filtersInlineFrom, promotedFilters } from '@halogenhq/core/filters';
+    import { filtersInlineFrom, PROMOTED_BESIDE_SEARCH, promotedFilters } from '@halogenhq/core/filters';
     import {
         LIST_PROPS,
         LIST_SEARCH,
@@ -201,6 +201,7 @@
     );
     const sorts = $derived(!inCalendar && shownColumns.some((column) => column.sortable));
     const promoted = $derived(promotedFilters(resource.table));
+    const promotedBelow = $derived(promoted.length > PROMOTED_BESIDE_SEARCH);
     const inlineFrom = $derived(filtersInlineFrom(resource.table, beside));
     const columnSearches = $derived(shownColumns.filter((column) => column.searchableIndividually));
     const controls = $derived(
@@ -248,6 +249,13 @@
     );
 </script>
 
+{#snippet promotedButtons(filters: FiltersProps)}
+    <Suspense>
+        <PromotedFilters {...filters} filters={promoted} />
+        {#snippet fallback()}<Skeleton aria-hidden="true" class="h-8 w-24" />{/snippet}
+    </Suspense>
+{/snippet}
+
 {#if embedded?.actionsAbove && actions}<div class="@xl/list:hidden">{@render actions()}</div>{/if}
 <div
     bind:this={toolbar}
@@ -270,13 +278,8 @@
                 onClear={clearSearch}
             />
         {/if}
-        {#if filters && promoted.length > 0}
-            <div class={cn('hidden min-w-0 items-center gap-2 @3xl/list:flex', promoted.length > 3 && 'flex-wrap')}>
-                <Suspense>
-                    <PromotedFilters {...filters} filters={promoted} />
-                    {#snippet fallback()}<Skeleton aria-hidden="true" class="h-8 w-24" />{/snippet}
-                </Suspense>
-            </div>
+        {#if filters && promoted.length > 0 && !promotedBelow}
+            <div class="hidden min-w-0 items-center gap-2 @3xl/list:flex">{@render promotedButtons(filters)}</div>
         {/if}
         {#if filters}
             <div class={cn('flex flex-none', inlineFrom && HIDDEN_FROM[inlineFrom])}>
@@ -383,6 +386,10 @@
         <RenderHook hook="tableToolbarEnd" />
     </div>
 </div>
+
+{#if filters && promotedBelow}
+    <div class="hidden flex-wrap items-center gap-2 @3xl/list:flex">{@render promotedButtons(filters)}</div>
+{/if}
 
 {#if columnSearches.length > 0}
     <div class="flex flex-wrap items-center gap-2">
