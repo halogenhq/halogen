@@ -315,7 +315,7 @@ These functions tell you more about the request:
 
 ### Reading records as the user
 
-If your plugin shows records of a resource that it didn't write, don't query the table yourself. :rust[Ask the panel for the records that the user may see:]:go[Ask the panel for the records that the user may see:]:php[Take the resource as a parameter, and ask it for the records that the user may see:]
+If your plugin shows records of a resource that it didn't write, don't query the table yourself. Ask the panel for the records that the user may see:
 
 ::include[../../rust/examples/shop/docs/panels/src/configuration.rs#reference/panel-methods/records]{meta='title="src/admin/pending_orders.rs"'}
 
@@ -332,7 +332,7 @@ If your plugin shows records of a resource that it didn't write, don't query the
 :::
 
 :::php
-`scopedQuery` starts from the `query` method of the resource, and only returns records of the open tenant. It doesn't ask the policy, so call `Gate::authorize` first.
+`UserRecords::of` takes the class of a resource and a user. It follows the policy of the resource, and only returns records of the open tenant.
 :::
 
 ## Adding settings
@@ -758,7 +758,7 @@ These help you write one:
 | Lists | `resources_with` | `ResourcesFunc` | `resourcesUsing` | Add columns, filters and actions to other resources. |
 | Configured resource | `configured_resource`, `with_configuration` | `Placement` | The plugin in its constructor | Add a resource with a setting. |
 | Panel | `AnyPanel` | `Info` | `PanelInfo`, in `onBoot` | Read what the panel has. |
-| Records | `AnyPanel::records` | `Records` | `Resource::scopedQuery` | :rust[Read records as the user, with the resource's policy.]:go[Read records as the user, with the resource's policy.]:php[Query the records of a resource in the open tenant. It doesn't ask the policy.] |
+| Records | `AnyPanel::records` | `Records` | `UserRecords::of` | Read records as the user, with the resource's policy. |
 | Current plugin | `halogen::plugin`, `halogen::plugin_now` | `halogen.PluginOf` | A parameter of its class | Read the settings of the open panel. |
 | Current panel | `halogen::panel` | `CurrentPanel` | `CurrentPanel::id`, `CurrentPanel::is` | Know which panel is open. |
 | Files | `AssetModule::embedded` | `NewEmbeddedAssetModule` | `AssetModule::embedded` | Load JavaScript from the plugin. |

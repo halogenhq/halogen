@@ -266,5 +266,5 @@ To ask what a user may do, call your policy's functions. To read or change recor
 :::
 
 :::php
-To ask what a user may do, use Laravel's gate. To read the records of a resource, start from [its `scopedQuery`](panel-methods.md#reading-a-panel-in-your-code).
+To ask what a user may do, use Laravel's gate. To read or change records as one user, use the [`UserRecords`](panel-methods.md#reading-a-panel-in-your-code) class.
 :::

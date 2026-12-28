@@ -38,7 +38,7 @@ What is particular to the PHP implementation. The [root guide](../AGENTS.md) hol
 | `src/Screens` | The screens that the assistant composes: a part's faults and data (`ScreenReader`, `ScreenLists`, `ScreenAggregates`), the tool that shows one, and those that a user saved |
 | `src/Mcp` | The MCP server on `laravel/mcp`: its routes, the methods that list and call the tools, the user's confirmation, the tasks that follow a queued run, and the screen that a client draws from the renderer's document |
 | `src/Stores` | Record stores: `RecordStore` and the interfaces that say what one does, which a host implements. `StoreQuery` answers a resource's queries from a store, `StoredRecord` is each write's way to one, `StorePages` reads a list, and `StoreProblems` what the boot refuses |
-| `src/Records` | The records, the actions and the relations as a program reads and writes them. `ProgramGate` asks the exposure, the grant and the policy, in this order |
+| `src/Records` | The records, the actions and the relations as a program reads and writes them. `ProgramGate` asks the exposure, the grant and the policy, in this order. `UserRecords` is what the application's own code reaches them through, as one user |
 | `src/Api`, `src/ResourceWithoutPages.php` | The HTTP API: its routes and middleware, the problem details, the entity tags and the OpenAPI document |
 | `src/Security` | The Content Security Policy and its reports, the session's lock and what goes to the log |
 | `src/Tenancy` | The tenant of the URL: what the host's models implement, who may open one, `CurrentTenant`, and `TenantOwnership`, which keeps a resource's reads and writes to it |

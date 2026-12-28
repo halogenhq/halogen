@@ -319,7 +319,7 @@ These methods open the panel to [AI apps and scripts](../ai-and-api/index.md):
 
 ## Reading a panel in your code
 
-Your own code may ask the panel for what it holds. For example, a command may need the orders that one colleague can see. :rust[The `records` method reads them with that user's permissions, as the panel's own list does:]:go[The `Records` method reads them with that user's permissions, as the panel's own list does:]:php[Start from the resource's `scopedQuery`, and ask Laravel's gate about each record:]
+Your own code may ask the panel for what it holds. For example, a command may need the orders that one colleague can see. :rust[The `records` method reads them with that user's permissions, as the panel's own list does:]:go[The `Records` method reads them with that user's permissions, as the panel's own list does:]:php[The `UserRecords` class reads them with that user's permissions, as the panel's own list does:]
 
 ::include[../../rust/examples/shop/docs/panels/src/configuration.rs#reference/panel-methods/records]{meta='title="src/reports.rs"'}
 
@@ -360,7 +360,39 @@ The result also has these methods. Every call asks the policy, follows the form'
 :::
 
 :::php
-The query keeps to the resource's own `query`, its tenant and its parent. The policy decides about the rest. To create or change a record, use your model as anywhere else in your application. The resource's hooks run only for saves in the panel, so put a rule that must always hold in the model.
+This returns the first page of the pending orders. To read the next one, call `list` with only a `cursor`, the page's `next`.
+
+Name the panel with `panel` in a command, a job or a webhook. Inside a panel you may leave it out. If the panel has tenants, make the call [inside the tenant](../users/tenancy.md#working-outside-a-request). For a [nested resource](../resources/nested-resources.md), give the parent record as `parent`.
+
+`UserRecords` also has these methods. Every call asks the policy, follows the form's rules and runs your hooks:
+
+| Option | Method | Does |
+|---|---|---|
+| List | `list` | Read a page of records, with a search, a sort and filters. |
+| Read | `read` | Read one record by its key. |
+| Save | `create`, `update` | Create or change a record. |
+| Delete | `delete` | Delete a record. |
+| Run | `run` | Run an action. |
+| Try | `checkCreate`, `checkUpdate`, `checkDelete`, `checkRun` | Tell whether the call would work, without changing anything. |
+
+A method takes the record or its key. `run` takes the class of an action and the records to run it on, as in `run(MarkAsShipped::class, [$order])`:
+
+- The `outcomes` of its result say what happened to each record, with a `reason` for one that the action left out.
+- A [queued action](../actions/queued-actions.md) gives you the ID of its `batch` instead, which you may follow with `Bus::findBatch`.
+
+When a call can't go ahead, it throws the exception that Laravel would answer the page with:
+
+| Exception | Thrown when |
+|---|---|
+| `ModelNotFoundException` | The user can't reach the record. |
+| `AuthorizationException` | The policy refuses. |
+| `HttpException` with the status 403 | The action is hidden or disabled on the record. |
+| `ValidationException` | A value breaks a rule of the form, or the user can't change that field. |
+| `ConflictHttpException` | The record changed after you read it. |
+
+To check for a change, pass the `version` that `read` gave you to `update`, `delete` or `run`. Without it, the call goes ahead whatever another user saved in between.
+
+`UserRecords` doesn't upload files, and doesn't run an action that asks for a password or downloads a file.
 :::
 
 ### Looking up what a panel has

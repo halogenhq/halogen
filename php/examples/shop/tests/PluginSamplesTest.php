@@ -4,8 +4,13 @@ declare(strict_types=1);
 
 use Acme\Announcements\Announcement;
 use Acme\Announcements\CheckUser;
+use App\Admin\CategoryResource;
+use App\Admin\CustomerResource;
 use App\Admin\Dashboards\ShopDashboard;
+use App\Admin\OrderItemResource;
+use App\Admin\OrderResource;
 use App\Admin\Plugins\StockAlerts;
+use App\Admin\ProductResource;
 use App\Admin\TagResource;
 use App\Enums\OrderStatus;
 use App\Enums\ProductStatus;
@@ -121,10 +126,11 @@ it('gives a route the plugin of the open panel', function () {
 });
 
 it('lists the pending orders that the resource leaves the user', function () {
-    ServesPanel::serve(ServesPanel::panel()->authenticatedRoutes(fn (Router $router) => $router->get('waiting', Reading\PendingOrders::class)));
+    ServesPanel::serve(ServesPanel::panel()->resources([OrderResource::class, CustomerResource::class, ProductResource::class, CategoryResource::class, OrderItemResource::class, TagResource::class])
+        ->authenticatedRoutes(fn (Router $router) => $router->get('waiting', Reading\PendingOrders::class)));
     ServesPanel::signIn(Role::Staff);
 
-    expect(get('/admin/waiting')->assertOk()->json('*.number'))->toEqualCanonicalizing(Order::query()->where('status', OrderStatus::Pending)->pluck('number')->all());
+    expect(get('/admin/waiting')->assertOk()->json())->toEqualCanonicalizing(Order::query()->where('status', OrderStatus::Pending)->pluck('number')->all());
 });
 
 it('adds the settings, the migrations and the texts of a package', function () {
