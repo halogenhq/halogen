@@ -264,7 +264,7 @@ fn searched(engine: &dyn ResourceEngine, records: ModelQuery, options: &RecordOp
         .iter()
         .map(|name| {
             model.text_matches(
-                &model.qualified(name),
+                model.column(name),
                 term,
                 true,
                 table.column_search_mode(name),

@@ -1,0 +1,3 @@
+kind: Added
+body: "**Testing:** An HTTP case gives the `url` and the `query` of a redirect apart, keeps a parameter of the query with `$capture`, and sends it in a later step's `form`."
+time: 2026-12-28T18:05:00.000000+07:00

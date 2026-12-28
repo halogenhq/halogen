@@ -1,0 +1,181 @@
+{
+    "$schema": "../case.schema.json",
+    "description": "An admin connects Claude to The Forge, and leaves Delete out. The consent page names the app, the host that the code goes to and the posts that it asks for, and no other site may show it in a frame. The code gives an hour's token for what she allowed. Claude asks for less later and gets its code at once, and for Actions, which she allows on the page.",
+    "persona": "admin",
+    "steps": [
+        {
+            "request": { "method": "POST", "path": "/admin/confirm-password", "json": { "recovery_code": "forgeadmin-singlecode" } },
+            "response": { "status": 201 }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/oauth/register",
+                "json": { "client_name": "Claude", "redirect_uris": ["http://127.0.0.1:3000/callback"] }
+            },
+            "response": { "status": 201, "json": { "client_id": { "$capture": "client" }, "$etc": true } }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/oauth/authorize?response_type=code&client_id={client}&redirect_uri=http%3A%2F%2F127.0.0.1%3A3000%2Fcallback&state=xyz&scope=read%3Aposts%20write%3Aposts%20delete%3Aposts&code_challenge=E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM&code_challenge_method=S256&resource=http%3A%2F%2Flocalhost%2Fadmin%2Fmcp"
+            },
+            "response": {
+                "status": 200,
+                "headers": { "x-frame-options": "DENY", "cache-control": "no-store" },
+                "component": "Halogen/OAuth/Authorize",
+                "props": {
+                    "request": { "$capture": "request" },
+                    "client": { "name": "Claude", "host": "127.0.0.1", "$etc": true },
+                    "redirectUri": "http://127.0.0.1:3000/callback",
+                    "isStepUp": false,
+                    "selectedResources": ["posts"],
+                    "scopes": [
+                        { "scope": "read", "isGranted": false, "$etc": true },
+                        { "scope": "write", "isGranted": false, "$etc": true },
+                        { "scope": "delete", "isGranted": false, "$etc": true }
+                    ],
+                    "$etc": true
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/oauth/authorize",
+                "json": { "request": "{request}", "allow": true, "scopes": ["read", "write"], "resources": [], "tenants": [] }
+            },
+            "response": {
+                "status": 303,
+                "redirect": {
+                    "url": "http://127.0.0.1:3000/callback",
+                    "query": { "code": { "$capture": "code" }, "state": "xyz", "iss": "http://localhost/admin" }
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/oauth/token",
+                "form": {
+                    "grant_type": "authorization_code",
+                    "client_id": "{client}",
+                    "code": "{code}",
+                    "redirect_uri": "http://127.0.0.1:3000/callback",
+                    "code_verifier": "dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk",
+                    "resource": "http://localhost/admin/mcp"
+                }
+            },
+            "response": {
+                "status": 200,
+                "headers": { "cache-control": "no-store" },
+                "json": {
+                    "access_token": { "$capture": "access" },
+                    "token_type": "Bearer",
+                    "expires_in": 3600,
+                    "refresh_token": "$any",
+                    "scope": "read:posts write:posts"
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/mcp",
+                "headers": {
+                    "authorization": "Bearer {access}",
+                    "accept": "application/json, text/event-stream",
+                    "mcp-protocol-version": "2026-07-28",
+                    "mcp-method": "tools/list"
+                },
+                "json": {
+                    "jsonrpc": "2.0",
+                    "id": 1,
+                    "method": "tools/list",
+                    "params": {
+                        "_meta": {
+                            "io.modelcontextprotocol/protocolVersion": "2026-07-28",
+                            "io.modelcontextprotocol/clientCapabilities": {}
+                        }
+                    }
+                }
+            },
+            "response": { "status": 200 }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/oauth/authorize?response_type=code&client_id={client}&redirect_uri=http%3A%2F%2F127.0.0.1%3A3000%2Fcallback&state=xyz&scope=read%3Aposts&code_challenge=E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM&code_challenge_method=S256&resource=http%3A%2F%2Flocalhost%2Fadmin%2Fmcp"
+            },
+            "response": {
+                "status": 303,
+                "redirect": {
+                    "url": "http://127.0.0.1:3000/callback",
+                    "query": { "code": { "$capture": "narrower" }, "state": "xyz", "iss": "http://localhost/admin" }
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/oauth/authorize?response_type=code&client_id={client}&redirect_uri=http%3A%2F%2F127.0.0.1%3A3000%2Fcallback&state=xyz&scope=read%3Aposts%20write%3Aposts%20actions%3Aposts&code_challenge=E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM&code_challenge_method=S256&resource=http%3A%2F%2Flocalhost%2Fadmin%2Fmcp"
+            },
+            "response": {
+                "status": 200,
+                "component": "Halogen/OAuth/Authorize",
+                "props": {
+                    "request": { "$capture": "request" },
+                    "isStepUp": true,
+                    "scopes": [
+                        { "scope": "read", "isGranted": true, "$etc": true },
+                        { "scope": "write", "isGranted": true, "$etc": true },
+                        { "scope": "actions", "isGranted": false, "$etc": true }
+                    ],
+                    "$etc": true
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/oauth/authorize",
+                "json": {
+                    "request": "{request}",
+                    "allow": true,
+                    "scopes": ["read", "write", "actions"],
+                    "resources": [],
+                    "tenants": []
+                }
+            },
+            "response": {
+                "status": 303,
+                "redirect": {
+                    "url": "http://127.0.0.1:3000/callback",
+                    "query": { "code": { "$capture": "wider" }, "state": "xyz", "iss": "http://localhost/admin" }
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/oauth/token",
+                "form": {
+                    "grant_type": "authorization_code",
+                    "client_id": "{client}",
+                    "code": "{wider}",
+                    "redirect_uri": "http://127.0.0.1:3000/callback",
+                    "code_verifier": "dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk",
+                    "resource": "http://localhost/admin/mcp"
+                }
+            },
+            "response": {
+                "status": 200,
+                "json": {
+                    "access_token": { "$capture": "actions" },
+                    "scope": "read:posts write:posts actions:posts",
+                    "$etc": true
+                }
+            }
+        }
+    ]
+}

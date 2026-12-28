@@ -5,12 +5,9 @@
 #[path = "../support/mod.rs"]
 mod support;
 
-mod api;
 mod billing;
-mod credentials;
 mod discussions;
 mod isolation;
-mod mcp;
 mod membership;
 mod ownership;
 mod pivot;

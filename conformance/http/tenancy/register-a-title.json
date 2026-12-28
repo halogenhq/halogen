@@ -1,0 +1,79 @@
+{
+    "$schema": "../case.schema.json",
+    "description": "An admin registers a title from the publication menu, under a button that says so. Another title's slug and a path of the panel's own are taken, in any letter case. The new title opens at once, with its admin as a member.",
+    "persona": "admin",
+    "steps": [
+        {
+            "request": { "method": "GET", "path": "/admin/forge" },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Dashboard",
+                "props": {
+                    "panel": {
+                        "tenant": {
+                            "menu": {
+                                "registration": {
+                                    "url": "http://localhost/admin/new",
+                                    "$etc": true
+                                },
+                                "profile": {
+                                    "url": "http://localhost/admin/forge/publication",
+                                    "$etc": true
+                                },
+                                "$etc": true
+                            },
+                            "$etc": true
+                        },
+                        "$etc": true
+                    },
+                    "$etc": true
+                },
+                "php": {
+                    "replace": {
+                        "/props/panel/tenant/menu/registration/url": "/admin/new",
+                        "/props/panel/tenant/menu/profile/url": "/admin/forge/publication"
+                    },
+                    "note": "PHP's menus lead to a path, which the browser opens on the panel's own host."
+                }
+            }
+        },
+        {
+            "request": { "method": "GET", "path": "/admin/new" },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Pages/Show",
+                "props": { "page": { "submitLabel": "Register publication", "$etc": true }, "$etc": true }
+            }
+        },
+        {
+            "request": { "method": "PATCH", "path": "/admin/new", "json": { "name": "The Forge Weekly", "slug": "forge" } },
+            "response": { "status": 422, "json": { "errors": { "slug": "$any" }, "$etc": true } }
+        },
+        {
+            "request": { "method": "PATCH", "path": "/admin/new", "json": { "name": "The Forge Weekly", "slug": "logout" } },
+            "response": { "status": 422, "json": { "errors": { "slug": "$any" }, "$etc": true } }
+        },
+        {
+            "request": { "method": "PATCH", "path": "/admin/new", "json": { "name": "The Forge Weekly", "slug": "New" } },
+            "response": { "status": 422, "json": { "errors": { "slug": "$any" }, "$etc": true } }
+        },
+        {
+            "request": {
+                "method": "PATCH",
+                "path": "/admin/new",
+                "from": "/admin/new",
+                "inertia": true,
+                "json": { "name": "The Forge Weekly", "slug": "forge-weekly" }
+            },
+            "response": { "status": 303, "redirect": "/admin/forge-weekly" }
+        },
+        {
+            "request": { "method": "GET", "path": "/admin/forge-weekly" },
+            "response": {
+                "status": 200,
+                "props": { "panel": { "tenant": { "name": "The Forge Weekly", "$etc": true }, "$etc": true }, "$etc": true },
+                "component": "Halogen/Dashboard"
+            }
+        }
+    ]
+}

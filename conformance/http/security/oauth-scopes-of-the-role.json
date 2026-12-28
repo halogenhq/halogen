@@ -1,0 +1,94 @@
+{
+    "$schema": "../case.schema.json",
+    "description": "A viewer's tokens read alone, and so does the client that they connect, whatever it asks for or its answer forges. A request within the consent goes back with a code at once, and a wider one shows the page again.",
+    "persona": "viewer",
+    "steps": [
+        {
+            "request": { "method": "POST", "path": "/admin/confirm-password", "json": { "password": "password" } },
+            "response": { "status": 201 }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/oauth/register",
+                "json": { "client_name": "Claude", "redirect_uris": ["http://127.0.0.1:3000/callback"] }
+            },
+            "response": { "status": 201, "json": { "client_id": { "$capture": "client" }, "$etc": true } }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/oauth/authorize?response_type=code&client_id={client}&redirect_uri=http%3A%2F%2F127.0.0.1%3A3000%2Fcallback&state=xyz&scope=read%20write%20delete%20actions&code_challenge=E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM&code_challenge_method=S256&resource=http%3A%2F%2Flocalhost%2Fadmin%2Fmcp"
+            },
+            "response": {
+                "status": 200,
+                "component": "Halogen/OAuth/Authorize",
+                "props": {
+                    "request": { "$capture": "request" },
+                    "scopes": [{ "scope": "read", "$etc": true }],
+                    "resources": { "$contains": [{ "slug": "posts", "$etc": true }] },
+                    "$etc": true
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/oauth/authorize",
+                "json": {
+                    "request": "{request}",
+                    "allow": true,
+                    "scopes": ["read", "write", "delete", "actions"],
+                    "resources": [],
+                    "tenants": []
+                }
+            },
+            "response": {
+                "status": 303,
+                "redirect": {
+                    "url": "http://127.0.0.1:3000/callback",
+                    "query": { "code": { "$capture": "code" }, "state": "xyz", "iss": "http://localhost/admin" }
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/oauth/token",
+                "form": {
+                    "grant_type": "authorization_code",
+                    "client_id": "{client}",
+                    "code": "{code}",
+                    "redirect_uri": "http://127.0.0.1:3000/callback",
+                    "code_verifier": "dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk",
+                    "resource": "http://localhost/admin/mcp"
+                }
+            },
+            "response": { "status": 200, "json": { "access_token": { "$capture": "access" }, "scope": "read", "$etc": true } }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/oauth/authorize?response_type=code&client_id={client}&redirect_uri=http%3A%2F%2F127.0.0.1%3A3000%2Fcallback&state=xyz&scope=read&code_challenge=E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM&code_challenge_method=S256&resource=http%3A%2F%2Flocalhost%2Fadmin%2Fmcp"
+            },
+            "response": {
+                "status": 303,
+                "redirect": {
+                    "url": "http://127.0.0.1:3000/callback",
+                    "query": { "code": { "$capture": "code" }, "state": "xyz", "iss": "http://localhost/admin" }
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/oauth/authorize?response_type=code&client_id={client}&redirect_uri=http%3A%2F%2F127.0.0.1%3A3000%2Fcallback&state=xyz&scope=read%20write&code_challenge=E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM&code_challenge_method=S256&resource=http%3A%2F%2Flocalhost%2Fadmin%2Fmcp"
+            },
+            "response": {
+                "status": 200,
+                "component": "Halogen/OAuth/Authorize",
+                "props": { "request": { "$capture": "request" }, "scopes": [{ "scope": "read", "$etc": true }], "$etc": true }
+            }
+        }
+    ]
+}

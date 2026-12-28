@@ -6,11 +6,9 @@ import (
 	"strconv"
 	"testing"
 
-	"go.laravel.com/model"
 	"go.laravel.com/webtest"
 
 	"halogenhq.dev/halogen/halogentest"
-	"halogenhq.dev/halogen/schema"
 
 	"demo/models"
 	"demo/tests"
@@ -18,20 +16,9 @@ import (
 
 // Who works under which title: a writer of The Forge alone finds no trace
 // of The Anvil, whose every page and write answers them as a title that
-// doesn't exist would, while the section editor who serves both titles
-// switches between them, and the admins run every title without being
-// listed.
-
-// The menu loads them as it opens.
-func otherTitles(t *testing.T, page *webtest.Response) []string {
-	t.Helper()
-	var names []string
-	for _, title := range page.ReloadOnly("tenants").AssertOK().Prop[[]schema.TenantItem]("tenants") {
-		names = append(names, title.Name)
-	}
-
-	return names
-}
+// doesn't exist would, and the admins run every title without being listed.
+// The cases of tenancy/ have the menu of titles and the registration of
+// another.
 
 func TestAWriterOfTheForgeAloneFindsNoTraceOfTheAnvil(t *testing.T) {
 	client := tests.New(t)
@@ -81,28 +68,6 @@ func TestAWriterOfTheForgeAloneFindsNoTraceOfTheAnvil(t *testing.T) {
 	if stored.Title != "Rust on the RP2350" {
 		t.Errorf("The Anvil's post is %q", stored.Title)
 	}
-
-	// The tenant menu names The Forge under its label, and lists no other title.
-	page := tests.As(t, client, models.RoleAuthor).Get("/admin/forge/posts").AssertOK()
-	page.AssertProp("panel.tenant.name", "The Forge")
-	page.AssertProp("panel.tenant.label", "Current publication")
-	if others := otherTitles(t, page); len(others) != 0 {
-		t.Errorf("the tenant menu lists %v", others)
-	}
-}
-
-func TestTheSectionEditorSwitchesBetweenTheTitlesSheServes(t *testing.T) {
-	client := tests.New(t)
-	editor := tests.As(t, client, models.RoleEditor)
-
-	// The panel's own path leads to the publisher's first title that she
-	// serves.
-	editor.WithoutRedirects().Get("/admin").AssertRedirect("/admin/forge")
-	page := editor.Get("/admin/forge/posts/1/edit").AssertOK()
-	titles := page.ReloadOnly("tenants").AssertOK().Prop[[]schema.TenantItem]("tenants")
-	if len(titles) != 1 || titles[0].Name != "The Anvil" || titles[0].URL != "http://example.com/admin/anvil/posts" {
-		t.Errorf("the tenant menu lists %+v, which leads to The Anvil's posts", titles)
-	}
 }
 
 func TestAnAdminRunsEveryTitleWithoutBeingListed(t *testing.T) {
@@ -121,50 +86,6 @@ func TestAnAdminRunsEveryTitleWithoutBeingListed(t *testing.T) {
 		browser.Get("/admin/" + slug + "/posts").AssertOK().AssertInertia("Halogen/Resources/Index")
 	}
 	browser.Get("/admin/press").AssertNotFound()
-}
-
-func TestANewTitleTakesNoOtherTitlesSlugNorAPathOfThePanel(t *testing.T) {
-	client := tests.New(t)
-	ctx := client.Context()
-	admin := tests.As(t, client, models.RoleAdmin)
-	count := func() int {
-		n, err := model.Query[models.Publication]().Count(ctx)
-		if err != nil {
-			t.Fatal(err)
-		}
-		return int(n)
-	}
-	before := count()
-	register := func(slug string) *webtest.Response {
-		return admin.From("/admin/new").WithoutRedirects().WithHeader("Accept", "application/json").
-			PatchJSON("/admin/new", map[string]any{"name": "The Forge Weekly", "slug": slug})
-	}
-
-	for _, slug := range []string{"forge", "logout", "New"} {
-		register(slug).AssertUnprocessable().AssertInvalid("slug")
-	}
-	if now := count(); now != before {
-		t.Fatalf("a refused title saved: %d titles, then %d", before, now)
-	}
-
-	// The new title has its admin as its first member, and its home is
-	// where the page leads.
-	register("forge-weekly").AssertRedirect("/admin/forge-weekly")
-	if now := count(); now != before+1 {
-		t.Fatalf("the new title isn't saved: %d titles", now)
-	}
-}
-
-func TestANewTitleIsRegisteredUnderAButtonThatSaysSo(t *testing.T) {
-	client := tests.New(t)
-	admin := tests.As(t, client, models.RoleAdmin)
-	page := admin.Get("/admin/new").AssertOK()
-	page.AssertProp("page.submitLabel", "Register publication")
-
-	// The publication menu links the page, outside the title.
-	forge := admin.Get("/admin/forge").AssertOK()
-	forge.AssertProp("panel.tenant.menu.registration.url", "http://example.com/admin/new")
-	forge.AssertProp("panel.tenant.menu.profile.url", "http://example.com/admin/forge/publication")
 }
 
 func TestAStaffMemberOfNoTitleWaitsForOne(t *testing.T) {

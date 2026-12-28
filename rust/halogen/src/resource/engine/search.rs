@@ -48,7 +48,7 @@ pub(crate) async fn filtered(
                 records
             }
             Constraint::Related(name, keys) => records.filter_some(offered_condition(model, table, name, &keys, user)?),
-            Constraint::Untranslated(name, locale) => records.filter(model.untranslated(name, &locale)?),
+            Constraint::Untranslated(name, locale) => records.filter(model.untranslated(name, &locale)),
             constraint => records.filter_some(condition(model, constraint)),
         };
     }
