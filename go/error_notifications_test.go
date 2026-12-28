@@ -79,7 +79,7 @@ func TestAFailedSubmitGoesBackWithAToastInThePanelsWordingOfItsStatus(t *testing
 		} else {
 			page.AssertFlash("toasts.0.body", test.body)
 		}
-		if test.failure == locked {
+		if errors.Is(test.failure, locked) {
 			page.AssertFlash("toasts.0.requestId", "edge-1")
 		} else {
 			page.AssertFlashMissing("toasts.0.requestId")
