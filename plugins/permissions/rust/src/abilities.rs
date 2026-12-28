@@ -1,9 +1,10 @@
 use laravel::lang;
-use std::collections::BTreeSet;
+use laravel::str::Str;
+use std::collections::{BTreeSet, HashMap};
 use std::marker::PhantomData;
 
 use halogen::form::{Change, Offer, Read, RelatedOption, RelatedOptions, RelatedValue, Save};
-use halogen::{AbilitySubject, PolicyAbility};
+use halogen::{AbilitySubject, PanelAbility};
 use spatie_permission::{GrantModel, Identifier};
 
 use crate::grants;
@@ -41,21 +42,30 @@ impl<U: PermissionsUser, R: PanelRole> RelatedValue<R> for Abilities<U, R> {
         };
         let mut options = RelatedOptions::new();
         let mut listed = BTreeSet::new();
-        let mut group: Option<(AbilitySubject, String, Vec<RelatedOption>)> = None;
-        for ability in halogen::panel::<U>().await?.abilities() {
-            let name = ability.ability().name();
+        let mut group: Option<(&AbilitySubject, String, Vec<RelatedOption>)> = None;
+        let checked = halogen::panel::<U>().await?.abilities();
+        let policies = Policies::of(&checked);
+        for listed_ability in &checked {
+            let ability = listed_ability.ability();
+            let name = ability.name();
             if !listed.insert(name.clone()) {
                 continue;
             }
-            let option = RelatedOption::new(name.clone(), label(ability.ability())).description(name.clone());
+            let own = policies.owners.get(listed_ability.subject()).copied();
+            let label = policies.label(ability.owner(), ability.method(), own);
+            let option = RelatedOption::new(name.clone(), label).description(name.clone());
             let option = if grants.holds(&name) { option } else { option.disabled() };
             match &mut group {
-                Some((subject, _, items)) if subject == ability.subject() => items.push(option),
+                Some((subject, _, items)) if *subject == listed_ability.subject() => items.push(option),
                 _ => {
                     if let Some((_, label, items)) = group.take() {
                         options = options.group(label, items);
                     }
-                    group = Some((ability.subject().clone(), ability.label().to_owned(), vec![option]));
+                    group = Some((
+                        listed_ability.subject(),
+                        listed_ability.label().upper_first(),
+                        vec![option],
+                    ));
                 }
             }
         }
@@ -67,7 +77,14 @@ impl<U: PermissionsUser, R: PanelRole> RelatedValue<R> for Abilities<U, R> {
                 .await?
                 .into_iter()
                 .filter(|name| !listed.contains(name))
-                .map(|name| RelatedOption::new(name.clone(), name))
+                .map(|name| {
+                    let label = match name.split_once("::") {
+                        Some((owner, method)) => policies.label(owner, method, None),
+                        None => name.clone(),
+                    };
+                    let option = RelatedOption::new(name.clone(), label);
+                    option.description(name)
+                })
                 .collect(),
             None => Vec::new(),
         };
@@ -126,32 +143,64 @@ async fn granted<R: PanelRole>(role: &R) -> laravel::Result<BTreeSet<String>> {
         .collect())
 }
 
-/// The words of `ability` in the request's locale: the plugin's for a method that most policies declare, such as
-/// "Edit" for `update`, an action's or a page's own name for its `authorize`, as "Publish post", or else the method's
-/// own, as "View cost" for `view_cost`.
-fn label(ability: PolicyAbility) -> String {
-    match label_of(ability.method()) {
-        Some(label) => lang::get!(label),
-        None if ability.method() == "authorize" => words(ability.owner()),
-        None => words(ability.method()),
+struct Policies<'a> {
+    // A resource's or a page's own policy decides the first of its abilities.
+    owners: HashMap<&'a AbilitySubject, &'static str>,
+    labels: HashMap<&'static str, &'a str>,
+}
+
+impl<'a> Policies<'a> {
+    fn of(abilities: &'a [PanelAbility]) -> Self {
+        let mut owners = HashMap::new();
+        let mut labels = HashMap::new();
+        for listed in abilities {
+            let subject = listed.subject();
+            if *subject == AbilitySubject::Panel || owners.contains_key(subject) {
+                continue;
+            }
+            let ability = listed.ability();
+            owners.insert(subject, ability.owner());
+            if usual(ability.method()).is_some() {
+                labels.entry(ability.owner()).or_insert(listed.label());
+            }
+        }
+        Self { owners, labels }
+    }
+
+    // "Edit" for `PostPolicy::update` under the posts and "Edit posts" elsewhere, "Publish post" for
+    // `PublishPost::authorize` and "View cost" for `PostPolicy::view_cost`.
+    fn label(&self, owner: &str, method: &str, own: Option<&str>) -> String {
+        match usual(method) {
+            Some((alone, _)) if own == Some(owner) => lang::get!(alone),
+            Some((_, about)) => {
+                let subject = match self.labels.get(owner) {
+                    Some(label) => (*label).to_owned(),
+                    None => words(owner.strip_suffix("Policy").unwrap_or(owner)).to_lowercase(),
+                };
+                lang::get!(about, subject = subject)
+            }
+            None if method == "authorize" => words(owner),
+            None => words(method),
+        }
     }
 }
 
-/// The words of a method that most policies and pages declare, such as `update`.
-fn label_of(method: &str) -> Option<&'static str> {
+// The words of a method that most policies declare, under its own policy's heading and under another. Only a page's own
+// form has the last.
+fn usual(method: &str) -> Option<(&'static str, &'static str)> {
     Some(match method {
-        "view_any" => "List",
-        "view" => "View",
-        "create" => "Create",
-        "update" => "Edit",
-        "delete" => "Delete",
-        "restore" => "Restore",
-        "force_delete" => "Delete permanently",
-        "export" => "Export",
-        "import" => "Import",
-        "reorder" => "Reorder",
-        "share_views" => "Share views",
-        "authorize_submit" => "Save",
+        "view_any" => ("List", "List :subject"),
+        "view" => ("View", "View :subject"),
+        "create" => ("Create", "Create :subject"),
+        "update" => ("Edit", "Edit :subject"),
+        "delete" => ("Delete", "Delete :subject"),
+        "restore" => ("Restore", "Restore :subject"),
+        "force_delete" => ("Delete permanently", "Delete :subject permanently"),
+        "export" => ("Export", "Export :subject"),
+        "import" => ("Import", "Import :subject"),
+        "reorder" => ("Reorder", "Reorder :subject"),
+        "share_views" => ("Share views", "Share views of :subject"),
+        "authorize_submit" => ("Save", "Save"),
         _ => return None,
     })
 }

@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 namespace Halogen\Permissions;
 
+use Halogen\Authorization\AbilitySubject;
 use Halogen\Authorization\PanelAbilities;
+use Halogen\Authorization\PanelAbility;
 use Halogen\RelatedValues\Change;
 use Halogen\RelatedValues\OffersOptions;
 use Halogen\RelatedValues\Option;
@@ -32,6 +34,20 @@ use Spatie\Permission\Support\Config;
  */
 final class Abilities extends RelatedValue implements OffersOptions
 {
+    private const array USUAL = [
+        'view_any' => ['List', 'List :subject'],
+        'view' => ['View', 'View :subject'],
+        'create' => ['Create', 'Create :subject'],
+        'update' => ['Edit', 'Edit :subject'],
+        'delete' => ['Delete', 'Delete :subject'],
+        'restore' => ['Restore', 'Restore :subject'],
+        'force_delete' => ['Delete permanently', 'Delete :subject permanently'],
+        'export' => ['Export', 'Export :subject'],
+        'import' => ['Import', 'Import :subject'],
+        'reorder' => ['Reorder', 'Reorder :subject'],
+        'share_views' => ['Share views', 'Share views of :subject'],
+    ];
+
     public function __construct(private readonly PanelAbilities $panel, private readonly Grants $grants, private readonly Roles $roles) {}
 
     public function cast(): string
@@ -78,18 +94,30 @@ final class Abilities extends RelatedValue implements OffersOptions
     public function options(?Model $record): Options
     {
         $held = $this->grants->of(Auth::user());
-        $listed = $groups = [];
-        foreach ($this->panel->all() as $one) {
+        $listed = $groups = $owners = $subjects = [];
+        $all = $this->panel->all();
+        $under = fn (PanelAbility $one): string => "{$one->subject->name} {$one->slug}";
+        // A resource's or a page's own policy decides the first of its abilities.
+        foreach ($all as $one) {
+            if ($one->subject !== AbilitySubject::Panel && ! isset($owners[$under($one)])) {
+                [$owner, $method] = explode('::', $one->ability->name);
+                $owners[$under($one)] = $owner;
+                if (self::isUsual($method)) {
+                    $subjects[$owner] ??= $one->label;
+                }
+            }
+        }
+        foreach ($all as $one) {
             $name = $one->ability->name;
             if (! isset($listed[$name])) {
                 $listed[$name] = true;
-                $groups["{$one->subject->name} {$one->slug}"] ??= [$one->label, []];
-                $groups["{$one->subject->name} {$one->slug}"][1][] = self::option($name, $held);
+                $groups[$under($one)] ??= [Str::ucfirst($one->label), []];
+                $groups[$under($one)][1][] = self::option($name, $held, $subjects, $owners[$under($one)] ?? null);
             }
         }
         $stale = array_filter($record === null ? [] : self::names($record), fn (string $name): bool => ! isset($listed[$name]));
         if ($stale !== []) {
-            $groups[] = [__('No longer checked'), array_map(fn (string $name): Option => self::option($name, $held), $stale)];
+            $groups[] = [__('No longer checked'), array_map(fn (string $name): Option => self::option($name, $held, $subjects), $stale)];
         }
         $options = Options::make();
         foreach ($groups as [$label, $offered]) {
@@ -99,32 +127,38 @@ final class Abilities extends RelatedValue implements OffersOptions
         return $options;
     }
 
-    private static function option(string $name, Held $held): Option
+    /** @param array<string, string> $subjects */
+    private static function option(string $name, Held $held, array $subjects, ?string $own = null): Option
     {
-        $option = Option::make($name, self::label($name))->description($name);
+        $option = Option::make($name, self::label($name, $subjects, $own))->description($name);
 
         return $held->has($name) ? $option : $option->disabled();
     }
 
-    /** The usual methods of a policy have a word of their own, and any other is its name in words. */
-    private static function label(string $name): string
+    /**
+     * "Edit" for `PostPolicy::update` under the posts and "Edit posts" elsewhere.
+     *
+     * @param  array<string, string>  $subjects
+     */
+    private static function label(string $name, array $subjects, ?string $own): string
     {
-        $method = Str::after($name, '::');
+        [$owner, $method] = [...explode('::', $name, 2), null];
+        if ($method === null) {
+            return $name;
+        }
+        if (! self::isUsual($method)) {
+            return Str::ucfirst(str_replace('_', ' ', $method));
+        }
+        [$alone, $about] = self::USUAL[$method];
 
-        return match ($method) {
-            'view_any' => __('List'),
-            'view' => __('View'),
-            'create' => __('Create'),
-            'update' => __('Edit'),
-            'delete' => __('Delete'),
-            'restore' => __('Restore'),
-            'force_delete' => __('Delete permanently'),
-            'export' => __('Export'),
-            'import' => __('Import'),
-            'reorder' => __('Reorder'),
-            'share_views' => __('Share views'),
-            default => Str::ucfirst(str_replace('_', ' ', $method)),
-        };
+        return $owner === $own ? __($alone) : __($about, [
+            'subject' => $subjects[$owner] ?? Str::snake(Str::chopEnd($owner, 'Policy'), ' '),
+        ]);
+    }
+
+    private static function isUsual(string $method): bool
+    {
+        return isset(self::USUAL[$method]);
     }
 
     /** @return list<string> */
