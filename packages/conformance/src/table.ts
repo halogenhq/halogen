@@ -160,6 +160,15 @@ export function runTable({ mount }: TableOptions): void {
                 expect(link(title)).toMatch(/^\/admin\/posts\/1/);
             });
 
+            it('lead to a modal over the list of a simple resource', async () => {
+                const resource = { ...posts, table: { ...posts.table, columns: [title, status] } } as Resource;
+                await scene.show({ resourcePage: 'index', resource, records, headerActions: [], simple: true });
+                const first = within(await row('Rust in production'));
+                const href = link(first.getByRole('link', { name: 'Rust in production' }));
+                expect(new URL(href, location.origin).searchParams.get('edit')).toBe('1');
+                expect(href).toMatch(/^\/admin\/posts\?/);
+            });
+
             it('are selected on a click, for a table whose rows select', async () => {
                 await show({ toolbarActions: [remove], recordClick: 'select' });
                 await click(within(await row('Rust in production')).getByText('published'));
@@ -589,6 +598,35 @@ export function runTable({ mount }: TableOptions): void {
                 await click(await get('option', 'Not grouped'));
                 expect(query().group).toBe('');
             });
+
+            const summed = (name: string, label: string) => column(name, label, { summarizers: [{ kind: 'count' }] });
+            const inDraft = (summaries: SceneProps['pageSummaries']): SceneProps => ({
+                ...byStatus,
+                groups: [{ key: 'draft', title: 'Draft', start: 0, count: 2, summaries: summaries ?? undefined }],
+            });
+            const heading = async () => within((await get('button', 'Draft')).closest('tr')!);
+
+            it('sum up in their heading when one column does, and in a row of their own when more do', async () => {
+                await show({ groups, columns: [summed('title', 'Title')] }, inDraft({ title: { count: 2 } }));
+                expect((await (await heading()).findAllByRole('definition')).map(said)).toEqual(['2']);
+                expect(screen.queryByRole('rowheader', { name: 'Draft' })).toBeNull();
+                await scene.clear();
+                const columns = [column('id', 'ID'), summed('title', 'Title'), summed('status', 'Status')];
+                await show({ groups, columns }, inDraft({ title: { count: 2 }, status: { count: 2 } }));
+                await get('rowheader', 'Draft');
+                expect((await heading()).queryByRole('definition')).toBeNull();
+                await scene.audit();
+            });
+
+            it('show every sum in their heading while they are folded', async () => {
+                const columns = [column('id', 'ID'), summed('title', 'Title'), summed('status', 'Status')];
+                const folded = [{ ...groups[0], collapsed: true }];
+                await show({ groups: folded, columns }, inDraft({ title: { count: 2 }, status: { count: 3 } }));
+                const draft = await heading();
+                expect((await draft.findAllByRole('term')).map(said)).toEqual(['Title (Count)', 'Status (Count)']);
+                expect(draft.getAllByRole('definition').map(said)).toEqual(['2', '3']);
+                expect(screen.queryByRole('rowheader', { name: 'Draft' })).toBeNull();
+            });
         });
 
         describe('its Display panel', () => {
@@ -718,6 +756,25 @@ export function runTable({ mount }: TableOptions): void {
                 await scene.clear();
                 await show({}, { rows: [] });
                 expect(screen.queryByRole('navigation', { name: 'Pagination' })).toBeNull();
+            });
+
+            it('mark the one that shows, and no other', async () => {
+                const link = (page: number | null) => ({ url: null, label: String(page), page, active: page === 2 });
+                const links = [null, 1, 2, 3, null].map(link);
+                const second = page({ current_page: 2, last_page: 3, total: 30, links } as Partial<Paginator>);
+                await show({ extremePaginationLinks: true }, { paginator: second });
+                const buttons = within(await get('navigation', 'Pagination')).getAllByRole('button');
+                expect(buttons.filter((button) => button.hasAttribute('aria-current')).map(said)).toEqual(['2']);
+            });
+
+            it('offer a page size only while the smallest leaves records out', async () => {
+                const sizes = { paginationPageOptions: [10, 25] };
+                await show(sizes);
+                await find({ text: '3 posts' });
+                expect(screen.queryByRole('combobox', { name: 'Rows per page' })).toBeNull();
+                await scene.clear();
+                await show(sizes, { paginator: page({ last_page: 3, total: 30 }) });
+                await get('combobox', 'Rows per page');
             });
 
             it('open on the tab that the query names', async () => {
@@ -920,6 +977,26 @@ export function runTable({ mount }: TableOptions): void {
             it('waits for the list to show every record', async () => {
                 await show(reorderable, queried({ search: 'rust' }));
                 expect((await start()).getAttribute('aria-disabled')).toBe('true');
+            });
+
+            it('moves in the default sort of a client-side table, and waits for it in any other', async () => {
+                const shown = {
+                    ...reorderable,
+                    clientSide: true,
+                    defaultSort: { column: 'position', descending: false },
+                };
+                await show(shown, queried({ sort: [{ name: 'position', descending: false }] }));
+                await click(await start());
+                await get('button', 'Reorder Rust in production');
+                await scene.clear();
+                await show(shown, queried({ sort: [{ name: 'title', descending: false }] }));
+                expect((await start()).getAttribute('aria-disabled')).toBe('true');
+            });
+
+            it('is fixed for a user whom the policy denies it', async () => {
+                await show({ withoutPagination: true });
+                await table();
+                expect(screen.queryByRole('button', { name: 'Reorder records' })).toBeNull();
             });
         });
 
@@ -1161,6 +1238,17 @@ export function runTable({ mount }: TableOptions): void {
                 every.getByRole('img', { name: 'Not live' });
                 every.getByText('2');
             });
+
+            it('show while a column that sums up does', async () => {
+                const hidden = { ...fee, toggleable: true, toggledHiddenByDefault: true };
+                await summed({ allSummaries: all }, { columns: [title, hidden] });
+                const rows = async () => within(await table()).getAllByRole('row').length;
+                expect(await rows(), 'the header and the records').toBe(4);
+                await push('Display');
+                await click(await get('checkbox', 'Fee'));
+                await rowOf('All posts');
+                expect(await rows()).toBe(5);
+            });
         });
 
         describe('on a phone', () => {
@@ -1187,6 +1275,52 @@ export function runTable({ mount }: TableOptions): void {
                 const [card] = await cards();
                 within(card).getByText('published');
                 within(card).getByText('urgent');
+            });
+
+            it('titles a card with its only column once, an image too', async () => {
+                onPhone();
+                await show({ columns: [{ ...title, card: 'badge' }] });
+                const [card] = await cards();
+                expect(within(card).getAllByText('Rust in production')).toHaveLength(1);
+                await scene.clear();
+                const cover = column('cover', 'Cover', { component: 'ImageColumn', alt: 'A crab', card: 'image' });
+                await show({ columns: [cover] }, { rows: [{ ...records[0], cover: '/covers/rust.png' }] });
+                const [pictured] = await cards();
+                const [image, ...others] = await within(pictured).findAllByRole('img', { name: 'A crab' });
+                expect(others).toEqual([]);
+                expect(link(image.closest('a')!)).toMatch(/^\/admin\/posts\/1/);
+            });
+
+            it("opens a card's image beside the title, which goes on leading to the record", async () => {
+                onPhone();
+                const more = { component: 'ImageColumn', alt: 'Hall', openable: true, card: 'image' };
+                const photo = { name: 'a.png', type: 'image/png', viewer: 'image', url: '/a.png' };
+                const columns = [column('cover', 'Cover', more), { ...title, card: 'title' }];
+                await show({ columns }, { rows: [{ ...records[0], cover: photo }] });
+                const [card] = await cards();
+                const opener = await within(card).findByRole('button', { name: 'Open Hall' });
+                expect(opener.closest('a')).toBeNull();
+                expect(link(within(card).getByRole('link', { name: 'Rust in production' }))).toMatch(
+                    /^\/admin\/posts\/1/,
+                );
+                await click(opener);
+                const viewer = await get('dialog', 'a.png');
+                expect(card.contains(viewer), 'the card would cap the image that the user zooms').toBe(false);
+            });
+
+            it('leaves a blank value off a card, unless its column has something to show for it', async () => {
+                onPhone();
+                const fact = (name: string, label: string, more?: object) =>
+                    column(name, label, { card: 'meta', ...more });
+                const columns = [
+                    { ...title, card: 'title' },
+                    fact('sent', 'Sent'),
+                    fact('views', 'Views', { placeholder: 'Not counted' }),
+                    fact('likes', 'Likes', { default: 0 }),
+                ];
+                await show({ columns });
+                const [card] = await cards();
+                expect(within(card).getAllByRole('term').map(said)).toEqual(['Views', 'Likes']);
             });
 
             it('selects every card of the page from the toolbar’s checkbox', async () => {

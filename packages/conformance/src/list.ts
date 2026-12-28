@@ -1,9 +1,10 @@
 import type { Paginator, Resource, TableQuery } from '@halogenhq/core';
 import { http, type HttpClient } from '@inertiajs/core';
-import { fireEvent, waitFor, within } from '@testing-library/dom';
+import { fireEvent, screen, waitFor, within } from '@testing-library/dom';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { choose, find, message, recordVisits, stage, type Visit } from './harness';
+import { choose, click, find, get, message, recordVisits, settle, stage, type Visit } from './harness';
 import { posts, records, row } from './posts';
+import type { SceneProps } from './case.gen';
 import type { ListScene, Mount } from './scene';
 
 // A list that searches, filters, has tabs, two page sizes and a bulk action.
@@ -120,8 +121,9 @@ export type ListOptions = {
 };
 
 // Registers a Vitest test for each part of a list's query and selection: what each change of the query asks the
-// server for, as the query string that the contract's grammar reads, and what the selection runs a bulk action on, as
-// a `BulkActionRun`. The page has no server, so the suite reads the visits that the panel asks Inertia's router for,
+// server for, as the query string that the contract's grammar reads, what the browser remembers of it, what a list
+// without a record offers, what a cell's write reloads, and what the selection runs a bulk action on, as a
+// `BulkActionRun`. The page has no server, so the suite reads the visits that the panel asks Inertia's router for,
 // which every renderer's adapter shares. Each test fails as `runCorpus`'s do, on a console error or an axe violation.
 export function runList({ mount }: ListOptions): void {
     describe('a list', { timeout: 20_000 }, () => {
@@ -207,6 +209,183 @@ export function runList({ mount }: ListOptions): void {
                 expect(visits[0].query.get('filter[mine]')).toBe('1');
                 expect(visits[0].query.has('page')).toBe(false);
                 await scene.audit();
+            });
+
+            it('marks its tab and its sort from the click, and takes the mark back when the visit fails', async () => {
+                await scene.show(list());
+                const isSelected = (name: string) => screen.getByRole('tab', { name }).getAttribute('aria-selected');
+                const tabs = () => [isSelected('All'), isSelected('Drafts')];
+                const start = async () => {
+                    visits.at(-1)!.options.onStart?.({} as never);
+                    await settle();
+                };
+                const fail = async () => {
+                    visits.at(-1)!.options.onFinish?.({} as never);
+                    await settle();
+                };
+                await click(await get('tab', 'Drafts'));
+                await start();
+                expect(tabs()).toEqual(['false', 'true']);
+                await fail();
+                expect(tabs()).toEqual(['true', 'false']);
+
+                const sort = () => screen.getByRole('columnheader', { name: /Title/ }).getAttribute('aria-sort');
+                await click(await get('button', 'Title'));
+                await start();
+                expect(sort()).toBe('ascending');
+                await fail();
+                expect(sort()).toBe('none');
+            });
+        });
+
+        describe('its query in the browser', () => {
+            const key = 'halogen:list:guest:/admin/posts';
+            const arriveAt = (url: string) => history.replaceState(null, '', url);
+            const asked = () => visits.map(({ path, query }) => decodeURIComponent(`${path}?${query}`));
+            afterEach(() => {
+                localStorage.clear();
+                arriveAt('/');
+            });
+
+            it('is the last one that the list showed, which a link that carries one visits nothing for', async () => {
+                localStorage.setItem(key, 'search=rust');
+                for (const query of ['search=rust', 'tab=drafts']) {
+                    arriveAt(`/admin/posts?${query}`);
+                    await scene.show(list());
+                    expect(asked()).toEqual([]);
+                    expect(localStorage.getItem(key)).toBe(query);
+                    await scene.clear();
+                }
+            });
+
+            it('comes back on the bare list, once', async () => {
+                localStorage.setItem(key, 'search=rust');
+                arriveAt('/admin/posts');
+                await scene.show(list());
+                expect(asked()).toEqual(['/admin/posts?search=rust']);
+                expect(localStorage.getItem(key)).toBe('search=rust');
+            });
+
+            it('is forgotten by a list that keeps none', async () => {
+                localStorage.setItem(key, 'search=ada%40example.com');
+                arriveAt('/admin/posts');
+                const table = { ...searched.table, withoutQueryPersistence: true };
+                await scene.show({ ...list(), resource: { ...searched, table } });
+                expect(asked()).toEqual([]);
+                expect(localStorage.getItem(key)).toBeNull();
+            });
+        });
+
+        describe('without a record', () => {
+            const newPost = () => screen.queryAllByRole('link', { name: 'New post' });
+            const tool = (role: string, name: string) => screen.queryByRole(role, { name });
+            const status = { component: 'SelectFilter', name: 'status', label: 'Status', options: { ready: 'Ready' } };
+            const trashed = { component: 'TrashedFilter', name: 'trashed', label: 'Deleted records' };
+            const show = async (table: object = {}, props: SceneProps = {}, more: object = {}) => {
+                const resource = {
+                    ...posts,
+                    table: { ...posts.table, searchable: true, ...table },
+                } as unknown as Resource;
+                await scene.show({ resourcePage: 'index', resource, records: [], headerActions: [], props, ...more });
+            };
+            const { tabs } = searched.table;
+
+            it('offers one New button, and no search, filter or Display', async () => {
+                await show({ filters: [status] });
+                await find({ text: 'No posts yet' });
+                await find({ text: 'Posts you add are listed here.' });
+                expect(newPost().map((link) => new URL((link as HTMLAnchorElement).href).pathname)).toEqual([
+                    '/admin/posts/create',
+                ]);
+                expect(tool('textbox', 'Search')).toBeNull();
+                expect(tool('button', 'Display')).toBeNull();
+                expect(tool('button', 'Filters')).toBeNull();
+                await scene.audit();
+                await scene.clear();
+                await show({}, {}, { simple: true });
+                await find({ text: 'No posts yet' });
+                expect(newPost().map((link) => link.getAttribute('href'))).toEqual([
+                    expect.stringContaining('create=1'),
+                ]);
+            });
+
+            it('says no more than that to a user who may not create one', async () => {
+                await show({}, { page: { canCreate: false } });
+                await find({ text: 'No posts yet' });
+                expect(screen.queryByText('Posts you add are listed here.')).toBeNull();
+                expect(newPost()).toEqual([]);
+            });
+
+            it('offers the actions that its table names', async () => {
+                const action = (name: string, label: string) => ({ name, label, requiresConfirmation: false });
+                const headerActions = [action('sync', 'Sync partner feed'), action('other', 'Other')];
+                await show({ emptyStateActions: ['sync'] }, {}, { headerActions });
+                const [says] = await find({ text: 'No posts yet' });
+                const empty = within(says.closest<HTMLElement>('[data-halogen-empty-state]')!);
+                await empty.findByRole('button', { name: 'Sync partner feed' });
+                expect(empty.queryByRole('button', { name: 'Other' })).toBeNull();
+            });
+
+            it('keeps the way to a tab, the trash and a saved view', async () => {
+                const state = { query: 'search=rust', layout: null };
+                const mine = { id: 'mine', name: 'Mine', shared: false, isOwn: true, isDefault: false, state };
+                await show({ tabs, filters: [trashed] }, { savedViews: { canShare: false, views: [mine] } });
+                await get('tab', 'Drafts');
+                await get('button', 'Filters');
+                await get('button', 'Views');
+                expect(tool('textbox', 'Search')).toBeNull();
+                expect(tool('button', 'Display')).toBeNull();
+                await scene.clear();
+                await show({ tabs }, { savedViews: { canShare: false, views: [] } });
+                await get('tab', 'Drafts');
+                expect(tool('button', 'Views')).toBeNull();
+            });
+
+            it('names the tab that holds none, unless the list opens on it, and keeps its search', async () => {
+                await show({ tabs }, { query: { tab: 'drafts' } });
+                await find({ text: 'No posts in Drafts' });
+                await get('textbox', 'Search');
+                await scene.clear();
+                await show({ tabs });
+                await find({ text: 'No posts' });
+            });
+
+            it('says that there is none under the filters that it opens with', async () => {
+                const filters = [{ ...status, default: 'ready' }];
+                await show({ filters }, { query: { filters: { status: 'ready' } } });
+                await find({ text: 'No posts' });
+            });
+
+            it('keeps the header over a search that found none, and offers to clear it', async () => {
+                await show({}, { query: { search: 'nothing' } });
+                await find({ text: 'No posts match' });
+                await get('columnheader', 'Title');
+                await click(await get('button', 'Clear search and filters'));
+                expect(visits).toHaveLength(1);
+                expect(visits[0].query.get('search') ?? '').toBe('');
+                await scene.audit();
+            });
+        });
+
+        describe('that the user edits', () => {
+            it('loads the page again after a cell’s write', async () => {
+                const featured = {
+                    ...posts.table.columns[0],
+                    component: 'ToggleColumn',
+                    name: 'featured',
+                    label: 'Featured',
+                };
+                const table = { ...posts.table, columns: [posts.table.columns[0], featured] };
+                const rows = records.map((record) => ({ ...record, featured: false }));
+                await scene.show({ resource: { ...posts, table } as Resource, records: rows });
+                const first = within(await row('Rust in production'));
+                await click(await first.findByRole('switch', { name: 'Featured' }));
+                await waitFor(() => expect(visits).toHaveLength(1));
+                const [{ method, path, data, options }] = visits;
+                expect([method, path]).toEqual(['patch', '/admin/posts/1/columns/featured']);
+                expect(data).toMatchObject({ value: true });
+                expect(options).not.toHaveProperty('only');
+                expect(options).not.toHaveProperty('preserveUrl');
             });
         });
 
