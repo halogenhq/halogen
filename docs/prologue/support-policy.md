@@ -5,6 +5,7 @@ type: reference
 related:
   - prologue/release-notes
   - prologue/upgrade/index
+  - resources/models
   - shared/schema
   - customization/design-tokens
 ---
