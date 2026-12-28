@@ -75,7 +75,7 @@ trait AssertsTenantIsolation
         $made = $model->newQueryWithoutScopes()->whereNotIn($model->getQualifiedKeyName(), $known)->pluck($model->getQualifiedKeyName())->all();
         Assert::assertCount(1, $made, $this->told('should have created one record'));
         $record = $model->newQueryWithoutScopes()->whereKey($made[0])->firstOrFail();
-        $this->read(WireNames::key($record))->assertOk();
+        $this->read(WireNames::segment($record))->assertOk();
 
         foreach ($refused as $at => $form) {
             $count = $this->rows($model);
@@ -112,7 +112,7 @@ trait AssertsTenantIsolation
 
     private function readsNothingOf(Model $other): void
     {
-        $key = WireNames::key($other);
+        $key = WireNames::segment($other);
         $this->isMissing("{$key}/record-view", $this->read("{$key}/record-view"));
         $this->isMissing($key, $this->read($key));
         if (! $this->resource->isSimple()) {
@@ -131,8 +131,9 @@ trait AssertsTenantIsolation
     private function writesNothingTo(Model $other): void
     {
         $key = WireNames::key($other);
+        $segment = WireNames::segment($other);
         $forged = array_map(fn (mixed $value): mixed => is_string($value) ? "{$value} (forged)" : $value, $other->attributesToArray());
-        $this->isMissing('a save', $this->panel->post($this->path($key), [...$forged, '_method' => 'PATCH']));
+        $this->isMissing('a save', $this->panel->post($this->path($segment), [...$forged, '_method' => 'PATCH']));
         $this->isMissing('the validation of a save', $this->validate($forged, $key));
         foreach (array_slice($this->resource->resolveForm()->fields, 0, 1) as $field) {
             $this->isMissing('a live field', $this->formState($field->name(), $forged, $key));
@@ -141,10 +142,10 @@ trait AssertsTenantIsolation
         $table = $this->resource->resolveTable();
         $columns = [...array_filter($table->columns, fn (Column $column): bool => $column instanceof EditableColumn), ...array_filter([$table->board?->column, $table->calendar?->start])];
         foreach (array_unique(array_map(fn ($column): string => $column->name(), $columns)) as $column) {
-            $this->isMissing("the cell [{$column}]", $this->panel->write('PATCH', $this->path("{$key}/columns/{$column}"), ['value' => $forged[$column] ?? null], $this->path()));
+            $this->isMissing("the cell [{$column}]", $this->panel->write('PATCH', $this->path("{$segment}/columns/{$column}"), ['value' => $forged[$column] ?? null], $this->path()));
         }
         if ($table->expansion !== null) {
-            $this->isMissing('what a row opens', $this->read("{$key}/expansion"));
+            $this->isMissing('what a row opens', $this->read("{$segment}/expansion"));
         }
         if ($table->position !== null) {
             $sent = $table->nesting() === null ? ['keys' => [$key]] : ['key' => $key, 'parent' => null, 'before' => null];
@@ -153,8 +154,8 @@ trait AssertsTenantIsolation
 
         $actions = app(ResourceActions::class);
         foreach (array_unique(['delete', ...array_map(fn ($action): string => $action->name, $actions->ofRows($this->resource)->all())]) as $action) {
-            $this->isMissing("the action [{$action}]", $this->panel->post($this->path("{$key}/actions/{$action}"), []));
-            $this->isMissing("the modal of [{$action}]", $this->read("{$key}/action-modal?".http_build_query(['action' => $action])));
+            $this->isMissing("the action [{$action}]", $this->panel->post($this->path("{$segment}/actions/{$action}"), []));
+            $this->isMissing("the modal of [{$action}]", $this->read("{$segment}/action-modal?".http_build_query(['action' => $action])));
         }
         foreach ($actions->ofToolbar($this->resource)->all() as $action) {
             if ($action->isOnRecords()) {
@@ -162,7 +163,7 @@ trait AssertsTenantIsolation
             }
         }
         foreach (app(RelationManagers::class)->of($this->resource) as $manager) {
-            $at = "{$key}/relations/{$manager->name}";
+            $at = "{$segment}/relations/{$manager->name}";
             $this->isMissing("the relation [{$manager->name}]", $this->panel->post($this->path($at), []));
             $this->isMissing("the options of the relation [{$manager->name}]", $this->read("{$at}/fields/any/options"));
         }
