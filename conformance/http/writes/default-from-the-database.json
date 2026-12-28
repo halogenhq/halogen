@@ -1,0 +1,162 @@
+{
+    "$schema": "../case.schema.json",
+    "description": "An issue's create page starts with the number after the last issue of its title, which the server asks the database for: a create that leaves the number out writes it, and the next create page starts one further.",
+    "persona": "editor",
+    "steps": [
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/issues/create"
+            },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Create",
+                "props": {
+                    "resource": {
+                        "form": {
+                            "components": [
+                                {
+                                    "component": "Wizard",
+                                    "children": {
+                                        "$contains": [
+                                            {
+                                                "component": "Step",
+                                                "children": {
+                                                    "$contains": [
+                                                        {
+                                                            "component": "TextInput",
+                                                            "name": "number",
+                                                            "default": 7,
+                                                            "$etc": true
+                                                        }
+                                                    ]
+                                                },
+                                                "$etc": true
+                                            }
+                                        ]
+                                    },
+                                    "$etc": true
+                                }
+                            ],
+                            "$etc": true
+                        },
+                        "$etc": true
+                    },
+                    "$etc": true
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/anvil/issues/create"
+            },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Create",
+                "props": {
+                    "resource": {
+                        "form": {
+                            "components": [
+                                {
+                                    "component": "Wizard",
+                                    "children": {
+                                        "$contains": [
+                                            {
+                                                "component": "Step",
+                                                "children": {
+                                                    "$contains": [
+                                                        {
+                                                            "component": "TextInput",
+                                                            "name": "number",
+                                                            "default": 3,
+                                                            "$etc": true
+                                                        }
+                                                    ]
+                                                },
+                                                "$etc": true
+                                            }
+                                        ]
+                                    },
+                                    "$etc": true
+                                }
+                            ],
+                            "$etc": true
+                        },
+                        "$etc": true
+                    },
+                    "$etc": true
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/issues",
+                "inertia": true,
+                "followRedirects": true,
+                "from": "/admin/forge/issues/create",
+                "json": {
+                    "subject": "The first of the year",
+                    "status": "draft",
+                    "track_opens": false
+                }
+            },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Edit",
+                "props": {
+                    "record": {
+                        "number": 7,
+                        "subject": "The first of the year",
+                        "$etc": true
+                    },
+                    "$etc": true
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/issues/create"
+            },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Create",
+                "props": {
+                    "resource": {
+                        "form": {
+                            "components": [
+                                {
+                                    "component": "Wizard",
+                                    "children": {
+                                        "$contains": [
+                                            {
+                                                "component": "Step",
+                                                "children": {
+                                                    "$contains": [
+                                                        {
+                                                            "component": "TextInput",
+                                                            "name": "number",
+                                                            "default": 8,
+                                                            "$etc": true
+                                                        }
+                                                    ]
+                                                },
+                                                "$etc": true
+                                            }
+                                        ]
+                                    },
+                                    "$etc": true
+                                }
+                            ],
+                            "$etc": true
+                        },
+                        "$etc": true
+                    },
+                    "$etc": true
+                }
+            }
+        }
+    ]
+}

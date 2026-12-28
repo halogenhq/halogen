@@ -631,7 +631,7 @@ pub mod default_2 {
         form.components([
             //#region forms/text-input/35
             TextInput::new(Order::notes)
-                .default_with(|user: &User| format!("Taken by {}", user.name)),
+                .default_with(async |user: &User| Ok(format!("Taken by {}", user.name))),
             //#endregion forms/text-input/35
         ])
     }

@@ -43,10 +43,10 @@ function reworked(?Closure $save = null, ?Closure $delete = null, ?Closure $butt
 
         public int $saves = 0;
 
-        public function saveRecord(Model $course): void
+        public function saveRecord(Model $course, array $inputs): void
         {
             $this->saves++;
-            $this->save === null ? parent::saveRecord($course) : ($this->save)($course);
+            $this->save === null ? parent::saveRecord($course, $inputs) : ($this->save)($course);
         }
 
         public function deleteRecord(Model $course): bool

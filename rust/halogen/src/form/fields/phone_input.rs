@@ -5,7 +5,7 @@ use laravel::validation::{self, Message, Rule, RuleError, ValidationRule};
 use rlibphonenumber::{PHONE_NUMBER_UTIL, PhoneNumber, PhoneNumberFormat, Region};
 
 use crate::form::word;
-use crate::form::{Field, FormValue, RuleKind, SchemaError, field};
+use crate::form::{DefaultWith, Field, FormValue, RuleKind, SchemaError, field};
 use crate::model_column::{ModelColumn, Text};
 use crate::schema::{self, Autocomplete, PhoneFormat};
 
@@ -105,7 +105,10 @@ impl<M> PhoneInput<M> {
 
     /// Sets the number the create page starts with for the user who opens it, which `default` gives. A create also
     /// writes it when the input leaves the field out, as with [`default`](Self::default).
-    pub fn default_with<U, S>(mut self, default: impl Fn(&U) -> S + Send + Sync + 'static) -> Self
+    pub fn default_with<U, S>(
+        mut self,
+        default: impl for<'a> DefaultWith<'a, U, Value = S> + Send + Sync + 'static,
+    ) -> Self
     where
         U: Send + Sync + 'static,
         S: Into<String>,

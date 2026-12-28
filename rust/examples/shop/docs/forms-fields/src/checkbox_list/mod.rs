@@ -86,12 +86,12 @@ pub mod default_with {
             // The staff sign a customer up for the new arrivals at the counter.
             CheckboxList::new(Customer::newsletters)
                 .enum_options()
-                .default_with(|user: &User| {
-                    if user.is_admin() {
+                .default_with(async |user: &User| {
+                    Ok(if user.is_admin() {
                         vec![]
                     } else {
                         vec![Newsletter::NewArrivals]
-                    }
+                    })
                 }),
             //#endregion forms/checkbox-list/default-with
         ])

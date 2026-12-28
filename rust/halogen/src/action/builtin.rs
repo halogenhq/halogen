@@ -298,16 +298,17 @@ impl CreateAction {
     /// resource's own Create page keeps its write.
     ///
     /// The manager's write path still authorizes, validates, runs `mutate_before_create`, opens the
-    /// transaction, then calls `write` with the form's valid values and the user, and runs the after
-    /// hooks, the write events and the log. The record that `write` returns is related to the owner:
+    /// transaction, then calls `write` with the form's valid values, its extra input and the user, and
+    /// runs the after hooks, the write events and the log. The record that `write` returns is related to the owner:
     /// attached through a `#[belongs_to_many]` relation, whose manager offers `AttachAction`, or with
     /// the owner's key in the data for the manager's `foreign_key`; a manager with neither fails to
     /// boot.
-    pub fn create_with<M, U, F>(write: F) -> impl FnOnce(ManagerModal<M>) -> ManagerModal<M>
+    pub fn create_with<M, I, U, F>(write: F) -> impl FnOnce(ManagerModal<M>) -> ManagerModal<M>
     where
         M: Send + Sync + 'static,
+        I: Send + Sync + 'static,
         U: Send + Sync + 'static,
-        F: for<'a> CreateWrite<'a, M, U> + Send + Sync + 'static,
+        F: for<'a> CreateWrite<'a, M, I, U> + Send + Sync + 'static,
     {
         let write = ReplacedCreate::new(write);
         move |modal| modal.replace_write(Arc::new(write))
@@ -323,12 +324,13 @@ impl EditAction {
     ///
     /// The write path still authorizes, checks the version, validates, runs `mutate_before_save`,
     /// opens the transaction, then calls `write` with the record as it is stored, the form's valid
-    /// values and the user, and runs the after hooks, the write events and the log.
-    pub fn save_with<M, U, F>(write: F) -> impl FnOnce(ActionDefinition<M>) -> ActionDefinition<M>
+    /// values, its extra input and the user, and runs the after hooks, the write events and the log.
+    pub fn save_with<M, I, U, F>(write: F) -> impl FnOnce(ActionDefinition<M>) -> ActionDefinition<M>
     where
         M: Send + Sync + 'static,
+        I: Send + Sync + 'static,
         U: Send + Sync + 'static,
-        F: for<'a> SaveWrite<'a, M, U> + Send + Sync + 'static,
+        F: for<'a> SaveWrite<'a, M, I, U> + Send + Sync + 'static,
     {
         let write = ReplacedSave::new(write);
         move |mut definition| {

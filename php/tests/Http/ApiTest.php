@@ -529,17 +529,17 @@ it("writes through the resource's own writes", function () {
         /** @param ArrayObject<int, string> $calls */
         public function __construct(private readonly ArrayObject $calls) {}
 
-        public function createRecord(Model $article): Model
+        public function createRecord(Model $article, array $inputs): Model
         {
             $this->calls[] = 'create';
 
-            return parent::createRecord($article);
+            return parent::createRecord($article, $inputs);
         }
 
-        public function saveRecord(Model $article): void
+        public function saveRecord(Model $article, array $inputs): void
         {
             $this->calls[] = 'save';
-            parent::saveRecord($article);
+            parent::saveRecord($article, $inputs);
         }
 
         public function deleteRecord(Model $article): bool

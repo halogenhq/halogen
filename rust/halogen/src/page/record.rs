@@ -557,7 +557,7 @@ where
         Box::pin(async move {
             let record = record.downcast_ref()?;
             authorize_submit::<P>(user, record).await?;
-            let access = self.form.access(user).await?;
+            let access = self.form.field_access(user).await?;
             form_options(panel, user, &self.form, (&access, Operation::Edit), field, query).await
         })
     }

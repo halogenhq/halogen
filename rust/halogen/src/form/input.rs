@@ -782,7 +782,10 @@ impl FormInput {
         required_on_create: &[&str],
         unique: impl FnMut(&'static str) -> R,
     ) -> laravel::Result<Self> {
-        let mut access = form.access(user).await?;
+        let mut access = match operation {
+            Operation::Create => form.access(user).await?,
+            Operation::Edit | Operation::View => form.field_access(user).await?,
+        };
         if let Some(part) = write.part().filter(|_| operation == Operation::Edit) {
             access.lock_others(form, &part);
         }
@@ -1313,7 +1316,7 @@ async fn step_patch<U: Send + Sync + 'static>(
     values: &Map<String, Value>,
 ) -> laravel::Result<Option<FormStatePatch>> {
     let fields: Vec<&Field> = form.fields().collect();
-    let access = form.access(user).await?;
+    let access = form.field_access(user).await?;
     let reach = Reach::new(&fields, &access, operation);
     let Some(hook) = form
         .steps()

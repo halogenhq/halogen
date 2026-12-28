@@ -1,0 +1,3 @@
+kind: Changed
+body: '**PHP:** `Stat::thresholds([50 => Color::Warning])` takes the place of `threshold(50, Color::Warning)`.'
+time: 2026-12-28T05:13:00.000000+07:00

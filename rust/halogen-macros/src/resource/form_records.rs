@@ -43,7 +43,7 @@ pub(super) fn form_records(parts: FormRecords) -> TokenStream {
             };
             let (mut record, entries, infolist, lazy_sections) = match (operation, &resource.infolist) {
                 (::halogen::form::Operation::View, ::core::option::Option::Some(infolist)) => {
-                    let fields = resource.form.access(user).await?;
+                    let fields = ::halogen::macro_support::field_access(resource, &resource.form, user).await?;
                     let hidden = move |name: &str| fields.is_hidden(name);
                     attributes.extend(resource.edit_form().plugin_values(read.record(), &hidden).await?);
                     let access = infolist_access(resource, user, read.record(), infolist).await?;
@@ -58,7 +58,7 @@ pub(super) fn form_records(parts: FormRecords) -> TokenStream {
                     (Value::Object(record), entries, ::core::option::Option::Some(access), lazy_sections)
                 }
                 _ => {
-                    let access = ::halogen::macro_support::form_access(resource, &resource.form, user).await?;
+                    let access = ::halogen::macro_support::field_access(resource, &resource.form, user).await?;
                     let entries = resource.form.entry_states(operation, read.record(), &attributes, &access)?;
                     let mut record = resource.edit_form().page_record(read.record()).await?;
                     if let Value::Object(values) = &mut record {

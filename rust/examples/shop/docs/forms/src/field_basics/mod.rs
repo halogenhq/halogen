@@ -273,8 +273,25 @@ pub mod default_2 {
         form.components([
             //#region forms/field-basics/18
             DateTimePicker::new(Order::placed_at)
-                .default_with(|_: &User| laravel::now().timestamp()),
+                .default_with(async |_: &User| Ok(laravel::now().timestamp())),
             //#endregion forms/field-basics/18
+        ])
+    }
+}
+
+pub mod default_from_the_database {
+    use halogen::form::{Form, TextInput};
+
+    use crate::models::{Category, User};
+
+    pub fn form(form: Form<Category>) -> Form<Category> {
+        form.components([
+            //#region forms/fields/default-query
+            TextInput::new(Category::position).default_with(async |_: &User| {
+                let listed = Category::query().count().await?;
+                Ok(i32::try_from(listed)? + 1)
+            }),
+            //#endregion forms/fields/default-query
         ])
     }
 }

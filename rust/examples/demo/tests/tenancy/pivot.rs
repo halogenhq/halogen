@@ -40,14 +40,14 @@ impl PanelId for Press {
 )]
 impl halogen::ResourceHooks for RosterResource {
     // A host's own service hires the writer, and puts them on the title's staff itself.
-    async fn create_record(data: FormData<User>, _user: &User) -> laravel::Result<User> {
+    async fn create_record(data: FormData<User>, _input: &(), _user: &User) -> laravel::Result<User> {
         let name = data.get(User::name).unwrap_or_default();
         let writer = create!(User::factory() { name: name }).await?;
         writer.publications().attach([tenancy::key::<Publication>()?]).await?;
         Ok(writer)
     }
 
-    async fn save_record(mut writer: User, data: FormData<User>, _user: &User) -> laravel::Result<User> {
+    async fn save_record(mut writer: User, data: FormData<User>, _input: &(), _user: &User) -> laravel::Result<User> {
         laravel::resolve::<Writes>().await?.calls.lock().unwrap().push("save");
         let name = data.get(User::name).expect("the required byline");
         writer.update().name(format!("By {name}")).await?;

@@ -135,7 +135,7 @@ async fn authorize<U: PanelUser>(
                         None if resource.authorization().can_create(user).await? => Operation::Create,
                         None => return Err(laravel::abort(403)),
                     };
-                    let access = resource.schema().form_access(user).await?;
+                    let access = resource.schema().field_access(user).await?;
                     upload_rules(&fields, &access, &upload.field, operation)?
                 }
             };
@@ -197,7 +197,7 @@ async fn manager_upload<U: PanelUser>(
         laravel::abort_unless(offers(&manager.header_actions_for(user).await?, action), 403)?;
         Operation::Create
     };
-    let access = manager.schema().form_access(user).await?;
+    let access = manager.schema().field_access(user).await?;
     let rules = upload_rules(&manager.schema().form_fields(), &access, field, operation)?;
     Ok((UploadTarget::Resource(manager.identity().slug().to_owned()), rules))
 }
