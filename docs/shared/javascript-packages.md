@@ -259,7 +259,7 @@ The other entries hold what a [renderer](index.md) draws a panel with. They are 
 
 | Area | Entries |
 |---|---|
-| Forms | `form-session`, `form-layout`, `form-control`, `list-fields`, `choices`, `number-input`, `phone`, `tags`, `codes`, `date-time`, `content-locales`, `image`, `icon-grid`, `markdown`, `markdown-edit`, `rich-content`, `rich-editor`, `rich-editor-collaboration`, `stepper` |
+| Forms | `form-session`, `form-layout`, `form-control`, `list-fields`, `choices`, `number-input`, `phone`, `tags`, `codes`, `date-time`, `content-locales`, `image`, `icon-grid`, `markdown`, `markdown-edit`, `rich-content`, `rich-editor`, `rich-editor-collaboration` |
 | Lists | `table`, `rows`, `filters`, `date-filter`, `query-builder`, `board`, `calendar`, `record-summaries`, `sortable`, `tree-sortable`, `progress`, `sparkline` |
 | Actions | `action-items`, `action-link`, `action-run`, `password-confirmation`, `record-modal`, `import` |
 | Layout | `grid`, `fit`, `dashboard-layout`, `heading`, `page-cards`, `chart`, `chart-shape`, `chart-layout`, `side-panel`, `screens`, `error-page` |

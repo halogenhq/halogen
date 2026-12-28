@@ -1,14 +1,10 @@
 <script module lang="ts">
-    import { stepper } from '@halogenhq/core/stepper';
-    import { createParts } from '@ui-sdk/svelte/primitive';
-
-    const { Root, Step: StepPart } = createParts(stepper, { root: 'ol', step: 'button' });
-
     const DOT = ' · ';
 </script>
 
 <script lang="ts">
     import { announce } from '@ui-sdk/core';
+    import { Stepper, StepperItem, StepperList, StepperTrigger } from '@ui-sdk/svelte/stepper';
     import { getContext, untrack } from 'svelte';
     import FormActionsBar from '@/components/form/form-actions-bar.svelte';
     import Portal from '@/components/portal.svelte';
@@ -113,39 +109,40 @@
         </p>
         <!-- The steps align at their tops, and each connector at the marks' middle, so that a step's errors under its
         label never move the row. -->
-        <Root
-            value={open}
-            onValueChange={(key: string) => go(keys.indexOf(key))}
-            class="hidden items-start gap-3 @2xl:flex"
-        >
-            {#each steps as { step, errors }, position (step.key)}
-                {#if position > 0}<li aria-hidden="true" class="mt-4 h-px min-w-4 flex-1 bg-border"></li>{/if}
-                <li class="min-w-0">
-                    <StepPart
-                        value={step.key}
-                        disabled={position > reached}
-                        class="flex max-w-full min-w-0 items-center gap-2 rounded-md text-start focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring aria-disabled:cursor-default"
-                    >
-                        <StepMark {step} wizard={component} {position} {index} {errors} />
-                        <span class="flex min-w-0 flex-col">
-                            <span
-                                class={cn('truncate text-sm font-medium', position > index && 'text-muted-foreground')}
+        <Stepper linear={false} loop={false} value={open} onValueChange={(key) => go(keys.indexOf(key!))}>
+            {#snippet render({ props })}
+                <StepperList {...props} class="hidden items-start gap-3 @2xl:flex">
+                    {#each steps as { step, errors }, position (step.key)}
+                        {#if position > 0}<li aria-hidden="true" class="mt-4 h-px min-w-4 flex-1 bg-border"></li>{/if}
+                        <StepperItem value={step.key} disabled={position > reached} class="min-w-0">
+                            <StepperTrigger
+                                class="flex max-w-full min-w-0 items-center gap-2 rounded-md text-start focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring aria-disabled:cursor-default"
                             >
-                                {step.label}
-                            </span>
-                            {#if step.description}
-                                <span class="truncate text-xs text-muted-foreground">{step.description}</span>
-                            {/if}
-                            {#if errors > 0}
-                                <span class="text-xs text-destructive">
-                                    {t('forms.layouts.errors', { count: errors })}
+                                <StepMark {step} wizard={component} {position} {index} {errors} />
+                                <span class="flex min-w-0 flex-col">
+                                    <span
+                                        class={cn(
+                                            'truncate text-sm font-medium',
+                                            position > index && 'text-muted-foreground',
+                                        )}
+                                    >
+                                        {step.label}
+                                    </span>
+                                    {#if step.description}
+                                        <span class="truncate text-xs text-muted-foreground">{step.description}</span>
+                                    {/if}
+                                    {#if errors > 0}
+                                        <span class="text-xs text-destructive">
+                                            {t('forms.layouts.errors', { count: errors })}
+                                        </span>
+                                    {/if}
                                 </span>
-                            {/if}
-                        </span>
-                    </StepPart>
-                </li>
-            {/each}
-        </Root>
+                            </StepperTrigger>
+                        </StepperItem>
+                    {/each}
+                </StepperList>
+            {/snippet}
+        </Stepper>
     </nav>
     {#key open}
         <div bind:this={body} role="group" aria-label={current.step.label} tabindex="-1" class="outline-none">

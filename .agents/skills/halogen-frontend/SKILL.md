@@ -84,7 +84,7 @@ Never edit `contract.gen.ts`. A definition's `title` names its type, and `testin
 | Entry | What it holds |
 |---|---|
 | `./registry` | The host's components, pages, elements, icons and editor extensions |
-| `./form-session`, `./form-layout`, `./page-cards`, `./grid`, `./stepper`, `./sortable` | A form's session, which of its layouts hide and what they count, its cards, grids, steps and reordering |
+| `./form-session`, `./form-layout`, `./page-cards`, `./grid`, `./sortable` | A form's session, which of its layouts hide and what they count, its cards, grids and reordering |
 | `./realtime` | The panel's connection, a record's presence and its live form |
 | `./upload`, `./image`, `./rich-content`, `./date-time`, `./number-input`, `./phone`, `./collaboration` | What one kind of field needs |
 | `./form-control`, `./choices`, `./list-fields`, `./markdown-edit` | A control's props and the focus after an error, the options of a tree, a repeater's and a builder's items, the edits of a Markdown toolbar |

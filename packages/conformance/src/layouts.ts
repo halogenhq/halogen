@@ -14,13 +14,9 @@ const recovery = {
     children: [text('recovery_code', 'Recovery code'), text('hint', 'Hint')],
 };
 const tabs: Field = { component: 'Tabs', children: [profile, recovery] };
-const wizard: Field = {
-    component: 'Wizard',
-    children: [
-        { component: 'Step', key: 'post', label: 'Post', children: [text('post_id', 'Post')] },
-        { component: 'Step', key: 'comment', label: 'Comment', children: [text('body', 'Body')] },
-    ],
-};
+const postStep = { component: 'Step', key: 'post', label: 'Post', children: [text('post_id', 'Post')] };
+const commentStep = { component: 'Step', key: 'comment', label: 'Comment', children: [text('body', 'Body')] };
+const wizard: Field = { component: 'Wizard', children: [postStep, commentStep] };
 
 const isSelected = (tab: HTMLElement) => tab.getAttribute('aria-selected') === 'true';
 
@@ -229,6 +225,42 @@ export function runLayouts({ mount }: LayoutsOptions): void {
                 expect(screen.queryByRole('textbox', { name: 'Body' })).toBeNull();
                 await press(comment, 'Home');
                 expect(document.activeElement).toBe(post);
+                await press(post, 'ArrowLeft');
+                expect(document.activeElement).toBe(post);
+            });
+
+            it('swaps the arrows of its steps right to left', async () => {
+                document.documentElement.dir = 'rtl';
+                try {
+                    await form.show([wizard]);
+                    const [post, comment] = (await steps()).getAllByRole('button');
+                    await focus(post);
+                    await press(post, 'ArrowLeft');
+                    expect(document.activeElement).toBe(comment);
+                    await press(comment, 'ArrowRight');
+                    expect(document.activeElement).toBe(post);
+                } finally {
+                    document.documentElement.removeAttribute('dir');
+                }
+            });
+
+            it('names each step by its place or that it is completed, its label, its description and its errors', async () => {
+                const children = [{ ...postStep, description: 'What it answers' }, commentStep];
+                await form.show([{ ...wizard, children }]);
+                const row = await steps();
+                expect(within(row.getByRole('list')).getAllByRole('listitem')).toHaveLength(2);
+                row.getByRole('button', { name: /^1\s*Post\s*What it answers$/, current: 'step' });
+                row.getByRole('button', { name: /^2\s*Comment$/, current: false });
+                await type(await get('textbox', 'Post'), '7');
+                await next();
+                await get('textbox', 'Body');
+                row.getByRole('button', { name: /^Completed\s*Post\s*What it answers$/, current: false });
+                const open = row.getByRole('button', { name: /^2\s*Comment$/, current: 'step' });
+                expect(open.hasAttribute('aria-disabled')).toBe(false);
+                await form.refused({ post_id: 'Required.' });
+                await get('textbox', 'Post');
+                row.getByRole('button', { name: /^1\s*Post\s*What it answers\s*1 error$/, current: 'step' });
+                await form.audit();
             });
 
             it('starts on its start step, names its submit button, and opens any step where it is skippable', async () => {
