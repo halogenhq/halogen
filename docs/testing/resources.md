@@ -518,7 +518,8 @@ A large export runs [in the queue](../production/queues-and-files.md). Its first
 
 1. Run the job that `queued_export_plan` returns.
 2. Check how many jobs the plan queued with `assert_export_queued`.
-3. Run the jobs that `queued_export` returns, then its last step.
+3. Run the jobs that `queued_export` returns. Then call `then` on its callback if they succeeded, or `catch` if one failed.
+4. Run the job that `queued_export_finish` returns.
 :::
 
 :::go
@@ -672,7 +673,7 @@ If a [render hook](../customization/render-hooks.md) computes its values on each
 | Cell permissions | | `AssertCellEnabled`, `AssertCellDisabled`, `AssertCellLabel` | | Check one cell. |
 | Snapshot | `assert_schema_snapshot` | `AssertSchemaSnapshot` | `assertSchemaSnapshot` | Compare what a role sees with a file. |
 | Export | `export`, `export_with`, `export_rows`, `export_rows_with` | `Export`, `ExportRows`, `ReadCSV` | `export`, `exportRows` | Test an export. |
-| Queued export | `assert_export_queued`, `queued_export_plan`, `queued_export` | `AssertExportQueued`, `QueuedExportPlan`, `QueuedExportFinish`, `RunBatchThen`, `RunBatchCatch` | `assertDatabaseNotificationSent` | Test an export in the queue. |
+| Queued export | `assert_export_queued`, `queued_export_plan`, `queued_export`, `queued_export_finish` | `AssertExportQueued`, `QueuedExportPlan`, `QueuedExportFinish`, `RunBatchThen`, `RunBatchCatch` | `assertDatabaseNotificationSent` | Test an export in the queue. |
 | Export format | `FakeExportFormat`, `assert_wrote`, `assert_nothing_written` | `NewFakeExportFormat`, `AssertWrote`, `AssertNothingWritten` | `FakeExportFormat`, `assertWrote`, `assertNothingWritten` | Stand in for your own format. |
 | Import | `import`, `import_row` | `Import`, `ImportWith`, `ImportRow`, `ImportRowWith`, `AssertImportQueued` | `import` | Test an import. |
 | Import workflow | `run_import_workflow` | `RunImportWorkflow` | | Run a durable import, up to its next jobs. |

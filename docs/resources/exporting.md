@@ -38,27 +38,17 @@ laravel make:halogen-exporter Product
 
 :::go
 ```sh
-laravel make:halogen-exporter Product --generate
+laravel make:halogen-exporter Product
 ```
 :::
 
 :::php
 ```sh
-php artisan make:halogen-exporter Product --generate
+php artisan make:halogen-exporter Product
 ```
 :::
 
-:::rust
-The export has the table's columns. To add others, [write them yourself](#adding-and-changing-columns). Add `--xlsx` to write an Excel workbook instead of a CSV.
-:::
-
-:::go
-The `--generate` option adds the model's columns. Without it, the export only has the table's columns. Add `--xlsx` to offer an Excel workbook beside the CSV.
-:::
-
-:::php
-The `--generate` option adds the columns of the database table that the list doesn't show. Without it, the export only has the list's columns. Add `--xlsx` to offer an Excel workbook beside the CSV.
-:::
+The export has the table's columns. To add others, [write them yourself](#adding-and-changing-columns). :rust[Add `--xlsx` to write an Excel workbook instead of a CSV.]:go[Add `--xlsx` to offer an Excel workbook beside the CSV.]:php[Add `--xlsx` to offer an Excel workbook beside the CSV.]
 
 ## Adding and changing columns
 
@@ -275,11 +265,13 @@ This needs [database notifications](../panels/notifications.md) on the panel. Wi
 A background export runs as a [batch of jobs](https://laravel.com/docs/queues#job-batching). Laravel's own migration of the `jobs` table creates the `job_batches` table too. If your application doesn't have it, run `php artisan make:queue-batches-table` and migrate.
 :::
 
+If a worker stops halfway, such as during a deployment, the queue runs its job again, three times at most. Your team always gets the file, or a message that the export failed.
+
 ### Changing the limits
 
 By default, an export with more than 50,000 records moves to the background. You may change this number using :rust[`max_rows`]:go[`MaxRows`]:php[`maxRows`].
 
-A direct download stops after five minutes, and the browser marks it as failed. You may change this time using :rust[`timeout`]:go[`Timeout`]:php[`timeout`]:
+A direct download stops after five minutes, and the browser marks it as failed. You may change this time, :php[which is in seconds, ]using :rust[`timeout`]:go[`Timeout`]:php[`timeout`]:
 
 ::include[../../rust/examples/shop/docs/resources-data/src/exports.rs#resources/exporting/limits]{meta='title="src/admin/resources/products.rs"'}
 
@@ -288,7 +280,9 @@ A direct download stops after five minutes, and the browser marks it as failed. 
 ::include[../../php/examples/shop/docs/app/Exports/Limits/ProductResource.php#resources/exporting/limits]{meta='title="app/Admin/ProductResource.php"'}
 
 :::php
-The timeout is in seconds. It also applies to each job of an export in the background, so keep the `retry_after` of your queue connection above it. Otherwise, a second worker may start the same job.
+The time also applies to each job of an export in the background. It has to be shorter than the `retry_after` of your queue connection, after which Laravel hands the job to another worker. Otherwise, the panel's test fails.
+
+If you don't set a time, each job may run for five minutes, or until five seconds before `retry_after`. Laravel's default is 90 seconds, so raise it if your team exports several hundred thousand records.
 :::
 
 ### Always using the queue

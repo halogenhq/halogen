@@ -9,6 +9,7 @@ use Halogen\Events\BulkActionRan;
 use Halogen\Http\BulkOutcome;
 use Halogen\Runs\ActionRun;
 use Halogen\Runs\ChunkOutcome;
+use Halogen\Runs\FinishAction;
 use Halogen\Runs\RunAction;
 use Halogen\Schema\SearchMode;
 use Halogen\Table\Group;
@@ -35,6 +36,7 @@ use Illuminate\Support\Facades\Schema;
 
 use function Pest\Laravel\assertDatabaseCount;
 use function Pest\Laravel\get;
+use function Pest\Laravel\travel;
 
 uses(DepotTestCase::class);
 
@@ -200,6 +202,23 @@ it('says of a worker that died where it stopped', function () {
     $kept->advance($outcome, '2');
     work();
     expect(told($editor))->toMatchArray(['title' => 'Pack: done for 21, skipped 99', 'body' => '1 failed: out of time. 98 not attempted: out of time.'])->and(sentOrders())->toBe(20);
+});
+
+it('tells its user once, though the last job dies, fails and is handed out twice', function () {
+    [$publication, $editor] = depot();
+    packing(orders($publication, 4));
+    workOnce();
+    $copy = array_diff_key((array) DB::table('jobs')->sole(), ['id' => 0]);
+    diesAtWork(FinishAction::class);
+    failsToTell();
+    foreach ([90, 30] as $seconds) {
+        travel($seconds)->seconds();
+        expect($editor->notifications()->count())->toBe(0);
+        work();
+    }
+    DB::table('jobs')->insert($copy);
+    work();
+    expect(told($editor)['title'])->toBe('Pack: done for 4')->and(DB::table('jobs')->count())->toBe(0);
 });
 
 it('runs a whole selection in one job, and one that says how it went itself', function () {

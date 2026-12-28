@@ -401,8 +401,11 @@ pub async fn run(
                         return Err(laravel::Error::msg(format!("a job of the export failed: {error:#}")));
                     }
                 }
-                app.callback(finished.clone()).then().await?;
-                app.callback(finished).finally().await
+                app.callback(finished).then().await?;
+                match app.job(queue.queued_export_finish::<PostResource, _>()).await.error() {
+                    Some(error) => Err(laravel::Error::msg(format!("the export's file failed: {error:#}"))),
+                    None => Ok(()),
+                }
             },
         )
         .await;
