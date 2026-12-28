@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import {
+    cellState,
     trackVisits,
     type Action,
     type Column,
@@ -22,6 +23,12 @@ import DataTable from '@/components/table/data-table.svelte';
 import type { DataTableProps } from '@/components/table/data-table-props';
 import TableWidget from '@/components/widgets/table.svelte';
 import { followChanges, stopChanges, takeChanges } from '@/test/changes';
+
+// Every cell asks for its state as it draws.
+vi.mock('@halogenhq/core', async (original) => {
+    const core = await original<typeof import('@halogenhq/core')>();
+    return { ...core, cellState: vi.fn(core.cellState) };
+});
 
 const column = (name: string, label: string) => ({
     component: 'TextColumn',
@@ -214,6 +221,22 @@ describe("a list's changes", () => {
         vi.advanceTimersByTime(500);
         await tick();
         expect(vi.mocked(router.get).mock.lastCall?.[1]).toMatchObject({ search: 'rust' });
+    });
+
+    it('draw no cell again as the user sorts, or as a poll brings the same records', async () => {
+        const page = pageWith({ columns: [{ ...column('title', 'Title'), sortable: true }] as Column[] });
+        const { rerender } = await render(() => on(page));
+        await vi.dynamicImportSettled();
+        await tick();
+        expect(cellState).toHaveBeenCalled();
+        vi.mocked(cellState).mockClear();
+        await fireEvent.click(screen.getByRole('button', { name: 'Title' }));
+        (vi.mocked(router.get).mock.lastCall![2] as { onStart: () => void }).onStart();
+        await tick();
+        expect(screen.getByRole('columnheader', { name: 'Title' }).getAttribute('aria-sort')).toBe('ascending');
+        expect(cellState).not.toHaveBeenCalled();
+        await rerender(() => on(reload(page, recordProps())));
+        expect(cellState).not.toHaveBeenCalled();
     });
 
     it("are the checked row and the selection's bar, and none of the cells", async () => {

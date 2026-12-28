@@ -113,7 +113,8 @@ export function useListTable(list: Pick<ListProps, 'records' | 'query' | 'groups
                     enableHiding: column.toggleable,
                     minSize: MIN_COLUMN_WIDTH,
                     maxSize: MAX_COLUMN_WIDTH,
-                    cell: (info) => renderComponent(DataCell, { column, value: info.getValue() }),
+                    // `getValue()` reads the table's options, which every sort sets anew, and would draw each cell again.
+                    cell: ({ row }) => renderComponent(DataCell, { column, value: row.original[column.name] }),
                 }),
             ),
             helper.display({
