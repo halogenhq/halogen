@@ -6,8 +6,14 @@ namespace Halogen\Testing;
 
 use Closure;
 use Halogen\Accounts\MultiFactor\SecondFactorSession;
+use Halogen\Action\ActionKind;
+use Halogen\Action\BoundAction;
+use Halogen\Action\BoundActions;
+use Halogen\Action\BuiltinAction;
 use Halogen\Action\HasDefinition;
+use Halogen\Action\Page;
 use Halogen\Assistant\Toolboxes;
+use Halogen\Http\ResourceActions;
 use Halogen\PanelDefinition;
 use Halogen\PanelPage;
 use Halogen\PanelResources;
@@ -125,7 +131,9 @@ final readonly class PanelTester
     {
         $path = $this->pathOf($page);
 
-        return $this->write('POST', ltrim("{$path}/actions/", '/').WireNames::action($action), $input, $path);
+        $answer = $this->write('POST', ltrim("{$path}/actions/", '/').WireNames::action($action), $input, $path);
+
+        return $this->ran($answer, $action, ActionKind::Resource, "{$page} places no action {$action} in its header: add it to headerActions().", fn (ResourceActions $actions): BoundActions => $actions->ofHeader($this->resources()[$page], Page::Index));
     }
 
     /**
@@ -272,6 +280,28 @@ final readonly class PanelTester
             'X-Inertia' => 'true',
             'X-Requested-With' => 'XMLHttpRequest',
         ]));
+    }
+
+    /**
+     * The answer to a run of an action. The panel says no more than 404 of one that is listed nowhere, so a test that names
+     * its class gets the problem.
+     *
+     * @internal
+     *
+     * @param  Closure(ResourceActions): (BoundActions|iterable<BoundAction>)  $listed
+     */
+    public function ran(PanelResponse $answer, string $action, ActionKind $kind, string $problem, Closure $listed): PanelResponse
+    {
+        if ($answer->getStatusCode() !== Response::HTTP_NOT_FOUND || ! is_subclass_of($action, HasDefinition::class) && ! is_subclass_of($action, BuiltinAction::class)) {
+            return $answer;
+        }
+        $isListed = app(PanelSession::class)->under($this->panel, $this->tenant, function () use ($listed, $action, $kind): bool {
+            $actions = $listed(app(ResourceActions::class));
+
+            return array_any([...($actions instanceof BoundActions ? $actions->all() : $actions)], fn (BoundAction $placed): bool => $placed->kind === $kind && $placed->name === WireNames::action($action));
+        });
+
+        return $isListed ? $answer : throw new LogicException($problem);
     }
 
     /**

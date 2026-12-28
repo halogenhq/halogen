@@ -6,13 +6,11 @@ namespace Docs\Tenancy\Pages;
 
 // #region users-and-access/tenant-pages/5
 use App\Models\Store;
-use Halogen\Action\Input;
 use Halogen\Attributes\Slug;
 use Halogen\Eloquent\Columns;
 use Halogen\Form\Form;
 use Halogen\Form\TextInput;
 use Halogen\FormPage;
-use Halogen\Notification;
 use Halogen\Tenancy\CurrentTenant;
 use LogicException;
 
@@ -46,11 +44,9 @@ final class EditStoreProfilePage extends FormPage
         return new EditStoreProfileData(name: $this->store()->name);
     }
 
-    public function submit(Input $data): ?Notification
+    public function submit(EditStoreProfileData $data): void
     {
         $this->store()->forceFill(['name' => $data->name])->save();
-
-        return null;
     }
 
     private function store(): Store

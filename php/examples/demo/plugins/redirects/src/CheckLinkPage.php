@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace Halogen\Redirects;
 
-use Halogen\Action\Input;
 use Halogen\Attributes\Navigation;
 use Halogen\Attributes\Slug;
 use Halogen\Eloquent\Columns;
@@ -84,7 +83,7 @@ final class CheckLinkPage extends FormPage
         return new LinksOverview($link, $link === '' ? '' : self::answer($link)[0], config()->string('redirects.post_path').'…', Redirect::query()->count());
     }
 
-    public function submit(Input $data): Notification
+    public function submit(LinksOverview $data): Notification
     {
         $this->session->put(self::CHECKED, $data->link);
         [$answer, $isRedirect] = self::answer($data->link);

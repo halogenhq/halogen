@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Halogen\Testing;
 
+use Halogen\Action\ActionKind;
 use Halogen\Action\AssociateAction;
 use Halogen\Action\AttachAction;
 use Halogen\Action\BuiltinAction;
@@ -11,7 +12,10 @@ use Halogen\Action\HasDefinition;
 use Halogen\Action\LinkAction;
 use Halogen\Eloquent\Column;
 use Halogen\Eloquent\RelatedColumn;
+use Halogen\Http\ResourceActions;
 use Halogen\Relations\RegisteredManager;
+use Halogen\Relations\RelationManagers;
+use Halogen\Resource;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Testing\TestResponse;
 use Symfony\Component\HttpFoundation\Response;
@@ -21,8 +25,12 @@ final class RelationManagerTester
 {
     use QueriesTable;
 
-    /** @internal */
-    public function __construct(private readonly PanelTester $panel, private readonly RegisteredManager $manager, private readonly string $owner) {}
+    /**
+     * @internal
+     *
+     * @param  \Halogen\Resource<Model>  $resource  The one of the owner.
+     */
+    public function __construct(private readonly PanelTester $panel, private readonly Resource $resource, private readonly RegisteredManager $manager, private readonly string $owner) {}
 
     /** The edit page of the owner with the manager's tab open, or the manager's own page. */
     public function page(): HalogenPage
@@ -109,7 +117,9 @@ final class RelationManagerTester
      */
     public function callAction(string $action, Model|int|string $record, array $input = []): PanelResponse
     {
-        return $this->panel->write('POST', $this->path(WireNames::segment($record).'/actions/'.WireNames::action($action)), $input, $this->from());
+        $answer = $this->panel->write('POST', $this->path(WireNames::segment($record).'/actions/'.WireNames::action($action)), $input, $this->from());
+
+        return $this->ran($answer, $action, ActionKind::Record, 'on a record: add it to recordActions()');
     }
 
     /**
@@ -119,7 +129,14 @@ final class RelationManagerTester
      */
     public function callBulkAction(string $action, array $records, array $input = []): PanelResponse
     {
-        return $this->panel->write('POST', $this->path('bulk-actions/'.WireNames::action($action)), ['keys' => WireNames::keys($records), 'input' => (object) $input], $this->from());
+        $answer = $this->panel->write('POST', $this->path('bulk-actions/'.WireNames::action($action)), ['keys' => WireNames::keys($records), 'input' => (object) $input], $this->from());
+
+        return $this->ran($answer, $action, ActionKind::Bulk, 'on a selection: add it to toolbarActions()');
+    }
+
+    private function ran(PanelResponse $answer, string $action, ActionKind $kind, string $place): PanelResponse
+    {
+        return $this->panel->ran($answer, $action, $kind, "{$this->manager->declaredClass()} places no action {$action} {$place}.", fn (ResourceActions $actions): iterable => $actions->all(app(RelationManagers::class)->bind($this->resource, $this->manager, new ($this->manager->owner), 'update')));
     }
 
     /**

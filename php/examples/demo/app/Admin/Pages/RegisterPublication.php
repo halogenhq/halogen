@@ -6,13 +6,11 @@ namespace App\Admin\Pages;
 
 use App\Models\Publication;
 use App\Models\User;
-use Halogen\Action\Input;
 use Halogen\Attributes\Slug;
 use Halogen\Eloquent\Columns;
 use Halogen\Form\Form;
 use Halogen\Form\TextInput;
 use Halogen\FormPage;
-use Halogen\Notification;
 use Halogen\Tenancy\CurrentTenant;
 use Halogen\Tenancy\ReservedSlug;
 use Illuminate\Container\Attributes\CurrentUser;
@@ -59,18 +57,16 @@ final class RegisterPublication extends FormPage
         ]);
     }
 
-    public function submit(Input $data): ?Notification
+    public function submit(NewPublication $data): void
     {
         DB::transaction(function () use ($data): void {
             $publication = (new Publication)->forceFill(['name' => $data->name, 'slug' => $data->slug, 'tagline' => $data->tagline]);
             $publication->save();
             $publication->users()->attach($this->user);
         });
-
-        return null;
     }
 
-    public function redirectUrl(Input $data): string
+    public function redirectUrl(NewPublication $data): string
     {
         return $this->tenants->url(Publication::query()->where('slug', $data->slug)->sole());
     }

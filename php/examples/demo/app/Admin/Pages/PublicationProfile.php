@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace App\Admin\Pages;
 
 use App\Models\Publication;
-use Halogen\Action\Input;
 use Halogen\Attributes\Slug;
 use Halogen\Eloquent\Columns;
 use Halogen\Form\ColorPicker;
@@ -57,7 +56,7 @@ final class PublicationProfile extends FormPage
         return new PublicationProfileData($publication->name, $publication->tagline, $publication->logo, $publication->color);
     }
 
-    public function submit(Input $data): Notification
+    public function submit(PublicationProfileData $data): Notification
     {
         $this->publication()->forceFill(['name' => $data->name, 'tagline' => $data->tagline, 'logo' => $data->logo, 'color' => $data->color])->save();
 

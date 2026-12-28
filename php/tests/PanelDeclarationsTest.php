@@ -37,6 +37,8 @@ use Halogen\Tests\Fixtures\Radio\RadioDashboard;
 use Halogen\Tests\Fixtures\Studio\AboutPage;
 use Halogen\Tests\Fixtures\Studio\CalendarPage;
 use Halogen\Tests\Fixtures\Studio\Faulty\BoardPage;
+use Halogen\Tests\Fixtures\Studio\Faulty\CreditedResource;
+use Halogen\Tests\Fixtures\Studio\Faulty\DatesPage;
 use Halogen\Tests\Fixtures\Studio\Faulty\NotesPage;
 use Halogen\Tests\Fixtures\Studio\Faulty\ReleasePage;
 use Halogen\Tests\Fixtures\Studio\PurgeCache;
@@ -80,6 +82,18 @@ it('lists what keeps a page from its place, its form or its handlers', function 
         'Faulty\BoardPage::handlers(): [actions] is no place under the page: name it in kebab case, and not `actions`.',
         'Faulty\BoardPage::handlers(): [moveCard] is no place under the page: name it in kebab case, and not `actions`.',
         'Faulty\BoardPage::handlers(): Faulty\ReleaseData has no __invoke().',
+    ]);
+});
+
+it('says what a page gives to a method that takes something else', function () {
+    $panel = Panel::make('faulty')->renderer(PlainRenderer::class)->accessFor('open-admin')->resources([CreditedResource::class])->pages([DatesPage::class]);
+
+    expect(panelProblems($panel))->toBe([
+        'Faulty\DatesPage has a submit() whose $settings doesn\'t take the ReleaseData that a save gives. Write `public function submit(ReleaseData $data)`.',
+        'Faulty\DatesPage has a redirectUrl() that returns something else than string or null.',
+        'Faulty\CreditsPage has a mount() whose $user doesn\'t take the Post that the page gives. Write `public function mount(Post $post)`.',
+        'Faulty\CreditsPage has a heading() that requires $byline, which the page doesn\'t give. Write `public function heading(Post $post, ReleaseData $data)`.',
+        'Faulty\CreditsPage has no public submit(), which a save calls. Write `public function submit(Post $post, ReleaseData $data)`.',
     ]);
 });
 
