@@ -61,7 +61,7 @@ func (r *relatedRecord) bindIn(probe *bind.Probe, shown visibility, what, label 
 	if err := errors.Join(problems...); err != nil {
 		return layoutContent{}, err
 	}
-	form, err := r.items.bind("the " + found.Name + " relationship's record")
+	form, err := r.items.bind(probe, found.Name, "the "+found.Name+" relationship's record")
 	if err != nil {
 		return layoutContent{}, err
 	}

@@ -145,7 +145,7 @@ func (f *Form) bindForm(probe *bind.Probe) (bind.Form, error) {
 		Entries:     probe.TakeEntries(),
 		StepHooks:   probe.TakeStepHooks(),
 	}
-	problems := []error{err, placeErr}
+	problems := []error{err, placeErr, probe.UnreadableByItems(inputs)}
 	if bound.SaveButtons, err = f.bindSaveButtons(probe, inputs); err != nil {
 		problems = append(problems, err)
 	}
@@ -186,7 +186,7 @@ func expressionCycle(inputs []bind.Input) []string {
 			fields = append(fields, column)
 		}
 		for _, expr := range []*schema.Expr{input.Conditions.VisibleWhen, input.Conditions.HiddenWhen, input.Conditions.DisabledWhen} {
-			reads[column] = append(reads[column], fieldsRead(expr)...)
+			reads[column] = append(reads[column], bind.FieldsRead(expr)...)
 		}
 	}
 	done := map[string]bool{}
@@ -219,22 +219,4 @@ func expressionCycle(inputs []bind.Input) []string {
 	}
 
 	return nil
-}
-
-func fieldsRead(expr *schema.Expr) []string {
-	if expr == nil {
-		return nil
-	}
-	var names []string
-	if expr.Field != nil {
-		names = append(names, *expr.Field)
-	}
-	if expr.Than != nil && expr.Than.Field != nil {
-		names = append(names, *expr.Than.Field)
-	}
-	for i := range expr.Exprs {
-		names = append(names, fieldsRead(&expr.Exprs[i])...)
-	}
-
-	return append(names, fieldsRead(expr.Expr)...)
 }

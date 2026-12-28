@@ -262,6 +262,24 @@ func TestAFieldOfAListsItemsIsHiddenAndDisabledOverItsItemsValues(t *testing.T) 
 	}
 }
 
+func TestAFieldOfAListsItemsReadsTheFormsAroundIt(t *testing.T) {
+	form := `[
+		{ "component": "Toggle", "name": "online" },
+		{ "component": "Repeater", "name": "rooms", "children": [
+			{ "component": "TextInput", "name": "floor", "hiddenWhen": { "op": "isTrue", "field": "../online" } },
+			{ "component": "Repeater", "name": "seats", "children": [
+				{ "component": "TextInput", "name": "row", "disabledWhen": { "op": "isTrue", "field": "../../online" } }
+			] }
+		] }
+	]`
+	for _, online := range []bool{true, false} {
+		state := started(t, form, schema.OperationEdit, fmt.Sprintf(`{ "online": %t, "rooms": [{ "seats": [{}] }] }`, online))
+		if got := [2]bool{state.isHidden("rooms.floor"), state.isDisabled("rooms.seats.row")}; got != [2]bool{online, online} {
+			t.Errorf("a meetup whose online is %t hides the floor and disables the row as %v", online, got)
+		}
+	}
+}
+
 func TestAListThatThePageHidesOrDisablesDoesSoToItsItemsFields(t *testing.T) {
 	state := started(t, `[
 		{ "component": "Repeater", "name": "speakers", "hiddenOn": ["create"], "children": [{ "component": "TextInput", "name": "name" }] },

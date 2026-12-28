@@ -233,6 +233,27 @@ func validateList(ctx context.Context, field bind.Input, list []any, operation s
 	return invalid, nil
 }
 
+type aroundKey struct{}
+
+// withAround returns ctx, under which an item validates by what it reads of the form around it, as [bind.Around] says.
+func withAround(ctx context.Context, around map[string]any) context.Context {
+	return context.WithValue(ctx, aroundKey{}, around)
+}
+
+// itemStates resolves the conditions of an item over its values and around, which stands for whatever a client sent
+// under its names, and returns what the item's own lists read of it.
+func itemStates(kind *bind.ItemKind, values, around map[string]any, operation schema.Operation, access bind.Access) (bind.States, map[string]any) {
+	read := maps.Clone(values)
+	if read == nil {
+		read = map[string]any{}
+	}
+	maps.DeleteFunc(read, func(name string, _ any) bool { return strings.HasPrefix(name, bind.Outer) })
+	maps.Copy(read, around)
+	states, _, _ := bind.ResolveStates(kind.Inputs, read, operation, access)
+
+	return states, bind.Around(kind.Inputs, read, states)
+}
+
 type itemsPathKey struct{}
 
 // ItemsPath returns the path of the items whose fields ctx validates, as
@@ -260,8 +281,9 @@ func itemAccess(ctx context.Context, field bind.Input) (bind.Access, error) {
 func validateItem(ctx context.Context, kind *bind.ItemKind, values map[string]any, operation schema.Operation, access bind.Access) (bind.Item, validation.Errors, error) {
 	values = maps.Clone(values)
 	clean(ctx, kind.Inputs, values, operation)
-	states, _, _ := bind.ResolveStates(kind.Inputs, values, operation, access)
-	checked, failed := Form{Inputs: kind.Inputs, Operation: operation}.bound(ctx, values, values, states, nil, Precognition{})
+	around, _ := ctx.Value(aroundKey{}).(map[string]any)
+	states, inner := itemStates(kind, values, around, operation, access)
+	checked, failed := Form{Inputs: kind.Inputs, Operation: operation}.bound(withAround(ctx, inner), values, values, states, nil, Precognition{})
 	item := bind.Item{Kind: kind, Wire: checked.Wire, Written: checked.Written}
 	if failed == nil {
 		return item, nil, nil

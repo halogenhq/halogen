@@ -16,6 +16,7 @@ import (
 
 	"go.laravel.com/webtest"
 
+	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/internal/contract"
 	"halogenhq.dev/halogen/schema"
 )
@@ -367,6 +368,8 @@ type formState struct {
 	components []*formComponent
 	// What the form starts with, whether it submits them or not.
 	values map[string]any
+	// What the forms around an item submit, each name with a "../" for each form out.
+	around map[string]any
 	fields []*formComponent
 	// The shown fields that Disabled or DisabledOn disable on the page.
 	disabled  map[string]bool
@@ -381,12 +384,12 @@ func newFormState(components []any, operation schema.Operation, record map[strin
 		return nil, err
 	}
 
-	return startForm(read, operation, record), nil
+	return startForm(read, operation, record, nil), nil
 }
 
-func startForm(components []*formComponent, operation schema.Operation, record map[string]any) *formState {
+func startForm(components []*formComponent, operation schema.Operation, record, around map[string]any) *formState {
 	fields := shownFields(components, operation)
-	state := &formState{operation: operation, components: components, values: initialValues(fields, record), fields: fields, disabled: map[string]bool{}}
+	state := &formState{operation: operation, components: components, values: initialValues(fields, record), around: around, fields: fields, disabled: map[string]bool{}}
 	for _, field := range fields {
 		if field.isDisabledOn(operation) {
 			state.disabled[field.name] = true
@@ -413,6 +416,7 @@ func (f *formState) settle() {
 				f.submitted[name] = value
 			}
 		}
+		maps.Copy(f.submitted, f.around)
 		next := map[string]bool{}
 		for _, field := range f.fields {
 			if hidden, disabled := field.expressions(f.submitted); hidden || disabled {
@@ -478,6 +482,10 @@ func (f *formState) isEveryItem(list *formComponent, path string, holds func(*fo
 	if list.isRelated() {
 		items = []any{f.values[list.name]}
 	}
+	around := make(map[string]any, len(f.submitted))
+	for name, value := range f.submitted {
+		around[bind.Outer+name] = value
+	}
 	found := false
 	for _, item := range items {
 		values, _ := item.(map[string]any)
@@ -491,12 +499,12 @@ func (f *formState) isEveryItem(list *formComponent, path string, holds func(*fo
 			continue
 		}
 		found = true
-		if !holds(startForm(children, f.operation, values), path) {
+		if !holds(startForm(children, f.operation, values, around), path) {
 			return false
 		}
 	}
 
-	return found || holds(startForm(children, f.operation, nil), path)
+	return found || holds(startForm(children, f.operation, nil, around), path)
 }
 
 func findComponent(components []*formComponent, name string) *formComponent {
