@@ -904,7 +904,7 @@ impl<'a, U: PanelUser> UserRecords<'a, U> {
                 && field
                     .record_options_in(&values)
                     .and_then(crate::resource::RecordOptions::model)
-                    != Some(resource.identity().model())
+                    .is_none_or(|model| model != resource.identity().model())
             {
                 continue;
             }

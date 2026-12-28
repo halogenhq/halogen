@@ -149,7 +149,7 @@ The runners keep each persona's cookies, send the asset version of the last page
 | Go | `conformance.ReadHTTPCases(t, dir)` of `halogentest/conformance`, whose `RunEach(t, names, missing, open)` opens an application for each case with the case's `env`, and acts with `conformance.ActAsFirst` |
 | PHP | `HttpCases::read($dir)` of `Halogen\Testing`, narrowed by `only($area)`, `except($area)` and `knownMissing($path)`, as a Pest dataset of `names()`. `run($name, app(), $persona)` finds the user of a role with `$persona`. An application starts with the case's `env($name)`, as `tests/TestCase.php` of The Forge has it |
 
-- The Forge runs every area but `home/`, `smoke/` and `samples/`, which each Shop runs: `home/` opens panels of the test's own that have no dashboard, `smoke/` walks each resource, and `samples/` runs the docs' samples that need a database. Rust Shop runs them in `tests/home.rs`, `tests/smoke.rs` and `tests/samples.rs`, and Go Shop in `tests/home`, `tests/smoke` and `tests/samplecases`, since its `tests/samples` holds the docs' test samples.
+- The Forge runs every area but `home/`, `smoke/` and `samples/`, which each Shop runs: `home/` opens panels of the test's own, which have no dashboard or refuse their user's login, `smoke/` walks each resource, and `samples/` runs the docs' samples that need a database. Rust Shop runs them in `tests/home.rs`, `tests/smoke.rs` and `tests/samples.rs`, and Go Shop in `tests/home`, `tests/smoke` and `tests/samplecases`, since its `tests/samples` holds the docs' test samples.
 - `walks/` takes one resource at a time through its list, its pages and its writes, and through the refusals of the roles that its policy keeps out. `resources/posts-as-<role>.json` pins what each role sees of a post.
 - A runner's `known-missing.json` lists `{case, phase}` under `missing`: a case that the backend doesn't pass yet. A listed case that passes fails the run, and so does a listed name that isn't a case.
 - A resource that you add to The Forge brings its walk.
@@ -285,8 +285,8 @@ Go's counterparts start at `halogentest.ResourceAt(url)`, whose `Store` and `Upd
 
 Run the job as the worker would, rather than the code inside it:
 
-- **An export** queues its plan first. Run it with `app.job(queue.queued_export_plan::<R, _>())`, then read the batch with `assert_export_queued`, and its jobs and callback with `queued_export`.
-- **A queued action** gives its jobs and its finish from `queued_run`, `queued_page_run` or `queued_relation_manager_run`, over the panel's notification model, whose derive writes them.
+- **An export** queues its plan first. Run it with `app.job(queue.queued_export_plan::<R, _>())`, then read the batch with `assert_export_queued`, its jobs and callback with `queued_export`, and the job that the callback queues with `queued_export_finish`.
+- **A queued action** gives its jobs and its callback from `queued_run`, `queued_page_run` or `queued_relation_manager_run`, and the job that the callback queues from `queued_run_finish`, over the panel's notification model, whose derive writes them.
 - **An import** runs with `app.run_import_workflow::<R>(user, import)`.
 - **Access that changes** between the dispatch and the run is the case worth testing: change the role or the membership between the two steps. A plan that loses its access sends **Export failed** and deletes its frozen keys.
 - **The fakes' assertions** are verb-phrase traits, such as `AssertsQueuedActions`, `AssertsQueuedExports`, `AssertsHalogenBroadcasts` and `AssertsDatabaseNotifications`. Add to them by the same pattern.

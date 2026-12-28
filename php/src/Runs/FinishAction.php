@@ -21,12 +21,14 @@ final class FinishAction implements ShouldQueue
 
     public int $backoff = 30;
 
+    public int $timeout = 60;
+
     public function __construct(private readonly ActionRun $run, private readonly bool $isCancelled) {}
 
-    /** @return list<object> */
+    /** @return list<object> A job that meets the lock of another try comes back past its end, since that worker may have died. */
     public function middleware(): array
     {
-        return [(new WithoutOverlapping($this->run->id))->dontRelease()->expireAfter(60)];
+        return [(new WithoutOverlapping($this->run->id))->releaseAfter($this->timeout)->expireAfter($this->timeout)];
     }
 
     public function handle(ActionQueue $actions): void

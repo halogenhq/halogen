@@ -13,7 +13,7 @@ final class ProductResource extends Exports\ProductResource
     // #region resources/exporting/limits
     public function export(Columns $product): Exporter
     {
-        return Exporter::make()->maxRows(10_000)->timeout(120);
+        return Exporter::make()->maxRows(10_000)->timeout(60);
     }
     // #endregion resources/exporting/limits
 }

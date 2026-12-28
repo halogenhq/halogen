@@ -72,7 +72,8 @@ final class WidgetTable
     ) {}
 
     /**
-     * Those of the table's columns to show, in order.
+     * Those of the table's columns to show, in order. One that the list hides until the user shows it is shown, and one that
+     * the user may not see isn't.
      *
      * @param  list<string>  $names
      * @return $this

@@ -62,7 +62,7 @@ describe('ImportDialog', () => {
                 'onUpdate:open': () => {},
             }),
         );
-        expect(screen.getByRole('button', { name: 'File' })).toBeTruthy();
+        expect(screen.getByRole('button', { name: 'File: browse' })).toBeTruthy();
         expect(screen.getByText('CSV or Excel (.xlsx), up to 10,000 rows')).toBeTruthy();
         expect(screen.getByText('Columns that the file holds')).toBeTruthy();
         expect(screen.getByText('Title').nextElementSibling!.textContent).toBe(
@@ -120,6 +120,6 @@ describe('ImportDialog', () => {
         );
         const footer = document.querySelector('[data-slot="dialog-footer"]')!;
         expect(footer.contains(screen.getByRole('button', { name: 'Cancel' }))).toBe(true);
-        expect(footer.contains(screen.getByRole('button', { name: 'File' }))).toBe(false);
+        expect(footer.contains(screen.getByRole('button', { name: 'File: browse' }))).toBe(false);
     });
 });

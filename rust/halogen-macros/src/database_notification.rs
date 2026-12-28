@@ -38,11 +38,13 @@ pub(crate) fn expand(item: TokenStream) -> syn::Result<TokenStream> {
 
     let queued_job = format_ident!("{ident}QueuedRun");
     let queued_finished = format_ident!("{ident}QueuedRunFinished");
+    let queued_finish = format_ident!("{ident}QueuedRunFinish");
 
     Ok(quote! {
         impl ::halogen::action::QueuedActions for #ident {
             type Job = #queued_job;
             type Finished = #queued_finished;
+            type Finish = #queued_finish;
         }
 
         /// A job of a queued action's run: one chunk of its records, or the whole run of an action
@@ -62,8 +64,8 @@ pub(crate) fn expand(item: TokenStream) -> syn::Result<TokenStream> {
             }
         }
 
-        /// The callback of a queued action's batch, which notifies the user who ran the action of
-        /// what it did, once every job has run or the run was cancelled.
+        /// The callback of a queued action's batch, once every job has run or the run was cancelled. It
+        /// runs once and its error is only logged, so it queues the job that the queue tries again.
         #[derive(::core::clone::Clone, ::laravel::queue::Queueable)]
         pub struct #queued_finished {
             user: #user,
@@ -73,7 +75,34 @@ pub(crate) fn expand(item: TokenStream) -> syn::Result<TokenStream> {
         #[::laravel::queue::callback]
         impl #queued_finished {
             async fn finally(self, batch: &::laravel::queue::Batch) -> ::laravel::Result<()> {
-                ::halogen::macro_support::finish_run(&self.user, &self.run, batch).await
+                let finish = #queued_finish {
+                    user: self.user,
+                    run: self.run,
+                    progress: batch.progress(),
+                    is_cancelled: batch.is_cancelled(),
+                };
+                ::halogen::macro_support::enqueue(::laravel::queue::dispatch(finish)).await?;
+                ::core::result::Result::Ok(())
+            }
+        }
+
+        /// The last job of a queued action's run, which notifies the user who ran the action of what
+        /// it did.
+        #[derive(::core::clone::Clone, ::laravel::queue::Queueable)]
+        pub struct #queued_finish {
+            user: #user,
+            run: ::halogen::action::QueuedRun,
+            progress: u8,
+            is_cancelled: bool,
+        }
+
+        #[::laravel::queue::job(
+            tries = 3,
+            backoff = ::halogen::macro_support::RETRY_AFTER,
+        )]
+        impl #queued_finish {
+            async fn handle(self) -> ::laravel::Result<()> {
+                ::halogen::macro_support::finish_run(&self.user, &self.run, self.progress, self.is_cancelled).await
             }
         }
 
@@ -248,6 +277,10 @@ mod tests {
         );
         assert!(
             tokens.contains("pub struct DatabaseNotificationQueuedRunFinished { user : User"),
+            "{tokens}"
+        );
+        assert!(
+            tokens.contains("pub struct DatabaseNotificationQueuedRunFinish { user : User"),
             "{tokens}"
         );
         assert!(

@@ -105,10 +105,8 @@
             onkeydown={keys}
         />
         <InputGroupAddon class="self-end pe-1.5 has-[>button]:me-0" align="inline-end">
-            <!-- Stop turns into Send as the answer ends, and keeps the focus. The registry fades a button by its
-                native attribute, which stays off while it keeps the focus. -->
+            <!-- Stop turns into Send as the answer ends, and keeps the focus. -->
             <Button
-                class={working ? undefined : 'data-disabled:opacity-50'}
                 type={working ? 'button' : 'submit'}
                 size="icon"
                 variant={working ? 'outline' : 'default'}

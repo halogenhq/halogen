@@ -10,7 +10,9 @@ import {
 import { router } from '@inertiajs/react';
 import type { Row } from '@tanstack/react-table';
 import type { ReactNode } from 'react';
+import { MovesMenu, SortableMoves } from '@/components/fields/moves-menu';
 import { SortableHandle, SortableItem, SortableList } from '@/components/fields/sortable';
+import { RowMovesContext, type RowState } from '@/components/table/data-table-cells';
 import { TableBody, TableCell, TableRow } from '@/components/ui/table';
 import { cn } from '@/lib/cn';
 import { useTranslator } from '@/lib/i18n';
@@ -53,36 +55,48 @@ export function DataTableReorder({ resource, base, rows, cells, tint, instructio
             ),
         );
     return (
-        <SortableList keys={rows.map((row) => row.id)} onReorder={reorder} render={<TableBody className={className} />}>
-            {(order) =>
-                order.map((key) => {
-                    const row = byKey.get(key);
-                    if (!row) return null;
-                    return (
-                        <SortableItem
-                            key={key}
-                            value={key}
-                            render={
-                                <TableRow
-                                    data-record-row=""
-                                    data-halogen-table-row=""
-                                    data-halogen-state="unselected"
-                                    className={cn('h-10 bg-card transition-none', tint(row))}
-                                />
-                            }
-                        >
-                            <TableCell data-halogen-table-cell="" className="w-9 pe-0">
-                                <SortableHandle
-                                    value={key}
-                                    label={recordTitle(resource, row.original)}
-                                    instructions={instructions}
-                                />
-                            </TableCell>
-                            {cells(row)}
-                        </SortableItem>
-                    );
-                })
-            }
-        </SortableList>
+        <RowMovesContext value={rowMoves}>
+            <SortableList
+                keys={rows.map((row) => row.id)}
+                onReorder={reorder}
+                render={<TableBody className={className} />}
+            >
+                {(order) =>
+                    order.map((key) => {
+                        const row = byKey.get(key);
+                        if (!row) return null;
+                        return (
+                            <SortableItem
+                                key={key}
+                                value={key}
+                                render={
+                                    <TableRow
+                                        data-record-row=""
+                                        data-halogen-table-row=""
+                                        data-halogen-state="unselected"
+                                        className={cn('h-10 bg-card transition-none', tint(row))}
+                                    />
+                                }
+                            >
+                                <TableCell data-halogen-table-cell="" className="w-9 pe-0">
+                                    <SortableHandle
+                                        value={key}
+                                        label={recordTitle(resource, row.original)}
+                                        instructions={instructions}
+                                    />
+                                </TableCell>
+                                {cells(row)}
+                            </SortableItem>
+                        );
+                    })
+                }
+            </SortableList>
+        </RowMovesContext>
     );
 }
+
+const rowMoves = (row: RowState) => (
+    <MovesMenu title={row.title}>
+        <SortableMoves value={row.key} />
+    </MovesMenu>
+);

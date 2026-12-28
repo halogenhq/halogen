@@ -18,6 +18,13 @@
         @apply my-2;
     }
 
+    :where([dir='rtl']) &,
+    :where([dir='rtl']) & :is(p, h1, h2, h3, h4, h5, h6) {
+        unicode-bidi: plaintext;
+        text-align: -webkit-match-parent;
+        text-align: match-parent;
+    }
+
     & h1 {
         @apply mt-4 mb-2 text-2xl font-semibold;
     }

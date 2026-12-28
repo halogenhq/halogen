@@ -30,6 +30,7 @@ use crate::action::form_action::FormActionEntry;
 use crate::dev_mcp::Decides;
 use crate::i18n::Label;
 use crate::model_column::{HasUniqueInRule, ModelColumn};
+use crate::model_type::ModelType;
 use crate::resource::engine::related_values::RelatedValue;
 use crate::resource::{BoxFuture, RecordOptions};
 use crate::schema::{Color, ColumnSpan, Derive, DeriveFrom, Expr, FieldBase, Icon, LiveField, Responsive, Visibility};
@@ -1316,7 +1317,7 @@ impl Field {
     }
 
     // The field's name with the model of its relationship, or with each of a polymorphic relation's.
-    pub(crate) fn related_models(&self) -> impl Iterator<Item = (&'static str, TypeId)> {
+    pub(crate) fn related_models(&self) -> impl Iterator<Item = (&'static str, ModelType)> {
         let morph = self.morph.iter().flat_map(|morph| &morph.types);
         self.relationship
             .iter()

@@ -515,7 +515,7 @@ where
                 let types = field.morph().into_iter().flat_map(|morph| &morph.types);
                 offers.extend(
                     types
-                        .filter(|(_, options)| options.model() == Some(model))
+                        .filter(|(_, options)| options.model().is_some_and(|related| related == model))
                         .map(|(morph, _)| ("fields".to_owned(), field.name(), *morph)),
                 );
             }

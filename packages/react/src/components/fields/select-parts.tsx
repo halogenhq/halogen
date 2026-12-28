@@ -359,7 +359,7 @@ function Prefix({ choice }: { choice: Choice }) {
     const { prefix, prefixIcon } = choice.affixes!;
     return (
         <InputGroupText className="shrink-0">
-            {prefix}
+            {prefix && <bdi>{prefix}</bdi>}
             {prefixIcon && <Icon name={prefixIcon} aria-hidden="true" />}
         </InputGroupText>
     );
@@ -371,7 +371,7 @@ function Suffix({ choice }: { choice: Choice }) {
     return (
         <InputGroupText className="shrink-0">
             {suffixIcon && <Icon name={suffixIcon} aria-hidden="true" />}
-            {suffix}
+            {suffix && <bdi>{suffix}</bdi>}
         </InputGroupText>
     );
 }

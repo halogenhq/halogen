@@ -18,6 +18,7 @@ export function OneTimeCodeInputField(props: FieldProps<OneTimeCodeInput>) {
     return (
         <>
             <InputOTP
+                dir="ltr"
                 id={id}
                 name={name}
                 required={required}
@@ -35,7 +36,7 @@ export function OneTimeCodeInputField(props: FieldProps<OneTimeCodeInput>) {
                 onBlur={onBlur}
                 aria-invalid={!!error}
                 aria-describedby={ariaDescribedBy}
-                className="w-full"
+                className="w-full rtl:justify-end"
             >
                 {Array.from({ length }, (_, index) => (
                     <InputOTPGroup key={index} className="max-w-14 min-w-0 flex-1">

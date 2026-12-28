@@ -179,6 +179,9 @@ async fn a_program_s_bulk_run_names_only_the_records_that_its_user_may_view(app:
         }
         let _notifications = notification::fake();
         app.callback(finished).finally().await?;
+        app.job(queue.queued_run_finish::<DatabaseNotification>())
+            .await
+            .assert_succeeded();
         assert_eq!(script.run(&location).await.json()["records"], expected);
     }
     Ok(())

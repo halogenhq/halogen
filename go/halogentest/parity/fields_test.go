@@ -250,7 +250,6 @@ type repeated struct {
 	Category  *string           `json:"category"`
 	EmbargoOn *date.Date        `json:"embargo_on"`
 	Tags      db.JSON[[]string] `json:"tags"`
-	Credits   db.JSON[[]credit] `json:"credits"`
 }
 
 func repeatedSetters(t testing.TB) []conformance.Parts {
@@ -263,13 +262,7 @@ func repeatedSetters(t testing.TB) []conformance.Parts {
 					MinDate(date.Date{Year: 2025, Month: 1, Day: 1}).
 					MaxDate(date.Date{Year: 2026, Month: 12, Day: 31}).
 					MaxDate(date.Date{Year: 2027, Month: 6, Day: 30}),
-				form.NewTagsInput(&p.Tags).Suggestions("rust").Suggestions("ops").Default("rust"),
-				form.NewRepeater(&p.Credits).
-					WithoutReordering().
-					ReorderableWithButtons().
-					Schema(func(c *credit) []form.Component {
-						return []form.Component{form.NewTextInput(&c.Name).Required()}
-					}))
+				form.NewTagsInput(&p.Tags).Suggestions("rust").Suggestions("ops").Default("rust"))
 		}))},
 	}
 }
@@ -376,7 +369,7 @@ func keyValue(t testing.TB) []conformance.Parts {
 				ValuePlaceholder("https://"))
 		}))},
 		{Form: new(formOf(t, func(p *story) *form.Form {
-			return form.New(form.NewKeyValue(&p.Links).KeyLabel("Outlet").ValueLabel("Link").ReorderableWithButtons())
+			return form.New(form.NewKeyValue(&p.Links).KeyLabel("Outlet").ValueLabel("Link"))
 		}))},
 	}
 }

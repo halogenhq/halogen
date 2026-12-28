@@ -1,0 +1,29 @@
+<?php
+
+namespace {{ namespace }};
+
+{{ imports }}
+
+class {{ class }} extends TestCase
+{
+    use InteractsWithPanels, RefreshDatabase;
+
+    public function test_the_pages_and_the_writes_of_the_{{ words }}_work(): void
+    {
+{{ skip }}        $user = {{ user }}::factory()->create();
+
+        // After the factory, name the users whom the policy denies something, once it denies anyone.
+        $this->panel('{{ panel }}')
+            ->resource({{ resource }}::class)
+            ->assertWorks($user, fn () => {{ model }}::factory()->create());
+    }
+
+    // The first run writes tests/snapshots/{{ slug }}.{{ snapshot }}.json, for you to review and commit.
+    public function test_the_{{ words }}_keep_their_schema(): void
+    {
+{{ skip }}        $this->actingAs({{ user }}::factory()->create(){{ guard }})
+            ->panel('{{ panel }}')
+            ->resource({{ resource }}::class)
+            ->assertSchemaSnapshot('{{ snapshot }}');
+    }
+}

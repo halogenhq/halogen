@@ -28,26 +28,26 @@ type TagsInput struct {
 	textCleaning[*TagsInput]
 	textKeys
 
-	separator              string
-	separated              bool
-	related                bind.RelatedValue
-	relatedProblems        func() []string
-	search                 RelatedSearcher
-	searchDebounce         time.Duration
-	suggestions            []string
-	withoutNewTags         bool
-	newTagsFor             *bind.Ability
-	emptyMessage           string
-	tagPrefix              string
-	tagSuffix              string
-	splitKeys              []schema.SplitKey
-	color                  schema.Color
-	minItems               *int
-	maxItems               *int
-	processing             int
-	tagRules               []validation.Rule
-	reorderable            bool
-	reorderableWithButtons bool
+	separator                string
+	separated                bool
+	related                  bind.RelatedValue
+	relatedProblems          func() []string
+	search                   RelatedSearcher
+	searchDebounce           time.Duration
+	suggestions              []string
+	withoutNewTags           bool
+	newTagsFor               *bind.Ability
+	emptyMessage             string
+	tagPrefix                string
+	tagSuffix                string
+	splitKeys                []schema.SplitKey
+	color                    schema.Color
+	minItems                 *int
+	maxItems                 *int
+	processing               int
+	tagRules                 []validation.Rule
+	reorderable              bool
+	withoutReorderingButtons bool
 }
 
 // NewTagsInput returns an input of the tags that the list column of field
@@ -236,10 +236,11 @@ func (t *TagsInput) Reorderable() *TagsInput {
 	return t
 }
 
-// ReorderableWithButtons also gives each chip buttons that move it back and
-// forth.
-func (t *TagsInput) ReorderableWithButtons() *TagsInput {
-	t.reorderable, t.reorderableWithButtons = true, true
+// WithoutReorderingButtons leaves out the buttons that move each chip of a
+// Reorderable input back and forth, so that its handle
+// alone moves it.
+func (t *TagsInput) WithoutReorderingButtons() *TagsInput {
+	t.withoutReorderingButtons = true
 
 	return t
 }
@@ -315,10 +316,10 @@ func (t *TagsInput) bind(probe *bind.Probe) (schema.Component, []bind.Input, err
 	tags.MinItems = t.minItems
 	tags.MaxItems = t.maxItems
 	setFlags(map[**bool]bool{
-		&tags.Reorderable:            t.reorderable,
-		&tags.ReorderableWithButtons: t.reorderableWithButtons,
-		&tags.SearchResults:          t.search != nil,
-		&tags.WithoutNewTags:         t.withoutNewTags,
+		&tags.Reorderable:              t.reorderable,
+		&tags.WithoutReorderingButtons: t.withoutReorderingButtons,
+		&tags.SearchResults:            t.search != nil,
+		&tags.WithoutNewTags:           t.withoutNewTags,
 	})
 	if t.searchDebounce > 0 {
 		tags.SearchDebounce = new(t.searchDebounce.Milliseconds())

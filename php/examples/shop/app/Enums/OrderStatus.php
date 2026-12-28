@@ -5,10 +5,11 @@ declare(strict_types=1);
 namespace App\Enums;
 
 // #region getting-started/tutorial-orders/3
+use Halogen\HasColor;
 use Halogen\Schema\Color;
 use Halogen\Schema\Icon;
 
-enum OrderStatus: string
+enum OrderStatus: string implements HasColor
 {
     case Pending = 'pending';
     case Processing = 'processing';
@@ -22,16 +23,15 @@ enum OrderStatus: string
         return $this === self::Pending || $this === self::Processing;
     }
 
-    /** @return array<string, Color> The color of its badge, by value. */
-    public static function colors(): array
+    public function color(): Color
     {
-        return [
-            self::Pending->value => Color::Warning,
-            self::Processing->value => Color::Info,
-            self::Shipped->value => Color::Primary,
-            self::Delivered->value => Color::Success,
-            self::Cancelled->value => Color::Danger,
-        ];
+        return match ($this) {
+            self::Pending => Color::Warning,
+            self::Processing => Color::Info,
+            self::Shipped => Color::Primary,
+            self::Delivered => Color::Success,
+            self::Cancelled => Color::Danger,
+        };
     }
 
     /** @return array<string, Icon> */

@@ -2,6 +2,9 @@
     // The registry fills an open ghost trigger, as a menu's. A disclosure's toggle, which opens in place and most often
     // starts open, would read as pressed.
     const DISCLOSURE = 'not-hover:not-[[aria-haspopup]]:aria-expanded:bg-transparent';
+
+    // The registry fades `:disabled` alone, which a button that keeps its focus isn't. A pending one shows its spinner.
+    const DISABLED = 'data-disabled:cursor-not-allowed data-disabled:opacity-50';
 </script>
 
 <script lang="ts">
@@ -31,7 +34,13 @@
     {variant}
     {size}
     data-size={size}
-    class={cn('transition', variant === 'link' && 'text-primary-text', variant === 'ghost' && DISCLOSURE, className)}
+    class={cn(
+        'transition',
+        variant === 'link' && 'text-primary-text',
+        variant === 'ghost' && DISCLOSURE,
+        !pending && DISABLED,
+        className,
+    )}
     disabled={pending || disabled}
     focusableWhenDisabled={pending}
     aria-busy={pending || undefined}

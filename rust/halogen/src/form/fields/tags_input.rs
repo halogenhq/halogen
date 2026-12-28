@@ -46,7 +46,7 @@ struct TagsInputSpec {
     min_items: Option<u32>,
     max_items: Option<u32>,
     reorderable: bool,
-    reorderable_with_buttons: bool,
+    without_reordering_buttons: bool,
 }
 
 impl<M> std::fmt::Debug for TagsInput<M> {
@@ -60,7 +60,7 @@ impl<M> std::fmt::Debug for TagsInput<M> {
             .field("min_items", &self.spec.min_items)
             .field("max_items", &self.spec.max_items)
             .field("reorderable", &self.spec.reorderable)
-            .field("reorderable_with_buttons", &self.spec.reorderable_with_buttons)
+            .field("without_reordering_buttons", &self.spec.without_reordering_buttons)
             .finish_non_exhaustive()
     }
 }
@@ -154,7 +154,7 @@ impl<M> TagsInput<M> {
                 min_items: None,
                 max_items: None,
                 reorderable: false,
-                reorderable_with_buttons: false,
+                without_reordering_buttons: false,
             },
             model: PhantomData,
         }
@@ -298,17 +298,18 @@ impl<M> TagsInput<M> {
     }
 
     /// Lets the user reorder the tags, which the column then holds in their order: by dragging a
-    /// chip by its handle, or from the keyboard, with Space on the handle, the arrow keys and Space
-    /// again.
+    /// chip by its handle, from the keyboard, with Space on the handle, the arrow keys and Space
+    /// again, or with the buttons that move it back and forth.
     pub fn reorderable(mut self) -> Self {
         self.spec.reorderable = true;
         self
     }
 
-    /// Adds buttons that move each tag back and forth, beside its chip's handle.
-    pub fn reorderable_with_buttons(mut self) -> Self {
-        self.spec.reorderable_with_buttons = true;
-        self.reorderable()
+    /// Leaves out the buttons that move each tag of a [`reorderable`](Self::reorderable) field back and
+    /// forth, so that its chip's handle alone moves it.
+    pub fn without_reordering_buttons(mut self) -> Self {
+        self.spec.without_reordering_buttons = true;
+        self
     }
 }
 
@@ -330,7 +331,7 @@ impl TagsInputSpec {
             min_items: self.min_items,
             max_items: self.max_items,
             reorderable: self.reorderable,
-            reorderable_with_buttons: self.reorderable_with_buttons,
+            without_reordering_buttons: self.without_reordering_buttons,
         }
     }
 }
@@ -657,16 +658,14 @@ mod tests {
     fn reorderable_tags_reach_the_schema() {
         let schema = |input: TagsInput<Post>| serde_json::to_value(input.spec.to_schema()).unwrap();
         let plain = schema(TagsInput::new(Post::TAGS));
-        assert!(plain.get("reorderable").is_none() && plain.get("reorderableWithButtons").is_none());
+        assert!(plain.get("reorderable").is_none() && plain.get("withoutReorderingButtons").is_none());
         assert_eq!(
             schema(TagsInput::new(Post::TAGS).reorderable())["reorderable"],
             json!(true)
         );
-        let buttons = schema(TagsInput::new(Post::TAGS).reorderable_with_buttons());
-        assert_eq!(
-            (&buttons["reorderable"], &buttons["reorderableWithButtons"]),
-            (&json!(true), &json!(true))
-        );
+        let handles = schema(TagsInput::new(Post::TAGS).without_reordering_buttons());
+        assert_eq!(handles["withoutReorderingButtons"], json!(true));
+        assert!(handles.get("reorderable").is_none());
     }
 
     #[test]

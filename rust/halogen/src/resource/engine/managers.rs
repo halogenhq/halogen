@@ -15,6 +15,7 @@ use crate::action::{ActionsSpec, BulkActionsSpec, RecordLessAction};
 use crate::form::save_buttons_problem;
 use crate::form::state::{after_validation_problem, live_fields_problem};
 use crate::form::{FormInput, FormSpec, Operation, has_uploads, item_form_fields};
+use crate::model_type::ModelType;
 use crate::panel::AbilityList;
 use crate::relation_manager::HeaderActions;
 use crate::resource::{BoxFuture, ErasedRecord, ModelResource, Narrowing, RecordOptions, Resource, Write, WriteKind};
@@ -34,7 +35,7 @@ pub trait ManagesRelation<U>: Send + Sync + 'static {
     fn owner_model(&self) -> TypeId;
 
     /// The related model, whose resource in the panel scopes and authorizes the manager's records.
-    fn related_model(&self) -> TypeId;
+    fn related_model(&self) -> ModelType;
 
     /// What keeps the manager from booting, each naming the manager: the panel reports them at boot.
     fn problems(&self) -> &[String];
@@ -91,7 +92,7 @@ pub trait ManagesRelation<U>: Send + Sync + 'static {
 
     /// The columns of the manager's table that link to their related record, each with the related
     /// model, whose resource the panel's boot asks for. None by default.
-    fn related_links(&self) -> Vec<(&'static str, TypeId)> {
+    fn related_links(&self) -> Vec<(&'static str, ModelType)> {
         Vec::new()
     }
 

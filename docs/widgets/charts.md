@@ -196,15 +196,15 @@ A partition counts your records by the value of a column. In this example, the c
 ::include[../../php/examples/shop/app/Admin/Widgets/OrdersByStatus.php#widgets/charts/3]{meta='title="app/Admin/Widgets/OrdersByStatus.php"'}
 
 :::rust
-Pass the query and the column to `Partition::of`. If the column is an enum, it must implement `HasOptions`, which gives each group its label. You usually derive it.
+Pass the query and the column to `Partition::of`. If the column is an [enum](../resources/enums.md), each variant is a group, with its label.
 :::
 
 :::go
-Pass the query and the column to `widgets.NewValuesPartition`. Then, name the groups using `EnumOptions` for an enum, or `Options` for other values.
+Pass the query and the column to `widgets.NewValuesPartition`. Then, name the groups using `EnumOptions` for an [enum](../resources/enums.md), or `Options` for other values.
 :::
 
 :::php
-Pass the query and the column to `Partition::by`. If the model casts the column to an enum, each case is a group. Its label comes from the case's name, unless the enum implements `HasLabel`.
+Pass the query and the column to `Partition::by`. If the model casts the column to an [enum](../resources/enums.md), each case is a group, with its label.
 :::
 
 Like a trend, a partition ends with :rust[`count`, `sum`, `avg`, `min` or `max`]:go[`Count`, `Sum`, `Avg`, `Min` or `Max`]:php[`count`, `sum`, `avg`, `min` or `max`]. The :rust[`partition`]:go[`Partition`]:php[`partition`] method takes a name and the result, and it replaces the labels of the chart.

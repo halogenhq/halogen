@@ -206,9 +206,9 @@ The input always trims the spaces around a tag that someone types. By default, t
 
 ## Reordering tags
 
-Tags are saved in the order they appear. You may let your team change that order using the :rust[`reorderable`]:go[`Reorderable`]:php[`reorderable`] method, which adds a handle to each tag:
+Tags are saved in the order they appear. You may let your team change that order using the :rust[`reorderable`]:go[`Reorderable`]:php[`reorderable`] method, which adds a handle and two arrow buttons to each tag:
 
-::include[../../rust/examples/shop/docs/forms-rich-fields/src/tags_input/mod.rs#forms/tags-input/9]{meta='title="src/admin/resources/customers.rs" preview="The tags wholesale and vip, each with a handle to drag it by."'}
+::include[../../rust/examples/shop/docs/forms-rich-fields/src/tags_input/mod.rs#forms/tags-input/9]{meta='title="src/admin/resources/customers.rs" preview="The tags wholesale and vip, each with a handle and two arrow buttons."'}
 
 ::include[../../go/examples/shop/docs/forms/tags-input/admin/customers.go#forms/tags-input/9]{meta='title="admin/customers.go"'}
 
@@ -216,9 +216,9 @@ Tags are saved in the order they appear. You may let your team change that order
 
 The handles also work from the keyboard. Press Space to pick up a tag, move it with the arrow keys and press Space again.
 
-To add buttons that move a tag back or forward as well, use :rust[`reorderable_with_buttons`]:go[`ReorderableWithButtons`]:php[`reorderableWithButtons`]. You don't need to call both methods:
+You may leave out the arrow buttons using :rust[`without_reordering_buttons`]:go[`WithoutReorderingButtons`]:php[`withoutReorderingButtons`]. Some people can't drag, so only do this if the order hardly matters:
 
-::include[../../rust/examples/shop/docs/forms-rich-fields/src/tags_input/mod.rs#forms/tags-input/10]{meta='title="src/admin/resources/customers.rs" preview="The tags wholesale and vip, each with a handle and two arrow buttons."'}
+::include[../../rust/examples/shop/docs/forms-rich-fields/src/tags_input/mod.rs#forms/tags-input/10]{meta='title="src/admin/resources/customers.rs" preview="The tags wholesale and vip, each with a handle to drag it by."'}
 
 ::include[../../go/examples/shop/docs/forms/tags-input/admin/customers.go#forms/tags-input/10]{meta='title="admin/customers.go"'}
 
@@ -284,5 +284,5 @@ A tags input also has the [methods fields share](fields.md).
 | Rules | `tag_rules` | `TagRules` | `tagRules` | Check each tag. |
 | Request limit | `max_items_for_processing` | `MaxItemsForProcessing` | `maxItemsForProcessing` | Change the limit of 500. |
 | Cleaning | `strip_characters`, `trim`, `without_trim` | `StripCharacters`, `Trim`, `WithoutTrim` | `stripCharacters`, `trim`, `withoutTrim` | Remove characters or surrounding spaces. |
-| Order | `reorderable`, `reorderable_with_buttons` | `Reorderable`, `ReorderableWithButtons` | `reorderable`, `reorderableWithButtons` | Move the tags. |
+| Order | `reorderable`, `without_reordering_buttons` | `Reorderable`, `WithoutReorderingButtons` | `reorderable`, `withoutReorderingButtons` | Move the tags, or by their handles alone. |
 | Initial value | `default`, `default_with` | `Default`, `DefaultFunc` | `default`, `defaultUsing` | Prefill the create page. |

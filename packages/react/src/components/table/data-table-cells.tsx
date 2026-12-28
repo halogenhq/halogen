@@ -237,8 +237,14 @@ function valueCell(
     );
 }
 
+// Draws the menu that moves a row in place of its actions, from the chunk of the rows that move.
+export const RowMovesContext = createContext<((row: RowState) => ReactNode) | null>(null);
+
 export function ActionsCell() {
-    return use(RowsContext)!.actions(use(RowContext)!);
+    const rows = use(RowsContext)!;
+    const row = use(RowContext)!;
+    const moves = use(RowMovesContext);
+    return moves ? moves(row) : rows.actions(row);
 }
 
 export function ExpandCell() {

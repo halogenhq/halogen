@@ -48,7 +48,6 @@ const row = (index: number, itemKey: string, sortable: boolean): RowProps => ({
     context,
     id: `${id}.${index}`,
     index,
-    count: count.value,
     can: can.value,
     edit,
     clone,
@@ -84,7 +83,7 @@ const EMPTY = cn(LEGEND_ROW, 'justify-between [&>[role=alert]]:basis-full [&>p]:
             class="grid grid-cols-1 gap-3 outline-none"
         >
             <SharedTips v-if="count > 0">
-                <RepeaterTable v-if="component.table?.length" :component="component" :sortable="can.reorder">
+                <RepeaterTable v-if="component.table?.length" :component="component" :can="can">
                     <ItemList :keys="keys" :reorderable="can.reorder" @reorder="edit.reorder">
                         <template #render="{ props, children }">
                             <TableBody v-bind="props" class="@max-xl/rows:block">

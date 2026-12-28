@@ -616,6 +616,12 @@ func isDenial(err error) bool {
 }
 
 func (run *queuedRun) finish(ctx context.Context, cancelled bool, user auth.Authenticatable) error {
+	if err := run.release(ctx); err != nil {
+		return err
+	}
+	if isTold, err := isToldRun(ctx, run.ID); err != nil || isTold {
+		return err
+	}
 	p, req, err := restoreRequest(ctx, run.Origin, user)
 	if err != nil {
 		return jobError(err)
@@ -633,12 +639,9 @@ func (run *queuedRun) finish(ctx context.Context, cancelled bool, user auth.Auth
 	if err := p.tellRun(req, run.Origin, run.ID, notification); err != nil {
 		return err
 	}
-	if err := run.release(req); err != nil {
-		return err
-	}
 	for chunk := range run.chunks() {
 		if err := cache.Forget(req, run.outcomeKey(chunk)); err != nil {
-			return err
+			laravel.Report(req, err)
 		}
 	}
 
@@ -707,10 +710,19 @@ func (p *panel) tellRun(ctx context.Context, at origin, id string, notification 
 	if err := (&Notification{toast: told}).SendToDatabase(ctx, recipient); err != nil {
 		return err
 	}
+	if err := cache.Put(ctx, toldRunKey(id), true, queuedRunLifetime); err != nil {
+		laravel.Report(ctx, err)
+	}
 	p.announceRun(ctx, at.Owner, id)
 
 	return nil
 }
+
+func toldRunKey(id string) string { return "halogen.queued-run.told:" + id }
+
+// isToldRun reports whether the user knows how an export or a queued action went, so that a job which the queue hands
+// out again does nothing.
+func isToldRun(ctx context.Context, id string) (bool, error) { return cache.Has(ctx, toldRunKey(id)) }
 
 // Progress is a hint, as the run's notification tells how it went, so a broadcast that fails is only reported.
 func (p *panel) announceRun(ctx context.Context, key, id string) {
@@ -784,6 +796,12 @@ func (p *panel) followBatch(ctx context.Context, at origin, id string, batch que
 		run.Batch = string(batch)
 		return nil
 	})
+}
+
+func (p *panel) hasBatch(ctx context.Context, at origin, id string) (bool, error) {
+	runs, _, err := cache.Get[[]followedRun](ctx, p.queuedRunsKey(ctx, at.TenantKey, at.Owner))
+
+	return slices.ContainsFunc(runs, func(run followedRun) bool { return run.ID == id && run.Batch != "" }), err
 }
 
 // The notifications tell of the end too, so an error is only reported.
@@ -893,7 +911,7 @@ func (f *followedRun) hasLeft(now time.Time, state runState) bool {
 		wait = queuedRunLifetime
 	case f.Kind == followedExport:
 		// Its last job writes the whole file after the batch.
-		wait += exportPlanTimeout
+		wait += finishTries * (exportPlanTimeout + finishBackoff)
 	}
 	since := f.StartedAt
 	if state.overAt.After(since) {

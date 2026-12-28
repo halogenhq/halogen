@@ -98,7 +98,8 @@ it('builds what its preview shows', function (string $file, string $id) {
     if ($sample instanceof Form) {
         // The scene holds the region alone, without the country's field that its options come from.
         $fields = $id === 'forms/select/empty-message' ? array_slice($sample->fields, 1) : $sample->fields;
-        expect(decoded($sample->toSchema(app(ActionSchema::class)->form($resource, $fields, null), app(FormChoices::class)->grant())))->toEqual($expected['form'] ?? $expected['resource']['form'] ?? null);
+        $form = $expected['form'] ?? $expected['resource']['form'] ?? null;
+        expect(drawnAs($form, decoded($sample->toSchema(app(ActionSchema::class)->form($resource, $fields, null), app(FormChoices::class)->grant()))))->toEqual($form);
 
         return;
     }
@@ -121,5 +122,5 @@ it('builds what its preview shows', function (string $file, string $id) {
     $table = $expected['resource']['table'] ?? [];
     // A scene shows fewer records on a page than any sample, so that its table has a second page.
     $paged = ($table['defaultPaginationPageOption'] ?? 10) < 10 ? array_intersect_key($table, ['paginationPageOptions' => true, 'defaultPaginationPageOption' => true]) : [];
-    expect([...array_diff_key($schema['table'], ['locales' => true]), ...$placed, ...$paged])->toEqual([...$table, ...$placed]);
+    expect(drawnAs($table, [...array_diff_key($schema['table'], ['locales' => true]), ...$placed, ...$paged]))->toEqual([...$table, ...$placed]);
 })->with(fn (): array => array_filter(samples(), fn (array $sample): bool => is_file(scene($sample[1]))));

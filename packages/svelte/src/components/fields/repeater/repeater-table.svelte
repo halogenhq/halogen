@@ -6,6 +6,7 @@
 
 <script lang="ts">
     import type { Repeater } from '@halogenhq/core';
+    import type { ListAbilities } from '@halogenhq/core/list-fields';
     import type { Snippet } from 'svelte';
     import { RequiredMark } from '@/components/fields/field-label';
     import { Table, TableHead, TableHeader, TableRow } from '@/components/ui/table';
@@ -13,11 +14,7 @@
     import { useTranslator } from '@/lib/i18n';
     import { styleOf } from '@/lib/style';
 
-    let {
-        component,
-        sortable,
-        children: rows,
-    }: { component: Repeater; sortable: boolean; children: Snippet } = $props();
+    let { component, can, children: rows }: { component: Repeater; can: ListAbilities; children: Snippet } = $props();
     const t = useTranslator();
 </script>
 
@@ -25,19 +22,19 @@
     <Table class={cn('fields-fill @max-xl/rows:block', component.compact && 'text-sm')}>
         <TableHeader class="@max-xl/rows:hidden">
             <TableRow>
-                {#if sortable}
+                {#if can.reorder}
                     <TableHead class="w-0 pe-0">
                         <span class="sr-only">{t('forms.fields.sortable.column')}</span>
                     </TableHead>
                 {/if}
                 <!-- The width is the column's minimum too, so that a narrow form scrolls the table sideways rather than
-                squeeze a column's control. -->
+                squeeze a column's control. A column without one gives the row's menu of moves its place. -->
                 {#each component.table ?? [] as column, index (index)}
                     <TableHead
                         class={cn(
                             column.alignment && ALIGNMENTS[column.alignment],
                             column.wrapHeader && 'whitespace-normal',
-                            !column.width && 'min-w-48',
+                            !column.width && (can.buttons ? 'min-w-40' : 'min-w-48'),
                         )}
                         style={column.width ? styleOf({ width: column.width, 'min-width': column.width }) : undefined}
                     >

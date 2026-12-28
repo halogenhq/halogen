@@ -20,6 +20,7 @@ use crate::http::routes::is_record_segment;
 use crate::i18n::Label;
 use crate::icon_nodes;
 use crate::macro_support::hooked;
+use crate::model_type::ModelType;
 use crate::panel::AnyPanel;
 use crate::resource::engine::record_files::FileHolders;
 use crate::resource::{BoxFuture, ErasedRecord, Write, outside_trash};
@@ -244,7 +245,7 @@ pub(crate) trait AnyRecordPage<U>: Send + Sync {
     fn upload_rules<'a>(&'a self, user: &'a U, record: &'a ErasedRecord<'a>, path: &'a str)
     -> BoxFuture<'a, FileRules>;
 
-    fn related_models(&self) -> Vec<(&'static str, TypeId)>;
+    fn related_models(&self) -> Vec<(&'static str, ModelType)>;
 
     fn form(&self) -> &FormSpec;
 }
@@ -574,7 +575,7 @@ where
         })
     }
 
-    fn related_models(&self) -> Vec<(&'static str, TypeId)> {
+    fn related_models(&self) -> Vec<(&'static str, ModelType)> {
         related_models(&self.form)
     }
 

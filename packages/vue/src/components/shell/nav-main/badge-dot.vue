@@ -12,7 +12,7 @@ const { badge } = defineProps<{ badge: NavigationBadge }>();
         aria-hidden="true"
         :class="
             cn(
-                'pointer-events-none absolute end-1 top-1 hidden size-2 rounded-full bg-current group-data-[collapsible=icon]:block',
+                'pointer-events-none absolute end-1 top-1 hidden size-2 rounded-full bg-current forced-colors:bg-[CanvasText] group-data-[collapsible=icon]:block',
                 countTone(badge),
             )
         "

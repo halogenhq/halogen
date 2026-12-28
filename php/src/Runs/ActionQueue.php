@@ -175,6 +175,9 @@ final readonly class ActionQueue
     public function finish(ActionRun $run, bool $isCancelled): void
     {
         $this->release($run);
+        if ($this->app->make(UserRuns::class)->isTold($run->id)) {
+            return;
+        }
         try {
             $this->session->asUser($run->origin, function (Authenticatable $user) use ($run, $isCancelled): void {
                 $gathered = $this->gathered($run, $isCancelled);

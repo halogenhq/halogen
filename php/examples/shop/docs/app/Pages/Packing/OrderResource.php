@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace Docs\Pages\Packing;
 
 // #region resources/pages/view-page-1
-use App\Enums\OrderStatus;
 use App\Models\Order;
 use App\Models\OrderItem;
 use Halogen\Eloquent\Column;
@@ -32,8 +31,7 @@ final class OrderResource extends Resource
         return Infolist::make([
             TextEntry::relationship($order->customer->name)->label('Customer'),
             TextEntry::enum($order->status)
-                ->badge()
-                ->colors(OrderStatus::colors()),
+                ->badge(),
             TextEntry::make($order->total)->money('USD'),
             TextEntry::make($order->placed_at)->label('Placed')->dateTime(),
             TextEntry::make($order->shipping_country)->label('Ships to'),

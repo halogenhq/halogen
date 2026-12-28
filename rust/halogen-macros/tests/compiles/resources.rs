@@ -342,16 +342,16 @@ fn resources_declare_what_their_hooks_say() {
     );
     assert_eq!(schema.record_route_key_name, "id");
     assert_eq!(posts.identity().model(), std::any::TypeId::of::<Post>());
-    assert_eq!(
-        posts.schema().relationships(),
-        [("user_id", std::any::TypeId::of::<User>())]
-    );
+    let relationships = posts.schema().relationships();
+    assert_eq!(relationships.len(), 1);
+    assert_eq!(relationships[0].0, "user_id");
+    assert_eq!(relationships[0].1, std::any::TypeId::of::<User>());
     assert!(categories.schema().relationships().is_empty());
     // A relationship filter is keyed by its relation.
-    assert_eq!(
-        WholePostResource::new().schema().relationships(),
-        [("user", std::any::TypeId::of::<User>())]
-    );
+    let relationships = WholePostResource::new().schema().relationships();
+    assert_eq!(relationships.len(), 1);
+    assert_eq!(relationships[0].0, "user");
+    assert_eq!(relationships[0].1, std::any::TypeId::of::<User>());
 
     assert_eq!(ScopedResource::new().identity().slug(), "posts");
     assert_eq!(UncheckedResource::new().identity().slug(), "posts");

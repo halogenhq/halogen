@@ -22,9 +22,9 @@ pub struct FileUpload {
     /// Whether the user may reorder the files of a list, by dragging them or with the keyboard.
     #[serde(default, skip_serializing_if = "is_false")]
     pub reorderable: bool,
-    /// Whether each file of a reorderable list also has buttons that move it up and down.
+    /// Whether the handle alone moves a file, without the buttons that move it up and down.
     #[serde(default, skip_serializing_if = "is_false")]
-    pub reorderable_with_buttons: bool,
+    pub without_reordering_buttons: bool,
     /// Whether the files are images, which the field previews.
     #[serde(default, skip_serializing_if = "is_false")]
     pub image: bool,
@@ -231,7 +231,7 @@ mod tests {
         for absent in [
             "multiple",
             "reorderable",
-            "reorderableWithButtons",
+            "withoutReorderingButtons",
             "image",
             "avatar",
             "acceptedFileTypes",

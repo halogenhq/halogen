@@ -3,6 +3,8 @@
 no_progress = true
 exclude_loopback = true
 exclude = [
+    # What CI builds into the plugins' packages, and commits only the night after the merge.
+    '^file://.*/plugins/[^/]+/(rust|go|php)/dist/',
     # The crates' and the Go module's API docs, which each release publishes.
     '^https://docs\.rs/halogen',
     '^https://pkg\.go\.dev/halogenhq\.dev',

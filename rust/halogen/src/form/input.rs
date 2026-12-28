@@ -1156,10 +1156,11 @@ async fn can_choose<U: Sync + 'static>(
     options: &RecordOptions,
     key: &Value,
 ) -> laravel::Result<bool> {
-    let resource = related
-        .iter()
-        .map(|(_, resource)| *resource)
-        .find(|resource| options.model() == Some(resource.identity().model()));
+    let resource = related.iter().map(|(_, resource)| *resource).find(|resource| {
+        options
+            .model()
+            .is_some_and(|model| model == resource.identity().model())
+    });
     let Some(resource) = resource else {
         return Ok(false);
     };

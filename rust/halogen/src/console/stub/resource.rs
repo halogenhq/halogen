@@ -20,6 +20,40 @@ pub(in crate::console) struct Relation {
     pub module: String,
     /// The related model's text column that labels its records.
     pub title: String,
+    /// Whether the panel has a resource of the related model. A select and a filter need it, and without it a text input
+    /// takes the key.
+    pub is_listed: bool,
+}
+
+impl Relation {
+    /// The select of `model`'s form that writes the key.
+    pub(in crate::console) fn select(&self, model: &str) -> String {
+        let Self {
+            name,
+            column,
+            model: related,
+            title,
+            ..
+        } = self;
+        format!(
+            "Select::relationship({model}::{column}, {related}::{title}).label(\"{}\")",
+            label_for(name)
+        )
+    }
+
+    /// The filter of `model`'s table by the related record.
+    pub(in crate::console) fn filter(&self, model: &str) -> String {
+        let Self {
+            name,
+            model: related,
+            title,
+            ..
+        } = self;
+        format!(
+            "SelectFilter::relationship({model}::{name}, {related}::{title}).label(\"{}\")",
+            label_for(name)
+        )
+    }
 }
 
 /// What the resource is generated from.
@@ -223,7 +257,7 @@ impl Body {
                 self.fields
                     .push(format!("TextInput::new({column}).password().revealable(){required}"));
             } else if let Some(relation) = relations.iter().find(|relation| &relation.column == name) {
-                self.relationship(model_name, relation, &column, required);
+                self.relationship(model_name, relation, field.kind, required);
             } else if field.kind == Kind::OtherList {
                 if let Some(enumeration) = field.enumeration.as_ref().filter(|enumeration| enumeration.has_options) {
                     self.enum_list(enumeration, &column);
@@ -271,28 +305,30 @@ impl Body {
     }
 
     /// A select of the related model's records, which writes the key, and a column and a filter through
-    /// the relation.
-    fn relationship(&mut self, model: &str, relation: &Relation, column: &str, required: &str) {
+    /// the relation. Without a resource of the related model, a text input takes a key of `kind`.
+    fn relationship(&mut self, model: &str, relation: &Relation, kind: Kind, required: &str) {
         let Relation {
             name,
+            column,
             model: related,
             module,
             title,
-            ..
+            is_listed,
         } = relation;
         let label = label_for(name);
         self.uses.add(module, related);
-        self.uses.add(FORM, "Select");
-        self.fields.push(format!(
-            "Select::relationship({column}, {related}::{title}).label(\"{label}\"){required}"
-        ));
+        if *is_listed {
+            self.uses.add(FORM, "Select");
+            self.fields.push(format!("{}{required}", relation.select(model)));
+            self.uses.add(TABLE, "SelectFilter");
+            self.filters.push(relation.filter(model));
+        } else if matches!(kind, Kind::Integer | Kind::Text) {
+            self.uses.add(FORM, "TextInput");
+            self.fields.push(format!("TextInput::new({model}::{column}){required}"));
+        }
         self.uses.add(TABLE, "TextColumn");
         self.columns.push(format!(
             "TextColumn::relationship({model}::{name}, {related}::{title}).label(\"{label}\")"
-        ));
-        self.uses.add(TABLE, "SelectFilter");
-        self.filters.push(format!(
-            "SelectFilter::relationship({model}::{name}, {related}::{title}).label(\"{label}\")"
         ));
     }
 
@@ -607,6 +643,7 @@ mod tests {
             model: "User".into(),
             module: "crate::models".into(),
             title: "name".into(),
+            is_listed: true,
         }]
     }
 

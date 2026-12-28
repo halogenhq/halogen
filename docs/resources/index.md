@@ -72,10 +72,10 @@ Halogen reads the model and its database table to choose the fields, columns and
 
 :::go
 ```sh
-laravel make:halogen-resource Customer --generate
+laravel make:halogen-resource Customer
 ```
 
-With `--generate` (`-G`), Halogen reads the model and its database table to choose the fields, columns and filters. It also writes [relation managers](managing-relationships.md) for the related records it can list. Without this option, the form starts empty and the table only shows the ID.
+Halogen reads the model and its database table to choose the fields, columns and filters. It also writes [relation managers](managing-relationships.md) for the related records it can list. If the database can't be reached, it uses the model alone and tells you what is missing, such as the length of a text.
 :::
 
 :::php
@@ -83,7 +83,7 @@ With `--generate` (`-G`), Halogen reads the model and its database table to choo
 php artisan make:halogen-resource Customer
 ```
 
-Halogen reads the model and its database table to choose the fields, columns and filters. If it leaves a column out, it tells you why. Then [add the resource to your panel](#registering-the-resource).
+Halogen reads the model and its database table to choose the fields, columns and filters. If it leaves a column out, it tells you why. It also writes [relation managers](managing-relationships.md) for the related records it can list.
 :::
 
 :::rust
@@ -93,11 +93,11 @@ The command writes tests too, so review them with the resource. The resource goe
 :::
 
 :::go
-Give the name of a model in your `models` package. The command writes the resource in the `admin` package. You may choose another one with `--dir`.
+Give the name of a model in your `models` package. The command writes tests too, so review them with the resource. The resource goes in the `admin` package. You may choose another one with `--dir`.
 :::
 
 :::php
-The command writes the resource in `app/Admin`, for the `admin` panel. You may name another panel with `--panel`. A resource that already exists is only overwritten if you pass `--force`.
+The command writes tests too, so review them with the resource. The resource goes in `app/Admin`, for the `admin` panel. You may name another panel with `--panel`. Files that already exist are only overwritten if you pass `--force`.
 :::
 
 :::rust
@@ -120,24 +120,40 @@ Pass `--view` to give [viewing a record](viewing-records.md) its own policy chec
 To generate a resource for every model that doesn't have one, leave out the name and pass `--all`:
 
 ```sh
-laravel make:halogen-resource --all --generate
+laravel make:halogen-resource --all
 ```
 
 Halogen names each record by its `name` or `title` column. To use another one, such as the email address, pass it with `--record-title-attribute`:
 
 ```sh
-laravel make:halogen-resource Customer --generate --record-title-attribute email
+laravel make:halogen-resource Customer --record-title-attribute email
 ```
 
 Pass `--view` to give [viewing a record](viewing-records.md) its own policy check. If the form is short, pass `--simple` to open it [in a modal](listing-records.md#simple-resources).
 :::
 
 :::php
-If the table has a `name` or a `title` column, the resource uses it as the [title of each record](labels-and-urls.md#name-individual-records).
+To generate a resource for every model in `app/Models` that doesn't have one, leave out the name and pass `--all`:
+
+```sh
+php artisan make:halogen-resource --all
+```
+
+If the table has a `name` or a `title` column, the resource uses it as the [title of each record](labels-and-urls.md#name-individual-records). To use another one, such as the email address, pass it with `--record-title-attribute`:
+
+```sh
+php artisan make:halogen-resource Customer --record-title-attribute email
+```
+
+Pass `--view` to give [viewing a record](viewing-records.md) its own policy check. If the form is short, pass `--simple` to open it [in a modal](listing-records.md#simple-resources).
 :::
 
 :::rust
 If the model already has a policy without a `view` method, the command prints one for you to add.
+:::
+
+:::php
+If the model already has a policy without a `view` method, the command asks you to add one.
 :::
 
 ### Reviewing the policy
@@ -169,6 +185,10 @@ If the model has no policy, the command writes one and asks who may manage the r
 
 - **Nobody** is the default. The policy refuses everything, and nobody sees the resource until you decide [who may do what](../users/policies.md). With `--no-interaction`, the command writes this one without asking.
 - **Everyone who may open the panel** lets your team start at once. Before you deploy, narrow it.
+
+The generated tests need a user who may manage the records. If the policy refuses everyone, they start with `markTestSkipped`. Remove it once you have written the policy.
+
+The policy has the methods of Laravel's own policies, but `view` only if you passed `--view`. Without it, whoever may update a record may view it. Add the optional ones you want, such as `replicate`.
 :::
 
 ### Reviewing the form and table

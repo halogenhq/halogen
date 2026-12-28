@@ -13,6 +13,7 @@ use serde_json::{Value, json};
 
 use super::queued::LIFETIME;
 use crate::cache_lock::locked;
+use crate::export::queued::PLAN_TIMEOUT;
 use crate::export::{owner, owner_id, owner_key};
 use crate::hash::cache_key;
 use crate::panel::AnyPanel;
@@ -29,6 +30,12 @@ const ENDED: Duration = Duration::from_secs(60);
 
 // How long a run whose jobs have all run waits for its notification.
 const UNTOLD: Duration = Duration::from_secs(5 * 60);
+
+/// How long the queue waits before it runs a job of an export, or the last one of a run, again.
+pub const RETRY_AFTER: Duration = Duration::from_secs(60);
+
+// The macros write the same number, since a job's `tries` takes a literal.
+pub(crate) const TRIES: u32 = 3;
 
 /// A queued action's run, an import or an export, as its jobs know it.
 #[derive(Debug, Clone)]
@@ -99,6 +106,10 @@ impl Followed {
             ..shown(progress, is_cancelled)
         };
         let is_untold = |finished: Option<Timestamp>| finished.is_some_and(|at| is_past(at, UNTOLD));
+        // The job after an export's batch writes the whole file.
+        let is_unwritten = |finished: Option<Timestamp>| {
+            finished.is_some_and(|at| is_past(at, UNTOLD + (PLAN_TIMEOUT + RETRY_AFTER) * TRIES))
+        };
         Ok(match &self.state {
             State::Ended {
                 progress,
@@ -122,7 +133,7 @@ impl Followed {
             },
             State::Export { batch } => queue::find_batch(*batch)
                 .await?
-                .filter(|batch| !is_untold(batch.finished_at()))
+                .filter(|batch| !is_unwritten(batch.finished_at()))
                 .map(|_| shown(None, false)),
             State::Waiting { since } => (!is_past(*since, LIFETIME)).then(|| shown(None, false)),
         })
@@ -215,6 +226,25 @@ pub(crate) async fn enter<U: 'static>(run: &FollowedRun, state: State) -> larave
     .await
 }
 
+/// Whether `run` has a batch, or has ended.
+pub(crate) async fn is_batched<U: 'static>(run: &FollowedRun) -> laravel::Result<bool> {
+    let key = runs_key::<U>(&run.owner, &run.workplace).await;
+    let runs: Vec<Followed> = cache::get(&key).await?.unwrap_or_default();
+    Ok(runs
+        .iter()
+        .any(|followed| followed.id == run.id && !matches!(followed.state, State::Waiting { .. })))
+}
+
+fn told_key(id: &str) -> String {
+    format!("halogen.queued-run.told:{id}")
+}
+
+/// Whether the user knows how an export or a queued action went, so that a job which the queue
+/// hands out again does nothing.
+pub(crate) async fn is_told(id: &str) -> laravel::Result<bool> {
+    cache::has(&told_key(id)).await
+}
+
 /// Stores `notification`, which tells `user` how `run` went, and ends the run on their pages with it.
 ///
 /// # Errors
@@ -227,6 +257,9 @@ pub async fn end_run<U: PanelUser + Receives<Database> + Sync>(
 ) -> laravel::Result<()> {
     let told = notification.clone().into();
     notification.send_to_database(user).await?;
+    if let Err(error) = cache::put(&told_key(&run.id), true, LIFETIME).await {
+        laravel::report(error);
+    }
     end::<U>(run, told).await;
     Ok(())
 }

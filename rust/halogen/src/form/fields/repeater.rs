@@ -76,9 +76,8 @@ pub const MAX_ITEMS_FOR_PROCESSING: usize = 500;
 ///
 /// The items show as cards, one under another or in a [`grid`](Self::grid), as the rows of a
 /// [`table`](Self::table), or as their one field each with [`simple`](Self::simple). The user drags
-/// an item by its handle to move it, or moves it from the keyboard, as screen readers hear, and
-/// [`reorderable_with_buttons`](Self::reorderable_with_buttons) adds buttons that move it up and
-/// down. A form without a value, such as a create page's, starts with
+/// an item by its handle to move it, moves it from the keyboard, as screen readers hear, or presses
+/// the buttons that move it up and down. A form without a value, such as a create page's, starts with
 /// [`default_items`](Self::default_items), and at least [`min_items`](Self::min_items).
 pub struct Repeater<M, I> {
     pub(super) spec: RepeaterSpec,
@@ -99,7 +98,7 @@ pub(super) struct RepeaterSpec {
     without_adding: bool,
     without_deleting: bool,
     pub(super) without_reordering: bool,
-    reorderable_with_buttons: bool,
+    without_reordering_buttons: bool,
     requires_delete_confirmation: bool,
     cloneable: bool,
     collapsible: bool,
@@ -138,7 +137,7 @@ impl<M, I> std::fmt::Debug for Repeater<M, I> {
             .field("without_adding", &self.spec.without_adding)
             .field("without_deleting", &self.spec.without_deleting)
             .field("without_reordering", &self.spec.without_reordering)
-            .field("reorderable_with_buttons", &self.spec.reorderable_with_buttons)
+            .field("without_reordering_buttons", &self.spec.without_reordering_buttons)
             .field("requires_delete_confirmation", &self.spec.requires_delete_confirmation)
             .field("cloneable", &self.spec.cloneable)
             .field("collapsible", &self.spec.collapsible)
@@ -184,7 +183,7 @@ impl<M, I: 'static> Repeater<M, I> {
                 without_adding: false,
                 without_deleting: false,
                 without_reordering: false,
-                reorderable_with_buttons: false,
+                without_reordering_buttons: false,
                 requires_delete_confirmation: false,
                 cloneable: false,
                 collapsible: false,
@@ -381,17 +380,16 @@ impl<M, I: 'static> Repeater<M, I> {
     }
 
     /// Keeps the user from moving items, which they can by default: by dragging an item's handle,
-    /// or from the keyboard, with Space on the handle, the arrow keys and Space again.
+    /// from the keyboard, with Space on the handle, the arrow keys and Space again, or with the
+    /// buttons that move it up and down.
     pub fn without_reordering(mut self) -> Self {
         self.spec.without_reordering = true;
         self
     }
 
-    /// Adds buttons that move each item up and down, beside its handle, for a user who moves one
-    /// item by a step or two.
-    pub fn reorderable_with_buttons(mut self) -> Self {
-        self.spec.without_reordering = false;
-        self.spec.reorderable_with_buttons = true;
+    /// Leaves out the buttons that move each item up and down, so that its handle alone moves it.
+    pub fn without_reordering_buttons(mut self) -> Self {
+        self.spec.without_reordering_buttons = true;
         self
     }
 
@@ -520,7 +518,7 @@ impl RepeaterSpec {
             without_adding: self.without_adding,
             without_deleting: self.without_deleting,
             without_reordering: self.without_reordering,
-            reorderable_with_buttons: self.reorderable_with_buttons,
+            without_reordering_buttons: self.without_reordering_buttons,
             requires_delete_confirmation: self.requires_delete_confirmation,
             cloneable: self.cloneable,
             collapsible: self.collapsible,
@@ -1803,7 +1801,7 @@ mod tests {
             .max_items(3)
             .item_numbers()
             .add_between()
-            .reorderable_with_buttons()
+            .without_reordering_buttons()
             .requires_delete_confirmation()
             .extra_item_actions([ClientAction::copy("Copy email", Member::EMAIL)]);
         let schema = serde_json::to_value(repeater.spec.to_schema()).unwrap();
@@ -1824,7 +1822,10 @@ mod tests {
             (&json!(true), &json!(true))
         );
         assert_eq!(
-            (&schema["reorderableWithButtons"], &schema["requiresDeleteConfirmation"]),
+            (
+                &schema["withoutReorderingButtons"],
+                &schema["requiresDeleteConfirmation"]
+            ),
             (&json!(true), &json!(true))
         );
         assert_eq!(

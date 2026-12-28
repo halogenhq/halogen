@@ -15,7 +15,7 @@ func createDiscussionMessagesTable(ctx context.Context) error {
 		table.String("context_type").Length(128)
 		table.String("context_key")
 		table.ULID("parent_id").Nullable()
-		table.{{.UserKey}}("user_id").Nullable().Constrained().NullOnDelete()
+		table.{{.UserKey}}("user_id").Nullable().{{.UserReference}}.NullOnDelete()
 		table.Text("body")
 		table.JSON("mentions")
 		// Of the assistant's answers alone.

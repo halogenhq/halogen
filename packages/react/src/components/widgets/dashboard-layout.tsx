@@ -237,7 +237,9 @@ function WidgetMenu({ dashboard, widget, isFirst, isLast, arrange, onMove }: Men
                                 value={value}
                                 onValueChange={(chosen) => {
                                     const choice = choices.find((one) => one.value === chosen);
-                                    if (choice) arrange(resizeWidget(widget.name, choice.span));
+                                    if (!choice) return;
+                                    arrange(resizeWidget(widget.name, choice.span));
+                                    announce(t('widgets.layout.resized', { label, width: choice.label }));
                                 }}
                             >
                                 {choices.map((choice) => (
@@ -318,7 +320,10 @@ export function LayoutTools({
                 title={t('widgets.layout.reset_title')}
                 description={t('widgets.layout.reset_description')}
                 submit={t('widgets.layout.reset')}
-                onConfirm={reset}
+                onConfirm={() => {
+                    reset();
+                    announce(t('widgets.layout.was_reset'));
+                }}
                 finalFocus={() => resetButton.current}
             />
         </>

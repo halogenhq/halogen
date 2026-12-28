@@ -9,7 +9,7 @@ pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
             table.string("context_type").length(128);
             table.string("context_key");
             table.ulid("parent_id").nullable();
-            table.{{ user_key_column }}("user_id").nullable().constrained().null_on_delete();
+            table.{{ user_key_column }}("user_id").nullable().{{ user_reference }}.null_on_delete();
             table.text("body");
             table.json("mentions");
             // Of the assistant's answers alone.

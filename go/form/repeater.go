@@ -108,7 +108,7 @@ type list struct {
 	withoutAdding              bool
 	withoutDeleting            bool
 	withoutReordering          bool
-	reorderableWithButtons     bool
+	withoutReorderingButtons   bool
 	requiresDeleteConfirmation bool
 	cloneable                  bool
 	collapsible                bool
@@ -317,10 +317,11 @@ func (r *Repeater) WithoutReordering() *Repeater {
 	return r
 }
 
-// ReorderableWithButtons gives each item buttons that move it up and down
-// too.
-func (r *Repeater) ReorderableWithButtons() *Repeater {
-	r.withoutReordering, r.reorderableWithButtons = false, true
+// WithoutReorderingButtons leaves out the buttons that move each item up and
+// down, so that its handle
+// alone moves it.
+func (r *Repeater) WithoutReorderingButtons() *Repeater {
+	r.withoutReorderingButtons = true
 
 	return r
 }
@@ -457,7 +458,7 @@ func (r *Repeater) bind(probe *bind.Probe) (schema.Component, []bind.Input, erro
 	}
 	r.flags(&listFlags{
 		addBetween: &repeater.AddBetween, withoutAdding: &repeater.WithoutAdding, withoutDeleting: &repeater.WithoutDeleting,
-		withoutReordering: &repeater.WithoutReordering, reorderableWithButtons: &repeater.ReorderableWithButtons,
+		withoutReordering: &repeater.WithoutReordering, withoutReorderingButtons: &repeater.WithoutReorderingButtons,
 		requiresDeleteConfirmation: &repeater.RequiresDeleteConfirmation, cloneable: &repeater.Cloneable,
 		collapsible: &repeater.Collapsible, collapsed: &repeater.Collapsed,
 	})
@@ -527,13 +528,13 @@ func (r *Repeater) checkCounts(name string) error {
 }
 
 type listFlags struct {
-	addBetween, withoutAdding, withoutDeleting, withoutReordering, reorderableWithButtons **bool
-	requiresDeleteConfirmation, cloneable, collapsible, collapsed                         **bool
+	addBetween, withoutAdding, withoutDeleting, withoutReordering, withoutReorderingButtons **bool
+	requiresDeleteConfirmation, cloneable, collapsible, collapsed                           **bool
 }
 
 func (l list) flags(into *listFlags) {
 	setFlags(map[**bool]bool{
-		into.addBetween: l.addBetween, into.reorderableWithButtons: l.reorderableWithButtons,
+		into.addBetween: l.addBetween, into.withoutReorderingButtons: l.withoutReorderingButtons,
 		into.requiresDeleteConfirmation: l.requiresDeleteConfirmation, into.cloneable: l.cloneable,
 		into.collapsible: l.collapsible, into.collapsed: l.collapsed,
 		into.withoutAdding: l.withoutAdding, into.withoutDeleting: l.withoutDeleting,

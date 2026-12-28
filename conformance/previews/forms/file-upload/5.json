@@ -13,7 +13,7 @@
                 "multiple": true,
                 "default": [],
                 "reorderable": true,
-                "reorderableWithButtons": true
+                "withoutReorderingButtons": true
             }
         ]
     },

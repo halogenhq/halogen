@@ -5,8 +5,8 @@ import (
 	"testing"
 
 	laravel "go.laravel.com"
-	"go.laravel.com/db"
 	"go.laravel.com/laraveltest"
+	"go.laravel.com/model"
 
 	"halogenhq.dev/halogen"
 	"halogenhq.dev/halogen/react"
@@ -34,7 +34,7 @@ func withTagNames(_ testing.TB, options *laravel.Options) {
 func TestARelatedTagsInputCreatesTheTagThatTheStoreLacks(t *testing.T) {
 	client := tests.New(t, laraveltest.OptionFunc(withTagNames))
 	owner := client.Create(factories.User)
-	if err := db.Table("tags").Insert(client.Context(), db.Values{"name": "On sale", "slug": "sale"}); err != nil {
+	if err := model.Create(client.Context(), &models.Tag{Name: "On sale", Slug: "sale"}); err != nil {
 		t.Fatal(err)
 	}
 	product := client.Create(factories.Product)

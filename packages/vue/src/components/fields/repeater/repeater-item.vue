@@ -62,7 +62,7 @@ useOpenOnInvalid(
         >
             <slot name="handle" />
             <slot name="icon" />
-            <span :id="headingId" class="min-w-0 flex-1 truncate text-sm font-medium">{{ heading }}</span>
+            <span :id="headingId" class="min-w-0 flex-1 truncate text-sm font-medium"><bdi>{{ heading }}</bdi></span>
             <slot name="actions" />
             <CollapsibleTrigger v-if="collapsible" :aria-label="heading">
                 <template #render="{ props, children }">

@@ -540,7 +540,7 @@ struct FileUploadSpec {
     field: Field,
     multiple: bool,
     reorderable: bool,
-    reorderable_with_buttons: bool,
+    without_reordering_buttons: bool,
     display: Display,
 }
 
@@ -550,7 +550,7 @@ impl<M, V> std::fmt::Debug for FileUpload<M, V> {
             .debug_struct("FileUpload")
             .field("multiple", &self.spec.multiple)
             .field("reorderable", &self.spec.reorderable)
-            .field("reorderable_with_buttons", &self.spec.reorderable_with_buttons)
+            .field("without_reordering_buttons", &self.spec.without_reordering_buttons)
             .finish_non_exhaustive()
     }
 }
@@ -577,7 +577,7 @@ impl<M, V> FileUpload<M, V> {
                 field,
                 multiple: V::LIST,
                 reorderable: false,
-                reorderable_with_buttons: false,
+                without_reordering_buttons: false,
                 display: Display::default(),
             },
             model: PhantomData,
@@ -717,23 +717,24 @@ impl<M, V> FileUpload<M, V> {
         self
     }
 
-    /// Adds buttons that move each file of a reorderable list up and down, beside its handle.
-    pub fn reorderable_with_buttons(mut self) -> Self
-    where
-        V: List,
-    {
-        self.spec.reorderable_with_buttons = true;
-        self.reorderable()
-    }
-
     /// Lets the user reorder the files of a list, which the column then holds in their order: by
-    /// dragging a file's handle, or from the keyboard, with Space on the handle, the arrow keys and
-    /// Space again.
+    /// dragging a file's handle, from the keyboard, with Space on the handle, the arrow keys and
+    /// Space again, or with the buttons that move it up and down.
     pub fn reorderable(mut self) -> Self
     where
         V: List,
     {
         self.spec.reorderable = true;
+        self
+    }
+
+    /// Leaves out the buttons that move each file of a [`reorderable`](Self::reorderable) list up and
+    /// down, so that its handle alone moves it.
+    pub fn without_reordering_buttons(mut self) -> Self
+    where
+        V: List,
+    {
+        self.spec.without_reordering_buttons = true;
         self
     }
 
@@ -853,7 +854,7 @@ impl FileUploadSpec {
             field: self.field.base(),
             multiple: self.multiple,
             reorderable: self.reorderable,
-            reorderable_with_buttons: self.reorderable_with_buttons,
+            without_reordering_buttons: self.without_reordering_buttons,
             image: rules.image,
             avatar: display.avatar,
             accepted_file_types: rules.accepted_file_types,

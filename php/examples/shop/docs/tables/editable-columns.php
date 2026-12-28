@@ -72,7 +72,7 @@ return [
     'tables/editable-cells/select-column-swatch' => Table::make([
         // #region tables/editable-cells/select-column-swatch
         SelectColumn::enum($order->status)
-            ->colorUsing(fn (Order $order): Color => OrderStatus::colors()[$order->status->value]),
+            ->colorUsing(fn (Order $order): Color => $order->status->color()),
         // #endregion tables/editable-cells/select-column-swatch
     ]),
     'tables/editable-cells/select-column-5' => Table::make([
