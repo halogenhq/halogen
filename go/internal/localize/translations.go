@@ -6,9 +6,9 @@ import (
 	"strings"
 	"sync"
 	"unicode"
-	"unicode/utf8"
 
 	"go.laravel.com/lang"
+	"go.laravel.com/str"
 )
 
 // Locale returns the language of ctx as a BCP 47 tag, and false outside an
@@ -120,7 +120,7 @@ func Attribute(ctx context.Context, locale, column string) string {
 	called := func(tag string) string {
 		for known, columns := range attributes {
 			if strings.EqualFold(known, tag) {
-				return UpperFirst(columns[column])
+				return str.UpperFirst(columns[column])
 			}
 		}
 		return ""
@@ -138,7 +138,7 @@ func Attribute(ctx context.Context, locale, column string) string {
 	// Laravel's validation names a field by its lowercase words.
 	for _, text := range []string{words, strings.ToLower(words)} {
 		if translated := lang.Get(ctx, text); translated != text {
-			return UpperFirst(translated)
+			return str.UpperFirst(translated)
 		}
 	}
 	Missed(ctx, words)
@@ -151,15 +151,5 @@ func Attribute(ctx context.Context, locale, column string) string {
 func ColumnWords(column string) string {
 	words := strings.Join(strings.FieldsFunc(column, func(c rune) bool { return c == '_' }), " ")
 
-	return UpperFirst(words)
-}
-
-// UpperFirst returns text with its first letter in upper case.
-func UpperFirst(text string) string {
-	first, size := utf8.DecodeRuneInString(text)
-	if size == 0 {
-		return text
-	}
-
-	return string(unicode.ToUpper(first)) + text[size:]
+	return str.UpperFirst(words)
 }

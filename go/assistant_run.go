@@ -1003,33 +1003,30 @@ func (x *run) callTools(ctx context.Context, calls []assistant.ToolCall) ([]assi
 		x.emit(event)
 	}
 	type read struct {
+		call  assistant.ToolCall
+		tool  aiTool
 		reply toolReply
 		err   error
 	}
 	reads := make([]*read, len(calls))
-	reading := make(chan struct{}, readsAtOnce)
-	var wg sync.WaitGroup
+	var reading []*read
 	for i, call := range calls {
 		tool, found := assistantTool(call.Name)
 		if !found || tool.writes() || call.Arguments.Kind() != '{' {
 			continue
 		}
-		reads[i] = &read{}
-		wg.Add(1)
-		reading <- struct{}{}
-		go func() {
-			defer wg.Done()
-			defer func() { <-reading }()
-			r, span := x.callSpan(call)
-			defer span.End()
-			// A panic of the application's code on this goroutine would end the process.
-			reads[i].err = task.Run(r, func(ctx context.Context) (err error) {
-				reads[i].reply, err = x.toolbox().call(r.WithContext(ctx), tool, call.Arguments, func(*web.Request) (bool, error) { return false, nil })
-				return err
-			})
-		}()
+		reads[i] = &read{call: call, tool: tool}
+		reading = append(reading, reads[i])
 	}
-	wg.Wait()
+	// The model hears of each call, so an error stops no other, and neither does the end of the run's context.
+	_ = task.Each(context.WithoutCancel(ctx), reading, readsAtOnce, func(_ context.Context, read *read) error {
+		read.reply, read.err = task.Go(x.r, func(ctx context.Context) (toolReply, error) {
+			r, span := x.callSpan(x.r.WithContext(ctx), read.call)
+			defer span.End()
+			return x.toolbox().call(r, read.tool, read.call.Arguments, func(*web.Request) (bool, error) { return false, nil })
+		}).Wait()
+		return nil
+	})
 	results := make([]assistant.ContentPart, len(calls))
 	proposed := false
 	for i, call := range calls {
@@ -1050,7 +1047,7 @@ func (x *run) callTools(ctx context.Context, calls []assistant.ToolCall) ([]assi
 			results[i] = x.refused(call, newToolError("not_found", "No tool `%s` is open to you.%s", call.Name, offered("tools", x.offered)))
 			continue
 		}
-		r, span := x.callSpan(call)
+		r, span := x.callSpan(x.r, call)
 		result, asked := x.propose(r, tool, call)
 		span.End()
 		results[i], proposed = result, proposed || asked
@@ -1282,7 +1279,7 @@ func refusedInput(field, message string) error {
 
 // callSpan is a tool call's span, with the tool and the resource that it
 // names, and the request that the call runs under it.
-func (x *run) callSpan(call assistant.ToolCall) (*web.Request, tracing.Span) {
+func (x *run) callSpan(r *web.Request, call assistant.ToolCall) (*web.Request, tracing.Span) {
 	about := []any{"halogen.tool", spannedTool(call.Name)}
 	var asked struct {
 		Resource string `json:"resource"`
@@ -1290,9 +1287,9 @@ func (x *run) callSpan(call assistant.ToolCall) (*web.Request, tracing.Span) {
 	if json.Unmarshal(call.Arguments, &asked) == nil && x.panel.resourceBySlug(asked.Resource) != nil {
 		about = append(about, "halogen.resource", asked.Resource)
 	}
-	ctx, span := tracing.Start(x.r.Context(), "halogen.assistant.call", about...)
+	ctx, span := tracing.Start(r.Context(), "halogen.assistant.call", about...)
 
-	return x.r.WithContext(ctx), span
+	return r.WithContext(ctx), span
 }
 
 // spannedTool is a call's tool as a span names it: one of the panel's, or "unknown" for a name that the model made up,

@@ -15,6 +15,8 @@ import (
 	"slices"
 	"strings"
 
+	"go.laravel.com/str"
+
 	"halogenhq.dev/halogen/i18n"
 	"halogenhq.dev/halogen/internal/icons"
 	"halogenhq.dev/halogen/internal/optional"
@@ -226,10 +228,7 @@ func loginOf(props map[string]any, field string, words func(key string) string) 
 		SubmitLabel:   words("auth.login.actions.login"),
 	}
 	if field != "email" {
-		login.FieldLabel, login.FieldType = strings.ReplaceAll(field, "_", " "), "text"
-		if login.FieldLabel != "" {
-			login.FieldLabel = strings.ToUpper(login.FieldLabel[:1]) + login.FieldLabel[1:]
-		}
+		login.FieldLabel, login.FieldType = str.UpperFirst(strings.ReplaceAll(field, "_", " ")), "text"
 	}
 	for _, component := range page.Form.Components {
 		var label *string

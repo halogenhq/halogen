@@ -13,12 +13,12 @@ import (
 	"go.laravel.com/auth"
 	"go.laravel.com/pagination"
 	"go.laravel.com/routing"
+	"go.laravel.com/str"
 	"go.laravel.com/web"
 
 	"halogenhq.dev/halogen/form"
 	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/internal/icons"
-	"halogenhq.dev/halogen/internal/localize"
 	"halogenhq.dev/halogen/internal/optional"
 	"halogenhq.dev/halogen/internal/pages"
 	"halogenhq.dev/halogen/schema"
@@ -547,7 +547,7 @@ func (l *activityListing) row(ctx context.Context, stored storedActivity, entry 
 		Record: cmp.Or(optional.Of(stored.RecordTitle), entry.RecordKey), RecordKey: entry.RecordKey, Label: entry.Label, Entry: entry,
 	}
 	if entry.ResourceLabel != nil {
-		row.RecordKind = new(localize.UpperFirst(*entry.ResourceLabel))
+		row.RecordKind = new(str.UpperFirst(*entry.ResourceLabel))
 	}
 	if row.Record == nil {
 		row.Record, row.RecordKind = row.RecordKind, nil
