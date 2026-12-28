@@ -305,6 +305,10 @@ You may add your own buttons to each item using :rust[`extra_item_actions`]:go[`
 
 These buttons work in the browser, so they may copy a value or fill in a field. They can only use the fields of the item's form. For the actions you may use, see [form actions](form-actions.md).
 
+## Reading the form around an item
+
+An item may follow a field outside the list. For example, each address may ask for a postal code only when the customer lives in the United States. A [condition](conditional-fields.md#reading-the-form-around-an-item) reads such a field, and so may the [options of a select](select.md#depending-on-the-form-around-an-item).
+
 ## What an item may hold
 
 Most fields work inside an item, with a few exceptions:

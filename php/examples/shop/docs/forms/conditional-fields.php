@@ -7,6 +7,7 @@ use App\Enums\ProductStatus;
 use App\Models\Customer;
 use App\Models\Order;
 use App\Models\Product;
+use Docs\Forms\ConditionalFields\Address;
 use Docs\Forms\ConditionalFields\OrderResource;
 use Docs\Models\Parcel;
 use Halogen\Eloquent\Columns;
@@ -16,6 +17,7 @@ use Halogen\Form\Form;
 use Halogen\Form\FormState;
 use Halogen\Form\Group;
 use Halogen\Form\KeyValue;
+use Halogen\Form\Repeater;
 use Halogen\Form\Select;
 use Halogen\Form\Textarea;
 use Halogen\Form\TextInput;
@@ -26,6 +28,7 @@ use Halogen\Schema\Status;
 use Illuminate\Support\Str;
 
 use function Halogen\Form\field;
+use function Halogen\Form\outerField;
 
 $order = new Columns(Order::class);
 $customer = new Columns(Customer::class);
@@ -144,6 +147,17 @@ return [
                 Str::upper($state->get($order->number) ?? ''),
             )),
         // #endregion forms/expressions/live-fields-2
+    ]),
+    'forms/expressions/outer-field' => Form::make([
+        // #region forms/expressions/outer-field
+        Select::make($customer->country)->options(['Canada' => 'Canada', 'United States' => 'United States']),
+        Repeater::make($customer->addresses, Address::class, fn (Columns $address): array => [
+            TextInput::make($address->street)->required(),
+            TextInput::make($address->postal_code)
+                ->nullable()
+                ->requiredWhen(outerField($customer->country)->eq('United States')),
+        ]),
+        // #endregion forms/expressions/outer-field
     ]),
     'forms/expressions/live-state' => Form::make([
         // #region forms/expressions/live-state

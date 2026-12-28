@@ -71,6 +71,29 @@ pub mod text {
     //#endregion forms/expressions/text
 }
 
+pub mod outer_field {
+    //#region forms/expressions/outer-field
+    use halogen::form::{Form, Repeater, Select, TextInput, outer_field};
+
+    use crate::models::{Address, Customer};
+
+    pub fn form(form: Form<Customer>) -> Form<Customer> {
+        form.components((
+            Select::new(Customer::country)
+                .options([("Canada", "Canada"), ("United States", "United States")]),
+            Repeater::new(Customer::addresses).schema(|address: Form<Address>| {
+                address.components((
+                    TextInput::new(Address::street),
+                    TextInput::new(Address::postal_code).required_when(
+                        outer_field(Customer::country).eq("United States"),
+                    ),
+                ))
+            }),
+        ))
+    }
+    //#endregion forms/expressions/outer-field
+}
+
 pub mod list {
     //#region forms/expressions/count-gt
     use halogen::form::{Callout, CheckboxList, Form, field};
