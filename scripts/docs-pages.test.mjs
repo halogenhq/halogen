@@ -765,7 +765,10 @@ test("a table shows a reader no other language’s column, and at least one row"
 
 test("each language’s rendering of a page has its headings", () => {
   const problems = [];
+  // An upgrade guide leaves out the sections that ask nothing of a language.
+  const upgrades = join(docs, "prologue", "upgrade", "0-");
   for (const { file } of written.filter(({ file }) => isRendered(file) && !variantOf(file))) {
+    if (file.startsWith(upgrades)) continue;
     const [first, ...others] = slugs.map((language) => ({
       language,
       ids: analyze(read(file, language), file)
