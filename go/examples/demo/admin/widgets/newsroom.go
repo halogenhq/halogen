@@ -164,8 +164,8 @@ func (w PostsByCategory) Content(ctx context.Context, c *widgets.Context[models.
 	// The posts list has no filter on the publication's days, nor on the
 	// subsection.
 	if *filters == (DashboardFilters{}) {
-		partition = partition.URLFunc(func(section string) *widgets.ListURL[models.Post] {
-			return widgets.NewListURL(w.Posts).Filter(func(p *models.Post) *bool { return &p.Published }, "true").FilterNamed("category", section)
+		partition = partition.URLFunc(func(_ context.Context, section string) (*widgets.ListURL[models.Post], error) {
+			return widgets.NewListURL(w.Posts).Filter(func(p *models.Post) *bool { return &p.Published }, "true").FilterNamed("category", section), nil
 		})
 	}
 	groups, err := partition.Count(ctx)

@@ -99,8 +99,12 @@ func linkOf[M any](url *ListURL[M]) listLink {
 	return url
 }
 
-func linkFunc[M any](url func(value string) *ListURL[M]) func(value string) listLink {
-	return func(value string) listLink { return linkOf(url(value)) }
+func linkFunc[M any](url func(ctx context.Context, value string) (*ListURL[M], error)) func(ctx context.Context, value string) (listLink, error) {
+	return func(ctx context.Context, value string) (listLink, error) {
+		list, err := url(ctx, value)
+
+		return linkOf(list), err
+	}
 }
 
 func queryPairs(key string, value schema.FilterValue) [][2]string {

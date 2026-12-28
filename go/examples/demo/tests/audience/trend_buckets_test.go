@@ -63,10 +63,10 @@ func (w caseTrend) Content(ctx context.Context, _ *widgets.Context[models.User, 
 		trend = trend.Last(w.at.Last)
 	}
 	*w.filters = nil
-	values, err := trend.URLFunc(func(days string) *widgets.ListURL[models.Subscriber] {
+	values, err := trend.URLFunc(func(_ context.Context, days string) (*widgets.ListURL[models.Subscriber], error) {
 		*w.filters = append(*w.filters, days)
 
-		return nil
+		return nil, nil
 	}).Count(ctx)
 	if err != nil {
 		return nil, err

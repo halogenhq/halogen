@@ -34,8 +34,8 @@ func (NewSubscribers) Heading(ctx context.Context, _ *widgets.Context[models.Use
 // filters set some.
 func (w NewSubscribers) Content(ctx context.Context, c *widgets.Context[models.User, DashboardFilters]) (*widgets.Chart, error) {
 	days := widgets.NewTrend(c.Scope(model.Query[models.Subscriber]()), subscribed).Per(schema.IntervalDay).
-		URLFunc(func(day string) *widgets.ListURL[models.Subscriber] {
-			return widgets.NewListURL(w.Subscribers).Filter(subscribed, day)
+		URLFunc(func(_ context.Context, day string) (*widgets.ListURL[models.Subscriber], error) {
+			return widgets.NewListURL(w.Subscribers).Filter(subscribed, day), nil
 		})
 	if filters := c.Filters(); filters.From != nil || filters.To != nil {
 		days = days.Between(filters.Days(ctx))
@@ -119,8 +119,8 @@ func (w SubscribersByStatus) Content(ctx context.Context, c *widgets.Context[mod
 	status := func(s *models.Subscriber) *models.SubscriberStatus { return &s.Status }
 	groups, err := widgets.NewValuesPartition(c.Scope(model.Query[models.Subscriber]()), status).
 		Options(statuses...).
-		URLFunc(func(value string) *widgets.ListURL[models.Subscriber] {
-			return widgets.NewListURL(w.Subscribers).Filter(status, value)
+		URLFunc(func(_ context.Context, value string) (*widgets.ListURL[models.Subscriber], error) {
+			return widgets.NewListURL(w.Subscribers).Filter(status, value), nil
 		}).
 		Count(ctx)
 	if err != nil {
