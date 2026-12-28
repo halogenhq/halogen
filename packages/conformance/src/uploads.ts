@@ -216,10 +216,10 @@ export function runUploads({ mount }: UploadsOptions): void {
             vi.unstubAllGlobals();
         });
 
-        it("replaces the file that it holds through a Replace button that the field's label names", async () => {
+        it("replaces the file that it holds through a Replace button whose name starts with the field's label", async () => {
             const release = hold();
             await form.field(cover, 'covers/old.png');
-            expect(said(await get('button', 'Title'))).toBe('Replace');
+            expect(said(await get('button', 'Title: Replace'))).toBe('Replace');
             await choose(image('new.png'));
             await waitFor(() => expect(sent()).toHaveLength(1));
             // While the new file uploads, the zone takes no other.

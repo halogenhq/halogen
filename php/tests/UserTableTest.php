@@ -23,7 +23,7 @@ uses(TestCase::class);
 
 afterEach(function () {
     MigratedTables::$paths = [];
-    foreach ([...array_column(UserTable::cases(), 'value'), 'halogen_conversation_messages', 'patrons'] as $table) {
+    foreach (['halogen_conversation_messages', ...array_column(UserTable::cases(), 'value'), 'patrons'] as $table) {
         Schema::dropIfExists($table);
     }
 });
