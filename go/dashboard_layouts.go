@@ -23,6 +23,10 @@ import (
 // database: one layout of a dashboard for each user, by the panel's scope
 // and the dashboard's path below the panel, "" for its home. A user is their
 // key as text.
+//
+// An application may implement one of its own. Halogen adds no method to it:
+// what a later release asks of a store is an interface of its own, which a
+// store may implement too.
 type DashboardLayoutStore interface {
 	// HasTable reports whether the database has the store's table.
 	HasTable(ctx context.Context) (bool, error)

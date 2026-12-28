@@ -23,6 +23,10 @@ import (
 // implements over the application's database. It keeps and reads rows: the
 // panel writes an entry for each of its events, and narrows what a reader
 // sees to the records and the fields that they may see.
+//
+// An application may implement one of its own. Halogen adds no method to it:
+// what a later release asks of a store is an interface of its own, which a
+// store may implement too.
 type ActivityLogStore[U auth.Authenticatable] interface {
 	// Record writes activity, in the transaction on ctx, if one is open, so
 	// that the entry of a write that rolls back goes with it.

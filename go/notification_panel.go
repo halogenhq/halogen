@@ -34,6 +34,10 @@ const defaultPollingInterval = 30 * time.Second
 // shows, which package databasenotifications implements over a table of the
 // application's database. A user is their key as text. A store that is a
 // laravel.Package, as that one is, registers with the panel that takes it.
+//
+// An application may implement one of its own. Halogen adds no method to it:
+// what a later release asks of a store is an interface of its own, which a
+// store may implement too.
 type DatabaseNotificationStore interface {
 	// Store stores message as one of user's notifications.
 	Store(ctx context.Context, user string, message databasenotifications.Message) error
