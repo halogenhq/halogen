@@ -9,7 +9,6 @@ import (
 
 	"go.laravel.com/db"
 	"go.laravel.com/model"
-	"go.laravel.com/webtest"
 
 	"halogenhq.dev/halogen/halogentest"
 	"halogenhq.dev/halogen/schema"
@@ -18,17 +17,6 @@ import (
 	"demo/models"
 	"demo/tests"
 )
-
-func labels(page *webtest.Response) []string {
-	var labels []string
-	for _, group := range page.Prop[[]schema.NavigationGroup]("panel.navigation") {
-		for _, item := range group.Items {
-			labels = append(labels, item.Label)
-		}
-	}
-
-	return labels
-}
 
 func TestAWriterWorksOnTheirOwnUnpublishedPostsOfTheTitle(t *testing.T) {
 	client := tests.New(t)
