@@ -401,7 +401,7 @@ CI gates no size: a page's JavaScript and The Forge's trace are measurements, ne
 
 Each backend embeds its own copy of the bundle, the catalogs, the stubs, the icons' drawings and the docs, so it serves a panel without Node. `scripts/copies.json` lists every copy with its source, its target in each language and who commits it. Edit the source.
 
-- **CI's.** Halogen Bot commits them from `.github/workflows/build.yml`, each night and by hand. Leave them out of a pull request. CI and the demo's deploy build their own.
+- **CI's.** Halogen Bot commits them from `.github/workflows/build.yml`, before each release. Leave them out of a pull request. CI and the demo's deploy build their own.
 - **Yours,** such as the contract's and the generators' shared stubs. `node scripts/copies.mjs copy <source>` writes them, in the commit that changes the source.
 - `npm run copies` builds and writes CI's, `npm run copies:check` compares every copy with its source, and `npm run copies:restore` puts the committed ones back.
 

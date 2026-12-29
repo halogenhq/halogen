@@ -1,11 +1,9 @@
 name: build
 
 # Commits CI's copies (scripts/copies.json) as Halogen Bot, so that a clone builds with no Node and the packages carry what
-# they embed. Each night on main, and by hand before a release, on main or a line such as release/0.6.
+# they embed. By hand before a release, on main or a line such as release/0.6.
 
 on:
-  schedule:
-    - cron: '23 1 * * *'
   workflow_dispatch:
     inputs:
       branch:

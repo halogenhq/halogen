@@ -85,14 +85,14 @@ npm test --workspace @halogenhq/react -- corpus
 
 For the other renderers, the workspaces are `@halogenhq/vue` and `@halogenhq/svelte`.
 
-Each language contains a copy of the built renderers. If your local tests need your changes to them, build the copies, and compare them with their sources:
+Each language contains a copy of the built renderers. On `main`, it's the copy of the last release. Build the copies before you run an example or a test that opens a page, and compare them with their sources:
 
 ```sh
 npm run copies
 npm run copies:check
 ```
 
-Before you commit, run `npm run copies:restore`. CI writes the built files, the messages, the index of the documentation and the build of the demo each night, so leave them out of your pull request. You write a few other copies yourself, such as those of `contract/v1`, and they belong in it. The file `scripts/copies.json` lists every copy, and `writer` says who writes it.
+Before you commit, run `npm run copies:restore`. CI writes the built files, the messages, the index of the documentation and the build of the demo before each release, so leave them out of your pull request. You write a few other copies yourself, such as those of `contract/v1`, and they belong in it. The file `scripts/copies.json` lists every copy, and `writer` says who writes it.
 
 ### Checking Rust
 
