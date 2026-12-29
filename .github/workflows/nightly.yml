@@ -131,7 +131,7 @@ jobs:
           status=0
           for package in "halogen-demo --no-default-features --features $FEATURE" "halogen-shop --no-default-features --features $FEATURE" "halogen-redirects $PLUGINS"; do
             # shellcheck disable=SC2086
-            cargo nextest run -p $package --cargo-profile ci --locked --no-fail-fast ${THREADS:+--test-threads "$THREADS"} || status=1
+            cargo nextest run -p $package --cargo-profile ci --locked --no-fail-fast || status=1
           done
           exit "$status"
         working-directory: rust
@@ -141,8 +141,6 @@ jobs:
             -p halogen-backup -p halogen-feature-flags -p halogen-health -p halogen-maps -p halogen-media-library
             -p halogen-operations -p halogen-permissions -p halogen-settings -p halogen-tags -p halogen-translatable
           DATABASE_URL: ${{ matrix.engine == 'SQLite' && 'sqlite:///tmp/halogen.sqlite?mode=rwc' || matrix.url }}
-          # U31: a parallel test can reclaim a SQLite file before the previous one rolls back.
-          THREADS: ${{ matrix.engine == 'SQLite' && '1' || '' }}
 
       - if: matrix.language == 'go'
         uses: ./.github/actions/setup-go
