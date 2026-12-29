@@ -1,7 +1,6 @@
-//! The posts through the newsroom's HTTP API: the weekly digest's list of the week's published posts
-//! by section, the search-engine script's rewrite of a post's SEO title, which carries the post's
-//! `ETag` so that it never overwrites an editor's save, and the writers' fees, which no script reads,
-//! sorts, filters or sums, an admin's included.
+//! The posts through the newsroom's HTTP API: the search-engine script's rewrite of a post's SEO title,
+//! which carries the post's `ETag` so that it never overwrites an editor's save, and a script that writes
+//! without reading.
 
 use std::borrow::Cow;
 
@@ -38,102 +37,6 @@ async fn section(name: &str) -> laravel::Result<Category> {
         .name(name)
         .slug(name.to_lowercase())
         .await
-}
-
-#[laravel::test]
-async fn the_weekly_digest_lists_the_published_posts_by_section_without_their_fees(
-    app: Application,
-) -> laravel::Result<()> {
-    let forge = forge().await?;
-    let admin = staff(Role::Admin).await?;
-    let (news, reviews) = (section("News").await?, section("Reviews").await?);
-    published("Rust 1.92 lands", &news, 2_000_000).await?;
-    published("A week with Zed", &reviews, 3_000_000).await?;
-    create!(Post::factory() { title: "Still a draft", fee: 1_000_000 })
-        .recycle(&forge)
-        .await?;
-
-    let api = app.halogen().tenant(&forge).api(&admin);
-    let query = "filter%5Bpublished%5D=true&sort=-published_at&group=category__name&summaries=true";
-    let response = api.request(Method::GET, &format!("/posts?{query}")).await;
-    response.assert_ok().assert_header("cache-control", "private, no-cache");
-    let page = response.json();
-    let titles: Vec<&str> = page["data"]
-        .as_array()
-        .expect("the page's posts")
-        .iter()
-        .filter_map(|post| post["title"].as_str())
-        .collect();
-    assert_eq!(titles.len(), 2, "{page}");
-    assert!(!titles.contains(&"Still a draft"));
-    // The framework's paginator, as it is, with the sections beside it.
-    assert_eq!(page["current_page"], 1);
-    assert_eq!(page["total"], 2);
-    let first = page["first_page_url"].as_str().expect("the digest's first page");
-    for parameter in query.split('&') {
-        assert!(first.contains(parameter), "{first}");
-    }
-    let groups = page["groups"].as_array().expect("the page's sections");
-    assert_eq!(groups.len(), 2, "{page}");
-    // An admin budgets the fees in the panel, never through a script: there is nothing to sum.
-    assert!(page["summaries"].is_null(), "{page}");
-    assert!(!page.to_string().contains("fee"), "{page}");
-    assert!(!page.to_string().contains("$title"), "{page}");
-    Ok(())
-}
-
-#[laravel::test]
-async fn a_script_can_t_sort_filter_or_group_posts_by_their_fees(app: Application) -> laravel::Result<()> {
-    let forge = forge().await?;
-    let admin = staff(Role::Admin).await?;
-    let api = app.halogen().tenant(&forge).api(&admin);
-
-    for query in [
-        "sort=fee",
-        "filter%5Bfee%5D=100",
-        "group=fee",
-        "tab=archive",
-        "lens=archive",
-        "tab=drafts&lens=by-editors",
-    ] {
-        let response = api.request(Method::GET, &format!("/posts?{query}")).await;
-        response.assert_problem_status(422);
-        let problem = response.json();
-        let errors = problem["errors"].as_array().expect("the problem's errors");
-        // A query string's parameter has no JSON Pointer: the detail names it.
-        assert!(
-            errors.iter().all(|error| error.get("pointer").is_none()),
-            "{query}: {problem}"
-        );
-    }
-    let post = published("Rust 1.92 lands", &section("News").await?, 2_000_000).await?;
-    let read = api.get::<PostResource>(post.id).await;
-    read.assert_ok();
-    assert!(read.json()["fee"].is_null() && read.json()["title"] == "Rust 1.92 lands");
-    Ok(())
-}
-
-#[laravel::test]
-async fn a_post_answers_its_version_as_its_etag_and_304_while_it_holds(app: Application) -> laravel::Result<()> {
-    let forge = forge().await?;
-    let editor = staff(Role::Editor).await?;
-    let post = published("Rust 1.92 lands", &section("News").await?, 0).await?;
-    let api = app.halogen().tenant(&forge).api(&editor);
-
-    let read = api.get::<PostResource>(post.id).await;
-    read.assert_ok();
-    let etag = read.header("etag").expect("the post's ETag").to_owned();
-    assert!(etag.starts_with('"') && etag.ends_with('"'), "a strong tag: {etag}");
-    assert!(read.json().get("version").is_none(), "the version is the ETag");
-
-    let again = api.get::<PostResource>(post.id).header("if-none-match", &etag).await;
-    again.assert_status(304).assert_header("etag", &etag);
-    assert!(again.text().is_empty());
-    api.get::<PostResource>(post.id)
-        .header("if-none-match", "\"another\"")
-        .await
-        .assert_ok();
-    Ok(())
 }
 
 #[laravel::test]
@@ -212,73 +115,6 @@ async fn a_write_token_reads_no_post_through_its_write(app: Application) -> lara
         Post::find_or_fail(post.id).await?.seo_title.as_deref(),
         Some("Rust 1.92")
     );
-    Ok(())
-}
-
-#[laravel::test]
-async fn an_invalid_title_and_a_fee_are_each_named_by_their_pointer(app: Application) -> laravel::Result<()> {
-    let forge = forge().await?;
-    let editor = staff(Role::Editor).await?;
-    let post = published("Rust 1.92 lands", &section("News").await?, 0).await?;
-    let api = app
-        .halogen()
-        .tenant(&forge)
-        .api(&editor)
-        .scopes([Scope::Read, Scope::Write]);
-    let etag = api
-        .get::<PostResource>(post.id)
-        .await
-        .header("etag")
-        .expect("the post's ETag")
-        .to_owned();
-
-    api.patch::<PostResource>(post.id, json!({ "seo_title": "x".repeat(256) }))
-        .header("if-match", &etag)
-        .await
-        .assert_problem(422, "/seo_title");
-    // The fee is no field of a script's write, whatever it sends.
-    api.patch::<PostResource>(post.id, json!({ "fee": 1 }))
-        .header("if-match", &etag)
-        .await
-        .assert_problem(422, "/fee");
-    assert_eq!(Post::find_or_fail(post.id).await?.fee, Some(0));
-    Ok(())
-}
-
-#[laravel::test]
-async fn the_api_creates_and_deletes_no_post_and_a_read_token_writes_none(app: Application) -> laravel::Result<()> {
-    let forge = forge().await?;
-    let editor = staff(Role::Editor).await?;
-    let post = published("Rust 1.92 lands", &section("News").await?, 0).await?;
-    let api = app.halogen().tenant(&forge).api(&editor).scopes(Scope::ALL);
-
-    api.post::<PostResource>(json!({ "title": "From a script" }))
-        .await
-        .assert_problem_status(404);
-    api.delete::<PostResource>(post.id)
-        .header("if-match", "*")
-        .await
-        .assert_problem_status(404);
-    api.request(Method::PUT, &format!("/posts/{}", post.id))
-        .json(json!({}))
-        .await
-        .assert_problem_status(405)
-        .assert_header("allow", "GET, HEAD, PATCH, DELETE");
-
-    let reader = app.halogen().tenant(&forge).api(&editor);
-    let refused = reader
-        .patch::<PostResource>(post.id, json!({ "seo_title": "Nope" }))
-        .header("if-match", "*")
-        .await;
-    refused.assert_problem_status(403);
-    assert!(
-        refused
-            .header("www-authenticate")
-            .is_some_and(|challenge| challenge.contains("insufficient_scope")),
-        "{:?}",
-        refused.header("www-authenticate")
-    );
-    assert_eq!(Post::find_or_fail(post.id).await?.seo_title, post.seo_title);
     Ok(())
 }
 

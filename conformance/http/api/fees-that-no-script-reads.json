@@ -1,0 +1,187 @@
+{
+    "$schema": "../case.schema.json",
+    "description": "The weekly digest's script reads the published posts by section. No program reads what a writer earns, an admin's neither: a list that sorts, filters or groups by the fee is refused, as is one that opens a tab or a lens that programs don't have. The refusal has no pointer, since a query string has none. The digest sums nothing, and neither its posts nor one read alone names the fee.",
+    "steps": [
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/confirm-password",
+                "persona": "admin",
+                "json": { "recovery_code": "forgeadmin-singlecode" }
+            },
+            "response": { "status": 201 }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/access-tokens",
+                "persona": "admin",
+                "json": { "name": "Digest", "scopes": ["read"], "resources": ["posts"], "expiresInDays": 30 }
+            },
+            "response": { "status": 200, "json": { "plainText": { "$capture": "digest" }, "$etc": true } }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/api/posts",
+                "query": { "sort": "fee" },
+                "headers": { "authorization": "Bearer {digest}" }
+            },
+            "response": {
+                "status": 422,
+                "headers": { "content-type": "application/problem+json" },
+                "json": {
+                    "title": "Unprocessable Entity",
+                    "status": 422,
+                    "detail": "$any",
+                    "errors": [{ "detail": "$any" }]
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/api/posts",
+                "query": { "filter[fee]": "100" },
+                "headers": { "authorization": "Bearer {digest}" }
+            },
+            "response": {
+                "status": 422,
+                "headers": { "content-type": "application/problem+json" },
+                "json": {
+                    "title": "Unprocessable Entity",
+                    "status": 422,
+                    "detail": "$any",
+                    "errors": [{ "detail": "$any" }]
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/api/posts",
+                "query": { "group": "fee" },
+                "headers": { "authorization": "Bearer {digest}" }
+            },
+            "response": {
+                "status": 422,
+                "headers": { "content-type": "application/problem+json" },
+                "json": {
+                    "title": "Unprocessable Entity",
+                    "status": 422,
+                    "detail": "$any",
+                    "errors": [{ "detail": "$any" }]
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/api/posts",
+                "query": { "tab": "archive" },
+                "headers": { "authorization": "Bearer {digest}" }
+            },
+            "response": {
+                "status": 422,
+                "headers": { "content-type": "application/problem+json" },
+                "json": {
+                    "title": "Unprocessable Entity",
+                    "status": 422,
+                    "detail": "$any",
+                    "errors": [{ "detail": "$any" }]
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/api/posts",
+                "query": { "lens": "archive" },
+                "headers": { "authorization": "Bearer {digest}" }
+            },
+            "response": {
+                "status": 422,
+                "headers": { "content-type": "application/problem+json" },
+                "json": {
+                    "title": "Unprocessable Entity",
+                    "status": 422,
+                    "detail": "$any",
+                    "errors": [{ "detail": "$any" }]
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/api/posts",
+                "query": { "tab": "drafts", "lens": "by-editors" },
+                "headers": { "authorization": "Bearer {digest}" }
+            },
+            "response": {
+                "status": 422,
+                "headers": { "content-type": "application/problem+json" },
+                "json": {
+                    "title": "Unprocessable Entity",
+                    "status": 422,
+                    "detail": "$any",
+                    "errors": [{ "detail": "$any" }]
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/api/posts",
+                "query": {
+                    "filter[published]": "true",
+                    "search": "Rust",
+                    "sort": "-published_at",
+                    "group": "category__name",
+                    "summaries": "true",
+                    "per_page": "2"
+                },
+                "headers": { "authorization": "Bearer {digest}" }
+            },
+            "response": {
+                "status": 200,
+                "headers": { "cache-control": "private, no-cache" },
+                "json": {
+                    "data": [
+                        {
+                            "id": 49,
+                            "title": "The case for Rust 1.92",
+                            "fee": "$absent",
+                            "$title": "$absent",
+                            "$etc": true
+                        },
+                        { "id": "$any", "fee": "$absent", "$etc": true }
+                    ],
+                    "groups": [{ "count": 2, "key": "1", "start": 0, "title": "News" }],
+                    "summaries": "$absent",
+                    "current_page": 1,
+                    "total": 5,
+                    "first_page_url": "http://localhost/admin/forge/api/posts?filter%5Bpublished%5D=true&search=Rust&sort=-published_at&group=category__name&summaries=true&per_page=2&page=1",
+                    "$etc": true
+                },
+                "php": {
+                    "replace": { "/headers/cache-control": "no-cache, private" },
+                    "note": "Symfony orders the directives by name."
+                },
+                "go": {
+                    "replace": {
+                        "/json/first_page_url": "http://localhost/admin/forge/api/posts?filter%5Bpublished%5D=true&group=category__name&per_page=2&search=Rust&sort=-published_at&summaries=true&page=1"
+                    },
+                    "note": "Go writes a query in the order of its names."
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/api/posts/1",
+                "headers": { "authorization": "Bearer {digest}" }
+            },
+            "response": { "status": 200, "json": { "title": "Rust 1.92 in practice", "fee": "$absent", "$etc": true } }
+        }
+    ]
+}

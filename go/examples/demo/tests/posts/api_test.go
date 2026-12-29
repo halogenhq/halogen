@@ -2,15 +2,12 @@ package posts
 
 import (
 	"context"
-	"net/http"
 	"slices"
-	"strconv"
 	"strings"
 	"testing"
 	"time"
 
 	"go.laravel.com/date"
-	"go.laravel.com/db"
 	"go.laravel.com/eventtest"
 	"go.laravel.com/model"
 
@@ -60,18 +57,6 @@ func filedUnder(t *testing.T, ctx context.Context, name string) *models.Category
 	return &category
 }
 
-// digestPage is what the digest reads of a page of posts.
-type digestPage struct {
-	Data []struct {
-		Title string `json:"title"`
-	} `json:"data"`
-	CurrentPage  int    `json:"current_page"`
-	Total        int    `json:"total"`
-	FirstPageURL string `json:"first_page_url"`
-	Groups       []any  `json:"groups"`
-	Summaries    any    `json:"summaries"`
-}
-
 func etagOf(t *testing.T, api *halogentest.API, post models.Post) string {
 	t.Helper()
 	etag := api.Get("posts", post.ID).AssertOK().Header.Get("ETag")
@@ -80,99 +65,6 @@ func etagOf(t *testing.T, api *halogentest.API, post models.Post) string {
 	}
 
 	return etag
-}
-
-func TestTheWeeklyDigestListsThePublishedPostsBySectionWithoutTheirFees(t *testing.T) {
-	client := tests.New(t)
-	ctx := client.Context()
-	if dialect := db.From(ctx).Dialect(); dialect == db.MySQL || dialect == db.MariaDB {
-		t.Skip("InnoDB's full-text index finds committed rows alone, and each test runs in a transaction that never commits")
-	}
-	admin := tests.Staff(t, ctx, models.RoleAdmin)
-	news, reviews := filedUnder(t, ctx, "Zephyr news"), filedUnder(t, ctx, "Zephyr reviews")
-	digested(t, ctx, "Zephyr 1.92 lands", news, 2_000_000)
-	digested(t, ctx, "A week with Zephyr", reviews, 3_000_000)
-	still := models.Post{PublicationID: tests.Forge(t, ctx).ID, UserID: admin.ID, Title: "Zephyr is still a draft", Slug: "zephyr-draft", Fee: new(int64(1_000_000))}
-	if err := model.Create(ctx, &still); err != nil {
-		t.Fatal(err)
-	}
-	api := halogentest.NewAPI(t, client, "admin", forgeAPI, admin)
-
-	query := "filter%5Bpublished%5D=true&search=Zephyr&sort=-published_at&group=category__name&summaries=true"
-	response := api.Request(http.MethodGet, "/posts?"+query, nil).AssertOK().AssertHeader("Cache-Control", "private, no-cache")
-	page := response.JSON[digestPage]()
-	var titles []string
-	for _, post := range page.Data {
-		titles = append(titles, post.Title)
-	}
-	slices.Sort(titles)
-	if !slices.Equal(titles, []string{"A week with Zephyr", "Zephyr 1.92 lands"}) {
-		t.Errorf("the digest lists %q", titles)
-	}
-	// The framework's paginator, as it is, with the sections beside it.
-	if page.CurrentPage != 1 || page.Total != 2 {
-		t.Errorf("the page is %d of a total of %d", page.CurrentPage, page.Total)
-	}
-	for parameter := range strings.SplitSeq(query, "&") {
-		if !strings.Contains(page.FirstPageURL, parameter) {
-			t.Errorf("the first page %s leaves out %s", page.FirstPageURL, parameter)
-		}
-	}
-	if len(page.Groups) != 2 {
-		t.Errorf("the page has %d sections: %s", len(page.Groups), response.Body)
-	}
-	// An admin budgets the fees in the panel, never through a script: there
-	// is nothing to sum.
-	if page.Summaries != nil {
-		t.Errorf("the page sums %v", page.Summaries)
-	}
-	for _, kept := range []string{"fee", "$title"} {
-		if strings.Contains(response.Body, kept) {
-			t.Errorf("the page names %s: %s", kept, response.Body)
-		}
-	}
-}
-
-func TestAScriptCantSortFilterOrGroupPostsByTheirFees(t *testing.T) {
-	client := tests.New(t)
-	ctx := client.Context()
-	api := halogentest.NewAPI(t, client, "admin", forgeAPI, tests.Staff(t, ctx, models.RoleAdmin))
-
-	for _, query := range []string{"sort=fee", "filter%5Bfee%5D=100", "group=fee", "tab=archive", "lens=archive", "tab=drafts&lens=by-editors"} {
-		response := api.Request(http.MethodGet, "/posts?"+query, nil)
-		halogentest.AssertProblemStatus(t, response, http.StatusUnprocessableEntity)
-		// A query string's parameter has no JSON Pointer: the detail names it.
-		if strings.Contains(response.Body, `"pointer"`) {
-			t.Errorf("%s: %s", query, response.Body)
-		}
-	}
-	post := digested(t, ctx, "Zephyr 1.92 lands", filedUnder(t, ctx, "Zephyr news"), 2_000_000)
-	read := api.Get("posts", post.ID).AssertOK().JSON[map[string]any]()
-	if _, ok := read["fee"]; ok || read["title"] != "Zephyr 1.92 lands" {
-		t.Errorf("the post reads %v", read)
-	}
-}
-
-func TestAPostAnswersItsVersionAsItsETagAnd304WhileItHolds(t *testing.T) {
-	client := tests.New(t)
-	ctx := client.Context()
-	post := digested(t, ctx, "Zephyr 1.92 lands", nil, 0)
-	api := halogentest.NewAPI(t, client, "admin", forgeAPI, tests.Staff(t, ctx, models.RoleEditor))
-
-	read := api.Get("posts", post.ID).AssertOK()
-	etag := read.Header.Get("ETag")
-	if !strings.HasPrefix(etag, `"`) || !strings.HasSuffix(etag, `"`) {
-		t.Errorf("the ETag %s isn't a strong tag", etag)
-	}
-	if _, ok := read.JSON[map[string]any]()["version"]; ok {
-		t.Error("the post carries its version beside the ETag")
-	}
-
-	again := api.WithHeader("If-None-Match", etag).Get("posts", post.ID).AssertNotModified().AssertHeader("ETag", etag)
-	if again.Body != "" {
-		t.Errorf("the 304 has a body: %s", again.Body)
-	}
-	api.WithHeader("If-None-Match", `"another"`).Get("posts", post.ID).AssertOK()
 }
 
 func TestTheSEOScriptRewritesATitleOnlyOverTheVersionItRead(t *testing.T) {
@@ -217,44 +109,5 @@ func TestTheSEOScriptRewritesATitleOnlyOverTheVersionItRead(t *testing.T) {
 	}
 	if got := client.Find[models.Post](post.ID).SEOTitle; got == nil || *got != "Zephyr 1.92: what changes" {
 		t.Errorf("the stale write left the SEO title %v", got)
-	}
-}
-
-func TestAnInvalidTitleAndAFeeAreEachNamedByTheirPointer(t *testing.T) {
-	client := tests.New(t)
-	ctx := client.Context()
-	post := digested(t, ctx, "Zephyr 1.92 lands", nil, 0)
-	api := halogentest.NewAPI(t, client, "admin", forgeAPI, tests.Staff(t, ctx, models.RoleEditor)).Scopes(ai.ScopeRead, ai.ScopeWrite)
-	versioned := api.WithHeader("If-Match", etagOf(t, api, post))
-
-	halogentest.AssertProblem(t, versioned.Patch("posts", post.ID, map[string]any{"seo_title": strings.Repeat("x", 256)}), http.StatusUnprocessableEntity, "/seo_title")
-	// The fee is no field of a script's write, whatever it sends.
-	halogentest.AssertProblem(t, versioned.Patch("posts", post.ID, map[string]any{"fee": 1}), http.StatusUnprocessableEntity, "/fee")
-	if fee := client.Find[models.Post](post.ID).Fee; fee == nil || *fee != 0 {
-		t.Errorf("the post's fee is %v", fee)
-	}
-}
-
-func TestTheAPICreatesAndDeletesNoPostAndAReadTokenWritesNone(t *testing.T) {
-	client := tests.New(t)
-	ctx := client.Context()
-	editor := tests.Staff(t, ctx, models.RoleEditor)
-	post := digested(t, ctx, "Zephyr 1.92 lands", nil, 0)
-	api := halogentest.NewAPI(t, client, "admin", forgeAPI, editor).Scopes(ai.Scopes()...)
-
-	halogentest.AssertProblemStatus(t, api.Post("posts", map[string]any{"title": "From a script"}), http.StatusNotFound)
-	halogentest.AssertProblemStatus(t, api.WithHeader("If-Match", "*").Delete("posts", post.ID), http.StatusNotFound)
-	put := api.Request(http.MethodPut, "/posts/"+strconv.FormatInt(post.ID, 10), map[string]any{})
-	halogentest.AssertProblemStatus(t, put, http.StatusMethodNotAllowed)
-	put.AssertHeader("Allow", "GET, HEAD, PATCH, DELETE")
-
-	reader := halogentest.NewAPI(t, client, "admin", forgeAPI, editor)
-	refused := reader.WithHeader("If-Match", "*").Patch("posts", post.ID, map[string]any{"seo_title": "Nope"})
-	halogentest.AssertProblemStatus(t, refused, http.StatusForbidden)
-	if challenge := refused.Header.Get("WWW-Authenticate"); !strings.Contains(challenge, `error="insufficient_scope"`) || !strings.Contains(challenge, `scope="write"`) {
-		t.Errorf("the refusal challenges with %q", challenge)
-	}
-	if got := client.Find[models.Post](post.ID).SEOTitle; got != nil {
-		t.Errorf("the refused write left the SEO title %q", *got)
 	}
 }

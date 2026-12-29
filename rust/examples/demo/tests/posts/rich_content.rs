@@ -1,5 +1,5 @@
 //! What the post's content holds beyond text: meetup cards, which the editor previews and the website
-//! renders, and @-mentions of the staff, which the editor finds as the policy lets its user see them.
+//! renders.
 
 use app::admin::resources::PostResource;
 use app::models::{Meetup, Post, Role, User};
@@ -273,40 +273,5 @@ async fn the_view_page_shows_the_card_as_the_website_does(app: Application) -> l
 
     Meetup::find_or_fail(meetup.id).await?.delete().await?;
     assert_eq!(shown().await, "<p>Join us.</p><p>Bring a laptop.</p>");
-    Ok(())
-}
-
-#[laravel::test]
-async fn a_mention_finds_the_staff_that_the_writer_may_see(app: Application) -> laravel::Result<()> {
-    let forge = forge().await?;
-    let editor =
-        create!(User::factory().has(User::publications, &forge) { name: "Ann Tran", email: "ann@theforge.example", role: Role::Editor }).await?;
-    let author = create!(User::factory().has(User::publications, &forge) { name: "Anh Vo", email: "anh@theforge.example", role: Role::Author }).await?;
-    create!(User::factory().has(User::publications, &forge) { name: "Binh Le", email: "binh@theforge.example", role: Role::Author }).await?;
-    let mentions = |user: &User, search: &str| {
-        app.get(format!("/admin/forge/posts/fields/content/mentions?search={search}"))
-            .acting_as_past_challenge(user)
-    };
-
-    // An editor finds colleagues by name or email, labelled by name.
-    let found = mentions(&editor, "an").await.assert_ok().json();
-    assert_eq!(
-        found,
-        json!([
-            { "value": author.id.to_string(), "label": "Anh Vo" },
-            { "value": editor.id.to_string(), "label": "Ann Tran" },
-        ])
-    );
-    assert_eq!(
-        mentions(&editor, "binh@").await.assert_ok().json()[0]["label"],
-        json!("Binh Le")
-    );
-
-    // A writer reaches only their own staff record, and a moderator has no staff list.
-    assert_eq!(
-        mentions(&author, "an").await.assert_ok().json(),
-        json!([{ "value": author.id.to_string(), "label": "Anh Vo" }])
-    );
-    mentions(&staff(Role::Moderator).await?, "an").await.assert_forbidden();
     Ok(())
 }

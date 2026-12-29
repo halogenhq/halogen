@@ -1,0 +1,76 @@
+{
+    "$schema": "../case.schema.json",
+    "description": "A contributor, whom the tags' policy lets list none, keeps the tags that an editor chose for their post or takes them off. They add none: the options are refused, and a save with another tag fails on the field.",
+    "persona": "contributor",
+    "steps": [
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/posts/fields/tags/options",
+                "headers": { "Accept": "application/json" }
+            },
+            "response": { "status": 403, "json": { "message": "$any", "$etc": true } }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/posts/2/edit"
+            },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Edit",
+                "props": { "record": { "tags": ["1", "2"], "$etc": true }, "$etc": true }
+            }
+        },
+        {
+            "request": {
+                "method": "PATCH",
+                "path": "/admin/forge/posts/2",
+                "json": { "title": "Laravel for Rust in practice", "tags": ["1", "2", "5"] }
+            },
+            "response": { "status": 422, "json": { "errors": { "tags": "$any" }, "$etc": true } }
+        },
+        {
+            "request": {
+                "method": "PATCH",
+                "path": "/admin/forge/posts/2",
+                "inertia": true,
+                "from": "/admin/forge/posts/2/edit",
+                "json": { "title": "Laravel for Rust in practice", "tags": ["1"] }
+            },
+            "response": { "status": 303, "redirect": "/admin/forge/posts/2/edit" }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/posts/2/edit"
+            },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Edit",
+                "props": { "record": { "tags": ["1"], "$etc": true }, "$etc": true }
+            }
+        },
+        {
+            "request": {
+                "method": "PATCH",
+                "path": "/admin/forge/posts/2",
+                "inertia": true,
+                "from": "/admin/forge/posts/2/edit",
+                "json": { "title": "Laravel for Rust in practice", "tags": [] }
+            },
+            "response": { "status": 303, "redirect": "/admin/forge/posts/2/edit" }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/posts/2/edit"
+            },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Edit",
+                "props": { "record": { "tags": [], "$etc": true }, "$etc": true }
+            }
+        }
+    ]
+}

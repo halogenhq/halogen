@@ -1,0 +1,68 @@
+{
+    "$schema": "../case.schema.json",
+    "description": "The chart above the posts' list is about the list. A post's own pages neither list it nor compute it, even for a reload that asks for it.",
+    "persona": "editor",
+    "steps": [
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/posts"
+            },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Index",
+                "props": {
+                    "headerWidgets": [{ "name": "posts-per-week", "$etc": true }],
+                    "widget:posts-per-week": "$absent",
+                    "$etc": true
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/posts/5/edit"
+            },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Edit",
+                "props": { "headerWidgets": [], "widget:posts-per-week": "$absent", "$etc": true }
+            }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/posts/5/edit",
+                "partial": { "component": "Halogen/Resources/Edit", "only": ["widget:posts-per-week"] }
+            },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Edit",
+                "props": { "widget:posts-per-week": "$absent", "$etc": true }
+            }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/posts/5"
+            },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/View",
+                "props": { "headerWidgets": [], "widget:posts-per-week": "$absent", "$etc": true }
+            }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/posts/5",
+                "partial": { "component": "Halogen/Resources/View", "only": ["widget:posts-per-week"] }
+            },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/View",
+                "props": { "widget:posts-per-week": "$absent", "$etc": true }
+            }
+        }
+    ]
+}

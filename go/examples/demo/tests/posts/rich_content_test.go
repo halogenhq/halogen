@@ -3,7 +3,6 @@ package posts
 import (
 	"fmt"
 	"html"
-	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -187,31 +186,4 @@ func TestTheViewPageShowsTheCardAsTheWebsiteDoes(t *testing.T) {
 	if article := shown(); article != "<p>Join us.</p><p>Bring a laptop.</p>" {
 		t.Errorf("the article without its meetup shows as %s", article)
 	}
-}
-
-func TestAMentionFindsTheStaffThatTheWriterMaySee(t *testing.T) {
-	client := tests.New(t)
-	ctx := client.Context()
-	mentions := func(role models.Role, search string) []schema.SelectOption {
-		return tests.As(t, client, role).GetJSON("/admin/forge/posts/fields/content/mentions?search=" + search).AssertOK().JSON[[]schema.SelectOption]()
-	}
-	writer := tests.Staff(t, ctx, models.RoleAuthor)
-	own := []schema.SelectOption{{Value: strconv.FormatInt(writer.ID, 10), Label: writer.Name}}
-
-	// An editor finds colleagues by name or email, labelled by name.
-	if found := mentions(models.RoleEditor, "pham"); !slices.Equal(found, own) {
-		t.Errorf("an editor finds %v", found)
-	}
-	if found := mentions(models.RoleEditor, "author@"); !slices.Equal(found, own) {
-		t.Errorf("an editor finds %v by email", found)
-	}
-
-	// A writer reaches only their own staff record, and a moderator has no staff list.
-	if found := mentions(models.RoleAuthor, "linh"); len(found) != 0 {
-		t.Errorf("a writer finds %v", found)
-	}
-	if found := mentions(models.RoleAuthor, "pham"); !slices.Equal(found, own) {
-		t.Errorf("a writer finds %v of themselves", found)
-	}
-	tests.As(t, client, models.RoleModerator).GetJSON("/admin/forge/posts/fields/content/mentions?search=an").AssertForbidden()
 }
