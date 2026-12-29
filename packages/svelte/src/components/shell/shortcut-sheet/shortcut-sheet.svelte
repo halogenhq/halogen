@@ -1,16 +1,12 @@
 <script lang="ts">
+    import type { KeyBinding } from '@halogenhq/core';
     import { untrack } from 'svelte';
     import { ResponsiveDialog, ResponsiveDialogContent } from '@/components/patterns/responsive-dialog';
     import { DialogHeader, DialogTitle } from '@/components/ui/dialog';
     import { Field, FieldContent, FieldDescription, FieldLabel } from '@/components/ui/field';
     import { Switch } from '@/components/ui/switch';
     import { useTranslator } from '@/lib/i18n';
-    import {
-        pageKeyBindings,
-        useRegisteredKeyBindings,
-        useSingleKeyShortcuts,
-        type KeyBinding,
-    } from '@/lib/use-key-bindings.svelte';
+    import { pageKeyBindings, useRegisteredKeyBindings, useSingleKeyShortcuts } from '@/lib/use-key-bindings.svelte';
     import { useHasNavigation } from '@/lib/use-row-navigation.svelte';
     import { SIDEBAR_KEYS, useShellSidebar } from '@/lib/use-shell-sidebar.svelte';
     import { cardKeys, rowKeys, runnable, type Listed } from './listed';

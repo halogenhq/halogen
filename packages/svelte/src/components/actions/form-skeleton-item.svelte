@@ -11,8 +11,8 @@
         type Operation,
     } from '@halogenhq/core';
     import { gridColumns, type PerSize } from '@halogenhq/core/grid';
+    import { ENTRY_LABEL } from '@halogenhq/core/value-look';
     import type { Snippet } from 'svelte';
-    import { ENTRY_LABEL } from '@/components/entries/entry-label';
     import { FieldDescription } from '@/components/ui/field';
     import { Skeleton } from '@/components/ui/skeleton';
     import { cn } from '@/lib/cn';

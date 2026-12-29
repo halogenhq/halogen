@@ -79,9 +79,9 @@ func TestASearchThatPanicsFailsItsRequestAlone(t *testing.T) {
 	halogentest.GlobalSearch(client.ActingAs(&member{ID: 1}).Client, "/admin", "post").AssertStatus(http.StatusInternalServerError)
 }
 
-func TestAPaletteThatWaitsPastFiveSecondsStopsTheBoot(t *testing.T) {
-	message := boot(t, halogen.NewPanel("admin", everyone).GlobalSearchDebounce(6*time.Second))
-	if want := "halogen: the admin panel: GlobalSearchDebounce must be between zero and five seconds"; !strings.Contains(message, want) {
+func TestAPaletteThatWaitsANegativeTimeStopsTheBoot(t *testing.T) {
+	message := boot(t, halogen.NewPanel("admin", everyone).GlobalSearchDebounce(-time.Second))
+	if want := "halogen: the admin panel: GlobalSearchDebounce cannot be negative"; !strings.Contains(message, want) {
 		t.Errorf("the boot error doesn't say %q:\n%s", want, message)
 	}
 }

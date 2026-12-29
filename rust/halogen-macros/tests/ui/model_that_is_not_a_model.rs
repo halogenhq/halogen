@@ -1,22 +1,12 @@
-mod support;
-
-use halogen::form::Form;
-use halogen::table::Table;
-use support::{PostPolicy, User};
+use halogen::macro_support::IsModel;
 
 pub struct Draft {
     pub title: String,
 }
 
-#[halogen::resource(model = Draft, policy = PostPolicy, user = User)]
-impl halogen::ResourceHooks for DraftResource {
-    fn form(form: Form<Draft>) -> Form<Draft> {
-        form
-    }
+// What `#[halogen::resource(model = Draft)]` asks of its model first.
+fn is_model<M: IsModel>() {}
 
-    fn table(table: Table<Draft>) -> Table<Draft> {
-        table
-    }
+fn main() {
+    is_model::<Draft>();
 }
-
-fn main() {}

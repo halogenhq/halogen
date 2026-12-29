@@ -2,7 +2,6 @@ import {
     type ActionGroup,
     type Alignment,
     type Column,
-    type RecordActionState,
     type ResourceRecord,
     isPanelUrl,
     sameJson,
@@ -18,7 +17,7 @@ import {
     type CellEdit,
     type RowTarget,
     type Selection,
-    type TreePlace,
+    type RowState,
 } from '@halogenhq/core/table';
 import { config, Link } from '@inertiajs/react';
 import { CheckboxIndicator, Checkbox as CheckboxRoot } from '@ui-sdk/react/checkbox';
@@ -39,31 +38,6 @@ const TITLE_ALIGNMENTS: Record<Alignment, string> = {
     start: '-mx-1',
     center: 'mx-auto',
     end: 'ms-auto -me-1',
-};
-
-// What a row or a card shows of its record, as values that compare as JSON, so that a visit renders the rows it
-// changed. A row that moves by its handle leads nowhere, and takes no click, edit or action.
-export type RowState = {
-    key: string;
-    record: ResourceRecord;
-    // Names the row's controls.
-    title: string;
-    // The record's, which its actions run under.
-    url: string;
-    target: RowTarget | null;
-    actions: Record<string, RecordActionState>;
-    // The endpoint of the row's action that runs.
-    running: string | null;
-    canSelect: boolean;
-    canUpdate: boolean;
-    // Whether a click does more than follow the row's link.
-    clicks: boolean;
-    // The action that a click runs, in a relation manager.
-    opens: string | null;
-    expands: boolean;
-    expanded: boolean;
-    // Where the row stands in a table that shows as a tree.
-    tree: TreePlace | null;
 };
 export const RowContext = createContext<RowState | null>(null);
 

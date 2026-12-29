@@ -1,15 +1,8 @@
-import {
-    builtinName,
-    hasOwnIcon,
-    type Action,
-    type ActionView,
-    type RecordActionState,
-    type Translator,
-} from '@halogenhq/core';
-import { actionLabel, onRecord } from '@halogenhq/core/action-items';
+import { type Action, type ActionView, type RecordActionState, type Translator } from '@halogenhq/core';
+import { triggerLook, type TriggerLook } from '@halogenhq/core/action-items';
 import type { Component } from 'vue';
 import type { ActionButtonProps } from '@/components/patterns/action-button.vue';
-import { ICON_UNTIL, linkOf } from './context';
+import { linkOf } from './context';
 
 export interface ActionTriggerProps {
     action: Action;
@@ -29,52 +22,17 @@ export interface ActionTriggerProps {
 
 export type TriggerButtonProps = ActionButtonProps & { type?: 'button'; 'aria-label'?: string };
 
-export type DrawnTrigger = {
-    action: Action;
-    view: ActionView;
-    label: string;
-    button: TriggerButtonProps;
-    hasIcon: boolean;
-    iconClass?: string;
-    tooltip?: string;
-    // Why it is disabled.
-    reason?: string;
-    link?: [string | Component, Record<string, string>];
-};
+export type DrawnTrigger = TriggerLook & { link?: [string | Component, Record<string, string>] };
 
 export function drawTrigger(
-    { action: schema, state, view: fallback, bulk, joined, modelLabel, inline, hint }: ActionTriggerProps,
+    props: ActionTriggerProps,
     t: Translator,
     isPanelUrl: (url: string) => boolean,
 ): DrawnTrigger {
-    const shown = onRecord(schema, state);
-    const label = actionLabel(shown, t, bulk, modelLabel);
-    const view = shown.view ?? fallback;
-    const builtin = builtinName(shown) !== undefined && !hasOwnIcon(shown);
-    // Only an icon can stand for the label, so an action without one shows its label at every width.
-    const action = { ...shown, labeledFrom: builtin || shown.icon ? shown.labeledFrom : undefined };
-    const { labeledFrom } = action;
+    const look = triggerLook(props, t);
+    const { url, disabled } = props.state;
     return {
-        action,
-        view,
-        label,
-        button: {
-            view,
-            size: action.size,
-            color: action.color,
-            outlined: action.outlined,
-            joined,
-            inline,
-            hint,
-            'aria-label': view === 'iconButton' || labeledFrom ? label : undefined,
-            // The selection bar draws the trigger under a coarse pointer's target.
-            class: bulk ? 'relative hit-area' : undefined,
-        },
-        hasIcon: builtin ? view === 'iconButton' || !!labeledFrom : !!action.icon,
-        iconClass: builtin && view !== 'iconButton' && labeledFrom ? ICON_UNTIL[labeledFrom] : undefined,
-        // An icon whose label hides, as an icon button's or a narrow container's, shows the label as its tooltip.
-        tooltip: state.tooltip ?? action.tooltip ?? (view === 'iconButton' || labeledFrom ? label : undefined),
-        reason: state.disabled ? (state.tooltip ?? action.tooltip) : undefined,
-        link: state.url && !state.disabled && !action.inModal ? linkOf(state.url, action, isPanelUrl) : undefined,
+        ...look,
+        link: url && !disabled && !look.action.inModal ? linkOf(url, look.action, isPanelUrl) : undefined,
     };
 }

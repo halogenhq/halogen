@@ -1,23 +1,7 @@
-import { trim, type ScreenSize } from '@halogenhq/core';
+import { mediaBelow, type Breakpoint } from '@halogenhq/core';
 import { untrack } from 'svelte';
 import { isHydrated } from '@/lib/use-hydrated.svelte';
 import type { Current } from '@/lib/use-snapshot.svelte';
-
-export type Breakpoint = ScreenSize | '2xl';
-
-// The theme's breakpoints stay as its CSS sets them, so each is read once, into one media query list.
-const below = new Map<Breakpoint, MediaQueryList>();
-
-// Before the theme's CSS has loaded, a breakpoint has no width yet, and nothing is kept.
-function mediaBelow(breakpoint: Breakpoint): MediaQueryList | undefined {
-    const known = below.get(breakpoint);
-    if (known) return known;
-    const width = trim(getComputedStyle(document.documentElement).getPropertyValue(`--breakpoint-${breakpoint}`));
-    if (!width) return undefined;
-    const media = window.matchMedia(`(width < ${width})`);
-    below.set(breakpoint, media);
-    return media;
-}
 
 // What `useIsBelow` reads, once, outside a component. Undefined while the breakpoint has no width.
 export function isBelow(breakpoint: Breakpoint): boolean | undefined {

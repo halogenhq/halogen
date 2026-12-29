@@ -6,13 +6,6 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { cn } from '@/lib/cn';
 import { toast } from '@/lib/toast';
 
-// A small modal is centred, and any other keeps its header at the start and its buttons at the end.
-export function alignmentOf(action: Action) {
-    return action.modalWidth === 'sm'
-        ? { header: 'items-center text-center', footer: 'justify-center' }
-        : { header: '', footer: 'justify-end' };
-}
-
 // Inline in the heading's first line, so it travels with the text whether the header centres it or not.
 export function ModalIcon({ action }: { action: Action }) {
     if (!action.modalIcon) return null;

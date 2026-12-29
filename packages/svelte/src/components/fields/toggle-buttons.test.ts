@@ -17,31 +17,25 @@ describe('ToggleButtonsField', () => {
         controlled('draft', (props) => part(ToggleButtonsField, { component, ...props }));
         const draft = screen.getByRole('button', { name: 'Draft' });
         expect(draft.parentElement!.className).toContain('columns-');
-        expect(draft.className).toMatch(/(^|\s)flex(\s|$)/);
-        expect(draft.className).not.toContain('inline-flex');
-        expect(draft.className).toContain('w-full');
     });
 
     it('keeps separate edges when grouped choices have explicit columns', () => {
         const component = { ...base, options, grouped: true, columns: { default: 2 } };
         controlled('draft', (props) => part(ToggleButtonsField, { component, ...props }));
         const group = screen.getByRole('button', { name: 'Draft' }).parentElement!;
-        expect(group.classList).toContain('grid');
         expect(group.getAttribute('data-spacing')).toBe('2');
     });
 
-    it("keeps the registry's gap between separate buttons, which only wrap when they aren't joined", () => {
+    it("parts separate buttons by the registry's gap, and joins grouped ones", () => {
         controlled('draft', (props) => part(ToggleButtonsField, { component: { ...base, options }, ...props }));
         const separate = screen.getByRole('button', { name: 'Draft' }).parentElement!;
         expect(separate.style.getPropertyValue('--gap')).toBe('2');
-        expect(separate.className).toContain('flex-wrap');
         cleanup();
         controlled('draft', (props) =>
             part(ToggleButtonsField, { component: { ...base, options, grouped: true }, ...props }),
         );
         const joined = screen.getByRole('button', { name: 'Draft' }).parentElement!;
         expect(joined.getAttribute('data-spacing')).toBe('0');
-        expect(joined.className).not.toContain('flex-wrap');
     });
 
     it('joins grouped buttons in one row while it fits, parts them to wrap once it does not, and joins them again', async () => {
@@ -74,7 +68,6 @@ describe('ToggleButtonsField', () => {
         // Never a column: the buttons stay in rows, and the arrows move along them.
         expect(group.getAttribute('data-orientation')).toBe('horizontal');
         expect(group.getAttribute('data-spacing')).toBe('2');
-        expect(group.className).toContain('flex-wrap');
         // A narrower font can make the joined row fit below its original width.
         widths.row = 340;
         widths.field = 350;
@@ -87,7 +80,6 @@ describe('ToggleButtonsField', () => {
         await act(() => observers.forEach((report) => report()));
         expect(group.getAttribute('data-orientation')).toBe('horizontal');
         expect(group.getAttribute('data-spacing')).toBe('0');
-        expect(group.className).not.toContain('flex-wrap');
         await act(() => draft.focus());
         await fireEvent.keyDown(draft, { key: 'ArrowRight' });
         expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Published' }));

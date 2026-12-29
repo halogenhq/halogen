@@ -157,42 +157,13 @@ The policy is also asked when a request arrives, so nobody can delete the produc
 
 ## Running the test
 
-:::rust
-The generated test opens the list and the form, and creates, edits and deletes a product. It also keeps a snapshot of the form and table, so a later change to them shows up in review:
-:::
-
-:::go
-The generated test opens the list and the form, and creates, edits and deletes a product. It also keeps a snapshot of the form and table, so a later change to them shows up in review:
-:::
-
-:::php
-A test keeps the panel working while you change it. This one uses [Pest](https://pestphp.com). If your application doesn't have it, add it with its Laravel plugin:
-
-```sh
-composer require pestphp/pest pestphp/pest-plugin-laravel --dev --with-all-dependencies
-vendor/bin/pest --init
-```
-
-Halogen's test helpers check each page that they open against a JSON schema, and need a package for it:
-
-```sh
-composer require opis/json-schema --dev
-```
-
-Then create the test:
-
-```sh
-php artisan make:test ProductResourceTest --pest
-```
-
-This one adds a product, tries its SKU a second time, and deletes a product once it has sold out:
-:::
+The generated test opens the list and the form, and creates, edits and deletes a product:
 
 ::include[../../rust/examples/shop/docs/getting-started/tests/samples/tutorial.rs#getting-started/tutorial/quickstart-7]{meta='title="tests/products_resource.rs"'}
 
 ::include[../../go/examples/shop/admin/products_test.go#getting-started/tutorial/quickstart-7]{meta='title="admin/products_test.go"'}
 
-::include[../../php/examples/shop/tests/Samples/ProductResourceTest.php#getting-started/tutorial/quickstart-7]{meta='title="tests/Feature/ProductResourceTest.php"'}
+::include[../../php/examples/shop/docs/app/Quickstart/ProductResourceTest.php#getting-started/tutorial/quickstart-7]{meta='title="tests/Feature/Admin/ProductResourceTest.php"'}
 
 :::go
 Keep the import paths that the command wrote, because they name your own module.
@@ -218,17 +189,7 @@ php artisan test --filter=ProductResourceTest
 ```
 :::
 
-:::rust
-The first run writes the snapshot to `tests/snapshots/products.user.json` and fails, so that you look at it. Run the test again and it passes. Commit the snapshot with your code.
-:::
-
-:::go
-The first run writes the snapshot to `admin/testdata/snapshots/products.user.json` and fails, so that you look at it. Run the test again and it passes. Commit the snapshot with your code.
-:::
-
-:::php
 [Testing](../testing/index.md) shows what else you may check.
-:::
 
 ## Next steps
 

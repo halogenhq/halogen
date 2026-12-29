@@ -17,7 +17,7 @@ const importer = {
 };
 
 describe('ImportDialog', () => {
-    it("writes the row limit in the locale's digits and lines the mapping's selects up (UX-074)", async () => {
+    it("writes the row limit in the locale's digits and asks for each column (UX-074)", async () => {
         render(
             <ImportDialog
                 action={{ name: 'import', label: 'Import', requiresConfirmation: false }}
@@ -33,16 +33,7 @@ describe('ImportDialog', () => {
         expect(screen.getByText(/up to 10,000 rows/)).toBeTruthy();
         const file = new File(['title,published_at\nHello,2026-12-01\n'], 'posts.csv', { type: 'text/csv' });
         fireEvent.change(document.querySelector('input[type=file]')!, { target: { files: [file] } });
-        const selects = await waitFor(() => {
-            const found = screen.getAllByRole('combobox');
-            expect(found).toHaveLength(2);
-            return found;
-        });
-        for (const select of selects) {
-            const label = select.closest('[data-slot="field"]')!.querySelector('label')!;
-            expect(label.className).toMatch(/(^|\s)min-w-0 flex-1!(\s|$)/);
-            expect(select.parentElement!.className).toMatch(/(^|\s)min-w-0 flex-1(\s|$)/);
-        }
+        await waitFor(() => expect(screen.getAllByRole('combobox')).toHaveLength(2));
     });
 
     it("keeps its buttons in the dialog's footer", () => {

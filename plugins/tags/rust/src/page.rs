@@ -5,7 +5,7 @@ use halogen::action::{Actions, BulkActionGroup, BulkActions, DeleteAction, Delet
 use halogen::cluster::ClusterInfo;
 use halogen::form::{Form, FormData, KeyValue};
 use halogen::i18n::Label;
-use halogen::table::{SortDirection, Table, TextColumn};
+use halogen::table::{Table, TextColumn};
 use halogen::{Action, ActionDefinition, ActionResult, Cluster, Icon, Input, Placement, ResourceConfiguration};
 use laravel::auth::Access;
 use laravel::db::{self, Builder, Json, col};
@@ -237,8 +237,6 @@ impl<U: TagsUser, T: TagsModel> halogen::ResourceHooks for TagResource<U, T> {
                 let name = format!("{}->{}", T::NAME.name(), halogen::i18n::locale());
                 query.filter(col(name).contains(search))
             })
-            .without_pagination()
-            .default_sort(T::ORDER, SortDirection::Asc)
             .reorderable(T::ORDER)
     }
 

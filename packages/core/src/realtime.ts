@@ -12,7 +12,7 @@ import { memberSignal } from './member-signal';
 import { afterWrites, isWriting, requestJson } from './writes';
 
 export { createLiveRecord, type RecordChange } from './live-record';
-export { createRecordPresence, type PresenceSnapshot, type RecordPresence } from './record-presence';
+export { createRecordPresence, type LiveFields, type PresenceSnapshot, type RecordPresence } from './record-presence';
 
 export type Realtime = {
     // The client of the one connection, which the first call opens, and with which a form joins its record's channels.

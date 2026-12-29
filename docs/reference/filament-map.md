@@ -298,7 +298,7 @@ These methods decide which records a table shows and in which order:
 | `poll('10s')` | :rust[`poll(Duration::from_secs(10))`]:go[`Poll(10 * time.Second)`]:php[`poll(10)`] |
 | `persistFiltersInSession` | On by default. Turn it off with :rust[`without_query_persistence`]:go[`WithoutQueryPersistence`]:php[`withoutQueryPersistence`]. |
 | `records` | :rust[`TableSource`, `halogen::Row`]:go[`NewStoreResource`, `TableSource`]:php[`recordStore`, `TableSource`] |
-| `reorderable` | :rust[`reorderable`]:go[`Reorderable`]:php[`reorderable`, with `withoutPagination`, because the whole list has to be on one page] |
+| `reorderable` | :rust[`reorderable`]:go[`Reorderable`]:php[`reorderable`], which shows the whole list on one page |
 
 ### Filters
 

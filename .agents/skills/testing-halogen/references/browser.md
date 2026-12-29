@@ -44,7 +44,7 @@ Named after the ID of the run's renderer:
 CI runs the suite on PostgreSQL, since nothing that a browser adds depends on the engine, on the runner itself with the browsers that Playwright installs. Chromium's projects take three shards for each Forge and renderer, and WebKit's one.
 
 - **A pull request** that changes what the Rust Forge gives the browser runs Chromium's projects against it, with the renderers whose filters in `ci.yml`'s `changes` job match.
-- **`nightly.yml`** runs every Forge with every renderer, on any branch: `gh workflow run nightly.yml --ref <branch>`. A release waits for Chromium's projects and the trace. WebKit's are a report.
+- **`nightly.yml`** runs the Rust Forge with every renderer in both browsers, and the Go and PHP Forges with React in Chromium. A release runs every Forge with every renderer in both, and so does `gh workflow run nightly.yml --ref <branch> -f full=true` on any branch. A release waits for Chromium's projects and the trace. WebKit's are a report.
 - **A failed run** uploads `playwright-report-<browser>`, which merges its shards and holds the failed tests' traces.
 
 ## Write a scenario
@@ -95,7 +95,7 @@ The assistant's provider in the browser suite is The Forge's script, `conformanc
 
 ## Layout and accessibility
 
-- **`reflow.spec.ts`** has a test for each page that the admin reaches, and for each that the editor reaches in Vietnamese, at 320, 390, 768, 1024, 1280, 1440 and 1920 pixels, and at 320 again after 768. It checks overflow, overlap and clipped labels. `PAGES` names the pages, and a test for each role fails when the panel has a page that it lacks, or lacks one that `missingPages` of `forge.ts` doesn't list.
+- **`reflow.spec.ts`** has a test for each page that the admin reaches, and for each that the editor reaches in Vietnamese, at 320, 390, 768, 1024, 1280, 1440 and 1920 pixels, and at 320 again after 768. It checks overflow, overlap and clipped labels. A test of its own holds a phone's controls to 44 pixels. `PAGES` names the pages, and a test for each role fails when the panel has a page that it lacks, or lacks one that `missingPages` of `forge.ts` doesn't list.
 - **`accessibility.spec.ts`** runs `audit`, axe on WCAG 2.2 A and AA, over each kind of page and overlay in both themes, with the contrast of boundaries and focus rings that axe has no rule for. A call leaves out a rule only where another check measures it.
 - **`focus-and-announcements.spec.ts`** follows the focus through visits, saves, dialogs and deletes, in both browsers.
 - **`csp.spec.ts`** holds the enforced policy.

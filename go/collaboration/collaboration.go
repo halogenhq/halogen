@@ -32,9 +32,10 @@ import (
 	"context"
 	"time"
 
-	"go.laravel.com/date"
 	"go.laravel.com/db"
 	"go.laravel.com/str"
+
+	"halogenhq.dev/halogen/internal/dialect"
 )
 
 // Document is one collaborative document: the field Field of the record
@@ -67,11 +68,6 @@ func New(table string) *Drafts {
 	return &Drafts{table: table}
 }
 
-// To the connection's precision.
-func now(ctx context.Context) time.Time {
-	return date.Now(ctx).UTC().Truncate(db.From(ctx).TimePrecision())
-}
-
 func (d *Drafts) of(document Document) *db.Query {
 	return db.Table(d.table).
 		WhereEq("panel", document.Panel).
@@ -97,7 +93,7 @@ func (d *Drafts) Find(ctx context.Context, document Document) (*Draft, error) {
 
 // Create stores state as the document's first draft, unless it has one.
 func (d *Drafts) Create(ctx context.Context, document Document, state []byte) (bool, error) {
-	at := now(ctx)
+	at := dialect.Now(ctx)
 	created, err := db.Table(d.table).InsertOrIgnore(ctx, db.Values{
 		"id":         str.ULID(),
 		"panel":      document.Panel,
@@ -119,7 +115,7 @@ func (d *Drafts) Replace(ctx context.Context, document Document, version int64, 
 	replaced, err := d.of(document).WhereEq("version", version).Update(ctx, db.Values{
 		"state":      state,
 		"version":    version + 1,
-		"updated_at": now(ctx),
+		"updated_at": dialect.Now(ctx),
 	})
 
 	return replaced > 0, err

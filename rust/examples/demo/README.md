@@ -2,7 +2,7 @@
 
 [The Forge](https://demo.halogenhq.dev) is a software magazine and Halogen's reference application. This is the one on [Laravel Rust](https://laravel.com/rust), and the one that the public demo runs.
 
-[`examples/forge`](../../../examples/forge/README.md) describes what every Forge shares: [the domain](../../../examples/forge/README.md#the-domain), [the seed](../../../examples/forge/README.md#the-seed), [the frontend](../../../examples/forge/README.md#building-the-frontend) and [the coverage map](../../../examples/forge/coverage-map.md), which leads from a feature to its code.
+[`examples/forge`](../../../examples/forge/README.md) describes what every Forge shares: [the domain](../../../examples/forge/README.md#the-domain), [the seed](../../../examples/forge/README.md#the-seed), [the frontend](../../../examples/forge/README.md#building-the-frontend) and [the coverage map](../../../examples/forge/coverage-map.md), which says where the magazine uses each feature.
 
 ## Serving the app
 
@@ -79,7 +79,7 @@ DATABASE_URL='sqlite:///tmp/halogen_demo.sqlite?mode=rwc' cargo test -p halogen-
 - The posts' full-text search tests skip MySQL and MariaDB, whose index sees only committed rows (U49).
 - Before you inspect the batch of a queued export, run `app.job(queue.queued_export_plan::<R, _>())` from the queue fake.
 
-A pull request runs the tests on PostgreSQL 19. The night, `.github/workflows/nightly.yml`, adds PostgreSQL 15, MySQL 8.4 and 9.7, MariaDB 10.11 and 12.3, and SQLite.
+A pull request runs the tests on PostgreSQL 19. The night, `.github/workflows/nightly.yml`, adds PostgreSQL 15, MySQL 8.4, MariaDB 10.11 and SQLite, and a release MySQL 9.7 and MariaDB 12.3 too.
 
 To test in a browser, see [Running the browser scenarios](../../../examples/forge/README.md#running-the-browser-scenarios).
 
@@ -94,7 +94,7 @@ cd rust
 DATABASE_URL=postgres://127.0.0.1/halogen_bench BENCH_ROWS=10000,1000000 cargo bench -p halogen-demo --bench panel
 ```
 
-`BENCH_OUT` names the report to write. `BENCH_BASELINE` names an earlier one, and the run lists where a case's queries, policy calls, response size, heap or median grew. Only a failed request fails the run. The head of `benches/panel/main.rs` lists every variable. The [Go](../../../go/examples/demo/README.md#running-the-benchmark) and [PHP](../../../php/examples/demo/README.md#running-the-benchmark) benchmarks use the same cases and rows.
+`BENCH_OUT` names the report to write. `BENCH_BASELINE` names an earlier one, and the run lists where a case's queries, policy calls, response size, heap or median grew. Only a failed request fails the run. The head of `benches/panel/main.rs` lists every variable. The [PHP benchmark](../../../php/examples/demo/README.md#running-the-benchmark) uses the same cases and rows.
 
 On Linux, you can profile one case with perf and heaptrack. The first run writes the seed, and the later ones reuse it with the same `APP_KEY`.
 
@@ -112,8 +112,6 @@ CARGO_TARGET_X86_64_UNKNOWN_LINUX_GNU_RUNNER="heaptrack --record-only -o $PWD/po
     cargo bench -p halogen-demo --features system-allocator --bench panel
 heaptrack_print -f posts.heaptrack.*
 ```
-
-`benches/build-cost/measure.sh <checkout> <output directory>` measures the application's build on Linux: the LLVM lines, the time and memory of a check and of a build, and what one more resource adds. It needs `cargo-llvm-lines` and GNU `time`. Run it on two checkouts to compare them.
 
 ## License
 

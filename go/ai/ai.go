@@ -13,26 +13,7 @@
 // it alone.
 package ai
 
-import (
-	"context"
-	"crypto/sha256"
-	"encoding/hex"
-	"time"
-
-	"go.laravel.com/date"
-	"go.laravel.com/db"
-)
-
-func hash(secret string) string {
-	sum := sha256.Sum256([]byte(secret))
-
-	return hex.EncodeToString(sum[:])
-}
-
-// To the connection's precision.
-func now(ctx context.Context) time.Time {
-	return date.Now(ctx).UTC().Truncate(db.From(ctx).TimePrecision())
-}
+import "time"
 
 // How long a credential that expired or was revoked stays in its table.
 const kept = 24 * time.Hour

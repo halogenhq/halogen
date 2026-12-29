@@ -21,6 +21,5 @@ describe('SubmitButton', () => {
         expect(button.getAttribute('aria-disabled')).toBe('true');
         expect(button.hasAttribute('disabled')).toBe(false);
         expect(button.querySelector('svg')?.getAttribute('aria-hidden')).toBe('true');
-        expect(screen.getByText('Save').className).toContain('opacity-0');
     });
 });

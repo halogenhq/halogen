@@ -2,9 +2,10 @@
 import { fieldQuery, fieldUrl, type OptionLabels, type Select, type SelectOption } from '@halogenhq/core';
 import { toKey, toKeys, toList } from '@halogenhq/core/choices';
 import { codeName, codeOptions } from '@halogenhq/core/codes';
+import { hasRoomForLabel } from '@halogenhq/core/form-control';
 import type { FormDataConvertible } from '@inertiajs/core';
 import { computed } from 'vue';
-import { hasRoomForLabel, useLabelInside } from '@/components/fields/field-label';
+import { useLabelInside } from '@/components/fields/field-label';
 import type { ControlEmits, ControlProps, FieldValue } from '@/components/fields/props';
 import type { Choice } from '@/components/fields/select-parts';
 import { RelationshipMultiple, RelationshipSingle, type Related } from '@/components/fields/select-relationship';

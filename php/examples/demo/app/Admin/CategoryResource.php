@@ -103,7 +103,7 @@ final class CategoryResource extends Resource
             ColorColumn::make($category->color)->label(__('Accent'))->copyable(),
             TextColumn::count($category->posts)->label(__('Posts'))->sortable(),
             SparklineColumn::trend($category->posts->published_at)->per(Interval::Week)->last(12)->label(__('Posts per week')),
-        ])->defaultSort($category->position)->clientSide()->reorderable($category->position)->tree($category->parent)->maxDepth(2)->recordActions([ActionGroup::make([
+        ])->clientSide()->reorderable($category->position)->tree($category->parent)->maxDepth(2)->recordActions([ActionGroup::make([
             ViewAction::make()->inModal(),
             UrlAction::make('Comments')
                 ->label(__('Comments'))

@@ -1,5 +1,5 @@
 import { recordKey, recordTitle, type Resource, type ResourceRecord, type SavedScreen } from '@halogenhq/core';
-import { offerContext, sharedPlace } from '@halogenhq/core/assistant-context';
+import { offerContext, sharedPlace, offerOf } from '@halogenhq/core/assistant-context';
 import { usePage } from '@inertiajs/svelte';
 import { untrack } from 'svelte';
 
@@ -29,35 +29,4 @@ export function usePageOffer() {
         const offer = offerOf(component, place, key, label, screen);
         return offer && untrack(() => offerContext(offer));
     });
-}
-
-function offerOf(
-    component: string,
-    place: ReturnType<typeof sharedPlace>,
-    key: string | undefined,
-    label: string | undefined,
-    screen: SavedScreen | undefined,
-): Parameters<typeof offerContext>[0] | undefined {
-    if (!label) return undefined;
-    if (component === 'Halogen/Resources/Index' && place) {
-        return {
-            type: 'list',
-            resource: place.resource,
-            label,
-            read: () => ({ type: 'list', ...place, query: window.location.search.slice(1) }),
-        };
-    }
-    if ((component === 'Halogen/Resources/Edit' || component === 'Halogen/Resources/View') && place && key) {
-        return {
-            type: 'record',
-            resource: place.resource,
-            key,
-            label,
-            read: () => ({ type: 'record', ...place, key }),
-        };
-    }
-    if (component === 'Halogen/Screens/Show' && screen) {
-        return { type: 'screen', key: screen.id, label, read: () => ({ type: 'screen', id: screen.id }) };
-    }
-    return undefined;
 }

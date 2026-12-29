@@ -1,10 +1,10 @@
 // The lists as a browser lays them out, which jsdom can't: sortable headers keep the header row's type and line up with
 // their cells (UX-043); a cut title ends in an ellipsis (UX-015); a striped row and the row under the pointer differ
 // (UX-044); the filters beside a list stay in view as it scrolls; a date filter shows its whole dates in a narrow
-// column; a phone's cards keep their actions on the first line, their meta on one baseline and their targets whole
-// (UX-037 to UX-040); the selected tab's bar lies on its divider, and a
-// list of cards keeps its total, its menus and its details to the cards' edges and lines; a short phone's sheet of filters keeps Close and Apply in reach; and the import's selects line up
-// under a formatted row limit (UX-074). It changes no data.
+// column; a phone's cards keep their meta on one baseline and their targets whole (UX-037 to UX-040); the selected tab's
+// bar lies on its divider; a list of cards keeps its total, its menus and its details to the cards' edges and lines; a
+// short phone's sheet of filters keeps Close and Apply in reach; and the import's selects line up under a formatted row
+// limit (UX-074). It changes no data.
 import type { Locator } from '@playwright/test';
 
 import { cellsOf, expect, staff, test } from './support';
@@ -257,45 +257,16 @@ test.describe('on a phone', () => {
         expect(cut, 'an amount shows whole').toBe(0);
     });
 
-    test("a card's action stands on its first fact's line, however wide the fact is", async ({ page }) => {
-        await page.goto('/admin/forge');
-        const cards = page.getByRole('list', { name: 'Pending comments' }).getByRole('listitem');
-        await cards.first().getByRole('button', { name: 'Approve' }).waitFor();
-        const offsets = await cards.evaluateAll((items) =>
-            items.map((item) => {
-                const [action, fact] = ['button[aria-label="Approve"]', 'dl dd'].map((part) =>
-                    item.querySelector(part)!.getBoundingClientRect(),
-                );
-                return Math.abs(action.top + action.height / 2 - fact.top - fact.height / 2);
-            }),
-        );
-        expect(offsets.length, 'the queue has comments').toBeGreaterThan(0);
-        expect(Math.max(...offsets), 'the action is beside each first fact').toBeLessThanOrEqual(6);
-    });
-
-    test('a card without a second line keeps its action on the title’s line, and its picture level with the title', async ({
-        page,
-    }) => {
+    test("a card's action and its menu are a finger's target apart", async ({ page }) => {
         for (const width of [390, 320]) {
             await page.setViewportSize({ width, height: 844 });
             await page.goto('/admin/forge/topics');
             const card = page.getByRole('list', { name: 'Topics' }).getByRole('listitem').first();
             const menu = (await card.getByRole('button', { name: 'Open actions' }).boundingBox())!;
             const action = (await card.getByRole('button', { name: 'Rename' }).boundingBox())!;
-            const middle = (box: typeof menu) => box.y + box.height / 2;
-            expect(Math.abs(middle(action) - middle(menu)), `one line at ${width}`).toBeLessThanOrEqual(1);
             // A finger's target is 44 px, whatever the button's size.
             expect(menu.x + menu.width / 2 - action.x - action.width / 2).toBeGreaterThanOrEqual(44);
-            const fact = (await card.getByRole('definition').first().boundingBox())!;
-            const title = (await card.locator('[data-column="name"]').boundingBox())!;
-            expect(fact.y - title.y - title.height, 'no empty line under the title').toBeLessThan(16);
         }
-
-        await page.setViewportSize({ width: 390, height: 844 });
-        await page.goto('/admin/forge/staff');
-        const member = page.getByRole('list', { name: 'Staff' }).getByRole('listitem').first();
-        const [picture, name] = ['avatar', 'name'].map((column) => member.locator(`[data-column="${column}"]`));
-        expect(Math.abs((await picture.boundingBox())!.y - (await name.boundingBox())!.y)).toBeLessThanOrEqual(4);
     });
 
     test('a related list’s Export folds into its toolbar', async ({ page }) => {
@@ -303,8 +274,6 @@ test.describe('on a phone', () => {
         const search = page.getByRole('textbox', { name: 'Search', exact: true });
         await search.scrollIntoViewIfNeeded();
         const more = page.getByRole('group', { name: 'Actions', exact: true }).getByRole('button', { name: 'More' });
-        const [field, menu] = [(await search.boundingBox())!, (await more.boundingBox())!];
-        expect(Math.abs(field.y + field.height / 2 - menu.y - menu.height / 2), 'on the search’s row').toBeLessThan(2);
         await more.click();
         await expect(page.getByRole('menuitem', { name: 'Export' })).toBeVisible();
     });

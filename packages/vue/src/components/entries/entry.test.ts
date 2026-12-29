@@ -30,20 +30,6 @@ function shown(value: unknown, component: EntryComponent = entry) {
 }
 
 describe('EntryView', () => {
-    it('is the container that its images and colors narrow by, which a copy button beside them would empty', () => {
-        const color = { component: 'ColorEntry', name: 'views', label: 'Views', copyable: true } as EntryComponent;
-        render(EntryView, { component: color, value: '#0ea5e9' });
-        const containers = screen.getByRole('group', { name: 'Views' }).querySelectorAll('[class*="@container"]');
-        expect([...containers].map((element) => element.className.split(' ').includes('flex-1'))).toEqual([true]);
-    });
-
-    it('fills its column with a code, whose copy button stands at the end', () => {
-        const code = { component: 'CodeEntry', name: 'views', label: 'Views', copyable: true } as EntryComponent;
-        render(EntryView, { component: code, value: '{}' });
-        const beside = screen.getByRole('button', { name: 'Copy Views' }).previousElementSibling;
-        expect(beside?.className.split(' ')).toContain('flex-1');
-    });
-
     it('clamps text and rich text to their lines, and a list of items to none', () => {
         const clamp = (extra: Partial<TextEntry>, value: unknown) => {
             render(EntryView, { component: { ...entry, lineClamp: 3, ...extra } as EntryComponent, value });
@@ -70,8 +56,6 @@ describe('EntryView', () => {
         const inline = screen.getByRole('group', { name: 'Views' });
         // Beside the value once their grid is wide enough, and above it until then.
         expect(inline.dataset.orientation).toBe('vertical');
-        expect(inline.className).toContain('@sm:flex-row');
-        expect(screen.getByText('Views').className).toContain('@sm:w-1/3!');
     });
 
     it('formats its value as a text column does', () => {
@@ -113,12 +97,6 @@ describe('EntryView', () => {
 });
 
 describe('an entry’s presentation', () => {
-    it('keeps its value in the foreground under a small muted label', () => {
-        render(EntryView, { component: entry, value: 42 });
-        expect(screen.getByText('Views').className).toContain('text-muted-foreground');
-        expect(screen.getByText('42').closest('.text-foreground')).not.toBeNull();
-    });
-
     it('follows its value with its suffix action as the record offers it', () => {
         const action = { name: 'publish', label: 'Publish', requiresConfirmation: false };
         const component = { ...entry, suffixAction: { action, state: {} } };

@@ -42,7 +42,7 @@ final readonly class HalogenPage
     ) {}
 
     /**
-     * Fails unless the response is a page that holds to Halogen's contract.
+     * Fails unless the response is a page of a panel. With `opis/json-schema` installed, the page must hold to Halogen's contract too.
      *
      * @param  TestResponse<Response>  $response
      */
@@ -50,7 +50,9 @@ final readonly class HalogenPage
     {
         $page = self::read((string) $response->getContent(), $response->getStatusCode(), FailureCause::in($response));
         Assert::assertNotNull($page, 'The response is no page of a Halogen panel: it has the status '.self::answered($response).'.'.FailureCause::of($response));
-        Assert::assertSame([], ContractValidator::page($page, $response->baseRequest?->hasHeader('X-Inertia-Partial-Component') ?? false), "The page {$page->component} breaks the contract.");
+        if (ContractValidator::isInstalled()) {
+            Assert::assertSame([], ContractValidator::page($page, $response->baseRequest?->hasHeader('X-Inertia-Partial-Component') ?? false), "The page {$page->component} breaks the contract.");
+        }
 
         return $page;
     }

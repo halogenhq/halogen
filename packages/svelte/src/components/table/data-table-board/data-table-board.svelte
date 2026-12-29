@@ -22,11 +22,11 @@
         type BoardMove,
         type BoardOptions,
     } from '@halogenhq/core/board';
-    import { isSelecting, type ListParams } from '@halogenhq/core/table';
+    import { isSelecting, type ListParams, type RowState } from '@halogenhq/core/table';
     import { Part, usePart, usePrimitive } from '@ui-sdk/svelte/primitive';
     import CardMenu from '@/components/table/data-table-board-menu/card-menu.svelte';
     import { createCardMenu } from '@/components/table/data-table-board-menu/controller';
-    import { useRows, type RowState } from '@/components/table/data-table-cells';
+    import { useRows } from '@/components/table/data-table-cells';
     import { cn } from '@/lib/cn';
     import { useTranslator } from '@/lib/i18n';
     import { useRecordWrite } from '@/lib/use-record-write.svelte';

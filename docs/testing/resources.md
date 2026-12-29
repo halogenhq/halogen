@@ -476,7 +476,7 @@ You may keep the fields, columns and actions that a role sees in a file. If they
 
 ::include[../../php/examples/shop/tests/Samples/OrderSchemaTest.php#test-and-deploy/test-resources/authorization-2]{meta='title="tests/Feature/OrderSchemaTest.php"'}
 
-The first run writes the file in :rust[`tests/snapshots`]:go[`testdata/snapshots`]:php[`tests/snapshots`] and fails. After a change, the test writes the file again and fails once. Read the difference before you commit it.
+The first run writes the file in :rust[`tests/snapshots`]:go[`testdata/snapshots`]:php[`tests/snapshots`] and passes. Commit it with the test, because a missing file fails wherever `CI` is set. After a change, the test writes the file again and fails once. Read the difference before you commit it.
 
 The file describes the form and the table, but holds no records. It leaves out the choices of a relationship filter. Dates, secrets and defaults that depend on the user are replaced with a placeholder. To test the values themselves, send a request.
 
@@ -629,7 +629,7 @@ Open a [record page](../resources/record-pages.md) with `page`, and save it with
 
 ### Testing a render hook
 
-If a [render hook](../customization/render-hooks.md) computes its values on each request, check them with :rust[`assert_render_hook_props`]:go[`AssertRenderHookProps`]:php[`assertRenderHookProps`]. It compares the values with the schema file of the component. :php[Pass the name of the component, the path of the schema file and the page to visit, as in `assertRenderHookProps('ProductSales', resource_path('js/halogen/product-sales.schema.json'), "products/{$product->id}/edit")`.]
+If a [render hook](../customization/render-hooks.md) computes its values on each request, check them with :rust[`assert_render_hook_props`]:go[`AssertRenderHookProps`]:php[`assertRenderHookProps`]. It compares the values with the schema file of the component. :php[Pass the name of the component, the path of the schema file and the page to visit, as in `assertRenderHookProps('ProductSales', resource_path('js/halogen/product-sales.schema.json'), "products/{$product->id}/edit")`. This needs [`opis/json-schema`](plugins-and-apis.md).]
 
 ## Available methods
 

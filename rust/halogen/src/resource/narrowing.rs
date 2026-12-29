@@ -18,6 +18,7 @@ pub struct Narrowing {
     keys: Option<Vec<String>>,
     withheld: Vec<&'static str>,
     max_per_page: Option<u64>,
+    page_size: Option<u64>,
     interface: Option<crate::records::Interface>,
     client_summaries: bool,
     is_counted: bool,
@@ -41,12 +42,19 @@ impl Narrowing {
             keys: None,
             withheld: Vec::new(),
             max_per_page: None,
+            page_size: None,
             interface: None,
             client_summaries: false,
             is_counted: false,
             moves_in_tree: false,
             choices: None,
         }
+    }
+
+    /// Offers a page of `size` records beside those that the table does.
+    pub(crate) fn with_page_size(mut self, size: Option<u64>) -> Self {
+        self.page_size = size;
+        self
     }
 
     /// Keeps the records that a relationship select offers, as `options` narrow them, whose options the
@@ -135,7 +143,10 @@ impl Narrowing {
     pub(crate) fn per_page(&self, table: &TableSpec, asked: Option<u64>) -> u64 {
         match self.max_per_page {
             Some(most) => asked.unwrap_or_else(|| table.per_page(None)).clamp(1, most),
-            None => table.per_page(asked),
+            None => match asked {
+                Some(size) if self.page_size == asked => size,
+                _ => table.per_page(asked),
+            },
         }
     }
 
@@ -221,6 +232,7 @@ impl fmt::Debug for Narrowing {
             .field("keys", &self.keys)
             .field("withheld", &self.withheld)
             .field("max_per_page", &self.max_per_page)
+            .field("page_size", &self.page_size)
             .field("interface", &self.interface)
             .field("client_summaries", &self.client_summaries)
             .field("is_counted", &self.is_counted)

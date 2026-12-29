@@ -86,7 +86,7 @@ func (s actionSnapshot) changes(record any) ([]FieldChange, error) {
 		} else if !ok {
 			next = masked
 		}
-		if record == nil || !sameJSON(old, next) {
+		if record == nil || !bind.SameJSON(old, next) {
 			changes = append(changes, FieldChange{Field: name, Old: old, New: next})
 		}
 	}

@@ -3,7 +3,6 @@
 - **Status:** in progress
 - **Reopened:** on 2026-12-09 for the 0.2 release and 1.0's hardening (D8, D60), with T36.5–T36.9, and on 2026-12-12 for the verification of what waves Y4 to Y7 add (D60), with T36.10–T36.12; the earlier tasks stay done.
 - **Effort:** 7.5 d (+about 4.5 d for T36.10–T36.12: T36.10 1, T36.11 2, T36.12 1.5)
-- **Source:** `roadmap/research/filament-parity-2026-12-02.md`; `roadmap/research/rust-first-differentiators-2026-12-02.md` (strict CSP, T36.4)
 
 - **Milestone:** M4; T36.8–T36.9 in wave Y2 and T36.10–T36.12 in wave Y8, before wave Z
 - **Depends on:** P35, P23 (the cookie theme, so no inline theme script needs a nonce)

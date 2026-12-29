@@ -1,4 +1,3 @@
-import { isBuiltin, isLayout, type Component } from '@halogenhq/core';
 import type { Snippet } from 'svelte';
 
 export const WIZARD_ACTIONS = Symbol('halogen-wizard-actions');
@@ -15,13 +14,3 @@ export type WizardActions = {
 
 // A modal's footer that its wizard fills: Cancel, Back, then Next, or the reverse as they stack on a phone.
 export const MODAL_FOOTER = 'flex w-full flex-col-reverse gap-2 sm:flex-row sm:flex-wrap sm:justify-end';
-
-// Whether a wizard shows the form's buttons, inside layouts or not.
-export function hasWizard(components: Component[]): boolean {
-    return components.some(
-        (component) =>
-            isBuiltin(component) &&
-            isLayout(component) &&
-            (component.component === 'Wizard' || hasWizard(component.children)),
-    );
-}

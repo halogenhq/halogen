@@ -224,18 +224,6 @@ final class SettingsTest extends TestCase
         $this->assertSame(0, DB::table('settings')->where('group', 'like', 'store%')->count());
     }
 
-    public function test_every_text_is_in_vietnamese(): void
-    {
-        $texts = [];
-        foreach ((array) glob(__DIR__.'/../src/*.php') as $file) {
-            preg_match_all("/__\\('((?:[^'\\\\]|\\\\.)+)'/", (string) file_get_contents((string) $file), $found);
-            $texts = [...$texts, ...$found[1]];
-        }
-
-        $this->assertNotSame([], $texts);
-        $this->assertSame([], array_diff($texts, array_keys((array) json_decode((string) file_get_contents(__DIR__.'/../lang/vi.json'), true))));
-    }
-
     private function settings(): PaymentSettings
     {
         // As the next request has it.

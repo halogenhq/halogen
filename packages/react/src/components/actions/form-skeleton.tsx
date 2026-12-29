@@ -13,8 +13,8 @@ import {
     type ResponsiveCount,
 } from '@halogenhq/core';
 import { gridColumns, gridItem, type PerSize } from '@halogenhq/core/grid';
+import { ENTRY_LABEL } from '@halogenhq/core/value-look';
 import type { CSSProperties } from 'react';
-import { ENTRY_LABEL } from '@/components/entries/entry-label';
 import { GridLayout } from '@/components/fields/grid';
 import { FieldDescription } from '@/components/ui/field';
 import { Skeleton } from '@/components/ui/skeleton';

@@ -36,8 +36,6 @@ On 2026-12-11 the maintainer decided that Halogen becomes one product over sever
 - **Timing:** the restructure (the contract, the layout, the conformance suites, the docs infrastructure and a Go spike) is P69, right after P68 lands and before wave V. The remaining v1 phases build on it in Rust. Go parity (P70) runs beside the 1.0 gate (P21) in waves on the Rust edition's order, as the maintainer decided on 2026-12-11; 1.0 ships the Rust edition, and the Go edition joins the release train at the release that completes its parity (D16).
 - **Releases and upstream:** the release tool is chosen on evidence inside P69, between Craft and release-please, and the commit style changes only if release-please wins. One upstream rule holds for both editions (D38): bugs, and the small features that Halogen can't build on the public API, are filed one at a time, each after a search of the open and closed pull requests and a verified reproduction, in neutral wording, and Halogen's own implementation stays until upstream ships. Halogen's asks of Laravel for Go are LG1–LG13 in the roadmap's Upstream section. The website, `halogenhq/website`, serves the `go-import` meta tag and the docs' editions (D63).
 
-The research is `roadmap/research/multi-language-2026-12-11.md`.
-
 Why:
 - **The editions are one design.** Laravel for Rust and Laravel for Go share their docs page for page, their release train and their breaking changes, and Taylor Otwell's post that set off D46 named an admin "for Rust / Go". A Halogen that follows that split reaches both communities with one product, one docs site and one set of guarantees.
 - **The frontend is neutral already.** The schema, core, the React renderer and its bundle, the renderer conformance and the docs outline serve any backend (D57); what ties Halogen to Rust is the contract's source, the layout, the build paths and wire IDs derived through Rust's identifiers and its edition's string helpers, and P69 removes each.
@@ -104,8 +102,6 @@ Two rules follow:
 - **Standards, not Halogen-only protocols:** MCP 2026-07-28, MCP Apps, OAuth 2.1 as MCP's authorization spec profiles it, and the AI SDK's UI message stream, so any MCP host and client works with a Halogen panel.
 - **Use the official MCP SDKs** for both servers (D68). The assistant's provider layer follows the framework's AI SDK when it ships (D38, D51). Halogen supplies tokens and OAuth (D48).
 
-The research behind D46–D52 is `roadmap/research/ai-and-mcp-2026-12-05.md`.
-
 Later on 2026-12-05, "complete" came to include Filament's cross-language specification (D55). On 2026-12-09 the maintainer put a credible 1.0 first, with v1 competing on the first three and the AI after 1.0; on 2026-12-12 the AI came back into v1 whole (D60), so v1 competes on all four.
 
 On 2026-12-11 the maintainer took the post's "Rust / Go" at its word: Halogen is one product over both editions (D62).
@@ -113,7 +109,7 @@ On 2026-12-11 the maintainer took the post's "Rust / Go" at its word: Halogen is
 ### D55: Filament's cross-language specification is v1's parity contract
 
 On 2026-12-05 Dan Harrin committed a draft cross-language Filament specification to the 5.x branch of `filamentphp/filament` ([`specification/`](https://github.com/filamentphp/filament/tree/5.x/specification), commit `bc124d5`). It describes "the concepts and behavior shared by PHP, Rust, and future implementations", so an official Filament for Rust is coming and will compete with Halogen for the same users. The maintainer decided the same day:
-- **Parity contract:** every requirement of the specification's initial scope is covered or planned before the gate (D8, D16). The review, `roadmap/research/filament-spec-2026-12-05.md`, checks 188 requirements against `main` and wave J: 83 covered, 56 planned and 49 gaps. Each gap is a task in the phase that owns it (P8 T8.14, P16 T16.9, P35 T35.6–T35.7, P38 T38.7, P55 T55.8, P56's chat tasks, and scope notes on P12, P26, P49 and P50) or a phase of its own: P59 (an HTTP API and API-only panels), P60 (page discussions), P61 (collaborative rich text) and P62 (resources beyond one ORM).
+- **Parity contract:** every requirement of the specification's initial scope is covered or planned before the gate (D8, D16). The review checks 188 requirements against `main` and wave J: 83 covered, 56 planned and 49 gaps. Each gap is a task in the phase that owns it (P8 T8.14, P16 T16.9, P35 T35.6–T35.7, P38 T38.7, P55 T55.8, P56's chat tasks, and scope notes on P12, P26, P49 and P50) or a phase of its own: P59 (an HTTP API and API-only panels), P60 (page discussions), P61 (collaborative rich text) and P62 (resources beyond one ORM).
 - **A capability contract, not an API:** the specification leaves each language's API to its implementation (its future-scope, "Open decisions"). Halogen meets each capability its own way, in every language it runs on (D62): typed builders and typed actions (D23), one contract that every language is tested against (D1), its naming rules (D6), and Filament 6.x's names where a concept is shared (D10). It copies neither the specification's terms nor PHP's methods.
 - **Its later scope stays later:** the specification's approved later features and open ideas aren't v1 requirements. Where Halogen ships one already, it keeps it: the activity log (P53), which the specification defers as "history", and soft deletes (P37), which it lists as an idea.
 - **Its agent and API interfaces are in v1 (D60):** the MCP server and the agent chat of "Collaboration and agents" (P55 with T55.8, P56) and the API interface with API-only panels (P59) come before the gate, so 1.0 covers the whole initial scope, record collaboration (P60, P61) and resources beyond one ORM (P62) included. The MCP server is stable at 1.0 (D68). Only the assistant's provider layer waits for the framework's AI SDK (D51). The assistant's part in a discussion follows P56 in a phase of its own.
@@ -166,7 +162,7 @@ When conventions disagree, this order wins: the language's own guidelines (the R
 | React components, layouts, hooks, lib | kebab-case files with named exports; pages and layouts default-export | `app-sidebar.tsx` → `AppSidebar` |
 | TS types | `@halogenhq/core`'s types generated from the contract and its hand-written `types/*.ts`; a renderer's own in its `types/` | `SharedData`, `LayoutProps` |
 | Env vars, databases | `HALOGEN_` prefix; snake_case | `HALOGEN_DATABASE_URL`, `halogen_demo` |
-| Markdown files | Lowercase kebab-case, except `README`, `CHANGELOG`, `LICENSE*`, `AGENTS`, `CLAUDE`, `SKILL` | `phases/p1-schema-builders.md` |
+| Markdown files | Lowercase kebab-case, except `README`, `CHANGELOG`, `LICENSE*`, `AGENTS`, `CLAUDE`, `SKILL` | `phases/p78-php.md` |
 | Roadmap IDs, branches, commits, tags | Uppercase IDs; lowercase branches; imperative commit subjects; `vX.Y.Z`, and `go/vX.Y.Z` on the same commit (D8) | `P1`, `T1.2`; `phase/p1-l1`; `Add the Select field`; `v1.0.0`, `go/v1.0.0` |
 
 The laravel-rust docs write `auth/Login` with a lowercase directory. Halogen keeps PascalCase for every segment, following the skeleton skill's rule.
@@ -228,7 +224,7 @@ On 2026-12-23 the maintainer decided:
 - **PHPStan checks it in the host's analysis,** through the extension that the package ships, and Halogen checks it again at boot and against the migrated tables.
 - **A host needs PHPStan at level 5 or higher with Larastan and `parseModelCastsMethod: true`,** and an `@extends \Halogen\Resource<Post>` line on each resource. `halogen:doctor` reports a lower level and the missing setting.
 
-Why: a string carries no model, so a rule has to guess it from where the call stands. The guess fails in shared fields, nested schemas and a plugin's own fields, where `Columns` carries the model along. Of eleven planted mistakes, analysis catches ten, and the boot check with the tables all eleven. The evidence is [S7](spike/s7-php.md).
+Why: a string carries no model, so a rule has to guess it from where the call stands. The guess fails in shared fields, nested schemas and a plugin's own fields, where `Columns` carries the model along. Of eleven planted mistakes, analysis catches ten, and the boot check with the tables all eleven.
 
 ### D93: The PHP package is `halogen/halogen`
 
@@ -277,7 +273,7 @@ This is the ground Filament's `feat/inertia-pages` contests, and that branch can
 
 ### D21: Relationship form
 
-Reads use the relation-typed form, which names the relation and the related model's field, never a string path. In Rust: `TextColumn::count(Post::comments)`, `TextColumn::relationship(Post::user, User::name)`, `RelationManager::new(User::posts)`, `SelectFilter::relationship(Post::user, User::name)` and `Repeater::has_many(Post::comments)`. They are bounded on the public `laravel::model::Relation<M>` and `R::Related` (`REG/laravel-rust-database-0.1.4/src/model/relation.rs:121-123`), as verified by the S5 spike (`roadmap/spike/s5-typed-relations.md`). In Go the same builders take a pointer to the relation's field on the model's probe and to the related field on a probe of the related model; Halogen reads the relation's kind from its `model:` tag at boot and fails `Register` on a field that isn't a relation (D62).
+Reads use the relation-typed form, which names the relation and the related model's field, never a string path. In Rust: `TextColumn::count(Post::comments)`, `TextColumn::relationship(Post::user, User::name)`, `RelationManager::new(User::posts)`, `SelectFilter::relationship(Post::user, User::name)` and `Repeater::has_many(Post::comments)`. They are bounded on the public `laravel::model::Relation<M>` and `R::Related` (`REG/laravel-rust-database-0.1.4/src/model/relation.rs:121-123`). In Go the same builders take a pointer to the relation's field on the model's probe and to the related field on a probe of the related model; Halogen reads the relation's kind from its `model:` tag at boot and fails `Register` on a field that isn't a relation (D62).
 
 Written columns keep the foreign-key form, `Select::relationship(Post::user_id, User::name)` in Rust, because the foreign-key name of a relation is internal to laravel-rust (`__relation`). Go takes the same form, so a form reads the same in both.
 
@@ -385,7 +381,7 @@ Since D57 (P63), an asset module is typed by its target, one renderer or `Custom
 
 ### D57: Renderer-neutral, with React, Vue and Svelte renderers
 
-On 2026-12-06 the maintainer asked whether a later Vue or Svelte renderer would be easy, extensible and clean and, answered with recommendations, decided that Halogen is fully prepared for other frontend stacks in v1, in the maintainer's words "ko khuyen nghi gi het, can chuan bi san sang het toan bo" (no recommendations, prepare everything fully). Adding a stack takes a renderer and nothing else: nothing in the backends, the contract, the plugin contract, the theme, the generators or the tests is redesigned for it, and a plugin's component can already be written once for every renderer. v1 ships three renderers: React, which P58 and P63 built, and Vue and Svelte, which P71 ports from it, since the maintainer brought them into v1 on 2026-12-12 (D60). The research is `roadmap/research/renderer-neutral-2026-12-06.md`, and the phases are P63 and P71.
+On 2026-12-06 the maintainer asked whether a later Vue or Svelte renderer would be easy, extensible and clean and, answered with recommendations, decided that Halogen is fully prepared for other frontend stacks in v1, in the maintainer's words "ko khuyen nghi gi het, can chuan bi san sang het toan bo" (no recommendations, prepare everything fully). Adding a stack takes a renderer and nothing else: nothing in the backends, the contract, the plugin contract, the theme, the generators or the tests is redesigned for it, and a plugin's component can already be written once for every renderer. v1 ships three renderers: React, which P58 and P63 built, and Vue and Svelte, which P71 ports from it, since the maintainer brought them into v1 on 2026-12-12 (D60). The phases are P63 and P71.
 
 The contract:
 - **A framework-free core.** `@halogenhq/core` holds what two renderers would otherwise each write: the generated types, the page names, the evaluator and field states, value decoding, URLs, cache tags, the writes queue on `@inertiajs/core`'s router, the translator and formatting, the registry, the props that custom components receive, and the design system's tokens, preset and fonts (D45). It depends on no UI framework and no framework adapter, as `@inertiajs/core` doesn't.
@@ -445,7 +441,7 @@ The default policy is `script-src 'nonce-…' 'strict-dynamic'` with no `'unsafe
 
 Each panel can serve a Model Context Protocol server at `{panel}/mcp`, in core and free (P55). The host turns it on with `Panel::mcp(..)`, and `halogen:install` turns it on in the application it installs into. It speaks MCP 2026-07-28 over Streamable HTTP, and the initialize-based versions that its SDK still serves, since which clients speak 2026-07-28 is unverified.
 
-- **A few generic tools, not one per resource:** `describe-resources`, `list-records`, `get-record`, `search-records`, `create-record`, `update-record`, `delete-record` and `run-action`. A model chooses tools worse past 30–50 of them (`roadmap/research/ai-and-mcp-2026-12-05.md`, section 5), and a tool per resource and operation grows with the panel. `describe-resources` returns each reachable resource's fields, filters, sorts and actions, with the JSON Schemas of their inputs generated from the typed forms and action inputs (D26).
+- **A few generic tools, not one per resource:** `describe-resources`, `list-records`, `get-record`, `search-records`, `create-record`, `update-record`, `delete-record` and `run-action`. A model chooses tools worse past 30–50 of them, and a tool per resource and operation grows with the panel. `describe-resources` returns each reachable resource's fields, filters, sorts and actions, with the JSON Schemas of their inputs generated from the typed forms and action inputs (D26).
 - **Listed per caller:** `tools/list` holds only the tools the credential's scopes and the user's policies allow, which the spec permits (it may vary by credentials, never by connection).
 - **The panel's own code path:** a tool runs the resource's query scope, projection, validation, transaction, write events and action handlers. It is another door into the same handlers, not a second implementation, so a fix or a policy applies to both.
 - **Streamable HTTP through the official SDK** (D68). In Rust, the panel forwards authenticated requests to `rmcp::transport::StreamableHttpService`. Its `ServerHandler` runs each call in `Context::scope` so the panel's models and helpers see the request. Go uses `github.com/modelcontextprotocol/go-sdk` on the panel's own middleware stack.
@@ -614,7 +610,7 @@ Why one version: a renderer's bundle and a backend must agree on the contract ex
 Every phase in the roadmap's table gates v1 (D8) apart from P21, the launch itself, and P70, Go parity. 1.0 is the Rust edition's, built on the multi-language foundation (P69, D62); the Go edition reaches parity in P70, which runs beside the 1.0 gate without holding it, held to the same conformance suites. v1 ships complete and production ready rather than as a minimum: full Filament 6.x parity (5.x where 6.x changed), the cross-language specification whole, its agent and API interfaces included (D55), what Nova, React-Admin and Refine do better, a design system of Halogen's own (P44, P64), a renderer-neutral core with React, Vue and Svelte renderers (P63, P71), the plugin platform (P65) and the official plugins (P66), the multi-language foundation (P69), AI in core (P54–P57, D53) and the HTTP API (P59), and Postgres, MySQL, MariaDB and SQLite as production targets. Core and every official plugin ship complete English and Vietnamese catalogs (D17, D82). Only the Go edition's assistant provider layer can ship experimental (D60). No hacks, workarounds or quick wins. The Backlog holds only gaps that no phase owns; a gap found later becomes a task in the phase that owns it.
 
 How the set came to be:
-- **2026-12-04:** the maintainer made v1 complete and production ready: the former should-v1 phases (P12, P15, P16, P26, P37–P42) moved into it (P20 was dropped the same day, D43), with the v1 audit's additions (`roadmap/research/v1-audit-2026-12-04.md`), about 380 lane-days by its estimate. MariaDB joined the production targets the same day (the audit's open decision 11), as a driver of its own in laravel-rust (`LR/docs/queries.md:36`) and in the CI matrix (P45). The parity research and the Rust-first research had defined and amended the first set.
+- **2026-12-04:** the maintainer made v1 complete and production ready: the former should-v1 phases (P12, P15, P16, P26, P37–P42) moved into it (P20 was dropped the same day, D43), with the v1 audit's additions, about 380 lane-days by its estimate. MariaDB joined the production targets the same day (the audit's open decision 11), as a driver of its own in laravel-rust (`LR/docs/queries.md:36`) and in the CI matrix (P45). The parity research and the Rust-first research had defined and amended the first set.
 - **2026-12-05:** the specification's parity (D55) added its gaps' tasks and the phases P59–P62, and the move to shadcn's UI SDK base added P58 (D54). AI joined the set (D46), left it (D53) and came back in part (D56) the same day.
 - **2026-12-06:** P63, the renderer-neutral core (D57), about 21.5 lane-days.
 - **2026-12-08:** P64, the design system rebuilt container-first (D45).
@@ -671,7 +667,7 @@ Amends:
 
 ### D65: The plugin directory: a curated index that CI gates, pages of the website, checked by its own runs
 
-On 2026-12-13 the maintainer asked for a plugin and theme directory that people submit to, decided from evidence (`roadmap/research/plugin-ecosystem-2026-12-13.md`), with no budget, one maintainer and the website deployed by hand. On 2026-12-17, after three rounds of mockups, the maintainer approved its pages, its types, its media and its checks as this entry gives them. The directory opens to outside authors with Halogen 0.5.0, beside Halogen's own listings. It:
+On 2026-12-13 the maintainer asked for a plugin and theme directory that people submit to, decided from evidence, with no budget, one maintainer and the website deployed by hand. On 2026-12-17, after three rounds of mockups, the maintainer approved its pages, its types, its media and its checks as this entry gives them. The directory opens to outside authors with Halogen 0.5.0, beside Halogen's own listings. It:
 - **Is a curated index:** the public repository `halogenhq/plugins` holds a folder per listing, `listings/<id>/`, with `listing.toml`, its cover and its screenshots, and a folder per author, `authors/<login>/`, with `author.toml` and an optional avatar. Both files are checked against JSON Schemas that reject unknown keys. A listing declares only what no registry or check can answer: the ID, the type, the name, a description of at most 120 characters, a plugin's one to three categories, the repository, the docs, the authors' GitHub logins, the price, each edition's package (`[editions.rust] crate`, `[editions.go] module`, or a kit's `starter` repository) with an optional `level = "partial"` and notes, the disclosures (network calls, external services, telemetry), the alt text of its images, a theme's contract version and, when it stops, `abandoned` and its `successor`. An author declares a name, a bio of at most 160 characters and up to four links.
 - **Lists four types:** a plugin, a theme (D66), an icon set, which draws every icon alias of the contract and is allowed from 0.5.0, and a kit, which is a starter application. Any of them is free or paid.
 - **Shows each listing in its author's own images, to one spec:** a cover of exactly 1600 × 1000 and one to eight screenshots, desktop at 2880 × 1800 and phone at 1170 × 2532, each in a light and a dark variant, as WebP under a size limit, which the checks read from the files' bytes. Nothing shoots a listing for its author, Halogen's own included. Halogen's covers come from one template in `halogenhq/plugins`' `tools/cover`, the telling part of the plugin's page in The Forge framed on the site's ground, with the lit corner that marks an official listing; an author may use the same template without the corner, or any image that meets the spec and the guidelines.
@@ -778,10 +774,11 @@ Amends:
 
 ### D97: CI is three workflows of tests, decided by paths
 
-On 2026-12-24 the maintainer asked for a standard CI/CD without bloat: analyse, clean up, remove. On 2026-12-26 the night was split into what a release waits for and a report.
+On 2026-12-24 the maintainer asked for a standard CI/CD without bloat: analyse, clean up, remove. On 2026-12-26 the night was split into what a release waits for and a report. On 2026-12-28 the ordinary night dropped what other runs test already.
 - **`ci.yml`** holds the jobs of a pull request, of a push to `main` and of a push to a line such as `release/0.6`. Changed paths decide them on a pull request and on `main`. On `main` they count from its last green run, not from the push: a push that replaces a waiting one tests both, and an area that failed stays in the runs until it passes. A line runs them all but the browser suite.
 - **`nightly.yml`** runs each night on `main`, by hand on any branch, and on a push to `release/X.Y.Z`. It has two parts:
   - **What a release waits for:** `ci.yml`'s jobs, the other engines, the frameworks' oldest and latest versions, the browser suite in Chromium against every Forge with the trace, the first installs, the breaking changes within a major, the packages and a generated plugin. The last job joins them. It is named `ci` too, so a release reads one check whichever workflows its line has.
+  - **An ordinary night leaves out** `ci.yml`'s jobs, which each push to `main` runs, the newest MySQL and MariaDB, the Go and PHP Forges with Vue and Svelte, and both in WebKit. A renderer's fault doesn't depend on the language, nor a language's on the renderer. The `packages` job checks the dependencies' advisories in its place, since those come with no push. `release/X.Y.Z` runs everything, and so does a run by hand with `full`.
   - **A report,** which that job leaves out: WebKit, the frameworks' `0.x` and the links on the web. WebKit joins the first part once it passes three nights in a row, since its failures were real faults that Safari's users meet.
 - **`browser.yml`** is the suite that both call, in one browser, with a matrix of languages, renderers and shards. It runs on the runner, where installing the browsers takes less than pulling Playwright's image.
 - **The browser suite on a pull request** runs against the Rust Forge, in Chromium. Changed paths pick its renderers: a renderer's package runs that one, core, the contract and the suite itself run all three, and a backend or The Forge runs React. A push to `main` doesn't run it, and the night covers what two merges break together.
@@ -794,7 +791,7 @@ Why: over 300 runs, 58 of the 164 on pull requests did nothing and 51 were cance
 
 Amends:
 - **D72:** the browser suite starts by the paths that a pull request changes, with no label.
-- **D73:** the workflows, and what each event runs. A night still tests what a release waits for.
+- **D73:** the workflows, and what each event runs. The push of a release tests all that it waits for.
 - **D75:** `nightly.yml` tests the frameworks' `0.x`, each night.
 - **D86:** no reusable workflow for each language.
 - **D87 and D88:** the trace is in the night's round, and the bench is run by hand.
@@ -926,7 +923,7 @@ How work lands: a change commits Halogen's code and the demo's code, tests, cove
 ### D84: The competitor gaps before release work
 
 On 2026-12-20 the maintainer decided:
-- **The competitor gaps come next.** The fifteen gaps that the competitor review ranks first (`roadmap/research/full-audit-2026-12-20.md`) are tasks in the phases that own them, and they run as waves F1 to F3 before wave Y8's verification, wave Z and the gate.
+- **The competitor gaps come next.** The fifteen gaps that the competitor review ranks first are tasks in the phases that own them, and they run as waves F1 to F3 before wave Y8's verification, wave Z and the gate.
 - **Value over effort, cheap ones first,** as the review ranks them. Passkey sign-in, the relation managers' other kinds, restore from the activity log, the calendar and the kanban carry the most demand, so a lane that weighs demand over cost takes them first.
 - **Each task lands in both editions at once,** with its contract change, its HTTP cases and its place in The Forge.
 - **The roadmap is updated straight from the reviews,** with no approval round.
@@ -943,7 +940,7 @@ On 2026-12-21 the maintainer decided:
 - **Languages are a list.** Code that names each language (the site's switch and docs tree, the plugin index, the generators, CI's jobs that repeat per language) reads one list, so that a language is added as an entry rather than by rewriting a two-way branch.
 - **Each official plugin covers every shipped language** (D67), PHP included once it ships.
 
-Why: Laravel calls its languages an implementation detail of one philosophy and adds them over time, so an identity that names Rust and Go would be rewritten at each addition. Of the products in the research that span languages, from Filament and Inertia to Temporal, OpenTelemetry and Playwright, none names a language in its headline or calls one language's code an edition. The research is `roadmap/research/identity-2026-12-21.md`.
+Why: Laravel calls its languages an implementation detail of one philosophy and adds them over time, so an identity that names Rust and Go would be rewritten at each addition. Of the products in the research that span languages, from Filament and Inertia to Temporal, OpenTelemetry and Playwright, none names a language in its headline or calls one language's code an edition.
 
 Amends:
 - **D62:** Halogen is for Laravel in every language it ships, PHP has a phase (P78) and still no date, and its words follow this decision.
@@ -967,7 +964,7 @@ On the audit's evidence, the rest:
 - **Rust's account area becomes `halogen::accounts`** in 0.6.0, the name Go's package has.
 - **Kept:** one `halogen` crate until its modules stop depending on each other both ways; the Go engine in the root package, since it depends on 97 exported names, with a package in `go/internal` for a topic that reaches none (P79 T79.10); `demo` as the Forge's folder, the name of its crate, its module and its host; the roadmap in the repository.
 
-Why: each language's tree held what all of them share, the copies and CI named each language by hand, and one file took every pull request's changes, so each added language and each pull request cost more than it had to. The audit is `roadmap/research/structure-2026-12-21.md`, and P79 holds the tasks.
+Why: each language's tree held what all of them share, the copies and CI named each language by hand, and one file took every pull request's changes, so each added language and each pull request cost more than it had to.
 
 Amends:
 - **D73:** `build.yml` commits the copies nightly and by hand.
@@ -989,8 +986,9 @@ On 2026-12-21 the maintainer asked for every strict gate that D87 left to go: "c
 
 Removed:
 - **Screenshots:** `visual.spec.ts`, its 158 baselines and `visual.css`, WebKit's shots on a pull request, `snapshots.yml`, `update-snapshots.yml` and the `update snapshots` label.
-- **Target sizes in the browser suite:** the 44 px checks on a coarse pointer and the walk that measured every control. axe's WCAG 2.2 AA run, with its `target-size` rule, stays, and so does the tooltip's 24 px test, whose hit area axe can't measure.
-- **Exact widths:** the post form's 320 px aside, the posts list's 240 px column and its 896 px filters modal. The tests keep what they show of the layout.
+- **Target sizes of every control:** the walk that measured them. axe's WCAG 2.2 AA run, with its `target-size` rule, stays, and so does what axe can't measure: the tooltip's 24 px hit area, and the 44 px that `reflow.spec.ts` asks of a phone's controls.
+- **Exact widths and alignment:** the post form's 320 px aside, the posts list's 240 px column, its 896 px filters modal, and the edges, heights and gaps that two controls share. The tests keep what they show of the layout.
+- **Classes in the renderers' tests,** but for the ones that say what a declaration sets, such as a color. `registry.test.ts` compares Vue's and Svelte's classes with React's.
 - **The export's statement timeout** test, in both languages.
 - **The docs test's style checks:** the rejected words, which stay in `writing-halogen-docs` as guidance, the headings' order across languages, the phase on each known-missing entry, the outline, the coverage map's rows and the frozen samples' phases. Page parity, `meta.json`, front matter, includes and links stay.
 - **The neutrality check's word search.** Its `npm ls` half, which proves that core and the conformance package depend on no UI framework, stays, and D57's boundary of names stays a rule for authors.
@@ -1000,7 +998,7 @@ Removed:
 
 Reports:
 - **The bench,** run by hand, fails only when a request fails. Its comparison with a baseline and its query plans are in its report.
-- **The links on the web,** in the night's round, are a report, whose job is red for a dead one and leaves the run green. The offline check of the docs' links stays a gate.
+- **The links on the web,** in the night's round, are a report, whose job is red for a dead one and leaves the run green. `npm run test:docs` gates the links between the pages. A pull request has no other link check, since each of its failures was false: a plugin's README linking what CI builds the night after.
 
 Loosened:
 - **Query counts** hold that a page's queries don't grow with its rows, as Filament's `RecordTest` does, in place of an exact list or number. The policy's calls once per record stay exact.
@@ -1008,7 +1006,7 @@ Loosened:
 Why: these gates can fail on a change that breaks nothing a user sees, such as a word, a heading's order, a registry's new release or a query added on purpose. The full round of `release/0.5` was red on two of them alone: WebKit's screenshots, and links to halogenhq.dev pages that deploy after the release. An audit of the comparable projects found none of these gates in them.
 
 Amends:
-- **D45:** the layout walk and axe verify the design system, with no screenshots and no target checks, and `components/ui/**` stays as shadcn writes it with no check against its registry.
+- **D45:** the layout walk, axe and a phone's targets verify the design system, with no screenshots, and `components/ui/**` stays as shadcn writes it with no check against its registry.
 - **D57 and D62:** the import lint and the dependency check hold the boundary; the framework names are a rule for authors.
 - **D63:** the docs test checks page parity, `meta.json`, front matter, includes and links; the headings and the outline are the authors' to keep.
 - **D73:** no baselines and no `update snapshots` label; the bench and the web's links report.
@@ -1016,7 +1014,7 @@ Amends:
 
 ### D89: One source for each docs page, rendered in each language, and a third of the words
 
-On 2026-12-21 the maintainer asked to "simplify full docs": restructure them, rewrite them shorter, and ship both to `0.x` and `main`. The style and the level of detail are what serve Halogen best, on evidence. The evidence is two reports in `roadmap/research/`: `docs-2026-12-21-external.md` measures Filament, Laravel, Laravel Rust, Inertia, shadcn, TanStack, Refine, React-Admin, Svelte and Tokio, and `docs-2026-12-21-audit.md` measures Halogen's 627 pages.
+On 2026-12-21 the maintainer asked to "simplify full docs": restructure them, rewrite them shorter, and ship both to `0.x` and `main`. The style and the level of detail are what serve Halogen best, on evidence. The evidence is two reports: one measures Filament, Laravel, Laravel Rust, Inertia, shadcn, TanStack, Refine, React-Admin, Svelte and Tokio, the other Halogen's 627 pages.
 
 - **One source, two renderings.** Each page is written once, with language blocks where Rust and Go differ, and the site renders it whole at `/rust/docs/<version>/...` and `/go/docs/<version>/...`. A reader sees only their language, with D63's URLs, headings and switcher. A procedure that differs end to end, such as an installation, a test setup, a deployment or a package's integration, keeps a whole block per language. Pages that name no language stay in the shared area.
 - **Thirteen sections, about 130 pages.** Get started, Panels, Resources, Forms, Tables, Infolists, Actions, Widgets, Users and access, AI and APIs, Extend, Test and deploy, and Reference. A family of small components shares a page. Each component keeps its own heading, which search scores. Pages for renderer and protocol authors move to an area of their own outside the user sidebar.
@@ -1229,7 +1227,7 @@ The maintainer decided this on 2026-12-04 (the v1 audit's open decision 15).
 
 ### D45: The design system: shadcn's registry, Halogen's tokens and patterns, container-first layout
 
-On 2026-12-08 the maintainer found the panel's UI, UX and responsive behaviour not good enough and asked for a design system and a layout that never breaks, chosen on the evidence as the best for Halogen, with no hacks and no custom machinery, following neither Filament where it is only one option nor the maintainer's own preference. The audit, the inventory, the comparison with Filament and the reasons for each choice are in `roadmap/research/ui-audit-2026-12-08.md`. P64 builds it, alone, after wave O.
+On 2026-12-08 the maintainer found the panel's UI, UX and responsive behaviour not good enough and asked for a design system and a layout that never breaks, chosen on the evidence as the best for Halogen, with no hacks and no custom machinery, following neither Filament where it is only one option nor the maintainer's own preference. P64 builds it, alone, after wave O.
 
 It replaces the Precision direction (P44 T44.1–T44.2, chosen on 2026-12-04). D96 replaces this entry's own tokens, its patterns in core's CSS, its type sizes and the look of a list, a page and the shell. What stands below is what D96 keeps.
 
@@ -1257,7 +1255,7 @@ It replaces the Precision direction (P44 T44.1–T44.2, chosen on 2026-12-04). D
 
 ### D64: The panel keeps its look and gets a detail polish
 
-On 2026-12-12 the maintainer found parts of the panel old-fashioned and had a full redesign researched: Linear, Vercel and Geist, Stripe's Dashboard and Filament 4 to 6 were measured, the panel's 18 dated details were audited, and three new directions were built as mockups (`roadmap/research/panel-redesign-2026-12-12.md`). Having seen them, the maintainer kept the current design (D45) and asked for its details to be improved and polished instead. P72 does that.
+On 2026-12-12 the maintainer found parts of the panel old-fashioned and had a full redesign researched: Linear, Vercel and Geist, Stripe's Dashboard and Filament 4 to 6 were measured, the panel's 18 dated details were audited, and three new directions were built as mockups. Having seen them, the maintainer kept the current design (D45) and asked for its details to be improved and polished instead. P72 does that.
 
 - **The look stays.** Inter and JetBrains Mono, section cards and the layout stay. D78 changed the identity, its colours and the shell's sheet on 2026-12-16, and D96 the look itself on 2026-12-24.
 - **The details get fixed** where the audit (research, section 2.2) found them dated, each within D45's look: the primary used as paint where it carries no meaning, mixed control heights, cards inside cards, the table's heavy header band, coloured row actions, pill badges, the sidebar's repeated brand and uneven hierarchy, the edit page's three navigations, scattered header actions, controls that read as rows of buttons, full-width fields whatever they hold, two tab styles, icons on every button, the plain auth page, uneven dashboard tiles, generic overlays, and a dark mode that is the light theme inverted.
@@ -1347,7 +1345,7 @@ The trade-offs accepted:
 - **CSS added at run time:** UI SDK takes the nonce from the `<meta property="csp-nonce">` that the panel's page already renders, and needs `style-src-attr 'unsafe-inline'` only for server-rendered pages, which Halogen doesn't have. The policy keeps its directives (P46), with no added `'unsafe-inline'` (P58 T58.2).
 - **Toasts redone:** wave I had just moved them to Base UI (P44 T44.7); they move again.
 
-Why: one library of tested behaviors under every primitive, in the top layer without portals or providers, which also covers what later phases would otherwise take from other libraries or build by hand (a command palette, keyboard shortcuts, a date picker, time input, color picker, tree, OTP input, image cropper and resizable panes), and an agent bridge on the same components for the AI phases. The research is `roadmap/research/ui-sdk-2026-12-05.md`.
+Why: one library of tested behaviors under every primitive, in the top layer without portals or providers, which also covers what later phases would otherwise take from other libraries or build by hand (a command palette, keyboard shortcuts, a date picker, time input, color picker, tree, OTP input, image cropper and resizable panes), and an agent bridge on the same components for the AI phases.
 
 The switch is one clean rewrite, and these rules bind P58:
 - **One base only.** Every primitive comes from shadcn's ui-sdk base and UI SDK: no mix of Base UI and UI SDK, no compatibility wrapper, no adapter that keeps an old component API alive, and no fallback to Base UI where UI SDK lacks something.

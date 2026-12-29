@@ -54,8 +54,10 @@ final readonly class WidgetTables
         $table = $this->tables->of($resource, $shown->sort);
         $size = $shown->opens['per_page'] ?? null;
 
-        if (is_string($size) && ! in_array((int) $size, $table->declared->pageSizes(), true)) {
-            throw new LogicException("A widget shows {$size} records of {$resource->slug()} on a page, which its table doesn't offer. Add the size with `paginated()`, or give `limit()`.");
+        if (is_string($size)) {
+            $most = $table->declared->maxSelectableRecords;
+            $table = (int) $size >= 1 && (int) $size <= $most ? $table->offering((int) $size)
+                : throw new LogicException("A widget shows {$size} records of {$resource->slug()} on a page, which holds from 1 to {$most}, its table's maxSelectableRecords().");
         }
 
         $table = $shown->columns === null ? $table : $table->named($shown->columns);

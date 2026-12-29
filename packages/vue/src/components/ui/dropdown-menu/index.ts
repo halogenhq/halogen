@@ -8,7 +8,6 @@ export { default as DropdownMenuRadioGroup } from './dropdown-menu-radio-group.v
 export { default as DropdownMenuRadioItem } from './dropdown-menu-radio-item.vue';
 export { default as DropdownMenuSeparator } from './dropdown-menu-separator.vue';
 export { default as DropdownMenuTrigger } from './dropdown-menu-trigger.vue';
-export { default as DropdownMenuShortcut } from './dropdown-menu-shortcut.vue';
 export { default as DropdownMenuSubContent } from './dropdown-menu-sub-content.vue';
 export { default as DropdownMenuSub } from './dropdown-menu-sub.vue';
 export { default as DropdownMenuSubTrigger } from './dropdown-menu-sub-trigger.vue';

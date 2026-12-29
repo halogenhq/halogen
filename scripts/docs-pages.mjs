@@ -21,8 +21,8 @@ export const docs = join(repository, 'docs');
 // holds those. `title` heads its column in a table. `guidesFrom` is the minor that a language's first upgrade guide
 // moves to.
 export const languages = [
-    { slug: 'rust', title: 'Rust', extensions: ['.rs'], shop: 'rust/examples/shop', guidesFrom: 4 },
-    { slug: 'go', title: 'Go', extensions: ['.go'], shop: 'go/examples/shop', guidesFrom: 4 },
+    { slug: 'rust', title: 'Rust', extensions: ['.rs'], shop: 'rust/examples/shop', guidesFrom: 7 },
+    { slug: 'go', title: 'Go', extensions: ['.go'], shop: 'go/examples/shop', guidesFrom: 7 },
     { slug: 'php', title: 'PHP', extensions: ['.php'], shop: 'php/examples/shop', guidesFrom: 8 },
 ];
 

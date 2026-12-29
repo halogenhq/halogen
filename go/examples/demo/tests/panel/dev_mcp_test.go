@@ -23,9 +23,9 @@ func TestEachToolAnswersAsEveryImplementationDoes(t *testing.T) {
 	conformance.AssertDevMCPCases[models.User](t, client, cases, "role")
 }
 
-func TestTheDoctorToolFindsAWritersPostsWithoutAnIndex(t *testing.T) {
+func TestTheDoctorToolFindsTagsWithoutTheirUniqueIndex(t *testing.T) {
 	client := tests.New(t)
-	dropWritersIndex(t, client)
+	dropTagsIndex(t, client)
 	answer, err := halogentest.NewDevMCP(t, client).Call("doctor", map[string]any{})
 	if err != nil {
 		t.Fatal(err)
@@ -38,9 +38,9 @@ func TestTheDoctorToolFindsAWritersPostsWithoutAnIndex(t *testing.T) {
 	if err := json.Unmarshal(answer, &reports); err != nil {
 		t.Fatal(err)
 	}
-	at := slices.IndexFunc(reports.Panels[0].Resources, func(resource resourceReport) bool { return resource.Slug == "posts" })
+	at := slices.IndexFunc(reports.Panels[0].Resources, func(resource resourceReport) bool { return resource.Slug == "tags" })
 	if at < 0 || !slices.ContainsFunc(reports.Panels[0].Resources[at].Findings, func(finding string) bool {
-		return strings.HasPrefix(finding, "`posts.user_id` is a relation's key with no index")
+		return strings.HasPrefix(finding, "`post_tags.name` is unique with no unique index")
 	}) {
 		t.Errorf("the doctor finds %s", answer)
 	}

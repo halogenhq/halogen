@@ -38,7 +38,6 @@ it("sets a profile's titles beside one card with their Save, whether a section i
     const [save, savePassword] = screen.getAllByRole('button', { name: 'Save changes' });
     const form = save.closest('form')!;
     expect(form.querySelectorAll('[data-halogen-card]')).toHaveLength(1);
-    expect(save.closest('[data-slot="card-footer"]')!.className).toContain('col-start-2');
     for (const name of ['Account', 'About you']) {
         const [section] = within(form).getAllByRole('group', { name });
         expect(within(section).getAllByRole('heading', { name })).toHaveLength(1);

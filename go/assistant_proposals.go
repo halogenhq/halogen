@@ -62,7 +62,7 @@ func (b *toolbox) proposeUpdate(r *web.Request, arguments jsontext.Value) (schem
 	if !e.resource.withoutVersionCheck {
 		sent, ok := keyIn(asked.Version)
 		if !ok || sent == "" {
-			return schema.Proposal{}, invalidAt("version", "This write requires the record's `version`, as get-record gave it.")
+			return schema.Proposal{}, refusedInput("version", "This write requires the record's `version`, as get-record gave it.")
 		}
 		current, err := e.resource.formVersion(r, record)
 		if err != nil {

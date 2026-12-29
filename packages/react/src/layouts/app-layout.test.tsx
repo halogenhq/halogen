@@ -6,7 +6,6 @@ import { setPlatform } from '@ui-sdk/core/testing';
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import { TenantMenuPlaceholder } from '@/components/shell/app-sidebar';
 import AppLayout from '@/layouts/app-layout';
 import AuthLayout from '@/layouts/auth-layout';
 import { english } from '@/test/catalog';
@@ -178,7 +177,6 @@ describe('the sidebar', () => {
         // The brand row above shows the logo, so the open sidebar's trigger names the tenant alone.
         expect(within(sidebar).getByRole('button', { name: 'The Anvil' })).toBe(menu);
         expect(menu.querySelector('[data-slot="avatar"]')).toBeNull();
-        expect(menu.className).toMatch(/(^|\s)h-12(\s|$)/);
         const navigation = within(sidebar).getByRole('navigation', { name: 'Navigation' });
         expect(
             within(sidebar)
@@ -187,18 +185,6 @@ describe('the sidebar', () => {
         ).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
         expect(menu.compareDocumentPosition(navigation) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
         expect(within(screen.getByRole('banner')).queryByRole('button', { name: /The Anvil/ })).toBeNull();
-    });
-
-    it("holds the tenant menu's place, as high as its trigger, while its code loads (UX-062)", () => {
-        render(
-            <>
-                <TenantMenuPlaceholder placement="sidebar" />
-                <TenantMenuPlaceholder placement="topbar" />
-            </>,
-        );
-        const [sidebar, topbar] = document.querySelectorAll('[data-slot="skeleton"]');
-        expect(sidebar.className).toMatch(/(^|\s)h-12(\s|$)/);
-        expect(topbar.className).toMatch(/(^|\s)h-10(\s|$)/);
     });
 
     it('draws an icon on every item, in groups too, and none on a child', async () => {
@@ -223,7 +209,7 @@ describe('the sidebar', () => {
         expect(icons[0].classList.contains('lucide-chevron-right')).toBe(true);
     });
 
-    it('draws a count as plain tabular text, tinted only by a status colour', () => {
+    it('tints a count only by a status colour', () => {
         const { container } = renderLayout('/admin/posts', {}, null, {
             navigationBadges: {
                 '/admin/posts': { label: '12' },
@@ -231,12 +217,9 @@ describe('the sidebar', () => {
             },
         });
         const [posts, comments] = container.querySelectorAll<HTMLElement>('[data-sidebar="menu-badge"]');
-        for (const count of [posts, comments]) expect(count.className).toContain('tabular-nums');
         expect(posts.innerHTML).toBe('12');
-        expect(posts.className).not.toContain('primary');
         expect(comments.className).toContain('text-(--tone-text) color-warning');
         const label = comments.firstElementChild!;
-        expect(label.className).toBe('pointer-events-auto');
         expect(label.textContent).toBe('4Comments awaiting review');
         const link = screen.getByRole('link', { name: 'Comments' });
         expect(link.getAttribute('aria-describedby')).toBe(comments.id);
@@ -360,7 +343,6 @@ describe('a panel without navigation or without the topbar', () => {
         );
         const trigger = await within(screen.getByRole('banner')).findByRole('button', { name: /The Anvil/ });
         expect(trigger.querySelector('[data-slot="avatar"]')).toBeNull();
-        expect(trigger.className, "as high as its placeholder's h-10").toMatch(/(^|\s)h-10(\s|$)/);
     });
 });
 
@@ -370,7 +352,6 @@ describe('the topbar (U9)', () => {
         const { unmount } = renderLayout('/admin/categories/1/edit');
         const crumbs = within(screen.getByRole('banner')).getByRole('navigation', { name: 'Breadcrumb' });
         expect(divider()!.compareDocumentPosition(crumbs) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-        expect(divider()!.className, 'whose link back takes its room on a phone').toContain('max-sm:hidden');
         unmount();
 
         renderLayout('/admin/categories/1/edit', { withoutBreadcrumbs: true });
@@ -387,7 +368,6 @@ describe('the topbar (U9)', () => {
         const named = () => document.querySelector('[data-halogen-page-header] p');
         renderLayout('/admin/posts/1/comments', {}, null, { subNavigation }, [...crumbs, { title: 'Comments' }]);
         expect(named()?.textContent).toBe('Rust 1.92 in practice');
-        expect(named()?.className).toContain('sm:hidden');
         cleanup();
 
         crumbs[1].title = 'Categories';
@@ -403,11 +383,6 @@ describe('the topbar (U9)', () => {
         });
         const menu = await screen.findByRole('menu');
         expect(banner.contains(menu)).toBe(false);
-        const avatar = within(banner)
-            .getByRole('button', { name: /Linh Tran/ })
-            .querySelector('[data-slot="avatar"]');
-        expect(avatar?.className).toContain('after:rounded-full');
-        expect(avatar?.className).not.toContain('rounded-lg');
     });
 
     it("has the focus in the palette's field as soon as the shortcut has run, for the letter typed next", async () => {

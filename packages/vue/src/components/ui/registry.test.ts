@@ -3,15 +3,37 @@ import { fileURLToPath } from 'node:url';
 import ts from 'typescript';
 import { describe, expect, it } from 'vitest';
 
-// The port keeps the registry's names, slots and classes, which the React renderer's files hold as shadcn's CLI writes
-// them.
+// The port keeps the registry's slots and classes, which the React renderer's files hold as shadcn's CLI writes them. It
+// has only the parts that the panel draws.
 const registry = fileURLToPath(new URL('../../../../react/src/components/ui', import.meta.url));
 const port = fileURLToPath(new URL('.', import.meta.url));
 // shadcn-vue's chart stands on Unovis, so what React's says of Recharts has no part here.
-const recharts = (text: string) => text === 'ChartLegend' || text.includes('recharts');
+const recharts = (text: string) => text.includes('recharts');
 const files = readdirSync(registry).map((file) => file.replace(/\.tsx$/, ''));
 
-// What the registry's file exports, but its types, and the strings of its classes and its attributes.
+// The declarations of the parts that the port's index doesn't export, and of what they alone use.
+function leftOutOf(source: ts.SourceFile, index: string) {
+    const named = source.statements.flatMap((node): [string, ts.Statement][] => {
+        if (ts.isFunctionDeclaration(node) && node.name) return [[node.name.text, node]];
+        if (!ts.isVariableStatement(node)) return [];
+        return node.declarationList.declarations.map((variable) => [variable.name.getText(source), node]);
+    });
+    const names = (text: string, name: string) => new RegExp(`\\b${name}\\b`).test(text);
+    const exported = source.statements.filter(ts.isExportDeclaration).map((node) => node.getText(source));
+    const leftOut = new Set<ts.Node>();
+    for (let size = -1; size !== leftOut.size;) {
+        size = leftOut.size;
+        for (const [name, node] of named) {
+            const users = named.filter(([, user]) => user !== node && names(user.getText(source), name));
+            const isExported = exported.some((text) => names(text, name));
+            if (names(index, name) || (!isExported && users.length === 0)) continue;
+            if (users.every(([, user]) => leftOut.has(user))) leftOut.add(node);
+        }
+    }
+    return leftOut;
+}
+
+// The strings of the classes and the attributes of a registry's file, but those of the parts that the port leaves out.
 function read(name: string) {
     const source = ts.createSourceFile(
         `${name}.tsx`,
@@ -20,14 +42,12 @@ function read(name: string) {
         true,
         ts.ScriptKind.TSX,
     );
-    const exported: string[] = [];
+    const leftOut = leftOutOf(source, readFileSync(`${port}/${name}/index.ts`, 'utf8'));
     const slots = new Set<string>();
     const classes = new Set<string>();
     const visit = (node: ts.Node) => {
         if (ts.isImportDeclaration(node)) return;
-        if (ts.isExportSpecifier(node) && !node.isTypeOnly && !node.parent.parent.isTypeOnly) {
-            exported.push(node.name.text);
-        }
+        if (leftOut.has(node)) return;
         if (ts.isStringLiteral(node) || ts.isNoSubstitutionTemplateLiteral(node)) {
             const text = node.text.trim().replace(/\s+/g, ' ');
             const isSlot =
@@ -40,7 +60,7 @@ function read(name: string) {
         ts.forEachChild(node, visit);
     };
     visit(source);
-    return { exported, slots: [...slots], classes: [...classes] };
+    return { slots: [...slots], classes: [...classes] };
 }
 
 function ported(name: string) {
@@ -52,12 +72,7 @@ function ported(name: string) {
 }
 
 describe.each(files)('%s', (name) => {
-    const { exported, slots, classes } = read(name);
-
-    it('exports what the registry does', () => {
-        const index = readFileSync(`${port}/${name}/index.ts`, 'utf8');
-        expect(exported.filter((part) => !recharts(part) && !new RegExp(`\\b${part}\\b`).test(index))).toEqual([]);
-    });
+    const { slots, classes } = read(name);
 
     it("keeps the registry's slots and classes", () => {
         const text = ported(name);

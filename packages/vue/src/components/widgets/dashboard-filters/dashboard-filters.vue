@@ -1,11 +1,11 @@
 <script setup lang="ts">
+import { appliedFilters } from '@halogenhq/core';
 import { ref } from 'vue';
 import DashboardFilterTrigger from './dashboard-filter-trigger.vue';
 import FiltersForm from './filters-form.vue';
 import { visit, type DashboardFiltersProps } from './props';
 import { Button } from '@/components/patterns/button';
 import SubmitButton from '@/components/submit-button.vue';
-import { applied } from './filters-row';
 import { useIsBelow } from '@/lib/use-breakpoint';
 import { useTranslator } from '@/lib/i18n';
 
@@ -27,7 +27,7 @@ function reset() {
     <DashboardFilterTrigger v-if="phone" v-bind="props" />
     <FiltersForm v-else :key="JSON.stringify([values, resetCount])" v-bind="props" inline>
         <SubmitButton variant="outline">{{ t('widgets.filters.apply') }}</SubmitButton>
-        <Button v-if="Object.keys(applied(values)).length > 0" type="button" variant="ghost" @click="reset">
+        <Button v-if="Object.keys(appliedFilters(values)).length > 0" type="button" variant="ghost" @click="reset">
             {{ t('widgets.filters.reset') }}
         </Button>
     </FiltersForm>

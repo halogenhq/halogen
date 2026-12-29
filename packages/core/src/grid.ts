@@ -7,6 +7,7 @@ import type {
     ResponsiveCount,
     ResponsiveOrder,
     Stat,
+    ContainerSize,
 } from './contract.gen';
 
 const sizes = ['default', 'xs', 'sm', 'md', 'lg', 'xl', '2xl', '3xl', '4xl', '5xl', '6xl', '7xl'] as const;
@@ -293,3 +294,18 @@ export function gridItem(
     );
     return { className: `${placed.className} ${orders.className}`, style: { ...placed.style, ...orders.style } };
 }
+
+// Hides a widget in a grid narrower than the container size from which it shows.
+export const HIDDEN_BELOW: Record<ContainerSize, string> = {
+    xs: '@max-xs:hidden',
+    sm: '@max-sm:hidden',
+    md: '@max-md:hidden',
+    lg: '@max-lg:hidden',
+    xl: '@max-xl:hidden',
+    '2xl': '@max-2xl:hidden',
+    '3xl': '@max-3xl:hidden',
+    '4xl': '@max-4xl:hidden',
+    '5xl': '@max-5xl:hidden',
+    '6xl': '@max-6xl:hidden',
+    '7xl': '@max-7xl:hidden',
+};

@@ -1,9 +1,9 @@
 <script lang="ts">
     import { avatarClass, initials } from '@halogenhq/core';
     import { forValue, valueText } from '@halogenhq/core/table';
+    import type { TextFormat } from '@halogenhq/core/value-look';
     import { Avatar, AvatarFallback } from '@/components/ui/avatar';
     import { cn } from '@/lib/cn';
-    import type { TextFormat } from './text';
     import TextValue from './text-value.svelte';
 
     let { format, item, last }: { format: TextFormat; item: unknown; last?: boolean } = $props();

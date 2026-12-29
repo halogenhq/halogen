@@ -9,7 +9,7 @@
         type WithOnceProps,
     } from '@halogenhq/core';
     import { withHeading } from '@halogenhq/core/heading';
-    import { formPageWidth } from '@halogenhq/core/page-cards';
+    import { formPageWidth, formWidth } from '@halogenhq/core/page-cards';
     import RecordActions from '@/components/record/record-actions.svelte';
     import AppLayout from '@/layouts/app-layout.svelte';
     import type { PageLayout } from '@/types';
@@ -58,7 +58,6 @@
     import SubNavigation from '@/components/sub-navigation.svelte';
     import { Widgets } from '@/components/widgets/widget';
     import { cn } from '@/lib/cn';
-    import { formWidth } from '@/lib/form-width';
 
     let {
         resource,

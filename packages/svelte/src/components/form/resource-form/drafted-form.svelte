@@ -1,15 +1,10 @@
 <script module lang="ts">
-    import { isBuiltin, shownFields, type Component } from '@halogenhq/core';
+    import { collaborativeFields } from '@halogenhq/core/form-session';
+    import type { LiveFields } from '@halogenhq/core/realtime';
     import { lazyPart } from '@/lib/lazy';
 
     // Loaded with the first save that another overtook.
     const ConflictDialog = lazyPart(() => import('@/components/form/conflict-dialog.svelte'), 'ConflictDialog');
-
-    function collaborativeFields(components: Component[]): string[] {
-        return shownFields(components, 'edit').flatMap((field) =>
-            isBuiltin(field) && field.component === 'RichEditor' && field.collaborative ? [field.name] : [],
-        );
-    }
 </script>
 
 <script lang="ts">
@@ -24,25 +19,25 @@
         type FormEndpoint,
         type FormValues,
         type SaveButton,
+        hasWizard,
     } from '@halogenhq/core';
     import { fieldOf, focusError } from '@halogenhq/core/form-control';
-    import { cardsWidth, isOneCard } from '@halogenhq/core/page-cards';
+    import { cardsWidth, isOneCard, formWidth } from '@halogenhq/core/page-cards';
     import { usePage } from '@inertiajs/svelte';
     import { setContext, untrack } from 'svelte';
     import FormActionsBar from '@/components/form/form-actions-bar.svelte';
     import FormRenderer from '@/components/form/form-renderer.svelte';
     import FormStatus from '@/components/form/form-status.svelte';
     import { SuggestionsBanner, useFormOffer } from '@/components/form/suggestions';
-    import { hasWizard, WIZARD_ACTIONS, type WizardActions } from '@/components/layouts/wizard-actions';
+    import { WIZARD_ACTIONS, type WizardActions } from '@/components/layouts/wizard-actions';
     import PanelLink from '@/components/panel-link.svelte';
     import Banner from '@/components/patterns/banner.svelte';
     import { Button } from '@/components/patterns/button';
     import FormCard from '@/components/patterns/form-card.svelte';
-    import { LIVE_FIELDS, RecordPresence, type LiveFields } from '@/components/presence-avatars';
+    import { LIVE_FIELDS, RecordPresence } from '@/components/presence-avatars';
     import RecordChangedBanner from '@/components/record-changed-banner.svelte';
     import { RenderHook } from '@/components/render-hook';
     import Suspense from '@/components/suspense.svelte';
-    import { formWidth } from '@/lib/form-width';
     import { useTranslator } from '@/lib/i18n';
     import { usePanel } from '@/lib/panel-context.svelte';
     import { useFieldFocus } from '@/lib/use-field-focus.svelte';

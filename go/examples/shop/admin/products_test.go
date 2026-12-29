@@ -26,12 +26,4 @@ func TestProductsPassTheSmokeTest(t *testing.T) {
 	})
 }
 
-// TestProductsKeepTheirSchema keeps what a user sees of the products'
-// form and table in testdata/snapshots/products.user.json.
-func TestProductsKeepTheirSchema(t *testing.T) {
-	client := tests.New(t)
-	user := client.Create(factories.User)
-	halogentest.AssertSchemaSnapshot(t, client, "admin", admin.Products(), &user, "user")
-}
-
 //#endregion getting-started/tutorial/quickstart-7

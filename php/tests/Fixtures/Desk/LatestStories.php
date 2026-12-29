@@ -15,16 +15,19 @@ use SortDirection;
 /** @extends TableWidget<Post> */
 final class LatestStories extends TableWidget
 {
+    public static ?int $perPage = null;
+
     protected string $resource = StoryResource::class;
 
     public function content(Context $context, WidgetTable $table, Columns $columns): WidgetTable
     {
         $own = $context->record(Post::class);
 
-        return $table->queryUsing(fn (Builder $query): Builder => $query->whereKeyNot($own->getKey())->orWhere('title', 'Secret'))
+        $table->queryUsing(fn (Builder $query): Builder => $query->whereKeyNot($own->getKey())->orWhere('title', 'Secret'))
             ->defaultSort($columns->published_at, SortDirection::Descending)
             ->withoutSearch()
-            ->limit(2)
             ->recordActions();
+
+        return self::$perPage === null ? $table->limit(2) : $table->perPage(self::$perPage);
     }
 }

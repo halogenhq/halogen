@@ -98,3 +98,11 @@ export function sizeProblem(file: File, { minSize, maxSize }: FileUpload) {
     }
     return undefined;
 }
+
+export type FileItemValue = {
+    value: string;
+    label: string;
+    preview?: string;
+    downloadUrl?: string;
+    file?: FileDetails;
+};

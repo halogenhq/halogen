@@ -10,7 +10,7 @@
 <script lang="ts">
     import { colorClass, hintId, showsRequiredMark, type FieldBase } from '@halogenhq/core';
     import { hasHint } from '@halogenhq/core/form-control';
-    import { ENTRY_LABEL } from '@/components/entries/entry-label';
+    import { ENTRY_LABEL } from '@halogenhq/core/value-look';
     import { HintActions, useIsViewPage } from '@/components/fields/form-actions';
     import Icon from '@/components/icon.svelte';
     import { useLiveFields } from '@/components/presence-avatars';

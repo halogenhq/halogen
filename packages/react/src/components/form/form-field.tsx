@@ -16,25 +16,22 @@ import {
     type FieldComponent,
     type FieldSnapshot,
     type FieldState,
-    type FileDetailsByPath,
-    type FileUrls,
     type FormField,
     type FormStore,
     type Operation,
     type OptionLabel,
     type OptionLabels,
     type SelectOption,
-    type UploadTarget,
 } from '@halogenhq/core';
-import { controlProps, isControlDisabled, onPage, showsReadOnly } from '@halogenhq/core/form-control';
+import { controlProps, isControlDisabled, onPage, showsReadOnly, hasRoomForLabel } from '@halogenhq/core/form-control';
 import type { PerSize } from '@halogenhq/core/grid';
-import { fieldUpload } from '@halogenhq/core/upload';
+import { fieldUpload, type FormFiles } from '@halogenhq/core/upload';
 import { useMemo, type CSSProperties, type ReactNode } from 'react';
 import { BrowserSuspense, Suspense } from '@/components/suspense';
 import * as checkbox from '@/components/fields/checkbox';
 import * as checkboxList from '@/components/fields/checkbox-list';
 import { FieldFrame } from '@/components/fields/field-frame';
-import { FieldHeading, FieldHelperText, hasRoomForLabel, useLabelInside } from '@/components/fields/field-label';
+import { FieldHeading, FieldHelperText, useLabelInside } from '@/components/fields/field-label';
 import * as radio from '@/components/fields/radio';
 import * as textInput from '@/components/fields/text-input';
 import * as textarea from '@/components/fields/textarea';
@@ -46,17 +43,6 @@ import { Field, FieldError } from '@/components/ui/field';
 import { useFormField, useFormSelector } from '@/hooks/use-form-store';
 import { usePanel } from '@/lib/panel-context';
 import { lazyExport } from '@/lib/lazy';
-
-// `target` is what the file fields upload for: a resource's form or a schema page's, or an action's modal. `urls` show
-// the record's files, `downloadUrls` download them and `details` say what the viewer shows of them, by field path.
-export type FormFiles = {
-    target: UploadTarget;
-    urls?: FileUrls;
-    downloadUrls?: FileUrls;
-    details?: FileDetailsByPath;
-    // Whom the form is about, whose initials an empty avatar shows.
-    person?: string;
-};
 
 // The same object for as long as the form draws the same things, so that only what follows a value draws again with it.
 export type FormContext = {

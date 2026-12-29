@@ -51,7 +51,6 @@ import (
 
 	laravel "go.laravel.com"
 	"go.laravel.com/auth"
-	"go.laravel.com/date"
 	"go.laravel.com/db"
 	"go.laravel.com/model"
 	"go.laravel.com/notification"
@@ -188,11 +187,6 @@ type row struct {
 	AnswerRead   *db.JSON[schema.DiscussionAnswerRead]
 }
 
-// To the connection's precision.
-func now(ctx context.Context) time.Time {
-	return date.Now(ctx).UTC().Truncate(db.From(ctx).TimePrecision())
-}
-
 func (d *Discussions[U]) in(context ContextRef) *db.Query {
 	return db.Table(d.table).WhereEq("panel", context.Panel).WhereEq("context_type", context.ContextType).WhereEq("context_key", context.Key)
 }
@@ -216,7 +210,7 @@ func (d *Discussions[U]) Post(ctx context.Context, message Message) (string, err
 		"user_id":      author,
 		"body":         message.Body,
 		"mentions":     db.NewJSON(mentions),
-		"created_at":   now(ctx),
+		"created_at":   dialect.Now(ctx),
 	}
 	if message.Parent != "" {
 		values["parent_id"] = message.Parent
@@ -258,14 +252,14 @@ func (d *Discussions[U]) Edit(ctx context.Context, id, body string, mentions []j
 	if mentions == nil {
 		mentions = []jsontext.Value{}
 	}
-	_, err := db.Table(d.table).WhereEq("id", id).Update(ctx, db.Values{"body": body, "mentions": db.NewJSON(mentions), "edited_at": now(ctx)})
+	_, err := db.Table(d.table).WhereEq("id", id).Update(ctx, db.Values{"body": body, "mentions": db.NewJSON(mentions), "edited_at": dialect.Now(ctx)})
 
 	return err
 }
 
 // Delete marks the message deleted.
 func (d *Discussions[U]) Delete(ctx context.Context, id string) error {
-	_, err := db.Table(d.table).WhereEq("id", id).Update(ctx, db.Values{"deleted_at": now(ctx)})
+	_, err := db.Table(d.table).WhereEq("id", id).Update(ctx, db.Values{"deleted_at": dialect.Now(ctx)})
 
 	return err
 }
@@ -301,7 +295,7 @@ func (d *Discussions[U]) StartAnswer(ctx context.Context, answer Answer) (string
 		"user_id":       asker,
 		"body":          "",
 		"mentions":      db.NewJSON([]jsontext.Value{}),
-		"created_at":    now(ctx),
+		"created_at":    dialect.Now(ctx),
 		"answers_id":    answer.Question,
 		"answer_status": schema.DiscussionAnswerStatusRunning,
 	})
@@ -329,7 +323,7 @@ func (d *Discussions[U]) FailAnswer(ctx context.Context, id string) (bool, error
 
 // IsAnswering reports whether an answer runs in the context.
 func (d *Discussions[U]) IsAnswering(ctx context.Context, context ContextRef) (bool, error) {
-	return d.in(context).WhereEq("answer_status", schema.DiscussionAnswerStatusRunning).WhereGt("created_at", now(ctx).Add(-longestAnswer)).Exists(ctx)
+	return d.in(context).WhereEq("answer_status", schema.DiscussionAnswerStatusRunning).WhereGt("created_at", dialect.Now(ctx).Add(-longestAnswer)).Exists(ctx)
 }
 
 // An answer counts once it came.
@@ -459,7 +453,7 @@ func (d *Discussions[U]) stored(ctx context.Context, rows []row) ([]StoredMessag
 	if err != nil {
 		return nil, err
 	}
-	lost := now(ctx).Add(-longestAnswer)
+	lost := dialect.Now(ctx).Add(-longestAnswer)
 	stored := make([]StoredMessage[U], len(rows))
 	for i, message := range rows {
 		stored[i] = StoredMessage[U]{

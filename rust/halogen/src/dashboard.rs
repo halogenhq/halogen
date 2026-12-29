@@ -218,13 +218,6 @@ impl<D: Dashboard> RegisteredDashboard<D> {
                 D::SLUG,
             ));
         }
-        if !Self::is_home() && !self.without.is_empty() {
-            problems.push(format!(
-                "{name} leaves out the panel's widget `{}` with `without`, but only the home dashboard shows the \
-                 panel's widgets: drop the `without`",
-                self.without.join("`, `"),
-            ));
-        }
         for widget in &self.widgets {
             if !widget.pages().is_empty() {
                 problems.push(format!(

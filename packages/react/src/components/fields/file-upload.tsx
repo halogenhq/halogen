@@ -7,9 +7,16 @@ import {
     formatKilobytes,
     initials,
 } from '@halogenhq/core';
-import { canShow, sizeProblem } from '@halogenhq/core/files';
+import { canShow, sizeProblem, type FileItemValue } from '@halogenhq/core/files';
 import { isWritableImage, prepareImage } from '@halogenhq/core/image';
-import { createUploadQueue, holdFileFocus, storedFileName, uploadError, uploadFile } from '@halogenhq/core/upload';
+import {
+    createUploadQueue,
+    holdFileFocus,
+    storedFileName,
+    uploadError,
+    uploadFile,
+    type PendingUpload,
+} from '@halogenhq/core/upload';
 import type { FormDataConvertible } from '@inertiajs/core';
 import type { ImageCrop } from '@ui-sdk/react/image-cropper';
 import { UserIcon, XIcon } from 'lucide-react';
@@ -17,7 +24,7 @@ import { Fragment, useId, useLayoutEffect, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { Suspense } from '@/components/suspense';
 import { accepted, FileDropZone } from '@/components/fields/file-drop-zone';
-import { FileItem, type FileItemValue, PendingItem } from '@/components/fields/file-items';
+import { FileItem, PendingItem } from '@/components/fields/file-items';
 import { useFileViewer } from '@/components/files/use-file-viewer';
 import { ProgressBar } from '@/components/patterns/progress-bar';
 import { SortableButtons, SortableHandle, SortableInstructions, SortableList } from '@/components/fields/sortable';
@@ -52,15 +59,6 @@ type Props = FieldProps<FileUpload> & {
 // An image's preview is of the file itself.
 type Uploaded = { name: string; preview?: string };
 
-// A file that uploads, or failed to.
-type Pending = {
-    key: number;
-    name: string;
-    progress: number;
-    error?: string;
-    controller: AbortController;
-};
-
 // Waits for the user to crop it in the image editor before it uploads.
 type Editing = { key: number; file: File };
 
@@ -81,7 +79,7 @@ export function FileUploadField(props: Props) {
     const t = useTranslator();
     const locale = useFormattingLocale();
     const [queue] = useState(() => createUploadQueue(component.maxParallelUploads ?? Infinity));
-    const [pending, setPending] = useState<Pending[]>([]);
+    const [pending, setPending] = useState<PendingUpload[]>([]);
     const [editing, setEditing] = useState<Editing[]>([]);
     const values = toValues(value);
     // The latest value, which an upload that ends after another writes on.
@@ -114,7 +112,7 @@ export function FileUploadField(props: Props) {
         latest.current = next;
         onChange((multiple ? next : (next[0] ?? null)) as FormDataConvertible);
     };
-    const update = (key: number, change: Partial<Pending>) =>
+    const update = (key: number, change: Partial<PendingUpload>) =>
         setPending((files) => files.map((file) => (file.key === key ? { ...file, ...change } : file)));
     const dismiss = (key: number) => setPending((files) => files.filter((file) => file.key !== key));
     const keepFocus = (change: () => void) => {
@@ -128,7 +126,7 @@ export function FileUploadField(props: Props) {
         const key = nextKey++;
         const controller = new AbortController();
         // A single file takes the place of one that the field refused too.
-        const kept = (files: Pending[]) => (multiple ? files : files.filter((other) => !other.error));
+        const kept = (files: PendingUpload[]) => (multiple ? files : files.filter((other) => !other.error));
         setPending((files) => [...kept(files), { key, name: file.name, progress: 0, controller }]);
         const end = trackUpload?.();
         try {

@@ -152,8 +152,6 @@ func resourceOf[U User](p *Page, shared bool) *halogen.Resource[spatie.Tag, U] {
 				SearchFunc(func(ctx context.Context, query *model.Builder[spatie.Tag], _ *U, search string) (*model.Builder[spatie.Tag], error) {
 					return query.WhereContains("name->"+i18n.Locale(ctx), search), nil
 				}).
-				WithoutPagination().
-				DefaultSortBy(table.NewSort(&t.OrderColumn, table.SortDirectionAsc)).
 				Reorderable(&t.OrderColumn)
 		}).
 		RecordActions(action.NewRecordAction(RenameTag[U]{}), action.NewDeleteAction()).

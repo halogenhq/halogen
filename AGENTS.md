@@ -8,7 +8,7 @@ Halogen is the admin panel framework for Laravel, in every language that Laravel
 - Every backend and renderer must pass the cases in `conformance/`. The data is independent of the language and renderer.
 - Each backend embeds a renderer's prebuilt npm bundle so the host can serve the panel without Node. The panel selects and registers its renderer: React (`@halogenhq/react`), Vue (`@halogenhq/vue`) or Svelte (`@halogenhq/svelte`). The three draw the same panel, so a change to one goes into all three. Put framework-independent code in `@halogenhq/core` (D57).
 
-Rust, Go and PHP ship together. `roadmap/README.md` says what comes in which order, `roadmap/phases/README.md` lists the phases (P-numbers), and `roadmap/decisions.md` is the authority for decisions (D-numbers).
+Rust, Go and PHP ship together. `roadmap/README.md` says what comes in which order, `roadmap/phases/README.md` lists the open phases (P-numbers), and `roadmap/decisions.md` is the authority for decisions (D-numbers).
 
 ## Languages
 
@@ -35,7 +35,7 @@ Every toolchain reads the neutral files in place. A package that needs to ship o
 | `conformance/parity` | What builder parity allows: `known-missing.json`, the corpus files that a language doesn't build yet with the phase that will, and `accepted.json`, the differences kept on purpose with their reason |
 | `conformance/http` | The HTTP cases by area, described by `case.schema.json`: each Forge answers them as a persona of its `Role`. `walks/` visits every page of each resource. Every Shop runs `home/`, the home of a panel without a dashboard and the login of one that refuses its user, `smoke/`, which walks each resource, and `samples/`, the docs' samples that need a database |
 | `conformance/dev-mcp` | The development server's tools (`server.json`), the calls that every Forge answers the same (`cases.json`) and the docs search's rule with its cases (`search.json`) |
-| `conformance/previews` | The frozen scenes of the docs' live previews. Every Shop builds each and compares; nothing writes them |
+| `conformance/previews` | The frozen scenes of the docs' live previews. Every Shop builds each and compares. [A command](.agents/skills/testing-halogen/references/samples-and-previews.md#change-a-scene) writes the builders' part, and a person reviews its diff |
 | `conformance/assistant` | `streams/`, what a run streams and the message that core builds of it; `providers/<wire>/`, what each provider sends and reads on its wire; `instructions.json` and `show-screen.json`, what the assistant tells the model and the tool that shows a screen; and `script.json`, The Forge's scripted provider, which `script.schema.json` describes |
 | `conformance/browser` | The browser suite: Playwright scenarios, accessibility and the MCP conformance suite's authorization-server scenarios, against the Forge that `HALOGEN_LANGUAGE` names |
 | `examples/forge` | What every Forge shares: the [coverage map](examples/forge/coverage-map.md), the components and theme for each renderer (`frontend`), the props' schemas, the words, the media of the seed, the public files, the house style's source and the Redirects plugin's frontend |
@@ -46,7 +46,7 @@ Every toolchain reads the neutral files in place. A package that needs to ship o
 | `plugins` | The [official plugins](#the-official-plugins), one directory each |
 | `docs` | Each page once, in `<section>/<page>.md`, rendered for each language (D89). `meta.json` orders the sections and each section's `meta.json` its pages. `shared/` has its own sidebar and names no language. `known-missing.json` lists the pages and sections that a language doesn't render yet, each with its task |
 | `.changes` | The [changelog](#changelog): an entry a file in `unreleased/`, a file for each release, and `header.md`. `.changie.yaml` holds the format |
-| `roadmap` | The roadmap, the phases' specs, the decisions, the research and the spikes' records |
+| `roadmap` | The roadmap, the open phases' specs, the backlog, what waits on Laravel and the decisions |
 | `.agents/skills` | Halogen's [skills](#skills). Each language's directory holds its framework's |
 | `.claude/references` | Clones of the reference repositories, ignored by git |
 
@@ -109,7 +109,7 @@ The only required check is `ci`. The maintainer may merge a finished pull reques
 | Workflow | When | What |
 |---|---|---|
 | `ci.yml` | A pull request, and a push to `main` or to a line such as `release/0.6` | Each language's lints and tests, the frontend and the docs. A pull request runs the browser suite too, against the Rust Forge |
-| `nightly.yml` | Each night on `main`, a push to `release/X.Y.Z`, and by hand | What a release waits for, and a report |
+| `nightly.yml` | Each night on `main`, a push to `release/X.Y.Z`, and by hand | What a push to `main` doesn't test, all that a release waits for on `release/X.Y.Z`, and a report |
 | `browser.yml` | Called by the two above | The browser suite in one browser, for each Forge and renderer that the caller names, sharded |
 | `build.yml` | Each night on `main`, and by hand | Commits CI's [copies](#copies) as Halogen Bot |
 | `deploy.yml` | Each day, and by hand | Deploys The Forge |
@@ -119,10 +119,11 @@ The only required check is `ci`. The maintainer may merge a finished pull reques
 - **Changed paths decide the jobs** of a pull request, and of a push to `main` since its last green run. The filters are in `ci.yml`'s `changes` job, each named after its job. A push to a line runs every job but the browser suite.
 - **Changed paths pick the browser suite's renderers** on a pull request, by the filters named after them. A renderer's package runs that renderer, core, the contract and the suite itself run all three, and a backend or The Forge runs React.
 - **Tests run on PostgreSQL 19** in `ci.yml`, and Go Shop on SQLite too. The night has the other engines.
-- **The night's `ci` check** joins what a release waits for: `ci.yml`'s jobs, the other database engines and framework versions, the browser suite in Chromium with the trace against every Forge, the first installs, the breaking changes within a major, the packages and a generated plugin.
+- **An ordinary night** runs the oldest version of each other engine, the frameworks' other versions, the browser suite in Chromium with the trace against the Rust Forge with every renderer and the Go and PHP Forges with React, the first installs, the breaking changes within a major, the packages with the dependencies' advisories, and a generated plugin.
+- **A push to `release/X.Y.Z`** adds `ci.yml`'s jobs, the newest version of each engine, and every Forge with every renderer. The run's `ci` check joins them, and the release waits for it.
 - **The night's report** is the jobs outside that check: WebKit, the frameworks' `0.x`, the upgrade of a panel from the last release and the links on the web. A red one is a bug to fix or the next minor's port. It holds back no release, and only WebKit's turns the run red.
 - **Runs on `main`** go one at a time. Never cancel one.
-- **Before you merge what a pull request doesn't test,** such as another engine, WebKit or the Go or PHP Forge in a browser, run the night on the branch: `gh workflow run nightly.yml --ref <branch>`.
+- **Before you merge what a pull request doesn't test,** such as another engine, WebKit or the Go or PHP Forge in a browser, run the night on the branch: `gh workflow run nightly.yml --ref <branch>`, with `-f full=true` for all that a release runs.
 - **The committed copies** are a day behind at most, and only a clone or a dependency on `main` reads them. CI and the deploy build their own.
 
 ## The official plugins
@@ -136,7 +137,7 @@ Backup, Feature flags, Health, Maps, Media library, Operations, Permissions, Set
 | `<name>/php`, `<name>/composer.json` | The package `halogen/<name>` |
 | `<name>/ui` | The elements of a plugin that has some, an npm workspace. CI copies its build into each language |
 | `<name>/.github` | What the [plugin directory](https://github.com/halogenhq/plugins) reads: each package's plugin, for its check |
-| `composer.json`, `phpunit.xml.dist`, `phpstan.neon.dist` | The project that tests the PHP packages, over path repositories |
+| `composer.json`, `phpunit.xml.dist`, `phpstan.neon.dist`, `WordsTest.php` | The project that tests the PHP packages, over path repositories, and its test of their translations |
 
 - **They have Halogen's version** and its changelog. Each crate takes `version.workspace`, and a release writes the version into each `go.mod`.
 - **`halogenhq/halogen-<name>` is a read-only copy,** from which Go's proxy and Packagist serve the plugin. A release pushes one commit and its tags there. Never push to it, and never change its address, a crate's name or a module's path.
@@ -195,7 +196,7 @@ Consult `.agents/skills/halogen-components/references/vocabulary.md` for Halogen
 
 ### Docs and skills
 
-Every pass starts with a blank file. Rewrite the whole page as one account of the current state, including during review, a code change or conflict resolution. Never patch or append. Keep release history in git and the [changelog](#changelog). Use the present tense. Never use "now", "new", "no longer" or "previously".
+A page reads as one text about the current state. Fix a small thing in place, where it belongs in the text, and read the page through after. Rewrite the page when its subject or its order changes. Never append a paragraph at its end. Keep release history in git and the [changelog](#changelog). Use the present tense. Never use "now", "new", "no longer" or "previously".
 
 Apply this rule to `docs/**`, READMEs, GitHub community files and templates, every `AGENTS.md`, the root skills and the skills that each implementation ships.
 
@@ -206,7 +207,7 @@ Write common prose once. Use a block such as `:::rust` for a language's own proc
 ### The Forge
 
 - The Forge is a software magazine and its community. Every implementation shares the domain and seed (P43, D59). Put each feature where the magazine needs it. Never invent a model, field or resource to demonstrate a feature.
-- Maintain one [coverage map](examples/forge/coverage-map.md) in `examples/forge`. Each row gives the feature's place and purpose and points to its declaration and tests in each implementation. Update the row in the same commit that places, moves or removes the feature. Use the "Not placed" list when a feature has no honest place.
+- Maintain one [coverage map](examples/forge/coverage-map.md) in `examples/forge`. Each row has three columns: the feature, its place and why, and its docs. Update the row in the same commit that places, moves or removes the feature. Leave out a feature that has no honest place, and test it with a fixture.
 - If the magazine needs something Halogen can't do, never fake it. Record the need and where it belongs in the owning phase's spec as a task, in `roadmap/backlog.md` or as an upstream ask.
 - Identify each persona by the `Role` its policies read. Never use an email address. Keep the seed deterministic and cover every HTTP case and browser scenario.
 - The public demo resets when a visitor chooses "Reset the demo" from the user menu and when the daily deployment replaces it. Keep its login form free of text.

@@ -52,7 +52,7 @@ The seed writes the same records in every language: eight categories in two leve
 | `src/testing.rs` | The tests' set-up |
 | `database` | The migrations and the seed |
 | `public`, `resources/js/halogen` | Links to the logos and the props' schemas in [`examples/shop`](../../../examples/shop), which every Shop shares |
-| `docs`, `tests/compile_fail`, `samples` | The [docs' samples](#samples) |
+| `docs`, `tests/compile_fail` | The [docs' samples](#samples) |
 
 A few models serve only the docs' samples, such as `Store`, `Coupon`, `Supplier` and `Subscription` for tenants and billing. The panel that you run has no tenants.
 
@@ -72,7 +72,6 @@ A page of the docs shows a region of a file here, between `//#region <id>` and `
 | Another version of the reader's app | A module of `docs/<crate>/src/<page>.rs` |
 | A test, or code that Laravel discovers, such as a listener, a command, a job, an event or a notification | A module of `docs/<crate>/tests/samples/<page>.rs`, which runs on the seeded shop |
 | Code that the compiler rejects | A case of `tests/compile_fail/<section>/<page>`, with the error in its `.stderr` |
-| Code of an earlier release, for an upgrade guide | `samples`, which nothing compiles |
 
 A sample whose include has a `preview` gets a live preview. `docs/previews` builds its scene and compares it with the frozen one, `conformance/previews/<region>.json`.
 

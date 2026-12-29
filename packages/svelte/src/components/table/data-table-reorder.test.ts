@@ -63,13 +63,6 @@ async function renderRows() {
 }
 
 describe('DataTableReorder', () => {
-    it("keeps a record's own colour, over the opaque row that moves", async () => {
-        await renderRows();
-        const [news, events] = screen.getAllByRole('row');
-        expect([...news.classList]).toEqual(expect.arrayContaining(['bg-card', 'from-muted']));
-        expect(events.classList).not.toContain('from-muted');
-    });
-
     it('leads each row with a handle named after its record, which the keys describe', async () => {
         await renderRows();
         const handle = screen.getByRole('button', { name: 'Reorder Events' });

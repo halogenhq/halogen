@@ -106,10 +106,11 @@ it('finds nothing wrong with The Forge', function () {
         ->and($admin)->not->toHaveKey('untranslated');
 });
 
-it('advises an index that a relation lacks, which leaves the panel ready', function () {
-    Schema::table('posts', fn (Blueprint $table) => $table->dropIndex(['user_id', 'published']));
+it('finds the unique index that the tags lack, which leaves the panel ready', function () {
+    Schema::table('post_tags', fn (Blueprint $table) => $table->dropUnique(['publication_id', 'name']));
 
-    expect(data_get(doctor(), 'panels.0.resources.0.findings'))->toBe(["[posts.user_id] is a relation's key with no index, which its relation managers, filters, counts and cascades look up."]);
+    $tags = array_find((array) data_get(doctor(), 'panels.0.resources'), fn (mixed $resource): bool => data_get($resource, 'slug') === 'tags');
+    expect(data_get($tags, 'findings'))->toBe(['[post_tags.name] is unique with no unique index on it alone or on (publication_id, name), so two saves at once can both pass the check.']);
     get('/admin/ready')->assertNoContent();
 })->skip(fn (): bool => ! in_array(DB::getDriverName(), ['sqlite', 'pgsql'], true), 'The database commits as it alters a table.');
 
@@ -142,12 +143,15 @@ it('stops no release over a table that grew', function () {
     ]);
 });
 
-it('advises an index for a sort once the table grew', function () {
-    Schema::table('post_tags', fn (Blueprint $table) => $table->dropUnique(['publication_id', 'name']));
+it('advises an index for a sort and for a relation once the table grew', function () {
+    Schema::table('post_tags', function (Blueprint $table): void {
+        $table->dropUnique(['publication_id', 'name']);
+        $table->dropUnique(['publication_id', 'handle']);
+    });
     expect(growthOfTags())->toBe([]);
 
     fillTags(100_000);
-    expect(growthOfTags())->toContain('[post_tags.name] sorts the list with no index on it after [publication_id], so each sort reads the whole table.');
+    expect(growthOfTags())->toContain("[post_tags.publication_id] is a relation's key with no index, which its relation managers, filters, counts and cascades look up.", '[post_tags.name] sorts the list with no index on it after [publication_id], so each sort reads the whole table.');
 })->skip(fn (): bool => ! in_array(DB::getDriverName(), ['sqlite', 'pgsql'], true), 'The database commits as it alters a table.');
 
 it('names a policy\'s method as its class spells it', function () {

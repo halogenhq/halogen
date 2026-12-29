@@ -22,9 +22,16 @@
 
 <script lang="ts">
     import { avatarClass, initials, type FieldProps, type FileDetails } from '@halogenhq/core';
-    import { canShow, sizeProblem } from '@halogenhq/core/files';
+    import { canShow, sizeProblem, type FileItemValue } from '@halogenhq/core/files';
     import { isWritableImage, prepareImage } from '@halogenhq/core/image';
-    import { createUploadQueue, holdFileFocus, storedFileName, uploadError, uploadFile } from '@halogenhq/core/upload';
+    import {
+        createUploadQueue,
+        holdFileFocus,
+        storedFileName,
+        uploadError,
+        uploadFile,
+        type PendingUpload,
+    } from '@halogenhq/core/upload';
     import UserIcon from '@lucide/svelte/icons/user';
     import type { ImageCrop } from '@ui-sdk/svelte/image-cropper';
     import { tick, untrack } from 'svelte';
@@ -39,7 +46,7 @@
     import { usePanel } from '@/lib/panel-context.svelte';
     import FileHints from './file-hints.svelte';
     import FileList from './file-list.svelte';
-    import type { Editing, FileItemValue, Pending } from './files';
+    import type { Editing } from './files';
 
     // Each file uploads on its own to `{panel}/uploads` for `target`, and the field's value takes the token that it
     // answers. An image goes through `prepareImage` first, after the image editor when the field has one. The form
@@ -83,7 +90,7 @@
     const locale = useFormattingLocale();
     const queue = untrack(() => createUploadQueue(component.maxParallelUploads ?? Infinity));
     const instructions = $props.id();
-    let pending = $state.raw<Pending[]>([]);
+    let pending = $state.raw<PendingUpload[]>([]);
     let editing = $state.raw<Editing[]>([]);
     const values = $derived(toValues(value));
     // The latest value, which an upload that ends after another writes on, or after a hidden tab unmounts the field.
@@ -124,7 +131,7 @@
         latest = next;
         onChange((component.multiple ? next : (next[0] ?? null)) as FormDataConvertible);
     }
-    function update(key: number, change: Partial<Pending>) {
+    function update(key: number, change: Partial<PendingUpload>) {
         pending = pending.map((file) => (file.key === key ? { ...file, ...change } : file));
     }
     function dismiss(key: number) {
@@ -136,7 +143,7 @@
         await tick();
         giveBack();
     }
-    function cancel(file: Pending) {
+    function cancel(file: PendingUpload) {
         file.controller.abort();
         void keepFocus(() => dismiss(file.key));
     }

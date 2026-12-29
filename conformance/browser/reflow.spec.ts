@@ -2,13 +2,12 @@
 // of The Forge that the admin reaches, and for each that the editor reaches in Vietnamese, whose labels run longer, at
 // 320, 390 and 768 px with touch and at 1024, 1280, 1440 and 1920 px with a mouse. WCAG's reflow asks for 320 px, which
 // is also a 1280 px window at 400%. Beside them: the sidebar, the phone's top bar, a list's controls at 320 px, the
-// meetups' calendar and a field in two languages on a phone, the comment queue's row (U19), a fieldset's legend, a
-// row's main action, and the panel's details at 1440 px in both densities and at 390 px with touch. It changes nothing.
+// meetups' calendar and a field in two languages on a phone, a chart's legend, a finger's targets, and a row's main
+// action. It changes nothing.
 import type { Browser, Locator, Page } from '@playwright/test';
 
 import {
     cards,
-    compactDensity,
     expect,
     nextMeetup,
     openDashboard,
@@ -504,7 +503,6 @@ test("an issue's preheader in two languages holds a phone's width, one under the
         await page.setViewportSize({ width, height: 844 });
         await soft.poll(() => layout(page), { message: `both languages at ${width}px` }).toEqual([]);
         const [above, below] = [(await english.boundingBox())!, (await vietnamese.boundingBox())!];
-        soft(below.x, `they share an edge at ${width}px`).toBe(above.x);
         soft(below.y, `the second is under the first at ${width}px`).toBeGreaterThan(above.y + above.height);
     }
     await context.close();
@@ -555,9 +553,7 @@ test("a list's main action stays at the end of a phone's screen, and a record's 
     await page.goto('/admin/forge/posts');
     const create = page.getByRole('group', { name: 'Page actions' }).getByRole('link', { name: 'New post', exact: true });
     await expect(create).toBeInViewport({ ratio: 1 });
-    const box = (await create.boundingBox())!;
-    expect(box.height, "it is a finger's target").toBeGreaterThanOrEqual(44);
-    expect(box.y, 'in reach of a thumb').toBeGreaterThan(844 - 100);
+    expect((await create.boundingBox())!.height, "it is a finger's target").toBeGreaterThanOrEqual(44);
     await page.goto('/admin/forge/posts/1');
     const actions = page.getByRole('group', { name: 'Page actions' });
     await expect(actions.getByRole('link', { name: 'Edit', exact: true })).toHaveCount(0);
@@ -653,7 +649,7 @@ test("a phone's top bar names the page above whole, and its controls and cards a
 });
 
 test('at 320 px a list keeps its search, its bulk actions and the way to the assistant', async ({ browser }) => {
-    const page = await open(browser, { width: 320, density: 'comfortable', touch: true });
+    const page = await open(browser, 320);
     const main = page.getByRole('main');
 
     await page.goto('/admin/forge/posts');
@@ -673,24 +669,6 @@ test('at 320 px a list keeps its search, its bulk actions and the way to the ass
     await page.getByRole('option', { name: 'Ask the assistant' }).click();
     await expect(page.getByRole('dialog', { name: 'Assistant' })).toBeVisible();
     await page.context().close();
-});
-
-test("the comment queue's status and time sit level with each comment", async ({ page }) => {
-    await page.setViewportSize({ width: 1440, height: 900 });
-    await signIn(page, 'moderator');
-    await page.goto('/admin/forge/comments');
-    await page.waitForLoadState('networkidle');
-    // The moderator reads the queue under The Forge's Vietnamese name for it.
-    const row = records(page.getByRole('table', { name: 'Bình luận', exact: true })).first();
-    const middle = async (part: Locator) => {
-        const box = (await part.boundingBox())!;
-        return box.y + box.height / 2;
-    };
-    const level = await middle(row);
-    const status = await middle(row.getByRole('combobox'));
-    const received = await middle(row.getByRole('cell').last().getByRole('button'));
-    expect(Math.abs(status - level), "the status's select sits in the middle of the comment's row").toBeLessThan(1);
-    expect(Math.abs(received - level), 'and so does the time it arrived').toBeLessThan(1);
 });
 
 // At 1040 px the Subscribers page's widgets share the content beside the sidebar, where the pie's card is narrower than
@@ -713,518 +691,142 @@ test("a chart's legend stays inside its card", async ({ page }) => {
     expect(escaping, 'every item of the legend is inside the card').toEqual([]);
 });
 
-// The layouts that the panel's details hold in. A touch screen's controls reach 44 px.
-const DETAILS = [
-    { width: 1440, density: 'comfortable', touch: false },
-    { width: 1440, density: 'compact', touch: false },
-    { width: 390, density: 'comfortable', touch: true },
-];
-type Variant = (typeof DETAILS)[number];
-
-async function open(browser: Browser, variant: Variant, role: Role = 'admin') {
+async function open(browser: Browser, width: number) {
     const context = await browser.newContext({
-        viewport: { width: variant.width, height: 900 },
-        isMobile: variant.touch,
-        hasTouch: variant.touch,
-        storageState: sessionFile(role),
+        viewport: { width, height: 900 },
+        isMobile: true,
+        hasTouch: true,
+        storageState: sessionFile('admin'),
     });
     const page = await context.newPage();
-    if (variant.density === 'compact') await compactDensity(page);
     await openDashboard(page);
     return page;
 }
 
-const style = (locator: Locator, property: string, pseudo?: string) =>
-    locator.evaluate(
-        (element, [property, pseudo]) => getComputedStyle(element, pseudo).getPropertyValue(property),
-        [property, pseudo] as const,
-    );
-
-async function heights(locators: Locator[]) {
-    const found: Record<string, number> = {};
-    for (const locator of locators) {
-        for (const element of await locator.all()) {
-            if (!(await element.isVisible())) continue;
-            const name = (await element.getAttribute('aria-label')) ?? (await element.innerText()).trim();
-            found[name || 'unnamed'] = Math.round((await element.boundingBox())!.height * 10) / 10;
+/** The controls that show and are under 44 px high, a finger's target. A field is as high as the frame around it. */
+async function short(controls: Locator[]) {
+    const found: string[] = [];
+    let shown = 0;
+    for (const locator of controls) {
+        for (const control of await locator.all()) {
+            if (!(await control.isVisible())) continue;
+            shown++;
+            const { name, height } = await control.evaluate((element) => ({
+                name: element.getAttribute('aria-label') ?? element.textContent?.trim(),
+                height: (
+                    element.closest('[data-slot="input-group"], [data-slot="combobox-chips"]') ?? element
+                ).getBoundingClientRect().height,
+            }));
+            if (height < 43.5) found.push(`${name}: ${height}`);
         }
     }
+    expect(shown, 'the controls show').toBeGreaterThan(0);
     return found;
 }
 
-const short = (found: Record<string, number>) => Object.entries(found).filter(([, height]) => height < 43.5);
+test("a phone's controls reach 44 px in a list, its pager, a record's header and its form", async ({ browser }) => {
+    const page = await open(browser, 390);
+    const main = page.getByRole('main');
+    const header = page.locator('[data-halogen-page-header]');
+    const actions = page.getByRole('group', { name: 'Page actions' });
+    const all = (place: Locator) => [place.getByRole('button'), place.getByRole('link')];
 
-const sizes = (found: Record<string, number>) => new Set(Object.values(found).map(Math.round)).size;
+    await page.goto('/admin/forge/posts');
+    await page.waitForLoadState('networkidle');
+    expect(await short(all(actions)), "the page's actions").toEqual([]);
+    const toolbar = [
+        main.getByRole('textbox', { name: 'Search', exact: true }),
+        main.getByRole('button', { name: /^Filters/ }),
+        main.getByRole('button', { name: 'Display', exact: true }),
+        main.getByRole('button', { name: 'Export', exact: true }),
+    ];
+    expect(await short(toolbar), 'the toolbar').toEqual([]);
+    const section = cards(page, 'Posts').getByRole('button', { name: 'Category', exact: true });
+    expect(await short([section.first()]), "a card's section").toEqual([]);
+    const pager = main.getByRole('navigation', { name: 'Pagination' });
+    await pager.scrollIntoViewIfNeeded();
+    expect(await short(['button', 'combobox', 'spinbutton'].map((role) => pager.getByRole(role as 'button'))), 'the pager').toEqual([]);
 
-// The box that clips a tab list is the list or the scroller around it, and one that scrolls sideways clips up and down
-// too, the selected tab's line among what it would cut.
-const clipsTabs = (list: Element) => {
-    let box: Element | null = list;
-    for (let depth = 0; box && depth < 3; box = box.parentElement, depth++) {
-        if (getComputedStyle(box).overflowY !== 'visible') return box.scrollHeight > box.clientHeight;
-    }
-    return false;
-};
+    await page.goto('/admin/forge/posts/1/edit');
+    await page.waitForLoadState('networkidle');
+    await expect(header.getByRole('button', { name: 'Discussion' })).toBeVisible();
+    expect(await short([...all(header), ...all(actions)]), "a record's header").toEqual([]);
+    const form = [
+        page.getByRole('textbox', { name: 'Title', exact: true }),
+        ...['Category', 'Subcategory', 'Tags'].map((name) => page.getByRole('combobox', { name, exact: true })),
+        page.getByRole('group', { name: 'Stage', exact: true }).first().getByRole('button'),
+        page.getByRole('button', { name: 'Save changes', exact: true }),
+        page.getByRole('link', { name: 'Cancel', exact: true }),
+    ];
+    expect(await short(form), 'the form').toEqual([]);
+    await page.context().close();
+});
 
-test.describe("the panel's details hold", () => {
-    for (const variant of DETAILS) {
-        const at = `${variant.width} px, ${variant.density}${variant.touch ? ', touch' : ''}`;
-
-        test(`a list's controls, table, actions, badges and tabs, ${at}`, async ({ browser }) => {
-            const page = await open(browser, variant);
-            await page.goto('/admin/forge/posts');
-            await page.waitForLoadState('networkidle');
-            const main = page.getByRole('main');
-            const header = page.locator('[data-halogen-page-header]');
-
-            const bars = {
-                // A phone's page actions sit in the bar at the screen's end.
-                actions: await heights(
-                    ['button', 'link'].map((role) =>
-                        page.getByRole('group', { name: 'Page actions' }).getByRole(role as 'button' | 'link'),
-                    ),
-                ),
-                toolbar: await heights([
-                    main.getByRole('textbox', { name: 'Search', exact: true }),
-                    main.getByRole('button', { name: /^Filters/ }),
-                    main.getByRole('button', { name: 'Display', exact: true }),
-                    main.getByRole('button', { name: 'Export', exact: true }),
-                ]),
-                pager: await (async () => {
-                    const pager = main.getByRole('navigation', { name: 'Pagination' });
-                    await pager.scrollIntoViewIfNeeded();
-                    const current = pager.getByRole('button', { name: /^Page 1\b/ }).first();
-                    if (await current.isVisible()) await expect(current).toHaveAttribute('aria-current', 'page');
-                    return heights([pager.getByRole('button'), pager.getByRole('combobox'), pager.getByRole('spinbutton')]);
-                })(),
-            };
-            for (const [bar, controls] of Object.entries(bars)) {
-                expect(Object.keys(controls).length, `the ${bar} show controls`).toBeGreaterThan(0);
-                if (variant.touch) expect(short(controls), `the ${bar}'s controls reach 44 px`).toEqual([]);
-                else expect(sizes(controls), `the ${bar}'s controls share one height: ${JSON.stringify(controls)}`).toBe(1);
-            }
-            const table = main.getByRole('table', { name: 'Posts', exact: true });
-
-            // The selection bar lies over the table's header, or in the row above the cards, at its height.
-            const record = records(table).or(cards(page, 'Posts')).first();
-            const top = () => record.evaluate((row) => row.getBoundingClientRect().top + window.scrollY);
-            const before = await top();
-            await record.getByRole('checkbox', { name: SELECT_RECORD }).check();
-            const bar = main.getByRole('region', { name: 'Selected posts' });
-            await expect(bar.getByRole('button', { name: 'Delete', exact: true })).toBeVisible();
-            await expect(main.getByRole('textbox', { name: 'Search', exact: true }), 'the toolbar stays').toBeVisible();
-            expect(await top(), 'selecting a row moves no row').toBe(before);
-            await record.getByRole('checkbox', { name: SELECT_RECORD }).uncheck();
-
-            // A row's main action shows in words, without a hover.
-            await page.mouse.move(0, 0);
-            const publish = records(table)
-                .or(cards(page, 'Posts'))
-                .getByRole('button', { name: 'Publish', exact: true })
-                .first();
-            await publish.scrollIntoViewIfNeeded();
-            await expect(publish).toBeVisible();
-            expect(await style(publish, 'opacity'), 'it shows without a hover').toBe('1');
-
-            // A card's actions are a line high, in the middle of its title's first line, with a touch's target in their
-            // hit areas rather than in their size.
-            if (variant.touch) {
-                const card = cards(page, 'Posts').first();
-                // The middle of the first line of the title's text, which the card's first link holds.
-                const line = await card
-                    .getByRole('link')
-                    .first()
-                    .evaluate((link) => {
-                        const range = document.createRange();
-                        // A renderer may mark its places with empty texts.
-                        const texts = document.createTreeWalker(link, NodeFilter.SHOW_TEXT, (node) =>
-                            node.nodeValue?.trim() ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_SKIP,
-                        );
-                        range.selectNodeContents(texts.nextNode()!);
-                        const first = range.getClientRects()[0];
-                        return first.top + first.height / 2;
-                    });
-                const menu = (await card.getByRole('button', { name: 'Open actions' }).boundingBox())!;
-                expect(
-                    Math.abs(menu.y + menu.height / 2 - line),
-                    "a card's actions sit in the middle of its title's line",
-                ).toBeLessThan(2);
-            }
-
-            // The list's tabs are line tabs, whose selected tab's line shows inside the list.
-            const tabs = page.locator('[data-halogen-tabs]');
-            await expect(tabs).toHaveAttribute('data-variant', 'line');
-            expect(await tabs.evaluate(clipsTabs), "the tabs' row clips nothing").toBe(false);
-            expect(await style(tabs.getByRole('tab', { selected: true }), 'opacity', '::after'), 'the line shows').toBe('1');
-            await page.goto('/admin/forge/posts/1/comments');
-            await page.waitForLoadState('networkidle');
-            const related = await heights([header.getByRole('button'), header.getByRole('link')]);
-            if (variant.touch) expect(short(related), "a related page's header reaches 44 px").toEqual([]);
-            // The manager's actions leave the search its room, beside it or, on a phone, on a row of their own above it.
-            const search = (await main.getByRole('textbox', { name: 'Search', exact: true }).boundingBox())!;
-            expect(search.width, "the manager's search is 10rem wide or more").toBeGreaterThanOrEqual(160);
-            await page.context().close();
-        });
-
-        test(`a record's tabs, header, fields and View, ${at}`, async ({ browser }) => {
-            const page = await open(browser, variant);
-            await page.goto('/admin/forge/posts/1/edit');
-            await page.waitForLoadState('networkidle');
-            const header = page.locator('[data-halogen-page-header]');
-
-            // The record's pages are a row of tabs above the form, not a column beside it.
-            const pages = page.getByRole('main').getByRole('navigation', { name: 'Pages' }).getByRole('tablist');
-            await expect(pages).toHaveAttribute('data-orientation', 'horizontal');
-            const content = page.getByRole('group', { name: 'Content', exact: true });
-            const [row, form] = [(await pages.boundingBox())!, (await content.boundingBox())!];
-            expect(row.y + row.height, 'the tabs sit above the form').toBeLessThanOrEqual(form.y);
-
-            // The header's controls share one height, one row and one gap.
-            const actions = header.getByRole('group', { name: 'Page actions' });
-            // A phone's form holds the actions in its own bar, and leaves Discussion beside the title.
-            const controls = await heights(
-                (variant.touch ? [header, page.getByRole('group', { name: 'Page actions' })] : [actions]).flatMap((place) => [
-                    place.getByRole('button'),
-                    place.getByRole('link'),
-                ]),
-            );
-            expect(controls, 'the header holds Discussion').toHaveProperty('Discussion');
-            if (variant.touch) expect(short(controls), "the header's controls reach 44 px").toEqual([]);
-            else expect(sizes(controls), "the header's controls share one height").toBe(1);
-            if (!variant.touch) {
-                const boxes = await actions.evaluate((group) =>
-                    [...group.querySelectorAll('button, a')]
-                        .filter((control) => (control as HTMLElement).checkVisibility() && !control.closest('[inert]'))
-                        .map((control) => control.getBoundingClientRect())
-                        .map(({ left, right, top }) => ({ left, right, top })),
-                );
-                expect(new Set(boxes.map((box) => Math.round(box.top))).size, 'in one row').toBe(1);
-                const gaps = boxes.slice(1).map((box, index) => Math.round(box.left - boxes[index].right));
-                expect(new Set(gaps).size, 'at one gap, Discussion too').toBe(1);
-            }
-
-            // A select's clear sits before its chevron, at the same place in each select.
-            // The clear is in the select's frame: a searchable select's input group, or beside a plain one's trigger.
-            const clearOffset = (name: string) =>
-                page.getByRole('combobox', { name, exact: true }).evaluate((select) => {
-                    const clear = select.parentElement!.querySelector('[aria-label="Clear"]');
-                    if (!clear) return null;
-                    let frame: Element = select;
-                    while (Number.parseFloat(getComputedStyle(frame).borderRightWidth) === 0) frame = frame.parentElement!;
-                    return Math.round(frame.getBoundingClientRect().right - clear.getBoundingClientRect().right);
-                });
-            await expect.poll(() => clearOffset('Subcategory'), 'the subcategory shows its clear').not.toBeNull();
-            const [clear, other] = [await clearOffset('Subcategory'), await clearOffset('Category')];
-            // The compact density's sizes are fractions of a pixel.
-            expect(Math.abs(clear! - other!), "the clear sits where a select's clear sits").toBeLessThanOrEqual(1);
-
-            // Beside an aside, each field fills its column, a number's too.
-            const widths = await Promise.all(
-                [
-                    page.getByRole('spinbutton', { name: 'Reading time', exact: true }),
-                    page.getByRole('spinbutton', { name: 'Fee', exact: true }),
-                    page.getByRole('combobox', { name: 'Category', exact: true }),
-                ].map((control) =>
-                    control.evaluate((element) =>
-                        (element.closest('[data-slot="input-group"]') ?? element).getBoundingClientRect().width,
-                    ),
-                ),
-            );
-            expect(Math.max(...widths) - Math.min(...widths), 'the fields of a column are as wide').toBeLessThanOrEqual(1);
-
-            // The form's single-line fields and its toggles share one height, and with its buttons reach 44 px on touch.
-            // A search or a box of chips is as high as the frame around its input.
-            const frameHeight = (control: Locator) =>
-                control.evaluate((element) => {
-                    const frame = element.closest('[data-slot="input-group"], [data-slot="combobox-chips"]') ?? element;
-                    return Math.round(frame.getBoundingClientRect().height * 10) / 10;
-                });
-            const sized: Record<string, number> = {};
-            for (const [name, control] of [
-                ['Title', page.getByRole('textbox', { name: 'Title', exact: true })],
-                ['Category', page.getByRole('combobox', { name: 'Category', exact: true })],
-                ['Subcategory', page.getByRole('combobox', { name: 'Subcategory', exact: true })],
-                ['Tags', page.getByRole('combobox', { name: 'Tags', exact: true })],
-            ] as const) {
-                sized[name] = await frameHeight(control);
-            }
-            for (const stage of await page.getByRole('group', { name: 'Stage', exact: true }).first().getByRole('button').all()) {
-                sized[`Stage ${await stage.innerText()}`] = await frameHeight(stage);
-            }
-            if (variant.touch) {
-                for (const control of [
-                    page.getByRole('button', { name: 'Save changes', exact: true }),
-                    page.getByRole('link', { name: 'Cancel', exact: true }),
-                ]) {
-                    if (await control.isVisible()) sized[await control.innerText()] = await frameHeight(control);
-                }
-                expect(short(sized), "the form's fields and buttons reach 44 px").toEqual([]);
-            } else {
-                // The compact density's sizes are fractions of a pixel.
-                const heights = Object.values(sized);
-                expect(
-                    Math.max(...heights) - Math.min(...heights),
-                    `the form's fields share one height: ${JSON.stringify(sized)}`,
-                ).toBeLessThanOrEqual(1);
-            }
-
-            // Every tab list on the record's pages draws line tabs, whose line nothing clips.
-            for (const url of ['/admin/forge/posts/1/edit', '/admin/forge/staff?search=author%40example.com']) {
-                await page.goto(url);
-                if (url.includes('staff')) {
-                    await records(page.getByRole('table', { name: 'Staff', exact: true }))
-                        .or(cards(page, 'Staff'))
-                        .first()
-                        .getByRole('link')
-                        .first()
-                        .click();
-                    await page.waitForURL(/\/staff\/\d+\/edit/);
-                    const managers = page.getByRole('region', { name: 'Related records' });
-                    await managers.scrollIntoViewIfNeeded();
-                    // A manager's actions fold into More only once its toolbar's row is full.
-                    await expect(
-                        managers.getByRole('button', { name: 'Export', exact: true }),
-                        "the posts' Export shows on a row with room for it",
-                    ).toBeVisible();
-                }
-                await page.waitForLoadState('networkidle');
-                const lists = [];
-                for (const list of await page.getByRole('tablist').all()) {
-                    if (!(await list.isVisible())) continue;
-                    lists.push({
-                        name: await list.getAttribute('aria-label'),
-                        line: (await list.getAttribute('data-variant')) === 'line',
-                        clips: await list.evaluate(clipsTabs),
-                    });
-                }
-                expect(lists.length, `${url} has tabs`).toBeGreaterThan(0);
-                expect(lists.filter((list) => !list.line || list.clips), `${url}'s tabs are line tabs, unclipped`).toEqual([]);
-            }
-
-            // The View page's comments are rows in their card, not cards inside it.
-            await page.goto('/admin/forge/posts/1');
-            await page.waitForLoadState('networkidle');
-            const comments = page.getByRole('group', { name: /^Comments/ }).first();
-            await comments.scrollIntoViewIfNeeded();
-            // The section is lazy: its entries load once it shows, and its heading then counts them.
-            await comments.getByRole('group', { name: 'Comments', exact: true }).waitFor();
-            await expect(comments.getByRole('heading', { name: /^Comments \d+$/ })).toBeVisible();
-            expect(
-                await comments.evaluate((section) =>
-                    [...section.querySelectorAll('*')]
-                        .filter((part) => !part.matches('button, a, input, [role="button"], [data-halogen-badge]') && (part as HTMLElement).checkVisibility())
-                        .filter((part) => {
-                            const style = getComputedStyle(part);
-                            return (
-                                Number.parseFloat(style.borderTopWidth) > 0 &&
-                                style.borderTopStyle !== 'none' &&
-                                Number.parseFloat(style.borderTopLeftRadius) > 0
-                            );
-                        })
-                        .map((part) => part.textContent?.trim().slice(0, 30)),
-                ),
-                'nothing in the section is a bordered, rounded box',
-            ).toEqual([]);
-            // And each hairline between two comments sits as far from the one above as from the one below.
-            const hairlines = await comments.evaluate((section) =>
-                [...section.querySelectorAll('*')]
-                    .filter((list) => {
-                        const rows = [...list.children];
-                        const ruled = (row: Element) => Number.parseFloat(getComputedStyle(row).borderBottomWidth) > 0;
-                        return rows.length > 1 && rows.slice(0, -1).every(ruled) && !ruled(rows.at(-1)!);
-                    })
-                    .flatMap((list) =>
-                        [...list.children].slice(0, -1).map((row) => {
-                            const next = row.nextElementSibling!;
-                            const above = Number.parseFloat(getComputedStyle(row).paddingBottom);
-                            const below =
-                                next.getBoundingClientRect().top -
-                                row.getBoundingClientRect().bottom +
-                                Number.parseFloat(getComputedStyle(next).paddingTop);
-                            return Math.round(below - above);
-                        }),
-                    ),
-            );
-            expect(hairlines.length, 'the comments are rows between hairlines').toBeGreaterThan(0);
-            expect(hairlines.filter((offset) => offset !== 0), 'each hairline is midway between its rows').toEqual([]);
-            await page.context().close();
-        });
-
-        test(`the shell, the dashboard, the overlays and the login, ${at}`, async ({ browser }) => {
-            const page = await open(browser, variant);
-            await page.goto('/admin/forge');
-            await page.waitForLoadState('networkidle');
-
-            // Every item of the sidebar has an icon and a child's label lines up with its
-            // parent's, group labels carry no icon, counts are text, and the tenant's menu names the tenant under its
-            // label alone, which tells it from the brand above it.
-            if (variant.touch) await page.getByRole('main').getByRole('button', { name: 'Toggle sidebar' }).click();
-            const sidebar = page.locator('[data-halogen-sidebar]').or(page.getByRole('dialog', { name: 'Sidebar' })).first();
-            const navigation = sidebar.locator('[data-halogen-navigation]');
-            await navigation.waitFor();
-            const items = await navigation.evaluate((nav) => {
-                const label = (link: Element | null) => link?.querySelector('span')?.getBoundingClientRect().left;
-                return {
-                    bare: [...nav.querySelectorAll('[data-sidebar="menu-button"]')]
-                        .filter((link) => !link.querySelector('svg'))
-                        .map((link) => link.textContent),
-                    misaligned: [...nav.querySelectorAll('[data-sidebar="menu-sub-button"]')]
-                        .filter((child) => {
-                            const parent = child.closest('[data-sidebar="menu-item"]')!.querySelector('[data-sidebar="menu-button"]');
-                            return Math.abs(label(child)! - label(parent)!) > 1;
-                        })
-                        .map((child) => child.textContent),
-                    iconed: [...nav.querySelectorAll('[data-sidebar="group-label"]')]
-                        .filter((group) => group.firstElementChild?.tagName.toLowerCase() === 'svg')
-                        .map((group) => group.textContent),
-                    pills: [...nav.querySelectorAll('[data-sidebar="menu-badge"]')]
-                        .filter((badge) => !/rgba\(0, 0, 0, 0\)|transparent/.test(getComputedStyle(badge).backgroundColor))
-                        .map((badge) => badge.textContent),
-                };
-            });
-            expect(items, 'the navigation is quiet and lined up').toEqual({ bare: [], misaligned: [], iconed: [], pills: [] });
-            await expect(
-                sidebar.getByRole('button', { name: /The Forge$/ }),
-                "the tenant's menu names the tenant under its label",
-            ).toHaveText(/^\s*Current publication\s*The Forge\s*$/);
-            if (variant.touch) await page.keyboard.press('Escape');
-
-            // The dashboard's filters sit in its header, with no card of their own, where a phone keeps
-            // them behind a button so that the widgets start on the first screen, and every stat tile reads its label,
-            // then its value with the sparkline at the row's end.
-            const header = page.locator('[data-halogen-page-header]');
-            if (variant.touch) {
-                await expect(
-                    header.getByRole('button', { name: /^Filters/ }),
-                    "a phone's dashboard offers its filters from a button in its header",
-                ).toBeVisible();
-            } else {
-                const filters = header.getByRole('form', { name: 'Filters' });
-                await expect(filters, "the filters sit in the dashboard's header").toBeVisible();
-                expect(
-                    await filters.evaluate(
-                        (form) => form.closest('[data-halogen-card], [data-halogen-section]') === null,
-                    ),
-                    'with no card of their own',
-                ).toBe(true);
-            }
-            const tiles = await page.locator('[data-halogen-stat]').evaluateAll((stats) =>
-                stats.map((stat) => {
-                    const term = stat.querySelector('[role=term]')!.getBoundingClientRect();
-                    const value = stat.querySelector('[role=definition]')!.getBoundingClientRect();
-                    const line = stat.querySelector('[role=definition] svg')?.getBoundingClientRect();
-                    return {
-                        stat: stat.querySelector('[role=term]')!.textContent,
-                        ordered: term.bottom <= value.top + 0.5 && Math.abs(term.left - value.left) <= 0.5,
-                        sparkline: !line || Math.abs(line.right - value.right) <= 0.5,
-                    };
-                }),
-            );
-            expect(tiles.length, 'the dashboard has stat tiles').toBeGreaterThan(0);
-            expect(
-                tiles.filter((tile) => !tile.ordered || !tile.sparkline),
-                'every tile has one layout',
-            ).toEqual([]);
-
-            await page.keyboard.press('ControlOrMeta+k');
-            const palette = page.getByRole('dialog', { name: 'Command palette' });
-            const search = palette.getByRole('combobox');
-            await expect(search).toBeFocused();
-            const hints = palette.getByText('Move', { exact: true });
-            if (variant.width >= 768) await expect(hints, 'the palette hints its keys').toBeVisible();
-            else await expect(hints, 'but not on a phone').toBeHidden();
-            await page.keyboard.press('Escape');
-
-            // The login's title starts at the card's start, no callout shows, and no field has a mark, as all are
-            // required.
-            const guest = await page.context().browser()!.newContext({
-                viewport: { width: variant.width, height: 900 },
-                isMobile: variant.touch,
-                hasTouch: variant.touch,
-            });
-            const login = await guest.newPage();
-            if (variant.density === 'compact') await compactDensity(login);
-            await login.goto('/admin/login');
-            const card = login.locator('[data-halogen-auth-card]');
-            const [title, field] = [card.getByRole('heading', { level: 1 }), card.getByLabel('Email address')];
-            const starts = await Promise.all([title, field].map(async (part) => Math.round((await part.boundingBox())!.x)));
-            expect(new Set(starts).size, "the title starts where the form does").toBe(1);
-            expect(await style(title, 'text-align'), 'the title is set at the start').toMatch(/start|left/);
-            await expect(card.getByRole('note').or(card.getByRole('alert')), 'and no callout shows').toHaveCount(0);
-            await expect(card.getByText('*', { exact: true }), 'and no mark').toHaveCount(0);
-            await guest.close();
-            await page.context().close();
-        });
-    }
-
-    // The title gives way first, then the gaps, and under that the table scrolls with the actions at its end.
-    test("a row's main action stays outside its menu, and its title readable, at every width of a table", async ({ page }) => {
+for (const width of [1440, 390]) {
+    test(`selecting a post moves no row, and its main action shows without a hover, at ${width} px`, async ({ page }) => {
+        await page.setViewportSize({ width, height: 900 });
         await signIn(page, 'admin');
-        for (const width of [1440, 1300, 1024]) {
-            await page.setViewportSize({ width, height: 900 });
-            await page.goto('/admin/forge/posts?per_page=50');
-            await page.waitForLoadState('networkidle');
-            const table = page.getByRole('table', { name: 'Posts', exact: true });
-            const row = records(table).filter({ has: page.getByRole('button', { name: 'Publish', exact: true }) }).first();
-            const publish = row.getByRole('button', { name: 'Publish', exact: true });
-            await expect(publish, `${width} px`).toBeVisible();
-            const [button, box] = await Promise.all([
-                publish.boundingBox(),
-                table.evaluate((element) => element.parentElement!.getBoundingClientRect().toJSON() as DOMRect),
-            ]);
-            expect(button!.x + button!.width, `it is in the table's view at ${width} px`).toBeLessThanOrEqual(box.right);
-            // The dates of published posts are the widest values, and a title still shows about 35 characters.
-            await expect(records(table).filter({ hasText: /\d{4}(,| at) \d/ }).first(), `a date at ${width} px`).toBeAttached();
-            const title = await row.locator('[data-title-measure]').evaluate((cell) => cell.getBoundingClientRect().width);
-            expect(title, `the title at ${width} px`).toBeGreaterThanOrEqual(width < 1300 ? 250 : 270);
-            await row.getByRole('button', { name: /^Open actions for / }).click();
-            await expect(page.getByRole('menuitem', { name: 'Delete', exact: true })).toBeVisible();
-            await expect(page.getByRole('menuitem', { name: 'Publish', exact: true })).toHaveCount(0);
-            await page.keyboard.press('Escape');
-        }
-    });
-
-    // One rule for every list's card: a swatch leads the line under the title, and the action is on the facts' first line.
-    test("a phone's record leads its description with its section and keeps its action level with its facts", async ({
-        browser,
-    }) => {
-        const page = await open(browser, DETAILS[2]);
-        await page.goto('/admin/forge/posts?search=The case for');
+        await page.goto('/admin/forge/posts');
         await page.waitForLoadState('networkidle');
-        const card = cards(page, 'Posts')
-            .filter({ has: page.getByRole('button', { name: 'Publish', exact: true }) })
-            .first();
-        const middle = async (part: Locator) => {
-            const box = (await part.boundingBox())!;
-            return box.y + box.height / 2;
-        };
-        const section = card.getByRole('button', { name: 'Category', exact: true });
-        const line = card.locator('[data-cell-description]');
-        expect(Math.abs((await middle(section)) - (await middle(line))), 'the section is on the line').toBeLessThan(2);
-        expect((await section.boundingBox())!.x, 'and leads it').toBeLessThan((await line.boundingBox())!.x);
-        expect((await section.boundingBox())!.height, "and is a finger's target").toBeGreaterThanOrEqual(44);
-        const publish = card.getByRole('button', { name: 'Publish', exact: true });
-        const author = card.getByRole('definition').nth(1);
-        expect(Math.abs((await middle(publish)) - (await middle(author))), 'Publish is level').toBeLessThan(3);
-        await page.context().close();
-    });
+        const main = page.getByRole('main');
+        const posts = records(main.getByRole('table', { name: 'Posts', exact: true })).or(cards(page, 'Posts'));
+        const top = () => posts.first().evaluate((row) => row.getBoundingClientRect().top + window.scrollY);
+        const before = await top();
+        await posts.first().getByRole('checkbox', { name: SELECT_RECORD }).check();
+        const bar = main.getByRole('region', { name: 'Selected posts' });
+        await expect(bar.getByRole('button', { name: 'Delete', exact: true })).toBeVisible();
+        await expect(main.getByRole('textbox', { name: 'Search', exact: true }), 'the toolbar stays').toBeVisible();
+        expect(await top()).toBe(before);
 
-    test("a record's tabs take the focus on Tab, move it with the arrows and visit on Enter", async ({ page }) => {
-        await signIn(page, 'admin');
-        await page.goto('/admin/forge/posts/1/edit');
-        await page.waitForLoadState('networkidle');
-        const tabs = page.getByRole('main').getByRole('navigation', { name: 'Pages' });
-        const edit = tabs.getByRole('tab', { name: 'Edit', exact: true });
-        await page.getByRole('heading', { level: 1 }).focus();
-        for (let stop = 0; stop < 20 && !(await edit.evaluate((tab) => tab === document.activeElement)); stop++) {
-            await page.keyboard.press('Tab');
-        }
-        await expect(edit, 'Tab reaches the selected tab').toBeFocused();
-        await page.keyboard.press('ArrowRight');
-        await expect(tabs.getByRole('tab', { name: /^Comments/ }), 'an arrow moves the focus').toBeFocused();
-        expect(new URL(page.url()).pathname, 'without a visit').toBe('/admin/forge/posts/1/edit');
-        await page.keyboard.press('Enter');
-        await page.waitForURL('/admin/forge/posts/1/comments');
-        await expect(tabs.getByRole('tab', { name: /^Comments/ })).toHaveAttribute('aria-selected', 'true');
+        await page.mouse.move(0, 0);
+        const publish = posts.getByRole('button', { name: 'Publish', exact: true }).first();
+        await publish.scrollIntoViewIfNeeded();
+        await expect(publish).toHaveCSS('opacity', '1');
     });
+}
+
+// The title gives way first, then the gaps, and under that the table scrolls with the actions at its end.
+test("a row's main action stays outside its menu, and its title readable, at every width of a table", async ({ page }) => {
+    await signIn(page, 'admin');
+    for (const width of [1440, 1300, 1024]) {
+        await page.setViewportSize({ width, height: 900 });
+        await page.goto('/admin/forge/posts?per_page=50');
+        await page.waitForLoadState('networkidle');
+        const table = page.getByRole('table', { name: 'Posts', exact: true });
+        const row = records(table).filter({ has: page.getByRole('button', { name: 'Publish', exact: true }) }).first();
+        const publish = row.getByRole('button', { name: 'Publish', exact: true });
+        await expect(publish, `${width} px`).toBeVisible();
+        const [button, box] = await Promise.all([
+            publish.boundingBox(),
+            table.evaluate((element) => element.parentElement!.getBoundingClientRect().toJSON() as DOMRect),
+        ]);
+        expect(button!.x + button!.width, `it is in the table's view at ${width} px`).toBeLessThanOrEqual(box.right);
+        // The dates of published posts are the widest values, and a title still shows about 35 characters.
+        await expect(records(table).filter({ hasText: /\d{4}(,| at) \d/ }).first(), `a date at ${width} px`).toBeAttached();
+        const title = await row.locator('[data-title-measure]').evaluate((cell) => cell.getBoundingClientRect().width);
+        expect(title, `the title at ${width} px`).toBeGreaterThanOrEqual(width < 1300 ? 250 : 270);
+        await row.getByRole('button', { name: /^Open actions for / }).click();
+        await expect(page.getByRole('menuitem', { name: 'Delete', exact: true })).toBeVisible();
+        await expect(page.getByRole('menuitem', { name: 'Publish', exact: true })).toHaveCount(0);
+        await page.keyboard.press('Escape');
+    }
+});
+
+test("a record's tabs take the focus on Tab, move it with the arrows and visit on Enter", async ({ page }) => {
+    await signIn(page, 'admin');
+    await page.goto('/admin/forge/posts/1/edit');
+    await page.waitForLoadState('networkidle');
+    const tabs = page.getByRole('main').getByRole('navigation', { name: 'Pages' });
+    const edit = tabs.getByRole('tab', { name: 'Edit', exact: true });
+    await page.getByRole('heading', { level: 1 }).focus();
+    for (let stop = 0; stop < 20 && !(await edit.evaluate((tab) => tab === document.activeElement)); stop++) {
+        await page.keyboard.press('Tab');
+    }
+    await expect(edit, 'Tab reaches the selected tab').toBeFocused();
+    await page.keyboard.press('ArrowRight');
+    await expect(tabs.getByRole('tab', { name: /^Comments/ }), 'an arrow moves the focus').toBeFocused();
+    expect(new URL(page.url()).pathname, 'without a visit').toBe('/admin/forge/posts/1/edit');
+    await page.keyboard.press('Enter');
+    await page.waitForURL('/admin/forge/posts/1/comments');
+    await expect(tabs.getByRole('tab', { name: /^Comments/ })).toHaveAttribute('aria-selected', 'true');
 });

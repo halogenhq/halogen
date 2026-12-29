@@ -432,7 +432,7 @@ func (b *toolbox) updateRecord(r *web.Request, asked updateArguments) (toolReply
 	if !e.resource.withoutVersionCheck {
 		sent, ok := keyIn(asked.Version)
 		if !ok || sent == "" {
-			return toolReply{}, invalidAt("version", "This write requires the record's `version`, as get-record gave it.")
+			return toolReply{}, refusedInput("version", "This write requires the record's `version`, as get-record gave it.")
 		}
 		current, err := e.resource.formVersion(r, record)
 		if err != nil {

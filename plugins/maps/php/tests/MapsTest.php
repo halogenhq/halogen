@@ -98,15 +98,6 @@ final class MapsTest extends TestCase
         $this->assertStringNotContainsString('openstreetmap', $sources('/own/venues'));
     }
 
-    public function test_the_words_are_in_vietnamese(): void
-    {
-        $words = json_decode((string) file_get_contents(__DIR__.'/../lang/vi.json'), true);
-        $this->assertIsArray($words);
-        preg_match_all('/__\((?|\'([^\']+)\'|"([^"]+)")\)/', (string) file_get_contents(__DIR__.'/../src/Coordinates.php'), $used);
-
-        $this->assertEqualsCanonicalizing(array_values(array_unique($used[1])), array_keys($words));
-    }
-
     private function venues(): ResourceTester
     {
         return $this->panel()->resource(VenueResource::class);

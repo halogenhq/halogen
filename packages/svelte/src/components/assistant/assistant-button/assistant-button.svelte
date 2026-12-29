@@ -1,4 +1,5 @@
 <script lang="ts">
+    import { availableKeys } from '@halogenhq/core';
     import MessageSquareTextIcon from '@lucide/svelte/icons/message-square-text';
     import { Button } from '@/components/patterns/button';
     import { useIsSidePanelOpen } from '@/components/patterns/side-panel';
@@ -6,7 +7,6 @@
     import { body } from '@/lib/body';
     import { useTranslator } from '@/lib/i18n';
     import { usePanel } from '@/lib/panel-context.svelte';
-    import { availableKeys } from '@/lib/use-key-bindings.svelte';
     import { keysOf, load, toggleAssistant } from './owners';
 
     // The top bar's button, which alone of the assistant loads with a page.

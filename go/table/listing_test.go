@@ -4,7 +4,6 @@ import (
 	"context"
 	"encoding/json/jsontext"
 	"encoding/json/v2"
-	"fmt"
 	"reflect"
 	"slices"
 	"strings"
@@ -394,29 +393,6 @@ func TestAFilterMayTakeTheNameTab(t *testing.T) {
 	}
 }
 
-func TestMorePromotedFiltersThanTheToolbarHoldsFailTheBoot(t *testing.T) {
-	narrow := func(query *model.Builder[story]) *model.Builder[story] { return query }
-	promoting := func(count int, layout schema.FiltersLayout) error {
-		promoted := table.New().FiltersLayout(layout)
-		for place := range count {
-			promoted.Filters(table.NewQueryFilter(fmt.Sprintf("f%d", place)).Scope(narrow).Promoted())
-		}
-		probe, _ := bind.NewProbe[story]()
-		_, err := promoted.BindTable(probe, "")
-
-		return err
-	}
-	if err := promoting(3, schema.FiltersLayoutModal); err != nil {
-		t.Error(err)
-	}
-	if err := promoting(4, schema.FiltersLayoutDropdown); err == nil || !strings.Contains(err.Error(), "the table promotes 4 filters: keep Promoted on 3 at most") {
-		t.Errorf("four promoted filters bind with %v", err)
-	}
-	if err := promoting(1, schema.FiltersLayoutAboveContent); err == nil || !strings.Contains(err.Error(), "drop Promoted") {
-		t.Errorf("a promoted filter above the table binds with %v", err)
-	}
-}
-
 func TestATabKeepsItsConstraintsAndItsQuery(t *testing.T) {
 	bound, err := bindTable(t, func(s *story) *table.Table {
 		return table.New(table.NewTextColumn(&s.Title)).Tabs(
@@ -491,12 +467,17 @@ func TestATernaryFilterOfAColumnTakesNoQueryFunc(t *testing.T) {
 	}
 }
 
-func TestADefaultPageSizeOutsideTheSizesFailsTheBoot(t *testing.T) {
-	_, err := bindTable(t, func(s *story) *table.Table {
-		return table.New(table.NewTextColumn(&s.Title)).Paginated(5, 15).DefaultPaginationPageOption(25)
-	})
-	if err == nil || !strings.Contains(err.Error(), "the table's default page size, 25, isn't one of its sizes [5 15]") {
-		t.Errorf("a default page size outside the sizes boots with %v", err)
+func TestADefaultPageSizeJoinsTheSizes(t *testing.T) {
+	for size, want := range map[int][]int64{25: {5, 15, 25}, 10: {5, 10, 15}} {
+		bound, err := bindTable(t, func(s *story) *table.Table {
+			return table.New(table.NewTextColumn(&s.Title)).Paginated(5, 15).DefaultPaginationPageOption(size)
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if bound.PageSizes[0] != size || !slices.Equal(bound.Schema.PaginationPageOptions, want) {
+			t.Errorf("a default of %d offers %v, want %v", size, bound.Schema.PaginationPageOptions, want)
+		}
 	}
 }
 
@@ -767,7 +748,8 @@ func TestAListPagesAsItsTableSays(t *testing.T) {
 	probe, s := bind.NewProbe[story]()
 	for name, build := range map[string]*table.Table{
 		"no page size":             table.New(table.NewTextColumn(&s.Title)).Paginated(),
-		"a default it lacks":       table.New(table.NewTextColumn(&s.Title)).Paginated(10, 25).DefaultPaginationPageOption(50),
+		"a default past it":        table.New(table.NewTextColumn(&s.Title)).Paginated(10).DefaultPaginationPageOption(50).MaxSelectableRecords(20),
+		"a negative default":       table.New(table.NewTextColumn(&s.Title)).DefaultPaginationPageOption(-1),
 		"pages past its selection": table.New(table.NewTextColumn(&s.Title)).Paginated(10, 50).MaxSelectableRecords(20),
 	} {
 		if _, err := build.BindTable(probe, ""); err == nil {

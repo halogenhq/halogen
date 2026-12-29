@@ -52,7 +52,7 @@ Follow AGENTS.md. In particular:
 - rust/examples/demo is the reference app (AGENTS.md): put a feature where it belongs in the demo's domain, update the coverage map, and never add a resource, column or field that exists only to exercise it.
 - When the demo needs something Halogen (or laravel-rust) can't do yet, never fake it or work around it: leave that row unplaced and report it in gaps, with the place in the demo that needs it.
 - Standard over custom (AGENTS.md): use documented framework and library APIs and established tooling; no hand-rolled build plugins, generated maps, homegrown scripts or other custom machinery, even to save bytes. Optimize only through standard mechanisms.
-- When a change touches a user docs page or a skill (AGENTS.md, Docs and skills), rewrite that whole page as one coherent text for the current state, in the same change: plan it afresh and write the whole file with the Write tool. Never append or patch; a handful of edited lines is not a rewrite and will be redone. This holds for review fixes and merge conflicts on such pages too.
+- When a change touches a user docs page or a skill, follow AGENTS.md, Docs and skills: a small fix goes in place, and a page whose subject or order changes is rewritten. Either way the page reads as one text about the current state. This holds for review fixes and merge conflicts on such pages too.
 - If packages/core or packages/react changes, run npm ci at the root when node_modules is missing, then npm run build to test the change (rebuild the demo, or run it with APP_DEBUG=true, which reads the renderer's dist from disk). Never commit the build output: before each commit, restore it with \`npm run copies:restore\`. CI builds it and commits it to main each night.
 - Finish with \`git switch --detach\` so your branch is free for the next agent, then delete your worktree's \`rust/target/\` (\`rm -rf rust/target\`): a lane's build grows to 30-50 GB and finished worktrees otherwise fill the disk.${args && args.notes ? `\n- ${args.notes}` : ''}`
 const RULES = RULES_BASE + (codeOnly ? CODE_ONLY : '')
@@ -167,7 +167,7 @@ const plan = await agent(
   `Plan Halogen roadmap phase(s) ${P} on branch ${branch}.
 ${RULES}
 1. Read AGENTS.md, roadmap/README.md and each spec: ${ids.map((id) => `${REPO}/roadmap/phases/${id.toLowerCase()}-*.md`).join(', ')}.
-2. Check each phase's dependencies are done (README status column). If not, list blockers and stop.
+2. Check that the phases its spec depends on are done: roadmap/phases/README.md lists those that aren't. If one isn't, list blockers and stop.
 3. If ${branch} is missing, create it from ${base} without checking it out (git branch ${branch} ${base}). Return its commit, git -C ${REPO} rev-parse ${branch}, as baseSha.
 4. Collect every task not marked done${only ? ` whose id is in ${JSON.stringify(only)}` : ''}.
 5. Order the tasks into as few waves as possible. Waves run one after another, so each extra wave adds its slowest lane to the phase's time:
@@ -354,7 +354,7 @@ ${demoGaps}
 4. Run the full checks once, after all fixes: ${CHECKS}. Before that, run only the tests that cover each fix (filtered cargo test, the Vitest files).${fast ? '' : ' If your fixes touched packages/core, packages/react or rust/halogen/src/http, run only the E2E specs that cover them on a free port >= 8001; the orchestrator runs the full E2E before the pull request.'}
 5. Record the status:
    - in each spec (${specs}), mark a task done when it is merged and the checks pass (lanes reported ${JSON.stringify(doneTasks)}), otherwise blocked with a one-line reason;
-   - set each phase's status, in its spec header and in roadmap/phases/README.md, to review when all its tasks are done, otherwise in progress.
+   - set each phase's status in its spec header, to review when all its tasks are done, otherwise in progress, and what is left of it in roadmap/phases/README.md.
 Commit on ${branch}.`,
   { label: `fix:${P}`, phase: 'Fix', schema: FINISH, isolation: 'worktree' },
 )

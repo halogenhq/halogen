@@ -39,7 +39,7 @@ function nests(?Closure $also = null, bool $isReorderable = true): Publication
 
         public function table(Columns $series): Table
         {
-            $table = parent::table($series)->defaultSort($series->position)->withoutPagination()->tree($series->parent);
+            $table = parent::table($series)->defaultSort($series->position)->tree($series->parent);
             $table = $this->isReorderable ? $table->reorderable($series->position) : $table;
 
             return $this->also === null ? $table : ($this->also)($table, $series);
@@ -251,19 +251,19 @@ it('names what a tree lacks', function () {
     $series = new Columns(Series::class);
     $table = fn (): Table => Table::make([TextColumn::make($series->title)])->defaultSort($series->position);
 
-    expect($table()->withoutPagination()->tree($series->parent)->maxDepth(3)->problems())->toBe([])
-        ->and($table()->maxDepth(3)->problems())->toBe(['maxDepth() counts the levels of a tree: call tree().'])
-        ->and($table()->withoutPagination()->tree($series->publication)->problems())->toBe(["tree() needs a BelongsTo of the model to itself, which [publication] isn't."])
-        ->and($table()->tree($series->parent)->maxDepth(0)->tabs([Tab::make('all')])->groups([Group::make($series->desk)])->contentGrid(['md' => 2])
+    expect($table()->tree($series->parent)->maxDepth(3)->problems())->toBe([])
+        ->and($table()->maxDepth(3)->problems())->toBe([])
+        ->and($table()->tree($series->publication)->problems())->toBe(["tree() needs a BelongsTo of the model to itself, which [publication] isn't."])
+        ->and($table()->cursorPaginate()->tree($series->parent)->maxDepth(0)->tabs([Tab::make('all')])->groups([Group::make($series->desk)])->contentGrid(['md' => 2])
             ->expand(Infolist::make([TextEntry::make($series->title)]))->problems())->toBe([
                 'maxDepth() [0] leaves no level.',
-                'tree() needs every record on one page: call withoutPagination().',
+                'tree() shows every record on one page. Drop the pages by cursor.',
                 'tree() shows every record under its parent, and a tab shows some of them. Drop the tabs.',
                 'tree() puts each record under its parent, and a group under its own heading. Drop the groups.',
                 'tree() nests rows, and a card has none. Drop the layout of cards.',
                 'tree() opens what stands under a row, and expand() the row itself. Drop one.',
             ])
-        ->and($table()->withoutPagination()->tree($series->parent)->reorderable($series->position)->board(Board::make($series->desk)->columns(['news' => 'News']))->problems())
+        ->and($table()->tree($series->parent)->reorderable($series->position)->board(Board::make($series->desk)->columns(['news' => 'News']))->problems())
         ->toBe(['reorderable() puts the records of a tree in order under each parent, and board() in one order of its own. Drop one.']);
 });
 
@@ -291,7 +291,7 @@ it('moves only by a tree select that leaves the record out', function (?bool $le
 
         public function table(Columns $series): Table
         {
-            return parent::table($series)->defaultSort($series->position)->withoutPagination()->reorderable($series->position)->tree($series->parent);
+            return parent::table($series)->defaultSort($series->position)->reorderable($series->position)->tree($series->parent);
         }
     };
 

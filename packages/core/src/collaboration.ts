@@ -1,8 +1,9 @@
 // `@halogenhq/core/collaboration`: how a collaborative field's Yjs document syncs, which every renderer's editor binds
 // to its own editing library. The document syncs through the panel's sync route, which merges each update into the
 // stored draft and relays it on the document's channel, and the carets travel between the browsers as client events on
-// that channel (`roadmap/research/collaborative-text-transport-2026-12-08.md`). Only the editors import it, so it is an
-// entry of its own, with Yjs, which the panel's shell leaves out.
+// that channel. A client event can't carry the document: a paste of a long article is twice Reverb's cap, which closes
+// the sender's connection, and an event passes the server by, so no draft would be stored for the next browser. Only the
+// editors import it, so it is an entry of its own, with Yjs, which the panel's shell leaves out.
 import { HttpResponseError } from '@inertiajs/core';
 import { Awareness, applyAwarenessUpdate, encodeAwarenessUpdate, removeAwarenessStates } from 'y-protocols/awareness';
 import * as Y from 'yjs';

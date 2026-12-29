@@ -11,8 +11,6 @@ $category = new Columns(Category::class);
 
 // #region tables/tree/max-depth
 $twoLevels = Table::make([TextColumn::make($category->name)])
-    ->withoutPagination()
-    ->defaultSort($category->position)
     ->tree($category->parent)
     ->maxDepth(2)
     ->reorderable($category->position);

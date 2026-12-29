@@ -96,8 +96,8 @@ it('sends the thread and the named fields and nothing else, in the words of ever
     $fake = $this->fakeAssistant(Reply::text('Two points.'));
     asks($dispatch, $case->question)->assertCreated();
 
-    $fake->assertSteps(1)->assertOffered($shared->tools)->assertLimited($shared->maxTokens);
-    expect($fake->sent())->toBe([['instructions' => $shared->instructions, 'messages' => [$words($case->sends)]]]);
+    $fake->assertSteps(1)->assertOffered($shared->tools);
+    expect($fake->sent())->toBe([['instructions' => $shared->instructions, 'messages' => [$words($case->sends)], 'maxTokens' => $shared->maxTokens]]);
     /** @var list<array<string, mixed>> $read */
     $read = getJson(discussed($dispatch))->json('messages');
     expect(array_last(array_filter($read, fn (array $message): bool => isset($message['answer'])))['answer'] ?? null)->toBe(['status' => 'completed', 'read' => ['fields' => ['Headline', 'Status'], 'messages' => $case->reads]]);

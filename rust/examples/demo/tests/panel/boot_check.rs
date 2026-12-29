@@ -186,7 +186,6 @@ impl halogen::ResourceHooks for CategoryTreeResource {
                 Group::new(Category::name).labels([("News", "News first")]),
             ))
             .infinite_scroll()
-            .lazy_loaded()
     }
 }
 
@@ -302,8 +301,6 @@ fn every_misuse_fails_the_boot_in_one_report() {
          Remove `sortable()` or `infinite_scroll()`
 - CategoryTreeResource can't sort `accent` by `color`: a cursor-paginated table can't sort by a column that holds \
          NULL. Sort it by columns that hold none, or remove `infinite_scroll()`
-- CategoryTreeResource can't load its records after its page and scroll infinitely, which appends each page's \
-         records to those it holds: remove `lazy_loaded()` or `infinite_scroll()`
 - RuledCategoryResource's `rules` checks `parent_id`, which the form has no field for, so the rule never sees a \
          value that the form writes: add the field, or remove the rule
 - PaidPostResource's relationship select of `fee` writes a related record's key in a column that no \

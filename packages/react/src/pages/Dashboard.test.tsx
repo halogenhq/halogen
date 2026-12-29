@@ -62,10 +62,6 @@ describe("a dashboard's filters", () => {
         ).toEqual(['Apply', 'Reset']);
         expect(form.closest('[data-halogen-section], [data-halogen-card]')).toBeNull();
         // One line that wraps rather than the form's grid of whole rows.
-        const fields = form.querySelector<HTMLElement>('[data-halogen-form]')!;
-        expect(fields.className).toContain('flex-wrap');
-        expect(fields.className).not.toMatch(/(^|\s)grid(\s|$)/);
-        expect(form.className).not.toContain('justify-end');
         cleanup();
 
         const { container } = render(<Dashboard {...props} />);

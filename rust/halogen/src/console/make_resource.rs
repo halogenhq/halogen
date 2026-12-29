@@ -302,7 +302,7 @@ struct Policy {
 
 /// Writes `resources/<plural>.rs` of the panel's module for `model` under the project at `base`, and registers
 /// it. It also writes a relation manager for each of the model's relations that list their records, and
-/// `tests/<plural>_resource.rs`, the resource's smoke and snapshot tests, or for a panel beside the admin
+/// `tests/<plural>_resource.rs`, the resource's smoke test, or for a panel beside the admin
 /// panel, `tests/<panel>_<plural>_resource.rs`, which lists a record.
 pub(crate) fn make(base: &Path, model: &str, options: &Options) -> Result<Vec<Note>, String> {
     let Options {
@@ -500,10 +500,10 @@ impl Project<'_> {
         managed
     }
 
-    /// Writes `file`, the smoke and snapshot tests of the model's resource, as a user whom the factory
-    /// of the crate's `User` makes, and says which factories it still needs. Those tests run in the admin
-    /// panel, so a resource of another panel gets one that lists a record instead. They wait for a policy that
-    /// refuses everyone.
+    /// Writes `file`, the smoke test of the model's resource, as a user whom the factory
+    /// of the crate's `User` makes, and says which factories it still needs. That test runs in the admin
+    /// panel, so a resource of another panel gets one that lists a record instead. It is ignored while the
+    /// policy refuses everyone.
     fn test(
         &self,
         krate: &Crate,
@@ -526,7 +526,6 @@ impl Project<'_> {
             "resource.panel.test.rs.stub"
         } else {
             uses.add("halogen::testing", "assert_resource_smoke");
-            uses.add("halogen::testing", "assert_schema_snapshot");
             "resource.test.rs.stub"
         };
         uses.add("laravel::testing::prelude", "*");
@@ -545,20 +544,14 @@ impl Project<'_> {
                 ("user", "User"),
                 ("records", &records),
                 ("words", &records.replace('_', " ")),
-                ("slug", &records.replace('_', "-")),
                 ("panel", panel.id.as_deref().unwrap_or("Admin")),
             ],
         );
         self.write(file, &code)?;
-        notes.push(Note::Done(match panel.id {
-            None => {
-                format!("Created {file}, whose first run writes the schema's snapshot for you to review and commit.")
-            }
-            Some(_) => format!("Created {file}."),
-        }));
+        notes.push(Note::Done(format!("Created {file}.")));
         if policy.is_closed {
             notes.push(Note::Warn(format!(
-                "Its tests are ignored while `{model}Policy` refuses everyone: write the policy, then remove \
+                "It is ignored while `{model}Policy` refuses everyone: write the policy, then remove \
                  `#[ignore]`."
             )));
         }
@@ -863,14 +856,8 @@ mod tests {
             ),
             "{test}"
         );
-        assert_eq!(
-            test.matches("#[laravel::test]\n#[ignore = \"`TagPolicy` refuses everyone\"]\n")
-                .count(),
-            2,
-            "{test}"
-        );
         assert!(
-            test.contains("assert_schema_snapshot::<TagResource>(&user, \"user\").await"),
+            test.contains("#[laravel::test]\n#[ignore = \"`TagPolicy` refuses everyone\"]\n"),
             "{test}"
         );
         assert!(

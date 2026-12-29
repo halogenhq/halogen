@@ -934,7 +934,7 @@ php artisan halogen:doctor --strict
 | `--strict` | Exit with `1` when it finds something. |
 | `--json` | Print the report [as JSON](../production/health-checks.md#reading-the-report-as-json). |
 
-It also looks at the panel's published assets, the queue and the settings of production. On your own machine, where `APP_ENV` is `local`, it also finds what PHPStan lacks to check your columns, such as Larastan. For known security problems in your packages, use `composer audit`.
+It also looks at the panel's published assets, the queue and the settings of production. On your own machine, where `APP_ENV` is `local`, it also says what your PHPStan lacks to check your columns, which `--strict` doesn't count. For known security problems in your packages, use `composer audit`.
 :::
 
 You may run it in a test, so that a mistake never reaches production:

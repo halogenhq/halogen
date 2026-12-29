@@ -134,11 +134,11 @@ const groups = [
     {
         name: 'records',
         test: modules(
-            '/core/src/(heading|rows|table-pagination)\\.ts$',
+            '/core/src/(form-width|heading|rows|table-pagination)\\.ts$',
             '/svelte/src/components/(actions/header-actions|ui/table)/',
             '/svelte/src/components/(create-link|record-navigation|relation-managers/manager-skeleton)\\.svelte',
             '/svelte/src/components/columns/(color|icon|image|progress|sparkline|text)-column[/.]',
-            '/svelte/src/lib/(form-width|use-row-navigation\\.svelte)\\.ts$',
+            '/svelte/src/lib/use-row-navigation\\.svelte\\.ts$',
         ),
     },
     // UI SDK's list box, behind the select and each combobox.

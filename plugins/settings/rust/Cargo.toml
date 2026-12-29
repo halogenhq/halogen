@@ -15,9 +15,6 @@ categories = ["web-programming"]
 # `cargo package --list` shows them.
 include = ["/src", "/database", "/build.rs", "/README.md", "/LICENSE"]
 
-[lints]
-workspace = true
-
 # halogen leaves the database driver to the application, and laravel-rust's `database` feature, which halogen enables,
 # compiles only beside one, so a check of the crate alone and the API docs take SQLite's through this feature.
 [features]

@@ -109,11 +109,6 @@ final readonly class ActionProblems
         $neighbours = $resource->hasRecordNavigation() && $resource->recordStore() === null ? ['j' => 'opens the next record', 'k' => 'opens the previous record'] : [];
         $this->keys(DeclarationCheck::at($resource).": the View page's", $bound['viewHeaderActions()'] ?? [], $neighbours);
         $this->keys(DeclarationCheck::at($resource).": the edit page's", $bound['editHeaderActions()'] ?? [], [...$save, ...$neighbours]);
-        foreach ($bound['table() toolbarActions'] ?? [] as $action) {
-            if ($action->own() !== null && $action->own()->keyBindings !== []) {
-                $this->check->problems[] = DeclarationCheck::at($resource).": the toolbar's [{$action->name}] has a key binding, which runs nothing on a selection. Remove it.";
-            }
-        }
     }
 
     /** @param \Halogen\Resource<Model> $resource */

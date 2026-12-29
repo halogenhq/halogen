@@ -27,7 +27,7 @@ import (
 // the model's fields and its table's columns and unique indexes in the
 // database, with a relation manager of each relation whose records it lists.
 // Beside it, it writes the functions of the model's policy that the policies
-// package lacks, once it has asked who may manage the records, and the resource's smoke and snapshot tests.
+// package lacks, once it has asked who may manage the records, and the resource's smoke test.
 type makeResourceCommand struct {
 	dir                  string
 	simple               bool
@@ -136,7 +136,6 @@ func (m *makeResourceCommand) make(ctx context.Context, c *console.Console, base
 		"Var":      str.Camel(modelName),
 		"Label":    labels.Model,
 		"Plural":   labels.Plural,
-		"Slug":     labels.Slug,
 		"Simple":   m.simple,
 		"View":     m.view,
 	}
@@ -236,9 +235,9 @@ func (m *makeResourceCommand) make(ctx context.Context, c *console.Console, base
 	err = tested.create(base)
 	switch {
 	case err == nil:
-		c.Successf("Created `%s`, whose first run writes the schema's snapshot for you to review and commit.", filepath.ToSlash(test))
+		c.Successf("Created `%s`.", filepath.ToSlash(test))
 		if data["Denies"] == true {
-			c.Warn("Its tests are skipped while the policy refuses everyone: write the policy, then remove `t.Skip`.")
+			c.Warn("It is skipped while the policy refuses everyone: write the policy, then remove `t.Skip`.")
 		}
 		for _, factory := range slices.Compact([]string{"User", modelName}) {
 			if !declares(filepath.Join(base, "database", "factories"), factory) {

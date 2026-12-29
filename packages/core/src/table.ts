@@ -17,6 +17,7 @@ export {
     isDateColumn,
     isPlainDate,
     showsMark,
+    SPLIT_FROM,
 } from './table-cards';
 export { type SavedViewErrors, type SavedViewNaming, writeSavedView } from './saved-views';
 export { savedViewsUrl, viewUrl, viewQuery, activeView, shownView, viewGroups, opensDefaultView } from './saved-views';
@@ -53,6 +54,7 @@ export {
     rowRules,
     rowTint,
     showsCards,
+    type RowState,
 } from './table-rows';
 export { type GroupedRows, groupRows, joinGroups, groupId, groupTitle } from './table-group';
 export {
@@ -90,6 +92,7 @@ export {
 } from './blank-list';
 export { focusList, focusNeighbour, takeBackFocus } from './list-focus';
 export {
+    type RecordNesting,
     type RecordTree,
     type TreePlace,
     inTreeOrder,

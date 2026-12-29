@@ -1,5 +1,5 @@
 <script module lang="ts">
-    import type { Callout, MessageKey, Status } from '@halogenhq/core';
+    import { type Callout, type Status, statusLabels } from '@halogenhq/core';
     import CircleAlertIcon from '@lucide/svelte/icons/circle-alert';
     import CircleCheckIcon from '@lucide/svelte/icons/circle-check';
     import CircleXIcon from '@lucide/svelte/icons/circle-x';
@@ -10,14 +10,6 @@
         warning: CircleAlertIcon,
         danger: CircleXIcon,
         info: InfoIcon,
-    };
-
-    // What screen readers hear before the heading.
-    const statusLabels: Record<Status, MessageKey> = {
-        success: 'forms.callout.statuses.success',
-        warning: 'forms.callout.statuses.warning',
-        danger: 'forms.callout.statuses.danger',
-        info: 'forms.callout.statuses.info',
     };
 </script>
 

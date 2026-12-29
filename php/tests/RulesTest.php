@@ -244,7 +244,7 @@ it('reports the rules that a field can\'t have', function () use ($booking) {
     $bookings = bookings([
         TextInput::make($booking->title)->regex('/^a$/')->notRegex('(')->lte($booking->reserved),
         TextInput::make($booking->capacity)->alpha()->startsWith('1')->gt($booking->reserved),
-        TextInput::make($booking->code)->liveOnBlur()->hintIconTooltip('Why?')->afterLabel(Slot::characterCount())->editableFor('publish'),
+        TextInput::make($booking->code)->liveOnBlur()->afterLabel(Slot::characterCount())->editableFor('publish'),
         TextInput::make($booking->status)->currentPassword(),
         TextInput::make($booking->pin)->password()->confirmed(),
         TextInput::make($booking->input('seat'))->unique(),
@@ -267,7 +267,6 @@ it('reports the rules that a field can\'t have', function () use ($booking) {
         'TextInput [capacity] has a rule that reads [reserved], and the form has no field of it.',
         'TextInput [code] counts its characters after its label: do it under the input, with `belowContent()`.',
         'TextInput [code] waits to send its state, and has no `afterStateUpdated()` that reads it.',
-        'TextInput [code] gives its hint\'s icon a tooltip without a `hintIcon()`.',
         'TextInput [code] asks for the ability [publish], which Halogen\\Tests\\Fixtures\\Policies\\BookingPolicy lacks.',
         'TextInput [status] takes the current password without masking it: call `password()` too.',
         'TextInput [pin] has a rule that reads [pin_confirmation], and the form has no field of it.',

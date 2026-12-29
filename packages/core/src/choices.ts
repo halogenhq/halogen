@@ -80,3 +80,14 @@ export function optionAncestors(options: SelectOption[], value: string | null): 
     }
     return above;
 }
+
+// `titleAttribute` is the related model's column that labels its records, which a created record takes from the search.
+// `query` follows each of the modal's URLs, as the type of a polymorphic relation's record select.
+export type OptionFormTarget = {
+    url: string;
+    query: string;
+    create: boolean;
+    edit: boolean;
+    label: string;
+    titleAttribute?: string;
+};

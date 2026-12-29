@@ -716,7 +716,7 @@ The test takes any panel that has the plugin, so you may add tenants or resource
 :::
 
 :::php
-The first value is the ID of the plugin, and the second is the directory with the JSON Schemas. The test fails if a component with fixed data has no schema there. It checks your `admin` panel, so name another one with `panel: 'suppliers'`.
+The first value is the ID of the plugin, and the second is the directory with the JSON Schemas. The test fails if a component with fixed data has no schema there. It checks your `admin` panel, so name another one with `panel: 'suppliers'`. To read the schemas, install `opis/json-schema` as a development dependency.
 :::
 
 [Testing Plugins & APIs](../testing/plugins-and-apis.md) shows how to test a plugin on a panel of its own.

@@ -238,11 +238,11 @@ Declare the component on the server and register the drawing through an asset mo
 
 Read the [coverage map](../../../examples/forge/coverage-map.md) before choosing a place. The staff work under `/admin/forge` and `/admin/anvil`. Contributors manage drafts in Vietnamese under `/write`. Use the magazine's real workflow, policies based on `Role` and deterministic seed. A domain change includes its create migration, factory, seed and tenant ownership.
 
-Update the shared row with the reason, declarations, tests in each implementation and docs link. If the feature fits nowhere, record it under “Not placed” with its tests. If the magazine requires unsupported behavior, record the gap in the owning phase or backlog. Keep the demo resettable from the user menu and on deployment. For assistant scenarios, use `conformance/assistant/script.json` and its Go demo copy.
+Update the feature's row: its place and why, and its docs link. If the feature fits nowhere, leave it off the map and test it with a fixture. If the magazine requires unsupported behavior, record the gap in the owning phase or backlog. Keep the demo resettable from the user menu and on deployment. For assistant scenarios, use `conformance/assistant/script.json` and its Go demo copy.
 
 ## Before you finish
 
 - Check a successful operation, denial, another tenant and a stale version. Cover invalid configuration at compile time or boot. Verify absence from props and program answers as well as the visible result.
 - Use HTTP cases for shared behavior, Forge tests for work specific to one implementation and unit tests for pure logic. Include the framework fake and test kit assertion for asynchronous work.
 - Check the wire, copies, generated types, corpus and parity declarations together. Check loading, keyboard access and both locales in the renderer.
-- Rewrite affected docs and skills as whole pages and document breaking changes in the upgrade guide. Follow the maintainer's limits for local checks. Leave builds, suites and CI-owned copies to CI.
+- Update the affected docs and skills, so that each page still reads as one text, and document breaking changes in the upgrade guide. Follow the maintainer's limits for local checks. Leave builds, suites and CI-owned copies to CI.

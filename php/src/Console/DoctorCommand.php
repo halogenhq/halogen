@@ -32,13 +32,15 @@ final class DoctorCommand extends Command
         }
         ['panels' => $panels, 'problems' => $problems] = $checkup->reports();
         // A release installs no development package, so only a developer's machine is asked for one.
-        $faults = $this->laravel->environment('local') ? $analysis->problems() : [];
-        $problems += count($faults);
+        $advice = $this->laravel->environment('local') ? $analysis->advice() : [];
         if ($this->option('json')) {
-            $this->line(json_encode(['panels' => $panels, 'problems' => $problems, ...($faults === [] ? [] : ['analysis' => $faults])], JSON_THROW_ON_ERROR | JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE));
+            $this->line(json_encode(['panels' => $panels, 'problems' => $problems, ...($advice === [] ? [] : ['analysis' => $advice])], JSON_THROW_ON_ERROR | JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE));
         } else {
             array_map($this->print(...), $panels);
-            array_map($this->components->warn(...), $faults);
+            if ($advice !== []) {
+                $this->components->info('To check your columns with PHPStan');
+                $this->components->bulletList($advice);
+            }
             match ($problems) {
                 0 => $this->components->success('No problems found.'),
                 1 => $this->components->warn('1 problem found.'),

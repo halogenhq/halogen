@@ -6,9 +6,6 @@ rust-version.workspace = true
 license.workspace = true
 publish = false
 
-[lints]
-workspace = true
-
 # Each target compares the samples of its pages' previews with their frozen scenes,
 # `conformance/previews/<region>.json`, a scene a test of its own. The infolists' text entry
 # and the tables' text column and text formatting have targets of their own, as have the
@@ -42,6 +39,7 @@ halogen-shop-docs-widgets = { path = "../widgets" }
 laravel-rust = { workspace = true, features = ["database-sqlite"] }
 # The harness that runs each scene as a test of its own.
 libtest-mimic.workspace = true
+serde.workspace = true
 serde_json.workspace = true
 # The runtime of a resource page's request.
 tokio = { workspace = true, features = ["rt"] }

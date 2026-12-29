@@ -2,6 +2,7 @@
 import type { Component, Resource, RichEditor } from '@halogenhq/core';
 import { COLLABORATION_UPDATED } from '@halogenhq/core';
 import { fromBase64, toBase64 } from '@halogenhq/core/collaboration';
+import type { LiveFields } from '@halogenhq/core/realtime';
 import { HttpResponseError, type FormDataConvertible } from '@inertiajs/core';
 import { http, router } from '@inertiajs/svelte';
 import { generateJSON, getSchema } from '@tiptap/core';
@@ -17,7 +18,7 @@ import * as Y from 'yjs';
 import { RichEditorField as LoadedField } from '@/components/fields/rich-editor';
 import type { RichEditorProps } from '@/components/fields/rich-editor/props';
 import Suspense from '@/components/suspense.svelte';
-import { LIVE_FIELDS, type LiveFields } from '@/components/presence-avatars';
+import { LIVE_FIELDS } from '@/components/presence-avatars';
 import { ResourceForm } from '@/components/form/resource-form';
 import { realtime } from '@/lib/realtime';
 import { english } from '@/test/catalog';

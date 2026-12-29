@@ -3,6 +3,7 @@ package halogen
 import (
 	"cmp"
 	"context"
+	"errors"
 	"fmt"
 	"log/slog"
 	"net/http"
@@ -422,8 +423,8 @@ func (p *Panel[U]) WithoutSplitGlobalSearchTerms() *Panel[U] {
 // GlobalSearchDebounce sets how long the palette waits after a keystroke.
 func (p *Panel[U]) GlobalSearchDebounce(delay time.Duration) *Panel[U] {
 	p.engine.checks.sets("GlobalSearchDebounce")
-	if delay < 0 || delay > 5*time.Second {
-		p.engine.checks.problem(fmt.Errorf("GlobalSearchDebounce must be between zero and five seconds"))
+	if delay < 0 {
+		p.engine.checks.problem(errors.New("GlobalSearchDebounce cannot be negative"))
 	}
 	p.engine.palette.debounce = &delay
 	return p

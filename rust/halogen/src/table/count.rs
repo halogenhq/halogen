@@ -1,4 +1,4 @@
-use super::{PaginationMode, Table, TableSpec};
+use super::{Table, TableSpec};
 
 impl<M: 'static> Table<M> {
     /// Counts at most `limit` records, for a large table that users search and filter: the count
@@ -25,22 +25,6 @@ impl TableSpec {
     /// The most records that the table counts, if it counts up to a [limit](Self::count_limit).
     pub fn counts_up_to(&self) -> Option<u64> {
         self.pagination.count_limit
-    }
-
-    pub(super) fn count_problems(&self, owner: &str) -> Vec<String> {
-        let Some(limit) = self.pagination.count_limit else {
-            return Vec::new();
-        };
-        let paging = match self.pagination_mode() {
-            PaginationMode::Default if self.is_paginated() => return Vec::new(),
-            PaginationMode::Default | PaginationMode::Simple if !self.is_paginated() => "without_pagination()",
-            PaginationMode::Default | PaginationMode::Simple => "simple_paginate()",
-            PaginationMode::Cursor => "cursor_paginate()",
-            PaginationMode::Infinite => "infinite_scroll()",
-        };
-        vec![format!(
-            "{owner} counts no records, which `{paging}` pages without: remove `count_limit({limit})` or `{paging}`"
-        )]
     }
 }
 
@@ -79,38 +63,10 @@ mod tests {
         assert_eq!(Table::<Post>::new().spec.counts_up_to(), None);
         let table = Table::<Post>::new().count_limit(10_000);
         assert_eq!(table.spec.counts_up_to(), Some(10_000));
-        assert!(table.spec.count_problems("Subscribers").is_empty());
         let schema = serde_json::to_value(table.to_schema()).unwrap();
         assert_eq!(schema["countLimit"], json!(10_000));
         let schema = serde_json::to_value(Table::<Post>::new().to_schema()).unwrap();
         assert!(schema.get("countLimit").is_none());
-    }
-
-    #[test]
-    fn a_count_limit_needs_a_table_that_counts() {
-        let problems = |table: Table<Post>| table.count_limit(500).spec.count_problems("Subscribers");
-        assert_eq!(
-            problems(Table::new().simple_paginate()),
-            [
-                "Subscribers counts no records, which `simple_paginate()` pages without: remove `count_limit(500)` or \
-              `simple_paginate()`"
-            ]
-        );
-        assert_eq!(
-            problems(Table::new().cursor_paginate()),
-            [
-                "Subscribers counts no records, which `cursor_paginate()` pages without: remove `count_limit(500)` or \
-              `cursor_paginate()`"
-            ]
-        );
-        assert_eq!(
-            problems(Table::new().without_pagination()),
-            [
-                "Subscribers counts no records, which `without_pagination()` pages without: remove `count_limit(500)` \
-              or `without_pagination()`"
-            ]
-        );
-        assert_eq!(problems(Table::new().infinite_scroll()).len(), 1);
     }
 
     #[test]

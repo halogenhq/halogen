@@ -1,5 +1,5 @@
 <script lang="ts">
-import { startsWords } from '@halogenhq/core';
+import { startsWords, availableKeys } from '@halogenhq/core';
 import type { ListFilter } from '@ui-sdk/vue/command';
 import { fuzzyScore } from '@ui-sdk/vue/text-match';
 import { RECORD_VALUE } from '@/components/global-search-results';
@@ -31,10 +31,10 @@ import {
     BookmarkIcon,
     HistoryIcon,
     KeyboardIcon,
-    LayoutGridIcon,
     MessageSquareTextIcon,
     PlusIcon,
     ZapIcon,
+    LayoutGridIcon,
 } from '@lucide/vue';
 import { CommandStatus } from '@ui-sdk/vue/command';
 import { computed, ref } from 'vue';
@@ -51,13 +51,13 @@ import {
     CommandList,
     CommandShortcut,
 } from '@/components/ui/command';
-import { cn } from '@/lib/cn';
 import { useJson } from '@/lib/http';
 import { useTranslator } from '@/lib/i18n';
 import { useAuth, usePanel } from '@/lib/panel-context';
 import { useGlobalSearch } from '@/lib/use-global-search';
-import { availableKeys, pageKeyBindings, useRegisteredKeyBindings } from '@/lib/use-key-bindings';
+import { pageKeyBindings, useRegisteredKeyBindings } from '@/lib/use-key-bindings';
 import { useListAnnouncement } from '@/lib/use-list-announcement';
+import { cn } from '@/lib/cn';
 import KeyHints from './key-hints.vue';
 import NavigationRow from './navigation-row.vue';
 import RowDetail from './row-detail.vue';

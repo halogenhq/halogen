@@ -2,7 +2,7 @@
 
 [The Forge](https://demo.halogenhq.dev) is a software magazine and Halogen's reference application. This is the one on [Laravel Go](https://laravel.com/go), a module of its own that uses the Halogen of this repository.
 
-[`examples/forge`](../../../examples/forge/README.md) describes what every Forge shares: [the domain](../../../examples/forge/README.md#the-domain), [the seed](../../../examples/forge/README.md#the-seed), [the frontend](../../../examples/forge/README.md#building-the-frontend) and [the coverage map](../../../examples/forge/coverage-map.md), which leads from a feature to its code.
+[`examples/forge`](../../../examples/forge/README.md) describes what every Forge shares: [the domain](../../../examples/forge/README.md#the-domain), [the seed](../../../examples/forge/README.md#the-seed), [the frontend](../../../examples/forge/README.md#building-the-frontend) and [the coverage map](../../../examples/forge/coverage-map.md), which says where the magazine uses each feature.
 
 ## Serving the app
 
@@ -52,7 +52,6 @@ Start with **Posts**, then the dashboard and the meetups' calendar.
 | `plugins/redirects` | [The Redirects plugin](plugins/redirects/README.md), a module with its migration, its embedded files and its tests |
 | `themes/forge` | The house style of both panels, a copy of `examples/forge/theme/theme.css` |
 | `tests` | The application's tests, a package for each area of the magazine |
-| `bench` | The [benchmark](#running-the-benchmark) |
 
 ## Running the tests
 
@@ -67,31 +66,8 @@ With a server's `DATABASE_URL`, such as `postgres://postgres@127.0.0.1/halogen_d
 - `tests/tests.go` starts the application on its seed. `tests.As(t, client, models.RoleEditor)` is a browser of the first member of a role, past the second factor, and `tests.Hire` adds a member.
 - `tests/conformance` answers the [shared HTTP cases](../../../conformance/http), with the walks over every resource. A case listed in its `known-missing.json` that passes fails the run.
 - `tests/posts`, `comments`, `events`, `audience`, `staff`, `panel` and `tenancy` follow the magazine's desks.
-- `tests/plugins`, `tests/console`, `tests/comments/fields_test.go` and the domain, billing, prefix and pivot tests of `tests/tenancy` cover features that the magazine has [no use for](../../../examples/forge/coverage-map.md#not-placed).
+- `tests/plugins`, `tests/console`, `tests/comments/fields_test.go` and the domain, billing, prefix and pivot tests of `tests/tenancy` cover features that the magazine has no use for.
 
 A pull request runs the tests on SQLite and PostgreSQL 19, and the night, `.github/workflows/nightly.yml`, on the other engines.
 
 To test in a browser, see [Running the browser scenarios](../../../examples/forge/README.md#running-the-browser-scenarios).
-
-## Running the benchmark
-
-The benchmark times the requests that the staff make most, with the cases and the rows of [the Rust Forge's](../../../rust/examples/demo/README.md#running-the-benchmark). It grows the subscribers, the posts and the comments to each size in `BENCH_ROWS`, 10,000 by default. It reports latency, queries, response size and allocations, and the query plans on PostgreSQL and SQLite.
-
-It empties the database, whose name must contain `bench`.
-
-```sh
-DATABASE_URL=postgres://127.0.0.1/halogen_bench BENCH_ROWS=10000,1000000 \
-    go test -tags bench ./bench -run '^$' -bench . -benchtime 10s -timeout 0
-```
-
-`BENCH_OUT` names the report to write. `BENCH_BASELINE` names an earlier one, and the run lists where a case's queries, policy calls, response size or median grew. Only a failed request fails the run. The head of `bench/bench_test.go` lists the variables.
-
-To profile one case on the rows that a run left, name it and let `go test` write the profile:
-
-```sh
-DATABASE_URL=postgres://127.0.0.1/halogen_bench BENCH_REUSE=1 \
-    go test -tags bench ./bench -run '^$' -bench '/^10000 rows$/^posts: list$' -benchtime 30s -cpuprofile cpu.pprof
-go tool pprof -top cpu.pprof
-```
-
-To count every allocation by function instead, use `-memprofile mem.pprof -memprofilerate 1`, then `go tool pprof -top -sample_index alloc_objects mem.pprof`.

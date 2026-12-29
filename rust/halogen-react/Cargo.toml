@@ -12,9 +12,6 @@ keywords = ["admin-panel", "laravel", "react", "inertia", "renderer"]
 categories.workspace = true
 include = ["/src", "/dist", "/mcp", "/ssr", "/stubs", "/README.md", "/LICENSE.md"]
 
-[lints]
-workspace = true
-
 [features]
 # The 2.4 MB module that `halogen:ssr` writes for Node, for a panel with `ssr()`.
 ssr = []

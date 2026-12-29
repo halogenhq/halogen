@@ -1,4 +1,5 @@
-import { showsRequiredMark, type FieldBase, type FieldComponent, type Select } from '@halogenhq/core';
+import { showsRequiredMark, type FieldBase, type FieldComponent } from '@halogenhq/core';
+import { hasRoomForLabel } from '@halogenhq/core/form-control';
 import { computed, inject, type ComputedRef, type InjectionKey } from 'vue';
 
 // A row of filters names each control inside its box, in place of the line above it.
@@ -13,13 +14,6 @@ export function useLabelInside(component: () => FieldBase): ComputedRef<boolean>
         const isBare = !hint && !hintHtml && !hintIcon && !hiddenLabel && !hintActions?.length && !afterLabel?.length;
         return isInside && isBare && !showsRequiredMark(component());
     });
-}
-
-// A select's chips take the start of its box, and a prefix the place before it.
-export function hasRoomForLabel({ prefix, prefixIcon, suffix, suffixIcon, ...select }: Select): boolean {
-    const hasChips =
-        select.multiple && (select.relationship || select.searchResults || select.searchable || select.reorderable);
-    return !prefix && !prefixIcon && !suffix && !suffixIcon && !hasChips;
 }
 
 // Whether a field that loads its control leaves its label to it.

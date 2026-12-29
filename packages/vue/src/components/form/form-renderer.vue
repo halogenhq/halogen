@@ -1,5 +1,6 @@
 <script lang="ts">
 import type { ResponsiveCount } from '@halogenhq/core';
+import type { FormFiles } from '@halogenhq/core/upload';
 
 // Those that a bare `columns(2)` gives a form, as many of two as keep 14rem each.
 const FORM_COLUMNS: ResponsiveCount = { default: 1, md: 2 };
@@ -12,7 +13,7 @@ import { computed, provide, watchPostEffect, type Component } from 'vue';
 import { LABELS_INSIDE } from '@/components/fields/field-label';
 import { FORM_STORE } from '@/components/fields/form-actions';
 import { preload } from '@/components/form/form-chunks';
-import type { FormContext, FormFiles } from '@/components/form/form-field';
+import type { FormContext } from '@/components/form/form-field';
 import FormBody from '@/components/form/form-items/form-body.vue';
 import FormContents from '@/components/form/form-items/form-contents.vue';
 import { provideHostForm } from '@/lib/use-form-context';

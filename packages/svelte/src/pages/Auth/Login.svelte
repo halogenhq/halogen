@@ -1,25 +1,11 @@
 <script module lang="ts">
-    import { isBuiltin, translator, type Component, type SharedProps } from '@halogenhq/core';
-    import { hasHint } from '@halogenhq/core/form-control';
+    import { translator, type SharedProps } from '@halogenhq/core';
+    import { hasRoomForLink } from '@halogenhq/core/form-control';
     import AuthLayout from '@/layouts/auth-layout.svelte';
     import type { PageLayout } from '@/types';
 
     // The plain login form that the page draws before the bundle runs, which posts without it.
     const FRAME = 'form[data-halogen-login]';
-
-    // The password's label line takes the link unless the host's form gives that line something else, or has no such
-    // field.
-    function hasRoomForLink(component: Component) {
-        return (
-            isBuiltin(component) &&
-            component.component === 'TextInput' &&
-            component.name === 'password' &&
-            !component.hiddenLabel &&
-            !component.inlineLabel &&
-            !component.hintActions?.length &&
-            !hasHint(component)
-        );
-    }
 
     export const layout = (props: SharedProps): PageLayout => {
         const t = translator(props);

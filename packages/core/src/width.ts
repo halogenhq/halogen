@@ -78,3 +78,13 @@ export function fieldWidth(
     const plain = !input.type && !input.mask && !input.prefix && !input.suffix;
     return short && plain ? 'max-w-32' : undefined;
 }
+
+// An alert dialog on a phone, as a sheet from the bottom.
+/** @internal */
+export const PHONE_SHEET = [
+    'max-sm:inset-x-0 max-sm:top-auto max-sm:bottom-0 max-sm:max-h-[88dvh] max-sm:max-w-none! max-sm:translate-none!',
+    'max-sm:overflow-y-auto max-sm:rounded-t-2xl max-sm:rounded-b-none',
+    'max-sm:pb-[calc(--spacing(4)+env(safe-area-inset-bottom))]',
+    'max-sm:data-closed:slide-out-to-bottom max-sm:data-closed:zoom-out-100',
+    'max-sm:data-open:slide-in-from-bottom max-sm:data-open:zoom-in-100',
+];

@@ -812,11 +812,11 @@ final class Declarations
                 self::titled(fn (Table $table, Columns $post): Table => $table->calendar(Calendar::make($post->embargo_on)->defaultView(CalendarView::Agenda)->withoutMoves())),
                 self::titled(fn (Table $table, Columns $post): Table => $table->calendar(Calendar::make($post->published_at)->title($post->title)->color(Color::Success))),
             ],
-            'reordering' => array_fill(0, 2, self::titled(fn (Table $table, Columns $post): Table => $table->defaultSort($post->position)->withoutPagination()->reorderable($post->position))),
+            'reordering' => array_fill(0, 2, self::titled(fn (Table $table, Columns $post): Table => $table->reorderable($post->position))),
             'tree' => [
-                self::titled(fn (Table $table, Columns $post): Table => $table->defaultSort($post->position)->withoutPagination()->tree($post->parent)),
-                self::titled(fn (Table $table, Columns $post): Table => $table->defaultSort($post->position)->withoutPagination()->tree($post->parent)),
-                self::titled(fn (Table $table, Columns $post): Table => $table->defaultSort($post->position)->withoutPagination()->reorderable($post->position)->tree($post->parent)->maxDepth(2)),
+                self::titled(fn (Table $table, Columns $post): Table => $table->defaultSort($post->position)->tree($post->parent)),
+                self::titled(fn (Table $table, Columns $post): Table => $table->defaultSort($post->position)->tree($post->parent)),
+                self::titled(fn (Table $table, Columns $post): Table => $table->reorderable($post->position)->tree($post->parent)->maxDepth(2)),
             ],
             'summaries' => [
                 self::footed(fn (Columns $post): array => [

@@ -22,9 +22,16 @@ const fileName = (path: string) => path.slice(path.lastIndexOf('/') + 1);
 
 <script setup lang="ts">
 import { avatarClass, initials, type FileDetails } from '@halogenhq/core';
-import { canShow, sizeProblem } from '@halogenhq/core/files';
+import { canShow, sizeProblem, type FileItemValue } from '@halogenhq/core/files';
 import { isWritableImage, prepareImage } from '@halogenhq/core/image';
-import { createUploadQueue, holdFileFocus, storedFileName, uploadError, uploadFile } from '@halogenhq/core/upload';
+import {
+    createUploadQueue,
+    holdFileFocus,
+    storedFileName,
+    uploadError,
+    uploadFile,
+    type PendingUpload,
+} from '@halogenhq/core/upload';
 import { UserIcon } from '@lucide/vue';
 import type { ImageCrop } from '@ui-sdk/vue/image-cropper';
 import { computed, nextTick, shallowRef, useId, watch } from 'vue';
@@ -39,7 +46,7 @@ import { usePanel } from '@/lib/panel-context';
 import FileDropZone, { accepted } from '@/components/fields/file-drop-zone.vue';
 import FileHints from './file-hints.vue';
 import FileList from './file-list.vue';
-import type { Editing, FileItemValue, Pending } from './files';
+import type { Editing } from './files';
 
 // Each file uploads on its own to `{panel}/uploads` for `target`, and the field's value takes the token that it
 // answers. An image goes through `prepareImage` first, after the image editor when the field has one. The form doesn't
@@ -85,7 +92,7 @@ const panel = usePanel();
 const t = useTranslator();
 const locale = useFormattingLocale();
 const queue = createUploadQueue(component.maxParallelUploads ?? Infinity);
-const pending = shallowRef<Pending[]>([]);
+const pending = shallowRef<PendingUpload[]>([]);
 const editing = shallowRef<Editing[]>([]);
 const values = computed(() => toValues(value));
 // The latest value, which an upload that ends after another writes on.
@@ -124,7 +131,7 @@ function write(next: string[]) {
     latest = next;
     onChange((component.multiple ? next : (next[0] ?? null)) as FormDataConvertible);
 }
-function update(key: number, change: Partial<Pending>) {
+function update(key: number, change: Partial<PendingUpload>) {
     pending.value = pending.value.map((file) => (file.key === key ? { ...file, ...change } : file));
 }
 function dismiss(key: number) {
@@ -136,7 +143,7 @@ async function keepFocus(change: () => void) {
     await nextTick();
     giveBack();
 }
-function cancel(file: Pending) {
+function cancel(file: PendingUpload) {
     file.controller.abort();
     void keepFocus(() => dismiss(file.key));
 }

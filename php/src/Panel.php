@@ -1448,8 +1448,8 @@ final class Panel
     public function globalSearchDebounce(int $milliseconds): self
     {
         $this->plugins->sets(__FUNCTION__);
-        $this->globalSearch->debounce = $milliseconds >= 0 && $milliseconds <= 5_000 ? $milliseconds
-            : throw new InvalidArgumentException('globalSearchDebounce() takes up to 5,000 milliseconds.');
+        $this->globalSearch->debounce = $milliseconds >= 0 ? $milliseconds
+            : throw new InvalidArgumentException('globalSearchDebounce() is under zero.');
 
         return $this;
     }

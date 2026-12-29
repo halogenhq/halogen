@@ -1,6 +1,6 @@
 <script setup lang="ts">
+import type { RowState } from '@halogenhq/core/table';
 import { MovesMenu, SortableMoves } from '@/components/fields/moves-menu';
-import type { RowState } from '@/components/table/data-table-cells';
 
 defineProps<{ row: RowState }>();
 </script>

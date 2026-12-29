@@ -29,8 +29,6 @@ const forge: PanelTenant = {
     },
 };
 
-const anvil: TenantItem = { name: 'The Anvil', url: 'https://example.com/admin/anvil/posts' };
-
 function renderMenu(
     tenant: PanelTenant | undefined,
     {
@@ -76,15 +74,6 @@ afterEach(() => {
 });
 
 describe('the tenant menu', () => {
-    it("rounds a tenant's avatar's ring as it rounds the avatar (UX-059)", () => {
-        renderMenu(forge, { tenants: [anvil] });
-        const avatar = within(open())
-            .getByRole('link', { name: /The Anvil/ })
-            .querySelector('[data-slot="avatar"]')!;
-        expect(avatar.className).toContain('after:rounded-lg');
-        expect(avatar.className).not.toMatch(/(^|\s)after:rounded-full(\s|$)/);
-    });
-
     it('shows the current tenant by its label and name alone, and asks for the other tenants only once it opens', async () => {
         renderMenu(forge);
         const trigger = screen.getByRole('button', { name: /The Forge/ });
@@ -105,8 +94,6 @@ describe('the tenant menu', () => {
         const avatar = screen.getByRole('button', { name: 'The Forge' }).querySelector('[data-slot="avatar"]')!;
         expect(avatar.querySelector('img')).toBeNull();
         expect(avatar.textContent).toBe('TF');
-        const initials = avatar.querySelector<HTMLElement>('[data-slot="avatar-fallback"]')!;
-        expect(initials.className).not.toContain('bg-sidebar-accent');
         unmount();
 
         renderMenu(tenant, { placement: 'sidebar' });

@@ -6,7 +6,7 @@ import {
     type ResourceRecord,
     type SavedScreen,
 } from '@halogenhq/core';
-import { offerContext, sharedPlace } from '@halogenhq/core/assistant-context';
+import { offerContext, offerOf, sharedPlace } from '@halogenhq/core/assistant-context';
 import { usePage } from '@inertiajs/react';
 import { useEffect } from 'react';
 
@@ -26,29 +26,8 @@ export function usePageOffer() {
             : record && recordTitle(resource, record)
         : screen?.title;
     useEffect(() => {
-        if (!label) return;
-        const place = slug && sharedPlace({ slug, openToAi });
-        if (component === 'Halogen/Resources/Index' && place)
-            return offerContext({
-                type: 'list',
-                resource: place.resource,
-                label,
-                read: () => ({ type: 'list', ...place, query: window.location.search.slice(1) }),
-            });
-        if ((component === 'Halogen/Resources/Edit' || component === 'Halogen/Resources/View') && place && key)
-            return offerContext({
-                type: 'record',
-                resource: place.resource,
-                key,
-                label,
-                read: () => ({ type: 'record', ...place, key }),
-            });
-        if (component === 'Halogen/Screens/Show' && screen)
-            return offerContext({
-                type: 'screen',
-                key: screen.id,
-                label,
-                read: () => ({ type: 'screen', id: screen.id }),
-            });
+        const place = slug ? sharedPlace({ slug, openToAi }) : undefined;
+        const offer = offerOf(component, place, key, label, screen);
+        if (offer) return offerContext(offer);
     }, [component, slug, openToAi, key, label, screen]);
 }

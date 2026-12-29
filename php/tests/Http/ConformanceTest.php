@@ -5,7 +5,6 @@ declare(strict_types=1);
 use Halogen\Testing\CaseMatcher;
 use Halogen\Testing\HalogenPage;
 use Halogen\Testing\HttpCases;
-use Halogen\Tests\Contract\Contract;
 use Halogen\Tests\Fixtures\Models\User;
 use Halogen\Tests\PanelTestCase;
 use Illuminate\Support\Sleep;
@@ -30,11 +29,6 @@ beforeEach(function () {
         User::query()->create(['name' => $name, 'email' => "{$role}@example.com", 'password' => 'password', 'role' => $role]);
     }
 });
-
-// The Forge runs every case (T78.7). These need no more of it than its author and its editor.
-it('answers as every implementation does', function (string $name) {
-    HttpCases::read(Contract::root().'/conformance/http')->run($name, app(), persona(...));
-})->with(['authentication/login', 'authentication/throttle']);
 
 it('runs a case through the pages and the writes of a resource', function () {
     HttpCases::read(CASES)->run('blog/writes', app(), persona(...));

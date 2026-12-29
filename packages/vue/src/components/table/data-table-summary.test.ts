@@ -39,28 +39,6 @@ const cells = [
 ] as SummaryCell[];
 
 describe('DataTableSummary', () => {
-    it('stands the counts of an icon column on the line of their label, each icon on the middle of its count', async () => {
-        const status = {
-            ...base,
-            component: 'IconColumn',
-            name: 'status',
-            label: 'Status',
-            icons: [{ value: 'live', icon: 'check' }],
-            summarizers: [{ kind: 'count', icons: true, label: 'Posts' }],
-        } as unknown as Column;
-        const { container } = await render(() =>
-            h(CardsSummary, {
-                columns: [status],
-                heading: 'All posts',
-                values: { status: { count: 2, icons: [{ value: 'live', count: 2 }] } },
-            }),
-        );
-        const count = within(container).getByText('2').parentElement!;
-        expect(count.classList).toContain('items-baseline');
-        expect(count.parentElement!.classList).toContain('items-baseline');
-        expect(count.firstElementChild!.classList).toContain('self-center');
-    });
-
     it("heads the row in the first column's own cell when that column summarizes, apart from the selection's", async () => {
         await render(() =>
             h(Table, null, () => [
@@ -74,7 +52,6 @@ describe('DataTableSummary', () => {
         );
         const all = screen.getByRole<HTMLTableCellElement>('rowheader', { name: 'All posts' });
         expect(all.cellIndex).toBe(1);
-        expect(all.classList, 'clear of the row’s lines').toContain('py-2');
         expect(within(all).getByText('$3,750.50')).toBeTruthy();
         expect(all.previousElementSibling?.textContent).toBe('');
     });

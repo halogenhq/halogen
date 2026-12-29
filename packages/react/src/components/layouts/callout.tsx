@@ -1,4 +1,4 @@
-import { colorClass, type Callout, type MessageKey, type Status } from '@halogenhq/core';
+import { colorClass, type Callout, type Status, statusLabels } from '@halogenhq/core';
 import { CircleAlertIcon, CircleCheckIcon, CircleXIcon, InfoIcon, type LucideIcon } from 'lucide-react';
 import { ActionsRow } from '@/components/fields/form-actions';
 import { Icon } from '@/components/icon';
@@ -11,14 +11,6 @@ const statusIcons: Record<Status, LucideIcon> = {
     warning: CircleAlertIcon,
     danger: CircleXIcon,
     info: InfoIcon,
-};
-
-// What screen readers hear before the heading.
-const statusLabels: Record<Status, MessageKey> = {
-    success: 'forms.callout.statuses.success',
-    warning: 'forms.callout.statuses.warning',
-    danger: 'forms.callout.statuses.danger',
-    info: 'forms.callout.statuses.info',
 };
 
 // A note, not an alert, so that showing it as the user edits the form doesn't interrupt them.

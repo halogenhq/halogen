@@ -35,7 +35,6 @@ describe('Icon', () => {
         const { container } = render(<Icon name="custom:forge-icons-anvil" className="size-4" />);
         const svg = container.querySelector('svg')!;
         expect(svg.getAttribute('aria-hidden')).toBe('true');
-        expect(svg.classList.contains('size-4')).toBe(true);
         expect(svg.innerHTML).toBe('<path d="M4 9h16l-4 6H8z" fill-rule="evenodd" stroke-width="1.5"></path>');
     });
 

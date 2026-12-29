@@ -40,7 +40,7 @@ Read a neighbouring include to find the crate. For example, `forms/select` uses 
 
 Use `crate::models` in the library and `app::models` in tests. Keep tests and declarations that Laravel discovers, such as jobs and listeners, in test targets unless they belong to the running store. Start from `src/testing.rs` for seeded tests. Use `app::testing::create_with(panel)` when a test needs its own panel.
 
-Put rejected programs under `tests/compile_fail/` beside their `.stderr` files. Verify the intended diagnostic on the pinned toolchain. Review the output of `TRYBUILD=overwrite cargo test -p halogen-shop --test compile_fail` before rerunning without the override. Upgrade examples can preserve release-specific code outside the build, as in `samples/upgrade/0-4.rs`.
+Put rejected programs under `tests/compile_fail/` beside their `.stderr` files. Verify the intended diagnostic on the pinned toolchain. Review the output of `TRYBUILD=overwrite cargo test -p halogen-shop --test compile_fail` before rerunning without the override.
 
 ### Go
 
@@ -64,12 +64,12 @@ When an ID changes, update every marker, the includes, the scene's filename and 
 
 ## Live previews
 
-A demo is a frozen scene, `conformance/previews/<region>.json`. Write it by hand from the contract and the state that the page describes. The [scene schema](../../../conformance/corpus/case.schema.json) and a neighbouring file show the shape.
+A demo is a frozen scene, `conformance/previews/<region>.json`. Write its records and states by hand, from what the page describes, and the builders' part with [the command](../testing-halogen/references/samples-and-previews.md#change-a-scene). The [scene schema](../../../conformance/corpus/case.schema.json) and a neighbouring file show the shape.
 
 1. Pair the ID with its builder in the Rust target's `scenes()` and in the Go map in `tests/scenes`. PHP Shop pairs them by the ID alone. The [preview tests](../testing-halogen/references/samples-and-previews.md#frozen-previews) list what each comparison covers.
 2. Keep the sample to the field, column or widget in question, and give it a record that shows the effect. Match a select's value to its option, and a table's rows, groups and counts to its filters and sort.
 3. Open what the reader needs to see. In a form scene, `open` names the field whose list opens. In any scene with `props`, `press` lists the accessible names of the buttons to press in order, such as `["Filters"]` or `["Open actions"]`. An action's scene opens its own modal.
-4. Check a difference against the contract. Never copy a builder's output over a frozen scene.
+4. Read the scene's diff against the contract before you commit it.
 5. Look at the [preview frame](../halogen-frontend/references/preview-frame.md) in both themes, narrow and wide. Compare what it shows with the alt text.
 
 ## Checks

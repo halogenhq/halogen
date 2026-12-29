@@ -10,11 +10,12 @@ import {
     isBlank,
     isPlainDate,
     type PlainColumn,
+    type RowState,
 } from '@halogenhq/core/table';
 import { memo, use, type ReactNode } from 'react';
 import { Tip } from '@/components/patterns/tip';
 import { CardBox, cardCell, CardImage, DescriptionCell } from '@/components/table/data-table-cards';
-import { RowsContext, sameRow, SelectRowCheckbox, type RowState } from '@/components/table/data-table-cells';
+import { RowsContext, sameRow, SelectRowCheckbox } from '@/components/table/data-table-cells';
 import { cn } from '@/lib/cn';
 import { useFormattingLocale, useTimeZone } from '@/lib/format';
 

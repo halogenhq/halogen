@@ -1,10 +1,9 @@
 <script lang="ts">
-import type { KeyBinding } from '@/lib/use-key-bindings';
-
 export type Listed = Pick<KeyBinding, 'id' | 'label' | 'keys' | 'onRow'>;
 </script>
 
 <script setup lang="ts">
+import type { KeyBinding } from '@halogenhq/core';
 import { useId } from 'vue';
 import ShortcutKeys from './shortcut-keys.vue';
 
