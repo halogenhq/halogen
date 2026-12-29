@@ -846,22 +846,22 @@ Your panel can use Svelte instead of React. Install the crate `halogen-svelte`, 
 
 ## [0.6.2] - 2026-12-24
 
-Upgrade from 0.6.1 in [Rust](https://halogenhq.dev/rust/docs/0.x/prologue/upgrade/0-6#from-0-6-1) and [Go](https://halogenhq.dev/go/docs/0.x/prologue/upgrade/0-6#from-0-6-1). There is no migration.
+Upgrade from 0.6.1 in [Rust and Go](https://github.com/halogenhq/halogen/blob/v0.8.0/docs/prologue/upgrade/0-6.md#moving-from-061-to-062-from-0-6-1). There is no migration.
 
 ### Security
 
-- A password field in the items of a `Repeater` or a `Builder` over a JSON column stays out of the edit and View pages, the HTTP API, `get-record` and the answer to a save that another one overtook, as a password field of the form itself does. Each item has a `_key` in its place. A save that sends the key with a blank password keeps the stored one, which it removed. A script that sends such a list back must send the keys: [Passwords in the items of a list](https://halogenhq.dev/rust/docs/0.x/prologue/upgrade/0-6#passwords-in-the-items-of-a-list).
+- A password field in the items of a `Repeater` or a `Builder` over a JSON column stays out of the edit and View pages, the HTTP API, `get-record` and the answer to a save that another one overtook, as a password field of the form itself does. Each item has a `_key` in its place. A save that sends the key with a blank password keeps the stored one, which it removed. A script that sends such a list back must send the keys: [Passwords in the items of a list](https://github.com/halogenhq/halogen/blob/v0.8.0/docs/prologue/upgrade/0-6.md#passwords-in-the-items-of-a-list).
 - The `visible_for` and `editable_for` (`VisibleFor`, `EditableFor`) of a field in a query filter's form hold on the list. It offered every user the field and filtered by its value. This affects filters whose form has a field with one of them.
 
 [0.6.2]: https://github.com/halogenhq/halogen/compare/v0.6.1...v0.6.2
 
 ## [0.6.1] - 2026-12-24
 
-Upgrade from 0.6.0 in [Rust](https://halogenhq.dev/rust/docs/0.x/prologue/upgrade/0-6#from-0-6-0) and [Go](https://halogenhq.dev/go/docs/0.x/prologue/upgrade/0-6#from-0-6-0). There is no migration.
+Upgrade from 0.6.0 in [Rust and Go](https://github.com/halogenhq/halogen/blob/v0.8.0/docs/prologue/upgrade/0-6.md#moving-from-060-to-061-from-0-6-0). There is no migration.
 
 ### Security
 
-- A password field in a repeater's or a builder's item is masked wherever a write's changes are told: its events, the activity log with its pages and restores, and the assistant's card. A list in a JSON column reads `[redacted]` as a whole once an item takes a password, and related records do once a password of theirs changed. So does a password field over a column that the model serializes. Entries that an earlier release stored show masked too, but the table still holds their values: [Passwords in an older log](https://halogenhq.dev/rust/docs/0.x/prologue/upgrade/0-6#passwords-in-an-older-log).
+- A password field in a repeater's or a builder's item is masked wherever a write's changes are told: its events, the activity log with its pages and restores, and the assistant's card. A list in a JSON column reads `[redacted]` as a whole once an item takes a password, and related records do once a password of theirs changed. So does a password field over a column that the model serializes. Entries that an earlier release stored show masked too, but the table still holds their values: [Passwords in an older log](https://github.com/halogenhq/halogen/blob/v0.8.0/docs/prologue/upgrade/0-6.md#passwords-in-an-older-log).
 - Go: the value of a password field's column stays out of the edit and View pages, the HTTP API, `get-record` and the answer to a save that another one overtook, as in Rust. A blank field still keeps the stored value.
 - A private image in a row's expansion and in an action's modal shows only to a user whom the policy lets `view` the record, as in an image column. It covers an `ImageEntry` and the images of a `TextEntry` with `file_attachments_disk` (`FileAttachmentsDisk`), inside a `RepeatableEntry` too.
 - Go: on the edit page, a `TextEntry` with `FileAttachmentsDisk` shows its private images only to a user whom `View` allows.
@@ -887,7 +887,7 @@ Upgrade from 0.6.0 in [Rust](https://halogenhq.dev/rust/docs/0.x/prologue/upgrad
 
 ## [0.6.0] - 2026-12-23
 
-Upgrade to 0.6 in [Rust](https://halogenhq.dev/rust/docs/0.x/prologue/upgrade/0-6) and [Go](https://halogenhq.dev/go/docs/0.x/prologue/upgrade/0-6). It runs on Laravel 0.5.
+Upgrade to 0.6 in [Rust and Go](https://github.com/halogenhq/halogen/blob/v0.8.0/docs/prologue/upgrade/0-6.md). It runs on Laravel 0.5.
 
 ### Progress bars
 
@@ -919,7 +919,7 @@ A delete for good deletes the record's uploaded files once it commits: those of 
 - The panel's translations word the events that the application writes in the activity log, under `activity.event.<event>`.
 - Go: `Panel.Records` opens a resource's reads, writes and actions to the application's own code and to plugins, and `panels.Panel(ctx, id)` finds a panel outside its requests.
 - Go: `make:halogen-resource --generate` writes the fields, columns and filters that Rust's writes, and `make:halogen-relation-manager` takes `--generate`, short `-G`.
-- Restore an earlier value from a record's timeline, in Rust and Go: `restorable` on `#[halogen::resource]` (`Restorable()` in Go) offers **Restore** on an entry that kept old values, for the whole change or one field. The preview reads the record as it stands in the stale save's merge dialog, and the restore runs through the resource's update, with its policy, field access, validation, hooks and version check. A secret, a file, a relationship, a value that the entry didn't keep and a field that the reader can't write are refused, each under its field. The restore's own entry, `values_restored`, names the entry it restored from. The contract's `ActivityEntry` takes `restoreUrl` and `restoredFrom`, `ActivityChange` takes `restorable`, and `ActivityRestorePreview` and `ActivityRestoreWrite` describe the restore's routes. The activity log's table takes a `restored_from` column and its store a `find` ([upgrade](https://halogenhq.dev/rust/docs/0.x/prologue/upgrade/0-6#adding-a-column-to-the-activity-log)). The Forge's editors restore a post's headline and teaser, and its admins a colleague's details. [Restore an earlier value](https://halogenhq.dev/rust/docs/0.x/resources/activity-log#restoring-an-earlier-value).
+- Restore an earlier value from a record's timeline, in Rust and Go: `restorable` on `#[halogen::resource]` (`Restorable()` in Go) offers **Restore** on an entry that kept old values, for the whole change or one field. The preview reads the record as it stands in the stale save's merge dialog, and the restore runs through the resource's update, with its policy, field access, validation, hooks and version check. A secret, a file, a relationship, a value that the entry didn't keep and a field that the reader can't write are refused, each under its field. The restore's own entry, `values_restored`, names the entry it restored from. The contract's `ActivityEntry` takes `restoreUrl` and `restoredFrom`, `ActivityChange` takes `restorable`, and `ActivityRestorePreview` and `ActivityRestoreWrite` describe the restore's routes. The activity log's table takes a `restored_from` column and its store a `find` ([upgrade](https://github.com/halogenhq/halogen/blob/v0.8.0/docs/prologue/upgrade/0-6.md#adding-a-column-to-the-activity-log)). The Forge's editors restore a post's headline and teaser, and its admins a colleague's details. [Restore an earlier value](https://halogenhq.dev/rust/docs/0.x/resources/activity-log#restoring-an-earlier-value).
 - A select of time zones, countries, currencies or languages, in Rust and Go: `Select::time_zone(User::timezone)`, `country`, `currency` and `language` in Rust, and `form.NewTimeZoneSelect(&u.Timezone)`, `NewCountrySelect`, `NewCurrencySelect` and `NewLanguageSelect` in Go. Each writes the standard's code, checks it on the server and shows its name in the viewer's language, a time zone with its offset. `only` offers some codes and `preferred` puts some first. `country_name` (`CountryName` in Go) and its like show a code's name in a `TextColumn` or a `TextEntry`.
 - **Previous record** and **Next record** on the Edit and View pages, on `K` and `J`, lead through the list that the page was opened from, in Rust and Go: its tab, search, filters, sort and group, or its lens, under the same scope and policy, with the record's place in it. The record's link carries the list in `list`, and a save keeps it. `without_record_navigation` (`WithoutRecordNavigation`) turns it off for a resource. The Forge's moderators work the pending comments with it. [Move through the list](https://halogenhq.dev/rust/docs/0.x/resources/viewing-records).
 - A list shows its records on a board, in Rust and Go: `Table::board(Board::new(Post::stage))` (`table.NewBoard(&p.Stage)` in Go) adds a column for each value of an enum or for each related record, and a card dragged to another column, by the pointer or the keyboard, writes the value. `can_move_with` (`CanMoveFunc`) refuses a move with a reason. [Board](https://halogenhq.dev/rust/docs/0.x/tables/board).
@@ -1114,7 +1114,7 @@ A delete for good deletes the record's uploaded files once it commits: those of 
 
 ## [0.5.0] - 2026-12-21
 
-Upgrade to 0.5 in [Rust](https://halogenhq.dev/rust/docs/0.x/prologue/upgrade/0-5) and, from a development build, in [Go](https://halogenhq.dev/go/docs/0.x/prologue/upgrade/0-5).
+Upgrade to 0.5 in [Rust](https://github.com/halogenhq/halogen/blob/v0.8.0/docs/prologue/upgrade/0-5.md) and, from a development build, in [Go](https://github.com/halogenhq/halogen/blob/v0.8.0/docs/prologue/upgrade/0-5.md).
 
 ### The assistant
 
@@ -1444,7 +1444,7 @@ An answer can lose a field that it had in 0.4.0, its key included, for a user fr
 
 ## [0.4.0] - 2026-12-17
 
-[Upgrade to 0.4](https://halogenhq.dev/rust/docs/0.x/prologue/upgrade/0-4).
+[Upgrade to 0.4](https://github.com/halogenhq/halogen/blob/v0.8.0/docs/prologue/upgrade/0-4.md).
 
 ### Added
 
@@ -1556,7 +1556,7 @@ An answer can lose a field that it had in 0.4.0, its key included, for a user fr
 ### Changed
 
 - **Breaking:** the default theme is ink in light mode and chlorine, `#c9f31d`, in dark mode, on neutral surfaces. `Colors::primary("#3654d5")`, and Go's `Primary`, keep 0.3's blue.
-- **Breaking:** the Rust edition runs on Laravel for Rust 0.4, which stores ULIDs in lowercase. On PostgreSQL and SQLite, migrate the IDs that 0.3 wrote before you start the panel, as [the upgrade guide](https://halogenhq.dev/rust/docs/0.x/prologue/upgrade/0-4#stored-ulids) shows: a token, a saved view or a discussion keeps its uppercase ID until then, and nothing finds it.
+- **Breaking:** the Rust edition runs on Laravel for Rust 0.4, which stores ULIDs in lowercase. On PostgreSQL and SQLite, migrate the IDs that 0.3 wrote before you start the panel, as [the upgrade guide](https://github.com/halogenhq/halogen/blob/v0.8.0/docs/prologue/upgrade/0-4.md#protecting-stored-data-stored-ulids) shows: a token, a saved view or a discussion keeps its uppercase ID until then, and nothing finds it.
 - **Breaking:** `ResourceImports::prune_imported_rows` and `ManagesRelation::prune_imported_rows` take the IDs of the imports whose rows go, in place of a ULID that they started before.
 - **Breaking:** Rust's `one_of` and `not_one_of` of a field take `laravel::validation::IntoRuleChoice`: text, or the variants of a `laravel::Enum`.
 - **Breaking:** `halogen::testing` leaves `precognitive` and the assertion on a valid answer to Laravel, whose `assert_successful_precognition` takes the place of `assert_precognition_valid`.
@@ -1913,7 +1913,7 @@ An answer can lose a field that it had in 0.4.0, its key included, for a user fr
 - Rust: a column whose description `without_fields` keeps out stays in a client's reads without the description, as Go's does, where the column left too.
 - Rust: a resource over a record store under a tenant describes itself to the MCP server, which `describe-resources` skipped after a `404`.
 - Rust: `describe-resources` of the MCP server leaves out a page's action that the user may not run.
-- Rust: the MCP server and the HTTP API read a record of a store whose resource has `without_view_page`, as its policy lets them, where they answered `404`. Only the policy [hides a record](https://halogenhq.dev/rust/docs/0.x/prologue/upgrade/0-4#store-reads).
+- Rust: the MCP server and the HTTP API read a record of a store whose resource has `without_view_page`, as its policy lets them, where they answered `404`. Only the policy [hides a record](https://github.com/halogenhq/halogen/blob/v0.8.0/docs/prologue/upgrade/0-4.md#checking-who-can-open-records-store-reads).
 - Go: a delete, a restore or a force delete that a hook refuses goes back with the hook's message in a toast, where it showed the error page.
 - Go: a panel with `TenantRoutePrefix` and `PasswordReset` starts, where two of its routes matched the same requests. Its reset link is `{panel}/reset-password/{token}`, as it is for a panel with `TenantDomain`.
 - The login page keeps what the user types while the panel's bundle starts: a password typed as the form took over was lost.
