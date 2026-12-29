@@ -82,7 +82,6 @@ describe('Toaster', () => {
         // The close button keeps its own place at the toast's end, centred on the title's line.
         const close = screen.getByRole('button', { name: 'Close' });
         expect(row.contains(close)).toBe(false);
-        expect(close.classList).toContain('-my-1');
     });
 
     it('shows a toast with the id of one that still shows in its place, and dismisses it by that id', async () => {

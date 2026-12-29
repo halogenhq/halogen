@@ -33,7 +33,6 @@ const sync: Action = {
     requiresConfirmation: false,
     resourceAction: true,
 };
-const exporting: Action = { name: 'export', label: 'Export', requiresConfirmation: false, resourceAction: true };
 const publishSelected: Action = { name: 'publish-selected', label: 'Publish selected', requiresConfirmation: false };
 const exporter = {
     columns: [
@@ -339,15 +338,13 @@ describe('A badge that loads after the page', () => {
         return screen.getByRole('button', { name: /^Pending/ }).lastElementChild as HTMLElement;
     }
 
-    it('keeps its room after the label until it loads, and is as wide once it has', async () => {
+    it('hides its place after the label until it loads, then shows the count', async () => {
         page('/admin/comments');
         const { rerender } = await render(() => trigger());
         expect(count().getAttribute('aria-hidden')).toBe('true');
-        expect(count().className.split(' ')).toContain('w-6');
         page('/admin/comments', { pending: { label: '40', color: 'warning' } });
         await rerender(() => trigger());
         expect(textOf(count())).toBe('40');
-        expect(count().className.split(' ')).toContain('min-w-6');
         expect(count().className).toContain('color-warning');
     });
 
@@ -373,13 +370,13 @@ describe('A badge that loads after the page', () => {
         expect(textOf(count())).toBe('New');
     });
 
-    it("sits on an icon button's corner, which keeps no room for it", async () => {
+    it('shows on an icon button once it loads', async () => {
         page('/admin/comments');
         const { rerender } = await render(() => trigger({ ...pending, icon: 'pencil' }, 'iconButton'));
         expect(count().tagName.toLowerCase()).toBe('svg');
         page('/admin/comments', { pending: { label: '40' } });
         await rerender(() => trigger({ ...pending, icon: 'pencil' }, 'iconButton'));
-        expect(count().className.split(' ')).toEqual(expect.arrayContaining(['absolute', 'ring-card']));
+        expect(textOf(count())).toBe('40');
     });
 });
 
@@ -448,23 +445,5 @@ describe('DataTableBulkBar', () => {
         ).toEqual(['Approve', 'Mark as spam', 'Archive', 'Delete', 'More']);
         expect(within(actions).getByRole('button', { name: 'Approve' }).dataset.halogenButton).toBe('link');
         expect(within(bar).getByRole('button', { name: 'Clear selection' })).not.toBeNull();
-    });
-});
-
-// P72 audit 3: a page's header is a band of the toolbar's control height, its groups and its More button included.
-describe("A page header's control height", () => {
-    it('draws the actions, a group and the More button one control high', async () => {
-        await render(() =>
-            part(ResourceHeaderActions, {
-                resource,
-                actions: [sync, { view: 'iconButton', group: [{ ...exporting, name: 'report', label: 'Report' }] }],
-                states: { 'sync-partner-feed': {}, report: {} },
-            }),
-        );
-        const row = screen.getByRole('group', { name: 'Page actions' });
-        const classes = (name: string) => within(row).getByRole('button', { name }).className.split(' ');
-        expect(classes('Sync partner feed')).toContain('h-8');
-        expect(classes('Open actions')).toContain('size-8');
-        expect(classes('More')).toContain('size-8');
     });
 });

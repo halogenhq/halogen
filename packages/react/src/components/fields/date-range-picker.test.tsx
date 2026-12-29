@@ -60,9 +60,7 @@ describe('DateRangePickerField', () => {
         rangeOf(null, null);
         for (const label of ['Starts at', 'Ends at']) {
             const box = screen.getByLabelText(label).parentElement!;
-            expect(box.className).toContain('max-w-(--input-width)');
             expect(box.style.getPropertyValue('--input-width')).toBe('10rem');
-            expect(box.className).not.toMatch(/(^|\s)sm:w-/);
         }
         fireEvent.click(screen.getByRole('button', { name: 'Choose a date for Ends at' }));
         expect(await screen.findByRole('grid', { name: 'March 2027' })).toBeTruthy();

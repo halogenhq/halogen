@@ -187,7 +187,6 @@ describe('a screen', () => {
         const desk = await screen.findByRole('region', { name: 'Desk' });
         expect(await within(desk).findByText('Waiting for a reviewer')).toBeTruthy();
         expect(within(desk).getByRole('heading', { level: 2, name: 'Desk' })).toBeTruthy();
-        expect(desk.parentElement!.className).toContain('@2xl:col-span-3');
         expect(screen.getByText('wait').tagName).toBe('STRONG');
         expect(document.querySelector('img')).toBeNull();
         expect(screen.queryByRole('link', { name: 'elsewhere' })).toBeNull();

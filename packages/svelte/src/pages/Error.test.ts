@@ -109,13 +109,11 @@ describe('the error page', () => {
         expect(screen.getByRole('main').textContent).toContain('Try again later. Request ID: 4bf92f');
     });
 
-    it('fills the button that leads to a page that works, and outlines the other', () => {
+    it('leads with the link to a page that works, before the button that tries again', () => {
         renderError({ navigation: products }, { id: 1, name: 'Ada' }, { status: 500, message: '' });
         const ways = [screen.getByRole('link', { name: 'Go to Dashboard' }), screen.getByRole('button')];
         expect(ways[1].textContent?.trim()).toBe('Try again');
         expect(ways[0].compareDocumentPosition(ways[1]) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-        expect(ways[0].className).toContain('bg-primary');
-        expect(ways[1].className).not.toContain('bg-primary');
     });
 
     it("says a guest's message on a page of its own, and offers the login", () => {

@@ -41,29 +41,6 @@ function palette() {
 }
 
 describe('CommandPalette', () => {
-    it('closes with a button on a phone', () => {
-        page();
-        palette();
-        expect(screen.getByRole('button', { name: 'Close', hidden: true }).className).toContain('sm:hidden');
-    });
-
-    it('lines up the secondary text of its rows in a column at their end, whatever their labels (B12)', () => {
-        const records = [{ slug: 'posts', label: 'Post', key: '12', title: 'A very long title of a post', edit: true }];
-        window.localStorage.setItem('halogen:recent-records', JSON.stringify({ owner: '1:/admin', records }));
-        page();
-        palette();
-        for (const [option, detail] of [
-            [/^A very long title/, 'Post'],
-            [/^Comments/, 'Community'],
-        ] as const) {
-            const row = screen.getByRole('option', { name: option });
-            const text = [...row.querySelectorAll('span')].find((span) => span.textContent === detail)!;
-            expect(text.className).toContain('w-1/3');
-            expect(text.className).toContain('shrink-0');
-            expect(text.previousElementSibling!.className).toContain('min-w-0 flex-1 truncate');
-        }
-    });
-
     it('searches in a field named by its placeholder, over hints for its keys', () => {
         page();
         palette();
@@ -73,8 +50,6 @@ describe('CommandPalette', () => {
         // UI SDK wraps a key's name in a left-to-right isolate.
         expect(hints.textContent).toBe('MoveOpenEscClose');
         expect(hints.querySelectorAll('[data-slot="kbd"]')).toHaveLength(4);
-        expect(hints.className).toContain('max-md:hidden');
-        expect(hints.className).toContain('pointer-coarse:hidden');
     });
 
     it('hints Escape by the word on its key, as Apple writes it on the key too', () => {

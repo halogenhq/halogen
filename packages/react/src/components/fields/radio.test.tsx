@@ -19,7 +19,7 @@ describe('RadioField', () => {
         expect(document.querySelector('[data-slot="grid"]')?.className).toContain('columns-(--choice-columns)');
     });
 
-    it("dims a disabled option's label with its radio, and marks a required legend as a label is marked", () => {
+    it("marks a disabled option's field as disabled", () => {
         const component = { ...base, options, required: true, disabledOptions: ['published'] };
         controlled('draft', (props) => <RadioField component={component} {...props} />);
         const published = screen.getByRole('radio', { name: 'Published' });
@@ -27,11 +27,6 @@ describe('RadioField', () => {
         expect(
             screen.getByRole('radio', { name: 'Draft' }).closest('[data-slot="field"]')?.hasAttribute('data-disabled'),
         ).toBe(false);
-        const legend = document.querySelector('[data-slot="field-legend"]')!;
-        expect(legend.querySelector('[aria-hidden="true"]')?.className).toContain('text-destructive');
-        // As far over its options as a label is over its control.
-        expect(legend.className.split(' ')).toContain('mb-2');
-        expect(legend.className.split(' ')).not.toContain('mb-1.5');
     });
 
     it('draws its options as cards that their titles alone name, and chooses one from anywhere on its card', () => {

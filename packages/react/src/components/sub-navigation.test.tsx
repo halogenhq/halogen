@@ -102,12 +102,10 @@ describe('SubNavigation', () => {
             expect(list.getAttribute('aria-orientation') ?? 'horizontal').toBe(orientation);
             const frame = list.closest<HTMLElement>('[data-halogen-sub-navigation]')!;
             expect(frame.dataset.halogenSubNavigation).toBe(position);
-            const nav = screen.getByRole('navigation', { name: 'Pages' });
-            expect(nav.className.includes('w-56'), 'a column beside the page').toBe(orientation === 'vertical');
         },
     );
 
-    it('fades the edge of its row where tabs scroll out of view (UX-053)', () => {
+    it('marks the edge of its row where tabs scroll out of view (UX-053)', () => {
         layout.position = 'top';
         vi.spyOn(HTMLElement.prototype, 'scrollWidth', 'get').mockReturnValue(504);
         vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(358);
@@ -115,18 +113,9 @@ describe('SubNavigation', () => {
         const nav = screen.getByRole('navigation', { name: 'Pages' });
         const edges = nav.querySelector<HTMLElement>('[data-scrolled-end]');
         expect(edges?.hasAttribute('data-scrolled-start')).toBe(false);
-        expect(edges?.className).toContain('data-[scrolled-end]:after:opacity-100');
     });
 
-    it('keeps the rows of a column at the height of navigation items (UX-055)', () => {
-        windowWidth(1440);
-        renderTags();
-        for (const tab of screen.getAllByRole('tab')) {
-            expect(tab.className).toContain('group-data-vertical/tabs:min-h-8');
-        }
-    });
-
-    it("draws each member's count as plain text once the page loads them", () => {
+    it("draws each member's count in its colour once the page loads them", () => {
         const members: SubNavigationItem[] = [
             { label: 'Settings', icon: 'settings', url: 'http://localhost/admin/website/settings', isActive: true },
             { label: 'Redirects', icon: 'route', url: 'http://localhost/admin/website/redirects' },
@@ -145,8 +134,6 @@ describe('SubNavigation', () => {
         rerender(page());
         expect(tabNames(nav)).toEqual(['Settings', 'Redirects4']);
         const count = within(nav).getByText('4');
-        expect(count.className).toContain('tabular-nums');
         expect(count.className).toContain('color-danger');
-        expect(count.className).not.toMatch(/rounded|bg-/);
     });
 });

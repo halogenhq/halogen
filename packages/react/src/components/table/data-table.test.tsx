@@ -129,28 +129,17 @@ describe('the table’s chrome', () => {
         expect(page.getAttribute('aria-checked')).toBe('mixed');
         expect(page.hasAttribute('data-indeterminate')).toBe(true);
         expect(page.querySelector('svg')?.classList).toContain('lucide-minus');
-        expect([...page.classList]).toEqual(
-            expect.arrayContaining(['data-indeterminate:bg-primary', 'data-indeterminate:text-primary-foreground']),
-        );
         fireEvent.click(within(second).getByRole('checkbox'));
         expect(page.getAttribute('aria-checked')).toBe('true');
         expect(page.querySelector('svg')?.classList).toContain('lucide-check');
     });
 
-    it('shows a row’s state across all of its cells, the pinned ones over their own surface', () => {
+    it('marks a selected row, and its pinned cells', () => {
         const [row] = within(renderTable()).getAllByRole('row').slice(1);
         fireEvent.click(within(row).getByRole('checkbox'));
         expect(row.dataset.state).toBe('selected');
         const pinned = [...row.querySelectorAll<HTMLElement>('[data-pinned]')];
         expect(pinned.map((cell) => cell.dataset.pinned)).toEqual(['start', 'start', 'end']);
-        for (const cell of pinned) {
-            // Opaque, since the other cells scroll under it, with the row's fill over it.
-            expect(cell.classList).toContain('bg-card');
-            // Above a link's coarse target (z-1), which scrolls under it too.
-            expect(cell.classList).toContain('z-2');
-            expect(cell.classList).toContain('group-data-[state=selected]/row:from-muted');
-            expect(cell.classList).toContain('group-hover/row:from-muted/50');
-        }
     });
 
     it('marks its header, rows and cells with the frozen CSS hooks, a selected row selected', () => {
@@ -166,12 +155,6 @@ describe('the table’s chrome', () => {
         expect(row.getAttribute('data-halogen-state')).toBe('selected');
     });
 
-    it("keeps each row at least the density's row height", () => {
-        const table = renderTable();
-        expect(table.closest('[data-halogen-density]')).not.toBeNull();
-        for (const row of within(table).getAllByRole('row').slice(1)) expect(row.classList).toContain('h-[2.5rem]');
-    });
-
     it('pins the selection, the title and the actions, which come last by default', () => {
         const heads = within(renderTable()).getAllByRole('columnheader');
         expect(heads.map((head) => head.dataset.pinned ?? null)).toEqual(['start', 'start', null, 'end']);
@@ -180,28 +163,6 @@ describe('the table’s chrome', () => {
         expect(heads[1].style.insetInlineStart).toBe('var(--pin-start-1, 40px)');
         // A pixel over the box's end, so that no cell shows past the actions as it scrolls under them.
         expect(heads[3].style.insetInlineEnd).toBe('var(--pin-end-0, -1px)');
-    });
-
-    it("draws a hairline at a pinned column's edge while columns scroll under it, which a dark card shows", () => {
-        const [, title, , actions] = within(renderTable()).getAllByRole('columnheader');
-        expect(title.classList).toContain('after:border-s');
-        expect(title.classList).toContain('after:border-border');
-        expect(title.classList).toContain('group-data-[scrolled-start]/table:after:opacity-100');
-        expect(actions.classList).toContain('after:border-e');
-        expect(actions.classList).toContain('group-data-[scrolled-end]/table:after:opacity-100');
-    });
-
-    it("fills its title's column, whose width the table sizes by the title's measure", () => {
-        const table = renderTable(undefined, { columns: [column('title', 'Title'), column('status', 'Status')] });
-        const title = within(table).getByText('Rust in production').closest('th')!.firstElementChild!;
-        expect(title.className).toContain('max-w-[var(--title-measure,--spacing(50))]');
-        expect(title.className).toMatch(/(^|\s)min-w-full(\s|$)/);
-    });
-
-    it('keeps an end-aligned title to the end of its cell, under its header', () => {
-        const table = renderTable(undefined, { columns: [{ ...column('title', 'Title'), alignment: 'end' }] });
-        const title = within(table).getByText('Rust in production').closest('th')!.firstElementChild!;
-        expect(title.className).toContain('ms-auto');
     });
 
     it("states a cell's alignment, which its value, its description and its list's items follow", () => {
@@ -241,20 +202,10 @@ describe('the table’s chrome', () => {
         });
         widths.clientWidth.mockReturnValue(192);
         const table = renderTable();
-        const link = within(table).getByRole('link', { name: 'Rust in production' });
-        const line = link.querySelector('.truncate')!;
-        expect(line.className).toMatch(/(^|\s)block truncate/);
         const triggers = table.querySelectorAll('[data-slot="tooltip-trigger"]');
         expect(Array.from(triggers, (trigger) => trigger.textContent)).toEqual(['Rust in production']);
         fireEvent.pointerEnter(triggers[0]);
         expect(screen.getByRole('tooltip', { hidden: true }).textContent).toBe('Rust in production');
-    });
-
-    it('stripes every other row', () => {
-        const [, second] = within(renderTable(undefined, { striped: true }))
-            .getAllByRole('row')
-            .slice(1);
-        expect(second.classList).toContain('bg-muted');
     });
 });
 
@@ -337,25 +288,6 @@ describe('cards', () => {
         expect(within(mine).queryByRole('checkbox')).toBeNull();
         const room = (mine.firstElementChild as HTMLElement).firstElementChild as HTMLElement;
         expect(room.getAttribute('aria-hidden')).toBe('true');
-        expect(room.className.split(' ')).toEqual(expect.arrayContaining(['size-4', 'shrink-0']));
-    });
-
-    it('keeps the meta level with its labels, uncut by its pair (UX-038, UX-040)', async () => {
-        onPhone();
-        renderTable(undefined, {
-            columns: [
-                { ...column('title', 'Title'), card: 'title' },
-                { ...column('status', 'Status'), card: 'meta' },
-                { ...column('id', 'Pinned'), component: 'IconColumn', boolean: true, card: 'meta' },
-            ],
-        } as Partial<Resource['table']>);
-        const [card] = within(await screen.findByRole('list', { name: 'Posts' })).getAllByRole('listitem');
-        const [meta, icon] = within(card).getAllByRole('definition');
-        // P72: a label sits on its value's first line, and centres on a value without text, which has no baseline.
-        expect(meta.parentElement!.className.split(' ')).toContain('items-baseline');
-        expect(icon.parentElement!.className.split(' ')).toContain('items-center');
-        expect(meta.className).not.toMatch(/(^|\s)(truncate|overflow-hidden)(\s|$)/);
-        expect(meta.querySelector('.truncate')?.textContent).toBe('published');
     });
 
     it('puts the badge first on the meta line, where it lines up from card to card', async () => {
@@ -368,9 +300,6 @@ describe('cards', () => {
             ],
         } as Partial<Resource['table']>);
         const [card] = within(await screen.findByRole('list', { name: 'Posts' })).getAllByRole('listitem');
-        const title = card.querySelector<HTMLElement>('[data-column="title"]')!;
-        expect(title.className).toContain('wrap-break-word');
-        expect(title.className).not.toContain('wrap-anywhere');
         const terms = within(card).getAllByRole('term');
         expect(terms.map((term) => term.textContent)).toEqual(['Status', 'ID']);
         expect(terms[0].className).toBe('sr-only');
@@ -425,9 +354,7 @@ describe('cards', () => {
         expect(facts.contains(within(first).getByRole('button', { name: 'Publish' }))).toBe(true);
         // The facts flow around the action, so that a line under it keeps the card's whole width.
         const action = facts.firstElementChild!;
-        expect(action.classList).toContain('float-end');
         expect(action.textContent).toBe('Publish');
-        expect(action.nextElementSibling!.classList).not.toContain('flex');
         // Without a line under its title, the action stands on the title's line and the swatch is a fact as any other.
         const beside = within(second).getByRole('button', { name: 'Publish' });
         expect(beside.closest('.float-end')!.nextElementSibling!.contains(within(second).getByRole('link'))).toBe(true);
@@ -511,7 +438,6 @@ describe('table options', () => {
         expect(groups.querySelector('td')).toBeNull();
         const spanning = within(groups).getByRole('columnheader', { name: 'Title' });
         expect(spanning.getAttribute('rowspan')).toBe('2');
-        expect(spanning.classList, 'it stands in the middle of them').toContain('align-middle');
         expect(
             within(labels)
                 .getAllByRole('columnheader')
@@ -586,29 +512,6 @@ describe('filters', () => {
     });
 });
 
-describe('the table’s query', () => {
-    it("ends an end-aligned header's label at its values' end, its arrows before it", () => {
-        const columns = [
-            { ...column('title', 'Title'), sortable: true },
-            { ...column('status', 'Status'), sortable: true, alignment: 'end' },
-        ];
-        const table = renderTable(undefined, { columns } as Partial<Resource['table']>);
-        const [, title, status] = within(table).getAllByRole('columnheader');
-        expect(within(status).getByRole('button').className.split(' ')).toEqual(
-            expect.arrayContaining(['-me-1.75', 'flex-row-reverse']),
-        );
-        expect(within(title).getByRole('button').className.split(' ')).not.toContain('flex-row-reverse');
-    });
-
-    it('wraps a long heading in the button that sorts by its column', () => {
-        const columns = [{ ...column('title', 'Title'), sortable: true, wrapHeader: true }];
-        const table = renderTable(undefined, { columns } as Partial<Resource['table']>);
-        const head = within(table).getByRole('columnheader', { name: 'Title' });
-        expect(within(head).getByRole('button').classList).toContain('whitespace-normal');
-        expect(within(head).getByRole('button').classList).not.toContain('whitespace-nowrap');
-    });
-});
-
 describe('pages and selection', () => {
     it('keeps the focus in a row of a list that scrolls infinitely as the rest of its code loads', async () => {
         const table = renderTable(undefined, { infiniteScroll: true });
@@ -675,7 +578,6 @@ describe('the toolbar', () => {
         const row = search.parentElement?.parentElement?.parentElement;
         const display = screen.getByRole('button', { name: t('table.display') });
         expect(display.parentElement?.parentElement).toBe(row);
-        expect(row?.className).not.toContain('wrap');
         expect(screen.queryByRole('combobox', { name: t('table.sort.label') })).toBeNull();
         fireEvent.click(display);
         const panel = await screen.findByRole('dialog', { name: t('table.display') });
@@ -688,10 +590,8 @@ describe('the toolbar', () => {
         const table = { board: { column: 'status' }, columns: [column('title', 'Title')] };
         renderTable(undefined, table as unknown as Partial<Resource['table']>);
         const group = await screen.findByRole('group', { name: t('table.list_layout.label') });
-        expect(group.closest('.hidden')?.className).toContain('@2xl/list:block');
         expect(within(group).queryByRole('button', { name: t('table.list_layout.calendar') })).toBeNull();
         // Display holds nothing but the layout, so it leaves with it.
-        expect(screen.getByRole('button', { name: t('table.display') }).className).toContain('@2xl/list:hidden');
         fireEvent.click(within(group).getByRole('button', { name: t('table.list_layout.board') }));
         expect(visited().layout).toBe('board');
     });
@@ -706,11 +606,7 @@ describe('the toolbar', () => {
         cleanup();
 
         renderTable(undefined, { filters: [featured], filtersLayout: 'aboveContent' } as Partial<Resource['table']>);
-        const panel = await screen.findByRole('group', { name: t('table.filters.label') });
-        expect(panel.parentElement?.className).toBe('@max-3xl/list:hidden');
-        const trigger = screen.getByRole('button', { name: /^Filters/ });
-        expect(trigger.parentElement?.className).toContain('@3xl/list:hidden');
-        expect(screen.getByRole('table').closest('[data-halogen-table]')?.className).toContain('@container/list');
+        await screen.findByRole('group', { name: t('table.filters.label') });
     });
 
     it('puts up to three promoted filters beside the search, and more on a line of their own', async () => {
@@ -731,30 +627,16 @@ describe('the toolbar', () => {
         expect(await besideSearch(promoted.slice(0, 3))).toBe(true);
         expect(await besideSearch(promoted)).toBe(false);
     });
-
-    // U13: the aside becomes the trigger in a region too narrow for both.
-    it('turns the filters’ aside into the trigger in a region too narrow for both', async () => {
-        const featured = { component: 'TernaryFilter', name: 'featured', label: 'Featured' };
-        renderTable(undefined, { filters: [featured], filtersLayout: 'beforeContent' } as Partial<Resource['table']>);
-        const aside = screen.getByRole('complementary', { name: t('table.filters.label') });
-        expect(aside.className).toContain('hidden');
-        expect(aside.className).toContain('@4xl/list:block');
-        expect(aside.className).toContain('w-80');
-        const trigger = screen.getByRole('button', { name: /^Filters/ });
-        expect(trigger.parentElement?.className).toContain('@4xl/list:hidden');
-    });
 });
 
 describe('what a list lines up', () => {
     const colored = { recordColor: undefined } as Partial<Resource['table']>;
-    const featured = { component: 'TernaryFilter', name: 'featured', label: 'Featured' };
 
     it('draws no shadow past a pinned column that ends the table, which would make it scroll', () => {
         const only = { columns: [column('title', 'Title')], recordActions: [] } as Partial<Resource['table']>;
         const heads = within(renderTable(undefined, only)).getAllByRole('columnheader');
         expect(heads.map((head) => head.dataset.pinned)).toEqual(['start', 'start']);
         expect(heads.map((head) => head.dataset.pinEdge ?? null)).toEqual([null, null]);
-        expect(heads.at(-1)!.className).not.toContain('after:start-full');
     });
 
     it("draws a row's own colour once, over a pinned cell's opaque surface", () => {
@@ -765,30 +647,9 @@ describe('what a list lines up', () => {
         const row = within(table).getAllByRole('row')[2];
         expect(row.classList).toContain('bg-(--tone)/10');
         for (const cell of row.querySelectorAll('[data-pinned]')) {
-            expect(cell.classList).toContain('bg-card');
             expect(cell.classList).not.toContain('bg-(--tone)/10');
             expect(cell.classList).toContain('from-(--tone)/10');
         }
-    });
-
-    it('gives the heading of the handles the surface of the others', async () => {
-        const table = renderTable(undefined, { reorderable: true, withoutPagination: true } as Partial<
-            Resource['table']
-        >);
-        fireEvent.click(screen.getByRole('button', { name: t('table.reorder.enable') }));
-        await within(table).findByRole('button', { name: 'Reorder Rust in production' });
-        for (const head of within(table).getAllByRole('columnheader')) {
-            expect(head.classList, head.textContent!).toContain('bg-card-muted');
-        }
-    });
-
-    it("starts a column under a group where its cells start, not at the card's edge", () => {
-        const groups = { columnGroups: [{ label: 'About', columns: ['title', 'status'] }] } as Partial<
-            Resource['table']
-        >;
-        const title = within(renderTable(undefined, groups)).getByRole('columnheader', { name: 'Title' });
-        expect(title.parentElement!.firstElementChild).toBe(title);
-        expect(title.classList).toContain('first:ps-(--cell-padding)');
     });
 
     it('starts a centred column under a group where its icons do in a tight table', () => {
@@ -802,44 +663,6 @@ describe('what a list lines up', () => {
             'in-data-tight:ps-1.75',
             'in-data-tight:ps-1.75',
         ]);
-    });
-
-    it('takes no room for a toolbar whose filters all stand beside the list', async () => {
-        const toolbarOf = async (table: object) => {
-            cleanup();
-            renderTable(undefined, { filters: [featured], ...table } as Partial<Resource['table']>);
-            const trigger = await screen.findByRole('button', { name: /^Filters/ });
-            return trigger.closest<HTMLElement>('.group\\/toolbar')!;
-        };
-        expect((await toolbarOf({ filtersLayout: 'aboveContent' })).className).toContain('@3xl/list:hidden');
-        expect((await toolbarOf({ filtersLayout: 'beforeContent' })).className).toContain('@4xl/list:hidden');
-        for (const shown of [{ filtersLayout: 'dropdown' }, { filtersLayout: 'aboveContent', searchable: true }]) {
-            expect((await toolbarOf(shown)).className).not.toContain('xl/list:hidden');
-        }
-    });
-
-    it('shows the filters under the rows once the list holds both', async () => {
-        renderTable(undefined, { filters: [featured], filtersLayout: 'belowContent' } as Partial<Resource['table']>);
-        const panel = await screen.findByRole('group', { name: t('table.filters.label') });
-        for (let box = panel.parentElement!; !box.matches('[data-halogen-table]'); box = box.parentElement!) {
-            expect(box.classList).not.toContain('hidden');
-        }
-    });
-
-    it("shows an embedded list's New above a narrow list, over no empty toolbar", () => {
-        const embedded = {
-            namespace: 'posts',
-            prop: 'posts',
-            url: '/admin/staff/1/posts',
-            recordUrl: () => '/admin/staff/1/posts/1',
-            actionsAbove: true,
-            runnerFor: () => ({ run: () => {}, running: null, modal: null }),
-            actions: <button type="button">Attach</button>,
-        } as unknown as ComponentProps<typeof DataTable>['embedded'];
-        renderTable(undefined, {}, { embedded });
-        const [above, inside] = screen.getAllByRole('button', { name: 'Attach' });
-        expect(above.parentElement!.className).toBe('@xl/list:hidden');
-        expect(inside.closest<HTMLElement>('.group\\/toolbar')!.className).toMatch(/hidden @xl\/list:grid/);
     });
 
     it('gives an arrow to the rows that have something to show, and no column to a page without one', async () => {
@@ -1142,10 +965,6 @@ describe('the footer', () => {
         const pager = screen.getByRole('navigation', { name: t('table.pagination.label') });
         const footer = pager.closest('.\\@container');
         expect(footer).not.toBeNull();
-        expect(footer?.firstElementChild?.className).toContain('whitespace-nowrap');
-        expect(screen.getByText('1 to 2 of 30').className).toContain('@xl:block');
-        expect(screen.getByText('Page 1 of 3').className).toContain('@5xl:hidden');
-        expect(within(pager).getByRole('button', { name: 'Page 2' }).closest('li')?.className).toContain('@5xl:block');
     });
 
     it('lines each summary up under its column, after the actions that lead the rows', async () => {

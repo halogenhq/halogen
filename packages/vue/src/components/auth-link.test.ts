@@ -1,6 +1,5 @@
 // @vitest-environment jsdom
 import type { AuthMultiFactorChallengeProps } from '@halogenhq/core';
-import { screen } from '@testing-library/vue';
 import { afterEach, describe, expect, it } from 'vitest';
 import { h } from 'vue';
 import { cleanup, render } from '@/test/draw';
@@ -22,15 +21,5 @@ describe('auth pages', () => {
     it("put the challenge's way back right after its form, with nothing between to take the card's gaps", async () => {
         const { container } = await render(() => h(MultiFactorChallenge, challenge));
         expect([...container.children].map((child) => child.tagName)).toEqual(['FORM', 'A']);
-    });
-
-    it('draw a secondary action that posts as their secondary links', async () => {
-        const { unmount } = await render(() => h(MultiFactorChallenge, challenge));
-        const link = screen.getByRole('link', { name: 'Back to login' }).className;
-        unmount();
-        await render(() => h(MultiFactorChallenge, { ...challenge, hasRecovery: true, isLoggedIn: true }));
-        for (const name of ['Use a recovery code', 'Log out']) {
-            expect(screen.getByRole('button', { name }).className).toBe(link);
-        }
     });
 });

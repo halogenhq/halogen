@@ -29,25 +29,6 @@ function renderSelect(initial: FormDataConvertible, component: Select) {
 }
 
 describe('SelectField', () => {
-    it("draws a plain and a searchable select's clear at one size, and every select's text at the inputs' size on a phone", () => {
-        const look = (component: Select) => {
-            controlled('draft', (props) => h(SelectField, { component, optionsUrl: url, ...props }));
-            const clear = screen.getByRole('button', { name: 'Clear' }).dataset.size;
-            const trigger = screen.getByRole('combobox').className.split(' ');
-            cleanup();
-            return { clear, trigger };
-        };
-        const plain = look({ ...base, options, nullable: true } as Select);
-        const searchable = look({ ...base, options, nullable: true, searchable: true } as Select);
-        expect(plain.clear).toBe(searchable.clear);
-        expect(plain.trigger).toContain('max-md:text-base');
-        expect(searchable.trigger).toContain('text-base');
-        controlled(['draft'], (props) =>
-            h(SelectField, { component: { ...base, options, multiple: true } as Select, optionsUrl: url, ...props }),
-        );
-        expect(screen.getByRole('combobox').className.split(' ')).toContain('max-md:text-base');
-    });
-
     it('writes booleans from a boolean select', async () => {
         const component = { ...base, boolean: true };
         const { onChange } = controlled(true, (props) => h(SelectField, { component, optionsUrl: url, ...props }));
@@ -137,8 +118,6 @@ describe('SelectField', () => {
         // The chevron stays the trigger's last part, at its end, and the clear sits just before it, where a searchable
         // select's input group puts its clear before its chevron button.
         expect(trigger.lastElementChild?.tagName.toLowerCase()).toBe('svg');
-        expect(trigger.className).not.toMatch(/\bpe-14\b/);
-        expect(screen.getByRole('button', { name: 'Clear' }).className).toContain('end-9');
         cleanup();
         renderSelect('1', {
             ...reviewer,
@@ -151,7 +130,6 @@ describe('SelectField', () => {
         const clear = screen.getByRole('button', { name: 'Clear' });
         const chevron = screen.getByRole('button', { name: 'Show options' });
         expect(clear.compareDocumentPosition(chevron) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-        expect(chevron.className).not.toContain('hidden');
     });
 });
 

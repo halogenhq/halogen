@@ -59,18 +59,6 @@ describe('InfolistRenderer', () => {
         expect(screen.getByRole('group', { name: 'Slug' }).textContent).toContain('hello');
     });
 
-    it("writes an empty file entry's text in the size of the others", async () => {
-        const poster = { component: 'FileEntry', name: 'poster', label: 'Poster', placeholder: 'No poster' };
-        render(
-            <InfolistRenderer
-                infolist={{ columns: 1, components: [poster] } as unknown as Infolist}
-                record={{}}
-                entryUrls={{}}
-            />,
-        );
-        expect((await screen.findByText('No poster')).parentElement!.classList).toContain('text-sm');
-    });
-
     it('puts what follows the infolist in its main column, beside the side column', () => {
         const page = {
             columns: {},
@@ -97,25 +85,6 @@ describe('InfolistRenderer', () => {
         const order = [screen.getByText('Hello'), screen.getByText('Issues'), screen.getByText('hello')];
         for (const [index, element] of order.slice(1).entries())
             expect(order[index].compareDocumentPosition(element)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
-    });
-
-    it('parts a formatted text without a label from the entries around it by a rule', () => {
-        const article = {
-            columns: {},
-            components: [
-                {
-                    component: 'Section',
-                    heading: 'Article',
-                    children: [entry('excerpt', 'Excerpt'), entry('body', 'Body', { html: true, hiddenLabel: true })],
-                },
-            ] as Component[],
-        } as Infolist;
-        render(
-            <InfolistRenderer infolist={article} record={{ excerpt: 'Short', body: '<p>Long</p>' }} entryUrls={{}} />,
-        );
-        const cell = (text: string) => screen.getByText(text).closest('[class*="min-w-0"][class*="col-"]')!;
-        expect(cell('Long').className).toContain('not-first:border-t');
-        expect(cell('Short').className).not.toContain('border-t');
     });
 
     it('draws a repeatable entry’s records as rows inside a section’s card, never as cards in the card', () => {

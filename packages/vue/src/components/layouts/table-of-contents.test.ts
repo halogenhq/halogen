@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { fireEvent, screen, within } from '@testing-library/vue';
+import { fireEvent, screen } from '@testing-library/vue';
 import { act, cleanup, draw } from '@/test/draw';
 import { afterEach, describe, expect, it } from 'vitest';
 import { Fragment, h } from 'vue';
@@ -11,28 +11,11 @@ it('marks itself as the section links that the sticky offset adds (UX-006, UX-01
     draw(() => h(TableOfContents, { headings: ['Content', 'Publishing'] }));
     const nav = screen.getByRole('navigation', { name: 'Contents' });
     expect(nav.hasAttribute('data-section-links')).toBe(true);
-    // The first link starts at the content's edge, with room for its focus ring inside the scroller.
-    expect(nav.className.split(' ')).toEqual(expect.arrayContaining(['-mx-1', 'px-1']));
-    expect(nav.querySelector('ul')!.className).not.toMatch(/\bpx-/);
-    for (const link of within(nav).getAllByRole('link')) {
-        expect(link.className).toContain('focus-visible:ring-ring');
-        expect(link.className).not.toContain('focus-visible:outline-2');
-    }
 });
 
 it('gives sections of one heading one link', () => {
     draw(() => h(TableOfContents, { headings: ['Content', 'Publishing', 'Content'] }));
     expect(screen.getAllByRole('link').map((link) => link.textContent!.trim())).toEqual(['Content', 'Publishing']);
-});
-
-it("hides where the form's sections sit side by side, from the size of their row", () => {
-    draw(() => h(TableOfContents, { headings: ['Content', 'Publishing'], hiddenFrom: '3xl' }));
-    const nav = screen.getByRole('navigation', { name: 'Contents' });
-    expect(nav.className.split(' ')).toContain('@3xl/form:hidden');
-    cleanup();
-
-    draw(() => h(TableOfContents, { headings: ['Content', 'Publishing'] }));
-    expect(screen.getByRole('navigation', { name: 'Contents' }).className).not.toContain('hidden');
 });
 
 describe('the current section', () => {

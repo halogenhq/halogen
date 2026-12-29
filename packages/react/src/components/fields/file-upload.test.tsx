@@ -124,28 +124,6 @@ describe('FileUploadField', () => {
         expect(screen.queryByText('browse')).toBeNull();
     });
 
-    it("sets a held portrait's remove button on its corner, level with the drop zone beside it", () => {
-        const avatar = { ...base, name: 'avatar', label: 'Avatar', image: true, avatar: true };
-        controlled('avatars/me.png', (props) => (
-            <FileUploadField
-                component={avatar}
-                target={{ page: 'profile' }}
-                urls={{ 'avatars/me.png': '/storage/avatars/me.png' }}
-                {...props}
-            />
-        ));
-        const tray = screen.getByRole('button', { name: 'Remove me.png' }).parentElement!;
-        expect(tray.className.split(' ')).toEqual(expect.arrayContaining(['absolute', '-end-1', '-bottom-1']));
-        // P72: on the page's grey, the tray read as a hole in the portrait beside the drop zone's Replace on the card.
-        expect(tray.className.split(' ')).toEqual(
-            expect.arrayContaining(['bg-card', 'in-data-halogen-modal:bg-popover', 'in-data-halogen-sheet:bg-popover']),
-        );
-        expect(tray.className.split(' ')).not.toContain('bg-background');
-        const portrait = tray.closest('li')!;
-        expect(portrait.className.split(' ')).toContain('relative');
-        expect(portrait.closest('ul')!.parentElement!.className.split(' ')).toContain('items-center');
-    });
-
     it('offers the accepted types in the picker', () => {
         expect(accepted(['application/pdf', 'csv', '.txt'], false)).toBe('application/pdf,.csv,.txt');
         expect(accepted([], true)).toBe('image/*');

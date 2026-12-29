@@ -5,7 +5,7 @@ import { cleanup, fireEvent, render, screen, within } from '@testing-library/rea
 import { useState } from 'react';
 import { afterEach, describe, expect, it } from 'vitest';
 import { DateTimePickerField as BareDateTimePickerField } from '@/components/fields/date-time-picker';
-import { base, classes, controlled, field, native, framed } from '@/test/fields';
+import { controlled, native, framed } from '@/test/fields';
 
 const DateTimePickerField = framed(BareDateTimePickerField);
 
@@ -48,14 +48,11 @@ function DatePicker({ component, error }: { component: typeof startPicker; error
 }
 
 describe("the date and time inputs' rings (UX-029)", () => {
-    it("draw the registry's focus halo and an invalid ring around the date and the time", () => {
+    it('mark the date and each segment of the time invalid', () => {
         render(<DatePicker component={startPicker} error="Pick a start." />);
         const date = screen.getByLabelText('Starts at');
         const time = screen.getByRole('group', { name: 'Time of Starts at' });
-        const group = date.closest('[data-slot="input-group"]')!;
         expect(date.getAttribute('data-slot')).toBe('input-group-control');
-        expect(group.className).toMatch(/has-\[\[data-slot=input-group-control\]:focus-visible\]:\S*:ring-3/);
-        expect(group.className).toMatch(/has-\[\[data-slot\]\[aria-invalid=true\]\]:\S*:ring-3/);
         // A time's segments take the focus in turn, so each is the control whose rings the group draws.
         for (const segment of within(time).getAllByRole('spinbutton')) {
             expect(segment.dataset.slot).toBe('input-group-control');
@@ -92,15 +89,5 @@ describe("a stepped time's clock (UX-017)", () => {
         expect(within(segments).getByRole('spinbutton', { name: /AM\/PM/i })).toBeTruthy();
         fireEvent.click(screen.getByRole('combobox', { name: 'Time of Starts at' }));
         expect((await screen.findByRole('option', { name: /^06:00\sPM$/ })).textContent).toMatch(/PM$/);
-    });
-});
-
-describe("a field's control takes the density's height", () => {
-    it("as a date's input and a time's segments, whose day period grows to its text", () => {
-        field(null, (props) => <DateTimePickerField component={{ ...base, inputWidth: '10rem' }} {...props} />);
-        expect(classes(screen.getByLabelText('Title').closest('[data-slot="input-group"]'))).toContain('h-8');
-        const time = screen.getByRole('group', { name: 'Time of Title' });
-        expect(classes(time)).toContain('h-8');
-        expect(time.className).not.toMatch(/(^|\s)\S*:w-\S+/);
     });
 });

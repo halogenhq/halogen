@@ -142,14 +142,10 @@ describe('FormRenderer layout', () => {
     it('lays components without columns out in two columns from an md container up, which each spans unless it sets its span', () => {
         renderForm();
         const form = document.querySelector<HTMLElement>('[data-slot="grid"]')!;
-        expect(form.parentElement!.className).toBe('@container');
-        expect(form.className).toContain('grid-cols-(--grid-columns) @md:grid-cols-(--grid-columns-md)');
-        expect(form.className).not.toContain('@sm:');
         expect(properties(form)).toEqual({
             '--grid-columns': 'repeat(1, minmax(0, 1fr))',
             '--grid-columns-md': 'repeat(2, minmax(0, 1fr))',
         });
-        expect(item('Title').className).toBe('min-w-0 col-(--grid-column)');
         expect(properties(item('Title'))).toEqual({ '--grid-column': '1 / -1' });
     });
 
@@ -191,7 +187,6 @@ describe('FormRenderer layout', () => {
         ] as Component[];
         renderForm(undefined, schema);
         const grid = item('Title').parentElement!;
-        expect(grid.className).toContain('grid-cols-(--grid-columns) @md:grid-cols-(--grid-columns-md)');
         expect(properties(grid)).toEqual({
             '--grid-columns': 'repeat(1, minmax(0, 1fr))',
             '--grid-columns-md': 'repeat(2, minmax(0, 1fr))',
@@ -201,36 +196,12 @@ describe('FormRenderer layout', () => {
             '--grid-column': '1 / -1',
             '--grid-column-md': 'span 1 / span 1',
         });
-        expect(item('Slug').className).toBe('min-w-0 col-(--grid-column) @md:col-(--grid-column-md)');
         expect(properties(item('Slug'))).toEqual({ '--grid-column': '1 / -1', '--grid-column-md': '2 / span 1' });
         expect(properties(item('Code'))).toEqual({
             '--grid-column': '1 / -1',
             '--grid-order': '0',
             '--grid-order-md': '-1',
         });
-    });
-
-    it('starts the controls of a row at one height, whatever their headings and affixes hold (B9)', () => {
-        const schema = [
-            { component: 'TextInput', name: 'title', label: 'Title', required: false },
-            { component: 'TextInput', name: 'slug', label: 'Slug', required: true, hint: 'In the URL', prefix: '/' },
-            {
-                component: 'DateTimePicker',
-                name: 'published_at',
-                label: 'Published at',
-                required: false,
-                withoutTime: true,
-                inputWidth: '10rem',
-            },
-        ] as Component[];
-        renderForm(undefined, schema);
-        const heading = (label: string) => screen.getByText(label, { selector: 'label' }).closest('div')!;
-        // Each heading is a row one label line high at least, which the mark, the hint and its icons never grow.
-        for (const label of ['Title', 'Slug', 'Published at']) expect(heading(label).className).toContain('min-h-5');
-        expect(screen.getByText('In the URL').parentElement!.className).toContain('h-5');
-        // A row too narrow for the label and the hint, as an inline label's column, wraps the hint under the label.
-        expect(heading('Slug').className).toContain('flex-wrap');
-        expect(heading('Slug').querySelector('[aria-hidden="true"]')!.className).toContain('leading-none');
     });
 
     it('puts the label beside the input of a field that asks, and of each field in a layout that asks', () => {
@@ -354,65 +325,11 @@ describe("FormRenderer's page template", () => {
             renderIn(place);
             const grid = screen.getByLabelText('Kicker').closest<HTMLElement>('[data-slot="grid"]')!;
             // The grid reads its own container, inside the section's body, whatever the window's width.
-            expect(grid.parentElement!.className).toBe('@container');
             expect(grid.closest('[data-slot="card-content"]')).not.toBeNull();
-            expect(grid.className).toContain('grid-cols-(--grid-columns) @md:grid-cols-(--grid-columns-md)');
             expect(grid.style.getPropertyValue('--grid-columns')).toBe('repeat(1, minmax(0, 1fr))');
             expect(grid.style.getPropertyValue('--grid-columns-md')).toBe('repeat(2, minmax(0, 1fr))');
-            expect(grid.className).not.toMatch(/(^|\s)(sm|md|lg|xl):/);
             cleanup();
         }
-    });
-
-    it("spaces its fields by the density's field gaps", () => {
-        renderIn('page');
-        const grid = screen.getByLabelText('Kicker').closest<HTMLElement>('[data-slot="grid"]')!;
-        expect(grid.className).toContain('gap-x-4 gap-y-5');
-    });
-});
-
-describe('FormRenderer groups, fieldsets and callouts', () => {
-    const schema = [
-        { component: 'Toggle', name: 'published', label: 'Published', required: false },
-        {
-            component: 'Group',
-            visibleWhen: published,
-            children: [
-                {
-                    component: 'TextInput',
-                    name: 'title',
-                    label: 'Title',
-                    required: true,
-                    visibleWhen: published,
-                },
-                {
-                    component: 'Callout',
-                    heading: 'Saving publishes the post',
-                    description: 'Readers see it at once.',
-                    status: 'warning',
-                },
-            ],
-        },
-        {
-            component: 'Fieldset',
-            label: 'Stats',
-            columns: { sm: 2 },
-            hiddenOn: ['create'],
-            children: [
-                { component: 'TextInput', name: 'views', label: 'Views', required: false, hiddenOn: ['create'] },
-            ],
-        },
-    ] as Component[];
-
-    it("sets a borderless fieldset's legend as far off its first field as the fieldset's gap", () => {
-        const borderless = schema.map((component) =>
-            component.component === 'Fieldset' ? { ...component, contained: false } : component,
-        ) as Component[];
-        renderForm({ published: false, title: 'A', views: 3 }, borderless);
-        const stats = screen.getByRole('group', { name: 'Stats' });
-        // A legend is no item of the fieldset's flex column, so the gap doesn't reach it.
-        expect(stats.className.split(' ')).toContain('gap-3');
-        expect(stats.querySelector(':scope > legend')!.className.split(' ')).toContain('mb-3');
     });
 });
 

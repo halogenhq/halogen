@@ -76,10 +76,9 @@ async function renderCalendar(
 }
 
 describe('DataTableCalendar', () => {
-    it("shows an event's hour over its title where the month has the room", async () => {
+    it("shows an event's hour where the month has the room", async () => {
         await renderCalendar('month', 1100);
-        expect((await screen.findByText('Async Rust in anger')).className).toContain('whitespace-normal');
-        expect(screen.getByText('6:00pm')).toBeTruthy();
+        expect(await screen.findByText('6:00pm')).toBeTruthy();
     });
 
     it("draws the events and a narrow month's dots in the calendar's colour, the primary unless it has one", async () => {

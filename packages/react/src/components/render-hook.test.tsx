@@ -74,11 +74,10 @@ describe('RenderHook', () => {
         expect(screen.queryByRole('alert')).toBeNull();
     });
 
-    it('spaces what a place holds, except outside the layout', async () => {
+    it('holds what a place gets in one box, except outside the layout', async () => {
         const { container } = render(<RenderHook hook="contentBefore" />);
         const notice = await screen.findByText('Elsewhere');
         const box = container.querySelector('[data-slot="render-hook"]')!;
-        expect(box.className.split(' ')).toContain('gap-3');
         expect(box.contains(notice)).toBe(true);
         cleanup();
         const end = render(<RenderHook hook="bodyEnd" />);

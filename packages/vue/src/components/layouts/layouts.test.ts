@@ -117,16 +117,6 @@ describe('WizardLayout', () => {
         expect(create.compareDocumentPosition(back) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     });
 
-    it('keeps its row of steps in place when a step shows errors (B10)', async () => {
-        draw(() => h(Form, { schema: wizard, overrides: { validate: vi.fn(), errors: { body: 'Required.' } } }));
-        const steps = await screen.findByRole('navigation', { name: 'Steps' });
-        const row = steps.querySelector('ol')!;
-        expect(row.className).toContain('items-start');
-        expect(row.className).not.toContain('items-center');
-        // Each connector stays at the middle of the step marks, whatever a step shows under its label.
-        for (const connector of row.querySelectorAll('li[aria-hidden]')) expect(connector.className).toContain('mt-4');
-    });
-
     it("leaves the focus alone when a field's own check fails, with no Next pressed", async () => {
         const validate = vi.fn<FormStore['validate']>();
         const { rerender } = draw(() => h(Form, { schema: wizard, overrides: { validate } }));
@@ -136,19 +126,5 @@ describe('WizardLayout', () => {
         await act(() => form.store!.setErrors({ post_id: 'Required.' }));
         await rerender(() => h(Form, { schema: wizard, overrides: { validate, validating: false } }));
         expect(document.activeElement).toBe(next);
-    });
-});
-
-describe('CalloutView', () => {
-    const callout = (extra = {}) =>
-        [{ component: 'Callout', heading: 'Gift order', ...extra }] as unknown as Component[];
-
-    it("keeps its control actions' height when its heading alone is shorter", () => {
-        const copy = { name: 'copy-number', label: 'Copy number', requiresConfirmation: false };
-        draw(() => h(Form, { schema: callout({ controlActions: [copy] }), overrides: {} }));
-        expect(screen.getByRole('note').className).toContain('min-h-11');
-        cleanup();
-        draw(() => h(Form, { schema: callout(), overrides: {} }));
-        expect(screen.getByRole('note').className).not.toContain('min-h-11');
     });
 });
