@@ -14,6 +14,12 @@ The Feature flags plugin lists every flag that your code defines, with whom it i
 
 The Maps plugin puts a place on a map in a form, on a record's page, in a list and in a filter. A click or the keyboard fills two number inputs, which work without the map too. The maps come from OpenStreetMap unless you name another tile server. See [Maps](https://halogenhq.dev/plugins/maps).
 
+### Security
+
+- **Tenancy:** A list that tenants share shows the related records of the current tenant. In Rust and Go it showed those of every tenant ([GHSA-496x-c8v9-pg96](https://github.com/halogenhq/halogen/security/advisories/GHSA-496x-c8v9-pg96)).
+- **Actions:** A current password field in an action's modal is checked in Rust and Go, as on a page and in a record's form. A queued action and a download's link keep no current password from the modal. A panel whose export or import asks for one in its options doesn't start. After the upgrade, delete the failed jobs of actions with such a field ([GHSA-rrmr-fjhx-c9jq](https://github.com/halogenhq/halogen/security/advisories/GHSA-rrmr-fjhx-c9jq)).
+- **Actions:** A copy of a record leaves out the passwords in its items in Rust and Go ([GHSA-2crc-4m65-88x9](https://github.com/halogenhq/halogen/security/advisories/GHSA-2crc-4m65-88x9)).
+
 ### Added
 
 - A date filter and a query builder's date rule keep a range such as **Last 7 days** by its name, `filter[created_at]=last_7_days`, so a link, a saved view and the filter's `default` move with today in the user's time zone. The HTTP API and AI take the same 15 names.
@@ -162,7 +168,6 @@ The Maps plugin puts a place on a map in a form, on a record's page, in a list a
 - In Go, `halogen:prune` deletes the other stale files when one can't be deleted, and counts those that it deleted.
 - In Laravel PHP, the test kit finds the actions inside a group.
 - **Accounts:** A save that needs a confirmation opens the confirm page in Rust and Go, in place of a toast.
-- **Actions:** A current password field in an action's modal is checked in Rust and Go, as on a page and in a record's form.
 - The Health plugin shows how each past run ended by its name and in its color in PHP.
 - **Actions:** An action that asks for confirmation shows why the server refused it. The dialog stayed open and said nothing when a copy failed validation, such as one with a code that another record has.
 - A password change in one panel leaves the users of a panel with another user type logged in.
@@ -186,7 +191,6 @@ The Maps plugin puts a place on a map in a form, on a record's page, in a list a
 - A tags input opens no empty box under it when no suggestion matches what the user types.
 - A page no longer freezes while a toast changes its height.
 - The counts in the menu follow a background run once it ends, where the Backups page kept its count until the next visit.
-- **Tenancy:** A list that tenants share shows the related records of the current tenant.
 - A list whose only column that loads after the page is a sparkline column shows its lines.
 - A row with an image is as tall as one whose image is missing.
 - **Media library:** a file that was refused has a red border, and the names and the buttons change under the pointer.
@@ -240,7 +244,6 @@ The Maps plugin puts a place on a map in a form, on a record's page, in a list a
 - **Money, PHP:** `money()` on an input of an integer column takes whole numbers alone, where the model would cut a fraction off.
 - **Rust:** A relation manager that names its `foreign_key` or `morph_to` compiles without warnings, whatever its actions are.
 - **Login:** A login that Laravel Go refuses with an error on its field counts as a failed login, and sends `LoginFailed`.
-- **Actions:** A queued action and a download's link keep no current password from the modal in Rust and Go. A panel whose export or import asks for one in its options doesn't start.
 - In PHP, a panel in debug mode starts with a `defaultUsing()` that queries a resource, such as through `scopedQuery()`. The check at boot runs no default.
 - **Activity:** Only an entry with changes to show has an arrow. An entry of a bulk action reads "Approved with 2 other records" beside its own record, where it said "Approved on 3 records".
 - **Select:** Where some options have a picture, the others keep its place empty, so every name starts on one line.
