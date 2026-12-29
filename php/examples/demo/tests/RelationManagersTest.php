@@ -2,7 +2,6 @@
 
 declare(strict_types=1);
 
-use App\Admin\Actions\CancelMeetup;
 use App\Admin\Actions\Publish;
 use App\Admin\CategoryResource;
 use App\Admin\MeetupResource;
@@ -14,9 +13,7 @@ use App\Admin\RelationManagers\SectionComments;
 use App\Admin\RelationManagers\StaffBeats;
 use App\Admin\RelationManagers\StaffPosts;
 use App\Admin\RelationManagers\StaffReviews;
-use App\Admin\RelationManagers\VenueMeetups;
 use App\Admin\StaffResource;
-use App\Admin\VenueResource;
 use App\Enums\IssueStatus;
 use App\Enums\Role;
 use App\Models\AgendaItem;
@@ -29,7 +26,6 @@ use App\Models\Post;
 use App\Models\Publication;
 use App\Models\Tag;
 use App\Models\User;
-use App\Models\Venue;
 use Halogen\Action\AssociateAction;
 use Halogen\Action\CreateAction;
 use Halogen\Action\DetachAction;
@@ -37,7 +33,6 @@ use Halogen\Action\DetachBulkAction;
 use Halogen\Action\DissociateAction;
 use Halogen\Eloquent\Columns;
 use Halogen\Schema\Status;
-use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Tests\TestCase;
@@ -188,18 +183,4 @@ it('leaves an issue that is out as its readers have it', function () {
     $issues->table()->assertRecordActionHidden(DissociateAction::class, $sent);
     $issues->update($sent, ['subject' => 'Another subject'])->assertNotified(Status::Danger, "This issue has been sent, so it can't change");
     expect($sent->refresh()->subject)->not->toBe('Another subject');
-});
-
-it('calls off a meetup whose venue falls through', function () {
-    /** @var TestCase $this */
-    actAs(Role::Moderator);
-    $meetup = Meetup::query()->whereNull('cancelled_at')->firstOrFail();
-    $meetup->forceFill(['starts_at' => Date::now()->addWeek()])->save();
-    $meetups = forge($this)->resource(VenueResource::class)->relationManager(VenueMeetups::class, Venue::query()->findOrFail($meetup->venue_id));
-
-    $meetups->table()->assertRecordActionVisible(CancelMeetup::class, $meetup);
-    $meetups->callAction(CancelMeetup::class, $meetup)->assertInvalid('reason');
-    $meetups->callAction(CancelMeetup::class, $meetup, ['reason' => 'The hall is flooded.'])->assertSaved()->assertNotified(Status::Success, 'Meetup cancelled');
-    expect($meetup->refresh()->cancelled_at)->not->toBeNull();
-    $meetups->table()->assertRecordActionHidden(CancelMeetup::class, $meetup);
 });

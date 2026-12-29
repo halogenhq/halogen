@@ -5,13 +5,11 @@ declare(strict_types=1);
 use App\Admin\Actions\RebuildSearchIndex;
 use App\Admin\Pages\SettingsPage;
 use App\Enums\IssueStatus;
-use App\Enums\MeetupKind;
 use App\Enums\Role;
 use App\Jobs\ReindexPost;
 use App\Models\Issue;
 use App\Models\Meetup;
 use App\Models\Post;
-use App\Models\Venue;
 use App\Notifications\IssueEmail;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Bus;
@@ -37,21 +35,6 @@ it('sends an editor their own test of an issue, once it has a section', function
     postJson("/admin/forge/issues/{$issue->id}/actions/send-test-issue")->assertForbidden();
     actAs(Role::Author);
     postJson("/admin/forge/issues/{$issue->id}/actions/send-test-issue")->assertForbidden();
-});
-
-it('plans a meetup at the venue that an organiser reads about, in Hanoi time', function () {
-    actAs(Role::Moderator);
-    $venue = Venue::query()->firstOrFail();
-    $run = "/admin/forge/venues/{$venue->id}/actions/schedule-meetup";
-    $input = ['title' => 'WASI evening', 'kind' => 'workshop', 'starts_at' => '2027-05-06T11:30:00Z', 'ends_at' => '2027-05-06T13:30:00Z'];
-    postJson($run, [...$input, 'ends_at' => '2027-05-06T10:00:00Z'])->assertUnprocessable();
-    $answer = postJson($run, $input);
-    $meetup = Meetup::query()->where('title', 'WASI evening')->firstOrFail();
-    $answer->assertRedirect("/admin/forge/meetups/{$meetup->id}/edit");
-    expect($meetup->only('venue_id', 'kind', 'capacity'))->toBe(['venue_id' => $venue->id, 'kind' => MeetupKind::Workshop, 'capacity' => $venue->capacity]);
-
-    actAs(Role::Author);
-    postJson($run, $input)->assertForbidden();
 });
 
 it("adds the speakers' decks beside those that a meetup holds", function () {

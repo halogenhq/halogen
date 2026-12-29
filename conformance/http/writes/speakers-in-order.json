@@ -1,0 +1,165 @@
+{
+    "$schema": "../case.schema.json",
+    "description": "A moderator writes a meetup's lineup as items of one column, in the order of the form. A reordered list saves in its order, a number typed as text is a number, and a key that no field of the item holds is left out. The meetup's page shows the lineup as a running order, whose rows hold what their cells show and never a speaker's email.",
+    "persona": "moderator",
+    "steps": [
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/meetups/create"
+            },
+            "response": { "status": 200, "component": "Halogen/Resources/Create", "props": { "$etc": true } }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/meetups",
+                "inertia": true,
+                "from": "/admin/forge/meetups/create",
+                "json": {
+                    "title": "Rust Hanoi",
+                    "starts_at": "2027-03-04T11:00:00Z",
+                    "ends_at": "2027-03-04T14:00:00Z",
+                    "speakers": [
+                        {
+                            "name": "Linh",
+                            "topic": "Async Rust",
+                            "minutes": 30,
+                            "keynote": true,
+                            "email": "linh@example.com",
+                            "github": "linh-tran"
+                        },
+                        { "name": "Grace", "topic": "Compilers", "minutes": 45, "keynote": false }
+                    ]
+                }
+            },
+            "response": { "status": 302, "headers": { "location": { "$capture": "edit" } } }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "{edit}",
+                "inertia": true
+            },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Edit",
+                "props": {
+                    "record": {
+                        "id": { "$capture": "id" },
+                        "speakers": [
+                            {
+                                "name": "Linh",
+                                "github": "linh-tran",
+                                "topic": "Async Rust",
+                                "minutes": 30,
+                                "$etc": true
+                            },
+                            { "name": "Grace", "$etc": true }
+                        ],
+                        "$etc": true
+                    },
+                    "$etc": true
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "PATCH",
+                "path": "/admin/forge/meetups/{id}",
+                "inertia": true,
+                "from": "/admin/forge/meetups/{id}/edit",
+                "json": {
+                    "title": "Rust Hanoi",
+                    "starts_at": "2027-03-04T11:00:00Z",
+                    "ends_at": "2027-03-04T14:00:00Z",
+                    "speakers": [
+                        { "name": "Grace", "topic": "Compilers", "minutes": "45", "keynote": false, "admin": true },
+                        {
+                            "name": "Linh",
+                            "topic": "Engines",
+                            "minutes": 20,
+                            "keynote": true,
+                            "email": "linh@example.com"
+                        }
+                    ]
+                }
+            },
+            "response": { "status": 303 }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "{edit}",
+                "inertia": true
+            },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Edit",
+                "props": {
+                    "record": {
+                        "speakers": [
+                            { "name": "Grace", "minutes": 45, "admin": "$absent", "$etc": true },
+                            { "name": "Linh", "minutes": 20, "$etc": true }
+                        ],
+                        "$etc": true
+                    },
+                    "$etc": true
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/meetups/{id}"
+            },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/View",
+                "props": {
+                    "resource": {
+                        "infolist": {
+                            "components": {
+                                "$contains": [
+                                    {
+                                        "component": "RepeatableEntry",
+                                        "name": "speakers",
+                                        "table": [
+                                            { "label": "Diễn giả", "$etc": true },
+                                            { "$etc": true },
+                                            { "$etc": true },
+                                            { "hiddenHeaderLabel": true, "$etc": true }
+                                        ],
+                                        "children": [
+                                            { "$etc": true },
+                                            { "$etc": true },
+                                            { "$etc": true },
+                                            { "iconOnly": true, "$etc": true }
+                                        ],
+                                        "$etc": true
+                                    }
+                                ]
+                            },
+                            "$etc": true
+                        },
+                        "$etc": true
+                    },
+                    "record": {
+                        "speakers": [
+                            {
+                                "values": { "name": "Grace", "minutes": 45, "email": "$absent", "$etc": true },
+                                "$etc": true
+                            },
+                            {
+                                "values": { "name": "Linh", "keynote": true, "email": "$absent", "$etc": true },
+                                "$etc": true
+                            }
+                        ],
+                        "$etc": true
+                    },
+                    "$etc": true
+                }
+            }
+        }
+    ]
+}

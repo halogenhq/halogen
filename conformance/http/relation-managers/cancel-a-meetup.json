@@ -1,0 +1,137 @@
+{
+    "$schema": "../case.schema.json",
+    "description": "The community team calls off a meetup from its venue's page, in a slide-over that asks for the reason. Only a meetup that hasn't started offers it, and a run on one that has happened is refused, as is an author's.",
+    "persona": "moderator",
+    "steps": [
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/venues/1/edit",
+                "query": { "relation": "meetups" }
+            },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Edit",
+                "props": {
+                    "relationManager:meetups": {
+                        "resource": {
+                            "table": {
+                                "recordActions": {
+                                    "$contains": [
+                                        {
+                                            "name": "cancel-meetup",
+                                            "label": "Hủy buổi gặp mặt",
+                                            "slideOver": true,
+                                            "$etc": true
+                                        }
+                                    ]
+                                },
+                                "$etc": true
+                            },
+                            "$etc": true
+                        },
+                        "recordActions": {
+                            "6": { "cancel-meetup": { "$etc": true }, "$etc": true },
+                            "1": { "cancel-meetup": "$absent", "$etc": true },
+                            "$etc": true
+                        },
+                        "$etc": true
+                    },
+                    "$etc": true
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/venues/1/relations/meetups/6/actions/cancel-meetup",
+                "json": { "reason": "" }
+            },
+            "response": { "status": 422, "json": { "errors": { "reason": "$any" }, "$etc": true } }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/venues/1/relations/meetups/6/actions/cancel-meetup",
+                "persona": "author",
+                "json": { "reason": "The loft floods." }
+            },
+            "response": { "status": 403 }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/venues/1/relations/meetups/1/actions/cancel-meetup",
+                "json": { "reason": "The loft floods." }
+            },
+            "response": { "status": 403 }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/venues/1/relations/meetups/6/actions/cancel-meetup",
+                "inertia": true,
+                "from": "/admin/forge/venues/1/edit?relation=meetups",
+                "json": { "reason": "The loft floods." }
+            },
+            "response": { "status": 302, "redirect": "/admin/forge/venues/1/edit?relation=meetups" }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/venues/1/edit",
+                "query": { "relation": "meetups" },
+                "inertia": true
+            },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Edit",
+                "props": {
+                    "relationManager:meetups": {
+                        "recordActions": { "6": { "cancel-meetup": "$absent", "$etc": true }, "$etc": true },
+                        "$etc": true
+                    },
+                    "$etc": true
+                },
+                "flash": {
+                    "toasts": [{ "status": "success", "title": "Đã hủy buổi gặp mặt", "$etc": true }],
+                    "$etc": true
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/meetups",
+                "query": { "filter[upcoming]": "0" }
+            },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Index",
+                "props": {
+                    "records": {
+                        "data": {
+                            "$contains": [
+                                {
+                                    "id": 6,
+                                    "$cells": {
+                                        "starts_at": {
+                                            "color": "danger",
+                                            "icon": "calendar-x",
+                                            "tooltip": "The loft floods.",
+                                            "$etc": true
+                                        },
+                                        "$etc": true
+                                    },
+                                    "$etc": true
+                                }
+                            ]
+                        },
+                        "$etc": true
+                    },
+                    "$etc": true
+                }
+            }
+        }
+    ]
+}

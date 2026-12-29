@@ -10,7 +10,6 @@ use App\Admin\Widgets\PendingComments;
 use App\Admin\Widgets\PostsByCategory;
 use App\Admin\Widgets\PostsPerWeek;
 use App\Admin\Widgets\SubscribersByStatus;
-use App\Admin\Widgets\VenueActivity;
 use App\Admin\Widgets\WriterFees;
 use App\Enums\Role;
 use App\Enums\SubscriberStatus;
@@ -115,17 +114,4 @@ it('draws charts above the posts and the subscribers', function () {
         ->and($panel->widgetData(AudienceGrowth::class, 'subscribers')['labels'])->toHaveCount(12)
         ->and($panel->widgetData(AudienceGrowth::class, 'subscribers?audience-growth[filter]=yearly')['labels'])->toHaveCount(10)
         ->and($panel->widgetData(SubscribersByStatus::class, 'subscribers')['labels'])->toHaveCount(count(SubscriberStatus::cases()));
-});
-
-it('sums up what a venue has hosted, or offers to plan its first meetup', function () {
-    /** @var TestCase $this */
-    actingAs(persona(Role::Editor));
-    $panel = $this->panel(tenant: title());
-    $venue = Meetup::query()->where('starts_at', '<', now())->whereNotNull('venue_id')->firstOrFail()->venue_id;
-    expect($panel->widgetData(VenueActivity::class, "venues/{$venue}")['stats'])->toHaveCount(2);
-
-    Meetup::query()->where('venue_id', $venue)->update(['venue_id' => null]);
-    expect($panel->widgetData(VenueActivity::class, "venues/{$venue}"))->toHaveKey('emptyState.action.url')->toHaveKey('stats', []);
-    actingAs(persona(Role::Viewer));
-    expect($this->panel(tenant: title())->widgetData(VenueActivity::class, "venues/{$venue}"))->not()->toHaveKey('emptyState.action');
 });

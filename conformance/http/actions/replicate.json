@@ -1,6 +1,6 @@
 {
     "$schema": "../case.schema.json",
-    "description": "A moderator plans next month's meetup from this one: the copy is a record of its own with the same title and capacity, and a toast names it. Its slides stay with the first meetup. So does its agenda, whose slots only an editor creates, and the toast says so in the moderator's Vietnamese. A viewer, who creates no meetup, is refused a copy, and so is the moderator of a meetup that they called off.",
+    "description": "A moderator plans next month's meetup from this one: the copy is a record of its own with the same title and capacity, and a toast names it. Its slides, its photos and its speakers' portraits stay with the first meetup. So does its agenda, whose slots only an editor creates, and the toast says so in the moderator's Vietnamese. A viewer, who creates no meetup, is refused a copy, and so is the moderator of a meetup that they called off.",
     "persona": "moderator",
     "steps": [
         {
@@ -18,11 +18,23 @@
             "response": { "status": 302, "headers": { "location": { "$capture": "copy" } } }
         },
         {
-            "request": { "method": "GET", "path": "{copy}", "inertia": true },
+            "request": {
+                "method": "GET",
+                "path": "{copy}",
+                "inertia": true
+            },
             "response": {
                 "status": 200,
                 "component": "Halogen/Resources/Edit",
-                "flash": { "toasts": [{ "status": "success", "body": "Rust in production: the first year (không chép: Chương trình)", "$etc": true }] },
+                "flash": {
+                    "toasts": [
+                        {
+                            "status": "success",
+                            "body": "Rust in production: the first year (không chép: Chương trình)",
+                            "$etc": true
+                        }
+                    ]
+                },
                 "props": {
                     "record": {
                         "title": "Rust in production: the first year",
@@ -30,18 +42,33 @@
                         "reserved_seats": 6,
                         "slides": [],
                         "agenda_items": [],
-                        "$etc": true
+                        "$etc": true,
+                        "photos": [],
+                        "speakers": [{ "headshot": null, "$etc": true }, { "headshot": null, "$etc": true }]
                     },
                     "$etc": true
                 }
             }
         },
         {
-            "request": { "method": "GET", "path": "/admin/forge/meetups/1/edit", "inertia": true },
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/meetups/1/edit",
+                "inertia": true
+            },
             "response": {
                 "status": 200,
                 "component": "Halogen/Resources/Edit",
-                "props": { "record": { "id": 1, "slides": ["slides/shipping-rust.pdf"], "$etc": true }, "$etc": true }
+                "props": {
+                    "record": {
+                        "id": 1,
+                        "slides": ["slides/shipping-rust.pdf"],
+                        "$etc": true,
+                        "photos": [{ "$etc": true }, { "$etc": true }],
+                        "speakers": [{ "headshot": "$any", "$etc": true }, { "$etc": true }]
+                    },
+                    "$etc": true
+                }
             }
         },
         {

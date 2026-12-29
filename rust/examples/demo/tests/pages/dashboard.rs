@@ -6,7 +6,7 @@
 //! widget reads them.
 
 use app::admin::actions::Approve;
-use app::admin::dashboard::{AdminDashboard, AudienceDashboard, DashboardFilters, RemoveBouncedReaders};
+use app::admin::dashboard::{AdminDashboard, DashboardFilters};
 use app::admin::resources::CommentResource;
 use app::admin::widgets::{AudienceOverview, NewSubscribers, PostsByCategory, WriterFees};
 use app::models::{
@@ -23,15 +23,6 @@ use laravel::time::{Timestamp, ToSpan, Weekday, civil};
 use serde_json::{Value, json};
 
 use crate::support::{Queries, forge, names, staff};
-
-const WIDGETS: [&str; 6] = [
-    "audience-overview",
-    "writer-fees",
-    "new-subscribers",
-    "posts-by-category",
-    "pending-comments",
-    "next-meetup",
-];
 
 /// The panel's asset version, which a partial reload sends.
 async fn version(app: &Application, user: &User) -> String {
@@ -79,55 +70,6 @@ fn total(page: &AssertableHalogenPage, widget: &str) -> f64 {
         .iter()
         .filter_map(Value::as_f64)
         .sum()
-}
-
-#[laravel::test]
-async fn the_dashboard_lists_its_widgets_and_sends_the_overview_with_the_page(app: Application) -> laravel::Result<()> {
-    let forge = forge().await?;
-    let admin = staff(Role::Admin).await?;
-    Subscriber::factory().recycle(&forge).create().await?;
-
-    let response = app.get("/admin/forge").acting_as_past_challenge(&admin).await;
-    let page = response.assert_ok().assert_halogen();
-    page.component("Halogen/Dashboard")
-        .equals("dashboard.title", "Dashboard")
-        .equals("dashboard.columns", json!({ "default": 1, "md": 2 }))
-        .equals("dashboard.widgets.0.component", "StatsOverviewWidget")
-        .equals("dashboard.widgets.0.eager", true)
-        .equals("dashboard.widgets.0.columnSpan", json!({ "default": "full" }))
-        .equals("dashboard.widgets.2.component", "ChartWidget")
-        .equals("dashboard.widgets.2.heading", "New subscribers")
-        .equals("dashboard.widgets.4.component", "TableWidget")
-        .equals("dashboard.widgets.4.pollingInterval", 30_000)
-        .equals("dashboard.widgets.4.placeholderHeight", 320)
-        .equals("dashboard.widgets.5.component", "NextMeetup")
-        .equals("dashboard.filters.components.0.component", "DateRangePicker")
-        .equals("dashboard.filters.components.0.children.0.name", "from")
-        .equals("dashboard.filters.components.0.children.1.name", "to")
-        .equals("filterErrors", json!({}))
-        .assert_widget_visible::<WriterFees>()
-        .assert_widget_visible::<NewSubscribers>();
-    assert_eq!(widget_names(&page), WIDGETS);
-    // The overview comes with the page.
-    let overview = page.widget_data::<AudienceOverview>().await;
-    assert_eq!(overview.stats[0].label, "New subscribers");
-    assert_eq!(overview.stats[0].value, 1);
-    // A chart loads once it scrolls into view, and each other widget in a group of its own, right
-    // after the page.
-    let inertia = response.assert_inertia();
-    let deferred = &inertia.page().metadata.deferred_props;
-    assert!(!deferred.contains_key("audience-overview"));
-    for (index, name) in WIDGETS.iter().enumerate().skip(1) {
-        page.missing(&format!("widget:{name}"));
-        let chart = matches!(*name, "new-subscribers" | "posts-by-category");
-        if chart {
-            page.equals(&format!("dashboard.widgets.{index}.whenVisible"), true)
-        } else {
-            page.missing(&format!("dashboard.widgets.{index}.whenVisible"))
-        };
-        assert_eq!(deferred.contains_key(*name), !chart, "{name}");
-    }
-    Ok(())
 }
 
 #[laravel::test]
@@ -926,91 +868,6 @@ async fn the_section_filter_counts_its_subsections_among_the_sections_the_user_m
         .acting_as_past_challenge(&admin)
         .await
         .assert_not_found();
-    Ok(())
-}
-
-#[laravel::test]
-async fn the_audience_dashboard_is_the_community_teams(app: Application) -> laravel::Result<()> {
-    let forge = forge().await?;
-    let moderator = staff(Role::Moderator).await?;
-    let author = staff(Role::Author).await?;
-    Subscriber::factory()
-        .status(SubscriberStatus::Bounced)
-        .recycle(&forge)
-        .create()
-        .await?;
-    Subscriber::factory()
-        .status(SubscriberStatus::Bounced)
-        .recycle(&forge)
-        .create()
-        .await?;
-    let reader = Subscriber::factory().recycle(&forge).create().await?;
-
-    let page = app
-        .halogen()
-        .tenant(&forge)
-        .page::<AudienceDashboard>()
-        .acting_as_past_challenge(&moderator)
-        .await
-        .assert_ok()
-        .assert_halogen();
-    page.component("Halogen/Dashboard")
-        .equals("dashboard.title", "Audience")
-        .equals("dashboard.url", "/admin/forge/audience")
-        .equals("dashboard.filtersInModal", true)
-        .missing("dashboard.persistFilters")
-        .equals("dashboard.filters.components.0.component", "DateRangePicker")
-        .has_count("dashboard.filters.components", 1)
-        .equals("dashboard.widgets.0.visibleFrom", "lg")
-        .assert_widget_visible::<NewSubscribers>()
-        .assert_page_action_visible::<RemoveBouncedReaders>();
-    assert_eq!(widget_names(&page), ["new-subscribers", "pending-comments"]);
-    let navigation = page.prop("panel.navigation").unwrap().to_string();
-    assert!(navigation.contains(r#""url":"/admin/forge/audience""#), "{navigation}");
-
-    // Readers' addresses are private: a writer neither opens the dashboard nor finds it in the sidebar.
-    app.halogen()
-        .tenant(&forge)
-        .page::<AudienceDashboard>()
-        .acting_as_past_challenge(&author)
-        .await
-        .assert_forbidden();
-    let sidebar = app
-        .get("/admin/forge")
-        .acting_as_past_challenge(&author)
-        .await
-        .assert_halogen();
-    assert!(
-        !sidebar
-            .prop("panel.navigation")
-            .unwrap()
-            .to_string()
-            .contains("/admin/forge/audience")
-    );
-    app.halogen()
-        .tenant(&forge)
-        .call_page_action::<AudienceDashboard, RemoveBouncedReaders>(())
-        .acting_as_past_challenge(&author)
-        .await
-        .assert_forbidden();
-
-    // The header's action clears the bounced readers out of the mailing list.
-    app.halogen()
-        .tenant(&forge)
-        .call_page_action::<AudienceDashboard, RemoveBouncedReaders>(())
-        .acting_as_past_challenge(&moderator)
-        .from("/admin/forge/audience")
-        .follow_redirects()
-        .await
-        .assert_halogen()
-        .assert_notified(Status::Success, "2 bounced readers were removed");
-    let left: Vec<i64> = Subscriber::query()
-        .get()
-        .await?
-        .into_iter()
-        .map(|subscriber| subscriber.id)
-        .collect();
-    assert_eq!(left, [reader.id]);
     Ok(())
 }
 

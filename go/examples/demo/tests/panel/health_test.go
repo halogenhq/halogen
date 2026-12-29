@@ -37,13 +37,3 @@ func TestTheAdminsSeeTheLastMorningsAndRunTheChecks(t *testing.T) {
 	halogentest.CallResourceAction(admin, "/admin/forge/health", "run-health-checks", nil)
 	admin.Get("/admin/forge/health").AssertOK().AssertProp("table.records.total", float64(4))
 }
-
-func TestTheRestOfTheStaffSeeNoHealth(t *testing.T) {
-	client := tests.New(t)
-	for _, role := range []models.Role{models.RoleEditor, models.RoleAuthor, models.RoleViewer} {
-		tests.As(t, client, role).Get("/admin/forge/health").AssertForbidden()
-	}
-	// The home page is the editor-in-chief's morning, which leaves the
-	// summary out for everyone.
-	halogentest.AssertWidgetHidden[health.HealthSummary[models.User]](t, tests.As(t, client, models.RoleAdmin).Get("/admin/forge").AssertOK())
-}

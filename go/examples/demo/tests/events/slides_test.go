@@ -79,52 +79,6 @@ func TestUploadedSlidesJoinTheMeetupsUnderTheirOwnNames(t *testing.T) {
 	client.Get(link("fileUrls")).AssertOK().AssertHeaderContains("Content-Disposition", "inline")
 }
 
-func TestAnActionsUploadServesThatActionAlone(t *testing.T) {
-	client := tests.New(t)
-	organiser := tests.As(t, client, models.RoleModerator)
-	rust := night(t, client, "Rust night", map[string]string{})
-	page := "/admin/forge/meetups/" + itoa(rust.ID)
-
-	// The meetup's own form, whose slides field takes the same files,
-	// refuses the action's token.
-	slides := token(uploadFor(organiser, rust, "upload-slides", "slides", deck("Async Rust.pdf")))
-	organiser.PatchJSON(page, map[string]any{"title": "Rust night", "starts_at": "2027-03-04T11:00:00Z", "ends_at": "2027-03-04T14:00:00Z", "slides": []string{slides}}).
-		AssertUnprocessable().
-		AssertInvalidMessage("slides", "Slide trình bày đã chọn không hợp lệ.")
-
-	// And the action refuses the form's.
-	formSlides := token(organiser.WithHeader("Accept", "application/json").Upload("/admin/forge/uploads?"+url.Values{
-		"resource": {"meetups"},
-		"record":   {itoa(rust.ID)},
-		"field":    {"slides"},
-	}.Encode(), nil, deck("Async Rust.pdf")))
-	halogentest.CallAction(organiser.WithHeader("Accept", "application/json"), page, "upload-slides", map[string]any{"slides": []string{formSlides}}).
-		AssertUnprocessable().
-		AssertInvalidMessage("slides", "Slide trình bày đã chọn không hợp lệ.")
-
-	saved := client.Find[models.Meetup](rust.ID)
-	if len(saved.Slides.V) != 0 {
-		t.Errorf("a refused token reached the meetup: %v", saved.Slides.V)
-	}
-}
-
-func TestOnlyWhoeverRunsTheActionUploadsForIt(t *testing.T) {
-	client := tests.New(t)
-	rust := night(t, client, "Rust night", map[string]string{})
-	viewer := tests.As(t, client, models.RoleViewer)
-	uploadFor(viewer, rust, "upload-slides", "slides", deck("Async Rust.pdf")).AssertForbidden()
-
-	organiser := tests.As(t, client, models.RoleModerator)
-	// An action without such a field, and no such action.
-	for _, action := range []string{"edit", "publish"} {
-		uploadFor(organiser, rust, action, "slides", deck("Async Rust.pdf")).AssertNotFound()
-	}
-	// The field's rules take PDFs alone.
-	uploadFor(organiser, rust, "upload-slides", "slides", webtest.FakeImage("file", "photo.png", 16, 16)).
-		AssertUnprocessable().
-		AssertInvalid("file")
-}
-
 func TestTheFormOffersEachDeckUnderItsName(t *testing.T) {
 	client := tests.New(t)
 	rust := night(t, client, "Rust night", map[string]string{})

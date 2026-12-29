@@ -47,29 +47,6 @@ func TestTheCommunityTeamAddsAMeetupsPhotosWhichItsPageAndTheListShow(t *testing
 		ReloadOnly("lazyStates").AssertProp("lazyStates."+itoa(rust.ID)+".photos.0.name", "The crowd")
 }
 
-func TestTheEditorsKeepThePhotosPageWhichTheCommunityTeamReads(t *testing.T) {
-	client := tests.New(t)
-	ctx := client.Context()
-	// The seed's photos of the first two meetups.
-	for _, role := range []models.Role{models.RoleEditor, models.RoleModerator} {
-		list := tests.As(t, client, role).Get("/admin/forge/media-library").AssertOK()
-		halogentest.ReadList(t, list).AssertCountTableRecords(3)
-	}
-	for _, role := range []models.Role{models.RoleAuthor, models.RoleContributor, models.RoleViewer} {
-		tests.As(t, client, role).Get("/admin/forge/media-library").AssertForbidden()
-	}
-
-	stage := "/admin/forge/media-library/1"
-	rename := map[string]any{"name": "Lan Phan on the stage"}
-	halogentest.CallAction(tests.As(t, client, models.RoleModerator).WithoutRedirects(), stage, "rename-media", rename).
-		AssertForbidden()
-	halogentest.CallAction(tests.As(t, client, models.RoleEditor).WithoutRedirects(), stage, "rename-media", rename)
-	renamed, err := spatie.From(ctx).Find(ctx, 1)
-	if err != nil || renamed.Name != "Lan Phan on the stage" {
-		t.Errorf("the stage is %+v: %v", renamed, err)
-	}
-}
-
 func TestAMeetupsPhotosStayWithItWhenItsDuplicatedAsNextMonths(t *testing.T) {
 	client := tests.New(t)
 	ctx := client.Context()

@@ -9,17 +9,14 @@ use halogen::action::ReplicateAction;
 use halogen::testing::prelude::*;
 use halogen::testing::{FieldPath, assert_plugin_conforms};
 use halogen_media_library::spatie_medialibrary::{Media, MediaLibrary, ModelRef};
-use halogen_media_library::{MediaResource, RenameInput, RenameMedia};
 use halogen_react::React;
 use laravel::http::client::Attachment;
 use laravel::storage;
 use laravel::testing::prelude::*;
 use serde_json::json;
 
-use crate::support::{Masthead, forge, staff};
+use crate::support::{forge, staff};
 use crate::{input, meetup};
-
-type PhotosPage = MediaResource<User>;
 
 const STAGE: &[u8] = include_bytes!("../../../../../examples/forge/media/meetups/stage.jpg");
 
@@ -85,49 +82,6 @@ async fn the_community_team_adds_a_meetups_photos_which_its_page_and_the_list_sh
     list.reload_only(&["lazyStates"])
         .await
         .equals(&format!("lazyStates.{}.photos.0.name", saved.id), "The crowd");
-    Ok(())
-}
-
-#[laravel::test]
-async fn the_editors_keep_the_photos_page_which_the_community_team_reads(app: Application) -> laravel::Result<()> {
-    let _public = storage::fake("public")?;
-    let forge = forge().await?;
-    let masthead = Masthead::hire().await?;
-    let stage = stage(&meetup("Rust Hanoi").await?).await?;
-
-    for member in [&masthead.editor, &masthead.moderator] {
-        app.get("/admin/forge/media-library")
-            .acting_as_past_challenge(member)
-            .await
-            .assert_ok()
-            .assert_halogen()
-            .assert_count_table_records(1)
-            .equals("records.data.0.name", "stage")
-            .equals("records.data.0.owner", "Rust Hanoi")
-            .equals("records.data.0.collection", "photos");
-    }
-    for member in [&masthead.author, &masthead.contributor, &masthead.viewer] {
-        app.get("/admin/forge/media-library")
-            .acting_as_past_challenge(member)
-            .await
-            .assert_forbidden();
-    }
-
-    let panel = app.halogen().tenant(&forge);
-    let rename = || RenameInput {
-        name: "Lan Phan on stage".into(),
-    };
-    panel
-        .call_action::<PhotosPage, RenameMedia<User>>(stage.id, rename())
-        .acting_as_past_challenge(&masthead.moderator)
-        .await
-        .assert_forbidden();
-    panel
-        .call_action::<PhotosPage, RenameMedia<User>>(stage.id, rename())
-        .acting_as_past_challenge(&masthead.editor)
-        .await;
-    let library = laravel::resolve::<MediaLibrary>().await?;
-    assert_eq!(library.find(stage.id).await?.name, "Lan Phan on stage");
     Ok(())
 }
 

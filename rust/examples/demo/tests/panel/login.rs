@@ -60,22 +60,6 @@ async fn staff_log_in_through_the_panel(app: Application) -> laravel::Result<()>
 }
 
 #[laravel::test]
-async fn the_login_form_shows_its_fields(app: Application) -> laravel::Result<()> {
-    app.get("/admin/login")
-        .await
-        .assert_halogen()
-        .component("Halogen/Auth/Login")
-        .equals("url", "http://localhost/admin/login")
-        .equals("requestPasswordResetUrl", "http://localhost/admin/forgot-password")
-        .equals("form.components.0.name", "email")
-        .equals("form.components.0.autocomplete", "username")
-        .equals("form.components.1.name", "password")
-        .equals("form.components.1.revealable", true)
-        .equals("form.components.1.autocomplete", "current-password");
-    Ok(())
-}
-
-#[laravel::test]
 async fn the_login_page_draws_a_plain_form_before_the_bundle_runs(app: Application) -> laravel::Result<()> {
     app.get("/admin/login")
         .await

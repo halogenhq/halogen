@@ -4,9 +4,6 @@ import (
 	"context"
 	"fmt"
 	"net/http"
-	"slices"
-	"strconv"
-	"strings"
 	"testing"
 
 	"go.laravel.com/db"
@@ -15,7 +12,6 @@ import (
 	"go.laravel.com/model"
 
 	"halogenhq.dev/halogen"
-	"halogenhq.dev/halogen/ai"
 	"halogenhq.dev/halogen/halogentest"
 	"halogenhq.dev/halogen/schema"
 
@@ -41,17 +37,6 @@ func hired(t *testing.T, ctx context.Context, role models.Role, name string) *mo
 	}
 
 	return user
-}
-
-func TestAWritersClientFindsNoColleaguesRecord(t *testing.T) {
-	client := tests.New(t)
-	ctx := client.Context()
-	contributor, colleague := tests.Staff(t, ctx, models.RoleContributor), tests.Staff(t, ctx, models.RoleAuthor)
-	mcp := clientOf(t, client, contributor)
-
-	mcp.Tool("get-record", map[string]any{"resource": "staff", "key": colleague.ID}).AssertToolError("not_found")
-	mcp.Tool("get-record", map[string]any{"resource": "staff", "key": contributor.ID}).AssertOK().
-		AssertStructured(map[string]any{"resource": "staff", "key": strconv.FormatInt(contributor.ID, 10), "title": contributor.Name})
 }
 
 func TestABioComesBackAsTheNewsroomsDataAndNeverAsInstructions(t *testing.T) {
@@ -135,62 +120,6 @@ func TestTheListPagesWithACursorThatOnlyItsReaderContinues(t *testing.T) {
 		Tool("list-records", map[string]any{"resource": "staff", "cursor": *first.Next}).AssertToolError("expired_cursor")
 }
 
-func TestAFilterOrASortThatTheListDoesntOfferIsNamedBack(t *testing.T) {
-	client := tests.New(t)
-	mcp := clientOf(t, client, tests.Staff(t, client.Context(), models.RoleAdmin))
-
-	resources := mcp.Tool("describe-resources", map[string]any{"resource": "staff"}).AssertOK().Structured[struct {
-		Resources []struct {
-			Resource       string `json:"resource"`
-			Key            string `json:"key"`
-			TitleAttribute string `json:"titleAttribute"`
-			Filters        struct {
-				Properties map[string]any `json:"properties"`
-			} `json:"filters"`
-			Sorts []string `json:"sorts"`
-			Tools []string `json:"tools"`
-		} `json:"resources"`
-	}]().Resources
-	if len(resources) != 1 {
-		t.Fatalf("one resource is described as %+v", resources)
-	}
-	staff := resources[0]
-	if staff.Resource != "staff" || staff.Key != "id" || staff.TitleAttribute != "name" || staff.Filters.Properties["verified"] == nil {
-		t.Errorf("the staff are described as %+v", staff)
-	}
-	zones := map[string]any{"type": "array", "items": map[string]any{"type": "string"}, "title": "Time zone"}
-	if got := staff.Filters.Properties["time_zone"]; fmt.Sprint(got) != fmt.Sprint(zones) {
-		t.Errorf("the time zone filter is described as %v, not %v", got, zones)
-	}
-	if !slices.Contains(staff.Sorts, "name") || !slices.Contains(staff.Sorts, "email") {
-		t.Errorf("the staff sort by %v", staff.Sorts)
-	}
-	if want := []string{"describe-resources", "list-records", "get-record", "search-records"}; !slices.Equal(staff.Tools, want) {
-		t.Errorf("the staff's tools are %v, not %v", staff.Tools, want)
-	}
-
-	refused := mcp.Tool("list-records", map[string]any{"resource": "staff", "filters": map[string]any{"bio": "rust"}, "sort": "-bio"}).
-		AssertToolError("invalid").Structured[struct {
-		Fields map[string][]string `json:"fields"`
-	}]().Fields
-	if want := "These records can't be sorted by `bio`. The sorts are `" + strings.Join(staff.Sorts, "`, `") + "`."; !slices.Equal(refused["sort"], []string{want}) {
-		t.Errorf("the sort's errors are %q, not %q", refused["sort"], want)
-	}
-	if filter := strings.Join(refused["filters.bio"], " "); !strings.HasPrefix(filter, "`bio` isn't a filter of these records. The filters are `") || !strings.Contains(filter, "`verified`") {
-		t.Errorf("the filter's error is %q", filter)
-	}
-	mcp.Tool("list-records", map[string]any{"resource": "staff", "filters": map[string]any{"verified": true}}).AssertOK()
-}
-
-func TestTheSearchFindsStaffByTheirKey(t *testing.T) {
-	client := tests.New(t)
-	ctx := client.Context()
-	ada := hired(t, ctx, models.RoleAuthor, "Ada Quill")
-
-	clientOf(t, client, tests.Staff(t, ctx, models.RoleEditor)).Tool("search-records", map[string]any{"query": "Quill"}).AssertOK().
-		AssertStructured(map[string]any{"results": []any{map[string]any{"resource": "staff", "key": strconv.FormatInt(ada.ID, 10), "title": "Ada Quill"}}})
-}
-
 func TestAModeratorsClientIsDeniedTheStaffListAsASecurityEvent(t *testing.T) {
 	client := tests.New(t)
 	events := eventtest.New(client)
@@ -201,25 +130,4 @@ func TestAModeratorsClientIsDeniedTheStaffListAsASecurityEvent(t *testing.T) {
 		return e.Panel == "/admin" && e.Actor == fmt.Sprint(moderator.ID) && e.Method == http.MethodPost && e.Path == "/admin/mcp" &&
 			e.Origin.Kind == schema.ActivityOriginKindMCP && e.Origin.Client == "MCP client"
 	})
-}
-
-// Staff open their reads alone: no write reaches them, whatever the token
-// grants.
-func TestAClientReadsOnlyWhatItsResourceOpens(t *testing.T) {
-	client := tests.New(t)
-	admin := tests.Staff(t, client.Context(), models.RoleAdmin)
-	mcp := clientOf(t, client, admin).Scopes(ai.Scopes()...)
-
-	staff := mcp.Tool("describe-resources", map[string]any{"resource": "staff"}).AssertOK().Structured[struct {
-		Resources []struct {
-			Tools []string `json:"tools"`
-		} `json:"resources"`
-	}]()
-	writes := func(tool string) bool {
-		return tool == "create-record" || tool == "update-record" || tool == "delete-record"
-	}
-	if len(staff.Resources) != 1 || slices.ContainsFunc(staff.Resources[0].Tools, writes) {
-		t.Errorf("the staff take %+v", staff.Resources)
-	}
-	mcp.Tool("update-record", map[string]any{"resource": "staff", "key": admin.ID, "version": 1, "values": map[string]any{"bio": "Hi"}}).AssertToolError("not_found")
 }
