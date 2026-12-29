@@ -33,6 +33,7 @@ use Halogen\Tests\Fixtures\Newsroom\Publication;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Support\Facades\Event;
+use Illuminate\Support\Facades\Exceptions;
 use Illuminate\Support\Facades\Route as Routes;
 use Illuminate\Testing\TestResponse;
 use Symfony\Component\HttpFoundation\Response;
@@ -95,6 +96,16 @@ it('lists the records of the parent in the URL, under its breadcrumbs and its ta
     get("{$page}/lessons", ['X-Inertia' => 'true', 'X-Inertia-Version' => version('academy'), 'X-Inertia-Partial-Component' => 'Halogen/Resources/Index', 'X-Inertia-Partial-Data' => 'subNavigationBadges'])
         ->assertJsonPath('props.subNavigationBadges', ["{$page}/lessons" => ['label' => '1']]);
 });
+
+it('reports a badge of the nested pages that fails', function () {
+    Exceptions::fake();
+    $page = '/academy/forge/courses/'.course(academy())->id;
+    Lesson::addGlobalScope('down', fn () => throw new RuntimeException('The lessons are down.'));
+
+    get("{$page}/edit", ['X-Inertia' => 'true', 'X-Inertia-Version' => version('academy'), 'X-Inertia-Partial-Component' => 'Halogen/Resources/Edit', 'X-Inertia-Partial-Data' => 'subNavigationBadges'])
+        ->assertOk()->assertJsonPath('props.subNavigationBadges', []);
+    Exceptions::assertReported(RuntimeException::class);
+})->after(fn () => Lesson::clearBootedModels());
 
 it('finds a record under its own parent, whose slug another parent has too', function () {
     $forge = academy();

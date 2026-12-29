@@ -23,7 +23,7 @@ use halogen::form::{Form, Rule, Rules, Select, TextInput};
 use halogen::i18n::Label;
 use halogen::import::{ImportAction, ImportColumn};
 use halogen::relation_manager::RelationManagers;
-use halogen::table::{Group, Table, TextColumn};
+use halogen::table::{Group, QueryBuilder, RelationshipConstraint, Table, TextColumn};
 use halogen::testing::assert_panel_boots;
 use halogen::widgets::CustomWidget;
 use halogen::{
@@ -31,7 +31,10 @@ use halogen::{
     PanelPage, any_user,
 };
 use halogen_react::React;
+use laravel::Application;
 use laravel::auth::Access;
+use laravel::config::database::{ConnectionConfig, Source};
+use laravel::model::{BelongsTo, HasMany, model};
 use serde::{Deserialize, Serialize};
 
 /// The report that `panel` fails to boot with.
@@ -68,14 +71,14 @@ impl CustomPage for StyleGuide {
 }
 
 #[laravel::test]
-fn the_forges_panel_boots(_app: laravel::Application) {
+fn the_forges_panel_boots(_app: Application) {
     assert_panel_boots(&panel());
 }
 
 // The newsroom's, the records' and the portal's catalogs, and those that the plugins register: each locale that a
 // catalog holds has every key's message, and declares each key that it names.
 #[laravel::test]
-fn both_panels_boot_with_every_catalog_whole(_app: laravel::Application) {
+fn both_panels_boot_with_every_catalog_whole(_app: Application) {
     assert_panel_boots(&panel());
     assert_panel_boots(&app::write::panel());
 }
@@ -131,6 +134,150 @@ fn the_boot_refuses_a_passkey_login_without_passkeys_or_a_login_page() {
     );
     let hidden = boot_report(&panel().without_login().passkey_login());
     assert!(hidden.contains("it has a passkey login and no login page"), "{hidden}");
+}
+
+#[model(connection = "directory")]
+pub struct Correspondent {
+    pub id: i64,
+    pub name: String,
+}
+
+#[model(connection = "directory")]
+pub struct Telegram {
+    pub id: i64,
+    pub dispatch_id: i64,
+    pub text: String,
+}
+
+#[model(table = "posts")]
+pub struct Dispatch {
+    pub id: i64,
+    pub correspondent_id: i64,
+    pub title: String,
+
+    #[belongs_to]
+    pub correspondent: BelongsTo<Correspondent>,
+
+    #[has_many]
+    pub telegrams: HasMany<Telegram>,
+}
+
+pub struct DispatchPolicy;
+
+impl DispatchPolicy {
+    pub fn view_any(_user: &User) -> bool {
+        true
+    }
+
+    pub fn view(_user: &User, _dispatch: &Dispatch) -> bool {
+        true
+    }
+
+    pub fn create(_user: &User) -> bool {
+        false
+    }
+
+    pub fn update(_user: &User, _dispatch: &Dispatch) -> bool {
+        false
+    }
+
+    pub fn delete(_user: &User, _dispatch: &Dispatch) -> bool {
+        false
+    }
+}
+
+#[halogen::resource(model = Dispatch, policy = DispatchPolicy, without_tenant_scope, user = User, slug = "dispatches")]
+impl halogen::ResourceHooks for DispatchResource {
+    fn form(form: Form<Dispatch>) -> Form<Dispatch> {
+        form.components((TextInput::new(Dispatch::title).required(),))
+    }
+
+    fn table(table: Table<Dispatch>) -> Table<Dispatch> {
+        table
+            .columns((
+                TextColumn::new(Dispatch::title).sortable().searchable(),
+                TextColumn::relationship(Dispatch::correspondent, Correspondent::name)
+                    .sortable()
+                    .searchable(),
+                TextColumn::relationship(Dispatch::telegrams, Telegram::text).searchable(),
+                TextColumn::count(Dispatch::telegrams).sortable(),
+            ))
+            .groups([Group::relationship(Dispatch::correspondent, Correspondent::name)])
+            .filters((QueryBuilder::new().constraints((RelationshipConstraint::new(Dispatch::correspondent),)),))
+    }
+}
+
+#[halogen::resource(model = Dispatch, policy = DispatchPolicy, without_tenant_scope, user = User, slug = "read-dispatches")]
+impl halogen::ResourceHooks for ReadDispatchResource {
+    fn form(form: Form<Dispatch>) -> Form<Dispatch> {
+        form.components((TextInput::new(Dispatch::title).required(),))
+    }
+
+    fn table(table: Table<Dispatch>) -> Table<Dispatch> {
+        table.columns((
+            TextColumn::new(Dispatch::title).sortable().searchable(),
+            TextColumn::relationship(Dispatch::correspondent, Correspondent::name).searchable(),
+            TextColumn::relationship(Dispatch::telegrams, Telegram::text),
+            TextColumn::computed("telegram", |dispatch: &Dispatch| dispatch.title.clone())
+                .sortable_by([Dispatch::title]),
+        ))
+    }
+}
+
+fn with_a_directory(url: impl FnOnce(&str) -> String + 'static) -> Application {
+    app::testing::configure()
+        .with_config(|config, _| {
+            let Source::Url(own) = &config.database.connections[&config.database.default].source else {
+                panic!("The Forge's connection is a URL");
+            };
+            let directory = ConnectionConfig::new(url(own));
+            config.database.connections.insert("directory".to_owned(), directory);
+        })
+        .create()
+}
+
+fn with_a_directory_elsewhere() -> Application {
+    with_a_directory(|_| "postgres://directory.test/directory".to_owned())
+}
+
+fn with_a_directory_of_the_same_database() -> Application {
+    with_a_directory(|own| own.to_owned())
+}
+
+#[laravel::test(app = with_a_directory_elsewhere)]
+fn the_boot_refuses_a_query_through_records_of_another_database(_app: Application) {
+    let panel = || Panel::new(any_user::<User>).renderer::<React>();
+    let report = boot_report(&panel().resource::<DispatchResource>());
+    let refused: Vec<&str> = report
+        .lines()
+        .filter_map(|line| line.split_once("DispatchResource can't ")?.1.split_once(": `"))
+        .map(|(what, _)| what)
+        .collect();
+    assert_eq!(
+        refused,
+        [
+            "sort by `correspondent__name`",
+            "sort by `telegrams_count`",
+            "group by `correspondent__name`",
+            "search `telegrams__text`",
+            "filter through `correspondent`",
+        ],
+        "{report}"
+    );
+    assert!(
+        report.contains("of the connection `directory`, another database"),
+        "{report}"
+    );
+    assert_panel_boots(&panel().resource::<ReadDispatchResource>());
+}
+
+#[laravel::test(app = with_a_directory_of_the_same_database)]
+fn two_connections_to_one_database_share_its_records(_app: Application) {
+    assert_panel_boots(
+        &Panel::new(any_user::<User>)
+            .renderer::<React>()
+            .resource::<DispatchResource>(),
+    );
 }
 
 #[halogen::resource(model = Category, policy = CategoryPolicy, without_tenant_scope, user = User, slug = "unlabeled-categories")]

@@ -1,6 +1,7 @@
 import type { FormDataConvertible } from '@inertiajs/core';
 import { isBuiltin, isRelatedRecord, type FormField } from './components';
 import type { Component, FieldBase, TextEntry, TextInput } from './contract.gen';
+import { formatNumber } from './format';
 
 // The renderer has already folded `requiredOn` and a `requiredWhen` that holds into `required`.
 /** @internal */
@@ -73,6 +74,13 @@ export function inputFormat({
         prefix,
         suffix: suffix && /^\p{L}/u.test(suffix) ? `\u00a0${suffix}` : suffix,
     };
+}
+
+// The value of a field of money in a line of text, with its currency, as in "$19.99", and undefined for any other field.
+/** @internal */
+export function amountText(field: Component | FormField | undefined, value: unknown, locale: string) {
+    if (!field || !isBuiltin(field) || field.component !== 'TextInput' || !field.currency) return;
+    return formatNumber(value, { currency: field.currency, minorUnits: field.minorUnits, locale }) ?? undefined;
 }
 
 // The ID of the title that names an option's control on its card.

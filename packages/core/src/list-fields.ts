@@ -1,7 +1,9 @@
 /** @module @internal */
 
 // `@halogenhq/core/list-fields`: what a repeater's and a builder's items may do and are named.
+import { shownFields } from './components';
 import type { BuilderBlock, Repeater, Alignment } from './contract.gen';
+import { amountText } from './field-text';
 import type { FormValues } from './form-values';
 import type { Translator } from './i18n';
 import { isBlankText } from './whitespace';
@@ -36,9 +38,11 @@ export function listAbilities(
     };
 }
 
-export function itemLabel(item: FormValues, repeater: Repeater) {
+export function itemLabel(item: FormValues, repeater: Repeater, locale: string) {
     const value = repeater.itemLabel ? item[repeater.itemLabel] : undefined;
-    return (typeof value === 'string' && !isBlankText(value)) || typeof value === 'number' ? String(value) : undefined;
+    if ((typeof value !== 'string' || isBlankText(value)) && typeof value !== 'number') return;
+    const field = shownFields(repeater.children).find(({ name }) => name === repeater.itemLabel);
+    return amountText(field, value, locale) ?? String(value);
 }
 
 // An item without its label yet is "Item 3", which already holds its number, so only a label takes one.

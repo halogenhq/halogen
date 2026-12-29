@@ -1,5 +1,7 @@
 use std::fmt::Write as _;
 
+use ammonia::url::Url;
+use laravel::config::database::Source;
 use laravel::db::{
     self, AfterCommitError, AssertSqlSafe, Condition, Connection, DatabaseError, Driver, Expr, Value, Values, col, raw,
 };
@@ -45,6 +47,36 @@ pub(crate) fn connection_of(name: Option<&str>) -> laravel::Result<Connection> {
         Some(name) => db::connection(name),
         None => db::default_connection(),
     }
+}
+
+/// Whether the records of `related` are out of reach of a query on the connection of `own`: they name a connection to
+/// another database. Records that name none are read on the connection of the ones that relate them.
+pub(crate) fn is_out_of_reach(own: Option<&str>, related: Option<&str>, table: &str) -> bool {
+    let Some(related) = related else {
+        return false;
+    };
+    match (connection_of(own), connection_of(Some(related))) {
+        (Ok(own), Ok(related)) => own.name() != related.name() && are_apart(&own, &related, table),
+        _ => false,
+    }
+}
+
+// Two connections may read one database, each as a user of its own. Only what the URLs tell apart is another one, and a
+// table that names its database, as `stock.products`, needs the same server alone.
+fn are_apart(own: &Connection, related: &Connection, table: &str) -> bool {
+    let (Source::Url(own_url), Source::Url(related_url)) =
+        (&own.configuration().source, &related.configuration().source)
+    else {
+        return false;
+    };
+    let (Ok(own_url), Ok(related_url)) = (Url::parse(own_url), Url::parse(related_url)) else {
+        return false;
+    };
+    let ports = own_url.port().zip(related_url.port());
+    own.driver() != related.driver()
+        || own_url.host() != related_url.host()
+        || ports.is_some_and(|(own, related)| own != related)
+        || (own_url.path() != related_url.path() && !table.contains('.'))
 }
 
 /// The table of the tokens that the users' steps spent, beside the conversations' messages: their

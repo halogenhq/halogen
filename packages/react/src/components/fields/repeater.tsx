@@ -43,6 +43,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import { useFormSelector } from '@/hooks/use-form-store';
 import { useItemContext } from '@/hooks/use-item-context';
 import { cn } from '@/lib/cn';
+import { useFormattingLocale } from '@/lib/format';
 import { useTranslator } from '@/lib/i18n';
 
 // An item's fields evaluate their conditions over the item, and show the server's errors under their path, such as
@@ -151,8 +152,9 @@ type RowProps = Pick<ListFieldProps<'Repeater'>, 'component' | 'context' | 'id'>
 
 function useRow({ component, context, id, index, can, edit, clone, itemKey, instructions }: RowProps) {
     const t = useTranslator();
+    const locale = useFormattingLocale();
     const { item, error, invalid } = useItem(context.store, component.name, index);
-    const label = useFormSelector(item, (form) => itemLabel(form.values, component));
+    const label = useFormSelector(item, (form) => itemLabel(form.values, component, locale));
     const heading = itemHeading(component, index, label, t);
     return {
         context: useItemContext(context, item, `${id}.`, `${context.fieldPath ?? ''}${component.name}.`),

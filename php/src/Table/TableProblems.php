@@ -26,6 +26,7 @@ use Halogen\Schema\SearchMode;
 use Illuminate\Contracts\Broadcasting\ShouldBroadcast;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\MorphTo;
+use Illuminate\Database\Eloquent\Relations\Relation as EloquentRelation;
 use Inertia\LiveProp;
 use LogicException;
 use ReflectionMethod;
@@ -249,6 +250,9 @@ final readonly class TableProblems
         if ($column instanceof RelatedColumn && ! $isSearched && ! $this->check->columns->isToOne($column->relationType())) {
             $this->check->problems[] = "{$at} can't order the list, since {$column->relation()}() is a ".class_basename((string) $column->relationType()).'.';
         }
+        if ($column instanceof RelatedColumn) {
+            $this->check->columns->reach($at, $holder, new ($column->model()));
+        }
         $this->check->columns->column($at, $holder, $column->name(), ValueKind::cases());
         if (in_array($column->name(), $holder->getHidden(), true)) {
             $this->check->problems[] = "{$at} would tell what ".$holder::class.' hides.';
@@ -297,6 +301,8 @@ final readonly class TableProblems
             foreach ($column->searchColumns() as $searched) {
                 $this->named($resource, "{$at}: searchableBy()", $searched, isSearched: true);
             }
+        } elseif ($column->column instanceof RelatedColumn && $column->column->relationType() !== null && [...$column->sortColumns(), ...$column->searchColumns()] !== []) {
+            $this->check->columns->reach($at, $column->column->holder(), new ($column->column->model()));
         }
         if ($column instanceof TextColumn && $column->linksToRelated && $column->column instanceof RelatedColumn && $this->check->resourceOf($column->column->holder()::class) === null) {
             $this->check->problems[] = $this->check->unlisted($at, $column->column->holder()::class);
@@ -335,6 +341,11 @@ final readonly class TableProblems
                 $this->named($resource, "{$at}: the constraint", $constraint->column);
             } elseif ($constraint->column->model() !== $resource->model()) {
                 $this->check->problems[] = "{$at}: the constraint names a relation of {$constraint->column->model()}, but the resource's model is {$resource->model()}.";
+            } else {
+                $model = new ($resource->model());
+                $relation = $model->{$constraint->column->name()}();
+                assert($relation instanceof EloquentRelation);
+                $this->check->columns->reach("{$at}: the constraint [{$constraint->column->name()}]", $relation->getRelated(), $model);
             }
         }
         if (! $filter instanceof FormFilter) {

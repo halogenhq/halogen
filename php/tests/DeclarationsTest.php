@@ -196,6 +196,34 @@ it('lists the columns that the tables lack too', function () {
     ]);
 });
 
+describe('a related record on another connection', function () {
+    beforeEach(fn () => config(['database.connections.embassy' => ['database' => '/srv/embassy.sqlite'] + config()->array('database.connections.sqlite')]));
+
+    it('takes no part in the query of the list', function () {
+        $of = Faults\DispatchResource::class.'::table(): ';
+        $is = " is read by the list's own query, and ".Faults\Envoy::class.' is on the connection [embassy], another database. The list may show it, but not sort, search or filter by it.';
+        $refused = array_filter(problems(fn (Declarations $declarations) => $declarations->check([new Faults\DispatchResource])), fn (string $problem): bool => str_ends_with($problem, $is));
+        expect(array_map(fn (string $problem): string => str_replace([$of, $is], '', $problem), array_values($refused)))->toBe([
+            'TextColumn [envoy.name]',
+            'TextColumn [byline]: sortableBy() [envoy.name]',
+            'QueryBuilder [builder]: the constraint [envoy]',
+            'searchable() [envoy.name]',
+            'the group [envoy__name] [envoy.name]',
+        ]);
+    });
+
+    it('shows, and sorts where the connections share a database', function () {
+        $problems = fn (): array => array_filter(problems(fn (Declarations $declarations) => $declarations->check([new Faults\DispatchResource])), fn (string $problem): bool => str_contains($problem, 'another database'));
+        Faults\DispatchResource::$asksEnvoys = false;
+        expect($problems())->toBe([]);
+
+        Faults\DispatchResource::$asksEnvoys = true;
+        DB::purge('embassy');
+        config(['database.connections.embassy' => config('database.connections.'.config()->string('database.default'))]);
+        expect($problems())->toBe([]);
+    })->after(fn () => Faults\DispatchResource::$asksEnvoys = true);
+});
+
 it('lists what contradicts in a list', function () {
     $of = Faults\ArchiveResource::class.'::';
     expect(array_map(fn (string $problem): string => str_replace($of, '', $problem), problems(fn (Declarations $declarations) => $declarations->checkWithSchema([new Faults\ArchiveResource]))))->toBe([
