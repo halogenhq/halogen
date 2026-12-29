@@ -16,7 +16,7 @@ Halogen runs on Laravel Rust, Laravel Go and Laravel PHP, with React, Vue or Sve
 |---|---|---|
 | 1 | [Halogen 0.7.0](#1-halogen-070), with Laravel PHP, Vue and Svelte, on Laravel 0.5 | released 2026-12-26 |
 | 2 | [Halogen 0.8.0](#2-halogen-080), on Laravel 0.7 | released 2026-12-27 |
-| 3 | [Halogen 0.9.0](#3-halogen-090), on Laravel 0.7 | in progress |
+| 3 | [Halogen 0.9.0](#3-halogen-090), on Laravel 0.7 | released 2026-12-29 |
 | 4 | [Halogen 0.10.0](#4-halogen-0100), on Laravel 1.0 | on the day of Laravel's tag |
 | 5 | [Halogen 1.0](#5-halogen-10) | after a release candidate that others have used |
 
@@ -34,7 +34,7 @@ Laravel Rust and Laravel Go released 0.6.0 on 2026-12-26 and 0.7.0 on the day af
 
 ### 3. Halogen 0.9.0
 
-0.9.0 runs on Laravel 0.7, as 0.8 does. In it each user arranges their own dashboard, a table shows its records as a tree, a map places them, and a company's own accounts can be the only login.
+0.9.0 runs on Laravel 0.7, as 0.8 does. In it each user arranges their own dashboard, a table shows its records as a tree, a map places them, and a company's own accounts can be the only login. It came out on 2026-12-29. Its patches go to `release/0.9`.
 
 It also has:
 
@@ -95,7 +95,7 @@ Taylor Otwell is [targeting January 4](https://x.com/taylorotwell/status/2130756
 | 0.6.3 | 0.5 | Fixes in the panel's pages | 2026-12-24 |
 | 0.7.0 | 0.5, PHP 13.47 | Laravel PHP's first release, Vue and Svelte | 2026-12-26 |
 | 0.8.0 | 0.7, PHP 13.47 | The breaking changes of a review of every language | 2026-12-27 |
-| 0.9.0 | 0.7, PHP 13.47 | A dashboard for each user, tree tables and two plugins | |
+| 0.9.0 | 0.7, PHP 13.47 | A dashboard for each user, tree tables and two plugins | 2026-12-29 |
 | 0.10.0 | 1.0 | Step 4 | |
 | 1.0.0 | 1.x | Step 5 | |
 
