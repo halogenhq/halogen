@@ -1,6 +1,14 @@
 import { describe, expect, it } from 'vitest';
+import vector from '../../../conformance/vectors/minor-amounts.json';
 import type { Component, FieldBase } from './contract.gen';
-import { characterCount, hasError, showsRequiredMark, validatesOnBlur, withoutRequiredMarks } from './field-text';
+import {
+    amountText,
+    characterCount,
+    hasError,
+    showsRequiredMark,
+    validatesOnBlur,
+    withoutRequiredMarks,
+} from './field-text';
 
 describe('withoutRequiredMarks', () => {
     const field = (name: string, required: boolean, component = 'TextInput') =>
@@ -54,5 +62,23 @@ describe('hasError', () => {
         expect(hasError({ 'speakers.0.name': 'Required' }, 'speakers')).toBe(true);
         expect(hasError({ speakersNote: 'Required' }, 'speakers')).toBe(false);
         expect(hasError({}, 'title')).toBe(false);
+    });
+});
+
+describe('the text of an amount', () => {
+    const fee = (props: object) =>
+        ({ component: 'TextInput', name: 'fee', label: 'Fee', ...props }) as unknown as Component;
+
+    it.each(vector.cases)('says $value in the minor unit of $currency as $amount', ({ currency, value, amount }) => {
+        const text = amountText(fee({ currency, minorUnits: true }), value, 'en');
+        expect(text?.replaceAll(/[^\d.-]/g, '')).toBe(amount);
+    });
+
+    it('has the currency, and leaves the other fields to their own text', () => {
+        expect(amountText(fee({ currency: 'USD', minorUnits: true }), 1999, 'en')).toBe('$19.99');
+        expect(amountText(fee({ currency: 'USD' }), '19.5', 'en')).toBe('$19.50');
+        expect(amountText(fee({ currency: 'USD' }), 'free', 'en')).toBeUndefined();
+        expect(amountText(fee({}), 1999, 'en')).toBeUndefined();
+        expect(amountText(undefined, 1999, 'en')).toBeUndefined();
     });
 });

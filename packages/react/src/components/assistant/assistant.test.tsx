@@ -276,6 +276,24 @@ describe('a proposal', () => {
         expect(card.textContent).toContain('tok_51, replaces a hidden value');
     });
 
+    it('writes an amount of money as the form does', () => {
+        const call = proposal('a5', 'Rust in production');
+        const money = { component: 'TextInput', required: false, currency: 'USD', minorUnits: true } as const;
+        const [fee, bonus] = [
+            { ...money, name: 'fee', label: 'Fee' },
+            { ...money, name: 'bonus', label: 'Bonus' },
+        ];
+        call.approval!.descriptor = {
+            ...call.approval!.descriptor!,
+            changes: [{ field: 'fee', label: 'Fee', old: 1999, new: 2500, component: fee }],
+            input: [{ field: 'bonus', label: 'Bonus', value: 700, component: bonus }],
+        };
+        render(<ProposalCard calls={[call]} onAnswer={vi.fn()} />);
+        const card = screen.getByRole('region', { name: 'Waiting for your answer' });
+        expect(card.textContent).toContain('$19.99 → $25.00');
+        expect(card.textContent).toContain('Bonus$7.00');
+    });
+
     it('counts the records that its approval writes beyond those it names', () => {
         const call = proposal('a4', 'First pending comment');
         call.approval!.descriptor = { ...call.approval!.descriptor!, count: 40 };
