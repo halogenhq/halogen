@@ -134,7 +134,7 @@ jobs:
     permissions:
       contents: read
     env:
-      # Read from GitHub, with no proxy that would keep the commit.
+      # Read by git, with no proxy that would keep the commit.
       GOPRIVATE: halogenhq.dev
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -149,11 +149,15 @@ jobs:
           go mod tidy -diff
           go mod edit -json | jq --exit-status '.Replace == null and .Exclude == null
             and any(.Require[]; .Path == "go.laravel.com" and (.Version | test("^v[0-9]+\\.[0-9]+\\.[0-9]+$")))'
+      - id: go
+        uses: ./.github/actions/go-commit
       - name: Check what the module's zip holds
         working-directory: ${{ runner.temp }}
+        env:
+          COMMIT: ${{ steps.go.outputs.commit }}
         run: |
-          go mod download -json "halogenhq.dev/halogen@$GITHUB_SHA" > module.json
-          jq --exit-status --arg sha "$GITHUB_SHA" '.Origin.Hash == $sha and .Origin.Subdir == "go"' module.json
+          go mod download -json "halogenhq.dev/halogen@$COMMIT" > module.json
+          jq --exit-status --arg commit "$COMMIT" '.Origin.Hash == $commit' module.json
           zip=$(jq --raw-output .Zip module.json)
           unzip -Z1 "$zip" | sed 's|^[^@]*@[^/]*/||' > files.txt
           grep --line-regexp LICENSE files.txt
@@ -164,10 +168,12 @@ jobs:
       # A package that builds only inside the repository fails here.
       - name: Vet the module from an application of its own
         working-directory: ${{ runner.temp }}
+        env:
+          COMMIT: ${{ steps.go.outputs.commit }}
         run: |
           mkdir application && cd application
           go mod init application
-          go get -t "halogenhq.dev/halogen/...@$GITHUB_SHA"
+          go get -t "halogenhq.dev/halogen/...@$COMMIT"
           go vet halogenhq.dev/halogen/...
 
   # The Composer package as Packagist will serve it: GitHub's archive of the split commit, at the release's version.

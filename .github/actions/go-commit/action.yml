@@ -1,0 +1,33 @@
+name: Go commit
+description: >-
+  Lets Go read this commit's Halogen through halogenhq.dev, from the repository that its go-import tag names,
+  halogenhq/halogen or halogenhq/halogen-go.
+outputs:
+  commit:
+    description: The commit to ask Go for.
+    value: ${{ steps.commit.outputs.commit }}
+runs:
+  using: composite
+  steps:
+    # halogen-go holds releases alone, so a clone on the runner takes the commit's go/ on top of the latest, and git reads
+    # it in the repository's place.
+    - id: commit
+      shell: bash
+      env:
+        GOPRIVATE: halogenhq.dev
+        GIT_AUTHOR_NAME: ci
+        GIT_AUTHOR_EMAIL: ci@localhost
+        GIT_COMMITTER_NAME: ci
+        GIT_COMMITTER_EMAIL: ci@localhost
+      run: |
+        commit=$(git rev-parse HEAD)
+        repository=$(go list -m -json halogenhq.dev/halogen@latest | jq --raw-output .Origin.URL)
+        if [ "$repository" = https://github.com/halogenhq/halogen-go ]; then
+          clone=$RUNNER_TEMP/halogen-go
+          git clone --quiet --bare "$repository" "$clone"
+          git fetch --quiet --no-tags "$clone" main
+          commit=$(git commit-tree HEAD:go -p FETCH_HEAD -m "$commit")
+          git push --quiet "$clone" "$commit:refs/heads/commit"
+          git config --global "url.$clone.insteadOf" "$repository"
+        fi
+        echo "commit=$commit" | tee -a "$GITHUB_OUTPUT"
