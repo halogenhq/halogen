@@ -11,6 +11,7 @@ mod support;
 mod api;
 mod auth_pages;
 mod backup;
+mod badges;
 mod boot_check;
 mod csp;
 mod dev_mcp;

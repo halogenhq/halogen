@@ -152,6 +152,6 @@ final readonly class ManagerTables
      */
     private function badges(array $managers, Model $owner): Closure
     {
-        return fn (): Map => new Map(array_filter(array_map(fn (RegisteredManager $one) => $one->manager->badge($owner), $managers)));
+        return fn (): Map => new Map(array_filter(array_map(fn (RegisteredManager $one) => rescue(fn () => $one->manager->badge($owner)), $managers)));
     }
 }

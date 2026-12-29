@@ -13,6 +13,7 @@ import (
 	"strings"
 	"time"
 
+	laravel "go.laravel.com"
 	"go.laravel.com/auth"
 	"go.laravel.com/db"
 	"go.laravel.com/model"
@@ -1757,8 +1758,16 @@ func hasFilterForms(list *bind.Table) bool {
 	return slices.ContainsFunc(list.Filters, func(filter bind.Filter) bool { return filter.FormValues != nil })
 }
 
-func (r *resource) tabCounts(ctx context.Context) (map[string]int64, error) {
-	return r.records.countTabs(ctx, r)
+// Counts that fail are reported and left out, as shownBadge does.
+func (r *resource) tabCounts(ctx context.Context) (schema.Nullable[map[string]int64], error) {
+	counts, err := r.records.countTabs(ctx, r)
+	if err != nil {
+		laravel.Report(ctx, err)
+
+		return schema.Null[map[string]int64](), nil
+	}
+
+	return schema.NewNullable(counts), nil
 }
 
 func (tableRecords) countTabs(ctx context.Context, r *resource) (map[string]int64, error) {
