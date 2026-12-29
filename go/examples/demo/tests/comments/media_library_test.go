@@ -11,6 +11,7 @@ import (
 
 	"halogenhq.dev/halogen"
 	"halogenhq.dev/halogen/halogentest"
+	"halogenhq.dev/halogen/schema"
 
 	"demo/models"
 	"demo/stores"
@@ -76,6 +77,28 @@ func TestThePhotoDeskWeighsTheFilesThatItsSearchFinds(t *testing.T) {
 	paged.ReloadOnly("allSummaries").AssertProp("allSummaries", nil)
 }
 
+func TestAnEditorRenamesAnImageFromItsEditPage(t *testing.T) {
+	client := tests.New(t)
+	editor := tests.As(t, client, models.RoleEditor)
+	const edit = "/admin/forge/media/hanoi-meetup-room.jpg/edit"
+
+	page := editor.Get(edit).AssertOK().AssertInertia("Halogen/Resources/Edit").AssertProp("record.name", "hanoi-meetup-room.jpg")
+	version := page.Prop[string]("record.version")
+	editor.Get("/admin/forge/media/hanoi-meetup-room.jpg").AssertNotFound()
+	editor.Get("/admin/forge/media/create").AssertNotFound()
+
+	editor.From(edit).WithoutRedirects().PatchJSON("/admin/forge/media/hanoi-meetup-room.jpg", map[string]any{"name": "hanoi-meetup-hall.jpg", "version": version}).
+		AssertRedirect("/admin/forge/media/hanoi-meetup-hall.jpg/edit")
+	client.Disk("local").AssertMissing("posts/hanoi-meetup-room.jpg").AssertExists("posts/hanoi-meetup-hall.jpg")
+	// An image has no page of its own, so its entry has no link.
+	log := tests.As(t, client, models.RoleAdmin).Get("/admin/forge/activity?filter[resource][]=media").AssertOK().AssertProp("records.data.0.record_key", "hanoi-meetup-hall.jpg")
+	if url, listed := log.Prop[schema.RecordURLs]("recordUrls")[log.Prop[string]("records.data.0.id")]; !listed || url != nil {
+		t.Errorf("the entry links to %v", url)
+	}
+	editor.From("/admin/forge/media/hanoi-meetup-hall.jpg/edit").PatchJSON("/admin/forge/media/hanoi-meetup-hall.jpg", map[string]any{"name": "hanoi-meetup-crowd.jpg", "version": version}).
+		AssertUnprocessable().AssertInvalid("name")
+}
+
 func TestARenameFromAPageThatAReplacedImageOvertookIsStale(t *testing.T) {
 	client := tests.New(t)
 	ctx := client.Context()
@@ -116,6 +139,19 @@ func TestAnEditorDeletesOnlyAnImageThatNoArticleShows(t *testing.T) {
 	halogentest.AssertWriteEvent(t, events, func(e halogen.RecordDeleted) bool {
 		return e.Resource == "media" && e.Key == "hanoi-meetup-room.jpg"
 	})
+}
+
+func TestTheActivityPageListsTheDeletionOfAnImageThatIsGone(t *testing.T) {
+	client := tests.New(t)
+	const list = "/admin/forge/media"
+	halogentest.CallAction(tests.As(t, client, models.RoleEditor).From(list).WithoutRedirects(), list+"/hanoi-meetup-room.jpg", "delete", nil).AssertFound()
+
+	log := tests.As(t, client, models.RoleAdmin).Get("/admin/forge/activity?filter[resource][]=media&filter[event][]=deleted").AssertOK().
+		AssertProp("records.data.0.record_key", "hanoi-meetup-room.jpg").
+		AssertProp("records.data.0.entry.kind", "deleted")
+	if url, listed := log.Prop[schema.RecordURLs]("recordUrls")[log.Prop[string]("records.data.0.id")]; !listed || url != nil {
+		t.Errorf("the entry links to %v", url)
+	}
 }
 
 func TestTheBoardBrowsesTheLibraryAndWritersDont(t *testing.T) {
