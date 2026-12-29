@@ -80,7 +80,7 @@ final readonly class Failure
         }
         // Laravel's page of an error, with its trace.
         $isDebugged = $status >= 500 && config()->boolean('app.debug');
-        $goesBack = $request->attributes->get(self::class) === false && in_array($status, [Response::HTTP_FORBIDDEN, Response::HTTP_NOT_FOUND, Response::HTTP_CONFLICT], true) && ! $request->isAttemptingPrecognition();
+        $goesBack = $request->attributes->get(self::class) === false && ! $request->isMethodSafe() && in_array($status, [Response::HTTP_FORBIDDEN, Response::HTTP_NOT_FOUND, Response::HTTP_CONFLICT], true) && ! $request->isAttemptingPrecognition();
         if ($status === Response::HTTP_UNPROCESSABLE_ENTITY || ($request->expectsJson() && ! $goesBack) || $isDebugged) {
             return $response;
         }
