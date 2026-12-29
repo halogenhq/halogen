@@ -10,7 +10,20 @@ use super::build::{
 use super::items::{Badge, NavigationItem};
 use crate::PanelUser;
 use crate::panel::AnyPanel;
+use crate::resource::BoxFuture;
 use crate::schema;
+
+/// The badge, or none when it fails, which is reported: a count that can't be read holds up neither the page nor the
+/// other badges.
+pub(crate) async fn shown(badge: BoxFuture<'_, Option<Badge>>) -> Option<schema::NavigationBadge> {
+    match badge.await {
+        Ok(badge) => badge.map(Badge::into_schema),
+        Err(error) => {
+            laravel::report(error);
+            None
+        }
+    }
+}
 
 async fn item_badge<U: PanelUser>(
     panel: &AnyPanel<U>,
@@ -23,28 +36,25 @@ async fn item_badge<U: PanelUser>(
         return Ok(None);
     }
     let target = item.registered().and_then(|registered| find(panel, registered.id));
-    let shown = match &target {
+    let is_shown = match &target {
         Some(Found::Resource(resource)) => resource.authorization().can_view_any(Some(user)).await?,
         Some(Found::Page(page)) => page.navigation().is_some() && can_open(panel, user, *page).await?,
         None => item.registered().is_none(),
     };
-    if !shown {
+    if !is_shown {
         return Ok(None);
     }
     let badge = match (&item.badge, target) {
-        (Some(badge), _) => badge(user.clone()).await?,
-        (None, Some(Found::Resource(resource))) => match resource.navigation().navigation_badge(user) {
-            Some(badge) => badge.await?,
-            None => None,
-        },
-        (None, Some(Found::Page(page))) => match page.navigation_badge(user) {
-            Some(badge) => badge.await?,
-            None => None,
-        },
+        (Some(badge), _) => Some(badge(user.clone())),
+        (None, Some(Found::Resource(resource))) => resource.navigation().navigation_badge(user),
+        (None, Some(Found::Page(page))) => page.navigation_badge(user),
         (None, None) => None,
     };
-    match badge {
-        Some(Badge(badge)) => Ok(Some((item.url_for(panel, Some(user))?, badge))),
+    let Some(badge) = badge else {
+        return Ok(None);
+    };
+    match shown(badge).await {
+        Some(badge) => Ok(Some((item.url_for(panel, Some(user))?, badge))),
         None => Ok(None),
     }
 }
@@ -76,7 +86,7 @@ pub(crate) async fn badges<U: PanelUser>(
             continue;
         };
         if resource.authorization().can_view_any(Some(user)).await?
-            && let Some(Badge(badge)) = badge.await?
+            && let Some(badge) = shown(badge).await
         {
             badges.insert(resource_url(panel, &**resource), badge);
         }
@@ -93,7 +103,7 @@ pub(crate) async fn badges<U: PanelUser>(
             continue;
         };
         if page.can_access(user).await?
-            && let Some(Badge(badge)) = badge.await?
+            && let Some(badge) = shown(badge).await
         {
             badges.insert(page_url(panel, &**page), badge);
         }

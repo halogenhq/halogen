@@ -2,7 +2,9 @@
 
 declare(strict_types=1);
 
+use Halogen\Tests\Fixtures\Models\Post;
 use Halogen\Tests\StudioTestCase;
+use Illuminate\Support\Facades\Exceptions;
 use Illuminate\Support\Facades\Session;
 use Illuminate\Testing\TestResponse;
 use Inertia\Testing\AssertableInertia;
@@ -78,6 +80,17 @@ it('reads the badges once the page asks for them', function () {
         '/studio/about' => ['label' => 'beta'],
     ]);
 });
+
+it('reports a badge that fails and shows the others', function () {
+    Exceptions::fake();
+    Post::addGlobalScope('down', fn () => throw new RuntimeException('The posts are down.'));
+
+    actingAs(user('admin'))->get('/studio', ['X-Inertia' => 'true', 'X-Inertia-Version' => version('studio'), 'X-Inertia-Partial-Component' => 'Halogen/Dashboard', 'X-Inertia-Partial-Data' => 'navigationBadges'])
+        ->assertOk()
+        ->assertJsonPath('props.navigationBadges', ['/studio/users' => ['label' => '1'], '/studio/about' => ['label' => 'beta']]);
+    Exceptions::assertReported(RuntimeException::class);
+    Exceptions::assertReportedCount(1);
+})->after(fn () => Post::clearBootedModels());
 
 it('sends the sidebar and the menu again only as they change', function () {
     $admin = user('admin');

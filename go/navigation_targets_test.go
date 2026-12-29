@@ -2,6 +2,7 @@ package halogen_test
 
 import (
 	"context"
+	"errors"
 	"net/http"
 	"slices"
 	"strings"
@@ -139,6 +140,28 @@ func TestTheNavigationFuncBuildsEachMembersSidebar(t *testing.T) {
 			}
 			page.ReloadOnly("navigationBadges").AssertOK().AssertProp("navigationBadges", map[string]any{"/admin/articles": map[string]any{"label": "3"}})
 		}
+	}
+}
+
+func TestABadgeThatFailsIsReportedAndTheOthersShow(t *testing.T) {
+	down := errors.New("the count is down")
+	failing := func(slug string) *halogen.Resource[tag, staffer] {
+		return lister(slug, anyone).NavigationBadgeFunc(func(context.Context, *staffer) (*schema.NavigationBadge, error) { return nil, down })
+	}
+	counted := func(slug string) *halogen.Resource[tag, staffer] {
+		return lister(slug, anyone).NavigationBadgeFunc(func(context.Context, *staffer) (*schema.NavigationBadge, error) {
+			return &schema.NavigationBadge{Label: "3"}, nil
+		})
+	}
+	website := halogen.NewCluster("Website")
+	as := sidebar(t, func(panel *halogen.Panel[staffer], prefs halogen.PanelPage[staffer]) *halogen.Panel[staffer] {
+		return panel.Resources(failing("articles"), counted("staff"), failing("redirects").Cluster(website), counted("tags").Cluster(website)).
+			Pages(prefs.(*halogen.Page[preferences, staffer]).Cluster(website))
+	})
+
+	page := as(1).Get("/admin/website/preferences").AssertOK()
+	for prop, badged := range map[string]string{"navigationBadges": "/admin/staff", "subNavigationBadges": "/admin/website/tags"} {
+		page.ReloadOnly(prop).AssertOK().AssertProp(prop, map[string]any{badged: map[string]any{"label": "3"}}).AssertReported(down)
 	}
 }
 

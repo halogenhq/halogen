@@ -416,6 +416,19 @@ func (s *panelShell) userMenu(r *web.Request, profile *schema.MenuItem) (schema.
 	return schema.UserMenu{Groups: groups, IconNodes: icons.Of(groups), Position: s.menuPosition}, nil
 }
 
+// A badge that fails is reported and left out: a count that can't be read
+// holds up neither the page nor the other badges.
+func shownBadge(ctx context.Context, read func(ctx context.Context) (*schema.NavigationBadge, error)) *schema.NavigationBadge {
+	badge, err := read(ctx)
+	if err != nil {
+		laravel.Report(ctx, err)
+
+		return nil
+	}
+
+	return badge
+}
+
 func (s *panelShell) badges(ctx context.Context, user auth.Authenticatable, targets []navigationTarget) (map[string]schema.NavigationBadge, error) {
 	entries, _, err := s.entries(ctx, user, targets)
 	if err != nil {
@@ -426,11 +439,7 @@ func (s *panelShell) badges(ctx context.Context, user auth.Authenticatable, targ
 		if entry.badge == nil {
 			continue
 		}
-		badge, err := entry.badge(ctx)
-		if err != nil {
-			return nil, err
-		}
-		if badge != nil {
+		if badge := shownBadge(ctx, entry.badge); badge != nil {
 			badges[entry.item.URL] = *badge
 		}
 	}

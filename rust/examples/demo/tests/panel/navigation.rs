@@ -8,10 +8,14 @@
 //! publication's settings, and the Redirects plugin's resource and Check a link page, which the panel
 //! files there with the plugin's configuration (T65.25).
 
+use std::io;
+
 use app::admin::pages::SettingsPage;
 use app::models::{Role, User};
 use halogen::testing::AssertableHalogenPage;
 use halogen::testing::prelude::*;
+use halogen::{Badge, NavigationItem};
+use laravel::foundation::Providers;
 use laravel::testing::prelude::*;
 use serde_json::{Value, json};
 
@@ -360,5 +364,46 @@ async fn the_clusters_path_leads_to_the_first_member_the_user_may_open(app: Appl
         .acting_as_past_challenge(&masthead.moderator)
         .await
         .assert_status(403);
+    Ok(())
+}
+
+fn with_a_count_that_is_down() -> Application {
+    app::testing::configure()
+        .with_providers(|providers| {
+            *providers = Providers::default();
+            providers.add(
+                app::admin::panel()
+                    .navigation_item(
+                        NavigationItem::new("Tips")
+                            .url("/tips")
+                            .badge_with(|_: User| async { Err(io::Error::other("the tips are down").into()) }),
+                    )
+                    .navigation_item(
+                        NavigationItem::new("Letters")
+                            .url("/letters")
+                            .badge_with(|_: User| async { Ok(Some(Badge::new(3))) }),
+                    ),
+            );
+            providers.add(app::write::panel());
+        })
+        .create()
+}
+
+#[laravel::test(app = with_a_count_that_is_down)]
+async fn a_badge_that_fails_is_reported_and_the_others_show(app: Application) -> laravel::Result<()> {
+    let masthead = Masthead::hire().await?;
+    let dashboard = app.get("/admin/forge").acting_as_past_challenge(&masthead.admin).await;
+    let badges = app
+        .get("/admin/forge")
+        .header("X-Inertia", "true")
+        .header("X-Inertia-Version", &dashboard.assert_halogen().page().version)
+        .header("X-Inertia-Partial-Component", "Halogen/Dashboard")
+        .header("X-Inertia-Partial-Data", "navigationBadges")
+        .acting_as_past_challenge(&masthead.admin)
+        .await;
+    badges.assert_ok().assert_reported::<io::Error>();
+    badges
+        .assert_halogen_partial_reload()
+        .equals("navigationBadges", json!({ "/letters": { "label": "3" } }));
     Ok(())
 }

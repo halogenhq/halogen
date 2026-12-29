@@ -15,7 +15,7 @@ use crate::form::FileRules;
 use crate::http::memo;
 use crate::i18n::Label;
 use crate::icon_nodes;
-use crate::navigation::Badge;
+use crate::navigation::{Badge, shown_badge};
 use crate::page::{AnyPage, Navigation};
 use crate::panel::AnyPanel;
 use crate::resource::{BoxFuture, lens_items};
@@ -383,9 +383,9 @@ pub(crate) async fn sub_navigation_badges<U: PanelUser>(
             continue;
         };
         if let Some((_, item)) = member.item(panel, user, None).await?
-            && let Some(badge) = badge.await?
+            && let Some(badge) = shown_badge(badge).await
         {
-            badges.insert(item.url, badge.into_schema());
+            badges.insert(item.url, badge);
         }
     }
     Ok(badges)

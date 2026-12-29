@@ -410,8 +410,8 @@ pub(crate) async fn sub_navigation_badges<U: PanelUser>(
             let Some(badge) = bound.navigation().navigation_badge(&user) else {
                 continue;
             };
-            if let Some(badge) = badge.await? {
-                badges.insert(panel.link(&format!("/{path}")), badge.into_schema());
+            if let Some(badge) = crate::navigation::shown_badge(badge).await {
+                badges.insert(panel.link(&format!("/{path}")), badge);
             }
         }
         Ok::<_, laravel::Error>(badges)

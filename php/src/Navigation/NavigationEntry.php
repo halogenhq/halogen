@@ -70,13 +70,13 @@ final readonly class NavigationEntry
 
     /**
      * @param  list<self>  $entries
-     * @return array<string, NavigationBadge> By the URL of their items.
+     * @return array<string, NavigationBadge> By the URL of their items, without the ones that fail.
      */
     public static function badges(array $entries): array
     {
         $badges = [];
         foreach ($entries as $entry) {
-            $badge = $entry->badge === null ? null : ($entry->badge)();
+            $badge = $entry->badge === null ? null : rescue($entry->badge);
             if ($badge !== null) {
                 $badges[$entry->url] = $badge;
             }

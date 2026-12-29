@@ -43,7 +43,7 @@ final readonly class SubNavigation
             ...($badged === [] ? [] : ['subNavigationBadges' => Inertia::defer(function () use ($badged): Map {
                 $badges = [];
                 foreach ($badged as $nested) {
-                    $badges[$this->resources->url($nested, 'index')] = $nested->navigationBadge();
+                    $badges[$this->resources->url($nested, 'index')] = rescue($nested->navigationBadge(...));
                 }
 
                 return new Map(array_filter($badges));
