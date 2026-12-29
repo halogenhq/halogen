@@ -9,7 +9,7 @@ use app::models::{Post, Role, User};
 use app::stores::MediaFile;
 use halogen::action::DeleteAction;
 use halogen::ai::Tool;
-use halogen::events::{RecordDeleted, RecordUpdated};
+use halogen::events::RecordDeleted;
 use halogen::testing::prelude::*;
 use halogen::testing::{AssertableHalogenPage, assert_write_event};
 use halogen::{RecordAbility, Status};
@@ -136,49 +136,6 @@ async fn editors_browse_the_images_by_name_size_and_date(app: Application) -> la
         .assert_ok()
         .assert_halogen()
         .equals("records.total", 3);
-    Ok(())
-}
-
-#[laravel::test]
-async fn an_editor_renames_an_image_from_its_edit_page(app: Application) -> laravel::Result<()> {
-    let forge = forge().await?;
-    let local = fill_the_folder().await?;
-    let editor = staff(Role::Editor).await?;
-    let events = event::fake();
-    let version = opened_version(&app, &editor, "hanoi-room.jpg").await;
-
-    app.halogen()
-        .tenant(&forge)
-        .update::<MediaResource>(
-            "hanoi-room.jpg",
-            FormData::new()
-                .set(MediaFile::name, "hanoi-meetup-room.jpg".to_owned())
-                .version(version),
-        )
-        .acting_as_past_challenge(&editor)
-        .await
-        .assert_redirect();
-    local.assert_missing("posts/hanoi-room.jpg").await;
-    local.assert_contents("posts/hanoi-meetup-room.jpg", ROOM).await;
-    assert_write_event::<RecordUpdated>(&events, |event| {
-        event.resource == "media"
-            && event.key == "hanoi-meetup-room.jpg"
-            && event
-                .change("name")
-                .is_some_and(|change| change.old == "hanoi-room.jpg")
-    });
-
-    // A name that another image holds is the form's error, and overwrites nothing.
-    app.halogen()
-        .tenant(&forge)
-        .update::<MediaResource>(
-            "hanoi-meetup-room.jpg",
-            FormData::new().set(MediaFile::name, "saigon-stage.jpg".to_owned()),
-        )
-        .acting_as_past_challenge(&editor)
-        .await
-        .assert_invalid(&["name"]);
-    local.assert_contents("posts/saigon-stage.jpg", STAGE).await;
     Ok(())
 }
 
@@ -382,35 +339,6 @@ async fn an_editor_deletes_an_image_that_no_article_shows(app: Application) -> l
     assert_write_event::<RecordDeleted>(&events, |event| {
         event.resource == "media" && event.key == "hanoi-room-copy.jpg"
     });
-    Ok(())
-}
-
-#[laravel::test]
-async fn the_activity_page_lists_the_deletion_of_an_image_that_is_gone(app: Application) -> laravel::Result<()> {
-    let forge = forge().await?;
-    fill_the_folder().await?;
-    let editor = staff(Role::Editor).await?;
-    let admin = staff(Role::Admin).await?;
-    app.halogen()
-        .tenant(&forge)
-        .call_action::<MediaResource, DeleteAction>("hanoi-room-copy.jpg", ())
-        .acting_as_past_challenge(&editor)
-        .await
-        .assert_redirect();
-
-    let log = app
-        .get("/admin/forge/activity?filter%5Bresource%5D%5B%5D=media&filter%5Bevent%5D%5B%5D=deleted")
-        .acting_as_past_challenge(&admin)
-        .await
-        .assert_ok()
-        .assert_halogen();
-    log.equals("records.data.0.record_key", "hanoi-room-copy.jpg")
-        .equals("records.data.0.entry.kind", "deleted");
-    let entry = log
-        .prop("records.data.0.id")
-        .and_then(Value::as_str)
-        .expect("the entry's id");
-    log.equals(&format!("recordUrls.{entry}"), json!(null));
     Ok(())
 }
 

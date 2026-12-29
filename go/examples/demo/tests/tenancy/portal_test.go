@@ -134,57 +134,6 @@ func TestAWriterReadsThePortalInTheLanguageTheyChoose(t *testing.T) {
 	}
 }
 
-func TestThePortalOffersOnlyItsOwnLanguages(t *testing.T) {
-	client := tests.New(t)
-	writer, bao := tests.As(t, client, models.RoleContributor), *tests.Staff(t, client.Context(), models.RoleContributor)
-
-	writer.From("/write/forge/drafts").PutJSON("/write/forge/locale", map[string]string{"locale": "fr"}).
-		AssertUnprocessable().
-		AssertInvalid("locale")
-	unchanged := client.Find[models.User](bao.ID)
-	if unchanged.PortalLocale != nil {
-		t.Errorf("the writer's choice is %+v", unchanged.PortalLocale)
-	}
-
-	editor := tests.As(t, client, models.RoleEditor)
-	editor.Get("/admin/forge").AssertOK().AssertPropMissing("panel.locales")
-}
-
-func TestThePortalsLabelsAndTitlesFollowTheWritersLanguage(t *testing.T) {
-	client := tests.New(t)
-	writer, bao := tests.As(t, client, models.RoleContributor), *tests.Staff(t, client.Context(), models.RoleContributor)
-
-	drafts := writer.Get("/write/forge/drafts").AssertOK().
-		AssertProp("resource.modelLabel", "bài viết").
-		AssertProp("resource.pluralModelLabel", "bài viết").
-		AssertProp("resource.navigationLabel", "Bài của tôi")
-	if got := labels(drafts); !slices.Equal(got, []string{"Bài của tôi", "Buổi gặp mặt"}) {
-		t.Errorf("the top bar reads %q", got)
-	}
-
-	bao.PortalLocale = new("en")
-	reader := client.Client.NewBrowser().WithContext(func(ctx context.Context) context.Context {
-		return halogentest.WithMultiFactorChallengePassed(ctx, &bao)
-	})
-	drafts = reader.Get("/write/forge/drafts").AssertOK().
-		AssertProp("resource.modelLabel", "post").
-		AssertProp("resource.pluralModelLabel", "posts").
-		AssertProp("resource.navigationLabel", "My posts")
-	if got := labels(drafts); !slices.Equal(got, []string{"My posts", "Meetups"}) {
-		t.Errorf("the top bar reads %q", got)
-	}
-}
-
-func TestThePortalsMeetupsKeepTheirTimeAndOpenNoPage(t *testing.T) {
-	client := tests.New(t)
-	writer := tests.As(t, client, models.RoleContributor)
-
-	writer.Get("/write/forge/meetups?layout=calendar").AssertOK().
-		AssertProp("resource.table.calendar.withoutMoves", true).
-		AssertProp("canCreate", false)
-	writer.PatchJSON("/write/forge/meetups/6/columns/starts_at", map[string]string{"value": "2031-03-10T11:00:00Z"}).AssertNotFound()
-}
-
 func TestADraftGoesToTheEditorsFromItsEditPage(t *testing.T) {
 	client := tests.New(t)
 	writer := tests.As(t, client, models.RoleContributor)

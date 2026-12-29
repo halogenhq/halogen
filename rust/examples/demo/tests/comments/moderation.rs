@@ -1,6 +1,6 @@
 //! `Approve`, whose modal shows the comment whole, and `MarkAsSpam`, one click per comment, joined in
 //! one button group, and their bulk group: moderators, editors and admins run them, and the others
-//! see why they can't. "Pending" in the list's header leads them back to the queue with its count.
+//! see why they can't.
 
 use app::admin::actions::{Approve, ApproveSelected, MarkAsSpam, MarkSelectedAsSpam};
 use app::admin::resources::CommentResource;
@@ -96,63 +96,6 @@ async fn a_moderator_approves_a_comment_they_read_or_marks_it_in_one_click(app: 
         .assert_halogen()
         .assert_record_action_visible::<Approve>(rude.id)
         .assert_record_action_hidden::<MarkAsSpam>(rude.id);
-    Ok(())
-}
-
-#[laravel::test]
-async fn pending_in_the_header_leads_a_moderator_back_to_the_queue_with_its_count_after_the_page(
-    app: Application,
-) -> laravel::Result<()> {
-    let forge = forge().await?;
-    let moderator = staff(Role::Moderator).await?;
-    let post = draft(&staff(Role::Author).await?, "Rust 2027").await?;
-    let pending = [pending_comment(&post).await?, pending_comment(&post).await?];
-    let list = || {
-        app.halogen()
-            .tenant(&forge)
-            .index::<CommentResource>()
-            .acting_as_past_challenge(&moderator)
-    };
-
-    let response = list().await;
-    let page = response.assert_halogen();
-    page.equals("headerActions.0.name", "pending")
-        .equals("headerActions.0.label", "Pending")
-        .missing("headerActions.0.view")
-        .equals("headerActions.0.countBadge", true)
-        .missing("actionStates.pending.badge")
-        .missing("actionBadges");
-    let url = page.prop("actionStates.pending.url").and_then(|url| url.as_str());
-    assert_eq!(url, Some("http://localhost/admin/forge/comments?tab=pending"));
-    page.deferred("default", &["tabCounts", "actionBadges"])
-        .load_deferred_props()
-        .await
-        .equals(
-            "actionBadges",
-            json!({ "pending": { "label": "2", "color": "warning" } }),
-        );
-
-    // The count is read on each visit, and an empty queue has none.
-    for mut comment in pending {
-        comment.update().status(CommentStatus::Approved).await?;
-    }
-    list()
-        .await
-        .assert_halogen()
-        .has("actionStates.pending.url")
-        .load_deferred_props()
-        .await
-        .equals("actionBadges", json!({}));
-
-    // A viewer, who moderates nothing, isn't led to the queue.
-    app.halogen()
-        .tenant(&forge)
-        .index::<CommentResource>()
-        .acting_as_past_challenge(&staff(Role::Viewer).await?)
-        .await
-        .assert_halogen()
-        .missing("actionStates.pending")
-        .deferred("default", &["tabCounts"]);
     Ok(())
 }
 

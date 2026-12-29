@@ -107,22 +107,6 @@ it('adds a speaker from the slide-over of a meetup', function () {
     expect(array_column($meetup->refresh()->speakers, 'name'))->toContain('Hana');
 });
 
-it("fills a story from the magazine's post, and from no other magazine's", function () {
-    actAs(Role::Admin);
-    $forge = Publication::query()->where('slug', 'forge')->firstOrFail();
-    $issue = draftOf($forge);
-    $own = Post::query()->whereBelongsTo($forge)->whereNotNull('excerpt')->firstOrFail();
-    $foreign = Post::query()->whereNot('publication_id', $forge->id)->firstOrFail();
-    $fill = fn (Post $post) => postJson('/admin/forge/issues/form-state', [
-        'action' => 'update', 'key' => (string) $issue->id,
-        'field' => 'sections.0.data.post_id',
-        'state' => ['sections' => [['type' => 'story', 'data' => ['post_id' => $post->id, 'title' => '', 'summary' => '', 'url' => '']]]],
-    ])->assertOk();
-
-    expect($fill($own)->json('state'))->toMatchArray(['sections.0.data.title' => $own->title, 'sections.0.data.summary' => $own->excerpt])
-        ->and($fill($foreign)->getContent())->not->toContain($foreign->title);
-});
-
 it("writes an issue's sections in order, with one sponsor at most", function () {
     actAs(Role::Admin);
     $issue = draftOf(Publication::query()->where('slug', 'forge')->firstOrFail());

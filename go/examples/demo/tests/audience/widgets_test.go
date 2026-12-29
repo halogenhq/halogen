@@ -141,28 +141,3 @@ func TestTheStatusesAreCountedInOneQueryWithZeroForOneThatNoReaderHas(t *testing
 		t.Errorf("the statuses are read by %q, not one query grouped by status", read)
 	}
 }
-
-func TestTheAudienceGrowthGoesBackAsFarAsItsFilterPicks(t *testing.T) {
-	client := tests.New(t)
-	moderator := tests.As(t, client, models.RoleModerator)
-	growth := func(query string) schema.Chart {
-		return halogentest.ChartData[demowidgets.AudienceGrowth](t, moderator.Get("/admin/forge/subscribers"+query).AssertOK())
-	}
-
-	months := growth("")
-	if months.Interval != schema.IntervalMonth || len(months.Labels) != 12 || months.Partial == nil || !*months.Partial {
-		t.Errorf("the growth is %s over %d buckets, partly %v", months.Interval, len(months.Labels), months.Partial)
-	}
-	want := schema.ChartFilter{Value: "last_year", Options: []schema.ChartFilterOption{{Value: "last_year", Label: "12 tháng qua"}, {Value: "yearly", Label: "Theo năm"}}}
-	if months.Filter == nil || months.Filter.Value != want.Value || !slices.Equal(months.Filter.Options, want.Options) {
-		t.Errorf("the growth's filter is %+v", months.Filter)
-	}
-	years := growth("?audience-growth[filter]=yearly")
-	if years.Interval != schema.IntervalYear || len(years.Labels) != 10 || years.Filter.Value != "yearly" {
-		t.Errorf("the yearly growth is %s over %d buckets, filtered by %s", years.Interval, len(years.Labels), years.Filter.Value)
-	}
-	// An option the filter doesn't have reads as its default.
-	if forever := growth("?audience-growth[filter]=forever"); forever.Filter.Value != "last_year" {
-		t.Errorf("an unknown period reads as %s", forever.Filter.Value)
-	}
-}

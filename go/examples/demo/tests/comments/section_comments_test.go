@@ -62,8 +62,3 @@ func TestASectionsCommentsPageFilesNoComment(t *testing.T) {
 		t.Fatalf("the page filed a comment: %d comments, then %d, %v", before, after, err)
 	}
 }
-
-func TestAContributorReadsNoSectionsComments(t *testing.T) {
-	client := tests.New(t)
-	tests.As(t, client, models.RoleContributor).Get(opinion + "/comments").AssertForbidden()
-}

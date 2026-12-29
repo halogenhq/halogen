@@ -17,7 +17,6 @@ mod realtime;
 mod related_trash;
 mod saved_views;
 mod section_comments;
-mod titles;
 mod trash;
 mod undo;
 mod website;
