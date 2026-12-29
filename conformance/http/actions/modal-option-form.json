@@ -67,10 +67,12 @@
             "request": {
                 "method": "POST",
                 "path": "/admin/forge/posts/5/actions/change-author/fields/user_id/option-form",
+                "inertia": true,
+                "from": "/admin/forge/posts/5/edit",
                 "persona": "editor",
                 "json": { "name": "Bao Tran", "email": "bao.tran@example.com", "role": "author" }
             },
-            "response": { "status": 403 }
+            "response": { "status": 302, "redirect": "/admin/forge/posts/5/edit" }
         },
         {
             "request": {

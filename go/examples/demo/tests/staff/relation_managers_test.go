@@ -179,7 +179,7 @@ func TestAPostOutsideThePostResourcesScopeIsInvisible(t *testing.T) {
 	// The Reviews tab lists no Edit, so it edits nothing, and the posts' form
 	// locks the reviewer for an author, so its Dissociate releases none.
 	reviews.Edit(browser, own.ID).AssertForbidden()
-	reviews.CallAction(browser.WithoutRedirects(), foreign.ID, "dissociate", nil).AssertForbidden()
+	reviews.CallAction(browser.WithoutRedirects(), foreign.ID, "dissociate", nil).AssertFound()
 	if reviewer := client.Find[models.Post](foreign.ID).ReviewerID; reviewer == nil || *reviewer != author.ID {
 		t.Fatalf("the dissociate released a post out of scope to %v", reviewer)
 	}
@@ -195,7 +195,7 @@ func TestAPostOutsideThePostResourcesScopeIsInvisible(t *testing.T) {
 		t.Fatalf("Associate offers %v", labels)
 	}
 	unrelated := draft(t, ctx, contributor, nil, "Bao's other draft")
-	reviews.Link(browser, "associate", unrelated.ID).AssertForbidden()
+	reviews.Link(browser.WithoutRedirects(), "associate", unrelated.ID).AssertFound()
 	if reviewer := client.Find[models.Post](unrelated.ID).ReviewerID; reviewer != nil {
 		t.Fatalf("the associate linked a post out of scope to %d", *reviewer)
 	}
@@ -213,8 +213,8 @@ func TestOnlyAnEditorAssignsAndReleasesReviews(t *testing.T) {
 	reviews := halogentest.NewRelationManager(staffURL(author), "reviewed_posts")
 	events := eventtest.New(client)
 
-	reviews.Link(writer.WithoutRedirects(), "associate", unreviewed.ID).AssertForbidden()
-	reviews.CallAction(writer.WithoutRedirects(), own.ID, "dissociate", nil).AssertForbidden()
+	reviews.Link(writer.WithoutRedirects(), "associate", unreviewed.ID).AssertFound()
+	reviews.CallAction(writer.WithoutRedirects(), own.ID, "dissociate", nil).AssertFound()
 	if client.Find[models.Post](unreviewed.ID).ReviewerID != nil || client.Find[models.Post](own.ID).ReviewerID == nil {
 		t.Fatal("an author changed a post's reviewer")
 	}

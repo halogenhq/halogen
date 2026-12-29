@@ -76,8 +76,10 @@ async fn a_viewer_books_no_venue_from_the_meetup(app: Application) -> laravel::R
         .tenant(&forge)
         .create_option::<MeetupResource, Venue>(Meetup::venue_id, venue("Elsewhere", "Huế"))
         .acting_as_past_challenge(&viewer)
+        .from("/admin/forge/meetups")
         .await
-        .assert_forbidden();
+        .assert_redirect_to("/admin/forge/meetups");
+    assert_eq!(Venue::query().filter(Venue::name.eq("Elsewhere")).count().await?, 0);
     // The edit modal opens under the venue policy's `update`, and its save goes back with the denial.
     app.halogen()
         .tenant(&forge)
