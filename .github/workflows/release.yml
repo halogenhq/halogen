@@ -59,6 +59,18 @@ jobs:
             echo "::error::The committed copies are older than their sources. Run the build workflow on the base (gh workflow run build.yml -f branch=...), then cut the release from its commit."
             exit 1
           fi
+      # What `publish` packages the crates with, and what a clone of the release's tag builds with where it has no Node.
+      - if: github.event_name == 'push'
+        run: |
+          for language in rust go php; do
+            node scripts/copies.mjs list "$language" | tar --create --gzip --file "copies-$language.tar.gz" --files-from -
+          done
+      - if: github.event_name == 'push'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release-copies
+          path: copies-*.tar.gz
+          if-no-files-found: error
 
   prepare:
     needs: copies
@@ -135,7 +147,7 @@ jobs:
     permissions:
       contents: read
     env:
-      # Read from GitHub, with no proxy that would keep the commit.
+      # Read by git, with no proxy that would keep the commit.
       GOPRIVATE: halogenhq.dev
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -158,11 +170,15 @@ jobs:
             go mod edit -json "$module/go.mod" | jq --exit-status --arg version "v${GITHUB_REF_NAME#release/}" \
               'any(.Require[]; .Path == "halogenhq.dev/halogen" and .Version == $version)'
           done
+      - id: go
+        uses: ./.github/actions/go-commit
       - name: Check what the module's zip holds
         working-directory: ${{ runner.temp }}
+        env:
+          COMMIT: ${{ steps.go.outputs.commit }}
         run: |
-          go mod download -json "halogenhq.dev/halogen@$GITHUB_SHA" > module.json
-          jq --exit-status --arg sha "$GITHUB_SHA" '.Origin.Hash == $sha and .Origin.Subdir == "go"' module.json
+          go mod download -json "halogenhq.dev/halogen@$COMMIT" > module.json
+          jq --exit-status --arg commit "$COMMIT" '.Origin.Hash == $commit' module.json
           zip=$(jq --raw-output .Zip module.json)
           unzip -Z1 "$zip" | sed 's|^[^@]*@[^/]*/||' > files.txt
           grep --line-regexp LICENSE files.txt
@@ -173,10 +189,12 @@ jobs:
       # A package that builds only inside the repository fails here.
       - name: Vet the module from an application of its own
         working-directory: ${{ runner.temp }}
+        env:
+          COMMIT: ${{ steps.go.outputs.commit }}
         run: |
           mkdir application && cd application
           go mod init application
-          go get -t "halogenhq.dev/halogen/...@$GITHUB_SHA"
+          go get -t "halogenhq.dev/halogen/...@$COMMIT"
           go vet halogenhq.dev/halogen/...
 
   # The Composer package as Packagist will serve it: GitHub's archive of the split commit, whose files are those of php/,
@@ -249,8 +267,10 @@ jobs:
     permissions:
       contents: read
       checks: read
+      actions: read
       id-token: write
     outputs:
+      copies: ${{ steps.copies.outputs.run }}
       splits: ${{ steps.splits.outputs.names }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -281,18 +301,36 @@ jobs:
               exit 1
             fi
           done
-      # The repositories that Packagist and Go's proxy read: halogen-php, and one for each plugin that the line has.
-      - id: splits
+      # The run of the release branch that built the copies. A line up to 0.9 has them in its commit alone.
+      - id: copies
         env:
+          GH_TOKEN: ${{ github.token }}
           VERSION: ${{ inputs.version }}
         run: |
+          case "$VERSION" in 0.[6-9].*) exit ;; esac
+          run=$(gh run list --repo "$GITHUB_REPOSITORY" --workflow release.yml --event push --commit "$(git rev-parse HEAD)" \
+            --status success --limit 1 --json databaseId --jq '.[].databaseId')
+          if [ -z "$run" ]; then
+            echo "::error::No run of release/$VERSION has the copies"
+            exit 1
+          fi
+          echo "run=$run" >> "$GITHUB_OUTPUT"
+      # The repositories that Packagist and Go's proxy read: halogen-php, and one for each plugin that the line has. The
+      # variable GO_SPLIT adds halogen-go, once halogenhq.dev's go-import tag names it.
+      - id: splits
+        env:
+          GO_SPLIT: ${{ vars.GO_SPLIT }}
+          VERSION: ${{ inputs.version }}
+        run: |
+          names=()
+          if [ "$GO_SPLIT" = true ]; then names+=(halogen-go); fi
           case "$VERSION" in
-            0.6.*) names='' ;;
-            *) names=$(for manifest in $(git ls-files php/composer.json ':(glob)plugins/*/composer.json'); do
-                 echo "halogen-$(basename "$(dirname "$manifest")")"
-               done) ;;
+            0.6.*) ;;
+            *) for manifest in $(git ls-files php/composer.json ':(glob)plugins/*/composer.json'); do
+                 names+=("halogen-$(basename "$(dirname "$manifest")")")
+               done ;;
           esac
-          { echo 'names<<NAMES'; echo "$names"; echo NAMES; } >> "$GITHUB_OUTPUT"
+          { echo 'names<<NAMES'; printf '%s\n' "${names[@]}"; echo NAMES; } >> "$GITHUB_OUTPUT"
       # Nothing is out yet, so a bot that can't push to a split repository stops the release here.
       - if: steps.splits.outputs.names
         uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3.5.0
@@ -314,12 +352,27 @@ jobs:
             npm view "$(jq --raw-output .name "$package")" name
           done
       - uses: ./.github/actions/setup-rust
+      - if: steps.copies.outputs.run
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: release-copies
+          path: ${{ runner.temp }}/copies
+          run-id: ${{ steps.copies.outputs.run }}
+          github-token: ${{ github.token }}
+      # Cargo refuses a file that a crate includes and git ignores, unless it may package any change.
+      - name: Take the crates' copies and check that nothing else changed
+        env:
+          RUN: ${{ steps.copies.outputs.run }}
+        run: |
+          if [ -n "$RUN" ]; then tar --extract --gzip --file "$RUNNER_TEMP/copies/copies-rust.tar.gz"; fi
+          git status --short
+          [ -z "$(git status --porcelain)" ]
       # Craft reads a Cargo workspace at the repository's root only, so Cargo publishes the crates itself. crates.io's token
       # lives 30 minutes, so they are verified before the job asks for it.
       - name: Verify the crates
         working-directory: rust
         run: >-
-          cargo package --locked --features laravel-rust/database-postgres
+          cargo package --locked --allow-dirty --features laravel-rust/database-postgres
           --workspace --exclude halogen-demo --exclude halogen-forge-theme --exclude halogen-redirects
           --exclude 'halogen-shop*'
       - id: crates-io
@@ -351,7 +404,7 @@ jobs:
             esac
           done <<< "$crates"
           if [ ${#packages[@]} -gt 0 ]; then
-            cargo publish --locked --no-verify "${packages[@]}"
+            cargo publish --locked --allow-dirty --no-verify "${packages[@]}"
           fi
       # An installation token lives an hour, so the job mints it right before the step that pushes.
       - id: bot
@@ -374,8 +427,10 @@ jobs:
           npm exec --yes -- "$CRAFT" publish "$VERSION" --no-status-check --merge-target "$BASE"
           # Craft names the release after its changelog heading, `[X.Y.Z] - date`, and has no option for the title.
           gh release edit "v$VERSION" --title "$VERSION"
-      # pkg.go.dev lists a version once the proxy has it. The release is out by now, so a slow proxy fails nothing.
+      # pkg.go.dev lists a version once the proxy has it. The release is out by now, so a slow proxy fails nothing. With
+      # halogen-go, `split` asks, since the proxy remembers for a while that a tag wasn't there.
       - name: Ask Go's proxy for the module
+        if: ${{ !contains(steps.splits.outputs.names, 'halogen-go') }}
         env:
           GOPROXY: https://proxy.golang.org
           VERSION: ${{ inputs.version }}
@@ -386,9 +441,29 @@ jobs:
           done
           echo "::warning::proxy.golang.org doesn't serve halogenhq.dev/halogen v$VERSION yet. Run the go list of this step later."
 
-  # Packagist reads composer.json at a repository's root alone, and a Go module's path names its repository, so php/ and
-  # each plugin have a read-only one of their own, to which a release adds one commit. A job of its own, since `publish`
-  # can't run twice and this one can.
+  # The built files of each language, for whoever builds a clone of the tag, such as Shop's.
+  attach:
+    needs: publish
+    if: needs.publish.outputs.copies
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      actions: read
+      contents: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: release-copies
+          run-id: ${{ needs.publish.outputs.copies }}
+          github-token: ${{ github.token }}
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ inputs.version }}
+        run: gh release upload "v$VERSION" copies-*.tar.gz --clobber --repo "$GITHUB_REPOSITORY"
+
+  # Packagist reads composer.json at a repository's root alone, and a Go module's path names its repository, so php/, each
+  # plugin and, once GO_SPLIT is on, go/ have a read-only one of their own, to which a release adds one commit. A job of
+  # its own, since `publish` can't run twice and this one can.
   split:
     needs: publish
     if: needs.publish.outputs.splits
@@ -431,8 +506,10 @@ jobs:
           [ "$BASE" = main ] || parent=$(git describe --tags --abbrev=0 --match 'v*' "v$VERSION^")
           for name in $SPLITS; do
             remote=https://github.com/halogenhq/$name
-            directory=plugins/${name#halogen-}
-            [ "$name" = halogen-php ] && directory=php
+            case "$name" in
+              halogen-go | halogen-php) directory=${name#halogen-} ;;
+              *) directory=plugins/${name#halogen-} ;;
+            esac
             if [ -n "$(git ls-remote "$remote" "refs/tags/v$VERSION")" ]; then
               echo "$name has v$VERSION"
               continue
@@ -445,14 +522,17 @@ jobs:
             git push --atomic "$remote" "${refs[@]}"
           done
       # pkg.go.dev lists a version once the proxy has it. The tags are out by now, so a slow proxy fails nothing.
-      - name: Ask Go's proxy for the plugins' modules
+      - name: Ask Go's proxy for the splits' modules
         env:
           GOPROXY: https://proxy.golang.org
           VERSION: ${{ inputs.version }}
           SPLITS: ${{ needs.publish.outputs.splits }}
         run: |
           for name in $SPLITS; do
-            [ "$name" = halogen-php ] && continue
-            module=github.com/halogenhq/$name/go@v$VERSION
+            case "$name" in
+              halogen-php) continue ;;
+              halogen-go) module=halogenhq.dev/halogen@v$VERSION ;;
+              *) module=github.com/halogenhq/$name/go@v$VERSION ;;
+            esac
             go list -m "$module" || echo "::warning::proxy.golang.org doesn't serve $module yet. Run go list -m of it later."
           done
