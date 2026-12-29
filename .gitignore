@@ -1,6 +1,7 @@
 target/
 node_modules/
 /roadmap/commercial.md
+CLAUDE.local.md
 .claude/worktrees/
 .claude/target-seed/
 .claude/references/
