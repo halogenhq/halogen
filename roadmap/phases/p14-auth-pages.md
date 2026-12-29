@@ -1,7 +1,7 @@
 # P14: Auth pages: password reset, email verification, profile
 
 - **Status:** in progress
-- **Reopened:** on 2026-12-04 by the v1 audit, whose additions are T14.6–T14.8, and on 2026-12-20 by the competitor review, whose addition is T14.11 (D84).
+- **Reopened:** on 2026-12-04 by the v1 audit, whose additions are T14.6–T14.8, and on 2026-12-20 by the competitor review, whose addition is T14.11.
 - **Effort:** about 7.5 d (estimate) (+4 d for the v1 audit additions)
 - **Source:** `F6/packages/panels/src/Panel/Concerns/HasAuth.php:110-275`; `LR/docs/{passwords,verification,authentication}.md`
 
