@@ -47,7 +47,7 @@ jobs:
           curl --silent --show-error --fail --output /dev/null --retry 90 --retry-delay 1 --retry-all-errors \
             http://127.0.0.1:8080/admin/login || { docker logs check; exit 1; }
           # The doctor judges the live address. The demo sends no mail on purpose, so a mailer that delivers stands in here.
-          docker exec --env APP_URL=https://demo.halogenhq.dev --env MAIL_MAILER=smtp check \
+          docker exec --env APP_URL=https://demo.halogenhq.dev --env MAIL_MAILER=resend check \
             ./halogen-demo halogen:doctor --strict
           # The repository keeps both behind links, which the image must hold as files.
           curl --silent --show-error --fail --output /dev/null \
