@@ -1,0 +1,127 @@
+{
+    "$schema": "../case.schema.json",
+    "description": "The user menu ends with an action that asks first and then deletes the drafts of whoever runs it. An author runs it from the dashboard and goes back there with a toast. Their published posts stay, and so do a freelance writer's drafts.",
+    "persona": "author",
+    "steps": [
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge"
+            },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Dashboard",
+                "props": {
+                    "panel": {
+                        "userMenu": {
+                            "groups": [
+                                "$any",
+                                [
+                                    {
+                                        "label": "Clear my drafts",
+                                        "color": "danger",
+                                        "action": {
+                                            "name": "clear-my-drafts",
+                                            "requiresConfirmation": true,
+                                            "$etc": true
+                                        },
+                                        "$etc": true
+                                    }
+                                ]
+                            ],
+                            "$etc": true
+                        },
+                        "$etc": true
+                    },
+                    "$etc": true
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/posts/1"
+            },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/View",
+                "props": { "record": { "published": true, "$etc": true }, "$etc": true }
+            }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/posts/5"
+            },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/View",
+                "props": { "record": { "published": false, "$etc": true }, "$etc": true }
+            }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/user-menu/actions/clear-my-drafts",
+                "inertia": true,
+                "from": "/admin/forge",
+                "json": {}
+            },
+            "response": { "status": 302, "redirect": "/admin/forge" }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge",
+                "inertia": true
+            },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Dashboard",
+                "props": { "$etc": true },
+                "flash": {
+                    "toasts": [{ "status": "success", "title": "Deleted 7 drafts", "$etc": true }],
+                    "$etc": true
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/posts/5"
+            },
+            "response": { "status": 404 }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/posts/1"
+            },
+            "response": { "status": 200, "component": "Halogen/Resources/View", "props": { "$etc": true } }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/posts",
+                "query": { "filter[published]": "0" }
+            },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Index",
+                "props": { "records": { "data": [], "$etc": true }, "$etc": true }
+            }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/posts/2",
+                "persona": "editor"
+            },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/View",
+                "props": { "record": { "published": false, "$etc": true }, "$etc": true }
+            }
+        }
+    ]
+}

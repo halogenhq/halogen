@@ -1,0 +1,156 @@
+{
+    "$schema": "../case.schema.json",
+    "description": "A venue's page counts under it the meetups held there and the seats that they reserved, out of the room's for each, which the edit page and the list don't. A venue that has held none says so, and offers to plan one to a moderator, who may, and not to a viewer.",
+    "persona": "viewer",
+    "steps": [
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/venues/1"
+            },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/View",
+                "props": {
+                    "footerWidgets": [{ "name": "venue-activity", "$etc": true }],
+                    "widget:venue-activity": "$absent",
+                    "$etc": true
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/venues/1",
+                "partial": { "component": "Halogen/Resources/View", "only": ["widget:venue-activity"] }
+            },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/View",
+                "props": {
+                    "widget:venue-activity": {
+                        "stats": [
+                            {
+                                "label": "Meetups held",
+                                "value": 1,
+                                "description": "The last one :last",
+                                "descriptionValues": {
+                                    "last": { "format": { "type": "moment", "format": "since" }, "$etc": true }
+                                },
+                                "$etc": true
+                            },
+                            { "label": "Seats reserved", "value": 6, "progress": { "maxValue": 80 }, "$etc": true }
+                        ],
+                        "$etc": true
+                    }
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/venues"
+            },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Index",
+                "props": { "footerWidgets": [], "$etc": true }
+            }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/venues/1/edit",
+                "persona": "moderator"
+            },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Edit",
+                "props": { "footerWidgets": [], "$etc": true }
+            }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/venues",
+                "persona": "moderator",
+                "inertia": true,
+                "from": "/admin/forge/venues/create",
+                "json": {
+                    "name": "Elsewhere",
+                    "capacity": 80,
+                    "address": "3 Lê Lợi",
+                    "city": "Huế",
+                    "country_code": "VN"
+                }
+            },
+            "response": { "status": 302, "headers": { "location": { "$capture": "studio" } } }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "{studio}",
+                "persona": "moderator"
+            },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Edit",
+                "props": { "record": { "id": { "$capture": "id" }, "$etc": true }, "$etc": true }
+            }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/venues/{id}",
+                "persona": "moderator"
+            },
+            "response": { "status": 200, "component": "Halogen/Resources/View", "props": { "$etc": true } }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/venues/{id}",
+                "persona": "moderator",
+                "partial": { "component": "Halogen/Resources/View", "only": ["widget:venue-activity"] }
+            },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/View",
+                "props": {
+                    "widget:venue-activity": {
+                        "stats": [],
+                        "emptyState": {
+                            "heading": "Chưa có buổi gặp mặt nào",
+                            "icon": "calendar-days",
+                            "action": {
+                                "label": "Lên kế hoạch buổi gặp mặt",
+                                "url": "http://localhost/admin/forge/meetups/create",
+                                "$etc": true
+                            },
+                            "$etc": true
+                        },
+                        "$etc": true
+                    }
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/venues/{id}",
+                "partial": { "component": "Halogen/Resources/View", "only": ["widget:venue-activity"] }
+            },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/View",
+                "props": {
+                    "widget:venue-activity": {
+                        "stats": [],
+                        "emptyState": { "heading": "No meetups held yet", "action": "$absent", "$etc": true },
+                        "$etc": true
+                    }
+                }
+            }
+        }
+    ]
+}

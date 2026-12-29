@@ -1,0 +1,99 @@
+{
+    "$schema": "../case.schema.json",
+    "description": "The staff's edit page lists its tabs without their tables. An author's Posts tab asks for its own table alone, which pages without counting. A link to an open tab sends its table with the page, searched as the tab's own query says.",
+    "persona": "author",
+    "steps": [
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/staff/3/edit"
+            },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Edit",
+                "props": {
+                    "relationManagers": [
+                        { "name": "posts", "label": "Posts", "icon": "newspaper" },
+                        { "name": "reviewed_posts", "label": "Reviews", "icon": "clipboard-check" },
+                        { "name": "categories", "label": "Beats", "icon": "folder" }
+                    ],
+                    "relationManager:posts": "$absent",
+                    "relationManager:reviewed_posts": "$absent",
+                    "relationManager:categories": "$absent",
+                    "$etc": true
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/staff/3/edit",
+                "partial": { "component": "Halogen/Resources/Edit", "only": ["relationManager:posts"] }
+            },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Edit",
+                "props": {
+                    "relationManager:posts": {
+                        "resource": {
+                            "slug": "posts",
+                            "table": {
+                                "headerActions": [
+                                    { "name": "create", "$etc": true },
+                                    { "name": "export", "$etc": true }
+                                ],
+                                "$etc": true
+                            },
+                            "$etc": true
+                        },
+                        "records": {
+                            "total": "$absent",
+                            "last_page": "$absent",
+                            "data": {
+                                "$contains": [
+                                    { "id": 1, "$etc": true },
+                                    { "id": 5, "$etc": true },
+                                    { "id": 9, "$etc": true }
+                                ]
+                            },
+                            "$etc": true
+                        },
+                        "$etc": true
+                    },
+                    "relationManager:reviewed_posts": "$absent",
+                    "relationManager:categories": "$absent",
+                    "record": "$absent",
+                    "$etc": true
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/staff/3/edit",
+                "query": { "relation": "posts", "posts[search]": "TypeScript" }
+            },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Edit",
+                "props": {
+                    "relationManager:posts": {
+                        "query": { "search": "TypeScript", "$etc": true },
+                        "records": {
+                            "data": [
+                                { "id": 5, "$etc": true },
+                                { "id": 17, "$etc": true },
+                                { "id": 29, "$etc": true },
+                                { "id": 41, "$etc": true },
+                                { "id": 53, "$etc": true }
+                            ],
+                            "$etc": true
+                        },
+                        "$etc": true
+                    },
+                    "$etc": true
+                }
+            }
+        }
+    ]
+}

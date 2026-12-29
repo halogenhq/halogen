@@ -1,0 +1,155 @@
+{
+    "$schema": "../case.schema.json",
+    "description": "An editor hands a post to another writer in a modal, which opens on the writer who has it, by name. The select sends the writer's key as text. Handing the post to the writer who has it stops with a toast and leaves nothing in the log, which holds the two runs that changed the writer. A writer may neither open the modal nor hand their own post over.",
+    "persona": "editor",
+    "steps": [
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/posts"
+            },
+            "response": { "status": 200, "component": "Halogen/Resources/Index", "props": { "$etc": true } }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/posts/5/action-modal",
+                "headers": { "Accept": "application/json" },
+                "query": { "action": "change-author" }
+            },
+            "response": {
+                "status": 200,
+                "json": {
+                    "fill": { "user_id": 3, "$etc": true },
+                    "optionLabels": { "user_id": "An Pham", "$etc": true },
+                    "$etc": true
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/posts/5/action-modal",
+                "persona": "author",
+                "headers": { "Accept": "application/json" },
+                "query": { "action": "change-author" }
+            },
+            "response": { "status": 403 }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/posts/2/actions/change-author",
+                "inertia": true,
+                "from": "/admin/forge/posts",
+                "json": { "user_id": 3 }
+            },
+            "response": { "status": 302, "redirect": "/admin/forge/posts" }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/posts",
+                "inertia": true
+            },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Index",
+                "props": { "$etc": true },
+                "flash": { "toasts": [{ "status": "success", "title": "Đã đổi tác giả", "$etc": true }], "$etc": true }
+            }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/posts/2/actions/change-author",
+                "inertia": true,
+                "from": "/admin/forge/posts",
+                "json": { "user_id": 3 }
+            },
+            "response": { "status": 302, "redirect": "/admin/forge/posts" }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/posts",
+                "inertia": true
+            },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Index",
+                "props": { "$etc": true },
+                "flash": {
+                    "toasts": [{ "status": "danger", "title": "An Pham đã là tác giả của bài này", "$etc": true }],
+                    "$etc": true
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/posts/2/actions/change-author",
+                "inertia": true,
+                "from": "/admin/forge/posts",
+                "json": { "user_id": "4" }
+            },
+            "response": { "status": 302, "redirect": "/admin/forge/posts" }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/posts/5/actions/change-author",
+                "persona": "author",
+                "json": { "user_id": 4 }
+            },
+            "response": { "status": 403 }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/posts/5/action-modal",
+                "headers": { "Accept": "application/json" },
+                "query": { "action": "change-author" }
+            },
+            "response": { "status": 200, "json": { "fill": { "user_id": 3, "$etc": true }, "$etc": true } }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/activity",
+                "persona": "admin",
+                "query": { "filter[event][]": "change-author" }
+            },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Activity/Index",
+                "props": {
+                    "records": {
+                        "data": [
+                            {
+                                "record_key": "2",
+                                "entry": {
+                                    "event": "change-author",
+                                    "changes": [{ "field": "user_id", "old": 3, "new": 4, "$etc": true }],
+                                    "$etc": true
+                                },
+                                "$etc": true
+                            },
+                            {
+                                "record_key": "2",
+                                "entry": {
+                                    "event": "change-author",
+                                    "changes": [{ "field": "user_id", "old": 4, "new": 3, "$etc": true }],
+                                    "$etc": true
+                                },
+                                "$etc": true
+                            }
+                        ],
+                        "$etc": true
+                    },
+                    "$etc": true
+                }
+            }
+        }
+    ]
+}

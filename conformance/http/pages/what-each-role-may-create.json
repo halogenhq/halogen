@@ -1,0 +1,62 @@
+{
+    "$schema": "../case.schema.json",
+    "description": "The command palette offers to create what its user may create, from any page: an editor on the staff's list starts a post on its own page and a section in the modal of the sections' list, in Vietnamese. A member of the staff, whom only an admin adds, and an agenda's slot, which its meetup's page adds, aren't among them. A board member creates nothing.",
+    "persona": "editor",
+    "steps": [
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/staff"
+            },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Index",
+                "props": {
+                    "panel": {
+                        "creatableResources": [
+                            { "modelLabel": "bài viết", "url": "/admin/forge/posts/create" },
+                            { "modelLabel": "bình luận", "url": "/admin/forge/comments/create" },
+                            { "modelLabel": "chuyên mục", "url": "/admin/forge/categories?create=1" },
+                            { "modelLabel": "thẻ", "url": "/admin/forge/tags?create=1" },
+                            { "modelLabel": "buổi gặp mặt", "url": "/admin/forge/meetups/create" },
+                            { "modelLabel": "địa điểm", "url": "/admin/forge/venues/create" },
+                            { "modelLabel": "người đăng ký", "url": "/admin/forge/subscribers/create" },
+                            { "modelLabel": "số bản tin", "url": "/admin/forge/issues/create" },
+                            { "modelLabel": "chuyển hướng", "url": "/admin/forge/website/redirects/create" }
+                        ],
+                        "$etc": true
+                    },
+                    "$etc": true
+                },
+                "php": {
+                    "replace": {
+                        "/props/panel/creatableResources": [
+                            { "modelLabel": "bài viết", "url": "/admin/forge/posts/create" },
+                            { "modelLabel": "chuyển hướng", "url": "/admin/forge/website/redirects/create" },
+                            { "modelLabel": "chuyên mục", "url": "/admin/forge/categories?create=1" },
+                            { "modelLabel": "bình luận", "url": "/admin/forge/comments/create" },
+                            { "modelLabel": "số bản tin", "url": "/admin/forge/issues/create" },
+                            { "modelLabel": "buổi gặp mặt", "url": "/admin/forge/meetups/create" },
+                            { "modelLabel": "người đăng ký", "url": "/admin/forge/subscribers/create" },
+                            { "modelLabel": "thẻ", "url": "/admin/forge/tags?create=1" },
+                            { "modelLabel": "địa điểm", "url": "/admin/forge/venues/create" }
+                        ]
+                    },
+                    "note": "PHP discovers the resources, in the order of their files."
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/staff",
+                "persona": "viewer"
+            },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Index",
+                "props": { "panel": { "creatableResources": [], "$etc": true }, "$etc": true }
+            }
+        }
+    ]
+}

@@ -1,0 +1,118 @@
+{
+    "$schema": "../case.schema.json",
+    "description": "The dashboard checks its filters before any widget reads them. The first week of October filters the new subscribers' chart to its seven days. A range that ends before it starts and a day that isn't one show with their errors, and the chart covers its default, the last 30 days.",
+    "persona": "admin",
+    "steps": [
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge",
+                "query": { "filters[from]": "2026-10-01", "filters[to]": "2026-10-07" }
+            },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Dashboard",
+                "props": { "filterErrors": {}, "$etc": true }
+            }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge",
+                "query": { "filters[from]": "2026-10-01", "filters[to]": "2026-10-07" },
+                "partial": { "component": "Halogen/Dashboard", "only": ["widget:new-subscribers"] }
+            },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Dashboard",
+                "props": {
+                    "widget:new-subscribers": {
+                        "labels": [
+                            "2026-10-01",
+                            "2026-10-02",
+                            "2026-10-03",
+                            "2026-10-04",
+                            "2026-10-05",
+                            "2026-10-06",
+                            "2026-10-07"
+                        ],
+                        "$etc": true
+                    }
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge",
+                "query": { "filters[from]": "2026-10-07", "filters[to]": "2026-10-01" }
+            },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Dashboard",
+                "props": { "filterErrors": { "to": "$any" }, "$etc": true }
+            }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge",
+                "query": { "filters[from]": "2026-10-07", "filters[to]": "2026-10-01" },
+                "partial": { "component": "Halogen/Dashboard", "only": ["widget:new-subscribers"] }
+            },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Dashboard",
+                "props": {
+                    "widget:new-subscribers": {
+                        "labels": [
+                            "$any",
+                            "$any",
+                            "$any",
+                            "$any",
+                            "$any",
+                            "$any",
+                            "$any",
+                            "$any",
+                            "$any",
+                            "$any",
+                            "$any",
+                            "$any",
+                            "$any",
+                            "$any",
+                            "$any",
+                            "$any",
+                            "$any",
+                            "$any",
+                            "$any",
+                            "$any",
+                            "$any",
+                            "$any",
+                            "$any",
+                            "$any",
+                            "$any",
+                            "$any",
+                            "$any",
+                            "$any",
+                            "$any",
+                            "$any"
+                        ],
+                        "$etc": true
+                    }
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge",
+                "query": { "filters[from]": "someday" }
+            },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Dashboard",
+                "props": { "filterErrors": { "from": "$any", "$etc": true }, "$etc": true }
+            }
+        }
+    ]
+}

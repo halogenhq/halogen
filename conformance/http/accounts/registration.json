@@ -1,6 +1,6 @@
 {
     "$schema": "../case.schema.json",
-    "description": "A contributor signs up in the writers' portal and must verify their address before opening a title.",
+    "description": "A contributor signs up in the writers' portal and must verify their address before opening a title, as the form's note says in the portal's Vietnamese.",
     "steps": [
         {
             "request": {
@@ -11,7 +11,21 @@
                 "status": 200,
                 "component": "Halogen/Auth/Register",
                 "props": {
-                    "form": "$any",
+                    "form": {
+                        "components": [
+                            {
+                                "component": "Callout",
+                                "heading": "Cộng tác viết bài",
+                                "description": "Sau khi bạn xác minh địa chỉ email, biên tập viên sẽ thêm bạn vào các ấn phẩm mà bạn viết cho",
+                                "$etc": true
+                            },
+                            { "name": "name", "helperText": "Hiện dưới bài viết của bạn", "$etc": true },
+                            { "name": "email", "$etc": true },
+                            { "name": "password", "$etc": true },
+                            { "name": "password_confirmation", "$etc": true }
+                        ],
+                        "$etc": true
+                    },
                     "url": "http://localhost/write/register",
                     "$etc": true
                 }
