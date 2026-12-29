@@ -1195,7 +1195,7 @@
                 "url": "./backup"
             },
             "require": {
-                "halogen/halogen": "^0.9",
+                "halogen/halogen": "^0.10",
                 "php": "^8.4",
                 "spatie/laravel-backup": "^10.6"
             },
@@ -1238,7 +1238,7 @@
                 "url": "./feature-flags"
             },
             "require": {
-                "halogen/halogen": "^0.9",
+                "halogen/halogen": "^0.10",
                 "laravel/pennant": "^1.28",
                 "php": "^8.4"
             },
@@ -1337,7 +1337,7 @@
             "type": "library",
             "extra": {
                 "branch-alias": {
-                    "dev-main": "0.9.x-dev"
+                    "dev-main": "0.10.x-dev"
                 },
                 "laravel": {
                     "providers": [
@@ -1410,7 +1410,7 @@
                 "url": "./health"
             },
             "require": {
-                "halogen/halogen": "^0.9",
+                "halogen/halogen": "^0.10",
                 "php": "^8.4",
                 "spatie/laravel-health": "^1.43"
             },
@@ -1454,7 +1454,7 @@
                 "url": "./maps"
             },
             "require": {
-                "halogen/halogen": "^0.9",
+                "halogen/halogen": "^0.10",
                 "php": "^8.4"
             },
             "type": "library",
@@ -1497,7 +1497,7 @@
                 "url": "./media-library"
             },
             "require": {
-                "halogen/halogen": "^0.9",
+                "halogen/halogen": "^0.10",
                 "php": "^8.4",
                 "spatie/laravel-medialibrary": "^11.25"
             },
@@ -1541,7 +1541,7 @@
                 "url": "./operations"
             },
             "require": {
-                "halogen/halogen": "^0.9",
+                "halogen/halogen": "^0.10",
                 "php": "^8.4"
             },
             "suggest": {
@@ -1588,7 +1588,7 @@
                 "url": "./permissions"
             },
             "require": {
-                "halogen/halogen": "^0.9",
+                "halogen/halogen": "^0.10",
                 "php": "^8.4",
                 "spatie/laravel-permission": "^8.6"
             },
@@ -1632,7 +1632,7 @@
                 "url": "./settings"
             },
             "require": {
-                "halogen/halogen": "^0.9",
+                "halogen/halogen": "^0.10",
                 "php": "^8.4",
                 "spatie/laravel-settings": "^3.10"
             },
@@ -1675,7 +1675,7 @@
                 "url": "./tags"
             },
             "require": {
-                "halogen/halogen": "^0.9",
+                "halogen/halogen": "^0.10",
                 "php": "^8.4",
                 "spatie/laravel-tags": "^4.12"
             },
@@ -1719,7 +1719,7 @@
                 "url": "./translatable"
             },
             "require": {
-                "halogen/halogen": "^0.9",
+                "halogen/halogen": "^0.10",
                 "php": "^8.4",
                 "spatie/laravel-translatable": "^6.15"
             },
