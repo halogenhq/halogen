@@ -1,8 +1,8 @@
 //! The newsletter's issues: a wizard whose steps the server validates over Precognition on the
 //! resource's own `store` and `update` routes (D29), a builder of heading, story and sponsor blocks,
-//! whose stories pick the magazine's posts and whose one sponsor at most uploads its logo, the
-//! editor's note, which greets each reader through its merge tags, the test send, and the send from
-//! the View page, which runs on the queue.
+//! whose stories pick the magazine's posts and whose sponsor uploads its logo, the editor's note,
+//! which greets each reader through its merge tags, the test send, and the send from the View page,
+//! which runs on the queue.
 
 use app::admin::actions::{SendIssue, SendIssueEmail, SendTestIssue};
 use app::admin::resources::IssueResource;
@@ -29,7 +29,7 @@ use laravel::testing::{TestRequest, TestResponse};
 use laravel::time::{Timestamp, ToSpan};
 use serde_json::{Value, json};
 
-use crate::support::{anvil, draft, error_names, forge, staff};
+use crate::support::{draft, error_names, forge, staff};
 
 fn heading(content: &str) -> IssueSection {
     IssueSection::Heading(HeadingBlock {
@@ -283,77 +283,8 @@ async fn a_story_is_one_of_the_magazines_posts(app: Application) -> laravel::Res
     Ok(())
 }
 
-/// An issue's create form whose sections open on a heading and a story of the post `post_id`.
-fn draft_issue(post_id: i64) -> FormData<Issue> {
-    FormData::new().set(Issue::number, 16).set(
-        Issue::sections,
-        Json(vec![
-            IssueSection::Heading(HeadingBlock {
-                content: "This week".to_owned(),
-            }),
-            IssueSection::Story(StoryBlock {
-                post_id: Some(post_id),
-                title: String::new(),
-                summary: String::new(),
-                url: String::new(),
-            }),
-        ]),
-    )
-}
-
 #[laravel::test]
-async fn a_story_fills_in_from_the_post_it_picks(app: Application) -> laravel::Result<()> {
-    let forge = forge().await?;
-    let editor = staff(Role::Editor).await?;
-    let post = create!(Post::factory() {
-        user: &editor,
-        title: "Async Rust in production",
-        excerpt: Some("What a year of Tokio taught one team.".to_owned()),
-        canonical_url: Some("https://partners.example/async-rust".to_owned()),
-    })
-    .recycle(&forge)
-    .await?;
-    let issues = || app.halogen::<User>().tenant(&forge);
-    let pick_post = |post_id: i64, index: usize| {
-        issues()
-            .form_state::<IssueResource>(draft_issue(post_id))
-            .set_block_item(
-                Issue::sections,
-                index,
-                IssueSection::story,
-                StoryBlock::post_id,
-                Some(post_id),
-            )
-            .acting_as_past_challenge(&editor)
-    };
-
-    pick_post(post.id, 1)
-        .await
-        .assert_ok()
-        .assert_exact_json(json!({ "state": {
-            "sections.1.data.title": "Async Rust in production",
-            "sections.1.data.summary": "What a year of Tokio taught one team.",
-            "sections.1.data.url": "https://partners.example/async-rust",
-        } }));
-    assert_eq!(Issue::query().count().await?, 0, "a live change writes nothing");
-
-    // Another title's post fills nothing, and a path that names no live field of the item finds none.
-    let theirs = create!(Post::factory() { user: &editor, title: "The Anvil's lead" })
-        .recycle(&anvil().await?)
-        .await?;
-    pick_post(theirs.id, 1).await.assert_ok().assert_exact_json(json!({}));
-    pick_post(post.id, 0).await.assert_not_found();
-    issues()
-        .form_state::<IssueResource>(draft_issue(post.id))
-        .set_block_item(Issue::sections, 1, IssueSection::story, StoryBlock::title, "Async Rust")
-        .acting_as_past_challenge(&editor)
-        .await
-        .assert_not_found();
-    Ok(())
-}
-
-#[laravel::test]
-async fn an_issue_carries_one_sponsor_at_most_with_its_logo(app: Application) -> laravel::Result<()> {
+async fn an_issue_carries_its_sponsors_logo(app: Application) -> laravel::Result<()> {
     let forge = forge().await?;
     let public = storage::fake("public")?;
     let editor = staff(Role::Editor).await?;
@@ -365,19 +296,6 @@ async fn an_issue_carries_one_sponsor_at_most_with_its_logo(app: Application) ->
             "logo": logo,
         } })
     };
-
-    let twice = app
-        .halogen()
-        .tenant(&forge)
-        .store_raw::<IssueResource>(issue(16, json!([sponsor(Value::Null), sponsor(Value::Null)])))
-        .acting_as_past_challenge(&editor)
-        .header("accept", "application/json")
-        .await;
-    assert_eq!(error_names(&twice), ["sections"]);
-    assert_eq!(
-        twice.json()["errors"]["sections"],
-        json!(["The sections field holds at most 1 Sponsor block."])
-    );
 
     let uploaded = app
         .halogen()

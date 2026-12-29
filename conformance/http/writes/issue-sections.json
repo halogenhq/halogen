@@ -1,0 +1,150 @@
+{
+    "$schema": "../case.schema.json",
+    "description": "An editor composes the week's issue of sections. A story fills in from the post that it picks, with the title, the summary and the address where the post first ran, and writes nothing yet. A post of another title fills nothing, and a field that isn't of the section, or that nothing follows, answers a 404. An issue carries one sponsor at most, which the refusal says in the editor's language.",
+    "persona": "editor",
+    "steps": [
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/issues/form-state",
+                "json": {
+                    "action": "create",
+                    "field": "sections.1.data.post_id",
+                    "state": {
+                        "number": 999,
+                        "subject": "Rust in production",
+                        "status": "draft",
+                        "track_opens": false,
+                        "sections": [
+                            { "type": "heading", "data": { "content": "This week" } },
+                            { "type": "story", "data": { "post_id": 8, "title": "", "summary": "", "url": "" } }
+                        ]
+                    }
+                }
+            },
+            "response": {
+                "status": 200,
+                "json": {
+                    "state": {
+                        "sections.1.data.title": "Accessible forms in practice",
+                        "sections.1.data.summary": "What changes when accessible forms meets a real codebase, and what doesn't.",
+                        "sections.1.data.url": "https://example.org/accessible-forms-in-practice"
+                    }
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/issues/form-state",
+                "json": {
+                    "action": "create",
+                    "field": "sections.1.data.post_id",
+                    "state": {
+                        "number": 999,
+                        "subject": "Rust in production",
+                        "status": "draft",
+                        "track_opens": false,
+                        "sections": [
+                            { "type": "heading", "data": { "content": "This week" } },
+                            { "type": "story", "data": { "post_id": 61, "title": "", "summary": "", "url": "" } }
+                        ]
+                    }
+                }
+            },
+            "response": { "status": 200, "json": {} }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/issues/form-state",
+                "json": {
+                    "action": "create",
+                    "field": "sections.0.data.post_id",
+                    "state": {
+                        "number": 999,
+                        "subject": "Rust in production",
+                        "status": "draft",
+                        "track_opens": false,
+                        "sections": [
+                            { "type": "heading", "data": { "content": "This week" } },
+                            { "type": "story", "data": { "post_id": 8, "title": "", "summary": "", "url": "" } }
+                        ]
+                    }
+                }
+            },
+            "response": { "status": 404 }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/issues/form-state",
+                "json": {
+                    "action": "create",
+                    "field": "sections.1.data.title",
+                    "state": {
+                        "number": 999,
+                        "subject": "Rust in production",
+                        "status": "draft",
+                        "track_opens": false,
+                        "sections": [
+                            { "type": "heading", "data": { "content": "This week" } },
+                            { "type": "story", "data": { "post_id": 8, "title": "", "summary": "", "url": "" } }
+                        ]
+                    }
+                }
+            },
+            "response": { "status": 404 }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/issues",
+                "json": {
+                    "number": 999,
+                    "subject": "Rust in production",
+                    "status": "draft",
+                    "track_opens": false,
+                    "sections": [
+                        {
+                            "type": "sponsor",
+                            "data": {
+                                "name": "Ferris Hosting",
+                                "url": "https://ferris.example",
+                                "blurb": "Fast hosting",
+                                "logo": null
+                            }
+                        },
+                        {
+                            "type": "sponsor",
+                            "data": {
+                                "name": "Ferris Hosting",
+                                "url": "https://ferris.example",
+                                "blurb": "Fast hosting",
+                                "logo": null
+                            }
+                        }
+                    ]
+                }
+            },
+            "response": {
+                "status": 422,
+                "json": {
+                    "errors": { "sections": ["Trường các mục chỉ chứa tối đa 1 khối Nhà tài trợ."] },
+                    "$etc": true
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/issues"
+            },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Index",
+                "props": { "records": { "total": 6, "$etc": true }, "$etc": true }
+            }
+        }
+    ]
+}

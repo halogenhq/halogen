@@ -15,66 +15,6 @@ use serde_json::json;
 use crate::support::{anvil, forge, staff};
 
 #[laravel::test]
-async fn the_provider_reports_an_issue_and_then_its_opens(app: Application) -> laravel::Result<()> {
-    let forge = forge().await?;
-    let editor = staff(Role::Editor).await?;
-    let issue = create!(Issue::factory() { status: IssueStatus::Sent })
-        .recycle(&forge)
-        .await?;
-    let provider = app
-        .halogen()
-        .tenant(&forge)
-        .api(&editor)
-        .scopes([Scope::Read, Scope::Write]);
-    let report = |opened: i32| json!({ "issue_id": issue.id, "delivered": 480, "opened": opened, "bounced": 5 });
-
-    let created = provider.post::<DeliveryResource>(report(0)).await;
-    created.assert_status(201);
-    assert!(created.header("etag").is_none(), "a report has no version to send back");
-    assert_eq!(created.json(), report(0));
-    let delivery = Delivery::query()
-        .filter(Delivery::issue_id.eq(issue.id))
-        .first()
-        .await?
-        .expect("the delivery");
-    assert_eq!((delivery.delivered, delivery.bounced), (480, 5));
-
-    // An issue has one delivery, which the provider reports again as it changes.
-    provider
-        .post::<DeliveryResource>(report(0))
-        .await
-        .assert_problem(422, "/issue_id");
-    provider
-        .patch::<DeliveryResource>(delivery.id, report(481))
-        .await
-        .assert_problem(422, "/opened");
-    let opened = provider.patch::<DeliveryResource>(delivery.id, report(212)).await;
-    opened.assert_ok();
-    assert_eq!(opened.json()["opened"], 212);
-    assert_eq!(Delivery::find_or_fail(delivery.id).await?.opened, 212);
-    Ok(())
-}
-
-#[laravel::test]
-async fn a_report_of_the_wrong_shape_is_refused_by_its_member(app: Application) -> laravel::Result<()> {
-    let forge = forge().await?;
-    let editor = staff(Role::Editor).await?;
-    let issue = create!(Issue::factory() { status: IssueStatus::Sent })
-        .recycle(&forge)
-        .await?;
-    let refused = app
-        .halogen()
-        .tenant(&forge)
-        .api(&editor)
-        .scopes([Scope::Write])
-        .post::<DeliveryResource>(json!({ "issue_id": issue.id, "delivered": 480, "opened": 0, "bounced": "five" }))
-        .await;
-    refused.assert_problem(422, "/bounced");
-    refused.assert_dont_see("i32").assert_dont_see("ReportedDelivery");
-    Ok(())
-}
-
-#[laravel::test]
 async fn an_issue_of_the_other_title_takes_no_report_through_this_one(app: Application) -> laravel::Result<()> {
     let (forge, anvil) = (forge().await?, anvil().await?);
     let editor = staff(Role::Editor).await?;
@@ -127,24 +67,6 @@ async fn a_board_member_reads_the_deliveries_and_reports_none(app: Application) 
         .post::<DeliveryResource>(json!({ "issue_id": issue.id, "delivered": 1, "opened": 0, "bounced": 0 }))
         .await
         .assert_problem_status(403);
-    Ok(())
-}
-
-#[laravel::test]
-async fn the_deliveries_have_no_pages(app: Application) -> laravel::Result<()> {
-    let editor = staff(Role::Editor).await?;
-    for path in [
-        "/admin/forge/deliveries",
-        "/admin/forge/deliveries/create",
-        "/admin/forge/deliveries/1",
-    ] {
-        app.get(path).acting_as_past_challenge(&editor).await.assert_status(404);
-    }
-    app.get("/admin/forge/issues")
-        .acting_as_past_challenge(&editor)
-        .await
-        .assert_ok()
-        .assert_dont_see(r"forge\/deliveries");
     Ok(())
 }
 

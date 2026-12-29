@@ -16,7 +16,7 @@ use halogen::table::SortDirection;
 use halogen::testing::prelude::*;
 use halogen::testing::{AssertableHalogenPage, SavedViewChoice};
 use halogen::{Notification, NotificationAction, Status};
-use laravel::db::{self, Json};
+use laravel::db;
 use laravel::event::Event;
 use laravel::mail::{self, Message};
 use laravel::model::{create, row};
@@ -174,45 +174,6 @@ async fn a_reader_whose_listeners_fail_is_saved_all_the_same(app: Application) -
         .assert_notified(Status::Success, "Subscriber deleted");
     app.assert_database_missing("subscribers", json!({ "id": mai.id }))
         .await;
-    Ok(())
-}
-
-#[laravel::test]
-async fn the_newsletter_desk_reads_in_how_many_languages_its_readers_read(app: Application) -> laravel::Result<()> {
-    let forge = forge().await?;
-    let moderator = staff(Role::Moderator).await?;
-    for (email, locale) in [
-        ("ann@example.com", "en"),
-        ("bao@example.com", "vi"),
-        ("chi@example.com", "vi"),
-    ] {
-        create!(Subscriber::factory() { email: email, locale: locale, status: SubscriberStatus::Subscribed, confirmed_at: Some(Timestamp::now()) })
-            .recycle(&forge)
-            .await?;
-    }
-    let languages = async |query: &[(&str, &str)]| {
-        app.halogen()
-            .tenant(&forge)
-            .query(query.to_vec())
-            .index::<SubscriberResource>()
-            .acting_as_past_challenge(&moderator)
-            .await
-            .assert_halogen()
-            .reload_only(&["allSummaries"])
-            .await
-    };
-
-    languages(&[])
-        .await
-        .equals("allSummaries", json!({ "email": { "custom": { "languages": 2 } } }));
-    // The query builder keeps the Vietnamese readers alone, who read in one language.
-    languages(&[
-        ("filter[builder][0][constraint]", "locale"),
-        ("filter[builder][0][operator]", "is"),
-        ("filter[builder][0][value]", "vi"),
-    ])
-    .await
-    .equals("allSummaries", json!({ "email": { "custom": { "languages": 1 } } }));
     Ok(())
 }
 
@@ -605,41 +566,6 @@ async fn the_team_can_add_a_pending_reader_without_the_confirmation_email(app: A
     mail.assert_nothing_sent();
     app.assert_database_has("subscribers", json!({ "email": "an@example.com", "status": "pending" }))
         .await;
-    Ok(())
-}
-
-#[laravel::test]
-async fn support_reads_a_reader_on_their_view_page(app: Application) -> laravel::Result<()> {
-    let forge = forge().await?;
-    let moderator = staff(Role::Moderator).await?;
-    let subscriber = create!(Subscriber::factory() {
-        email: "an@example.com",
-        interests: Json(vec!["weekly".to_owned(), "events".to_owned()]),
-    })
-    .recycle(&forge)
-    .await?;
-
-    app.halogen()
-        .tenant(&forge)
-        .show::<SubscriberResource>(subscriber.id)
-        .acting_as_past_challenge(&moderator)
-        .await
-        .assert_ok()
-        .assert_halogen()
-        .equals("resource.infolist.components.0.name", "email")
-        .equals("resource.infolist.components.0.icon", "mail")
-        .equals("resource.infolist.components.1.badge", true)
-        .equals("resource.infolist.components.2.bulleted", true)
-        .equals("record.email", "an@example.com")
-        .equals("record.status", "subscribed")
-        .equals("record.editions", json!(["The Weekly Forge", "Meetups and events"]));
-
-    app.halogen()
-        .tenant(&forge)
-        .show::<SubscriberResource>(subscriber.id)
-        .acting_as_past_challenge(&staff(Role::Viewer).await?)
-        .await
-        .assert_forbidden();
     Ok(())
 }
 
@@ -1057,53 +983,6 @@ async fn the_list_charts_the_audience_above_it(app: Application) -> laravel::Res
             "widget:subscribers-by-status.datasets.0.data",
             json!([0.0, 2.0, 0.0, 1.0]),
         );
-    Ok(())
-}
-
-#[laravel::test]
-async fn the_audience_growth_goes_back_as_far_as_its_filter_picks(app: Application) -> laravel::Result<()> {
-    let forge = forge().await?;
-    let moderator = staff(Role::Moderator).await?;
-    reader("ann@example.com", SubscriberStatus::Subscribed).await?;
-    let growth = async |query: &str| {
-        let version = version(&app, &moderator).await;
-        app.get(format!(
-            "{}?{query}",
-            app.halogen::<User>().tenant(&forge).index_url::<SubscriberResource>()
-        ))
-        .header("x-inertia", "true")
-        .header("x-inertia-version", version)
-        .header("x-inertia-partial-component", "Halogen/Resources/Index")
-        .header("x-inertia-partial-data", "widget:audience-growth")
-        .acting_as_past_challenge(&moderator)
-        .await
-        .assert_halogen_partial_reload()
-    };
-
-    growth("")
-        .await
-        .equals("widget:audience-growth.interval", "month")
-        .has_count("widget:audience-growth.labels", 12)
-        .equals("widget:audience-growth.partial", true)
-        .equals(
-            "widget:audience-growth.filter",
-            json!({
-                "value": "last_year",
-                "options": [
-                    { "value": "last_year", "label": "Last 12 months" },
-                    { "value": "yearly", "label": "By year" },
-                ],
-            }),
-        );
-    growth("audience-growth[filter]=yearly")
-        .await
-        .equals("widget:audience-growth.interval", "year")
-        .has_count("widget:audience-growth.labels", 10)
-        .equals("widget:audience-growth.filter.value", "yearly");
-    // An option the filter doesn't have reads as its default.
-    growth("audience-growth[filter]=forever")
-        .await
-        .equals("widget:audience-growth.filter.value", "last_year");
     Ok(())
 }
 

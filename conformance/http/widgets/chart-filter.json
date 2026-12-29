@@ -1,0 +1,120 @@
+{
+    "$schema": "../case.schema.json",
+    "description": "The readers' list draws the audience's growth over the last twelve months, the last of them partial, under a filter of the chart's own that a moderator reads in Vietnamese. By year, the chart goes back ten years. A period that the filter doesn't offer draws its default.",
+    "persona": "moderator",
+    "steps": [
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/subscribers"
+            },
+            "response": { "status": 200, "component": "Halogen/Resources/Index", "props": { "$etc": true } }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/subscribers",
+                "partial": { "component": "Halogen/Resources/Index", "only": ["widget:audience-growth"] }
+            },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Index",
+                "props": {
+                    "widget:audience-growth": {
+                        "interval": "month",
+                        "labels": [
+                            "$any",
+                            "$any",
+                            "$any",
+                            "$any",
+                            "$any",
+                            "$any",
+                            "$any",
+                            "$any",
+                            "$any",
+                            "$any",
+                            "$any",
+                            "$any"
+                        ],
+                        "partial": true,
+                        "filter": {
+                            "value": "last_year",
+                            "options": [
+                                { "value": "last_year", "label": "12 tháng qua" },
+                                { "value": "yearly", "label": "Theo năm" }
+                            ]
+                        },
+                        "$etc": true
+                    }
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/subscribers",
+                "query": { "audience-growth[filter]": "yearly" },
+                "partial": { "component": "Halogen/Resources/Index", "only": ["widget:audience-growth"] }
+            },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Index",
+                "props": {
+                    "widget:audience-growth": {
+                        "interval": "year",
+                        "labels": ["$any", "$any", "$any", "$any", "$any", "$any", "$any", "$any", "$any", "$any"],
+                        "partial": true,
+                        "filter": {
+                            "value": "yearly",
+                            "options": [
+                                { "value": "last_year", "label": "12 tháng qua" },
+                                { "value": "yearly", "label": "Theo năm" }
+                            ]
+                        },
+                        "$etc": true
+                    }
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/subscribers",
+                "query": { "audience-growth[filter]": "forever" },
+                "partial": { "component": "Halogen/Resources/Index", "only": ["widget:audience-growth"] }
+            },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Index",
+                "props": {
+                    "widget:audience-growth": {
+                        "interval": "month",
+                        "labels": [
+                            "$any",
+                            "$any",
+                            "$any",
+                            "$any",
+                            "$any",
+                            "$any",
+                            "$any",
+                            "$any",
+                            "$any",
+                            "$any",
+                            "$any",
+                            "$any"
+                        ],
+                        "partial": true,
+                        "filter": {
+                            "value": "last_year",
+                            "options": [
+                                { "value": "last_year", "label": "12 tháng qua" },
+                                { "value": "yearly", "label": "Theo năm" }
+                            ]
+                        },
+                        "$etc": true
+                    }
+                }
+            }
+        }
+    ]
+}

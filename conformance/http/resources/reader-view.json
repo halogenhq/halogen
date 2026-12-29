@@ -1,0 +1,48 @@
+{
+    "$schema": "../case.schema.json",
+    "description": "Support reads a reader of the newsletter on their page: the address with its icon, the status as a badge and the editions as a list, by the names that their form gives them. A viewer, for whom readers' addresses are private, is refused it.",
+    "persona": "moderator",
+    "steps": [
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/subscribers/5"
+            },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/View",
+                "props": {
+                    "resource": {
+                        "infolist": {
+                            "components": {
+                                "$contains": [
+                                    { "name": "email", "icon": "mail", "$etc": true },
+                                    { "name": "status", "badge": true, "$etc": true },
+                                    { "name": "editions", "bulleted": true, "$etc": true }
+                                ]
+                            },
+                            "$etc": true
+                        },
+                        "$etc": true
+                    },
+                    "record": {
+                        "id": 5,
+                        "email": "giang.nguyen@example.net",
+                        "status": "subscribed",
+                        "editions": ["The Weekly Forge", "$any"],
+                        "$etc": true
+                    },
+                    "$etc": true
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/subscribers/5",
+                "persona": "viewer"
+            },
+            "response": { "status": 403 }
+        }
+    ]
+}

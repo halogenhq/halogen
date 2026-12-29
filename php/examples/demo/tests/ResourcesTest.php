@@ -8,7 +8,6 @@ use App\Models\Category;
 use App\Models\Meetup;
 use App\Models\Post;
 use App\Models\Publication;
-use App\Models\Subscriber;
 use App\Models\User;
 use App\Models\Venue;
 use Halogen\Schema\Status;
@@ -342,13 +341,6 @@ it("shows a venue's door code to the community team alone, and its coordinates o
     Session::flush();
     actingAs(persona(Role::Moderator));
     HalogenPage::from(get("/admin/forge/venues/{$venue->id}/edit"))->assertCustomProps('MapsPicker', MAPS_SCHEMAS.'/maps-picker.schema.json');
-});
-
-it("reads a subscriber's editions by their names", function () {
-    actingAs(persona(Role::Moderator));
-    $subscriber = Subscriber::query()->whereJsonContains('interests', 'weekly')->firstOrFail();
-
-    expect(get("/admin/forge/subscribers/{$subscriber->id}")->assertOk()->inertiaProps('record.editions'))->toContain('The Weekly Forge');
 });
 
 it('groups the desks in the sidebar, and counts what waits at them', function () {
