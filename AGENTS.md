@@ -80,7 +80,7 @@ Published packages contain only their own directories. Each backend therefore ke
 | `plugins/<name>/rust/lang`, where Go says what Rust does | You |
 
 - Write the copies that are yours in the commit that changes their source, with `node scripts/copies.mjs copy <source>`.
-- Keep build output and all CI-managed copies out of pull requests. `build.yml` commits them to `main` as Halogen Bot, [each night and by hand](#ci).
+- Keep build output and all CI-managed copies out of pull requests. `build.yml` commits them to `main` as Halogen Bot, [before each release](#ci).
 - For local testing, `npm run copies` builds the frontend and the docs and writes CI's copies, and `npm run copies:check` compares every copied file with its source. Run `npm run copies:restore` before committing.
 
 ### Before a push
@@ -111,7 +111,7 @@ The only required check is `ci`. The maintainer may merge a finished pull reques
 | `ci.yml` | A pull request, and a push to `main` or to a line such as `release/0.6` | Each language's lints and tests, the frontend and the docs. A pull request runs the browser suite too, against the Rust Forge |
 | `nightly.yml` | Each night on `main`, a push to `release/X.Y.Z`, and by hand | What a push to `main` doesn't test, all that a release waits for on `release/X.Y.Z`, and a report |
 | `browser.yml` | Called by the two above | The browser suite in one browser, for each Forge and renderer that the caller names, sharded |
-| `build.yml` | Each night on `main`, and by hand | Commits CI's [copies](#copies) as Halogen Bot |
+| `build.yml` | By hand, before a release | Commits CI's [copies](#copies) as Halogen Bot |
 | `deploy.yml` | Each day, and by hand | Deploys The Forge |
 | `release.yml` | By hand, and a push to `release/X.Y.Z` | [A release](roadmap/README.md#releasing) |
 | `security.yml` | A change to `.github`, and each week | zizmor |
@@ -124,7 +124,7 @@ The only required check is `ci`. The maintainer may merge a finished pull reques
 - **The night's report** is the jobs outside that check: WebKit, the frameworks' `0.x`, the upgrade of a panel from the last release and the links on the web. A red one is a bug to fix or the next minor's port. It holds back no release, and only WebKit's turns the run red.
 - **Runs on `main`** go one at a time. Never cancel one.
 - **Before you merge what a pull request doesn't test,** such as another engine, WebKit or the Go or PHP Forge in a browser, run the night on the branch: `gh workflow run nightly.yml --ref <branch>`, with `-f full=true` for all that a release runs.
-- **The committed copies** are a day behind at most, and only a clone or a dependency on `main` reads them. CI and the deploy build their own.
+- **The committed copies** are those of the last release, and only a clone or a dependency on `main` reads them. CI and the deploy build their own, and `npm run copies` writes a clone's.
 
 ## The official plugins
 
