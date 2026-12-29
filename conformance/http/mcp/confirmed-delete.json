@@ -1,6 +1,6 @@
 {
     "$schema": "../case.schema.json",
-    "description": "A moderator's AI client deletes a comment once she confirms it. The first call deletes nothing: it asks her, with a state for the client to send back with her answer. Her yes to one comment deletes no other. With the same arguments it deletes the comment, and the same answer again runs nothing.",
+    "description": "A moderator's AI client deletes a comment once she confirms it. The first call deletes nothing: it asks her, in her language, with a state for the client to send back with her answer, and names the comment by its reader, since the comment's title may hold what the client can't read. Her yes to one comment deletes no other. With the same arguments it deletes the comment, which the activity log says that the client did, and the same answer again runs nothing.",
     "steps": [
         {
             "request": {
@@ -70,7 +70,7 @@
                         "inputRequests": {
                             "confirm": {
                                 "method": "elicitation/create",
-                                "params": { "mode": "form", "message": "$any", "$etc": true },
+                                "params": { "mode": "form", "message": "Xóa “Quang Bui”?", "$etc": true },
                                 "$etc": true
                             }
                         },
@@ -221,6 +221,34 @@
                         "structuredContent": { "error": "invalid_confirmation", "$etc": true },
                         "$etc": true
                     }
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/activity",
+                "persona": "admin",
+                "query": { "filter[resource][]": "comments", "filter[record_key]": "2" }
+            },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Activity/Index",
+                "props": {
+                    "records": {
+                        "data": {
+                            "$contains": [
+                                {
+                                    "event": "deleted",
+                                    "record_key": "2",
+                                    "actor": "Chi Vo (Moderator) via Comment assistant",
+                                    "$etc": true
+                                }
+                            ]
+                        },
+                        "$etc": true
+                    },
+                    "$etc": true
                 }
             }
         }

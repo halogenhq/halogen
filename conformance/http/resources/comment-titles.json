@@ -1,0 +1,74 @@
+{
+    "$schema": "../case.schema.json",
+    "description": "A comment is titled by its reader and its post, in the language of whoever reads it: Vietnamese for a moderator and English for a viewer, in the queue and on the comment's own page. A contributor, who opens no section, reads no section's comments.",
+    "persona": "moderator",
+    "steps": [
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/comments",
+                "query": { "tab": "pending", "search": "Thu Ha" }
+            },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Index",
+                "props": {
+                    "records": {
+                        "data": [
+                            { "id": 1, "$title": "Bình luận của Thu Ha Nguyen về Rust 1.92 in practice", "$etc": true }
+                        ],
+                        "$etc": true
+                    },
+                    "$etc": true
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/comments/1/edit"
+            },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Edit",
+                "props": {
+                    "record": {
+                        "id": 1,
+                        "$title": "Bình luận của Thu Ha Nguyen về Rust 1.92 in practice",
+                        "$etc": true
+                    },
+                    "$etc": true
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/comments",
+                "query": { "tab": "pending", "search": "Thu Ha" },
+                "persona": "viewer"
+            },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Index",
+                "props": {
+                    "records": {
+                        "data": [
+                            { "id": 1, "$title": "Comment by Thu Ha Nguyen on Rust 1.92 in practice", "$etc": true }
+                        ],
+                        "$etc": true
+                    },
+                    "$etc": true
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/categories/opinion/comments",
+                "persona": "contributor"
+            },
+            "response": { "status": 403 }
+        }
+    ]
+}

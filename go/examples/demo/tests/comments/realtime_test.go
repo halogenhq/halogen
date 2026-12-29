@@ -112,20 +112,6 @@ func TestTheQueueCountsAReadersCommentAsTheWebsiteSavesIt(t *testing.T) {
 	page.AssertPropMissing("resource.table.pollingInterval").AssertPropMissing("resource.table.pollingToggle")
 }
 
-func TestTheWebsitesCommentsChannelAnswersTheTitlesStaffAlone(t *testing.T) {
-	client := tests.New(t, reverb)
-	viewer := tests.As(t, client, models.RoleViewer).WithoutRedirects()
-	subscribe := func(endpoint, channel string) *webtest.Response {
-		return viewer.PostJSON(endpoint, map[string]any{"socket_id": "1234.5678", "channel_name": channel})
-	}
-
-	// Everyone on The Forge's staff reads its queue, at The Forge's endpoint
-	// alone.
-	subscribe("/admin/forge/broadcasting/auth", "private-comments.forge").AssertOK()
-	subscribe("/admin/broadcasting/auth", "private-comments.forge").AssertForbidden()
-	subscribe("/admin/forge/broadcasting/auth", "private-comments.anvil").AssertForbidden()
-}
-
 func TestWithoutReverbTheQueueAndTheDashboardsPoll(t *testing.T) {
 	client := tests.New(t)
 

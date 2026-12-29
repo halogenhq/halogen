@@ -1,0 +1,43 @@
+{
+    "$schema": "../case.schema.json",
+    "description": "The website tells The Forge's staff of a reader's comment on a channel of the title. A viewer, who reads the queue as everyone on the title's staff does, subscribes to it at the title's broadcasting endpoint alone, and to no channel of a title that they don't serve.",
+    "persona": "viewer",
+    "env": {
+        "BROADCAST_CONNECTION": "reverb",
+        "REVERB_APP_ID": "forge",
+        "REVERB_APP_KEY": "forge-key",
+        "REVERB_APP_SECRET": "forge-secret",
+        "REVERB_HOST": "ws.theforge.test",
+        "REVERB_PORT": "443",
+        "REVERB_SCHEME": "https"
+    },
+    "steps": [
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/broadcasting/auth",
+                "json": { "socket_id": "1234.5678", "channel_name": "private-comments.forge" }
+            },
+            "response": {
+                "status": 200,
+                "json": { "auth": "forge-key:5fbe4f0aa1f380ff344d95e34cc3681c1f499c7837b36b75e6fbb13d3086c149" }
+            }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/broadcasting/auth",
+                "json": { "socket_id": "1234.5678", "channel_name": "private-comments.forge" }
+            },
+            "response": { "status": 403 }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/broadcasting/auth",
+                "json": { "socket_id": "1234.5678", "channel_name": "private-comments.anvil" }
+            },
+            "response": { "status": 403 }
+        }
+    ]
+}

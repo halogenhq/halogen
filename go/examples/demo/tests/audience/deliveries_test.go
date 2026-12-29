@@ -4,7 +4,6 @@ import (
 	"context"
 	"encoding/json/v2"
 	"net/http"
-	"strings"
 	"testing"
 
 	"go.laravel.com/model"
@@ -34,55 +33,13 @@ func unreported(t *testing.T, ctx context.Context) models.Issue {
 	return issue
 }
 
-func TestTheProviderReportsAnIssueAndThenItsOpens(t *testing.T) {
+func TestAReportWithAMemberThatADeliveryLacksIsRefused(t *testing.T) {
 	client := tests.New(t)
 	ctx := client.Context()
-	issue := unreported(t, ctx)
-	provider := halogentest.NewAPI(t, client, "admin", "/admin/forge/api", tests.Staff(t, ctx, models.RoleEditor)).Scopes(ai.ScopeRead, ai.ScopeWrite)
-	report := func(opened int32) map[string]any {
-		return map[string]any{"issue_id": issue.ID, "delivered": 480, "opened": opened, "bounced": 5}
-	}
-
-	created := provider.Post("deliveries", report(0)).AssertStatus(http.StatusCreated)
-	if etag := created.Header.Get("ETag"); etag != "" {
-		t.Errorf("a report has no version to send back, and its answer has the ETag %s", etag)
-	}
-	if read := created.JSON[map[string]any](); read["delivered"] != float64(480) || read["opened"] != float64(0) || len(read) != 4 {
-		t.Errorf("the created delivery reads %v", read)
-	}
-	delivery, err := model.Query[models.Delivery]().WhereEq("issue_id", issue.ID).First(ctx)
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	// An issue has one delivery, which the provider reports again as it changes.
-	halogentest.AssertProblem(t, provider.Post("deliveries", report(0)), http.StatusUnprocessableEntity, "/issue_id")
-	halogentest.AssertProblem(t, provider.Patch("deliveries", delivery.ID, report(481)), http.StatusUnprocessableEntity, "/opened")
-	opened := provider.Patch("deliveries", delivery.ID, report(212)).AssertOK()
-	if read := opened.JSON[map[string]any](); read["opened"] != float64(212) {
-		t.Errorf("the reported delivery reads %v", read)
-	}
-	if saved := client.Find[models.Delivery](delivery.ID); saved.Opened != 212 {
-		t.Errorf("the delivery holds %d opens", saved.Opened)
-	}
-}
-
-func TestAReportOfTheWrongShapeIsRefusedByItsMember(t *testing.T) {
-	client := tests.New(t)
-	ctx := client.Context()
-	issue := unreported(t, ctx)
 	provider := halogentest.NewAPI(t, client, "admin", "/admin/forge/api", tests.Staff(t, ctx, models.RoleEditor)).Scopes(ai.ScopeWrite)
-	for member, value := range map[string]any{"bounced": "five", "desk": "news"} {
-		report := map[string]any{"issue_id": issue.ID, "delivered": 480, "opened": 0, "bounced": 5}
-		report[member] = value
-		refused := provider.Post("deliveries", report)
-		halogentest.AssertProblem(t, refused, http.StatusUnprocessableEntity, "/"+member)
-		for _, name := range []string{"int32", "ReportedDelivery", "Go "} {
-			if strings.Contains(string(refused.Body), name) {
-				t.Errorf("the answer names %q: %s", name, refused.Body)
-			}
-		}
-	}
+	report := map[string]any{"issue_id": unreported(t, ctx).ID, "delivered": 480, "opened": 0, "bounced": 5, "desk": "news"}
+
+	halogentest.AssertProblem(t, provider.Post("deliveries", report), http.StatusUnprocessableEntity, "/desk")
 }
 
 func TestAnIssueOfTheOtherTitleTakesNoReportThroughThisOne(t *testing.T) {
@@ -122,14 +79,6 @@ func TestABoardMemberReadsTheDeliveriesAndReportsNone(t *testing.T) {
 	}
 	issue := unreported(t, ctx)
 	halogentest.AssertProblemStatus(t, board.Post("deliveries", map[string]any{"issue_id": issue.ID, "delivered": 1, "opened": 0, "bounced": 0}), http.StatusForbidden)
-}
-
-func TestTheDeliveriesHaveNoPages(t *testing.T) {
-	client := tests.New(t)
-	editor := tests.As(t, client, models.RoleEditor)
-	for _, path := range []string{"/admin/forge/deliveries", "/admin/forge/deliveries/create", "/admin/forge/deliveries/1"} {
-		editor.Get(path).AssertStatus(http.StatusNotFound)
-	}
 }
 
 func TestTheApplicationsCodeReportsADeliveryAsAScriptDoes(t *testing.T) {

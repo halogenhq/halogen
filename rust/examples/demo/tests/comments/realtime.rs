@@ -148,28 +148,6 @@ async fn the_queue_still_follows_the_website_once_a_plugin_adds_a_column(app: Ap
     Ok(())
 }
 
-#[laravel::test(app = with_reverb)]
-async fn the_websites_comments_channel_answers_the_titles_staff_alone(app: Application) -> laravel::Result<()> {
-    let viewer = staff(Role::Viewer).await?;
-    let subscribe = |endpoint: &str, channel: &str| {
-        app.post(endpoint)
-            .json(json!({ "socket_id": "1234.5678", "channel_name": channel }))
-            .acting_as_past_challenge(&viewer)
-    };
-
-    // Everyone on The Forge's staff reads its queue, at The Forge's endpoint alone.
-    subscribe("/admin/forge/broadcasting/auth", "private-comments.forge")
-        .await
-        .assert_ok();
-    subscribe("/admin/broadcasting/auth", "private-comments.forge")
-        .await
-        .assert_forbidden();
-    subscribe("/admin/forge/broadcasting/auth", "private-comments.anvil")
-        .await
-        .assert_forbidden();
-    Ok(())
-}
-
 #[laravel::test]
 async fn without_reverb_the_queue_on_the_dashboard_polls(app: Application) -> laravel::Result<()> {
     let admin = staff(Role::Admin).await?;

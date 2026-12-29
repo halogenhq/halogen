@@ -1,6 +1,6 @@
 {
     "$schema": "../case.schema.json",
-    "description": "A moderator's hourly script approves two pending comments in one call on her personal access token, and hears what it did with each. The queue keeps its pending comments under a tab, so a selection that filters by status names what it doesn't take by its JSON Pointer, as does a tab that the list lacks. Her token that reads alone runs nothing, whatever she may do in the panel, and the comments that it names stay as they are.",
+    "description": "A moderator's hourly script approves two pending comments in one call on her personal access token, and hears what it did with each. The queue keeps its pending comments under a tab, so a selection that filters by status names what it doesn't take by its JSON Pointer, as does a tab that the list lacks and an input that isn't an object. Her token that reads alone runs nothing, whatever she may do in the panel, and the comments that it names stay as they are. A key runs as it is written, so two other spellings of a comment's key are refused beside it. The sweep of a reader's pending comments leaves out the one that she flagged.",
     "steps": [
         {
             "request": {
@@ -107,6 +107,42 @@
         },
         {
             "request": {
+                "method": "POST",
+                "path": "/admin/forge/api/comments/actions/approve-selected",
+                "headers": { "authorization": "Bearer {sweep}" },
+                "json": { "selection": { "all": true, "tab": "trash" } }
+            },
+            "response": {
+                "status": 422,
+                "headers": { "content-type": "application/problem+json" },
+                "json": {
+                    "title": "Unprocessable Entity",
+                    "status": 422,
+                    "detail": "$any",
+                    "errors": [{ "detail": "$any", "pointer": "/selection/tab" }]
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/api/comments/actions/approve-selected",
+                "headers": { "authorization": "Bearer {sweep}" },
+                "json": { "selection": { "keys": ["1"] }, "input": "yes" }
+            },
+            "response": {
+                "status": 422,
+                "headers": { "content-type": "application/problem+json" },
+                "json": {
+                    "title": "Unprocessable Entity",
+                    "status": 422,
+                    "detail": "$any",
+                    "errors": [{ "detail": "$any", "pointer": "/input" }]
+                }
+            }
+        },
+        {
+            "request": {
                 "method": "GET",
                 "path": "/admin/forge/comments",
                 "persona": "moderator",
@@ -147,6 +183,90 @@
                 "status": 200,
                 "component": "Halogen/Resources/Index",
                 "props": { "tabCounts": { "pending": 38, "spam": 10 }, "$etc": true }
+            }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/api/comments/actions/approve-selected",
+                "headers": { "authorization": "Bearer {sweep}" },
+                "json": { "selection": { "keys": ["+3", "04", "3"] } }
+            },
+            "response": {
+                "status": 200,
+                "json": {
+                    "data": null,
+                    "records": [
+                        { "key": "+3", "outcome": "rejected", "$etc": true },
+                        { "key": "04", "outcome": "rejected", "$etc": true },
+                        { "key": "3", "outcome": "succeeded", "$etc": true }
+                    ]
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/comments",
+                "persona": "moderator",
+                "partial": { "component": "Halogen/Resources/Index", "only": ["tabCounts"] }
+            },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Index",
+                "props": { "tabCounts": { "pending": 37, "spam": 10 }, "$etc": true }
+            }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/api/comments/actions/approve-selected",
+                "headers": { "authorization": "Bearer {sweep}" },
+                "json": { "selection": { "all": true, "tab": "pending", "search": "Lan Phan", "except": ["137"] } }
+            },
+            "response": {
+                "status": 200,
+                "json": {
+                    "data": null,
+                    "records": {
+                        "$contains": [
+                            { "key": "48", "outcome": "succeeded", "$etc": true },
+                            { "key": "94", "outcome": "succeeded", "$etc": true }
+                        ]
+                    }
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/comments",
+                "persona": "moderator",
+                "partial": { "component": "Halogen/Resources/Index", "only": ["tabCounts"] }
+            },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Index",
+                "props": { "tabCounts": { "pending": 35, "spam": 10 }, "$etc": true }
+            }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/comments",
+                "persona": "moderator",
+                "query": { "tab": "pending", "search": "Lan Phan" }
+            },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Index",
+                "props": {
+                    "records": {
+                        "data": [{ "id": 137, "author_name": "Lan Phan", "status": "pending", "$etc": true }],
+                        "$etc": true
+                    },
+                    "$etc": true
+                }
             }
         }
     ]

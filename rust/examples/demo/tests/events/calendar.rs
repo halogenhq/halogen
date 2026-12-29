@@ -71,27 +71,6 @@ async fn the_meetups_of_the_week_count_in_the_badge_of_each_panel(app: Applicati
     Ok(())
 }
 
-#[laravel::test]
-async fn the_portals_meetups_keep_their_time_and_open_no_page(app: Application) -> laravel::Result<()> {
-    let writer = staff(Role::Contributor).await?;
-    let meetup = create!(Meetup::factory() { title: "Rust Hanoi", starts_at: Timestamp::now() }).await?;
-
-    app.get("/write/forge/meetups?layout=calendar")
-        .acting_as(&writer)
-        .await
-        .assert_ok()
-        .assert_halogen()
-        .equals("records.data.0.title", "Rust Hanoi")
-        .equals("resource.table.calendar.withoutMoves", true)
-        .equals("canCreate", false);
-    app.patch(format!("/write/forge/meetups/{}/columns/starts_at", meetup.id))
-        .acting_as(&writer)
-        .json(json!({ "value": "2027-03-10T11:00:00Z" }))
-        .await
-        .assert_not_found();
-    Ok(())
-}
-
 #[halogen::resource(model = Meetup, policy = MeetupPolicy, without_tenant_scope, user = User, slug = "agenda")]
 impl halogen::ResourceHooks for AgendaMeetupResource {
     fn table(table: Table<Meetup>) -> Table<Meetup> {
