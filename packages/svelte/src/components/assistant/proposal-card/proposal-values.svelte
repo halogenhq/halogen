@@ -1,26 +1,26 @@
 <script lang="ts">
     import type { ActivityChange, Component, Proposal } from '@halogenhq/core';
-    import { amountText, changeOptionLabel, changeParts, type ChangeParts } from '@halogenhq/core/activity';
+    import { changeOptionLabel, changeParts, type ChangeParts, valueText } from '@halogenhq/core/activity';
     import Pairs from '@/components/assistant/pairs.svelte';
-    import { useFormattingLocale } from '@/lib/format';
     import { useTranslator } from '@/lib/i18n';
+    import { useLocale } from '@/lib/panel-context.svelte';
 
     // Each field from its old value to the proposed one, then what an action runs with. A secret field shows the value that
     // the approval writes, which the model wrote, and keeps the one before hidden.
     let { proposal }: { proposal: Proposal } = $props();
     const t = useTranslator();
-    const locale = useFormattingLocale();
+    const locale = useLocale();
 
     function text(value: unknown, field?: Component): string {
         if (value === null || value === undefined || value === '') return t('values.empty');
-        return amountText(field, value, locale.current) ?? (typeof value === 'string' ? value : JSON.stringify(value));
+        return valueText(field, value, locale.current) ?? (typeof value === 'string' ? value : JSON.stringify(value));
     }
     function valueOf(change: ActivityChange): string | ChangeParts {
         if (change.masked) return t('assistant.proposal.masked', { new: text(change.new, change.component) });
         const [old, current] = [change.old, change.new].map((value) =>
             text(changeOptionLabel(change, value) ?? value, change.component),
         );
-        return changeParts(change, t, locale.current) ?? t('assistant.proposal.change', { old, new: current });
+        return changeParts(change, locale.current) ?? t('assistant.proposal.change', { old, new: current });
     }
     const pairs = $derived([
         ...(proposal.changes ?? []).map((change) => ({
