@@ -213,9 +213,8 @@ require_checkout() {
       cargo add halogen-react --path "$1/rust/halogen-react"
       ;;
     go)
-      # A release branch's commit comes from GitHub, as its tag will from the proxy.
-      if [[ "${GITHUB_REF:-}" == refs/heads/release/* ]]; then
-        go get "halogenhq.dev/halogen@$GITHUB_SHA"
+      if [ -n "${GO_COMMIT:-}" ]; then
+        go get "halogenhq.dev/halogen@$GO_COMMIT"
       else
         go mod edit -replace "halogenhq.dev/halogen=$1/go"
         go get halogenhq.dev/halogen
