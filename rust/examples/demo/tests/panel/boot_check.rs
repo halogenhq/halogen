@@ -186,7 +186,15 @@ impl DispatchPolicy {
     }
 }
 
-#[halogen::resource(model = Dispatch, policy = DispatchPolicy, without_tenant_scope, user = User, slug = "dispatches")]
+#[halogen::resource(
+    model = Dispatch,
+    policy = DispatchPolicy,
+    without_tenant_scope,
+    user = User,
+    slug = "dispatches",
+    record_title_attribute = Dispatch::title,
+    globally_searchable_attributes = [Dispatch::title, (Dispatch::correspondent, Correspondent::name)]
+)]
 impl halogen::ResourceHooks for DispatchResource {
     fn form(form: Form<Dispatch>) -> Form<Dispatch> {
         form.components((TextInput::new(Dispatch::title).required(),))
@@ -261,6 +269,7 @@ fn the_boot_refuses_a_query_through_records_of_another_database(_app: Applicatio
             "group by `correspondent__name`",
             "search `telegrams__text`",
             "filter through `correspondent`",
+            "search `correspondent__name` globally",
         ],
         "{report}"
     );

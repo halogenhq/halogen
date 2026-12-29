@@ -52,7 +52,7 @@ pub use crate::resource::attributes::{attribute_of, attributes_of};
 pub use crate::resource::decisions::{Decisions, ReadRecord, decided, reading};
 pub use crate::resource::engine::actions::{ActionRun, Selected, run_action, run_bulk, run_related_action};
 pub use crate::resource::engine::aggregates::{Aggregated, Aggregation, Split};
-pub use crate::resource::engine::boot::table_problems;
+pub use crate::resource::engine::boot::{global_search_problems, table_problems};
 pub use crate::resource::engine::children::{ChildFact, tenant_create};
 pub use crate::resource::engine::columns::{
     ColumnFact, ColumnKind, ColumnType, DateColumn, Decoded, DescribedColumn, GroupedColumn, Named, NullableColumn,

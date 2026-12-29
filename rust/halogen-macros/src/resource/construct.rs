@@ -245,6 +245,10 @@ pub(super) fn constructor(parts: Constructor) -> TokenStream {
                     &[#(#relation_filter_names),*],
                     #is_manager,
                 ));
+                problems.extend(::halogen::macro_support::global_search_problems(
+                    ::core::stringify!(#resource),
+                    model_facts(),
+                ));
                 #boot_checks
                 let infolist = #infolist;
                 let export: ::core::option::Option<::halogen::macro_support::ExportSpec> = #export_action;
