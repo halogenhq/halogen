@@ -46,6 +46,10 @@ runs:
     - if: inputs.language == 'rust'
       shell: bash
       run: rustup default "$(cd rust && rustup show active-toolchain | cut -d' ' -f1)"
+    # A release branch's commit reaches Go as its tag will from the proxy.
+    - id: go
+      if: inputs.language == 'go' && inputs.halogen != 'released' && startsWith(github.ref, 'refs/heads/release/')
+      uses: ./.github/actions/go-commit
     # It puts itself on the next steps' PATH.
     - shell: bash
       run: curl -fsSL https://laravel.com/install.sh | sh
@@ -55,6 +59,7 @@ runs:
         PAGES: ${{ github.workspace }}/${{ inputs.halogen != 'commit' && 'released/' || '' }}${{ fromJSON('{"rust":"rust/halogen/docs","go":"go/docs","php":"php/docs"}')[inputs.language] }}
         HALOGEN: ${{ inputs.halogen == 'commit' && github.workspace || '' }}
         UPGRADE: ${{ inputs.halogen == 'upgrade' && github.workspace || '' }}
+        GO_COMMIT: ${{ steps.go.outputs.commit }}
       run: |
         mkdir first-install
         cd first-install
