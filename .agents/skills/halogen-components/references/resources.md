@@ -148,3 +148,19 @@ A write outside the write path sends no event, so no open page, activity log or 
 - **A record store** (`rust/halogen/src/store/`) backs a whole resource over files or an API, with the same pages and policy.
 - **A `TableSource`** (`rust/halogen/src/table/source.rs`) gives a page's table rows that derive `halogen::Row`. It declares what it can sort, search and filter, and the boot refuses a table that asks for more. The query that it receives holds only what the table offers, ordered by the row's key last.
 - **A plugin's related value** (`RelatedValue`, `rust/halogen/src/form/related.rs`) keeps a field's value in the plugin's own tables, which the engine loads beside a page's records and saves inside the record's write (`resource/engine/plugin_values.rs`).
+
+## Find the declaration
+
+Paths in this section start at `rust/halogen/src/`. `resource/mod.rs` lists the modules and re-exports. Follow a setting to the file that owns it.
+
+| Change                                          | Files under `resource/`                                                   |
+| ----------------------------------------------- | ------------------------------------------------------------------------- |
+| Registration, parent or URL                     | `configuration.rs`, `parent.rs`, `keys.rs`, `labels.rs`                   |
+| Page header, choices or table request           | `headers.rs`, `options.rs`, `table_query.rs`, `narrowing.rs`              |
+| Model behavior, abilities or replacement writes | `model_resource.rs`, `box_ability.rs`, `replaced.rs`                      |
+| Values exposed to readers                       | `projection.rs`, `results.rs`, `unseen.rs`, `seen.rs`                     |
+| Capability, declaration and schema answer       | `capabilities.rs`, `declared/parts.rs`, `declared/schema.rs`, `answer.rs` |
+
+A `DeclaredResource` combines `ResourceParts` with a `TypedResource`. Both models and stores use the same engine. Check `RecordFacts` before assuming the feature needs the optional `ModelFacts`. A store's `StoreParts::with` collects its declaration and problems, `StoreTyped<R>` supplies the typed operations, and `StoreEngine` and `StoreSource` supply the engine and source in `store/engine.rs`. A feature that only needs records, keys and a form should work without a SQL connection.
+
+A host or plugin can extend several resources with `Panel::resources_with`. The callback receives a `ResourceIdentity` and `ResourceAdditions`. Use `add_column` for a `PanelColumn`, `add_filter` for a `PanelFilter` and the action method for the intended placement. After plugin registration, `ResourceCapabilities::add` keeps actions and columns in the declared resource's `added` layer alongside its `filtered` tables. Both survive a lens or nested registration. Check `declared/added.rs` for the schema, row states, headers, modal form and bulk checks. Added record actions run by key. A store supports added actions and columns and rejects an added filter at boot.

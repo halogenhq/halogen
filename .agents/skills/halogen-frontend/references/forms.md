@@ -54,7 +54,7 @@ The session owns both timers. A renderer passes `draftKey` and `autosave`, and d
 - **A save that failed** leaves its reason in `failure`: `offline`, `unreachable` or `refused`. `retry` sends the same save again with the latest values.
 - **The status** beside the form's actions (`FormStatus`) is the first that holds of saving, `failure` with Retry, the count of `errors`, `isDirty` and the autosave's `saved`.
 - **The focus** goes to the first invalid control after a failed save (`useFocusFirstError`), and stays where it is after an autosave. `focusError` sends the control the `invalid` event of the browser's own validation, which opens the tabs, the sections and the items around it.
-- **An ended session** refuses the save, the autosave, the validation, the live change and the action with a `401`. The form keeps its values and stays unsaved, and [core's toast](../SKILL.md#an-ended-session) leads to the login.
+- **An ended session** refuses the save, the autosave, the validation, the live change and the action with a `401`. The form keeps its values and stays unsaved, and [core's toast](requests.md#an-ended-session) leads to the login.
 - **What a save waits for:** the uploads, the live changes, a validation, a form action and a visit in flight.
 
 ## Live fields and form actions
