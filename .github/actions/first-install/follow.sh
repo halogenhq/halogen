@@ -3,7 +3,7 @@
 # order, React's where each renderer has its own, and, after some of them, makes the edits that the page's text asks
 # for. PAGES is the directory of APP_LANGUAGE's docs, as scripts/docs.mjs writes them. HALOGEN is a checkout to
 # install in place of the release that the page names, or empty. UPGRADE is a checkout to move the application to at the
-# end, or empty.
+# end, or empty. GO_COMMIT is the commit of either that Go takes from halogenhq.dev, or empty.
 
 # shellcheck disable=SC2094 # `sample` reads a page, whatever file it is asked for.
 set -euo pipefail
@@ -216,9 +216,8 @@ require_checkout() {
       cargo add halogen-react --path "$1/rust/halogen-react"
       ;;
     go)
-      # A release branch's commit comes from GitHub, as its tag will from the proxy.
-      if [[ "${GITHUB_REF:-}" == refs/heads/release/* ]]; then
-        go get "halogenhq.dev/halogen@$GITHUB_SHA"
+      if [ -n "${GO_COMMIT:-}" ]; then
+        go get "halogenhq.dev/halogen@$GO_COMMIT"
       else
         go mod edit -replace "halogenhq.dev/halogen=$1/go"
         go get halogenhq.dev/halogen
