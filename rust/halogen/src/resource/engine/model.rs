@@ -393,6 +393,13 @@ impl ModelFacts {
             .any(|(name, fact)| *name == relation && fact.name() == column && fact.is_text())
     }
 
+    // The related columns that the global search looks in, each with its relation.
+    pub(super) fn searched_related_names(&self) -> impl Iterator<Item = (&'static str, &'static str)> {
+        self.searched_related
+            .iter()
+            .map(|(relation, fact)| (*relation, fact.name()))
+    }
+
     /// What the engine knows of its records, whatever its query.
     pub fn record(&self) -> &RecordFacts {
         &self.record

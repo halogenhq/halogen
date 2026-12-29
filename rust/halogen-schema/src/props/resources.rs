@@ -140,7 +140,7 @@ pub struct ResourcesIndexProps {
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub filter_indicators: BTreeMap<String, Vec<FilterIndicator>>,
     /// How many records each tab with a badge keeps, by name, which load after the page: none
-    /// when no tab counts.
+    /// when no tab counts, or when the counting fails.
     #[serde(
         default,
         skip_serializing_if = "Option::is_none",

@@ -335,7 +335,7 @@ If an action has no record, its badge may count something. Use :rust[`count_badg
 
 ::include[../../php/examples/shop/docs/actions/index.php#actions/placing-actions/url-actions-5]{meta='title="app/Admin/ProductResource.php"'}
 
-Return :rust[`None`]:go[`nil`]:php[`null`] to show the fixed badge, or none if there isn't one. Start the count with :rust[`scoped_query`]:go[`ScopedQuery`]:php[`scopedQuery`] so it only includes products the user can reach.
+Return :rust[`None`]:go[`nil`]:php[`null`] to show the fixed badge, or none if there isn't one. Start the count with :rust[`scoped_query`]:go[`ScopedQuery`]:php[`scopedQuery`] so it only includes products the user can reach. If the function fails, the button shows the same as without a count, and Laravel reports the error.
 
 :::rust
 The function receives the user, so its user type must be the one your resource or page has. The panel won't start with another type. An action you [add to every resource from the panel](../resources/listing-records.md#extend-several-lists) can't count this way. Give it a fixed `count_badge` instead.

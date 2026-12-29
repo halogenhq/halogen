@@ -5,6 +5,7 @@ use std::sync::Arc;
 use laravel::inertia::{self, Prop};
 
 use super::record_less::RecordLessAction;
+use crate::navigation::shown_badge;
 use crate::resource::BoxFuture;
 use crate::{Badge, schema};
 
@@ -48,16 +49,19 @@ impl ActionBadges {
             return None;
         }
         let badges = self.clone();
-        Some(("actionBadges", inertia::defer(async move || badges.read().await)))
+        Some((
+            "actionBadges",
+            inertia::defer(async move || Ok::<_, laravel::Error>(badges.read().await)),
+        ))
     }
 
-    pub(super) async fn read(&self) -> laravel::Result<BTreeMap<String, schema::NavigationBadge>> {
+    pub(super) async fn read(&self) -> BTreeMap<String, schema::NavigationBadge> {
         let mut shown = BTreeMap::new();
         for (name, read) in &self.0 {
-            if let Some(badge) = read().await? {
-                shown.insert(name.clone(), badge.into_schema());
+            if let Some(badge) = shown_badge(read()).await {
+                shown.insert(name.clone(), badge);
             }
         }
-        Ok(shown)
+        shown
     }
 }

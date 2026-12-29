@@ -186,7 +186,7 @@ You may show a count beside the title using :rust[`badge`]:go[`BadgeFunc`]:php[`
 
 ::include[../../php/examples/shop/docs/app/Relations/Tabs/CustomerOrders.php#resources/relation-managers/8]{meta='title="app/Admin/RelationManagers/CustomerOrders.php"'}
 
-Halogen doesn't apply the related resource's scope to this query. If the scope hides some orders from the user, add the same condition to the count.
+Halogen doesn't apply the related resource's scope to this query. If the scope hides some orders from the user, add the same condition to the count. If the query fails, the tab shows no badge and Laravel reports the error.
 
 ### Hiding a manager for some owners
 

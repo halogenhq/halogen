@@ -702,7 +702,8 @@ pub trait ResourceReads<U>: Send + Sync + Sealed {
     /// table pages, for `user` or a guest, and without listing any: up to one past the table's
     /// [`count_limit`](crate::table::Table::count_limit), which tells that more match. One query reads
     /// every count.
-    fn tab_counts<'a>(&'a self, user: Option<&'a U>, tabs: Vec<String>) -> BoxFuture<'a, BTreeMap<String, u64>>;
+    fn tab_counts<'a>(&'a self, user: Option<&'a U>, tabs: Vec<String>)
+    -> BoxFuture<'a, Option<BTreeMap<String, u64>>>;
 
     /// The summaries of the table's columns over every record that the query's search, filters and tab match,
     /// for `user` or a guest, in one query: `None` when no column that they see summarizes its values, with

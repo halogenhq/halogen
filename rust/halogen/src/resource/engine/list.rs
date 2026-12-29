@@ -682,8 +682,12 @@ async fn summarize_groups(
     Ok(())
 }
 
-/// How many records each of `tabs` keeps, by name, at most one past the table's count limit.
-pub fn tab_counts<'a>(engine: Box<dyn ResourceEngine + 'a>, tabs: Vec<String>) -> BoxFuture<'a, BTreeMap<String, u64>> {
+/// How many records each of `tabs` keeps, by name, at most one past the table's count limit, or `None` when the count
+/// fails, which is reported.
+pub fn tab_counts<'a>(
+    engine: Box<dyn ResourceEngine + 'a>,
+    tabs: Vec<String>,
+) -> BoxFuture<'a, Option<BTreeMap<String, u64>>> {
     Box::pin(async move {
         let trace = Trace::new(engine.slug(), "index");
         engine.authorize_view_any(trace).await?;
@@ -696,8 +700,13 @@ pub fn tab_counts<'a>(engine: Box<dyn ResourceEngine + 'a>, tabs: Vec<String>) -
             })
             .collect();
         let counted = engine.source().counts(&*engine, &table, &queries, table.counts_up_to());
-        let counts = trace.query(counted).await?;
-        Ok(tabs.into_iter().zip(counts).collect())
+        match trace.query(counted).await {
+            Ok(counts) => Ok(Some(tabs.into_iter().zip(counts).collect())),
+            Err(error) => {
+                laravel::report(error);
+                Ok(None)
+            }
+        }
     })
 }
 

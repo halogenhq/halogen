@@ -510,7 +510,7 @@ fn a_resource_actions_badge_is_read_for_the_user_apart_from_its_state() {
     assert_eq!(schema[0]["countBadge"], json!(true));
     let states = ready(actions.record_less_states(&())).unwrap();
     assert_eq!(states["recount"].badge, None);
-    let badges = ready(actions.badges(&(), &states).read()).unwrap();
+    let badges = ready(actions.badges(&(), &states).read());
     assert_eq!(
         serde_json::to_value(&badges).unwrap(),
         json!({ "recount": { "label": "3", "color": "warning" } })
@@ -546,7 +546,7 @@ fn a_resource_url_action_opens_its_url_with_the_users_count_and_has_no_endpoint(
     assert_eq!(schema[0]["countBadge"], json!(true));
     let states = ready(actions.record_less_states(&())).unwrap();
     assert_eq!(states["waiting"].url.as_deref(), Some("/notes?tab=waiting"));
-    let badges = ready(actions.badges(&(), &states).read()).unwrap();
+    let badges = ready(actions.badges(&(), &states).read());
     assert_eq!(
         serde_json::to_value(&badges["waiting"]).unwrap(),
         json!({ "label": "2" })

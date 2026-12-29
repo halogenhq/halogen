@@ -5,7 +5,7 @@ import type { ActivityChange, ActivityEntry } from './contract.gen';
 import type { Translator } from './i18n';
 
 export { changeOptionLabel, changeParts, type ChangeParts, heldItems, type ItemChange } from './activity-items';
-export { amountText } from './field-text';
+export { valueText } from './field-text';
 
 // With the client that acted as them: "Minh Nguyen via Claude".
 export function actorName(entry: ActivityEntry, t: Translator): string {

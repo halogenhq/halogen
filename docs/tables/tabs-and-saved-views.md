@@ -81,7 +81,7 @@ To show how many records are waiting, use :rust[`badge_count`]:go[`BadgeCount`]:
 
 ::include[../../php/examples/shop/docs/tables/tabs-and-saved-views.php#tables/saved-views/tabs-badge]{meta='title="app/Admin/OrderResource.php"'}
 
-Halogen counts all the tabs in one query after the page opens, so a slow count doesn't hold up the list. If the table has a [count limit](sorting-and-pagination.md#limiting-the-count), a badge stops there too.
+Halogen counts all the tabs in one query after the page opens, so a slow count doesn't hold up the list. If the table has a [count limit](sorting-and-pagination.md#limiting-the-count), a badge stops there too. If the query fails, the tabs show no badges and Laravel reports the error.
 
 ## Opening another tab first
 

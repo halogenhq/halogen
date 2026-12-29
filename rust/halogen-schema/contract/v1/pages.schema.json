@@ -3474,7 +3474,7 @@
                                 "type": "integer",
                                 "maximum": 9007199254740991
                             },
-                            "description": "How many records each tab with a badge keeps, by name, which load after the page: none\nwhen no tab counts.",
+                            "description": "How many records each tab with a badge keeps, by name, which load after the page: none\nwhen no tab counts, or when the counting fails.",
                             "type": [
                                 "object",
                                 "null"

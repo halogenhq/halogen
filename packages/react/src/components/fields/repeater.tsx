@@ -43,8 +43,8 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import { useFormSelector } from '@/hooks/use-form-store';
 import { useItemContext } from '@/hooks/use-item-context';
 import { cn } from '@/lib/cn';
-import { useFormattingLocale } from '@/lib/format';
 import { useTranslator } from '@/lib/i18n';
+import { useLocale } from '@/lib/panel-context';
 
 // An item's fields evaluate their conditions over the item, and show the server's errors under their path, such as
 // `members.1.name`. A collapsed item keeps its fields mounted, and expands when one of them has an error or fails the
@@ -151,8 +151,8 @@ type RowProps = Pick<ListFieldProps<'Repeater'>, 'component' | 'context' | 'id'>
 };
 
 function useRow({ component, context, id, index, can, edit, clone, itemKey, instructions }: RowProps) {
-    const t = useTranslator();
-    const locale = useFormattingLocale();
+    const locale = useLocale();
+    const { t } = locale;
     const { item, error, invalid } = useItem(context.store, component.name, index);
     const label = useFormSelector(item, (form) => itemLabel(form.values, component, locale));
     const heading = itemHeading(component, index, label, t);

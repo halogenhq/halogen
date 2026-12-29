@@ -1,6 +1,6 @@
 import type { ActivityChange, ApprovalsWrite, Component, Proposal, ToolMessagePart } from '@halogenhq/core';
 import { colorClass } from '@halogenhq/core';
-import { amountText, changeOptionLabel, changeParts } from '@halogenhq/core/activity';
+import { changeOptionLabel, changeParts, valueText } from '@halogenhq/core/activity';
 import { Link } from '@inertiajs/react';
 import { useId, useState } from 'react';
 import { PartsOfChange } from '@/components/activity/activity-changes';
@@ -8,8 +8,8 @@ import { Pairs } from '@/components/assistant/pairs';
 import { Button } from '@/components/patterns/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { cn } from '@/lib/cn';
-import { useFormattingLocale } from '@/lib/format';
 import { useTranslator } from '@/lib/i18n';
+import { useLocale } from '@/lib/panel-context';
 
 // The records that a card names before it counts the rest.
 const NAMED_RECORDS = 5;
@@ -151,17 +151,17 @@ export function ProposalRecords({ proposal }: { proposal: Proposal }) {
 // Each field from its old value to the proposed one, then what an action runs with. A secret field shows the value that
 // the approval writes, which the model wrote, and keeps the one before hidden.
 function ProposalValues({ proposal }: { proposal: Proposal }) {
-    const t = useTranslator();
-    const locale = useFormattingLocale();
+    const locale = useLocale();
+    const { t } = locale;
     const { changes = [], input = [] } = proposal;
     if (changes.length + input.length === 0) return null;
     const text = (value: unknown, field?: Component) => {
         if (value === null || value === undefined || value === '') return t('values.empty');
-        return amountText(field, value, locale) ?? (typeof value === 'string' ? value : JSON.stringify(value));
+        return valueText(field, value, locale) ?? (typeof value === 'string' ? value : JSON.stringify(value));
     };
     const valueOf = (change: ActivityChange) => {
         if (change.masked) return t('assistant.proposal.masked', { new: text(change.new, change.component) });
-        const parts = changeParts(change, t, locale);
+        const parts = changeParts(change, locale);
         if (parts) return <PartsOfChange parts={parts} />;
         const [old, current] = [change.old, change.new].map((value) =>
             text(changeOptionLabel(change, value) ?? value, change.component),

@@ -76,7 +76,7 @@ final readonly class ActionStates
 
         return $badged === [] ? null : fn (): Map => new Map(array_filter(array_combine(
             array_map(fn (BoundAction $action): string => $action->name, $badged),
-            array_map(fn (BoundAction $action): ?NavigationBadge => $action->badge(), $badged),
+            array_map(fn (BoundAction $action): ?NavigationBadge => rescue($action->badge(...)), $badged),
         )));
     }
 
