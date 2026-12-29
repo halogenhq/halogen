@@ -12,7 +12,7 @@ Every backend and every renderer passes the cases here, each with its own test r
 | `parity` | What builder parity allows. `known-missing.json` lists the corpus files that a language doesn't build, with the phase that will. `accepted.json` lists the differences kept on purpose, with their reason |
 | `http` | The HTTP cases by area, described by `case.schema.json`. Each Forge answers them as a persona of its `Role`. `walks/` visits every page of each resource. The Shops answer `home/`, the home of a panel without a dashboard, `smoke/`, which walks each of their resources, and `samples/`, the docs' samples that need a database |
 | `dev-mcp` | The development server: its tools with what each takes and answers (`server.json`), the calls that every Forge answers the same (`cases.json`), and the rule of the docs search with its cases (`search.json`) |
-| `previews` | The scenes of the docs' live previews, frozen. Each Shop builds them and compares. Nothing writes them |
+| `previews` | The scenes of the docs' live previews, frozen. Each Shop builds them and compares. [A command](../.agents/skills/testing-halogen/references/samples-and-previews.md#change-a-scene) writes the builders' part, and a person reviews its diff |
 | `assistant` | The [assistant's data](#assistant) |
 | `browser` | The browser suite: Playwright scenarios and accessibility, against the Forge that `HALOGEN_LANGUAGE` names. See [Running the browser scenarios](../examples/forge/README.md#running-the-browser-scenarios) |
 

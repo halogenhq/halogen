@@ -245,4 +245,4 @@ Update the shared row with the reason, declarations, tests in each implementatio
 - Check a successful operation, denial, another tenant and a stale version. Cover invalid configuration at compile time or boot. Verify absence from props and program answers as well as the visible result.
 - Use HTTP cases for shared behavior, Forge tests for work specific to one implementation and unit tests for pure logic. Include the framework fake and test kit assertion for asynchronous work.
 - Check the wire, copies, generated types, corpus and parity declarations together. Check loading, keyboard access and both locales in the renderer.
-- Rewrite affected docs and skills as whole pages and document breaking changes in the upgrade guide. Follow the maintainer's limits for local checks. Leave builds, suites and CI-owned copies to CI.
+- Update the affected docs and skills, so that each page still reads as one text, and document breaking changes in the upgrade guide. Follow the maintainer's limits for local checks. Leave builds, suites and CI-owned copies to CI.

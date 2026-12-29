@@ -158,7 +158,7 @@ Then add a row to the [coverage map](https://github.com/halogenhq/halogen/blob/m
 
 ## Writing the documentation
 
-Change the page of the feature in the same pull request. Rewrite the page as a whole, so that it reads as one text, and don't add a paragraph at its end.
+Change the page of the feature in the same pull request. A small fix goes where it belongs in the text. If the subject or the order of the page changes, rewrite the page, so that it still reads as one text.
 
 The pages are in `docs/`, and one page serves every language. The samples come from Shop, where the same sample has the same name in each language. If you add a preview, register it in every language, because all are compared with the same stored result.
 
