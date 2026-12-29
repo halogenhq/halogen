@@ -109,7 +109,7 @@ The only required check is `ci`. The maintainer may merge a finished pull reques
 | Workflow | When | What |
 |---|---|---|
 | `ci.yml` | A pull request, and a push to `main` or to a line such as `release/0.6` | Each language's lints and tests, the frontend and the docs. A pull request runs the browser suite too, against the Rust Forge |
-| `nightly.yml` | Each night on `main`, a push to `release/X.Y.Z`, and by hand | What a release waits for, and a report |
+| `nightly.yml` | Each night on `main`, a push to `release/X.Y.Z`, and by hand | What a push to `main` doesn't test, all that a release waits for on `release/X.Y.Z`, and a report |
 | `browser.yml` | Called by the two above | The browser suite in one browser, for each Forge and renderer that the caller names, sharded |
 | `build.yml` | Each night on `main`, and by hand | Commits CI's [copies](#copies) as Halogen Bot |
 | `deploy.yml` | Each day, and by hand | Deploys The Forge |
@@ -119,10 +119,11 @@ The only required check is `ci`. The maintainer may merge a finished pull reques
 - **Changed paths decide the jobs** of a pull request, and of a push to `main` since its last green run. The filters are in `ci.yml`'s `changes` job, each named after its job. A push to a line runs every job but the browser suite.
 - **Changed paths pick the browser suite's renderers** on a pull request, by the filters named after them. A renderer's package runs that renderer, core, the contract and the suite itself run all three, and a backend or The Forge runs React.
 - **Tests run on PostgreSQL 19** in `ci.yml`, and Go Shop on SQLite too. The night has the other engines.
-- **The night's `ci` check** joins what a release waits for: `ci.yml`'s jobs, the other database engines and framework versions, the browser suite in Chromium with the trace against every Forge, the first installs, the breaking changes within a major, the packages and a generated plugin.
+- **An ordinary night** runs the oldest version of each other engine, the frameworks' other versions, the browser suite in Chromium with the trace against the Rust Forge with every renderer and the Go and PHP Forges with React, the first installs, the breaking changes within a major, the packages with the dependencies' advisories, and a generated plugin.
+- **A push to `release/X.Y.Z`** adds `ci.yml`'s jobs, the newest version of each engine, and every Forge with every renderer. The run's `ci` check joins them, and the release waits for it.
 - **The night's report** is the jobs outside that check: WebKit, the frameworks' `0.x`, the upgrade of a panel from the last release and the links on the web. A red one is a bug to fix or the next minor's port. It holds back no release, and only WebKit's turns the run red.
 - **Runs on `main`** go one at a time. Never cancel one.
-- **Before you merge what a pull request doesn't test,** such as another engine, WebKit or the Go or PHP Forge in a browser, run the night on the branch: `gh workflow run nightly.yml --ref <branch>`.
+- **Before you merge what a pull request doesn't test,** such as another engine, WebKit or the Go or PHP Forge in a browser, run the night on the branch: `gh workflow run nightly.yml --ref <branch>`, with `-f full=true` for all that a release runs.
 - **The committed copies** are a day behind at most, and only a clone or a dependency on `main` reads them. CI and the deploy build their own.
 
 ## The official plugins

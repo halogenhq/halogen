@@ -44,7 +44,7 @@ Named after the ID of the run's renderer:
 CI runs the suite on PostgreSQL, since nothing that a browser adds depends on the engine, on the runner itself with the browsers that Playwright installs. Chromium's projects take three shards for each Forge and renderer, and WebKit's one.
 
 - **A pull request** that changes what the Rust Forge gives the browser runs Chromium's projects against it, with the renderers whose filters in `ci.yml`'s `changes` job match.
-- **`nightly.yml`** runs every Forge with every renderer, on any branch: `gh workflow run nightly.yml --ref <branch>`. A release waits for Chromium's projects and the trace. WebKit's are a report.
+- **`nightly.yml`** runs the Rust Forge with every renderer in both browsers, and the Go and PHP Forges with React in Chromium. A release runs every Forge with every renderer in both, and so does `gh workflow run nightly.yml --ref <branch> -f full=true` on any branch. A release waits for Chromium's projects and the trace. WebKit's are a report.
 - **A failed run** uploads `playwright-report-<browser>`, which merges its shards and holds the failed tests' traces.
 
 ## Write a scenario
