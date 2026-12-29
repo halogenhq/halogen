@@ -8,15 +8,7 @@ description: Choose the guides you need, prepare your application and check each
 Before 1.0, a minor release of Halogen may rename or remove public methods. Each minor release has a guide with the code before and after, from the second release in your language on. This page has the steps that are the same for all of them.
 
 :::go
-The first release for Laravel Go is 0.5.0. If you [install Halogen](../../getting-started/installation.md) for the first time, you don't need these guides. They are for you if you used a development build, where 0.3 and 0.4 stand for commits and not for releases.
-
-To find out which commit you have, run this command. The commit is at the end of the version:
-
-```shell
-go list -m halogenhq.dev/halogen go.laravel.com
-```
-
-Compare it with the [changelog](https://github.com/halogenhq/halogen/blob/main/CHANGELOG.md).
+The first release for Laravel Go is 0.5.0. If you [install Halogen](../../getting-started/installation.md) for the first time, you don't need these guides.
 :::
 
 :::php
@@ -44,11 +36,9 @@ No guide leads to 0.7, because it is the first release. If you used `dev-main` b
 | 0.8 | [Upgrade to 0.9](0-9.md), and then each guide after it |
 | 0.7 | [Upgrade to 0.8](0-8.md), and then each guide after it |
 | 0.6 | [Upgrade to 0.7](0-7.md), and then each guide after it |
-| 0.5 | [Upgrade to 0.6](0-6.md), and then each guide after it |
-| 0.4 | [Upgrade to 0.5](0-5.md), and then each guide after it |
-| 0.3 | [Upgrade to 0.4](0-4.md), and then each guide after it |
+| 0.3 to 0.5 | The [guides in the docs of 0.8.0](https://github.com/halogenhq/halogen/tree/v0.8.0/docs/prologue/upgrade), up to 0.6, and then each guide here |
 
-If you use a commit between two releases, you only need the changes that came after it. For older versions, read the [guides of 0.5.0](https://github.com/halogenhq/halogen/tree/v0.5.0/docs/rust/upgrade) and the [changelog](https://github.com/halogenhq/halogen/blob/main/CHANGELOG.md).
+If you use a commit between two releases, you only need the changes that came after it. For older versions, read the [guides of 0.5.0](https://github.com/halogenhq/halogen/tree/v0.5.0/docs/rust/upgrade).
 :::
 
 :::go
@@ -58,11 +48,9 @@ If you use a commit between two releases, you only need the changes that came af
 | 0.8 | [Upgrade to 0.9](0-9.md), and then each guide after it |
 | 0.7 | [Upgrade to 0.8](0-8.md), and then each guide after it |
 | 0.6 | [Upgrade to 0.7](0-7.md), and then each guide after it |
-| 0.5 | [Upgrade to 0.6](0-6.md), and then each guide after it |
-| 0.4 | [Upgrade to 0.5](0-5.md), and then each guide after it |
-| 0.3 | [Upgrade to 0.4](0-4.md), and then each guide after it |
+| 0.5 | The [guides in the docs of 0.8.0](https://github.com/halogenhq/halogen/tree/v0.8.0/docs/prologue/upgrade), up to 0.6, and then each guide here |
 
-If you use a commit between two releases, you only need the changes that came after it. For older versions, read the [guides of 0.5.0](https://github.com/halogenhq/halogen/tree/v0.5.0/docs/rust/upgrade) and the [changelog](https://github.com/halogenhq/halogen/blob/main/CHANGELOG.md).
+If you use a commit between two releases, you only need the changes that came after it.
 :::
 
 ## Preparing the upgrade

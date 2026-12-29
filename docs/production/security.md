@@ -91,7 +91,7 @@ A token reaches every tenant its owner belongs to, including those they join lat
 
 The token remembers the tenant itself, not its address. If another store takes over the address of a deleted one, the token doesn't work there.
 
-:rust[If you upgrade from 0.4, [give your old tokens a panel](../prologue/upgrade/0-5.md#token-panel) first. ]:go[If you upgrade from 0.4, [give your old tokens a panel](../prologue/upgrade/0-5.md#token-panel) first. ]A token without a panel doesn't work.
+A token without a panel doesn't work:rust[, such as one from [before 0.5](../ai-and-api/access-tokens.md#token-panel)]:go[, such as one from [before 0.5](../ai-and-api/access-tokens.md#token-panel)].
 
 ## Limiting the assistant
 

@@ -87,11 +87,9 @@ Version 0.6.0 came out on December 23, 2026, and runs on Laravel 0.5:
 
 Three patches came out on December 24, 2026:
 
-- **0.6.1** fixes security problems.:rust[ Read [Moving from 0.6.0 to 0.6.1](upgrade/0-6.md#from-0-6-0).]:go[ Read [Moving from 0.6.0 to 0.6.1](upgrade/0-6.md#from-0-6-0).]
-- **0.6.2** fixes two more.:rust[ Read [Moving from 0.6.1 to 0.6.2](upgrade/0-6.md#from-0-6-1).]:go[ Read [Moving from 0.6.1 to 0.6.2](upgrade/0-6.md#from-0-6-1).]
+- **0.6.1** fixes security problems.
+- **0.6.2** fixes two more.
 - **0.6.3** fixes small faults in the pages of the panel, and needs no change to your code.
-
-:rust[Follow [Upgrade to 0.6](upgrade/0-6.md) to move from 0.5.]:go[Follow [Upgrade to 0.6](upgrade/0-6.md) to move from 0.5.]
 
 ## Halogen 0.5
 
@@ -107,8 +105,6 @@ Version 0.5.0 came out on December 21, 2026, and runs on Laravel 0.4. It is the 
 - **Forms over several records.** A form may edit a related record, the values of a join table, or a polymorphic relationship. Read [Relationship select](../forms/relationship-select.md) and [Repeater](../forms/repeater.md).
 - **Security.** Many checks are stricter, for example for access tokens, tenants and two saves at once. The changelog describes each one.
 
-:rust[Follow [Upgrade to 0.5](upgrade/0-5.md) to move from 0.4.]:go[Follow [Upgrade to 0.5](upgrade/0-5.md) to move from 0.4.]
-
 ## Halogen 0.4
 
 Version 0.4.0 came out on December 17, 2026, and moved to Laravel 0.4:
@@ -120,8 +116,6 @@ Version 0.4.0 came out on December 17, 2026, and moved to Laravel 0.4:
 - **Themes with a version.** A theme in a package names the version of the contract that it follows. Read [Themes](../customization/themes.md).
 
 Version 0.4.1 came out on the same day and fixed security problems. Fields and entries that a user can't see are left out of the HTTP API, MCP and exports.
-
-:rust[Follow [Upgrade to 0.4](upgrade/0-4.md) to move from 0.3.]:go[Follow [Upgrade to 0.4](upgrade/0-4.md) to move from 0.3.]
 
 ## Halogen 0.3
 
