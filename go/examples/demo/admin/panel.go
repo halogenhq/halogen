@@ -1,7 +1,7 @@
 // Package admin is The Forge's admin panel, where the magazine's staff run
 // its titles: the newsroom's posts, sections and tags, the meetups and their
 // venues, the newsletter's readers and issues, and the staff. The coverage
-// map, examples/forge/coverage-map.md, leads from each feature to its code.
+// map, examples/forge/coverage-map.md, says where each feature is and why.
 package admin
 
 import (

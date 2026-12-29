@@ -2,7 +2,7 @@
 
 The Forge is a software magazine and Halogen's reference application. Its staff work in a panel at `/admin` and its writers in a portal at `/write`. Try it at [demo.halogenhq.dev](https://demo.halogenhq.dev).
 
-There is one Forge in each language: [Laravel PHP](../../php/examples/demo/README.md), [Laravel Rust](../../rust/examples/demo/README.md) and [Laravel Go](../../go/examples/demo/README.md). They share a domain, a seed and the files in this directory. The [coverage map](coverage-map.md) says where the magazine uses each feature, and which code and tests show it.
+There is one Forge in each language: [Laravel PHP](../../php/examples/demo/README.md), [Laravel Rust](../../rust/examples/demo/README.md) and [Laravel Go](../../go/examples/demo/README.md). They share a domain, a seed and the files in this directory. The [coverage map](coverage-map.md) says where the magazine uses each feature and why.
 
 ## Run it
 
@@ -185,4 +185,4 @@ A pull request that changes what the Rust Forge sends to the browser runs the sc
 
 ## Coverage map
 
-[The coverage map](coverage-map.md) says where the magazine uses each feature and why, with its code and its tests in each language. It also lists the test helpers, what waits on a feature, and the features that the magazine doesn't use.
+[The coverage map](coverage-map.md) says where the magazine uses each feature and why, with a link to its docs. It ends with what waits on a feature.

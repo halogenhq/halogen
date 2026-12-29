@@ -374,4 +374,4 @@ Use `testing-halogen` to select the suite. Follow the maintainer's local limits 
 
 Match `gofmt` to `go.mod` for generic methods. Start the doc comment of a public package's exported name with that name. Match errors with `errors.Is` or `errors.AsType`. The module, the examples and the plugins share the root's `.golangci.yml`, which enables the standard linters, `errorlint` outside tests and `revive` in the public packages and the plugins.
 
-Place a feature in The Forge where the magazine needs it. Rewrite the [coverage map](../../../examples/forge/coverage-map.md) with the declaration and tests in each implementation. Use Shop for guide samples. When a capability is missing, record a task in the owning phase before trying to demonstrate it.
+Place a feature in The Forge where the magazine needs it. Update its row in the [coverage map](../../../examples/forge/coverage-map.md). Use Shop for guide samples. When a capability is missing, record a task in the owning phase before trying to demonstrate it.

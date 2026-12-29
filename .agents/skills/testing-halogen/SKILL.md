@@ -214,7 +214,7 @@ Write a case from the provider's documented wire, never from what an implementat
 
 ## Feature tests in The Forge
 
-Each Forge has a test crate or package per area of the magazine. The [coverage map](../../../examples/forge/coverage-map.md) names the test of each feature, and its Test helpers table the place where each helper is used. A change that adds, moves or removes a feature updates the map.
+Each Forge has a test crate or package per area of the magazine. The [coverage map](../../../examples/forge/coverage-map.md) says where the magazine uses each feature, with its shared cases and browser scenarios. Search the Forge's tests for a method or a test helper to see it used. A change that adds, moves or removes a feature updates the map.
 
 | Rust areas in `rust/examples/demo/tests/` | What they hold |
 |---|---|
