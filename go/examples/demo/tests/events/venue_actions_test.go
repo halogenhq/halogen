@@ -72,4 +72,3 @@ func TestLocateOnMapLeavesThePinWhenOpenStreetMapFindsNothing(t *testing.T) {
 	venues.FormAction("locate-on-map", address()).Send(t, tests.As(t, client, models.RoleViewer)).Response.AssertForbidden()
 	geocoder.AssertSentCount(1)
 }
-
