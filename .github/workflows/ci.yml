@@ -479,6 +479,10 @@ jobs:
       - name: The package
         if: ${{ !cancelled() }}
         run: composer validate --strict && vendor/bin/phpstan analyse --no-progress && composer audit
+      # Each fault there names the error that it must give, and PHPStan refuses a name that nothing gives.
+      - name: The faults
+        if: ${{ !cancelled() }}
+        run: vendor/bin/phpstan analyse --configuration=tests/Fixtures/Faults/phpstan.neon --no-progress
       - name: The Forge
         if: ${{ !cancelled() }}
         run: composer validate --strict && vendor/bin/phpstan analyse --no-progress && composer audit
@@ -530,7 +534,7 @@ jobs:
         if: ${{ !cancelled() }}
         run: |
           status=0
-          for plugin in */php; do vendor/bin/phpunit "$plugin/tests" || status=1; done
+          for tests in WordsTest.php */php/tests; do vendor/bin/phpunit "$tests" || status=1; done
           exit "$status"
         working-directory: plugins
 

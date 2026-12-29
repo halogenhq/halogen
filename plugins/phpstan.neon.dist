@@ -21,6 +21,7 @@ parameters:
         - tags/php/tests
         - translatable/php/src
         - translatable/php/tests
+        - WordsTest.php
     excludePaths:
         - operations/php/tests/migrations
     ignoreErrors:

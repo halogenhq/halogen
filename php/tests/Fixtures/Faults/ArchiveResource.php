@@ -32,19 +32,19 @@ final class ArchiveResource extends Resource
     {
         return Table::make([
             TextColumn::make($post->settings),
-            TextColumn::make($post->title)->list()->sortableBy($post->id)->openUrlInNewTab()->description($post->summary),
+            TextColumn::make($post->title)->list()->sortableBy($post->id)->openUrlInNewTab()->description($post->summary), // @phpstan-ignore property.notFound
             TextColumn::sum($post->author->name)->sortable(),
             TextColumn::avg($post->author->password)->searchable(),
-            TextColumn::computed('byline', fn (Post $post): string => $post->headline)->sortable()->searchable(),
+            TextColumn::computed('byline', fn (Post $post): string => $post->headline)->sortable()->searchable(), // @phpstan-ignore property.notFound
             TextColumn::computed('byline', fn (Post $post): string => $post->title)->sortableBy($post->comments->id)->searchableBy($post->author->password),
             TextColumn::count($post->comments)->sortable(),
             IconColumn::exists($post->comments)->sortable(),
             ImageColumn::make($post->fee),
-            ImageColumn::make($post->id)->alt('Cover')->decorative()->limit(0),
+            ImageColumn::make($post->id)->alt('Cover')->decorative()->limit(0), // @phpstan-ignore argument.type
             ImageColumn::loaded('photos', fn (): array => [])->disk('public'),
             TextColumn::make($post->published_at)->sortable(),
         ])->filters([
-            DateFilter::make($post->title),
+            DateFilter::make($post->title), // @phpstan-ignore argument.type
             DateFilter::make($post->published_at)->name(''),
             QueryFilter::make('mine'),
             TernaryFilter::query('long'),
@@ -52,8 +52,8 @@ final class ArchiveResource extends Resource
             SelectFilter::query('section')->emptyOption()->searchResultsUsing(fn (string $search): array => []),
             SelectFilter::make($post->status)->optionLabelsUsing(fn (array $values): array => $values)->queryUsing(fn () => null),
         ])
-            ->searchable([$post->author->nickname, $post->author->password])
-            ->tabs([Tab::make('live')->filter($post->stage, 'live'), Tab::make('live')])
+            ->searchable([$post->author->nickname, $post->author->password]) // @phpstan-ignore property.notFound
+            ->tabs([Tab::make('live')->filter($post->stage, 'live'), Tab::make('live')]) // @phpstan-ignore property.notFound
             ->defaultTab('drafts')
             ->paginated([0, 5000])
             ->defaultPaginationPageOption(25)

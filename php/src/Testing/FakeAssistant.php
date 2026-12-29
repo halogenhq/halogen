@@ -83,14 +83,6 @@ final class FakeAssistant extends ProviderSource implements StepTextGateway
         return $this;
     }
 
-    /** @param int|null $tokens How long the last step let the answer get, or null for the provider's own limit. */
-    public function assertLimited(?int $tokens): self
-    {
-        Assert::assertSame($tokens, array_last($this->sent)['maxTokens'] ?? null);
-
-        return $this;
-    }
-
     public function assertSteps(int $count): self
     {
         Assert::assertCount($count, $this->sent, 'The assistant asked the provider for another number of steps.');
@@ -103,11 +95,11 @@ final class FakeAssistant extends ProviderSource implements StepTextGateway
      *
      * @internal
      *
-     * @return list<array{instructions: string, messages: list<string|null>}>
+     * @return list<array{instructions: string, messages: list<string|null>, maxTokens: int|null}>
      */
     public function sent(): array
     {
-        return array_map(fn (array $sent): array => ['instructions' => $sent['instructions'], 'messages' => array_map(fn (Message $message): ?string => $message->content, $sent['messages'])], $this->sent);
+        return array_map(fn (array $sent): array => ['instructions' => $sent['instructions'], 'messages' => array_map(fn (Message $message): ?string => $message->content, $sent['messages']), 'maxTokens' => $sent['maxTokens']], $this->sent);
     }
 
     /** @internal */

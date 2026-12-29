@@ -397,17 +397,6 @@ final class BackupTest extends TestCase
         $this->assertSame(['Administration', 1800], [$plugin->navigationGroup, $plugin->timeout]);
     }
 
-    public function test_every_text_has_its_vietnamese(): void
-    {
-        $texts = [];
-        foreach ((array) glob(__DIR__.'/../src/*.php') as $file) {
-            preg_match_all('/(?:__|trans_choice)\((\'(?:[^\'\\\\]|\\\\.)*\'|"(?:[^"\\\\]|\\\\.)*")/', (string) file_get_contents((string) $file), $found);
-            $texts = [...$texts, ...array_map(fn (string $text): string => substr($text, 1, -1), $found[1])];
-        }
-
-        $this->assertEqualsCanonicalizing(array_values(array_unique($texts)), array_keys((array) json_decode((string) file_get_contents(__DIR__.'/../lang/vi.json'), true)));
-    }
-
     private function archives(): ResourceTester
     {
         return $this->panel()->resource(ArchiveResource::class);

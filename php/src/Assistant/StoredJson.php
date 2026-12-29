@@ -17,13 +17,6 @@ final readonly class StoredJson implements Component, JsonSerializable, ToolOutp
 {
     public function __construct(public object $value) {}
 
-    public static function of(object $value): self
-    {
-        $json = json_decode(json_encode($value, JSON_THROW_ON_ERROR | JSON_PRESERVE_ZERO_FRACTION), flags: JSON_THROW_ON_ERROR);
-
-        return new self(is_object($json) ? $json : (object) []);
-    }
-
     /** @param array<string, mixed> $values A null takes the property away. */
     public function with(array $values): self
     {
