@@ -28,6 +28,7 @@ pub fn plugin() -> TagsPlugin {
                 .slug("topics")
                 .model_label("topic")
                 .plural_model_label("Topics")
+                .navigation_label("Topics")
                 .navigation_group(Desk::Events)
                 .navigation_sort(4),
         )
