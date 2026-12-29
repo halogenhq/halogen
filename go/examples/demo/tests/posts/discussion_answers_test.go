@@ -151,20 +151,6 @@ func TestOneAnswerRunsAtATimeForARecord(t *testing.T) {
 	ask(bao, post).AssertCreated()
 }
 
-func TestTheBoardAsksNothing(t *testing.T) {
-	client := tests.New(t)
-	ctx := client.Context()
-	_, _, post := inReview(t, ctx)
-	board := tests.AsUser(client, tests.Staff(t, ctx, models.RoleViewer))
-	if thread := threadOf(t, board, post); thread.Assistant != nil {
-		t.Errorf("the board may ask in %+v", thread)
-	}
-	ask(board, post).AssertForbidden()
-	if thread := threadOf(t, board, post); len(thread.Messages) != 0 {
-		t.Errorf("the refused question posted %+v", thread.Messages)
-	}
-}
-
 func TestAQuestionOverTheBudgetPostsNothing(t *testing.T) {
 	client := tests.New(t)
 	ctx := client.Context()

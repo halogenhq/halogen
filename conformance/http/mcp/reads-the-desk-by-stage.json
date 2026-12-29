@@ -1,0 +1,328 @@
+{
+    "$schema": "../case.schema.json",
+    "description": "The editor-in-chief's AI client reads the posts by stage. The description names the list's groups and no fee, the page sums nothing, since the fee is the list's one sum and no program reads it, and a list grouped or sorted by it is refused. Its queue of posts that wait for a reviewer is the panel's own tab: a post joins it once it goes to review without one.",
+    "steps": [
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/confirm-password",
+                "persona": "admin",
+                "json": { "recovery_code": "forgeadmin-singlecode" }
+            },
+            "response": { "status": 201 }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/access-tokens",
+                "persona": "admin",
+                "json": { "name": "Reading assistant", "scopes": ["read"], "expiresInDays": 30 }
+            },
+            "response": { "status": 200, "json": { "plainText": { "$capture": "agent" }, "$etc": true } }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/mcp",
+                "headers": {
+                    "authorization": "Bearer {agent}",
+                    "accept": "application/json, text/event-stream",
+                    "mcp-protocol-version": "2026-07-28",
+                    "mcp-method": "tools/call",
+                    "mcp-name": "describe-resources"
+                },
+                "json": {
+                    "jsonrpc": "2.0",
+                    "id": 1,
+                    "method": "tools/call",
+                    "params": {
+                        "name": "describe-resources",
+                        "arguments": { "resource": "posts" },
+                        "_meta": {
+                            "io.modelcontextprotocol/protocolVersion": "2026-07-28",
+                            "io.modelcontextprotocol/clientCapabilities": {}
+                        }
+                    }
+                }
+            },
+            "response": {
+                "status": 200,
+                "json": {
+                    "jsonrpc": "2.0",
+                    "id": 1,
+                    "result": {
+                        "structuredContent": {
+                            "resources": [
+                                {
+                                    "resource": "posts",
+                                    "description": "The magazine's articles, from a writer's draft through review to publication.",
+                                    "groups": [
+                                        { "name": "stage", "label": "Stage" },
+                                        { "name": "category__name", "label": "Section" }
+                                    ],
+                                    "fields": [
+                                        { "name": "user_id", "$etc": true },
+                                        { "name": "title", "$etc": true },
+                                        { "name": "excerpt", "$etc": true },
+                                        { "name": "content", "$etc": true },
+                                        { "name": "content", "$etc": true },
+                                        { "name": "cover", "$etc": true },
+                                        { "name": "cover_licensed", "$etc": true },
+                                        { "name": "user_id", "$etc": true },
+                                        { "name": "tags", "$etc": true },
+                                        { "name": "category_id", "$etc": true },
+                                        { "name": "subcategory_id", "$etc": true },
+                                        { "name": "reviewer_id", "$etc": true },
+                                        { "name": "reading_time", "$etc": true },
+                                        { "name": "stage", "$etc": true },
+                                        { "name": "published", "$etc": true },
+                                        { "name": "published_at", "$etc": true },
+                                        { "name": "expires_on", "$etc": true },
+                                        { "name": "visibility", "$etc": true },
+                                        { "name": "comments_enabled", "$etc": true },
+                                        { "name": "featured", "$etc": true },
+                                        { "name": "seo_title", "$etc": true },
+                                        { "name": "canonical_url", "$etc": true }
+                                    ],
+                                    "$etc": true
+                                }
+                            ],
+                            "$etc": true
+                        },
+                        "$etc": true
+                    }
+                },
+                "php": {
+                    "replace": {
+                        "/json/result/structuredContent/resources/0/fields": [
+                            { "name": "title", "$etc": true },
+                            { "name": "excerpt", "$etc": true },
+                            { "name": "content", "$etc": true },
+                            { "name": "cover", "$etc": true },
+                            { "name": "cover_licensed", "$etc": true },
+                            { "name": "user_id", "$etc": true },
+                            { "name": "tags", "$etc": true },
+                            { "name": "category_id", "$etc": true },
+                            { "name": "subcategory_id", "$etc": true },
+                            { "name": "reviewer_id", "$etc": true },
+                            { "name": "reading_time", "$etc": true },
+                            { "name": "stage", "$etc": true },
+                            { "name": "published", "$etc": true },
+                            { "name": "published_at", "$etc": true },
+                            { "name": "expires_on", "$etc": true },
+                            { "name": "visibility", "$etc": true },
+                            { "name": "comments_enabled", "$etc": true },
+                            { "name": "featured", "$etc": true },
+                            { "name": "seo_title", "$etc": true },
+                            { "name": "canonical_url", "$etc": true }
+                        ]
+                    },
+                    "note": "PHP names once a field that the form declares for each page."
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/mcp",
+                "headers": {
+                    "authorization": "Bearer {agent}",
+                    "accept": "application/json, text/event-stream",
+                    "mcp-protocol-version": "2026-07-28",
+                    "mcp-method": "tools/call",
+                    "mcp-name": "list-records"
+                },
+                "json": {
+                    "jsonrpc": "2.0",
+                    "id": 1,
+                    "method": "tools/call",
+                    "params": {
+                        "name": "list-records",
+                        "arguments": { "resource": "posts", "group": "stage", "summaries": true, "per_page": 1 },
+                        "_meta": {
+                            "io.modelcontextprotocol/protocolVersion": "2026-07-28",
+                            "io.modelcontextprotocol/clientCapabilities": {}
+                        }
+                    }
+                }
+            },
+            "response": {
+                "status": 200,
+                "json": {
+                    "jsonrpc": "2.0",
+                    "id": 1,
+                    "result": {
+                        "structuredContent": {
+                            "groups": [{ "count": 1, "key": "pitch", "start": 0, "title": "Pitch" }],
+                            "summaries": null,
+                            "$etc": true
+                        },
+                        "$etc": true
+                    }
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/mcp",
+                "headers": {
+                    "authorization": "Bearer {agent}",
+                    "accept": "application/json, text/event-stream",
+                    "mcp-protocol-version": "2026-07-28",
+                    "mcp-method": "tools/call",
+                    "mcp-name": "list-records"
+                },
+                "json": {
+                    "jsonrpc": "2.0",
+                    "id": 1,
+                    "method": "tools/call",
+                    "params": {
+                        "name": "list-records",
+                        "arguments": { "resource": "posts", "group": "fee" },
+                        "_meta": {
+                            "io.modelcontextprotocol/protocolVersion": "2026-07-28",
+                            "io.modelcontextprotocol/clientCapabilities": {}
+                        }
+                    }
+                }
+            },
+            "response": {
+                "status": 200,
+                "json": {
+                    "jsonrpc": "2.0",
+                    "id": 1,
+                    "result": {
+                        "isError": true,
+                        "structuredContent": { "error": "invalid", "$etc": true },
+                        "$etc": true
+                    }
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/mcp",
+                "headers": {
+                    "authorization": "Bearer {agent}",
+                    "accept": "application/json, text/event-stream",
+                    "mcp-protocol-version": "2026-07-28",
+                    "mcp-method": "tools/call",
+                    "mcp-name": "list-records"
+                },
+                "json": {
+                    "jsonrpc": "2.0",
+                    "id": 1,
+                    "method": "tools/call",
+                    "params": {
+                        "name": "list-records",
+                        "arguments": { "resource": "posts", "sort": "fee" },
+                        "_meta": {
+                            "io.modelcontextprotocol/protocolVersion": "2026-07-28",
+                            "io.modelcontextprotocol/clientCapabilities": {}
+                        }
+                    }
+                }
+            },
+            "response": {
+                "status": 200,
+                "json": {
+                    "jsonrpc": "2.0",
+                    "id": 1,
+                    "result": {
+                        "isError": true,
+                        "structuredContent": { "error": "invalid", "$etc": true },
+                        "$etc": true
+                    }
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/mcp",
+                "headers": {
+                    "authorization": "Bearer {agent}",
+                    "accept": "application/json, text/event-stream",
+                    "mcp-protocol-version": "2026-07-28",
+                    "mcp-method": "tools/call",
+                    "mcp-name": "list-records"
+                },
+                "json": {
+                    "jsonrpc": "2.0",
+                    "id": 1,
+                    "method": "tools/call",
+                    "params": {
+                        "name": "list-records",
+                        "arguments": { "resource": "posts", "tab": "needs_review" },
+                        "_meta": {
+                            "io.modelcontextprotocol/protocolVersion": "2026-07-28",
+                            "io.modelcontextprotocol/clientCapabilities": {}
+                        }
+                    }
+                }
+            },
+            "response": {
+                "status": 200,
+                "json": {
+                    "jsonrpc": "2.0",
+                    "id": 1,
+                    "result": { "structuredContent": { "records": [], "count": 0, "$etc": true }, "$etc": true }
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "PATCH",
+                "path": "/admin/forge/posts/2",
+                "persona": "editor",
+                "inertia": true,
+                "from": "/admin/forge/posts/2/edit",
+                "json": { "title": "Laravel for Rust in practice", "stage": "in_review" }
+            },
+            "response": { "status": 303, "redirect": "/admin/forge/posts/2/edit" }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/mcp",
+                "headers": {
+                    "authorization": "Bearer {agent}",
+                    "accept": "application/json, text/event-stream",
+                    "mcp-protocol-version": "2026-07-28",
+                    "mcp-method": "tools/call",
+                    "mcp-name": "list-records"
+                },
+                "json": {
+                    "jsonrpc": "2.0",
+                    "id": 1,
+                    "method": "tools/call",
+                    "params": {
+                        "name": "list-records",
+                        "arguments": { "resource": "posts", "tab": "needs_review" },
+                        "_meta": {
+                            "io.modelcontextprotocol/protocolVersion": "2026-07-28",
+                            "io.modelcontextprotocol/clientCapabilities": {}
+                        }
+                    }
+                }
+            },
+            "response": {
+                "status": 200,
+                "json": {
+                    "jsonrpc": "2.0",
+                    "id": 1,
+                    "result": {
+                        "structuredContent": {
+                            "records": [{ "key": "2", "title": "Laravel for Rust in practice", "$etc": true }],
+                            "count": 1,
+                            "$etc": true
+                        },
+                        "$etc": true
+                    }
+                }
+            }
+        }
+    ]
+}

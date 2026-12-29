@@ -5,8 +5,8 @@
 //! modal select, a race harness and a queued atomic run that outlasts its timeout.
 
 use app::admin::actions::{
-    ChangeAuthor, ChangeAuthorInput, CopyCategoryInput, CopyCategoryToSelected, Feature, Publish, PublishInput,
-    SchedulePost, SchedulePostInput, open_original,
+    ChangeAuthor, ChangeAuthorInput, CopyCategoryInput, CopyCategoryToSelected, Publish, PublishInput, SchedulePost,
+    SchedulePostInput, open_original,
 };
 use app::admin::resources::{CommentResource, PostResource, StaffResource};
 use app::models::{Category, DatabaseNotification, Post, PostPolicy, Role, Stage, User};
@@ -254,83 +254,6 @@ async fn each_row_carries_the_states_of_its_actions(app: Application) -> laravel
         .assert_halogen()
         .assert_record_action_hidden::<Publish>(pitched.id)
         .assert_record_action_hidden::<ChangeAuthor>(pitched.id);
-    Ok(())
-}
-
-#[laravel::test]
-async fn one_action_features_a_post_or_unfeatures_it(app: Application) -> laravel::Result<()> {
-    let forge = forge().await?;
-    let editor = staff(Role::Editor).await?;
-    let post = create!(Post::factory().published() { user: &editor, title: "Rust 2027" })
-        .recycle(&forge)
-        .await?;
-    let pinned = create!(Post::factory().published() { user: &editor, featured: true })
-        .recycle(&forge)
-        .await?;
-    let draft = create!(Post::factory() { user: &editor }).recycle(&forge).await?;
-
-    // The trigger reads, draws and colors itself by the post, and a draft has nothing to feature.
-    app.halogen()
-        .tenant(&forge)
-        .index::<PostResource>()
-        .acting_as_past_challenge(&editor)
-        .await
-        .assert_halogen()
-        .assert_action_has_label::<Feature>("Feature")
-        .equals(
-            &format!("recordActions.{}.feature", post.id),
-            json!({ "label": "Feature", "icon": "pin", "color": "primary" }),
-        )
-        .equals(
-            &format!("recordActions.{}.feature", pinned.id),
-            json!({ "label": "Unfeature", "icon": "pin-off", "color": "gray" }),
-        )
-        .assert_record_action_hidden::<Feature>(draft.id);
-
-    for (post, featured, toast) in [
-        (&post, true, "Featured on the home page"),
-        (&pinned, false, "Taken off the home page"),
-    ] {
-        app.halogen()
-            .tenant(&forge)
-            .call_action::<PostResource, Feature>(post.id, ())
-            .acting_as_past_challenge(&editor)
-            .from("/admin/forge/posts")
-            .follow_redirects()
-            .await
-            .assert_halogen()
-            .assert_notified(Status::Success, toast);
-        assert_eq!(Post::find_or_fail(post.id).await?.featured, featured);
-    }
-    Ok(())
-}
-
-#[laravel::test]
-async fn a_writer_learns_who_features_posts(app: Application) -> laravel::Result<()> {
-    let forge = forge().await?;
-    let author = staff(Role::Author).await?;
-    let post = create!(Post::factory().published() { user: &author })
-        .recycle(&forge)
-        .await?;
-
-    // The policy's `false` has no words of its own, so the action's fallback tells the writer.
-    app.halogen()
-        .tenant(&forge)
-        .index::<PostResource>()
-        .acting_as_past_challenge(&author)
-        .await
-        .assert_halogen()
-        .equals(
-            &format!("recordActions.{}.feature.authorizationNotification", post.id),
-            "An editor features posts on the home page",
-        );
-    app.halogen()
-        .tenant(&forge)
-        .call_action::<PostResource, Feature>(post.id, ())
-        .acting_as_past_challenge(&author)
-        .await
-        .assert_forbidden();
-    assert!(!Post::find_or_fail(post.id).await?.featured);
     Ok(())
 }
 

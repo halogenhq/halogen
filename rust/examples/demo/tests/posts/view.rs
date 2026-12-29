@@ -48,22 +48,6 @@ async fn a_moderator_sees_the_tags_and_comments_of_a_post_but_not_its_author(app
     Ok(())
 }
 
-#[laravel::test]
-async fn an_author_sees_their_own_name_on_their_post(app: Application) -> laravel::Result<()> {
-    let forge = forge().await?;
-    let author = create!(User::factory().has(User::publications, &forge).author() { name: "Ann Author" }).await?;
-    let post = create!(Post::factory() { user: &author }).recycle(&forge).await?;
-
-    app.halogen()
-        .tenant(&forge)
-        .show::<PostResource>(post.id)
-        .acting_as_past_challenge(&author)
-        .await
-        .assert_halogen()
-        .equals("record.user__name", "Ann Author");
-    Ok(())
-}
-
 // A hostile configuration: a resource whose query loads each post's author itself, which the
 // author's entries must still keep from a user whom the staff list's policy turns away.
 #[halogen::resource(model = Post, policy = PostPolicy, without_tenant_scope, user = User, slug = "eager-posts")]

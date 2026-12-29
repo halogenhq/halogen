@@ -1,0 +1,71 @@
+{
+    "$schema": "../case.schema.json",
+    "description": "A mention in an article finds the staff whom its writer may list. An editor finds a colleague by their name or their email address, a writer themselves alone, and a moderator, who has no staff list, nobody.",
+    "persona": "editor",
+    "steps": [
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/posts/fields/content/mentions",
+                "query": { "search": "pham" },
+                "headers": { "Accept": "application/json" }
+            },
+            "response": { "status": 200, "json": [{ "value": "3", "label": "An Pham" }] }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/posts/fields/content/mentions",
+                "query": { "search": "author@" },
+                "headers": { "Accept": "application/json" }
+            },
+            "response": { "status": 200, "json": [{ "value": "3", "label": "An Pham" }] }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/posts/fields/content/mentions",
+                "query": { "search": "an" },
+                "headers": { "Accept": "application/json" }
+            },
+            "response": {
+                "status": 200,
+                "json": [
+                    { "value": "3", "label": "An Pham" },
+                    { "value": "6", "label": "Dung Hoang" },
+                    { "value": "1", "label": "Linh Tran" }
+                ]
+            }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/posts/fields/content/mentions",
+                "query": { "search": "linh" },
+                "persona": "author",
+                "headers": { "Accept": "application/json" }
+            },
+            "response": { "status": 200, "json": [] }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/posts/fields/content/mentions",
+                "query": { "search": "pham" },
+                "persona": "author",
+                "headers": { "Accept": "application/json" }
+            },
+            "response": { "status": 200, "json": [{ "value": "3", "label": "An Pham" }] }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/posts/fields/content/mentions",
+                "query": { "search": "an" },
+                "persona": "moderator",
+                "headers": { "Accept": "application/json" }
+            },
+            "response": { "status": 403 }
+        }
+    ]
+}

@@ -1,0 +1,106 @@
+{
+    "$schema": "../case.schema.json",
+    "description": "The posts let a program change one and neither create nor delete it, so both are a 404 even for a token of every scope, and a method that no route has is a 405 that names those that the address takes. A token that only reads changes nothing: the refusal names the scope that it lacks.",
+    "steps": [
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/confirm-password",
+                "persona": "admin",
+                "json": { "recovery_code": "forgeadmin-singlecode" }
+            },
+            "response": { "status": 201 }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/access-tokens",
+                "persona": "admin",
+                "json": {
+                    "name": "Every scope",
+                    "scopes": ["read", "write", "delete", "actions"],
+                    "expiresInDays": 30
+                }
+            },
+            "response": { "status": 200, "json": { "plainText": { "$capture": "all" }, "$etc": true } }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/api/posts",
+                "json": { "title": "From a script" },
+                "headers": { "authorization": "Bearer {all}" }
+            },
+            "response": {
+                "status": 404,
+                "headers": { "content-type": "application/problem+json" },
+                "json": { "status": 404, "$etc": true }
+            }
+        },
+        {
+            "request": {
+                "method": "DELETE",
+                "path": "/admin/forge/api/posts/2",
+                "headers": { "authorization": "Bearer {all}", "if-match": "*" }
+            },
+            "response": {
+                "status": 404,
+                "headers": { "content-type": "application/problem+json" },
+                "json": { "status": 404, "$etc": true }
+            }
+        },
+        {
+            "request": {
+                "method": "PUT",
+                "path": "/admin/forge/api/posts/2",
+                "json": {},
+                "headers": { "authorization": "Bearer {all}" }
+            },
+            "response": {
+                "status": 405,
+                "headers": { "content-type": "application/problem+json", "allow": "GET, HEAD, PATCH, DELETE" },
+                "json": { "status": 405, "$etc": true }
+            }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/access-tokens",
+                "persona": "admin",
+                "json": { "name": "Reader", "scopes": ["read"], "expiresInDays": 30 }
+            },
+            "response": { "status": 200, "json": { "plainText": { "$capture": "reader" }, "$etc": true } }
+        },
+        {
+            "request": {
+                "method": "PATCH",
+                "path": "/admin/forge/api/posts/2",
+                "json": { "seo_title": "Nope" },
+                "headers": { "authorization": "Bearer {reader}", "if-match": "*" }
+            },
+            "response": {
+                "status": 403,
+                "headers": {
+                    "content-type": "application/problem+json",
+                    "www-authenticate": "Bearer error=\"insufficient_scope\", scope=\"write\", resource_metadata=\"http://localhost/.well-known/oauth-protected-resource/admin/forge/api\""
+                },
+                "json": { "status": 403, "$etc": true }
+            }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/posts/2/edit",
+                "persona": "admin"
+            },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Edit",
+                "props": {
+                    "record": { "title": "Laravel for Rust in practice", "seo_title": null, "$etc": true },
+                    "$etc": true
+                }
+            }
+        }
+    ]
+}

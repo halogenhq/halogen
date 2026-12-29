@@ -8,13 +8,11 @@ use App\Models\Issue;
 use App\Models\Meetup;
 use App\Models\Post;
 use App\Models\Publication;
-use App\Models\User;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Storage;
 
 use function Pest\Laravel\get;
-use function Pest\Laravel\getJson;
 use function Pest\Laravel\patch;
 use function Pest\Laravel\post;
 use function Pest\Laravel\postJson;
@@ -159,14 +157,6 @@ it('previews a post to whoever holds its link, for a day', function () {
     travel(1)->days();
     travel(1)->seconds();
     get($url)->assertForbidden();
-});
-
-it('finds a colleague to mention by name and by email', function () {
-    actAs(Role::Editor);
-    $colleague = User::query()->where('role', Role::Moderator)->oldest('id')->firstOrFail();
-    $found = fn (string $search) => getJson('/admin/forge/posts/fields/content/mentions?search='.urlencode($search))->assertOk()->json('*.label');
-
-    expect($found($colleague->name))->toContain($colleague->name)->and($found($colleague->email))->toContain($colleague->name);
 });
 
 it('opens the pages of each editor', function (string $page) {

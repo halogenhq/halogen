@@ -1,0 +1,251 @@
+{
+    "$schema": "../case.schema.json",
+    "description": "A post's View page shows its infolist, whose record holds the entries alone: no field of the form, no version and no option label. Where the post stands comes first on a phone, a visibility shows its icon beside its name, and the comments wait until their section shows. The fee reaches an admin and nobody else, neither its entry nor its value, and a writer, who lists no other staff, reads their own name on their post. The edit page keeps the form with its version, and the entries that it shows.",
+    "persona": "editor",
+    "steps": [
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/posts/5"
+            },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/View",
+                "props": {
+                    "record": {
+                        "id": 5,
+                        "title": "TypeScript 6 in practice",
+                        "user__name": "An Pham",
+                        "word_count": 27,
+                        "user_id": "$absent",
+                        "version": "$absent",
+                        "comments": "$absent",
+                        "fee": "$absent",
+                        "$etc": true,
+                        "content": "<p>What changes when TypeScript 6 meets a real codebase, and what doesn't.</p><h2>Where to start</h2><p>Begin with the smallest change that teaches you something about TypeScript 6.</p>"
+                    },
+                    "optionLabels": "$absent",
+                    "lazyEntries": {},
+                    "resource": {
+                        "infolist": {
+                            "components": [
+                                {
+                                    "component": "Flex",
+                                    "children": [
+                                        {
+                                            "component": "Group",
+                                            "children": {
+                                                "$contains": [
+                                                    {
+                                                        "component": "Section",
+                                                        "heading": "Bình luận",
+                                                        "lazy": "comments",
+                                                        "$etc": true
+                                                    }
+                                                ]
+                                            },
+                                            "$etc": true
+                                        },
+                                        {
+                                            "component": "Group",
+                                            "children": {
+                                                "$contains": [
+                                                    {
+                                                        "component": "Section",
+                                                        "heading": "Xuất bản",
+                                                        "columnOrder": { "default": -1 },
+                                                        "children": {
+                                                            "$contains": [
+                                                                {
+                                                                    "component": "IconEntry",
+                                                                    "name": "visibility",
+                                                                    "iconOnly": "$absent",
+                                                                    "labels": [
+                                                                        { "value": "public", "label": "Công khai" },
+                                                                        { "value": "members", "label": "Thành viên" },
+                                                                        { "value": "private", "label": "Riêng tư" }
+                                                                    ],
+                                                                    "$etc": true
+                                                                }
+                                                            ]
+                                                        },
+                                                        "$etc": true
+                                                    },
+                                                    {
+                                                        "component": "Section",
+                                                        "heading": "Chi tiết",
+                                                        "children": {
+                                                            "$contains": [{ "name": "user__name", "$etc": true }]
+                                                        },
+                                                        "$etc": true
+                                                    }
+                                                ]
+                                            },
+                                            "$etc": true
+                                        }
+                                    ],
+                                    "$etc": true
+                                }
+                            ],
+                            "$etc": true
+                        },
+                        "$etc": true
+                    },
+                    "$etc": true
+                },
+                "php": {
+                    "replace": { "/props/lazyEntries": "$absent" },
+                    "note": "PHP leaves out lazy entries that no request asked for."
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/posts/5",
+                "partial": { "component": "Halogen/Resources/View", "only": ["lazyEntries.comments"] }
+            },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/View",
+                "props": { "lazyEntries": { "comments": { "urls": {}, "values": { "comments": [] } } }, "$etc": true }
+            }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/posts/5/edit"
+            },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Edit",
+                "props": {
+                    "record": { "version": 0, "created_at": "$any", "word_count": 27, "user_id": 3, "$etc": true },
+                    "entryUrls": {},
+                    "$etc": true,
+                    "optionLabels": { "user_id": "An Pham", "$etc": true }
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/posts/2",
+                "persona": "admin"
+            },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/View",
+                "props": {
+                    "record": { "fee": 2000000, "$etc": true },
+                    "resource": {
+                        "infolist": {
+                            "components": [
+                                {
+                                    "component": "Flex",
+                                    "children": [
+                                        "$any",
+                                        {
+                                            "children": {
+                                                "$contains": [
+                                                    {
+                                                        "component": "Section",
+                                                        "heading": "Publishing",
+                                                        "children": {
+                                                            "$contains": [
+                                                                {
+                                                                    "component": "TextEntry",
+                                                                    "name": "fee",
+                                                                    "numeric": { "currency": "VND", "locale": "vi-VN" },
+                                                                    "$etc": true
+                                                                }
+                                                            ]
+                                                        },
+                                                        "$etc": true
+                                                    }
+                                                ]
+                                            },
+                                            "$etc": true
+                                        }
+                                    ],
+                                    "$etc": true
+                                }
+                            ],
+                            "$etc": true
+                        },
+                        "$etc": true
+                    },
+                    "$etc": true
+                },
+                "php": {
+                    "replace": {
+                        "/props/resource": {
+                            "infolist": {
+                                "components": [
+                                    {
+                                        "component": "Flex",
+                                        "children": [
+                                            "$any",
+                                            {
+                                                "children": {
+                                                    "$contains": [
+                                                        {
+                                                            "component": "Section",
+                                                            "heading": "Publishing",
+                                                            "children": {
+                                                                "$contains": [
+                                                                    {
+                                                                        "component": "TextEntry",
+                                                                        "name": "fee",
+                                                                        "numeric": { "currency": "VND" },
+                                                                        "$etc": true
+                                                                    }
+                                                                ]
+                                                            },
+                                                            "$etc": true
+                                                        }
+                                                    ]
+                                                },
+                                                "$etc": true
+                                            }
+                                        ],
+                                        "$etc": true
+                                    }
+                                ],
+                                "$etc": true
+                            },
+                            "$etc": true
+                        }
+                    },
+                    "note": "PHP writes the fee in the panel's locale."
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/posts/2"
+            },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/View",
+                "props": {
+                    "record": { "title": "Laravel for Rust in practice", "fee": "$absent", "$etc": true },
+                    "$etc": true
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/posts/5",
+                "persona": "author"
+            },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/View",
+                "props": { "record": { "user__name": "An Pham", "$etc": true }, "$etc": true }
+            }
+        }
+    ]
+}

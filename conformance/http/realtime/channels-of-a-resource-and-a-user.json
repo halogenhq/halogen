@@ -1,0 +1,104 @@
+{
+    "$schema": "../case.schema.json",
+    "description": "A resource's channel follows its policy: the tags', which an editor lists, refuses a contributor, as the redirects', a plugin's under its cluster, refuses an author, and one of a resource that the panel lacks refuses everybody. A user's own channel is theirs alone. A guest subscribes to nothing.",
+    "env": {
+        "BROADCAST_CONNECTION": "reverb",
+        "REVERB_APP_ID": "forge",
+        "REVERB_APP_KEY": "forge-key",
+        "REVERB_APP_SECRET": "forge-secret",
+        "REVERB_HOST": "ws.theforge.test",
+        "REVERB_PORT": "443",
+        "REVERB_SCHEME": "https"
+    },
+    "steps": [
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/broadcasting/auth",
+                "json": { "socket_id": "1234.5678", "channel_name": "private-halogen.admin.forge.posts" }
+            },
+            "response": { "status": 401 }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/broadcasting/auth",
+                "json": { "socket_id": "1234.5678", "channel_name": "private-halogen.admin.forge.posts" },
+                "persona": "editor"
+            },
+            "response": { "status": 200, "json": { "auth": "$any" } }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/broadcasting/auth",
+                "json": { "socket_id": "1234.5678", "channel_name": "private-halogen.admin.forge.tags" },
+                "persona": "editor"
+            },
+            "response": { "status": 200, "json": { "auth": "$any" } }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/broadcasting/auth",
+                "persona": "contributor",
+                "json": { "socket_id": "1234.5678", "channel_name": "private-halogen.admin.forge.tags" }
+            },
+            "response": { "status": 403 }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/broadcasting/auth",
+                "persona": "editor",
+                "json": { "socket_id": "1234.5678", "channel_name": "private-halogen.admin.forge.website;redirects" }
+            },
+            "response": { "status": 200, "json": { "auth": "$any" } }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/broadcasting/auth",
+                "persona": "author",
+                "json": { "socket_id": "1234.5678", "channel_name": "private-halogen.admin.forge.website;redirects" }
+            },
+            "response": { "status": 403 }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/broadcasting/auth",
+                "persona": "editor",
+                "json": { "socket_id": "1234.5678", "channel_name": "private-halogen.admin.forge.redirects" }
+            },
+            "response": { "status": 403 }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/broadcasting/auth",
+                "json": { "socket_id": "1234.5678", "channel_name": "private-halogen.admin.forge.unknown" },
+                "persona": "editor"
+            },
+            "response": { "status": 403 }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/broadcasting/auth",
+                "persona": "author",
+                "json": { "socket_id": "1234.5678", "channel_name": "private-halogen-user.3" }
+            },
+            "response": { "status": 200, "json": { "auth": "$any" } }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/broadcasting/auth",
+                "persona": "author",
+                "json": { "socket_id": "1234.5678", "channel_name": "private-halogen-user.2" }
+            },
+            "response": { "status": 403 }
+        }
+    ]
+}

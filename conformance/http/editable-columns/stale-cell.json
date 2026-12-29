@@ -1,0 +1,58 @@
+{
+    "$schema": "../case.schema.json",
+    "description": "An editor closes the comments of a post in its row. An admin, whose list still shows the version before, opens them again: the stale cell writes nothing, and the toast asks them to reload.",
+    "persona": "editor",
+    "steps": [
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/posts",
+                "query": { "search": "TypeScript 6" }
+            },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Index",
+                "props": { "recordVersions": { "5": 0, "$etc": true }, "$etc": true }
+            }
+        },
+        {
+            "request": {
+                "method": "PATCH",
+                "path": "/admin/forge/posts/5/columns/comments_enabled",
+                "json": { "value": false, "version": 0 },
+                "inertia": true,
+                "from": "/admin/forge/posts"
+            },
+            "response": { "status": 303, "redirect": "/admin/forge/posts" }
+        },
+        {
+            "request": {
+                "method": "PATCH",
+                "path": "/admin/forge/posts/5/columns/comments_enabled",
+                "persona": "admin",
+                "json": { "value": true, "version": 0 },
+                "inertia": true,
+                "from": "/admin/forge/posts"
+            },
+            "response": { "status": 303, "redirect": "/admin/forge/posts" }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/posts/5/edit",
+                "persona": "admin"
+            },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Edit",
+                "props": { "record": { "comments_enabled": false, "$etc": true }, "$etc": true },
+                "flash": {
+                    "toasts": [
+                        { "status": "danger", "title": "The post has changed. Reload and try again.", "$etc": true }
+                    ],
+                    "$etc": true
+                }
+            }
+        }
+    ]
+}

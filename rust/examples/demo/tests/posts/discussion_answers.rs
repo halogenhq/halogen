@@ -17,7 +17,7 @@ use laravel::{broadcast, notification, queue};
 use serde_json::json;
 
 use super::discussions::in_review;
-use crate::support::{forge, staff};
+use crate::support::forge;
 
 async fn ask(app: &Application, user: &User, post: &Post) -> laravel::Result<TestResponse> {
     Ok(app
@@ -164,16 +164,6 @@ async fn one_answer_runs_at_a_time_for_a_record(app: Application) -> laravel::Re
     let lost = answer(&app, &reviewer, &post).await?;
     assert_eq!(status(lost.as_ref()), Some(DiscussionAnswerStatus::Failed));
     ask(&app, &writer, &post).await?.assert_status(201);
-    Ok(())
-}
-
-#[laravel::test]
-async fn the_board_asks_nothing(app: Application) -> laravel::Result<()> {
-    let (_, _, post) = in_review().await?;
-    let board = staff(Role::Viewer).await?;
-    assert!(thread(&app, &board, &post).await?.assistant.is_none());
-    ask(&app, &board, &post).await?.assert_forbidden();
-    assert!(thread(&app, &board, &post).await?.messages.is_empty());
     Ok(())
 }
 
