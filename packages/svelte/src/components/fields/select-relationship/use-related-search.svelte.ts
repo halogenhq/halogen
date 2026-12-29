@@ -1,4 +1,5 @@
 import type { SelectOption, SelectOptionPaginator } from '@halogenhq/core';
+import type { OptionFormTarget } from '@halogenhq/core/choices';
 import { useAsyncOptions } from '@ui-sdk/svelte/async-options';
 import { untrack } from 'svelte';
 import { getJson } from '@/lib/http.svelte';
@@ -10,17 +11,6 @@ export type Related = {
     debounce?: number;
     optionForm: OptionFormTarget;
     table: TableTarget;
-};
-
-type OptionFormTarget = {
-    url: string;
-    // Follows each of the modal's URLs, as the type of a polymorphic relation's record select.
-    query: string;
-    create: boolean;
-    edit: boolean;
-    label: string;
-    // The related model's column that labels its records, which a created record takes from the search.
-    titleAttribute?: string;
 };
 
 type TableTarget = { url: string; show: boolean; label: string };

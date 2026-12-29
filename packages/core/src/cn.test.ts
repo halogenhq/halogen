@@ -1,6 +1,6 @@
-import { colorClass } from '@halogenhq/core';
 import { describe, expect, it } from 'vitest';
-import { cn } from '@/lib/cn';
+import { cn } from './cn';
+import { colorClass } from './color-map';
 
 describe('cn', () => {
     it('merges the classes that one property takes', () => {

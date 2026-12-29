@@ -1,7 +1,7 @@
 <script lang="ts">
+    import { appliedFilters } from '@halogenhq/core';
     import { Button } from '@/components/patterns/button';
     import SubmitButton from '@/components/submit-button.svelte';
-    import { applied } from './dashboard-filters/filters-row';
     import { useTranslator } from '@/lib/i18n';
     import { useIsBelow } from '@/lib/use-breakpoint.svelte';
     import DashboardFilterTrigger from './dashboard-filter-trigger.svelte';
@@ -28,7 +28,7 @@
     {#key JSON.stringify([props.values, resetCount])}
         <FiltersForm {...props} inline>
             <SubmitButton variant="outline">{t('widgets.filters.apply')}</SubmitButton>
-            {#if Object.keys(applied(props.values)).length > 0}
+            {#if Object.keys(appliedFilters(props.values)).length > 0}
                 <Button type="button" variant="ghost" onclick={reset}>{t('widgets.filters.reset')}</Button>
             {/if}
         </FiltersForm>

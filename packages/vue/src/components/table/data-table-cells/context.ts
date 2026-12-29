@@ -1,42 +1,8 @@
-import {
-    sameJson,
-    type ActionGroup,
-    type Infolist,
-    type RecordActionState,
-    type ResourceRecord,
-} from '@halogenhq/core';
+import { sameJson, type ActionGroup, type Infolist, type ResourceRecord } from '@halogenhq/core';
 import type { RowSlots } from '@halogenhq/core/action-items';
-import { isRowClick, type CellEdit, type RowTarget, type Selection, type TreePlace } from '@halogenhq/core/table';
+import { isRowClick, type CellEdit, type Selection, type RowState } from '@halogenhq/core/table';
 import { inject, type Component, type InjectionKey } from 'vue';
 import type { RecordRunProps } from '@/components/actions/record-actions';
-
-// The cells of a list's rows and cards: a schema column's, which holds its row's link, the selection's checkboxes and
-// the row's actions, which read their record through `ROW` and what the rows share through `ROWS`.
-
-// What a row or a card shows of its record, as values that compare as JSON, so that a visit draws the rows it changed.
-// A row that moves by its handle leads nowhere, and takes no click, edit or action.
-export type RowState = {
-    key: string;
-    record: ResourceRecord;
-    // Names the row's controls.
-    title: string;
-    // The record's, which its actions run under.
-    url: string;
-    target: RowTarget | null;
-    actions: Record<string, RecordActionState>;
-    // The endpoint of the row's action that runs.
-    running: string | null;
-    canSelect: boolean;
-    canUpdate: boolean;
-    // Whether a click does more than follow the row's link.
-    clicks: boolean;
-    // The action that a click runs, in a relation manager.
-    opens: string | null;
-    expands: boolean;
-    expanded: boolean;
-    // Where the row stands in a table that shows as a tree.
-    tree: TreePlace | null;
-};
 export const ROW: InjectionKey<() => RowState> = Symbol('row');
 
 export function sameRow(a: RowState, b: RowState) {

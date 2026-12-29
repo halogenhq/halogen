@@ -9,7 +9,14 @@ import {
     type RepeaterColumn,
 } from '@halogenhq/core';
 import { choiceLayout, gridColumns } from '@halogenhq/core/grid';
-import { itemHeading, itemLabel, listAbilities, type ListAbilities } from '@halogenhq/core/list-fields';
+import {
+    itemHeading,
+    itemLabel,
+    listAbilities,
+    type ListAbilities,
+    CELL_ALIGNMENTS,
+    type ListEdits,
+} from '@halogenhq/core/list-fields';
 import { ChevronDownIcon } from 'lucide-react';
 import { useEffect, useId, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { flushSync } from 'react-dom';
@@ -21,7 +28,6 @@ import {
     ItemActions,
     ItemList,
     itemsOf,
-    type ListEdits,
     type ListFieldProps,
     ListItem,
     useItem,
@@ -308,13 +314,6 @@ function RepeaterTable({ component, can, children }: { component: Repeater; can:
 }
 
 const ALIGNMENTS: Record<Alignment, string> = { start: 'text-start', center: 'text-center', end: 'text-end' };
-
-// A text is aligned within its input, and a toggle or a checkbox within the cell. Stacked, each follows its label.
-const CELL_ALIGNMENTS: Record<Alignment, string> = {
-    start: '',
-    center: '@xl/rows:text-center @xl/rows:[&_input]:text-center @xl/rows:[&_[data-orientation=horizontal]]:justify-center @xl/rows:[&_[data-slot=field-content]]:flex-none',
-    end: '@xl/rows:text-end @xl/rows:[&_input]:text-end @xl/rows:[&_[data-orientation=horizontal]]:justify-end @xl/rows:[&_[data-slot=field-content]]:flex-none',
-};
 
 const CONTROL_ROW = 'flex h-8 items-center';
 

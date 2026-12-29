@@ -27,7 +27,7 @@ import {
     type HeldRecord,
 } from '@halogenhq/core/calendar';
 import { nativeText } from '@halogenhq/core/date-time';
-import type { ListParams } from '@halogenhq/core/table';
+import type { ListParams, RowState } from '@halogenhq/core/table';
 import FullCalendar, { type EventInput } from '@fullcalendar/react';
 import dayGrid from '@fullcalendar/react/daygrid';
 import interaction from '@fullcalendar/react/interaction';
@@ -52,7 +52,7 @@ import {
     type RefObject,
 } from 'react';
 import { Segment, Segmented } from '@/components/patterns/segmented';
-import { RowsContext, type RowState } from '@/components/table/data-table-cells';
+import { RowsContext } from '@/components/table/data-table-cells';
 import { ListCardContext } from '@/components/table/list-frame';
 import { Button } from '@/components/patterns/button';
 import { ButtonGroup } from '@/components/ui/button-group';

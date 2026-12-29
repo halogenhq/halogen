@@ -1,9 +1,10 @@
 // @vitest-environment jsdom
+import { isSingleKey, availableKeys } from '@halogenhq/core';
 import { matchesShortcut } from '@ui-sdk/core';
 import { setPlatform } from '@ui-sdk/core/testing';
 import { fireEvent } from '@testing-library/svelte';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { availableKeys, isSingleKey, useKeyBindings, useSingleKeyShortcuts } from '@/lib/use-key-bindings.svelte';
+import { useKeyBindings, useSingleKeyShortcuts } from '@/lib/use-key-bindings.svelte';
 import { run } from '@/test/render';
 
 beforeEach(() => setPlatform('other'));

@@ -20,9 +20,10 @@ import {
     type Operation,
     type PagesShowProps,
     type SharedProps,
+    hasWizard,
 } from '@halogenhq/core';
 import { hasSections, linkedHeadings, sectionHeadings } from '@halogenhq/core/form-layout';
-import { cardsWidth, formPageWidth, hasTitlesBeside, isOneCard } from '@halogenhq/core/page-cards';
+import { cardsWidth, formPageWidth, hasTitlesBeside, isOneCard, formWidth } from '@halogenhq/core/page-cards';
 import { LockIcon } from '@lucide/vue';
 import { computed, h, provide, shallowRef, type FunctionalComponent } from 'vue';
 import FileProps from '@/components/files/file-props.vue';
@@ -31,8 +32,7 @@ import FormActionsBar from '@/components/form/form-actions-bar.vue';
 import FormRenderer from '@/components/form/form-renderer.vue';
 import FormStatus from '@/components/form/form-status.vue';
 import TableOfContents from '@/components/layouts/table-of-contents.vue';
-import { hasWizard, WizardActions } from '@/components/layouts/wizard-actions';
-import { sectionId } from '@/components/fields/section.vue';
+import { WizardActions } from '@/components/layouts/wizard-actions';
 import FormCard from '@/components/patterns/form-card.vue';
 import { ASIDE_COLUMN, InCard, Section } from '@/components/patterns/section';
 import { RenderHook } from '@/components/render-hook';
@@ -45,9 +45,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import UpdatePasswordForm from '@/components/update-password-form.vue';
 import { Widgets } from '@/components/widgets/widget';
 import AppLayout from '@/layouts/app-layout.vue';
-import { cn } from '@/lib/cn';
 import { elementOf } from '@/lib/element-of';
-import { formWidth } from '@/lib/form-width';
 import { useTranslator } from '@/lib/i18n';
 import { useAuth, usePanel } from '@/lib/panel-context';
 import { discussionControl } from '@/lib/record-header';
@@ -57,6 +55,8 @@ import { useFormStatus } from '@/lib/use-form-status';
 import { useFormSelector, useFormStore } from '@/lib/use-form-store';
 import { useUnsavedChanges } from '@/lib/use-unsaved-changes';
 import type { PageLayout } from '@/types';
+import { sectionId } from '@/components/fields/section.vue';
+import { cn } from '@/lib/cn';
 
 type Props = PagesShowProps;
 

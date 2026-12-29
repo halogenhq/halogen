@@ -1,6 +1,7 @@
 <script setup lang="ts">
+import type { RowState } from '@halogenhq/core/table';
 import { computed, provide } from 'vue';
-import { ROW, RowExpansionPanel, useRows, type RowState } from '@/components/table/data-table-cells';
+import { ROW, RowExpansionPanel, useRows } from '@/components/table/data-table-cells';
 import { RecordRow } from '@/components/table/data-table-row';
 import type { ListRow } from '@/components/table/use-rows-context';
 import { TableCell, TableRow } from '@/components/ui/table';

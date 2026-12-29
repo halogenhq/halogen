@@ -1,11 +1,12 @@
 <script lang="ts">
     import type { ColorColumn, ResourceRecord } from '@halogenhq/core';
+    import { colorsOf } from '@halogenhq/core/value-look';
     import CopyIcon from '@lucide/svelte/icons/copy';
     import { Placeholder } from '@/components/columns/placeholder';
     import { Button } from '@/components/patterns/button';
     import { copyText } from '@/lib/clipboard';
     import { useTranslator } from '@/lib/i18n';
-    import ColorSwatches, { colorsOf } from './color-swatches.svelte';
+    import ColorSwatches from './color-swatches.svelte';
 
     let { column, value }: { column: ColorColumn; value: unknown; record: ResourceRecord } = $props();
     const t = useTranslator();

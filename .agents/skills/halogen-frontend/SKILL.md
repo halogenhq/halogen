@@ -79,6 +79,7 @@ Never edit `contract.gen.ts`. A definition's `title` names its type, and `testin
 | `navigation.ts`, `slow-visits.ts`, `toast.ts`, `toast-options.ts`, `session-ended.ts`, `panel-update.ts`, `leaving.ts`, `stuck.ts`, `scroll-edges.ts`, `login.ts`, `member.ts` | The shell's rules |
 | `assistant-context.ts` | What a page offers to share with the assistant's message, and the suggestions that come back to a shared form |
 | `user-storage.ts`, `remember.ts`, `remembered-query.ts` | What the browser keeps, by user, tenant and path |
+| `key-bindings.ts`, `breakpoint.ts` | The shortcuts that a user leaves on, and the media query of a theme's breakpoint |
 | `i18n.ts`, `format.ts`, `color-map.ts`, `css-hooks.ts`, `width.ts`, `csp.ts`, `url.ts`, `search-fold.ts`, `json.ts` | Messages, values, looks and small rules |
 
 | Entry | What it holds |
@@ -96,7 +97,7 @@ Never edit `contract.gen.ts`. A definition's `title` names its type, and `testin
 | `./record-summaries` | The summaries that a client-side table adds up over the records that it holds |
 | `./action-run` | The actions of a page: their modal and their runs |
 | `./password-confirmation` | The question before an action that requires a confirmation: when to ask, and what the renderer's dialog shows |
-| `./action-items` | The actions that a header and a row show, their words, and a record's runs |
+| `./action-items` | The actions that a header and a row show, their words, how a trigger and its button look, and a record's runs |
 | `./action-link` | An action's modal that a page's address asks for, as `?action=publish&record=12`, which the page opens once as it shows and then drops from the address. A tool's answer links there for a run that only the page's form can finish |
 | `./assistant` | The assistant's conversation: its requests, its stream and its session |
 | `./assistant-context` | What a page offers to share with a message, which the shell's button, a form and a list's selection offer and the composer reads, out of the shell's entry |
@@ -105,6 +106,8 @@ Never edit `contract.gen.ts`. A definition's `title` names its type, and `testin
 | `./side-panel` | The handle that sizes the side panel |
 | `./codes` | The codes of a standard by the names that `Intl` gives them, for a select of codes and for a value that shows one |
 | `./chart`, `./chart-shape`, `./chart-layout` | A chart's marks, height and formats, the rows and series that its drawing gives its library, and the scale and places of a drawing without one. The last two load with the drawing |
+| `./cn` | The one `cn`, over the preset's merge tables |
+| `./value-look` | How a column and an entry show each value, and the entry that shows what a form's field holds |
 | `./fit` | How many controls a row has room for |
 | `./error-page` | What the page of a failed visit says, and the page it leads on to |
 | `./formatted-value`, `./heading`, `./activity`, `./ai-access`, `./record-modal`, `./tenant-menu`, `./discussions`, `./database-notifications`, `./multi-factor-authentication` | Other parts that load on their own |
@@ -177,7 +180,7 @@ This skill and its references name React's files and hooks. The others have them
 - **Lazy parts.** `lazyExport(() => import('./part'), 'Part')` of `lib/lazy.ts`, under `@/components/suspense`, never React's own `Suspense`: that boundary's fallback counts as loading, which the preview frame and the tests wait for. Mount `Loading` beside an import that no boundary covers. `Suspense` also keeps a part whose code didn't load in its place with **Try again** (`error-boundary.tsx`), and the layouts keep a page that throws. A part that the response names also starts before it draws ([The bundle](#the-bundle)), and its fallback has its size.
 - **JSON.** `getJson` and `useJson` of `lib/http.ts`, over core's `requestJson`, which sends the XSRF token. It goes out at once, beside any visit.
 - **Sessions.** Core's sessions (`createListSession`, `createActionRun`, `createConversation` and their like) hold a part's state with `subscribe`, `getSnapshot`, which answers the same object until something changes, and `setOptions`, which the renderer calls after each render. `useSnapshot(session, select)` of `hooks/use-snapshot.ts` reads one.
-- **Classes.** One `cn`, from `@/lib/cn`, merges every class, the registry's components included, whose `cn` package the Vite configs alias to it. Its tables come from core's preset: `npm run cn:tables` writes `lib/cn-tables.gen.ts`, after any change to a name in `preset.css`. `cn.config.mjs` holds only what the preset's `@theme` can't say.
+- **Classes.** One `cn`, from `@/lib/cn`, merges every class, the registry's components included, whose `cn` package the Vite configs alias to it. It is core's (`@halogenhq/core/cn`), whose tables come from the preset: `npm run cn:tables` in `packages/core` writes `cn-tables.gen.ts`, after any change to a name in `preset.css`. `cn.config.mjs` holds only what the preset's `@theme` can't say.
 - **Sizes.** Content follows its container (`@container`), never the window. `useIsBelow(screen)` is for what must switch with the window, as a popover that becomes a sheet on a phone.
 - **Files** split by concern near 600 lines. A module that one side loads lazily has no static import on the eager side.
 - **React Compiler** stays off.
@@ -415,7 +418,7 @@ The root's `npm run check` runs the neutrality check, Knip, the generated props 
 | `eslint-plugin-jsx-a11y`, the hooks' rules | The renderer's markup and effects, and no ref that a render reads |
 | `no-restricted-imports` in a renderer's `.oxlintrc.json` | `cn` from `@/lib/cn`, and in React's a button, a select's trigger and an alert dialog's answers from `components/patterns`, and no `usePage` in a list's table and columns |
 | Knip (`knip.jsonc`) | Unused files, exports and dependencies of every workspace |
-| `cn:tables` | The merge tables are what `cn` writes from the preset |
+| Core's `cn:tables` | The merge tables are what `cn` writes from the preset |
 | `bundle:check` | The bundle has its Brotli copies, and no `data-agent-` |
 | Core's `contract:types`, conformance's `case:types` | The generated types are current |
 

@@ -1,25 +1,7 @@
-import type {
-    FieldComponent,
-    FileDetailsByPath,
-    FileUrls,
-    FormStore,
-    Operation,
-    OptionLabels,
-    UploadTarget,
-} from '@halogenhq/core';
+import type { FieldComponent, FormStore, Operation, OptionLabels } from '@halogenhq/core';
 import type { PerSize } from '@halogenhq/core/grid';
+import type { FormFiles } from '@halogenhq/core/upload';
 import type { Component } from 'vue';
-
-export type FormFiles = {
-    // What the file fields upload for: a resource's form or a schema page's, or an action's modal.
-    target: UploadTarget;
-    // They show the record's files, download them and say what the viewer shows of them, by field path.
-    urls?: FileUrls;
-    downloadUrls?: FileUrls;
-    details?: FileDetailsByPath;
-    // Whom the form is about, whose initials an empty avatar shows.
-    person?: string;
-};
 
 export type FormContext = {
     // The same object for the form's life.

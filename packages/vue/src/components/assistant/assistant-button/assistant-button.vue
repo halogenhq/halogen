@@ -4,10 +4,10 @@ import { computed } from 'vue';
 import { Button } from '@/components/patterns/button';
 import { useIsSidePanelOpen } from '@/components/patterns/side-panel';
 import { NameTip } from '@/components/patterns/tip';
-import { body } from '@/lib/body';
 import { useTranslator } from '@/lib/i18n';
 import { usePanel } from '@/lib/panel-context';
-import { availableKeys } from '@/lib/use-key-bindings';
+import { body } from '@/lib/body';
+import { availableKeys } from '@halogenhq/core';
 import { keysOf, load, toggleAssistant } from './owners';
 
 // The top bar's button, which alone of the assistant loads with a page.

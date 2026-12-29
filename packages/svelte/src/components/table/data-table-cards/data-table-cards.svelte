@@ -1,8 +1,8 @@
 <script lang="ts">
     import type { Column, ColumnLayout, ResponsiveCount } from '@halogenhq/core';
     import { gridColumns } from '@halogenhq/core/grid';
+    import type { RowState } from '@halogenhq/core/table';
     import { GridLayout } from '@/components/fields/grid';
-    import type { RowState } from '@/components/table/data-table-cells';
     import { cn } from '@/lib/cn';
     import RecordCard from './record-card.svelte';
 

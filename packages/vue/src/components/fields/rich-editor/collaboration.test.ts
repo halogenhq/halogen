@@ -2,6 +2,7 @@
 import type { Component, Resource, RichEditor } from '@halogenhq/core';
 import { COLLABORATION_UPDATED } from '@halogenhq/core';
 import { fromBase64, toBase64 } from '@halogenhq/core/collaboration';
+import type { LiveFields } from '@halogenhq/core/realtime';
 import { HttpResponseError, type FormDataConvertible } from '@inertiajs/core';
 import { http, router } from '@inertiajs/vue3';
 import { generateJSON, getSchema } from '@tiptap/core';
@@ -14,7 +15,7 @@ import { defineComponent, h, provide } from 'vue';
 import * as Y from 'yjs';
 import { RichEditorField as LoadedField } from '@/components/fields/rich-editor';
 import PartSuspense from '@/components/suspense.vue';
-import { LIVE_FIELDS, type LiveFields } from '@/components/presence-avatars';
+import { LIVE_FIELDS } from '@/components/presence-avatars';
 import { ResourceForm } from '@/components/form/resource-form';
 import { realtime } from '@/lib/realtime';
 import { english } from '@/test/catalog';

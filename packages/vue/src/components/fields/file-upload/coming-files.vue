@@ -1,14 +1,15 @@
 <script setup lang="ts">
+import type { PendingUpload } from '@halogenhq/core/upload';
 import { XIcon } from '@lucide/vue';
 import { Button } from '@/components/patterns/button';
 import { ProgressBar } from '@/components/patterns/progress-bar';
 import { useTranslator } from '@/lib/i18n';
-import type { Editing, Pending } from './files';
+import type { Editing } from './files';
 import PendingItem from './pending-item.vue';
 
 // The images that wait for the editor, then the uploads.
-defineProps<{ editing: Editing[]; pending: Pending[]; layout: string }>();
-const emit = defineEmits<{ dismiss: [file: Pending] }>();
+defineProps<{ editing: Editing[]; pending: PendingUpload[]; layout: string }>();
+const emit = defineEmits<{ dismiss: [file: PendingUpload] }>();
 const t = useTranslator();
 </script>
 

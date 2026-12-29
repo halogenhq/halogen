@@ -1,7 +1,7 @@
 /** @module @internal */
 
 // `@halogenhq/core/list-fields`: what a repeater's and a builder's items may do and are named.
-import type { BuilderBlock, Repeater } from './contract.gen';
+import type { BuilderBlock, Repeater, Alignment } from './contract.gen';
 import type { FormValues } from './form-values';
 import type { Translator } from './i18n';
 import { isBlankText } from './whitespace';
@@ -63,3 +63,19 @@ export function blockGroups(blocks: BuilderBlock[]): BlockGroup[] {
     }
     return groups.filter((group) => group.blocks.length > 0);
 }
+
+// A text is aligned within its input, and a toggle or a checkbox within the cell. Stacked, each follows its label.
+export const CELL_ALIGNMENTS: Record<Alignment, string> = {
+    start: '',
+    center: '@xl/rows:text-center @xl/rows:[&_input]:text-center @xl/rows:[&_[data-orientation=horizontal]]:justify-center @xl/rows:[&_[data-slot=field-content]]:flex-none',
+    end: '@xl/rows:text-end @xl/rows:[&_input]:text-end @xl/rows:[&_[data-orientation=horizontal]]:justify-end @xl/rows:[&_[data-slot=field-content]]:flex-none',
+};
+
+export type ListEdits<T> = {
+    // Answers the item's key.
+    insert: (index: number, item: T) => string;
+    // `heading` names the item in the toast that offers it back.
+    remove: (index: number, heading: string) => void;
+    // `order` is a move's order of the items' keys.
+    reorder: (order: string[]) => void;
+};

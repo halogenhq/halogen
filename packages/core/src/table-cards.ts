@@ -1,6 +1,6 @@
 import { cellDescription, forValue, isBlank } from './cell-values';
 import { isBuiltinColumn } from './components';
-import type { Column, ResourceRecord, TextColumn } from './contract.gen';
+import type { Column, ResourceRecord, TextColumn, ContainerSize } from './contract.gen';
 import { cellState } from './record';
 import { isEditableColumn } from './table-columns';
 import { awaitsLazyState } from './table-lazy';
@@ -117,3 +117,17 @@ export function isPlainDate(column: Column): column is PlainColumn {
         !(dateStyle || timeStyle || badge || prefix || suffix || list || separator)
     );
 }
+
+export const SPLIT_FROM: Record<ContainerSize, string> = {
+    xs: 'flex-col @xs:flex-row @xs:items-center',
+    sm: 'flex-col @sm:flex-row @sm:items-center',
+    md: 'flex-col @md:flex-row @md:items-center',
+    lg: 'flex-col @lg:flex-row @lg:items-center',
+    xl: 'flex-col @xl:flex-row @xl:items-center',
+    '2xl': 'flex-col @2xl:flex-row @2xl:items-center',
+    '3xl': 'flex-col @3xl:flex-row @3xl:items-center',
+    '4xl': 'flex-col @4xl:flex-row @4xl:items-center',
+    '5xl': 'flex-col @5xl:flex-row @5xl:items-center',
+    '6xl': 'flex-col @6xl:flex-row @6xl:items-center',
+    '7xl': 'flex-col @7xl:flex-row @7xl:items-center',
+};

@@ -8,7 +8,7 @@
         type WithOnceProps,
     } from '@halogenhq/core';
     import { withHeading } from '@halogenhq/core/heading';
-    import { viewPageWidth } from '@halogenhq/core/page-cards';
+    import { viewPageWidth, formWidth } from '@halogenhq/core/page-cards';
     import RecordActions from '@/components/record/record-actions.svelte';
     import AppLayout from '@/layouts/app-layout.svelte';
     import type { PageLayout } from '@/types';
@@ -50,7 +50,6 @@
     import SubNavigation from '@/components/sub-navigation.svelte';
     import { Widgets } from '@/components/widgets/widget';
     import { cn } from '@/lib/cn';
-    import { formWidth } from '@/lib/form-width';
 
     // A lazy section of the infolist loads its entries into `lazyEntries` once it shows, and the record's timeline into
     // `activity` as its section scrolls into view. An admin whom the resource's policy lets revoke it sees the AI access

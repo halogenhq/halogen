@@ -8,6 +8,7 @@ import {
     type ReloadOptions,
     type RequestPayload,
     type VisitOptions,
+    type PageProps,
 } from '@inertiajs/core';
 import type { ErrorResponse, Flash, ResourceRecord, ValidationErrorResponse } from './contract.gen';
 import { keepIconNodes } from './icon-nodes';
@@ -306,3 +307,15 @@ export function withRecordOrder<R extends { data: ResourceRecord[] }>(records: R
 export function failed(page: Page): boolean {
     return (page.flash as Flash | undefined)?.toasts?.some((toast) => toast.status === 'danger') ?? false;
 }
+
+/** @internal */
+export type RecordWrite = {
+    method: 'patch' | 'post';
+    url: string;
+    // Read as the write starts, once the visits before it end.
+    data: () => Record<string, string | string[] | number | null>;
+    // The page's props with the write made, which go back when the server refuses it.
+    optimistic: (props: PageProps) => Partial<PageProps>;
+    // Takes the page that the server answers with before it shows, with its toasts.
+    onAnswer?: (page: Page) => void;
+};

@@ -1,6 +1,7 @@
 import type { ImageColumn } from '@halogenhq/core';
 import { imageAlt, imagesOf, openLabel, type ShownImage } from '@halogenhq/core/files';
 import { awaitsLazyState } from '@halogenhq/core/table';
+import type { ImageFormat } from '@halogenhq/core/value-look';
 import { FileIcon, ImageIcon, type LucideIcon } from 'lucide-react';
 import type { CSSProperties } from 'react';
 import type { ColumnCellProps } from '@/components/columns/column-cell';
@@ -51,22 +52,6 @@ function IconBox({
         </span>
     );
 }
-
-export type ImageFormat = Pick<
-    ImageColumn,
-    | 'alt'
-    | 'decorative'
-    | 'circular'
-    | 'size'
-    | 'defaultUrl'
-    | 'stacked'
-    | 'limit'
-    | 'imageWidth'
-    | 'square'
-    | 'ring'
-    | 'overlap'
-    | 'wrap'
->;
 
 // An entry's images or colors stay on one line unless the entry wraps them, or its place is a phone's. The entry is the
 // container: one here would have no width beside a button, where the value's own width counts.

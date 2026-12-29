@@ -1,11 +1,11 @@
 <script lang="ts">
     import type { FileUpload } from '@halogenhq/core';
+    import type { FileItemValue } from '@halogenhq/core/files';
     import type { Snippet } from 'svelte';
     import type { FileOpeners } from '@/components/files/use-file-viewer.svelte';
     import { ItemActions, ItemContent, ItemHeader, ItemMedia, ItemTitle } from '@/components/ui/item';
     import FileLinks from './file-links.svelte';
     import FileThumbnail from './file-thumbnail.svelte';
-    import type { FileItemValue } from './files';
 
     // What a `FileBox` holds of a file.
     let {

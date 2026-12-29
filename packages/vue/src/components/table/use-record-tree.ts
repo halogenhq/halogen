@@ -1,16 +1,6 @@
 import type { RecordParents, Records, ResourceRecord } from '@halogenhq/core';
-import { inTreeOrder, openKeys, recordTree, treePlace, type RecordTree, type TreePlace } from '@halogenhq/core/table';
+import { inTreeOrder, openKeys, recordTree, treePlace, type RecordNesting } from '@halogenhq/core/table';
 import { computed, shallowRef, type ComputedRef } from 'vue';
-
-export type RecordNesting = {
-    tree: RecordTree;
-    parents: RecordParents;
-    closed: ReadonlySet<string>;
-    // The rows that no closed branch holds.
-    open: ReadonlySet<string>;
-    place: (key: string) => TreePlace;
-    toggle: (key: string, open: boolean) => void;
-};
 
 type Options = {
     records: () => Records;

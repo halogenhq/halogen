@@ -1,7 +1,7 @@
 import { recordTitle, type Records, type Resource, type ResourceRecord } from '@halogenhq/core';
+import type { RowState } from '@halogenhq/core/table';
 import { useCallback, useId, useMemo, useState, type ReactNode } from 'react';
 import { Suspense } from '@/components/suspense';
-import type { RowState } from '@/components/table/data-table-cells';
 import { Skeleton } from '@/components/ui/skeleton';
 import { lazyExport } from '@/lib/lazy';
 

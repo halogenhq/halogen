@@ -115,11 +115,11 @@ const groups = [
     {
         name: 'records',
         test: modules(
-            '/core/src/(heading|rows|table-pagination)\\.ts$',
+            '/core/src/(form-width|heading|rows|table-pagination)\\.ts$',
             '/vue/src/components/(actions/header-actions|ui/table)/',
             '/vue/src/components/(create-link|record-navigation|relation-managers/manager-skeleton)\\.vue',
             '/vue/src/components/columns/(color|icon|image|progress|sparkline|text)-column[/.]',
-            '/vue/src/lib/(form-width|record-header|use-row-navigation)\\.ts$',
+            '/vue/src/lib/(record-header|use-row-navigation)\\.ts$',
         ),
     },
     // UI SDK's list box, behind the select and each combobox.

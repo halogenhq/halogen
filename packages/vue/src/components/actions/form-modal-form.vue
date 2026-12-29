@@ -1,5 +1,5 @@
 <script lang="ts">
-import { shownFields, type Component, type UploadTarget } from '@halogenhq/core';
+import { shownFields, type Component, type UploadTarget, hasWizard } from '@halogenhq/core';
 import type { UploadOwner } from '@/components/actions/action-runner';
 
 const NONE: Component[] = [];
@@ -22,7 +22,7 @@ function filled(components: Component[], fill: Record<string, unknown>): Record<
 
 <script setup lang="ts">
 import { colorClass, failed, resetFailedParts, resourceCacheTag, type Action, type FormValues } from '@halogenhq/core';
-import { actionLabel } from '@halogenhq/core/action-items';
+import { actionLabel, alignmentOf } from '@halogenhq/core/action-items';
 import { runBody, runUrl } from '@halogenhq/core/action-run';
 import {
     computed,
@@ -38,24 +38,24 @@ import {
     type HTMLAttributes,
 } from 'vue';
 import { ActionModal, type ModalProps } from '@/components/actions/action-modal';
-import { alignmentOf, optimistically } from '@/components/actions/action-modal-header';
+import { optimistically } from '@/components/actions/action-modal-header';
 import { ActionIcon } from '@/components/actions/builtin-actions';
 import FormRenderer from '@/components/form/form-renderer.vue';
 import InfolistRenderer from '@/components/infolist-renderer.vue';
-import { hasWizard, MODAL_FOOTER, WizardActions } from '@/components/layouts/wizard-actions';
+import { WizardActions, MODAL_FOOTER } from '@/components/layouts/wizard-actions';
 import { Button } from '@/components/patterns/button';
 import { Toolbar } from '@/components/patterns/toolbar';
 import { RenderHook } from '@/components/render-hook';
 import SubmitButton from '@/components/submit-button.vue';
 import { DropdownMenuItem } from '@/components/ui/dropdown-menu';
 import { FieldGroup } from '@/components/ui/field';
-import { cn } from '@/lib/cn';
 import { elementOf } from '@/lib/element-of';
 import { useTranslator } from '@/lib/i18n';
 import { toast } from '@/lib/toast';
 import { provideHostForm } from '@/lib/use-form-context';
 import { useFormSelector, useFormStore } from '@/lib/use-form-store';
 import { useUnsavedChanges } from '@/lib/use-unsaved-changes';
+import { cn } from '@/lib/cn';
 import FooterAction from './footer-action.vue';
 import FormSkeleton from './form-skeleton.vue';
 

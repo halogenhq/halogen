@@ -1,11 +1,10 @@
 <script setup lang="ts">
 import { recordTitle, type RecordParents, type Records, type RecordVersions, type Resource } from '@halogenhq/core';
-import { recordMove, withRecordMove, type RowRules } from '@halogenhq/core/table';
+import { recordMove, withRecordMove, type RowRules, type RowState, type RecordNesting } from '@halogenhq/core/table';
 import { drawnRows, treeRowsOf, treeSortableMessage, type TreeMoveDetails } from '@halogenhq/core/tree-sortable';
 import { computed, h, provide } from 'vue';
-import { ROW_MOVES, type RowState } from '@/components/table/data-table-cells';
+import { ROW_MOVES } from '@/components/table/data-table-cells';
 import type { CellLayout } from '@/components/table/data-table-grid/cell-layout';
-import type { RecordNesting } from '@/components/table/use-record-tree';
 import type { ListRow, RowStateOf } from '@/components/table/use-rows-context';
 import { TableBody } from '@/components/ui/table';
 import { useTranslator } from '@/lib/i18n';

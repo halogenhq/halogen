@@ -19,6 +19,7 @@ import {
     HEAD_SURFACE,
     SELECT,
     type RowRules,
+    type RecordNesting,
 } from '@halogenhq/core/table';
 import { computed, inject, shallowRef, useId, useTemplateRef, type ComponentPublicInstance } from 'vue';
 import PartSuspense from '@/components/suspense.vue';
@@ -27,7 +28,6 @@ import { useIsOnCard } from '@/components/table/list-frame';
 import { ReorderHead, reorderChunk, treeReorderChunk } from '@/components/table/reorder-controls';
 import { SELECTION_PLACE } from '@/components/table/selection-place';
 import type { GroupProps, ListTableInstance } from '@/components/table/use-list-table';
-import type { RecordNesting } from '@/components/table/use-record-tree';
 import type { ListRow, RowStateOf } from '@/components/table/use-rows-context';
 import { Table, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { cn } from '@/lib/cn';

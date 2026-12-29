@@ -7,7 +7,7 @@ import {
     type WithOnceProps,
 } from '@halogenhq/core';
 import { withHeading } from '@halogenhq/core/heading';
-import { viewPageWidth } from '@halogenhq/core/page-cards';
+import { viewPageWidth, formWidth } from '@halogenhq/core/page-cards';
 import { use, useState, type ReactNode } from 'react';
 import { DiscussionPlaceholder } from '@/components/discussions/discussion-placeholder';
 import { TableSkeleton } from '@/components/relation-managers/manager-skeleton';
@@ -22,7 +22,6 @@ import { SubNavigation } from '@/components/sub-navigation';
 import { Widgets } from '@/components/widgets/widget';
 import AppLayout from '@/layouts/app-layout';
 import { cn } from '@/lib/cn';
-import { formWidth } from '@/lib/form-width';
 import { useTranslator } from '@/lib/i18n';
 import { lazyExport } from '@/lib/lazy';
 import { chunks as pageChunks } from '@/lib/page-chunks';

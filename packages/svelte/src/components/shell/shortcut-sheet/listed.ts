@@ -1,7 +1,6 @@
-import type { Translator } from '@halogenhq/core';
+import { type Translator, type KeyBinding, availableKeys } from '@halogenhq/core';
 import { CARD_KEYS, ROW_KEYS, TREE_KEYS } from '@halogenhq/core/rows';
 import { shortcuts } from '@ui-sdk/svelte/shortcuts';
-import { availableKeys, type KeyBinding } from '@/lib/use-key-bindings.svelte';
 
 export type Listed = Pick<KeyBinding, 'id' | 'label' | 'keys' | 'onRow'>;
 

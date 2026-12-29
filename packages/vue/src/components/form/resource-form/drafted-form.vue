@@ -1,4 +1,6 @@
 <script lang="ts">
+import { collaborativeFields } from '@halogenhq/core/form-session';
+import type { LiveFields } from '@halogenhq/core/realtime';
 import { lazyPart } from '@/lib/lazy';
 
 // Loaded with the first save that another overtook.
@@ -8,37 +10,34 @@ const ConflictDialog = lazyPart(() => import('@/components/form/conflict-dialog.
 <script setup lang="ts">
 import {
     failed,
-    isBuiltin,
     listOf,
     recordKey,
     recordUrl,
     rememberDraft,
     resourceCacheTag,
-    shownFields,
     withList,
-    type Component,
     type FormEndpoint,
     type FormValues,
     type SaveButton,
+    hasWizard,
 } from '@halogenhq/core';
 import { fieldOf, focusError } from '@halogenhq/core/form-control';
-import { cardsWidth, isOneCard } from '@halogenhq/core/page-cards';
+import { isOneCard, cardsWidth, formWidth } from '@halogenhq/core/page-cards';
 import { usePage } from '@inertiajs/vue3';
 import { computed, h, provide, ref, shallowRef, useTemplateRef, type FunctionalComponent } from 'vue';
 import FormActionsBar from '@/components/form/form-actions-bar.vue';
 import FormRenderer from '@/components/form/form-renderer.vue';
 import FormStatus from '@/components/form/form-status.vue';
 import { SuggestionsBanner, useFormOffer } from '@/components/form/suggestions';
-import { hasWizard, WizardActions } from '@/components/layouts/wizard-actions';
+import { WizardActions } from '@/components/layouts/wizard-actions';
 import PanelLink from '@/components/panel-link.vue';
 import Banner from '@/components/patterns/banner.vue';
 import { Button } from '@/components/patterns/button';
 import FormCard from '@/components/patterns/form-card.vue';
-import { LIVE_FIELDS, RecordPresence, type LiveFields } from '@/components/presence-avatars';
+import { LIVE_FIELDS, RecordPresence } from '@/components/presence-avatars';
 import RecordChangedBanner from '@/components/record-changed-banner.vue';
 import { RenderHook } from '@/components/render-hook';
 import PartSuspense from '@/components/suspense.vue';
-import { formWidth } from '@/lib/form-width';
 import { useTranslator } from '@/lib/i18n';
 import { usePanel } from '@/lib/panel-context';
 import { useFieldFocus } from '@/lib/use-field-focus';
@@ -288,12 +287,6 @@ function discardDraft() {
 function resolveRecordConflicts(theirs: string[]) {
     store.resolveRecordConflicts(theirs);
     reviewing.value = false;
-}
-
-function collaborativeFields(components: Component[]): string[] {
-    return shownFields(components, 'edit').flatMap((field) =>
-        isBuiltin(field) && field.component === 'RichEditor' && field.collaborative ? [field.name] : [],
-    );
 }
 </script>
 

@@ -5,7 +5,7 @@ import { router, type FormDataConvertible, type OptimisticCallback } from '@iner
 import { finalFocus, NOWHERE, originOf, restoreFocus } from './action-focus';
 import type { ActionLink } from './action-link';
 import { resourceCacheTag } from './cache-tags';
-import type { Action, ActionItem, BulkSelection, Notification, RecordActionState } from './contract.gen';
+import type { Action, ActionItem, BulkSelection, Notification, RecordActionState, ActionGroup } from './contract.gen';
 import { errorToasts, keepPageOnRefusal } from './errors';
 import type { Translator } from './i18n';
 import { resetFailedParts } from './part-load-error';
@@ -263,4 +263,11 @@ export function linkedAction(action: Action): Action {
 // The built-in Edit and View lead to the record's pages, and an action may show one in a modal.
 function opensPage(action: Action): boolean {
     return action.inModal === true || action.name === 'edit' || action.name === 'view';
+}
+
+// From the actions it holds, which keep their names wherever the section moves.
+export function sectionKey(section: ActionGroup) {
+    return actionsOf(section.group)
+        .map((action) => action.name)
+        .join(' ');
 }

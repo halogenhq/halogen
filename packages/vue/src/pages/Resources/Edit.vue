@@ -16,7 +16,7 @@ import {
     type WithOnceProps,
 } from '@halogenhq/core';
 import { withHeading } from '@halogenhq/core/heading';
-import { formPageWidth } from '@halogenhq/core/page-cards';
+import { formPageWidth, formWidth } from '@halogenhq/core/page-cards';
 import { computed, h } from 'vue';
 import FileProps from '@/components/files/file-props.vue';
 import { FORM_FILES } from '@/components/files/file-refresh';
@@ -27,11 +27,10 @@ import SubNavigation from '@/components/sub-navigation.vue';
 import PartSuspense from '@/components/suspense.vue';
 import { Widgets } from '@/components/widgets/widget';
 import AppLayout from '@/layouts/app-layout.vue';
-import { cn } from '@/lib/cn';
-import { formWidth } from '@/lib/form-width';
 import { useTranslator } from '@/lib/i18n';
 import { recordHeader } from '@/lib/record-header';
 import type { PageLayout } from '@/types';
+import { cn } from '@/lib/cn';
 
 type Props = WithOnceProps<ResourcesEditProps, 'resource'>;
 

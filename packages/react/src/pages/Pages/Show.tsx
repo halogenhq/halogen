@@ -8,9 +8,10 @@ import {
     type Operation,
     type SharedProps,
     type PagesShowProps,
+    hasWizard,
 } from '@halogenhq/core';
 import { hasSections, linkedHeadings, sectionHeadings } from '@halogenhq/core/form-layout';
-import { cardsWidth, formPageWidth, hasTitlesBeside, isOneCard } from '@halogenhq/core/page-cards';
+import { cardsWidth, formPageWidth, hasTitlesBeside, isOneCard, formWidth } from '@halogenhq/core/page-cards';
 import { usePage } from '@inertiajs/react';
 import { LockIcon } from 'lucide-react';
 import { useMemo, useRef } from 'react';
@@ -20,7 +21,7 @@ import { FileProps, FORM_FILES } from '@/components/files/file-refresh';
 import { FormActionsBar, FormStatus } from '@/components/form/form-actions-bar';
 import { FormRenderer } from '@/components/form/form-renderer';
 import { TableOfContents } from '@/components/layouts/table-of-contents';
-import { hasWizard, WizardActions } from '@/components/layouts/wizard-actions';
+import { WizardActions } from '@/components/layouts/wizard-actions';
 import { sectionId } from '@/components/fields/section';
 import { FormCard } from '@/components/patterns/form-card';
 import { ASIDE_COLUMN, InCard, Section } from '@/components/patterns/section';
@@ -39,7 +40,6 @@ import { useFormSelector, useFormStore } from '@/hooks/use-form-store';
 import { useUnsavedChanges } from '@/hooks/use-unsaved-changes';
 import AppLayout from '@/layouts/app-layout';
 import { cn } from '@/lib/cn';
-import { formWidth } from '@/lib/form-width';
 import { useTranslator } from '@/lib/i18n';
 import { lazyExport } from '@/lib/lazy';
 import { chunks } from '@/lib/page-chunks';

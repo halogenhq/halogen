@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { appliedFilters } from '@halogenhq/core';
 import { computed, ref } from 'vue';
 import FiltersForm from './filters-form.vue';
 import { visit, type DashboardFiltersProps } from './props';
@@ -6,7 +7,6 @@ import { Button } from '@/components/patterns/button';
 import { FilterButton } from '@/components/patterns/filter-button';
 import { useIsPageHeader } from '@/components/patterns/page-header';
 import { Popover, PopoverContent, PopoverTitle, PopoverTrigger } from '@/components/ui/popover';
-import { applied } from './filters-row';
 import { useIsBelow } from '@/lib/use-breakpoint';
 import { useTranslator } from '@/lib/i18n';
 
@@ -17,7 +17,7 @@ const t = useTranslator();
 const phone = useIsBelow('sm');
 const size = useIsPageHeader() ? 'lg' : 'default';
 const open = ref(false);
-const active = computed(() => Object.keys(applied(props.values)).length);
+const active = computed(() => Object.keys(appliedFilters(props.values)).length);
 
 function reset() {
     visit(props.dashboard, {});

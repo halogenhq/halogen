@@ -9,6 +9,7 @@ import {
     type SavedViewLink,
     type Translator,
     isPanelUrl,
+    availableKeys,
 } from '@halogenhq/core';
 import { RECORD_MODAL_VISIT, recordModalUrl } from '@halogenhq/core/record-modal';
 import { router, usePage } from '@inertiajs/react';
@@ -47,7 +48,7 @@ import {
 import { DialogClose } from '@/components/ui/dialog';
 import { Kbd, KbdGroup } from '@/components/ui/kbd';
 import { useGlobalSearch, type GlobalSearchState } from '@/hooks/use-global-search';
-import { availableKeys, pageKeyBindings, useRegisteredKeyBindings } from '@/hooks/use-key-bindings';
+import { pageKeyBindings, useRegisteredKeyBindings } from '@/hooks/use-key-bindings';
 import { useListAnnouncement } from '@/hooks/use-list-announcement';
 import { cn } from '@/lib/cn';
 import { useJson } from '@/lib/http';

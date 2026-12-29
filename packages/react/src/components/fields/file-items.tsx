@@ -1,4 +1,5 @@
-import { type FileDetails, type FileUpload } from '@halogenhq/core';
+import type { FileUpload } from '@halogenhq/core';
+import type { FileItemValue } from '@halogenhq/core/files';
 import { DownloadIcon, EyeIcon, FileIcon } from 'lucide-react';
 import { cloneElement, type ReactElement, type ReactNode } from 'react';
 import { DownloadLink } from '@/components/files/download-link';
@@ -8,14 +9,6 @@ import { Button } from '@/components/patterns/button';
 import { Item, ItemActions, ItemContent, ItemHeader, ItemMedia, ItemTitle } from '@/components/ui/item';
 import { cn } from '@/lib/cn';
 import { useTranslator } from '@/lib/i18n';
-
-export type FileItemValue = {
-    value: string;
-    label: string;
-    preview?: string;
-    downloadUrl?: string;
-    file?: FileDetails;
-};
 
 type ItemProps = {
     item: FileItemValue;

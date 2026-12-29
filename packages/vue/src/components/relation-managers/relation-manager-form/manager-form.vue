@@ -14,6 +14,7 @@ import {
     type FormEndpoint,
     type LiveEndpoint,
     type SaveButton,
+    hasWizard,
 } from '@halogenhq/core';
 import type { Page } from '@inertiajs/core';
 import { usePage } from '@inertiajs/vue3';
@@ -31,7 +32,7 @@ import FormSkeleton from '@/components/actions/form-skeleton.vue';
 import FileProps from '@/components/files/file-props.vue';
 import FormRenderer from '@/components/form/form-renderer.vue';
 import SaveButtons from '@/components/form/save-buttons.vue';
-import { hasWizard, MODAL_FOOTER, WizardActions } from '@/components/layouts/wizard-actions';
+import { WizardActions, MODAL_FOOTER } from '@/components/layouts/wizard-actions';
 import { Button } from '@/components/patterns/button';
 import SubmitButton from '@/components/submit-button.vue';
 import PartSuspense from '@/components/suspense.vue';

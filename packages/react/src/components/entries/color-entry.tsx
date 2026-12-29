@@ -1,5 +1,6 @@
 import type { ColorEntry } from '@halogenhq/core';
-import { colorsOf, ColorSwatches } from '@/components/columns/color-column';
+import { colorsOf } from '@halogenhq/core/value-look';
+import { ColorSwatches } from '@/components/columns/color-column';
 import { NARROW_VALUES } from '@/components/columns/image-column';
 import { cn } from '@/lib/cn';
 

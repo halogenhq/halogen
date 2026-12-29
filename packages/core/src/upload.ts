@@ -1,6 +1,6 @@
 // `@halogenhq/core/upload`: what a file field, a rich editor's attachments and an action's modal upload, and how. Only
 // a renderer's form controls and modals import it, so it is an entry of its own, which the panel's shell leaves out.
-import type { UploadRequest, UploadTarget, UploadToken } from './contract.gen';
+import type { UploadRequest, UploadTarget, UploadToken, FileUrls, FileDetailsByPath } from './contract.gen';
 import type { FieldUpload } from './custom';
 import { isObject } from './json';
 import { endSession } from './session-ended';
@@ -131,3 +131,23 @@ export function holdFileFocus(id: string): () => void {
         (next ?? document.getElementById(id) ?? left.at(-1))?.focus();
     };
 }
+
+// `target` is what the file fields upload for: a resource's form or a schema page's, or an action's modal. `urls` show
+// the record's files, `downloadUrls` download them and `details` say what the viewer shows of them, by field path.
+export type FormFiles = {
+    target: UploadTarget;
+    urls?: FileUrls;
+    downloadUrls?: FileUrls;
+    details?: FileDetailsByPath;
+    // Whom the form is about, whose initials an empty avatar shows.
+    person?: string;
+};
+
+// A file that uploads, or failed to.
+export type PendingUpload = {
+    key: number;
+    name: string;
+    progress: number;
+    error?: string;
+    controller: AbortController;
+};

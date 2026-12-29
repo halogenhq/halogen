@@ -1,11 +1,10 @@
 <script lang="ts">
     import { recordTitle, type RecordParents, type Records, type RecordVersions, type Resource } from '@halogenhq/core';
-    import { recordMove, withRecordMove, type RowRules } from '@halogenhq/core/table';
+    import { recordMove, withRecordMove, type RowRules, type RecordNesting } from '@halogenhq/core/table';
     import { drawnRows, treeRowsOf, treeSortableMessage, type TreeMoveDetails } from '@halogenhq/core/tree-sortable';
     import { setContext } from 'svelte';
     import { ROW_MOVES } from '@/components/table/data-table-cells';
     import type { CellLayout } from '@/components/table/data-table-grid/cell-styles';
-    import type { RecordNesting } from '@/components/table/use-record-tree.svelte';
     import type { ListRow, RowStateOf } from '@/components/table/use-rows-context.svelte';
     import { TableBody } from '@/components/ui/table';
     import { useTranslator } from '@/lib/i18n';

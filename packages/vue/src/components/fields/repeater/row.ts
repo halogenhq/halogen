@@ -1,7 +1,7 @@
 import type { FormValues } from '@halogenhq/core';
-import { itemHeading, itemLabel, type ListAbilities } from '@halogenhq/core/list-fields';
+import { itemHeading, itemLabel, type ListAbilities, type ListEdits } from '@halogenhq/core/list-fields';
 import { computed } from 'vue';
-import { useItem, type ListEdits, type ListFieldProps } from '@/components/fields/item-list';
+import { useItem, type ListFieldProps } from '@/components/fields/item-list';
 import { useTranslator } from '@/lib/i18n';
 import { useFormSelector } from '@/lib/use-form-store';
 import { useItemContext } from '@/lib/use-item-context';

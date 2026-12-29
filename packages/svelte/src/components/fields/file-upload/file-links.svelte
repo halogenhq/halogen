@@ -1,12 +1,12 @@
 <script lang="ts">
     import type { FileUpload } from '@halogenhq/core';
+    import type { FileItemValue } from '@halogenhq/core/files';
     import DownloadIcon from '@lucide/svelte/icons/download';
     import EyeIcon from '@lucide/svelte/icons/eye';
     import DownloadLink from '@/components/files/download-link.svelte';
     import type { FileOpeners } from '@/components/files/use-file-viewer.svelte';
     import { Button } from '@/components/patterns/button';
     import { useTranslator } from '@/lib/i18n';
-    import type { FileItemValue } from './files';
 
     let {
         item,

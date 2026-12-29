@@ -1,4 +1,5 @@
 import { changeField, type FormSnapshot, type FormStore } from '@halogenhq/core';
+import type { ListEdits } from '@halogenhq/core/list-fields';
 import { inOrder } from '@halogenhq/core/sortable';
 import type { FormDataConvertible } from '@inertiajs/core';
 import { untrack } from 'svelte';
@@ -12,15 +13,6 @@ export type ListFieldProps<Name extends ListComponent['component']> = {
     id: string;
     error?: string;
     disabled: boolean;
-};
-
-export type ListEdits<T> = {
-    // Answers the item's key.
-    insert: (index: number, item: T) => string;
-    // `heading` names the item in the toast that offers it back.
-    remove: (index: number, heading: string) => void;
-    // `order` is a move's order of the items' keys.
-    reorder: (order: string[]) => void;
 };
 
 export type ItemKeys = { current: string[]; initial: ReadonlySet<string> };

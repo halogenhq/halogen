@@ -1,3 +1,4 @@
+import type { TreePlace } from './tree-rows';
 import { actionsOf } from './action-run';
 import { builtinName } from './builtin-actions';
 import { colorClass, isColor } from './color-map';
@@ -12,6 +13,7 @@ import type {
     RecordUrls,
     Resource,
     ResourceRecord,
+    RecordActionState,
 } from './contract.gen';
 import { cellState, recordKey, rowTarget, type EmbeddedRows, type RowTarget } from './record';
 import { isEditableColumn } from './table-columns';
@@ -186,3 +188,28 @@ export function rowTint(
     if (!striped || index % 2 === 0) return undefined;
     return isPinned ? 'bg-linear-to-r from-muted to-muted' : 'bg-muted';
 }
+
+// What a row or a card shows of its record, as values that compare as JSON, so that a visit renders the rows it
+// changed. A row that moves by its handle leads nowhere, and takes no click, edit or action.
+export type RowState = {
+    key: string;
+    record: ResourceRecord;
+    // Names the row's controls.
+    title: string;
+    // The record's, which its actions run under.
+    url: string;
+    target: RowTarget | null;
+    actions: Record<string, RecordActionState>;
+    // The endpoint of the row's action that runs.
+    running: string | null;
+    canSelect: boolean;
+    canUpdate: boolean;
+    // Whether a click does more than follow the row's link.
+    clicks: boolean;
+    // The action that a click runs, in a relation manager.
+    opens: string | null;
+    expands: boolean;
+    expanded: boolean;
+    // Where the row stands in a table that shows as a tree.
+    tree: TreePlace | null;
+};

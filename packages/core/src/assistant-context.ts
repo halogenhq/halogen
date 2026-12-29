@@ -3,7 +3,7 @@
 // `@halogenhq/core/assistant-context`: what a page offers to share with a message, which the pages make as they show,
 // apart from the shell's entry, and the assistant's composer reads.
 import type { FormField } from './components';
-import type { EditSuggestions, RecordKey, Resource, SharedContext } from './contract.gen';
+import type { EditSuggestions, RecordKey, Resource, SharedContext, SavedScreen } from './contract.gen';
 import type { FormValues } from './form-values';
 import { isSecret } from './remember';
 
@@ -129,4 +129,36 @@ export function sharedFormValues(fields: FormField[], values: FormValues): FormV
     return Object.fromEntries(
         shared.flatMap((field) => (Object.hasOwn(values, field.name) ? [[field.name, values[field.name]]] : [])),
     );
+}
+
+// What a page shares: a list as it is filtered and sorted, a record, or a saved screen.
+export function offerOf(
+    component: string,
+    place: ReturnType<typeof sharedPlace>,
+    key: string | undefined,
+    label: string | undefined,
+    screen: SavedScreen | undefined,
+): ContextOffer | undefined {
+    if (!label) return undefined;
+    if (component === 'Halogen/Resources/Index' && place) {
+        return {
+            type: 'list',
+            resource: place.resource,
+            label,
+            read: () => ({ type: 'list', ...place, query: window.location.search.slice(1) }),
+        };
+    }
+    if ((component === 'Halogen/Resources/Edit' || component === 'Halogen/Resources/View') && place && key) {
+        return {
+            type: 'record',
+            resource: place.resource,
+            key,
+            label,
+            read: () => ({ type: 'record', ...place, key }),
+        };
+    }
+    if (component === 'Halogen/Screens/Show' && screen) {
+        return { type: 'screen', key: screen.id, label, read: () => ({ type: 'screen', id: screen.id }) };
+    }
+    return undefined;
 }

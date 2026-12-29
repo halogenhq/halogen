@@ -292,3 +292,13 @@ export function siblingChoices(values: unknown[], own: unknown): string[] {
 function optionKey(value: unknown): string {
     return typeof value === 'string' || typeof value === 'number' || typeof value === 'boolean' ? String(value) : '';
 }
+
+// An empty filter is left out of the query string, so that its default holds.
+/** @internal */
+export function appliedFilters(values: FormValues): FormValues {
+    return Object.fromEntries(
+        Object.entries(values).filter(
+            ([, value]) => value !== null && value !== '' && !(Array.isArray(value) && value.length === 0),
+        ),
+    );
+}

@@ -3,16 +3,16 @@ import {
     isBuiltin,
     isContent,
     isCustomEntry,
-    isCustomLayout,
     isEntry,
     isLayout,
     type ColumnSpan,
     type Component,
     type Operation,
+    isCustomLayout,
 } from '@halogenhq/core';
 import { gridColumns, type PerSize } from '@halogenhq/core/grid';
+import { ENTRY_LABEL } from '@halogenhq/core/value-look';
 import { computed } from 'vue';
-import { ENTRY_LABEL } from '@/components/entries/entry-label';
 import { FieldDescription } from '@/components/ui/field';
 import { Skeleton } from '@/components/ui/skeleton';
 import { cn } from '@/lib/cn';

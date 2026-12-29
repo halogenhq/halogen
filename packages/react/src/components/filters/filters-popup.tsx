@@ -1,5 +1,5 @@
-import { modalWidth, type FilterValue, type Width } from '@halogenhq/core';
-import { defersFilters } from '@halogenhq/core/filters';
+import { modalWidth, type FilterValue } from '@halogenhq/core';
+import { defersFilters, DROPDOWN_WIDTHS } from '@halogenhq/core/filters';
 import { XIcon } from 'lucide-react';
 import { useId, useState, type ReactNode } from 'react';
 import { FiltersForm, type FiltersProps } from '@/components/filters/table-filters';
@@ -10,20 +10,6 @@ import { DIALOG_BODY, ResponsiveDialog, ResponsiveDialogContent } from '@/compon
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { cn } from '@/lib/cn';
 import { useTranslator } from '@/lib/i18n';
-
-const DROPDOWN_WIDTHS: Record<Width, string> = {
-    sm: 'w-sm',
-    md: 'w-md',
-    lg: 'w-lg',
-    xl: 'w-xl',
-    '2xl': 'w-2xl',
-    '3xl': 'w-3xl',
-    '4xl': 'w-4xl',
-    '5xl': 'w-5xl',
-    '6xl': 'w-6xl',
-    '7xl': 'w-7xl',
-    full: 'w-(--available-width)',
-};
 
 export function FiltersPopup({ sheet, ...props }: FiltersProps & { sheet: boolean }) {
     return sheet || props.layout === 'modal' ? <FiltersDialog {...props} /> : <FiltersDropdown {...props} />;

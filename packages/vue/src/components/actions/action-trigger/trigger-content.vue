@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import type { ActionView } from '@halogenhq/core';
+import { LABELED_FROM } from '@halogenhq/core/action-items';
 import { cn } from '@/lib/cn';
-import { LABELED_FROM, type TriggerStyle } from './context';
+import type { TriggerStyle } from './context';
 import CountBadge from './count-badge.vue';
 
 const { view, look, label } = defineProps<{ view: ActionView; look: TriggerStyle; label: string }>();

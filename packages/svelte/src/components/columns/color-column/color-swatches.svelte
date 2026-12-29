@@ -1,9 +1,4 @@
 <script module lang="ts">
-    export function colorsOf(value: unknown): string[] {
-        return (Array.isArray(value) ? value : [value]).filter(
-            (color): color is string => typeof color === 'string' && color !== '',
-        );
-    }
 </script>
 
 <script lang="ts">

@@ -5,7 +5,6 @@ import {
     cellState,
     colorClass,
     type FontFamily,
-    type FontWeight,
     formatNumber,
     inCurrency,
     limitWords,
@@ -19,6 +18,7 @@ import { codeName } from '@halogenhq/core/codes';
 import { fallbackLocale } from '@halogenhq/core/content-locales';
 import { formatDate } from '@halogenhq/core/formatted-date';
 import { awaitsLazyState, forValue, isBlank, valueText } from '@halogenhq/core/table';
+import { type TextFormat, FONT_WEIGHTS } from '@halogenhq/core/value-look';
 import { CopyIcon } from 'lucide-react';
 import { createContext, use, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import type { ColumnCellProps, RowLinkWrapper } from '@/components/columns/column-cell';
@@ -41,18 +41,6 @@ import { chunks } from '@/lib/page-chunks';
 const PhoneNumber = lazyExport(chunks.phoneNumber, 'PhoneNumber');
 
 export const TEXT_SIZES: Record<TextSize, string> = { xs: 'text-xs', sm: 'text-sm', md: 'text-base', lg: 'text-lg' };
-
-export const FONT_WEIGHTS: Record<FontWeight, string> = {
-    thin: 'font-thin',
-    extralight: 'font-extralight',
-    light: 'font-light',
-    normal: 'font-normal',
-    medium: 'font-medium',
-    semibold: 'font-semibold',
-    bold: 'font-bold',
-    extrabold: 'font-extrabold',
-    black: 'font-black',
-};
 
 export const FONT_FAMILIES: Record<FontFamily, string> = { sans: 'font-sans', serif: 'font-serif', mono: 'font-mono' };
 
@@ -303,34 +291,6 @@ function CutText({ className, children }: { className?: string; children: ReactN
         </span>
     );
 }
-
-// How a text column or a text entry shows each of its values.
-export type TextFormat = Pick<
-    TextColumn,
-    | 'avatar'
-    | 'badge'
-    | 'color'
-    | 'colors'
-    | 'labels'
-    | 'nameOf'
-    | 'format'
-    | 'numeric'
-    | 'phone'
-    | 'prefix'
-    | 'suffix'
-    | 'limit'
-    | 'words'
-    | 'timezone'
-    | 'dateStyle'
-    | 'timeStyle'
-> & {
-    // The codes that `nameOf` names beside the value's, whose name one of them may share.
-    codes?: string[];
-    // Whether a link or a button holds the value, where a phone number can't be a link of its own.
-    linked?: boolean;
-    // The icon of the badge's value, which the badge holds.
-    badgeIcon?: TextColumn['icon'];
-};
 
 type ItemProps = { format: TextFormat; item: unknown; last: boolean };
 

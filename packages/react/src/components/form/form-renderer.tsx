@@ -42,6 +42,7 @@ import {
 import { gridColumns, gridItem, type PerSize } from '@halogenhq/core/grid';
 import { CARD_WIDTH, isSectionCard, pageCards, sharedZone, type PageCard } from '@halogenhq/core/page-cards';
 import { isBlank } from '@halogenhq/core/table';
+import type { FormFiles } from '@halogenhq/core/upload';
 import { router } from '@inertiajs/react';
 import { Fragment, memo, type CSSProperties, type ReactNode, use, useEffect, useMemo, useRef } from 'react';
 import { Suspense } from '@/components/suspense';
@@ -60,7 +61,6 @@ import {
     RangeField,
     ZoneItem,
     type FormContext,
-    type FormFiles,
     type ListComponent,
 } from '@/components/form/form-field';
 import { UnknownComponent } from '@/components/host-component';

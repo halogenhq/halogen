@@ -1,24 +1,24 @@
 <script setup lang="ts">
 import { focusFirstEmpty, modalWidth, shownFields } from '@halogenhq/core';
-import { modalText } from '@halogenhq/core/action-items';
+import { modalText, alignmentOf } from '@halogenhq/core/action-items';
 import { computed, ref, useTemplateRef } from 'vue';
 import type { ModalEmits, ModalProps } from '@/components/actions/action-modal';
-import { alignmentOf, DescriptionSkeleton, ModalIcon } from '@/components/actions/action-modal-header';
+import { DescriptionSkeleton, ModalIcon } from '@/components/actions/action-modal-header';
 import {
-    DIALOG_BODY,
-    PHONE_FOOTER,
     ResponsiveDialog,
     ResponsiveDialogContent,
+    DIALOG_BODY,
+    PHONE_FOOTER,
     SHEET_BODY,
 } from '@/components/patterns/responsive-dialog';
 import SheetContent from '@/components/patterns/sheet.vue';
-import { DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
-import { Sheet, SheetDescription, SheetFooter, SheetHeader, SheetTitle } from '@/components/ui/sheet';
-import { cn } from '@/lib/cn';
+import { DialogDescription, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog';
+import { Sheet, SheetDescription, SheetHeader, SheetTitle, SheetFooter } from '@/components/ui/sheet';
 import { elementOf } from '@/lib/element-of';
 import { useTranslator } from '@/lib/i18n';
 import { usePanel } from '@/lib/panel-context';
 import { useIsBelow } from '@/lib/use-breakpoint';
+import { cn } from '@/lib/cn';
 import DiscardDialog from './discard-dialog.vue';
 import FormModalForm from './form-modal-form.vue';
 

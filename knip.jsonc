@@ -8,7 +8,8 @@
     "ignoreIssues": {
         "packages/react/src/components/ui/**": ["exports"],
         "packages/vue/src/components/ui/**": ["exports", "types", "duplicates"],
-        "packages/svelte/src/components/ui/**": ["exports", "files", "types", "duplicates"],
+        "packages/svelte/src/components/ui/**": ["exports", "types", "duplicates"],
+        "packages/core/cn.config.mjs": ["exports"],
         "packages/core/src/contract.gen.ts": ["types"],
         "packages/conformance/src/case.gen.ts": ["types"],
         "examples/forge/**/*.schema.d.ts": ["types"]
@@ -17,16 +18,15 @@
         // `json-schema-to-typescript` generates the props types of The Forge, its plugin and Shop (`props:types`).
         ".": { "project": ["scripts/*.mjs"] },
         // Core is published, so each export of its entries is one that the renderer, the conformance suites or a host
-        // reads.
-        "packages/core": { "includeEntryExports": true },
+        // reads. `cn:tables` reads `cn.config.mjs`.
+        "packages/core": { "entry": ["cn.config.mjs"], "includeEntryExports": true },
         "packages/react": {
             // The panel's build names its entries in `vite.config.ts`, where one is a virtual module that Knip can't
-            // read, so the entries are listed here; `cn:tables` reads `cn.config.mjs`, `vite.ssr.config.ts` aliases the
-            // modules that only a browser runs to `browser-only.ts`, as `vite.mcp.config.ts` does to `mcp`, `pages.test-d.ts` is a file of types that `tsc`
+            // read, so the entries are listed here; `vite.ssr.config.ts` aliases the modules that only a browser runs to
+            // `browser-only.ts`, as `vite.mcp.config.ts` does to `mcp`, `pages.test-d.ts` is a file of types that `tsc`
             // checks, and the docs include `samples`.
             "entry": [
                 "vite.config.ts",
-                "cn.config.mjs",
                 "src/app.tsx",
                 "src/lib/browser-only.ts",
                 "mcp/*.{ts,tsx}",
@@ -43,7 +43,6 @@
         "packages/vue": {
             "entry": [
                 "vite.config.ts",
-                "cn.config.mjs",
                 "src/app.ts",
                 "src/lib/browser-only.ts",
                 "mcp/*.{ts,vue}",
@@ -55,7 +54,6 @@
         // The entries are listed as React's are.
         "packages/svelte": {
             "entry": [
-                "cn.config.mjs",
                 "src/app.ts",
                 "src/lib/browser-only.ts",
                 "src/**/*.test-d.ts",

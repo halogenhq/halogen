@@ -17,13 +17,20 @@ import {
     type RecordRunOptions,
 } from '@halogenhq/core/action-items';
 import { actionsOf, actionUrl } from '@halogenhq/core/action-run';
-import { isRowClick, ROW_PROPS, rowTint, type RowRules, type Selection } from '@halogenhq/core/table';
+import {
+    isRowClick,
+    ROW_PROPS,
+    rowTint,
+    type RowRules,
+    type Selection,
+    type RowState,
+    type RecordNesting,
+} from '@halogenhq/core/table';
 import type { Row } from '@tanstack/svelte-table';
 import { menusOf } from '@/components/actions/action-group-menu';
 import type { RunnerState } from '@/components/actions/action-runner';
-import { forwardToRowLink, sameRow, type RowsContext, type RowState } from '@/components/table/data-table-cells';
+import { forwardToRowLink, sameRow, type RowsContext } from '@/components/table/data-table-cells';
 import type { DataTableSlots, ListProps } from '@/components/table/data-table-props';
-import type { RecordNesting } from '@/components/table/use-record-tree.svelte';
 import type { RowExpansion } from '@/components/table/use-row-expansion.svelte';
 import { useTranslator } from '@/lib/i18n';
 import { toast } from '@/lib/toast';

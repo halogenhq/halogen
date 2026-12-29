@@ -1,6 +1,7 @@
 <script lang="ts">
+    import type { RowState } from '@halogenhq/core/table';
     import { setContext } from 'svelte';
-    import { ROW, type RowState } from '@/components/table/data-table-cells';
+    import { ROW } from '@/components/table/data-table-cells';
     import type { CellLayout } from '@/components/table/data-table-grid/cell-styles';
     import RowCells from '@/components/table/data-table-grid/row-cells.svelte';
     import type { ListRow } from '@/components/table/use-rows-context.svelte';

@@ -1,47 +1,7 @@
-import type { FontFamily, FontWeight, Records, TextColumn, TextSize } from '@halogenhq/core';
+import type { FontFamily, Records, TextSize } from '@halogenhq/core';
 import { getContext } from 'svelte';
 
-// How a text column or a text entry shows each of its values.
-export type TextFormat = Pick<
-    TextColumn,
-    | 'avatar'
-    | 'badge'
-    | 'color'
-    | 'colors'
-    | 'labels'
-    | 'nameOf'
-    | 'format'
-    | 'numeric'
-    | 'phone'
-    | 'prefix'
-    | 'suffix'
-    | 'limit'
-    | 'words'
-    | 'timezone'
-    | 'dateStyle'
-    | 'timeStyle'
-> & {
-    // The codes that `nameOf` names beside the value's, whose name one of them may share.
-    codes?: string[];
-    // Whether a link or a button holds the value, where a phone number can't be a link of its own.
-    linked?: boolean;
-    // The icon of the badge's value, which the badge holds.
-    badgeIcon?: TextColumn['icon'];
-};
-
 export const TEXT_SIZES: Record<TextSize, string> = { xs: 'text-xs', sm: 'text-sm', md: 'text-base', lg: 'text-lg' };
-
-export const FONT_WEIGHTS: Record<FontWeight, string> = {
-    thin: 'font-thin',
-    extralight: 'font-extralight',
-    light: 'font-light',
-    normal: 'font-normal',
-    medium: 'font-medium',
-    semibold: 'font-semibold',
-    bold: 'font-bold',
-    extrabold: 'font-extrabold',
-    black: 'font-black',
-};
 
 export const FONT_FAMILIES: Record<FontFamily, string> = { sans: 'font-sans', serif: 'font-serif', mono: 'font-mono' };
 

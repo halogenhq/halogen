@@ -1,10 +1,11 @@
 // @vitest-environment jsdom
+import { isSingleKey, availableKeys } from '@halogenhq/core';
 import { matchesShortcut } from '@ui-sdk/core';
 import { setPlatform } from '@ui-sdk/core/testing';
 import { fireEvent, screen } from '@testing-library/vue';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { h } from 'vue';
-import { availableKeys, isSingleKey, useKeyBindings, useSingleKeyShortcuts } from '@/lib/use-key-bindings';
+import { useKeyBindings, useSingleKeyShortcuts } from '@/lib/use-key-bindings';
 import { render, run } from '@/test/render';
 
 beforeEach(() => setPlatform('other'));

@@ -26,6 +26,8 @@ import {
     type CellLayout as CoreCellLayout,
     type GroupedRows,
     type RowRules,
+    type RowState,
+    type RecordNesting,
 } from '@halogenhq/core/table';
 import { FlexRender, type Cell, type Header, type Column as TanStackColumn, type Row } from '@tanstack/react-table';
 import {
@@ -42,13 +44,12 @@ import {
     type RefObject,
 } from 'react';
 import { Suspense } from '@/components/suspense';
-import { Fixed, RowContext, RowsContext, sameRow, SortIcon, type RowState } from '@/components/table/data-table-cells';
+import { Fixed, RowContext, RowsContext, sameRow, SortIcon } from '@/components/table/data-table-cells';
 import { ListCardContext } from '@/components/table/list-frame';
 import { ReorderHead, reorderChunk, treeReorderChunk } from '@/components/table/reorder-controls';
 import { RecordRow, RecordRows } from '@/components/table/data-table-row';
 import { SummariesContext } from '@/components/table/late-props';
 import type { ListTable } from '@/components/table/use-list-table';
-import type { RecordNesting } from '@/components/table/use-record-tree';
 import type { RowStateOf } from '@/components/table/use-rows-context';
 import { Button } from '@/components/patterns/button';
 import { Skeleton } from '@/components/ui/skeleton';

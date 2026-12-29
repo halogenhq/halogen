@@ -138,13 +138,12 @@ const groups = [
     {
         name: 'records',
         test: modules(
-            '/core/src/(heading|rows|table-pagination)\\.ts$',
+            '/core/src/(form-width|heading|rows|table-pagination)\\.ts$',
             '/react/src/components/(create-link|record-navigation|actions/header-actions)\\.tsx$',
             '/react/src/components/relation-managers/manager-skeleton\\.tsx$',
             '/react/src/components/columns/(color|icon|image|progress|sparkline|text)-column\\.tsx$',
             '/react/src/components/ui/table\\.tsx$',
             '/react/src/hooks/use-row-navigation\\.ts$',
-            '/react/src/lib/form-width\\.ts$',
         ),
     },
     // UI SDK's list box, behind the select and each combobox.

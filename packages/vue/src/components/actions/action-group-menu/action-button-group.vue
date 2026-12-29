@@ -1,10 +1,11 @@
 <script setup lang="ts">
 import type { Action } from '@halogenhq/core';
+import { sectionKey } from '@halogenhq/core/action-run';
 import { provide, useTemplateRef } from 'vue';
 import { ActionTrigger, PopupContainer } from '@/components/actions/action-trigger';
 import { ButtonGroup } from '@/components/ui/button-group';
 import ActionGroupMenu from './action-group-menu.vue';
-import { sectionKey, type ActionGroupMenuProps } from './context';
+import type { ActionGroupMenuProps } from './context';
 
 // Each section is a menu of its own at the row's end. The tooltips and menus render beside the row, so that its corners
 // stay its first and last buttons'.

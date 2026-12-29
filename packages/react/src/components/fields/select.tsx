@@ -6,12 +6,14 @@ import {
     type Select,
     type SelectOption,
 } from '@halogenhq/core';
+import { toKey, toKeys, toList } from '@halogenhq/core/choices';
 import { codeName, codeOptions } from '@halogenhq/core/codes';
+import { hasRoomForLabel } from '@halogenhq/core/form-control';
 import type { FormDataConvertible } from '@inertiajs/core';
 import { useAsyncOptions } from '@ui-sdk/react/async-options';
 import { SelectClear } from '@ui-sdk/react/select';
 import { useEffect, useEffectEvent, useMemo, useRef, useState } from 'react';
-import { hasRoomForLabel, useLabelInside } from '@/components/fields/field-label';
+import { useLabelInside } from '@/components/fields/field-label';
 import {
     Chips,
     ClearButton,
@@ -287,20 +289,6 @@ function offered(value: FormDataConvertible, options: SelectOption[]): FormDataC
     }
     const key = toKey(value);
     return key === null || isOffered(key) ? value : null;
-}
-
-export function toKey(value: unknown) {
-    return value === null || value === undefined || value === '' ? null : String(value);
-}
-
-// `null` when one of the values has no key.
-export function toKeys(values: unknown): string[] | null {
-    const keys = Array.isArray(values) ? values.map(toKey) : [];
-    return keys.length > 0 && keys.every((key) => key !== null) ? (keys as string[]) : null;
-}
-
-export function toList(value: unknown) {
-    return Array.isArray(value) ? value.map(String) : [];
 }
 
 export type SingleProps = { choice: Choice; value: string | null; onChange: (key: string | null) => void };

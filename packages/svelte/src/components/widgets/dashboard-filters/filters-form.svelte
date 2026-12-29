@@ -1,9 +1,9 @@
 <script lang="ts">
-    import type { ResourceRecord } from '@halogenhq/core';
+    import { type ResourceRecord, appliedFilters } from '@halogenhq/core';
     import type { Snippet } from 'svelte';
     import FormRenderer from '@/components/form/form-renderer.svelte';
     import { FieldGroup } from '@/components/ui/field';
-    import { applied, FILTERS_ROW } from './filters-row';
+    import { FILTERS_ROW } from './filters-row';
     import { useTranslator } from '@/lib/i18n';
     import { useFormStore } from '@/lib/use-form-store.svelte';
     import { visit, type DashboardFiltersProps } from './props';
@@ -29,7 +29,7 @@
 
     function apply(event: SubmitEvent) {
         event.preventDefault();
-        visit(dashboard, applied(store.getSnapshot().submitted));
+        visit(dashboard, appliedFilters(store.getSnapshot().submitted));
         onApplied?.();
     }
 </script>

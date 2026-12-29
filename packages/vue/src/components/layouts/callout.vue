@@ -1,5 +1,5 @@
 <script lang="ts">
-import type { MessageKey, Status } from '@halogenhq/core';
+import { type Status, statusLabels } from '@halogenhq/core';
 import { CircleAlertIcon, CircleCheckIcon, CircleXIcon, InfoIcon } from '@lucide/vue';
 
 const statusIcons: Record<Status, typeof InfoIcon> = {
@@ -7,14 +7,6 @@ const statusIcons: Record<Status, typeof InfoIcon> = {
     warning: CircleAlertIcon,
     danger: CircleXIcon,
     info: InfoIcon,
-};
-
-// What screen readers hear before the heading.
-const statusLabels: Record<Status, MessageKey> = {
-    success: 'forms.callout.statuses.success',
-    warning: 'forms.callout.statuses.warning',
-    danger: 'forms.callout.statuses.danger',
-    info: 'forms.callout.statuses.info',
 };
 </script>
 
