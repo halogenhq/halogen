@@ -61,6 +61,6 @@ A pull request runs the tests on PostgreSQL. The night runs them on the other en
 
 ## Skills
 
-Load `writing-halogen-rust-packages` for work in `halogen` and `halogen-react`: provider, renderer, routes, middleware, Inertia, assets and accounts.
+Load `writing-halogen-rust-packages` for work in `halogen` and its renderers' crates: provider, routes, middleware, Inertia, assets and accounts.
 
 `.agents/skills` copies the skills of `laravel/rust`'s `v0.7.0`, `6f13e0f7ab4a0382e915c1e3bc6dbfe2dda8f546`: `writing-laravel-rust-apps`, `testing-laravel-rust-apps`, `upgrading-laravel-rust`, `ai-sdk`, `database-and-models`, `validation-and-input`, `auth-and-authorization`, `inertia-frontend` and `queues-and-workflows`.
