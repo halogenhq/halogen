@@ -2,6 +2,11 @@
 
 Put a place on a map in your [Halogen](https://halogenhq.dev) panel: in a form, on a record's page, in a list and in a filter.
 
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/halogenhq/plugins/main/listings/maps/cover-dark.webp">
+  <img src="https://raw.githubusercontent.com/halogenhq/plugins/main/listings/maps/cover-light.webp" alt="A venue's form: a map of Hanoi with a pin on the venue, above the Latitude and Longitude inputs that hold its place">
+</picture>
+
 > [!IMPORTANT]
 > The maps come from [OpenStreetMap's tile server](https://operations.osmfoundation.org/policies/tiles/) unless you name another. It is free, run on donations, and has no guarantee. Its policy asks you to keep the credit on the map visible and to load no more tiles than people look at, and it may block an application at any time. For a commercial or a busy panel, use a tile server of your own or a paid one: `tiles` names it.
 >
