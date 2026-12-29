@@ -226,9 +226,8 @@ follow() {
         fi
         ;;
       'go get halogenhq.dev/halogen@'*)
-        # A release branch's commit comes from GitHub, as its tag will from the proxy.
-        if [ -n "$HALOGEN" ] && [[ "${GITHUB_REF:-}" == refs/heads/release/* ]]; then
-          command="go get halogenhq.dev/halogen@$GITHUB_SHA"
+        if [ -n "${GO_COMMIT:-}" ]; then
+          command="go get halogenhq.dev/halogen@$GO_COMMIT"
         elif [ -n "$HALOGEN" ]; then
           command="go mod edit -replace 'halogenhq.dev/halogen=$HALOGEN/go' && go get halogenhq.dev/halogen"
         fi
