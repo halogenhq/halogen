@@ -325,58 +325,6 @@ async fn the_panel_words_the_toast_of_a_body_too_large(app: Application) -> lara
 }
 
 #[laravel::test]
-async fn a_writer_clears_their_drafts_from_the_user_menu(app: Application) -> laravel::Result<()> {
-    let forge = forge().await?;
-    let author = staff(Role::Author).await?;
-    let colleague = staff(Role::Author).await?;
-    let mine = [draft(&author, "Pitch one").await?, draft(&author, "Pitch two").await?];
-    let published = create!(Post::factory().published() { user: &author, title: "Out" })
-        .recycle(&forge)
-        .await?;
-    let theirs = draft(&colleague, "Their pitch").await?;
-
-    let cleared = app
-        .post("/admin/forge/user-menu/actions/clear-my-drafts")
-        .json(json!({}))
-        .acting_as_past_challenge(&author)
-        .submitted_from("/admin/forge")
-        .await;
-    cleared.assert_redirect_to("/admin/forge");
-    app.get("/admin/forge")
-        .acting_as_past_challenge(&author)
-        .with_cookies_from(&cleared)
-        .await
-        .assert_halogen()
-        .assert_notified(Status::Success, "Deleted 2 drafts");
-    for draft in &mine {
-        app.assert_database_missing("posts", json!({ "id": draft.id })).await;
-    }
-    app.assert_database_has("posts", json!({ "id": published.id })).await;
-    app.assert_database_has("posts", json!({ "id": theirs.id })).await;
-
-    // An editor keeps no drafts of their own here, so the menu doesn't offer it, and a run is denied.
-    let editor = staff(Role::Editor).await?;
-    app.get("/admin/forge")
-        .acting_as_past_challenge(&editor)
-        .await
-        .assert_halogen()
-        .missing("panel.userMenu.groups.1");
-    app.post("/admin/forge/user-menu/actions/clear-my-drafts")
-        .json(json!({}))
-        .acting_as_past_challenge(&editor)
-        .submitted_from("/admin/forge")
-        .await
-        .assert_forbidden();
-    app.post("/admin/forge/user-menu/actions/nope")
-        .json(json!({}))
-        .acting_as_past_challenge(&author)
-        .submitted_from("/admin/forge")
-        .await
-        .assert_not_found();
-    Ok(())
-}
-
-#[laravel::test]
 async fn a_draft_an_editor_publishes_or_hands_over_meanwhile_is_never_cleared(app: Application) -> laravel::Result<()> {
     let forge = forge().await?;
     let author = staff(Role::Author).await?;

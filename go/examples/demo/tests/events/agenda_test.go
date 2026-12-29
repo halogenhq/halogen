@@ -6,13 +6,11 @@ import (
 	"strconv"
 	"testing"
 
-	"go.laravel.com/db"
 	"go.laravel.com/model"
 
 	"halogenhq.dev/halogen/halogentest"
 	"halogenhq.dev/halogen/schema"
 
-	"demo/admin/widgets"
 	"demo/models"
 	"demo/tests"
 )
@@ -81,56 +79,6 @@ func TestAnEditorPlansAMeetupsProgrammeUnderTheMeetup(t *testing.T) {
 	editor.Get("/admin/forge/agenda-items").AssertNotFound()
 }
 
-func TestTheMeetupsViewPageListsItsProgrammeAsTheAgendaPageDoes(t *testing.T) {
-	client := tests.New(t)
-	editor := tests.As(t, client, models.RoleEditor)
-	meetup, err := model.Query[models.Meetup]().WhereEq("title", "WebAssembly beyond the browser").First(client.Context())
-	if err != nil {
-		t.Fatal(err)
-	}
-	base := "/admin/forge/meetups/" + itoa(meetup.ID)
-
-	list := editor.Get(base + "/agenda-items").AssertOK().Prop[[]map[string]any]("records.data")
-	view := editor.Get(base + "?relation=agenda_items").AssertOK()
-	tabs := view.Prop[[]schema.RelationManagerTab]("relationManagers")
-	if len(tabs) != 2 || tabs[0].Name != "agenda_items" || tabs[0].Icon != schema.IconListOrdered || tabs[1].Name != "issues" {
-		t.Errorf("the meetup's View page has the tabs %+v", tabs)
-	}
-	manager := halogentest.ReadRelationManager(t, view, "agenda_items")
-	keys := make([]any, len(list))
-	for i, record := range list {
-		keys[i] = record["id"]
-	}
-	manager.AssertCanSeeTableRecords(keys...).AssertCountTableRecords(len(list))
-	if slug := view.Prop[string]("relationManager:agenda_items.resource.slug"); slug != "meetups/"+itoa(meetup.ID)+"/agenda-items" {
-		t.Errorf("the manager's resource is %q", slug)
-	}
-
-	// A slot opens read-only under its own meetup, and another meetup's is
-	// not found, as on the Agenda page.
-	slot, err := model.Query[models.AgendaItem]().WhereEq("meetup_id", meetup.ID).First(client.Context())
-	if err != nil {
-		t.Fatal(err)
-	}
-	other, err := model.Query[models.AgendaItem]().Where("meetup_id", "<>", meetup.ID).First(client.Context())
-	if err != nil {
-		t.Fatal(err)
-	}
-	relation := base + "/relations/agenda_items/"
-	opened := editor.GetJSON(relation + itoa(slot.ID) + "?operation=view").AssertOK().JSON[struct {
-		Record map[string]any `json:"record"`
-	}]()
-	if opened.Record["title"] != slot.Title {
-		t.Errorf("the opened slot is %v", opened.Record["title"])
-	}
-	editor.GetJSON(relation + itoa(other.ID) + "?operation=view").AssertNotFound()
-
-	// The edit form writes the slots itself, so the edit page has no
-	// manager, and its writes aren't routed.
-	editor.Get(base + "/edit?relation=agenda_items").AssertOK().AssertPropMissing("relationManager:agenda_items")
-	editor.GetJSON(relation + itoa(slot.ID)).AssertNotFound()
-}
-
 func TestAModeratorReadsTheProgrammeButTheEditorsSetIt(t *testing.T) {
 	client := tests.New(t)
 	organiser := tests.As(t, client, models.RoleModerator)
@@ -186,30 +134,6 @@ func TestAgendaViewsFollowTheResourceAcrossMeetups(t *testing.T) {
 	halogentest.SavedView(t, editor.Get(agenda+"?search=web").AssertOK(), "Sessions")
 	resource.DeleteView(t, editor.From(other), view.ID).AssertFound()
 	halogentest.AssertSavedViewMissing(t, editor.Get(agenda).AssertOK(), "Sessions")
-}
-
-func TestTheAgendaPageSumsUpItsMeetupsProgramme(t *testing.T) {
-	client := tests.New(t)
-	ctx := client.Context()
-	editor := tests.As(t, client, models.RoleEditor)
-	hanoi, slots := programme(t, ctx, "Rust Hanoi", "Doors open", "Talks")
-	talks, err := model.Find[models.AgendaItem](ctx, slots["Talks"])
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := model.Update(ctx, &talks, db.Values{"starts_at": "19:00:00", "confirmed": true}); err != nil {
-		t.Fatal(err)
-	}
-	programme(t, ctx, "Rust Saigon", "Keynote", "Panel", "Social")
-
-	page := editor.Get("/admin/forge/meetups/" + itoa(hanoi.ID) + "/agenda-items").AssertOK()
-	var shown []string
-	for _, stat := range halogentest.StatsOverviewData[widgets.AgendaOverview](t, page).Stats {
-		shown = append(shown, stat.Label+" "+string(stat.Value)+" "+string(stat.Color))
-	}
-	if want := []string{"Tiết mục 2 ", "Đã xác nhận 1 warning", `Kết thúc lúc "19:15" `}; !slices.Equal(shown, want) {
-		t.Errorf("the overview shows %q, want %q", shown, want)
-	}
 }
 
 func TestThePrintedProgrammeIsItsMeetupsSlotsInOrder(t *testing.T) {

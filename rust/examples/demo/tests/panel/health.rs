@@ -6,7 +6,7 @@ use app::admin::health::health;
 use app::models::User;
 use halogen::testing::assert_plugin_conforms;
 use halogen::testing::prelude::*;
-use halogen_health::{HealthChecks, HealthPage, HealthSummary, RunHealthChecks};
+use halogen_health::{HealthChecks, HealthPage, RunHealthChecks};
 use halogen_react::React;
 use laravel::testing::prelude::*;
 use laravel::time::Timestamp;
@@ -53,23 +53,5 @@ async fn the_admins_see_the_last_mornings_and_run_the_checks(app: Application) -
         .await
         .assert_halogen()
         .equals("table.records.total", 4);
-    Ok(())
-}
-
-#[laravel::test]
-async fn the_rest_of_the_staff_see_no_health(app: Application) -> laravel::Result<()> {
-    let masthead = Masthead::hire().await?;
-    for member in [&masthead.editor, &masthead.author, &masthead.viewer] {
-        app.get("/admin/forge/health")
-            .acting_as_past_challenge(member)
-            .await
-            .assert_forbidden();
-    }
-    // The home page is the editor-in-chief's morning, which leaves the summary out for everyone.
-    app.get("/admin/forge")
-        .acting_as_past_challenge(&masthead.admin)
-        .await
-        .assert_halogen()
-        .assert_widget_hidden::<HealthSummary<User>>();
     Ok(())
 }

@@ -33,6 +33,16 @@ import (
 	"demo/tests"
 )
 
+func hall(t *testing.T, client *laraveltest.Client, name string) models.Venue {
+	t.Helper()
+	place := models.Venue{Name: name, Address: "1 Trang Tien", City: "Hanoi", CountryCode: "VN", Capacity: 80}
+	if err := model.Create(client.Context(), &place); err != nil {
+		t.Fatal(err)
+	}
+
+	return place
+}
+
 // What VisibleFor and VisibleFunc hide of a record, on each way that it leaves the server: the View page, a row's
 // expansion, an action's modal, the timeline, the HTTP API and the MCP server. The Forge hides nothing of its meetups,
 // so the resources are these tests', on a panel of their own at /feed.

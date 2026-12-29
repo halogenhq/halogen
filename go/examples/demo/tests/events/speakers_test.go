@@ -16,7 +16,6 @@ import (
 	"strings"
 	"testing"
 
-	"go.laravel.com/db"
 	"go.laravel.com/model"
 	"go.laravel.com/webtest"
 
@@ -86,46 +85,6 @@ func TestARepeaterDescribesItsItemFormToThePage(t *testing.T) {
 	// An icon alone on a phone, so that the speaker's name keeps the item's header.
 	if actions, _ := speakers["extraItemActions"].([]any); len(actions) != 1 || actions[0].(map[string]any)["icon"] != "mail" {
 		t.Errorf("an item's extra actions are %v", speakers["extraItemActions"])
-	}
-}
-
-func TestARepeaterWritesItsItemsInOrderAndTheEditPageShowsThem(t *testing.T) {
-	client := tests.New(t)
-	ctx := client.Context()
-	organiser := tests.As(t, client, models.RoleModerator)
-	keynote := map[string]any{"name": "Linh", "topic": "Async Rust", "minutes": 30, "keynote": true, "email": "linh@example.com", "github": "linh-tran"}
-	organiser.WithoutRedirects().PostJSON("/admin/forge/meetups", meetup([]any{keynote, speaker("Grace")})).AssertFound()
-	saved, err := model.Query[models.Meetup]().WhereEq("title", "Rust Hanoi").First(ctx)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if got := saved.Speakers.V; len(got) != 2 || got[0].Name != "Linh" || *got[0].GitHub != "linh-tran" || got[1].Name != "Grace" || got[1].GitHub != nil {
-		t.Errorf("the meetup holds %+v", got)
-	}
-
-	edit := "/admin/forge/meetups/" + itoa(saved.ID)
-	organiser.Get(edit+"/edit").AssertOK().
-		AssertProp("record.speakers.0.name", "Linh").
-		AssertProp("record.speakers.0.github", "linh-tran").
-		AssertProp("record.speakers.1.name", "Grace")
-
-	// A reordered list, whose items send a key their form doesn't hold and a
-	// number as text.
-	organiser.WithoutRedirects().PatchJSON(edit, meetup([]any{
-		map[string]any{"name": "Grace", "topic": "Compilers", "minutes": "45", "keynote": false, "admin": true},
-		map[string]any{"name": "Linh", "topic": "Engines", "minutes": 20, "keynote": true, "email": "linh@example.com"},
-	})).AssertRedirect(edit + "/edit")
-	reordered := client.Find[models.Meetup](saved.ID)
-	var order []string
-	for _, s := range reordered.Speakers.V {
-		order = append(order, s.Name+" "+itoa(int64(s.Minutes)))
-	}
-	if !slices.Equal(order, []string{"Grace 45", "Linh 20"}) {
-		t.Errorf("the speakers are %v", order)
-	}
-	var stored []map[string]any
-	if err := json.Unmarshal(must(json.Marshal(reordered.Speakers.V)), &stored); err != nil || stored[0]["admin"] != nil {
-		t.Errorf("a key that no field of the item holds reached the record: %v", stored)
 	}
 }
 
@@ -238,30 +197,4 @@ func TestASpeakersHeadshotUploadsInsideItsItem(t *testing.T) {
 	if unchanged.Speakers.V[1].Headshot != nil {
 		t.Errorf("a forged headshot reached Grace: %v", *unchanged.Speakers.V[1].Headshot)
 	}
-}
-
-func TestTheViewPageShowsTheSpeakersAsARunningOrder(t *testing.T) {
-	client := tests.New(t)
-	ctx := client.Context()
-	meetup, _ := programme(t, ctx, "Rust Hanoi")
-	lineup := []models.Speaker{
-		{Name: "Linh", Topic: "Async Rust", Minutes: 30, Keynote: true, Email: new("linh@example.com")},
-		{Name: "Grace", Topic: "Async Rust", Minutes: 30},
-	}
-	if err := model.Update(ctx, &meetup, db.Values{"speakers": db.NewJSON(lineup)}); err != nil {
-		t.Fatal(err)
-	}
-
-	tests.As(t, client, models.RoleModerator).Get(meetupURL(meetup)).AssertOK().
-		AssertProp("resource.infolist.components.14.component", "RepeatableEntry").
-		AssertProp("resource.infolist.components.14.name", "speakers").
-		AssertProp("resource.infolist.components.14.table.0.label", "Diễn giả").
-		AssertProp("resource.infolist.components.14.table.3.hiddenHeaderLabel", true).
-		AssertProp("resource.infolist.components.14.children.3.iconOnly", true).
-		AssertProp("record.speakers.0.values.name", "Linh").
-		AssertProp("record.speakers.0.values.keynote", true).
-		AssertProp("record.speakers.1.values.name", "Grace").
-		AssertProp("record.speakers.1.values.minutes", 30).
-		// A row holds what its cells show, never the speaker's email.
-		AssertPropMissing("record.speakers.0.values.email")
 }

@@ -6,23 +6,12 @@ use app::models::{Post, Role, User};
 use halogen::Status;
 use halogen::action::{DeleteAction, DeleteBulkAction};
 use halogen::table::SortDirection;
-use halogen::testing::AssertableHalogenPage;
 use halogen::testing::prelude::*;
 use laravel::model::create;
 use laravel::testing::prelude::*;
 use serde_json::Value;
 
-use crate::support::{Masthead, anvil, forge, staff};
-
-/// The names of the list's columns, as `user` receives them.
-fn columns(page: &AssertableHalogenPage) -> Vec<String> {
-    page.prop("resource.table.columns")
-        .and_then(Value::as_array)
-        .expect("the table's columns")
-        .iter()
-        .map(|column| column["name"].as_str().unwrap_or_default().to_owned())
-        .collect()
-}
+use crate::support::{Masthead, forge, staff};
 
 /// The attributes of a projected record, sorted.
 fn attributes(record: Option<&Value>) -> Vec<String> {
@@ -95,86 +84,6 @@ async fn staff_are_listed_with_search_sort_filter_and_pages(app: Application) ->
         .await
         .assert_halogen()
         .equals("records.data.0.name", "Zelda");
-    Ok(())
-}
-
-// No column of the list takes a place on the card, so the portrait takes the image's by default.
-#[laravel::test]
-async fn each_members_card_leads_with_their_portrait(app: Application) -> laravel::Result<()> {
-    let admin = staff(Role::Admin).await?;
-    app.get("/admin/forge/staff")
-        .acting_as_past_challenge(&admin)
-        .await
-        .assert_halogen()
-        .equals("resource.table.columns.0.name", "avatar")
-        .equals("resource.table.columns.0.card", "image")
-        .equals("resource.table.columns.1.card", "title");
-    Ok(())
-}
-
-#[laravel::test]
-async fn only_admins_see_what_the_magazine_paid_each_writer(app: Application) -> laravel::Result<()> {
-    let forge = forge().await?;
-    let masthead = Masthead::hire().await?;
-    let writer = create!(User::factory().has(User::publications, &forge).contributor() { name: "Freelancer" }).await?;
-    create!(Post::factory() { user: &writer, fee: 1_500_000, reading_time: 4 })
-        .recycle(&forge)
-        .await?;
-    create!(Post::factory() { user: &writer, fee: 500_000, reading_time: 7 })
-        .recycle(&forge)
-        .await?;
-    // The Anvil paid for this one.
-    create!(Post::factory() { user: &writer, fee: 900_000, reading_time: 30 })
-        .recycle(&anvil().await?)
-        .await?;
-
-    let page = app
-        .halogen()
-        .tenant(&forge)
-        .search("Freelancer")
-        .index::<StaffResource>()
-        .acting_as_past_challenge(&masthead.admin)
-        .await
-        .assert_halogen();
-    let shown = columns(&page);
-    assert_eq!(
-        shown,
-        [
-            "avatar",
-            "name",
-            "email",
-            "role",
-            "posts_count",
-            "posts_sum_fee",
-            "posts_avg_reading_time",
-            "roles"
-        ]
-    );
-    page.equals("records.data.0.posts_count", 2)
-        .equals("records.data.0.posts_sum_fee", 2_000_000)
-        .equals("records.data.0.posts_avg_reading_time", 5.5)
-        .equals("records.data.0.role", "contributor")
-        .equals("resource.table.columns.0.circular", true)
-        .equals("resource.table.columns.0.decorative", true)
-        .equals("resource.table.columns.0.defaultUrl", "/avatars/default.svg")
-        .equals("resource.table.columns.5.numeric", json!({ "currency": "VND" }))
-        .equals(
-            "resource.table.columns.5.headerTooltip",
-            "What the magazine paid for their posts",
-        );
-
-    for member in [&masthead.editor, &masthead.viewer] {
-        let page = app
-            .halogen()
-            .tenant(&forge)
-            .search("Freelancer")
-            .index::<StaffResource>()
-            .acting_as_past_challenge(member)
-            .await
-            .assert_halogen();
-        assert!(!columns(&page).contains(&"posts_sum_fee".to_owned()));
-        page.missing("records.data.0.posts_sum_fee");
-    }
     Ok(())
 }
 

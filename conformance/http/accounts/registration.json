@@ -19,7 +19,12 @@
                                 "description": "Sau khi bạn xác minh địa chỉ email, biên tập viên sẽ thêm bạn vào các ấn phẩm mà bạn viết cho",
                                 "$etc": true
                             },
-                            { "name": "name", "helperText": "Hiện dưới bài viết của bạn", "$etc": true },
+                            {
+                                "name": "name",
+                                "helperText": "Hiện dưới bài viết của bạn",
+                                "$etc": true,
+                                "label": "Họ và tên"
+                            },
                             { "name": "email", "$etc": true },
                             { "name": "password", "$etc": true },
                             { "name": "password_confirmation", "$etc": true }
@@ -27,7 +32,8 @@
                         "$etc": true
                     },
                     "url": "http://localhost/write/register",
-                    "$etc": true
+                    "$etc": true,
+                    "loginUrl": "http://localhost/write"
                 }
             }
         },

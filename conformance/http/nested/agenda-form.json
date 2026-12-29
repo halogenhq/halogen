@@ -1,0 +1,139 @@
+{
+    "$schema": "../case.schema.json",
+    "description": "An editor writes a meetup's programme from the meetup's own form or on a slot's page, and each start falls on a five-minute step, which the error says in the editor's Vietnamese. The programme's page sums up its own meetup's slots: how many there are, how many are confirmed and when the last one ends.",
+    "persona": "editor",
+    "steps": [
+        {
+            "request": {
+                "method": "PATCH",
+                "path": "/admin/forge/meetups/6",
+                "json": {
+                    "title": "WebAssembly beyond the browser",
+                    "starts_at": "2027-03-04T11:00:00Z",
+                    "ends_at": "2027-03-04T14:00:00Z",
+                    "capacity": 80,
+                    "reserved_seats": 8,
+                    "agenda_items": [{ "title": "Lightning talks", "starts_at": "19:07", "minutes": 30 }]
+                }
+            },
+            "response": {
+                "status": 422,
+                "json": {
+                    "errors": { "agenda_items.0.starts_at": ["Số phút của trường bắt đầu lúc phải là bội số của 5."] },
+                    "$etc": true
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "PATCH",
+                "path": "/admin/forge/meetups/6/agenda-items/19",
+                "json": { "title": "Q&A", "starts_at": "20:02", "minutes": 30 }
+            },
+            "response": { "status": 422, "json": { "errors": { "starts_at": "$any" }, "$etc": true } }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/meetups/6/agenda-items"
+            },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Index",
+                "props": {
+                    "headerWidgets": [{ "name": "agenda-overview", "component": "StatsOverviewWidget", "$etc": true }],
+                    "$etc": true
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/meetups/6/agenda-items",
+                "partial": { "component": "Halogen/Resources/Index", "only": ["widget:agenda-overview"] }
+            },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Index",
+                "props": {
+                    "widget:agenda-overview": {
+                        "stats": [
+                            { "label": "Tiết mục", "value": 5, "$etc": true },
+                            { "label": "Đã xác nhận", "value": 2, "$etc": true },
+                            { "label": "Kết thúc lúc", "value": "21:00", "$etc": true }
+                        ],
+                        "$etc": true
+                    }
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/meetups/7/agenda-items"
+            },
+            "response": { "status": 200, "component": "Halogen/Resources/Index", "props": { "$etc": true } }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/meetups/7/agenda-items",
+                "partial": { "component": "Halogen/Resources/Index", "only": ["widget:agenda-overview"] }
+            },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Index",
+                "props": {
+                    "widget:agenda-overview": {
+                        "stats": [
+                            { "label": "Tiết mục", "value": 3, "$etc": true },
+                            { "label": "Đã xác nhận", "value": 2, "$etc": true },
+                            { "label": "Kết thúc lúc", "value": "21:15", "$etc": true }
+                        ],
+                        "$etc": true
+                    }
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "PATCH",
+                "path": "/admin/forge/meetups/6/agenda-items/19",
+                "inertia": true,
+                "from": "/admin/forge/meetups/6/agenda-items",
+                "json": { "title": "Lightning talks", "starts_at": "19:05", "minutes": 30 }
+            },
+            "response": { "status": 303 }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/meetups/6/edit",
+                "inertia": true
+            },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Edit",
+                "props": {
+                    "record": {
+                        "agenda_items": [
+                            { "$etc": true },
+                            { "$etc": true },
+                            {
+                                "id": 19,
+                                "title": "Lightning talks",
+                                "starts_at": "19:05:00",
+                                "minutes": 30,
+                                "$etc": true
+                            },
+                            { "$etc": true },
+                            { "$etc": true }
+                        ],
+                        "$etc": true
+                    },
+                    "$etc": true
+                }
+            }
+        }
+    ]
+}

@@ -1,6 +1,6 @@
 {
     "$schema": "../case.schema.json",
-    "description": "The user menu ends with an action that asks first and then deletes the drafts of whoever runs it. An author runs it from the dashboard and goes back there with a toast. Their published posts stay, and so do a freelance writer's drafts.",
+    "description": "The user menu ends with an action that asks first and then deletes the drafts of whoever runs it. An author runs it from the dashboard and goes back there with a toast. Their published posts stay, and so do a freelance writer's drafts. A board member, who writes nothing, has no such entry, and their run is refused. An action that the menu doesn't have isn't found.",
     "persona": "author",
     "steps": [
         {
@@ -122,6 +122,35 @@
                 "component": "Halogen/Resources/View",
                 "props": { "record": { "published": false, "$etc": true }, "$etc": true }
             }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge",
+                "persona": "viewer"
+            },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Dashboard",
+                "props": { "panel": { "userMenu": { "groups": ["$any"], "$etc": true }, "$etc": true }, "$etc": true }
+            }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/user-menu/actions/clear-my-drafts",
+                "persona": "viewer",
+                "json": {}
+            },
+            "response": { "status": 403 }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/user-menu/actions/nope",
+                "json": {}
+            },
+            "response": { "status": 404 }
         }
     ]
 }

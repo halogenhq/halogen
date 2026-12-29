@@ -17,7 +17,7 @@ use laravel::testing::prelude::*;
 use laravel::time::civil;
 use serde_json::{Value, json};
 
-use crate::support::{error_names, forge, staff};
+use crate::support::{forge, staff};
 use crate::{input, meetup};
 
 /// A meetup with its agenda's `slots`, by title and minutes, each starting at half past six.
@@ -189,52 +189,6 @@ async fn an_item_creates_a_record_unless_it_carries_the_key_of_one_of_the_record
         ordered(&[("Keynote", 45)]),
         "another meetup's record is never written"
     );
-    Ok(())
-}
-
-#[laravel::test]
-async fn a_slot_starts_on_a_five_minute_step(app: Application) -> laravel::Result<()> {
-    let forge = forge().await?;
-    let editor = staff(Role::Editor).await?;
-    let saved = programme("Rust Hanoi", &[("Doors open", Some(15))]).await?;
-    let mut late = slot(None, "Lightning talks", 30);
-    late["starts_at"] = json!("19:07");
-    let refused = app
-        .halogen()
-        .tenant(&forge)
-        .update_raw::<MeetupResource>(saved.id, with_agenda("Rust Hanoi", json!([late])))
-        .acting_as_past_challenge(&editor)
-        .header("accept", "application/json")
-        .await;
-    assert_eq!(error_names(&refused), ["agenda_items.0.starts_at"]);
-    assert_eq!(
-        refused.json()["errors"]["agenda_items.0.starts_at"][0],
-        "The starts at field's minutes must be a multiple of 5."
-    );
-
-    let mut on_step = slot(None, "Lightning talks", 30);
-    on_step["starts_at"] = json!("19:05");
-    app.halogen()
-        .tenant(&forge)
-        .update_raw::<MeetupResource>(saved.id, with_agenda("Rust Hanoi", json!([on_step])))
-        .acting_as_past_challenge(&editor)
-        .await
-        .assert_redirect_to(format!("/admin/forge/meetups/{}/edit", saved.id));
-    let slots = saved.agenda_items().get().await?;
-    assert_eq!(
-        slots.iter().map(|slot| slot.starts_at).collect::<Vec<_>>(),
-        [civil::time(19, 5, 0, 0)]
-    );
-
-    app.halogen()
-        .tenant(&forge)
-        .under::<MeetupResource>(saved.id)
-        .update_raw::<AgendaItemResource>(slots[0].id, json!({ "title": "Q&A", "starts_at": "20:02" }))
-        .acting_as_past_challenge(&editor)
-        .header("accept", "application/json")
-        .await
-        .assert_unprocessable()
-        .assert_invalid(&["starts_at"]);
     Ok(())
 }
 

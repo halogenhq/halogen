@@ -179,22 +179,6 @@ async fn the_editor_in_chief_takes_the_activity_log_from_the_viewers_for_their_n
 }
 
 #[laravel::test]
-async fn only_the_editor_in_chief_opens_the_roles(app: Application) -> laravel::Result<()> {
-    forge().await?;
-    for persona in [Role::Admin, Role::Editor, Role::Viewer] {
-        app.get("/admin/forge/roles")
-            .acting_as_past_challenge(&staff(persona).await?)
-            .await
-            .assert_forbidden();
-    }
-    app.get("/admin/forge/roles")
-        .acting_as_past_challenge(&editor_in_chief().await?)
-        .await
-        .assert_ok();
-    Ok(())
-}
-
-#[laravel::test]
 async fn the_roles_actions_give_and_take_a_role_and_the_editor_in_chiefs_keeps_its_holder(
     app: Application,
 ) -> laravel::Result<()> {

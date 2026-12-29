@@ -67,7 +67,8 @@
                 "php": {
                     "replace": { "/json/result/capabilities/tools": { "listChanged": false } },
                     "note": "PHP's SDK says that the list of tools doesn't change."
-                }
+                },
+                "headers": { "content-type": "application/json" }
             }
         },
         {

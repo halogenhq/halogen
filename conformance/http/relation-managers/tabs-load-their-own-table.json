@@ -39,7 +39,7 @@
                             "slug": "posts",
                             "table": {
                                 "headerActions": [
-                                    { "name": "create", "$etc": true },
+                                    { "name": "create", "$etc": true, "label": "New post" },
                                     { "name": "export", "$etc": true }
                                 ],
                                 "$etc": true

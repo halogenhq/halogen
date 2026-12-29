@@ -2,25 +2,19 @@
 //! OpenStreetMap; the place in the list and on the View page; the View page's logistics, its meetups and the footer
 //! widget that counts them; "Schedule a meetup", the View page's wizard; and the Meetups manager.
 
-use app::admin::actions::{
-    CancelMeetup, CancelMeetupInput, LocateOnMap, NOMINATIM, ScheduleMeetup, ScheduleMeetupInput,
-};
+use app::admin::actions::{LocateOnMap, NOMINATIM};
 use app::admin::relation_managers::MeetupsRelationManager;
-use app::admin::resources::{MeetupResource, VenueResource};
+use app::admin::resources::VenueResource;
 use app::models::{Amenity, Meetup, MeetupKind, Role, User, Venue};
-use halogen::Status;
-use halogen::action::EditAction;
 use halogen::testing::prelude::*;
 use laravel::db::Json;
 use laravel::http::client;
 use laravel::model::create;
-use laravel::testing::TestResponse;
 use laravel::testing::prelude::*;
-use laravel::time::{Dates, Timestamp, ToSpan};
-use laravel::url;
+use laravel::time::ToSpan;
 use serde_json::{Value, json};
 
-use crate::support::{Queries, error_names, forge, staff};
+use crate::support::{Queries, forge, staff};
 
 /// A save's input of a venue in Hanoi called `name`, with `fields` besides.
 fn venue_input(name: &str, fields: Value) -> Value {
@@ -373,182 +367,6 @@ async fn the_view_page_counts_the_meetups_booked_there_and_draws_them_per_month(
     Ok(())
 }
 
-fn night(title: &str, starts_at: &str, ends_at: &str) -> ScheduleMeetupInput {
-    ScheduleMeetupInput {
-        title: title.into(),
-        kind: MeetupKind::Workshop,
-        starts_at: starts_at.parse().expect("a time"),
-        ends_at: Some(ends_at.parse().expect("a time")),
-    }
-}
-
-#[laravel::test]
-async fn schedule_a_meetup_plans_a_night_at_the_venue_in_two_steps(app: Application) -> laravel::Result<()> {
-    let forge = forge().await?;
-    let moderator = staff(Role::Moderator).await?;
-    let loft = create!(Venue::factory() { name: "The Forge Loft", capacity: 60 }).await?;
-
-    app.halogen()
-        .tenant(&forge)
-        .show::<VenueResource>(loft.id)
-        .acting_as_past_challenge(&moderator)
-        .await
-        .assert_halogen()
-        .assert_header_action_visible::<ScheduleMeetup>()
-        .assert_header_action_visible::<EditAction>()
-        .equals("headerActions.0.schema.0.component", "Wizard")
-        .equals("headerActions.0.schema.0.children.0.label", "Event")
-        .equals("headerActions.0.schema.0.children.0.key", "event")
-        .equals("headerActions.0.schema.0.children.1.label", "Time")
-        .equals("headerActions.0.schema.0.children.1.key", "time");
-
-    // The night ends after it starts.
-    let refused = app
-        .halogen()
-        .tenant(&forge)
-        .call_action::<VenueResource, ScheduleMeetup>(
-            loft.id,
-            night("Async Rust workshop", "2027-03-04T12:00:00Z", "2027-03-04T11:00:00Z"),
-        )
-        .acting_as_past_challenge(&moderator)
-        .header("accept", "application/json")
-        .await;
-    assert_eq!(error_names(&refused), ["ends_at"]);
-    assert_eq!(Meetup::query().count().await?, 0);
-
-    let scheduled = app
-        .halogen()
-        .tenant(&forge)
-        .call_action::<VenueResource, ScheduleMeetup>(
-            loft.id,
-            night("Async Rust workshop", "2027-03-04T11:00:00Z", "2027-03-04T13:00:00Z"),
-        )
-        .acting_as_past_challenge(&moderator)
-        .await;
-    let meetup = Meetup::first_where(Meetup::title.eq("Async Rust workshop"))
-        .await?
-        .expect("the meetup");
-    scheduled.assert_redirect_to(app.halogen().tenant(&forge).edit_url::<MeetupResource>(meetup.id));
-    assert_eq!(
-        (meetup.venue_id, meetup.kind, meetup.capacity),
-        (Some(loft.id), MeetupKind::Workshop, Some(60))
-    );
-    assert_eq!(meetup.starts_at, "2027-03-04T11:00:00Z".parse::<Timestamp>()?);
-    app.halogen()
-        .tenant(&forge)
-        .edit::<MeetupResource>(meetup.id)
-        .acting_as_past_challenge(&moderator)
-        .with_cookies_from(&scheduled)
-        .await
-        .assert_halogen()
-        .assert_notified(Status::Success, "Meetup scheduled");
-    Ok(())
-}
-
-/// The Inertia version of the panel's pages.
-async fn version(app: &Application, user: &User) -> String {
-    app.get("/admin/forge")
-        .acting_as_past_challenge(user)
-        .await
-        .assert_halogen()
-        .page()
-        .version
-        .clone()
-}
-
-/// Reloads the venue's View page for the props named in `props` alone, as a widget's deferred load
-/// does.
-async fn reload_view(app: &Application, user: &User, venue: &Venue, props: &str) -> TestResponse {
-    let forge = forge().await.expect("The Forge");
-    let version = version(app, user).await;
-    app.get(app.halogen::<User>().tenant(&forge).show_url::<VenueResource>(venue.id))
-        .header("x-inertia", "true")
-        .header("x-inertia-version", version)
-        .header("x-inertia-partial-component", "Halogen/Resources/View")
-        .header("x-inertia-partial-data", props)
-        .acting_as_past_challenge(user)
-        .await
-}
-
-#[laravel::test]
-async fn the_footer_widget_counts_the_meetups_held_and_the_seats_reserved(app: Application) -> laravel::Result<()> {
-    let forge = forge().await?;
-    let viewer = staff(Role::Viewer).await?;
-    let loft = create!(Venue::factory() { name: "The Forge Loft" }).await?;
-    let elsewhere = create!(Venue::factory() { name: "Han River Studio" }).await?;
-    let past = || laravel::now().minus(1.week()).timestamp();
-    create!(Meetup::factory() { venue: &loft, starts_at: past(), capacity: 80, reserved_seats: 10 }).await?;
-    create!(Meetup::factory() { venue: &loft, starts_at: past(), capacity: 80, reserved_seats: 5 }).await?;
-    create!(Meetup::factory() { venue: &loft, capacity: 80, reserved_seats: 20 }).await?;
-    create!(Meetup::factory() { venue: &elsewhere, starts_at: past(), capacity: 40, reserved_seats: 8 }).await?;
-
-    app.halogen()
-        .tenant(&forge)
-        .show::<VenueResource>(loft.id)
-        .acting_as_past_challenge(&viewer)
-        .await
-        .assert_halogen()
-        .equals("footerWidgets.0.name", "venue-activity")
-        .missing("widget:venue-activity");
-    // The venue's activity is about the venue, under its View page alone.
-    app.halogen()
-        .tenant(&forge)
-        .index::<VenueResource>()
-        .acting_as_past_challenge(&viewer)
-        .await
-        .assert_halogen()
-        .equals("footerWidgets", json!([]));
-    app.halogen()
-        .tenant(&forge)
-        .edit::<VenueResource>(loft.id)
-        .acting_as_past_challenge(&staff(Role::Moderator).await?)
-        .await
-        .assert_halogen()
-        .equals("footerWidgets", json!([]));
-    reload_view(&app, &viewer, &loft, "widget:venue-activity")
-        .await
-        .assert_halogen_partial_reload()
-        .equals("widget:venue-activity.stats.0.label", "Meetups held")
-        .equals("widget:venue-activity.stats.0.value", 2)
-        .equals("widget:venue-activity.stats.0.description", "The last one :last")
-        .equals(
-            "widget:venue-activity.stats.0.descriptionValues.last.format",
-            json!({ "type": "moment", "format": "since" }),
-        )
-        .equals("widget:venue-activity.stats.1.label", "Seats reserved")
-        .equals("widget:venue-activity.stats.1.value", 15)
-        .equals("widget:venue-activity.stats.1.progress", json!({ "maxValue": 160 }));
-    Ok(())
-}
-
-#[laravel::test]
-async fn a_venue_that_has_held_no_meetup_offers_to_plan_one(app: Application) -> laravel::Result<()> {
-    let forge = forge().await?;
-    let viewer = staff(Role::Viewer).await?;
-    let moderator = staff(Role::Moderator).await?;
-    let studio = create!(Venue::factory() { name: "Han River Studio" }).await?;
-    create!(Meetup::factory() { venue: &studio, capacity: 40, reserved_seats: 8 }).await?;
-
-    reload_view(&app, &moderator, &studio, "widget:venue-activity")
-        .await
-        .assert_halogen_partial_reload()
-        .equals("widget:venue-activity.stats", json!([]))
-        .equals("widget:venue-activity.emptyState.heading", "No meetups held yet")
-        .equals("widget:venue-activity.emptyState.icon", "calendar-days")
-        .equals("widget:venue-activity.emptyState.action.label", "Plan a meetup")
-        .equals(
-            "widget:venue-activity.emptyState.action.url",
-            url::to(&app.halogen::<User>().tenant(&forge).create_url::<MeetupResource>()),
-        );
-    // Only the community team plans meetups.
-    reload_view(&app, &viewer, &studio, "widget:venue-activity")
-        .await
-        .assert_halogen_partial_reload()
-        .equals("widget:venue-activity.emptyState.heading", "No meetups held yet")
-        .missing("widget:venue-activity.emptyState.action");
-    Ok(())
-}
-
 #[laravel::test]
 async fn the_meetups_manager_comes_with_the_page_and_writes_nothing_of_its_own_on_the_view_page(
     app: Application,
@@ -617,77 +435,5 @@ async fn the_meetups_manager_comes_with_the_page_and_writes_nothing_of_its_own_o
         .expect("booked");
     assert_eq!(booked.venue_id, Some(loft.id));
     assert_eq!(Meetup::find_or_fail(elsewhere.id).await?.venue_id, None);
-    Ok(())
-}
-
-#[laravel::test]
-async fn the_community_team_cancels_a_meetup_from_its_venue_in_a_slide_over(app: Application) -> laravel::Result<()> {
-    let forge = forge().await?;
-    let moderator = staff(Role::Moderator).await?;
-    let author = staff(Role::Author).await?;
-    let loft = create!(Venue::factory() { name: "The Forge Loft" }).await?;
-    let coming = create!(Meetup::factory() { title: "Rust night", venue: &loft }).await?;
-    let held = create!(Meetup::factory() {
-        title: "Last month's",
-        venue: &loft,
-        starts_at: laravel::now().minus(1.week()).timestamp(),
-    })
-    .await?;
-    let meetups = app
-        .halogen::<User>()
-        .tenant(&forge)
-        .relation_manager::<VenueResource, MeetupsRelationManager>(loft.id);
-
-    // The row's Cancel meetup opens a slide-over, on the meetups that haven't started.
-    let page = meetups
-        .page()
-        .acting_as_past_challenge(&moderator)
-        .await
-        .assert_halogen();
-    let cancel = page
-        .prop(&format!("{}.resource.table.recordActions.1", meetups.prop()))
-        .expect("the row's Cancel meetup");
-    assert_eq!(
-        (&cancel["name"], &cancel["label"], &cancel["slideOver"]),
-        (&json!("cancel-meetup"), &json!("Cancel meetup"), &json!(true))
-    );
-    let states = page
-        .prop(&format!("{}.recordActions", meetups.prop()))
-        .expect("the rows' actions");
-    assert!(states[coming.id.to_string()].get("cancel-meetup").is_some(), "{states}");
-    assert!(states[held.id.to_string()].get("cancel-meetup").is_none(), "{states}");
-
-    let reason = || CancelMeetupInput {
-        reason: "The loft floods.".to_owned(),
-    };
-    meetups
-        .call_action::<CancelMeetup>(coming.id, CancelMeetupInput { reason: String::new() })
-        .acting_as_past_challenge(&moderator)
-        .await
-        .assert_status(422);
-    // Only the community team organises meetups, and it doesn't cancel one that has happened.
-    meetups
-        .call_action::<CancelMeetup>(coming.id, reason())
-        .acting_as_past_challenge(&author)
-        .await
-        .assert_status(403);
-    meetups
-        .call_action::<CancelMeetup>(held.id, reason())
-        .acting_as_past_challenge(&moderator)
-        .await
-        .assert_status(403);
-    assert!(Meetup::find_or_fail(held.id).await?.cancelled_at.is_none());
-
-    meetups
-        .call_action::<CancelMeetup>(coming.id, reason())
-        .acting_as_past_challenge(&moderator)
-        .from(&meetups.page_url())
-        .follow_redirects()
-        .await
-        .assert_halogen()
-        .assert_notified(Status::Success, "Meetup cancelled");
-    let cancelled = Meetup::find_or_fail(coming.id).await?;
-    assert!(cancelled.cancelled_at.is_some());
-    assert_eq!(cancelled.cancellation_reason.as_deref(), Some("The loft floods."));
     Ok(())
 }

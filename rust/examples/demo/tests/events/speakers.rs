@@ -12,11 +12,10 @@ use laravel::http::client::Attachment;
 use laravel::model::create;
 use laravel::storage;
 use laravel::testing::prelude::*;
-use laravel::time::Timestamp;
 use serde_json::{Value, json};
 
 use crate::support::{error_names, forge, staff};
-use crate::{ENDS_AT, STARTS_AT, input, saved};
+use crate::{input, saved};
 
 fn speaker(name: &str) -> Speaker {
     Speaker {
@@ -98,65 +97,6 @@ async fn a_repeater_describes_its_item_form_to_the_page(app: Application) -> lar
     assert_eq!(
         speakers["children"][4]["hiddenWhen"],
         json!({ "op": "eq", "field": "../kind", "value": "social" })
-    );
-    Ok(())
-}
-
-#[laravel::test]
-async fn a_repeater_writes_its_items_in_order_and_the_edit_page_shows_them(app: Application) -> laravel::Result<()> {
-    let forge = forge().await?;
-    let moderator = staff(Role::Moderator).await?;
-    let keynote = Speaker {
-        email: Some("linh@example.com".into()),
-        keynote: true,
-        github: Some("linh-tran".into()),
-        ..speaker("Linh")
-    };
-    app.halogen()
-        .tenant(&forge)
-        .store::<MeetupResource>(
-            FormData::new()
-                .set(Meetup::title, "Rust Hanoi")
-                .set(Meetup::starts_at, STARTS_AT.parse::<Timestamp>()?)
-                .set(Meetup::ends_at, Some(ENDS_AT.parse::<Timestamp>()?))
-                .set(Meetup::speakers, Json(vec![keynote.clone(), speaker("Grace")])),
-        )
-        .acting_as_past_challenge(&moderator)
-        .await
-        .assert_redirect_contains("/edit");
-    let saved = saved("Rust Hanoi").await?;
-    assert_eq!(saved.speakers.0, [keynote, speaker("Grace")]);
-
-    app.halogen()
-        .tenant(&forge)
-        .edit::<MeetupResource>(saved.id)
-        .acting_as_past_challenge(&moderator)
-        .await
-        .assert_halogen()
-        .equals("record.speakers.0.name", "Linh")
-        .equals("record.speakers.0.github", "linh-tran")
-        .equals("record.speakers.1.name", "Grace");
-
-    // A reordered list, whose items send a key their form doesn't hold and a number as text.
-    app.halogen()
-        .tenant(&forge)
-        .update_raw::<MeetupResource>(
-            saved.id,
-            speakers(json!([
-                { "name": "Grace", "topic": "Compilers", "minutes": "45", "keynote": false, "admin": true },
-                { "name": "Linh", "topic": "Engines", "minutes": 20, "keynote": true, "email": "linh@example.com" },
-            ])),
-        )
-        .acting_as_past_challenge(&moderator)
-        .await
-        .assert_redirect_to(format!("/admin/forge/meetups/{}/edit", saved.id));
-    let reordered = Meetup::find_or_fail(saved.id).await?.speakers.0;
-    assert_eq!(
-        reordered
-            .iter()
-            .map(|speaker| (speaker.name.as_str(), speaker.minutes))
-            .collect::<Vec<_>>(),
-        [("Grace", 45), ("Linh", 20)]
     );
     Ok(())
 }
@@ -269,39 +209,6 @@ async fn more_items_than_a_repeater_processes_are_a_413(app: Application) -> lar
         .acting_as_past_challenge(&moderator)
         .await
         .assert_status(413);
-    Ok(())
-}
-
-#[laravel::test]
-async fn the_view_page_shows_the_speakers_as_a_running_order(app: Application) -> laravel::Result<()> {
-    let forge = forge().await?;
-    let moderator = staff(Role::Moderator).await?;
-    let keynote = Speaker {
-        keynote: true,
-        email: Some("linh@example.com".into()),
-        ..speaker("Linh")
-    };
-    let meetup = create!(Meetup::factory() { speakers: Json(vec![keynote, speaker("Grace")]) }).await?;
-
-    let view = app
-        .halogen()
-        .tenant(&forge)
-        .show::<MeetupResource>(meetup.id)
-        .acting_as_past_challenge(&moderator)
-        .await
-        .assert_halogen();
-    view.component("Halogen/Resources/View")
-        .equals("resource.infolist.components.14.component", "RepeatableEntry")
-        .equals("resource.infolist.components.14.name", "speakers")
-        .equals("resource.infolist.components.14.table.0.label", "Speaker")
-        .equals("resource.infolist.components.14.table.3.hiddenHeaderLabel", true)
-        .equals("resource.infolist.components.14.children.3.iconOnly", true)
-        .equals("record.speakers.0.values.name", "Linh")
-        .equals("record.speakers.0.values.keynote", true)
-        .equals("record.speakers.1.values.name", "Grace")
-        .equals("record.speakers.1.values.minutes", 30)
-        // A row holds what its cells show, never the speaker's email.
-        .missing("record.speakers.0.values.email");
     Ok(())
 }
 

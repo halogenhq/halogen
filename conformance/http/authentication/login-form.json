@@ -31,7 +31,9 @@
                         "$etc": true
                     },
                     "panel": { "locale": "en", "timezone": "Asia/Ho_Chi_Minh", "$etc": true },
-                    "$etc": true
+                    "$etc": true,
+                    "url": "http://localhost/admin/login",
+                    "requestPasswordResetUrl": "http://localhost/admin/forgot-password"
                 }
             }
         },

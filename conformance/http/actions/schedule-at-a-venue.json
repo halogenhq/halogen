@@ -1,6 +1,6 @@
 {
     "$schema": "../case.schema.json",
-    "description": "A moderator plans a night from its venue's page, in a modal of two steps. A night that ends before it starts is refused and books nothing. The run books the meetup at the venue, with the room's capacity, and leads to the meetup's edit page.",
+    "description": "A moderator plans a night from its venue's page, in a modal of two steps. A night that ends before it starts is refused, as is an author, and books nothing. The run books the meetup at the venue, with the room's capacity, and leads to the meetup's edit page.",
     "persona": "moderator",
     "steps": [
         {
@@ -47,6 +47,20 @@
                 }
             },
             "response": { "status": 422, "json": { "errors": { "ends_at": "$any" }, "$etc": true } }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/venues/1/actions/schedule-meetup",
+                "json": {
+                    "title": "Async Go workshop",
+                    "kind": "workshop",
+                    "starts_at": "2027-03-04T12:00:00Z",
+                    "ends_at": "2027-03-04T13:00:00Z"
+                },
+                "persona": "author"
+            },
+            "response": { "status": 403 }
         },
         {
             "request": {

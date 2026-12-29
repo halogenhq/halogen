@@ -160,26 +160,6 @@ func TestAnItemWithAnotherMeetupsKeyCreatesASlot(t *testing.T) {
 	assertAgenda(t, ctx, other, "1 Keynote 15")
 }
 
-func TestASlotStartsOnAFiveMinuteStep(t *testing.T) {
-	client := tests.New(t)
-	ctx := client.Context()
-	editor := tests.As(t, client, models.RoleEditor).WithoutRedirects()
-	saved, _ := programme(t, ctx, "Rust Hanoi", "Doors open")
-	late := slot(0, "Lightning talks", 30)
-	late["starts_at"] = "19:07"
-	refused := editor.PatchJSON(meetupURL(saved), withAgenda("Rust Hanoi", late))
-	if got := errorNames(t, refused); !slices.Equal(got, []string{"agenda_items.0.starts_at"}) {
-		t.Errorf("the errors name %v", got)
-	}
-	if got := fieldErrors(t, refused)["agenda_items.0.starts_at"]; !slices.Equal(got, []string{"Số phút của trường bắt đầu lúc phải là bội số của 5."}) {
-		t.Errorf("the slot's start fails %v", got)
-	}
-
-	late["starts_at"] = "19:05"
-	editor.PatchJSON(meetupURL(saved), withAgenda("Rust Hanoi", late)).AssertFound()
-	assertAgenda(t, ctx, saved, "1 Lightning talks 30")
-}
-
 func TestASlotThatChangesNothingNeedsNoPolicy(t *testing.T) {
 	client := tests.New(t)
 	ctx := client.Context()
