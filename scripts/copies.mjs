@@ -5,7 +5,7 @@
 //   clean            Delete CI's copies.
 //   check            Compare every copy with its source.
 //   restore          Put CI's copies back as HEAD has them.
-//   list             Print the paths of CI's copies.
+//   list [language]  Print the paths of CI's copies, or of those that one language builds with.
 import { execFileSync, spawnSync } from 'node:child_process';
 import { cpSync, readFileSync, rmSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
@@ -53,8 +53,9 @@ const commands = {
         execFileSync('git', ['restore', '--source=HEAD', '--staged', '--worktree', '--', ...committed]);
         execFileSync('git', ['clean', '-fdq', '--', ...ciTargets]);
     },
-    list() {
-        console.log(ciTargets.join('\n'));
+    list(language) {
+        const paths = language ? byCi.flatMap(({ targets }) => targets[language] ?? targets.all ?? []) : ciTargets;
+        console.log(paths.join('\n'));
     },
 };
 
