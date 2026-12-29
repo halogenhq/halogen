@@ -4641,7 +4641,7 @@ export type ResourcesIndexProps = SharedProps & {
     };
     /**
      * How many records each tab with a badge keeps, by name, which load after the page: none
-     * when no tab counts.
+     * when no tab counts, or when the counting fails.
      */
     tabCounts?: {
         [k: string]: number;

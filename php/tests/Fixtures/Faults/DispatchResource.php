@@ -6,6 +6,7 @@ namespace Halogen\Tests\Fixtures\Faults;
 
 use Halogen\Eloquent\Columns;
 use Halogen\Form\Form;
+use Halogen\GlobalSearch\GlobalSearch;
 use Halogen\Resource;
 use Halogen\Table\Group;
 use Halogen\Table\QueryBuilder;
@@ -23,6 +24,11 @@ final class DispatchResource extends Resource
     public function form(Columns $dispatch): Form
     {
         return Form::make([]);
+    }
+
+    public function globalSearch(Columns $dispatch): GlobalSearch
+    {
+        return GlobalSearch::make(self::$asksEnvoys ? [$dispatch->title, $dispatch->envoy->name] : [$dispatch->title]);
     }
 
     public function table(Columns $dispatch): Table

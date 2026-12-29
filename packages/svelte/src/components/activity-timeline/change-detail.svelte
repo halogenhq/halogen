@@ -3,8 +3,8 @@
     import { changeParts, isLongChange } from '@halogenhq/core/activity';
     import ArrowRightIcon from '@lucide/svelte/icons/arrow-right';
     import { cn } from '@/lib/cn';
-    import { useFormattingLocale } from '@/lib/format';
     import { useTranslator } from '@/lib/i18n';
+    import { useLocale } from '@/lib/panel-context.svelte';
     import ChangeDisclosure from './change-disclosure.svelte';
     import ChangeValue from './change-value.svelte';
     import PartsOfChange from './parts-of-change.svelte';
@@ -12,8 +12,8 @@
     // What a change says under its field's label. `only` is the one side that an added or a removed item has.
     let { change, only }: { change: ActivityChange; only?: 'old' | 'new' } = $props();
     const t = useTranslator();
-    const locale = useFormattingLocale();
-    const parts = $derived(change.masked ? undefined : changeParts(change, t, locale.current));
+    const locale = useLocale();
+    const parts = $derived(change.masked ? undefined : changeParts(change, locale.current));
 </script>
 
 {#snippet before()}

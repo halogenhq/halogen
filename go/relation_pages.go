@@ -212,10 +212,9 @@ func (pg *resourcePages) managerProps(r *web.Request, record any, page ownerPage
 	prop := inertia.Defer(func(context.Context) (map[string]schema.NavigationBadge, error) {
 		badges := map[string]schema.NavigationBadge{}
 		for _, manager := range badged {
-			badge, err := manager.badgeFor(r, record)
-			if err != nil {
-				return nil, err
-			}
+			badge := shownBadge(r, func(ctx context.Context) (*schema.NavigationBadge, error) {
+				return manager.badgeFor(ctx, record)
+			})
 			if badge != nil {
 				badges[manager.name()] = *badge
 			}

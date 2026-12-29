@@ -1298,7 +1298,7 @@ type ResourcesIndexProps struct {
 	// record, and the cluster's those of its members. None when no item has a badge.
 	SubNavigationBadges map[string]NavigationBadge `json:"subNavigationBadges,omitzero"`
 	// TabCounts is how many records each tab with a badge keeps, by name, which load after the page:
-	// none when no tab counts.
+	// none when no tab counts, or when the counting fails.
 	TabCounts Nullable[map[string]int64] `json:"tabCounts,omitzero"`
 	// Keyed holds the props whose keys follow a pattern: `^widget:.+$`.
 	Keyed map[string]jsontext.Value `json:",embed"`

@@ -113,21 +113,12 @@ fn relation_problems(owner: &str, table: &TableSpec, model: &ModelFacts) -> Vec<
 // `#[belongs_to]`, searches in the query itself, which reads no other database. A shown column loads apart, and the
 // foreign keys of the related records that a search finds are the list's own.
 fn connection_problems(owner: &str, table: &TableSpec, model: &ModelFacts) -> Vec<String> {
-    let elsewhere = |relation: &str| {
-        let relation = model.relation(relation)?;
-        is_out_of_reach(model.connection, relation.related_connection, relation.related_table)
-            .then(|| relation.related_connection.unwrap_or_default())
-    };
+    let elsewhere = |relation: &str| connection_elsewhere(model, relation);
     let of_column = |name: &str| {
         let relation = model.table_column(name)?.relation;
         Some((relation, elsewhere(relation)?))
     };
-    let refused = |what: String, relation: &str, connection: &str| {
-        format!(
-            "{owner} can't {what}: `{relation}` relates records of the connection `{connection}`, another database, \
-             which the list's query can't read"
-        )
-    };
+    let refused = |what: String, relation: &str, connection: &str| refusal(owner, &what, relation, connection);
     let mut sorted: Vec<&str> = Vec::new();
     for column in table.sortable_columns() {
         for name in table.sort_columns(column).unwrap_or_default() {
@@ -169,6 +160,33 @@ fn connection_problems(owner: &str, table: &TableSpec, model: &ModelFacts) -> Ve
         ))
     });
     sorts.chain(groups).chain(searches).chain(filters).collect()
+}
+
+/// Why the global search of `owner` can't look in the related columns that it names: it does so in the query of the
+/// records, through a `#[belongs_to]` relation too.
+pub fn global_search_problems(owner: &str, model: &ModelFacts) -> Vec<String> {
+    model
+        .searched_related_names()
+        .filter_map(|(relation, column)| {
+            let connection = connection_elsewhere(model, relation)?;
+            let what = format!("search `{relation}__{column}` globally");
+            Some(refusal(owner, &what, relation, connection))
+        })
+        .collect()
+}
+
+// The connection of the related records, when it leads to another database than the model's.
+fn connection_elsewhere(model: &ModelFacts, relation: &str) -> Option<&'static str> {
+    let relation = model.relation(relation)?;
+    is_out_of_reach(model.connection, relation.related_connection, relation.related_table)
+        .then(|| relation.related_connection.unwrap_or_default())
+}
+
+fn refusal(owner: &str, what: &str, relation: &str, connection: &str) -> String {
+    format!(
+        "{owner} can't {what}: `{relation}` relates records of the connection `{connection}`, another database, which \
+         the same query can't read"
+    )
 }
 
 // A cursor holds the values of the columns that order the records, none of them NULL.

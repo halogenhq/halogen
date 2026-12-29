@@ -194,13 +194,13 @@ final readonly class ColumnProblems
         return $holder;
     }
 
-    /** The list's query sorts, searches and filters by a related record in itself, and it reads one database alone. */
+    /** A query sorts, searches and filters by a related record in itself, and it reads one database alone. */
     public function reach(string $at, Model $related, Model $model): void
     {
         if (Database::holds($model, $related)) {
             return;
         }
-        $this->check->problems[] = "{$at} is read by the list's own query, and ".$related::class." is on the connection [{$related->getConnection()->getName()}], another database. The list may show it, but not sort, search or filter by it.";
+        $this->check->problems[] = "{$at} is read in one query with the records, and ".$related::class." is on the connection [{$related->getConnection()->getName()}], another database. The list may show it, but not sort, search or filter by it.";
     }
 
     public function aggregate(string $at, Field|Column|Filter|Entry $item, Aggregate $aggregate): bool

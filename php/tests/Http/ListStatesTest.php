@@ -8,6 +8,7 @@ use Halogen\Tests\Fixtures\Models\Post;
 use Illuminate\Pagination\Cursor;
 use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Exceptions;
 use Illuminate\Support\Facades\Session;
 
 use function Pest\Laravel\actingAs;
@@ -127,6 +128,19 @@ it('keeps the records of a tab, and counts each tab under its own conditions', f
     expect($partial)->toEqual(['all' => 4, 'drafts' => 1, 'discussed' => 2])
         ->and(array_filter(array_column(DB::getQueryLog(), 'query'), fn (string $sql): bool => str_contains($sql, 'count(')))->toHaveCount(1);
 });
+
+it('reports a count that fails and leaves it out', function (string $prop, string $list, mixed $shown) {
+    Exceptions::fake();
+    actingAs(user('admin'));
+    Post::addGlobalScope('down', fn () => throw new RuntimeException('The posts are down.'));
+
+    get("/desk/{$list}", ['X-Inertia' => 'true', 'X-Inertia-Version' => version('desk'), 'X-Inertia-Partial-Component' => 'Halogen/Resources/Index', 'X-Inertia-Partial-Data' => $prop])
+        ->assertOk()->assertJsonPath("props.{$prop}", $shown);
+    Exceptions::assertReported(RuntimeException::class);
+})->with([
+    'the badge of an action' => ['actionBadges', 'stories', []],
+    'the counts of the tabs' => ['tabCounts', 'archive', null],
+])->after(fn () => Post::clearBootedModels());
 
 it('keeps the records of a range of days or of minutes, in the time zone of the application', function () {
     article(['title' => 'Eve', 'published_at' => '2026-01-01 23:59:59', 'created_at' => '2026-01-01 00:00:00']);

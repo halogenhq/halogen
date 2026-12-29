@@ -1,7 +1,10 @@
 import type { FormDataConvertible } from '@inertiajs/core';
 import { isBuiltin, isRelatedRecord, type FormField } from './components';
-import type { Component, FieldBase, TextEntry, TextInput } from './contract.gen';
+import type { Component, DateTimePicker, FieldBase, TextEntry, TextInput } from './contract.gen';
+import { nativeText } from './date-time';
 import { formatNumber } from './format';
+import { formatDate } from './formatted-date';
+import type { Locale } from './i18n';
 
 // The renderer has already folded `requiredOn` and a `requiredWhen` that holds into `required`.
 /** @internal */
@@ -76,11 +79,37 @@ export function inputFormat({
     };
 }
 
-// The value of a field of money in a line of text, with its currency, as in "$19.99", and undefined for any other field.
+// The value of a field of money, of a date or of a time in a line of text, as in "$19.99" and "Mar 4, 2026", and undefined
+// for any other field.
 /** @internal */
-export function amountText(field: Component | FormField | undefined, value: unknown, locale: string) {
-    if (!field || !isBuiltin(field) || field.component !== 'TextInput' || !field.currency) return;
-    return formatNumber(value, { currency: field.currency, minorUnits: field.minorUnits, locale }) ?? undefined;
+export function valueText(field: Component | FormField | undefined, value: unknown, locale: Locale) {
+    if (!field || !isBuiltin(field)) return;
+    switch (field.component) {
+        case 'TextInput':
+            return amountText(field, value, locale.formattingLocale);
+        case 'DateTimePicker':
+        case 'TimePicker':
+            return typeof value === 'string' ? dateText(field, value, locale) : undefined;
+        default:
+            return;
+    }
+}
+
+function amountText({ currency, minorUnits }: TextInput, value: unknown, locale: string) {
+    return currency ? (formatNumber(value, { currency, minorUnits, locale }) ?? undefined) : undefined;
+}
+
+function dateText(
+    field: ({ component: 'DateTimePicker' } & DateTimePicker) | { component: 'TimePicker' },
+    value: string,
+    { formattingLocale: locale, timeZone }: Locale,
+) {
+    const isTime = field.component === 'TimePicker';
+    const wall = isTime ? value : nativeText(value, field, field.timezone ?? timeZone, 19);
+    const format = isTime ? 'time' : field.withoutTime ? 'date' : 'dateTime';
+    // Two times of one minute read apart.
+    const timeStyle = /:\d{2}:(?!00)\d{2}/.test(wall) ? 'medium' : 'short';
+    return formatDate(wall, { format, locale, timeStyle })?.text;
 }
 
 // The ID of the title that names an option's control on its card.

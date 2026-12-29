@@ -250,11 +250,7 @@ func actionBadges(items []bind.ActionItem, states map[string]schema.RecordAction
 	return inertia.Defer(func(ctx context.Context) (map[string]schema.NavigationBadge, error) {
 		badges := map[string]schema.NavigationBadge{}
 		for _, action := range actions {
-			badge, err := action.CountBadge(ctx)
-			if err != nil {
-				return nil, err
-			}
-			if badge != nil {
+			if badge := shownBadge(ctx, action.CountBadge); badge != nil {
 				badges[action.Schema.Name] = *badge
 			}
 		}

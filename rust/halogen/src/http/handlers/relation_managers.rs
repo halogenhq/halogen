@@ -21,6 +21,7 @@ use crate::form::options::FieldOptions;
 use crate::form::{download_urls, file_details, file_urls};
 use crate::http::precognition::{self, Precognition};
 use crate::icon_nodes;
+use crate::navigation::shown_badge;
 use crate::panel::AnyPanel;
 use crate::relation_manager::{
     ManagerAction, RELATION, RelationManager, RelationManagerTab, bind, bind_for, bind_on, is_write, prop_name,
@@ -118,8 +119,8 @@ async fn badges<U: PanelUser>(
     for registered in managers {
         let manager = registered.manager();
         let related = crate::relation_manager::related_for(panel, user, manager.related_model()).await?;
-        if let Some(badge) = manager.bind(owner.record(), related)?.badge().await? {
-            badges.insert(manager.relationship().to_owned(), badge.into_schema());
+        if let Some(badge) = shown_badge(manager.bind(owner.record(), related)?.badge()).await {
+            badges.insert(manager.relationship().to_owned(), badge);
         }
     }
     Ok(badges)

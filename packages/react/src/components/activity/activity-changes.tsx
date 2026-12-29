@@ -13,8 +13,8 @@ import { FieldValue } from '@/components/entries/field-value';
 import { Button } from '@/components/patterns/button';
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible';
 import { cn } from '@/lib/cn';
-import { useFormattingLocale } from '@/lib/format';
 import { useTranslator } from '@/lib/i18n';
+import { useLocale } from '@/lib/panel-context';
 
 // The rest of a longer list waits behind a button.
 const SHOWN_ITEMS = 10;
@@ -62,10 +62,10 @@ export function ActivityChanges({
 
 // What a change says under its field's label. `only` is the one side that an added or a removed item has.
 function ChangeDetail({ change, only }: { change: ActivityChange; only?: 'old' | 'new' }) {
-    const t = useTranslator();
-    const locale = useFormattingLocale();
+    const locale = useLocale();
+    const { t } = locale;
     if (change.masked) return <span className="text-muted-foreground italic">{t('activity.changed')}</span>;
-    const parts = changeParts(change, t, locale);
+    const parts = changeParts(change, locale);
     if (parts) return <PartsOfChange parts={parts} />;
     const [old, current] = [
         only !== 'new' && <ChangedValue key="old" change={change} old struck={!only} />,
@@ -181,13 +181,13 @@ function ChangedValue({
 
 // A value of a change, as the record's View page formats its field.
 export function ChangeValue({ change, value }: { change: ActivityChange; value: unknown }) {
-    const t = useTranslator();
-    const locale = useFormattingLocale();
+    const locale = useLocale();
+    const { t } = locale;
     const field = change.component as FieldComponent | undefined;
     if (value === null || value === undefined || value === '') {
         return <span className="text-muted-foreground italic">{t('activity.empty_value')}</span>;
     }
-    const items = heldItems(change, value, t, locale);
+    const items = heldItems(change, value, locale);
     if (items) return <ItemList items={items} held />;
     const title = changeOptionLabel(change, value);
     if (field && isPresented(field)) {

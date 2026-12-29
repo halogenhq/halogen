@@ -201,7 +201,7 @@ describe('a related record on another connection', function () {
 
     it('takes no part in the query of the list', function () {
         $of = Faults\DispatchResource::class.'::table(): ';
-        $is = " is read by the list's own query, and ".Faults\Envoy::class.' is on the connection [embassy], another database. The list may show it, but not sort, search or filter by it.';
+        $is = ' is read in one query with the records, and '.Faults\Envoy::class.' is on the connection [embassy], another database. The list may show it, but not sort, search or filter by it.';
         $refused = array_filter(problems(fn (Declarations $declarations) => $declarations->check([new Faults\DispatchResource])), fn (string $problem): bool => str_ends_with($problem, $is));
         expect(array_map(fn (string $problem): string => str_replace([$of, $is], '', $problem), array_values($refused)))->toBe([
             'TextColumn [envoy.name]',
@@ -209,6 +209,7 @@ describe('a related record on another connection', function () {
             'QueryBuilder [builder]: the constraint [envoy]',
             'searchable() [envoy.name]',
             'the group [envoy__name] [envoy.name]',
+            Faults\DispatchResource::class.'::globalSearch() [envoy.name]',
         ]);
     });
 

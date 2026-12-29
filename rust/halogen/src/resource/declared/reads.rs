@@ -68,7 +68,11 @@ impl<U: PanelUser> ResourceReads<U> for DeclaredResource<'_, U> {
         })
     }
 
-    fn tab_counts<'a>(&'a self, user: Option<&'a U>, tabs: Vec<String>) -> BoxFuture<'a, BTreeMap<String, u64>> {
+    fn tab_counts<'a>(
+        &'a self,
+        user: Option<&'a U>,
+        tabs: Vec<String>,
+    ) -> BoxFuture<'a, Option<BTreeMap<String, u64>>> {
         tab_counts(self.engine(user), tabs)
     }
 

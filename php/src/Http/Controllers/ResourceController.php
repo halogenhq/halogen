@@ -181,7 +181,7 @@ final readonly class ResourceController
             'recordVersions' => $ofRows($list->versions(...)),
             'pageSummaries' => $table->declared->isClientSide ? null : $read($list->pageSummaries(...)),
             'allSummaries' => ! $table->declared->isClientSide && array_any($table->columns, fn (Column $column): bool => $column->summarizers !== []) ? Inertia::defer($list->allSummaries(...), 'summaries') : null,
-            'tabCounts' => array_any($table->tabs, fn (Tab $tab): bool => $tab->countsRecords) ? Inertia::defer($list->tabCounts(...)) : null,
+            'tabCounts' => array_any($table->tabs, fn (Tab $tab): bool => $tab->countsRecords) ? Inertia::defer(fn (): ?Map => rescue($list->tabCounts(...))) : null,
             'filters' => array_any($table->filters, fn (Filter $filter): bool => $filter instanceof SelectFilter && $filter->loadsOptions())
                 ? fn (): array => array_map(fn (Filter $filter) => $filter->toSchema(), $this->related->loaded($table->filters))
                 : null,
