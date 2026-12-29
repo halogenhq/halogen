@@ -29,6 +29,7 @@ pub struct RelationFact {
     pub(crate) related: ModelType,
     pub(crate) related_table: &'static str,
     pub(crate) related_key: &'static str,
+    pub(crate) related_connection: Option<&'static str>,
     exists: Box<dyn Fn(Option<Condition>) -> Condition + Send + Sync>,
     count: Box<dyn Fn(Option<Condition>) -> Expr + Send + Sync>,
     keys: fn(&[Value]) -> Vec<Expr>,
@@ -50,6 +51,7 @@ impl RelationFact {
             related: ModelType::of::<R::Related>(),
             related_table: related.table,
             related_key: related.key.name(),
+            related_connection: related.connection,
             exists: Box::new(move |condition| match condition {
                 Some(condition) => relation.exists_where(condition),
                 None => relation.exists(),

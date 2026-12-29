@@ -2,6 +2,7 @@ use serde_json::Value;
 
 use super::model::ModelFacts;
 use super::relations::RelationColumn;
+use crate::model_database::is_out_of_reach;
 use crate::table::{PaginationMode, TableSpec};
 
 /// Why `table` can't list the records of `model`, for `owner`'s boot check. `relation_filters` are the
@@ -37,6 +38,7 @@ pub fn table_problems(
             ));
         }
     }
+    problems.extend(connection_problems(owner, table, model));
     problems.extend(cursor_problems(owner, table, model));
     problems.extend(table.list_problems(owner));
     if is_manager && table.board.is_some() {
@@ -105,6 +107,68 @@ fn relation_problems(owner: &str, table: &TableSpec, model: &ModelFacts) -> Vec<
         )
     });
     several.chain(sorts).chain(groups).collect()
+}
+
+// The list's query orders by a related record's column, keeps the records of a relation and, through one that isn't a
+// `#[belongs_to]`, searches in the query itself, which reads no other database. A shown column loads apart, and the
+// foreign keys of the related records that a search finds are the list's own.
+fn connection_problems(owner: &str, table: &TableSpec, model: &ModelFacts) -> Vec<String> {
+    let elsewhere = |relation: &str| {
+        let relation = model.relation(relation)?;
+        is_out_of_reach(model.connection, relation.related_connection, relation.related_table)
+            .then(|| relation.related_connection.unwrap_or_default())
+    };
+    let of_column = |name: &str| {
+        let relation = model.table_column(name)?.relation;
+        Some((relation, elsewhere(relation)?))
+    };
+    let refused = |what: String, relation: &str, connection: &str| {
+        format!(
+            "{owner} can't {what}: `{relation}` relates records of the connection `{connection}`, another database, \
+             which the list's query can't read"
+        )
+    };
+    let mut sorted: Vec<&str> = Vec::new();
+    for column in table.sortable_columns() {
+        for name in table.sort_columns(column).unwrap_or_default() {
+            if !sorted.contains(&name) {
+                sorted.push(name);
+            }
+        }
+    }
+    let sorts = sorted.into_iter().filter_map(|name| {
+        let (relation, connection) = of_column(name)?;
+        Some(refused(format!("sort by `{name}`"), relation, connection))
+    });
+    let groups = table.group_columns().into_iter().filter_map(|(name, _)| {
+        let (relation, connection) = of_column(name)?;
+        Some(refused(format!("group by `{name}`"), relation, connection))
+    });
+    let searches = table.searchable_columns().into_iter().filter_map(|name| {
+        let (relation, connection) = of_column(name)?;
+        model
+            .foreign_key(relation)
+            .is_none()
+            .then(|| refused(format!("search `{name}`"), relation, connection))
+    });
+    let filters = table.to_schema().filters;
+    let filters = filters.iter().flat_map(|filter| {
+        let constraints = filter.props.get("constraints").and_then(Value::as_array);
+        let constraints = constraints
+            .into_iter()
+            .flatten()
+            .filter(|constraint| constraint["kind"] == "relationship");
+        filter.props.get("relationship").into_iter().chain(constraints)
+    });
+    let filters = filters.filter_map(|related| {
+        let relation = related.get("name")?.as_str()?;
+        Some(refused(
+            format!("filter through `{relation}`"),
+            relation,
+            elsewhere(relation)?,
+        ))
+    });
+    sorts.chain(groups).chain(searches).chain(filters).collect()
 }
 
 // A cursor holds the values of the columns that order the records, none of them NULL.

@@ -113,9 +113,13 @@ Add the connection to `config/database.php`, as [Laravel's docs](https://laravel
 The panel's own tables, such as the [history](activity-log.md) and the [notifications](../panels/notifications.md), stay in the default database.
 
 :::rust
-Your team can choose a record of another database in a select, and see it in the list. Name the connection in both models, because a relationship to a model without one uses the connection of the record. But a database can't join a table of another one. Don't make a column of the related model searchable or sortable, and don't filter by it.
+Your team can choose a record of another database in a select, and see it in the list. Name the connection in both models, because a relationship to a model without one uses the connection of the record.
+
+A database can't join a table of another one, so the panel doesn't start if the list sorts, groups or filters by the related model. Its message names the column. A search works through a relationship to one record, as long as a word finds 1,000 related records at most. Through a relationship to several, the panel refuses it too.
 :::
 
 :::php
-Your team can choose a record of another database in a select, and see it in the list. Name the connection in both models, because a relationship to a model without one uses the connection of the record. But a database can't join a table of another one. Don't make a column of the related model searchable or sortable, and don't filter by it.
+Your team can choose a record of another database in a select, and see it in the list. Name the connection in both models, because a relationship to a model without one uses the connection of the record.
+
+A database can't join a table of another one. If the list sorts, groups or searches by a column of the related model, the panel's test fails and names the column. A `SelectFilter::relationship` works, because the record holds the key that it compares.
 :::
