@@ -25,6 +25,12 @@ final class ContractValidator
 
     private static ?CompliantValidator $validator = null;
 
+    /** Whether the application has the package that reads a JSON Schema, which most tests of a panel do without. */
+    public static function isInstalled(): bool
+    {
+        return class_exists(CompliantValidator::class);
+    }
+
     /** @return list<string> */
     public static function page(HalogenPage $page, bool $isPartial = false): array
     {
@@ -109,8 +115,8 @@ final class ContractValidator
 
     private static function validator(): CompliantValidator
     {
-        if (! class_exists(CompliantValidator::class)) {
-            throw new LogicException('Halogen checks each page against its contract with opis/json-schema: run `composer require --dev opis/json-schema`.');
+        if (! self::isInstalled()) {
+            throw new LogicException('Halogen checks a value against a JSON Schema with opis/json-schema: run `composer require --dev opis/json-schema`.');
         }
         if (self::$validator === null) {
             self::$validator = new CompliantValidator;

@@ -27,6 +27,14 @@ The last value is the directory of these schema files. If a component has no fil
 
 :::php
 The second value is the directory of these schema files. If a component has no file there, the test fails. If the plugin has no components of its own, leave this value out.
+
+Install the package that reads the schema files. A plugin with [its own repository](../plugins/publish-a-plugin.md) has it already:
+
+```sh
+composer require opis/json-schema --dev
+```
+
+With this package, the other helpers also check that each page has the shape that the browser expects.
 :::
 
 ## Testing a plugin

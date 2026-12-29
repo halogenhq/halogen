@@ -159,7 +159,7 @@ Some settings are fine while you develop but not in production. The command repo
 - The browser's history isn't encrypted. Read about [the history](security.md#protecting-the-browsers-history).
 - An import can't read [Excel workbooks](../resources/importing.md#reading-excel-workbooks), because OpenSpout is missing or too old. It still reads CSV files.
 
-On your own machine, where `APP_ENV` is `local`, it also checks that PHPStan can find a wrong column in your resources. It reports a missing [Larastan](../getting-started/installation.md), a level below 5, and settings without Halogen's extension or `parseModelCastsMethod`. Each message says what to run or to change, and `--strict` fails until you do. A release installs no development packages, so the command doesn't look for them there.
+If your application has a `phpstan.neon`, the command also says on your own machine, where `APP_ENV` is `local`, what PHPStan lacks to find a wrong column in your resources: [Larastan](../getting-started/installation.md), level 5 or higher, Halogen's extension or `parseModelCastsMethod`. This is advice only: `--strict` still succeeds.
 :::
 
 ### Tables of a feature
@@ -194,7 +194,7 @@ php artisan halogen:doctor --json --strict
 ```
 :::
 
-The report has `problems` and `panels` at the top.:php[ On your own machine, `analysis` lists what [PHPStan](#settings) lacks, if anything.] Everything else is inside a panel:
+The report has `problems` and `panels` at the top.:php[ On your own machine, `analysis` lists what [PHPStan](#settings) lacks, if anything, which `problems` doesn't count.] Everything else is inside a panel:
 
 | Path | Holds |
 |---|---|

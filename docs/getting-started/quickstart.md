@@ -173,12 +173,6 @@ composer require pestphp/pest pestphp/pest-plugin-laravel --dev --with-all-depen
 vendor/bin/pest --init
 ```
 
-Halogen's test helpers check each page that they open against a JSON schema, and need a package for it:
-
-```sh
-composer require opis/json-schema --dev
-```
-
 Then create the test:
 
 ```sh

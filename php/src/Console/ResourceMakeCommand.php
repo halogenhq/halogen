@@ -20,7 +20,6 @@ use Illuminate\Database\Eloquent\Relations\Pivot;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Str;
-use Opis\JsonSchema\Validator;
 use ReflectionClass;
 
 use function Laravel\Prompts\select;
@@ -82,7 +81,6 @@ final class ResourceMakeCommand extends GeneratorCommand
         }
         $this->finish($model);
         $this->writeManagers($model);
-        $this->nameValidator();
 
         return null;
     }
@@ -113,16 +111,8 @@ final class ResourceMakeCommand extends GeneratorCommand
         // Once each resource is there, since a relation manager needs the one of its related model.
         $this->adding = [];
         array_map($this->writeManagers(...), $models);
-        $this->nameValidator();
 
         return null;
-    }
-
-    private function nameValidator(): void
-    {
-        if (! class_exists(Validator::class)) {
-            $this->components->bulletList(['Run [composer require --dev opis/json-schema], with which the tests check each page against Halogen\'s contract']);
-        }
     }
 
     /** @return array<string, Model> By the name that the argument would give. */

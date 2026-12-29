@@ -74,13 +74,7 @@ The helpers are in the package `halogenhq.dev/halogen/halogentest`. They check t
 :::
 
 :::php
-The helpers check that each answer has the shape that the browser expects. Install the package that they use for this:
-
-```sh
-composer require opis/json-schema --dev
-```
-
-Then add the trait `Halogen\Testing\InteractsWithPanels` to your tests, which gives them `$this->panel()`. Call `resource` on the panel, then open a page and check it:
+Add the trait `Halogen\Testing\InteractsWithPanels` to your tests, which gives them `$this->panel()`. Call `resource` on the panel, then open a page and check it:
 :::
 
 ::include[../../rust/examples/shop/docs/test-and-deploy/tests/samples/set_up_tests.rs#test-and-deploy/set-up-tests/1]{meta='title="tests/orders.rs"'}

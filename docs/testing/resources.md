@@ -629,7 +629,7 @@ Open a [record page](../resources/record-pages.md) with `page`, and save it with
 
 ### Testing a render hook
 
-If a [render hook](../customization/render-hooks.md) computes its values on each request, check them with :rust[`assert_render_hook_props`]:go[`AssertRenderHookProps`]:php[`assertRenderHookProps`]. It compares the values with the schema file of the component. :php[Pass the name of the component, the path of the schema file and the page to visit, as in `assertRenderHookProps('ProductSales', resource_path('js/halogen/product-sales.schema.json'), "products/{$product->id}/edit")`.]
+If a [render hook](../customization/render-hooks.md) computes its values on each request, check them with :rust[`assert_render_hook_props`]:go[`AssertRenderHookProps`]:php[`assertRenderHookProps`]. It compares the values with the schema file of the component. :php[Pass the name of the component, the path of the schema file and the page to visit, as in `assertRenderHookProps('ProductSales', resource_path('js/halogen/product-sales.schema.json'), "products/{$product->id}/edit")`. This needs [`opis/json-schema`](plugins-and-apis.md).]
 
 ## Available methods
 
