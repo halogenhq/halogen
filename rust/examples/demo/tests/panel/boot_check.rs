@@ -245,7 +245,11 @@ fn with_a_directory(url: impl FnOnce(&str) -> String + 'static) -> Application {
 }
 
 fn with_a_directory_elsewhere() -> Application {
-    with_a_directory(|_| "postgres://directory.test/directory".to_owned())
+    with_a_directory(|own| {
+        // A build has the driver of its own engine alone.
+        let (engine, _) = own.split_once(':').expect("a URL");
+        format!("{engine}://directory.test/directory")
+    })
 }
 
 fn with_a_directory_of_the_same_database() -> Application {

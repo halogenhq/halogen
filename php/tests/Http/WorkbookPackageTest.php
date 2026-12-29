@@ -32,13 +32,13 @@ function refusedAtBoot(): array
 it('takes the first release that bounds a workbook, and those after it', function (?string $version, ?string $problem) {
     expect((new OpenSpout($version))->problem())->toBe($problem);
 })->with([
-    'the first' => ['5.16.1.0', null],
-    'a later one' => ['5.16.2.0', null],
+    'the first' => ['5.20.2.0', null],
+    'a later one' => ['5.21.0.0', null],
     'the next major' => ['6.0.0.0', null],
     'the branch of 5' => ['5.9999999.9999999.9999999-dev', null],
-    'the last before' => ['5.16.0.0', 'an Excel workbook needs openspout/openspout 5.16.1 or later, and [5.16.0.0] is installed. CSV works with any.'],
-    'the last 4' => ['4.33.0.0', 'an Excel workbook needs openspout/openspout 5.16.1 or later, and [4.33.0.0] is installed. CSV works with any.'],
-    'one without a number' => ['unknown', 'an Excel workbook needs openspout/openspout 5.16.1 or later, and [unknown] is installed. CSV works with any.'],
+    'the last before' => ['5.20.1.0', 'an Excel workbook needs openspout/openspout 5.20.2 or later, and [5.20.1.0] is installed. CSV works with any.'],
+    'the last 4' => ['4.33.0.0', 'an Excel workbook needs openspout/openspout 5.20.2 or later, and [4.33.0.0] is installed. CSV works with any.'],
+    'one without a number' => ['unknown', 'an Excel workbook needs openspout/openspout 5.20.2 or later, and [unknown] is installed. CSV works with any.'],
     'none' => [null, 'an Excel workbook needs OpenSpout: run `composer require openspout/openspout`.'],
 ]);
 
@@ -66,7 +66,7 @@ it('refuses to boot an export that offers a workbook with an older release', fun
     app()->instance(OpenSpout::class, new OpenSpout('4.33.0.0'));
 
     expect(refusedAtBoot())->toBe([
-        OrderResource::class.'::export(): an Excel workbook needs openspout/openspout 5.16.1 or later, and [4.33.0.0] is installed. CSV works with any.',
+        OrderResource::class.'::export(): an Excel workbook needs openspout/openspout 5.20.2 or later, and [4.33.0.0] is installed. CSV works with any.',
     ]);
 
     OrderResource::$formats = [new Csv];
@@ -78,4 +78,4 @@ it('has the doctor tell why an import refuses a workbook', function (?string $ve
     Artisan::call('halogen:doctor', ['--json' => true]);
 
     expect(str_contains(Artisan::output(), "The panel's imports refuse a workbook: an Excel workbook needs openspout"))->toBe($isTold);
-})->with([['4.33.0.0', true], ['5.16.1.0', false], [null, false]]);
+})->with([['4.33.0.0', true], ['5.20.2.0', false], [null, false]]);
