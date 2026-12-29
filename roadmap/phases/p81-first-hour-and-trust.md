@@ -1,7 +1,6 @@
 # P81: The first hour and trust
 
 - **Status:** in progress
-- **Source:** `roadmap/research/roadmap-2026-12-22.md`
 - **Milestone:** beside every release
 - **Depends on:** nothing
 - **Goal:** a stranger installs Halogen from its own page on the first try, any day, and finds out who stands behind it.

@@ -4,11 +4,12 @@ Halogen runs on Laravel Rust, Laravel Go and Laravel PHP, with React, Vue or Sve
 
 | Page | Contents |
 |---|---|
-| [Phases](phases/README.md) | Every phase, its spec and its status |
+| [Phases](phases/README.md) | The open phases, their specs and what is left of each |
 | [Backlog](backlog.md) | Known bugs and feature candidates, in order |
 | [Upstream](upstream.md) | What waits on Laravel |
 | [Decisions](decisions.md) | The reasons, by D-number |
-| [History](history.md) | The milestones, waves and backlog up to 2026-12-22 |
+
+The finished phases' specs, the research and the milestones up to 2026-12-22 are in the [roadmap at `e970c322bb`](https://github.com/halogenhq/halogen/tree/e970c322bb/roadmap).
 
 ## Order
 
@@ -139,7 +140,7 @@ Dispatch it again as long as no npm package is out. The crates' step skips what 
 ## Working from this page
 
 - A task is `todo`, `in progress`, `blocked`, `done` or `dropped`, in its phase's spec. `blocked` names what it waits for.
-- A phase's status changes in its spec and in [phases](phases/README.md), in the pull request that finishes the work.
+- A phase's status changes in its spec, and what is left of it in [phases](phases/README.md), in the pull request that does the work. The one that finishes a phase deletes its spec and its row.
 - Sizes are for one agent: S is under half a day, M a day, L more.
 
 To run phases, pass them to `.claude/workflows/halogen-phase.js`, as in `{ "phase": ["P71", "P81"] }`. Give each wave three to five lanes with a worktree each. Leave builds and suites to CI (D72). The orchestrator reviews and opens the pull requests.
