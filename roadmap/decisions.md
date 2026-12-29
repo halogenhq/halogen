@@ -998,7 +998,7 @@ Removed:
 
 Reports:
 - **The bench,** run by hand, fails only when a request fails. Its comparison with a baseline and its query plans are in its report.
-- **The links on the web,** in the night's round, are a report, whose job is red for a dead one and leaves the run green. The offline check of the docs' links stays a gate.
+- **The links on the web,** in the night's round, are a report, whose job is red for a dead one and leaves the run green. `npm run test:docs` gates the links between the pages. A pull request has no other link check, since each of its failures was false: a plugin's README linking what CI builds the night after.
 
 Loosened:
 - **Query counts** hold that a page's queries don't grow with its rows, as Filament's `RecordTest` does, in place of an exact list or number. The policy's calls once per record stay exact.

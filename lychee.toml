@@ -1,5 +1,4 @@
-# The link check of the docs, the READMEs, the changelog and the community files: ci.yml's `docs` job offline, and
-# nightly.yml's `links` job on the web.
+# The link check of the docs, the READMEs, the changelog and the community files, which nightly.yml's `links` job runs.
 no_progress = true
 exclude_loopback = true
 exclude = [
