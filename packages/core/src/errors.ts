@@ -26,10 +26,11 @@ export function describeError(t: Translator, status: number): { title: string; d
 }
 
 // What a policy's bare refusal and a bare 403 say in each framework, which the catalog words for the user.
-const unexplained = ['', 'This action is unauthorized.', 'Forbidden'];
+const UNAUTHORIZED = 'This action is unauthorized.';
+const FORBIDDEN = 'Forbidden';
 
 export function isUnexplained({ status, message }: PageError): boolean {
-    return status === 403 && unexplained.includes(message);
+    return status === 403 && ['', UNAUTHORIZED, FORBIDDEN].includes(message);
 }
 
 // A `402` says which tenant isn't subscribed, a `403` the policy's message and a `410` what expired, each written for the
