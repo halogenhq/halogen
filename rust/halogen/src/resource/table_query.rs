@@ -3,7 +3,6 @@ use std::collections::BTreeMap;
 use laravel::time::civil::Date;
 use serde::{Deserialize, Serialize};
 
-use crate::relation_manager::scoped_query;
 use crate::schema::props::{CalendarView, ListLayout, SortLevel};
 use crate::table::{FilterValue, MAX_FILTER_VALUES, read_filter_key};
 
@@ -142,13 +141,6 @@ impl TableQuery {
             }
         }
         (table, is_whole)
-    }
-
-    /// The query of the table under `namespace` in `query`, such as a relation manager's
-    /// `?posts[search]=ann&posts[page]=2&posts[filter][status][]=draft` under `posts`, which keeps
-    /// the state of several tables on one page apart.
-    pub fn parse_in(query: &str, namespace: &str) -> Self {
-        Self::parse(&scoped_query(query, namespace))
     }
 }
 

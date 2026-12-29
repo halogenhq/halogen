@@ -5,9 +5,7 @@ package maintenance
 
 import (
 	"context"
-	"crypto/sha256"
 	"crypto/subtle"
-	"encoding/hex"
 	"net/http"
 	"strconv"
 	"strings"
@@ -16,6 +14,8 @@ import (
 	"go.laravel.com/cache"
 	"go.laravel.com/date"
 	"go.laravel.com/web"
+
+	"halogenhq.dev/halogen/internal/credentials"
 )
 
 const (
@@ -40,7 +40,7 @@ type Mode struct {
 func New(secret string, retry, refresh int) Mode {
 	mode := Mode{Retry: retry, Refresh: refresh}
 	if secret != "" {
-		mode.Secret = hash(secret)
+		mode.Secret = credentials.Hash(secret)
 	}
 
 	return mode
@@ -68,7 +68,7 @@ func Current(ctx context.Context) (Mode, bool, error) {
 
 // IsSecret reports whether secret is the mode's.
 func (m Mode) IsSecret(secret string) bool {
-	return m.Secret != "" && equal(m.Secret, hash(secret))
+	return m.Secret != "" && equal(m.Secret, credentials.Hash(secret))
 }
 
 // Bypass returns the cookie's value. It holds the secret's hash, so that a
@@ -123,12 +123,6 @@ func Held(ctx context.Context) (Mode, bool) {
 	mode, held := ctx.Value(heldKey{}).(Mode)
 
 	return mode, held
-}
-
-func hash(secret string) string {
-	sum := sha256.Sum256([]byte(secret))
-
-	return hex.EncodeToString(sum[:])
 }
 
 func equal(a, b string) bool {

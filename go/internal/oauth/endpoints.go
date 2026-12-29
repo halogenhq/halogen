@@ -16,6 +16,7 @@ import (
 	"go.laravel.com/web"
 
 	"halogenhq.dev/halogen/ai"
+	"halogenhq.dev/halogen/internal/dialect"
 	"halogenhq.dev/halogen/internal/users"
 )
 
@@ -328,7 +329,7 @@ func (e *Endpoints) Register(r *web.Request) *web.Response {
 	}
 
 	return web.JSON(registered{
-		ClientID: client.ClientID, ClientIDIssuedAt: now(r).Unix(), ClientName: client.Name, RedirectURIs: client.RedirectURIs,
+		ClientID: client.ClientID, ClientIDIssuedAt: dialect.Now(r).Unix(), ClientName: client.Name, RedirectURIs: client.RedirectURIs,
 		TokenEndpointAuthMethod: "none", GrantTypes: grantTypes, ResponseTypes: []string{"code"},
 	}).WithStatus(http.StatusCreated).WithHeader("Cache-Control", "no-store")
 }

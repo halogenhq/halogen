@@ -6,6 +6,7 @@ import (
 	"encoding/json/jsontext"
 	"encoding/json/v2"
 
+	"halogenhq.dev/halogen/internal/optional"
 	"halogenhq.dev/halogen/schema"
 )
 
@@ -63,12 +64,12 @@ func (c *Chunker) Chunks(event Event) ([]schema.MessageChunk, error) {
 			return nil, err
 		}
 		chunk.ToolInputAvailable = &schema.ToolInputAvailableChunk{
-			ToolCallID: event.ToolCallID, ToolName: event.ToolName, Input: input, Dynamic: true, Title: textOrNone(event.Title),
+			ToolCallID: event.ToolCallID, ToolName: event.ToolName, Input: input, Dynamic: true, Title: optional.Of(event.Title),
 		}
 	case "proposal":
 		chunk.ToolApprovalRequest = &schema.ToolApprovalRequestChunk{ToolCallID: event.ToolCallID, ApprovalID: event.ApprovalID, ApprovalDescriptor: *event.Proposal}
 	case "answer":
-		chunk.ToolApprovalResponse = &schema.ToolApprovalResponseChunk{ApprovalID: event.ApprovalID, Approved: event.Approved, Reason: textOrNone(event.Reason)}
+		chunk.ToolApprovalResponse = &schema.ToolApprovalResponseChunk{ApprovalID: event.ApprovalID, Approved: event.Approved, Reason: optional.Of(event.Reason)}
 	case "output":
 		var output schema.ToolOutput
 		if err := json.Unmarshal(event.Output, &output); err != nil {
@@ -88,7 +89,7 @@ func (c *Chunker) Chunks(event Event) ([]schema.MessageChunk, error) {
 	case "error":
 		chunk.Error = &schema.ErrorChunk{ErrorText: event.ErrorText}
 	case "stop":
-		chunk.Abort = &schema.AbortChunk{Reason: textOrNone(event.Reason)}
+		chunk.Abort = &schema.AbortChunk{Reason: optional.Of(event.Reason)}
 	case "end":
 		chunk.Finish = &schema.FinishChunk{MessageMetadata: metadataOf(event)}
 	}
@@ -131,7 +132,7 @@ func (a *Answer) Apply(event Event) error {
 			return err
 		}
 		a.Message.Parts = append(a.Message.Parts, schema.ConversationPart{Tool: &schema.ToolMessagePart{
-			ToolCallID: event.ToolCallID, ToolName: event.ToolName, Input: input, Title: textOrNone(event.Title), State: schema.ToolCallStateInputAvailable,
+			ToolCallID: event.ToolCallID, ToolName: event.ToolName, Input: input, Title: optional.Of(event.Title), State: schema.ToolCallStateInputAvailable,
 		}})
 	case "proposal":
 		if tool := a.tool(event.ToolCallID); tool != nil {
@@ -140,7 +141,7 @@ func (a *Answer) Apply(event Event) error {
 	case "answer":
 		for _, part := range a.Message.Parts {
 			if tool := part.Tool; tool != nil && tool.Approval != nil && tool.Approval.ID == event.ApprovalID {
-				tool.State, tool.Approval.Approved, tool.Approval.Reason = schema.ToolCallStateApprovalResponded, new(event.Approved), textOrNone(event.Reason)
+				tool.State, tool.Approval.Approved, tool.Approval.Reason = schema.ToolCallStateApprovalResponded, new(event.Approved), optional.Of(event.Reason)
 			}
 		}
 	case "output":
@@ -190,12 +191,4 @@ func callInput(event Event) (map[string]jsontext.Value, error) {
 	}
 
 	return input, json.Unmarshal(event.Input, &input)
-}
-
-func textOrNone(text string) *string {
-	if text == "" {
-		return nil
-	}
-
-	return &text
 }

@@ -1096,18 +1096,24 @@ mod tests {
             scoped_query(query, "posts"),
             "search=ann&sort=-title&page=2&filter%5Bstatus%5D%5B%5D=draft&filter%5Bstatus%5D%5B%5D=review&filter%5Bmine%5D=1"
         );
-        let table = TableQuery::parse_in(query, "posts");
+        let table = TableQuery::parse(&scoped_query(query, "posts"));
         assert_eq!(table.search.as_deref(), Some("ann"));
         assert_eq!(crate::table::sort_param(&table.sort), "-title");
         assert_eq!(table.page, Some(2));
         assert_eq!(table.filters["status"], ["draft", "review"].into());
         assert_eq!(table.filters["mine"], FilterValue::One("1".into()));
-        assert_eq!(TableQuery::parse_in(query, "tags").page, Some(3));
-        assert_eq!(TableQuery::parse_in(query, "comments"), TableQuery::default());
+        assert_eq!(TableQuery::parse(&scoped_query(query, "tags")).page, Some(3));
+        assert_eq!(
+            TableQuery::parse(&scoped_query(query, "comments")),
+            TableQuery::default()
+        );
 
         let cursors = "cursor=outer&posts[cursor]=inner";
-        assert_eq!(TableQuery::parse_in(cursors, "posts").cursor.as_deref(), Some("inner"));
-        assert_eq!(TableQuery::parse_in(cursors, "tags").cursor, None);
+        assert_eq!(
+            TableQuery::parse(&scoped_query(cursors, "posts")).cursor.as_deref(),
+            Some("inner")
+        );
+        assert_eq!(TableQuery::parse(&scoped_query(cursors, "tags")).cursor, None);
     }
 
     struct Tag;

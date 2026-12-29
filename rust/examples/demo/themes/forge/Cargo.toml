@@ -5,16 +5,13 @@ description = "The Forge's house style, the theme that its Halogen panels share.
 readme = "README.md"
 edition = "2024"
 rust-version = "1.99"
-license = "MIT OR Apache-2.0"
+license = "MIT"
 repository = "https://github.com/halogenhq/halogen"
 keywords = ["halogen", "halogen-theme"]
 categories = ["web-programming"]
 include = ["/src", "/dist", "/README.md"]
 # The Forge's own theme, which shows the layout of a theme crate; Halogen's release publishes the crates it ships.
 publish = false
-
-[lints]
-workspace = true
 
 [dependencies]
 halogen = { path = "../../../../halogen", version = "0.10.0-dev.0", default-features = false }

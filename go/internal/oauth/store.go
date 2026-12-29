@@ -7,11 +7,11 @@ import (
 	"strings"
 	"time"
 
-	"go.laravel.com/date"
 	"go.laravel.com/db"
 	"go.laravel.com/str"
 
 	"halogenhq.dev/halogen/ai"
+	"halogenhq.dev/halogen/internal/dialect"
 )
 
 // Client is a client of the panel's authorization server.
@@ -127,11 +127,6 @@ func (s store) tables() []string {
 	return []string{s.clients(), s.consents(), s.codes(), s.tokens(), s.identities()}
 }
 
-// To the connection's precision.
-func now(ctx context.Context) time.Time {
-	return date.Now(ctx).UTC().Truncate(db.From(ctx).TimePrecision())
-}
-
 func first[T any](ctx context.Context, query *db.Query) (*T, error) {
 	rows, err := query.Limit(1).Get[T](ctx)
 	if err != nil || len(rows) == 0 {
@@ -169,7 +164,7 @@ func (s store) client(ctx context.Context, clientID string) (*Client, error) {
 
 // Inserts the client, or updates the one with its client_id.
 func (s store) saveClient(ctx context.Context, client Client) (*Client, error) {
-	at := now(ctx)
+	at := dialect.Now(ctx)
 	_, err := db.Table(s.clients()).Upsert(ctx, []db.Values{{
 		"id":            str.ULID(),
 		"client_id":     client.ClientID,
@@ -240,7 +235,7 @@ func (s store) ownConsents(ctx context.Context, user, client string) ([]ai.Grant
 }
 
 func (s store) saveConsent(ctx context.Context, user, client, resource string, grant ai.Grant, issuer *string) error {
-	at := now(ctx)
+	at := dialect.Now(ctx)
 	_, err := db.Table(s.consents()).Upsert(ctx, []db.Values{{
 		"id":              str.ULID(),
 		"user_id":         user,
@@ -331,7 +326,7 @@ func (s store) createCode(ctx context.Context, hashed string, code code) error {
 		"scopes":          db.NewJSON(code.Grant),
 		"resource":        code.Resource,
 		"expires_at":      code.ExpiresAt,
-		"created_at":      now(ctx),
+		"created_at":      dialect.Now(ctx),
 	})
 }
 
@@ -375,7 +370,7 @@ func (s store) createToken(ctx context.Context, user string, token newToken) (st
 		"expires_at":         token.expiresAt,
 		"refresh_expires_at": token.refreshExpiresAt,
 		"revoked_at":         nil,
-		"created_at":         now(ctx),
+		"created_at":         dialect.Now(ctx),
 	})
 
 	return id, err
@@ -405,7 +400,7 @@ func (s store) findToken(ctx context.Context, column, hashed string) (*Token, er
 }
 
 func (s store) revokeToken(ctx context.Context, id string) (bool, error) {
-	revoked, err := db.Table(s.tokens()).WhereEq("id", id).WhereNull("revoked_at").Update(ctx, db.Values{"revoked_at": now(ctx)})
+	revoked, err := db.Table(s.tokens()).WhereEq("id", id).WhereNull("revoked_at").Update(ctx, db.Values{"revoked_at": dialect.Now(ctx)})
 
 	return revoked > 0, err
 }
@@ -432,7 +427,7 @@ func (s store) revokeTokens(ctx context.Context, user, client string) error {
 		return err
 	}
 	for ids := range slices.Chunk(held, 500) {
-		if _, err := db.Table(s.tokens()).WhereIn("id", ids).WhereNull("revoked_at").Update(ctx, db.Values{"revoked_at": now(ctx)}); err != nil {
+		if _, err := db.Table(s.tokens()).WhereIn("id", ids).WhereNull("revoked_at").Update(ctx, db.Values{"revoked_at": dialect.Now(ctx)}); err != nil {
 			return err
 		}
 	}
@@ -498,7 +493,7 @@ func (s store) linkIdentity(ctx context.Context, identity Identity, user string)
 		"issuer":     identity.Issuer,
 		"tenant":     identity.tenant(),
 		"subject":    identity.Subject,
-		"created_at": now(ctx),
+		"created_at": dialect.Now(ctx),
 	})
 
 	return err

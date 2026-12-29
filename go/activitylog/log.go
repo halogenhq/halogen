@@ -11,7 +11,6 @@ import (
 	"time"
 
 	"go.laravel.com/auth"
-	"go.laravel.com/date"
 	"go.laravel.com/db"
 	"go.laravel.com/model"
 	"go.laravel.com/pagination"
@@ -19,6 +18,7 @@ import (
 
 	"halogenhq.dev/halogen"
 	"halogenhq.dev/halogen/internal/bind"
+	"halogenhq.dev/halogen/internal/dialect"
 	"halogenhq.dev/halogen/internal/optional"
 )
 
@@ -62,7 +62,7 @@ func (l *Log[U]) Record(ctx context.Context, activity halogen.Activity) error {
 		"id": str.ULID(), "user_id": optional.Of(activity.Actor), "panel": activity.Panel, "resource": optional.Of(activity.Resource),
 		"record_key": optional.Of(activity.RecordKey), "record_title": activity.RecordTitle, "event": activity.Event, "tenant": optional.Of(activity.Tenant), "origin": origin,
 		"batch": optional.Of(activity.Batch), "changes": db.NewJSON(activity.Changes), "restored_from": optional.Of(activity.RestoredFrom),
-		"created_at": date.Now(ctx).UTC().Truncate(db.From(ctx).TimePrecision()),
+		"created_at": dialect.Now(ctx),
 	})
 }
 

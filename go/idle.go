@@ -146,7 +146,7 @@ func (p *panel) showIdleStatus(r *web.Request) *web.Response {
 		left -= date.Now(r).Sub(at)
 	}
 
-	return web.JSON(schema.IdleStatus{SecondsLeft: max(int64((left+time.Second-1)/time.Second), 1)}).WithHeader("Cache-Control", "no-store")
+	return web.JSON(schema.IdleStatus{SecondsLeft: wholeSeconds(left)}).WithHeader("Cache-Control", "no-store")
 }
 
 // The stack counted the request.

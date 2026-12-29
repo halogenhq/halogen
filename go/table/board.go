@@ -3,7 +3,6 @@ package table
 import (
 	"context"
 	"encoding/json/jsontext"
-	"encoding/json/v2"
 	"errors"
 	"fmt"
 	"reflect"
@@ -167,12 +166,12 @@ func (b *Board) bind(probe *bind.Probe, table *bind.Table) error {
 	for _, option := range choice.Options {
 		lane := schema.BoardColumn{Value: option.Value, Label: option.Label}
 		for _, mapped := range b.colors {
-			if valueText(mapped.Value) == option.Value {
+			if bind.ValueText(mapped.Value) == option.Value {
 				lane.Color = mapped.Color
 			}
 		}
 		for _, mapped := range b.icons {
-			if valueText(mapped.Value) == option.Value {
+			if bind.ValueText(mapped.Value) == option.Value {
 				lane.Icon = mapped.Icon
 			}
 		}
@@ -190,13 +189,4 @@ func (b *Board) bind(probe *bind.Probe, table *bind.Table) error {
 	adjust(table, bind.TableAdjustment{Part: bind.TableBoard, Options: column.options.Messages()})
 
 	return nil
-}
-
-func valueText(value jsontext.Value) string {
-	var text string
-	if json.Unmarshal(value, &text) == nil {
-		return text
-	}
-
-	return string(value)
 }

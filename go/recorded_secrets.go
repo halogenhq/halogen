@@ -47,7 +47,7 @@ func withoutPasswords(input bind.Input, old, current jsontext.Value) (jsontext.V
 			}
 			name := field.Field.Column
 			from, to := filledValue(was[name], false), filledValue(is[name], false)
-			if sameJSON(from, to) && !bytes.Equal(from, masked) {
+			if bind.SameJSON(from, to) && !bytes.Equal(from, masked) {
 				delete(was, name)
 				delete(is, name)
 				continue

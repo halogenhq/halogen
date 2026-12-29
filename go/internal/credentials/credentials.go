@@ -4,9 +4,10 @@ package credentials
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"time"
 
-	"go.laravel.com/date"
 	"go.laravel.com/db"
 )
 
@@ -19,14 +20,6 @@ type Tokens struct {
 // HasTable reports whether the database has the tokens' table.
 func (t Tokens) HasTable(ctx context.Context) (bool, error) {
 	return db.From(ctx).Schema().HasTable(ctx, t.Table)
-}
-
-// CountWithoutPanel returns how many tokens that are neither revoked nor
-// expired have no panel, which every panel refuses.
-func (t Tokens) CountWithoutPanel(ctx context.Context) (int, error) {
-	now := date.Now(ctx).UTC().Truncate(db.From(ctx).TimePrecision())
-
-	return db.Table(t.Table).WhereEq("panel", "").WhereNull("revoked_at").WhereGt("expires_at", now).Count(ctx)
 }
 
 // TokensBinding is the settings that an ai.AccessTokens holds.
@@ -48,3 +41,11 @@ type OAuthBinding func() OAuth
 
 // BindOAuthServer returns the settings.
 func (b OAuthBinding) BindOAuthServer() OAuth { return b() }
+
+// Hash returns the SHA-256 of secret, in lowercase hex, which is what a store
+// keeps of it.
+func Hash(secret string) string {
+	sum := sha256.Sum256([]byte(secret))
+
+	return hex.EncodeToString(sum[:])
+}

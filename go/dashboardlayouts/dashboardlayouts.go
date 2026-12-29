@@ -7,12 +7,11 @@ import (
 	"context"
 	"encoding/json/jsontext"
 	"encoding/json/v2"
-	"time"
 
-	"go.laravel.com/date"
 	"go.laravel.com/db"
 	"go.laravel.com/str"
 
+	"halogenhq.dev/halogen/internal/dialect"
 	"halogenhq.dev/halogen/schema"
 )
 
@@ -64,7 +63,7 @@ func (l *Layouts) Get(ctx context.Context, user, scope, path string) ([]Widget, 
 
 // Put stores widgets as user's layout of the dashboard.
 func (l *Layouts) Put(ctx context.Context, user, scope, path string, widgets []Widget) error {
-	now := l.now(ctx)
+	now := dialect.Now(ctx)
 	_, err := db.Table(l.table).Upsert(ctx, []db.Values{{
 		"id":         str.ULID(),
 		"user_id":    user,
@@ -87,11 +86,6 @@ func (l *Layouts) Delete(ctx context.Context, user, scope, path string) error {
 
 func (l *Layouts) own(user, scope, path string) *db.Query {
 	return db.Table(l.table).WhereEq("user_id", user).WhereEq("panel", scope).WhereEq("dashboard", path)
-}
-
-// To the connection's precision.
-func (l *Layouts) now(ctx context.Context) time.Time {
-	return date.Now(ctx).UTC().Truncate(db.From(ctx).TimePrecision())
 }
 
 // An entry that no layout has is dropped, rather than failing its dashboard.

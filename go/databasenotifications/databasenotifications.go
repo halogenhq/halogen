@@ -33,12 +33,12 @@ import (
 
 	laravel "go.laravel.com"
 	"go.laravel.com/auth"
-	"go.laravel.com/date"
 	"go.laravel.com/db"
 	"go.laravel.com/notification"
 	"go.laravel.com/pagination"
 	"go.laravel.com/str"
 
+	"halogenhq.dev/halogen/internal/dialect"
 	"halogenhq.dev/halogen/internal/registry"
 	"halogenhq.dev/halogen/internal/safeurl"
 	"halogenhq.dev/halogen/schema"
@@ -113,13 +113,8 @@ func (n *Notifications) Store(ctx context.Context, user string, message Message)
 		"user_id":    user,
 		"data":       db.NewJSON(schema.Notification(message)),
 		"read_at":    nil,
-		"created_at": n.now(ctx),
+		"created_at": dialect.Now(ctx),
 	})
-}
-
-// To the connection's precision.
-func (n *Notifications) now(ctx context.Context) time.Time {
-	return date.Now(ctx).UTC().Truncate(db.From(ctx).TimePrecision())
 }
 
 func (n *Notifications) mine(user string) *db.Query {
@@ -171,7 +166,7 @@ func (n *Notifications) Page(ctx context.Context, user string, page pagination.P
 // MarkRead marks user's notification id read, and reports whether they
 // have it.
 func (n *Notifications) MarkRead(ctx context.Context, user, id string) (bool, error) {
-	return n.update(ctx, user, id, n.now(ctx))
+	return n.update(ctx, user, id, dialect.Now(ctx))
 }
 
 // MarkUnread marks user's notification id unread, and reports whether they
@@ -195,7 +190,7 @@ func (n *Notifications) Delete(ctx context.Context, user, id string) (bool, erro
 
 // MarkAllRead marks every unread notification of user's read.
 func (n *Notifications) MarkAllRead(ctx context.Context, user string) error {
-	_, err := n.mine(user).WhereNull("read_at").Update(ctx, db.Values{"read_at": n.now(ctx)})
+	_, err := n.mine(user).WhereNull("read_at").Update(ctx, db.Values{"read_at": dialect.Now(ctx)})
 
 	return err
 }

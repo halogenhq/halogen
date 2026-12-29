@@ -566,7 +566,7 @@ func summarizeRecords(summaries map[string][]bind.Summary, records []schema.Reso
 				for _, icon := range summary.Icons {
 					counted := schema.SummaryIcon{Value: icon.JSON}
 					for _, value := range held {
-						if sameJSON(value, icon.JSON) {
+						if bind.SameJSON(value, icon.JSON) {
 							counted.Count++
 						}
 					}
@@ -614,19 +614,8 @@ func summarizeRecords(summaries map[string][]bind.Summary, records []schema.Reso
 	return values, nil
 }
 
-// The text of a number, which a record carries as a JSON number, or as a
-// string for a whole number past what a JavaScript number holds.
-func numberText(value jsontext.Value) string {
-	var text string
-	if json.Unmarshal(value, &text) == nil {
-		return text
-	}
-
-	return string(value)
-}
-
 func numberIn(value jsontext.Value) (float64, error) {
-	number, err := strconv.ParseFloat(numberText(value), 64)
+	number, err := strconv.ParseFloat(bind.ValueText(value), 64)
 	if err != nil {
 		return 0, fmt.Errorf("a record holds %s, which is no number", value)
 	}
@@ -650,7 +639,7 @@ func floatSum(values []jsontext.Value) (float64, error) {
 func decimalSum(values []jsontext.Value) (numeric.Decimal, error) {
 	var total numeric.Decimal
 	for _, value := range values {
-		number, err := numeric.Parse(numberText(value))
+		number, err := numeric.Parse(bind.ValueText(value))
 		if err != nil {
 			return total, fmt.Errorf("a record holds %s, which is no number: %w", value, err)
 		}
@@ -663,7 +652,7 @@ func decimalSum(values []jsontext.Value) (numeric.Decimal, error) {
 func wholeSum(values []jsontext.Value) (*big.Int, error) {
 	total := new(big.Int)
 	for _, value := range values {
-		whole, ok := new(big.Int).SetString(numberText(value), 10)
+		whole, ok := new(big.Int).SetString(bind.ValueText(value), 10)
 		if !ok {
 			return nil, fmt.Errorf("a record holds %s, which is no whole number", value)
 		}

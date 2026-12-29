@@ -15,6 +15,8 @@ import (
 	"time"
 
 	"go.laravel.com/httpclient"
+
+	"halogenhq.dev/halogen/internal/optional"
 )
 
 // TextProvider runs one step of a model: it sends the step's request to the
@@ -218,25 +220,17 @@ func (m *Message) UnmarshalJSON(data []byte) error {
 	for _, part := range read.Content {
 		switch part.Type {
 		case "text":
-			m.Content = append(m.Content, TextPart{Text: deref(part.Text)})
+			m.Content = append(m.Content, TextPart{Text: optional.Value(part.Text)})
 		case "tool_call":
 			m.Content = append(m.Content, ToolCall{ID: part.ID, Name: part.Name, Arguments: part.Arguments})
 		case "tool_result":
-			m.Content = append(m.Content, ToolResult{ID: part.ID, Name: part.Name, Output: deref(part.Output), Failed: part.Failed, Denied: part.Denied})
+			m.Content = append(m.Content, ToolResult{ID: part.ID, Name: part.Name, Output: optional.Value(part.Output), Failed: part.Failed, Denied: part.Denied})
 		default:
 			return fmt.Errorf("a message's part of the type %q, which isn't text, tool_call or tool_result", part.Type)
 		}
 	}
 
 	return nil
-}
-
-func deref(text *string) string {
-	if text == nil {
-		return ""
-	}
-
-	return *text
 }
 
 // text joins a message's text parts.

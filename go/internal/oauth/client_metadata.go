@@ -12,6 +12,8 @@ import (
 	laravel "go.laravel.com"
 	"go.laravel.com/cache"
 	"go.laravel.com/date"
+
+	"halogenhq.dev/halogen/internal/credentials"
 )
 
 const (
@@ -53,7 +55,7 @@ func isMetadataURL(clientID string) bool {
 
 // Nothing that fails is cached. A failing cache costs the next request a fetch, and not this one.
 func readClientMetadata(ctx context.Context, clientID string) (clientMetadata, error) {
-	key := "halogen.oauth.client_metadata:" + HashOf(clientID)
+	key := "halogen.oauth.client_metadata:" + credentials.Hash(clientID)
 	cached, ok, err := cache.Get[cachedMetadata](ctx, key)
 	if err != nil {
 		laravel.Report(ctx, err)

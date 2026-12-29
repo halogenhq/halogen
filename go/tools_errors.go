@@ -5,7 +5,6 @@ import (
 	"encoding/json/v2"
 	"errors"
 	"fmt"
-	"math"
 	"net/http"
 	"slices"
 	"strings"
@@ -88,7 +87,7 @@ func toolErrorOf(r *web.Request, err error) (*toolError, bool) {
 		return own, true
 	}
 	if tooMany, ok := errors.AsType[*rate.TooManyAttemptsError](err); ok {
-		seconds := max(int64(math.Ceil(tooMany.RetryAfter.Seconds())), 1)
+		seconds := wholeSeconds(tooMany.RetryAfter)
 		return newToolError("rate_limited", "Too many calls: try again in %d seconds.", seconds).with("retryAfter", seconds), true
 	}
 	if invalid, ok := errors.AsType[*web.InputError](err); ok {

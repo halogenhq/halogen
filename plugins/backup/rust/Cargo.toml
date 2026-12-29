@@ -14,9 +14,6 @@ categories = ["web-programming"]
 # What the crate publishes. `cargo package --list` shows it.
 include = ["/src", "/lang", "/README.md", "/LICENSE"]
 
-[lints]
-workspace = true
-
 # The application enables the feature of each driver whose connection it sets with typed options, and `s3` for a disk on
 # S3, which Spatie's crate reads behind features of its own. A check of the crate alone and the API docs take SQLite's.
 [features]

@@ -29,7 +29,7 @@ import (
 func (e exposed) listPage(r *web.Request, query url.Values, cursor *string, summaries bool) (*RecordList, []any, error) {
 	if cursor != nil {
 		if len(query) > 0 {
-			return nil, nil, invalidAt("cursor", "A cursor reads on the list it came from: send it alone.")
+			return nil, nil, refusedInput("cursor", "A cursor reads on the list it came from: send it alone.")
 		}
 		var err error
 		if query, err = e.readCursor(r, *cursor); err != nil {

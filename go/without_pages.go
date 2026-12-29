@@ -317,7 +317,7 @@ func (r *resource) representedChanges(before, after any) ([]FieldChange, error) 
 		if value, ok := current[name]; ok {
 			change.New = value
 		}
-		if before != nil && sameJSON(change.Old, change.New) {
+		if before != nil && bind.SameJSON(change.Old, change.New) {
 			continue
 		}
 		changes = append(changes, change)

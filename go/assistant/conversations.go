@@ -13,6 +13,8 @@ import (
 	"go.laravel.com/date"
 	"go.laravel.com/db"
 	"go.laravel.com/str"
+
+	"halogenhq.dev/halogen/internal/dialect"
 )
 
 // Conversations keeps the users' conversations with a panel's assistant in
@@ -208,7 +210,7 @@ func (row messageRow) stored(ctx context.Context) StoredMessage {
 // whether they have it.
 func (c *Conversations) Rename(ctx context.Context, user, place, id, title string) (bool, error) {
 	changed, err := c.owned(user, place).WhereEq("id", id).Update(ctx, db.Values{
-		"title": crypt.NewEncrypted(title), "updated_at": now(ctx),
+		"title": crypt.NewEncrypted(title), "updated_at": dialect.Now(ctx),
 	})
 
 	return changed > 0, err
@@ -300,11 +302,6 @@ func (r conversationRow) conversation() Conversation {
 	return conversation
 }
 
-// To the connection's precision.
-func now(ctx context.Context) time.Time {
-	return date.Now(ctx).UTC().Truncate(db.From(ctx).TimePrecision())
-}
-
 // Opened is a message that a run answers: the user's, and the answer that
 // runs, at CreatedAt.
 type Opened struct {
@@ -318,7 +315,7 @@ type Opened struct {
 // Open starts user's conversation in place, titled title, with the user's
 // message of parts and the answer that runs.
 func (c *Conversations) Open(ctx context.Context, user, place, title string, parts jsontext.Value) (Opened, error) {
-	opened := Opened{ConversationID: str.ULID(), MessageID: str.ULID(), AnswerID: str.ULID(), CreatedAt: now(ctx), Position: 1}
+	opened := Opened{ConversationID: str.ULID(), MessageID: str.ULID(), AnswerID: str.ULID(), CreatedAt: dialect.Now(ctx), Position: 1}
 	err := db.Transaction(ctx, func(ctx context.Context) error {
 		if err := db.Table(c.conversations).Insert(ctx, db.Values{
 			"id": opened.ConversationID, "user_id": user, "panel": place, "title": crypt.NewEncrypted(title),
@@ -339,7 +336,7 @@ func (c *Conversations) Open(ctx context.Context, user, place, title string, par
 // whose proposals wait completes with what decline writes of it, in the same
 // transaction, so that no proposal stays to approve.
 func (c *Conversations) Continue(ctx context.Context, id string, parts jsontext.Value, decline func(StoredMessage) (Written, error)) (Opened, bool, error) {
-	opened := Opened{ConversationID: id, MessageID: str.ULID(), AnswerID: str.ULID(), CreatedAt: now(ctx)}
+	opened := Opened{ConversationID: id, MessageID: str.ULID(), AnswerID: str.ULID(), CreatedAt: dialect.Now(ctx)}
 	admitted, err := db.TransactionValue(ctx, func(ctx context.Context) (bool, error) {
 		taken, err := db.Table(c.conversations).WhereEq("id", id).WhereNull("running_message_id").
 			Update(ctx, db.Values{"running_message_id": opened.AnswerID, "last_message_at": opened.CreatedAt, "updated_at": opened.CreatedAt})
@@ -430,7 +427,7 @@ func (c *Conversations) Message(ctx context.Context, conversation, id string) (S
 // ReplaceSteps keeps steps as the answer id's, on the condition that its
 // status is still status, as when a later run empties what it read.
 func (c *Conversations) ReplaceSteps(ctx context.Context, id, status string, steps jsontext.Value) error {
-	_, err := db.Table(c.messages).WhereEq("id", id).WhereEq("status", status).Update(ctx, db.Values{"steps": crypt.NewEncrypted(steps), "updated_at": now(ctx)})
+	_, err := db.Table(c.messages).WhereEq("id", id).WhereEq("status", status).Update(ctx, db.Values{"steps": crypt.NewEncrypted(steps), "updated_at": dialect.Now(ctx)})
 
 	return err
 }
@@ -452,7 +449,7 @@ func (c *Conversations) Write(ctx context.Context, id string, written Written) (
 // Touch marks the answer id as alive while its run waits, and reports false
 // when it no longer runs, as after Stop.
 func (c *Conversations) Touch(ctx context.Context, id string) (bool, error) {
-	changed, err := db.Table(c.messages).WhereEq("id", id).WhereEq("status", "running").Update(ctx, db.Values{"updated_at": now(ctx)})
+	changed, err := db.Table(c.messages).WhereEq("id", id).WhereEq("status", "running").Update(ctx, db.Values{"updated_at": dialect.Now(ctx)})
 
 	return changed > 0, err
 }
@@ -484,12 +481,12 @@ func (c *Conversations) Stop(ctx context.Context, id string) (bool, error) {
 			return false, err
 		}
 		changed, err := db.Table(c.messages).WhereEq("id", *running[0]).WhereEq("status", "running").
-			Update(ctx, db.Values{"status": "stopped", "updated_at": now(ctx)})
+			Update(ctx, db.Values{"status": "stopped", "updated_at": dialect.Now(ctx)})
 		if err != nil {
 			return false, err
 		}
 		_, err = db.Table(c.conversations).WhereEq("id", id).WhereEq("running_message_id", *running[0]).
-			Update(ctx, db.Values{"running_message_id": nil, "updated_at": now(ctx)})
+			Update(ctx, db.Values{"running_message_id": nil, "updated_at": dialect.Now(ctx)})
 
 		return changed > 0, err
 	})
@@ -503,7 +500,7 @@ func (c *Conversations) Stop(ctx context.Context, id string) (bool, error) {
 func (c *Conversations) Resume(ctx context.Context, conversation string, waiting StoredMessage) (bool, error) {
 	resumed, err := db.TransactionValue(ctx, func(ctx context.Context) (bool, error) {
 		taken, err := db.Table(c.conversations).WhereEq("id", conversation).WhereNull("running_message_id").
-			Update(ctx, db.Values{"running_message_id": waiting.ID, "updated_at": now(ctx)})
+			Update(ctx, db.Values{"running_message_id": waiting.ID, "updated_at": dialect.Now(ctx)})
 		if err != nil || taken == 0 {
 			return false, err
 		}
@@ -517,7 +514,7 @@ func (c *Conversations) Resume(ctx context.Context, conversation string, waiting
 			return false, errUnresumed
 		}
 		resumed, err := db.Table(c.messages).WhereEq("id", waiting.ID).WhereEq("status", "awaitingApproval").
-			Update(ctx, db.Values{"status": "running", "updated_at": now(ctx)})
+			Update(ctx, db.Values{"status": "running", "updated_at": dialect.Now(ctx)})
 		if err == nil && resumed == 0 {
 			err = errUnresumed
 		}
@@ -537,7 +534,7 @@ var errUnresumed = errors.New("the answer no longer waits as it was read")
 // Spend keeps the tokens that a step of user's read and wrote, which no
 // deletion of a conversation takes back.
 func (c *Conversations) Spend(ctx context.Context, user string, tokens int64) error {
-	return db.Table(c.tokens).Insert(ctx, db.Values{"user_id": user, "tokens": tokens, "created_at": now(ctx)})
+	return db.Table(c.tokens).Insert(ctx, db.Values{"user_id": user, "tokens": tokens, "created_at": dialect.Now(ctx)})
 }
 
 // TokensSince returns the tokens of user's steps since since, in every place.
@@ -556,6 +553,6 @@ func (c *Conversations) PruneSpent(ctx context.Context, before time.Time) error 
 func (w Written) values(ctx context.Context) db.Values {
 	return db.Values{
 		"parts": crypt.NewEncrypted(w.Parts), "steps": crypt.NewEncrypted(w.Steps),
-		"input_tokens": w.InputTokens, "output_tokens": w.OutputTokens, "updated_at": now(ctx),
+		"input_tokens": w.InputTokens, "output_tokens": w.OutputTokens, "updated_at": dialect.Now(ctx),
 	}
 }
