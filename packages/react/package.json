@@ -1,6 +1,6 @@
 {
     "name": "@halogenhq/react",
-    "version": "0.9.0-dev.0",
+    "version": "0.9.0",
     "description": "React renderer for Halogen, open-source admin panels for Laravel.",
     "keywords": [
         "admin-panel",
@@ -58,7 +58,7 @@
         "@codemirror/state": "^6.7.6",
         "@codemirror/view": "^6.44.3",
         "@fullcalendar/react": "^7.2.0",
-        "@halogenhq/core": "0.9.0-dev.0",
+        "@halogenhq/core": "0.9.0",
         "@lezer/highlight": "^1.2.5",
         "@shadcn/react": "^0.3.1",
         "@tanstack/react-table": "9.3.1",
@@ -77,7 +77,7 @@
         "temporal-polyfill": "^1.0.9"
     },
     "devDependencies": {
-        "@halogenhq/conformance": "0.9.0-dev.0",
+        "@halogenhq/conformance": "0.9.0",
         "@inertiajs/core": "^3.12.0",
         "@inertiajs/react": "^3.12.0",
         "@modelcontextprotocol/ext-apps": "^2.2.0",
