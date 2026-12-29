@@ -204,7 +204,7 @@ final class CommentResource extends Resource implements HasNavigationBadge
     public function indexHeaderActions(): array
     {
         return [
-            UrlAction::make('Pending')->label(__('Pending'))->url('?tab=pending')->visibleFor('create')->countBadgeUsing($this->navigationBadge(...)),
+            UrlAction::make('Pending')->label(__('Pending'))->urlUsing(fn (): string => self::indexUrl(['tab' => 'pending']))->visibleFor('create')->countBadgeUsing($this->navigationBadge(...)),
         ];
     }
 

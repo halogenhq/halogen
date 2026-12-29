@@ -4,6 +4,7 @@ use crate::form::options::{FieldOptions, OptionsQuery, icon_options};
 use crate::form::{Field, field_of_page, located, search_results, value_labels};
 use crate::panel::AnyPanel;
 use crate::resource::RecordOptions;
+use crate::schema::Operation;
 use crate::tenancy::Segments;
 use crate::{Panel, Resource};
 use crate::{PanelId, PanelUser};
@@ -48,8 +49,14 @@ pub(crate) async fn options<U: PanelUser>(
     let operation = query.operation();
     let offers = |candidate: &&Field| candidate.loads_options() || candidate.related_value().is_some();
     let asked = field_of_page(fields.iter().copied().filter(offers), field, operation);
+    let is_written = |asked: &Field| {
+        [Operation::Create, Operation::Edit]
+            .iter()
+            .any(|on| asked.is_writable_on(*on))
+    };
+    let is_read_only = access.is_read_only(field) || asked.is_some_and(|asked| !is_written(asked));
     if let Some(morph) = asked.and_then(Field::morph) {
-        if access.is_read_only(field) {
+        if is_read_only {
             return Err(laravel::abort(403));
         }
         let Some(options) = morph.of(Some(&query.parent)) else {
@@ -87,7 +94,7 @@ pub(crate) async fn options<U: PanelUser>(
     };
     if let Some(options) = asked.and_then(Field::relationship) {
         // A read-only select shows its choice from the page's option labels and never searches.
-        if access.is_read_only(field) {
+        if is_read_only {
             return Err(laravel::abort(403));
         }
         let Some(related) = panel.related(Some(user), resource, field).await? else {
@@ -107,13 +114,13 @@ pub(crate) async fn options<U: PanelUser>(
         None => None,
     };
     if let Some(only) = icons {
-        if access.is_read_only(field) {
+        if is_read_only {
             return Err(laravel::abort(403));
         }
         return Ok(Json(FieldOptions::Icons(icon_options(panel, only, &query))));
     }
     if let Some(found) = found {
-        if access.is_read_only(field) {
+        if is_read_only {
             return Err(laravel::abort(403));
         }
         return Ok(Json(FieldOptions::List(found)));

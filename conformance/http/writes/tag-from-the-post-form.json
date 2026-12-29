@@ -175,9 +175,11 @@
                 "method": "POST",
                 "path": "/admin/forge/posts/fields/tags/option-form",
                 "persona": "author",
-                "json": { "name": "Go", "handle": "go" }
+                "json": { "name": "Go", "handle": "go" },
+                "inertia": true,
+                "from": "/admin/forge/posts/create"
             },
-            "response": { "status": 403 }
+            "response": { "status": 302, "redirect": "/admin/forge/posts/create" }
         },
         {
             "request": {

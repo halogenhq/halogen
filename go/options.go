@@ -437,7 +437,8 @@ func (pg *resourcePages) fieldOptions(r *web.Request) *web.Response {
 	// A read-only select shows its choice from the page's option labels and
 	// never searches.
 	searches := input.Related != nil || input.Morph != nil || input.SearchResults || input.Icons != nil || input.RelatedValue != nil
-	if hidden || searches && locked || nested && access.IsLocked(owner) {
+	neverWritten := !input.Writes(schema.OperationCreate) && !input.Writes(schema.OperationEdit)
+	if hidden || searches && (locked || neverWritten) || nested && access.IsLocked(owner) {
 		return web.Abort(http.StatusForbidden)
 	}
 	query := optionsQueryOf(r)

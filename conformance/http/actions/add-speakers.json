@@ -111,13 +111,6 @@
                 "flash": {
                     "toasts": [{ "status": "success", "title": "Đã thêm diễn giả", "$etc": true }],
                     "$etc": true
-                },
-                "php": {
-                    "replace": {
-                        "/props/record/speakers/2/email": "$absent",
-                        "/props/record/speakers/2/keynote": "$absent"
-                    },
-                    "note": "PHP leaves out a field that a run didn't send."
                 }
             }
         },

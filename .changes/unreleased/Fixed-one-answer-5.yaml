@@ -1,0 +1,3 @@
+kind: Fixed
+body: '**Laravel Rust and Laravel Go:** A refused save of the form that a select opens goes back to the page with a toast, instead of the error page.'
+time: 2026-12-29T18:04:00+07:00

@@ -29,6 +29,7 @@ use Halogen\Relations\ManagedResource;
 use Halogen\Resource;
 use Halogen\Schema\Operation;
 use Halogen\Table\Lens;
+use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Container\Attributes\Scoped;
 use Illuminate\Contracts\Container\Container;
 use Illuminate\Database\Eloquent\Model;
@@ -135,7 +136,7 @@ final readonly class ResourceActions
         // The toast of a delete offers it, wherever the resource places it.
         $restore = $name === 'restore' && $resource->hasTrash() && ! ($resource instanceof ManagedResource && $resource->isReadOnly) ? [fn (): BoundActions => BoundActions::of([RestoreAction::make()], $resource->model(), $this->container)] : [];
 
-        return $this->first($name, ActionKind::Record, [fn (): BoundActions => $this->ofRows($resource), ...$this->recordPages($resource), ...$this->lenses($resource, $this->ofRows(...)), ...$restore]);
+        return $this->first($resource, $name, ActionKind::Record, [fn (): BoundActions => $this->ofRows($resource), ...$this->recordPages($resource), ...$this->lenses($resource, $this->ofRows(...)), ...$restore]);
     }
 
     /**
@@ -215,13 +216,13 @@ final readonly class ResourceActions
     /** @param \Halogen\Resource<*> $resource */
     public function onSelection(Resource $resource, string $name): BoundAction
     {
-        return $this->first($name, ActionKind::Bulk, [fn (): BoundActions => $this->ofToolbar($resource)]);
+        return $this->first($resource, $name, ActionKind::Bulk, [fn (): BoundActions => $this->ofToolbar($resource)]);
     }
 
     /** @param \Halogen\Resource<*> $resource */
     public function onResource(Resource $resource, string $name): BoundAction
     {
-        return $this->first($name, ActionKind::Resource, [
+        return $this->first($resource, $name, ActionKind::Resource, [
             fn (): BoundActions => $this->ofHeader($resource, Page::Index),
             fn (): BoundActions => $this->ofHeader($resource, Page::Create),
             fn (): BoundActions => $this->ofToolbar($resource),
@@ -253,6 +254,22 @@ final readonly class ResourceActions
     }
 
     /**
+     * Whether a page offers the user the export or the import: a read-only table offers none, and a page's header may.
+     *
+     * @param  \Halogen\Resource<*>  $resource
+     * @param  class-string<TransferAction>  $transfer
+     */
+    public function offers(Resource $resource, string $transfer): bool
+    {
+        if (! $this->access->isReadOnly($resource)) {
+            return true;
+        }
+        $headers = [fn (): BoundActions => $this->ofHeader($resource, Page::Index), fn (): BoundActions => $this->ofHeader($resource, Page::Create), ...$this->recordPages($resource)];
+
+        return array_any($headers, fn (Closure $header): bool => array_any($header()->all(), fn (BoundAction $action): bool => $action->definition instanceof $transfer));
+    }
+
+    /**
      * The resource's import and export, for one that nothing else over the list places.
      *
      * @param  \Halogen\Resource<*>  $resource
@@ -267,15 +284,25 @@ final readonly class ResourceActions
         return array_values(array_filter($transfers, fn (TransferAction $action): bool => ! in_array($action->builtin(), $placed, true)));
     }
 
-    /** @param list<Closure(): BoundActions> $places */
-    private function first(string $name, ActionKind $kind, array $places): BoundAction
+    /**
+     * @param  \Halogen\Resource<*>  $resource
+     * @param  list<Closure(): BoundActions>  $places
+     *
+     * @throws AuthorizationException
+     */
+    private function first(Resource $resource, string $name, ActionKind $kind, array $places): BoundAction
     {
+        // An export and an import run from their dialogs.
+        $isAsked = fn (?BoundAction $action): bool => $action?->kind === $kind && ! $action->definition instanceof TransferAction;
         foreach ($places as $place) {
             $action = $place()->find($name);
-            // An export and an import run from their dialogs.
-            if ($action?->kind === $kind && ! $action->definition instanceof TransferAction) {
+            if ($action !== null && $isAsked($action)) {
                 return $action;
             }
+        }
+        $table = $resource->resolveTable();
+        if ($this->access->isReadOnly($resource) && array_any([$table->recordActions, $table->toolbarActions], fn (array $offered): bool => $isAsked(BoundActions::of($offered, $resource->model(), $this->container)->find($name)))) {
+            throw new AuthorizationException;
         }
         abort(404);
     }

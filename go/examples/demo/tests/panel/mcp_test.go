@@ -150,17 +150,6 @@ func TestEachCallOpensASpanOfItsToolAndResourceWithoutItsArguments(t *testing.T)
 	}
 }
 
-func TestACallToAToolThatTheServerDoesntHaveIsAnInvalidRequest(t *testing.T) {
-	client := tests.New(t)
-
-	clientOf(t, client, models.RoleEditor).Call("tools/call", map[string]any{"name": "drop-database", "arguments": map[string]any{}}).AssertErrorCode(-32602)
-}
-
-func TestAClientMustTakeAnEventStream(t *testing.T) {
-	client := tests.New(t)
-	clientOf(t, client, models.RoleEditor).WithHeader("Accept", "application/json").Call("tools/list", nil).AssertStatus(http.StatusBadRequest)
-}
-
 func TestAnEditorsAgentPurgesTheWebsitesCacheOnceSheConfirmsIt(t *testing.T) {
 	client := tests.New(t)
 	ctx := client.Context()

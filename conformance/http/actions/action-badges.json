@@ -17,10 +17,6 @@
                     "actionStates": { "pending": { "url": "http://localhost/admin/forge/comments?tab=pending" } },
                     "actionBadges": "$absent",
                     "$etc": true
-                },
-                "php": {
-                    "replace": { "/props/actionStates/pending/url": "?tab=pending" },
-                    "note": "PHP's links name the query alone, which the browser opens on the page that it shows."
                 }
             }
         },

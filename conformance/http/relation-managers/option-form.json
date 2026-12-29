@@ -95,9 +95,11 @@
                 "method": "POST",
                 "path": "/admin/forge/staff/3/relations/posts/fields/tags/option-form",
                 "persona": "author",
-                "json": { "name": "Zig", "handle": "zig" }
+                "json": { "name": "Zig", "handle": "zig" },
+                "inertia": true,
+                "from": "/admin/forge/staff/3/edit"
             },
-            "response": { "status": 403 }
+            "response": { "status": 302, "redirect": "/admin/forge/staff/3/edit" }
         },
         {
             "request": {

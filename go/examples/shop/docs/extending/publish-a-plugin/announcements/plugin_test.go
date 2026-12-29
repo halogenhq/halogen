@@ -40,7 +40,7 @@ func TestTheAnnouncementsAskTheApplicationsUserWhoPublishes(t *testing.T) {
 	closed := map[string]any{"title": "Closed on Friday"}
 
 	reader.Get(list).AssertOK()
-	halogentest.AssertNotified(t, reader.From(list).PostJSON(list, closed), schema.StatusDanger, "This action is unauthorized.")
+	halogentest.AssertNotified(t, reader.From(list).PostJSON(list, closed), schema.StatusDanger, "No access")
 	publisher.From(list).PostJSON(list, closed).AssertFound()
 	client.AssertDatabaseHas("announcements", db.Values{"title": "Closed on Friday"})
 }

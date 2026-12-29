@@ -25,13 +25,18 @@ export function describeError(t: Translator, status: number): { title: string; d
     return { title: t(title), description: t(description) };
 }
 
-// What both implementations' frameworks answer a denial that gives no reason with, which the catalog words for the user.
-export const UNEXPLAINED_DENIAL = 'This action is unauthorized.';
+// What a policy's bare refusal and a bare 403 say in each framework, which the catalog words for the user.
+const unexplained = ['', 'This action is unauthorized.', 'Forbidden'];
+
+export function isUnexplained({ status, message }: PageError): boolean {
+    return status === 403 && unexplained.includes(message);
+}
 
 // A `402` says which tenant isn't subscribed, a `403` the policy's message and a `410` what expired, each written for the
 // user; any other status, and a denial without a reason of its own, says the catalog's.
-export function errorDescription(t: Translator, { status, message }: PageError): string {
-    const explained = !!message && !(status === 403 && message === UNEXPLAINED_DENIAL);
+export function errorDescription(t: Translator, error: PageError): string {
+    const { status, message } = error;
+    const explained = !!message && !isUnexplained(error);
     return [402, 403, 410].includes(status) && explained ? message : describeError(t, status).description;
 }
 

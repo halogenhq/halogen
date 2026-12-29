@@ -673,7 +673,7 @@ final class Table
     {
         $table = clone $this;
         $table->recordActions = self::views($this->recordActions);
-        $table->toolbarActions = [];
+        $table->toolbarActions = $table->emptyStateActions = [];
         $table->hasOwnRecordActions = $table->hasOwnToolbarActions = true;
         $table->isReadOnly = true;
 
@@ -695,7 +695,7 @@ final class Table
     public function forGuests(): self
     {
         $table = $this->readOnly();
-        [$table->recordActions, $table->emptyStateActions, $table->hasSavedViews] = [[], [], false];
+        [$table->recordActions, $table->hasSavedViews] = [[], false];
         $table->filters = array_values(array_filter($this->filters, fn (Filter $filter): bool => ! $filter instanceof SelectFilter || $filter->offeredRecords() === null));
 
         return $table;

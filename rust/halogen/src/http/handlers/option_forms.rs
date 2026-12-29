@@ -322,21 +322,20 @@ pub(crate) async fn store<U: PanelUser, I: PanelId, H: Host>(
     Query(of): Query<OfType>,
     Json(input): Json<Map<String, Value>>,
 ) -> laravel::Result<Response> {
-    let field = last(&mut keys)?;
-    let options = H::options(&panel, &user, &keys, &field, &of).await?;
-    let related = creates(&panel, &user, &options).await?;
-    let writes = related.writes().ok_or_else(|| laravel::abort(404))?;
-    let resources = panel.related_resources(related);
-    let write = Write::sent(WriteKind::Form, input, Precognition::current());
-    let saved = match options.create_form() {
-        Some(form) => writes.store_with_form(&user, &form, write, &resources).await,
-        None => writes.store(&user, write, &resources).await,
+    let option = async {
+        let field = last(&mut keys)?;
+        let options = H::options(&panel, &user, &keys, &field, &of).await?;
+        let related = creates(&panel, &user, &options).await?;
+        let writes = related.writes().ok_or_else(|| laravel::abort(404))?;
+        let resources = panel.related_resources(related);
+        let write = Write::sent(WriteKind::Form, input, Precognition::current());
+        let saved = match options.create_form() {
+            Some(form) => writes.store_with_form(&user, &form, write, &resources).await?,
+            None => writes.store(&user, write, &resources).await?,
+        };
+        saved_option(&user, &options, related, saved).await
     };
-    let option = match saved {
-        Ok(saved) => Ok(saved_option(&user, &options, related, saved).await?),
-        Err(error) => Err(error),
-    };
-    chosen(&panel, option)
+    chosen(&panel, option.await)
 }
 
 pub(crate) async fn edit<U: PanelUser, I: PanelId, H: Host>(
@@ -386,26 +385,27 @@ pub(crate) async fn update<U: PanelUser, I: PanelId, H: Host>(
     Query(of): Query<OfType>,
     Json(input): Json<Map<String, Value>>,
 ) -> laravel::Result<Response> {
-    let (key, field) = (last(&mut keys)?, last(&mut keys)?);
-    let options = H::options(&panel, &user, &keys, &field, &of).await?;
-    let (related, key) = edits(&panel, &user, &options, &key).await?;
-    let updated = related
-        .writes()
-        .ok_or_else(|| laravel::abort(404))?
-        .update(
-            &user,
-            &key,
-            Write::sent(WriteKind::Form, input, Precognition::current()),
-            &panel.related_resources(related),
-        )
-        .await;
-    let option = match updated {
-        Ok(Update::Saved(saved)) => Ok(saved_option(&user, &options, related, saved).await?),
-        // The modal holds no version, so no save overtakes it.
-        Ok(Update::Conflict(_)) => Err(laravel::abort(409)),
-        Err(error) => Err(error),
+    let option = async {
+        let (key, field) = (last(&mut keys)?, last(&mut keys)?);
+        let options = H::options(&panel, &user, &keys, &field, &of).await?;
+        let (related, key) = edits(&panel, &user, &options, &key).await?;
+        let updated = related
+            .writes()
+            .ok_or_else(|| laravel::abort(404))?
+            .update(
+                &user,
+                &key,
+                Write::sent(WriteKind::Form, input, Precognition::current()),
+                &panel.related_resources(related),
+            )
+            .await?;
+        match updated {
+            Update::Saved(saved) => saved_option(&user, &options, related, saved).await,
+            // The modal holds no version, so no save overtakes it.
+            Update::Conflict(_) => Err(laravel::abort(409)),
+        }
     };
-    chosen(&panel, option)
+    chosen(&panel, option.await)
 }
 
 // A type of a polymorphic relation labels its records as its own search does.

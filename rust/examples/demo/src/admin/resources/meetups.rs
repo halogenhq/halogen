@@ -314,6 +314,7 @@ impl halogen::ResourceHooks for MeetupResource {
                         // Sponsors' seats come out of the room's capacity, which an unlimited meetup lacks.
                         TextInput::new(Meetup::reserved_seats)
                             .min_value(0)
+                            .default(0)
                             .lte(Meetup::capacity)
                             .visible_when(field(Meetup::capacity).filled())
                             .column_span_full(),

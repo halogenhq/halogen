@@ -209,8 +209,18 @@
             },
             "response": {
                 "status": 422,
-                "json": { "errors": { "tags": "$any" }, "$etc": true },
-                "go": { "replace": { "/json/errors": { "tags.0": "$any" } }, "note": "Go names the item." }
+                "json": { "errors": { "tags": ["Thẻ đã chọn không hợp lệ."] }, "$etc": true }
+            }
+        },
+        {
+            "request": {
+                "method": "PATCH",
+                "path": "/admin/forge/posts/5",
+                "json": { "title": "TypeScript 6 in practice", "tags": [{ "a": 1 }] }
+            },
+            "response": {
+                "status": 422,
+                "json": { "errors": { "tags": ["Thẻ đã chọn không hợp lệ."] }, "$etc": true }
             }
         },
         {

@@ -179,7 +179,10 @@
                     },
                     "$etc": true
                 },
-                "flash": { "toasts": [{ "status": "danger", "$etc": true }], "$etc": true }
+                "flash": {
+                    "toasts": [{ "status": "danger", "title": "Không có quyền truy cập", "$etc": true }],
+                    "$etc": true
+                }
             }
         }
     ]

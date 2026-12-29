@@ -29,7 +29,7 @@
                         "id": 5,
                         "email": "giang.nguyen@example.net",
                         "status": "subscribed",
-                        "editions": ["The Weekly Forge", "$any"],
+                        "editions": ["The Weekly Forge", "Buổi gặp mặt và sự kiện"],
                         "$etc": true
                     },
                     "$etc": true

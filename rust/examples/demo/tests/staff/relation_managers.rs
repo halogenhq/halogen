@@ -294,7 +294,7 @@ async fn a_post_outside_the_post_resources_scope_is_invisible(app: Application) 
         .follow_redirects()
         .await
         .assert_halogen()
-        .assert_notified(Status::Danger, "Forbidden");
+        .assert_notified(Status::Danger, "No access");
     assert_eq!(Post::find_or_fail(foreign.id).await?.reviewer_id, Some(author.id));
 
     // Associating offers the posts of the scope that the user doesn't review yet.
@@ -318,7 +318,7 @@ async fn a_post_outside_the_post_resources_scope_is_invisible(app: Application) 
         .follow_redirects()
         .await
         .assert_halogen()
-        .assert_notified(Status::Danger, "Forbidden");
+        .assert_notified(Status::Danger, "No access");
     assert_eq!(Post::find_or_fail(unrelated.id).await?.reviewer_id, None);
     Ok(())
 }
@@ -383,7 +383,7 @@ async fn only_an_editor_assigns_and_releases_reviews(app: Application) -> larave
             .follow_redirects()
             .await
             .assert_halogen()
-            .assert_notified(Status::Danger, "Forbidden");
+            .assert_notified(Status::Danger, "No access");
     }
     assert_eq!(Post::find_or_fail(unreviewed.id).await?.reviewer_id, None);
     assert_eq!(Post::find_or_fail(own.id).await?.reviewer_id, Some(author.id));
