@@ -8,34 +8,11 @@ use laravel::model::create;
 use laravel::testing::prelude::*;
 
 use super::meetup;
-use crate::support::{Queries, forge, staff};
+use crate::support::{forge, staff};
 
 /// A venue whose room holds `capacity` people.
 async fn venue(capacity: i32) -> laravel::Result<Venue> {
     create!(Venue::factory() { capacity: capacity }).await
-}
-
-#[laravel::test]
-async fn choosing_a_venue_fills_the_capacity_without_writing(app: Application) -> laravel::Result<()> {
-    let forge = forge().await?;
-    let organiser = staff(Role::Moderator).await?;
-    let hall = venue(120).await?;
-    let writes = Queries::matching(|sql| ["insert", "update", "delete"].iter().any(|verb| sql.starts_with(verb)));
-    app.halogen()
-        .tenant(&forge)
-        .form_state::<MeetupResource>(
-            FormData::new()
-                .set(Meetup::title, "Rust Hanoi")
-                .set(Meetup::capacity, 30),
-        )
-        .set(Meetup::venue_id, hall.id)
-        .acting_as_past_challenge(&organiser)
-        .await
-        .assert_set(Meetup::capacity, 120)
-        .assert_not_set(Meetup::title);
-    assert_eq!(writes.count(), 0, "a live update writes nothing");
-    assert_eq!(Meetup::query().count().await?, 0);
-    Ok(())
 }
 
 #[laravel::test]

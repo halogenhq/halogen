@@ -1,0 +1,280 @@
+{
+    "$schema": "../case.schema.json",
+    "description": "A meetup's form takes some fields for some meetups alone, and the server holds to it. An evening in the room streams nowhere, whatever address the form sends, and an online one needs an HTTPS address, which the error names in the moderator's words. Paid entry costs whole thousands from the least price up, and free entry has no price. The sponsors' seats fit in the room, and a meetup without a limit keeps none.",
+    "persona": "moderator",
+    "steps": [
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/meetups/create"
+            },
+            "response": { "status": 200, "component": "Halogen/Resources/Create", "props": { "$etc": true } }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/meetups",
+                "inertia": true,
+                "from": "/admin/forge/meetups/create",
+                "json": {
+                    "title": "In person",
+                    "starts_at": "2027-03-04T11:00:00Z",
+                    "ends_at": "2027-03-04T14:00:00Z",
+                    "online": false,
+                    "stream_url": "not a url",
+                    "stream_key": "live_123"
+                }
+            },
+            "response": { "status": 302, "headers": { "location": { "$capture": "edit" } } }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "{edit}",
+                "inertia": true
+            },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Edit",
+                "props": { "record": { "online": false, "stream_url": null, "$etc": true }, "$etc": true }
+            }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/meetups",
+                "json": {
+                    "title": "Online",
+                    "starts_at": "2027-03-04T11:00:00Z",
+                    "ends_at": "2027-03-04T14:00:00Z",
+                    "online": true,
+                    "stream_url": null
+                }
+            },
+            "response": { "status": 422, "json": { "errors": { "stream_url": "$any" }, "$etc": true } }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/meetups",
+                "json": {
+                    "title": "Online",
+                    "starts_at": "2027-03-04T11:00:00Z",
+                    "ends_at": "2027-03-04T14:00:00Z",
+                    "online": true,
+                    "stream_url": "http://example.com/live"
+                }
+            },
+            "response": {
+                "status": 422,
+                "json": {
+                    "errors": {
+                        "stream_url": [
+                            "Trường địa chỉ phát trực tiếp phải bắt đầu bằng một trong các giá trị sau: https://."
+                        ]
+                    },
+                    "$etc": true
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/meetups",
+                "inertia": true,
+                "from": "/admin/forge/meetups/create",
+                "json": {
+                    "title": "Online",
+                    "starts_at": "2027-03-04T11:00:00Z",
+                    "ends_at": "2027-03-04T14:00:00Z",
+                    "online": true,
+                    "stream_url": "https://live.theforge.example/rust"
+                }
+            },
+            "response": { "status": 302, "headers": { "location": { "$capture": "edit" } } }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "{edit}",
+                "inertia": true
+            },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Edit",
+                "props": {
+                    "record": { "online": true, "stream_url": "https://live.theforge.example/rust", "$etc": true },
+                    "$etc": true
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/meetups",
+                "json": {
+                    "title": "Workshop",
+                    "starts_at": "2027-03-04T11:00:00Z",
+                    "ends_at": "2027-03-04T14:00:00Z",
+                    "paid": true,
+                    "price": null
+                }
+            },
+            "response": { "status": 422, "json": { "errors": { "price": "$any" }, "$etc": true } }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/meetups",
+                "json": {
+                    "title": "Workshop",
+                    "starts_at": "2027-03-04T11:00:00Z",
+                    "ends_at": "2027-03-04T14:00:00Z",
+                    "paid": true,
+                    "price": 5000
+                }
+            },
+            "response": { "status": 422, "json": { "errors": { "price": "$any" }, "$etc": true } }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/meetups",
+                "json": {
+                    "title": "Workshop",
+                    "starts_at": "2027-03-04T11:00:00Z",
+                    "ends_at": "2027-03-04T14:00:00Z",
+                    "paid": true,
+                    "price": 15500
+                }
+            },
+            "response": { "status": 422, "json": { "errors": { "price": "$any" }, "$etc": true } }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/meetups",
+                "inertia": true,
+                "from": "/admin/forge/meetups/create",
+                "json": {
+                    "title": "Workshop",
+                    "starts_at": "2027-03-04T11:00:00Z",
+                    "ends_at": "2027-03-04T14:00:00Z",
+                    "paid": true,
+                    "price": 150000
+                }
+            },
+            "response": { "status": 302, "headers": { "location": { "$capture": "edit" } } }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "{edit}",
+                "inertia": true
+            },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Edit",
+                "props": { "record": { "paid": true, "price": 150000, "$etc": true }, "$etc": true }
+            }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/meetups",
+                "inertia": true,
+                "from": "/admin/forge/meetups/create",
+                "json": {
+                    "title": "Social",
+                    "starts_at": "2027-03-04T11:00:00Z",
+                    "ends_at": "2027-03-04T14:00:00Z",
+                    "paid": false,
+                    "price": 150000
+                }
+            },
+            "response": { "status": 302, "headers": { "location": { "$capture": "edit" } } }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "{edit}",
+                "inertia": true
+            },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Edit",
+                "props": { "record": { "paid": false, "price": null, "$etc": true }, "$etc": true }
+            }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/meetups",
+                "json": {
+                    "title": "Crowded",
+                    "starts_at": "2027-03-04T11:00:00Z",
+                    "ends_at": "2027-03-04T14:00:00Z",
+                    "capacity": 40,
+                    "reserved_seats": 41
+                }
+            },
+            "response": { "status": 422, "json": { "errors": { "reserved_seats": "$any" }, "$etc": true } }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/meetups",
+                "inertia": true,
+                "from": "/admin/forge/meetups/create",
+                "json": {
+                    "title": "Sponsored",
+                    "starts_at": "2027-03-04T11:00:00Z",
+                    "ends_at": "2027-03-04T14:00:00Z",
+                    "capacity": 40,
+                    "reserved_seats": 10
+                }
+            },
+            "response": { "status": 302, "headers": { "location": { "$capture": "edit" } } }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "{edit}",
+                "inertia": true
+            },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Edit",
+                "props": { "record": { "capacity": 40, "reserved_seats": 10, "$etc": true }, "$etc": true }
+            }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/meetups",
+                "inertia": true,
+                "from": "/admin/forge/meetups/create",
+                "json": {
+                    "title": "Open doors",
+                    "starts_at": "2027-03-04T11:00:00Z",
+                    "ends_at": "2027-03-04T14:00:00Z",
+                    "capacity": null,
+                    "reserved_seats": 10
+                }
+            },
+            "response": { "status": 302, "headers": { "location": { "$capture": "edit" } } }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "{edit}",
+                "inertia": true
+            },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Edit",
+                "props": { "record": { "capacity": null, "reserved_seats": 0, "$etc": true }, "$etc": true }
+            }
+        }
+    ]
+}

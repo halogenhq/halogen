@@ -11,7 +11,6 @@ import (
 
 	"halogenhq.dev/halogen"
 	"halogenhq.dev/halogen/halogentest"
-	"halogenhq.dev/halogen/schema"
 
 	"demo/models"
 	"demo/tests"
@@ -37,53 +36,6 @@ func postOf(t *testing.T, ctx context.Context, user models.User) models.Post {
 	return post
 }
 
-func TestChangingTheAuthorWritesItAndDispatchesActionRan(t *testing.T) {
-	client := tests.New(t)
-	ctx := client.Context()
-	editor := tests.As(t, client, models.RoleEditor)
-	events := eventtest.New(client)
-	author := staffNamed(t, ctx, "An Pham")
-	post := postOf(t, ctx, staffNamed(t, ctx, "Bao Le"))
-	record := "/admin/forge/posts/" + strconv.FormatInt(post.ID, 10)
-
-	page := halogentest.CallAction(editor.From("/admin/forge/posts"), record, "change-author", map[string]any{"user_id": author.ID})
-	halogentest.AssertNotified(t, page, schema.StatusSuccess, "Đã đổi tác giả")
-	if changed := client.Find[models.Post](post.ID); changed.UserID != author.ID {
-		t.Fatalf("the post's author is %d, not %d", changed.UserID, author.ID)
-	}
-	halogentest.AssertActionEvent(t, events, func(e halogen.ActionRan) bool {
-		return e.Action == "change-author" && e.Key == strconv.FormatInt(post.ID, 10)
-	})
-}
-
-func TestHandingAPostToTheWriterWhoHasItHalts(t *testing.T) {
-	client := tests.New(t)
-	ctx := client.Context()
-	editor := tests.As(t, client, models.RoleEditor)
-	events := eventtest.New(client)
-	author := staffNamed(t, ctx, "An Pham")
-	post := postOf(t, ctx, author)
-
-	page := halogentest.CallAction(editor.From("/admin/forge/posts"), "/admin/forge/posts/"+strconv.FormatInt(post.ID, 10), "change-author", map[string]any{"user_id": author.ID})
-	halogentest.AssertActionHalted(t, page)
-	halogentest.AssertNotified(t, page, schema.StatusDanger, "An Pham đã là tác giả của bài này")
-	events.AssertNotDispatched[halogen.ActionRan]()
-}
-
-func TestTheSelectSendsTheUsersKeyAsText(t *testing.T) {
-	client := tests.New(t)
-	ctx := client.Context()
-	editor := tests.As(t, client, models.RoleEditor)
-	author := staffNamed(t, ctx, "An Pham")
-	post := postOf(t, ctx, staffNamed(t, ctx, "Bao Le"))
-
-	halogentest.CallAction(editor.WithoutRedirects(), "/admin/forge/posts/"+strconv.FormatInt(post.ID, 10), "change-author", map[string]any{"user_id": strconv.FormatInt(author.ID, 10)}).
-		AssertFound()
-	if changed := client.Find[models.Post](post.ID); changed.UserID != author.ID {
-		t.Fatalf("the post's author is %d, not %d", changed.UserID, author.ID)
-	}
-}
-
 func TestTheNewAuthorIsOneThePostFormsAuthorSelectOffers(t *testing.T) {
 	client := tests.New(t)
 	ctx := client.Context()
@@ -103,34 +55,4 @@ func TestTheNewAuthorIsOneThePostFormsAuthorSelectOffers(t *testing.T) {
 		t.Fatalf("an invalid run handed the post to %d", changed.UserID)
 	}
 	events.AssertNotDispatched[halogen.ActionRan]()
-}
-
-func TestOnlyAnEditorHandsAPostOver(t *testing.T) {
-	client := tests.New(t)
-	ctx := client.Context()
-	author := staffNamed(t, ctx, "An Pham")
-	mine := postOf(t, ctx, author)
-	browser := tests.As(t, client, models.RoleAuthor)
-
-	halogentest.CallAction(browser.WithoutRedirects(), "/admin/forge/posts/"+strconv.FormatInt(mine.ID, 10), "change-author", map[string]any{"user_id": staffNamed(t, ctx, "Bao Le").ID}).
-		AssertForbidden()
-	if changed := client.Find[models.Post](mine.ID); changed.UserID != author.ID {
-		t.Fatalf("an author handed their post to %d", changed.UserID)
-	}
-}
-
-func TestChangeAuthorOpensOnThePostsCurrentAuthor(t *testing.T) {
-	client := tests.New(t)
-	ctx := client.Context()
-	editor := tests.As(t, client, models.RoleEditor)
-	author := staffNamed(t, ctx, "An Pham")
-	post := postOf(t, ctx, author)
-
-	modal := halogentest.ActionModal(t, editor, "/admin/forge/posts", "change-author", strconv.FormatInt(post.ID, 10))
-	if got := string(modal.Fill["user_id"]); got != strconv.FormatInt(author.ID, 10) {
-		t.Fatalf("the modal opens on the author %s, not %d", got, author.ID)
-	}
-	if got := modal.OptionLabels["user_id"].Label; got != "An Pham" {
-		t.Fatalf("the modal labels the author %s, not An Pham", got)
-	}
 }

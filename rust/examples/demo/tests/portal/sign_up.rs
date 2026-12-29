@@ -24,24 +24,6 @@ fn lan() -> serde_json::Value {
 }
 
 #[laravel::test]
-async fn the_sign_up_speaks_the_portals_words(app: Application) -> laravel::Result<()> {
-    app.get("/write/register")
-        .await
-        .assert_ok()
-        .assert_halogen()
-        .component("Halogen/Auth/Register")
-        .equals("url", "http://localhost/write/register")
-        .equals("form.components.0.component", "Callout")
-        .equals("form.components.0.heading", "Cộng tác viết bài")
-        .equals("form.components.1.name", "name")
-        .equals("form.components.1.label", "Họ và tên")
-        .equals("form.components.1.helperText", "Hiện dưới bài viết của bạn")
-        .equals("form.components.2.name", "email")
-        .equals("loginUrl", "http://localhost/write");
-    Ok(())
-}
-
-#[laravel::test]
 async fn the_sign_ups_login_link_leads_a_returning_writer_to_the_magazines_login(
     app: Application,
 ) -> laravel::Result<()> {

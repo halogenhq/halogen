@@ -1,0 +1,165 @@
+{
+    "$schema": "../case.schema.json",
+    "description": "The community team has a dashboard of the readers, with its filters in a modal, a chart that a phone leaves out and an action in its header that removes the readers whose mail bounces. The dashboard is in the moderator's sidebar and not in a writer's, who is refused the page and its action, since the readers' addresses are private.",
+    "persona": "moderator",
+    "steps": [
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/audience"
+            },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Dashboard",
+                "props": {
+                    "dashboard": {
+                        "title": "Độc giả",
+                        "url": "/admin/forge/audience",
+                        "filtersInModal": true,
+                        "persistFilters": "$absent",
+                        "filters": { "components": [{ "component": "DateRangePicker", "$etc": true }], "$etc": true },
+                        "widgets": [
+                            {
+                                "name": "new-subscribers",
+                                "component": "ChartWidget",
+                                "visibleFrom": "lg",
+                                "$etc": true
+                            },
+                            { "name": "pending-comments", "component": "TableWidget", "$etc": true }
+                        ],
+                        "headerActions": [{ "name": "remove-bounced-readers", "$etc": true }],
+                        "$etc": true
+                    },
+                    "actionStates": { "remove-bounced-readers": {} },
+                    "panel": {
+                        "navigation": {
+                            "$contains": [
+                                {
+                                    "items": { "$contains": [{ "url": "/admin/forge/audience", "$etc": true }] },
+                                    "$etc": true
+                                }
+                            ]
+                        },
+                        "$etc": true
+                    },
+                    "$etc": true
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/audience",
+                "persona": "author"
+            },
+            "response": { "status": 403 }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/audience/actions/remove-bounced-readers",
+                "persona": "author",
+                "json": {}
+            },
+            "response": { "status": 403 }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge",
+                "persona": "author"
+            },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Dashboard",
+                "props": {
+                    "panel": {
+                        "navigation": {
+                            "$contains": [
+                                { "label": "Audience", "items": [{ "label": "Issues", "$etc": true }], "$etc": true }
+                            ]
+                        },
+                        "$etc": true
+                    },
+                    "$etc": true
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/subscribers",
+                "partial": { "component": "Halogen/Resources/Index", "only": ["records"] }
+            },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Index",
+                "props": { "records": { "total": 375, "$etc": true }, "$etc": true }
+            }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/subscribers",
+                "query": { "filter[status]": "bounced" },
+                "partial": { "component": "Halogen/Resources/Index", "only": ["records"] }
+            },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Index",
+                "props": { "records": { "total": 25, "$etc": true }, "$etc": true }
+            }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/audience/actions/remove-bounced-readers",
+                "inertia": true,
+                "from": "/admin/forge/audience",
+                "json": {}
+            },
+            "response": { "status": 302, "redirect": "/admin/forge/audience" }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/audience",
+                "inertia": true
+            },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Dashboard",
+                "props": { "$etc": true },
+                "flash": {
+                    "toasts": [{ "status": "success", "title": "Đã xóa 25 độc giả bị trả thư", "$etc": true }],
+                    "$etc": true
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/subscribers",
+                "query": { "filter[status]": "bounced" },
+                "partial": { "component": "Halogen/Resources/Index", "only": ["records"] }
+            },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Index",
+                "props": { "records": { "total": 0, "$etc": true }, "$etc": true }
+            }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/subscribers",
+                "partial": { "component": "Halogen/Resources/Index", "only": ["records"] }
+            },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Index",
+                "props": { "records": { "total": 375, "$etc": true }, "$etc": true }
+            }
+        }
+    ]
+}

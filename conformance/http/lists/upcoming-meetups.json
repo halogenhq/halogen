@@ -1,0 +1,117 @@
+{
+    "$schema": "../case.schema.json",
+    "description": "The meetups' list opens on those to come, the next first, behind a filter that is on by default. Turned off, the past meetups follow them. A check or a cross says whether each has a programme. The Where column shows an icon that names itself, a camera or a pin, and the camera opens the meetup's stream in another tab. Its footer counts those that stream and those in the room alone.",
+    "persona": "viewer",
+    "steps": [
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/meetups"
+            },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Index",
+                "props": {
+                    "query": { "sort": [{ "name": "next_occurrence", "descending": false }], "$etc": true },
+                    "resource": {
+                        "table": {
+                            "filters": {
+                                "$contains": [{ "name": "upcoming", "toggle": true, "default": "1", "$etc": true }]
+                            },
+                            "columns": {
+                                "$contains": [
+                                    {
+                                        "name": "agenda_items_exists",
+                                        "component": "IconColumn",
+                                        "label": "Agenda",
+                                        "boolean": true,
+                                        "$etc": true
+                                    },
+                                    {
+                                        "name": "online",
+                                        "iconOnly": true,
+                                        "openUrlInNewTab": true,
+                                        "labels": [
+                                            { "value": true, "label": "Streamed" },
+                                            { "value": false, "label": "In the room only" }
+                                        ],
+                                        "summarizers": [{ "kind": "count", "icons": true }],
+                                        "$etc": true
+                                    }
+                                ]
+                            },
+                            "$etc": true
+                        },
+                        "$etc": true
+                    },
+                    "records": {
+                        "data": [
+                            { "id": 6, "venue__name": "The Forge Loft", "agenda_items_exists": true, "$etc": true },
+                            { "id": 7, "$etc": true },
+                            { "id": 8, "$etc": true }
+                        ],
+                        "$etc": true
+                    },
+                    "$etc": true
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/meetups",
+                "query": { "filter[upcoming]": "0" }
+            },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Index",
+                "props": {
+                    "records": {
+                        "data": [
+                            { "id": 6, "$etc": true },
+                            { "id": 7, "$etc": true },
+                            { "id": 8, "$etc": true },
+                            { "id": 1, "$etc": true },
+                            { "id": 2, "$etc": true },
+                            { "id": 3, "$etc": true },
+                            { "id": 4, "$etc": true },
+                            {
+                                "id": 5,
+                                "online": true,
+                                "$cells": {
+                                    "online": { "url": "https://example.com/?live=admin-panels", "$etc": true },
+                                    "$etc": true
+                                },
+                                "$etc": true
+                            }
+                        ],
+                        "$etc": true
+                    },
+                    "$etc": true
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/meetups",
+                "query": { "filter[upcoming]": "0" },
+                "partial": { "component": "Halogen/Resources/Index", "only": ["allSummaries"] }
+            },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Index",
+                "props": {
+                    "allSummaries": {
+                        "online": {
+                            "count": 8,
+                            "icons": [{ "value": true, "count": 1 }, { "value": false, "count": 7 }]
+                        },
+                        "$etc": true
+                    },
+                    "$etc": true
+                }
+            }
+        }
+    ]
+}

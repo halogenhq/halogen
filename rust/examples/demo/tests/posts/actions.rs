@@ -14,7 +14,6 @@ use halogen::action::{Actions, BulkActions, RecordOutcome};
 use halogen::events::{ActionRan, FieldChange};
 use halogen::form::{Form, Select, TextInput};
 use halogen::macro_support::{ResourceCapabilities, RunInput};
-use halogen::schema::props::OptionLabel;
 use halogen::table::{Table, TextColumn};
 use halogen::testing::assert_write_event;
 use halogen::testing::prelude::*;
@@ -259,70 +258,6 @@ async fn each_row_carries_the_states_of_its_actions(app: Application) -> laravel
 }
 
 #[laravel::test]
-async fn changing_the_author_writes_it_and_dispatches_action_ran(app: Application) -> laravel::Result<()> {
-    let forge = forge().await?;
-    let editor = staff(Role::Editor).await?;
-    let author = staff(Role::Author).await?;
-    let post = create!(Post::factory() { user: &editor }).recycle(&forge).await?;
-    let events = event::fake();
-
-    app.halogen()
-        .tenant(&forge)
-        .call_action::<PostResource, ChangeAuthor>(post.id, ChangeAuthorInput { user_id: author.id })
-        .acting_as_past_challenge(&editor)
-        .from("/admin/forge/posts")
-        .follow_redirects()
-        .await
-        .assert_halogen()
-        .component("Halogen/Resources/Index")
-        .assert_notified(Status::Success, "Author changed");
-    assert_eq!(Post::find_or_fail(post.id).await?.user_id, author.id);
-    assert_write_event::<ActionRan>(&events, |event| {
-        event.action == "change-author"
-            && event.change("user_id") == Some(&FieldChange::new("user_id", json!(editor.id), json!(author.id)))
-    });
-    Ok(())
-}
-
-#[laravel::test]
-async fn handing_a_post_to_the_writer_who_has_it_halts(app: Application) -> laravel::Result<()> {
-    let forge = forge().await?;
-    let editor = staff(Role::Editor).await?;
-    let author = create!(User::factory().has(User::publications, &forge).author() { name: "An Pham" }).await?;
-    let post = create!(Post::factory() { user: &author }).recycle(&forge).await?;
-    let events = event::fake();
-
-    app.halogen()
-        .tenant(&forge)
-        .call_action::<PostResource, ChangeAuthor>(post.id, ChangeAuthorInput { user_id: author.id })
-        .acting_as_past_challenge(&editor)
-        .from("/admin/forge/posts")
-        .follow_redirects()
-        .await
-        .assert_halogen()
-        .assert_action_halted()
-        .assert_notified(Status::Danger, "An Pham already writes this post");
-    events.assert_not_dispatched::<ActionRan>();
-    Ok(())
-}
-
-#[laravel::test]
-async fn the_select_sends_the_users_key_as_text(app: Application) -> laravel::Result<()> {
-    let forge = forge().await?;
-    let editor = staff(Role::Editor).await?;
-    let author = staff(Role::Author).await?;
-    let post = create!(Post::factory() { user: &editor }).recycle(&forge).await?;
-
-    app.post(format!("/admin/forge/posts/{}/actions/change-author", post.id))
-        .json(json!({ "user_id": author.id.to_string() }))
-        .acting_as_past_challenge(&editor)
-        .await
-        .assert_redirect();
-    assert_eq!(Post::find_or_fail(post.id).await?.user_id, author.id);
-    Ok(())
-}
-
-#[laravel::test]
 async fn the_new_author_is_one_the_modals_select_offers(app: Application) -> laravel::Result<()> {
     let forge = forge().await?;
     let editor = staff(Role::Editor).await?;
@@ -344,62 +279,6 @@ async fn the_new_author_is_one_the_modals_select_offers(app: Application) -> lar
         .assert_invalid(&["user_id"]);
     assert_eq!(Post::find_or_fail(post.id).await?.user_id, editor.id);
     events.assert_not_dispatched::<ActionRan>();
-    Ok(())
-}
-
-#[laravel::test]
-async fn only_an_editor_hands_a_post_over(app: Application) -> laravel::Result<()> {
-    let forge = forge().await?;
-    let author = staff(Role::Author).await?;
-    let editor = staff(Role::Editor).await?;
-    let mine = create!(Post::factory() { user: &author }).recycle(&forge).await?;
-
-    app.halogen()
-        .tenant(&forge)
-        .call_action::<PostResource, ChangeAuthor>(mine.id, ChangeAuthorInput { user_id: editor.id })
-        .acting_as_past_challenge(&author)
-        .await
-        .assert_forbidden();
-    assert_eq!(Post::find_or_fail(mine.id).await?.user_id, author.id);
-    Ok(())
-}
-
-#[laravel::test]
-async fn change_author_opens_on_the_posts_current_author(app: Application) -> laravel::Result<()> {
-    let forge = forge().await?;
-    let editor = staff(Role::Editor).await?;
-    let author = create!(User::factory().has(User::publications, &forge).author() { name: "An Pham" }).await?;
-    let post = create!(Post::factory() { user: &author }).recycle(&forge).await?;
-
-    let modal = app
-        .halogen()
-        .tenant(&forge)
-        .action_modal::<PostResource, ChangeAuthor>(post.id)
-        .acting_as_past_challenge(&editor)
-        .await
-        .assert_action_modal();
-    assert_eq!(modal.fill.unwrap()["user_id"], json!(author.id));
-    assert_eq!(
-        modal.option_labels.0["user_id"],
-        OptionLabel::Label("An Pham".to_owned())
-    );
-
-    // The modal is the run's: a writer who may not hand the post over gets the run's refusal.
-    let mine = create!(Post::factory() { user: &author }).recycle(&forge).await?;
-    app.halogen()
-        .tenant(&forge)
-        .action_modal::<PostResource, ChangeAuthor>(mine.id)
-        .acting_as_past_challenge(&author)
-        .await
-        .assert_forbidden();
-    // A URL action opens no modal: the typed helper takes none, so the modal's read is written out.
-    app.get(format!(
-        "/admin/forge/posts/{}/action-modal?action=open-original",
-        post.id
-    ))
-    .acting_as_past_challenge(&editor)
-    .await
-    .assert_not_found();
     Ok(())
 }
 

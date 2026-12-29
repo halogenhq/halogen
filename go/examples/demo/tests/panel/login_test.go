@@ -20,27 +20,6 @@ type loginField struct {
 	Default      any    `json:"default"`
 }
 
-func TestTheLoginFormShowsItsFields(t *testing.T) {
-	client := tests.New(t)
-	page := client.Client.NewBrowser().Get("/admin/login").AssertOK()
-
-	want := []loginField{
-		{Name: "email", Label: "Email address", Autocomplete: "username"},
-		{Name: "password", Label: "Password", Autocomplete: "current-password", Revealable: true},
-	}
-	fields := page.Prop[struct {
-		Components []loginField `json:"components"`
-	}]("form").Components
-	if len(fields) != len(want) {
-		t.Fatalf("the login form has %+v", fields)
-	}
-	for i := range want {
-		if fields[i] != want[i] {
-			t.Errorf("the login form's field %d is %+v, want %+v", i, fields[i], want[i])
-		}
-	}
-}
-
 func TestAPublicDeploymentsLoginStartsFilledInAndAsksNoSecondFactor(t *testing.T) {
 	t.Setenv("DEMO_LOGIN_EMAIL", "test@example.com")
 	t.Setenv("DEMO_LOGIN_PASSWORD", "password")

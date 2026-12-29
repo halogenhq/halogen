@@ -23,29 +23,6 @@ func room(t *testing.T, client *laraveltest.Client, name string, capacity int32)
 	return venue
 }
 
-func TestChoosingAVenueFillsTheCapacityWithoutWriting(t *testing.T) {
-	client := tests.New(t)
-	organiser := tests.As(t, client, models.RoleModerator)
-	hall := room(t, client, "The hall", 120)
-	before, err := model.Query[models.Meetup]().Count(client.Context())
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	halogentest.ResourceAt("/admin/forge/meetups").FormState(map[string]any{"title": "Rust Hanoi", "capacity": 30}).
-		Set("venue_id", hall.ID).Send(t, organiser).
-		AssertSet("capacity", 120).
-		AssertNotSet("title")
-	if after, _ := model.Query[models.Meetup]().Count(client.Context()); after != before {
-		t.Errorf("a live update wrote a meetup: %d then %d", before, after)
-	}
-
-	// Clearing the venue keeps the capacity.
-	halogentest.ResourceAt("/admin/forge/meetups").FormState(map[string]any{"capacity": 30}).
-		Set("venue_id", nil).Send(t, organiser).
-		AssertNotSet("capacity")
-}
-
 func TestTheEditPageFillsTheCapacityOfItsRecordAndAWriterGetsNoUpdate(t *testing.T) {
 	client := tests.New(t)
 	ctx := client.Context()

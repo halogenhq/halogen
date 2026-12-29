@@ -1,0 +1,298 @@
+{
+    "$schema": "../case.schema.json",
+    "description": "A moderator plans meetups on the form's inputs, each of which writes its column and shows it back on the edit page. A meetup that names nothing else takes the defaults. The keywords' tags input sends a list, which one text column holds joined, and an empty list clears it, while an update that leaves the hashtags out keeps them. Each input refuses what its column doesn't take.",
+    "persona": "moderator",
+    "steps": [
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/meetups/create"
+            },
+            "response": { "status": 200, "component": "Halogen/Resources/Create", "props": { "$etc": true } }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/meetups",
+                "inertia": true,
+                "from": "/admin/forge/meetups/create",
+                "json": { "title": "Defaults", "starts_at": "2027-03-04T11:00:00Z", "ends_at": "2027-03-04T14:00:00Z" }
+            },
+            "response": { "status": 302, "headers": { "location": { "$capture": "edit" } } }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "{edit}",
+                "inertia": true
+            },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Edit",
+                "props": {
+                    "record": {
+                        "kind": "talk",
+                        "level": "open",
+                        "languages": ["vi"],
+                        "online": false,
+                        "paid": false,
+                        "hashtags": [],
+                        "audiences": [],
+                        "keywords": [],
+                        "$etc": true
+                    },
+                    "$etc": true
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/meetups",
+                "inertia": true,
+                "from": "/admin/forge/meetups/create",
+                "json": {
+                    "title": "RustConf Hanoi",
+                    "starts_at": "2027-03-04T11:00:00Z",
+                    "ends_at": "2027-03-04T14:00:00Z",
+                    "kind": "workshop",
+                    "level": "advanced",
+                    "hashtags": ["rust", "async"],
+                    "keywords": ["systems", "async rust"],
+                    "languages": ["en", "vi"],
+                    "audiences": ["experts", "teams"],
+                    "registration_closes_at": "2027-03-03T17:00:00Z"
+                }
+            },
+            "response": { "status": 302, "headers": { "location": { "$capture": "edit" } } }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "{edit}",
+                "inertia": true
+            },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Edit",
+                "props": {
+                    "record": {
+                        "id": { "$capture": "id" },
+                        "kind": "workshop",
+                        "level": "advanced",
+                        "hashtags": ["rust", "async"],
+                        "keywords": ["systems", "async rust"],
+                        "languages": ["en", "vi"],
+                        "audiences": ["experts", "teams"],
+                        "$etc": true
+                    },
+                    "$etc": true
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "PATCH",
+                "path": "/admin/forge/meetups/{id}",
+                "inertia": true,
+                "from": "/admin/forge/meetups/{id}/edit",
+                "json": {
+                    "title": "RustConf Hanoi",
+                    "starts_at": "2027-03-04T11:00:00Z",
+                    "ends_at": "2027-03-04T14:00:00Z",
+                    "keywords": []
+                }
+            },
+            "response": { "status": 303 }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "{edit}",
+                "inertia": true
+            },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Edit",
+                "props": { "record": { "keywords": [], "hashtags": ["rust", "async"], "$etc": true }, "$etc": true }
+            }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/meetups",
+                "json": {
+                    "title": "Nowhere night",
+                    "starts_at": "2027-03-04T11:00:00Z",
+                    "ends_at": "2027-03-04T14:00:00Z",
+                    "kind": "party"
+                }
+            },
+            "response": { "status": 422, "json": { "errors": { "kind": "$any" }, "$etc": true } }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/meetups",
+                "json": {
+                    "title": "Nowhere night",
+                    "starts_at": "2027-03-04T11:00:00Z",
+                    "ends_at": "2027-03-04T14:00:00Z",
+                    "level": "masterclass"
+                }
+            },
+            "response": { "status": 422, "json": { "errors": { "level": "$any" }, "$etc": true } }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/meetups",
+                "json": {
+                    "title": "Nowhere night",
+                    "starts_at": "2027-03-04T11:00:00Z",
+                    "ends_at": "2027-03-04T14:00:00Z",
+                    "hashtags": "rust"
+                }
+            },
+            "response": { "status": 422, "json": { "errors": { "hashtags": "$any" }, "$etc": true } }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/meetups",
+                "json": {
+                    "title": "Nowhere night",
+                    "starts_at": "2027-03-04T11:00:00Z",
+                    "ends_at": "2027-03-04T14:00:00Z",
+                    "languages": []
+                }
+            },
+            "response": { "status": 422, "json": { "errors": { "languages": "$any" }, "$etc": true } }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/meetups",
+                "json": {
+                    "title": "Nowhere night",
+                    "starts_at": "2027-03-04T11:00:00Z",
+                    "ends_at": "2027-03-04T14:00:00Z",
+                    "languages": ["vi", "en", "fr", "ja"]
+                }
+            },
+            "response": { "status": 422, "json": { "errors": { "languages": "$any" }, "$etc": true } }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/meetups",
+                "json": {
+                    "title": "Nowhere night",
+                    "starts_at": "2027-03-04T11:00:00Z",
+                    "ends_at": "2027-03-04T14:00:00Z",
+                    "languages": ["tlh"]
+                }
+            },
+            "response": { "status": 422, "json": { "errors": { "languages": "$any" }, "$etc": true } }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/meetups",
+                "json": {
+                    "title": "Nowhere night",
+                    "starts_at": "2027-03-04T11:00:00Z",
+                    "ends_at": "2027-03-04T14:00:00Z",
+                    "audiences": ["managers"]
+                }
+            },
+            "response": { "status": 422, "json": { "errors": { "audiences": "$any" }, "$etc": true } }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/meetups",
+                "json": { "title": "Nowhere night", "starts_at": "next Tuesday", "ends_at": "2027-03-04T14:00:00Z" }
+            },
+            "response": { "status": 422, "json": { "errors": { "starts_at": "$any" }, "$etc": true } }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/meetups",
+                "json": {
+                    "title": "Nowhere night",
+                    "starts_at": "2027-03-04T11:00:00Z",
+                    "ends_at": "2027-03-04T10:00:00Z"
+                }
+            },
+            "response": { "status": 422, "json": { "errors": { "ends_at": "$any" }, "$etc": true } }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/meetups",
+                "json": {
+                    "title": "Nowhere night",
+                    "starts_at": "2027-03-04T11:00:00Z",
+                    "ends_at": "2027-03-04T14:00:00Z",
+                    "registration_closes_at": "2027-03-04T12:00:00Z"
+                }
+            },
+            "response": { "status": 422, "json": { "errors": { "registration_closes_at": "$any" }, "$etc": true } }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/meetups",
+                "json": {
+                    "title": "Nowhere night",
+                    "starts_at": "2027-03-04T11:00:00Z",
+                    "ends_at": "2027-03-04T14:00:00Z",
+                    "kind": null
+                }
+            },
+            "response": { "status": 422, "json": { "errors": { "kind": "$any" }, "$etc": true } }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/meetups",
+                "json": { "title": "Nowhere night", "starts_at": null, "ends_at": "2027-03-04T14:00:00Z" }
+            },
+            "response": { "status": 422, "json": { "errors": { "starts_at": "$any" }, "$etc": true } }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/meetups",
+                "json": {
+                    "title": "Nowhere night",
+                    "starts_at": "2027-03-04T11:10:00Z",
+                    "ends_at": "2027-03-04T14:00:00Z"
+                }
+            },
+            "response": { "status": 422, "json": { "errors": { "starts_at": "$any" }, "$etc": true } }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/meetups",
+                "json": { "title": "Nowhere night", "starts_at": "2027-03-04T11:00:00Z", "ends_at": null }
+            },
+            "response": { "status": 422, "json": { "errors": { "ends_at": "$any" }, "$etc": true } }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/meetups",
+                "query": { "filter[upcoming]": "0", "search": "Nowhere night" }
+            },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Index",
+                "props": { "records": { "total": 0, "$etc": true }, "$etc": true }
+            }
+        }
+    ]
+}

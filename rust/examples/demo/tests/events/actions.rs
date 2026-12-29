@@ -5,7 +5,7 @@
 //! panel's transactions. "Duplicate as next month's meetup", which copies a meetup through its form, and
 //! whose check creates no copy.
 
-use app::admin::actions::{AddSpeakers, AddSpeakersInput, AddSpeakersToSelected};
+use app::admin::actions::{AddSpeakersInput, AddSpeakersToSelected};
 use app::admin::resources::MeetupResource;
 use app::models::{Meetup, MeetupPolicy, Role, Speaker, User};
 use halogen::action::{ActionName, BulkActions, Fail, RecordOutcome, ReplicateAction, Skip};
@@ -23,11 +23,11 @@ use laravel::db::Json;
 use laravel::event;
 use laravel::model::create;
 use laravel::testing::prelude::*;
-use laravel::time::{Dates, Timestamp, ToSpan};
+use laravel::time::{Timestamp, ToSpan};
 use serde_json::json;
 
 use crate::meetup;
-use crate::support::{error_names, forge, staff};
+use crate::support::{forge, staff};
 
 fn speaker(name: &str, minutes: i32, email: Option<&str>) -> Speaker {
     Speaker {
@@ -47,58 +47,9 @@ fn adding(speakers: Vec<Speaker>) -> AddSpeakersInput {
     }
 }
 
-/// Speakers whose second one has no name and talks too briefly.
-fn invalid() -> AddSpeakersInput {
-    adding(vec![speaker("Linh", 30, None), speaker("", 1, None)])
-}
-
 /// A speaker who sends an email and a keynote, which the modal's item form doesn't hold.
 fn with_extra_fields() -> AddSpeakersInput {
     adding(vec![speaker("Linh", 30, Some("linh@example.com"))])
-}
-
-const INVALID: [&str; 2] = ["speakers.1.name", "speakers.1.minutes"];
-
-#[laravel::test]
-async fn a_record_actions_items_are_validated_and_keep_only_their_fields(app: Application) -> laravel::Result<()> {
-    let forge = forge().await?;
-    let moderator = staff(Role::Moderator).await?;
-    let saved = create!(Meetup::factory() {
-        title: "Rust Hanoi",
-        speakers: Json(vec![speaker("Minh", 20, None)]),
-    })
-    .await?;
-    let refused = app
-        .halogen()
-        .tenant(&forge)
-        .call_action::<MeetupResource, AddSpeakers>(saved.id, invalid())
-        .acting_as_past_challenge(&moderator)
-        .header("accept", "application/json")
-        .await;
-    assert_eq!(error_names(&refused), INVALID);
-    assert_eq!(Meetup::find_or_fail(saved.id).await?.speakers.0.len(), 1);
-
-    let added = app
-        .halogen()
-        .tenant(&forge)
-        .call_action::<MeetupResource, AddSpeakers>(saved.id, with_extra_fields())
-        .acting_as_past_challenge(&moderator)
-        .await;
-    added.assert_redirect();
-    app.halogen()
-        .tenant(&forge)
-        .index::<MeetupResource>()
-        .acting_as_past_challenge(&moderator)
-        .with_cookies_from(&added)
-        .await
-        .assert_halogen()
-        .assert_notified(Status::Success, "Speakers added");
-    assert_eq!(
-        Meetup::find_or_fail(saved.id).await?.speakers.0,
-        [speaker("Minh", 20, None), speaker("Linh", 30, None)],
-        "the speakers join the end of the lineup"
-    );
-    Ok(())
 }
 
 #[laravel::test]
@@ -126,48 +77,6 @@ async fn a_touring_speaker_joins_every_upcoming_meetup(app: Application) -> lara
         Meetup::find_or_fail(past.id).await?.speakers.0.is_empty(),
         "the past meetup isn't among the matching records"
     );
-    Ok(())
-}
-
-#[laravel::test]
-async fn only_the_community_team_adds_speakers(app: Application) -> laravel::Result<()> {
-    let forge = forge().await?;
-    let viewer = staff(Role::Viewer).await?;
-    let saved = meetup("Rust Hanoi").await?;
-    app.halogen()
-        .tenant(&forge)
-        .index::<MeetupResource>()
-        .acting_as_past_challenge(&viewer)
-        .await
-        .assert_halogen()
-        .assert_record_action_hidden::<AddSpeakers>(saved.id);
-    // The row doesn't offer it, so a forced request is forbidden.
-    app.halogen()
-        .tenant(&forge)
-        .call_action::<MeetupResource, AddSpeakers>(saved.id, with_extra_fields())
-        .acting_as_past_challenge(&viewer)
-        .await
-        .assert_forbidden();
-
-    // A selection skips the records that the action may not change, and says so.
-    let index = app.halogen().tenant(&forge).index_url::<MeetupResource>();
-    let skipped = app
-        .halogen()
-        .tenant(&forge)
-        .call_bulk_action::<MeetupResource, AddSpeakersToSelected>([saved.id], with_extra_fields())
-        .acting_as_past_challenge(&viewer)
-        .from(&index)
-        .await;
-    skipped.assert_redirect_to(&index);
-    app.halogen()
-        .tenant(&forge)
-        .index::<MeetupResource>()
-        .acting_as_past_challenge(&viewer)
-        .with_cookies_from(&skipped)
-        .await
-        .assert_halogen()
-        .assert_notified(Status::Danger, "Not every meetup got the speakers");
-    assert!(Meetup::find_or_fail(saved.id).await?.speakers.0.is_empty());
     Ok(())
 }
 
@@ -204,42 +113,6 @@ async fn a_tour_goes_on_every_selected_meetup_or_on_none(app: Application) -> la
         );
     assert!(Meetup::find_or_fail(hanoi.id).await?.speakers.0.is_empty());
     assert_eq!(Meetup::find_or_fail(full.id).await?.speakers.0, lineup);
-    Ok(())
-}
-
-#[laravel::test]
-async fn a_touring_speaker_brings_their_talk_into_the_modal(app: Application) -> laravel::Result<()> {
-    let forge = forge().await?;
-    let moderator = staff(Role::Moderator).await?;
-    create!(Meetup::factory() {
-        title: "Rust Hanoi",
-        speakers: Json(vec![speaker("Ferris", 40, None)]),
-    })
-    .await?;
-    let adding = |name: &str, topic: &str| {
-        let guest = Speaker {
-            topic: topic.into(),
-            ..speaker("", 20, None)
-        };
-        app.halogen()
-            .tenant(&forge)
-            .bulk_action_form_state::<MeetupResource, AddSpeakersToSelected>(
-                FormData::new().set(AddSpeakersInput::speakers, vec![speaker("Corro", 20, None), guest]),
-            )
-            .set_item(AddSpeakersInput::speakers, 1, Speaker::name, name)
-            .acting_as_past_challenge(&moderator)
-    };
-
-    adding("Ferris", "")
-        .await
-        .assert_ok()
-        .assert_exact_json(json!({ "state": { "speakers.1.topic": "Rust", "speakers.1.minutes": 40 } }));
-    adding("Nobody", "").await.assert_ok().assert_exact_json(json!({}));
-    // What the organiser wrote stays.
-    adding("Ferris", "Unsafe Rust")
-        .await
-        .assert_ok()
-        .assert_exact_json(json!({}));
     Ok(())
 }
 

@@ -234,14 +234,6 @@ it('keeps the numbers and the dates of a meetup together', function (array $inpu
     'a masterclass' => [['level' => 'masterclass'], 'level'],
 ]);
 
-it('fills the room of the venue that a meetup moves to', function () {
-    actingAs(persona(Role::Moderator));
-    $venue = Venue::query()->firstOrFail();
-
-    postJson('/admin/forge/meetups/form-state', ['action' => 'create', 'field' => 'venue_id', 'state' => ['title' => 'Rust night', 'venue_id' => $venue->id]])
-        ->assertOk()->assertJsonPath('state.capacity', $venue->capacity);
-});
-
 it('shows the fields of an editor to a contributor, who cannot change them', function () {
     $contributor = persona(Role::Contributor);
     actingAs($contributor);

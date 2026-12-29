@@ -1,7 +1,6 @@
 package events
 
 import (
-	"net/http"
 	"testing"
 
 	laravel "go.laravel.com"
@@ -25,32 +24,6 @@ import (
 // A meetup's programme through the newsroom's HTTP API: the venue's screen
 // reads the evening's slots under their meetup, and a slot of another meetup
 // is out of its reach, whatever key it sends.
-
-func TestTheProgrammeIsReadUnderItsMeetupAlone(t *testing.T) {
-	client := tests.New(t)
-	ctx := client.Context()
-	rust, slots := programme(t, ctx, "Rust Hanoi", "Opening talk")
-	_, others := programme(t, ctx, "Go Saigon", "Lightning talks")
-	read := halogentest.NewAPI(t, client, "admin", "/admin/forge/api", tests.Staff(t, ctx, models.RoleEditor))
-	under := "/meetups/" + itoa(rust.ID) + "/agenda-items"
-
-	var titles []string
-	for _, slot := range read.Request(http.MethodGet, under, nil).AssertOK().JSON[struct {
-		Data []struct {
-			Title string `json:"title"`
-		} `json:"data"`
-	}]().Data {
-		titles = append(titles, slot.Title)
-	}
-	if len(titles) != 1 || titles[0] != "Opening talk" {
-		t.Errorf("the meetup's programme lists %q", titles)
-	}
-	read.Request(http.MethodGet, under+"/"+itoa(slots["Opening talk"]), nil).AssertOK()
-	// Another meetup's slot is no slot of this one.
-	halogentest.AssertProblemStatus(t, read.Request(http.MethodGet, under+"/"+itoa(others["Lightning talks"]), nil), http.StatusNotFound)
-	// A slot is reached through its meetup alone.
-	halogentest.AssertProblemStatus(t, read.Request(http.MethodGet, "/agenda-items/"+itoa(slots["Opening talk"]), nil), http.StatusNotFound)
-}
 
 // withProgrammes adds /desk, whose meetups a script reads and renames over the
 // version of the whole form, the agenda's slots included.

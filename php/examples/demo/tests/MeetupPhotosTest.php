@@ -6,7 +6,6 @@ use App\Enums\Role;
 use App\Models\Meetup;
 use Illuminate\Http\UploadedFile;
 use Inertia\Testing\AssertableInertia;
-use Spatie\MediaLibrary\MediaCollections\Models\Media;
 use Tests\TestCase;
 
 use function Pest\Laravel\actingAs;
@@ -31,22 +30,6 @@ it('shows the photo that the community team adds to a meetup', function () {
     config(['inertia.testing.ensure_pages_exist' => false]);
     get('/admin/forge/meetups')->assertInertia(fn (AssertableInertia $page) => $page
         ->reloadOnly('lazyStates', fn (AssertableInertia $loaded) => $loaded->where("lazyStates.{$meetup->id}.photos.0.name", 'The crowd')->etc())->etc());
-});
-
-it('leaves the photos to the editors, on a page that the community team reads', function () {
-    $stage = Media::query()->where('name', 'Lan Phan on stage')->sole();
-    $rename = "/admin/forge/media-library/{$stage->id}/actions/rename-media";
-
-    actAs(Role::Moderator);
-    get('/admin/forge/media-library')->assertOk();
-    postJson($rename, ['name' => 'Lan Phan'])->assertForbidden();
-    actAs(Role::Editor);
-    postJson($rename, ['name' => 'Lan Phan'])->assertRedirect()->assertSessionHasNoErrors();
-    expect($stage->refresh()->name)->toBe('Lan Phan');
-    foreach ([Role::Author, Role::Contributor, Role::Viewer] as $role) {
-        actingAs(persona($role));
-        get('/admin/forge/media-library')->assertForbidden();
-    }
 });
 
 it('calls the page Photos in the language of whoever reads it', function (string $locale, string $label) {

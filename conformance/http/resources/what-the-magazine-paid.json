@@ -1,0 +1,165 @@
+{
+    "$schema": "../case.schema.json",
+    "description": "The staff's list sums what The Forge paid each writer for an admin alone, in đồng, with a tooltip on its header. An editor and a board member read the same rows without the column and the sum. Each member's card leads with their portrait.",
+    "persona": "admin",
+    "steps": [
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/staff"
+            },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Index",
+                "props": {
+                    "resource": {
+                        "table": {
+                            "columns": [
+                                {
+                                    "name": "avatar",
+                                    "card": "image",
+                                    "circular": true,
+                                    "decorative": true,
+                                    "defaultUrl": "/avatars/default.svg",
+                                    "$etc": true
+                                },
+                                { "name": "name", "card": "title", "$etc": true },
+                                { "name": "email", "$etc": true },
+                                { "name": "role", "$etc": true },
+                                { "name": "posts_count", "$etc": true },
+                                {
+                                    "name": "posts_sum_fee",
+                                    "numeric": { "currency": "VND" },
+                                    "headerTooltip": "What the magazine paid for their posts",
+                                    "$etc": true
+                                },
+                                { "name": "posts_avg_reading_time", "$etc": true },
+                                { "name": "roles", "$etc": true }
+                            ],
+                            "$etc": true
+                        },
+                        "$etc": true
+                    },
+                    "records": {
+                        "data": {
+                            "$contains": [
+                                {
+                                    "id": 4,
+                                    "posts_count": 15,
+                                    "posts_avg_reading_time": 11,
+                                    "role": "contributor",
+                                    "posts_sum_fee": 30000000,
+                                    "$etc": true
+                                }
+                            ]
+                        },
+                        "$etc": true
+                    },
+                    "$etc": true
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/staff",
+                "persona": "editor"
+            },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Index",
+                "props": {
+                    "resource": {
+                        "table": {
+                            "columns": [
+                                {
+                                    "name": "avatar",
+                                    "card": "image",
+                                    "circular": true,
+                                    "decorative": true,
+                                    "defaultUrl": "/avatars/default.svg",
+                                    "$etc": true
+                                },
+                                { "name": "name", "card": "title", "$etc": true },
+                                { "name": "email", "$etc": true },
+                                { "name": "role", "$etc": true },
+                                { "name": "posts_count", "$etc": true },
+                                { "name": "posts_avg_reading_time", "$etc": true },
+                                { "name": "roles", "$etc": true }
+                            ],
+                            "$etc": true
+                        },
+                        "$etc": true
+                    },
+                    "records": {
+                        "data": {
+                            "$contains": [
+                                {
+                                    "id": 4,
+                                    "posts_count": 15,
+                                    "posts_avg_reading_time": 11,
+                                    "role": "contributor",
+                                    "posts_sum_fee": "$absent",
+                                    "$etc": true
+                                }
+                            ]
+                        },
+                        "$etc": true
+                    },
+                    "$etc": true
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/staff",
+                "persona": "viewer"
+            },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Index",
+                "props": {
+                    "resource": {
+                        "table": {
+                            "columns": [
+                                {
+                                    "name": "avatar",
+                                    "card": "image",
+                                    "circular": true,
+                                    "decorative": true,
+                                    "defaultUrl": "/avatars/default.svg",
+                                    "$etc": true
+                                },
+                                { "name": "name", "card": "title", "$etc": true },
+                                { "name": "email", "$etc": true },
+                                { "name": "role", "$etc": true },
+                                { "name": "posts_count", "$etc": true },
+                                { "name": "posts_avg_reading_time", "$etc": true },
+                                { "name": "roles", "$etc": true }
+                            ],
+                            "$etc": true
+                        },
+                        "$etc": true
+                    },
+                    "records": {
+                        "data": {
+                            "$contains": [
+                                {
+                                    "id": 4,
+                                    "posts_count": 15,
+                                    "posts_avg_reading_time": 11,
+                                    "role": "contributor",
+                                    "posts_sum_fee": "$absent",
+                                    "$etc": true
+                                }
+                            ]
+                        },
+                        "$etc": true
+                    },
+                    "$etc": true
+                }
+            }
+        }
+    ]
+}

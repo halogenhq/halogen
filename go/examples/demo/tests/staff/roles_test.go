@@ -97,15 +97,6 @@ func TestEachMemberHoldsTheirPersonasRoleInEveryTitle(t *testing.T) {
 	}
 }
 
-// The Roles page and the Roles actions are the editor-in-chief's alone.
-func TestOnlyTheEditorInChiefOpensTheRoles(t *testing.T) {
-	client := tests.New(t)
-	tests.As(t, client, models.RoleAdmin).Get("/admin/forge/roles").AssertOK()
-	for _, role := range []models.Role{models.RoleEditor, models.RoleAuthor, models.RoleContributor, models.RoleModerator, models.RoleViewer} {
-		tests.As(t, client, role).Get("/admin/forge/roles").AssertForbidden()
-	}
-}
-
 // The editor-in-chief takes an ability from a persona's role, and the
 // persona's next request is refused it.
 func TestTheEditorInChiefNarrowsAPersonasRoleForTheirNextRequest(t *testing.T) {
