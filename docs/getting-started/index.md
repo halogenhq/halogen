@@ -38,13 +38,19 @@ Shop is the application that the tutorial builds, and most examples in these doc
 The commands below use `migrate:fresh`, which drops every table first. Use a database that holds nothing you need.:rust[ If your shell sets `DATABASE_URL`, check that value too, because it is used instead of the one in `.env`.]
 :::
 
-Start by cloning the repository:
+Start by cloning the release:
 
 ```sh
-git clone https://github.com/halogenhq/halogen
+git clone --depth 1 --branch v0.10.0 https://github.com/halogenhq/halogen
 ```
 
+The panel's JavaScript and CSS aren't in the repository. Add the ones built for the release, so you don't need Node:
+
 :::rust
+```sh
+curl -L https://github.com/halogenhq/halogen/releases/download/v0.10.0/copies-rust.tar.gz | tar -xz -C halogen
+```
+
 Shop needs an empty PostgreSQL database named `halogen_shop`. Copy the example environment file, check that its connection matches your database, then create the tables and start the server:
 
 ```sh
@@ -57,6 +63,10 @@ cargo run -- serve --port 8080
 :::
 
 :::go
+```sh
+curl -L https://github.com/halogenhq/halogen/releases/download/v0.10.0/copies-go.tar.gz | tar -xz -C halogen
+```
+
 Shop runs on SQLite, so there is no database to set up. Create the tables with some sample data, then start the server:
 
 ```sh
@@ -68,6 +78,10 @@ go run . serve --port=8080
 :::
 
 :::php
+```sh
+curl -L https://github.com/halogenhq/halogen/releases/download/v0.10.0/copies-php.tar.gz | tar -xz -C halogen
+```
+
 Shop runs on SQLite, so there is no database server to set up. Install its packages, create the tables with some sample data, then start the server:
 
 ```sh
