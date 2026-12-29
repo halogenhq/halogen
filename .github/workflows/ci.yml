@@ -474,24 +474,24 @@ jobs:
       - run: vendor/bin/pint --test
       - name: The package
         if: ${{ !cancelled() }}
-        run: composer validate --strict && vendor/bin/phpstan analyse --no-progress
+        run: composer validate --strict && vendor/bin/phpstan analyse --no-progress && composer audit
       # Each fault there names the error that it must give, and PHPStan refuses a name that nothing gives.
       - name: The faults
         if: ${{ !cancelled() }}
         run: vendor/bin/phpstan analyse --configuration=tests/Fixtures/Faults/phpstan.neon --no-progress
       - name: The Forge
         if: ${{ !cancelled() }}
-        run: composer validate --strict && vendor/bin/phpstan analyse --no-progress
+        run: composer validate --strict && vendor/bin/phpstan analyse --no-progress && composer audit
         working-directory: php/examples/demo
       - name: Shop
         if: ${{ !cancelled() }}
-        run: composer validate --strict && vendor/bin/phpstan analyse --no-progress
+        run: composer validate --strict && vendor/bin/phpstan analyse --no-progress && composer audit
         working-directory: php/examples/shop
       - name: The plugins
         if: ${{ !cancelled() }}
         run: |
           for manifest in composer.json */composer.json; do composer validate --strict "$manifest" || exit 1; done
-          vendor/bin/pint --test && vendor/bin/phpstan analyse --no-progress
+          vendor/bin/pint --test && vendor/bin/phpstan analyse --no-progress && composer audit
         working-directory: plugins
 
   php-test:
