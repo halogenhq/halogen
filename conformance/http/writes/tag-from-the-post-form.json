@@ -99,7 +99,7 @@
                     "records": { "data": [{ "name": "Kotlin", "handle": "kotlin", "$etc": true }], "$etc": true },
                     "$etc": true
                 },
-                "flash": { "option": { "value": "18", "label": "Kotlin", "$etc": true }, "$etc": true }
+                "flash": { "option": { "value": "$any", "label": "Kotlin", "$etc": true }, "$etc": true }
             }
         },
         {
