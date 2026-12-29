@@ -16,6 +16,7 @@ use crate::resource::{Abilities, IndexRecords, ModelQuery, Narrow, Narrowing, Ta
 use crate::resource_url::current_url;
 use crate::schema::props::{CalendarView, ColumnSummaries, ListLayout, RecordAbility, SortLevel, TableSummaries};
 use crate::schema::{self, ColumnSpan, Responsive};
+use crate::table::pagination::join_size;
 use crate::table::{FilterValue, SortDirection};
 use crate::{ModelResource, PanelUser, Resource, ResourcePage};
 
@@ -159,13 +160,13 @@ impl<R: ModelResource> TableWidget<R> {
         self
     }
 
-    /// Shows `per_page` records a page rather than the table's default. It must be one of the page
-    /// sizes that the resource's table offers, which [`Table::paginated`](crate::table::Table::paginated)
-    /// sets.
+    /// Shows `per_page` records a page rather than the table's default. The size joins those that the
+    /// table offers.
     ///
     /// # Panics
     ///
-    /// When the widget loads, if the table doesn't offer `per_page`.
+    /// When the widget loads, if `per_page` is 0 or over the table's
+    /// [`max_selectable_records`](crate::table::Table::max_selectable_records).
     pub fn per_page(mut self, per_page: u64) -> Self {
         self.defaults.per_page = Some(per_page);
         self
@@ -338,6 +339,14 @@ pub(crate) async fn page<U: PanelUser>(
     if asked.tab.is_none() {
         asked.tab = defaults.tab;
     }
+    if let Some(per_page) = defaults.per_page {
+        check_per_page(
+            per_page,
+            schema.table.max_selectable_records,
+            resource.identity().slug(),
+        );
+        join_size(&mut schema.table.pagination_page_options, per_page);
+    }
     let (asks_sort, asks_per_page) = (!asked.sort.is_empty(), asked.per_page.is_some());
     let mut query = asked.apply_defaults(&schema.table, query_string);
     if let (false, Some((column, direction))) = (asks_sort, defaults.sort) {
@@ -346,15 +355,8 @@ pub(crate) async fn page<U: PanelUser>(
             descending: direction.is_descending(),
         }];
     }
-    if let Some(per_page) = defaults.per_page {
-        check_per_page(
-            per_page,
-            &schema.table.pagination_page_options,
-            resource.identity().slug(),
-        );
-        if !asks_per_page {
-            query.per_page = Some(per_page);
-        }
+    if let Some(per_page) = defaults.per_page.filter(|_| !asks_per_page) {
+        query.per_page = Some(per_page);
     }
     query.filters.extend(unasked_filters(defaults.filters, query_string));
     let limit = (!defaults.paginated).then(|| {
@@ -362,7 +364,7 @@ pub(crate) async fn page<U: PanelUser>(
             .limit
             .unwrap_or_else(|| query.per_page.unwrap_or(schema.table.default_pagination_page_option))
     });
-    let narrowing = Narrowing::new(defaults.query, limit);
+    let narrowing = Narrowing::new(defaults.query, limit).with_page_size(defaults.per_page);
     let IndexRecords {
         records,
         can,
@@ -457,12 +459,11 @@ fn unasked_filters(filters: BTreeMap<String, FilterValue>, query_string: &str) -
     }
 }
 
-// The table would otherwise show its default size instead, unnoticed.
-fn check_per_page(per_page: u64, options: &[u64], slug: &str) {
+fn check_per_page(per_page: u64, most: u64, slug: &str) {
     assert!(
-        options.contains(&per_page),
-        "`TableWidget::per_page({per_page})` isn't a page size of the `{slug}` table, which offers {options:?}: \
-         offer it with `Table::paginated`, or choose one of those",
+        (1..=most).contains(&per_page),
+        "`TableWidget::per_page({per_page})` can't page the `{slug}` table, whose pages hold from 1 to {most} records, \
+         its `max_selectable_records`",
     );
 }
 
@@ -470,7 +471,7 @@ fn check_per_page(per_page: u64, options: &[u64], slug: &str) {
 mod tests {
     use super::*;
     use crate::model_column::fixtures::Post;
-    use crate::table::{Table, TextColumn};
+    use crate::table::{Table, TableSpec, TextColumn};
 
     #[test]
     fn the_widgets_filters_hold_until_the_query_string_sets_one() {
@@ -537,15 +538,16 @@ mod tests {
     }
 
     #[test]
-    fn a_widgets_page_size_is_one_its_table_offers() {
-        check_per_page(25, &[10, 25, 50], "comments");
+    fn a_widget_reads_pages_of_its_own_size_beside_those_of_its_table() {
+        let table = TableSpec::from(Table::<Post>::new().paginated([10, 25]));
+        let narrowing = Narrowing::new(None, None).with_page_size(Some(5));
+        let sizes = [5, 25, 7].map(|asked| narrowing.per_page(&table, Some(asked)));
+        assert_eq!(sizes, [5, 25, 10]);
     }
 
     #[test]
-    #[should_panic(
-        expected = "`TableWidget::per_page(5)` isn't a page size of the `comments` table, which offers [10, 25, 50]"
-    )]
-    fn a_page_size_the_table_doesnt_offer_fails_loudly() {
-        check_per_page(5, &[10, 25, 50], "comments");
+    #[should_panic(expected = "`TableWidget::per_page(2000)` can't page the `comments` table")]
+    fn a_page_size_past_a_selection_fails_loudly() {
+        check_per_page(2000, 1000, "comments");
     }
 }

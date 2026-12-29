@@ -29,9 +29,3 @@ func CustomersAfterThePage(c *models.Customer) *table.Table {
 }
 
 //#endregion test-and-deploy/performance/large-tables-5
-
-// LazyAndInfinite loads its customers after the page and appends the next
-// ones, which the panel refuses at boot.
-func LazyAndInfinite(c *models.Customer) *table.Table {
-	return table.New(table.NewTextColumn(&c.Email)).LazyLoaded().InfiniteScroll()
-}

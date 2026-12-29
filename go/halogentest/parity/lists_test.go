@@ -213,7 +213,7 @@ func savedViews(t testing.TB) []conformance.Parts {
 
 func reordering(t testing.TB) []conformance.Parts {
 	build := func(p *post) *table.Table {
-		return table.New(table.NewTextColumn(&p.Title)).WithoutPagination().DefaultSort(&p.Position, table.SortDirectionAsc).Reorderable(&p.Position)
+		return table.New(table.NewTextColumn(&p.Title)).Reorderable(&p.Position)
 	}
 	return []conformance.Parts{
 		{Resource: new(listOf(t, build))},
@@ -223,7 +223,7 @@ func reordering(t testing.TB) []conformance.Parts {
 
 func tree(t testing.TB) []conformance.Parts {
 	build := func(p *post) *table.Table {
-		return table.New(table.NewTextColumn(&p.Title)).WithoutPagination().DefaultSort(&p.Position, table.SortDirectionAsc).Tree(&p.Parent)
+		return table.New(table.NewTextColumn(&p.Title)).DefaultSort(&p.Position, table.SortDirectionAsc).Tree(&p.Parent)
 	}
 	return []conformance.Parts{
 		{Resource: new(listOf(t, build))},

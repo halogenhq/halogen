@@ -46,10 +46,4 @@ trait TakesCards
     {
         return $this->isCards ? array_replace($this->isWithoutEnumIcons ? [] : $this->enumIcons(), $this->icons) : [];
     }
-
-    /** @return list<string> */
-    private function cardProblems(): array
-    {
-        return ! $this->isCards && $this->icons !== [] ? ['has `icons()`, which only cards show: call `cards()`.'] : [];
-    }
 }

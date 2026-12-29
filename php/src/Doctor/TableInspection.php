@@ -27,7 +27,7 @@ use SortDirection;
  */
 final readonly class TableInspection
 {
-    // How many rows a table holds before a page that counts or sorts them all is slow.
+    // How many rows a table holds before a page that counts, sorts or looks them all up is slow.
     private const int LARGE = 100_000;
 
     private Model $model;
@@ -54,16 +54,13 @@ final readonly class TableInspection
     /** @return list<Finding> */
     public function findings(): array
     {
-        return array_map(fn (string $text): Finding => new Finding($text), [
-            ...$this->unique(),
-            ...$this->relations(),
-        ]);
+        return array_map(fn (string $text): Finding => new Finding($text), $this->unique());
     }
 
     /** @return list<string> What a table of many rows makes slow, which is advice, and no problem of the panel's. */
     public function growth(): array
     {
-        $advice = [...$this->sorts(), ...$this->large()];
+        $advice = [...$this->relations(), ...$this->sorts(), ...$this->large()];
 
         return $advice !== [] && $this->isLarge() ? $advice : [];
     }
@@ -174,7 +171,7 @@ final readonly class TableInspection
         $name = $this->model->getTable();
         $rows = number_format(self::LARGE);
         $advice = [];
-        $isPlain = array_all($table->defaultSort, fn (Sort $level): bool => array_all($table->columns, fn (Column $column): bool => ! $column->isSortable || $column->name() !== $level->name || $column->ordering()->isDefault()));
+        $isPlain = array_all($table->defaultSort, fn (Sort $level): bool => array_all($table->columns, fn (Column $column): bool => $column->name() !== $level->name || $column->ordering()->isDefault()));
         $order = $isPlain ? $this->defaultOrder($table->defaultSort) : null;
         if ($order !== null && ! OrderIndexes::of($this->model)->hold($this->owner, $order)) {
             $index = implode(', ', array_filter([$this->owner, ...$order]));

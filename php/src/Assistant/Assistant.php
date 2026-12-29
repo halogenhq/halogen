@@ -146,10 +146,10 @@ final class Assistant
         return $this;
     }
 
-    /** Questions that start a conversation, four at most. */
+    /** Questions that start a conversation. The first four show. */
     public function suggestions(string $question, string ...$others): self
     {
-        $this->suggestions = self::few([$question, ...array_values($others)]);
+        $this->suggestions = array_slice([$question, ...array_values($others)], 0, self::MOST_SUGGESTIONS);
 
         return $this;
     }
@@ -272,14 +272,5 @@ final class Assistant
         $suggestions = ($this->suggestionsUsing)($user);
 
         return array_slice($suggestions, 0, self::MOST_SUGGESTIONS);
-    }
-
-    /**
-     * @param  list<string>  $suggestions
-     * @return list<string>
-     */
-    private static function few(array $suggestions): array
-    {
-        return count($suggestions) <= self::MOST_SUGGESTIONS ? $suggestions : throw new InvalidArgumentException('A new conversation suggests '.self::MOST_SUGGESTIONS.' questions at most.');
     }
 }

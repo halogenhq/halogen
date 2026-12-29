@@ -1,0 +1,3 @@
+kind: Changed
+body: '`halogen:doctor` asks for the index of a relationship''s key once the table is large, as it does for a sort.'
+time: 2026-12-28T22:03:00.000000+07:00

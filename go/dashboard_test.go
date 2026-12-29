@@ -273,12 +273,11 @@ func TestAPanelRefusesAHomeDashboardBesideAHomeURL(t *testing.T) {
 	}
 }
 
-func TestOnlyTheHomeDashboardLeavesOutThePanelsWidgets(t *testing.T) {
+func TestTheHomeDashboardLeavesOutAWidgetThatThePanelAdds(t *testing.T) {
 	home := panels.NewDashboard[struct{}]("").WithoutPanelWidgets("tally", "uptime")
 	desk := panels.NewDashboard[struct{}]("desk").Title("Desk").WithoutPanelWidgets("tally")
 	message := boot(t, halogen.NewPanel("admin", everyone).Dashboards(home, desk).Widgets(widgets.New(tally{})))
 	for _, want := range []string{
-		`the admin panel's dashboard at "/desk" leaves out the panel's widget tally, which only the home dashboard shows: drop its WithoutPanelWidgets`,
 		"the admin panel's home dashboard leaves out the widget uptime, which the panel's Widgets don't add",
 	} {
 		if !strings.Contains(message, want) {

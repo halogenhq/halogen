@@ -3,6 +3,8 @@ package halogentest
 import (
 	"encoding/json/jsontext"
 	"encoding/json/v2"
+	"os"
+	"path/filepath"
 	"testing"
 )
 
@@ -44,5 +46,38 @@ func TestASnapshotRedactsOnlyTheDefaultsThatDefaultFuncGives(t *testing.T) {
 	}
 	if got := resource.Table.Filters[0].Default; got != "60" {
 		t.Errorf("the filter's default reads %q", got)
+	}
+}
+
+type recorded struct {
+	testing.TB
+	failed bool
+}
+
+func (r *recorded) Helper() {}
+
+func (r *recorded) Errorf(string, ...any) { r.failed = true }
+
+func TestAMissingSnapshotIsWrittenAndFailsWhereCIIsSet(t *testing.T) {
+	for ci, fails := range map[string]bool{"": false, "false": false, "true": true} {
+		t.Setenv("CI", ci)
+		path := filepath.Join(t.TempDir(), "snapshots", "posts.admin.json")
+		run := func(snapshot string) bool {
+			test := &recorded{TB: t}
+			keep(test, path, []byte(snapshot))
+			return test.failed
+		}
+		if got := run("{}\n"); got != fails {
+			t.Errorf("with CI=%q, a missing snapshot fails: %t", ci, got)
+		}
+		if run("{}\n") {
+			t.Errorf("with CI=%q, a snapshot that holds fails", ci)
+		}
+		if !run("[]\n") {
+			t.Errorf("with CI=%q, a stale snapshot passes", ci)
+		}
+		if kept, err := os.ReadFile(path); err != nil || string(kept) != "[]\n" {
+			t.Errorf("with CI=%q, the snapshot holds %q, %v", ci, kept, err)
+		}
 	}
 }

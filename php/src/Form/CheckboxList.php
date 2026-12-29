@@ -180,7 +180,7 @@ final class CheckboxList extends Field implements ChoosesRecords
             ]));
         }
 
-        return [...$this->optionProblems(['descriptions' => $this->descriptions, 'icons' => $this->icons]), ...$this->cardProblems()];
+        return $this->optionProblems(['descriptions' => $this->descriptions, 'icons' => $this->icons]);
     }
 
     /** Whether the options come from the server for each reader, rather than from the field. */

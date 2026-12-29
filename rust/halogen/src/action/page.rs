@@ -193,10 +193,6 @@ impl<P: PanelPage> PageActions<P> {
             .collect()
     }
 
-    pub(crate) fn is_empty(&self) -> bool {
-        self.entries.is_empty()
-    }
-
     pub(crate) async fn header_for(&self, user: &P::User) -> laravel::Result<PageHeader> {
         let mut states = BTreeMap::new();
         let actions = items_for(self.shown(), user, &mut states).await?;

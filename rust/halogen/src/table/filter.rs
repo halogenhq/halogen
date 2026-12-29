@@ -594,37 +594,9 @@ pub(crate) fn is_css_length(height: &str) -> bool {
     })
 }
 
-// A list has room for this many beside its search.
-const MAX_PROMOTED: usize = 3;
-
-fn promoted_problems(owner: &str, table: &schema::Table) -> Vec<String> {
-    let promoted = table
-        .filters
-        .iter()
-        .filter(|filter| filter.props.get("promoted").is_some())
-        .count();
-    let mut problems = Vec::new();
-    if promoted > MAX_PROMOTED {
-        problems.push(format!(
-            "{owner}'s table promotes {promoted} filters: keep `promoted()` on {MAX_PROMOTED} at most"
-        ));
-    }
-    if promoted > 0
-        && !matches!(
-            table.filters_layout,
-            schema::FiltersLayout::Dropdown | schema::FiltersLayout::Modal
-        )
-    {
-        problems.push(format!(
-            "{owner}'s table promotes a filter that its `filters_layout` shows on the page already: drop `promoted()`"
-        ));
-    }
-    problems
-}
-
 pub(crate) fn filters_form_problems(owner: &str, table: &schema::Table) -> Vec<String> {
     let mut named: Vec<&str> = Vec::new();
-    let mut problems = promoted_problems(owner, table);
+    let mut problems = Vec::new();
     for part in &table.filters_form_schema {
         let names = match part {
             schema::FiltersFormComponent::Grid(grid) => &grid.filters,

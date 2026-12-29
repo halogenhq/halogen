@@ -12,7 +12,7 @@ mod filter;
 pub(crate) mod filters;
 mod group;
 mod layout;
-mod pagination;
+pub(crate) mod pagination;
 mod query;
 pub(crate) mod reorder;
 pub(crate) mod saved_view;
@@ -177,7 +177,7 @@ pub struct Table<M> {
 
 impl<M> From<Table<M>> for TableSpec {
     fn from(table: Table<M>) -> Self {
-        table.spec
+        table.spec.in_order()
     }
 }
 
@@ -220,7 +220,7 @@ impl<M: 'static> Table<M> {
     /// The table's schema, whose cards take their default places without the record's title: the
     /// first text column that isn't a badge heads them.
     pub fn to_schema(&self) -> schema::Table {
-        self.spec.to_schema()
+        self.spec.clone().in_order().to_schema()
     }
 }
 

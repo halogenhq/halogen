@@ -210,11 +210,11 @@ it('writes the test of the resource, which waits for a policy that lets someone 
         ->assertSuccessful();
     $path = base_path('tests/Feature/Admin/ReportResourceTest.php');
     expect(File::get($path))
-        ->toContain('namespace Tests\Feature\Admin;', "use App\Admin\ReportResource;\nuse App\Models\Report;\nuse App\Models\User;\n", 'class ReportResourceTest extends TestCase', '$this->markTestSkipped(\'ReportPolicy denies everyone: write it, then remove this line.\');', '->assertWorks($user, fn () => Report::factory()->create());', "->assertSchemaSnapshot('user');", 'tests/snapshots/reports.user.json')
+        ->toContain('namespace Tests\Feature\Admin;', "use App\Admin\ReportResource;\nuse App\Models\Report;\nuse App\Models\User;\n", 'class ReportResourceTest extends TestCase', '$this->markTestSkipped(\'ReportPolicy denies everyone: write it, then remove this line.\');', '->assertWorks($user, fn () => Report::factory()->create());')
         ->not()->toContain('{{');
     File::put($path, 'mine');
     ScratchTestCase::command('make:halogen-resource', ['model' => 'Report', '--panel' => 'back-office', '--no-interaction' => true])->assertSuccessful();
-    expect(File::get(base_path('tests/Feature/BackOffice/ReportResourceTest.php')))->toContain("->panel('back-office')", "->assertSchemaSnapshot('back-office-user');");
+    expect(File::get(base_path('tests/Feature/BackOffice/ReportResourceTest.php')))->toContain("->panel('back-office')");
 
     File::delete(app_path('Admin/ReportResource.php'));
     ScratchTestCase::command('make:halogen-resource', ['model' => 'Report', '--no-interaction' => true])->expectsOutputToContain('[tests/Feature/Admin/ReportResourceTest.php] exists')->assertSuccessful();

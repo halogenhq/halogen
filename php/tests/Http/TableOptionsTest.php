@@ -175,8 +175,19 @@ it('sorts and searches a column as its codes are written', function () {
         ->and($titles('sort=-title'))->toBe(['b', 'a', 'B', 'A'])
         ->and($titles('sort=notes,title'))->toBe(['A', 'B', 'b', 'a'])
         ->and($titles('sort=-notes,title'))->toBe(['A', 'B', 'a', 'b'])
-        ->and($titles('search=B'))->toBe(['B'])
-        ->and(tableProblems(fn (Columns $repair): Table => Table::make([TextColumn::make($repair->title)->sortNulls(Nulls::First)])))->toHaveCount(1);
+        ->and($titles('search=B'))->toBe(['B']);
+});
+
+it('orders its default sort as a column that the user can\'t sort by says', function () {
+    repairs(fn (Columns $repair): Table => Table::make([
+        TextColumn::make($repair->title),
+        TextColumn::make($repair->notes)->sortNulls(Nulls::First),
+    ])->defaultSort($repair->notes, SortDirection::Descending));
+    foreach (['x' => 'a', 'y' => null, 'z' => 'b'] as $title => $notes) {
+        repair(['title' => $title, 'notes' => $notes]);
+    }
+
+    expect(data_get(bench(), 'records.data.*.title'))->toBe(['y', 'z', 'x']);
 });
 
 it('loads the options of a filter for its user after the records', function () {

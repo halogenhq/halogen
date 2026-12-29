@@ -297,11 +297,6 @@ pub enum SchemaError {
         /// The option's value.
         value: String,
     },
-    /// The radio or the checkbox list gives its options icons, which only its cards draw.
-    IconsWithoutCards {
-        /// The field.
-        field: [&'static str; 1],
-    },
     /// The slider's lowest value isn't below its highest.
     EmptySlider {
         /// The field.
@@ -349,7 +344,6 @@ impl SchemaError {
             | Self::NoCountries { field }
             | Self::UnofferedDefault { field, .. }
             | Self::HiddenButtonLabel { field, .. }
-            | Self::IconsWithoutCards { field }
             | Self::EmptySlider { field, .. }
             | Self::NoOptions { field, .. } => field,
         }
@@ -467,11 +461,6 @@ impl fmt::Display for SchemaError {
                 f,
                 "`{}` hides its buttons' labels, and its option `{value}` has no icon or no tooltip to show instead: \
                  give it both with `icons` and `tooltips`",
-                field[0]
-            ),
-            Self::IconsWithoutCards { field } => write!(
-                f,
-                "`{}` gives its options icons, which only cards show: draw the options as cards with `cards`",
                 field[0]
             ),
             Self::EmptySlider { field, min, max } => write!(

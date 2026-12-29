@@ -1,6 +1,6 @@
 //! `halogen:doctor` and the readiness route, which the deploy checks before a release takes
 //! traffic: The Forge's tables match its resources, each title's lists and checks read indexes after
-//! the title's column, a migration that drops the index of the posts' writer, the table of
+//! the title's column, a migration that drops the unique index of the tags, the table of
 //! notifications or a table that the subscribers import writes through is caught, and the report
 //! lists the panel's plugins, for a person and as JSON, with what a plugin's bug report asks for.
 //! What a table's growth makes slow is a note, which stops no release. The route holds traffic for a
@@ -221,18 +221,15 @@ async fn advisories_that_cannot_be_fetched_fail_the_command(app: Application) ->
 }
 
 #[laravel::test]
-async fn a_writers_posts_without_an_index_are_flagged(app: Application) -> laravel::Result<()> {
-    // A migration that drops the index which the writer's posts and drafts read. MySQL keeps a
-    // foreign key's index, so the key goes too.
+async fn a_tag_that_two_saves_may_store_twice_is_flagged(app: Application) -> laravel::Result<()> {
     laravel::db::default_connection()?
         .schema()
-        .alter("posts", |table| {
-            table.drop_foreign(["user_id"]);
-            table.drop_index(["user_id", "published"]);
+        .alter("post_tags", |table| {
+            table.drop_unique(["publication_id", "name"]);
         })
         .await?;
 
-    let flagged = "`posts.user_id` is a relation's key with no index";
+    let flagged = "`post_tags.name` is `.unique()` with no unique index";
     app.command("halogen:doctor")
         .await
         .assert_successful()
@@ -242,6 +239,25 @@ async fn a_writers_posts_without_an_index_are_flagged(app: Application) -> larav
         .assert_exit_code(1)
         .assert_error_output_contains(flagged);
     app.get("/admin/ready").await.assert_no_content();
+    Ok(())
+}
+
+// The archive's lists slow down only once it is large.
+#[laravel::test]
+async fn a_writers_posts_without_an_index_stop_no_release(app: Application) -> laravel::Result<()> {
+    // MySQL keeps a foreign key's index, so the key goes too.
+    laravel::db::default_connection()?
+        .schema()
+        .alter("posts", |table| {
+            table.drop_foreign(["user_id"]);
+            table.drop_index(["user_id", "published"]);
+        })
+        .await?;
+
+    app.command("halogen:doctor --strict")
+        .await
+        .assert_successful()
+        .assert_error_output_contains("No problems found.");
     Ok(())
 }
 

@@ -1,13 +1,12 @@
 //! The samples of docs/tutorial/catalog.md.
 
-mod request_checks_schema_snapshots {
+mod products_resource {
     //#region getting-started/tutorial/quickstart-7
-    //! `ProductResource` lists, creates, edits and deletes products, and keeps what a
-    //! user sees of its form and table in `tests/snapshots/products.user.json`.
+    //! `ProductResource` lists, creates, edits and deletes products.
 
     use app::admin::resources::ProductResource;
     use app::models::{Product, User};
-    use halogen::testing::{assert_resource_smoke, assert_schema_snapshot};
+    use halogen::testing::assert_resource_smoke;
     use laravel::testing::prelude::*;
 
     #[laravel::test]
@@ -18,12 +17,6 @@ mod request_checks_schema_snapshots {
             Product::factory().create().await
         })
         .await
-    }
-
-    #[laravel::test]
-    async fn products_keep_their_schema(_app: Application) -> laravel::Result<()> {
-        let user = User::factory().create().await?;
-        assert_schema_snapshot::<ProductResource>(&user, "user").await
     }
     //#endregion getting-started/tutorial/quickstart-7
 }

@@ -281,7 +281,6 @@ final class TextEntry extends Entry
             ...$this->formatProblems(),
             ...$this->peekProblems(),
             ...$this->enumProblems(),
-            ...($this->isUnwrapped && $this->lineClamp !== null ? ['keeps its text on one line, and lineClamp() takes more: keep one of the two.'] : []),
             ...array_keys(array_filter([
                 'is translatable(), which only a column of the record itself is.' => $this->isTranslatable && ! $this->column instanceof ModelColumn,
                 'shows its text as html() and as markdown(): keep one of the two.' => $this->isHtml && $this->isMarkdown,

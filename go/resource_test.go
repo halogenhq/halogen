@@ -224,14 +224,12 @@ func TestAResourceRefusesKeyBindingsThatClashOnAPage(t *testing.T) {
 		IndexHeaderActions(action.NewResourceAction(sweep{p})).
 		CreateHeaderActions(action.NewResourceAction(sweep{action.NewKeyBinding(action.KeyS).Primary()})).
 		EditHeaderActions(action.NewRecordAction(archive{action.NewKeyBinding(action.KeyEnter)})).
-		ViewHeaderActions(action.NewRecordAction(archive{action.NewKeyBinding(action.KeyK).Primary()})).
-		ToolbarActions(action.NewResourceAction(sweep{p}))).Boot()
+		ViewHeaderActions(action.NewRecordAction(archive{action.NewKeyBinding(action.KeyK).Primary()}))).Boot()
 	for _, want := range []string{
 		"its list's actions archive and sweep both bind p: give each its own",
 		"its create page's sweep action binds mod+s, which saves the form: give it another key",
 		"its edit page's archive action binds enter, which also presses the focused button",
 		"its View page's archive action binds mod+k, which opens the command palette: give it another key",
-		"its toolbar's sweep action has key bindings, which no shortcut runs",
 	} {
 		if err == nil || !strings.Contains(err.Error(), want) {
 			t.Errorf("the resource boots without %q: %v", want, err)

@@ -97,7 +97,7 @@ By default, a table shows 10 records per page, and your team may switch to 25, 5
 
 ::include[../../php/examples/shop/docs/tables/sorting-and-pagination.php#tables/search/pagination-1]{meta='title="app/Admin/OrderResource.php"'}
 
-The table starts with the first size. You may start with another from your list using :rust[`default_pagination_page_option`]:go[`DefaultPaginationPageOption`]:php[`defaultPaginationPageOption`], as above. If a link asks for a size that you don't offer, the table uses the default.
+The table starts with the first size. You may start with another using :rust[`default_pagination_page_option`]:go[`DefaultPaginationPageOption`]:php[`defaultPaginationPageOption`], as above. A size that isn't in your list joins it. If a link asks for a size that you don't offer, the table uses the default.
 
 Each size must be at least 1 and no more than the [selection limit](#limiting-bulk-selection).
 
@@ -153,7 +153,7 @@ You may stop the count at a number you choose using :rust[`count_limit`]:go[`Cou
 
 ::include[../../php/examples/shop/docs/tables/sorting-and-pagination.php#tables/search/pagination-2]{meta='title="app/Admin/CustomerResource.php"'}
 
-The badges on your [tabs](tabs-and-saved-views.md) stop at the same limit. You can't combine a count limit with the options below, since they don't count.
+The badges on your [tabs](tabs-and-saved-views.md) stop at the same limit. The options below show no total, and the limit still counts for the badges.
 
 ### Skipping the count
 
@@ -258,7 +258,7 @@ If the query takes a while, you may show the page before its records using :rust
 
 ::include[../../php/examples/shop/docs/tables/sorting-and-pagination.php#tables/sorting-and-pagination/lazy-loaded]{meta='title="app/Admin/OrderResource.php"'}
 
-You can't combine this with infinite scroll or use it on a table that manages a relationship.
+A list with infinite scroll still loads its first records with the page. You can't use this on a table that manages a relationship.
 
 ## Available methods
 

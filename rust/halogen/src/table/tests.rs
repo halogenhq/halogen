@@ -1032,27 +1032,6 @@ fn two_tabs_of_one_name_fail_the_boot() {
 }
 
 #[test]
-fn more_promoted_filters_than_the_toolbar_holds_fail_the_boot() {
-    let promoting = |count: usize, layout| {
-        let filters: Vec<_> = ["a", "b", "c", "d"][..count]
-            .iter()
-            .map(|name| TernaryFilter::new(Post::FEATURED).name(name).promoted())
-            .collect();
-        let schema = Table::<Post>::new().filters(filters).filters_layout(layout).to_schema();
-        filters_form_problems("Posts", &schema)
-    };
-    assert!(promoting(3, FiltersLayout::Modal).is_empty());
-    assert_eq!(
-        promoting(4, FiltersLayout::Dropdown),
-        ["Posts's table promotes 4 filters: keep `promoted()` on 3 at most"]
-    );
-    assert_eq!(
-        promoting(1, FiltersLayout::AboveContent),
-        ["Posts's table promotes a filter that its `filters_layout` shows on the page already: drop `promoted()`"]
-    );
-}
-
-#[test]
 fn a_filter_may_be_named_tab_and_reads_filter_tab() {
     let table = tabbed().filters([TernaryFilter::new(Post::FEATURED).name("tab")]);
     let query = TableQuery::parse("filter[tab]=1&tab=published");
@@ -1143,17 +1122,14 @@ fn layout_empty_state_and_polling_are_in_the_schema() {
 }
 
 #[test]
-fn a_polling_toggle_needs_a_poll() {
+fn a_polling_toggle_shows_on_a_table_that_polls() {
     let toggled = table().poll(Duration::from_secs(30)).polling_toggle();
     assert_eq!(
         serde_json::to_value(toggled.to_schema()).unwrap()["pollingToggle"],
         json!(true)
     );
-    assert!(toggled.spec.list_problems("Comments").is_empty());
-    assert_eq!(
-        table().polling_toggle().spec.list_problems("Comments"),
-        ["Comments's `polling_toggle()` toggles nothing: add `poll(..)` to the table"]
-    );
+    let still = serde_json::to_value(table().polling_toggle().to_schema()).unwrap();
+    assert!(still.get("pollingToggle").is_none());
 }
 
 #[test]

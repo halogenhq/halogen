@@ -152,27 +152,6 @@ impl Dashboard for Quiet {
     }
 }
 
-/// A dashboard at a slug of its own, which shows none of the panel's widgets, and so has none to
-/// leave out.
-struct Reports;
-
-impl PanelPage for Reports {
-    type User = User;
-    const SLUG: &'static str = "reports";
-
-    fn title() -> halogen::i18n::Label {
-        "Reports".into()
-    }
-}
-
-impl Dashboard for Reports {
-    type Filters = ();
-
-    fn widgets(widgets: Widgets<User>) -> Widgets<User> {
-        widgets.add::<Figures>().without::<Uptime>()
-    }
-}
-
 /// A plugin that adds to the host's settings: a group of the host's without an icon, a group of its
 /// own with its item, a second factor, its CDN's images and a widget of the home dashboard.
 #[derive(Default)]
@@ -451,12 +430,6 @@ fn the_boot_refuses_a_panels_widget_that_the_home_dashboard_cant_show() {
     let report = boot_report(&host::<Quiet>());
     assert!(
         report.contains("Quiet leaves out the widget `uptime`, which the panel doesn't add"),
-        "{report}"
-    );
-
-    let report = boot_report(&host::<Home>().dashboard::<Reports>().plugin::<Extras>());
-    assert!(
-        report.contains("Reports leaves out the panel's widget `uptime` with `without`"),
         "{report}"
     );
 }

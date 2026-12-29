@@ -386,7 +386,7 @@ impl<M: 'static> Table<M> {
 
     /// Lets each viewer pause the [polling](Self::poll) and resume it, from a switch above the
     /// list, which the browser keeps per user (D22): a moderator who reads a long comment stops the
-    /// queue from moving under them. The panel refuses to boot when the table doesn't poll.
+    /// queue from moving under them. A table that doesn't poll shows no switch.
     pub fn polling_toggle(mut self) -> Self {
         self.spec.poll_toggle = true;
         self
@@ -508,8 +508,9 @@ impl<M: 'static> Table<M> {
     /// Loads the list's records after its page, which paints at once with the table's frame and
     /// placeholders of its rows: for a list whose query is slow, such as one over a large table. The
     /// records, and what goes with them, arrive as deferred props in one request. A table widget of
-    /// the resource loads its records with the widget's own data either way. The boot refuses it on
-    /// a list that scrolls infinitely and on a relation manager's table.
+    /// the resource loads its records with the widget's own data either way. A list
+    /// that scrolls infinitely loads its first records with the page. The boot refuses it on a
+    /// relation manager's table.
     pub fn lazy_loaded(mut self) -> Self {
         self.spec.lazy_loaded = true;
         self

@@ -241,9 +241,9 @@ it('checks the lists and the sources that a plugin brings', function () {
         return '';
     };
     [$repair, $rate] = [new Columns(Repair::class), new Columns(Rate::class)];
-    RepairResource::$table = fn (): Table => Table::make([TextInputColumn::make($repair->fee)])->reorderable($repair->position);
+    RepairResource::$table = fn (): Table => Table::make([TextInputColumn::make($repair->fee)])->cursorPaginate()->reorderable($repair->position);
     RateSource::$table = fn (): Table => Table::make([TextInputColumn::make($rate->service)]);
 
-    expect($started(fn (Panel $panel) => $panel->resources([RepairResource::class, MechanicResource::class])))->toContain(RepairResource::class.'::table(): reorderable() needs defaultSort() by its column alone.')
+    expect($started(fn (Panel $panel) => $panel->resources([RepairResource::class, MechanicResource::class])))->toContain(RepairResource::class.'::table(): reorderable() shows every record on one page. Drop the pages by cursor.')
         ->and($started(fn (Panel $panel) => $panel->pages([AboutPage::class])))->toContain(RateSource::class);
 })->after(fn () => RateSource::$table = null);

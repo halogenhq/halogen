@@ -25,7 +25,6 @@ pub mod show_records_under_their_parents {
         fn table(table: Table<Category>) -> Table<Category> {
             table
                 .columns([TextColumn::new(Category::name)])
-                .without_pagination()
                 .default_sort(Category::position, SortDirection::Asc)
                 .tree(Category::parent_id)
         }
@@ -35,7 +34,7 @@ pub mod show_records_under_their_parents {
 
 pub mod move_records {
     use halogen::form::{Form, Select, TextInput};
-    use halogen::table::{SortDirection, Table, TextColumn};
+    use halogen::table::{Table, TextColumn};
 
     use crate::models::{Category, CategoryPolicy};
 
@@ -58,8 +57,6 @@ pub mod move_records {
         fn table(table: Table<Category>) -> Table<Category> {
             table
                 .columns([TextColumn::new(Category::name)])
-                .without_pagination()
-                .default_sort(Category::position, SortDirection::Asc)
                 .tree(Category::parent_id)
                 .reorderable(Category::position)
         }
@@ -69,15 +66,13 @@ pub mod move_records {
 
 pub mod limit_the_levels {
     //#region tables/tree/max-depth
-    use halogen::table::{SortDirection, Table, TextColumn};
+    use halogen::table::{Table, TextColumn};
 
     use crate::models::Category;
 
     fn table(table: Table<Category>) -> Table<Category> {
         table
             .columns([TextColumn::new(Category::name)])
-            .without_pagination()
-            .default_sort(Category::position, SortDirection::Asc)
             .tree(Category::parent_id)
             .max_depth(2)
             .reorderable(Category::position)

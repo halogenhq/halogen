@@ -730,6 +730,25 @@ describe('the toolbar', () => {
         expect(screen.getByRole('table').closest('[data-halogen-table]')?.className).toContain('@container/list');
     });
 
+    it('puts up to three promoted filters beside the search, and more on a line of their own', async () => {
+        const promoted = ['One', 'Two', 'Three', 'Four'].map((label) => ({
+            component: 'QueryFilter',
+            name: label.toLowerCase(),
+            label,
+            promoted: true,
+        }));
+        const besideSearch = async (filters: typeof promoted) => {
+            await renderTable(undefined, { searchable: true, filters } as Partial<Resource['table']>);
+            const button = await screen.findByRole('button', { name: 'One' });
+            const search = screen.getByRole('textbox', { name: t('table.search') });
+            const isBeside = button.closest('[class*="group/toolbar"]')?.contains(search) ?? false;
+            cleanup();
+            return isBeside;
+        };
+        expect(await besideSearch(promoted.slice(0, 3))).toBe(true);
+        expect(await besideSearch(promoted)).toBe(false);
+    });
+
     // U13: the aside becomes the trigger in a region too narrow for both.
     it('turns the filters’ aside into the trigger in a region too narrow for both', async () => {
         const featured = { component: 'TernaryFilter', name: 'featured', label: 'Featured' };

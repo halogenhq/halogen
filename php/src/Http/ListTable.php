@@ -142,10 +142,10 @@ final class ListTable
         return new ModelColumn($column->model(), "{$column->name()}->{$locale}", isExact: $column->isExact);
     }
 
-    /** How the list orders by the column of a name, where the user may sort by it. */
+    /** How the list orders by the column of a name. */
     public function orderingOf(string $name): Ordering
     {
-        return array_find($this->columns, fn (Column $column): bool => $column->isSortable && $column->name() === $name)?->ordering() ?? new Ordering;
+        return array_find($this->columns, fn (Column $column): bool => $column->name() === $name)?->ordering() ?? new Ordering;
     }
 
     /** @return list<ModelColumn<Model, mixed>|RelatedColumn<*, mixed>|Aggregate|Closure> */
@@ -215,6 +215,15 @@ final class ListTable
     public function columnNames(): array
     {
         return array_map(fn (Column $column): string => $column->name(), $this->columns);
+    }
+
+    /** With a page size of its widget among those that it offers. */
+    public function offering(int $size): self
+    {
+        $table = clone $this;
+        $table->declared = $this->declared->offering($size);
+
+        return $table;
     }
 
     /** @param list<Column> $columns The same columns, with what only the schema knows. */

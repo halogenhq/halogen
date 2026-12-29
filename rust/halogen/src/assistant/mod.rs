@@ -221,7 +221,7 @@ impl<U: Send + Sync + 'static> Assistant<U> {
         self
     }
 
-    /// The questions that an empty conversation offers to start with, four at most.
+    /// The questions that an empty conversation offers to start with. The first four show.
     #[must_use]
     pub fn suggestions<I>(mut self, suggestions: I) -> Self
     where
@@ -363,15 +363,6 @@ impl<U: Send + Sync + 'static> Assistant<U> {
 
     pub(crate) fn problems(&self) -> Vec<String> {
         let mut problems = Vec::new();
-        if let Suggestions::Fixed(suggestions) = &self.suggestions
-            && suggestions.len() > MAX_SUGGESTIONS
-        {
-            problems.push(format!(
-                "its assistant offers {} suggestions, and an empty conversation shows {MAX_SUGGESTIONS} at most: keep \
-                 the questions that matter most",
-                suggestions.len()
-            ));
-        }
         if !(1..=MOST_STEPS).contains(&self.max_steps) {
             problems.push(format!(
                 "its assistant takes {} steps at most, and a run takes from 1 to {MOST_STEPS}",
@@ -420,7 +411,7 @@ impl<U: Send + Sync + 'static> Assistant<U> {
             screens_url: has_screens.then(|| format!("{path}/screens")),
             description: self.description.as_ref().map(Label::text),
             suggestions: match &self.suggestions {
-                Suggestions::Fixed(suggestions) => suggestions.iter().map(Label::text).collect(),
+                Suggestions::Fixed(suggestions) => suggestions.iter().take(MAX_SUGGESTIONS).map(Label::text).collect(),
                 Suggestions::PerUser(suggestions) => suggestions(user)
                     .iter()
                     .take(MAX_SUGGESTIONS)

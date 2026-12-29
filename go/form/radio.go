@@ -165,7 +165,6 @@ func (r *Radio) bind(probe *bind.Probe) (schema.Component, []bind.Input, error) 
 		problems = append(problems, fmt.Errorf("the %s radio names no source of options: call Options, EnumOptions or Boolean", column.Column))
 	}
 	problems = append(problems, r.check(column.Column, column.Type, map[string]map[string]bool{"description": keysOf(r.descriptions.words), "icon": keysOf(r.icons)})...)
-	problems = append(problems, cardsProblem(column.Column, r.cards, r.icons))
 	own := []validation.Rule{r.rule()}
 	if r.boolean {
 		own = r.booleanRules()
@@ -187,7 +186,7 @@ func (r *Radio) bind(probe *bind.Probe) (schema.Component, []bind.Input, error) 
 		Columns:       r.columns,
 		Descriptions:  r.descriptions.words,
 		GridDirection: r.gridDirection,
-		Icons:         r.icons,
+		Icons:         iconsOfCards(r.cards, r.icons),
 		Options:       r.options,
 	}
 	setFlags(map[**bool]bool{&radio.Boolean: r.boolean, &radio.Cards: r.cards, &radio.Inline: r.inline, &radio.Nullable: isNullable(column.Type)})
@@ -199,14 +198,13 @@ func (r *Radio) bind(probe *bind.Probe) (schema.Component, []bind.Input, error) 
 	return component, []bind.Input{input}, err
 }
 
-// cardsProblem reports icons that no card draws: a plain radio button or
-// checkbox has no place for one.
-func cardsProblem(column string, cards bool, icons map[string]schema.Icon) error {
-	if cards || len(icons) == 0 {
+// A plain radio button or checkbox has no place for an icon.
+func iconsOfCards(cards bool, icons map[string]schema.Icon) map[string]schema.Icon {
+	if !cards {
 		return nil
 	}
 
-	return fmt.Errorf("the %s field gives its options icons, which only cards show: draw the options as cards with Cards", column)
+	return icons
 }
 
 func keysOf[V any](keyed map[string]V) map[string]bool {

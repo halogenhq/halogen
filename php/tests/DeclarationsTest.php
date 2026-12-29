@@ -67,12 +67,10 @@ use Halogen\Navigation\SubNavigationPage;
 use Halogen\Panel;
 use Halogen\Resource;
 use Halogen\Schema\Color;
-use Halogen\Schema\FiltersLayout;
 use Halogen\Schema\Icon;
 use Halogen\Schema\Operation;
 use Halogen\Table\ColorColumn;
 use Halogen\Table\Lens;
-use Halogen\Table\QueryFilter;
 use Halogen\Table\SelectColumn;
 use Halogen\Table\Table;
 use Halogen\Table\TextColumn;
@@ -109,7 +107,6 @@ use Halogen\Tests\Fixtures\Newsroom\Venue;
 use Halogen\Tests\Fixtures\Workshop\Repair;
 use Halogen\Tests\Parity\Actions\ShortenTitle;
 use Halogen\Tests\TestCase;
-use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\Pivot;
@@ -236,7 +233,6 @@ it('lists what contradicts in a list', function () {
         'table(): two columns are [byline].',
         'table(): paginated() needs a size of one record at least.',
         'table(): a page of 5000 records is more than the 1000 that a selection takes. Lower it, or raise maxSelectableRecords().',
-        'table(): defaultPaginationPageOption() [25] is none of the page sizes.',
         'table(): poll() needs a second at least.',
         'table(): two tabs have one name.',
         'table(): defaultTab() [drafts] is none of the tabs.',
@@ -557,7 +553,6 @@ it('reports options, bounds and standards that a field cannot keep', function ()
         "Select [seats] offers [many], which the model's cast can't hold.",
         "CheckboxList [rooms] disables [3], which it doesn't offer.",
         "CheckboxList [rooms] has `descriptions()` for [2], which it doesn't offer.",
-        'CheckboxList [rooms] has `icons()`, which only cards show: call `cards()`.',
         'Radio [noise] offers nothing: call `options()`.',
         'ToggleButtons [languages] hides the labels of its buttons, which then need `icons()` and `tooltips()` for every option.',
         'TagsInput [keywords] separates its tags with nothing but space, which a tag may hold.',
@@ -760,7 +755,7 @@ it('lists what keeps an action from its place or from a run', function () {
                 UrlAction::make('Read'),
                 DeleteBulkAction::make(),
             ])->toolbarActions([
-                Desk\PublishSelected::using(fn (Definition $action): Definition => $action->downloads()->keyBindings(KeyBinding::make(Key::A))->modalHeadingUsing(fn (): string => 'Publish')->optimisticUsing(fn (): RowPatch => RowPatch::make())),
+                Desk\PublishSelected::using(fn (Definition $action): Definition => $action->downloads()->modalHeadingUsing(fn (): string => 'Publish')->optimisticUsing(fn (): RowPatch => RowPatch::make())),
                 UrlAction::make('Guide')->url('/guide'),
             ]);
         }
@@ -810,7 +805,6 @@ it('lists what keeps an action from its place or from a run', function () {
         "the list's [retitle] binds enter, which presses the focused button. Give it another key.",
         "the list's [recall] binds mod+shift+p, which runs [retitle]. Give it another key.",
         "the list's [Publish now] binds mod+shift+p, which runs [recall]. Give it another key.",
-        "the toolbar's [publish-selected] has a key binding, which runs nothing on a selection. Remove it.",
     ]);
 });
 
@@ -897,12 +891,10 @@ it('refuses an action of a page that a simple resource lacks', function () {
     ]);
 });
 
-it('refuses a tab listed twice, and more promoted filters than a list has room for', function () {
-    $resource = fn (FiltersLayout $layout): Resource => new class($layout) extends Resource
+it('refuses a tab listed twice', function () {
+    $resource = new class extends Resource
     {
         protected string $model = Post::class;
-
-        public function __construct(private readonly FiltersLayout $layout) {}
 
         public function form(Columns $post): Form
         {
@@ -911,9 +903,7 @@ it('refuses a tab listed twice, and more promoted filters than a list has room f
 
         public function table(Columns $post): Table
         {
-            $filters = array_map(fn (string $name): QueryFilter => QueryFilter::make($name)->queryUsing(fn (Builder $query) => $query)->promoted(), ['a', 'b', 'c', 'd']);
-
-            return Table::make([])->filtersLayout($this->layout)->filters($this->layout === FiltersLayout::Modal ? $filters : [$filters[0]]);
+            return Table::make([]);
         }
 
         public function recordSubNavigation(): array
@@ -921,13 +911,10 @@ it('refuses a tab listed twice, and more promoted filters than a list has room f
             return [SubNavigationPage::view(), SubNavigationPage::edit(), SubNavigationPage::view()];
         }
     };
-    $found = fn (FiltersLayout $layout): array => array_map(
-        fn (string $problem): string => (string) preg_replace('/^.*?::/s', '', $problem),
-        problems(fn (Declarations $declarations) => $declarations->check([$resource($layout)])),
-    );
+    $problems = problems(fn (Declarations $declarations) => $declarations->check([$resource]));
 
-    expect($found(FiltersLayout::Modal))->toBe(['table(): 4 filters are promoted(). Keep three at most.', 'recordSubNavigation() lists the page [View] twice.'])
-        ->and($found(FiltersLayout::AboveContent)[0])->toBe('table(): a filter is promoted(), and filtersLayout() shows it on the page already.');
+    expect($problems)->toHaveCount(1)
+        ->and($problems[0])->toEndWith('recordSubNavigation() lists the page [View] twice.');
 });
 
 it('passes the lists and the editors whose items the models and the tables hold', function () {
@@ -1146,12 +1133,12 @@ it('names what a relation manager can\'t relate, show or run', function () {
     ]);
 });
 
-it('refuses a write that a button could not run, and a pause of no poll', function () {
+it('refuses a write that a button could not run', function () {
     $issues = new class extends IssueResource
     {
         public function table(Columns $issue): Table
         {
-            return Table::make([TextColumn::make($issue->title)])->pollingToggle()
+            return Table::make([TextColumn::make($issue->title)])
                 ->recordActions([EditAction::make()->saveUsing(fn (Issue $one): bool => $one->saveOrFail()), DeleteAction::make()->deleteUsing(fn (Issue $one): bool => (bool) $one->delete())])
                 ->toolbarActions([]);
         }
@@ -1169,7 +1156,6 @@ it('refuses a write that a button could not run, and a pause of no poll', functi
     $problems = problems(fn (Declarations $declarations) => $declarations->checkWithSchema([$issues, new ArticleResource, new StaffResource], Panel::make('desk')->renderer(PlainRenderer::class)->accessFor('open-desk')->databaseNotifications()->tenant(Publication::class)->definition()));
 
     expect(array_map(fn (string $problem): string => str_replace($issues::class, 'It', $problem), $problems))->toBe([
-        'It::table(): pollingToggle() needs a poll() to pause.',
         'It::table() recordActions: [edit] opens the edit page, whose form saves through the resource. Move saveUsing() to It::saveRecord().',
         'It: its Delete buttons share one URL, and deleteUsing() differs between them. Give each the same closure, or the resource a deleteRecord().',
     ]);

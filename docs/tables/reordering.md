@@ -17,11 +17,9 @@ The table gets a **Reorder records** button. It adds a handle to each row, which
 
 ## Preparing the table
 
-Moving one category changes the position of others, so the user needs to see the whole list. When the panel starts, Halogen checks that:
+Moving one category changes the position of others, so the user needs to see the whole list. A reorderable table shows its records on [one page](sorting-and-pagination.md#showing-everything-on-one-page) and sorts them by the position. You may make it a [client-side table](custom-data.md#client-side) too.
 
-- the table shows its records on [one page](sorting-and-pagination.md#showing-everything-on-one-page), as a [client-side table](custom-data.md#client-side) also does
-- the position column is the only default sort
-- the table has no [groups](grouping.md)
+The panel doesn't start if the table has another default sort, [groups](grouping.md) or [pages by cursor](sorting-and-pagination.md#keep-a-cursor-stable).
 
 The button is disabled while the user searches, filters, opens a tab or sorts in another way.
 
@@ -55,7 +53,7 @@ A [read-only table](layout.md#making-a-table-read-only) doesn't offer reordering
 
 ## Counting down
 
-By default, the first record has position 1. If the highest number should come first, :rust[change the direction using `reorder_direction`. The default sort must use the same direction]:go[change the direction using `ReorderDirection`. The default sort must use the same direction]:php[sort the table in descending order]:
+By default, the first record has position 1. If the highest number should come first, :rust[change the direction using `reorder_direction`]:go[change the direction using `ReorderDirection`]:php[sort the table in descending order]:
 
 ::include[../../rust/examples/shop/docs/tables/src/reordering.rs#tables/reordering/3]{meta='title="src/admin/resources/categories.rs"'}
 

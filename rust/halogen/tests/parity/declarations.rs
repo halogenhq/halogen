@@ -3007,8 +3007,6 @@ fn reordering() -> Vec<Built> {
     let table = || {
         Table::<Post>::new()
             .columns((TextColumn::new(Post::title),))
-            .without_pagination()
-            .default_sort(Post::position, halogen::table::SortDirection::Asc)
             .reorderable(Post::position)
             .to_schema()
     };
@@ -3019,7 +3017,6 @@ fn tree() -> Vec<Built> {
     let table = || {
         Table::<Post>::new()
             .columns((TextColumn::new(Post::title),))
-            .without_pagination()
             .default_sort(Post::position, halogen::table::SortDirection::Asc)
             .tree(Post::parent_id)
     };

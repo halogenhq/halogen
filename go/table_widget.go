@@ -10,6 +10,7 @@ import (
 	"net/url"
 	"reflect"
 	"slices"
+	"strconv"
 	"strings"
 
 	"go.laravel.com/web"
@@ -129,11 +130,13 @@ func (p *panel) tableOf(r *web.Request, resource *resource, defaults bind.TableD
 		query.Sort = []schema.SortLevel{*defaults.Sort}
 	}
 	if defaults.PerPage > 0 {
-		if err := checkPerPage(defaults.PerPage, declared.Table.PaginationPageOptions, resource.Labels().Slug); err != nil {
-			return schema.TableWidgetData{}, err
+		if most := declared.Table.MaxSelectableRecords; int64(defaults.PerPage) > most {
+			return schema.TableWidgetData{}, fmt.Errorf("halogen: TableWidget.PerPage(%d) can't page the %s table, whose pages hold up to %d records, its MaxSelectableRecords", defaults.PerPage, resource.Labels().Slug, most)
 		}
-		if asked.Get("per_page") == "" {
-			query.PerPage = new(int64(defaults.PerPage))
+		size := int64(defaults.PerPage)
+		declared.Table.PaginationPageOptions = bind.JoinSize(declared.Table.PaginationPageOptions, size)
+		if text := asked.Get("per_page"); text == "" || text == strconv.FormatInt(size, 10) {
+			query.PerPage = &size
 		}
 	}
 	maps.Copy(query.Filters, unaskedFilters(defaults.Filters, r.URL.RawQuery))
@@ -199,15 +202,6 @@ func (p *panel) drawnTable(r *web.Request, resource *resource, declared schema.R
 	data.RecordIconNodes = recordIconNodes(listing.CellIcons, data.RecordActions)
 
 	return data, nil
-}
-
-// The table would replace a size that it doesn't offer with its default, unnoticed.
-func checkPerPage(perPage int, options []int64, slug string) error {
-	if slices.Contains(options, int64(perPage)) {
-		return nil
-	}
-
-	return fmt.Errorf("halogen: TableWidget.PerPage(%d) isn't a page size of the %s table, which offers %v: offer it with the table's Paginated, or choose one of those", perPage, slug, options)
 }
 
 // keepColumns returns those of columns that names asks for, in its order. One that the list hides until its user shows it

@@ -320,8 +320,7 @@ func scopedQuery(rawQuery, name string) url.Values {
 // WithoutPanelWidgets leaves out the widgets named names that the panel
 // adds after the home dashboard's own with its Widgets, such as a plugin's
 // that the host doesn't want there. Only the home dashboard shows the
-// panel's widgets, so the panel fails to boot when another dashboard leaves
-// one out, or when the panel adds no widget of a name.
+// panel's widgets. The panel fails to boot when it adds no widget of a name.
 func (d *Dashboard[U, F]) WithoutPanelWidgets(names ...string) *Dashboard[U, F] {
 	d.engine.without = append(d.engine.without, names...)
 
@@ -332,10 +331,7 @@ func (p *panel) leftOutProblems() []error {
 	var problems []error
 	for _, dashboard := range p.dashboards {
 		for _, name := range dashboard.without {
-			switch {
-			case !dashboard.isHome():
-				problems = append(problems, fmt.Errorf("halogen: the %s panel's dashboard at %q leaves out the panel's widget %s, which only the home dashboard shows: drop its WithoutPanelWidgets", p.id, dashboard.path(), name))
-			case !slices.ContainsFunc(p.boundWidgets, func(widget bind.Widget) bool { return widget.Name == name }):
+			if dashboard.isHome() && !slices.ContainsFunc(p.boundWidgets, func(widget bind.Widget) bool { return widget.Name == name }) {
 				problems = append(problems, fmt.Errorf("halogen: the %s panel's home dashboard leaves out the widget %s, which the panel's Widgets don't add", p.id, name))
 			}
 		}

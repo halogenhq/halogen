@@ -72,13 +72,20 @@ func TestTheForgesTablesMatchItsResources(t *testing.T) {
 	}
 }
 
-func TestAWritersPostsWithoutAnIndexAreFlagged(t *testing.T) {
+func TestATagThatTwoSavesMayStoreTwiceIsFlagged(t *testing.T) {
 	client := tests.New(t)
-	dropWritersIndex(t, client)
-	flagged := "`posts.user_id` is a relation's key with no index"
+	dropTagsIndex(t, client)
+	flagged := "`post_tags.name` is unique with no unique index"
 	client.Command("halogen:doctor").AssertSuccessful().AssertErrorOutputContains(flagged)
 	client.Command("halogen:doctor --strict").AssertExitCode(1).AssertErrorOutputContains(flagged)
 	client.Get("/admin/ready").AssertNoContent()
+}
+
+// The archive's lists slow down only once it is large.
+func TestAWritersPostsWithoutAnIndexStopNoRelease(t *testing.T) {
+	client := tests.New(t)
+	dropWritersIndex(t, client)
+	client.Command("halogen:doctor --strict").AssertSuccessful().AssertErrorOutputContains("No problems found.")
 }
 
 // The tags' list counts and searches its rows, so its table's growth is worth a note, which stops no release.
@@ -230,6 +237,17 @@ func dropWritersIndex(t *testing.T, client *laraveltest.Client) {
 		}
 		table.DropIndex("posts_user_id_published_index")
 	})
+	if err != nil {
+		t.Fatal(err)
+	}
+}
+
+func dropTagsIndex(t *testing.T, client *laraveltest.Client) {
+	t.Helper()
+	restoreAfter(t, client, func(ctx context.Context) error {
+		return schema.Alter(ctx, "post_tags", func(table *schema.Blueprint) { table.Unique("publication_id", "name") })
+	})
+	err := schema.Alter(client.Context(), "post_tags", func(table *schema.Blueprint) { table.DropUnique("post_tags_publication_id_name_unique") })
 	if err != nil {
 		t.Fatal(err)
 	}

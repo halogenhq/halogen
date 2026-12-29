@@ -50,8 +50,6 @@ func Categories() *Resource[models.Category] {
 					Label("Parent").
 					Placeholder("Top level"),
 				table.NewCountTextColumn(&c.Products).Label("Products").Sortable(),
-			).WithoutPagination().
-				DefaultSort(&c.Position, table.SortDirectionAsc).
-				Reorderable(&c.Position)
+			).Reorderable(&c.Position)
 		})
 }

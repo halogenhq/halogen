@@ -17,8 +17,8 @@ import (
 	"halogenhq.dev/halogen/internal/doctor"
 )
 
-// large is how many rows a table holds before a page that counts, sorts or
-// searches them all is slow.
+// large is how many rows a table holds before a page that counts, sorts,
+// looks up or searches them all is slow.
 const large = 100_000
 
 // Resource is what halogen:doctor reads of a resource: how the resource
@@ -109,6 +109,21 @@ func (i Resource) Growth(ctx context.Context) ([]string, error) {
 
 func (i Resource) advice() []string {
 	var advice []string
+	var keys [][]string
+	for _, key := range i.ForeignKeys {
+		keys = append(keys, key.Columns)
+	}
+	for _, key := range i.RelationKeys {
+		if !slices.ContainsFunc(keys, func(columns []string) bool { return slices.Equal(columns, []string{key}) }) {
+			keys = append(keys, []string{key})
+		}
+	}
+	keys = append(keys, i.MorphKeys...)
+	for _, key := range keys {
+		if !i.isLookedUpBy(key) {
+			advice = append(advice, fmt.Sprintf("`%s.%s` is a relation's key with no index, which its relation managers, filters, counts and cascades look up.", i.Table, strings.Join(key, ", ")))
+		}
+	}
 	for _, column := range i.Sorted {
 		if i.sortsByAnIndex(column) {
 			continue
@@ -166,21 +181,6 @@ func (i Resource) Findings() []doctor.Finding {
 			findings = append(findings, doctor.Advice(fmt.Sprintf("`%s.%s` is unique with no unique index on it alone or on `(%s, %s)`, so two saves at once can both pass the check.", name, column, i.TenantKey, column)))
 		} else {
 			findings = append(findings, doctor.Advice(fmt.Sprintf("`%s.%s` is unique with no unique index on it alone, so two saves at once can both pass the check.", name, column)))
-		}
-	}
-	var keys [][]string
-	for _, key := range i.ForeignKeys {
-		keys = append(keys, key.Columns)
-	}
-	for _, key := range i.RelationKeys {
-		if !slices.ContainsFunc(keys, func(columns []string) bool { return slices.Equal(columns, []string{key}) }) {
-			keys = append(keys, []string{key})
-		}
-	}
-	keys = append(keys, i.MorphKeys...)
-	for _, key := range keys {
-		if !i.isLookedUpBy(key) {
-			findings = append(findings, doctor.Advice(fmt.Sprintf("`%s.%s` is a relation's key with no index, which its relation managers, filters, counts and cascades look up.", name, strings.Join(key, ", "))))
 		}
 	}
 	if i.WholeRecords {

@@ -81,6 +81,9 @@ export function promotedFilters(table: Pick<Table, 'filters' | 'filtersLayout'>)
     return opensFilters(table.filtersLayout) ? table.filters.filter((filter) => filter.promoted === true) : [];
 }
 
+// More promoted filters than these squeeze the search, so they take a line of their own under it.
+export const PROMOTED_BESIDE_SEARCH = 3;
+
 // The list's region width from which every filter shows without the button that opens them all.
 export function filtersInlineFrom(
     table: Pick<Table, 'filters' | 'filtersLayout'>,
