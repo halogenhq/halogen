@@ -77,7 +77,7 @@
                 "status": 200,
                 "component": "Halogen/Resources/Create",
                 "flash": {
-                    "option": { "value": "5", "label": "Toong Hoàn Kiếm (Hà Nội)", "$etc": true },
+                    "option": { "value": { "$capture": "venue" }, "label": "Toong Hoàn Kiếm (Hà Nội)", "$etc": true },
                     "$etc": true
                 }
             }
@@ -85,7 +85,7 @@
         {
             "request": {
                 "method": "GET",
-                "path": "/admin/forge/meetups/fields/venue_id/option-form/5",
+                "path": "/admin/forge/meetups/fields/venue_id/option-form/{venue}",
                 "headers": { "Accept": "application/json" }
             },
             "response": {
@@ -100,7 +100,7 @@
         {
             "request": {
                 "method": "PATCH",
-                "path": "/admin/forge/meetups/fields/venue_id/option-form/5",
+                "path": "/admin/forge/meetups/fields/venue_id/option-form/{venue}",
                 "inertia": true,
                 "from": "/admin/forge/meetups/create",
                 "json": {
@@ -122,7 +122,7 @@
             "response": {
                 "status": 200,
                 "component": "Halogen/Resources/Create",
-                "flash": { "option": { "value": "5", "label": "Toong Hoàn Kiếm (Hanoi)", "$etc": true }, "$etc": true }
+                "flash": { "option": { "value": "$any", "label": "Toong Hoàn Kiếm (Hanoi)", "$etc": true }, "$etc": true }
             }
         },
         {
