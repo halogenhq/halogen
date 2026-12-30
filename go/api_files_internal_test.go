@@ -46,6 +46,11 @@ func TestAPlaceNamesAFileAmongTheEntriesOfAnAnswer(t *testing.T) {
 			t.Errorf("%q names %q, not %q", place, file.path, want)
 		}
 	}
+	for place, nested := range map[string]bool{"cover": false, "slides.1": false, "speakers.1.headshot": true} {
+		if file, _ := fileOfEntries(entries, values, strings.Split(place, "."), true); file.nested != nested {
+			t.Errorf("%q is nested: %t", place, file.nested)
+		}
+	}
 	// A program that is kept from some fields reads the items as the column holds them.
 	values["speakers"] = []any{speaker}
 	if file, _ := fileOfEntries(entries, values, []string{"speakers", "0", "headshot"}, false); file.path != "headshots/lan.png" {
@@ -88,6 +93,12 @@ func TestAPlaceNamesAFileAmongTheFieldsOfAForm(t *testing.T) {
 	} {
 		if found, ok := fileOfInputs(inputs, values, strings.Split(place, ".")); found.path != want || ok != (want != "") {
 			t.Errorf("%q names %q, not %q", place, found.path, want)
+		}
+	}
+	// venue.map has the two segments of slides.0, and its names aren't the record's.
+	for place, nested := range map[string]bool{"slides.0": false, "blocks.1.logo": true, "venue.map": true} {
+		if found, _ := fileOfInputs(inputs, values, strings.Split(place, ".")); found.nested != nested {
+			t.Errorf("%q is nested: %t", place, found.nested)
 		}
 	}
 	if places := inputPlaces(inputs, ""); !slices.Equal(places, []string{"slides", "blocks.*.logo", "venue.map"}) {

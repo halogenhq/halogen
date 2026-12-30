@@ -10,7 +10,7 @@ use crate::form::{Field, FileStorage};
 use crate::resource::{Exposure, ResourceSchema};
 
 /// A file that a record holds, with the name that the record keeps of it.
-#[derive(Debug, PartialEq, Eq)]
+#[derive(Debug)]
 pub(crate) struct HeldFile {
     pub(crate) storage: FileStorage,
     pub(crate) path: String,
@@ -23,6 +23,8 @@ struct Found<'a> {
     names: Option<&'static str>,
     // The values among which the file's are.
     beside: &'a Map<String, Value>,
+    // Whether an item or a related record holds it, rather than the record itself.
+    is_nested: bool,
 }
 
 /// The places of the files that `access` opens in a record's answer, with `*` for the position in a list of items, as in
@@ -107,7 +109,7 @@ impl<U: PanelUser> UserRecords<'_, U> {
         let found = found.ok_or_else(|| laravel::abort(404))?;
         let mut names = found.names.and_then(|column| found.beside.get(column)).cloned();
         // The record keeps the names of its own files whether or not a field shows them.
-        if let (None, Some(column), 1 | 2) = (&names, found.names, place.len()) {
+        if let (None, Some(column), false) = (&names, found.names, found.is_nested) {
             let mut own = self.resource().reads().record_attributes(read.record(), &[column])?;
             self.withheld().await?.leave_out_of(&mut own);
             self.kept_out().leave_out_of(&mut own);
@@ -142,13 +144,18 @@ fn of_entries<'a>(
                 path: path_at(value, rest)?,
                 names,
                 beside: values,
+                is_nested: false,
             });
         }
         let (at, rest) = rest.split_first()?;
         let item = value.get(at.parse::<usize>().ok()?)?;
         let is_drawn = is_drawn || entry.relation().is_some();
         let values = if is_drawn { item.get("values")? } else { item };
-        of_entries(entries_of_items(entry), values.as_object()?, rest, is_drawn)
+        let found = of_entries(entries_of_items(entry), values.as_object()?, rest, is_drawn)?;
+        Some(Found {
+            is_nested: true,
+            ..found
+        })
     })
 }
 
@@ -167,6 +174,7 @@ fn of_fields<'a>(
                 path: path_at(value, rest)?,
                 names: upload.names_field(),
                 beside: values,
+                is_nested: false,
             });
         }
         let items = field.items()?;
@@ -177,7 +185,11 @@ fn of_fields<'a>(
             (value.get(at.parse::<usize>().ok()?)?, rest)
         };
         let (kind, values) = items.kind_of(item)?;
-        of_fields(kind.form.fields(), values, rest)
+        let found = of_fields(kind.form.fields(), values, rest)?;
+        Some(Found {
+            is_nested: true,
+            ..found
+        })
     })
 }
 
@@ -196,7 +208,7 @@ mod tests {
 
     use super::*;
     use crate::entries::{FileEntry, ImageEntry, Infolist, RepeatableEntry, TextEntry};
-    use crate::form::{FileUpload, Form, Repeater, TextInput};
+    use crate::form::{Fieldset, FileUpload, Form, Repeater, TextInput};
     use crate::model_column::fixtures::{Comment, Post};
 
     fn found(file: Option<Found<'_>>) -> Option<&str> {
@@ -244,6 +256,28 @@ mod tests {
         let mut places = Vec::new();
         entry_places(entries(), "", &mut places);
         assert_eq!(places, ["body", "tags", "comments.*.pin"]);
+    }
+
+    #[test]
+    fn a_file_of_an_item_or_a_related_record_is_not_the_records_own() {
+        let list = Form::<Post>::new().components((
+            FileUpload::new(Post::TAGS),
+            Repeater::has_many(Post::comments).schema(|item| item.components((FileUpload::new(Comment::PIN),))),
+        ));
+        let one = Form::<Post>::new().components((
+            Fieldset::has_one(Post::comments).schema(|item| item.components((FileUpload::new(Comment::PIN),))),
+        ));
+        let listed = json!({ "tags": ["slides/a.pdf"], "comments": [{ "pin": "pins/a.png" }] });
+        let single = json!({ "comments": { "pin": "pins/a.png" } });
+        // The last has the two segments of the first.
+        for (form, values, place, is_nested) in [
+            (&list, &listed, ["tags", "0"].as_slice(), false),
+            (&list, &listed, &["comments", "0", "pin"], true),
+            (&one, &single, &["comments", "pin"], true),
+        ] {
+            let found = of_fields(form.fields(), values.as_object().unwrap(), place).unwrap();
+            assert_eq!(found.is_nested, is_nested, "{place:?}");
+        }
     }
 
     #[test]

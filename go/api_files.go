@@ -85,6 +85,8 @@ type heldFile struct {
 	path    string
 	names   string
 	beside  map[string]any
+	// Whether an item or a related record holds it, rather than the record itself.
+	nested bool
 }
 
 // apiFile downloads the file at place of the record of key, which the framework streams with its ranges, in a sandbox and
@@ -148,7 +150,7 @@ func (e exposed) file(r *web.Request, key, place string) (heldFile, string, erro
 	}
 	names, kept := file.beside[file.names]
 	// The record keeps the names of its own files whether or not a field shows them.
-	if !kept && file.names != "" && len(segments) < 3 {
+	if !kept && file.names != "" && !file.nested {
 		if names, err = e.fileNames(r, record, file.names); err != nil {
 			return heldFile{}, "", err
 		}
@@ -210,6 +212,8 @@ func fileOfEntries(entries []bind.Entry, values map[string]any, place []string, 
 			item, _ = item["values"].(map[string]any)
 		}
 		if file, ok := fileOfEntries(entry.Items, item, rest[1:], itemDrawn); ok {
+			file.nested = true
+
 			return file, true
 		}
 	}
@@ -250,6 +254,8 @@ func fileOfInputs(inputs []bind.Input, values map[string]any, place []string) (h
 			continue
 		}
 		if file, ok := fileOfInputs(kind.Inputs, held, inner); ok {
+			file.nested = true
+
 			return file, true
 		}
 	}
