@@ -117,6 +117,16 @@ export function runColumns({ mount }: ColumnsOptions): void {
                 await scene.audit();
             });
 
+            it("shows a person's initials that no reader hears, and each badge in its value's colour", async () => {
+                await cell({ avatar: true }, 'Bao Le');
+                expect((await screen.findByText('BL')).closest('[aria-hidden="true"]')).not.toBeNull();
+                const colors = [{ value: 'review', color: 'warning' }];
+                const shown = within(await cell({ badge: true, colors }, ['review', 'draft']));
+                const color = (text: string) =>
+                    shown.getByText(text).closest<HTMLElement>('[data-halogen-badge]')!.dataset.halogenColor;
+                expect([color('review'), color('draft')]).toEqual(['warning', 'gray']);
+            });
+
             it("holds its place until a lazy column's value loads", async () => {
                 expect(await shows({ lazy: true })).toBe('Loading Value…');
                 expect(await shows({ lazy: true }, 1280)).toBe('1280');
@@ -132,6 +142,14 @@ export function runColumns({ mount }: ColumnsOptions): void {
                 await vi.dynamicImportSettled();
                 expect(said(plain)).toBe('ask at the desk');
                 expect(within(plain).queryByRole('link')).toBeNull();
+                const elsewhere = { $cells: { value: { url: '/venues/1' } } } as object;
+                const linked = await cell({ phone: 'national' }, '+842438260199', elsewhere);
+                await within(linked).findByText('024 3826 0199');
+                const links = within(linked).getAllByRole('link');
+                expect(
+                    links.map((one) => one.getAttribute('href')),
+                    "in the cell's own link",
+                ).toEqual(['/venues/1']);
             });
 
             it('lists items in a line or as bullet points, and offers those past its limit', async () => {
@@ -297,10 +315,18 @@ export function runColumns({ mount }: ColumnsOptions): void {
                 expect(await read(6, undefined, 0)).toEqual(['6', undefined, undefined]);
                 expect(await read(6)).toEqual(['6', undefined, undefined]);
                 expect(await read(null, 80)).toEqual(['Not started', undefined, undefined]);
+                const own = { url: '/admin/meetups/1', description: '4 held for sponsors' };
+                await cell({ ...seats, maxValue: 80 }, 6, { $cells: { value: own } } as object);
+                const link = (await get('progressbar', 'Reserved seats')).closest('a')!;
+                expect(link.getAttribute('href')).toBe('/admin/meetups/1');
+                expect(link.contains(screen.getByText('4 held for sponsors'))).toBe(false);
             });
 
-            it('shows a color by its text', async () => {
-                expect(await shows({ component: 'ColorColumn' }, '#2563eb')).toBe('#2563eb');
+            it('shows a color by its text, beside a swatch of it', async () => {
+                const shown = await cell({ component: 'ColorColumn' }, '#2563eb');
+                expect(said(shown)).toBe('#2563eb');
+                const swatch = shown.querySelector<HTMLElement>('[aria-hidden="true"]')!;
+                expect(swatch.style.backgroundColor).toBe('rgb(37, 99, 235)');
             });
         });
 
@@ -338,6 +364,19 @@ export function runColumns({ mount }: ColumnsOptions): void {
                 expect(writes()).toHaveLength(3);
             });
 
+            it('leaves Enter and Escape to an input method that composes', async () => {
+                await cell({ component: 'TextInputColumn' }, '');
+                const input = await get<HTMLInputElement>('textbox', 'Value');
+                await type(input, 'に');
+                fireEvent.keyDown(input, { key: 'Enter', isComposing: true });
+                fireEvent.keyDown(input, { key: 'Escape', isComposing: true });
+                // Safari's key that ends the composition.
+                fireEvent.keyDown(input, { key: 'Enter', keyCode: 229 });
+                expect([input.value, writes()]).toEqual(['に', []]);
+                await press(input, 'Enter');
+                expect(writes()).toEqual([['patch', '/admin/posts/1/columns/value', 'に']]);
+            });
+
             it('reads as the label of its choice, with no control, where the user may not change it', async () => {
                 for (const searchableOptions of [false, true]) {
                     const select = { component: 'SelectColumn', options: statuses, searchableOptions };
@@ -370,6 +409,7 @@ export function runColumns({ mount }: ColumnsOptions): void {
                 await cell({ component: 'SelectColumn', options: statuses, searchableOptions: true }, 'pending');
                 await click(await screen.findByText('Pending'));
                 const input = await get<HTMLInputElement>('combobox', 'Search Value');
+                expect(input.placeholder).toBe('Search…');
                 await type(input, 'appr');
                 fireEvent.keyDown(input, { key: 'Escape' });
                 await waitFor(() => expect(screen.queryByRole('combobox', { name: 'Search Value' })).toBeNull());

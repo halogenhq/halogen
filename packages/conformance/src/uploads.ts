@@ -1,8 +1,9 @@
+import type { Component } from '@halogenhq/core';
 import type { HttpRequestConfig } from '@inertiajs/core';
 import { fireEvent, screen, waitFor, within } from '@testing-library/dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { formPage } from './form-page';
-import { chooseFiles, chooser, click, find, get, press, said, settle } from './harness';
+import { chooseFiles, chooser, click, find, focus, get, press, said, settle } from './harness';
 import type { Mount } from './scene';
 
 const upload = { component: 'FileUpload' };
@@ -86,6 +87,39 @@ export function runUploads({ mount }: UploadsOptions): void {
             expect(await form.written()).toEqual([{ slides: ['t-deck.pdf'] }]);
         });
 
+        it("names the action whose modal holds the field, and the field by its path in the modal's form", async () => {
+            serve();
+            const slides = { ...files, name: 'slides', label: 'Slides', required: false };
+            const sessions = {
+                component: 'Repeater',
+                name: 'sessions',
+                label: 'Sessions',
+                required: false,
+                default: [],
+                defaultItems: 1,
+                columns: {},
+                children: [slides],
+            };
+            await form.show([], {
+                record: {},
+                headerActions: [
+                    {
+                        name: 'upload-slides',
+                        label: 'Upload slides',
+                        requiresConfirmation: false,
+                        schema: [sessions] as unknown as Component[],
+                    },
+                ],
+            });
+            await click(await get('button', 'Upload slides'));
+            await get('dialog', /^Upload slides/);
+            await chooseFiles(pdf('deck.pdf'));
+            await find({ text: 'deck.pdf' });
+            expect(sent().map(query)).toEqual([
+                { resource: 'posts', record: '1', action: 'upload-slides', field: 'sessions.slides' },
+            ]);
+        });
+
         it('shows the stored file from its URL', async () => {
             const fileUrls = { title: { 'covers/a.png': 'https://cdn.test/a.png' } };
             await form.field(cover, 'covers/a.png', { props: { fileUrls } });
@@ -104,7 +138,8 @@ export function runUploads({ mount }: UploadsOptions): void {
             await form.clear();
 
             serve();
-            await form.field({ ...files, acceptedFileTypes: ['application/pdf'] }, []);
+            await form.field({ ...files, acceptedFileTypes: ['application/pdf', 'csv'] }, []);
+            expect((await chooser()).accept).toBe('application/pdf,.csv');
             await chooseFiles(new File(['txt'], 'notes.txt', { type: 'text/plain' }), pdf('deck.pdf'));
             await find({ text: "Can't use notes.txt. Choose another type of file." });
             await waitFor(() => expect(sent().map((request) => fileOf(request).name)).toEqual(['deck.pdf']));
@@ -148,6 +183,47 @@ export function runUploads({ mount }: UploadsOptions): void {
             await find({ text: 'a.pdf' });
             expect(screen.queryByRole('button', { name: /a\.pdf/ })).toBeNull();
             expect(screen.queryByText('browse')).toBeNull();
+        });
+
+        it('keeps the focus on the button that moves a file, and moves one along the row of a grid', async () => {
+            const gallery = { ...files, reorderable: true };
+            await form.field(gallery, ['a.pdf', 'b.pdf']);
+            for (const [name, order] of [
+                ['Move a.pdf down', ['b.pdf', 'a.pdf']],
+                ['Move a.pdf up', ['a.pdf', 'b.pdf']],
+            ] as const) {
+                await focus(await get('button', name));
+                await click(document.activeElement!);
+                expect(await form.written()).toEqual(order);
+                const button = await get('button', name);
+                await waitFor(() => expect(document.activeElement).toBe(button));
+                expect(button.getAttribute('aria-disabled'), 'at the end of the list').toBe('true');
+            }
+            await form.clear();
+
+            await form.field({ ...gallery, panelLayout: 'grid' }, ['a.pdf', 'b.pdf']);
+            await focus(await get('button', 'Reorder a.pdf'));
+            for (const key of [' ', 'ArrowRight', ' ']) await press(document.activeElement!, key);
+            expect(await form.written()).toEqual(['b.pdf', 'a.pdf']);
+        });
+
+        it('keeps the focus in the field as its files come and go', async () => {
+            const release = hold();
+            await form.field({ ...files, maxFiles: 1 }, ['a.pdf', 'b.pdf']);
+            const isFocused = (name: string | RegExp) =>
+                waitFor(() => expect(document.activeElement).toBe(screen.getByRole('button', { name })));
+            for (const [removed, next] of [
+                ['Remove a.pdf', 'Remove b.pdf'],
+                ['Remove b.pdf', 'Title: browse'],
+            ]) {
+                await focus(await get('button', removed));
+                await click(document.activeElement!);
+                await isFocused(next);
+            }
+            await chooseFiles(pdf('deck.pdf'));
+            await isFocused('Remove deck.pdf');
+            await release();
+            await isFocused('Remove deck.pdf');
         });
 
         it('adds new files at the start of a list, or at its end with appendFiles', async () => {

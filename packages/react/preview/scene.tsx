@@ -5,6 +5,7 @@ import {
     type ActionView,
     type EntryAction,
     type HalogenLayoutDetail,
+    isMember,
 } from '@halogenhq/core';
 import { recordActionRun } from '@halogenhq/core/action-items';
 import { actionsOf } from '@halogenhq/core/action-run';
@@ -418,7 +419,7 @@ function ActionPage({ scene: { actions, open, resource, record } }: { scene: Act
     );
 }
 
-type Page = ComponentType<Record<string, unknown>> & { layout: (props: never) => PageLayout };
+type Page = ComponentType<Record<string, unknown>> & { layout: (props: never) => PageLayout | LayoutProps };
 
 const wholePages = new Map<string, ComponentType>();
 
@@ -430,7 +431,13 @@ function wholePage(name: string): ComponentType {
         const Page = (await halogenPage(name)) as unknown as Page;
         function InLayout() {
             const props = usePage().props as unknown as Record<string, unknown>;
-            const [Layout, layout] = Page.layout(props as never) as [ComponentType<LayoutProps>, LayoutProps];
+            const given = Page.layout(props as never);
+            // The error page of a guest has no layout, and a member's the panel's.
+            if (!Array.isArray(given) && !isMember(props)) return <Page {...props} />;
+            const [Layout, layout] = (Array.isArray(given) ? given : [AppLayout, given]) as [
+                ComponentType<LayoutProps>,
+                LayoutProps,
+            ];
             return (
                 <Layout {...layout}>
                     <Page {...props} />

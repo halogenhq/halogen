@@ -13,7 +13,7 @@ import {
 } from '@inertiajs/core';
 import { fireEvent, screen, waitFor } from '@testing-library/dom';
 import axe from 'axe-core';
-import { afterEach, beforeEach, expect, vi, type MockInstance } from 'vitest';
+import { afterEach, beforeEach, expect, onTestFinished, vi, type MockInstance } from 'vitest';
 import messages from '@halogenhq/core/lang/en.json';
 import vietnamese from '@halogenhq/core/lang/vi.json';
 import type { Message, Query } from './case.gen';
@@ -164,6 +164,20 @@ export async function focus(element: HTMLElement): Promise<void> {
 export async function tabTo(element: HTMLElement): Promise<void> {
     await press(document.activeElement ?? document.body, 'Tab');
     await focus(element);
+}
+
+// jsdom has no Web Animations, with which a sheet over another part of the page dims what lies behind it.
+export function withoutAnimations() {
+    const animation = Object.assign(new EventTarget(), {
+        finished: Promise.resolve(),
+        currentTime: 0,
+        cancel() {},
+        pause() {},
+        play() {},
+        finish() {},
+    });
+    Element.prototype.animate = () => animation as unknown as Animation;
+    onTestFinished(() => void Reflect.deleteProperty(Element.prototype, 'animate'));
 }
 
 // The browser's file dialog, which has no role, gives the input its files.

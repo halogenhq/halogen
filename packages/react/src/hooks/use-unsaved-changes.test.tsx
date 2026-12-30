@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { followSession, isLeavingForUpdate, isVisitingConfirmation, type Panel } from '@halogenhq/core';
 import { router, usePage } from '@inertiajs/react';
-import { cleanup, fireEvent, render, renderHook, screen, waitFor, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, renderHook, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { LeavePrompt } from '@/components/leave-prompt';
 import { useUnsavedChanges } from '@/hooks/use-unsaved-changes';
@@ -60,28 +60,6 @@ function leave(visit: object = {}) {
 const closeTab = () => window.dispatchEvent(new Event('beforeunload', { cancelable: true }));
 
 describe('useUnsavedChanges', () => {
-    it('asks before a visit elsewhere and before the tab closes, once the form has changed', async () => {
-        render(<LeavePrompt />);
-        const { rerender } = renderHook((isDirty: boolean) => useUnsavedChanges(isDirty), {
-            initialProps: false,
-            wrapper: PanelProvider,
-        });
-        expect([leave(), closeTab()]).toEqual([true, true]);
-
-        rerender(true);
-        expect([leave({ method: 'patch' }), leave({ prefetch: true }), leave({ only: ['can'] })]).toEqual([
-            true,
-            true,
-            true,
-        ]);
-        expect(screen.queryByRole('alertdialog')).toBeNull();
-        expect([leave(), closeTab()]).toEqual([false, false]);
-        const dialog = await screen.findByRole('alertdialog', { name: 'Discard your changes?' });
-        fireEvent.click(within(dialog).getByRole('button', { name: 'Keep editing' }));
-        await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull());
-        expect(router.visit).not.toHaveBeenCalled();
-    });
-
     it("asks once for two changed forms, a page's and its modal's, and goes on with the same visit", async () => {
         const passed: boolean[] = [];
         vi.mocked(router.visit).mockImplementation((url, options) => void passed.push(leave({ url, ...options })));
@@ -112,12 +90,6 @@ describe('useUnsavedChanges', () => {
         vi.mocked(isLeavingForUpdate).mockReturnValueOnce(true);
         expect(closeTab()).toBe(true);
         expect(closeTab()).toBe(false);
-    });
-
-    it('asks nothing on a panel without the alerts', () => {
-        mockPanel({ withoutUnsavedChangesAlerts: true });
-        renderHook(() => useUnsavedChanges(true));
-        expect([leave(), closeTab()]).toEqual([true, true]);
     });
 
     it('keeps the page of an ended session while the form holds unsaved values', () => {

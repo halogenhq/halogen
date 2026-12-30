@@ -1,7 +1,20 @@
-import type { Chart, Dashboard, Widget } from '@halogenhq/core';
+import { chartColor, type Chart, type Dashboard, type Widget } from '@halogenhq/core';
 import { screen, waitFor, within } from '@testing-library/dom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { announced, choose, click, find, get, press, recordVisits, said, settle, stage, type Visit } from './harness';
+import {
+    announced,
+    choose,
+    click,
+    find,
+    focus,
+    get,
+    press,
+    recordVisits,
+    said,
+    settle,
+    stage,
+    type Visit,
+} from './harness';
 import { posts, records } from './posts';
 import type { Mount } from './scene';
 
@@ -39,6 +52,39 @@ export function runWidgets({ mount }: WidgetsOptions): void {
             await scene.show({ widgets: [shown], data: { [shown.name]: data } });
         };
 
+        it('that waits for its place to show asks for its data then, after the write under way', async () => {
+            const watching = new Set<(entries: object[]) => void>();
+            vi.stubGlobal(
+                'IntersectionObserver',
+                class {
+                    constructor(private readonly callback: (entries: object[]) => void) {}
+                    observe() {
+                        watching.add(this.callback);
+                    }
+                    unobserve() {}
+                    disconnect() {
+                        watching.delete(this.callback);
+                    }
+                },
+            );
+            const widget = {
+                name: 'posts',
+                component: 'ChartWidget',
+                heading: 'Posts',
+                whenVisible: true,
+                placeholderHeight: 320,
+            } as Widget;
+            await scene.show({ widgets: [widget], data: {} });
+            const placeholder = (await get('status', 'Loading Posts')).firstElementChild as HTMLElement;
+            expect(placeholder.style.blockSize).toBe('320px');
+            await send('start');
+            for (const show of watching) show([{ isIntersecting: true }]);
+            await settle();
+            expect(reloads()).toEqual([]);
+            await send('finish');
+            await waitFor(() => expect(reloads()).toEqual([{ only: ['widget:posts'], data: undefined }]));
+        });
+
         describe('of figures', () => {
             const stats = (...figures: object[]) => show({}, { stats: figures });
             // What the figure `label` says.
@@ -54,13 +100,20 @@ export function runWidgets({ mount }: WidgetsOptions): void {
                     { label: 'Revenue', value: '19523.00', numeric: { currency: 'USD' } },
                     { label: 'Margin', value: '12345678901234567.25', numeric: {} },
                     { label: 'Bounce rate', value: '21%' },
-                    { label: 'Backups', value: 1_250_000_000, valueFormat: { type: 'bytes' } },
+                    {
+                        label: 'Backups',
+                        value: 1_250_000_000,
+                        valueFormat: { type: 'bytes' },
+                        description: 'Took :took, :count archives',
+                        descriptionValues: { took: { value: 125, format: { type: 'duration' } } },
+                    },
                 );
                 expect(await figure('Fees')).toBe('—');
                 expect(await figure('Revenue')).toBe('$19,523.00');
                 expect(await figure('Margin')).toBe('12,345,678,901,234,567.25');
                 expect(await figure('Bounce rate')).toBe('21%');
                 expect(await figure('Backups')).toBe('1.3 GB');
+                await find({ text: 'Took 2 min, 5 sec, :count archives' });
                 await scene.audit();
             });
 
@@ -79,13 +132,31 @@ export function runWidgets({ mount }: WidgetsOptions): void {
                     { label: 'Published', value: 112, url: '/admin/posts?tab=published', comparison },
                     { label: 'Pending', value: 4, comparison: { change: null, days: 30 } },
                     { label: 'This month', value: 12, comparison, range: 'mtd' },
+                    { label: 'This year', value: 12, comparison, range: 'ytd' },
                 );
                 const link = await get('link', 'Published');
                 expect(link.getAttribute('href')).toMatch(/\/admin\/posts\?tab=published$/);
                 await find({ text: '+12% vs the previous 30 days' });
                 await find({ text: '+12% vs the same period last month' });
-                expect(screen.getAllByText(/ vs the /)).toHaveLength(2);
+                await find({ text: '+12% vs the same period last year' });
+                expect(screen.getAllByText(/ vs the /)).toHaveLength(3);
                 expect(screen.queryByRole('link', { name: 'Pending' })).toBeNull();
+            });
+
+            it("draws its line in its comparison's colour, unless it names one", async () => {
+                const stroke = async (more: object) => {
+                    await stats({ label: 'Readers', value: 29, chart: [3, 1], ...more });
+                    await find({ text: 'Readers' });
+                    return document.querySelector('polyline')!.getAttribute('stroke');
+                };
+                const comparison = (change: number) => ({ change, days: 30 });
+                expect(await stroke({ color: 'success', comparison: comparison(-0.065) })).toBe(
+                    chartColor('danger', 0),
+                );
+                expect(await stroke({ comparison: comparison(0.1) })).toBe(chartColor('success', 0));
+                expect(await stroke({ comparison: comparison(0) })).toBe(chartColor('gray', 0));
+                expect(await stroke({ chartColor: 'info', comparison: comparison(-0.5) })).toBe(chartColor('info', 0));
+                expect(await stroke({ color: 'warning' })).toBe(chartColor('warning', 0));
             });
 
             it('reloads itself alone with the range that the user picks, once the save in flight has finished', async () => {
@@ -115,8 +186,16 @@ export function runWidgets({ mount }: WidgetsOptions): void {
             it('shows its empty state, or nothing, without figures, and its heading over them', async () => {
                 await show({}, { stats: [], emptyState: { heading: 'Nothing to count yet' } });
                 await find({ text: 'Nothing to count yet' });
-                await show({ heading: 'Writer fees' }, { stats: [{ label: 'Fees', value: 3 }] });
-                await get('heading', 'Writer fees');
+                await show({}, { stats: [] });
+                await settle();
+                expect(document.querySelector('[data-halogen-card], [data-halogen-stat]')).toBeNull();
+                const fees = [
+                    { label: 'Fees', value: 3 },
+                    { label: 'Highest fee', value: 2 },
+                ];
+                await show({ heading: 'Writer fees' }, { stats: fees });
+                const card = (await get('heading', 'Writer fees')).closest('[data-halogen-card]')!;
+                expect(card.querySelectorAll('[data-halogen-stat]')).toHaveLength(2);
             });
         });
 
@@ -140,6 +219,12 @@ export function runWidgets({ mount }: WidgetsOptions): void {
                 expect(screen.queryByRole('list')).toBeNull();
             });
 
+            it('holds the height that its drawing takes', async () => {
+                await draw();
+                const drawing = await get('application', 'Posts');
+                expect(drawing.closest<HTMLElement>('[style*="block-size"]')!.style.blockSize).toBe('220px');
+            });
+
             it('shows its data in a table, each bucket in full and the last one as unfinished', async () => {
                 await draw();
                 await get('application', 'Posts');
@@ -149,6 +234,60 @@ export function runWidgets({ mount }: WidgetsOptions): void {
                 expect(table.getAllByRole('rowheader').map(said)).toEqual(['Nov 23, 2026', 'Nov 30, 2026 (so far)']);
                 expect((await get('button', 'Hide the data')).getAttribute('aria-expanded')).toBe('true');
                 await scene.audit();
+            });
+
+            it('links the values in its table to the records behind them', async () => {
+                const links = async (data: object) => {
+                    await draw(data);
+                    await click(await get('button', 'Show the data'));
+                    return within(await get('group', 'Data of Posts'))
+                        .getAllByRole('link')
+                        .map((link) => [said(link), link.getAttribute('href')]);
+                };
+                const week = '/admin/posts?filter[created_at]=2026-11-23..2026-11-29';
+                const points = [
+                    { x: 1, y: 8 },
+                    { x: 2, y: 9 },
+                ];
+                const tab = '/admin/posts?tab=all';
+                expect(await links({ datasets: [{ label: 'Posts', data: [3, 5], urls: [week, null] }] })).toEqual([
+                    ['3', week],
+                ]);
+                expect(
+                    await links({
+                        type: 'scatter',
+                        labels: [],
+                        interval: undefined,
+                        datasets: [{ label: 'Posts', points, urls: [null, tab] }],
+                    }),
+                ).toEqual([['9', tab]]);
+            });
+
+            it('steps through its buckets by the keyboard, with each value once in its format', async () => {
+                const datasets = [
+                    { label: 'News', data: [1.37, 4.21] },
+                    { label: 'Guides', data: [2.13, 3.19] },
+                ];
+                await draw({ type: 'line', datasets, yAxis: { currency: 'USD' } });
+                const drawing = await get('application', 'Posts');
+                await focus(drawing);
+                await find({ text: 'Nov 23, 2026' });
+                expect(screen.getByText('$1.37')).toBeTruthy();
+                await press(drawing, 'ArrowRight');
+                await find({ text: 'Nov 30, 2026 (so far)' });
+                expect(screen.getByText('$4.21')).toBeTruthy();
+            });
+
+            it('is a picture where it has nothing to step through', async () => {
+                const points = [{ x: 1, y: 2, r: 3 }];
+                for (const data of [
+                    { type: 'polarArea', labels: ['News'], datasets: [{ label: 'Posts', data: [3] }] },
+                    { type: 'bubble', labels: [], datasets: [{ label: 'Posts', points }] },
+                    { type: 'scatter', labels: [], datasets: [{ label: 'Posts', points }] },
+                ]) {
+                    await draw({ ...data, interval: undefined });
+                    expect((await get('img', 'Posts')).getAttribute('tabindex')).toBeNull();
+                }
             });
 
             it('hides its drawing under its title, and shows it again', async () => {
@@ -216,13 +355,13 @@ export function runWidgets({ mount }: WidgetsOptions): void {
         });
 
         describe('over a list', () => {
-            const over = async (...headings: string[]) => {
+            const over = async (headings: string[], table: object = {}) => {
                 await scene.clear();
                 const data = Object.fromEntries(headings.map((heading) => [`widget:${heading}`, weekly]));
                 const page = { headerWidgets: headings.map((heading) => chart(heading)), ...data };
                 await scene.show({
                     resourcePage: 'index',
-                    resource: posts,
+                    resource: { ...posts, table: { ...posts.table, ...table } },
                     records,
                     headerActions: [],
                     props: { page },
@@ -231,7 +370,7 @@ export function runWidgets({ mount }: WidgetsOptions): void {
 
             it('waits behind a button on a phone, which names it', async () => {
                 vi.spyOn(window, 'innerWidth', 'get').mockReturnValue(390);
-                await over('Published per week', 'Readers');
+                await over(['Published per week', 'Readers']);
                 const button = await get('button', 'Show Published per week and Readers');
                 expect(button.getAttribute('aria-expanded')).toBe('false');
                 expect(screen.queryByRole('application')).toBeNull();
@@ -241,11 +380,23 @@ export function runWidgets({ mount }: WidgetsOptions): void {
                 expect(screen.queryByRole('application')).toBeNull();
             });
 
+            it('stands beside the counts of its tabs once the window has room, or the user shows it', async () => {
+                const tabs = ['All', 'Drafts'].map((label) => ({ name: label.toLowerCase(), label, badgeCount: true }));
+                const width = vi.spyOn(window, 'innerWidth', 'get').mockReturnValue(1600);
+                await over(['Published per week'], { tabs });
+                await get('button', 'Hide Published per week');
+                width.mockReturnValue(1280);
+                await over(['Published per week'], { tabs });
+                await click(await get('button', 'Show Published per week'));
+                await over(['Published per week'], { tabs });
+                await get('button', 'Hide Published per week');
+            });
+
             it('stays hidden once the user hides it, which the browser remembers', async () => {
                 vi.spyOn(window, 'innerWidth', 'get').mockReturnValue(1600);
-                await over('Published per week', 'Readers');
+                await over(['Published per week', 'Readers']);
                 await click(await get('button', 'Hide Published per week and Readers'));
-                await over('Published per week', 'Readers');
+                await over(['Published per week', 'Readers']);
                 const button = await get('button', 'Show Published per week and Readers');
                 expect(button.getAttribute('aria-expanded')).toBe('false');
             });

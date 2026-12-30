@@ -30,7 +30,7 @@
     import { groupId, summarizers, type GroupedRows } from '@halogenhq/core/table';
     import { getContext, type Snippet } from 'svelte';
     import Suspense from '@/components/suspense.svelte';
-    import type { FooterSummaries } from '@/components/table/data-table-summary';
+    import type { FooterSummaries } from '@/components/table/data-table-summary/summaries';
     import { SUMMARIES } from '@/components/table/late-props';
     import { useIsOnCard, type HeadingLevel } from '@/components/table/list-frame';
     import type { GroupProps } from '@/components/table/use-list-table.svelte';

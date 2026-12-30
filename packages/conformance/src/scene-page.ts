@@ -25,7 +25,12 @@ const RESOURCE_PAGES: Record<ResourcePageScene['resourcePage'], PageComponent> =
 };
 
 // The page that a binding gives its components, which read it through Inertia's `usePage`.
-export type ScenePage = { component: string; url: string; props: Record<string, unknown> };
+export type ScenePage = {
+    component: string;
+    url: string;
+    props: Record<string, unknown>;
+    flash: Record<string, unknown>;
+};
 
 // The panel at `/admin`, in `en`, with what `scene` adds to its props. An action's modal and a whole page show without the
 // panel's navigation and top bar, which the scene doesn't hold.
@@ -46,6 +51,7 @@ export function scenePage(scene: Scene): ScenePage {
         component: 'Halogen/Dashboard',
         url: '/admin',
         props: { errors: {}, panel, auth: { user: null } },
+        flash: {},
     };
     if (['action', 'resourcePage', 'dashboard', 'page'].includes(sceneKind(scene))) {
         page.props.panel = {
@@ -86,7 +92,8 @@ export function scenePage(scene: Scene): ScenePage {
         page.url = scene.address ?? page.url;
     }
     if ('props' in scene && scene.props?.page) {
-        const { panel: over, ...props } = scene.props.page;
+        const { panel: over, flash, ...props } = scene.props.page;
+        Object.assign(page.flash, flash);
         // The address of any other scene's page, which has no prop of that name.
         if (!isScene(scene, 'page') && typeof props.url === 'string') {
             page.url = props.url;
@@ -142,7 +149,7 @@ export function listProps({ resource, records, props }: ListScene) {
         ...props?.paginator,
         data: records,
     };
-    const manager = { resource, optionLabels: {}, records: paginator, can, recordActions, query };
+    const manager = { resource, optionLabels: {}, records: paginator, can, recordActions, bulkActions, query };
     return { can, recordActions, bulkActions, toolbarStates, query, paginator, manager };
 }
 

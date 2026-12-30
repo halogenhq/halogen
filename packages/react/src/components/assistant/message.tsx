@@ -194,7 +194,8 @@ function useUndoIsOpen(summary: ToolSummary | undefined): boolean {
     const [now, setNow] = useState(() => Date.now());
     useEffect(() => {
         if (!undo) return;
-        const timer = setTimeout(() => setNow(Date.now()), undoTimeLeft(undo, Date.now()));
+        // A timer may run a millisecond early by the clock, which would leave the Undo open for good.
+        const timer = setTimeout(() => setNow(Date.parse(undo.expiresAt)), undoTimeLeft(undo, Date.now()));
         return () => clearTimeout(timer);
     }, [undo]);
     return !!undo && undoTimeLeft(undo, now) > 0;

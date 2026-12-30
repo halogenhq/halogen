@@ -9,7 +9,7 @@ const DataTableSummary = lazyPart(() => import('@/components/table/data-table-su
 import type { Column } from '@halogenhq/core';
 import { inject } from 'vue';
 import PartSuspense from '@/components/suspense.vue';
-import type { SummaryCell } from '@/components/table/data-table-summary';
+import type { SummaryCell } from '@/components/table/data-table-summary/summaries';
 import { SUMMARIES } from '@/components/table/late-props';
 
 defineProps<{ cells: SummaryCell[]; schemaColumns: Map<string, Column>; label: string }>();
