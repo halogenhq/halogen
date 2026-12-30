@@ -1,4 +1,4 @@
-import type { Notification, PanelTenant, TenantItem } from '@halogenhq/core';
+import { coverWindowBottom, type Notification, type PanelTenant, type TenantItem } from '@halogenhq/core';
 import { registerHalogenElement } from '@halogenhq/core/registry';
 import { HttpNetworkError } from '@inertiajs/core';
 import { screen, waitFor, within } from '@testing-library/dom';
@@ -61,7 +61,7 @@ export function runShell({ mount }: ShellOptions): void {
                 .queryAllByRole('link')
                 .filter((link) => link.getAttribute('aria-current') === 'page')
                 .map(said);
-        const send = async (name: string, to: string) => {
+        const send = async (name: string, to: string, more: object = {}) => {
             const visit = {
                 id: 'visit-1',
                 url: new URL(to, location.href),
@@ -69,6 +69,7 @@ export function runShell({ mount }: ShellOptions): void {
                 only: [],
                 except: [],
                 reset: [],
+                ...more,
             };
             document.dispatchEvent(new CustomEvent(`inertia:${name}`, { detail: { visit }, cancelable: true }));
             await settle();
@@ -368,6 +369,102 @@ export function runShell({ mount }: ShellOptions): void {
                     await report(inView, true);
                     expect(await inHeader()).toBe(true);
                 });
+            });
+        });
+
+        describe('has a side panel, which', () => {
+            const width = (pixels: number) => vi.spyOn(window, 'innerWidth', 'get').mockReturnValue(pixels);
+            const opener = (name: string) => screen.findByRole('button', { name, hidden: true }, { timeout: 5000 });
+            const discuss = async () => click(await opener('Discussion'));
+            const showPage = async (pixels: number) => {
+                width(pixels);
+                scene.answers(() => ({ messages: [], unread: 0, canPost: true }));
+                const discussion = { url: '/admin/posts/1/discussion', canPost: true, latest: null };
+                const assistant = { conversationsUrl: '/admin/assistant/conversations' };
+                await show({ assistant }, { page: 'view', user: member, props: { discussion } });
+                await opener('Discussion');
+            };
+
+            it('shows one part at a time, beside the page or over it on a phone', async () => {
+                for (const [pixels, role] of [
+                    [1440, 'region'],
+                    [390, 'dialog'],
+                ] as const) {
+                    await showPage(pixels);
+                    await discuss();
+                    await get(role, 'Discussion');
+                    await scene.audit();
+                    await click(await opener('Open the assistant'));
+                    await get(role, 'Assistant');
+                    expect(screen.queryByRole(role, { name: 'Discussion' })).toBeNull();
+                }
+            });
+
+            it('takes a phone whole and leaves a tablet its page, and gives the focus back as it closes', async () => {
+                for (const [pixels, modal] of [
+                    [390, 'true'],
+                    [800, null],
+                    [1440, null],
+                ] as const) {
+                    await showPage(pixels);
+                    const button = await opener('Discussion');
+                    await focus(button);
+                    await click(button);
+                    const panel = await get(pixels === 1440 ? 'region' : 'dialog', 'Discussion');
+                    expect(panel.getAttribute('aria-modal')).toBe(modal);
+                    await waitFor(() => expect(panel.contains(document.activeElement)).toBe(true));
+                    if (pixels === 1440) await click(within(panel).getByRole('button', { name: 'Close' }));
+                    else await press(panel, 'Escape');
+                    await waitFor(() => expect(screen.queryByRole('button', { name: 'Close' })).toBeNull());
+                    await waitFor(() => expect(document.activeElement).toBe(button));
+                }
+            });
+
+            it('takes the width that the user keys it to, which the browser keeps', async () => {
+                await showPage(1440);
+                await discuss();
+                const panel = await get('region', 'Discussion');
+                const before = parseInt(panel.style.width);
+                const handle = await get('separator', 'Resize the side panel');
+                expect(handle.getAttribute('aria-controls')).toBe(panel.id);
+                await focus(handle);
+                await press(handle, 'ArrowLeft');
+                const { width: wider } = panel.style;
+                expect(parseInt(wider)).toBeGreaterThan(before);
+                await showPage(1440);
+                await discuss();
+                expect((await get('region', 'Discussion')).style.width).toBe(wider);
+            });
+
+            it('goes as a visit leaves the page that it covers, and stays beside any other', async () => {
+                const land = async () => {
+                    document.dispatchEvent(
+                        new CustomEvent('inertia:navigate', {
+                            detail: { page: scenePage({ toasts: [] }), type: 'visit' },
+                        }),
+                    );
+                    await settle();
+                };
+                const isOpen = () => screen.queryByRole('heading', { name: 'Discussion' }) !== null;
+                await showPage(390);
+                await discuss();
+                await get('dialog', 'Discussion');
+                for (const quiet of [{ async: true }, { prefetch: true }, { method: 'post' }]) {
+                    await send('before', '/admin/comments', quiet);
+                    expect(isOpen()).toBe(true);
+                }
+                await send('before', '/admin/comments');
+                expect(isOpen()).toBe(false);
+                await discuss();
+                await get('dialog', 'Discussion');
+                await land();
+                expect(isOpen()).toBe(false);
+                await showPage(1440);
+                await discuss();
+                await get('region', 'Discussion');
+                await send('before', '/admin/comments');
+                await land();
+                expect(isOpen()).toBe(true);
             });
         });
 
@@ -762,11 +859,15 @@ export function runShell({ mount }: ShellOptions): void {
             });
         };
         // The notifications stand beside the page, whose panel's language they read from the visit that showed it.
-        const show = (...toasts: Partial<Notification>[]) => {
+        const show = (...toasts: Partial<Notification>[]) => showIn({}, ...toasts);
+        const showIn = (panel: object, ...toasts: Partial<Notification>[]) => {
             const shown = { toasts: toasts as Notification[] };
-            document.dispatchEvent(new CustomEvent('inertia:navigate', { detail: { page: scenePage(shown) } }));
+            const page = scenePage(shown);
+            Object.assign(page.props.panel as object, panel);
+            document.dispatchEvent(new CustomEvent('inertia:navigate', { detail: { page } }));
             return scene.show(shown);
         };
+        const action = (name: string, more: object) => ({ name, label: name, requiresConfirmation: false, ...more });
 
         it("is named by its title and described by its body, the server's HTML too", async () => {
             await show(
@@ -797,6 +898,95 @@ export function runShell({ mount }: ShellOptions): void {
             await waitFor(() => expect(screen.queryByText('Newer')).toBeNull());
             await click(within(await toast('Older')).getByRole('button', { name: 'Close' }));
             await waitFor(() => expect(screen.queryByText('Older')).toBeNull());
+        });
+
+        it('shows a failure that repeats once, and another one of the same title beside it', async () => {
+            const failure = { status: 'danger', title: 'Not saved' } as const;
+            await show(failure, failure, { ...failure, body: 'The post is locked.' });
+            await find({ text: 'The post is locked.' });
+            expect(screen.getAllByText('Not saved')).toHaveLength(2);
+        });
+
+        it('is read out at once where it tells of a failure, and politely otherwise', async () => {
+            const heard = new Set<string>();
+            const listener = new MutationObserver(() => {
+                for (const live of document.querySelectorAll('[aria-live]')) {
+                    if (said(live)) heard.add(`${live.getAttribute('aria-live')}: ${said(live)}`);
+                }
+            });
+            listener.observe(document.body, { subtree: true, childList: true, characterData: true });
+            await show(
+                { status: 'danger', title: 'Not saved', body: 'The post has changed.' },
+                { status: 'success', title: 'Post saved' },
+            );
+            await waitFor(() =>
+                expect([...heard]).toEqual(['assertive: Not saved. The post has changed.', 'polite: Post saved']),
+            );
+            listener.disconnect();
+        });
+
+        it("moves to a phone's top while a sheet covers its bottom", async () => {
+            vi.spyOn(window, 'innerWidth', 'get').mockReturnValue(390);
+            await show({ status: 'success', title: 'Undone' });
+            await toast('Undone');
+            const region = await get('region', 'Notifications');
+            expect(region.dataset.side).toBe('bottom');
+            const uncover = coverWindowBottom();
+            await waitFor(() => expect(region.dataset.side).toBe('top'));
+            uncover();
+            await waitFor(() => expect(region.dataset.side).toBe('bottom'));
+        });
+
+        it("links to the panel's pages by a visit and to any other as the browser does, but never to a script", async () => {
+            const follow = async (name: string) => {
+                visits.length = 0;
+                const link = await get<HTMLAnchorElement>('link', name);
+                const stay = (event: Event) => event.preventDefault();
+                window.addEventListener('click', stay);
+                await click(link);
+                window.removeEventListener('click', stay);
+                return visits.map(({ path }) => path);
+            };
+            const post = action('View', { url: '/admin/posts/1' });
+            const file = action('Download', { url: 'https://example.com/1.csv', openUrlInNewTab: true });
+            const script = action('Open', { url: 'javascript:alert(1)' });
+            await show({ status: 'info', title: 'Exported', actions: [post, file, script] });
+            const download = await get<HTMLAnchorElement>('link', 'Download');
+            expect([download.target, download.rel]).toEqual(['_blank', 'noopener noreferrer']);
+            expect(screen.queryByText('Open')).toBeNull();
+            await scene.audit();
+            expect(await follow('View')).toEqual(['/admin/posts/1']);
+            await waitFor(() => expect(screen.queryByText('Exported')).toBeNull());
+            for (const [path, followed] of [
+                ['', ['/posts/1']],
+                ['/admin', []],
+            ] as const) {
+                await scene.clear();
+                await showIn(
+                    { path },
+                    { status: 'info', title: 'Sent', actions: [action('View', { url: '/posts/1' })] },
+                );
+                expect(await follow('View')).toEqual(followed);
+            }
+        });
+
+        it("runs a record's action, stays unless the action closes it, and says why the server refused", async () => {
+            const run = (name: string) => action(name, { runUrl: `/admin/comments/7/actions/${name.toLowerCase()}` });
+            await show({
+                status: 'info',
+                title: 'New comment',
+                actions: [run('Approve'), { ...run('Spam'), close: true }],
+            });
+            await click(await get('button', 'Approve'));
+            await toast('New comment');
+            await click(await get('button', 'Spam'));
+            await waitFor(() => expect(screen.queryByText('New comment')).toBeNull());
+            expect(visits.map(({ method, path }) => [method, path])).toEqual([
+                ['post', '/admin/comments/7/actions/approve'],
+                ['post', '/admin/comments/7/actions/spam'],
+            ]);
+            visits[1].options.onError?.({ note: 'The note is required.' });
+            await toast('The note is required.');
         });
 
         it('forgets its undo as it closes, and offers again the one that the server kept', async () => {
