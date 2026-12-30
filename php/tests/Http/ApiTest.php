@@ -340,7 +340,7 @@ it('downloads a file of a record by its field', function () {
     $read('cover')->assertNotFound();
     $paper->update(['secret' => true]);
     $read('scans.1')->assertForbidden();
-    $paper->delete();
+    $paper->forceDelete();
     $read('scans.1')->assertNotFound();
 });
 
@@ -355,13 +355,14 @@ it('downloads the files that the entries show their reader', function () {
     $token = WireTestCase::token($desk->ada, 'feed');
     $read = fn (string $place): TestResponse => WireTestCase::wire($token, 'GET', "/feed/api/binders/{$binder->id}/files/{$place}");
 
+    expect(WireTestCase::wire($token, 'GET', "/feed/api/binders/{$binder->id}")->assertOk()->json('inner.0'))->toBe(['name' => 'Open']);
     expect($read('inner.0.label')->assertOk()->streamedContent())->toBe('open');
     // The sealed binder is one that its own policy keeps from an editor, and so is the outer one's label.
     foreach (['inner.1.label', 'inner.2.label', 'inner.0', 'inner.0.name', 'inner.label', 'label', 'label.0'] as $none) {
         $read($none)->assertNotFound();
     }
     $desk->ada->update(['role' => 'admin']);
-    expect($read('label.0')->assertOk()->streamedContent())->toBe('outer')
+    expect($read('label')->assertOk()->streamedContent())->toBe('outer')
         ->and($read('inner.1.label')->assertOk()->streamedContent())->toBe('sealed');
 });
 

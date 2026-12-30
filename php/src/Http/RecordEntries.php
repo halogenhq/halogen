@@ -299,7 +299,7 @@ final readonly class RecordEntries
     /**
      * What the entry repeats: the related records, once they are loaded, or the objects of the list that a column holds.
      *
-     * @param  Model|Input|array<string, mixed>  $of  What holds them, or its values.
+     * @param  Model|Input|array<mixed>  $of  What holds them, or its values.
      * @return list<Model|array<mixed>>
      */
     public static function itemsOf(RepeatableEntry $repeated, Model|Input|array $of): array
