@@ -75,9 +75,12 @@ export function runPalette({ mount }: PaletteOptions): void {
             await press(input, 'ArrowDown');
             expect(active()).toMatch(/^Articles/);
             await scene.audit();
+            for (const hint of ['Move', 'Open', 'Close']) screen.getByText(hint);
             await press(input, 'Escape');
             await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
             await waitFor(() => expect(document.activeElement).toBe(button));
+            await press(document.body, 'k', { code: 'KeyK', ctrlKey: true });
+            expect(document.activeElement, 'it takes the letter typed next').toBe(screen.getByRole('combobox'));
         });
 
         it("offers the sidebar's pages with where they stand, then what the user may create", async () => {

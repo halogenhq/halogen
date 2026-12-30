@@ -1,4 +1,5 @@
 import type { Paginator, Resource, TableQuery } from '@halogenhq/core';
+import { ROW_PROPS } from '@halogenhq/core/table';
 import { http, type HttpClient } from '@inertiajs/core';
 import { fireEvent, screen, waitFor, within } from '@testing-library/dom';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
@@ -386,6 +387,22 @@ export function runList({ mount }: ListOptions): void {
                 expect(data).toMatchObject({ value: true });
                 expect(options).not.toHaveProperty('only');
                 expect(options).not.toHaveProperty('preserveUrl');
+            });
+
+            it('loads the written row alone where it scrolls infinitely, under the address that the page shows', async () => {
+                const featured = {
+                    ...posts.table.columns[0],
+                    component: 'ToggleColumn',
+                    name: 'featured',
+                    label: 'Featured',
+                };
+                const table = { ...posts.table, infiniteScroll: true, columns: [posts.table.columns[0], featured] };
+                const rows = records.map((record) => ({ ...record, featured: false }));
+                await scene.show({ resource: { ...posts, table } as Resource, records: rows });
+                const first = within(await row('Rust in production'));
+                await click(await first.findByRole('switch', { name: 'Featured' }));
+                await waitFor(() => expect(visits).toHaveLength(1));
+                expect(visits[0].options).toMatchObject({ only: ROW_PROPS, preserveUrl: true });
             });
         });
 

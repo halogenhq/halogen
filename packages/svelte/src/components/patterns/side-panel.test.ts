@@ -26,121 +26,20 @@ afterEach(() => {
 });
 
 describe('the side panel', () => {
-    it.each([
-        ['docked beside the page', 1440, 'region'],
-        ['over the page on a phone', 390, 'dialog'],
-    ] as const)('shows one owner at a time %s, named by its heading, which takes the focus', async (_, width, role) => {
-        await draw(width);
-        button('Open Notes').focus();
-        await fireEvent.click(button('Open Notes'));
-        const panel = await screen.findByRole(role, { name: 'Notes' });
-        await waitFor(() => expect(document.activeElement).toBe(screen.getByRole('heading', { name: 'Notes' })));
-
-        await fireEvent.click(button('Notes counted 0'));
-        expect(panel.textContent).toContain('Notes counted 1');
-
-        await fireEvent.click(button('Open Assistant'));
-        expect(await screen.findByRole(role, { name: 'Assistant' })).toBeTruthy();
-        expect(screen.queryByText(/Notes counted/)).toBeNull();
-        expect(await screen.findByText(/Assistant counted/)).toBeTruthy();
-    });
-
-    it.each([
-        ['a phone, whose page it hides', 390, true],
-        ['a tablet, whose page shows beside it', 800, false],
-    ])('is modal on %s', async (_, width, modal) => {
-        await draw(width);
-        const opener = button('Open Notes');
-        opener.focus();
-        await fireEvent.click(opener);
-        const panel = await screen.findByRole('dialog', { name: 'Notes' });
-        expect(panel.getAttribute('aria-modal')).toBe(modal ? 'true' : null);
-        await fireEvent.keyDown(panel, { key: 'Escape' });
-        await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Notes' })).toBeNull());
-        await waitFor(() => expect(document.activeElement).toBe(opener));
-    });
-
-    it('closes from its header, giving the focus back to what opened it', async () => {
-        await draw(1440);
-        const opener = button('Open Notes');
-        opener.focus();
-        await fireEvent.click(opener);
-        // The owner's own buttons sit in the header, before Close.
-        await waitFor(() =>
-            expect(button('Reset Notes').parentElement?.parentElement?.nextElementSibling).toBe(button('Close')),
-        );
-        await fireEvent.click(button('Close'));
-        expect(screen.queryByRole('region', { name: 'Notes' })).toBeNull();
-        expect(document.activeElement).toBe(opener);
-    });
-
-    it('takes the width that the user drags or keys it to, which the browser keeps', async () => {
-        const { unmount } = await draw(1440);
-        await fireEvent.click(button('Open Notes'));
-        const panel = await screen.findByRole('region', { name: 'Notes' });
-        expect(panel.style.width).toBe('400px');
-        const handle = await screen.findByRole('separator', { name: 'Resize the side panel' });
-        expect(handle.getAttribute('aria-controls')).toBe(panel.id);
-        handle.focus();
-        await fireEvent.keyDown(handle, { key: 'ArrowLeft' });
-        expect(panel.style.width).toBe('416px');
-        unmount();
-
-        await draw(1440);
-        await fireEvent.click(button('Open Notes'));
-        expect((await screen.findByRole('region', { name: 'Notes' })).style.width).toBe('416px');
-    });
-
-    it('closes over the page as a link visits a page or a write lands on another, and stays docked beside it', async () => {
-        const visit = (options: object = {}) => ({
-            visit: {
-                method: 'get',
-                url: new URL('/admin/comments', window.location.href),
-                only: [],
-                except: [],
-                reset: [],
-                async: false,
-                prefetch: false,
-                component: null,
-                ...options,
-            },
-        });
-        const fire = async (type: 'before' | 'navigate', detail: object) => {
-            document.dispatchEvent(new CustomEvent(`inertia:${type}`, { detail, cancelable: true }));
+    it('stays over the page as its own write lands on another, and closes as any other does', async () => {
+        const land = async () => {
+            document.dispatchEvent(new CustomEvent('inertia:navigate', { detail: { page: {}, type: 'visit' } }));
             await tick();
         };
-        const open = async (role: 'dialog' | 'region') => {
-            await fireEvent.click(button('Open Notes'));
-            return screen.findByRole(role, { name: 'Notes' });
-        };
-        const landed = { page: {}, type: 'visit' };
-
-        const { unmount } = await draw(390);
-        await open('dialog');
-        await fire('before', visit({ async: true }));
-        await fire('before', visit({ prefetch: true }));
-        await fire('before', visit({ method: 'post' }));
-        expect(screen.getByRole('dialog', { name: 'Notes' })).toBeTruthy();
-        await fire('before', visit());
-        expect(screen.queryByRole('dialog')).toBeNull();
-        await open('dialog');
-        await fire('navigate', landed);
-        expect(screen.queryByRole('dialog')).toBeNull();
-
-        await open('dialog');
+        await draw(390);
+        await fireEvent.click(button('Open Notes'));
+        await screen.findByRole('dialog', { name: 'Notes' });
         await fireEvent.click(button('Save Notes'));
-        await fire('navigate', landed);
+        await land();
         await fireEvent.click(button('Saved Notes'));
-        expect(screen.getByRole('dialog', { name: 'Notes' }), "the panel's own write keeps it").toBeTruthy();
-        await fire('navigate', landed);
+        expect(screen.getByRole('dialog', { name: 'Notes' })).toBeTruthy();
+        await land();
         expect(screen.queryByRole('dialog')).toBeNull();
-        unmount();
-
-        await draw(1440);
-        await open('region');
-        await fire('before', visit());
-        await fire('navigate', landed);
-        expect(screen.getByRole('region', { name: 'Notes' })).toBeTruthy();
     });
 
     it("gives the toasts the room that it takes at the window's end, and on a phone sends them to the top", async () => {

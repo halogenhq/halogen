@@ -14,11 +14,13 @@ import { render } from '@/test/render';
 vi.mock('@inertiajs/svelte', async (original) => {
     const { page } = await import('@/test/page.svelte');
     const { default: Deferred } = await import('@/test/deferred.svelte');
+    const { default: InfiniteScroll } = await import('@/test/infinite-scroll.svelte');
     const { default: WhenVisible } = await import('@/test/when-visible.svelte');
     return {
         ...(await original<typeof import('@inertiajs/svelte')>()),
         usePage: () => page,
         Deferred,
+        InfiniteScroll,
         WhenVisible,
     };
 });

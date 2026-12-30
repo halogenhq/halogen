@@ -55,6 +55,8 @@ const gap = { type: 'spacer', data: { height: 24 } };
 const spacer = { type: 'spacer', data: { height: 16 } };
 
 const item = async (name: string) => within(await get('group', name));
+const chosenIn = async (block: string, name: string) =>
+    (await (await item(block)).findByRole<HTMLInputElement>('combobox', { name })).value;
 const button = (name: string) => screen.queryByRole('button', { name });
 const push = async (name: string) => click(await get('button', name));
 const warned = (text: string) => waitFor(() => expect(said(screen.getByRole('alert'))).toBe(text));
@@ -187,6 +189,18 @@ export function runItems({ mount }: ItemsOptions): void {
                 const valid = await item('Ada');
                 expect(valid.getByRole('button', { name: 'Ada' }).getAttribute('aria-expanded')).toBe('false');
                 await form.audit();
+            });
+
+            it('hides what an item holds from the toggle that names it, and shows it again', async () => {
+                await show([ada]);
+                const toggle = await get('button', 'Ada');
+                expect(toggle.getAttribute('aria-expanded')).toBe('true');
+                await click(toggle);
+                expect(toggle.getAttribute('aria-expanded')).toBe('false');
+                await waitFor(() => expect(screen.queryByRole('textbox', { name: 'Name' })).toBeNull());
+                await click(toggle);
+                expect((await get<HTMLInputElement>('textbox', 'Name')).value).toBe('Ada');
+                expect(await form.written()).toEqual([ada]);
             });
 
             it('names an item by its position while its label field is empty', async () => {
@@ -438,6 +452,108 @@ export function runItems({ mount }: ItemsOptions): void {
                 await type(search, 'zz');
                 const empty = sayVietnamese('forms.fields.builder.empty');
                 await waitFor(() => expect(announced()).toContain(empty), { timeout: 3000 });
+            });
+
+            it("heads a block with its type's icon when told", async () => {
+                const blocks = [builder.blocks[0], { ...builder.blocks[1], icon: 'space' }];
+                const headed = async (field: object) => {
+                    await show([gap], { blocks, withoutReorderingButtons: true, ...field });
+                    const heading = (await item('Spacer 1')).getByText(/^Spacer/).closest('legend, button, h3, div')!;
+                    const icons = heading.querySelectorAll('svg').length;
+                    await form.clear();
+                    return icons;
+                };
+                expect(await headed({ blockIcons: true })).toBeGreaterThan(await headed({}));
+            });
+
+            it("shows the record that each block chose, and searches a block's records at its path", async () => {
+                form.answers(() => [{ value: '9', label: 'Async in practice' }]);
+                const story = {
+                    name: 'story',
+                    label: 'Story',
+                    columns: {},
+                    children: [
+                        {
+                            component: 'Select',
+                            name: 'post_id',
+                            label: 'Post',
+                            required: false,
+                            relationship: { titleAttribute: 'title', preload: true },
+                        },
+                    ],
+                };
+                const chosen = [
+                    { value: '7', label: 'Lifetimes, explained' },
+                    { value: '9', label: 'Async in practice' },
+                ];
+                await form.field(
+                    { ...builder, blocks: [story] },
+                    [
+                        { type: 'story', data: { post_id: 9 } },
+                        { type: 'story', data: { post_id: 7 } },
+                    ],
+                    { props: { page: { optionLabels: { 'title.story.post_id': chosen } } } },
+                );
+                expect(await chosenIn('Story 1', 'Post')).toBe('Async in practice');
+                expect(await chosenIn('Story 2', 'Post')).toBe('Lifetimes, explained');
+                await waitFor(() =>
+                    expect(form.requests.map(({ url }) => url)).toContain(
+                        '/admin/posts/fields/title.story.post_id/options?record=1',
+                    ),
+                );
+            });
+
+            it("shows the record that a block's polymorphic relation chose of its type, and searches that type", async () => {
+                const types = [
+                    { value: 'post', label: 'Post' },
+                    { value: 'meetup', label: 'Meetup' },
+                ];
+                const select = { component: 'Select', required: false, nullable: true };
+                const feature = {
+                    name: 'feature',
+                    label: 'Feature',
+                    columns: {},
+                    children: [
+                        {
+                            component: 'FusedGroup',
+                            label: 'Lead',
+                            columns: {},
+                            children: [
+                                { ...select, name: 'lead_type', label: 'Lead type', options: types },
+                                {
+                                    ...select,
+                                    name: 'lead_id',
+                                    label: 'Lead',
+                                    searchable: true,
+                                    searchResults: true,
+                                    optionsFrom: 'lead_type',
+                                },
+                            ],
+                        },
+                    ],
+                };
+                // A post and a meetup share the key 3.
+                const leads = [
+                    { value: '3', label: 'Rust 2027', parent: 'post' },
+                    { value: '3', label: 'Rust Hanoi #12', parent: 'meetup' },
+                ];
+                await form.field(
+                    { ...builder, blocks: [feature] },
+                    [
+                        { type: 'feature', data: { lead_type: 'post', lead_id: 3 } },
+                        { type: 'feature', data: { lead_type: 'meetup', lead_id: 3 } },
+                    ],
+                    { props: { page: { optionLabels: { 'title.feature.lead_id': leads } } } },
+                );
+                expect(await chosenIn('Feature 1', 'Lead')).toBe('Rust 2027');
+                expect(await chosenIn('Feature 2', 'Lead')).toBe('Rust Hanoi #12');
+                await click((await item('Feature 2')).getByRole('combobox', { name: 'Lead' }));
+                await waitFor(() =>
+                    expect(form.requests.map(({ url, params }) => [url, params?.parent])).toContainEqual([
+                        '/admin/posts/fields/title.feature.lead_id/options?record=1',
+                        'meetup',
+                    ]),
+                );
             });
 
             it("shows a block's values until the user edits it, and a new block's form at once", async () => {

@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import type { Component, FusedGroup, Operation, ResourceRecord } from '@halogenhq/core';
+import type { Component, FusedGroup } from '@halogenhq/core';
 import { screen } from '@testing-library/vue';
 import { cleanup, draw } from '@/test/draw';
 import { afterEach, describe, expect, it } from 'vitest';
@@ -26,18 +26,11 @@ const group: FusedGroup = {
     ],
 };
 
-const Form = defineComponent(
-    (props: { operation?: Operation; record?: ResourceRecord }) => {
-        const { operation = 'create', record } = props;
-        const components = [{ component: 'FusedGroup', ...group }] as Component[];
-        return () =>
-            h(FormRenderer, {
-                store: useFormStore(() => ({ components, operation, record })),
-                resourceUrl: '/admin/venues',
-            });
-    },
-    { props: ['operation', 'record'] },
-);
+const Form = defineComponent(() => {
+    const components = [{ component: 'FusedGroup', ...group }] as Component[];
+    const store = useFormStore(() => ({ components, operation: 'create' }));
+    return () => h(FormRenderer, { store, resourceUrl: '/admin/venues' });
+});
 
 describe('FusedGroupLayout', () => {
     it('keeps its fields on one row of its widest count, with no container steps', () => {
@@ -54,15 +47,5 @@ describe('FusedGroupLayout', () => {
         const grid = box?.querySelector<HTMLElement>('[data-slot="grid"]');
         expect(grid?.getAttribute('style')).toContain('repeat(3, minmax(0, 1fr))');
         expect(grid?.getAttribute('style')).not.toContain('repeat(1,');
-    });
-
-    it('shows one placeholder for the group read-only, once no field has a value', async () => {
-        const { unmount } = draw(() => h(Form, { operation: 'view', record: { postal_code: null, city: '' } }));
-        expect(screen.getByRole('group', { name: 'Postal code and city' }).textContent).toBe(
-            'Postal code and city—Empty',
-        );
-        unmount();
-        draw(() => h(Form, { operation: 'view', record: { postal_code: null, city: 'Hanoi' } }));
-        expect(await screen.findByText('Hanoi')).toBeTruthy();
     });
 });

@@ -15,15 +15,11 @@ import { screen, waitFor } from '@testing-library/svelte';
 import { fireEvent, textOf } from '@/test/events';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { Component } from 'svelte';
-import { ColorColumnCell } from '@/components/columns/color-column';
 import { ColumnCell } from '@/components/columns/column-cell';
 import { IconColumnCell } from '@/components/columns/icon-column';
 import { ImageColumnCell } from '@/components/columns/image-column';
 import { SelectColumnCell } from '@/components/columns/select-column';
 import { TextColumnCell } from '@/components/columns/text-column';
-import TextInputColumnCell from '@/components/columns/text-input-column.svelte';
-import ToggleColumnCell from '@/components/columns/toggle-column.svelte';
-import { linked } from '@/test/linked.svelte';
 import { render } from '@/test/render';
 
 let cleanup = () => {};
@@ -39,20 +35,6 @@ function show(cell: Component<any>, props: object) {
 const base = { name: 'value', label: 'Value', sortable: false, searchable: false, toggleable: false };
 
 describe('TextColumnCell', () => {
-    it('shows the initials of a person before the name, out of its accessible text', () => {
-        show(TextColumnCell, { column: { ...base, avatar: true }, value: 'Bao Le', record: {} });
-        const avatar = screen.getByText('BL').closest('[data-slot="avatar"]')!;
-        expect(avatar.getAttribute('aria-hidden')).toBe('true');
-        expect(screen.getByText('Bao Le')).toBeTruthy();
-    });
-
-    it('links no phone number inside a link of the cell’s own', async () => {
-        const column = { ...base, phone: 'national' as const };
-        show(TextColumnCell, { column, value: '+842438260199', record: {}, link: linked });
-        expect((await screen.findByText('024 3826 0199')).closest('a')?.getAttribute('href')).toBe('/venues/1');
-        expect(screen.getAllByRole('link')).toHaveLength(1);
-    });
-
     it('clamps wrapped text and rich text to their lines, and a line that does not wrap to none', () => {
         const cell = (column: Partial<TextColumn>) => {
             const { container } = show(TextColumnCell, {
@@ -127,19 +109,6 @@ describe('TextColumnCell', () => {
         await waitFor(() => expect(container.querySelector('.lucide-pin')).not.toBeNull());
         const icon = container.querySelector('.lucide-pin')!;
         expect(textOf(icon.parentElement)).toBe('Ada');
-    });
-
-    it('shows each item of a badge column as a status badge', () => {
-        show(TextColumnCell, {
-            column: { ...base, badge: true, colors: [{ value: 'review', color: 'warning' }] },
-            value: ['review', 'draft'],
-            record: {},
-        });
-        const review = screen.getByText('review').closest('[data-halogen-badge]');
-        expect(review?.getAttribute('data-halogen-color')).toBe('warning');
-        expect(screen.getByText('draft').closest('[data-halogen-badge]')?.getAttribute('data-halogen-color')).toBe(
-            'gray',
-        );
     });
 
     it('sets the size, weight and font of the text', () => {
@@ -231,17 +200,6 @@ describe('ProgressColumnCell', () => {
             'var(--destructive)',
         ]);
     });
-
-    it('shows the description that the row carries under the bar, outside the row’s link', () => {
-        show(ColumnCell, {
-            column: { ...seats, maxValue: 80 },
-            value: 6,
-            record: { $cells: { value: { description: '4 held for sponsors' } } },
-            link: linked,
-        });
-        expect(screen.getByRole('link').querySelector('[role="progressbar"]')).not.toBeNull();
-        expect(screen.getByText('4 held for sponsors').closest('a')).toBeNull();
-    });
 });
 
 describe('IconColumnCell', () => {
@@ -287,44 +245,6 @@ describe('IconColumnCell', () => {
     });
 });
 
-describe('ColorColumnCell', () => {
-    it('shows each color as a swatch named by its text, with a copy button', () => {
-        const { container } = show(ColorColumnCell, {
-            column: { ...base, copyable: true },
-            value: '#2563eb',
-            record: {},
-        });
-        expect(textOf(container)).toBe('#2563eb');
-        const swatch = container.querySelector<HTMLElement>('[aria-hidden]')!;
-        expect(swatch.style.backgroundColor).toBe('rgb(37, 99, 235)');
-        expect(screen.getByRole('button', { name: 'Copy Value' })).toBeTruthy();
-    });
-});
-
-describe('ToggleColumnCell', () => {
-    it('changes nothing without a write', () => {
-        show(ToggleColumnCell, { column: base, value: true, record: {} });
-        expect(screen.getByRole('switch', { name: 'Value' }).hasAttribute('data-disabled')).toBe(true);
-    });
-});
-
-describe('TextInputColumnCell', () => {
-    it('leaves Enter and Escape to an input method that composes', async () => {
-        const write = vi.fn();
-        show(TextInputColumnCell, { column: base, value: '', record: {}, write });
-        const input = screen.getByRole<HTMLInputElement>('textbox', { name: 'Value' });
-        await fireEvent.input(input, 'に');
-        await fireEvent.keyDown(input, { key: 'Enter', isComposing: true });
-        await fireEvent.keyDown(input, { key: 'Escape', isComposing: true });
-        // Safari's key that ends the composition.
-        await fireEvent.keyDown(input, { key: 'Enter', keyCode: 229 });
-        expect(input.value).toBe('に');
-        expect(write).not.toHaveBeenCalled();
-        await fireEvent.keyDown(input, { key: 'Enter', keyCode: 13 });
-        expect(write).toHaveBeenCalledWith('に', expect.any(Function));
-    });
-});
-
 describe('SelectColumnCell', () => {
     afterEach(() => vi.restoreAllMocks());
 
@@ -347,29 +267,6 @@ describe('SelectColumnCell', () => {
         expect(swatch()).toBeNull();
         await reload(cell('approved', { value: { color: 'success' } }));
         expect(swatch()!.style.background).toBe('var(--success)');
-    });
-
-    it('opens its options with an empty search', async () => {
-        const options = [
-            { value: 'uncategorized', label: 'Uncategorized' },
-            { value: 'news', label: 'News' },
-        ];
-        show(SelectColumnCell, {
-            column: { ...base, options, searchableOptions: true },
-            value: 'news',
-            record: {},
-            write: vi.fn(),
-        });
-        await fireEvent.click(screen.getByText('News'));
-        const search = await screen.findByRole('combobox', { name: 'Search Value' });
-        expect((search as HTMLInputElement).value, 'the chosen label stays on the button').toBe('');
-        expect(search.getAttribute('placeholder')).toBe('Search…');
-        await fireEvent.input(search, 'unc');
-        await fireEvent.keyDown(search, { key: 'Escape' });
-        await waitFor(() => expect(screen.queryByRole('combobox', { name: 'Search Value' })).toBeNull());
-        await fireEvent.click(screen.getByText('News'));
-        const reopened = await screen.findByRole('combobox', { name: 'Search Value' });
-        expect((reopened as HTMLInputElement).value, 'a new opening starts a new search').toBe('');
     });
 
     it('names a related record after a failed write and a reload, though the search left it out', async () => {

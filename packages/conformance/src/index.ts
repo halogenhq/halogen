@@ -3,9 +3,13 @@
 
 export { runAccounts, type AccountsOptions } from './accounts';
 export { runActions, type ActionsOptions } from './actions';
+export { runAssistant, type AssistantOptions } from './assistant';
+export { runActivity, type ActivityOptions } from './activity';
 export { runColumns, type ColumnsOptions } from './columns';
 export { runCorpus, type CorpusOptions } from './corpus';
 export { runDates, type DatesOptions } from './dates';
+export { runDiscussions, type DiscussionsOptions } from './discussions';
+export { runEditors, type EditorsOptions } from './editors';
 export { runElements, type ElementsOptions } from './elements';
 export { runEntries, type EntriesOptions } from './entries';
 export { runFields, type FieldsOptions } from './fields';
@@ -14,6 +18,7 @@ export { runForms, type FormsOptions } from './forms';
 export { runItems, type ItemsOptions } from './items';
 export { runLayouts, type LayoutsOptions } from './layouts';
 export { runList, type ListOptions } from './list';
+export { runManagers, type ManagersOptions } from './managers';
 export { runNetwork, type NetworkOptions } from './network';
 export { runPages, type PagesOptions } from './pages';
 export { runPalette, type PaletteOptions } from './palette';

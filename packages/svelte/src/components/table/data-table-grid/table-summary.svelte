@@ -12,7 +12,7 @@
     import type { Column } from '@halogenhq/core';
     import { getContext } from 'svelte';
     import Suspense from '@/components/suspense.svelte';
-    import type { FooterSummaries, SummaryCell } from '@/components/table/data-table-summary';
+    import type { FooterSummaries, SummaryCell } from '@/components/table/data-table-summary/summaries';
     import { SUMMARIES } from '@/components/table/late-props';
 
     let { cells, schemaColumns, label }: { cells: SummaryCell[]; schemaColumns: Map<string, Column>; label: string } =

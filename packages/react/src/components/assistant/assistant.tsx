@@ -95,6 +95,7 @@ function Conversation({ tools, composer: given }: Props) {
                                         conversation.restart();
                                     }}
                                     disabled={reading}
+                                    focusableWhenDisabled
                                 />
                             }
                         >

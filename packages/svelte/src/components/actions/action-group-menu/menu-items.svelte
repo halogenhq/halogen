@@ -9,13 +9,11 @@
         items,
         states,
         running,
-        bulk = false,
         onRun,
     }: {
         items: ActionItem[];
         states: Record<string, RecordActionState>;
         running?: string;
-        bulk?: boolean;
         onRun: (action: Action) => void;
     } = $props();
     const shown = $derived(
@@ -30,7 +28,7 @@
         {#if index > 0}<DropdownMenuSeparator />{/if}
         <DropdownMenuGroup>
             {#if item.label}<DropdownMenuLabel>{item.label}</DropdownMenuLabel>{/if}
-            <MenuItems items={item.group} {states} {running} {bulk} {onRun} />
+            <MenuItems items={item.group} {states} {running} {onRun} />
         </DropdownMenuGroup>
         {#if index < shown.length - 1 && !('group' in shown[index + 1])}<DropdownMenuSeparator />{/if}
     {:else}
@@ -41,7 +39,6 @@
             action={item}
             state={states[item.name]}
             running={running === item.name}
-            {bulk}
             onRun={() => onRun(item)}
         />
     {/if}

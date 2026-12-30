@@ -9,7 +9,7 @@
     // Each section is a menu of its own at the row's end. The tooltips and menus render beside the row, so that its
     // corners stay its first and last buttons'.
     let { group, joined: _joined, ...menu }: ActionGroupMenuProps = $props();
-    const { states, running, bulk = false, inline = false, onRun } = $derived(menu);
+    const { states, running, inline = false, onRun } = $derived(menu);
     let container = $state.raw<HTMLElement>();
     setContext<PopupContainer>(POPUP_CONTAINER, () => container);
 </script>
@@ -24,7 +24,6 @@
                 state={states[item.name]}
                 view="button"
                 running={running === item.name}
-                {bulk}
                 joined
                 {inline}
                 onRun={(trigger) => onRun(item, trigger)}

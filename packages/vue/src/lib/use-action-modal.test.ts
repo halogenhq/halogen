@@ -32,38 +32,6 @@ function modalOf(given: { action: string; loads?: boolean }) {
 afterEach(() => void vi.restoreAllMocks());
 
 describe("a record's modal", () => {
-    it("reads the record's action modal for the action, each time the modal opens", async () => {
-        const request = client('{"heading":"Publish “Hello”?"}');
-        const { options, result } = modalOf({ action: 'publish' });
-        await waitFor(() =>
-            expect(result.value).toEqual({
-                loading: false,
-                modal: { heading: 'Publish “Hello”?' },
-                signal: expect.any(AbortSignal),
-            }),
-        );
-        expect(request).toHaveBeenCalledWith(
-            expect.objectContaining({
-                method: 'get',
-                url: '/admin/posts/12/action-modal',
-                params: { action: 'publish' },
-                headers: expect.objectContaining({ Accept: 'application/json' }),
-            }),
-        );
-        options.open = false;
-        await nextTick();
-        options.open = true;
-        await waitFor(() => expect(request).toHaveBeenCalledTimes(2));
-    });
-
-    it('reads nothing for a modal that shows nothing of its record', async () => {
-        const request = client('{}');
-        const { result } = modalOf({ action: 'archive', loads: false });
-        await nextTick();
-        expect(result.value).toEqual({ loading: false, signal: expect.any(AbortSignal) });
-        expect(request).not.toHaveBeenCalled();
-    });
-
     it('drops what an earlier action read of its record', async () => {
         client('{"heading":"Publish “Hello”?"}');
         const { options, result } = modalOf({ action: 'publish' });

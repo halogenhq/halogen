@@ -19,7 +19,7 @@ import type {
 } from '@halogenhq/core';
 import type { EmbeddedRows, HeldSelection, ListParams } from '@halogenhq/core/table';
 import type { ActionRunner } from '@/components/actions/action-runner';
-import type { FooterSummaries } from '@/components/table/data-table-summary';
+import type { FooterSummaries } from '@/components/table/data-table-summary/summaries';
 import type { HeadingLevel } from '@/components/table/list-frame';
 
 // A table that another page embeds keeps its state in the page's query string under `namespace`, as `posts[page]`,

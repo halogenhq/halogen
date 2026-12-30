@@ -1,7 +1,7 @@
 import type { FilterForm, FiltersLayout, FilterValue, Table } from '@halogenhq/core';
 import { isBuiltinFilter, type FilterLabels, type FilterOf } from '@halogenhq/core/filters';
 import type { Filter } from '@halogenhq/core';
-import type { FormQueryFilter } from '@/components/filters/form-filter';
+import type { FormQueryFilter } from '@/components/filters/form-filter/filter';
 
 export type FiltersTable = Pick<
     Table,

@@ -23,7 +23,7 @@
     import Suspense from '@/components/suspense.svelte';
     import { useRows } from '@/components/table/data-table-cells';
     import { RecordRows } from '@/components/table/data-table-row';
-    import type { SummaryCell } from '@/components/table/data-table-summary';
+    import type { SummaryCell } from '@/components/table/data-table-summary/summaries';
     import type { GroupProps } from '@/components/table/use-list-table.svelte';
     import type { ListRow, RowStateOf } from '@/components/table/use-rows-context.svelte';
     import { TableCell, TableRow } from '@/components/ui/table';

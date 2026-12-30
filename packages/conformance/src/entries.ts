@@ -1,8 +1,8 @@
-import type { Infolist, Resource } from '@halogenhq/core';
+import type { FileDetails, Infolist, Resource } from '@halogenhq/core';
 import { screen, waitFor, within } from '@testing-library/dom';
 import { describe, expect, it, vi } from 'vitest';
 import type { SceneProps } from './case.gen';
-import { click, described, find, get, said, server, stage } from './harness';
+import { click, described, find, focus, get, press, recordVisits, said, server, stage } from './harness';
 import { posts } from './posts';
 import type { Mount } from './scene';
 
@@ -18,6 +18,7 @@ export function runEntries({ mount }: EntriesOptions): void {
     describe('on a View page', { timeout: 20_000 }, () => {
         const scene = stage(mount);
         const { requests, answers } = server();
+        const visits = recordVisits();
 
         it('shows a callout and a text among its entries, in the card that they share', async () => {
             const components = [
@@ -115,6 +116,41 @@ export function runEntries({ mount }: EntriesOptions): void {
                 expect((await get('link', '42')).getAttribute('target')).toBe('_blank');
                 await entry({ tooltip: 'Since launch' }, 42);
                 expect(described(await get('button', '42'))).toBe('Since launch');
+            });
+
+            it("shows a value's icon in place of the entry's own, in its badge or before its text", async () => {
+                const icons = [{ value: 'review', icon: 'eye' }];
+                const icon = async (component: object, value: string) => {
+                    const shown = await entry({ icon: 'circle', icons, ...component }, value);
+                    await waitFor(() => expect(shown.querySelectorAll('svg')).toHaveLength(1));
+                    return shown.querySelector('svg')!.innerHTML;
+                };
+                const own = await icon({}, 'draft');
+                const eye = await icon({}, 'review');
+                expect(eye).not.toBe(own);
+                expect(await icon({ badge: true }, 'review')).toBe(eye);
+            });
+
+            it('runs the action after its value, where the record has a state for it', async () => {
+                const action = { name: 'recount', label: 'Recount', requiresConfirmation: false };
+                const page = async (suffixAction: object) => {
+                    await scene.clear();
+                    const views = { component: 'TextEntry', name: 'views', label: 'Views', suffixAction };
+                    const infolist = { columns: { default: 1 }, components: [views] } as unknown as Infolist;
+                    const record = { id: 1, title: 'Rust in production', views: 42 };
+                    await scene.show({
+                        resourcePage: 'view',
+                        resource: { ...posts, infolist },
+                        record,
+                        headerActions: [],
+                    });
+                    await get('group', 'Views');
+                };
+                await page({ action });
+                expect(screen.queryByRole('button', { name: 'Recount' })).toBeNull();
+                await page({ action, state: {} });
+                await click(await get('button', 'Recount'));
+                expect(visits.map(({ path }) => path)).toEqual(['/admin/posts/1/actions/recount']);
             });
 
             it('keeps the name of a hidden label, and says its helper text', async () => {
@@ -229,8 +265,121 @@ export function runEntries({ mount }: EntriesOptions): void {
             });
         });
 
+        describe('a file entry', () => {
+            const photo: FileDetails = {
+                name: 'doors.jpg',
+                type: 'image/jpeg',
+                viewer: 'image',
+                size: 482_133,
+                url: '/storage/doors.jpg?signature=a',
+                downloadUrl: '/storage/doors.jpg?download&signature=a',
+            };
+            const deck: FileDetails = {
+                ...photo,
+                name: 'Shipping Rust.pdf',
+                type: 'application/pdf',
+                viewer: 'pdf',
+                url: '/admin/uploads/pdf?file=a',
+            };
+            const talk: FileDetails = {
+                ...photo,
+                name: 'talk.mp3',
+                type: 'audio/mpeg',
+                viewer: 'audio',
+                url: '/storage/talk.mp3',
+            };
+            const page: FileDetails = { name: 'page.html', size: 10, downloadUrl: '/storage/page.html?download' };
+
+            async function show(...files: FileDetails[]) {
+                const components = [{ component: 'FileEntry', name: 'files', label: 'Files' }];
+                const infolist = { columns: { default: 1 }, components } as unknown as Infolist;
+                await scene.show({ infolist, record: { id: 1, files } });
+            }
+            async function open(name: string) {
+                const opener = await get('button', `Open ${name}`);
+                await focus(opener);
+                await click(opener);
+                await get('dialog', name);
+                return opener;
+            }
+            const viewer = () => screen.getByRole('dialog');
+            const viewed = () => within(viewer()).getByRole('heading').textContent;
+
+            it('lists each file with its type and size, and opens only those with a viewer', async () => {
+                await show(photo, page, { name: 'gone.pdf' });
+                await find({ text: 'JPEG · 482.1 kB' });
+                await find({ text: 'HTML · 10 bytes' });
+                await find({ text: 'Missing' });
+                await scene.audit();
+                await get('button', 'Open doors.jpg');
+                expect(screen.queryAllByRole('button', { name: /^Open/ })).toHaveLength(1);
+                expect((await get('link', 'Download doors.jpg')).getAttribute('href')).toBe(photo.downloadUrl);
+                expect((await get('link', 'Download page.html')).getAttribute('href')).toBe(page.downloadUrl);
+                expect(screen.queryByRole('link', { name: /gone/ })).toBeNull();
+            });
+
+            it('walks through the files with the arrows, says its place, and passes over one with no viewer', async () => {
+                await show(photo, page, deck, talk);
+                await open('doors.jpg');
+                expect(said(viewer())).toContain('JPEG · 482.1 kB · 1 of 3');
+                await scene.audit();
+                await press(viewer(), 'ArrowRight');
+                expect(viewer().querySelector('iframe')?.getAttribute('src')).toBe(deck.url);
+                await press(viewer(), 'ArrowRight');
+                // The player seeks with the arrows.
+                await press(within(viewer()).getByLabelText('talk.mp3'), 'ArrowLeft');
+                expect(viewed()).toBe('talk.mp3');
+                await click(await get('button', 'Next file'));
+                expect(viewed()).toBe('doors.jpg');
+                await click(await get('button', 'Previous file'));
+                expect(viewed()).toBe('talk.mp3');
+            });
+
+            it('zooms an image, whose arrows then scroll it', async () => {
+                await show(photo, deck);
+                await open('doors.jpg');
+                expect((await get('button', 'Zoom out')).getAttribute('aria-disabled')).toBe('true');
+                await click(await get('button', 'Zoom in'));
+                const scroller = await get('group', 'Image at 150%');
+                expect(scroller.tabIndex).toBe(0);
+                await press(scroller, 'ArrowRight');
+                expect(viewed()).toBe('doors.jpg');
+                await press(scroller, '0');
+                await press(await get('group', 'Image at 100%'), 'ArrowRight');
+                expect(viewed()).toBe('Shipping Rust.pdf');
+            });
+
+            it('downloads the file, opens it in a tab that knows nothing of the page, and gives the focus back', async () => {
+                await show(photo);
+                const opener = await open('doors.jpg');
+                expect(screen.queryByRole('button', { name: 'Next file' })).toBeNull();
+                expect((await get('link', 'Download')).getAttribute('href')).toBe(photo.downloadUrl);
+                const tab = await get('link', 'Open in a tab');
+                expect(['href', 'target', 'rel'].map((name) => tab.getAttribute(name))).toEqual([
+                    photo.url,
+                    '_blank',
+                    'noopener noreferrer',
+                ]);
+                await click(await get('button', 'Close'));
+                await waitFor(() => expect(document.activeElement).toBe(opener));
+            });
+
+            it('offers the links in a browser that shows no PDF', async () => {
+                Object.defineProperty(navigator, 'pdfViewerEnabled', { configurable: true, value: false });
+                try {
+                    await show(deck);
+                    await open('Shipping Rust.pdf');
+                    expect((await get('alert')).textContent).toMatch(/shows no PDFs/);
+                    expect(viewer().querySelector('iframe')).toBeNull();
+                    await get('link', 'Open in a tab');
+                } finally {
+                    Reflect.deleteProperty(navigator, 'pdfViewerEnabled');
+                }
+            });
+        });
+
         describe('a field', () => {
-            const field = async (component: object, value: unknown) => {
+            const field = async (component: object, value: unknown, props?: SceneProps) => {
                 await scene.clear();
                 const shown = { name: 'value', label: 'Value', required: false, ...component };
                 const form = { columns: { default: 1 }, components: [shown] };
@@ -239,6 +388,7 @@ export function runEntries({ mount }: EntriesOptions): void {
                     resource: { ...posts, form } as unknown as Resource,
                     record: { id: 1, title: 'Rust in production', value },
                     headerActions: [],
+                    props,
                 });
                 return get('group', 'Value');
             };
@@ -251,6 +401,8 @@ export function runEntries({ mount }: EntriesOptions): void {
                 expect(await shows(status, 'review')).toBe('In review');
                 expect(screen.queryByRole('combobox')).toBeNull();
                 expect(await shows(status, null)).toBe('—');
+                const tree = { component: 'TreeSelect', relationship: { titleAttribute: 'name', preload: true } };
+                expect(await shows(tree, '2', { page: { optionLabels: { value: 'Rust' } } })).toBe('Rust');
             });
 
             it("shows a code by its name, one that the select doesn't offer included", async () => {
