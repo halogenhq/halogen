@@ -39,8 +39,7 @@ const LoggedInKey = "halogen.logged_in"
 
 // Confirmed is when the user whose ID is User last confirmed their
 // password, or a second factor in its place. Type is their type, since a
-// panel of another may share the session and have a user with the ID. One
-// that 0.5.0 kept has none.
+// panel of another may share the session and have a user with the ID.
 type Confirmed struct {
 	User, Type string
 	At         time.Time
@@ -52,11 +51,7 @@ func Confirm(user auth.Authenticatable, now time.Time) Confirmed {
 }
 
 // IsOf reports whether user gave the confirmation.
-func (c Confirmed) IsOf(ctx context.Context, user auth.Authenticatable) bool {
-	if c.Type == "" {
-		return c.User == user.AuthIdentifier() && isOnlyType(ctx, user)
-	}
-
+func (c Confirmed) IsOf(user auth.Authenticatable) bool {
 	return c.User == user.AuthIdentifier() && c.Type == userType(user)
 }
 
@@ -68,21 +63,14 @@ func KeyOf(key string, user auth.Authenticatable) string {
 	return key + ":" + whole
 }
 
-// PutConfirmed keeps user's confirmation at now at key. Halogen 0.5.0 reads
-// the one at key itself, during a deploy.
+// PutConfirmed keeps user's confirmation at now at key.
 func PutConfirmed(session *session.Session, key string, user auth.Authenticatable, now time.Time) {
-	confirmed := Confirm(user, now)
-	session.Put(KeyOf(key, user), confirmed)
-	session.Put(key, confirmed)
+	session.Put(KeyOf(key, user), Confirm(user, now))
 }
 
 // ConfirmedOf returns the last confirmation at key of a user of user's type.
 func ConfirmedOf(session *session.Session, key string, user auth.Authenticatable) (Confirmed, bool) {
-	if confirmed, ok := session.Value[Confirmed](KeyOf(key, user)); ok {
-		return confirmed, true
-	}
-
-	return session.Value[Confirmed](key)
+	return session.Value[Confirmed](KeyOf(key, user))
 }
 
 // PutMark keeps user's Mark at key, which the users of another type have of

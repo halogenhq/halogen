@@ -33,8 +33,6 @@ type askedConfirmation struct {
 	Digest     string    `json:"digest"`
 	InPanel    bool      `json:"inPanel"`
 	Expires    time.Time `json:"expires"`
-	// Holds is whether the cache holds what the question was about, which 0.5.0 didn't.
-	Holds bool `json:"holds"`
 }
 
 func (s *mcpServer) confirmationOf(r *web.Request, call mcpwire.Call) (askedConfirmation, error) {
@@ -64,7 +62,7 @@ func digestOf(arguments jsontext.Value) (string, error) {
 // binds reports whether asked is what an earlier question gave for the same call, and still holds.
 func (s *mcpServer) binds(r *web.Request, call mcpwire.Call, asked askedConfirmation) (bool, error) {
 	expected, err := s.confirmationOf(r, call)
-	expected.ID, expected.InPanel, expected.Expires, expected.Holds = asked.ID, asked.InPanel, asked.Expires, asked.Holds
+	expected.ID, expected.InPanel, expected.Expires = asked.ID, asked.InPanel, asked.Expires
 
 	return asked.ID != "" && asked == expected && asked.Expires.After(date.Now(r)), err
 }
@@ -84,7 +82,7 @@ func (s *mcpServer) argumentsOf(r *web.Request, call mcpwire.Call) (jsontext.Val
 		return call.Arguments, nil
 	}
 	binds, err := s.binds(r, call, asked)
-	if err != nil || !binds || !asked.Holds {
+	if err != nil || !binds {
 		return call.Arguments, err
 	}
 	held, ok, err := cache.Get[string](r, askedArgumentsKey(asked.ID))
@@ -121,8 +119,6 @@ func (s *mcpServer) confirmed(r *web.Request, call mcpwire.Call) (bool, error) {
 		return false, newToolError("confirm_in_panel", "The user confirms and runs this in the admin panel, which the link opened: it doesn't run from here.")
 	case !answer.Accepted || answer.Content[confirmField] != true:
 		return false, newToolError("cancelled", "Cancelled by the user: nothing ran.")
-	case !asked.Holds:
-		return false, nil
 	}
 	if held, err := cache.Has(r, askedArgumentsKey(asked.ID)); err != nil {
 		return false, err
@@ -169,7 +165,6 @@ func (s *mcpServer) ask(r *web.Request, call mcpwire.Call, asks proposal) (mcpwi
 		return mcpwire.Result{}, err
 	}
 	asked.ID, asked.InPanel, asked.Expires = str.ULID(), question.URL != "", date.Now(r).Add(confirmationLifetime)
-	asked.Holds = true
 	if err := cache.Put(r, askedArgumentsKey(asked.ID), string(frozenArguments(call.Arguments, asks)), confirmationLifetime); err != nil {
 		return mcpwire.Result{}, err
 	}

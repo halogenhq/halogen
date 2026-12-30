@@ -6,7 +6,7 @@ Every backend and every renderer passes the cases here, each with its own test r
 
 | Folder | What it holds |
 |---|---|
-| `corpus` | What the builders emit for every built-in in its states, frozen by `v1.sha256`. Every renderer draws it |
+| `corpus` | What the builders emit for every built-in in its states. Every renderer draws it |
 | `contract` | The presence cases: each field that may be absent or `null`, in each state |
 | `vectors` | The [cases that every backend's logic answers the same](#vectors) |
 | `parity` | What builder parity allows. `known-missing.json` lists the corpus files that a language doesn't build, with the phase that will. `accepted.json` lists the differences kept on purpose, with their reason |

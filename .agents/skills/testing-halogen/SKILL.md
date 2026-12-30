@@ -103,7 +103,7 @@ Two files in `conformance/parity/` say what differs:
 - `known-missing.json` lists `{language, file, phase}`: a file that a language doesn't build yet. The entry leaves with the change that builds it.
 - `accepted.json` lists `{language, file, replace, note}`: a difference on purpose, as values at JSON pointers, with the reason.
 
-A corpus file that a language neither builds nor lists fails the run. When a builder disagrees with the corpus, the builder is what you look at first. Add a state as a case of a file of its own or of an existing one by `contract/README.md`'s rules, and regenerate `v1.sha256` only as it allows.
+A corpus file that a language neither builds nor lists fails the run. When a builder disagrees with the corpus, the builder is what you look at first. Add a state as a case of a file of its own or of an existing one by `contract/README.md`'s rules.
 
 `conformance/corpus/case.schema.json` describes a case: its scene, what to `click`, and what the renderer must then show, as `expect`. `npm run case:types --workspace @halogenhq/conformance` writes its TypeScript.
 

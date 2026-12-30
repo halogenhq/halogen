@@ -120,7 +120,7 @@ pub(crate) fn start<U: PanelUser>(session: &Session, acting: Option<Acting>) {
 fn put_active<U: PanelUser>(session: &Session, id: Value) {
     let active = Confirmed {
         user: id,
-        user_type: Some(marks::declared::<U>().to_owned()),
+        user_type: marks::declared::<U>().to_owned(),
         at: now(),
     };
     session.put(&marks::key::<U>(ACTIVE), active);
@@ -152,11 +152,11 @@ pub(crate) fn forget_end(session: &Session) {
 // None where a "Remember me" cookie alone made the login.
 fn active_at<U: PanelUser>(session: &Session, id: &Value) -> Option<i64> {
     let at = |mark: Option<Confirmed>| {
-        mark.filter(|mark| mark.user == *id && mark.user_type.as_deref() == Some(marks::declared::<U>()))
+        mark.filter(|mark| mark.user == *id && mark.user_type == marks::declared::<U>())
             .map(|mark| mark.at)
     };
     let active = at(session.get(&marks::key::<U>(ACTIVE)));
-    let logged_in = at(marks::get::<U, Confirmed>(session, LOGGED_IN));
+    let logged_in = at(session.get(&marks::key::<U>(LOGGED_IN)));
     active.max(logged_in)
 }
 
