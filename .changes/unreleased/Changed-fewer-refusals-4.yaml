@@ -1,3 +1,0 @@
-kind: Changed
-body: 'A table with `reorderable` or `tree` needs no `default_sort` and no `without_pagination`. It lists its records by the column of the order, on one page.'
-time: 2026-12-28T22:04:00.000000+07:00

@@ -1,6 +1,0 @@
-kind: Feature
-body: |-
-  A script downloads a file that a record holds from the [HTTP API](https://halogenhq.dev/rust/docs/0.x/ai-and-api/http-api#downloading-files), as in `GET /products/linen-shirt/files/manual`, on a private disk too. The token, the policy and the fields that its user sees decide, as they do when it reads the record. The OpenAPI document names the fields of each resource.
-time: 2026-12-30T19:50:00+07:00
-custom:
-  Title: Files from the HTTP API

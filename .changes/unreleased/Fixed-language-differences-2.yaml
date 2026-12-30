@@ -1,3 +1,0 @@
-kind: Fixed
-body: 'A column over several related records leaves out those without a value, as an entry does, in place of a blank among the others.'
-time: 2026-12-30T17:01:00+07:00

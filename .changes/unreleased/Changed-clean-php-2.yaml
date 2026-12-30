@@ -1,3 +1,0 @@
-kind: Changed
-body: '**Laravel PHP:** `halogen:doctor` says what PHPStan lacks only in an application with a `phpstan.neon`, and `--strict` doesn''t count it.'
-time: 2026-12-28T22:11:00+07:00

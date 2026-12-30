@@ -1,3 +1,0 @@
-kind: Changed
-body: '**Laravel Rust and Laravel PHP:** The panel''s check at boot refuses a list that sorts or groups by a column of a related model of another database, and a global search in one. It names the column.'
-time: 2026-12-29T14:02:00+07:00
