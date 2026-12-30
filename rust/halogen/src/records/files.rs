@@ -602,7 +602,7 @@ mod tests {
     use crate::model_column::fixtures::{Comment, Post};
 
     // The first field at `place`, by its path and whether an item or a related record holds it.
-    fn found(place: &str, visit_all: impl FnOnce(&mut Visit<'_, '_>)) -> Option<(String, bool)> {
+    fn found<'a>(place: &str, visit_all: impl FnOnce(&mut Visit<'_, 'a>)) -> Option<(String, bool)> {
         let mut found = None;
         visit_all(&mut |file| {
             if let Some(Some(path)) = file.path_at(place) {
