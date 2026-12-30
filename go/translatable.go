@@ -184,9 +184,31 @@ func (p *panel) translationProblems(booted map[*resource]bool) []error {
 				}
 			}
 		}
+		for _, column := range resource.searchedLocaleMaps() {
+			if driver == nil || !driver.IsTranslatable(reflect.New(column.Model).Interface(), column.Column) {
+				problems = append(problems, fmt.Errorf("halogen: the %s panel's %s resource searches the JSON column %s, which the panel's translation driver doesn't translate: declare it among the related model's translatable columns, or leave it unsearchable", p.id, resource.Labels().Slug, column.Name()))
+			}
+		}
 	}
 
 	return problems
+}
+
+// The related records' JSON columns that the resource's list and global search look in.
+func (r *resource) searchedLocaleMaps() []bind.RelatedColumn {
+	columns := slices.Concat(r.resolved.list.SearchRelated, r.search.related)
+	for _, searched := range r.resolved.list.Individual {
+		columns = append(columns, searched.Related...)
+	}
+	var maps []bind.RelatedColumn
+	for _, column := range columns {
+		field, err := bind.ColumnOf(column.Model, column.Column)
+		if err == nil && bind.IsLocaleMap(field.Type) && !slices.ContainsFunc(maps, func(known bind.RelatedColumn) bool { return known.Name() == column.Name() }) {
+			maps = append(maps, column)
+		}
+	}
+
+	return maps
 }
 
 // A translatable field, column, entry or filter of a resource, which the boot checks.

@@ -137,7 +137,7 @@ final readonly class EntryProblems
             $source instanceof RelatedTrend => $this->check->columns->trend($at, $source),
             $source instanceof Relation => null,
             $source instanceof ModelColumn => $this->check->columns->column($at, $source->holder(), $source->name(), $entry->accepts()),
-            default => ($holder = $this->check->columns->related($at, $source)) === null ? null : $this->check->columns->column($at, $holder, $source->name(), $entry->accepts()),
+            default => ($holder = $this->check->columns->related($at, $source)) === null ? null : $this->check->columns->relatedColumn($at, $holder, $source->name(), $entry->accepts()),
         };
         if ($entry instanceof ProgressEntry && $entry->maximum instanceof ModelColumn) {
             $this->check->columns->maximum("{$at}: max()", $resource->model(), $entry->maximum);

@@ -280,7 +280,7 @@ final readonly class TableProblems
                 if ($column instanceof Aggregate || $isRelated && ! $this->check->columns->isBelongsTo($column->relationType())) {
                     $this->check->problems[] = "{$at}: {$place} can't sort a list that pages by cursor, which orders by its own columns and those of a BelongsTo.";
                 } elseif ($isRelated && (in_array($column->holder()::class, $scoped, true) || $column->holder()->getGlobalScopes() !== [])
-                    || ! $isRelated && in_array($column->name(), $translated, true) || $this->check->columns->isNullable($column->holder(), $column->name()) || $isRelated && $this->check->columns->isNullable(new ($column->model()), $column->belongsTo()->getForeignKeyName())) {
+                    || ! $isRelated && in_array($column->name(), $translated, true) || $isRelated && $this->check->columns->isTranslated($column->holder(), $column->name()) || $this->check->columns->isNullable($column->holder(), $column->name()) || $isRelated && $this->check->columns->isNullable(new ($column->model()), $column->belongsTo()->getForeignKeyName())) {
                     $this->check->problems[] = "{$at}: {$place} may hold null, which a list that pages by cursor can't sort by.";
                 }
             }

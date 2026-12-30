@@ -1102,6 +1102,7 @@ impl EntrySpec for TextEntrySpec {
             );
         };
         self.entry.set_name(shown.key);
+        self.entry.set_related(shown.model, column);
         if let Some(peek) = &mut self.peek {
             peek.bind(&shown);
         }

@@ -271,7 +271,13 @@ async fn searched(
     let mut conditions = Vec::new();
     for name in options.search_columns() {
         conditions.push(if model.is_translated(name).await {
-            model.translation_matches(name, &searched_locales().await, term, true, Place::Within)?
+            model.translation_matches(
+                &model.qualified(name),
+                &searched_locales().await,
+                term,
+                true,
+                Place::Within,
+            )?
         } else {
             let mode = table.column_search_mode(name);
             model.text_matches(model.column(name), term, true, mode, Place::Within)?

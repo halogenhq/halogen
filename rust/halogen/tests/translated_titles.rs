@@ -1,12 +1,13 @@
 //! A record whose title column holds a value for each content locale is named by the value that a translated column of
 //! the list shows, wherever the panel names it. The Forge names no record by such a column.
 
+use halogen::entries::{Infolist, TextEntry};
 use halogen::events::RecordDeleted;
 use halogen::form::{Form, FormData, Select, TextInput};
 use halogen::relation_manager::{AssociateAction, HeaderActions, RelationManagers};
 use halogen::table::{Group, SelectFilter, Table, TextColumn};
-use halogen::testing::FakeTranslations;
 use halogen::testing::prelude::*;
+use halogen::testing::{FakeTranslations, assert_panel_boots};
 use halogen::{Panel, any_user};
 use laravel::db::Json;
 use laravel::event;
@@ -174,22 +175,24 @@ impl halogen::ResourceHooks for RetitledTalkResource {
     }
 }
 
+fn translated(panel: Panel<User>) -> Panel<User> {
+    panel
+        .renderer::<Fixture>()
+        .content_locale("en", "English")
+        .content_locale("vi", "Tiếng Việt")
+        .translation_driver(
+            FakeTranslations::new()
+                .translates(Track::title)
+                .translates(Talk::title)
+                .fallback("en"),
+        )
+}
+
 fn app_of(panel: Panel<User>) -> Application {
-    support::configure(
-        panel
-            .renderer::<Fixture>()
-            .content_locale("en", "English")
-            .content_locale("vi", "Tiếng Việt")
-            .translation_driver(
-                FakeTranslations::new()
-                    .translates(Track::title)
-                    .translates(Talk::title)
-                    .fallback("en"),
-            ),
-    )
-    .with_migrations(migrations())
-    .refresh_database()
-    .create()
+    support::configure(translated(panel))
+        .with_migrations(migrations())
+        .refresh_database()
+        .create()
 }
 
 fn conference() -> Application {
@@ -385,4 +388,152 @@ async fn a_translated_title_sorts_and_searches_as_a_translated_column_of_the_lis
         page.equals(&format!("groups.{at}.title"), title);
     }
     Ok(())
+}
+
+#[halogen::resource(
+    model = Talk,
+    policy = TalkPolicy,
+    user = User,
+    slug = "talks",
+    globally_searchable_attributes = [(Talk::track, Track::title)]
+)]
+impl halogen::ResourceHooks for TrackedTalkResource {
+    fn form(form: Form<Talk>) -> Form<Talk> {
+        form.components((TextInput::new(Talk::room),))
+    }
+
+    fn table(table: Table<Talk>) -> Table<Talk> {
+        table.columns((
+            TextColumn::new(Talk::room),
+            TextColumn::relationship(Talk::track, Track::title)
+                .sortable()
+                .searchable()
+                .searchable_individually(),
+        ))
+    }
+
+    fn infolist(infolist: Infolist<Talk>) -> Infolist<Talk> {
+        infolist.components((TextEntry::relationship(Talk::track, Track::title),))
+    }
+}
+
+#[halogen::resource(model = Track, policy = TrackPolicy, user = User, slug = "tracks")]
+impl halogen::ResourceHooks for ProgrammeResource {
+    fn form(form: Form<Track>) -> Form<Track> {
+        form.components((TextInput::new(Track::title).translatable(),))
+    }
+
+    fn table(table: Table<Track>) -> Table<Track> {
+        table.columns((TextColumn::relationship(Track::talks, Talk::title).searchable(),))
+    }
+
+    fn infolist(infolist: Infolist<Track>) -> Infolist<Track> {
+        infolist.components((TextEntry::relationship(Track::talks, Talk::title),))
+    }
+}
+
+fn programme() -> Application {
+    app_of(
+        Panel::new(any_user::<User>)
+            .resource::<TrackedTalkResource>()
+            .resource::<ProgrammeResource>(),
+    )
+}
+
+#[laravel::test(app = programme)]
+async fn a_translated_column_of_a_related_record_shows_sorts_and_searches_in_the_shown_locale(
+    app: Application,
+) -> laravel::Result<()> {
+    let mut last = 0;
+    for title in [
+        json!({ "en": "Alpha", "vi": "Zebra" }),
+        json!({ "en": "Zulu", "vi": "bộ", "fr": "Trait" }),
+        json!({ "en": "Beta" }),
+    ] {
+        last = talk_on(title).await?.id;
+    }
+    for (query, titles) in [
+        ("&sort=track__title", vec!["bộ", "Zebra", "Beta"]),
+        ("&sort=-track__title", vec!["Zebra", "bộ", "Beta"]),
+        ("&search=ZEB", vec!["Zebra"]),
+        ("&search=beta", vec!["Beta"]),
+        ("&search=trait", vec![]),
+        ("&search_columns[track__title]=b%E1%BB%99", vec!["bộ"]),
+    ] {
+        let list = app
+            .get(format!("/admin/talks?locale=vi{query}"))
+            .acting_as(&EDITOR)
+            .await;
+        list.assert_ok();
+        let page = list.assert_halogen();
+        page.has_count("records.data", titles.len());
+        for (at, title) in titles.into_iter().enumerate() {
+            page.equals(&format!("records.data.{at}.track__title"), title);
+        }
+    }
+    app.get(format!("/admin/talks/{last}?locale=vi"))
+        .acting_as(&EDITOR)
+        .await
+        .assert_ok()
+        .assert_halogen()
+        .equals("record.track__title", "Beta");
+    app.get("/admin/global-search?locale=vi&search=zebra")
+        .acting_as(&EDITOR)
+        .await
+        .assert_ok()
+        .assert_json_path_where("0.results", |found: Vec<Value>| found.len() == 1);
+
+    let tracks = app.get("/admin/tracks?locale=vi&search=talk").acting_as(&EDITOR).await;
+    tracks.assert_ok();
+    tracks
+        .assert_halogen()
+        .equals("records.data.0.talks__title", json!(["Talk"]));
+    app.get(format!("/admin/tracks/{last}?locale=vi"))
+        .acting_as(&EDITOR)
+        .await
+        .assert_ok()
+        .assert_halogen()
+        .equals("record.talks__title", json!(["Talk"]));
+    Ok(())
+}
+
+async fn talk_on(track: Value) -> laravel::Result<Talk> {
+    let track = create!(Track { title: Json(track) }).await?;
+    create!(Talk {
+        track_id: track.id,
+        title: Json(json!({ "en": "Talk" })),
+        room: "Lotus"
+    })
+    .await
+}
+
+#[model(table = "talks")]
+pub struct Keynote {
+    pub id: i64,
+    pub track_id: i64,
+    #[belongs_to]
+    pub track: BelongsTo<Track>,
+}
+
+open_policy!(KeynotePolicy, Keynote);
+
+#[halogen::resource(model = Keynote, policy = KeynotePolicy, user = User)]
+impl halogen::ResourceHooks for KeynoteResource {
+    fn form(form: Form<Keynote>) -> Form<Keynote> {
+        form.components((Select::relationship(Keynote::track_id, Track::title),))
+    }
+
+    fn table(table: Table<Keynote>) -> Table<Keynote> {
+        table
+            .columns((TextColumn::relationship(Keynote::track, Track::title).sortable(),))
+            .cursor_paginate()
+    }
+}
+
+#[test]
+#[should_panic(
+    expected = "`keynotes` can't sort by `track__title`: a cursor-paginated table can't sort by a translated column"
+)]
+fn a_cursor_never_pages_by_a_translated_column_of_a_related_record() {
+    assert_panel_boots(&translated(Panel::new(any_user::<User>).resource::<KeynoteResource>()));
 }

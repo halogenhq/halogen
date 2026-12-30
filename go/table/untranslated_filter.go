@@ -55,7 +55,7 @@ func (f *UntranslatedFilter) bind(probe *bind.Probe) (schema.Filter, bind.Filter
 	if err != nil {
 		return schema.Filter{}, bind.Filter{}, err
 	}
-	if !isLocaleMap(field.Type) {
+	if !bind.IsLocaleMap(field.Type) {
 		return schema.Filter{}, bind.Filter{}, fmt.Errorf("the %s column's UntranslatedFilter reads a JSON map of content locales: make its field a db.JSON[any]", field.Column)
 	}
 	name := cmp.Or(f.name, field.Column)

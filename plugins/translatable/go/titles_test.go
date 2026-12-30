@@ -8,9 +8,11 @@ import (
 	"net/url"
 	"slices"
 	"strconv"
+	"strings"
 	"testing"
 
 	spatie "github.com/spatie/laravel-translatable-go"
+	laravel "go.laravel.com"
 	"go.laravel.com/auth"
 	"go.laravel.com/db"
 	"go.laravel.com/laraveltest"
@@ -42,7 +44,8 @@ type track struct {
 	model.Model
 	title
 
-	ID int64 `json:"id"`
+	ID    int64         `json:"id"`
+	Notes *db.JSON[any] `json:"notes"`
 
 	Talks []talk `json:"talks,omitzero" model:"has_many"`
 }
@@ -123,6 +126,7 @@ func createTalks(ctx context.Context) error {
 		schema.Create(ctx, "tracks", func(table *schema.Blueprint) {
 			table.ID()
 			table.JSON("title")
+			table.JSON("notes").Nullable()
 		}),
 		schema.Create(ctx, "talks", func(table *schema.Blueprint) {
 			table.ID()
@@ -271,6 +275,22 @@ func TestATranslatedTitleSortsAndSearchesAsATranslatedColumnOfTheList(t *testing
 	}
 }
 
+func TestTheBootRefusesARelatedColumnThatTheListCantRead(t *testing.T) {
+	for want, resource := range map[string]*halogen.Resource[talk, organizer]{
+		"can't sort by the track__title column, which may hold NULL": talks().Table(func(t *talk) *table.Table {
+			return table.New(table.NewTextColumn(&t.Track.Title).Sortable()).CursorPaginate()
+		}),
+		"searches the JSON column track__notes, which the panel's translation driver doesn't translate": talks().Table(func(t *talk) *table.Table {
+			return table.New(table.NewTextColumn(&t.Track.Notes).Searchable())
+		}),
+	} {
+		_, err := laravel.New(laravel.Options{Packages: []laravel.Package{panel(tracks(), resource)}})
+		if err == nil || !strings.Contains(err.Error(), want) {
+			t.Errorf("the boot says %v, not %q", err, want)
+		}
+	}
+}
+
 func assertLabels(t *testing.T, response *webtest.Response, want ...string) {
 	t.Helper()
 	var items []map[string]any
@@ -284,4 +304,62 @@ func assertLabels(t *testing.T, response *webtest.Response, want ...string) {
 	if !slices.Equal(labels, want) {
 		t.Errorf("the labels are %q, not %q", labels, want)
 	}
+}
+
+func TestATranslatedColumnOfARelatedRecordShowsSortsAndSearchesInTheShownLocale(t *testing.T) {
+	client := titledApp(t,
+		panels.NewResource[track]().
+			Policy(open[track]()).
+			Table(func(t *track) *table.Table {
+				return table.New(table.NewTextColumn(&t.ID), table.NewRelationshipTextColumn(&t.Talks, func(t *talk) *db.JSON[any] { return &t.Title }).Searchable())
+			}).
+			Infolist(func(t *track) *entries.Infolist {
+				return entries.New(entries.NewRelationshipTextEntry(&t.Talks, func(t *talk) *db.JSON[any] { return &t.Title }))
+			}),
+		panels.NewResource[talk]().
+			Policy(open[talk]()).
+			GloballySearchableAttributes(func(t *talk) []any { return []any{&t.Track.Title} }).
+			Form(func(t *talk) *form.Form { return form.New(form.NewTextInput(&t.Title).Translatable()) }).
+			Table(func(t *talk) *table.Table {
+				return table.New(table.NewTextColumn(&t.Track.Title).Sortable().Searchable().SearchableIndividually())
+			}).
+			Infolist(func(t *talk) *entries.Infolist { return entries.New(entries.NewTextEntry(&t.Track.Title)) }),
+	)
+	last := ""
+	for _, named := range []map[string]any{
+		{"en": "Alpha", "vi": "Zebra"},
+		{"en": "Zulu", "vi": "bộ", "fr": "Trait"},
+		{"en": "Beta"},
+	} {
+		of := track{title: title{Title: db.NewJSON[any](named)}}
+		if err := model.Create(client.Context(), &of); err != nil {
+			t.Fatal(err)
+		}
+		held := talk{title: title{Title: db.NewJSON[any](map[string]any{"en": "Talk"})}, TrackID: of.ID, Room: "Lotus"}
+		if err := model.Create(client.Context(), &held); err != nil {
+			t.Fatal(err)
+		}
+		last = strconv.FormatInt(held.ID, 10)
+	}
+
+	for query, want := range map[string][]any{
+		"&sort=track__title":  {"bộ", "Zebra", "Beta"},
+		"&sort=-track__title": {"Zebra", "bộ", "Beta"},
+		"&search=ZEB":         {"Zebra"},
+		"&search=beta":        {"Beta"},
+		"&search=trait":       {},
+		"&search_columns[track__title]=" + url.QueryEscape("bộ"): {"bộ"},
+	} {
+		t.Run(query, func(t *testing.T) {
+			list := client.Get("/admin/talks?locale=vi"+query).AssertOK().AssertPropCount("records.data", len(want))
+			for i, title := range want {
+				list.AssertProp("records.data."+strconv.Itoa(i)+".track__title", title)
+			}
+		})
+	}
+	client.Get("/admin/talks/"+last+"?locale=vi").AssertOK().AssertProp("record.track__title", "Beta")
+	client.GetJSON("/admin/global-search?locale=vi&search=zebra").AssertOK().AssertJSONCount("0.results", 1)
+	client.Get("/admin/tracks?locale=vi&search=talk").AssertOK().
+		AssertPropCount("records.data", 3).AssertProp("records.data.0.talks__title", []any{"Talk"})
+	client.Get("/admin/tracks/"+last+"?locale=vi").AssertOK().AssertProp("record.talks__title", []any{"Talk"})
 }

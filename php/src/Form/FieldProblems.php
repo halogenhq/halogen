@@ -156,7 +156,7 @@ final readonly class FieldProblems
             // A hook may take a value away before the save, which no table shows.
             $served = $this->check->served;
             $this->check->served = $served !== null && $item instanceof Field && self::hooksWrites($served) ? null : $served;
-            $this->check->columns->column($at, $holder, $name, $item->accepts());
+            $column instanceof RelatedColumn ? $this->check->columns->relatedColumn($at, $holder, $name, $item->accepts()) : $this->check->columns->column($at, $holder, $name, $item->accepts());
             $this->check->served = $served;
         }
         if ($item instanceof Field && $this->check->tenants !== null) {
@@ -367,7 +367,7 @@ final readonly class FieldProblems
         }
         $model = new ($offered->model);
         $settings = $offered->settings;
-        $this->check->columns->column("{$at}, by [{$offered->title}]", $model, $offered->title, [ValueKind::Text]);
+        $this->check->columns->relatedColumn("{$at}, by [{$offered->title}]", $model, $offered->title, [ValueKind::Text]);
         if ($offered->parent !== null) {
             $this->check->columns->column("{$at}, nested by [{$offered->parent}]", $model, $offered->parent, [ValueKind::Text, ValueKind::Number]);
         }

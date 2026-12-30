@@ -30,10 +30,15 @@ final readonly class Translations
 
     public static function current(): self
     {
-        $settings = app()->bound(PanelDefinition::class) ? app(PanelDefinition::class)->languages : null;
+        return self::of(app()->bound(PanelDefinition::class) ? app(PanelDefinition::class) : null);
+    }
 
-        /** @var TranslationDriver|null $driver */
+    public static function of(?PanelDefinition $panel): self
+    {
+        $settings = $panel?->languages;
         $driver = $settings?->driver === null ? null : app($settings->driver);
+        // The boot check names a driver that isn't one.
+        $driver = $driver instanceof TranslationDriver ? $driver : null;
 
         return new self(array_map(Words::text(...), $settings->content ?? []), $driver);
     }

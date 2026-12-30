@@ -336,7 +336,7 @@ func Narrow(ctx context.Context, q rows.Rows, table *Table, query schema.TableQu
 // columns.
 func (t *Table) Row(ctx context.Context, writer *wire.Writer, record any, row schema.ResourceRecord) error {
 	for name, column := range t.Related {
-		value, err := column.read(writer, record)
+		value, err := column.read(ctx, writer, record)
 		if err != nil {
 			return err
 		}
@@ -382,7 +382,15 @@ func (t *Table) Row(ctx context.Context, writer *wire.Writer, record any, row sc
 	return nil
 }
 
-func (c RelatedColumn) read(writer *wire.Writer, record any) (jsontext.Value, error) {
+func (c RelatedColumn) read(ctx context.Context, writer *wire.Writer, record any) (jsontext.Value, error) {
+	if translations, ok := TranslationsOf(ctx); ok && c.Translated {
+		shown, err := c.translation(ctx, translations, record)
+		if err != nil {
+			return nil, err
+		}
+		return json.Marshal(shown)
+	}
+
 	return writer.Related(record, c.Relation, c.Column)
 }
 

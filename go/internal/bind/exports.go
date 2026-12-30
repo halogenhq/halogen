@@ -395,11 +395,20 @@ func (c SheetColumn) source(ctx context.Context, table *Table, aggregates []Aggr
 	stateOf := func(state func(ctx context.Context, record any) any) func(*wire.Writer, any) (jsontext.Value, error) {
 		return func(_ *wire.Writer, record any) (jsontext.Value, error) { return encodedState(state(ctx, record)), nil }
 	}
+	relatedOf := func(related RelatedColumn) func(*wire.Writer, any) (jsontext.Value, error) {
+		return func(writer *wire.Writer, record any) (jsontext.Value, error) {
+			return related.read(ctx, writer, record)
+		}
+	}
 	if c.own != nil && c.own.State != nil {
 		return stateOf(c.own.State)
 	}
 	if c.own != nil && c.own.Relation != "" {
-		return RelatedColumn{Relation: c.own.Relation, Column: c.own.Column}.read
+		related := RelatedColumn{Relation: c.own.Relation, Column: c.own.Column}
+		if relation, err := RelationNamed(table.Model, related.Relation); err == nil {
+			related.Translated = translatesColumn(ctx, relation.Related, related.Column)
+		}
+		return relatedOf(related)
 	}
 	for _, computed := range table.Computed {
 		if computed.Name == c.Name {
@@ -412,7 +421,7 @@ func (c SheetColumn) source(ctx context.Context, table *Table, aggregates []Aggr
 		}
 	}
 	if related, ok := table.Related[c.Name]; ok {
-		return related.read
+		return relatedOf(related)
 	}
 	if c.locale != "" {
 		translations, _ := TranslationsOf(ctx)

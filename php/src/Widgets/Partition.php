@@ -6,12 +6,16 @@ namespace Halogen\Widgets;
 
 use Closure;
 use Halogen\Eloquent\Column;
+use Halogen\Eloquent\Dialect;
 use Halogen\Eloquent\ModelCast;
 use Halogen\Eloquent\RelatedColumn;
+use Halogen\Eloquent\Sql;
 use Halogen\Eloquent\ValueKind;
 use Halogen\Http\Catalog;
+use Halogen\Http\ListTable;
 use Halogen\Support\EnumLabels;
 use Halogen\Support\Name;
+use Halogen\Table\Collation;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -145,20 +149,27 @@ final class Partition
 
         // The conditions of the relation come along, such as `withTrashed()`.
         $related = $relation->getRelated()->newQuery()->mergeConstraintsFrom($relation->getQuery());
+        $labels = ListTable::inLanguages([$label]);
+        $names = array_map(fn (int $at): string => "halogen_label_{$at}", array_keys($labels));
         $rows = $calculation->rows($this->query, ['halogen_key' => $relation->getForeignKeyName()])
             ->joinSub(
-                $related->select([$relation->getQualifiedOwnerKeyName().' as halogen_owner', $related->qualifyColumn($label->name()).' as halogen_label'])->toBase(),
+                $related->select([$relation->getQualifiedOwnerKeyName().' as halogen_owner', ...array_map(fn (Column|RelatedColumn $one, string $name): Sql => new Sql(Dialect::comparable($related, $one->name())." as {$name}"), $labels, $names)])->toBase(),
                 'halogen_related',
                 'halogen_related.halogen_owner',
                 '=',
                 'halogen_rows.halogen_key',
             )
-            ->select(['halogen_owner', 'halogen_label'])->selectRaw($calculation->sql())
-            ->groupBy('halogen_owner', 'halogen_label')->orderBy('halogen_label')->orderBy('halogen_owner');
+            ->select(['halogen_owner', ...$names])->selectRaw($calculation->sql())
+            ->groupBy('halogen_owner', ...$names);
+        if ($labels === [$label]) {
+            $rows->orderBy($names[0]);
+        } else {
+            $rows->orderBy(new Sql("case when {$names[0]} is null then 1 else 0 end"))->orderBy(new Sql(Dialect::collated($related, $names[0], Collation::CaseInsensitive)));
+        }
         $values = [];
 
-        foreach ($rows->get() as $row) {
-            $text = $row->halogen_label ?? '';
+        foreach ($rows->orderBy('halogen_owner')->get() as $row) {
+            $text = array_find(array_map(fn (string $name): mixed => $row->{$name} ?? null, $names), fn (mixed $text): bool => is_scalar($text) && trim((string) $text) !== '');
             $owner = $row->halogen_owner ?? null;
             $values[] = $this->value(is_scalar($text) ? (string) $text : '', $calculation->combine([Calculation::part($row)]), is_scalar($owner) ? (string) $owner : null);
         }

@@ -252,7 +252,7 @@ final readonly class RelatedRecords
         if ($terms !== []) {
             $names = array_map(fn ($column): string => $column->name(), $settings->searched) ?: [$offered->title];
             $columns = array_map(fn (string $name): Column => new Column($offered->model, $name), $names);
-            ListSearch::within($resource, $query, ListTable::inLanguages($columns, $resource), $terms, ListSearch::inTrigrams($resource->ownTable()));
+            ListSearch::within($resource, $query, ListTable::inLanguages($columns), $terms, ListSearch::inTrigrams($resource->ownTable()));
         }
         $route = $query->getModel()->getRouteKeyName();
         if ($settings->ignoresRecord && $record !== null && Conditions::takesKey($query->getModel(), $route, $record)) {

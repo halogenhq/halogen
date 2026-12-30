@@ -53,7 +53,7 @@ func matching(table *bind.Table, column bound, options columnOptions) error {
 	case shown.computed != nil:
 		columns = append(slices.Clone(shown.searchBy), shown.sortBy...)
 	case shown.related != nil:
-		if !isText(shown.field.Type) {
+		if !isText(shown.field.Type) && !bind.IsLocaleMap(shown.field.Type) {
 			return fmt.Errorf("the %s column holds %s, but %s text alone: leave it off", name, shown.field.Type, setter)
 		}
 		shown.related.Exact = options.exact

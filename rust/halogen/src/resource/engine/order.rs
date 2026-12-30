@@ -1,4 +1,6 @@
 use std::borrow::Cow;
+use std::fmt;
+use std::sync::Arc;
 
 use laravel::db::{self, Builder, Condition, Direction, Driver, Expr, raw};
 use serde_json::Value;
@@ -8,18 +10,29 @@ use super::model::ModelFacts;
 use super::query::ModelQuery;
 use super::search::table_relevance;
 use super::viewer::Viewer;
-use crate::form::translatable::title_locale;
+use crate::form::translatable::{TranslationDriver, driver, related_text, title_locale};
 use crate::model_database::translation;
 use crate::resource::TableQuery;
 use crate::table::{Collation, Column, Nulls, RelationValue, SortCallback, SortTarget, TableSpec};
 
 /// The conditions on the related records that a list shows and totals, by relation: those out of the trash of the
 /// related model's resource in the panel and, in a list that tenants share, the current tenant's.
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Default)]
 pub struct ShownRelated {
     rows: Vec<Related>,
     // The columns of related records that the panel's driver translates, by the names that the table gives them.
     translated: Vec<&'static str>,
+    driver: Option<Arc<dyn TranslationDriver>>,
+}
+
+impl fmt::Debug for ShownRelated {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        formatter
+            .debug_struct("ShownRelated")
+            .field("rows", &self.rows)
+            .field("translated", &self.translated)
+            .finish_non_exhaustive()
+    }
 }
 
 #[derive(Clone, Debug)]
@@ -57,13 +70,26 @@ impl ShownRelated {
         }
         let mut translated = Vec::new();
         for shown in &model.relation_columns {
-            if let Some((_, relation, column)) = model.related_column(shown.key())
+            if let (Some(relation), Some(column)) = (model.relation(shown.relation()), &shown.column)
                 && title_locale(relation.related.into(), column.name()).await.is_some()
             {
                 translated.push(shown.key());
             }
         }
-        Ok(Self { rows, translated })
+        let driver = if translated.is_empty() { None } else { driver().await };
+        Ok(Self {
+            rows,
+            translated,
+            driver,
+        })
+    }
+
+    // What the list shows of `held`, what the related records hold of the column that the table names `name`.
+    pub(super) fn text(&self, name: &str, held: Value) -> Value {
+        match &self.driver {
+            Some(driver) if self.translates(name) => related_text(&**driver, held),
+            _ => held,
+        }
     }
 
     // Whether the panel's driver translates the related records' column that the table names `name`.
@@ -100,8 +126,8 @@ pub(crate) struct Sort<'m> {
     levels: Vec<Level>,
     pub(super) related: ShownRelated,
     driver: Driver,
-    // The translatable columns, and that which titles the group, which order by their value in the request's content
-    // locale.
+    // The translatable columns, and those of related records that the panel's driver translates, which order by their
+    // value in the request's content locale.
     translated: Vec<&'static str>,
     locale: Option<String>,
     // The foreign key that a group by a related record orders by, with the group's column, whose joined table holds the
@@ -157,7 +183,7 @@ impl<'m> Sort<'m> {
             })
         };
         let mut levels = Vec::new();
-        let (mut grouped, mut group_title) = (None, None);
+        let mut grouped = None;
         if let Some(group) = table.group_order(query) {
             let direction = direction(group.descending);
             let level = |name: &str, ordering, by| Level {
@@ -170,7 +196,6 @@ impl<'m> Sort<'m> {
                 levels.push(level(group.column, None, By::Labels(group.labels)));
             }
             levels.push(level(group.column, ordering(group.column), By::Column));
-            group_title = Some(group.column).filter(|column| related.translates(column));
             // Two related records of one title are two groups.
             if let Some(foreign) = group.relation.and_then(|relation| model.foreign_key(relation)) {
                 levels.push(level(foreign.name, None, By::Column));
@@ -238,7 +263,7 @@ impl<'m> Sort<'m> {
             .iter_columns()
             .filter(|column| column.is_translatable())
             .map(Column::name)
-            .chain(group_title)
+            .chain(related.translated.iter().copied())
             .collect();
         Ok(Self {
             model,
