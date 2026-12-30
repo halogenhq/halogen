@@ -66,14 +66,17 @@ final readonly class RecordFiles
      */
     private function ofFields(Resource $resource, ?Model $record, array $fields, array $values): array
     {
+        if ($record === null) {
+            return [[], [], []];
+        }
         $urls = $downloads = $details = [];
         $canView = null;
         $related = array_filter($fields, self::hasOwnPolicy(...));
         foreach (FormTree::values(array_values(array_diff_key($fields, $related)), $values) as $at) {
             $field = $at->field;
-            $paths = $record !== null && $field instanceof HoldsFiles ? $field->filesIn($at->value) : [];
+            $paths = $field instanceof HoldsFiles ? $field->filesIn($at->value) : [];
             // Markdown keeps the public URLs of its images.
-            if ($record === null || ! $field instanceof HoldsFiles || $field instanceof MarkdownEditor || $paths === []
+            if (! $field instanceof HoldsFiles || $field instanceof MarkdownEditor || $paths === []
                 || ! $field->storage()->isPublic() && ! ($canView ??= $this->access->allows($resource, 'view', $record))) {
                 continue;
             }
@@ -90,7 +93,7 @@ final readonly class RecordFiles
             }
         }
         // The related record's own policy says who sees its files.
-        foreach ($record === null ? [] : $related as $field) {
+        foreach ($related as $field) {
             foreach ($this->itemsOf($record, $field, $values[$field->name()] ?? null) as [$row, $item]) {
                 $form = $field->itemForms()[0];
                 $under = $form->schemaPath($field->name());

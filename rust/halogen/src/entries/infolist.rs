@@ -20,7 +20,7 @@ use crate::model_column::RelationValue;
 use crate::panel::AbilityList;
 use crate::panel_user::PanelUser;
 use crate::resource::unseen::Unseen;
-use crate::resource::{BoxFuture, ErasedRecord, RecordFn, Related};
+use crate::resource::{BoxFuture, ErasedRecord, RecordFn, Related, Resource};
 use crate::schema::{self, Operation, Responsive, Visibility};
 
 /// A component of an `Infolist<M>`: an entry, a layout that holds entries, or content such as a
