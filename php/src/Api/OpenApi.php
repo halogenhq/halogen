@@ -64,7 +64,7 @@ final readonly class OpenApi
         $schemas = self::contract();
         $hasActions = false;
         foreach ($this->resources->programs(Server::Api) as $resource) {
-            $at = new Exposed($resource, $resource->resolveApi());
+            $at = new Exposed($resource, $resource->resolveApi(), address: "/{$resource->slug()}");
             $slug = $resource->slug();
             $tags[] = ['name' => $slug, ...($at->access->description === null ? [] : ['description' => $at->access->description])];
             $schemas["{$slug}.row"] = JsonSchemas::row($at);

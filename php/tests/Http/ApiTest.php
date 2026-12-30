@@ -294,7 +294,7 @@ it('limits the writes below the reads', function () {
     WireTestCase::wire($token, 'GET', '/wire/forge/api/articles')->assertOk();
 });
 
-it('leaves a password, a file that isn\'t public and a withheld field out', function () {
+it('leaves a password, the path of a file and a withheld field out', function () {
     $desk = new Desk;
     $post = Post::query()->forceCreate(['author_id' => $desk->ada->id, 'title' => 'Fees', 'fee' => 90]);
     $theirs = Post::query()->forceCreate(['author_id' => WireTestCase::editor()->id, 'title' => 'Theirs', 'fee' => 70]);
@@ -309,8 +309,7 @@ it('leaves a password, a file that isn\'t public and a withheld field out', func
     $desk->ada->update(['role' => 'admin']);
     WireTestCase::wire($token, 'GET', "/feed/api/users/{$desk->ada->id}")->assertOk()->assertJsonPath('email', $desk->ada->email)->assertJsonMissingPath('password');
     foreach (["/feed/api/papers/{$paper->id}", '/feed/api/papers'] as $path) {
-        $read = WireTestCase::wire($token, 'GET', $path)->assertOk()->assertSee('Deed');
-        $read->assertDontSee('covers')->assertDontSee('scans\/', false);
+        WireTestCase::wire($token, 'GET', $path)->assertOk()->assertSee('Deed')->assertDontSee('covers')->assertDontSee('scans\/', false);
     }
     $desk->ada->update(['role' => 'editor']);
     $paper->update(['secret' => true]);
@@ -344,6 +343,22 @@ it('downloads a file of a record by its field', function () {
     $read('scans.1')->assertNotFound();
 });
 
+it('gives the address of each file, in a list for a record that the user may view', function () {
+    $desk = new Desk;
+    $files = ['cover' => 'covers/a.png', 'scans' => ['scans/lost.pdf', 'scans/b.pdf']];
+    $paper = Paper::query()->create(['title' => 'Deed', ...$files, 'poster' => 'posters/a.png']);
+    Paper::query()->create(['title' => 'Will', ...$files, 'secret' => true]);
+    $token = WireTestCase::token($desk->ada, 'feed');
+    $base = "http://localhost/feed/api/papers/{$paper->id}/files";
+    $shown = ['cover' => "{$base}/cover", 'scans' => ["{$base}/scans.0", "{$base}/scans.1"]];
+
+    expect(WireTestCase::wire($token, 'GET', "/feed/api/papers/{$paper->id}")->assertOk()->json())->toMatchArray([...$shown, 'poster' => Storage::disk('public')->url('posters/a.png')]);
+    $rows = WireTestCase::wire($token, 'GET', '/feed/api/papers')->assertOk()->collect('data')->keyBy('title');
+    expect($rows['Deed'])->toMatchArray($shown)->and($rows['Will'])->toMatchArray(['cover' => null, 'scans' => null]);
+    WireTestCase::wire($token, 'GET', '/feed/api/papers?lens=shelf')->assertOk()->assertJsonPath('data.*.cover', ["{$base}/cover", null]);
+    expect(json_encode(tool($token, 'list-records', ['resource' => 'papers'], path: '/feed/mcp')->json()))->not->toContain('covers')->not->toContain('files');
+});
+
 it('downloads the files that the entries show their reader', function () {
     $desk = new Desk;
     foreach (['outer', 'open', 'sealed'] as $label) {
@@ -355,14 +370,22 @@ it('downloads the files that the entries show their reader', function () {
     $token = WireTestCase::token($desk->ada, 'feed');
     $read = fn (string $place): TestResponse => WireTestCase::wire($token, 'GET', "/feed/api/binders/{$binder->id}/files/{$place}");
 
-    expect(WireTestCase::wire($token, 'GET', "/feed/api/binders/{$binder->id}")->assertOk()->json('inner.0'))->toBe(['name' => 'Open']);
+    expect(WireTestCase::wire($token, 'GET', "/feed/api/binders/{$binder->id}")->assertOk()->json('inner'))->toBe([
+        ['name' => 'Open', 'label' => "http://localhost/feed/api/binders/{$binder->id}/files/inner.0.label"],
+        ['name' => 'Sealed', 'label' => null],
+    ]);
     expect($read('inner.0.label')->assertOk()->streamedContent())->toBe('open');
-    // The sealed binder is one that its own policy keeps from an editor, and so is the outer one's label.
-    foreach (['inner.1.label', 'inner.2.label', 'inner.0', 'inner.0.name', 'inner.label', 'label', 'label.0'] as $none) {
+    // The record keeps its label from an editor, whom the list shows it to.
+    expect(WireTestCase::wire($token, 'GET', "/feed/api/binders/{$binder->id}")->json())->not->toHaveKey('label')
+        ->and(WireTestCase::wire($token, 'GET', '/feed/api/binders')->json('data.0.label'))->toEndWith('/files/label')
+        ->and($read('label')->assertOk()->streamedContent())->toBe('outer');
+    // The sealed binder is one that its own policy keeps from an editor.
+    foreach (['inner.1.label', 'inner.2.label', 'inner.0', 'inner.0.name', 'inner.label', 'label.0'] as $none) {
         $read($none)->assertNotFound();
     }
     $desk->ada->update(['role' => 'admin']);
-    expect($read('label')->assertOk()->streamedContent())->toBe('outer')
+    expect(WireTestCase::wire($token, 'GET', "/feed/api/binders/{$binder->id}")->json('label.0.downloadUrl'))->toEndWith('/files/label')
+        ->and($read('label')->assertOk()->streamedContent())->toBe('outer')
         ->and($read('inner.1.label')->assertOk()->streamedContent())->toBe('sealed');
 });
 

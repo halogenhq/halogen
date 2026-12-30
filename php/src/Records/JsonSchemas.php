@@ -14,6 +14,8 @@ use Halogen\Eloquent\ModelCast;
 use Halogen\Eloquent\RelatedColumn;
 use Halogen\Eloquent\Relation;
 use Halogen\Eloquent\ValueKind;
+use Halogen\Entries\FileEntry;
+use Halogen\Entries\ImageEntry;
 use Halogen\Entries\TextEntry;
 use Halogen\Form\Field;
 use Halogen\Form\FileUpload;
@@ -24,9 +26,11 @@ use Halogen\I18n\Translations;
 use Halogen\RelatedValues\HeldValue;
 use Halogen\RelatedValues\OffersOptions;
 use Halogen\RelatedValues\RelatedValue;
+use Halogen\Schema\FileViewer;
 use Halogen\Schema\Operation;
 use Halogen\Table\Column;
 use Halogen\Table\Computed;
+use Halogen\Table\ImageColumn;
 use Halogen\Table\TextColumn;
 use Halogen\Widgets\RelatedTrend;
 use Illuminate\Contracts\Support\Arrayable;
@@ -50,6 +54,8 @@ final class JsonSchemas
     // In the language that the page shows, or the one that it falls back to.
     private const array SHOWN_TRANSLATION = ['type' => ['string', 'null']];
 
+    private const array ADDRESS = ['type' => 'string', 'format' => 'uri'];
+
     /** @return JsonSchema Of a row of the list. */
     public static function row(Exposed $at): array
     {
@@ -61,7 +67,11 @@ final class JsonSchemas
 
         return self::attributes($at, array_combine(
             array_map(fn (Column $column): string => $column->name(), $columns),
-            array_map(fn (Column $column): array => $column instanceof TextColumn && $column->isTranslatable ? self::SHOWN_TRANSLATION : self::ofSource($at->resource->model(), $column->column), $columns),
+            array_map(fn (Column $column): array => match (true) {
+                $column instanceof TextColumn && $column->isTranslatable => self::SHOWN_TRANSLATION,
+                $at->address !== null && $column instanceof ImageColumn && $column->storage() !== null => self::ofAddresses($at->resource->model(), $column->column),
+                default => self::ofSource($at->resource->model(), $column->column),
+            }, $columns),
         ));
     }
 
@@ -76,12 +86,17 @@ final class JsonSchemas
         $values = [];
         foreach ($infolist === null ? [] : $infolist->entries as $entry) {
             if ($at->tellsEntry($entry) && ! $at->resource->withholds($entry->name(), $entry->column)) {
-                $values[$entry->name()] = $entry instanceof TextEntry && $entry->isTranslatable ? self::SHOWN_TRANSLATION : self::ofSource($at->resource->model(), $entry->column);
+                $values[$entry->name()] = match (true) {
+                    $entry instanceof TextEntry && $entry->isTranslatable => self::SHOWN_TRANSLATION,
+                    $at->address !== null && $entry instanceof FileEntry => ['type' => 'array', 'items' => self::ofFile()],
+                    $at->address !== null && $entry instanceof ImageEntry && $entry->storage() !== null => self::ofAddresses($at->resource->model(), $entry->column),
+                    default => self::ofSource($at->resource->model(), $entry->column),
+                };
             }
         }
         foreach ($infolist === null ? $at->resource->resolveForm()->fields : [] as $field) {
-            if (! $field->isWriteOnly() && ! $field->isInput() && ! ($field instanceof FileUpload && ! $field->storage()->isPublic()) && ! $at->resource->withholds($field->name(), $field->column)) {
-                $values[$field->name()] = $field->isTranslatable() ? self::ofField($field) : self::nullable(self::ofField($field));
+            if (! $field->isWriteOnly() && ! $field->isInput() && ! ($at->address === null && $field instanceof FileUpload && ! $field->storage()->isPublic()) && ! $at->resource->withholds($field->name(), $field->column)) {
+                $values[$field->name()] = $field->isTranslatable() ? self::ofField($field) : self::nullable(self::ofField($field, $at->address !== null));
             }
         }
 
@@ -98,21 +113,52 @@ final class JsonSchemas
         $seen = array_filter($all, fn (Field $field): bool => ! ProgramRecords::isOfPages($field) && ! $at->resource->withholds($field->name(), $field->column));
 
         // An update keeps what it leaves out, unless nothing holds what the record was.
-        return self::ofFields(FormRules::writable($seen, $operation, $all), $operation === Operation::Create || ! $at->resource->hasPages(), $operation);
+        return self::ofFields(FormRules::writable($seen, $operation, $all), $operation === Operation::Create || ! $at->resource->hasPages(), $operation, $at->address !== null);
+    }
+
+    /**
+     * What a read gives in place of a path, or of each in a list.
+     *
+     * @param  class-string<Model>  $model
+     * @return JsonSchema
+     */
+    private static function ofAddresses(string $model, ModelColumn|RelatedColumn|Relation|Aggregate|Computed|RelatedTrend $source): array
+    {
+        return $source instanceof ModelColumn && ModelCast::isJson(ModelCast::of(new $model, $source->name()))
+            ? ['type' => ['array', 'null'], 'items' => self::ADDRESS]
+            : self::nullable(self::ADDRESS);
+    }
+
+    /** @return JsonSchema Of a file as an entry that lists files gives it. */
+    private static function ofFile(): array
+    {
+        return self::object([
+            'name' => ['type' => 'string'],
+            'size' => ['type' => 'integer'],
+            'type' => ['type' => 'string'],
+            'viewer' => ['enum' => array_map(fn (FileViewer $viewer): string => $viewer->value, FileViewer::cases())],
+            'url' => self::ADDRESS,
+            'downloadUrl' => self::ADDRESS,
+            'expiresAt' => ['type' => 'integer', 'description' => 'When the addresses of a public file end, in seconds since 1970.'],
+        ], ['name']);
     }
 
     /**
      * @param  array<Field>  $fields
+     * @param  bool  $isAddressed  Whether the program reads a file by its address.
      * @return JsonSchema
      */
-    public static function ofFields(array $fields, bool $tellsRequired = true, Operation $operation = Operation::Create): array
+    public static function ofFields(array $fields, bool $tellsRequired = true, Operation $operation = Operation::Create, bool $isAddressed = false): array
     {
         $properties = $required = [];
         foreach ($fields as $field) {
             $isRequired = $field->requiresOn($operation);
-            $schema = self::ofWritten($field, $operation);
+            $schema = self::ofWritten($field, $operation, $isAddressed);
             $said = $field->valueDescription();
-            if ($field instanceof FileUpload && ! $field->storage()->isPublic()) {
+            if ($isAddressed && $field instanceof FileUpload) {
+                $schema = $field->isList() ? $schema : [...$schema, 'type' => ['string', 'array'], 'maxItems' => 0];
+                $said = 'The address of a file that the record holds keeps it, and `[]` removes it';
+            } elseif ($field instanceof FileUpload && ! $field->storage()->isPublic()) {
                 $schema = ['type' => ['string', 'array'], 'maxItems' => 0];
                 $said = 'A read gives a private file as `null`, and `[]` removes it';
             }
@@ -194,9 +240,9 @@ final class JsonSchemas
     }
 
     /** @return JsonSchema With the languages that a write needs of a translatable field. */
-    public static function ofWritten(Field $field, Operation $operation): array
+    public static function ofWritten(Field $field, Operation $operation, bool $isAddressed = false): array
     {
-        $schema = self::ofField($field);
+        $schema = self::ofField($field, $isAddressed);
         $needed = $field->isTranslatable() ? $field->neededLocales() : [];
         if ($needed === [] && $field->isTranslatable() && $field->requiresOn($operation)) {
             $needed = array_filter([Translations::current()->first()]);
@@ -215,8 +261,11 @@ final class JsonSchemas
     }
 
     /** @return JsonSchema */
-    public static function ofField(Field $field): array
+    public static function ofField(Field $field, bool $isAddressed = false): array
     {
+        if ($isAddressed && $field instanceof FileUpload) {
+            return $field->isList() ? ['type' => 'array', 'items' => self::ADDRESS] : self::ADDRESS;
+        }
         if ($field->related !== null) {
             return self::ofRelated($field->name(), $field->related);
         }
@@ -225,8 +274,8 @@ final class JsonSchemas
         }
         if ($field instanceof ListField) {
             $forms = array_map(fn ($form): array => $form->block === null
-                ? self::ofFields($form->form->fields)
-                : self::object(['type' => ['const' => $form->block], 'data' => self::ofFields($form->form->fields)], ['type', 'data']), $field->itemForms());
+                ? self::ofFields($form->form->fields, isAddressed: $isAddressed)
+                : self::object(['type' => ['const' => $form->block], 'data' => self::ofFields($form->form->fields, isAddressed: $isAddressed)], ['type', 'data']), $field->itemForms());
 
             return ['type' => 'array', 'items' => count($forms) === 1 ? $forms[0] : ['oneOf' => $forms]];
         }

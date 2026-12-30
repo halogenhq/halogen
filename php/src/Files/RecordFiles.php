@@ -116,7 +116,7 @@ final readonly class RecordFiles
      *
      * @phpstan-assert-if-true Repeater<*>|RelatedRecord $field
      */
-    private static function hasOwnPolicy(Field $field): bool
+    public static function hasOwnPolicy(Field $field): bool
     {
         return $field instanceof RelatedRecord || $field instanceof Repeater && ! $field->isJson() && ! $field->isJoinTable
             && array_any(iterator_to_array(FormTree::declared([$field])), fn (Field $held): bool => $held instanceof HoldsFiles && ! $held->storage()->isPublic());
@@ -128,31 +128,38 @@ final readonly class RecordFiles
      */
     private function itemsOf(Model $record, Repeater|RelatedRecord $field, mixed $value): array
     {
-        if (! is_array($value) || $value === [] || $field instanceof RelatedRecord && $field->manager !== null) {
+        if (! is_array($value) || $value === []) {
             return [];
         }
-        $rows = $this->items->rows($record, $field);
-        if ($field instanceof RelatedRecord) {
-            /** @var array<string, mixed> $value */
-            return $rows === [] ? [] : [[$rows[0], $value]];
-        }
-        $key = (string) $field->keyName();
-        $items = [];
-        foreach ($value as $item) {
-            if (is_array($item)) {
-                /** @var array<string, mixed> $item */
-                $items[RelatedItems::text($item[$key] ?? null)] = $item;
-            }
-        }
         $shown = [];
-        foreach ($rows as $row) {
-            $item = $items[RelatedItems::text($row->getAttribute($key))] ?? null;
-            if ($item !== null) {
-                $shown[] = [$row, $item];
-            }
+        foreach ($this->rowsOf($record, $field, $value) as $index => $row) {
+            /** @var array<string, mixed> $item */
+            $item = $field instanceof RelatedRecord ? $value : $value[$index];
+            $shown[] = [$row, $item];
         }
 
         return $shown;
+    }
+
+    /**
+     * The related record that each item shows, by the item's place in the list.
+     *
+     * @param  Repeater<*>|RelatedRecord  $field
+     * @param  array<mixed>  $items
+     * @return array<array-key, Model>
+     */
+    public function rowsOf(Model $record, Repeater|RelatedRecord $field, array $items): array
+    {
+        if ($field instanceof RelatedRecord) {
+            return $field->manager === null ? $this->items->rows($record, $field) : [];
+        }
+        $key = (string) $field->keyName();
+        $rows = [];
+        foreach ($this->items->rows($record, $field) as $row) {
+            $rows[RelatedItems::text($row->getAttribute($key))] = $row;
+        }
+
+        return array_filter(array_map(fn (mixed $item): ?Model => is_array($item) ? $rows[RelatedItems::text($item[$key] ?? null)] ?? null : null, $items));
     }
 
     /**

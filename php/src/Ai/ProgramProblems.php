@@ -136,7 +136,7 @@ final class ProgramProblems
     /** @param \Halogen\Resource<Model>|null $parent */
     private static function servesFiles(?Resource $parent): bool
     {
-        return $parent !== null && ProgramFiles::places(new Exposed($parent, $parent->resolveApi())) !== [];
+        return $parent !== null && ProgramFiles::places(new Exposed($parent, $parent->resolveApi(), address: '')) !== [];
     }
 
     /** Whether a program runs the action, and not only the panel's pages. */

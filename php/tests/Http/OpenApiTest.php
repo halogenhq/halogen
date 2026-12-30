@@ -35,10 +35,18 @@ it('describes no field that the API withholds', function () {
         ->and($record('users'))->toContain('email')
         ->and($record('users'))->not->toContain('password')
         ->and($record('papers'))->toContain('title')
-        ->and($record('papers'))->not->toContain('cover')
         ->and($record('comments'))->toBe(['post_id', 'said'])
         ->and(membersOf($document, 'paths', '/papers', 'post', 'requestBody', 'content', 'application/json', 'schema', 'properties'))->toContain('title')
         ->and(membersOf($document, 'paths', '/papers', 'post', 'requestBody', 'content', 'application/json', 'schema', 'properties'))->not->toContain('cover');
+});
+
+it('describes a file as an address', function () {
+    $schema = fn (string $of, string $field): mixed => partOf(openApi('feed'), 'components', 'schemas', $of, 'properties', $field);
+
+    foreach (['papers.row', 'papers.record'] as $of) {
+        expect($schema($of, 'cover'))->toBe(['type' => ['string', 'null'], 'format' => 'uri'])
+            ->and($schema($of, 'scans'))->toBe(['type' => ['array', 'null'], 'items' => ['type' => 'string', 'format' => 'uri']]);
+    }
 });
 
 it('refers only to what it holds and names each operation once', function (string $panel) {
