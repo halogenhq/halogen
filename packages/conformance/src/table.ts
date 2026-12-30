@@ -27,6 +27,7 @@ import {
     stage,
     tabTo,
     type,
+    withoutAnimations,
 } from './harness';
 import { posts, records, row } from './posts';
 import type { Mount } from './scene';
@@ -795,6 +796,7 @@ export function runTable({ mount }: TableOptions): void {
 
             it("keep the table's own order on a phone, which keeps no title in view", async () => {
                 onPhone();
+                withoutAnimations();
                 const list = await display(toggled);
                 expect(order(list)).toEqual(['ID', 'Title', 'Status']);
                 expect(list.getByRole('button', { name: 'Pin Title' }).getAttribute('aria-pressed')).toBe('false');
