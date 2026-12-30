@@ -476,17 +476,17 @@ fn a_distinct_field_outside_any_list_keeps_the_form_from_booting() {
 }
 
 #[test]
-fn numeric_and_integer_accept_numbers_as_text() {
+fn numeric_and_integer_take_a_number_written_as_text() {
     let form = Form::<Post>::new().components((
         TextInput::new(Post::TITLE).numeric(),
         TextInput::new(Post::SECRET).integer(),
     ));
     for (title, secret) in [
         (json!("1.5"), json!("-42")),
-        (json!(" 1e3 "), json!(7)),
-        (json!(2.5), json!("+3")),
+        (json!(" 1e3 "), json!("7")),
+        (json!("2.5"), json!("+3")),
     ] {
-        assert!(errors(&form, Operation::Edit, json!({ "title": title, "secret": secret })).is_empty());
+        assert!(messages(&form, Operation::Edit, json!({ "title": title, "secret": secret })).is_empty());
     }
     let invalid = errors(&form, Operation::Edit, json!({ "title": "NaN", "secret": "1.5" }));
     assert_eq!(
@@ -499,7 +499,6 @@ fn numeric_and_integer_accept_numbers_as_text() {
             ),
         ]
     );
-    assert_eq!(errors(&form, Operation::Edit, json!({ "secret": 1.5 })).len(), 1);
 }
 
 #[test]
@@ -1095,10 +1094,18 @@ fn a_character_count_goes_under_the_input() {
 
 #[test]
 fn a_text_takes_no_number_and_a_number_column_takes_one() {
-    let form = Form::<Post>::new().components((TextInput::new(Post::TITLE), TextInput::new(Post::VIEWS)));
+    let form = Form::<Post>::new().components((
+        TextInput::new(Post::TITLE),
+        TextInput::new(Post::SECRET).integer(),
+        TextInput::new(Post::VIEWS),
+    ));
     assert_eq!(
-        errors(&form, Operation::Create, json!({ "title": 2026, "views": 2026 })),
-        [("title".to_owned(), vec!["The title field must be a string.".to_owned()])]
+        messages(
+            &form,
+            Operation::Create,
+            json!({ "title": 2026, "secret": 7, "views": 2026 })
+        ),
+        ["title", "secret"].map(|name| (name.to_owned(), vec![format!("The {name} field must be a string.")]))
     );
 }
 

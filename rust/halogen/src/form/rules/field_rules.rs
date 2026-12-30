@@ -117,14 +117,14 @@ impl FieldRules {
         self.minor_units = true;
     }
 
-    /// The value is a text, or a number where the field also asks for one.
+    /// The value is a text, of a number too where the field asks for one.
     pub(crate) fn text(&mut self) {
         self.text = true;
     }
 
     /// Whether `value` is of another type than the text that the field takes.
     pub(crate) fn is_mistyped(&self, value: Option<&Value>) -> bool {
-        self.text && !self.number && value.is_some_and(is_no_text)
+        self.text && value.is_some_and(is_no_text)
     }
 
     /// Whether `value` lists what is of another type than the text that each item is.
