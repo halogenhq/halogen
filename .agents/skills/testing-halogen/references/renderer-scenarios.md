@@ -26,9 +26,9 @@ Look for the scenario in the suites first. Add to it before you write another.
 | `runActions` | Actions and their modals |
 | `runNetwork` | A dialog whose code the network dropped |
 | `runWidgets` | A dashboard's widgets |
-| `runShell` | The panel around the page, its notifications and a lost connection |
+| `runShell` | The panel around the page, its side panel, its notifications and a lost connection |
 | `runPalette` | The command palette |
-| `runPages` | What a record's page and a dashboard have around their content, and a page that fails |
+| `runPages` | What a record's page and a dashboard have around their content, the home without a dashboard, an error page and a page that fails |
 | `runAccounts` | The pages on which a user logs in, confirms, consents and keeps their account, and a page with the host's form |
 | `runAssistant` | The assistant beside a page: messages, answers, proposals, conversations and screens |
 | `runDiscussions` | A record's discussion, its mentions and the assistant's answers in it. Its binding makes typed text count as the user's |

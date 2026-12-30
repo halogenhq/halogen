@@ -274,10 +274,10 @@ Each suite covers a part of the panel:
 | `runActions` | A confirmed action runs once. Cancel gives the focus back. A modal reads its record again each time, and a link to an action opens the modal without running it. An action that requires a confirmation asks over its modal, and then runs once with what the user typed. |
 | `runNetwork` | A dialog that the network dropped opens again from its button. |
 | `runWidgets` | Figures, charts and the widgets over a list show their data and reload alone. |
-| `runShell` | The sidebar, the top bar, the menus and the notifications work with the mouse and the keyboard. The panel says when the browser is offline and when a visit fails. |
+| `runShell` | The sidebar, the top bar, the menus, the side panel and the notifications work with the mouse and the keyboard. The panel says when the browser is offline and when a visit fails. |
 | `runPalette` | The command palette offers the pages, the actions and the user's last records, finds records on the server and opens what the user picks. |
-| `runPages` | A record's page has its title, its tabs and links to the records beside it. A dashboard applies and resets its filters. A page that fails to draw keeps the panel around it. |
-| `runAccounts` | The user logs in with a password, a passkey or another login, resets a password, confirms who they are, lets a client in, edits the profile and deletes the account. A page with a form asks which value to keep when someone else saved first. |
+| `runPages` | A record's page has its title, its tabs and links to the records beside it. A dashboard applies and resets its filters. The home without a dashboard and an error page lead the user on. A page that fails to draw keeps the panel around it. |
+| `runAccounts` | The user logs in with a password, a passkey or another login, resets a password, confirms who they are, lets a client in, edits the profile, its AI access and its devices, and deletes the account. An idle login asks before it ends. A page with a form asks which value to keep when someone else saved first. |
 | `runAssistant` | The assistant opens beside the page, shares what the user turns on, shows an answer as it comes and reads it out once. It asks before it writes, offers an undo and keeps the user's conversations. A screen that it builds draws its parts, on a page of its own and in the conversation. |
 | `runDiscussions` | A record's discussion shows its messages and replies, posts what the user writes, finds the users to mention and keeps a message that the server refuses. A question to the assistant says who sees the answer before it posts. |
 

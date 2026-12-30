@@ -374,15 +374,15 @@ export function runShell({ mount }: ShellOptions): void {
 
         describe('has a side panel, which', () => {
             const width = (pixels: number) => vi.spyOn(window, 'innerWidth', 'get').mockReturnValue(pixels);
-            const opener = (name: string) => screen.findByRole('button', { name, hidden: true }, { timeout: 5000 });
-            const discuss = async () => click(await opener('Discussion'));
+            const discuss = async () => click(await get('button', 'Discussion'));
             const showPage = async (pixels: number) => {
                 width(pixels);
                 scene.answers(() => ({ messages: [], unread: 0, canPost: true }));
                 const discussion = { url: '/admin/posts/1/discussion', canPost: true, latest: null };
                 const assistant = { conversationsUrl: '/admin/assistant/conversations' };
                 await show({ assistant }, { page: 'view', user: member, props: { discussion } });
-                await opener('Discussion');
+                // Until its code has loaded, a button that opens nothing holds its place.
+                await screen.findByRole('button', { name: 'Discussion', expanded: false }, { timeout: 5000 });
             };
 
             it('shows one part at a time, beside the page or over it on a phone', async () => {
@@ -394,7 +394,8 @@ export function runShell({ mount }: ShellOptions): void {
                     await discuss();
                     await get(role, 'Discussion');
                     await scene.audit();
-                    await click(await opener('Open the assistant'));
+                    // A phone's panel is modal, over the button that its shortcut stands for.
+                    await click(screen.getByRole('button', { name: 'Open the assistant', hidden: true }));
                     await get(role, 'Assistant');
                     expect(screen.queryByRole(role, { name: 'Discussion' })).toBeNull();
                 }
@@ -407,7 +408,7 @@ export function runShell({ mount }: ShellOptions): void {
                     [1440, null],
                 ] as const) {
                     await showPage(pixels);
-                    const button = await opener('Discussion');
+                    const button = await get('button', 'Discussion');
                     await focus(button);
                     await click(button);
                     const panel = await get(pixels === 1440 ? 'region' : 'dialog', 'Discussion');
