@@ -9,7 +9,7 @@ import type { ActionGroupMenuProps } from './context';
 
 // Each section is a menu of its own at the row's end. The tooltips and menus render beside the row, so that its corners
 // stay its first and last buttons'.
-const { group, states, running, bulk = false, inline = false, row, title } = defineProps<ActionGroupMenuProps>();
+const { group, states, running, inline = false, row, title } = defineProps<ActionGroupMenuProps>();
 const emit = defineEmits<{ run: [action: Action, trigger: HTMLElement | null] }>();
 const container = useTemplateRef('container');
 provide(PopupContainer, () => container.value);
@@ -23,7 +23,6 @@ provide(PopupContainer, () => container.value);
                 :group="item"
                 :states="states"
                 :running="running"
-                :bulk="bulk"
                 joined
                 :inline="inline"
                 :row="row"
@@ -36,7 +35,6 @@ provide(PopupContainer, () => container.value);
                 :state="states[item.name]"
                 view="button"
                 :running="running === item.name"
-                :bulk="bulk"
                 joined
                 :inline="inline"
                 @run="(trigger) => emit('run', item, trigger)"

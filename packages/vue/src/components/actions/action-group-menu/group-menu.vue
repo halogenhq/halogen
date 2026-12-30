@@ -10,16 +10,7 @@ import GroupTrigger from './group-trigger.vue';
 import MenuContent from './menu-content.vue';
 import MenuItems from './menu-items.vue';
 
-const {
-    group,
-    states,
-    running,
-    bulk = false,
-    joined = false,
-    inline = false,
-    row,
-    title,
-} = defineProps<ActionGroupMenuProps>();
+const { group, states, running, joined = false, inline = false, row, title } = defineProps<ActionGroupMenuProps>();
 const emit = defineEmits<{ run: [action: Action, trigger: HTMLElement | null] }>();
 
 const t = useTranslator();
@@ -32,10 +23,9 @@ const container = computed(() => popups() ?? undefined);
 const trigger: { current: HTMLElement | null } = { current: null };
 const target = computed((): MenuTarget | undefined => (row === undefined ? undefined : { row, trigger }));
 
-const view = computed(() => group.view ?? (bulk ? 'button' : 'iconButton'));
+const view = computed(() => group.view ?? 'iconButton');
 const label = computed(() => {
     if (group.label) return group.label;
-    if (bulk) return t('table.actions.open_bulk');
     return title ? t('table.actions.open_for', { title }) : t('table.actions.open');
 });
 // An icon button shows the group's own label or tooltip as its tooltip; the default "Open actions" needs none.
@@ -69,7 +59,6 @@ const opener = computed(() => ({
                 :items="group.group"
                 :states="states"
                 :running="running"
-                :bulk="bulk"
                 @run="(action) => emit('run', action, trigger.current)"
             />
         </MenuContent>

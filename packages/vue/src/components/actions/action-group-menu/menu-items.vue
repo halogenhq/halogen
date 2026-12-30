@@ -5,16 +5,10 @@ import { computed } from 'vue';
 import { ActionMenuItem } from '@/components/actions/action-trigger';
 import { DropdownMenuGroup, DropdownMenuLabel, DropdownMenuSeparator } from '@/components/ui/dropdown-menu';
 
-const {
-    items,
-    states,
-    running,
-    bulk = false,
-} = defineProps<{
+const { items, states, running } = defineProps<{
     items: ActionItem[];
     states: Record<string, RecordActionState>;
     running?: string;
-    bulk?: boolean;
 }>();
 const emit = defineEmits<{ run: [action: Action] }>();
 const shown = computed(() =>
@@ -34,7 +28,6 @@ const shown = computed(() =>
                     :items="item.group"
                     :states="states"
                     :running="running"
-                    :bulk="bulk"
                     @run="(action: Action) => emit('run', action)"
                 />
             </DropdownMenuGroup>
@@ -48,7 +41,6 @@ const shown = computed(() =>
                 :action="item"
                 :state="states[item.name]"
                 :running="running === item.name"
-                :bulk="bulk"
                 @run="emit('run', item)"
             />
         </template>

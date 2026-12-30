@@ -116,41 +116,6 @@ describe('RowActions', () => {
 });
 
 describe('RecordActions', () => {
-    it("shows the outcome of an optimistic action on its row in a relation manager's table", async () => {
-        const post = vi.spyOn(router, 'post').mockImplementation(() => {});
-        const approve: Action = { name: 'approve', label: 'Approve', requiresConfirmation: false };
-        await renderActions([approve], { approve: { optimistic: { status: 'approved' } } }, 'relationManager:comments');
-        await fireEvent.click(screen.getByRole('button', { name: 'Approve' }));
-        await settle();
-        const { optimistic } = post.mock.calls[0][2]!;
-        const table = { can: {}, records: { data: [{ id: 1, status: 'pending' }] } };
-        expect(optimistic!({ 'relationManager:comments': table, records: { data: [] } } as never)).toEqual({
-            'relationManager:comments': { can: {}, records: { data: [{ id: 1, status: 'approved' }] } },
-        });
-        expect(optimistic!({ records: { data: [{ id: 1, status: 'pending' }] } } as never)).toBeUndefined();
-    });
-
-    it('names an icon button by its label and keeps a disabled action focusable', async () => {
-        await renderActions([{ ...archive, view: 'iconButton', icon: 'archive' }], {
-            archive: { disabled: true, tooltip: 'Archived notes stay.' },
-        });
-        const button = screen.getByRole('button', { name: 'Archive' });
-        expect(textOf(button)).toBe('');
-        expect(button.getAttribute('aria-disabled')).toBe('true');
-    });
-
-    it('shows a bulk group as a "Bulk actions" button, with the labels of actions on the selection', async () => {
-        const onRun = vi.fn();
-        await render(() =>
-            part(ActionGroupMenu, { group: { group: [destroy] }, states: { delete: {} }, onRun, bulk: true }),
-        );
-        await openMenu(screen.getByRole('button', { name: 'Bulk actions' }));
-        const [item] = await screen.findAllByRole('menuitem');
-        expect(textOf(item)).toBe('Delete');
-        await fireEvent.click(item);
-        expect(onRun).toHaveBeenCalledWith(destroy, expect.anything());
-    });
-
     it("shows the View modal's fields as the modal's own, with no page card, in a bottom sheet on a phone (U7, U16)", async () => {
         windowWidth(390);
         const request = vi.fn().mockResolvedValue({
@@ -366,21 +331,6 @@ describe('ActionTrigger', () => {
         expect(badge.className).toContain('color-warning');
     });
 
-    // P72: on a labelled button the corner's ring met the next button and covered the label's descender.
-    it("shows an icon button's count", async () => {
-        await render(() =>
-            part(ActionTrigger, {
-                action: { ...archive, icon: 'pencil', badge: { label: '3', color: 'warning' } },
-                state: {},
-                view: 'iconButton',
-                running: false,
-                onRun: () => {},
-            }),
-        );
-        const badge = screen.getByRole('button', { name: 'Archive' }).lastElementChild as HTMLElement;
-        expect(textOf(badge)).toBe('3');
-    });
-
     it('shows the count of a badge after its label', async () => {
         await render(() =>
             part(ActionTrigger, {
@@ -441,23 +391,6 @@ describe('ActionTrigger', () => {
         const trigger = screen.getByRole('button', { name: 'Edit' });
         expect(trigger.querySelector('span')?.className).toBe('hidden @4xl:inline');
     });
-
-    it("names a relation manager's create by the model it makes", async () => {
-        const create: Action = { name: 'create', label: 'New review', requiresConfirmation: false, icon: 'plus' };
-        const trigger = (action: Action) =>
-            part(ActionTrigger, {
-                action,
-                state: {},
-                view: 'button',
-                running: false,
-                modelLabel: 'review',
-                onRun: () => {},
-            });
-        const { rerender } = await render(() => trigger(create));
-        expect(screen.getByRole('button', { name: 'New review' })).toBeDefined();
-        await rerender(() => trigger({ ...create, label: 'Write a review' }));
-        expect(screen.getByRole('button', { name: 'Write a review' })).toBeDefined();
-    });
 });
 
 describe('ActionGroupMenu', () => {
@@ -481,21 +414,6 @@ describe('ActionGroupMenu', () => {
         expect(screen.getAllByRole('separator')).toHaveLength(2);
         expect(screen.getByText('Review')).not.toBeNull();
         expect(screen.getAllByRole('menuitem').map((item) => textOf(item))).toEqual(['Archive', 'Publish', 'Delete']);
-    });
-
-    it('heads a section of the menu with its label', async () => {
-        await render(() =>
-            part('div', { class: 'text-end' }, [
-                part(ActionGroupMenu, {
-                    group: { group: [archive, { group: [publish], label: 'Review' }] },
-                    states: { archive: {}, publish: {} },
-                    onRun: () => {},
-                }),
-            ]),
-        );
-        await openMenu(screen.getByRole('button', { name: 'Open actions' }));
-        const menu = await screen.findByRole('menu');
-        expect(menu.contains(screen.getByText('Review'))).toBe(true);
     });
 
     it('shows a button group as joined buttons that run their actions, its icon buttons in a neutral outline', async () => {
@@ -601,54 +519,5 @@ describe("A modal's code", () => {
         await openMenu(screen.getByRole('button', { name: 'Open actions' }));
         await fireEvent.focus(await screen.findByRole('menuitem', { name: 'Publish' }));
         expect(confirmation).toHaveBeenCalled();
-    });
-});
-
-describe("A table widget's runs", () => {
-    const widget = 'widget:latest-posts';
-    const defaults = { only: [widget, 'navigationBadges'] };
-
-    it("reload the widget and the navigation's badges alone, rather than every widget of the dashboard", async () => {
-        const post = vi.spyOn(router, 'post').mockImplementation(() => {});
-        const approve: Action = { name: 'approve', label: 'Approve', requiresConfirmation: false };
-        await renderActions(
-            [archive, approve],
-            { archive: {}, approve: { optimistic: { status: 'approved' } } },
-            widget,
-            defaults,
-        );
-        await fireEvent.click(screen.getByRole('button', { name: 'Archive' }));
-        expect(post).toHaveBeenCalledWith(
-            '/admin/posts/1/actions/archive',
-            {},
-            expect.objectContaining({ only: [widget, 'navigationBadges'] }),
-        );
-        await fireEvent.click(screen.getByRole('button', { name: 'Approve' }));
-        await settle();
-        expect(post).toHaveBeenLastCalledWith(
-            '/admin/posts/1/actions/approve',
-            {},
-            expect.objectContaining({ only: [widget, 'navigationBadges'], optimistic: expect.any(Function) }),
-        );
-    });
-
-    it("read their modal's record from the resource, which the dashboard serves none of", async () => {
-        const post = vi.spyOn(router, 'post').mockImplementation(() => {});
-        const request = vi.fn().mockResolvedValue({ data: '{}' });
-        vi.spyOn(http, 'getClient').mockReturnValue({ request } as unknown as ReturnType<typeof http.getClient>);
-        await renderActions([{ ...publish, recordModal: true }], { publish: {} }, widget, defaults);
-        await fireEvent.click(screen.getByRole('button', { name: 'Publish' }));
-        const dialog = await screen.findByRole('alertdialog', { name: 'Publish “Hello”' });
-        await settle();
-        expect(request).toHaveBeenCalledWith(
-            expect.objectContaining({ url: '/admin/posts/1/action-modal', params: { action: 'publish' } }),
-        );
-        await fireEvent.click(within(dialog).getByRole('button', { name: 'Publish' }));
-        await settle();
-        expect(post).toHaveBeenCalledWith(
-            '/admin/posts/1/actions/publish',
-            {},
-            expect.objectContaining({ only: [widget, 'navigationBadges'] }),
-        );
     });
 });

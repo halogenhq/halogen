@@ -7,7 +7,7 @@ import type {
     RecordActionState,
     Resource,
 } from '@halogenhq/core';
-import { followPage } from '@halogenhq/core';
+import { followPage, managerProp } from '@halogenhq/core';
 import { HttpResponseError, router } from '@inertiajs/core';
 import { fireEvent, screen, waitFor, within } from '@testing-library/dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -31,6 +31,7 @@ import {
     type,
 } from './harness';
 import { posts, records, row } from './posts';
+import { listProps } from './scene-page';
 import { scenePage, type ActionScene, type ListScene, type Mount } from './scene';
 
 const feature: Action = { name: 'feature', label: 'Feature', requiresConfirmation: false };
@@ -293,6 +294,11 @@ export function runActions({ mount }: ActionsOptions): void {
                 await click(trigger);
                 expect(said(await get('dialog'))).toBe('Archived notes stay.');
                 expect(visits).toEqual([]);
+                await scene.clear();
+                const icon: Action = { ...archive, view: 'iconButton', icon: 'archive' };
+                await onRow([{ ...icon, badge: { label: '3' } }], { archive: { disabled: true } });
+                const named = await get('button', /^Archive/);
+                expect([named.getAttribute('aria-disabled'), said(named)]).toEqual(['true', '3']);
             });
 
             it("shows the policy's denial in a toast rather than running", async () => {
@@ -399,6 +405,49 @@ export function runActions({ mount }: ActionsOptions): void {
                 await onRow([{ ...archive, optimistic }], { archive: {} });
                 await push('Archive');
                 expect(patched(pending)).toEqual(outcome);
+            });
+
+            it("runs in a relation manager's table over the rows of that table alone", async () => {
+                const optimistic = { status: 'approved' };
+                const headerActions: Action[] = [{ ...edit, name: 'create', label: 'New review', icon: 'plus' }];
+                const recordActions = [{ ...archive, optimistic }];
+                const table = { ...posts.table, headerActions, recordActions };
+                await scene.show({ resource: { ...posts, table }, records });
+                await find({ role: 'button', name: 'New review' });
+                await click(await trigger('Async traits', 'Archive'));
+                expect(ran()).toEqual(['/admin/staff/1/relations/posts/2/actions/archive']);
+                const rows = { data: records.map(({ id }) => ({ id, status: 'pending' })) };
+                const managed = managerProp('posts');
+                expect(patched({ [managed]: { can: {}, records: rows }, records: rows })).toEqual({
+                    [managed]: {
+                        can: {},
+                        records: {
+                            data: records.map(({ id }) => ({ id, status: id === 2 ? 'approved' : 'pending' })),
+                        },
+                    },
+                });
+                expect(patched({ records: rows })).toBeUndefined();
+            });
+
+            it("runs in a dashboard's table, and reloads that widget and the navigation's badges alone", async () => {
+                const recordActions = [archive, { ...publish, recordModal: true }];
+                const table = { ...posts.table, recordActions };
+                const shown = listProps({ resource: { ...posts, table }, records });
+                await scene.show({
+                    widgets: [{ name: 'latest-posts', component: 'TableWidget', heading: 'Latest posts', eager: true }],
+                    data: { 'latest-posts': { ...shown.manager, recordUrls: {} } },
+                });
+                await click(await trigger('Async traits', 'Archive'));
+                await push('Open actions for Async traits');
+                await click(await get('menuitem', 'Publish'));
+                await confirm('Publish the post?', 'Publish now');
+                expect(reads.map(({ url, params }) => [url, params])).toEqual([
+                    ['/admin/posts/2/action-modal', { action: 'publish' }],
+                ]);
+                expect(ran()).toEqual(['/admin/posts/2/actions/archive', '/admin/posts/2/actions/publish']);
+                for (const { options } of runs()) {
+                    expect(options.only).toEqual(['widget:latest-posts', 'navigationBadges']);
+                }
             });
 
             it('stays on the page with the refusal in a toast when the server refuses an optimistic run', async () => {
@@ -618,6 +667,58 @@ export function runActions({ mount }: ActionsOptions): void {
                     props: { page: { actionStates } },
                 });
             const bar = async () => within(await get('group', 'Page actions'));
+            const phone = () => vi.spyOn(window, 'innerWidth', 'get').mockReturnValue(390);
+            // What the user reaches in the header, in its order, once the row knows what it has the room for.
+            const shows = (...names: string[]) =>
+                waitFor(async () => {
+                    const row = await get('group', 'Page actions');
+                    const reached = [...row.querySelectorAll<HTMLElement>('button, a')].filter(
+                        (control) => !control.closest('[data-overflow]'),
+                    );
+                    expect(reached.map((control) => control.ariaLabel ?? said(control))).toEqual(names);
+                });
+            const color = (control: HTMLElement) => control.dataset.halogenColor;
+            const archive = simple('archive', 'Archive', { color: 'warning', outlined: true });
+            const lead = simple('publish', 'Publish', { color: 'success' });
+            const remove = simple('delete', 'Delete', { color: 'danger', requiresConfirmation: true });
+            const edit = simple('edit', 'Edit');
+            const states = { publish: {}, archive: {}, delete: {}, edit: { url: '/admin/posts/1/edit' } };
+            const editing = (resource: Partial<Resource>) =>
+                scene.show({
+                    resourcePage: 'edit',
+                    resource: { ...posts, ...resource },
+                    record: records[0],
+                    headerActions: [lead, archive, remove],
+                    props: { page: { actionStates: states } },
+                });
+
+            it("ends with the main one, which is Edit's place until the page declares its own, and deletes from More", async () => {
+                await view([remove, archive, edit], states);
+                await shows('Archive', 'More', 'Edit');
+                await scene.clear();
+                await view([lead, remove, archive, edit], states);
+                await shows('Archive', 'Edit', 'More', 'Publish');
+                expect([color(await get('button', 'Publish')), color(await get('button', 'Archive'))]).toEqual([
+                    'primary',
+                    undefined,
+                ]);
+                await push('More');
+                expect(await items()).toEqual(['Delete']);
+                await scene.clear();
+                await editing({});
+                await shows('Archive', 'More', 'Publish');
+                expect(color(await get('button', 'Publish')), "the form's Save is the main one").toBeUndefined();
+            });
+
+            it("ends a list's header with New, whose colour no other action takes", async () => {
+                for (const narrow of [false, true]) {
+                    if (narrow) phone();
+                    await index({}, { actionStates: { sync: {} } }, [{ ...sync, color: 'primary' }]);
+                    await shows('Sync feeds', 'New post');
+                    expect((await get('button', 'Sync feeds')).dataset.halogenButton).toBe('outline');
+                    await scene.clear();
+                }
+            });
 
             it('runs under the resource, and hides where the user may not run it', async () => {
                 await index({}, { actionStates: { sync: {} } }, [
@@ -766,8 +867,6 @@ export function runActions({ mount }: ActionsOptions): void {
             });
 
             it('folds the default group into one More menu before the destructive ones, and keeps a labelled one', async () => {
-                const archive = simple('archive', 'Archive');
-                const remove = simple('delete', 'Delete', { color: 'danger', requiresConfirmation: true });
                 const group = [simple('feature', 'Feature')];
                 const tools = { label: 'Tools', group: [simple('pin', 'Pin')] };
                 await view([archive, { group }, tools, remove], { archive: {}, feature: {}, pin: {}, delete: {} });
@@ -783,17 +882,47 @@ export function runActions({ mount }: ActionsOptions): void {
             });
 
             it("leaves one action beside the menu of the others on a phone's record page", async () => {
-                vi.spyOn(window, 'innerWidth', 'get').mockReturnValue(390);
-                const edit = simple('edit', 'Edit', {});
-                const states = { publish: {}, archive: {}, edit: { url: '/admin/posts/1/edit' } };
-                await view(
-                    [simple('publish', 'Publish', { color: 'success' }), simple('archive', 'Archive'), edit],
-                    states,
-                );
+                phone();
+                await view([lead, archive, edit], states);
                 const row = await bar();
                 row.getByRole('button', { name: 'Publish' });
                 await click(row.getByRole('button', { name: 'More' }));
                 expect(await items()).toEqual(['Archive', 'Edit']);
+                await scene.clear();
+                await view([archive], states);
+                await shows('Archive');
+            });
+
+            it("folds into the menu of the form's bar on a phone, whose Save is the main one", async () => {
+                phone();
+                await editing({ formActionsAreSticky: true });
+                const saves = (await get('button', /^Save/)).closest<HTMLElement>('[data-sticky-action-bar]')!;
+                await click(within(saves).getByRole('button', { name: 'More' }));
+                expect(await items()).toEqual(['Publish', 'Archive', 'Delete']);
+                await scene.clear();
+                const headerActions = [sync, simple('purge', 'Purge the cache')];
+                const form = { columns: {}, components: [{ component: 'TextInput', name: 'name', label: 'Name' }] };
+                await scene.show({
+                    component: 'Halogen/Pages/Show',
+                    address: '/admin/settings',
+                    props: {
+                        page: {
+                            page: { slug: 'settings', title: 'Settings', submit: true, form, headerActions },
+                            record: { name: 'The Forge' },
+                            fileUrls: {},
+                            downloadUrls: {},
+                            entryUrls: {},
+                            formActions: {},
+                            actionStates: { sync: {}, purge: {} },
+                            isProfile: false,
+                            headerWidgets: [],
+                            footerWidgets: [],
+                        },
+                    },
+                });
+                const saving = (await get('button', /^Save/)).closest<HTMLElement>('[data-sticky-action-bar]')!;
+                await click(await within(saving).findByRole('button', { name: 'More' }));
+                expect(await items()).toEqual(['Sync feeds', 'Purge the cache']);
             });
 
             it('counts what waits for it once the page has the count', async () => {
@@ -1065,6 +1194,26 @@ export function runActions({ mount }: ActionsOptions): void {
                     headerActions: [],
                     props: { ...paged, page } as never,
                 });
+
+            it('shows each action of the bar, those of a group too, the destructive last before a menu of the rest', async () => {
+                const actions = ['Delete', 'Approve', 'Mark as spam', 'Archive'].map((label) => ({
+                    ...publishing,
+                    name: label.toLowerCase(),
+                    label,
+                }));
+                const [first, ...others] = actions;
+                await index({ toolbarActions: [first, { group: others, label: 'Moderation' }] });
+                await select('Rust in production', 'Async traits');
+                (await bar()).getByText('2 selected');
+                const group = within((await bar()).getByRole('group', { name: 'Bulk actions' }));
+                expect(group.getAllByRole('button').map((button) => said(button) || button.ariaLabel)).toEqual([
+                    'Approve',
+                    'Mark as spam',
+                    'Archive',
+                    'Delete',
+                    'More',
+                ]);
+            });
 
             it('runs under the lens that the list shows', async () => {
                 await bulk({}, {}, { lens: 'top-posts' });
