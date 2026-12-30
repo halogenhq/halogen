@@ -9,7 +9,7 @@ import {
 } from '@inertiajs/core';
 import { createValidator, type ValidationConfig } from 'laravel-precognition';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { Component, FormAction, SaveButton } from './contract.gen';
+import type { Component, FormAction, Operation, SaveButton } from './contract.gen';
 import { optionParent } from './form-around';
 import { isHidden } from './form-layout';
 import { createFormSession, type FormSessionOptions } from './form-session';
@@ -381,15 +381,25 @@ describe('an entry with HTML', () => {
 
     it('keeps it over the entry states of the server alone', () => {
         const components = [text('title'), section([html]), repeated([html])];
-        expect(open({ components, record, hasEntryStates: true }).form().components).toBe(components);
+        expect(open({ components, record, entryStatesOn: 'edit' }).form().components).toBe(components);
         const shown = open({ components, record }).form().components;
         expect(shown).toEqual([text('title'), section([entry()]), repeated([entry()])]);
         expect(shown[0]).toBe(components[0]);
     });
 
+    it('shows text beside a field of its name that shows on the page of its record', () => {
+        const drawn = (field: object, entryStatesOn: Operation, shown = html) =>
+            open({ components: [text('bio', field), shown], operation: 'view', record, entryStatesOn }).form().components[1];
+        expect(drawn({}, 'edit')).toEqual(entry());
+        expect(drawn({ hiddenOn: ['edit'] }, 'edit')).toBe(html);
+        expect(drawn({}, 'view')).toBe(html);
+        const hidden = { hiddenOn: ['edit'] };
+        expect(drawn(hidden, 'edit', entry({ html: true, ...hidden }))).toEqual(entry(hidden));
+    });
+
     it('shows text in an item, whatever the form holds', () => {
         const speakers = { component: 'Repeater', name: 'speakers', label: 'Speakers', children: [text('bio'), html] };
-        const { session } = open({ components: [speakers as Component], record, hasEntryStates: true });
+        const { session } = open({ components: [speakers as Component], record, entryStatesOn: 'edit' });
         expect(session.item('speakers', 0).getSnapshot().components).toEqual([text('bio'), entry()]);
     });
 });

@@ -1149,7 +1149,7 @@ mod tests {
     use crate::entries::tests::record;
     use crate::entries::{Alignment, EntryRelation, Infolist, InfolistAccess};
     use crate::form::translatable::{self, ContentLocaleSpec, TranslationDriver};
-    use crate::form::{FieldAccess, Form, Operation, TextInput};
+    use crate::form::{FieldAccess, Form, MarkdownEditor, Operation, Section, TextInput};
     use crate::model_column::fixtures::{Comment, Post, Tag, User};
     use crate::ready::ready;
     use crate::rich_content::tests::Quote;
@@ -1627,6 +1627,24 @@ mod tests {
             .entry_states(Operation::Edit, &record, stored, &FieldAccess::default())
             .unwrap();
         assert_eq!(Value::Object(states.values), json!({ "title": "<p>Go</p>" }));
+    }
+
+    #[test]
+    fn a_field_keeps_its_text_where_it_shows_beside_an_entry_with_markdown() {
+        let entry = || TextEntry::new(Post::BODY).markdown();
+        let beside = Form::<Post>::new().components((MarkdownEditor::new(Post::BODY), entry()));
+        let on_create = MarkdownEditor::new(Post::BODY).visible_on(Operation::Create);
+        let elsewhere = Form::<Post>::new().components((on_create, entry()));
+        let stored = Map::from_iter([("body".to_owned(), json!("Wash *cold*"))]);
+        let shown = |form: &Form<Post>, operation| {
+            let access = FieldAccess::default();
+            let states = form.spec.entry_states(operation, &record(&Post), &stored, &access);
+            Value::Object(states.unwrap().values)
+        };
+        let rendered = json!({ "body": "Wash <em>cold</em>" });
+        assert_eq!(shown(&beside, Operation::Edit), json!({}));
+        assert_eq!(shown(&beside, Operation::View), rendered);
+        assert_eq!(shown(&elsewhere, Operation::Edit), rendered);
     }
 
     #[test]

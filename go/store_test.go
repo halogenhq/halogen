@@ -704,6 +704,37 @@ func TestAWidgetsRowsLeadToTheViewPageOfASimpleResourceWithoutAnEditModal(t *tes
 	}
 }
 
+func TestAFieldKeepsItsMarkdownWhereItShowsBesideAnEntryOfItsColumn(t *testing.T) {
+	const stored, rendered = "Old *Quarter*", "Old <em>Quarter</em>"
+	fields := func(c *clipping, hidden ...schema.Operation) *form.Form {
+		return form.New(form.NewMarkdownEditor(&c.Note).HiddenOn(hidden...), infolist.NewTextEntry(&c.Note).Markdown())
+	}
+	serve := func(simple bool, hidden ...schema.Operation) *laraveltest.Client {
+		store := editableClippings{clippings: clippings{rows: []clipping{{Name: "hanoi.png", Note: stored}}}, versions: map[string]string{}}
+		resource := clippingResource(store).WithoutCreatePage().EditHeaderActions().ViewHeaderActions().RecordActions(action.NewEditAction()).
+			Form(func(c *clipping) *form.Form { return fields(c, hidden...) })
+		if simple {
+			resource.Simple()
+		}
+		page := halogen.NewPage[clipping]("Note", staffersOnly).
+			Form(func(c *clipping) *form.Form { return fields(c, hidden...) }).
+			MountFunc(func(context.Context, *staffer) (*clipping, error) { return &clipping{Note: stored}, nil }).
+			SubmitFunc(func(context.Context, *staffer, clipping) (*halogen.Notification, error) { return nil, nil })
+		panel := halogen.NewPanel("admin", staffersOnly).Renderer(halogentest.NewFixtureRenderer()).Resources(resource).Pages(page)
+
+		return laraveltest.New(t, laravel.Options{Packages: []laravel.Package{panel}}).ActingAs(&staffer{ID: 1}).Client
+	}
+
+	shows, hides := serve(false), serve(false, schema.OperationEdit)
+	for _, url := range []string{"/admin/clippings/hanoi.png/edit", "/admin/note"} {
+		shows.Get(url).AssertOK().AssertProp("record.note", stored)
+		hides.Get(url).AssertOK().AssertProp("record.note", rendered)
+	}
+	shows.GetJSON("/admin/clippings/hanoi.png/record-view").AssertOK().AssertJSONPath("record.note", rendered)
+	serve(true).Get("/admin/clippings?edit=hanoi.png").AssertOK().AssertProp("recordModal.record.note", stored)
+	serve(true, schema.OperationEdit).Get("/admin/clippings?edit=hanoi.png").AssertOK().AssertProp("recordModal.record.note", rendered)
+}
+
 func TestAViewPageOfEntriesKeepsTheTitleOfItsRecord(t *testing.T) {
 	store := foundClippings{clippings{rows: []clipping{{Name: "hanoi.png", Note: "Old Quarter"}}}}
 	panel := halogen.NewPanel("admin", func() auth.Ability[staffer] { return func(context.Context, *staffer) error { return nil } }).

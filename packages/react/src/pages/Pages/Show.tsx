@@ -93,7 +93,7 @@ export default function Show({
         [page.form.components],
     );
     const hasAiAccess = components.length < page.form.components.length;
-    const store = useFormStore({ components, operation, record: record ?? undefined, hasEntryStates: true, endpoint, live, actions });
+    const store = useFormStore({ components, operation, record: record ?? undefined, entryStatesOn: operation, endpoint, live, actions });
     const status = useFormStatus(store);
     const conflicts = useFormSelector(store, (form) => form.conflicts);
     useUnsavedChanges(!!endpoint && status.isDirty);

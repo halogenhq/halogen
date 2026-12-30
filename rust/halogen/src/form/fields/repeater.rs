@@ -1537,7 +1537,7 @@ mod tests {
     };
     use crate::model_column::fixtures::{Comment, Post};
     use crate::ready::ready;
-    use crate::table::QueryFilter;
+    use crate::table::{QueryFilter, TableFilter as _};
 
     #[derive(Debug, PartialEq, Serialize, Deserialize)]
     struct Member {
@@ -2152,7 +2152,11 @@ mod tests {
         });
         let modal = refused(&|| crate::action::run::check_modal("invite", Some(&form().spec)));
         let filter = QueryFilter::<Post>::new("who").schema(|_: Form<Member>| form());
-        let filter = filter.spec.input().unwrap().form_problems("the `who` filter");
+        let filter = Box::new(filter)
+            .into_spec()
+            .input()
+            .unwrap()
+            .form_problems("the `who` filter");
         let shown = "can't show the `name` entry's Markdown or HTML, which only a record's pages render: move the entry \
                      out, or show its text";
         assert_eq!(item, format!("the `members` repeater's items {shown}"));

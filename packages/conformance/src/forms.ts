@@ -187,11 +187,14 @@ export function runForms({ mount }: FormsOptions): void {
                     columns: {},
                     children: [text('name', 'Name'), { ...bio, name: 'about', label: 'About' }],
                 };
-                await form.show([text('title', 'Title'), bio, speakers], {
-                    record: { title: 'Hello', bio: '<b>Ada</b>', speakers: [{ name: 'Grace', about: '<b>Grace</b>' }] },
+                await form.show([text('title', 'Title'), { ...bio, name: 'title', label: 'As shown' }, bio, speakers], {
+                    record: { title: '<b>Hello</b>', bio: '<b>Ada</b>', speakers: [{ name: 'Grace', about: '<b>Grace</b>' }] },
                 });
                 const rendered = await get('group', 'Bio');
                 await waitFor(() => expect(rendered.querySelector('b')?.textContent).toBe('Ada'));
+                const beside = await get('group', 'As shown');
+                await waitFor(() => expect(said(beside)).toContain('<b>Hello</b>'));
+                expect(beside.querySelector('b')).toBeNull();
                 const typed = await get('group', 'About');
                 await waitFor(() => expect(said(typed)).toContain('<b>Grace</b>'));
                 expect(typed.querySelector('b')).toBeNull();

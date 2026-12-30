@@ -91,7 +91,8 @@
         operation,
         // The table's row isn't the form's record.
         record: loading ? undefined : record,
-        hasEntryStates: true,
+        // A locked record comes as its edit form's, whatever the modal shows of it.
+        entryStatesOn: lockedForm ? 'edit' : operation,
         endpoint: readOnly ? undefined : endpoint,
         live: readOnly ? undefined : live,
         locales: form.locales,

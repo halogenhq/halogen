@@ -405,7 +405,7 @@ pub(crate) async fn resolve_states(
 }
 
 /// The entry of `all` that gives every entry named `name` its state on `operation`'s page: the last that renders HTML there.
-fn html_entry<'a>(all: &[&'a dyn EntrySpec], name: &str, operation: Operation) -> Option<&'a dyn EntrySpec> {
+pub(crate) fn html_entry<'a>(all: &[&'a dyn EntrySpec], name: &str, operation: Operation) -> Option<&'a dyn EntrySpec> {
     all.iter()
         .rev()
         .find(|entry| entry.renders_html() && entry.base().name() == name && !entry.base().is_hidden_on(operation))

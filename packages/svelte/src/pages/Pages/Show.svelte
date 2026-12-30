@@ -114,7 +114,7 @@
         components,
         operation,
         record: record ?? undefined,
-        hasEntryStates: true,
+        entryStatesOn: operation,
         endpoint,
         // A page authorizes its form's live fields and actions as its submit, which reads the form's state alone.
         live: page.submit ? { url: `${url}/form-state` } : undefined,

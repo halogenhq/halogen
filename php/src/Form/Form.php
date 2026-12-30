@@ -13,6 +13,7 @@ use Halogen\Schema\Component;
 use Halogen\Schema\Expr;
 use Halogen\Schema\Form as Schema;
 use Halogen\Schema\Map;
+use Halogen\Schema\Operation;
 use Halogen\Schema\OptionModals;
 use Halogen\Schema\Status;
 use Halogen\Schema\Width;
@@ -170,6 +171,26 @@ final class Form
     public function entries(): array
     {
         return Entry::within($this->components);
+    }
+
+    /**
+     * The names whose HTML the operation's page shows. A field that shows on create or edit keeps its own value, which
+     * the page saves, and the client shows the entry of its name as text.
+     *
+     * @internal
+     *
+     * @param  list<Field>  $fields  Those that the user sees.
+     * @return list<string>
+     */
+    public function rendered(Operation $operation, array $fields): array
+    {
+        $entries = array_filter($this->entries(), fn (Entry $entry): bool => $entry->renderer($operation) !== null);
+        $shown = $operation === Operation::View ? [] : array_filter($fields, fn (Field $field): bool => $field->showsOn($operation));
+
+        return array_values(array_diff(
+            array_map(fn (Entry $entry): string => $entry->name(), $entries),
+            array_map(fn (Field $field): string => $field->name(), $shown),
+        ));
     }
 
     /**

@@ -131,13 +131,14 @@ final readonly class PageController
         };
         $fields = $form->fields($this->resource, null);
         $shown = $this->actionSchema->form($this->resource, $fields, null);
-        $states = $mounted === null ? new EntryStates(new Map, new Map) : $entries->input($shown, $this->resource->resolveForm()->entries(), $mounted);
+        $states = $mounted === null ? new EntryStates(new Map, new Map) : $entries->input($shown, $this->resource->resolveForm()->entries(), $mounted, $operation);
         $held = $mounted === null ? null : InputClass::values($mounted);
         $values = $mounted === null ? array_merge([], ...array_map(fn (Field $field): array => $field->defaults(), $fields)) : $data->shown($fields, $mounted);
         $isProfile = $page::class === $panel->accounts->profile;
         $user = Auth::user();
         $factors = $isProfile && $user !== null ? $state->of($user) : null;
-        $record = $mounted === null ? null : [...$states->values->entries, ...$values, ...($version === null ? [] : ['version' => $version])];
+        $rendered = array_intersect_key($states->values->entries, array_flip($this->resource->resolveForm()->rendered($operation, $fields)));
+        $record = $mounted === null ? null : [...$states->values->entries, ...$values, ...$rendered, ...($version === null ? [] : ['version' => $version])];
         $formActions = $isSubmitted ? $this->states->of($this->resource, $this->actions->ofForm($this->resource, $shown, $operation)->all(), null) : new Map;
         $source = $this->resource->source();
         $header = $this->header();
