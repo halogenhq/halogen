@@ -323,6 +323,37 @@ func TestALoginsOtherSpellingsShareItsLimit(t *testing.T) {
 	logIn(guest, "admin", "eve", "wrong", false).AssertInvalidMessage("username", "Your login details are wrong. Check them and try again.")
 }
 
+func TestWrongPasswordsCountAgainstTheirNetworksLimit(t *testing.T) {
+	client := twoPanels(t)
+	events := eventtest.New(client)
+	guest := client.Client.NewBrowser()
+	for i := range 5 {
+		if failed := logIn(guest, "admin", fmt.Sprintf("nobody-%d", i), "wrong", false).AssertInvalid("username"); isThrottled(failed) {
+			t.Fatalf("attempt %d is throttled", i+1)
+		}
+	}
+	events.AssertDispatchedTimes[halogen.LoginFailed](5)
+
+	if sixth := logIn(guest, "admin", "ada", "password", false); !isThrottled(sixth) {
+		t.Errorf("the sixth attempt answers %d: %s", sixth.Status, sixth.Body)
+	}
+	events.AssertDispatchedTimes[halogen.LoginFailed](5)
+	events.AssertDispatchedTimes[halogen.Lockout](1)
+}
+
+func TestAFailedLoginAnswersOnceTheTimeboxHasPassed(t *testing.T) {
+	const budget = 700 * time.Millisecond
+	guest := twoPanels(t, func(admin *halogen.Panel[colleague]) { admin.Timebox(budget) }).Client.NewBrowser()
+
+	for _, username := range []string{"ada", "nobody"} {
+		started := time.Now()
+		logIn(guest, "admin", username, "wrong", false).AssertInvalid("username")
+		if elapsed := time.Since(started); elapsed < budget {
+			t.Errorf("%s's wrong password answered after %s", username, elapsed)
+		}
+	}
+}
+
 func TestAResetsAndASignUpsOtherSpellingsShareTheirLimit(t *testing.T) {
 	client := twoPanels(t)
 	for _, page := range []struct {
