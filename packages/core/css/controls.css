@@ -46,6 +46,13 @@
     }
 }
 
+/* The browser's own clear button is a blue cross that no token colors. Escape clears the search. */
+@layer base {
+    [type='search']::-webkit-search-cancel-button {
+        appearance: none;
+    }
+}
+
 /* On a page that reads from right to left, a value keeps its own direction and stays at the start of its box. */
 @layer base {
     [dir='rtl'] :is(input, textarea),
