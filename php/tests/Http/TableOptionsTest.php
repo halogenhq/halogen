@@ -130,7 +130,7 @@ it('offers and runs no action of a table that is read-only for the user', functi
     switchTo(user('writer', 'grace@example.com'));
     expect(data_get(bench(), 'resource.table'))->toMatchArray(['readOnly' => true, 'recordActions' => []])
         ->and(wire(data_get(bench(), 'resource.table.columns.0')))->not->toHaveKey('action');
-    post("/workshop/repairs/{$repair->id}/actions/finish")->assertNotFound();
+    post("/workshop/repairs/{$repair->id}/actions/finish")->assertForbidden();
 });
 
 it('reads the records after the page where the table is slow', function () {
