@@ -102,6 +102,9 @@ impl<M, V> TextInput<M, V> {
         }
         let mut input = Self::with_field(field);
         input.spec.field.set_trims();
+        if !V::NUMBER && !V::DECIMAL {
+            input.spec.field.rules_mut().text();
+        }
         if V::PASSWORD {
             input.spec.masked = true;
             input.spec.field.set_password();
@@ -679,6 +682,7 @@ mod tests {
             .rules()
             .iter()
             .map(|rule| format!("{rule:?}"))
+            .filter(|rule| *rule != format!("{:?}", Rule::string()))
             .collect()
     }
 

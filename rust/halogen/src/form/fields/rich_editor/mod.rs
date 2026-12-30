@@ -625,6 +625,9 @@ impl<M, V> RichEditor<M, V> {
         };
         let rules = Arc::new(RwLock::new(Rules::default()));
         let mut field = Field::of(&column, V::NULLABLE);
+        if !V::JSON {
+            field.rules_mut().text();
+        }
         field.set_json_schema(if V::JSON {
             || json_schema::schema(json!({ "type": "object" }))
         } else {

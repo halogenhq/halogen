@@ -45,6 +45,7 @@ impl<M> ColorPicker<M> {
         C::Value: Text,
     {
         let mut field = Field::of(&column, <C::Value as Text>::NULLABLE);
+        field.rules_mut().text();
         field.set_json_schema(<String as FormValue>::json_schema);
         field.rules_mut().hex_color();
         Self {
@@ -206,7 +207,7 @@ mod tests {
         let back = ColorPicker::new(Post::BODY)
             .format(ColorFormat::Rgb)
             .format(ColorFormat::Hex);
-        assert_eq!(back.spec.field.rules().len(), 1);
+        assert_eq!(back.spec.field.rules().len(), 2);
         assert!(errors(back, json!("#0ea5e9")).is_empty());
     }
 

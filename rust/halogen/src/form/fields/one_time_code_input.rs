@@ -46,6 +46,7 @@ impl<M> OneTimeCodeInput<M> {
         C::Value: Text,
     {
         let mut field = Field::of(&column, <C::Value as Text>::NULLABLE);
+        field.rules_mut().text();
         field.set_json_schema(<String as FormValue>::json_schema);
         Self {
             spec: OneTimeCodeInputSpec {
@@ -73,7 +74,6 @@ impl<M> OneTimeCodeInput<M> {
         self.spec.length = length;
         let rules = self.spec.field.rules_mut();
         rules.remove(RuleKind::Digits);
-        rules.add_keyed(RuleKind::Digits, "validation.string", Rule::string());
         rules.add(RuleKind::Digits, Rule::digits(usize::from(length)));
         self
     }

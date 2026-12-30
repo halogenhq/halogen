@@ -57,6 +57,7 @@ fn modifiers_contribute_rules_in_order() {
         rules.iter().map(debug).collect::<Vec<_>>(),
         [
             Rule::required(),
+            Rule::string(),
             Rule::email(),
             Rule::min_length(5),
             Rule::max_length(5),
@@ -1090,6 +1091,15 @@ fn exists_in_takes_the_columns_rule_and_its_scope() {
 #[should_panic(expected = "a character count shows under the input: give it to `below_content`")]
 fn a_character_count_goes_under_the_input() {
     let _ = TextInput::new(Post::TITLE).after_label(crate::form::Slot::character_count());
+}
+
+#[test]
+fn a_text_takes_no_number_and_a_number_column_takes_one() {
+    let form = Form::<Post>::new().components((TextInput::new(Post::TITLE), TextInput::new(Post::VIEWS)));
+    assert_eq!(
+        errors(&form, Operation::Create, json!({ "title": 2026, "views": 2026 })),
+        [("title".to_owned(), vec!["The title field must be a string.".to_owned()])]
+    );
 }
 
 #[test]

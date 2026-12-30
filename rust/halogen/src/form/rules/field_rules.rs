@@ -20,6 +20,7 @@ use crate::schema::InputMode;
 #[derive(Debug, Clone, Default)]
 pub(crate) struct FieldRules {
     required_on: Vec<Operation>,
+    text: bool,
     unique: bool,
     distinct: bool,
     // With the key of core's catalog that words the rule, for a rule of the framework.
@@ -114,6 +115,11 @@ impl FieldRules {
 
     pub(crate) fn set_minor_units(&mut self) {
         self.minor_units = true;
+    }
+
+    /// The value is a text, and no number or boolean that reads as one.
+    pub(crate) fn text(&mut self) {
+        self.text = true;
     }
 
     pub(crate) fn is_unique(&self) -> bool {
@@ -499,9 +505,14 @@ impl FieldRules {
 
     // `unique` isn't one of them: only the resource can build it, because it queries the model's table.
     pub(crate) fn rules(&self, required: bool, wording: Option<&Wording>, others: Option<&Others<'_>>) -> Vec<Rule> {
+        let text = self.text.then(|| match wording {
+            Some(wording) => Rule::string().message(wording.message("validation.string")),
+            None => Rule::string(),
+        });
         required
             .then(|| self.required(wording))
             .into_iter()
+            .chain(text)
             .chain(self.rules.iter().map(|(kind, key, rule)| match (kind, rule) {
                 (Some(kind @ (RuleKind::Same | RuleKind::Different)), StoredRule::Compared(other, _))
                     if self.is_number() && others.is_some_and(|others| others.numbers.contains(other)) =>
