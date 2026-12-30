@@ -199,6 +199,8 @@ curl -X PATCH https://shop.example.com/admin/api/orders/10263 \
 
 If the version is out of date, the answer is a `412` with the current version, and with the current record if the token may read it. Without the header, it is a `428`. To write whatever the version is, send `If-Match: *`. If the resource [doesn't check versions](../resources/editing-records.md), you don't need the header at all.
 
+A private file within an item of a list reads as `null`. To keep the files of related records, send the items back with their keys. The items of a JSON list have no key, so a list that would lose a file by mistake answers with a `422`. To remove a file, send `[]` in its place.
+
 If your form requires something a script can't send, such as a file, a `POST` answers with a `422` that names the field. Your team can still create the record in the panel.
 
 You may also send the version in `If-None-Match` when you read. If nothing changed, the answer is an empty `304`.
