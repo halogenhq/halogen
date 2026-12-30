@@ -2,6 +2,18 @@
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.9.1] - 2026-12-30
+
+### Security
+
+- **Laravel Go:** Halogen requires version 1.48.0 of the OpenTelemetry trace exporters, which Laravel brings. It fixes [GHSA-49pp-h3pg-v763](https://github.com/advisories/GHSA-49pp-h3pg-v763), [GHSA-fjhj-hvgg-j937](https://github.com/advisories/GHSA-fjhj-hvgg-j937) and [GHSA-g3pw-h497-xqr9](https://github.com/advisories/GHSA-g3pw-h497-xqr9).
+
+### Fixed
+
+- In PHP, an update that sent a list back as the HTTP API, MCP or the assistant read it deleted the private files within its items. Related records keep their files, a JSON list that would lose one answers with a `422`, and `[]` removes a file.
+
+[0.9.1]: https://github.com/halogenhq/halogen/compare/v0.9.0...v0.9.1
+
 ## [0.9.0] - 2026-12-29
 
 Upgrade to 0.9 in [Rust](https://halogenhq.dev/rust/docs/0.x/prologue/upgrade/0-9), [Go](https://halogenhq.dev/go/docs/0.x/prologue/upgrade/0-9) and [PHP](https://halogenhq.dev/php/docs/0.x/prologue/upgrade/0-9). It runs on Laravel 0.7 in Rust and Go, and on Laravel 13.47 or later in PHP, as 0.8 does.
