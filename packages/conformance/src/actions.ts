@@ -4,6 +4,7 @@ import type {
     ActionItem,
     ActionModal,
     BulkActionNames,
+    Column,
     RecordActionState,
     Resource,
 } from '@halogenhq/core';
@@ -408,6 +409,18 @@ export function runActions({ mount }: ActionsOptions): void {
                 expect(patched(pending)).toEqual(outcome);
             });
 
+            it('keeps the cell of a column with HTML until the server answers an optimistic run', async () => {
+                const body: Column = { component: 'TextColumn', name: 'body', label: 'Body', html: true };
+                const optimistic = { status: 'approved', body: 'As approved' };
+                const columns = [...posts.table.columns, body];
+                await index({ columns, recordActions: [{ ...archive, optimistic }] }, { recordActions: { '1': { archive: {} } } });
+                await click(await trigger('Rust in production', 'Archive'));
+                const row = { id: 1, status: 'pending', body: '<b>Hello</b>' };
+                expect(patched({ records: { data: [row] } })).toEqual({
+                    records: { data: [{ ...row, status: 'approved' }] },
+                });
+            });
+
             it("runs in a relation manager's table over the rows of that table alone", async () => {
                 const optimistic = { status: 'approved' };
                 const headerActions: Action[] = [{ ...edit, name: 'create', label: 'New review', icon: 'plus' }];
@@ -544,6 +557,18 @@ export function runActions({ mount }: ActionsOptions): void {
                 await waitFor(() => expect(document.activeElement).toBe(note));
                 expect(dialog.getByRole('textbox', { name: 'Title' })).toHaveProperty('value', 'Rust night');
                 expect(dialog.getByRole('button', { name: 'Schedule' })).toHaveProperty('disabled', false);
+            });
+
+            it("shows the text of the record's values that fill it, whatever its entries render", async () => {
+                answer({ fill: { note: '<b>For Friday</b>' } });
+                const field = { component: 'TextInput', name: 'note', label: 'Note', required: false };
+                const entry = { component: 'TextEntry', name: 'note', label: 'As stored', html: true };
+                const schema = [field, entry] as Action['schema'];
+                await onRow([{ ...schedule, schema }], { schedule: {} });
+                await push('Schedule');
+                const stored = await get('group', 'As stored');
+                await waitFor(() => expect(said(stored)).toContain('<b>For Friday</b>'));
+                expect(stored.querySelector('b')).toBeNull();
             });
 
             it('goes on from its heading once the record has loaded, after a modal that read none', async () => {

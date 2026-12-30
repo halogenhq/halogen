@@ -98,6 +98,7 @@
             components: resource.form.components,
             operation: record ? 'edit' : 'create',
             record,
+            hasEntryStates: true,
             endpoint: locked ? undefined : endpoint,
             live,
             actions: { ...live, url: `${base}/form-actions`, states: formActions },

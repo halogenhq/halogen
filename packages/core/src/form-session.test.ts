@@ -371,6 +371,29 @@ describe('what an item reads of the forms around it', () => {
     });
 });
 
+describe('an entry with HTML', () => {
+    const entry = (props: object = {}) => ({ component: 'TextEntry', name: 'bio', label: 'Bio', ...props }) as Component;
+    const html = entry({ html: true });
+    const section = (children: Component[]) => ({ component: 'Section', heading: 'Bio', children }) as Component;
+    const repeated = (children: Component[]) =>
+        ({ component: 'RepeatableEntry', name: 'people', label: 'People', columns: {}, children }) as Component;
+    const record = { bio: '<b>Ada</b>', speakers: [{ bio: '<b>Ada</b>' }] };
+
+    it('keeps it over the entry states of the server alone', () => {
+        const components = [text('title'), section([html]), repeated([html])];
+        expect(open({ components, record, hasEntryStates: true }).form().components).toBe(components);
+        const shown = open({ components, record }).form().components;
+        expect(shown).toEqual([text('title'), section([entry()]), repeated([entry()])]);
+        expect(shown[0]).toBe(components[0]);
+    });
+
+    it('shows text in an item, whatever the form holds', () => {
+        const speakers = { component: 'Repeater', name: 'speakers', label: 'Speakers', children: [text('bio'), html] };
+        const { session } = open({ components: [speakers as Component], record, hasEntryStates: true });
+        expect(session.item('speakers', 0).getSnapshot().components).toEqual([text('bio'), entry()]);
+    });
+});
+
 describe("a related record's store", () => {
     const customer = {
         component: 'Group',

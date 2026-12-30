@@ -8,7 +8,7 @@ import {
     type VisitOptions,
 } from '@inertiajs/core';
 import { createValidator, toSimpleValidationErrors, type ValidationConfig, type Validator } from 'laravel-precognition';
-import { shownFields, type FormField, isBuiltin } from './components';
+import { entriesAsText, shownFields, type FormField, isBuiltin } from './components';
 import { inLocale as valuesInLocale, type FieldState } from './expr';
 import { errorsAfterChange, hasError, validatesOnBlur } from './field-text';
 import { nestedForms } from './form-item';
@@ -100,6 +100,9 @@ export type FormSessionOptions = {
     components: Component[];
     operation: Operation;
     record?: Record<string, unknown>;
+    // Whether `record` holds the entries' states as the server rendered them. The entries of any other form show
+    // Markdown and HTML as text.
+    hasEntryStates?: boolean;
     // Those that the page came with, until the form's own.
     errors?: Record<string, string>;
     endpoint?: FormEndpoint;
@@ -152,6 +155,7 @@ type Submission = {
 export function createFormSession(initial: FormSessionOptions): FormSession {
     let options = initial;
     const shown = keepLast(shownFields);
+    const asText = keepLast(entriesAsText);
     const fieldsOf = () => shown(options.components, options.operation);
 
     const start = initialValues(fieldsOf(), options.record);
@@ -976,10 +980,10 @@ export function createFormSession(initial: FormSessionOptions): FormSession {
     };
 
     const readSnapshot = (): FormSnapshot => {
-        const { components, operation, record, endpoint, t } = options;
+        const { components, operation, record, hasEntryStates, endpoint, t } = options;
         const { states, unsettled, values: submitted } = displayed();
         return {
-            components,
+            components: hasEntryStates ? components : asText(components),
             operation,
             record,
             siblings: [],
@@ -1051,6 +1055,7 @@ export function createFormSession(initial: FormSessionOptions): FormSession {
             components,
             operation,
             record,
+            hasEntryStates,
             errors,
             endpoint,
             actions,
@@ -1061,6 +1066,7 @@ export function createFormSession(initial: FormSessionOptions): FormSession {
             components,
             operation,
             record,
+            hasEntryStates,
             errors,
             !!endpoint,
             actions?.states,
