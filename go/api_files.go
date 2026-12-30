@@ -499,7 +499,13 @@ func ownImage(list *resource, images []bind.ImageColumn, name string) (bind.Imag
 // linkFiles puts in place of each path that attributes holds the file's address: its public URL, or for a private one,
 // where the API serves it, under base.
 func (e exposed) linkFiles(r *web.Request, record any, attributes schema.ResourceRecord, base string) error {
+	// Two entries may show the same files.
+	linked := map[string]bool{}
 	_, err := e.visitFiles(r, record, attributes, func(file fileField) (jsontext.Value, error) {
+		if linked[file.at] {
+			return nil, nil
+		}
+		linked[file.at] = true
 		if file.hidden {
 			return jsontext.Value("null"), nil
 		}

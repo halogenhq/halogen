@@ -449,7 +449,6 @@ func addressSchema(described map[string]any) map[string]any {
 func filesSchema() map[string]any {
 	described := readSchema(reflect.TypeFor[schema.FileDetails]())
 	properties, _ := described["properties"].(map[string]any)
-	delete(properties, "expiresAt")
 	for _, name := range []string{"url", "downloadUrl"} {
 		properties[name] = map[string]any{"type": "string", "format": "uri"}
 	}
