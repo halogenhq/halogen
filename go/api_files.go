@@ -106,9 +106,8 @@ type fileField struct {
 	keyless bool
 	// Whether the policy of the related record that holds it keeps it from the user.
 	hidden bool
-	// The entry that shows it, nil for a form's field, and whether its value is what the page shows.
+	// The entry that shows it, nil for a form's field.
 	entry *bind.Entry
-	drawn bool
 }
 
 // pathAt is the path that place names in the field, "" for none, and whether the place is the field's.
@@ -185,7 +184,7 @@ func (visit fileVisitor) entries(entries []bind.Entry, values map[string]jsontex
 		// What an entry shows of a relationship is always the page's own value.
 		drawn := drawn || len(entry.Relations) > 0
 		if entry.Files != nil {
-			replaced, err := visit.file(fileField{storage: *entry.Files, names: entry.FileNames, entry: &entry, drawn: drawn}, place, entry.Name, values)
+			replaced, err := visit.file(fileField{storage: *entry.Files, names: entry.FileNames, entry: &entry}, place, entry.Name, values)
 			if err != nil {
 				return false, err
 			}
@@ -503,10 +502,6 @@ func (e exposed) linkFiles(r *web.Request, record any, attributes schema.Resourc
 	_, err := e.visitFiles(r, record, attributes, func(file fileField) (jsontext.Value, error) {
 		if file.hidden {
 			return jsontext.Value("null"), nil
-		}
-		// The page's own value of a public file holds its URL.
-		if file.drawn && file.storage.IsPublic() {
-			return nil, nil
 		}
 		shown, err := e.linked(r, record, file, base)
 		if err != nil {

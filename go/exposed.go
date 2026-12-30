@@ -552,7 +552,7 @@ func (e exposed) read(r *web.Request, key string) (exposedRecord, error) {
 		if represented, err = e.represented(r, []any{record}, false); err == nil {
 			attributes = represented[0]
 		}
-	} else if view, err = e.pages().recordViewOf(r.WithContext(files.ReadingPaths(r.Context())), record); err == nil {
+	} else if view, err = e.pages().recordViewOf(r.WithContext(e.readingPaths(r)), record); err == nil {
 		attributes, err = e.uncomputed(r, record, view.Record)
 	}
 	if err != nil {
@@ -578,6 +578,16 @@ func (e exposed) read(r *web.Request, key string) (exposedRecord, error) {
 	}
 
 	return exposedRecord{key: routeKey, attributes: attributes, version: version, etag: etag, record: record, shown: view.Resource, labels: view.OptionLabels}, nil
+}
+
+// readingPaths is the context on which a program reads the path of a private file, and where the answer gives addresses,
+// that of every file, for linkFiles to replace.
+func (e exposed) readingPaths(ctx context.Context) context.Context {
+	if e.address != nil {
+		return files.ReadingEveryPath(ctx)
+	}
+
+	return files.ReadingPaths(ctx)
 }
 
 // represented is what the host builds from each of records, which the user may view. It holds the record whole, so what
