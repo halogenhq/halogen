@@ -427,7 +427,7 @@ class PostResource extends Resource
                         // Whether readers still talk about it, which the Comments section doesn't single out.
                         TextEntry::max($post->comments->created_at)->label(__('Last comment'))->since()->placeholder(__('No comments yet')),
                         TextEntry::make($post->created_at)->label(__('Created'))->since(),
-                        TextEntry::make($post->updated_at)->label(__('Updated'))->dateTime(),
+                        TextEntry::make($post->updated_at)->label(__('Updated'))->dateTime()->columnSpanFull(),
                     ]),
                     Section::make(__('Search engines'))->schema([
                         TextEntry::make($post->seo_title)->label(__('SEO title'))->limit(60)->placeholder(__('The title'))->columnSpanFull(),

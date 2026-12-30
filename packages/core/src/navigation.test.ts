@@ -46,6 +46,14 @@ describe('matches', () => {
         expect(matches('/admin/posts?tab=draft', '/admin/posts')).toBe(false);
         expect(matches('/admin/posts?tab=draft', '/admin/posts?tab=draft#top')).toBe(true);
     });
+
+    it("takes a page's path with a slash at its end", () => {
+        expect(matches('/admin', '/admin/')).toBe(true);
+        expect(matches('/admin', '/admin/?from=/posts/')).toBe(true);
+        expect(matches('/admin/posts?tab=draft', '/admin/posts/?tab=draft')).toBe(true);
+        expect(matches('/', '/')).toBe(true);
+        expect(matches('/admin', '/')).toBe(false);
+    });
 });
 
 describe('the children of an item', () => {

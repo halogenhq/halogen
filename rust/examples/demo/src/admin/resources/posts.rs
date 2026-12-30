@@ -575,7 +575,10 @@ impl halogen::ResourceHooks for PostResource {
                         .since()
                         .placeholder("No comments yet"),
                     TextEntry::new(Post::created_at).label("Created").since(),
-                    TextEntry::new(Post::updated_at).label("Updated").date_time(),
+                    TextEntry::new(Post::updated_at)
+                        .label("Updated")
+                        .date_time()
+                        .column_span_full(),
                 )),
                 Section::new("Search engines").schema((
                     TextEntry::new(Post::seo_title)

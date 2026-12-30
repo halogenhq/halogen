@@ -292,6 +292,20 @@ export function runItems({ mount }: ItemsOptions): void {
                 expect(await form.written()).toEqual([ada, { ...grace, name: 'Grace Hopper' }]);
             });
 
+            it("gives the buttons of a row their room out of the table's columns", async () => {
+                const extraItemActions = [
+                    {
+                        name: 'clear-email',
+                        label: 'Clear email',
+                        requiresConfirmation: false,
+                        transform: { type: 'set', field: 'email', value: '' },
+                    },
+                ];
+                await show([ada, grace], { table: [{ label: 'Name' }, { label: 'Email' }], extraItemActions });
+                const { style } = await get('columnheader', 'Name');
+                expect(style.minWidth).toBe('calc(var(--spacing) * 32)');
+            });
+
             it('shows an item of a simple repeater as its one field, between its handle and buttons', async () => {
                 const simple = { simple: true, children: [repeater.children[0]] };
                 await show([{ name: 'Ada' }, { name: 'Grace' }], simple);

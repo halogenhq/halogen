@@ -14,16 +14,18 @@
 
 <script lang="ts">
     import type { ActivityEntry, ResourceRecord } from '@halogenhq/core';
+    import { withEntryTitles } from '@halogenhq/core/activity';
     import ActivityChanges from '@/components/activity-timeline/activity-changes.svelte';
     import DataTable from '@/components/table/data-table.svelte';
 
     // A row leads to its record's View page, or nowhere once the record is gone, and expands to the fields that its entry
     // changed, if any.
     let { resource, records, can, recordUrls, query }: ActivityIndexProps = $props();
+    const entries = $derived(withEntryTitles(records));
     const changesOf = (record: ResourceRecord) => (record.entry as ActivityEntry).changes;
 </script>
 
-<DataTable {resource} {records} {can} {recordUrls} {query} canExpand={(record) => changesOf(record).length > 0}>
+<DataTable {resource} records={entries} {can} {recordUrls} {query} canExpand={(record) => changesOf(record).length > 0}>
     {#snippet expansion(record: ResourceRecord)}
         <div class="px-4 py-3 group-data-[slot=item]/card:px-0 group-data-[slot=item]/card:pb-1">
             <ActivityChanges changes={changesOf(record)} />

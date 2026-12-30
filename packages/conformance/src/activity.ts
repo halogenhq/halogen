@@ -1,8 +1,9 @@
-import type { ActivityChange, ActivityEntry } from '@halogenhq/core';
+import type { ActivityChange, ActivityEntry, Resource } from '@halogenhq/core';
 import { screen, waitFor, within } from '@testing-library/dom';
 import { describe, expect, it } from 'vitest';
 import { click, find, get, settle } from './harness';
 import { panelPage } from './panel-page';
+import { posts } from './posts';
 import type { Mount } from './scene';
 
 const restoreUrl = '/admin/posts/1/activity/01K7XRWX0E4CMFRGZ8F5T0XFJN/restore';
@@ -201,6 +202,33 @@ export function runActivity({ mount }: ActivityOptions): void {
                 await settle();
                 await waitFor(() => dialog.getByText("You can't change Title"));
             });
+        });
+    });
+
+    describe('the activity log', { timeout: 20_000 }, () => {
+        const scene = panelPage(mount);
+
+        it('names what shows the changes of an entry by its record, or by what happened without one', async () => {
+            const columns = ['label', 'record'].map((name) => ({ ...posts.table.columns[0], name, label: name }));
+            const resource = {
+                ...posts,
+                slug: 'activity',
+                recordTitleAttribute: undefined,
+                table: { ...posts.table, columns },
+            } as Resource;
+            const entry = { changes: [change({ old: 'Rust', new: 'Rust in production' })] };
+            const data = [
+                { id: '01K7XRWX0E4CMFRGZ8F5T0XFJN', label: 'Updated', record: 'Rust in production', entry },
+                { id: '01K7XRWX0E4CMFRGZ8F5T0XFJP', label: 'Settings saved', record: null, entry },
+            ];
+            const query = { sort: [], filters: {}, searchColumns: {}, page: 1, perPage: 10 };
+            const records = { data, current_page: 1, per_page: 10, from: 1, to: 2 };
+            const props = { resource, records, recordUrls: {}, query, can: {} };
+            await scene.show({}, { component: 'Halogen/Activity/Index', url: '/admin/activity', props });
+            await click(await get('button', 'Show more of Rust in production'));
+            await get('button', 'Show less of Rust in production');
+            await get('button', 'Show more of Settings saved');
+            await scene.audit();
         });
     });
 }

@@ -85,8 +85,10 @@ export function runShell({ mount }: ShellOptions): void {
                 const sidebar = await get('complementary', 'Sidebar');
                 expect((await toggle()).getAttribute('aria-controls')).toBe(sidebar.id);
                 await scene.audit();
-                await show({}, { url: '/admin?range=30d' });
-                expect(await current()).toEqual(['Dashboard']);
+                for (const url of ['/admin?range=30d', '/admin/', '/admin/?range=30d']) {
+                    await show({}, { url });
+                    expect(await current(), url).toEqual(['Dashboard']);
+                }
             });
 
             it('starts with the home, which its dashboard names', async () => {
@@ -484,6 +486,7 @@ export function runShell({ mount }: ShellOptions): void {
                 for (const [index, next] of order.slice(1).entries()) expect(follows(order[index], next)).toBe(true);
                 expect(screen.getAllByRole('button', { name: /Linh Tran/ })).toHaveLength(1);
                 expect(order[3].textContent, 'a user without a photo has their initials').toContain('LT');
+                bar.getByRole('button', { name: 'Linh Tran linh@example.com' });
                 await scene.audit();
                 await click(order[3]);
                 // WebKit would widen the bar's row by a menu inside it.
@@ -567,6 +570,8 @@ export function runShell({ mount }: ShellOptions): void {
                 await show({ userMenu: { position: 'sidebar' } }, { user: member });
                 const button = await get('button', /Linh Tran/);
                 expect((await get('banner')).contains(button)).toBe(false);
+                expect(button.textContent).toContain('LT');
+                await get('button', /^Linh Tran ?linh@example.com$/);
             });
 
             it("gives a guest the panel's login page in its place, or nothing without one", async () => {
@@ -813,6 +818,22 @@ export function runShell({ mount }: ShellOptions): void {
                 expect(page).toMatch(/Sync.*Control\+S/);
                 expect(page).toMatch(/Approve.*On the row that has the focus/);
                 expect(page).not.toContain('Archive');
+            });
+
+            it('leaves out what is disabled, though another action runs by the same name and keys', async () => {
+                const table = { ...posts.table, recordActions: [action('approve', 'Approve', 'a')] };
+                await show(
+                    {},
+                    {
+                        resource: { table } as object,
+                        headerActions: [action('approve-all', 'Approve', 'a')],
+                        props: { actionStates: { 'approve-all': {} } },
+                    },
+                );
+                await get('link', 'Rust in production');
+                const page = said((await open()).getByRole('region', { name: 'This page' }));
+                expect(page?.match(/Approve/g), 'no row has the focus').toHaveLength(1);
+                expect(page).not.toContain('On the row that has the focus');
             });
 
             it("lists a board's keys in place of a table's", async () => {
