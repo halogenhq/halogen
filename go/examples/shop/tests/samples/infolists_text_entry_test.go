@@ -57,11 +57,14 @@ func TestTheModalsOfRelatedRecordsShowTheMarkdownOfTheirEntries(t *testing.T) {
 			return table.New(table.NewTextColumn(&o.Number))
 		}).
 		RecordActions(action.NewViewAction(), action.NewEditAction())
-	client := serve(t, products, categories, customers(orders), admin.Orders(), admin.OrderItems(), admin.Tags())
-	staff := client.Create(factories.User.State(factories.Staff))
+	sold := panels.NewResource[models.Order]().Policy(allowed[models.Order]()).WithoutCreatePage().
+		Form(func(o *models.Order) *form.Form { return form.New(form.NewTextInput(&o.Number).Required()) }).
+		Table(func(o *models.Order) *table.Table { return table.New(table.NewTextColumn(&o.Number)) })
+	client := serve(t, products, categories, customers(orders), sold)
+	owner := client.Create(factories.User)
 	category := client.Create(factories.Category.State(func(_ *factory.Faker, c *models.Category) { c.Name = "Studio *sound*" }))
 	order := client.Create(factories.Order.State(func(_ *factory.Faker, o *models.Order) { o.Notes = new("Ring *twice*") }))
-	browser := client.ActingAs(&staff)
+	browser := client.ActingAs(&owner)
 
 	browser.GetJSON("/admin/products/fields/category_id/option-form/"+strconv.FormatInt(category.ID, 10)).AssertOK().
 		AssertJSONPath("record.name", "Studio <em>sound</em>")
