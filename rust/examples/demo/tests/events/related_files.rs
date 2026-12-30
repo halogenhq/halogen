@@ -10,7 +10,6 @@ use halogen_react::React;
 use laravel::model::create;
 use laravel::storage;
 use laravel::testing::prelude::*;
-use serde_json::Value;
 
 use crate::support::staff;
 
@@ -171,7 +170,7 @@ async fn a_related_records_private_file_shows_to_whom_its_own_policy_lets_view_i
                 .acting_as(&user)
                 .await;
             answer.assert_ok();
-            answer.json::<Value>().to_string()
+            answer.json().to_string()
         };
 
         let infolist = read(format!("halls/{}/record-view", open.id)).await;

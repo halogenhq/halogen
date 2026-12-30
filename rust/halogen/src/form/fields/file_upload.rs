@@ -1626,7 +1626,7 @@ fn keep_unwritten<'a>(
                     Value::Array(vec![unwritten])
                 };
                 let one = Map::from_iter([(list.name().to_owned(), held)]);
-                for (field_path, held) in held_item_files([list], &one).await? {
+                for (field_path, held) in held_item_files([list], &one, &ViewableFiles::all()).await? {
                     kept.entry(format!("{path}{field_path}"))
                         .or_default()
                         .extend(held.paths);
