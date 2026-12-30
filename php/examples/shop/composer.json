@@ -16,7 +16,7 @@
         "giggsey/libphonenumber-for-php-lite": "^9.0.40",
         "halogen/halogen": "dev-main",
         "laravel/ai": "^1.7",
-        "laravel/framework": "^13.47",
+        "laravel/framework": "^13.49",
         "laravel/mcp": "^1.4",
         "laravel/sanctum": "^4.5",
         "laravel/socialite": "^5.33",

@@ -33,7 +33,7 @@
         "fumadocs-core": "16.20.6",
         "json-schema-to-typescript": "^16.0.0",
         "knip": "^6.55.0",
-        "lucide-static": "1.89.0",
+        "lucide-static": "1.96.0",
         "mdast-util-to-string": "^4.0.0",
         "remark": "^15.0.1",
         "remark-directive": "^4.0.0",
