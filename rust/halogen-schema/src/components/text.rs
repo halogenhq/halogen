@@ -27,25 +27,3 @@ pub struct Text {
 }
 
 builtin!(Text);
-
-#[cfg(test)]
-mod tests {
-    use serde_json::json;
-
-    use super::*;
-    use crate::BuiltinComponent;
-    use crate::tests::round_trip;
-
-    #[test]
-    fn round_trips() {
-        let text = round_trip(BuiltinComponent::Text(Text {
-            content: "Subscribers get it at 7 am.".into(),
-            color: Some(Color::Gray),
-            ..Text::default()
-        }));
-        assert_eq!(
-            text,
-            json!({ "component": "Text", "content": "Subscribers get it at 7 am.", "color": "gray" })
-        );
-    }
-}

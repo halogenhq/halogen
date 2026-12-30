@@ -28,38 +28,3 @@ pub struct Slider {
 }
 
 builtin!(Slider);
-
-#[cfg(test)]
-mod tests {
-    use serde_json::json;
-
-    use super::*;
-    use crate::BuiltinComponent;
-    use crate::components::field::field;
-    use crate::tests::round_trip;
-
-    #[test]
-    fn round_trips() {
-        let volume = round_trip(BuiltinComponent::Slider(Slider {
-            field: field("volume"),
-            min_value: 0.0,
-            max_value: 100.0,
-            ..Slider::default()
-        }));
-        assert_eq!(volume["component"], json!("Slider"));
-        assert_eq!((&volume["minValue"], &volume["maxValue"]), (&json!(0.0), &json!(100.0)));
-        for absent in ["step", "range", "nullable"] {
-            assert!(volume.get(absent).is_none(), "{absent}");
-        }
-        let prices = round_trip(BuiltinComponent::Slider(Slider {
-            field: field("prices"),
-            min_value: 10.0,
-            max_value: 500.0,
-            step: Some(10.0),
-            range: true,
-            nullable: true,
-        }));
-        assert_eq!(prices["step"], json!(10.0));
-        assert_eq!((&prices["range"], &prices["nullable"]), (&json!(true), &json!(true)));
-    }
-}

@@ -31,26 +31,3 @@ pub struct Image {
 }
 
 builtin!(Image);
-
-#[cfg(test)]
-mod tests {
-    use serde_json::json;
-
-    use super::*;
-    use crate::BuiltinComponent;
-    use crate::tests::round_trip;
-
-    #[test]
-    fn round_trips() {
-        let image = round_trip(BuiltinComponent::Image(Image {
-            url: "/images/masthead.png".into(),
-            alt: Some("The Forge".into()),
-            image_height: Some(48),
-            ..Image::default()
-        }));
-        assert_eq!(
-            image,
-            json!({ "component": "Image", "url": "/images/masthead.png", "alt": "The Forge", "imageHeight": 48 })
-        );
-    }
-}

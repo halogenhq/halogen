@@ -15,33 +15,3 @@ pub struct Checkbox {
 }
 
 builtin!(Checkbox);
-
-#[cfg(test)]
-mod tests {
-    use serde_json::json;
-
-    use super::*;
-    use crate::BuiltinComponent;
-    use crate::components::field::field;
-    use crate::tests::round_trip;
-
-    #[test]
-    fn round_trips() {
-        let featured = round_trip(BuiltinComponent::Checkbox(Checkbox {
-            field: FieldBase {
-                default: Some(json!(false)),
-                ..field("featured")
-            },
-            accepted: false,
-        }));
-        assert_eq!(featured["component"], json!("Checkbox"));
-        assert_eq!(featured["default"], json!(false));
-        assert!(featured.get("accepted").is_none());
-
-        let terms = round_trip(BuiltinComponent::Checkbox(Checkbox {
-            accepted: true,
-            ..Checkbox::default()
-        }));
-        assert_eq!(terms["accepted"], json!(true));
-    }
-}

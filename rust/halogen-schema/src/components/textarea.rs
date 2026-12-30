@@ -30,36 +30,3 @@ pub struct Textarea {
 }
 
 builtin!(Textarea);
-
-#[cfg(test)]
-mod tests {
-    use serde_json::json;
-
-    use super::*;
-    use crate::components::field::field;
-    use crate::tests::round_trip;
-    use crate::{BuiltinComponent, Operation};
-
-    #[test]
-    fn round_trips() {
-        let body = round_trip(BuiltinComponent::Textarea(Textarea {
-            field: FieldBase {
-                required_on: vec![Operation::Create],
-                ..field("body")
-            },
-            nullable: true,
-            min_length: Some(3),
-            rows: Some(6),
-            autosize: true,
-            cols: Some(40),
-            without_grammarly: true,
-            ..Textarea::default()
-        }));
-        assert_eq!((&body["cols"], &body["withoutGrammarly"]), (&json!(40), &json!(true)));
-        assert_eq!(body["component"], json!("Textarea"));
-        assert_eq!(body["nullable"], json!(true));
-        assert_eq!(body["requiredOn"], json!(["create"]));
-        assert_eq!(body["minLength"], json!(3));
-        assert_eq!((&body["rows"], &body["autosize"]), (&json!(6), &json!(true)));
-    }
-}

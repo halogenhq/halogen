@@ -19,27 +19,3 @@ pub struct ColorEntry {
 }
 
 builtin!(ColorEntry);
-
-#[cfg(test)]
-mod tests {
-    use serde_json::json;
-
-    use super::*;
-    use crate::BuiltinComponent;
-    use crate::components::entry;
-    use crate::tests::round_trip;
-
-    #[test]
-    fn round_trips() {
-        let color = round_trip(BuiltinComponent::ColorEntry(ColorEntry {
-            entry: entry("color"),
-            copyable: true,
-            ..ColorEntry::default()
-        }));
-        assert_eq!(
-            (&color["component"], &color["copyable"]),
-            (&json!("ColorEntry"), &json!(true))
-        );
-        assert!(color.get("wrap").is_none());
-    }
-}

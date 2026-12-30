@@ -40,39 +40,3 @@ pub enum ColorFormat {
     /// `oklch(0.7686 0.1647 70.08)`.
     Oklch,
 }
-
-#[cfg(test)]
-mod tests {
-    use serde_json::json;
-
-    use super::*;
-    use crate::BuiltinComponent;
-    use crate::components::field::field;
-    use crate::tests::round_trip;
-
-    #[test]
-    fn round_trips() {
-        let color = round_trip(BuiltinComponent::ColorPicker(ColorPicker {
-            field: field("color"),
-            nullable: true,
-            ..ColorPicker::default()
-        }));
-        assert_eq!(color["component"], json!("ColorPicker"));
-        assert_eq!(color["nullable"], json!(true));
-        for absent in ["format", "alpha", "swatches"] {
-            assert!(color.get(absent).is_none(), "{absent}");
-        }
-
-        let accent = round_trip(BuiltinComponent::ColorPicker(ColorPicker {
-            field: field("accent"),
-            format: Some(ColorFormat::Oklch),
-            alpha: true,
-            swatches: vec!["#ef4444".into()],
-            ..ColorPicker::default()
-        }));
-        assert_eq!(
-            (&accent["format"], &accent["alpha"], &accent["swatches"]),
-            (&json!("oklch"), &json!(true), &json!(["#ef4444"]))
-        );
-    }
-}

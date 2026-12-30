@@ -26,25 +26,3 @@ pub struct ToggleColumn {
 }
 
 builtin_column!(ToggleColumn);
-
-#[cfg(test)]
-mod tests {
-    use serde_json::json;
-
-    use super::*;
-    use crate::BuiltinColumn;
-    use crate::components::column::column;
-    use crate::tests::round_trip;
-
-    #[test]
-    fn round_trips() {
-        let featured = round_trip(BuiltinColumn::ToggleColumn(ToggleColumn {
-            column: column("featured"),
-            on_color: Some(Color::Success),
-            ..ToggleColumn::default()
-        }));
-        assert_eq!(featured["component"], json!("ToggleColumn"));
-        assert_eq!(featured["onColor"], json!("success"));
-        assert!(featured.get("withoutOptimistic").is_none());
-    }
-}

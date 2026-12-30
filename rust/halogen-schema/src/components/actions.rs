@@ -24,39 +24,3 @@ pub struct Actions {
 }
 
 builtin!(Actions);
-
-#[cfg(test)]
-mod tests {
-    use serde_json::json;
-
-    use super::*;
-    use crate::tests::round_trip;
-    use crate::{Action, BuiltinComponent, Operation};
-
-    #[test]
-    fn round_trips_with_its_actions() {
-        let row = round_trip(BuiltinComponent::Actions(Actions {
-            actions: vec![FormAction {
-                action: Action {
-                    name: "locate-on-map".into(),
-                    label: "Locate on map".into(),
-                    ..Action::default()
-                },
-                transform: None,
-            }],
-            visibility: Visibility {
-                hidden_on: vec![Operation::View],
-                ..Visibility::default()
-            },
-            ..Actions::default()
-        }));
-        assert_eq!(
-            row,
-            json!({
-                "component": "Actions",
-                "actions": [{ "name": "locate-on-map", "label": "Locate on map", "requiresConfirmation": false }],
-                "hiddenOn": ["view"],
-            })
-        );
-    }
-}

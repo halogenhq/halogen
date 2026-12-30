@@ -86,7 +86,9 @@ Commit the copies, `go/schema/icons.go`, `php/src/Schema/Icon.php` and `packages
 
 ### The contract's suites
 
-Each validates the same corpus and presence cases offline: `packages/conformance/src/contract.test.ts`, `rust/halogen-schema/tests/contract.rs`, `go/schema/contract_test.go` and `php/tests/Contract`. The backends also read each value into its type and compare what it writes back, and a failure names the JSON pointer.
+Each validates the same corpus and presence cases offline: `packages/conformance/src/contract.test.ts`, `rust/halogen-schema/tests/contract`, `go/schema/contract_test.go` and `php/tests/Contract`. The backends also read each value into its type and compare what it writes back, and a failure names the JSON pointer.
+
+Rust and PHP also write values from each definition, so every property and every member of a union is read and written back without a case or a test of its own. A definition without a Rust type is listed in `samples.rs`.
 
 A presence file gives a `ref`, a valid `document`, and a case for a field that is absent, `null` or a value. A definition that gains such a field is registered in Rust's `presence_round_trip` and Go's `presenceReader`. The suite fails on one that it doesn't know.
 

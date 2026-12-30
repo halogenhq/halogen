@@ -34,38 +34,3 @@ pub struct FusedGroup {
 }
 
 builtin!(FusedGroup);
-
-#[cfg(test)]
-mod tests {
-    use serde_json::json;
-
-    use super::*;
-    use crate::components::field::field;
-    use crate::tests::round_trip;
-    use crate::{BuiltinComponent, TextInput};
-
-    #[test]
-    fn round_trips_with_its_fields() {
-        let group = round_trip(BuiltinComponent::FusedGroup(FusedGroup {
-            label: "Postal code and city".into(),
-            columns: 3.into(),
-            children: vec![
-                TextInput {
-                    field: field("postal_code"),
-                    ..TextInput::default()
-                }
-                .into(),
-            ],
-            ..FusedGroup::default()
-        }));
-        assert_eq!(
-            group,
-            json!({
-                "component": "FusedGroup",
-                "label": "Postal code and city",
-                "columns": { "default": 3 },
-                "children": [{ "component": "TextInput", "name": "postal_code", "label": "Label", "required": false }],
-            })
-        );
-    }
-}
