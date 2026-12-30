@@ -6,6 +6,7 @@ export { runActions, type ActionsOptions } from './actions';
 export { runColumns, type ColumnsOptions } from './columns';
 export { runCorpus, type CorpusOptions } from './corpus';
 export { runDates, type DatesOptions } from './dates';
+export { runEditors, type EditorsOptions } from './editors';
 export { runElements, type ElementsOptions } from './elements';
 export { runEntries, type EntriesOptions } from './entries';
 export { runFields, type FieldsOptions } from './fields';

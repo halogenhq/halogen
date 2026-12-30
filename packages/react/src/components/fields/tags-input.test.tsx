@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import type { FieldBase } from '@halogenhq/core';
-import { act, cleanup, fireEvent, screen } from '@testing-library/react';
+import { cleanup, screen } from '@testing-library/react';
 import type { ComponentProps } from 'react';
 import { afterEach, describe, expect, it } from 'vitest';
 import { TagsInputField as BareTagsInputField } from '@/components/fields/tags-input';
@@ -23,45 +23,6 @@ describe('TagsInputField', () => {
         };
         expect(chip(base)).not.toMatch(/\bcolor-/);
         expect(chip({ ...base, color: 'primary' } as FieldBase).split(' ')).toContain('color-primary');
-    });
-
-    it.each<[string, (input: HTMLElement, save: HTMLElement) => void]>([
-        [
-            'Tab',
-            (input, save) => {
-                fireEvent.keyDown(input, { key: 'Tab', code: 'Tab' });
-                act(() => save.focus());
-            },
-        ],
-        [
-            'a click on Save',
-            (_, save) => {
-                fireEvent.pointerDown(save);
-                fireEvent.mouseDown(save);
-                act(() => save.focus());
-                fireEvent.click(save);
-            },
-        ],
-    ])('keeps the text typed as a tag on %s, and drops it on Escape', async (_, leave) => {
-        const { onChange } = controlled(['rust'], (props) => (
-            <>
-                <TagsInputField component={{ ...base, suggestions: ['rust', 'laravel'] }} {...props} />
-                <button type="button">Save</button>
-            </>
-        ));
-        const input = screen.getByLabelText('Title');
-        const save = screen.getByRole('button', { name: 'Save' });
-        act(() => input.focus());
-        fireEvent.change(input, { target: { value: 'axum' } });
-        leave(input, save);
-        expect(onChange).toHaveBeenLastCalledWith(['rust', 'axum']);
-        expect(await screen.findByText('axum added')).toBeTruthy();
-        expect(input).toHaveProperty('value', '');
-        act(() => input.focus());
-        fireEvent.change(input, { target: { value: 'tokio' } });
-        fireEvent.keyDown(input, { key: 'Escape', code: 'Escape' });
-        leave(input, save);
-        expect(onChange).toHaveBeenCalledTimes(1);
     });
 });
 

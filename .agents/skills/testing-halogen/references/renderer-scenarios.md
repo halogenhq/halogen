@@ -19,6 +19,7 @@ Look for the scenario in the suites first. Add to it before you write another.
 |---|---|
 | `runCorpus`, `runElements` | Every built-in in its states, and custom elements |
 | `runFields`, `runSelects`, `runDates`, `runUploads`, `runItems` | One field, by kind |
+| `runEditors` | An editor of Markdown, code or rich text |
 | `runForms`, `runLayouts` | A form around its fields, and its tabs, wizard and table of contents |
 | `runList` | What a list asks the server for, what the browser remembers of it, and its empty state |
 | `runTable`, `runFilters`, `runColumns` | The table on screen, its filters and its cells |

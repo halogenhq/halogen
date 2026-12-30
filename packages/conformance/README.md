@@ -36,6 +36,7 @@ runTable({ mount });
 | `runSelects`  | Selects: their options, the records of a relationship and a table to choose from |
 | `runDates`    | Dates, times and ranges, in their time zones                                     |
 | `runUploads`  | Files: what a field takes, its order and the image editor                        |
+| `runEditors`  | Markdown, code and rich text: the toolbar, images, mentions and custom blocks    |
 | `runItems`    | The items of a repeater and the blocks of a builder                              |
 | `runForms`    | Conditions, live fields, errors and the actions beside a field                   |
 | `runLayouts`  | Tabs, wizards and the table of contents                                          |
