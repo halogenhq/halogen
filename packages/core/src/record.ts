@@ -39,9 +39,12 @@ export function breadcrumbItems(breadcrumbs: readonly Breadcrumb[] | null | unde
     return (breadcrumbs ?? []).map(({ title, url }) => ({ title, href: url ?? undefined }));
 }
 
-// The record's own `$title`, or else its `recordTitleAttribute`, or the route key when the resource names none.
+// The record's own `$title`, or else its `recordTitleAttribute`, or the route key when the resource names none or the
+// record comes without it, as a form that keeps the title's field from its user sends it.
 export function recordTitle(resource: Resource, record: ResourceRecord) {
-    return record.$title ?? String(record[resource.recordTitleAttribute ?? resource.recordRouteKeyName] ?? '');
+    const attribute = resource.recordTitleAttribute;
+    const isNamed = attribute != null && record[attribute] !== undefined;
+    return record.$title ?? String(record[isNamed ? attribute : resource.recordRouteKeyName] ?? '');
 }
 
 // What the columns' closures, such as a tooltip's, give the row's cell of the column `name`.
