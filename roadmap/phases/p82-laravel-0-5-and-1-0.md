@@ -28,7 +28,7 @@
 | Framework | Version | Where |
 |---|---|---|
 | Laravel Rust | 0.7.0 | `rust/Cargo.toml`, each `plugins/*/rust/Cargo.toml`, and The Forge's theme and Redirects |
-| Laravel Go | 0.7.0 | the twelve `go.mod` files: the module, The Forge, Redirects, Shop and the eight plugins |
+| Laravel Go | 0.7.0 | the fourteen `go.mod` files: the module, The Forge, Redirects, Shop and the ten plugins |
 | Laravel PHP | 13.47 or later | `php/composer.json` |
 
 **What breaks Halogen.**
@@ -39,7 +39,8 @@
 | `auth.login` doesn't ask for Laravel's second factor (rust#1472, go#929) | A password, a social login and a registration go through `log_in` and `LogIn`, which lead to the application's challenge page. A passkey, the panel's own challenge and an impersonation ask nothing more |
 | `auth.validate` counts failures and refuses with a `429` (rust#1472, go#929) | The refusal shows under the login field, with the panel's `Lockout` |
 | `validate` returns an error for a wrong password and for a wrong reset token, in place of no user (rust#1609, go#1010) | The login and the reset tell them apart by `InvalidCredentials` and `InvalidResetToken` in Rust, and `ErrInvalidCredentials` and `ErrInvalidResetToken` in Go |
-| `DiskConfig` may grow, and has a disk of the application's own driver (rust#1515) | Such a disk counts as private, as an S3 bucket does. The Media library serves its files through its own route |
+| `DiskConfig` may grow, and has a disk of the application's own driver (rust#1515, go#1032) | Such a disk counts as private, as an S3 bucket does. The Media library serves its files through its own route. A panel's own file fields need a driver that signs URLs |
+| An update writes each value it's given and moves `updated_at` (rust#1625, go#946) | A save leaves out the values that the record holds, or saving an unchanged form would be a conflict for everyone who has it open. A Rust resource without pages writes its whole input |
 | Plurals follow Doctrine in Rust and Go | Slugs and labels use Laravel's helpers. `pluralizer` and `go-pluralize` are gone. The 0.8 upgrade guide lists the names that change |
 | `m.Proxies` is `m.TrustedProxies` (go#818) | Shop's deployment sample |
 | `numeric.Decimal` has no `==` in Go 0.7, and two `any` that hold one panic | Nothing: records, stores and targets are compared by key or after `Comparable()`, and values with `reflect.DeepEqual` |
@@ -51,6 +52,8 @@ These change nothing in Halogen: a route's constraint decides whether the route 
 | Halogen's | Laravel's | Verdict |
 |---|---|---|
 | Plurals | `str`'s plural | replaced |
+| The callback URL of each panel's social login, and in Go the keys of a registered provider | `redirect_uri` (rust#1654) and `Options.RedirectURI` (go#1056) | replaced. Go's application gives its provider's keys to `app.SocialProvider`, as Laravel's docs do |
+| The codes of a foreign key that restricts at once | rust#1651, go#1060 | replaced. Go keeps MySQL's 1217, which Laravel doesn't classify |
 | The cache lock's wait through a deadlock on MySQL | rust#1455 | replaced |
 | The `queue:retry` command to copy, in the Rust Operations plugin | `queue::retry` (rust#1451) | replaced by the Retry actions that Go and PHP have. A batch keeps its command: Rust has no public retry of one |
 | The login's limit | `auth.validate`'s | stays. Laravel's has no limit of a network whatever the login, and a right password that the access rule refuses clears its count |
@@ -68,9 +71,9 @@ These change nothing in Halogen: a route's constraint decides whether the route 
 ## The day of 1.0's tag
 
 1. Read the changelog and the upgrade guide of 1.0.0, and each framework's log from 0.7.0 to the tag. Look for silent renames, as `isolated_for` was.
-2. Go: `go.laravel.com v1.0.0` in the twelve `go.mod` files, `go mod tidy`, the suites. Go waits for nobody, since Spatie's modules set a minimum.
+2. Go: `go.laravel.com v1.0.0` in the fourteen `go.mod` files, `go mod tidy`, the suites. Go waits for nobody, since Spatie's modules set a minimum.
 3. Rust: `laravel-rust = "1.0"` in the manifests that the port's table names.
-4. Spatie's eight crates, `laravel-package-tools` first. Each requires `laravel-rust <1.0`, so Cargo resolves a second Laravel for them. Seven of the eight plugins and The Forge don't compile until they release. Halogen's own crates, Shop and the Settings plugin do.
+4. Spatie's eight crates, `laravel-package-tools` first. Each requires `laravel-rust <1.0`, so Cargo resolves a second Laravel for them. The Backup, Health, Media library, Operations, Permissions, Tags and Translatable plugins and The Forge don't compile until they release. Halogen's own crates, Shop and the Feature flags, Maps and Settings plugins do.
 5. The skeletons' skills from their 1.0 tags, with the commits in `rust/AGENTS.md` and `go/AGENTS.md`, the version lines there and in `AGENTS.md`, and the skeleton's tag in `nightly.yml`'s `plugin` job.
 6. Docs: "Updating Laravel" in that minor's upgrade guide for Rust and Go, the support policy, the installation page and the release notes.
 7. The night on the branch, for MySQL, MariaDB, the packages and the first installs.
