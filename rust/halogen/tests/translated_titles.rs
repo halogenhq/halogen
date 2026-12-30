@@ -448,13 +448,14 @@ fn programme() -> Application {
 async fn a_translated_column_of_a_related_record_shows_sorts_and_searches_in_the_shown_locale(
     app: Application,
 ) -> laravel::Result<()> {
-    let mut last = 0;
+    let (mut last, mut track) = (0, 0);
     for title in [
         json!({ "en": "Alpha", "vi": "Zebra" }),
         json!({ "en": "Zulu", "vi": "bộ", "fr": "Trait" }),
         json!({ "en": "Beta" }),
     ] {
-        last = talk_on(title).await?.id;
+        let talk = talk_on(title).await?;
+        (last, track) = (talk.id, talk.track_id);
     }
     for (query, titles) in [
         ("&sort=track__title", vec!["bộ", "Zebra", "Beta"]),
@@ -492,7 +493,7 @@ async fn a_translated_column_of_a_related_record_shows_sorts_and_searches_in_the
     tracks
         .assert_halogen()
         .equals("records.data.0.talks__title", json!(["Talk"]));
-    app.get(format!("/admin/tracks/{last}?locale=vi"))
+    app.get(format!("/admin/tracks/{track}?locale=vi"))
         .acting_as(&EDITOR)
         .await
         .assert_ok()

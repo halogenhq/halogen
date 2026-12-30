@@ -330,7 +330,7 @@ func TestATranslatedColumnOfARelatedRecordShowsSortsAndSearchesInTheShownLocale(
 			}).
 			Infolist(func(t *talk) *entries.Infolist { return entries.New(entries.NewTextEntry(&t.Track.Title)) }),
 	)
-	last := ""
+	var last, lastTrack string
 	for _, named := range []map[string]any{
 		{"en": "Alpha", "vi": "Zebra"},
 		{"en": "Zulu", "vi": "bộ", "fr": "Trait"},
@@ -344,7 +344,7 @@ func TestATranslatedColumnOfARelatedRecordShowsSortsAndSearchesInTheShownLocale(
 		if err := model.Create(client.Context(), &held); err != nil {
 			t.Fatal(err)
 		}
-		last = strconv.FormatInt(held.ID, 10)
+		last, lastTrack = strconv.FormatInt(held.ID, 10), strconv.FormatInt(of.ID, 10)
 	}
 
 	for query, want := range map[string][]any{
@@ -366,7 +366,7 @@ func TestATranslatedColumnOfARelatedRecordShowsSortsAndSearchesInTheShownLocale(
 	client.GetJSON("/admin/global-search?locale=vi&search=zebra").AssertOK().AssertJSONCount("0.results", 1)
 	client.Get("/admin/tracks?locale=vi&search=talk").AssertOK().
 		AssertPropCount("records.data", 3).AssertProp("records.data.0.talks__title", []any{"Talk"})
-	client.Get("/admin/tracks/"+last+"?locale=vi").AssertOK().AssertProp("record.talks__title", []any{"Talk"})
+	client.Get("/admin/tracks/"+lastTrack+"?locale=vi").AssertOK().AssertProp("record.talks__title", []any{"Talk"})
 }
 
 // A panel whose list of talks, and whose infolists, translate no column of their own.
