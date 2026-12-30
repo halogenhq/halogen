@@ -97,6 +97,8 @@ If one column isn't enough, use `RecordTitleFunc`. Load any relationship you rea
 If one column isn't enough, return the title from the `recordTitleUsing` method, which receives the record. The list asks for it on each row, so load any relationship you read there in `query`.
 :::
 
+Choose a title that everyone who may open the list may read. Search results, messages and the selects of other forms show it, even if the form hides the column's field from a user.
+
 ### Changing page headings
 
 You may change the heading of the list and Create pages using :rust[`page_heading`]:go[`PageHeadingFunc`]:php[`pageHeading`]. For Edit and View, :rust[`record_heading`]:go[`RecordHeadingFunc`]:php[`recordHeading`] also receives the record. This example says on the list when orders ship, and warns your team on the Edit page of a shipped order:
