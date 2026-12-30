@@ -237,12 +237,7 @@ impl<U: PanelUser> UserRecords<'_, U> {
                     .collect();
                 let peeked = spec.peeked(&access, Some(&names));
                 peeked.add_states(&mut states, drawn, urls);
-                for (name, value) in &mut states.values {
-                    if let Some(own) = read.get(name) {
-                        *value = own.clone();
-                    }
-                    shorten(value, shown.get(name).is_some_and(is_html));
-                }
+                fit(&mut states.values, &read, &shown);
                 states.icon_nodes = spec.value_icons(&states.values);
                 schema::Infolist {
                     locales: whole.locales,
@@ -529,6 +524,18 @@ fn entry_of(name: &str, field: &Value, value: &Value) -> Option<Component> {
     Some(shown.into())
 }
 
+// Cuts `states`, what the entries of `shown` show, to what a card shows, with the record's own values of `read`.
+fn fit(states: &mut Map<String, Value>, read: &Map<String, Value>, shown: &Map<String, Value>) {
+    for (name, value) in states {
+        let is_html = shown.get(name).is_some_and(is_html);
+        // The HTML of a column is what the entry renders of it.
+        if let Some(own) = read.get(name).filter(|_| !is_html) {
+            *value = own.clone();
+        }
+        shorten(value, is_html);
+    }
+}
+
 // Cuts each text of `value` to what a card shows. HTML loads nothing there, and one too long to cut is its text.
 fn shorten(value: &mut Value, is_html: bool) {
     match value {
@@ -587,6 +594,16 @@ mod tests {
         shorten(&mut long, true);
         let long = long.as_str().unwrap();
         assert!(long.starts_with("a &lt; b word") && long.ends_with('…'), "{long}");
+    }
+
+    #[test]
+    fn a_card_shows_the_html_that_an_entry_renders() {
+        let shown = json!({ "care": { "html": true }, "title": {} });
+        let read = json!({ "care": "<p class=\"lead\">Wash cold</p>", "title": "Linen" });
+        let mut states = json!({ "care": "<p>Wash cold</p>", "title": "LINEN" });
+        let [shown, read] = [&shown, &read].map(|members| members.as_object().unwrap());
+        fit(states.as_object_mut().unwrap(), read, shown);
+        assert_eq!(states, json!({ "care": "<p>Wash cold</p>", "title": "Linen" }));
     }
 
     #[test]

@@ -142,6 +142,12 @@ func TestAnEntryRefusesAColumnThatDoesntHoldWhatItShows(t *testing.T) {
 			},
 			"the content entry's FileAttachmentsDisk and FileAttachmentsVisibility read the images of HTML, which it doesn't render: add HTML",
 		},
+		"private images of a related record": {
+			func(p *post) *entries.Infolist {
+				return entries.New(entries.NewTextEntry(&p.Author.Name).HTML().FileAttachmentsDisk("local"))
+			},
+			"the author__name entry shows images of a private disk, whose links go to those who may view the record that holds them: show a column of the record itself",
+		},
 		"a custom block of Markdown": {
 			func(p *post) *entries.Infolist {
 				return entries.New(entries.NewTextEntry(&p.Content).Markdown().CustomBlock(quote))

@@ -13,8 +13,8 @@ use super::spec::EntryPeek;
 use super::{
     EntryBase, EntryRelationSpec, EntrySpec, Peek, PeekSpec, PrivateFiles, entry, entry_component, form_entry,
 };
-use crate::form::fields::rich_editor::{Rules, rewrite_images, sanitize_html, sanitize_html_with};
-use crate::form::{self, FileStorage, FileVisibility, List, RelatedValue};
+use crate::form::fields::rich_editor::{Rules, rewrite_images};
+use crate::form::{FileStorage, FileVisibility, List, RelatedValue, Rendering};
 use crate::i18n::{self, KeyLabels, Label};
 use crate::model_column::{
     DateTime, HasRelation, LocaleMap, MappedValue, Marker, ModelColumn, Numeric, RelationValue, StandardCode, Text,
@@ -109,12 +109,6 @@ impl<M, V, S> std::fmt::Debug for TextEntry<M, V, S> {
     fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         formatter.debug_struct("TextEntry").finish_non_exhaustive()
     }
-}
-
-#[derive(Debug, Clone, Copy)]
-enum Rendering {
-    Markdown,
-    Html,
 }
 
 impl<M, V> TextEntry<M, V> {
@@ -770,8 +764,8 @@ impl<M, V, S> TextEntry<M, V, S> {
     ///
     /// # Panics
     ///
-    /// When the infolist takes an entry that doesn't render [`html`](Self::html), so that the panel
-    /// fails to boot.
+    /// When the infolist takes an entry that doesn't render [`html`](Self::html), or that shows a related record's
+    /// column with the images of a private disk, so that the panel fails to boot.
     pub fn file_attachments_disk(mut self, disk: impl Into<String>) -> Self
     where
         V: Text,
@@ -933,6 +927,21 @@ impl<M, V, S> TextEntry<M, V, S> {
 }
 
 impl TextEntrySpec {
+    async fn fill(&self, html: &mut String, private_files: PrivateFiles) -> laravel::Result<()> {
+        if let Some(storage) = &self.attachments {
+            match private_files {
+                PrivateFiles::Links => *html = with_attachments(html, storage).await?,
+                _ if storage.is_public() => *html = with_attachments(html, storage).await?,
+                PrivateFiles::Paths | PrivateFiles::EveryPath => {}
+                PrivateFiles::Hidden => *html = without_attachments(html),
+            }
+        }
+        if !self.rules.blocks.is_empty() {
+            *html = replace_nodes(html, &self.rules, None).await?;
+        }
+        Ok(())
+    }
+
     #[track_caller]
     fn set_color(&mut self, value: impl Serialize, color: Color) {
         let value = self.json(value);
@@ -1029,38 +1038,35 @@ impl EntrySpec for TextEntrySpec {
         self.currency.as_ref().and_then(|currency| currency.call(record))
     }
 
-    fn state(&self, record: &ErasedRecord<'_>, attributes: &Map<String, Value>) -> laravel::Result<Value> {
-        let mut value = self.entry.value(record, attributes);
-        if let (Some(rendering), Value::String(text)) = (self.rendering, &mut value) {
-            *text = match rendering {
-                Rendering::Markdown => form::Text::markdown(&*text).html().unwrap_or_default(),
-                Rendering::Html if self.rules.blocks.is_empty() => sanitize_html(text),
-                Rendering::Html => sanitize_html_with(text, &self.rules),
-            };
+    fn render(&self, state: &mut Value) {
+        if let Some(rendering) = self.rendering {
+            rendering.render(state, &self.rules);
         }
-        Ok(value)
     }
 
-    /// Puts in each image of the HTML that holds a path on the attachments' disk its URL, and in place of each custom
-    /// block its HTML.
+    fn renders_html(&self) -> bool {
+        self.rendering.is_some()
+    }
+
+    /// Loads the text, renders it, and puts in each image of the HTML that holds a path on the attachments' disk its
+    /// URL, and in place of each custom block its HTML.
     fn resolve<'a>(&'a self, state: &'a mut Value, private_files: PrivateFiles) -> BoxFuture<'a, ()> {
         Box::pin(async move {
             if let Some(load) = &self.loader {
                 *state = load(state.take()).await?;
             }
-            let (Some(Rendering::Html), Value::String(html)) = (self.rendering, &mut *state) else {
+            self.render(state);
+            if !matches!(self.rendering, Some(Rendering::Html)) {
                 return Ok(());
-            };
-            if let Some(storage) = &self.attachments {
-                match private_files {
-                    PrivateFiles::Links => *html = with_attachments(html, storage).await?,
-                    _ if storage.is_public() => *html = with_attachments(html, storage).await?,
-                    PrivateFiles::Paths | PrivateFiles::EveryPath => {}
-                    PrivateFiles::Hidden => *html = without_attachments(html),
-                }
             }
-            if !self.rules.blocks.is_empty() {
-                *html = replace_nodes(html, &self.rules, None).await?;
+            let texts = match state {
+                Value::Array(items) => items.as_mut_slice(),
+                text => std::slice::from_mut(text),
+            };
+            for text in texts {
+                if let Value::String(html) = text {
+                    self.fill(html, private_files).await?;
+                }
             }
             Ok(())
         })
@@ -1101,6 +1107,12 @@ impl EntrySpec for TextEntrySpec {
                  `TextEntry::relationship(Post::user, User::name)`, in the `infolist()` of a `#[halogen::resource]`"
             );
         };
+        assert!(
+            !self.has_private_files(),
+            "the `{}` entry shows images of a private disk, whose links go to those who may view the record that holds \
+             them: show a column of the record itself",
+            shown.key
+        );
         self.entry.set_name(shown.key);
         self.entry.set_related(shown.model, column);
         if let Some(peek) = &mut self.peek {
@@ -1130,15 +1142,24 @@ form_entry!([V] TextEntry<M, V, Computed>);
 
 #[cfg(test)]
 mod tests {
+    use laravel::Application;
     use serde_json::{Map, json};
 
     use super::*;
     use crate::entries::tests::record;
-    use crate::entries::{Alignment, EntryRelation, Infolist};
+    use crate::entries::{Alignment, EntryRelation, Infolist, InfolistAccess};
+    use crate::form::translatable::{self, ContentLocaleSpec, TranslationDriver};
     use crate::form::{FieldAccess, Form, Operation, TextInput};
     use crate::model_column::fixtures::{Comment, Post, Tag, User};
     use crate::ready::ready;
     use crate::rich_content::tests::Quote;
+    use crate::testing::FakeTranslations;
+
+    fn application() -> Application {
+        Application::configure()
+            .for_testing(env!("CARGO_MANIFEST_DIR"))
+            .create()
+    }
 
     fn schema<V, S>(entry: &TextEntry<Post, V, S>) -> Value {
         serde_json::to_value(entry.spec.to_builtin()).unwrap()
@@ -1415,6 +1436,187 @@ mod tests {
         )
         .unwrap();
         assert_eq!(Value::Object(states.values), json!({ "views": 42, "shares": null }));
+    }
+
+    fn shown(infolist: Infolist<Post>, attributes: &Value) -> Value {
+        let attributes = attributes.as_object().cloned().unwrap_or_default();
+        let (record, access) = (record(&Post), InfolistAccess::default());
+        let states = ready(infolist.spec.entry_states(&record, &attributes, &access)).unwrap();
+        Value::Object(states.values)
+    }
+
+    #[test]
+    fn a_loaded_entry_renders_the_text_that_it_loads() {
+        let load = |text: &'static str| {
+            move |keys: Vec<String>| async move {
+                Ok(keys
+                    .into_iter()
+                    .map(|key| (key, text.to_owned()))
+                    .collect::<HashMap<_, _>>())
+            }
+        };
+        let key = |_: &Post| "hello".to_owned();
+        let infolist = Infolist::new().components((
+            TextEntry::loaded("care", key, load("<p class=\"lead\">Wash cold</p>")).html(),
+            TextEntry::loaded("notes", key, load("Wash **cold**")).markdown(),
+        ));
+        assert_eq!(
+            shown(infolist, &Value::Null),
+            json!({ "care": "<p>Wash cold</p>", "notes": "Wash <strong>cold</strong>" })
+        );
+    }
+
+    #[test]
+    fn an_entry_of_related_records_renders_each_text() {
+        let infolist = |entry: TextEntry<Post, String, Related>| {
+            Infolist::with_relations([EntryRelation::column(
+                Post::tags,
+                Tag::NAME,
+                "tags__name",
+                |_| json!([{ "name": "<p class=\"lead\">**Rust**</p>" }, { "name": "**Tokio**" }]),
+            )])
+            .components((entry,))
+        };
+        assert_eq!(
+            shown(
+                infolist(TextEntry::relationship(Post::tags, Tag::NAME).html()),
+                &Value::Null
+            ),
+            json!({ "tags__name": ["<p>**Rust**</p>", "**Tokio**"] })
+        );
+        assert_eq!(
+            shown(
+                infolist(TextEntry::relationship(Post::tags, Tag::NAME).markdown()),
+                &Value::Null
+            )["tags__name"][1],
+            json!("<strong>Tokio</strong>")
+        );
+    }
+
+    #[derive(serde::Serialize, serde::Deserialize)]
+    struct Towel {
+        care: Value,
+    }
+
+    struct Care;
+
+    impl ModelColumn<Towel> for Care {
+        type Value = laravel::db::Json<Value>;
+
+        fn name(&self) -> &'static str {
+            "care"
+        }
+    }
+
+    async fn show_in_vietnamese() {
+        let locales = ["en", "vi"].map(|code| ContentLocaleSpec {
+            code: code.to_owned(),
+            label: code.into(),
+        });
+        let translations = FakeTranslations::new().translates(Post::HEADLINE).translates(Care);
+        let driver: Arc<dyn TranslationDriver> = Arc::new(translations);
+        translatable::share(&locales, Some("vi"), Some(&driver)).await;
+    }
+
+    fn care() -> Value {
+        json!({ "en": "<p>Wash cold</p>", "vi": "<p class=\"lead\">Giặt lạnh</p>" })
+    }
+
+    #[laravel::test(app = application)]
+    async fn a_translatable_entry_renders_the_text_of_the_shown_locale(_app: Application) {
+        show_in_vietnamese().await;
+        let infolist = Infolist::new().components((TextEntry::new(Care).translatable().html(),));
+        let towel = Towel { care: care() };
+        let attributes = Map::from_iter([("care".to_owned(), care())]);
+        let states = infolist
+            .spec
+            .entry_states(&ErasedRecord::new("towels", &towel), &attributes, &Default::default())
+            .await
+            .unwrap();
+        assert_eq!(states.values["care"], "<p>Giặt lạnh</p>");
+    }
+
+    #[laravel::test(app = application)]
+    async fn an_entry_of_a_related_record_renders_the_text_of_the_shown_locale(_app: Application) {
+        show_in_vietnamese().await;
+        let relation = EntryRelation::column(
+            Post::original,
+            Post::HEADLINE,
+            "original__headline",
+            |_| json!({ "headline": care() }),
+        );
+        let infolist =
+            Infolist::with_relations([relation])
+                .components((TextEntry::relationship(Post::original, Post::HEADLINE).html(),));
+        let states = infolist
+            .spec
+            .entry_states(&record(&Post), &Map::new(), &Default::default())
+            .await
+            .unwrap();
+        assert_eq!(states.values["original__headline"], "<p>Giặt lạnh</p>");
+    }
+
+    #[test]
+    fn an_entry_renders_no_html_of_a_value_that_isnt_text() {
+        for value in [json!({ "en": "Linen" }), json!(7), json!(true), Value::Null] {
+            let infolist = Infolist::new().components((TextEntry::new(Post::HEADLINE).html(),));
+            assert_eq!(
+                shown(infolist, &json!({ "headline": value })),
+                json!({ "headline": null })
+            );
+        }
+    }
+
+    fn related_attachments(disk: &str) -> Infolist<Post> {
+        Infolist::with_relations(relations()).components((TextEntry::relationship(Post::user, User::NAME)
+            .html()
+            .file_attachments_disk(disk),))
+    }
+
+    #[test]
+    #[should_panic(
+        expected = "the `user__name` entry shows images of a private disk, whose links go to those who may \
+                               view the record that holds them: show a column of the record itself"
+    )]
+    fn an_entry_of_a_related_record_takes_no_private_attachments() {
+        related_attachments("local");
+    }
+
+    #[test]
+    fn an_entry_of_a_related_record_takes_public_attachments() {
+        related_attachments("public");
+    }
+
+    #[test]
+    fn two_entries_of_one_text_show_what_the_last_with_html_renders() {
+        let block = r#"<div data-type="customBlock" data-id="quote" data-config="{&quot;source&quot;:&quot;Ship&quot;}"></div>"#;
+        let infolist = Infolist::new().components((
+            TextEntry::new(Post::TITLE).html(),
+            TextEntry::new(Post::TITLE).html().custom_block::<Quote>(),
+            TextEntry::new(Post::TITLE).limit(40),
+        ));
+        let states = shown(
+            infolist,
+            &json!({ "title": format!("<p class=\"lead\">Go</p>{block}") }),
+        );
+        assert_eq!(states, json!({ "title": "<p>Go</p><aside>Ship</aside>" }));
+    }
+
+    #[test]
+    fn an_entry_of_a_form_renders_its_text() {
+        let form = Form::<Post>::new().components((
+            TextEntry::new(Post::TITLE).html(),
+            TextEntry::computed("notes", |_: &Post| "Wash **cold**".to_owned()).markdown(),
+        ));
+        let attributes = Map::from_iter([("title".to_owned(), json!("<p class=\"lead\">Linen</p>"))]);
+        let states = form
+            .spec
+            .entry_states(Operation::Edit, &record(&Post), &attributes, &FieldAccess::default())
+            .unwrap();
+        assert_eq!(
+            Value::Object(states.values),
+            json!({ "title": "<p>Linen</p>", "notes": "Wash <strong>cold</strong>" })
+        );
     }
 
     #[test]

@@ -325,7 +325,8 @@ func (e *TextEntry) CustomBlock(block richcontent.Block) *TextEntry {
 // URL on the View page. The images of the disk named public have public
 // URLs, and any other disk's have signed URLs that last 30 minutes, unless
 // FileAttachmentsVisibility says otherwise. The panel refuses to boot an
-// entry that sets it without HTML.
+// entry that sets it without HTML, or that shows a related record's column
+// with the images of a private disk.
 func (e *TextEntry) FileAttachmentsDisk(disk string) *TextEntry {
 	e.attachmentsOf().Disk = disk
 
@@ -368,6 +369,9 @@ func (e *TextEntry) bindEntry(probe *bind.Probe, place bind.EntryPlace) (schema.
 	format, render, formatErr := textformat.Bind(&e.formatter, b.field, b.field == nil, "the "+b.entry.Name+" entry")
 	if e.attachments != nil && !textformat.RendersHTML(&e.formatter) {
 		formatErr = errors.Join(formatErr, fmt.Errorf("the %s entry's FileAttachmentsDisk and FileAttachmentsVisibility read the images of HTML, which it doesn't render: add HTML, or drop them", b.entry.Name))
+	}
+	if e.attachments != nil && e.source == sourceRelationship && !e.attachments.IsPublic() {
+		formatErr = errors.Join(formatErr, fmt.Errorf("the %s entry shows images of a private disk, whose links go to those who may view the record that holds them: show a column of the record itself", b.entry.Name))
 	}
 	if e.rules != nil && !textformat.RendersHTML(&e.formatter) {
 		formatErr = errors.Join(formatErr, fmt.Errorf("the %s entry's CustomBlock shows a block of HTML, which it doesn't render: add HTML, or drop it", b.entry.Name))

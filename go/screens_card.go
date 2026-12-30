@@ -408,7 +408,8 @@ func (e exposed) cardEntries(r *web.Request, read exposedRecord) (schema.RecordP
 	}
 	peek.Infolist.Columns, peek.Infolist.Locales = cardGrid(), read.shown.Infolist.Locales
 	for name, value := range peek.States.Values {
-		if own, ok := read.attributes[name]; ok {
+		// The HTML of a column is what the entry renders of it.
+		if own, ok := read.attributes[name]; ok && !markup[name] {
 			value = own
 		}
 		var err error

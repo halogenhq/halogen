@@ -110,6 +110,7 @@ pub(crate) use spec::{
 };
 pub use state::{ByColumn, ByRelation, FormState, ItemsIn, ItemsMut, StateUpdated};
 pub(crate) use state::{hydrate_extra_inputs, update_state};
+pub(crate) use text::Rendering;
 pub use text::{Slot, Text};
 pub use translatable::{Translation, TranslationDriver};
 

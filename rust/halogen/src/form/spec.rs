@@ -162,7 +162,13 @@ impl FormSpec {
     ) -> laravel::Result<schema::EntryStates> {
         let entries = self.components.iter().flat_map(|component| component.entries());
         let access = InfolistAccess::hiding(access.entries.clone());
-        entry_states(entries, operation, record, attributes, &access)
+        let mut states = entry_states(entries, operation, record, attributes, &access)?;
+        for entry in self.entries() {
+            if let Some(state) = states.values.get_mut(entry.base().name()) {
+                entry.render(state);
+            }
+        }
+        Ok(states)
     }
 
     pub(crate) fn entries(&self) -> impl Iterator<Item = &dyn EntrySpec> {

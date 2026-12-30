@@ -10,7 +10,7 @@ use super::infolist::{layouts_of, leave_out_rejectable, leave_out_rejected};
 use super::relation::{Items, RelatedItems, related_items};
 use super::{
     EntryBase, EntryRelationSpec, EntrySpec, InfolistAccess, InfolistComponent, InfolistComponentSpec, ItemReader,
-    PrivateFiles, entry, entry_component, entry_states,
+    PrivateFiles, entry, entry_component, entry_states, resolving,
 };
 use crate::form::IntoComponents;
 use crate::i18n::Label;
@@ -256,7 +256,7 @@ impl RepeatableEntrySpec {
         private_files: PrivateFiles,
         own: Option<&[bool]>,
     ) -> laravel::Result<()> {
-        let entries = self.item_entries();
+        let entries = resolving(self.item_entries());
         for (index, item) in state.as_array_mut().into_iter().flatten().enumerate() {
             let private_files = match own {
                 Some(own) => PrivateFiles::shown(own.get(index).copied().unwrap_or_default()),
