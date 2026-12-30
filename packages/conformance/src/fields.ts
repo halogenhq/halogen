@@ -516,6 +516,16 @@ export function runFields({ mount }: FieldsOptions): void {
                 expect(await form.written()).toBe('draft');
                 await form.audit();
             });
+
+            it('chooses from anywhere on a card, which its title alone names', async () => {
+                const cards = { cards: true, icons: { draft: 'pencil' }, descriptions: { published: 'Everyone.' } };
+                await form.field({ ...radio, ...cards }, 'draft');
+                expect(described(await get('radio', 'Published'))).toBe('Everyone.');
+                expect((await get('radio', 'Draft')).closest('label')?.querySelector('svg')).not.toBeNull();
+                await form.audit();
+                await click(screen.getByText('Everyone.'));
+                expect(await form.written()).toBe('published');
+            });
         });
 
         describe('of toggle buttons', () => {
@@ -744,6 +754,7 @@ export function runFields({ mount }: FieldsOptions): void {
                 await type(box, 'axum');
                 await leave();
                 expect(box.value).toBe('');
+                await waitFor(() => expect(announced()).toContain('axum added'));
                 await focus(box);
                 await type(box, 'tokio');
                 await press(box, 'Escape');

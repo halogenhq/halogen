@@ -8,7 +8,6 @@ import { draw } from '@/test/draw';
 export const base: FieldBase = { name: 'title', label: 'Title', required: false };
 
 export const picker = { ...base, inputWidth: '10rem' };
-export const native = { ...picker, native: true };
 
 export const options = [
     { value: 'draft', label: 'Draft' },
