@@ -1,8 +1,10 @@
-import { router } from '@inertiajs/core';
+import type { AiAccessState } from '@halogenhq/core';
+import { HttpResponseError, router } from '@inertiajs/core';
 import { screen, waitFor, within } from '@testing-library/dom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { click, find, get, labelled, recordVisits, said, server, settle, stage, type } from './harness';
+import { click, find, focus, get, labelled, press, recordVisits, said, server, settle, stage, type } from './harness';
 import type { Mount, PageScene } from './scene';
+import { scenePage } from './scene-page';
 
 export type AccountsOptions = {
     // Renders each case's scene.
@@ -23,7 +25,7 @@ export function runAccounts({ mount }: AccountsOptions): void {
     describe('the page', { timeout: 20_000 }, () => {
         const scene = stage(mount);
         const visits = recordVisits();
-        const { answers } = server();
+        const { answers, requests } = server();
         const show = async (component: PageScene['component'], page: object, address?: string) => {
             await scene.clear();
             visits.length = 0;
@@ -454,6 +456,203 @@ export function runAccounts({ mount }: AccountsOptions): void {
                 };
                 await profile({ auth: { user } }, [portrait]);
                 await find({ text: 'LT' });
+            });
+
+            describe('and gives apps access', () => {
+                const confirmUrl = '/admin/confirm-password';
+                const newToken: AiAccessState['newToken'] = {
+                    scopes: ['read'],
+                    resources: [
+                        { value: 'posts', label: 'Posts' },
+                        { value: 'comments', label: 'Comments' },
+                    ],
+                    expiresInDays: [7, 30, 90],
+                    defaultExpiresInDays: 30,
+                    confirmUrl,
+                };
+                const mcpUrl = 'http://localhost/admin/mcp';
+                const token = {
+                    id: '01KC0Z3J1T6Q9M8V7X5N4B2A0R',
+                    name: 'Claude Code',
+                    grant: { scopes: ['read'], resources: ['Posts', 'Comments'] },
+                    createdAt: '2026-12-09T03:00:00Z',
+                    expiresAt: '2027-01-08T03:00:00Z',
+                    isExpired: false,
+                } satisfies AiAccessState['tokens'][number];
+                const plainText = 'halogen_01KC0Z3J1T6Q9M8V7X5N4B2A0Rsecret';
+                const access = (state: Partial<AiAccessState> = {}, address?: string) => {
+                    const aiAccess = {
+                        tokens: [],
+                        clients: [],
+                        tokensUrl: '/admin/access-tokens',
+                        clientsUrl: '/admin/ai-clients',
+                        isOwn: true,
+                        newToken,
+                        mcpUrl,
+                        ...state,
+                    };
+                    // In the page's own form, which its dialog leaves alone.
+                    const children = [siteName, { component: 'AiAccess', name: 'ai_access' }];
+                    return profile({ aiAccess }, [{ ...section('Apps'), children }], address);
+                };
+                const name = async (value: string) => {
+                    await click(await get('button', 'New token'));
+                    await type(await labelled('Name'), value);
+                };
+                const create = async () => click(await get('button', 'Create token'));
+                const refuses = (status: number, headers: Record<string, string> = {}) =>
+                    answers(() => {
+                        throw new HttpResponseError('Locked', { status, data: '{}', headers });
+                    });
+
+                it('by a token of what the user reaches, shown once, apart from the page that holds it', async () => {
+                    answers(() => ({ plainText, token, mcpUrl }));
+                    await access();
+                    await name('Claude Code');
+                    expect((await labelled('Name')).closest('div')!.textContent).toContain('*');
+                    const read = await get('checkbox', 'View records');
+                    expect(read.getAttribute('aria-checked')).toBe('true');
+                    expect(screen.queryByRole('checkbox', { name: 'Create and edit records' })).toBeNull();
+                    await click(await get('radio', 'Only these'));
+                    await click(await get('checkbox', 'Posts'));
+                    await click(await get('checkbox', 'Comments'));
+                    await scene.audit();
+                    await create();
+                    await get('heading', 'Token created');
+                    expect(requests.map(({ method, url, data }) => [method, url, data])).toEqual([
+                        [
+                            'post',
+                            '/admin/access-tokens',
+                            {
+                                name: 'Claude Code',
+                                scopes: ['read'],
+                                resources: ['posts', 'comments'],
+                                tenants: [],
+                                expiresInDays: 30,
+                            },
+                        ],
+                    ]);
+                    expect((await labelled('Token')).value).toBe(plainText);
+                    expect((await labelled('Address for AI apps')).value).toBe(mcpUrl);
+                    await scene.audit();
+                    expect(visits.map(({ options }) => options.only)).toEqual([['aiAccess']]);
+                });
+
+                it('by a token of a panel without an MCP server, which has no address for AI apps', async () => {
+                    answers(() => ({ plainText, token }));
+                    await access();
+                    await name('Nightly import');
+                    await create();
+                    expect((await labelled('Token')).value).toBe(plainText);
+                    expect(screen.queryByLabelText('Address for AI apps')).toBeNull();
+                });
+
+                it('in the tenants that the user picks, at least one', async () => {
+                    answers(() => ({ plainText, token, mcpUrl }));
+                    const tenants = [
+                        { value: '1', label: 'The Forge' },
+                        { value: '2', label: 'The Anvil' },
+                    ];
+                    const grant = { scopes: ['read' as const], tenants: ['The Anvil'] };
+                    await access({ tokens: [{ ...token, grant }], newToken: { ...newToken!, tenants } });
+                    await find({ text: 'View records · Everything you can open · The Anvil' });
+                    await name('Digest script');
+                    await click(await get('radio', 'Chosen tenants'));
+                    await create();
+                    await find({ text: 'Choose at least one tenant' });
+                    expect(requests).toEqual([]);
+                    await click(await get('checkbox', 'The Forge'));
+                    await create();
+                    await waitFor(() => expect(requests).toHaveLength(1));
+                    expect(requests[0].data).toMatchObject({ resources: [], tenants: ['1'] });
+                });
+
+                it('once they confirm who they are, and opens New token again as they come back', async () => {
+                    refuses(423);
+                    await access();
+                    await name('CI');
+                    await create();
+                    expect((await sent()).path).toBe(confirmUrl);
+                    await access({}, '/admin/profile?tab=security&new_token=1');
+                    await get('heading', 'New token');
+                    const address = expect.objectContaining({ url: '/admin/profile?tab=security' });
+                    await waitFor(() => expect(router.replace).toHaveBeenCalledExactlyOnceWith(address));
+                    await access();
+                    expect(screen.queryByRole('heading', { name: 'New token' })).toBeNull();
+                    expect(router.replace).toHaveBeenCalledOnce();
+                });
+
+                it('and keeps what the user typed when a busy session refuses the token', async () => {
+                    document.dispatchEvent(
+                        new CustomEvent('inertia:navigate', { detail: { page: scenePage({ toasts: [] }) } }),
+                    );
+                    refuses(423, { 'retry-after': '1' });
+                    await access();
+                    await name('CI');
+                    await create();
+                    await find({ text: "The token couldn't be created. Try again." });
+                    expect(requests).toHaveLength(1);
+                    expect(visits).toEqual([]);
+                    expect((await get<HTMLInputElement>('textbox', /^Name/)).value).toBe('CI');
+                });
+
+                it('or not, from Cancel, or Escape on a phone, which gives the focus back', async () => {
+                    await access();
+                    await click(await get('button', 'New token'));
+                    await click(await get('button', 'Cancel'));
+                    const isClosed = () =>
+                        waitFor(() => expect(screen.queryByRole('heading', { name: 'New token' })).toBeNull());
+                    await isClosed();
+                    vi.spyOn(window, 'innerWidth', 'get').mockReturnValue(390);
+                    await access();
+                    const opener = await get('button', 'New token');
+                    await focus(opener);
+                    await click(opener);
+                    const field = await labelled('Name');
+                    await waitFor(() => expect(document.activeElement).toBe(field));
+                    await press(field, 'Escape');
+                    await isClosed();
+                    await waitFor(() => expect(document.activeElement).toBe(opener));
+                    expect(requests).toEqual([]);
+                });
+
+                it("and takes another user's token back, once the admin confirms it", async () => {
+                    const tokensUrl = '/admin/staff/4/access-tokens';
+                    const old = { ...token, name: 'Old laptop script', isExpired: true };
+                    await access({ tokens: [old], isOwn: false, newToken: undefined, tokensUrl });
+                    await find({ text: 'Expired' });
+                    expect(screen.queryByRole('button', { name: 'New token' })).toBeNull();
+                    await click(await get('button', 'Revoke Old laptop script'));
+                    expect(visits).toEqual([]);
+                    await click(await get('button', 'Revoke'));
+                    const { method, path } = await sent();
+                    expect([method, path]).toEqual(['delete', `${tokensUrl}/${token.id}`]);
+                });
+
+                it('and lists the connected clients alone in a panel that keeps no tokens', async () => {
+                    const claude: AiAccessState['clients'][number] = {
+                        id: '01KC0Z3J1T6Q9M8V7X5N4B2A0S',
+                        name: 'Claude',
+                        host: 'claude.ai',
+                        servers: [
+                            { label: 'MCP server', grant: { scopes: ['read'] }, issuer: 'https://idp.example.com' },
+                            { label: 'HTTP API', grant: { scopes: ['read', 'write'] } },
+                        ],
+                        connectedAt: '2026-12-09T03:00:00Z',
+                    };
+                    await access({ tokensUrl: undefined, newToken: undefined, clients: [claude] });
+                    const revoke = await get('button', 'Revoke Claude');
+                    const listed = said(await get('region', 'AI access'))!;
+                    expect(listed).toContain('MCP server · View records');
+                    expect(listed).toContain('HTTP API · View records, Create and edit records');
+                    expect(listed).toMatch(/Connected Dec 9, 2026/);
+                    expect(listed).not.toContain('Access tokens');
+                    expect(screen.queryByRole('button', { name: 'New token' })).toBeNull();
+                    await click(revoke);
+                    await click(await get('button', 'Revoke'));
+                    const { method, path } = await sent();
+                    expect([method, path]).toEqual(['delete', `/admin/ai-clients/${claude.id}`]);
+                });
             });
 
             describe('and deletes the account', () => {
