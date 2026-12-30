@@ -16,6 +16,7 @@ use Halogen\Form\FileUpload;
 use Halogen\Form\FormTree;
 use Halogen\Form\MarkdownEditor;
 use Halogen\Form\RelatedRecord;
+use Halogen\Form\Repeater;
 use Halogen\Http\RelatedItems;
 use Halogen\Http\ResourceAccess;
 use Halogen\Resource;
@@ -25,7 +26,6 @@ use Halogen\Schema\Map;
 use Halogen\Table\ImageColumn;
 use Illuminate\Container\Attributes\Scoped;
 use Illuminate\Database\Eloquent\Model;
-use Illuminate\Support\Arr;
 
 /**
  * The URLs of a record's files: those of the paths that the same response shows the user, and no other. A file that isn't
@@ -67,11 +67,14 @@ final readonly class RecordFiles
     private function ofFields(Resource $resource, ?Model $record, array $fields, array $values): array
     {
         $urls = $downloads = $details = [];
-        foreach (FormTree::values(array_values(array_filter($fields, fn (Field $field): bool => ! $field instanceof RelatedRecord)), $values) as $at) {
+        $canView = null;
+        $related = array_filter($fields, self::hasOwnPolicy(...));
+        foreach (FormTree::values(array_values(array_diff_key($fields, $related)), $values) as $at) {
             $field = $at->field;
             $paths = $record !== null && $field instanceof HoldsFiles ? $field->filesIn($at->value) : [];
             // Markdown keeps the public URLs of its images.
-            if ($record === null || ! $field instanceof HoldsFiles || $field instanceof MarkdownEditor || $paths === [] || ! $this->shows($field->storage(), $resource, $record)) {
+            if ($record === null || ! $field instanceof HoldsFiles || $field instanceof MarkdownEditor || $paths === []
+                || ! $field->storage()->isPublic() && ! ($canView ??= $this->access->allows($resource, 'view', $record))) {
                 continue;
             }
             $urls[$at->place] = ($urls[$at->place] ?? []) + self::each($paths, fn (string $path): string => $this->links->url($field->storage(), $path));
@@ -86,22 +89,70 @@ final readonly class RecordFiles
                 $details[$at->place] = ($details[$at->place] ?? []) + self::each($paths, fn (string $path): FileDetails => $this->links->details($field->storage(), $path, $names[$path] ?? null));
             }
         }
-        foreach ($fields as $field) {
-            $related = $record !== null && $field instanceof RelatedRecord && $field->manager === null ? $this->items->one($record, $field) : null;
-            $held = $values[$field->name()] ?? null;
-            if (! $field instanceof RelatedRecord || $related === null || ! is_array($held)) {
-                continue;
+        // The related record's own policy says who sees its files.
+        foreach ($record === null ? [] : $related as $field) {
+            foreach ($this->itemsOf($record, $field, $values[$field->name()] ?? null) as [$row, $item]) {
+                $form = $field->itemForms()[0];
+                $under = $form->schemaPath($field->name());
+                [$ownUrls, $ownDownloads, $ownDetails] = $this->ofFields($this->items->resourceOf($field), $row, $form->fields, $form->values($item));
+                foreach ($ownUrls as $place => $links) {
+                    $urls[$under.$place] = ($urls[$under.$place] ?? []) + $links;
+                }
+                foreach ($ownDownloads as $place => $links) {
+                    $downloads[$under.$place] = ($downloads[$under.$place] ?? []) + $links;
+                }
+                foreach ($ownDetails as $place => $files) {
+                    $details[$under.$place] = ($details[$under.$place] ?? []) + $files;
+                }
             }
-            // The related record's own policy says who sees its files.
-            $form = $field->itemForms()[0];
-            [$ownUrls, $ownDownloads, $ownDetails] = $this->ofFields($this->items->resourceOf($field), $related, $form->fields, $form->values($held));
-            $under = $form->schemaPath($field->name());
-            $urls += Arr::prependKeysWith($ownUrls, $under);
-            $downloads += Arr::prependKeysWith($ownDownloads, $under);
-            $details += Arr::prependKeysWith($ownDetails, $under);
         }
 
         return [$urls, $downloads, $details];
+    }
+
+    /**
+     * Whether the field's items are related records, whose files this reads by each. A repeater without a private file
+     * needs none of them.
+     *
+     * @phpstan-assert-if-true Repeater<*>|RelatedRecord $field
+     */
+    private static function hasOwnPolicy(Field $field): bool
+    {
+        return $field instanceof RelatedRecord || $field instanceof Repeater && ! $field->isJson() && ! $field->isJoinTable
+            && array_any(iterator_to_array(FormTree::declared([$field])), fn (Field $held): bool => $held instanceof HoldsFiles && ! $held->storage()->isPublic());
+    }
+
+    /**
+     * @param  Repeater<*>|RelatedRecord  $field
+     * @return list<array{Model, array<string, mixed>}> Each related record with the item that shows it.
+     */
+    private function itemsOf(Model $record, Repeater|RelatedRecord $field, mixed $value): array
+    {
+        if (! is_array($value) || $value === [] || $field instanceof RelatedRecord && $field->manager !== null) {
+            return [];
+        }
+        $rows = $this->items->rows($record, $field);
+        if ($field instanceof RelatedRecord) {
+            /** @var array<string, mixed> $value */
+            return $rows === [] ? [] : [[$rows[0], $value]];
+        }
+        $key = (string) $field->keyName();
+        $items = [];
+        foreach ($value as $item) {
+            if (is_array($item)) {
+                /** @var array<string, mixed> $item */
+                $items[RelatedItems::text($item[$key] ?? null)] = $item;
+            }
+        }
+        $shown = [];
+        foreach ($rows as $row) {
+            $item = $items[RelatedItems::text($row->getAttribute($key))] ?? null;
+            if ($item !== null) {
+                $shown[] = [$row, $item];
+            }
+        }
+
+        return $shown;
     }
 
     /**
