@@ -17,6 +17,7 @@ const store = useFormStore(() => ({
     components: resource.form.components,
     operation: 'view',
     record,
+    entryStatesOn: 'view',
     locales: resource.form.locales,
     address: page.url,
 }));

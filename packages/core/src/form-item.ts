@@ -1,5 +1,5 @@
 import type { FormDataConvertible } from '@inertiajs/core';
-import { isBuiltin, isRelatedRecord, shownFields, type FormField } from './components';
+import { entriesAsText, isBuiltin, isRelatedRecord, shownFields, type FormField } from './components';
 import type { FieldState } from './expr';
 import { hasError } from './field-text';
 import { outerNames, valueAround } from './form-around';
@@ -57,6 +57,7 @@ type Nested = { path: string; children: Component[]; values: FormValues; sibling
 // the field, as what the user gave the field itself, and what it asks of the server names its fields by their paths.
 function createNested(form: FormStore, place: Place, tools: () => Tools): FormStore {
     const fieldsOf = keepLast(shownFields);
+    const asText = keepLast(entriesAsText);
     const patchesOf = keepLast(itemPatches);
     const errorsOf = keepLast(errorsUnder);
     const suggestionsOf = keepLast(suggestionsUnder);
@@ -81,7 +82,7 @@ function createNested(form: FormStore, place: Place, tools: () => Tools): FormSt
         const errors = errorsOf(whole.errors, path);
         return {
             ...whole,
-            components: children,
+            components: asText(children),
             record: values,
             siblings,
             around: whole,

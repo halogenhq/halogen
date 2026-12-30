@@ -10,7 +10,7 @@ use super::infolist::{layouts_of, leave_out_rejectable, leave_out_rejected};
 use super::relation::{Items, RelatedItems, related_items};
 use super::{
     EntryBase, EntryRelationSpec, EntrySpec, InfolistAccess, InfolistComponent, InfolistComponentSpec, ItemReader,
-    PrivateFiles, entry, entry_component, entry_states,
+    PrivateFiles, entry, entry_component, entry_states, resolving,
 };
 use crate::form::IntoComponents;
 use crate::i18n::Label;
@@ -257,6 +257,7 @@ impl RepeatableEntrySpec {
         own: Option<&[bool]>,
     ) -> laravel::Result<()> {
         let entries = self.item_entries();
+        let entries = resolving(&entries, &entries, Operation::View);
         for (index, item) in state.as_array_mut().into_iter().flatten().enumerate() {
             let private_files = match own {
                 Some(own) => PrivateFiles::shown(own.get(index).copied().unwrap_or_default()),
@@ -292,7 +293,7 @@ impl RepeatableEntrySpec {
             let attributes = self.attributes_of(&item)?;
             let mut access = access.clone();
             access.reject(&self.components, &item);
-            let shown = entry_states(entries.iter().copied(), Operation::View, &item, &attributes, &access)?;
+            let shown = entry_states(&entries, &entries, Operation::View, &item, &attributes, &access)?;
             states.push(serde_json::to_value(shown)?);
         }
         Ok(Value::Array(states))
@@ -480,6 +481,8 @@ entry_component!([N] RepeatableEntry<M, N>);
 
 #[cfg(test)]
 mod tests {
+    use std::collections::HashMap;
+
     use serde::Deserialize;
     use serde_json::json;
 
@@ -511,6 +514,22 @@ mod tests {
                 .spec
                 .entry_states(&record(&Post), attributes, &InfolistAccess::default()),
         )
+    }
+
+    #[test]
+    fn an_item_renders_the_text_that_its_entry_loads() {
+        let care = |keys: Vec<i64>| async move {
+            let text = "<p class=\"lead\">Wash cold</p>".to_owned();
+            Ok(keys
+                .into_iter()
+                .map(|key| (key, text.clone()))
+                .collect::<HashMap<_, _>>())
+        };
+        let entry =
+            RepeatableEntry::relationship(Post::comments)
+                .schema((TextEntry::loaded("care", |_: &Comment| 1, care).html(),));
+        let states = states(&infolist(entry), &Map::new()).unwrap();
+        assert_eq!(states.values["comments"][0]["values"]["care"], "<p>Wash cold</p>");
     }
 
     #[test]

@@ -8,7 +8,7 @@ import {
     type VisitOptions,
 } from '@inertiajs/core';
 import { createValidator, toSimpleValidationErrors, type ValidationConfig, type Validator } from 'laravel-precognition';
-import { shownFields, type FormField, isBuiltin } from './components';
+import { entriesAsText, entriesBesideFields, shownFields, type FormField, isBuiltin } from './components';
 import { inLocale as valuesInLocale, type FieldState } from './expr';
 import { errorsAfterChange, hasError, validatesOnBlur } from './field-text';
 import { nestedForms } from './form-item';
@@ -100,6 +100,9 @@ export type FormSessionOptions = {
     components: Component[];
     operation: Operation;
     record?: Record<string, unknown>;
+    // The page for which the server rendered the entries' states that `record` holds. The entries of a form without one
+    // show Markdown and HTML as text.
+    entryStatesOn?: Operation;
     // Those that the page came with, until the form's own.
     errors?: Record<string, string>;
     endpoint?: FormEndpoint;
@@ -152,6 +155,9 @@ type Submission = {
 export function createFormSession(initial: FormSessionOptions): FormSession {
     let options = initial;
     const shown = keepLast(shownFields);
+    const drawn = keepLast((components: Component[], page?: Operation) =>
+        page ? entriesBesideFields(components, page) : entriesAsText(components),
+    );
     const fieldsOf = () => shown(options.components, options.operation);
 
     const start = initialValues(fieldsOf(), options.record);
@@ -976,10 +982,10 @@ export function createFormSession(initial: FormSessionOptions): FormSession {
     };
 
     const readSnapshot = (): FormSnapshot => {
-        const { components, operation, record, endpoint, t } = options;
+        const { components, operation, record, entryStatesOn, endpoint, t } = options;
         const { states, unsettled, values: submitted } = displayed();
         return {
-            components,
+            components: drawn(components, entryStatesOn),
             operation,
             record,
             siblings: [],
@@ -1051,6 +1057,7 @@ export function createFormSession(initial: FormSessionOptions): FormSession {
             components,
             operation,
             record,
+            entryStatesOn,
             errors,
             endpoint,
             actions,
@@ -1061,6 +1068,7 @@ export function createFormSession(initial: FormSessionOptions): FormSession {
             components,
             operation,
             record,
+            entryStatesOn,
             errors,
             !!endpoint,
             actions?.states,

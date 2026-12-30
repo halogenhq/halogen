@@ -360,6 +360,10 @@ func (related optionForm) edit(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
+	// The modal has no place for the entries' links.
+	if err := related.formEntries(r, record, schema.OperationEdit, attributes, map[string]string{}); err != nil {
+		return web.Fail(err)
+	}
 	viewer := related.resource.filesFor(r, record, func() (bool, error) {
 		return isAllowed(related.resource.authorize(r, schema.RecordAbilityView, record))
 	})

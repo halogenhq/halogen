@@ -107,9 +107,11 @@ pub(crate) use save_button::save_buttons_problem;
 pub use secret::Secret;
 pub(crate) use spec::{
     FormComponentSpec, FormSpec, Restriction, field_of_page, fields_json_schema, fields_of_page, format_states,
+    html_entry_problem,
 };
 pub use state::{ByColumn, ByRelation, FormState, ItemsIn, ItemsMut, StateUpdated};
 pub(crate) use state::{hydrate_extra_inputs, update_state};
+pub(crate) use text::Rendering;
 pub use text::{Slot, Text};
 pub use translatable::{Translation, TranslationDriver};
 

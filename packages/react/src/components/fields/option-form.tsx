@@ -109,7 +109,13 @@ function OptionFormBody({
         const kept = Object.entries(draft).filter(([name]) => names.has(name));
         return kept.length > 0 ? Object.fromEntries(kept) : undefined;
     });
-    const store = useFormStore({ components: form.form.components, operation, record, draft: filled });
+    const store = useFormStore({
+        components: form.form.components,
+        operation,
+        record,
+        entryStatesOn: operation,
+        draft: filled,
+    });
     const processing = useFormSelector(store, (form) => form.processing);
     useEffect(() => onBusy(processing), [processing, onBusy]);
     const element = useRef<HTMLFormElement>(null);

@@ -36,6 +36,7 @@ func Bind[I any](transfer, label string, build func(in *I) []form.Component) (*b
 	}
 	problems := bind.UniqueProblems(bound.Inputs)
 	problems = append(problems, bind.FormActionsProblem(bound.Actions, "its options"))
+	problems = append(problems, bind.MarkupProblem(bound.Entries, "its options"))
 	problems = append(problems, bind.ModalProblems(bound.Inputs, "its options")...)
 	for _, field := range bound.Inputs {
 		if upload.TakesUploads(field) {

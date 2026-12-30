@@ -18,12 +18,12 @@ use crate::action::{ClientAction, Input};
 use crate::dev_mcp::ComponentAbility;
 use crate::form::expr::FieldStates;
 use crate::form::json_schema::{array_of, schema};
-use crate::form::save_buttons_problem;
 use crate::form::with_attribute;
 use crate::form::{
     Field, FieldAccess, Form, FormComponent, FormSpec, FormValue, OUTER, Operation, Responsive, RuleKind, field,
     fields_of_page,
 };
+use crate::form::{html_entry_problem, save_buttons_problem};
 use crate::i18n::Label;
 use crate::model_column::ModelColumn;
 use crate::panel::AbilityList;
@@ -210,7 +210,9 @@ impl<M, I: 'static> Repeater<M, I> {
     /// # Panics
     ///
     /// When a field of the item form is `unique`, which only a model's column can be, or shows a
-    /// form action, which runs on a form's own state, when it is a select with a table to choose
+    /// form action, which runs on a form's own state, when an entry of the form renders
+    /// [`html`](crate::entries::TextEntry::html) or [`markdown`](crate::entries::TextEntry::markdown),
+    /// since an item shows its text as it is stored, when it is a select with a table to choose
     /// from, which only a form's own fields can be, or a has-many repeater in the items of a repeater that isn't
     /// one itself, when a step of its wizard has an
     /// [`after_validation`](crate::form::Step::after_validation), which only a form's own wizard
@@ -658,6 +660,9 @@ pub(crate) fn check_item_form(form: &FormSpec, items: &str, are: ItemsAre) {
         if let Some(unsupported) = unsupported {
             panic!("the `{}` field of the {items} can't be {unsupported}", item.name());
         }
+    }
+    if let Some(problem) = html_entry_problem(form, &format!("the {items}")) {
+        panic!("{problem}");
     }
     if let Some(action) = form.actions().next() {
         panic!(
@@ -1532,6 +1537,7 @@ mod tests {
     };
     use crate::model_column::fixtures::{Comment, Post};
     use crate::ready::ready;
+    use crate::table::{QueryFilter, TableFilter as _};
 
     #[derive(Debug, PartialEq, Serialize, Deserialize)]
     struct Member {
@@ -2132,6 +2138,30 @@ mod tests {
             item.components((TextInput::new(Member::NAME)
                 .suffix_client_action(crate::action::ClientAction::copy("Copy", Member::NAME)),))
         });
+    }
+
+    #[test]
+    fn a_form_of_its_own_values_shows_no_entrys_html() {
+        let form = || Form::<Member>::new().components((TextEntry::new(Member::NAME).markdown(),));
+        let refused = |build: &dyn Fn()| {
+            let panic = std::panic::catch_unwind(std::panic::AssertUnwindSafe(build)).unwrap_err();
+            panic.downcast_ref::<String>().cloned().unwrap_or_default()
+        };
+        let item = refused(&|| {
+            let _ = Repeater::<Post, Member>::new(Members).schema(|_| form());
+        });
+        let modal = refused(&|| crate::action::run::check_modal("invite", Some(&form().spec)));
+        let filter = QueryFilter::<Post>::new("who").schema(|_: Form<Member>| form());
+        let filter = Box::new(filter)
+            .into_spec()
+            .input()
+            .unwrap()
+            .form_problems("the `who` filter");
+        let shown = "can't show the `name` entry's Markdown or HTML, which only a record's pages render: move the entry \
+                     out, or show its text";
+        assert_eq!(item, format!("the `members` repeater's items {shown}"));
+        assert_eq!(modal, format!("the action `invite`'s modal {shown}"));
+        assert_eq!(filter, [format!("the `who` filter {shown}")]);
     }
 
     async fn assign_role(state: &mut FormState<Member>, _: &()) -> laravel::Result<()> {

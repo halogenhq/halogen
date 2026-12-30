@@ -11,8 +11,10 @@ import type {
     LayoutRelationship,
     Operation,
     Status,
+    TextEntry,
 } from './contract.gen';
 import type { MessageKey } from './i18n';
+import { sameItems } from './json';
 
 export const BUILTINS = [
     'TextInput',
@@ -318,6 +320,39 @@ export function shownComponents(components: Component[], operation?: Operation) 
                 component.hiddenOn.includes(operation)
             ),
     );
+}
+
+// `components` for values that the server didn't render: their entries show Markdown and HTML as text. With `isText`, only
+// those that it names, and all those of an item or a related record, whose values are always as the form holds them.
+/** @internal */
+export function entriesAsText(components: Component[], isText?: (entry: TextEntry) => boolean): Component[] {
+    const shown = components.map((component): Component => {
+        if (!isBuiltin(component) && !isCustomLayout(component)) return component;
+        if (component.component === 'TextEntry' && 'html' in component) {
+            return isText?.(component) === false ? component : { ...component, html: undefined };
+        }
+        if (isBuiltin(component) && component.component === 'Builder') {
+            const blocks = component.blocks.map((block) => withChildren(block, entriesAsText(block.children)));
+            return sameItems(blocks, component.blocks) ? component : { ...component, blocks };
+        }
+        // The server renders the items of a repeatable entry with it.
+        if (!('children' in component) || (isText && component.component === 'RepeatableEntry')) return component;
+        const isNested = isBuiltin(component) && (component.component === 'Repeater' || isRelated(component));
+        return withChildren(component, entriesAsText(component.children, isNested ? undefined : isText));
+    });
+    return sameItems(shown, components) ? components : shown;
+}
+
+function withChildren<T extends { children: Component[] }>(parent: T, children: Component[]): T {
+    return children === parent.children ? parent : { ...parent, children };
+}
+
+// `components` for the values that the server sent for `operation`'s page, which has no state of an entry that it hides. On
+// create and edit, a field that shows keeps its own value there, so the entry of its name shows it as text.
+/** @internal */
+export function entriesBesideFields(components: Component[], operation: Operation): Component[] {
+    const fields = new Set(operation === 'view' ? [] : shownFields(components, operation).map(({ name }) => name));
+    return entriesAsText(components, ({ name, hiddenOn }) => fields.has(name) || !!hiddenOn?.includes(operation));
 }
 
 // The fields inside layouts too, built-ins and the host's. Entries write nothing, and the fields of a repeater's items

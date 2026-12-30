@@ -471,7 +471,7 @@ A rich editor saves its images on a disk and keeps their paths in the HTML. To s
 
 ::include[../../php/examples/shop/docs/infolists/text-entry.php#infolists/text-entry/attachments]{meta='title="app/Admin/ProductResource.php"'}
 
-:rust[By default, images on the `public` disk have public URLs.]:go[By default, images on the `public` disk have public URLs.]:php[By default, images on a disk whose `visibility` is `public` in `config/filesystems.php` have public URLs.] On other disks, Halogen signs URLs that last 30 minutes.:php[ A private disk only works with a column of the record itself.]
+:rust[By default, images on the `public` disk have public URLs.]:go[By default, images on the `public` disk have public URLs.]:php[By default, images on a disk whose `visibility` is `public` in `config/filesystems.php` have public URLs.] On other disks, Halogen signs URLs that last 30 minutes. A private disk doesn't work with a column of a related record:php[, nor with a value that you calculate].
 
 In this example, anyone may read the bucket, so :rust[`file_attachments_visibility`]:go[`FileAttachmentsVisibility`]:php[`fileAttachmentsVisibility`] asks for public URLs. If you set the visibility without naming a disk, Halogen uses the default disk. Both methods need :rust[`html`]:go[`HTML`]:php[`html`], and the panel fails to start without it.
 

@@ -239,3 +239,13 @@ it('sends the title apart from the values that lack its column', function () {
     expect($row()->title)->toBe('Rust in production')
         ->and($row(TextColumn::make((new Columns(Post::class))->title))->title)->toBe(Absent::Property);
 });
+
+it('renders the HTML of a column that loads after the page where another shows its value', function () {
+    $post = article(['title' => '<p class="lead">Nightly</p>']);
+    app()->instance(PanelDefinition::class, app(Panels::class)->get('admin'));
+    $column = TextColumn::computed('title', fn (Post $post): string => $post->title)->html()->lazy();
+
+    $row = app(RecordValues::class)->row(app(PanelResources::class)->get(PostResource::class), $post, [$column], carried: ['title']);
+
+    expect(json_decode((string) json_encode($row), associative: true))->toHaveKey('title', '<p>Nightly</p>');
+});

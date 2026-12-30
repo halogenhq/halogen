@@ -9,7 +9,7 @@ const resource = {
     modelLabel: 'post',
     pluralModelLabel: 'posts',
     recordRouteKeyName: 'id',
-    table: { maxSelectableRecords: 100, toolbarActions: [] },
+    table: { columns: [], maxSelectableRecords: 100, toolbarActions: [] },
 } as unknown as Resource;
 const chosen = (changes: Partial<SelectionSnapshot> = {}): SelectionSnapshot => ({
     keys: new Set(['1', '2']),
@@ -48,6 +48,31 @@ describe("a bulk action's run", () => {
     it('posts the versions that the action requires', () => {
         expect(run({}).selection).toEqual({ keys: ['1', '2'] });
         expect(run({ requiresVersion: true }).selection).toEqual({ keys: ['1', '2'], versions: { '1': 4 } });
+    });
+
+    it('patches the cells of its rows at once, but those of a column with HTML', () => {
+        const columns = [
+            { component: 'TextColumn', name: 'body', label: 'Body', html: true },
+            { component: 'TextColumn', name: 'status', label: 'Status' },
+        ];
+        const { optimistic } = bulkRun(
+            { name: 'publish', label: 'Publish', optimistic: { status: 'live', body: 'Hi' } } as unknown as Action,
+            chosen(),
+            {
+                selection: selection(),
+                resource: { ...resource, table: { ...resource.table, columns } } as unknown as Resource,
+                total: 40,
+                allowed: { '1': ['publish'], '2': [] },
+                tableProp: undefined,
+                t,
+                locale: 'en',
+                onDeselected: vi.fn(),
+            },
+        );
+        const row = (id: number, status: string) => ({ id, status, body: '<b>Hello</b>' });
+        expect(optimistic!({ records: { data: [row(1, 'draft'), row(2, 'draft')] } } as never)).toEqual({
+            records: { data: [row(1, 'live'), row(2, 'draft')] },
+        });
     });
 
     it('clears the selection after a success, for an action that asks for it', () => {

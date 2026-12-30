@@ -39,7 +39,7 @@ pub use repeatable_entry::{EntryItems, MAX_ITEMS_FOR_PROCESSING, RepeatableEntry
 pub use sparkline_entry::SparklineEntry;
 pub(crate) use spec::{
     EntryBase, EntryPeek, EntrySpec, ItemReader, PrivateFiles, ShownAction, ShownFiles, SuffixAction, entry_states,
-    reading_every_path, reading_paths, resolve_states, translate_states,
+    html_entry, reading_every_path, reading_paths, resolve_states, resolving, translate_states,
 };
 pub use text_entry::{EntryList, TextEntry};
 

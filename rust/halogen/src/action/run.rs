@@ -20,7 +20,7 @@ use crate::form::input::{check_current_passwords, check_relationships, stop_prec
 use crate::form::options::{form_option_labels, grant_select_modals, related_models, related_resources, selects};
 use crate::form::{
     FieldAccess, FieldStates, FormSpec, ItemKeys, Operation, StoredFiles, UploadTarget, has_uploads,
-    save_buttons_problem, store_files,
+    html_entry_problem, save_buttons_problem, store_files,
 };
 use crate::http::precognition::Precognition;
 use crate::macro_support::{dispatch_write, hooked, written_by};
@@ -165,6 +165,9 @@ pub(crate) fn check_modal(name: &str, form: Option<&FormSpec>) {
         panic!("{problem}");
     }
     if let Some(problem) = save_buttons_problem(form, &format!("the action `{name}`'s modal")) {
+        panic!("{problem}");
+    }
+    if let Some(problem) = html_entry_problem(form, &format!("the action `{name}`'s modal")) {
         panic!("{problem}");
     }
     if let Some(field) = form.fields().find(|field| field.is_unique() && !field.has_unique_in()) {

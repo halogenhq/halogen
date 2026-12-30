@@ -24,6 +24,7 @@ use Halogen\Schema\CellState;
 use Halogen\Schema\Color;
 use Halogen\Schema\EntryStates;
 use Halogen\Schema\Map;
+use Halogen\Schema\Operation;
 use Halogen\Schema\ResourceRecord;
 use Halogen\Support\RecordKey;
 use Halogen\Table\Column;
@@ -70,7 +71,7 @@ final readonly class RecordValues
         // Before the HTML of a value is made safe, so that a translation's is too.
         [$values, $locales] = $this->translated($record, array_values(array_map(fn (Column $column): string => $column->name(), array_filter($columns, fn (Column $column): bool => $column instanceof TextColumn && $column->isTranslatable))), $values);
         foreach ($columns as $column) {
-            if ($column instanceof TextColumn && $column->rendersHtml() && ! $column->isLazy) {
+            if ($column instanceof TextColumn && $column->rendersHtml() && (! $column->isLazy || array_key_exists($column->name(), $values))) {
                 $values[$column->name()] = $column->render($values[$column->name()] ?? null);
             }
             $cell = $column->cell($record);
@@ -141,15 +142,17 @@ final readonly class RecordValues
     /**
      * @param  \Halogen\Resource<Model>  $resource
      * @param  list<Field>  $fields
-     * @param  array<mixed>  $entries  What the form's entries show.
+     * @param  array<mixed>  $entries  What the form's entries show on the operation's page.
      */
-    public function form(Resource $resource, Model $record, array $fields, array $entries = []): ResourceRecord
+    public function form(Resource $resource, Model $record, array $fields, array $entries = [], Operation $operation = Operation::Edit): ResourceRecord
     {
         $values = $resource->mutateBeforeFill($record, $this->held($record, $fields));
 
         $version = RecordVersion::of($resource, $record);
 
-        return $this->record($resource, $record, [...$entries, ...$this->encode($fields, $this->hydrate($record, $fields, $values)), ...($version === null ? [] : ['version' => $version])], isForm: true);
+        $rendered = array_intersect_key($entries, array_flip($resource->resolveForm()->rendered($operation, $fields)));
+
+        return $this->record($resource, $record, [...$entries, ...$this->encode($fields, $this->hydrate($record, $fields, $values)), ...$rendered, ...($version === null ? [] : ['version' => $version])], isForm: true);
     }
 
     /**
