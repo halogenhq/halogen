@@ -13,7 +13,6 @@ use Halogen\Ai\ProgramOperation;
 use Halogen\Eloquent\Column as ModelColumn;
 use Halogen\Entries\Entry;
 use Halogen\Entries\RepeatableEntry;
-use Halogen\Entries\TextEntry;
 use Halogen\Files\RecordFiles;
 use Halogen\Form\Field;
 use Halogen\Form\FieldAt;
@@ -563,9 +562,10 @@ final readonly class ProgramRecords
                 continue;
             }
             $value = $states->values->entries[$name];
-            if ($entry instanceof TextEntry && $entry->rendersHtml() && $entry->storage()?->isPublic() === false) {
+            $renderer = $entry->renderer(Operation::View);
+            if ($renderer?->storage()?->isPublic() === false) {
                 // Without a record that lets them in, no image of the text has a URL.
-                $value = $record === null || ! $entry->column instanceof ModelColumn ? null : $this->files->text(null, null, $entry, $this->values->attributes($record, [$name])[$name] ?? null);
+                $value = $record === null || ! $renderer->column instanceof ModelColumn ? null : $this->files->text(null, null, $renderer, $this->values->attributes($record, [$name])[$name] ?? null);
             }
             $values[$name] = $entry instanceof RepeatableEntry && is_array($value)
                 ? array_map(fn (mixed $item): object => (object) ($item instanceof EntryStates ? $this->ofEntries($at, null, $entry->entries(), $item) : []), $value)

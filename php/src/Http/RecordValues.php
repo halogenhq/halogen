@@ -70,7 +70,7 @@ final readonly class RecordValues
         // Before the HTML of a value is made safe, so that a translation's is too.
         [$values, $locales] = $this->translated($record, array_values(array_map(fn (Column $column): string => $column->name(), array_filter($columns, fn (Column $column): bool => $column instanceof TextColumn && $column->isTranslatable))), $values);
         foreach ($columns as $column) {
-            if ($column instanceof TextColumn && $column->rendersHtml() && ! $column->isLazy) {
+            if ($column instanceof TextColumn && $column->rendersHtml() && (! $column->isLazy || array_key_exists($column->name(), $values))) {
                 $values[$column->name()] = $column->render($values[$column->name()] ?? null);
             }
             $cell = $column->cell($record);

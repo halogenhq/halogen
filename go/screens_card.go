@@ -392,7 +392,8 @@ func (e exposed) cardEntries(r *web.Request, read exposedRecord) (schema.RecordP
 			continue
 		}
 		names = append(names, entry.Name)
-		markup[entry.Name] = string(component.Props["html"]) == "true"
+		// Whatever other entries show the column.
+		markup[entry.Name] = markup[entry.Name] || entry.RendersHTML && !entry.IsHiddenOn(schema.OperationView)
 	}
 	peek := schema.RecordPeek{Infolist: schema.Infolist{Components: []schema.Component{}}, States: schema.EntryStates{Values: map[string]jsontext.Value{}, URLs: map[string]string{}}}
 	if len(names) > 0 {

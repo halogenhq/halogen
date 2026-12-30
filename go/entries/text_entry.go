@@ -385,7 +385,7 @@ func (e *TextEntry) bindEntry(probe *bind.Probe, place bind.EntryPlace) (schema.
 			formatErr = errors.Join(formatErr, fmt.Errorf("the %s entry's MoneyFunc takes a *%s, but it shows the records of %s: write it over *%s", b.entry.Name, e.currencyOf.Name(), probe.Model(), probe.Model()))
 		}
 	}
-	b.entry.HTML = textformat.RendersHTML(&e.formatter)
+	b.entry.HTML, b.entry.RendersHTML = textformat.RendersHTML(&e.formatter), render != nil
 	if e.withoutWrap {
 		format.Wrap = new(false)
 	}

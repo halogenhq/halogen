@@ -267,7 +267,7 @@ impl RepeatableEntrySpec {
             let attributes = self.attributes_of(&item)?;
             let mut access = access.clone();
             access.reject(&self.components, &item);
-            let shown = entry_states(entries.iter().copied(), Operation::View, &item, &attributes, &access)?;
+            let shown = entry_states(&entries, &entries, Operation::View, &item, &attributes, &access)?;
             states.push(serde_json::to_value(shown)?);
         }
         Ok(Value::Array(states))
@@ -363,7 +363,8 @@ impl EntrySpec for RepeatableEntrySpec {
 
     fn resolve<'a>(&'a self, state: &'a mut Value, private_files: PrivateFiles) -> BoxFuture<'a, ()> {
         Box::pin(async move {
-            let entries = resolving(self.item_entries());
+            let entries = self.item_entries();
+            let entries = resolving(&entries, &entries, Operation::View);
             let items = state.as_array_mut().into_iter().flatten();
             for values in items.filter_map(|item| item.get_mut("values")) {
                 for entry in &entries {

@@ -53,7 +53,7 @@ func (f *Form) bindInfolist(probe *bind.Probe, what string, columns schema.Respo
 
 	return bind.Infolist{
 		Schema:      schema.Infolist{Columns: columns, Components: children},
-		Entries:     probe.TakeEntries(),
+		Entries:     bind.Sharing(probe.TakeEntries(), ""),
 		Adjustments: adjustments,
 		Icons:       icons.Entries(children),
 	}, errors.Join(problems...)
