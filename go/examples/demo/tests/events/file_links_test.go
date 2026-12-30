@@ -206,4 +206,25 @@ func TestAScriptReadsAFileAsAnAddressAndSendsItBack(t *testing.T) {
 			t.Errorf("the link of %s answers %s", name, errors)
 		}
 	}
+	document := script.OpenAPI().AssertOK().JSON[struct {
+		Components struct {
+			Schemas map[string]struct {
+				Properties map[string]any `json:"properties"`
+			} `json:"schemas"`
+		} `json:"components"`
+	}]().Components.Schemas
+	address := func(property any) string {
+		described, _ := property.(map[string]any)
+		format, _ := described["format"].(string)
+		return format
+	}
+	record := document["rehearsals.record"].Properties
+	for place, property := range map[string]any{
+		"cancellation_reason of a row": document["rehearsals.row"].Properties["cancellation_reason"],
+		"stream_url":                   record["stream_url"],
+	} {
+		if address(property) != "uri" {
+			t.Errorf("the document describes %s as %v", place, property)
+		}
+	}
 }
