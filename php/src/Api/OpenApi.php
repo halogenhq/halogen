@@ -9,7 +9,6 @@ use Halogen\Action\ActionKind;
 use Halogen\Ai\ProgramOperation;
 use Halogen\Ai\Server;
 use Halogen\Ai\ServerAddress;
-use Halogen\I18n\Translations;
 use Halogen\PanelDefinition;
 use Halogen\PanelResources;
 use Halogen\Records\Exposed;
@@ -17,8 +16,6 @@ use Halogen\Records\JsonSchemas;
 use Halogen\Records\ProgramActions;
 use Halogen\Records\ProgramRelations;
 use Halogen\Schema\Operation;
-use Halogen\Table\Column;
-use Halogen\Table\TextColumn;
 use Halogen\Tenancy\Subscription;
 use Illuminate\Contracts\Foundation\Application;
 use RuntimeException;
@@ -219,7 +216,6 @@ final readonly class OpenApi
                 self::parameter('query', 'locale', 'The content locale that translatable columns show, as in `vi`.', $text),
                 self::parameter('query', 'group', 'One of the list\'s groups, prefixed with `-` for the groups from the highest value down.', $text),
                 self::parameter('query', 'summaries', '`true` for the summaries of the columns that the list sums up.', ['type' => 'boolean']),
-                ...(array_any($at->resource->resolveTable()->columns, fn (Column $column): bool => $column instanceof TextColumn && $column->isTranslatable) ? [self::parameter('query', 'locale', 'The language of the translated columns, which the search and the sort read too.', ['type' => 'string', 'enum' => Translations::current()->locales()])] : []),
                 [...self::parameter('query', 'filter', 'Each filter\'s value by its name, as `filter[status]=published`.', ['type' => 'object']), 'style' => 'deepObject', 'explode' => true],
             ],
             'responses' => self::responses([200 => self::json('The page of records.', [
